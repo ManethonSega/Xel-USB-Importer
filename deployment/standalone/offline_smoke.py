@@ -1,0 +1,125 @@
+"""Exercise the installed runtime over loopback HTTPS using only stdlib + app.
+
+No test-only Python packages, devices, Internet access or host mounts required.
+Run from the exported container as the non-root application identity.
+"""
+import http.cookiejar
+import json
+import os
+from pathlib import Path
+import socket
+import ssl
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+
+from xel_importer import raw_fixture
+
+TOOLS=("ddrescue","mmls","fls","icat","testdisk","photorec")
+
+def require(condition,reason):
+    if not condition:raise RuntimeError(reason)
+
+def run(*args,**kwargs):
+    return subprocess.run(args,check=True,capture_output=True,timeout=30,**kwargs)
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="xel-offline-smoke-") as tmp:
+        base=Path(tmp);state=base/"state";password="disposable-package-test-only"
+        cli=[sys.executable,"-m","xel_importer","--state",str(state)]
+        run(*cli,"init","--demo",input=(password+"\n"+password+"\n").encode())
+        ca,ca_key,cert,key,csr=[base/n for n in ("ca.crt","ca.key","tls.crt","tls.key","tls.csr")]
+        run("openssl","req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN=Xel Package Test CA",
+            "-addext","basicConstraints=critical,CA:TRUE","-keyout",str(ca_key),"-out",str(ca))
+        run("openssl","req","-newkey","rsa:2048","-nodes","-subj","/CN=127.0.0.1","-keyout",str(key),"-out",str(csr))
+        ext=base/"ext.cnf";ext.write_text("subjectAltName=IP:127.0.0.1\nextendedKeyUsage=serverAuth\n")
+        run("openssl","x509","-req","-in",str(csr),"-CA",str(ca),"-CAkey",str(ca_key),"-CAcreateserial",
+            "-days","1","-extfile",str(ext),"-out",str(cert))
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
+        origin=f"https://127.0.0.1:{port}"
+        jar=http.cookiejar.CookieJar()
+        client=urllib.request.build_opener(urllib.request.ProxyHandler({}),urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile=str(ca))),urllib.request.HTTPCookieProcessor(jar))
+        with (base/"server.log").open("w+") as log:
+            process=subprocess.Popen([*cli,"serve","--origin",origin,"--cert",str(cert),"--key",str(key)],stdout=log,stderr=log)
+            def request(path,payload=None,expected=200,csrf=True,raw=False):
+                headers={}
+                if payload is not None:
+                    headers["Content-Type"]="application/json"
+                    if csrf:headers.update({"Origin":origin,"X-Xel-Request":"1"})
+                req=urllib.request.Request(origin+path,data=None if payload is None else json.dumps(payload).encode(),headers=headers)
+                try:r=client.open(req,timeout=8)
+                except urllib.error.HTTPError as exc:r=exc
+                with r:
+                    body=r.read()
+                    require(r.code==expected,f"{path}: HTTP {r.code}, expected {expected}")
+                    return body if raw else json.loads(body)
+            def wait(path):
+                for _ in range(600):
+                    result=request(path)
+                    if result["state"] not in ("queued","running"):
+                        require(result["state"]=="completed",f"{path}: {result.get('detail','Job did not complete')}")
+                        return result
+                    time.sleep(.05)
+                raise RuntimeError(f"{path}: timed out")
+            try:
+                for _ in range(100):
+                    require(process.poll() is None,"Packaged server exited early")
+                    try:
+                        require(b"Xel USB Importer" in request("/",raw=True),"Packaged HTML missing")
+                        break
+                    except urllib.error.URLError:time.sleep(.1)
+                else:raise RuntimeError("HTTPS server did not start")
+                require(bool(request("/assets/app.js",raw=True)),"Packaged JavaScript missing")
+                require(bool(request("/assets/style.css",raw=True)),"Packaged CSS missing")
+                request("/api/images",expected=401)
+                request("/api/login",{"username":"xel","password":password},expected=403,csrf=False)
+                request("/api/login",{"username":"xel","password":password})
+                require(any(c.secure for c in jar),"Secure session cookie not set")
+                setup=request("/api/setup")
+                require(not setup["live_usb"],"Physical USB gate unexpectedly enabled")
+                if "--allow-missing-tools" not in sys.argv:
+                    require(all(setup["tools"].get(t) for t in TOOLS),"Packaged native executable unavailable")
+                request("/api/import-settings",{"min_free_bytes":0})
+                source=request("/api/sources")["sources"][0]["id"]
+                body={"connection":source,"root":"demo","name":"Package import","selection":None}
+                request("/api/imports/preflight",body,expected=403)
+                request("/api/sources/decision",{"connection":source,"decision":"once"})
+                preview=request("/api/imports/preflight",body)
+                require(preview["can_start"],"Import preview rejected")
+                job=request("/api/imports",body,expected=202)["job"]
+                report=wait("/api/imports/"+job)
+                require(report["verified_files"]==preview["files"],"File inventory mismatch")
+                request("/api/sources/decision",{"connection":source,"decision":"once"})
+                image={"connection":source,"root":"demo","name":"Package image"}
+                request("/api/images/preflight",image)
+                job=request("/api/images",image,expected=202)["job"]
+                wait("/api/archive-jobs/"+job)
+                request("/api/sources/release",{"connection":source})
+                require(request("/api/images/"+job+"/verify",{})["matches"],"Saved image digest mismatch")
+                require(request("/api/images/"+job+"/inspect")["supported"],"Image not browsable")
+                root=state/"demo-archive"
+                for name,mode,extra in (("Package extraction","extract",{}),("Package metadata","metadata",{}),
+                                        ("Package signatures","deep",{"types":["png"],"free_only":True})):
+                    recovery=request("/api/images/"+job+"/recover",{"root":"demo","name":name,"mode":mode,**extra},expected=202)["job"]
+                    wait("/api/archive-jobs/"+recovery)
+                require((root/"Package metadata"/"_OST.TXT").read_bytes()==b"Deleted but still recoverable on fixture-a\n","Metadata bytes differ")
+                candidates=list((root/"Package signatures").glob("*.png"))
+                require(len(candidates)==1 and candidates[0].read_bytes()==raw_fixture.png(),"Signature bytes differ")
+                require(request("/api/images/"+job+"/verify",{})["matches"],"Recovery altered the image")
+                request("/api/logout",{})
+                request("/api/images",expected=401)
+                print("PASS: "+("source-checkout (native binary presence bypassed)" if "--allow-missing-tools" in sys.argv else "packaged runtime")+" HTTPS, static UI, authorization, import, image, detached extraction, both recovery modes, digest and sign-out")
+            except Exception:
+                log.seek(0)
+                print(log.read()[-6000:],file=sys.stderr)
+                raise
+            finally:
+                process.terminate()
+                try:process.wait(timeout=8)
+                except subprocess.TimeoutExpired:process.kill();process.wait()
+
+if __name__=="__main__":main()

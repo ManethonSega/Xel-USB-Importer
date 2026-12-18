@@ -1,0 +1,109 @@
+name: Standalone package and regression qualification
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    name: Python and browser regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install locked developer dependencies and test browser
+        run: |
+          python -m pip install -r requirements-browser.lock
+          python -m pip check
+          python -m playwright install --with-deps chromium
+      - name: Unit, API, packaging contracts and syntax
+        run: |
+          mkdir -p evidence
+          set -o pipefail
+          python -m unittest discover -s tests -v 2>&1 | tee evidence/regression.txt
+          python -m compileall -q xel_importer deployment tests
+          node --check xel_importer/static/app.js
+          for script in deployment/standalone/*.sh; do sh -n "$script"; done
+      - name: Actual desktop and mobile browser
+        run: |
+          set -o pipefail
+          PYTHONPATH=. python tests/browser_smoke.py 2>&1 | tee evidence/browser.txt
+      - name: Upload regression evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regression-evidence-${{ github.sha }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14
+
+  build:
+    name: Build and test bundled runtime
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate C guest and D+ deployment configurations (not deployed)
+        run: |
+          docker compose -f deployment/c/compose.example.yaml config -q
+          docker compose -f deployment/dplus/compose.example.yaml config -q
+      - name: Build exact runtime, execute all tools and test with no network
+        env:
+          XEL_BUILD_IMAGE: xel-usb-importer:ci-${{ github.sha }}
+        run: |
+          mkdir -p evidence
+          set -o pipefail
+          sh deployment/standalone/build_bundle.sh dist/xel-dev-linux-amd64.tar 2>&1 | tee evidence/build.txt
+      - name: Upload build evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-evidence-${{ github.sha }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Transfer archive for independent offline reload
+        uses: actions/upload-artifact@v4
+        with:
+          name: unqualified-development-bundle-${{ github.sha }}
+          path: dist/xel-dev-linux-amd64.tar*
+          if-no-files-found: error
+          retention-days: 7
+
+  reload:
+    name: Independent archive load and offline retest
+    needs: [build, regression]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: unqualified-development-bundle-${{ github.sha }}
+          path: dist/
+      - name: Confirm checksum, load on clean runner, rerun native and app checks
+        run: |
+          mkdir -p evidence
+          set -o pipefail
+          sh deployment/standalone/verify_bundle.sh dist/xel-dev-linux-amd64.tar 2>&1 | tee evidence/reload.txt
+      - name: Upload reload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reload-evidence-${{ github.sha }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14

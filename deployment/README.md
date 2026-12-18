@@ -52,3 +52,7 @@ A later qualified D+ deployment must establish restricted dynamic device access 
 ## Run 3 standalone package and image tools
 
 See [standalone build and offline release gate](standalone/README.md) and [Run 3 evidence](../docs/RUN_3.md). The web service includes a synthetic image and recovery worker. The separate tool CLI contracts and disposable qualification script are not connected to physical media. Neither C nor D+ has passed production source protection or actual tool qualification.
+
+## Continuous standalone qualification
+
+[Packaging checkpoint](../docs/PACKAGING_CHECKPOINT.md) and [standalone workflow](../.github/workflows/standalone.yml). Build/test/export/reload the same native-tool package for every development change. This is separate from the C and D+ hardware acceptance gates. No installation or hardware test is requested from Xel yet.

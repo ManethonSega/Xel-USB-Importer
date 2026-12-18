@@ -1,0 +1,14 @@
+#!/bin/sh
+# One common strict gate for a built or reloaded image. No mounts, host devices,
+# extra capabilities, runtime pulls, or network except internal loopback.
+set -eu
+image="${1:?Supply an existing local image tag or ID}"
+run() {
+    docker run --rm --pull never --network none --read-only \
+        --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m \
+        --cap-drop ALL --security-opt no-new-privileges \
+        --entrypoint python "$image" "$@"
+}
+run -m pip check
+run /opt/xel-importer/qualify.py
+run /opt/xel-importer/offline_smoke.py

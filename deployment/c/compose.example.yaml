@@ -1,0 +1,28 @@
+# Design scaffold only; physical hardware integration is unqualified.
+# No device access, host /dev, capabilities or Docker socket.
+services:
+  web:
+    image: "${XEL_IMAGE:-xel-usb-importer:0.3.0-dev}"
+    pull_policy: never
+    user: "10001:10001"
+    command:
+      - serve
+      - --mode
+      - C
+      - --origin
+      - https://importer.home.arpa:8443
+      - --bind
+      - 0.0.0.0
+      - --cert
+      - /tls/tls.crt
+      - --key
+      - /tls/tls.key
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    ports: ["8443:8443"]
+    volumes:
+      - /replace-with-private-state:/var/lib/xel-importer:rw
+      - /replace-with-local-cert-directory:/tls:ro
+# VM guest only. No controller/device passthrough until qualified.

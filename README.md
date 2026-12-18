@@ -21,7 +21,7 @@ Each run has one deliverable and a set of checks. Each requirement has one prima
 
 **Next work** is Run 4. Read the [Run 3 checkpoint](docs/RUN_3.md), [Run 2 checkpoint](docs/RUN_2.md), [Run 1 checkpoint](docs/RUN_1.md) and [developer deployment foundations](deployment/README.md). Xel's first test session comes after Run 5, once a complete candidate passes the development checks. Only expendable devices and synthetic files belong in that session.
 
-**Standalone release requirement:** the final offline install must bundle the runtime, all application code, web assets, recovery engines and their dependencies. The [standalone build recipe](deployment/standalone/README.md) is not yet a tested distributable. Xel will not need to install recovery commands individually.
+**Standalone release requirement:** the final offline install must bundle the runtime, all application code, web assets, recovery engines and their dependencies. The [standalone build recipe](deployment/standalone/README.md) is not yet a tested distributable. Xel will not need to install recovery commands individually. The [continuous packaging and test workflow](.github/workflows/standalone.yml) now checks each change with the real bundled tools, browser regression, offline runtime smoke and clean-runner archive reload when a suitable GitHub Actions runner is available. The [packaging checkpoint](docs/PACKAGING_CHECKPOINT.md) records local evidence and blockers.
 
 ## What Xel will be able to do
 

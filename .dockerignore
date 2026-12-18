@@ -8,3 +8,4 @@ xel_importer/**/*.pyc
 !deployment/standalone/
 !deployment/standalone/Dockerfile
 !deployment/standalone/qualify.py
+!deployment/standalone/offline_smoke.py

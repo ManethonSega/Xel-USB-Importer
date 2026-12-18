@@ -2,7 +2,7 @@
 
 [Project home](../README.md) · [Baseline specification](Xel_USB_Importer_Functional_Specification.md) · [Requirement checks](REQUIREMENTS.md) · [Hardware acceptance](ACCEPTANCE.md)
 
-**Target** · Deliver a feature-complete candidate for operator testing in five development runs. A run groups work by outcome. The number of runs does not guarantee hardware compatibility or a release date. All implementation and hardware results are pending.
+**Target** · Deliver a feature-complete candidate for operator testing in five development runs. A run groups work by outcome. The number of runs does not guarantee hardware compatibility or a release date. Record current implementation and outstanding hardware results in the requirements register.
 
 [Run 1](#run-1) · [Run 2](#run-2) · [Run 3](#run-3) · [Run 4](#run-4) · [Run 5](#run-5)
 
@@ -29,7 +29,8 @@ The complete [Revision 1.1](Xel_USB_Importer_Functional_Specification.md) is the
 2. Build the planned work in dependency order. A safety rule applies from the first operation it protects, even when its final acceptance belongs to a later run.
 3. Exercise normal, interrupted and rejected actions with synthetic data. Use the actual packaged tools when available. Clearly separate simulated tests, Linux integration tests and tests on the final server.
 4. Save a checkpoint commit with the code, automated tests, changed documentation and a concise run report. Record revision, tools, fixture, commands, results, unresolved risks and the next action. Use sanitized evidence only.
-5. Update requirement states from evidence. A missed check stays pending or blocked. Continue independent work when possible. A blocked safety check prevents affected live operations from being enabled.
+5. From the packaging infrastructure checkpoint onward, run the [standalone CI workflow](../.github/workflows/standalone.yml) for every change. Require actual native tool execution, full browser regression, packaged offline application checks and a clean-runner archive reload. Attach evidence to the exact commit; no green claim merely because the workflow is configured or a mock passed. Distinguish tool-level qualification from production worker/hardware integration.
+6. Update requirement states from evidence. A missed check stays pending or blocked. Continue independent work when possible. A blocked safety check prevents affected live operations from being enabled.
 
 ## Run 1
 

@@ -1,26 +1,41 @@
 #!/bin/sh
-# Developer-side build/export only; no server or physical device access.
-# Fail closed: no archive export unless disposable tool qualification passes.
+# Developer-side build/export only. The script never connects original media.
 set -eu
 cd "$(dirname "$0")/../.."
-image="${XEL_BUILD_IMAGE:-xel-usb-importer:0.3.0-dev}"
-output="${1:-dist/xel-usb-importer-0.3.0-dev.tar}"
-if [ -e "$output" ] || [ -e "$output.sha256" ] || [ -e "$output.inventory.txt" ]; then
-    echo "Choose a fresh output path; no prior bundle will be overwritten." >&2
-    exit 1
-fi
-docker build --file deployment/standalone/Dockerfile --tag "$image" .
-docker run --rm --network none --read-only --tmpfs /tmp:rw,noexec,nosuid,nodev,size=128m \
-    --cap-drop ALL --security-opt no-new-privileges --entrypoint python "$image" /opt/xel-importer/qualify.py
-docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
-    --entrypoint python "$image" -m pip check
+version="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')"
+image="${XEL_BUILD_IMAGE:-xel-usb-importer:$version-dev}"
+base="${XEL_BASE_IMAGE:-python:3.12-slim-bookworm}"
+output="${1:-dist/xel-usb-importer-$version-dev.tar}"
+revision="${GITHUB_SHA:-unknown}"
+for file in "$output" "$output.sha256" "$output.inventory.txt" "$output.manifest.json" "$output.config.tar.gz"; do
+    if [ -e "$file" ] || [ -L "$file" ]; then
+        echo "Choose a fresh output path; no prior bundle will be overwritten." >&2; exit 1
+    fi
+done
+# Resolve a mutable build tag for this run, record the exact digest used.
+docker pull --platform linux/amd64 "$base"
+resolved="$(docker image inspect --format '{{index .RepoDigests 0}}' "$base")"
+case "$resolved" in *@sha256:*) ;; *) echo "No pinned base digest" >&2; exit 1;; esac
+DOCKER_BUILDKIT=1 docker build --platform linux/amd64 --file deployment/standalone/Dockerfile \
+    --build-arg "BASE_IMAGE=$resolved" --build-arg "SOURCE_REVISION=$revision" --tag "$image" .
+sh deployment/standalone/test_image.sh "$image"
+id="$(docker image inspect --format '{{.Id}}' "$image")"
 mkdir -p "$(dirname "$output")"
-# noclobber prevents accidental replacement, even if a path appears during build.
-(
-    set -C
-    docker run --rm --network none --entrypoint sh "$image" -c \
-        'dpkg-query -W gddrescue sleuthkit testdisk; python -m pip freeze' > "$output.inventory.txt"
-    docker image save "$image" > "$output"
-    sha256sum "$output" > "$output.sha256"
-)
+# Prepare all outputs in a fresh staging directory, then publish with exclusive
+# hardlinks. Never overwrite an earlier bundle even if paths appear during build.
+stage="$(mktemp -d "$(dirname "$output")/.xel-bundle.XXXXXX")"
+archive="$stage/$(basename "$output")"
+trap 'rm -rf -- "$stage"' EXIT HUP INT TERM
+docker run --rm --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sh "$image" -c \
+    'set -eu; printf "%s\n" "=== OS packages (all installed) ==="; dpkg-query -W -f="\${Package}\t\${Version}\t\${Architecture}\n"; printf "%s\n" "=== Python packages ==="; python -m pip freeze --all; printf "%s\n" "=== Wheel hashes ==="; cat /opt/xel-importer/wheel-sha256.txt; printf "%s\n" "=== Executable hashes ==="; for t in ddrescue mmls fls icat testdisk photorec; do sha256sum "$(command -v "$t")"; done' > "$archive.inventory.txt"
+docker image save "$image" > "$archive"
+# This companion includes only source-controlled, non-secret installation templates.
+tar -czf "$archive.config.tar.gz" deployment/c/compose.example.yaml deployment/c/xel-importer.service.example \
+    deployment/dplus/compose.example.yaml deployment/standalone/README.md deployment/README.md
+(cd "$stage" && sha256sum "$(basename "$archive")" > "$(basename "$archive").sha256")
+python3 deployment/standalone/bundle_metadata.py create "$archive" "$id" "$resolved" "$revision" > "$archive.manifest.json"
+python3 deployment/standalone/bundle_metadata.py verify "$archive"
+for suffix in .inventory.txt .config.tar.gz .sha256 .manifest.json ""; do
+    ln "$archive$suffix" "$output$suffix"
+done
 printf '%s\n' "Development bundle created: $output (not hardware-qualified)"

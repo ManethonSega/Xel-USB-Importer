@@ -1,19 +1,38 @@
-# Build-time acquisition only. The resulting OCI archive is installed offline.
-# Pin base digest and OS package versions and include an SBOM at Run 5.
-FROM python:3.12-slim-bookworm
+# syntax=docker/dockerfile:1
+# Build-time acquisition only. build_bundle.sh resolves BASE_IMAGE to a digest.
+ARG BASE_IMAGE=python:3.12-slim-bookworm
+FROM ${BASE_IMAGE} AS wheels
+WORKDIR /build
+COPY requirements.lock ./
+RUN python -m pip download --only-binary=:all: --dest /wheelhouse -r requirements.lock \
+    && (cd /wheelhouse && sha256sum *.whl > SHA256SUMS)
+
+FROM ${BASE_IMAGE} AS runtime
+ARG SOURCE_REVISION=unknown
+ARG BASE_IMAGE
+LABEL org.opencontainers.image.title="Xel USB Importer" \
+      org.opencontainers.image.revision="${SOURCE_REVISION}" \
+      org.opencontainers.image.base.name="${BASE_IMAGE}" \
+      org.xel.qualification="development-only"
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    gddrescue sleuthkit testdisk ca-certificates \
+    gddrescue sleuthkit testdisk ca-certificates openssl \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /opt/xel-importer
 COPY requirements.lock ./
-RUN python -m pip install --no-cache-dir -r requirements.lock
+# BuildKit mounts wheels into the build step rather than retaining them as an
+# extra image layer. No network is available for the installation itself.
+RUN --network=none --mount=type=bind,from=wheels,source=/wheelhouse,target=/wheelhouse,ro \
+    cd /wheelhouse && sha256sum -c SHA256SUMS \
+    && python -m pip install --no-cache-dir --no-index --find-links=/wheelhouse -r /opt/xel-importer/requirements.lock \
+    && python -m pip check \
+    && cp SHA256SUMS /opt/xel-importer/wheel-sha256.txt
 COPY xel_importer ./xel_importer
 COPY deployment/standalone/qualify.py ./qualify.py
-RUN for tool in ddrescue mmls fls icat testdisk photorec; do command -v "$tool" || exit 1; done \
+COPY deployment/standalone/offline_smoke.py ./offline_smoke.py
+RUN for tool in ddrescue mmls fls icat testdisk photorec openssl; do command -v "$tool" || exit 1; done \
     && mkdir -p /var/lib/xel-importer && chown 10001:10001 /var/lib/xel-importer && chmod 0700 /var/lib/xel-importer
 USER 10001:10001
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/opt/xel-importer
 ENTRYPOINT ["python","-m","xel_importer","--state","/var/lib/xel-importer"]
-# Deliberately no default live configuration. Operator initialization and
-# protected TLS/mount configuration are deployment-specific.
+# No default credentials, device access or live configuration.
 CMD ["--help"]

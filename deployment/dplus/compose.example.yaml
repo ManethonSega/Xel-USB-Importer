@@ -1,15 +1,11 @@
-# Design scaffold only; image will be built and bundled in Run 5.
+# Design scaffold only; physical hardware integration is unqualified.
 # No device access, host /dev, capabilities or Docker socket.
 services:
   web:
-    image: xel-importer:run1-local
+    image: "${XEL_IMAGE:-xel-usb-importer:0.3.0-dev}"
+    pull_policy: never
     user: "10001:10001"
     command:
-      - python
-      - -m
-      - xel_importer
-      - --state
-      - /state
       - serve
       - --mode
       - D+
@@ -27,6 +23,6 @@ services:
     tmpfs: ["/tmp"]
     ports: ["8443:8443"]
     volumes:
-      - /replace-with-private-state:/state:rw
+      - /replace-with-private-state:/var/lib/xel-importer:rw
       - /replace-with-local-cert-directory:/tls:ro
 # No hardware helper is deployed. The synthetic descriptor probe is separate.

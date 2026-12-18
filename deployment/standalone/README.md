@@ -1,53 +1,100 @@
-# Standalone offline package
+# Standalone offline package and continuous qualification
 
-The operator's final package includes the application, Python runtime and locked
+The final operator package includes the application, Python runtime and locked
 Python dependencies, bundled web assets, GNU ddrescue, The Sleuth Kit (mmls,
 fls, icat), TestDisk, PhotoRec and their OS libraries. TrueNAS supplies the
 container/VM runtime and the authorized storage mount, not the recovery commands.
-No separate tool installation, runtime Internet connection or runtime package
-downloads are part of the application workflow.
+No separate tool installation, Internet connection or runtime package download
+is part of the application workflow.
 
-## Run 3 development recipe
+## Automated checks on every change
 
-The Dockerfile is a build-time recipe, not an already built installer. OS packages
-and Python packages are acquired by the developer during packaging and are inside
-the resulting image. No package is downloaded by the app. Do not mount devices
-or give this image privileged access. It runs as a non-root identity by default.
+The [GitHub Actions workflow](../../.github/workflows/standalone.yml) runs for
+pushes, pull requests and manually dispatched runs. It is a required development
+gate, not an automatic release or live installation.
 
-From the repository root on a suitable builder:
+1. Install locked developer dependencies and the matching Playwright Chromium.
+   Exercise all regression/API tests and the real desktop/mobile browser flow.
+2. Resolve the Linux amd64 base image to an immutable digest for that build.
+   Fetch only pinned Python wheels at build time, record their SHA-256 digests,
+   and install those wheels without a network during the image build. Install
+   the six real executables and their OS dependencies at build time. Test the
+   actual OCI image without runtime pulls, external network connectivity,
+   host filesystems, controller passthrough or elevated capabilities.
+3. Execute GNU ddrescue on a disposable disk fixture using a bounded first
+   acquisition and the same map for continuation. Compare all bytes and
+   coverage. Execute mmls, fls and icat to locate a real FAT16 partition and
+   extract allocated and deleted fixture bytes. Execute PhotoRec to recover
+   and compare a known unallocated PNG. Execute TestDisk's version-only command
+   (repair is not an allowed app feature). Recompare the original image bytes.
+   All missing tools, incorrect bytes and failed invocations fail this gate.
+4. Start the installed application over trusted loopback HTTPS as the non-root
+   runtime user; exercise registration, login/session security, file import,
+   whole fixture acquisition, detached tree extraction, metadata recovery,
+   signature recovery, checksum comparison and sign-out. This remains a
+   synthetic app workflow; actual native tools run in the separate tool test
+   and are not exposed as a real-media worker until qualified.
+5. Export the image and handoff configuration only when the image checks pass.
+   A separate fresh runner verifies hashes, loads that exact image ID and
+   repeats both native and application checks with networking disabled. Both
+   regression and build jobs must pass before this reload job is eligible.
+
+The workflow upload is named **unqualified-development-bundle** because even
+passing software and packaging checks do not qualify physical hardware. All
+fixtures, credentials, certificates, and logs in CI are disposable and generated
+for the test; no user files or production credentials are used.
+
+## Developer commands
+
+From the repository root on a Linux builder with Docker and BuildKit:
 
 ```sh
-sh deployment/standalone/build_bundle.sh
+sh deployment/standalone/build_bundle.sh dist/xel-dev-linux-amd64.tar
 ```
 
-This builds the OCI image, executes its bundled recovery tools against a
-disposable whole-disk fixture with no network or device passthrough, checks
-Python dependency consistency, then exports a single offline image archive,
-a SHA-256 sidecar and a build dependency inventory. It refuses to overwrite an
-existing artifact. If qualification fails, no new archive is exported.
-This is a **developer-only build**, not an instruction for Xel to test now.
+This creates matching files:
+- `xel-dev-linux-amd64.tar`: self-contained OCI image archive.
+- `xel-dev-linux-amd64.tar.sha256`: checksum of the image archive.
+- `xel-dev-linux-amd64.tar.inventory.txt`: exact installed OS/Python package
+  versions, wheel hashes and native executable hashes.
+- `xel-dev-linux-amd64.tar.config.tar.gz`: non-secret C guest/D+ deployment
+  templates and guidance, never active host configuration.
+- `xel-dev-linux-amd64.tar.manifest.json`: image ID, source revision, pinned
+  base digest, target architecture and checksums of the archive and companions.
 
-On a future offline installation the archive can be loaded by the platform
-runtime, subject to the selected C or D+ deployment procedure. In Option C
-the final VM package must include the necessary runtime and this image or an
-equivalent complete Linux environment. The TrueNAS host must not be modified
-with unsupported package installations. Both methods still need hardware
-and storage integration evidence, including least privilege, access revocation,
-and reliable controller/SMB behavior.
+The script refuses to overwrite a prior artifact and does not export if testing
+fails. A second clean development runner can perform the same reload test:
 
-## Release gate
+```sh
+sh deployment/standalone/verify_bundle.sh dist/xel-dev-linux-amd64.tar
+```
 
-- Run 3 adds the recipe and a tool qualification script. The development
-  environment has no Docker/Podman or GNU ddrescue/TSK/TestDisk/PhotoRec
-  executables. Neither the OCI archive nor the native tools were built or
-  qualified here.
-- Run 5 must lock the base image by digest and record exact native package
-  versions and transitive dependencies, software bill of materials, checksums,
-  distribution licenses/notices and offline installation/upgrade/rollback
-  evidence. Include any required guest USB, filesystem and SMB components in the
-  Option C guest package. An OCI image alone is not a VM installation artifact.
-- Prove offline start, sign-in, image acquisition, inspection, selected
-  extraction and both recovery methods using the bundled tools. Test source
-  protection and process shutdown separately. Never silently fall back to a
-  fixture engine when a real operation is requested.
+This refuses the reload check if the expected image already exists locally.
+Only load trusted build artifacts: a checksum validates transport integrity,
+not publisher identity. The package inventory is evidence of resolved versions,
+not by itself a complete signed SBOM, reproducible OS snapshot or license audit.
+
+The C and D+ compose examples use `pull_policy: never`, the runtime's existing
+entrypoint, non-root user and private state mount. Both are validated as
+configuration only; neither opens physical devices. TrueNAS host changes are
+not authorized. Option C still needs a qualified guest with the necessary
+runtime and a supported dedicated USB controller. Option D+ still needs its
+qualified isolated helper. Do not install on Xel's server during development.
+
+## Remaining release gate
+
+- This environment lacks Docker/Podman and the recovery executables. The
+  continuous build/reload/qualification must produce actual reported passing
+  results on a suitable runner; simulated shell orchestration is not tool
+  evidence. The source-checkout smoke supports an explicit developer-only
+  `--allow-missing-tools` flag. The packaged gate never uses it.
+- Run 5 must retain a tested base digest, native OS package/version lock and
+  repo snapshot, comprehensive SBOM and applicable distribution notices;
+  package the qualified VM/installation components, verify the artifact and
+  rehearse offline install, upgrade and rollback. OCI packaging alone does
+  not create a complete VM image.
+- Integrate the actual bundled native tools with the authorized read-only
+  hardware or saved-image workers. Validate real controller access, source
+  protection, process revocation and SMB/ZFS semantics separately. Never
+  silently substitute a fixture engine in a real operation.
 - No live candidate is delivered before the relevant qualification gates pass.

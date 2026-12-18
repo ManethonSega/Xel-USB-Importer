@@ -51,7 +51,7 @@ def main():
             if "--https-only" in sys.argv:
                 return
             with sync_playwright() as pw:
-                browser=pw.chromium.launch(executable_path=os.environ.get("CHROMIUM","/usr/bin/chromium"),headless=True,args=["--no-sandbox"])
+                browser=pw.chromium.launch(headless=True,args=["--no-sandbox"],**({"executable_path":os.environ["CHROMIUM"]} if os.environ.get("CHROMIUM") else {}))
                 try:
                     for width,height in [(1280,900),(390,844)]:
                         # TLS chain separately validated above. Chromium uses an isolated

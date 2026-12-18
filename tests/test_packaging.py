@@ -1,0 +1,101 @@
+"""Packaging orchestration tests with a strict fake Docker CLI.
+
+These do not claim that Docker or the native programs ran; the separate CI
+build and clean-load job must actually execute those commands.
+"""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from deployment.standalone import bundle_metadata
+
+ROOT=Path(__file__).resolve().parents[1]
+IMAGE_ID="sha256:"+"a"*64
+BASE="python@sha256:"+"b"*64
+FAKE='''#!/usr/bin/env python3
+import json,os,sys
+from pathlib import Path
+a=sys.argv[1:]
+with open(os.environ["FAKE_DOCKER_LOG"],"a") as f:f.write(json.dumps(a)+"\\n")
+if a[:2]==["image","inspect"]:
+    if "--format" in a:
+        if "RepoDigests" in a[3]:print("python@sha256:"+"b"*64)
+        else:print("sha256:"+"a"*64)
+    else:
+        sys.exit(0 if Path(os.environ["FAKE_LOADED"]).exists() else 1)
+elif a[:2]==["image","save"]:sys.stdout.buffer.write(b"synthetic exported archive")
+elif a[:2]==["image","load"]:Path(os.environ["FAKE_LOADED"]).touch()
+elif a and a[0]=="run":
+    if "--network" not in a or a[a.index("--network")+1]!="none" or "--pull" not in a or a[a.index("--pull")+1]!="never":sys.exit(9)
+    if any(x in a for x in ("--privileged","--device","--volume","-v","--mount")):sys.exit(9)
+    if "/opt/xel-importer/qualify.py" in a and os.environ.get("FAIL_NATIVE"):sys.exit(2)
+    if "--entrypoint" in a and a[a.index("--entrypoint")+1]=="sh":print("synthetic package inventory")
+elif a and a[0] in ("pull","build"):pass
+else:sys.exit(8)
+'''
+class PackagingTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
+        self.w=Path(self.temp.name);self.output=self.w/"bundle.tar"
+        self.log=self.w/"docker.jsonl";self.loaded=self.w/"loaded"
+        docker=self.w/"docker";docker.write_text(FAKE);docker.chmod(0o700)
+        self.env={**os.environ,"PATH":str(self.w)+os.pathsep+os.environ["PATH"],
+                  "FAKE_DOCKER_LOG":str(self.log),"FAKE_LOADED":str(self.loaded)}
+        self.env.pop("FAIL_NATIVE",None)
+
+    def invoke(self,script,env=None):
+        return subprocess.run(["sh",str(ROOT/"deployment/standalone"/script),str(self.output)],
+            cwd=ROOT,env=self.env if env is None else env,text=True,capture_output=True,timeout=25)
+
+    def commands(self):
+        return [json.loads(l) for l in self.log.read_text().splitlines()] if self.log.exists() else []
+
+    def build(self):
+        r=self.invoke("build_bundle.sh");self.assertEqual(r.returncode,0,r.stderr);return r
+
+    def test_build_then_clean_reload(self):
+        self.build()
+        self.assertEqual(bundle_metadata.verify(self.output),IMAGE_ID)
+        cmds=self.commands()
+        self.assertTrue(any("BASE_IMAGE="+BASE in x for x in cmds))
+        self.assertTrue(any("/opt/xel-importer/qualify.py" in x for x in cmds))
+        self.assertTrue(any("/opt/xel-importer/offline_smoke.py" in x for x in cmds))
+        r=self.invoke("verify_bundle.sh")
+        self.assertEqual(r.returncode,0,r.stderr)
+        self.assertTrue(self.loaded.exists())
+        self.assertEqual(sum("/opt/xel-importer/qualify.py" in x for x in self.commands()),2)
+        self.assertEqual(sum("/opt/xel-importer/offline_smoke.py" in x for x in self.commands()),2)
+        self.assertNotEqual(self.invoke("verify_bundle.sh").returncode,0)
+
+    def test_failed_native_check_never_exports(self):
+        r=self.invoke("build_bundle.sh",{**self.env,"FAIL_NATIVE":"1"})
+        self.assertNotEqual(r.returncode,0)
+        self.assertFalse(any(self.w.glob("bundle.tar*")))
+        self.assertFalse(any(a[:2]==["image","save"] for a in self.commands()))
+
+    def test_refuse_overwrite_and_detect_modified_archive(self):
+        self.build()
+        previous=self.output.read_bytes()
+        count=len(self.commands())
+        self.assertNotEqual(self.invoke("build_bundle.sh").returncode,0)
+        self.assertEqual(self.output.read_bytes(),previous)
+        self.assertEqual(len(self.commands()),count)
+        self.output.write_bytes(b"modified")
+        self.assertNotEqual(self.invoke("verify_bundle.sh").returncode,0)
+        self.assertEqual(len(self.commands()),count)
+
+    def test_verify_sidecars_and_base_pin(self):
+        self.build()
+        side=Path(str(self.output)+".inventory.txt");old=side.read_text();side.write_text("changed")
+        with self.assertRaises(ValueError):bundle_metadata.verify(self.output)
+        side.write_text(old)
+        config=Path(str(self.output)+".config.tar.gz");config_old=config.read_bytes();config.write_bytes(b"changed")
+        with self.assertRaises(ValueError):bundle_metadata.verify(self.output)
+        config.write_bytes(config_old)
+        with self.assertRaises(ValueError):bundle_metadata.create(self.output,IMAGE_ID,"python:latest","unknown")
+        Path(str(self.output)+".sha256").write_text("0"*64+"  bundle.tar\n")
+        with self.assertRaises(ValueError):bundle_metadata.verify(self.output)
