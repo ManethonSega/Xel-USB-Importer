@@ -100,7 +100,9 @@ def main():
                             path=screenshot_dir/(f"{width}-{name}.png")
                             if selector:
                                 panel=page.locator(selector);panel.wait_for(state="visible")
-                                panel.screenshot(path=str(path),animations="disabled")
+                                # Keep stationary app chrome out of full-height panel crops.
+                                panel.screenshot(path=str(path),animations="disabled",
+                                    style="header, #feedback { visibility: hidden !important }")
                             else:page.screenshot(path=str(path),animations="disabled")
                             print("Screenshot:",path.name)
                         page.get_by_role("heading",name="Sign in").wait_for()
@@ -224,7 +226,7 @@ def main():
                         page.locator("#recover-all").check()
                         page.get_by_label("Search image paths").fill("")
                         capture("15-image-extraction","#image-detail-panel",mobile=True)
-                        page.get_by_label("Method",exact=True).select_option("metadata")
+                        page.get_by_role("combobox",name="Recovery method",exact=True).select_option("metadata")
                         page.get_by_label("New recovery folder").fill("Recovered "+str(width))
                         capture("16-metadata-recovery","#image-detail-panel")
                         recovery_job,completed=submit("Start recovery","/api/images/"+image_job+"/recover")
@@ -234,9 +236,9 @@ def main():
                         capture("17-recovery-report","#archive-report-panel")
                         page.locator("#archive-report-close").click()
                         page.locator("#return-image").click()
-                        page.get_by_label("Method",exact=True).select_option("deep")
+                        page.get_by_role("combobox",name="Recovery method",exact=True).select_option("deep")
                         capture("18-signature-recovery","#image-detail-panel")
-                        page.get_by_label("Method",exact=True).select_option("metadata")
+                        page.get_by_role("combobox",name="Recovery method",exact=True).select_option("metadata")
                         # Schedule an independent scan far in the future, then cancel from the queue.
                         page.get_by_label("New recovery folder").fill("Scheduled "+str(width))
                         page.locator("#schedule-box summary").click()
@@ -325,7 +327,7 @@ def main():
                             expect(page.get_by_label("Schedule recovery (optional local time)")).to_have_value("")
                             expect(page.get_by_label("New recovery folder")).to_have_value("")
                             capture("31-native-saved-tree","#image-detail-panel",mobile=True)
-                            page.get_by_label("Method",exact=True).select_option("metadata")
+                            page.get_by_role("combobox",name="Recovery method",exact=True).select_option("metadata")
                             expect(page.locator("#recovery-entries")).to_contain_text("OST.TXT",timeout=20000)
                             page.get_by_label("New recovery folder").fill("Native deleted "+str(width))
                             capture("32-native-deleted-preview","#image-detail-panel",mobile=True)

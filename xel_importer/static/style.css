@@ -135,7 +135,7 @@ summary:hover{text-decoration:underline}
 .summary.caution{background:#fff5e3}
 .review-line{font-weight:680;color:var(--ink);margin:0 0 8px}
 .checks li,.summary li{align-items:start}
-.checks .status,.summary .status{max-width:45%;text-align:right;overflow-wrap:anywhere}
+.checks .status,.summary .status{flex:none;max-width:45%;text-align:right;overflow-wrap:anywhere}
 #archive-entries li,#report-issues li,#image-partitions li{display:block}
 #archive-entries .status,#report-issues .status,#image-partitions .status{display:block;text-align:left;max-width:none;overflow-wrap:anywhere;margin-top:4px}
 #archive-entries .status{font-family:ui-monospace,monospace;font-size:.8125rem}
