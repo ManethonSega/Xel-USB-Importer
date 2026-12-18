@@ -21,6 +21,10 @@ def main(out):
         tree=base/"tree";tree.mkdir();(tree/"Empty").mkdir();(tree/"Nested").mkdir()
         (tree/"Nested"/"sample.txt").write_bytes(PAYLOAD)
         (tree/".hidden.txt").write_bytes(b"hidden\n")
+        deep=tree
+        for i in range(32):
+            deep=deep/(f"long-directory-{i:02d}");deep.mkdir()
+        (deep/"études-مرحبا.txt").write_bytes(PAYLOAD)
         for fs,size in (("fat32",40),("ext4",16),("ntfs",32),("exfat",16)):
             image=base/(fs+".img")
             with image.open("xb") as f:f.truncate(size*1024*1024)

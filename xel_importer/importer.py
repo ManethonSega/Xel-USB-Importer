@@ -221,10 +221,15 @@ class ImportEngine:
         try:return os.stat(storage.component(name),dir_fd=fd,follow_symlinks=False)
         except FileNotFoundError:return None
 
+    def _destination_allowed(self,connection,grant):
+        if grant["kind"]=="demo":return
+        policy=getattr(self.adapter,"allow_destination",None)
+        if not policy or not policy(connection,grant):
+            raise ImportDenied("Only the explicitly selected native development sample may test an approved SMB root")
+
     def preview(self,uid,connection,root,parts,name,selection):
         with storage.directory(self.db,uid,root,parts) as (grant,fd):
-            if grant["kind"]!="demo":
-                raise ImportDenied("Run 2 synthetic imports require a development root")
+            self._destination_allowed(connection,grant)
             limit=os.fpathconf(fd,"PC_NAME_MAX")
             portable_name(name,limit)
             c,volumes,entries,issues=self._plan(uid,connection,selection,limit)
@@ -249,7 +254,7 @@ class ImportEngine:
     def prepare(self,uid,connection,root,parts,name,selection):
         job=uuid.uuid4().hex;stage=".xel-work-"+job
         with storage.directory(self.db,uid,root,parts) as (grant,fd):
-            if grant["kind"]!="demo":raise ImportDenied("Synthetic imports require a development root")
+            self._destination_allowed(connection,grant)
             limit=os.fpathconf(fd,"PC_NAME_MAX");portable_name(name,limit);portable_name(stage,limit)
             c,volumes,entries,issues=self._plan(uid,connection,selection,limit)
             if not entries:raise ImportDenied("No readable selected volume; review preflight instead")
@@ -538,6 +543,7 @@ class ImportEngine:
                 raise ImportDenied("Source medium identity or content changed")
             with storage.directory(self.db,row["user_id"],row["root_id"],decode(row["destination_parts"])) as (grant,fd):
                 self._parent_check(row,grant,fd)
+                self._destination_allowed(c.id,grant)
                 with self.db.connect() as conn:
                     reserved=conn.execute("SELECT bytes FROM reservations WHERE job_id=?",(job,)).fetchone()
                     if not reserved or self._capacity(conn,fd,job)["usable_bytes"]<reserved[0]:raise ImportDenied("Insufficient capacity at execution time")

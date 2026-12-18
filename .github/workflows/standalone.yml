@@ -44,10 +44,23 @@ jobs:
         run: |
           set -o pipefail
           sudo env PYTHONPATH="$PWD" /usr/bin/python3 tests/lab_loop_readonly.py 2>&1 | tee evidence/block-lab.txt
+      - name: Populate disposable exFAT corpus (not USB)
+        run: |
+          set -o pipefail
+          if sudo unshare --mount --propagation private true; then
+            sudo unshare --mount --propagation private /usr/bin/python3 tests/lab_exfat.py /tmp/xel-native-corpus 2>&1 | tee evidence/exfat-lab.txt
+          else
+            echo "BLOCKED: runner cannot create isolated mount namespace" | tee evidence/exfat-lab.txt
+          fi
       - name: Actual native filesystems and verified importer
         run: |
           set -o pipefail
           PYTHONPATH=. python deployment/standalone/qualify_native.py /tmp/xel-native-corpus 2>&1 | tee evidence/native-filesystems.txt
+      - name: Isolated loopback CIFS authorization and copy lab
+        run: |
+          set -o pipefail
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends samba cifs-utils
+          PYTHONPATH=. python tests/lab_smb.py 2>&1 | tee evidence/cifs-lab.txt
       - name: Actual desktop and mobile browser
         run: |
           set -o pipefail

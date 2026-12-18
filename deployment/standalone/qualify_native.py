@@ -1,6 +1,8 @@
 """Real parser/copy qualification on generated regular disk images, not USB."""
 import gzip
 import hashlib
+import struct
+import zlib
 from pathlib import Path
 import tempfile
 import sys
@@ -26,11 +28,41 @@ def qualify(corpus):
             conn.execute("UPDATE import_settings SET min_free_bytes=0")
         adapter=DemoAdapter(db);engine=ImportEngine(db,adapter)
         try:
+            deep=tuple(f"long-directory-{i:02d}" for i in range(32))+("études-مرحبا.txt",)
             datasets=[("fat16",raw_fixture.whole_disk("fixture-a"),{("DOCS","HELLO.TXT"):b"Saved on fixture-a\n"})]
-            for fs,paths in (("fat32",{("Nested","sample.txt"):PAYLOAD}),("ext4",{("Nested","sample.txt"):PAYLOAD,(".hidden.txt",):b"hidden\n"}),
-                             ("ntfs",{("sample.txt",):PAYLOAD}),("exfat",{})):
+            for fs,paths in (("fat32",{("Nested","sample.txt"):PAYLOAD}),("ext4",{("Nested","sample.txt"):PAYLOAD,(".hidden.txt",):b"hidden\n",deep:PAYLOAD}),
+                             ("ntfs",{("sample.txt",):PAYLOAD}),("exfat",{("Nested","sample.txt"):PAYLOAD} if (corpus/"exfat-populated").exists() else {})):
                 with gzip.open(corpus/(fs+".img.gz"),"rb") as f:data=f.read(128*1024*1024+1)
                 datasets.append((fs,data,paths))
+            # Real GPT with FAT32 and ext4 volumes. Both GPT copies/CRCs generated;
+            # actual filesystem slices verified and copied below.
+            imgs=[datasets[1][1],datasets[2][1]]
+            starts=[2048,2048+len(imgs[0])//512+2048]
+            total=starts[1]+len(imgs[1])//512+2048
+            disk=bytearray(total*512)
+            struct.pack_into("<B3sB3sII",disk,446,0,b"\0"*3,0xee,b"\0"*3,1,total-1)
+            disk[510:512]=b"\x55\xaa"
+            table=bytearray(512)
+            for i,(start,img) in enumerate(zip(starts,imgs)):
+                offset=i*128;table[offset:offset+16]=b"T"*16;table[offset+16:offset+32]=bytes([i+1])*16
+                struct.pack_into("<QQ",table,offset+32,start,start+len(img)//512-1)
+                disk[start*512:start*512+len(img)]=img
+            for lba,other,where in [(1,total-1,2),(total-1,1,total-2)]:
+                h=bytearray(512);h[:8]=b"EFI PART"
+                struct.pack_into("<IIIIQQQQ",h,8,0x10000,92,0,0,lba,other,3,total-3)
+                h[56:72]=b"G"*16;struct.pack_into("<QIII",h,72,where,4,128,zlib.crc32(table))
+                struct.pack_into("<I",h,16,zlib.crc32(h[:92]));disk[lba*512:(lba+1)*512]=h
+                disk[where*512:(where+1)*512]=table
+            with ImageReader(bytes(disk)) as reader:
+                vols=reader.inventory()
+                require([v.filesystem for v in vols]==["fat32","ext4"],"GPT multi-volume parser mismatch")
+                for v in vols:require(reader.read(v.id,("Nested","sample.txt"),0,len(PAYLOAD))==PAYLOAD,"GPT payload mismatch")
+            source=adapter._attach_image(bytes(disk),"GPT native sample");adapter.approve(source.id,1)
+            job=engine.prepare(1,source.id,"root",[],"gpt",None);engine.run(job)
+            require(engine.report(1,job)["state"]=="completed","GPT multi-volume import not complete")
+            for vid in ("volume-01","volume-02"):require((root/"gpt"/vid/"Nested"/"sample.txt").read_bytes()==PAYLOAD,"GPT copy mismatch")
+            print("PASS: actual multi-volume GPT FAT32/ext4 image, both trees verified")
+            del disk,imgs
             for fs,data,expected in datasets:
                 digest=hashlib.sha256(data).hexdigest()
                 with ImageReader(data) as reader:
@@ -51,7 +83,7 @@ def qualify(corpus):
                 report=engine.report(1,job)
                 require(report["state"]=="completed",f"{fs} import failed: {report['detail']} {report['issues']}")
                 for path,payload in expected.items():require((root/fs/"volume-01"/Path(*path)).read_bytes()==payload,f"{fs} output mismatch {path}")
-                if fs in ("fat16","fat32","ext4"):require((root/fs/"volume-01"/("EMPTY" if fs=="fat16" else "Empty")).is_dir(),f"{fs} empty directory lost")
+                if fs in ("fat16","fat32","ext4") or fs=="exfat" and expected:require((root/fs/"volume-01"/("EMPTY" if fs=="fat16" else "Empty")).is_dir(),f"{fs} empty directory lost")
                 require(hashlib.sha256(data).hexdigest()==digest,f"{fs} immutable input changed")
                 require(adapter.status(source.id)["safe_to_remove"],"Native sample lease still busy")
                 print(f"PASS: actual {fs} parser, {'file bytes' if expected else 'empty volume'}, verified import and immutable image")

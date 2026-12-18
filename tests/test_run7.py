@@ -107,6 +107,11 @@ class ReviewTests(unittest.TestCase):
         with self.assertRaises(StorageDenied):granted_root(self.db,2,"root")
         with self.db.connect() as c:self.assertEqual(c.execute("SELECT COUNT(*) FROM destination_events").fetchone()[0],2)
 
+    def test_request_denial_and_review_gate(self):
+        destination_access.decide(self.db,1,1,"deny",None)
+        self.assertEqual(destination_access.overview(self.db,2)["requests"][0]["status"],"deny")
+        with self.assertRaises(StorageDenied):granted_root(self.db,2,"root")
+
     def test_api_security_and_scope(self):
         app=create_app(self.state)
         origin={"Origin":"http://127.0.0.1:8765","X-Xel-Request":"1"}

@@ -14,7 +14,8 @@ import stat
 import subprocess
 import tempfile
 
-from xel_importer.c_source import BlockIdentity,verify_fd,SourceDenied
+from xel_importer.c_source import BlockIdentity,verify_fd,SourceDenied,LeaseChecks
+from xel_importer.protected_worker import ProtectedWorker
 
 
 def main():
@@ -60,6 +61,34 @@ def main():
             try:verify_fd(fd,wrong)
             except SourceDenied:pass
             else:raise AssertionError("Incorrect diskseq accepted")
+            for i in range(5):
+                gates=[True]*5;gates[i]=False
+                try:ProtectedWorker(fd,record,lambda r:LeaseChecks(*gates))
+                except SourceDenied:pass
+                else:raise AssertionError("Independent worker gate ignored")
+            gates=[True]*5
+            worker=ProtectedWorker(fd,record,lambda r:LeaseChecks(*gates))
+            # The controlled worker now independently owns its inherited read-only FD.
+            try:
+                assert worker.read(19,4096)==payload[19:4115]
+                gates[3]=False
+                try:worker.read(0,512)
+                except SourceDenied:pass
+                else:raise AssertionError("Revoked destination permitted read")
+                assert worker.released
+            finally:worker.close()
+            calls=[0]
+            def during_read(r):
+                calls[0]+=1
+                return LeaseChecks(True,True,True,calls[0]<5,True)
+            worker=ProtectedWorker(fd,record,during_read)
+            try:
+                try:worker.read(0,512)
+                except SourceDenied:pass
+                else:raise AssertionError("In-flight process returned bytes after revoked authority")
+                assert worker.released
+            finally:worker.close()
+            print("PASS: actual disposable loop through supervised process; independent gates, destination revocation and child reaped")
             assert hashlib.sha256(file.read_bytes()).hexdigest()==original
         finally:
             if fd is not None:os.close(fd)

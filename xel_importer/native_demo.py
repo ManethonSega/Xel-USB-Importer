@@ -19,6 +19,12 @@ class DemoAdapter(SyntheticAdapter):
         self.native={}
         self.readers={}
 
+    def allow_destination(self,cid,root):
+        # The explicit disposable native sample can test an approved writable
+        # SMB root. Arbitrary images and live media are still unavailable.
+        with self.lock:
+            return root["kind"]=="demo" or (root["kind"]=="cifs" and cid in self.native)
+
     def attach_native(self):
         if not shutil.which("xel-fs-reader"):
             raise SourceDenied("Native filesystem sample requires the standalone bundled reader")
