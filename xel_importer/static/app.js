@@ -1,14 +1,29 @@
 "use strict";
 const q = id => document.getElementById(id);
 let parts=[], selected="", roots=[];
-const status = message => {q("message").textContent=message;};
+let feedbackTimer;
+function status(message,error=false){
+  clearTimeout(feedbackTimer);
+  q("feedback").hidden=!message;
+  q("feedback").classList.toggle("error",error);
+  q("message").textContent=message;
+  if(message&&!error)feedbackTimer=setTimeout(()=>status(""),8000);
+}
+q("dismiss").onclick=()=>status("");
+function signedOut(){
+  loggedIn=ready=false;
+  q("workspace").hidden=q("logout").hidden=q("page-location").hidden=q("menu").hidden=true;
+  q("login-panel").hidden=false;
+  document.title="Xel USB Importer";
+}
+
 async function api(path, body) {
   const options = {credentials:"same-origin",cache:"no-store"};
   if(body!==undefined){options.method="POST";options.headers={"Content-Type":"application/json","X-Xel-Request":"1"};options.body=JSON.stringify(body);}
   const res=await fetch("/api/"+path,options);
   const data=await res.json();
   if(!res.ok){
-    if(res.status===401){q("workspace").hidden=true;q("login-panel").hidden=false;q("logout").hidden=true;}
+    if(res.status===401){if(loggedIn){location.replace(location.pathname);throw new Error("Session expired");}signedOut();if(path==="setup")throw new Error("");}
     throw new Error(typeof data.detail==="string"?data.detail:"Request failed");
   }
   return data;
@@ -19,21 +34,31 @@ function item(list, text, value) {
   list.append(li);
 }
 function options(el,values,label,id){el.replaceChildren();for(const v of values){const o=document.createElement("option");o.value=v[id];o.textContent=v[label];el.append(o);}}
+let folderEpoch=0;
 async function folders(){
-  q("folders").replaceChildren();q("path").textContent=(roots.find(r=>r.id===selected)?.label||"No destination")+(parts.length?" / "+parts.join(" / "):"");
+  const epoch=++folderEpoch;
+  q("folders").replaceChildren();q("path").replaceChildren();targetText();updateLocations();
+  const crumbs=[roots.find(r=>r.id===selected)?.label||"No destination",...parts];
+  crumbs.forEach((name,index)=>{
+    const b=document.createElement("button");b.className="secondary";b.textContent=name;
+    if(index===parts.length)b.setAttribute("aria-current","location");
+    else b.onclick=()=>{parts=parts.slice(0,index);run(folders);};
+    q("path").append(b);
+  });
   q("up").disabled=!parts.length;
   const available=roots.some(r=>r.id===selected && r.available);
   for(const node of q("mkdir").elements)node.disabled=!available;
   q("sample").disabled=!available||!q("source").value;
-  if(!available)return;
+  if(!available){item(q("folders"),"Choose an available root or request access below.");return;}
   const data=await api("folders?"+new URLSearchParams({root:selected,parts:parts.join("/")}));
-  for(const name of data.folders){const li=document.createElement("li"),button=document.createElement("button");button.textContent="▸ "+name;button.onclick=()=>{parts.push(name);run(folders);};li.append(button);q("folders").append(li);}
+  if(epoch!==folderEpoch)return;
+  for(const name of data.folders){const li=document.createElement("li"),button=document.createElement("button");button.append(icon("folder"),document.createTextNode(name));button.onclick=()=>{parts.push(name);run(folders);};li.append(button);q("folders").append(li);}
   if(!data.folders.length)item(q("folders"),"No subfolders");
 }
 async function refresh(){
   const data=await api("setup");
-  q("workspace").hidden=false;q("login-panel").hidden=true;q("logout").hidden=false;
-  q("reason").textContent=data.reason;
+  q("login-panel").hidden=true;q("logout").hidden=false;
+  q("reason").textContent="Keep original drives disconnected.";
   q("checks").replaceChildren();
   for(const [label,value] of [["Access method",data.mode],["Transport",data.transport],["Database schema",data.schema],["CPU threads visible",data.cpu_count],["Memory visible",(data.memory_bytes/2**30).toFixed(1)+" GiB"]]){
     const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value;q("checks").append(dt,dd);
@@ -49,15 +74,15 @@ async function refresh(){
   for(const j of jobs)item(q("jobs"),j.detail||j.operation,j.state);
   if(!jobs.length)item(q("jobs"),"No test jobs yet");
 }
-async function run(action){try{status("");await action();}catch(e){status(e.message);}}
+async function run(action){try{status("");await action();}catch(e){status(e.message,true);}}
 q("login").onsubmit=e=>{e.preventDefault();const p=Object.fromEntries(new FormData(e.target));q("login").elements.password.value="";run(async()=>{await api("login",p);await refresh();});};
-q("logout").onclick=()=>run(async()=>{await api("logout",{});q("workspace").hidden=true;q("logout").hidden=true;q("login-panel").hidden=false;});
+q("logout").onclick=()=>run(async()=>{await api("logout",{});signedOut();location.replace(location.pathname);});
 q("refresh").onclick=()=>run(refresh);
 q("root").onchange=()=>{selected=q("root").value;parts=[];run(folders);};
 q("up").onclick=()=>{parts.pop();run(folders);};
 q("mkdir").onsubmit=e=>{e.preventDefault();const name=e.target.elements.name.value;run(async()=>{await api("folders",{root:selected,parts,name});e.target.reset();await folders();status("Folder created");});};
 q("request").onsubmit=e=>{e.preventDefault();const path=e.target.elements.path.value;run(async()=>{const r=await api("folder-requests",{path});e.target.reset();await refreshAccess();status(r.status);});};
-q("sample").onclick=()=>run(async()=>{const r=await api("sample-test",{root:selected,parts,connection:q("source").value});await refresh();status(r.verified?"Sample verified: "+r.file:"Sample checksum mismatch");});
+q("sample").onclick=()=>run(async()=>{const r=await api("sample-test",{root:selected,parts,connection:q("source").value});await refresh();jobSubmitted();status(r.verified?"Sample verified: "+r.file:"Sample checksum mismatch");});
 
 // Run 2 controls. All text is rendered through textContent; source names
 // remain data, never HTML. A preflight is required by the interface; the
@@ -75,6 +100,9 @@ function renderDevice(){
   q("volumes").replaceChildren();
   q("device-info").textContent=d?[d.model,d.port,d.native_sample?"Read-only sealed image":(d.serial||"No serial"),fmtBytes(d.size),d.authorization,d.busy?"Worker active":"Safe to release sample"].join(" · "):"No connected samples";
   const allowed=d&&["once","remembered"].includes(d.authorization);
+  q("once").hidden=q("remember").hidden=!!allowed||d?.authorization==="blocked";
+  q("unblock").hidden=d?.authorization!=="blocked";
+  q("approval-hint").textContent=!d?"Reconnect a sample under Device controls.":d.authorization==="blocked"?"Unblock this sample to request access.":d.native_sample&&pageId==="image-panel"?"This sample supports file import only. Choose a whole-disk sample.":allowed?"Read access approved.":"Choose Allow once to read this sample for one job.";
   q("once").disabled=!d||d.authorization==="blocked";
   q("remember").disabled=!d||!d.recognition_reliable||d.authorization==="blocked";
   q("block").disabled=!d||d.authorization==="blocked";
@@ -87,15 +115,22 @@ function renderDevice(){
   if(!allowed){inventoryRows=[];selectedPaths.clear();renderSelection();}
 }
 function renderSelection(){
-  q("selection").replaceChildren();
-  const disabled=q("all-files").checked;
+  q("selection").replaceChildren();importScope();
+  const all=q("all-files").checked;
   for(const entry of inventoryRows){
     const key=JSON.stringify(entry.path),li=document.createElement("li"),label=document.createElement("label"),cb=document.createElement("input"),txt=document.createElement("span");
-    cb.type="checkbox";cb.checked=selectedPaths.has(key);cb.disabled=disabled;
-    cb.onchange=()=>{if(cb.checked)selectedPaths.set(key,entry.path);else selectedPaths.delete(key);invalidatePreview();};
+    cb.type="checkbox";cb.checked=all||selectedPaths.has(key);
+    cb.onchange=()=>{
+      if(cb.checked)selectedPaths.set(key,entry.path);else selectedPaths.delete(key);
+      invalidatePreview();importScope();
+    };
+    cb.disabled=all;
     txt.textContent=(entry.kind==="dir"?"Folder · ":entry.kind==="volume"?"Volume · ":"")+entry.path.join(" / ")+(entry.kind==="file"?" · "+fmtBytes(entry.bytes):"");
-    label.append(cb,txt);li.append(label);q("selection").append(li);
+    label.append(cb,icon(entry.kind==="file"?"file":"folder"),txt);li.append(label);q("selection").append(li);
   }
+}
+function importScope(){
+  q("import-scope").textContent=q("all-files").checked?"All accessible files are included. Clear the checkbox to choose individual items.":selectedPaths.size+" paths selected. Folders include their contents.";
 }
 async function refreshSources(){
   const old=q("import-source").value,data=await api("sources");
@@ -104,7 +139,7 @@ async function refreshSources(){
   options(q("import-source"),deviceList,"label","id");
   if(deviceList.some(d=>d.id===old))q("import-source").value=old;
   else {inventoryRows=[];selectedPaths.clear();renderSelection();}
-  renderDevice();invalidatePreview();
+  renderDevice();invalidatePreview();homeDrives(deviceList);
   await refreshRegistry();
 }
 const physicalReasons={
@@ -184,11 +219,15 @@ for(const [id,fixture] of [["reconnect-a","fixture-a"],["reconnect-b","fixture-b
 q("inventory").onclick=()=>run(async()=>{
   const data=await api("sources/"+encodeURIComponent(q("import-source").value)+"/inventory");
   const selectedSource=selectedDevice();
-  if(selectedSource&&selectedSource.id===data.connection){selectedSource.volumes=data.volumes;renderDevice();}
+  if(!selectedSource||selectedSource.id!==data.connection||!["once","remembered"].includes(selectedSource.authorization))return;
+  selectedSource.volumes=data.volumes;renderDevice();
   inventoryRows=[...data.volumes.map(v=>({path:[v.id],kind:"volume",bytes:v.bytes})),...data.entries];
   selectedPaths.clear();renderSelection();invalidatePreview();status("Approved contents loaded");
 });
-q("all-files").onchange=()=>{renderSelection();invalidatePreview();};
+q("all-files").onchange=()=>{
+  renderSelection();invalidatePreview();importScope();
+  if(!q("all-files").checked&&!inventoryRows.length)q("inventory").click();
+};
 q("import-name").oninput=targetText;
 q("import-schedule").oninput=invalidatePreview;
 q("save-floor").onclick=()=>run(async()=>{
@@ -202,12 +241,13 @@ function requestBody(){
 }
 q("preview").onclick=()=>run(async()=>{
   invalidatePreview();const body=requestBody();
-  if(!body.name.trim())throw new Error("Enter a new destination folder name");
+  requireName("import-name");
   if(body.selection&&!body.selection.length)throw new Error("Select at least one path");
   const p=await api("imports/preflight",body);
+  if(JSON.stringify(body)!==JSON.stringify(requestBody()))return;
   const el=q("preflight"),heading=document.createElement("strong"),list=document.createElement("ul");
   heading.textContent=p.can_start?"Ready to import":"Needs attention";el.append(heading,list);
-  item(list,p.destination);
+  reviewTarget("preflight",body);item(list,p.destination);
   item(list,p.files+" files · "+p.directories+" directories",fmtBytes(p.bytes));
   item(list,"Estimated allocation",fmtBytes(p.estimated_allocation_bytes));
   item(list,"Unreserved space after minimum free-space limit",fmtBytes(p.capacity.usable_bytes));
@@ -218,7 +258,7 @@ q("preview").onclick=()=>run(async()=>{
 });
 q("start").onclick=()=>run(async()=>{
   const body=requestBody();if(preflightPayload!==JSON.stringify(body))throw new Error("Selection changed. Preview again.");
-  invalidatePreview();const data=await api("imports",body);status("Import submitted. You may close the browser.");
+  invalidatePreview();const data=await api("imports",body);jobSubmitted();status("Import submitted. You may close the browser.");
   await refreshJobs();await refreshSources();
 });
 async function openReport(job){
@@ -231,7 +271,7 @@ async function openReport(job){
   q("report-entries").replaceChildren();for(const e of r.entries)item(q("report-entries"),e.path.join(" / ")+(e.expected_hash?" · SHA-256 "+e.expected_hash:""),e.status);
   const full=await api("jobs/"+encodeURIComponent(job)+"/report");
   for(const d of full.duplicates)item(q("report-issues"),"Exact duplicate, retained: "+d.path.join(" / ")+" = "+d.other_path.join(" / "),"warning");
-  q("resume").hidden=r.state!=="interrupted";q("report-panel").scrollIntoView({block:"start"});
+  q("resume").hidden=r.state!=="interrupted";go("report-panel");
 }
 async function openSampleReport(job){
   const r=await api("jobs/"+encodeURIComponent(job)+"/report");
@@ -239,9 +279,9 @@ async function openSampleReport(job){
   fields(q("report-summary"),[["State",r.state],["Details",r.detail],["Destination",r.destination.join(" / ")],["Verified",fmtBytes(r.bytes_verified)+" · "+r.verified_files+" files"]]);
   q("report-issues").replaceChildren();q("report-entries").replaceChildren();
   for(const entry of r.entries)item(q("report-entries"),entry.path.join(" / ")+" · SHA-256 "+entry.sha256,entry.status);
-  q("resume").hidden=true;q("report-panel").scrollIntoView({block:"start"});
+  q("resume").hidden=true;go("report-panel");
 }
-q("close-report").onclick=()=>{q("report-panel").hidden=true;currentReport=null;};
+q("close-report").onclick=()=>{q("report-panel").hidden=true;currentReport=null;go("history-panel",true);};
 q("resume").onclick=()=>run(async()=>{
   if(!currentReport)throw new Error("Open an interrupted job report");
   const id=currentReport.id;await api("imports/"+encodeURIComponent(id)+"/resume",{connection:q("import-source").value});
@@ -253,7 +293,8 @@ function refreshJobs(){
   return jobsRefresh;
 }
 async function refreshJobsOnce(){
-  const jobs=await api("jobs");q("jobs").replaceChildren();
+  const jobs=await api("jobs");
+  const fragment=document.createDocumentFragment(),oldRows=new Map([...q("jobs").children].map(row=>[row.dataset.jobId,row]));
   const alerts=[];
   for(const j of jobs){
     const li=document.createElement("li"),detail=document.createElement("div"),state=document.createElement("strong");
@@ -265,7 +306,8 @@ async function refreshJobsOnce(){
       const progress=document.createElement("progress");if(j.estimated_bytes!==null){progress.max=Math.max(1,j.estimated_bytes);progress.value=j.work_bytes||0;}else if(j.state!=="running"){progress.max=1;progress.value=j.state==="completed"?1:0;}
       progress.setAttribute("aria-label",j.work_label+" bytes");
       li.append(progress,document.createTextNode(fmtBytes(j.work_bytes)+" "+j.work_label+(j.estimated_bytes===null?"":" / "+fmtBytes(j.estimated_bytes))));
-      const info=document.createElement("p");info.className="hint";info.textContent=[j.stage||j.state,j.speed==null?"Rate unknown":fmtBytes(j.speed)+"/s "+j.work_label,j.elapsed_seconds==null?"Not started":Math.round(j.elapsed_seconds)+" s elapsed",j.eta_seconds==null?"ETA unknown":"Hash phase ≈ "+Math.ceil(j.eta_seconds)+" s remaining",j.errors+" recorded errors",j.queue_reason,j.request?"Requested: "+j.request:null,j.local_time?j.local_time+" "+j.timezone:null].filter(Boolean).join(" · ");li.append(info);
+      const live=j.state==="running";
+      const info=document.createElement("p");info.className="hint";info.textContent=[live?j.stage:null,!live?null:j.speed==null?"Rate unknown":fmtBytes(j.speed)+"/s "+j.work_label,j.elapsed_seconds==null?"Not started":Math.round(j.elapsed_seconds)+" s elapsed",!live?null:j.eta_seconds==null?"ETA unknown":"Hash phase ≈ "+Math.ceil(j.eta_seconds)+" s remaining",j.errors?j.errors+" recorded errors":null,j.queue_reason,j.request?"Requested: "+j.request:null,j.local_time?j.local_time+" "+j.timezone:null].filter(Boolean).join(" · ");li.append(info);
       if(j.native_io?.active_native_processes){const io=document.createElement("p");io.className="hint";io.textContent="Live native children: "+j.native_io.active_native_processes+" · kernel read/write counters "+fmtBytes(j.native_io.read_bytes)+" / "+fmtBytes(j.native_io.write_bytes)+" (not USB speed)";li.append(io);}
       const actions=document.createElement("div");actions.className="actions";
       const add=(name,fn)=>{const b=document.createElement("button");b.className="secondary";b.textContent=name;b.onclick=()=>run(fn);actions.append(b);};
@@ -290,10 +332,33 @@ async function refreshJobsOnce(){
       for(const type of ["json","csv","text"]){const a=document.createElement("a");a.href="/api/jobs/"+j.id+"/report?format="+type;a.download="xel-"+j.id+"."+type;a.textContent=type.toUpperCase()+" report";actions.append(a);}
       li.append(actions);
     }
-    if(j.alert)alerts.push([j.operation+" · "+j.alert,j.state]);
-    q("jobs").append(li);
+    if(j.alert&&["failed","interrupted"].includes(j.state))alerts.push([j.operation+" · "+j.alert,j.state]);
+    fragment.append(li);
   }
+  // Keep existing nodes for unchanged jobs. Polls must preserve keyboard focus.
+  let index=0;
+  for(const row of [...fragment.children]){
+    const old=oldRows.get(row.dataset.jobId);
+    if(old){
+      oldRows.delete(row.dataset.jobId);
+      const oldActions=old.querySelector(".actions"),newActions=row.querySelector(".actions");
+      if(oldActions&&newActions&&oldActions.isEqualNode(newActions)){
+        newActions.remove();
+        if(old.dataset.state!==row.dataset.state||!row.firstChild.isEqualNode(old.firstChild)||row.textContent!==old.textContent.slice(0,-oldActions.textContent.length)){
+          while(old.firstChild!==oldActions)old.firstChild.remove();
+          old.prepend(...row.childNodes);old.dataset.state=row.dataset.state;
+        }
+      }else if(!old.isEqualNode(row))old.replaceWith(row);
+    }
+    const node=old?.isConnected?old:row;
+    if(q("jobs").children[index]!==node)q("jobs").insertBefore(node,q("jobs").children[index]||null);
+    index++;
+  }
+  for(const node of oldRows.values())node.remove();
   if(!jobs.length)item(q("jobs"),"No jobs yet");
+  filterJobs();
+  const count=jobs.filter(j=>["running","queued"].includes(j.state)).length;
+  q("job-count").textContent=String(count);q("job-count").hidden=!count;
   const refreshed=await api("sources"),currentSources=refreshed.candidate_only?[]:refreshed.sources;
   if(refreshed.candidate_only){const sig=JSON.stringify(refreshed);if(sig!==physicalSignature){physicalSignature=sig;renderPhysical(refreshed);await refreshRegistry();}}
   const previous=selectedDevice(),actual=currentSources.find(d=>d.id===previous?.id);
@@ -306,16 +371,18 @@ async function refreshJobsOnce(){
       if(previous.authorization!==actual.authorization&&!actual.busy)renderDevice();
     }
   }
+  homeDrives(currentSources);
   const waiting=currentSources.filter(d=>!["once","remembered"].includes(d.authorization));
   q("alerts").replaceChildren();for(const [msg,state] of alerts.slice(0,8))item(q("alerts"),msg,state);
-  for(const d of waiting)item(q("alerts"),d.label+" · waiting for approval",d.authorization);
+  for(const d of waiting)item(q("alerts"),d.label+(d.authorization==="blocked"?" · blocked":" · waiting for approval"),d.authorization);
   const scope=await api("performance");renderEffective(scope);
   const setup=await api("setup");
   const free=setup.roots.filter(r=>r.available).map(r=>r.label+": "+fmtBytes(r.usable_bytes)).join("; ");
   for(const r of setup.roots){if(!r.available)item(q("alerts"),r.label+" · storage unavailable","review");else if(r.usable_bytes===0)item(q("alerts"),r.label+" · free-space floor reached","review");}
   if(scope.kernel.memory_used!=null&&scope.kernel.memory_bytes&&scope.kernel.memory_used>=.8*scope.kernel.memory_bytes)item(q("alerts"),"Aggregate memory pressure","review");
+  if(!q("alerts").children.length)item(q("alerts"),"No issues to review.");
   fields(q("dashboard-metrics"),[["Running",jobs.filter(j=>j.state==="running").length],["Queued",jobs.filter(j=>j.state==="queued").length],
-    ["Observed job work rates",jobs.some(j=>j.speed!=null)?Object.entries(jobs.filter(j=>j.speed!=null).reduce((a,j)=>(a[j.work_label]=(a[j.work_label]||0)+j.speed,a),{})).map(([k,v])=>fmtBytes(v)+"/s "+k).join(" · "):"Unknown"],["Unreserved storage above free-space floor",free||"Unavailable"],
+    ["Observed job work rates",jobs.some(j=>j.speed!=null)?Object.entries(jobs.filter(j=>j.speed!=null).reduce((a,j)=>(a[j.work_label]=(a[j.work_label]||0)+j.speed,a),{})).map(([k,v])=>fmtBytes(v)+"/s "+k).join(" · "):"Unknown"],["Available for jobs",free||"Unavailable"],
     ["Kernel CPU ceiling",scope.kernel.cpu??"Unverified"],["Kernel memory used",fmtBytes(scope.kernel.memory_used)]]);
 }
 // Reuse the Run 1 refresh flow and refresh target after directory navigation.
@@ -354,28 +421,31 @@ const oldTarget=targetText;targetText=function(){oldTarget();invalidateImage();}
 const oldRenderDevice=renderDevice;renderDevice=function(){oldRenderDevice();invalidateImage();const d=selectedDevice();q("image-preview").disabled=!d||d.native_sample||!["once","remembered"].includes(d.authorization);};
 for(const id of ["image-name","image-retries","image-chain","image-schedule"])q(id).oninput=invalidateImage;
 q("image-preview").onclick=()=>run(async()=>{
-  invalidateImage();const body=imageBody();const d=await api("images/preflight",body);
+  invalidateImage();requireName("image-name");const body=imageBody();const d=await api("images/preflight",body);
+  if(JSON.stringify(body)!==JSON.stringify(imageBody()))return;
   q("image-preflight").textContent=fmtBytes(d.size)+" whole disk · "+fmtBytes(d.required_bytes)+" reserved · "+d.sector+" byte sectors · "+d.engine;
-  imagePreviewPayload=JSON.stringify(body);q("image-start").disabled=false;
+  reviewTarget("image-preflight",body);imagePreviewPayload=JSON.stringify(body);q("image-start").disabled=false;
 });
 q("image-start").onclick=()=>run(async()=>{
   const body=imageBody();if(imagePreviewPayload!==JSON.stringify(body))throw new Error("Preview changed; review again.");
-  invalidateImage();await api("images",body);status("Imaging queued; you may close the browser.");await refreshJobs();await refreshSources();await refreshLibrary();
+  invalidateImage();await api("images",body);jobSubmitted();status("Imaging queued. You may close the browser.");await refreshJobs();await refreshSources();await refreshLibrary();
 });
 async function refreshLibrary(){
   const result=await api("images?"+new URLSearchParams({q:q("library-query").value}));q("image-library").replaceChildren();
   for(const image of result.images){
     const li=document.createElement("li"),btn=document.createElement("button");
-    btn.textContent=image.label+" · "+image.status+" · "+fmtBytes(image.size);btn.className="secondary";btn.onclick=()=>run(()=>openImage(image));
+    const name=document.createElement("strong"),detail=document.createElement("span");
+    name.textContent=image.label;detail.textContent=image.status+" · "+fmtBytes(image.size);btn.append(icon("disk"),name,detail);btn.className="secondary";btn.onclick=()=>run(()=>openImage(image));
     li.append(btn);q("image-library").append(li);
   }
   if(!result.images.length)item(q("image-library"),"No matching images");
 }
-q("library-search").onclick=q("library-refresh").onclick=()=>run(refreshLibrary);
+q("search-form").onsubmit=e=>{e.preventDefault();run(refreshLibrary);};
+q("library-refresh").onclick=()=>run(refreshLibrary);
 const tags=id=>q(id).value.split(",").map(x=>x.trim()).filter(Boolean);
 q("register-image").onclick=()=>run(async()=>{
   await api("images/register-job",{root:selected,parts:[...parts],filename:q("register-file").value,label:q("register-label").value,tags:tags("register-tags"),sector:Number(q("register-sector").value)});
-  status("Image indexing queued. Review progress in Jobs.");await refreshLibrary();await refreshJobs();
+  jobSubmitted();status("Image indexing queued. Review progress in Jobs.");await refreshLibrary();await refreshJobs();
 });
 let inspectEpoch=0;
 async function openImage(i){
@@ -384,7 +454,7 @@ async function openImage(i){
     q("recovery-name").value="";q("recovery-schedule").value="";q("recover-all").checked=true;
     for(const id of ["sig-pdf","sig-png","free-only"])q(id).checked=true;
   }
-  currentImage=i;q("image-detail-panel").hidden=false;q("recovery-controls").hidden=true;imageEntries=[];selectedRecovery.clear();q("recovery-search").value="";q("recovery-mode").value="extract";q("recovery-nav").href="#image-detail-panel";
+  currentImage=i;q("image-detail-panel").hidden=false;q("recovery-controls").hidden=true;imageEntries=[];selectedRecovery.clear();q("recovery-search").value="";q("recovery-mode").value="extract";q("image-title").textContent=i.label+" · "+fmtBytes(i.size)+" · "+i.status;go("image-detail-panel");
   fields(q("image-detail"),[["Name",i.label],["Status",i.status],["Original device",i.original_device||"Unknown"],["Location",[i.root_label,...i.location.slice(1)].join(" / ")],["Engine",i.engine],["Logical size",fmtBytes(i.size)],["Logical sector",i.sector+" bytes"],["SHA-256",i.sha256||"Not saved"],["Protection",i.protection_note],["Chain",i.chain_state||"None"]]);
   q("image-linked-jobs").replaceChildren();
   for(const job of i.recovery_runs){
@@ -408,10 +478,10 @@ async function openImage(i){
   }
 }
 async function refreshCurrent(){const result=await api("images");const i=result.images.find(x=>x.id===currentImage?.id);if(i)await openImage(i);await refreshLibrary();}
-q("image-close").onclick=()=>{inspectEpoch++;q("image-detail-panel").hidden=true;currentImage=null;q("recovery-nav").href="#library-panel";};
+q("image-close").onclick=()=>{inspectEpoch++;q("image-detail-panel").hidden=true;currentImage=null;go("library-panel",true);};
 q("image-stop").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/stop",{});status("Stop requested");await refreshCurrent();});
 q("image-resume").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/resume",{connection:q("import-source").value,retries:Number(q("image-retries").value)});await refreshCurrent();});
-q("image-verify").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/verify-job",{});status("Verification queued. Review checksum and map results in Jobs.");await refreshJobs();});
+q("image-verify").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/verify-job",{});jobSubmitted();status("Verification queued. Review checksum and map results in Jobs.");await refreshJobs();});
 q("image-compare").onclick=()=>run(async()=>{
   if(!window.confirm("Only compare healthy media. This rereads the entire original fixture. Continue?"))return;
   const r=await api("images/"+currentImage.id+"/compare",{connection:q("import-source").value,confirmed:true});status(r.matches?"Source comparison matches":"Source comparison mismatch");
@@ -430,24 +500,27 @@ q("image-inspect").onclick=()=>run(async()=>{
 function renderRecovery(){
   q("recovery-entries").replaceChildren();const mode=q("recovery-mode").value;
   q("signature-controls").hidden=mode!=="deep";q("recovery-search-row").hidden=mode==="deep";q("recover-all").disabled=mode==="deep";
-  q("recovery-page").hidden=mode==="deep";if(mode==="deep")return;
+  q("search-note").hidden=mode==="deep";q("recover-all").closest("label").hidden=mode==="deep";
+  q("recovery-page").hidden=mode==="deep";scopeSummary();if(mode==="deep")return;
   const term=q("recovery-search").value.trim().toLocaleLowerCase();
   const matches=imageEntries.filter(e=>e.deleted===(mode==="metadata")&&e.path.join(" / ").toLocaleLowerCase().includes(term));
   if(!matches.length)item(q("recovery-entries"),"No matching paths. The selected recovery scope is unchanged.");
   const pages=Math.max(1,Math.ceil(matches.length/100));recoveryPage=Math.min(recoveryPage,pages-1);q("recovery-page-label").textContent="Page "+(recoveryPage+1)+" of "+pages+" · "+matches.length+" entries";q("recovery-prev").disabled=recoveryPage===0;q("recovery-next").disabled=recoveryPage>=pages-1;
   for(const e of matches.slice(recoveryPage*100,(recoveryPage+1)*100)){
     const li=document.createElement("li"),label=document.createElement("label"),cb=document.createElement("input"),txt=document.createElement("span");
-    cb.type="checkbox";cb.checked=selectedRecovery.has(e.id);cb.disabled=q("recover-all").checked;
-    cb.onchange=()=>{if(cb.checked)selectedRecovery.add(e.id);else selectedRecovery.delete(e.id);};
-    txt.textContent=e.path.join(" / ")+(e.note?" · "+e.note:"");label.append(cb,txt);li.append(label);q("recovery-entries").append(li);
+    cb.type="checkbox";cb.checked=q("recover-all").checked||selectedRecovery.has(e.id);cb.disabled=q("recover-all").checked;
+    cb.onchange=()=>{if(cb.checked)selectedRecovery.add(e.id);else selectedRecovery.delete(e.id);scopeSummary();};
+    txt.textContent=e.path.join(" / ")+(e.note?" · "+e.note:"");label.append(cb,icon(e.kind==="dir"?"folder":"file"),txt);li.append(label);q("recovery-entries").append(li);
   }
 }
 q("recovery-prev").onclick=()=>{recoveryPage--;renderRecovery();};q("recovery-next").onclick=()=>{recoveryPage++;renderRecovery();};q("recover-all").onchange=renderRecovery;q("recovery-search").oninput=()=>{recoveryPage=0;renderRecovery();};q("recovery-mode").onchange=()=>{selectedRecovery.clear();q("recovery-search").value="";recoveryPage=0;renderRecovery();};
 q("recover-start").onclick=()=>run(async()=>{
   const mode=q("recovery-mode").value;const types=["pdf","png"].filter(x=>q("sig-"+x).checked);
+  requireName("recovery-name");
+  if(mode!=="deep"&&q("recover-all").checked&&q("recovery-search").value.trim()&&!confirm("Recover ALL entries, including those hidden by search? Cancel to select specific paths."))return;
   if(mode==="deep"&&!types.length)throw new Error("Select at least one signature type");
   await api("images/"+currentImage.id+"/recover",{root:selected,parts:[...parts],name:q("recovery-name").value,mode,selection:mode==="deep"||q("recover-all").checked?null:[...selectedRecovery],types,free_only:q("free-only").checked,...scheduled("recovery-schedule")});
-  status("Recovery queued. Original USB is not required.");await refreshJobs();
+  jobSubmitted();status("Recovery queued. Original USB is not required.");await refreshJobs();
 });
 async function openArchiveReport(j){
   const r=await api("archive-jobs/"+j);q("archive-report-panel").hidden=false;
@@ -455,9 +528,9 @@ async function openArchiveReport(j){
   q("archive-entries").replaceChildren();
   for(const e of r.entries)item(q("archive-entries"),e.path.join(" / ")+(e.note?" · "+e.note:""),e.sha256||e.kind);
   for(const range of r.ranges.filter(r=>r.status!=="+"&&r.status!=="?"))item(q("archive-entries"),"Unreadable offset "+range.offset,fmtBytes(range.bytes));
-  if(r.operation==="image")await openImage(r.image);
+  go("archive-report-panel");
 }
-q("archive-report-close").onclick=()=>{q("archive-report-panel").hidden=true;};
+q("archive-report-close").onclick=()=>{q("archive-report-panel").hidden=true;go("history-panel",true);};
 const run2Refresh=refresh;refresh=async function(){await run2Refresh();const setup=await api("setup");q("image-panel").hidden=!setup.synthetic_test;q("library-panel").hidden=false;await refreshLibrary();await loadPerformance();};
 const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
 for(const el of document.querySelectorAll(".schedule-zone"))el.textContent="Timezone: "+zone+". Blank starts now. Missed starts after restart require review.";
@@ -508,8 +581,15 @@ q("activation-save").onclick=()=>run(async()=>{
 });
 q("diagnostics-refresh").onclick=()=>run(refreshDiagnostics);
 const beforeRun5Refresh=refresh;
-refresh=async function(){await beforeRun5Refresh();await refreshDiagnostics();};
-run(refresh);
+refresh=async function(){
+  try{
+    await beforeRun5Refresh();await refreshDiagnostics();
+    q("workspace").hidden=false;enableWorkspace({mode:currentMode,synthetic_test:!q("import-panel").hidden});
+  }catch(error){
+    if(!loggedIn)q("login-panel").hidden=false;
+    throw error;
+  }
+};
 
 async function refreshAccess(){
   const data=await api("destination-access");
@@ -545,3 +625,175 @@ q("native-source").onclick=()=>run(async()=>{
   const result=await api("demo/native-source",{});await refreshSources();q("import-source").value=result.connection;
   inventoryRows=[];selectedPaths.clear();renderSelection();renderDevice();invalidatePreview();status("Real filesystem sample loaded. Approve access and preview the copy.");
 });
+
+// Fixed local artwork. Device labels, filenames and server messages are always text.
+const paths={
+  home:"M3 10 12 3l9 7v11h-7v-7h-4v7H3Z",
+  drive:"M3 14 6 4h12l3 10v6H3ZM3 14h18M7 17h1m3 0h1",
+  folder:"M3 6V4h7l3 3h8v13H3ZM3 10h18",
+  copy:"M9 3h11v13h-4M5 8h10v13H5ZM8 14h4m-2-2 2 2-2 2",
+  disk:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M6 12a6 6 0 0 1 6-6m0 12a6 6 0 0 0 6-6",
+  recover:"M3 5v6h6M3 11a9 9 0 1 1 2 7m7-11v5l3 2",
+  jobs:"m3 6 2 2 3-4m3 2h10M3 13l2 2 3-4m3 2h10M4 20h3m4 0h10",
+  settings:"M3 6h4m4 0h10M3 12h11m4 0h3M3 18h4m4 0h10M7 4h4v4H7ZM14 10h4v4h-4ZM7 16h4v4H7Z",
+  pulse:"M2 12h5l3-9 4 18 3-9h5",
+  lock:"M5 10h14v11H5ZM8 10V7a4 4 0 0 1 8 0v3m-4 4v3",
+  refresh:"M4 4v6h6M4 10a8 8 0 0 1 15-2m1 12v-6h-6m6 0a8 8 0 0 1-15 2",
+  file:"M5 3h9l5 5v13H5Zm9 0v6h5M9 13h6m-6 4h4",
+};
+function icon(name){
+  const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg"),p=document.createElementNS(ns,"path");
+  svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");p.setAttribute("d",paths[name]);svg.append(p);return svg;
+}
+document.querySelectorAll("[data-icon]").forEach(el=>el.prepend(icon(el.dataset.icon)));
+const views={
+  dashboard:["Overview"],"registry-panel":["Devices"],destinations:["Folders"],
+  "import-panel":["Import files"],"image-panel":["Create disk image"],"library-panel":["Images & recovery"],
+  "image-detail-panel":["Image details","library-panel"],"history-panel":["Jobs"],
+  "report-panel":["Import report","history-panel"],"archive-report-panel":["Archive report","history-panel"],
+  "settings-panel":["Settings"],"activation-panel":["USB protection","settings-panel"],
+  "diagnostics-panel":["Diagnostics"],"checks-panel":["System checks","diagnostics-panel"],
+  "sample-panel":["Test import","diagnostics-panel"]
+};
+let pageId="",returnTo=null,ready=false;
+const narrow=matchMedia("(max-width: 760px)");
+function menu(open){
+  q("sections").hidden=narrow.matches&&!open;
+  q("menu").setAttribute("aria-expanded",String(!q("sections").hidden));
+}
+function layoutMenu(){q("menu").hidden=!ready||!narrow.matches;menu(false);}
+narrow.addEventListener("change",layoutMenu);
+q("menu").onclick=()=>{menu(q("sections").hidden);if(!q("sections").hidden)q("sections").querySelector('[aria-current="page"]').focus();};
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&narrow.matches&&!q("sections").hidden){menu(false);q("menu").focus();}
+});
+function showPage(id,focus=true){
+  if(!ready)return;
+  if(!Object.hasOwn(views,id)||q(id).hidden)id="dashboard";
+  const [title,parent]=views[id],active=parent||id;
+  pageId=id;layoutMenu();q("return-image").hidden=!currentImage;
+  for(const key of Object.keys(views)){
+    const group=views[key][1]||key;
+    const together=["settings-panel","diagnostics-panel"].includes(active)&&group===active;
+    q(key).classList.toggle("offstage",key!==id&&!together);
+  }
+  for(const a of q("sections").querySelectorAll("a")){
+    if(a.hash==="#"+active)a.setAttribute("aria-current","page");
+    else a.removeAttribute("aria-current");
+  }
+  q("page-location").textContent=title;q("page-location").hidden=false;
+  document.title=title+" · Xel USB Importer";
+  if(id==="image-panel"||id==="import-panel"){
+    q(id==="image-panel"?"image-slot":"import-slot").prepend(q("source-picker"));
+    renderDevice();
+  }
+  if(id==="library-panel")run(refreshLibrary);
+  if(id!=="destinations")returnTo=null;
+  q("return-folder").hidden=!returnTo;
+  if(focus){
+    const heading=q(id).querySelector("h1,h2");heading.tabIndex=-1;heading.focus({preventScroll:true});
+    if(parent===active&&["checks-panel","sample-panel","activation-panel"].includes(id))heading.scrollIntoView();
+    else window.scrollTo(0,0);
+  }
+}
+function go(id,replace=false){
+  if(!ready)return;
+  if(location.hash!=="#"+id)history[replace?"replaceState":"pushState"](null,"","#"+id);
+  showPage(id);
+}
+window.addEventListener("hashchange",()=>{if(location.hash!=="#main-content")showPage(location.hash.slice(1));});
+q("workspace").addEventListener("click",e=>{
+  const a=e.target.closest('a[href^="#"]');
+  if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+  e.preventDefault();status("");go(a.hash.slice(1));
+});
+for(const button of document.querySelectorAll(".choose-folder"))button.onclick=()=>{
+  returnTo={id:pageId,button};go("destinations");
+};
+q("return-folder").onclick=()=>{
+  const back=returnTo;if(!back)return;go(back.id,true);back.button.focus();
+};
+function destinationName(){
+  return [roots.find(r=>r.id===selected)?.label||"No storage selected",...parts].join(" / ");
+}
+function updateLocations(){
+  for(const el of document.querySelectorAll(".chosen-path"))el.textContent=destinationName();
+  q("return-folder").disabled=!roots.some(r=>r.id===selected&&r.available);
+  scopeSummary();
+}
+function homeDrives(list){
+  const container=q("home-drives");
+  const sig=JSON.stringify(list.map(d=>[d.id,d.label,d.size,d.authorization,d.busy,d.port]));
+  if(container.dataset.state===sig)return;
+  container.dataset.state=sig;container.replaceChildren();
+  if(!list.length){item(container,currentMode==="C"?"Open Devices to review discovery and protection.":"No sample drives connected.");return;}
+  for(const d of list){
+    const li=document.createElement("li"),label=document.createElement("strong"),sub=document.createElement("small"),meta=document.createElement("div");
+    label.textContent=d.label;sub.textContent=d.port+" · "+fmtBytes(d.size);
+    meta.append(label,sub);li.append(icon("drive"),meta);
+    const permission=document.createElement("span");
+    permission.textContent=d.busy?"In use":({once:"Allowed once",remembered:"Approved",blocked:"Blocked"})[d.authorization]||"Needs approval";
+    permission.className="permission";li.append(permission);
+    const b=document.createElement("button");b.className="secondary";b.textContent="Import files";
+    b.setAttribute("aria-label","Import files from "+d.label);
+    b.onclick=()=>{q("import-source").value=d.id;q("import-source").onchange();go("import-panel");};
+    li.append(b);container.append(li);
+  }
+}
+function enableWorkspace(setup){
+  q("home-import").hidden=q("home-image").hidden=!setup.synthetic_test;
+  q("home-devices").hidden=setup.mode==="D+";
+  q("drive-heading").textContent=setup.synthetic_test?"Sample drives":"Device access";
+  q("dashboard-description").textContent=setup.synthetic_test?"Use a sample drive or open a saved image.":"Open an authorized saved image to browse or recover files.";
+  const first=!ready;ready=true;
+  showPage(first?location.hash.slice(1):pageId,first);
+}
+function jobSubmitted(){
+  q("job-filter").value="all";filterJobs();go("history-panel");
+}
+function filterJobs(){
+  const filter=q("job-filter").value;
+  let visible=0;
+  for(const row of q("jobs").children){
+    const s=row.dataset.state;
+    row.hidden=filter!=="all"&&!(filter==="active"?["running","queued"].includes(s):filter==="attention"?["interrupted","failed"].includes(s):filter===s);
+    if(!row.hidden)visible++;
+  }
+  q("empty-filter").hidden=visible>0;
+}
+q("job-filter").onchange=filterJobs;
+q("return-image").onclick=()=>go("image-detail-panel");
+function scopeSummary(){
+  const mode=q("recovery-mode").value,all=q("recover-all").checked;
+  const count=imageEntries.filter(e=>e.deleted===(mode==="metadata")).length;
+  const term=q("recovery-search").value.trim();
+  const scope=mode==="deep"?"Scan for "+["pdf","png"].filter(t=>q("sig-"+t).checked).map(t=>t.toUpperCase()).join(", "):
+    all?"All "+count+" entries"+(term?", including any hidden by search":""):selectedRecovery.size+" selected paths, including folder contents";
+  q("recovery-scope").textContent=scope+" → "+destinationName()+" / "+(q("recovery-name").value||"(new folder)");
+  q("recovery-scope").classList.toggle("caution",mode!=="deep"&&all&&!!term);
+  q("recover-start").disabled=mode!=="deep"&&(all?!count:!selectedRecovery.size);
+}
+for(const id of ["sig-pdf","sig-png","recovery-name"])q(id).addEventListener("input",scopeSummary);
+function requireName(id){
+  const input=q(id);
+  if(input.value.trim())return;
+  input.setAttribute("aria-invalid","true");input.setAttribute("aria-describedby","message");input.focus();
+  input.addEventListener("input",()=>{input.removeAttribute("aria-invalid");input.removeAttribute("aria-describedby");status("");},{once:true});
+  throw new Error("Enter a new destination folder name.");
+}
+function reviewTarget(id,body){
+  const line=document.createElement("p");line.className="review-line";
+  line.textContent=(selectedDevice()?.label||"Source")+" → "+destinationName()+" / "+body.name;
+  q(id).prepend(line);
+}
+
+// Guard repeated submissions without overriding disabled safety states.
+for(const id of ["start","image-start","recover-start","register-image","image-verify","preview","image-preview","image-inspect","sample","inventory"]){
+  const button=q(id),handler=button.onclick;
+  button.onclick=async event=>{
+    if(button.hasAttribute("aria-busy"))return;
+    button.setAttribute("aria-busy","true");
+    try{await handler(event);}finally{button.removeAttribute("aria-busy");}
+  };
+}
+run(refresh);

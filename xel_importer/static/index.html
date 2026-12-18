@@ -7,71 +7,95 @@
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to content</a>
-<header><div class="brand"><span class="mark" aria-hidden="true">X</span><div><strong>Xel USB Importer</strong><small>Local archive · 0.9.0 candidate</small></div></div><button id="logout" class="secondary" hidden>Sign out</button></header>
+<header>
+<div class="brand"><span class="mark" aria-hidden="true">X</span><strong>Xel USB Importer</strong></div>
+<button id="menu" class="secondary" aria-expanded="false" aria-controls="sections" hidden>Menu</button>
+<span id="page-location" hidden></span><button id="logout" class="secondary" hidden>Sign out</button>
+</header>
 <main id="main-content" tabindex="-1">
 <section id="login-panel" class="login">
 <h1>Sign in</h1><p>Use your local importer account.</p>
-<form id="login"><label>Username<input name="username" autocomplete="username" required maxlength="128" value="xel"></label><label>Password<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label><button>Sign in</button></form>
+<form id="login"><label>Username<input name="username" spellcheck="false" autocomplete="username" required maxlength="128" value="xel"></label><label>Password<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label><button>Sign in</button></form>
 </section>
-<section id="workspace" hidden>
-<div class="intro"><div><h1>USB archive dashboard</h1><p id="dashboard-description">Choose an approved sample device and a destination. Preview and verify the import before handling original media.</p></div><button id="refresh" class="secondary">Refresh checks</button></div>
-<div class="notice" role="status"><strong>Physical USB access disabled</strong><p id="reason">Hardware qualification is pending.</p></div>
-<nav class="section-nav" aria-label="Workspace sections"><a href="#dashboard">Dashboard</a><a href="#registry-panel" id="devices-nav">Devices</a><a href="#import-panel" id="import-nav">Import</a><a href="#image-panel" id="imaging-nav">Imaging</a><a href="#library-panel">Library</a><a href="#library-panel" id="recovery-nav">Recovery</a><a href="#history-panel">History</a><a href="#settings-panel">Settings</a></nav>
+<div id="workspace" hidden>
+<nav id="sections" class="section-nav" aria-label="Workspace sections">
+<a href="#dashboard" data-icon="home">Overview</a>
+<a href="#registry-panel" id="devices-nav" data-icon="drive">Devices</a>
+<a href="#destinations" data-icon="folder">Folders</a>
+<div class="nav-group">Tools</div>
+<a href="#import-panel" id="import-nav" data-icon="copy">Import files</a>
+<a href="#image-panel" id="imaging-nav" data-icon="disk">Create disk image</a>
+<a href="#library-panel" id="recovery-nav" data-icon="recover">Images &amp; recovery</a>
+<a href="#history-panel" data-icon="jobs">Jobs <span id="job-count" hidden></span></a>
+<div class="nav-group">System</div>
+<a href="#settings-panel" data-icon="settings">Settings</a>
+<a href="#diagnostics-panel" data-icon="pulse">Diagnostics</a>
+<small class="version">Local archive · 0.9.0</small>
+</nav>
 <div class="layout">
-<section class="panel wide" id="dashboard"><h2>Dashboard</h2><dl id="dashboard-metrics"></dl><h3>Alerts</h3><ul id="alerts" class="checks" aria-live="polite"></ul></section>
-<section class="panel"><h2>System checks</h2><dl id="checks"></dl><h3>Import and recovery tools</h3><ul id="tools" class="checks"></ul></section>
-<section class="panel"><h2>Authorized destinations</h2><label>Storage root<select id="root"></select></label><div class="path"><button id="up" class="secondary">Up</button><span id="path" aria-live="polite"></span></div><ul id="folders" class="folders"></ul>
-<form id="mkdir" class="inline"><label>New folder<input name="name" required maxlength="255" placeholder="Folder name"></label><button>Create</button></form>
+<aside class="notice"><span data-icon="lock"></span><div><strong>Physical USB access disabled</strong><p id="reason">Hardware qualification is pending.</p></div><a href="#activation-panel">Review checks</a></aside>
+<section id="dashboard" class="home">
+<div class="intro"><div><h1>USB archive dashboard</h1><p id="dashboard-description"></p></div><button id="refresh" data-icon="refresh" class="secondary">Refresh checks</button></div>
+<div class="launch">
+<a href="#import-panel" data-icon="copy" id="home-import"><span><strong>Import files</strong><small>Copy folders and verify files</small></span></a>
+<a href="#image-panel" data-icon="disk" id="home-image"><span><strong>Create disk image</strong><small>Save a whole drive as one file</small></span></a>
+<a href="#library-panel" data-icon="recover"><span><strong>Recover files</strong><small>Browse a saved disk image</small></span></a>
+</div>
+<div class="panel"><div class="intro"><h2 id="drive-heading">Sample drives</h2><a href="#registry-panel" id="home-devices">Manage devices</a></div>
+<ul id="home-drives"></ul></div>
+<div class="home-grid">
+<section class="panel"><div class="intro"><h2>Activity</h2><a href="#history-panel">View jobs</a></div><dl id="dashboard-metrics"></dl></section>
+<section class="panel"><h2>Needs attention</h2><ul id="alerts" class="checks"></ul></section>
+</div>
+</section>
+<section class="panel" id="checks-panel"><h2>System checks</h2><dl id="checks"></dl><h3>Import and recovery tools</h3><ul id="tools" class="checks"></ul></section>
+<section class="panel" id="destinations"><h2>Authorized destinations</h2><p>Open a folder to select it for imports, images and recovery.</p><label>Storage root<select id="root"></select></label><div class="path"><button id="up" class="secondary">Up</button><div id="path" aria-label="Folder path"></div></div><ul id="folders" class="folders"></ul>
+<form id="mkdir" class="inline"><label>New folder<input name="name" required maxlength="255" placeholder="Folder name"></label><button>Create</button></form><div class="actions"><button id="return-folder" hidden>Use this folder</button></div>
 <form id="request" class="inline"><label>Request another destination<input name="path" required maxlength="2048" placeholder="Folder path"></label><button class="secondary">Request</button></form>
 <h3>Destination access</h3><p id="access-role" class="hint"></p><ul id="access-requests" class="checks"></ul>
 <div id="access-review" hidden><h3>Administrator review</h3><p class="hint">Only locally registered roots can be approved. A grant covers the entire registered root, not just the requested text.</p><ul id="access-pending" class="checks"></ul><h3>Current grants</h3><ul id="access-grants" class="checks"></ul></div></section>
 <section id="import-panel" class="panel wide" hidden>
-<div class="intro"><div><h2>Import files</h2><p>Development fixtures only. Each import creates a new folder under the selected destination.</p></div><div class="actions"><button id="native-source" class="secondary" hidden>Load real filesystem sample</button><button id="refresh-sources" class="secondary">Refresh devices</button></div></div>
+<div class="intro"><div><h2>Import files</h2><p>Copy a sample drive into a new folder. Each file is verified after copying.</p></div>
+<button id="native-source" class="secondary" hidden>Load real filesystem sample</button></div>
 <div class="import-grid">
-<div><label>USB source<select id="import-source"></select></label><p id="device-info"></p><ul id="volumes" class="checks"></ul>
-<div class="actions"><button id="once" class="secondary">Allow once</button><button id="remember" class="secondary">Remember</button><button id="block" class="secondary">Block</button><button id="unblock" class="secondary">Unblock</button><button id="revoke" class="secondary">Revoke</button><button id="release" class="secondary">Release sample</button></div>
-<div class="actions"><button id="reconnect-a" class="secondary">Reconnect A</button><button id="reconnect-b" class="secondary">Reconnect B</button></div>
-<button id="inventory" class="secondary">Browse approved contents</button></div>
-<div><label>New import folder<input id="import-name" placeholder="Old laptop archive" maxlength="255"></label><p id="import-target"></p>
-<label class="toggle"><input id="all-files" type="checkbox" checked> Import all accessible volumes and files</label>
-<ul id="selection" class="selection"></ul><p class="hint">To choose individual volumes or paths, uncheck “Import all” and browse approved contents. Selecting a folder includes its descendants.</p>
-<label>Minimum free space (GiB)<input id="floor" type="number" min="0" step="0.25"></label><button id="save-floor" class="secondary">Save free-space limit</button>
-<label>Schedule import (optional local time)<input id="import-schedule" type="datetime-local"></label><p class="hint schedule-zone"></p>
-<div class="actions"><button id="preview">Preview import</button><button id="start" disabled>Start verified import</button></div>
-<div id="preflight" class="summary" aria-live="polite"></div></div></div></section>
-<section id="image-panel" class="panel wide" hidden>
-<div class="intro"><div><h2>Create a complete disk image</h2><p>Uses the whole-disk development fixture for the approved source above. This is separate from the file-import fixture, including unallocated sectors.</p></div></div>
-<div class="import-grid">
-<div><label>New image folder<input id="image-name" maxlength="200" placeholder="Old drive image"></label>
-<label>Retry passes<select id="image-retries"><option value="0">0 · Read accessible areas first</option><option value="1">1 · Retry failed sectors</option><option value="2">2 · Maximum retries</option></select></label>
+<div id="import-slot">
+<div id="source-picker"><div class="intro"><h3 data-icon="drive">Source drive</h3><button id="refresh-sources" class="secondary">Refresh devices</button></div>
+<label>USB source<select id="import-source"></select></label><p id="device-info"></p><p id="approval-hint"></p>
+<div class="actions"><button id="once">Allow once</button><button id="remember" class="secondary">Remember</button><button id="unblock" class="secondary">Unblock</button></div>
+<details><summary>Device controls</summary>
+<div class="actions"><button id="revoke" class="secondary">Revoke</button><button id="block" class="secondary">Block</button><button id="release" class="secondary">Release sample</button></div>
+<div class="actions"><button id="reconnect-a" class="secondary">Reconnect A</button><button id="reconnect-b" class="secondary">Reconnect B</button></div></details></div><ul id="volumes" class="checks"></ul>
+<button id="inventory" class="secondary">Browse approved contents</button>
+<label class="toggle"><input id="all-files" type="checkbox" checked> Import all accessible volumes and files</label><ul id="selection" class="selection"></ul><p class="hint" id="import-scope">Select a folder to include everything inside it.</p></div>
+<div><h3 data-icon="folder">Save files to</h3><div class="location"><span><small>Destination</small><strong class="chosen-path"></strong></span><button class="secondary choose-folder">Change folder</button></div><label>New import folder<input id="import-name" placeholder="Old laptop archive" maxlength="255"></label><p id="import-target"></p><details><summary>Schedule and free space</summary><label>Minimum free space (GiB)<input id="floor" type="number" min="0" step="0.25"></label><button id="save-floor" class="secondary">Save free-space limit</button>
+<label>Schedule import (optional local time)<input id="import-schedule" type="datetime-local"></label><p class="hint schedule-zone"></p></details>
+<div id="preflight" class="summary" aria-live="polite"></div><div class="actions"><button id="preview">Preview import</button><button id="start" disabled>Start verified import</button></div></div></div></section>
+<section id="image-panel" class="panel wide" hidden><h2>Create a complete disk image</h2><p>Save every sector of a sample disk, including unallocated space. You can recover files from the saved image later.</p>
+<div class="import-grid"><div><div id="image-slot"></div>
+<h3>Before you start</h3><p>Reserve space for the full disk. A matching checksum confirms the saved bytes. Check the coverage report for unreadable areas.</p></div>
+<div><h3 data-icon="folder">Save image to</h3><div class="location"><span><small>Destination</small><strong class="chosen-path"></strong></span><button class="secondary choose-folder">Change folder</button></div><label>New image folder<input id="image-name" maxlength="200" placeholder="Old drive image"></label><p id="image-target"></p><details><summary>Retries, recovery and schedule</summary><label>Retry passes<select id="image-retries"><option value="0">0 · Read accessible areas first</option><option value="1">1 · Retry failed sectors</option><option value="2">2 · Maximum retries</option></select></label>
 <label>After acquisition<select id="image-chain"><option value="">Save image only</option><option value="metadata">Recover deleted metadata</option><option value="deep">Scan signatures</option></select></label>
 <p class="hint">Do not retry a deteriorating drive automatically. An incomplete image pauses the recovery chain.</p>
-<label>Schedule imaging (optional local time)<input id="image-schedule" type="datetime-local"></label><p class="hint schedule-zone"></p>
-<div class="actions"><button id="image-preview">Preview image</button><button id="image-start" disabled>Start imaging</button></div><div id="image-preflight" class="summary" aria-live="polite"></div></div>
-<div><h3>Image information</h3><p>Logical size is reserved even for sparse images. Coverage and SHA-256 are separate. Complete images are made read-only locally; a NAS snapshot is not implied.</p><p id="image-target"></p></div></div></section>
-<section id="library-panel" class="panel wide" hidden>
-<div class="intro"><div><h2>Image library</h2><p>Index authorized raw images with queued SHA-256 checks. The native reader can browse sealed images up to 128 MiB and recover some deleted FAT entries. Signature scanning is limited to the built-in test image.</p></div><button id="library-refresh" class="secondary">Refresh library</button></div>
-<div class="import-grid"><div><label>Search images<input id="library-query" placeholder="Name, device, date, tag, status"></label><button id="library-search" class="secondary">Search</button><ul id="image-library" class="checks selection"></ul></div>
-<div><h3>Register an existing raw image</h3><p class="hint">Select its parent folder using Authorized destinations above. The file is opened read-only.</p><label>Image filename<input id="register-file" placeholder="archive.img"></label><label>Logical sector size<select id="register-sector"><option value="512">512 bytes (usual)</option><option value="4096">4096 bytes (4Kn, if known)</option></select></label><label>Image label<input id="register-label" placeholder="Laptop archive"></label><label>Tags (comma-separated)<input id="register-tags" placeholder="personal, laptop"></label><button id="register-image" class="secondary">Register image</button></div></div></section>
+<label>Schedule imaging (optional local time)<input id="image-schedule" type="datetime-local"></label><p class="hint schedule-zone"></p></details>
+<div id="image-preflight" class="summary" aria-live="polite"></div><div class="actions"><button id="image-preview">Preview image</button><button id="image-start" disabled>Start imaging</button></div></div></div></section>
+<section id="library-panel" class="panel wide" hidden><div class="intro"><div><h2>Images &amp; recovery</h2><p>Choose an image to browse files or recover deleted entries. The original drive can stay disconnected.</p></div><button id="library-refresh" class="secondary">Refresh library</button></div>
+<form id="search-form" class="inline"><label>Search images<input id="library-query" type="search" placeholder="Name, device, date, tag or status…"></label><button id="library-search" class="secondary">Search</button></form>
+<ul id="image-library" class="selection"></ul>
+<details id="register-box"><summary>Register an existing raw image</summary>
+<p>Choose the folder containing the image. Registration reads the file and calculates its checksum.</p><div class="location"><span><small>Image location</small><strong class="chosen-path"></strong></span><button class="secondary choose-folder">Change folder</button></div><label>Image filename<input id="register-file" placeholder="archive.img"></label><label>Logical sector size<select id="register-sector"><option value="512">512 bytes (usual)</option><option value="4096">4096 bytes (4Kn, if known)</option></select></label><label>Image label<input id="register-label" placeholder="Laptop archive"></label><label>Tags (comma-separated)<input id="register-tags" placeholder="personal, laptop"></label><button id="register-image" class="secondary">Register image</button></details></section>
 <section id="image-detail-panel" class="panel wide" hidden>
-<div class="intro"><h2>Image details and recovery</h2><button id="image-close" class="secondary">Close</button></div>
-<dl id="image-detail"></dl><div class="actions"><button id="image-verify" class="secondary">Verify saved checksum</button><button id="image-inspect" class="secondary">Browse image</button><button id="image-stop" class="secondary" hidden>Stop at checkpoint</button><button id="image-resume" class="secondary" hidden>Resume with approved source</button><button id="image-compare" class="secondary" hidden>Compare healthy source (extra read)</button><button id="chain-continue" class="secondary" hidden>Retry recovery chain</button></div>
-<label>Tags<input id="image-tags"></label><button id="tags-save" class="secondary">Save tags</button>
-<h3>Related jobs</h3><ul id="image-linked-jobs" class="checks selection"></ul>
-<h3>Coverage and partition layout</h3><ul id="image-coverage" class="checks selection"></ul><ul id="image-partitions" class="checks"></ul>
+<div class="intro"><h2>Image details and recovery</h2><button id="image-close" class="secondary">Close</button></div><div id="image-title"></div><div class="actions"><button id="image-inspect">Browse image</button><button id="image-verify" class="secondary">Verify saved checksum</button><button id="image-stop" class="secondary" hidden>Stop at checkpoint</button><button id="image-resume" class="secondary" hidden>Resume with approved source</button><button id="image-compare" class="secondary" hidden>Compare healthy source (extra read)</button><button id="chain-continue" class="secondary" hidden>Retry recovery chain</button></div><details id="image-properties"><summary>Image properties, tags and related jobs</summary><dl id="image-detail"></dl><label>Tags<input id="image-tags"></label><button id="tags-save" class="secondary">Save tags</button>
+<h3>Related jobs</h3><ul id="image-linked-jobs" class="checks selection"></ul></details><h3>Coverage and partition layout</h3><ul id="image-coverage" class="checks selection"></ul><ul id="image-partitions" class="checks"></ul>
 <div id="recovery-controls" hidden>
-<h3>Extract or recover from saved image</h3><label>Method<select id="recovery-mode"><option value="extract">Extract existing files</option><option value="metadata">Recover deleted metadata</option><option value="deep">Scan by signature</option></select></label>
-<label id="recovery-search-row">Search image paths<input id="recovery-search" type="search" placeholder="File or folder name"></label><p class="hint">Search filters this list only. It does not change the selected recovery scope.</p>
-<label class="toggle"><input id="recover-all" type="checkbox" checked> All matching entries</label>
-<div class="actions" id="recovery-page" hidden><button class="secondary" id="recovery-prev">Previous page</button><span id="recovery-page-label" aria-live="polite"></span><button class="secondary" id="recovery-next">Next page</button></div><ul id="recovery-entries" class="selection"></ul>
-<div id="signature-controls" hidden><label class="toggle"><input id="sig-pdf" type="checkbox" checked> PDF</label><label class="toggle"><input id="sig-png" type="checkbox" checked> PNG</label><label class="toggle"><input id="free-only" type="checkbox" checked> Free space only</label><p class="hint">Signature candidates may lack names, be duplicates or be incomplete. Fixture signatures only.</p></div>
-<label>New recovery folder<input id="recovery-name" maxlength="200" placeholder="Recovered files"></label><label>Schedule recovery (optional local time)<input id="recovery-schedule" type="datetime-local"></label><p class="hint schedule-zone"></p><button id="recover-start">Start recovery</button></div>
-</section>
+<h3>Choose files to recover</h3><label>Method<select id="recovery-mode"><option value="extract">Extract existing files</option><option value="metadata">Recover deleted files by name</option><option value="deep">Scan by signature</option></select></label><div class="import-grid"><div><label id="recovery-search-row">Search image paths<input id="recovery-search" type="search" placeholder="File or folder name"></label><p class="hint" id="search-note">Search filters this list only. It does not change the selected recovery scope.</p><label class="toggle"><input id="recover-all" type="checkbox" checked> All entries for this method</label><div class="actions" id="recovery-page" hidden><button class="secondary" id="recovery-prev">Previous page</button><span id="recovery-page-label" aria-live="polite"></span><button class="secondary" id="recovery-next">Next page</button></div><ul id="recovery-entries" class="selection"></ul>
+<div id="signature-controls" hidden><label class="toggle"><input id="sig-pdf" type="checkbox" checked> PDF</label><label class="toggle"><input id="sig-png" type="checkbox" checked> PNG</label><label class="toggle"><input id="free-only" type="checkbox" checked> Free space only</label><p class="hint">Signature candidates may lack names, be duplicates or be incomplete. Fixture signatures only.</p></div></div><div><div class="location"><span><small>Recovery destination</small><strong class="chosen-path"></strong></span><button class="secondary choose-folder">Change folder</button></div><label>New recovery folder<input id="recovery-name" maxlength="200" placeholder="Recovered files"></label>
+<details id="schedule-box"><summary>Schedule recovery</summary><label>Schedule recovery (optional local time)<input id="recovery-schedule" type="datetime-local"></label><p class="hint schedule-zone"></p></details>
+<p id="recovery-scope" class="summary" role="status"></p><button id="recover-start">Start recovery</button></div></div></div></section>
 <section id="archive-report-panel" class="panel wide" hidden><div class="intro"><h2>Archive job report</h2><button id="archive-report-close" class="secondary">Close</button></div><dl id="archive-report"></dl><ul id="archive-entries" class="checks selection"></ul></section>
-<section id="sample-panel" class="panel"><h2>Test import</h2><p>Copy a small built-in sample to your development archive and compare its checksum.</p><label>Sample source<select id="source"></select></label><button id="sample">Run synthetic test</button></section>
-<section class="panel wide" id="history-panel"><h2>Queue and history</h2><p class="hint">Paused imports and images can resume after approving the original source again. Scans restart in a fresh folder. Cancel never deletes retained work.</p><ul id="jobs" class="checks jobs"></ul></section>
+<section id="sample-panel" class="panel"><h2>Test import</h2><p>Copy a small built-in sample to your development archive and compare its checksum.</p><div class="location"><span><small>Destination</small><strong class="chosen-path"></strong></span><button class="secondary choose-folder">Change folder</button></div><label>Sample source<select id="source"></select></label><button id="sample">Run synthetic test</button></section>
+<section class="panel wide" id="history-panel"><div class="intro"><h2>Queue and history</h2><button class="secondary" id="return-image" hidden>Return to image</button></div><p class="hint">Paused imports and images can resume after approving the original source again. Scans restart in a fresh folder. Cancel never deletes retained work.</p><label class="job-filter">Show jobs<select id="job-filter"><option value="all">All jobs</option><option value="active">Running and queued</option><option value="attention">Failed or interrupted</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></label><p id="empty-filter" hidden>No jobs match this filter.</p><ul id="jobs" class="checks jobs"></ul></section>
 <section id="report-panel" class="panel wide" hidden><div class="intro"><h2>Import report</h2><button class="secondary" id="close-report">Close report</button></div><dl id="report-summary"></dl><h3>Exceptions and limitations</h3><ul id="report-issues" class="checks"></ul><h3>File and folder manifest</h3><ul id="report-entries" class="checks selection"></ul><button id="resume" class="secondary" hidden>Resume with selected source</button></section>
-<section id="settings-panel" class="panel wide"><h2>Settings · Performance</h2><p class="hint">CPU and RAM are aggregate installation ceilings. CPU/RAM changes require a stopped-service administrator resource-envelope apply and kernel read-back; job slots and managed copy rate apply in the app.</p>
+<section id="settings-panel" class="panel wide"><h2>Settings · Performance</h2><p class="hint">Job limits and copy speed apply in the app. An administrator must apply CPU and RAM changes while the service is stopped. Check the observed limits after restart.</p>
 <div class="import-grid"><form id="performance-form">
 <label>Resource profile<select id="profile"><option>Eco</option><option>Balanced</option><option>Performance</option><option>Intensive</option><option>Custom</option></select></label>
 <label>CPU equivalents<input id="cpu" type="number" min=".25" step=".25" required></label>
@@ -104,7 +128,6 @@
 <p id="registry-feedback" role="status" aria-live="polite"></p>
 </form>
 </section>
-</div></section>
-<p id="message" role="status" aria-live="polite"></p>
-</main><footer>All processing stays local. Physical acquisition remains blocked pending qualification.</footer>
-</body></html>
+</div></div>
+<div id="feedback" hidden><p id="message" role="status" aria-live="polite" tabindex="-1"></p><button id="dismiss" class="secondary" aria-label="Dismiss message">Close</button></div>
+</main></body></html>
