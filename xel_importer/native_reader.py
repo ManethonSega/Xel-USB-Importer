@@ -1,7 +1,7 @@
-"""Bounded real filesystem worker for sealed development images.
+"""Bounded real filesystem worker for authorized saved and development images.
 
 No HTTP-provided paths, kernel mounts, journal replay, raw device access, or
-writes. The process sees only an immutable regular slice and stdout/stderr.
+writes. The process receives only a sealed slice or a verified read channel.
 Native parser output is validated before use; production C remains gated.
 """
 from dataclasses import dataclass
@@ -346,7 +346,9 @@ class ImageReader:
                 result.append(NativeVolume(vid,vid,"unknown",(),s,s.length,*flag));continue
             try:
                 fs,entries=parse_listing(_run(self.fd,s,["list"],self.authorized,MAX_LIST))
-                result.append(NativeVolume(vid,vid,fs,entries,s,s.length))
+                result.append(NativeVolume(vid,vid,fs,entries,s,s.length,reason=(
+                    "Catalog-verified chunk stream; userspace read-only parser" if isinstance(self.fd,VerifiedImage)
+                    else "Sealed image snapshot; userspace read-only parser")))
             except SourceDenied as exc:
                 if isinstance(exc,IntegrityDenied):raise
                 if isinstance(self.fd,VerifiedImage):self.fd.check()

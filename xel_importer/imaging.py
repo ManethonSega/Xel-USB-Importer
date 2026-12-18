@@ -822,7 +822,7 @@ class ArchiveEngine:
                 stage(self.db,j,"running native recovery on known saved fixture")
                 native_payloads=native_fixture.recover(data,entries,t["mode"],opt["types"],opt["free_only"],authorized)
                 checkpoint(self.db,j)
-            stage(self.db,j,"extracting sealed saved image" if reader else "extracting or scanning saved fixture")
+            stage(self.db,j,"extracting sealed saved image" if reader else "extracting or scanning saved image")
             with self._output(t,create=True) as root:
                 known_dirs={():identity(root)}
                 for e in entries:
@@ -870,7 +870,7 @@ class ArchiveEngine:
                         with self.db.connect() as conn:
                             conn.execute("INSERT INTO recovery_entries VALUES(?,?,?,?,?,?)",(j,encode(path),e["bytes"],sha,e["note"],e["kind"]))
                             conn.execute("UPDATE archive_tasks SET bytes_done=bytes_done+? WHERE job_id=?",(e["bytes"],j))
-                            progress(conn,j,conn.execute("SELECT bytes_done FROM archive_tasks WHERE job_id=?",(j,)).fetchone()[0],"extracting or scanning saved fixture")
+                            progress(conn,j,conn.execute("SELECT bytes_done FROM archive_tasks WHERE job_id=?",(j,)).fetchone()[0],"extracting or scanning saved image")
                     finally:os.close(opened)
                 # Reapply directory timestamps after children have been published.
                 for e in sorted((e for e in entries if e["kind"]=="dir" and e["mtime_ns"] is not None),key=lambda e:-len(e["path"])):

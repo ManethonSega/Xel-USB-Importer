@@ -290,6 +290,7 @@ def main():
                             page.locator("#image-library button").filter(has_text=f"Large native {width}").click()
                             page.get_by_role("button",name="Browse image").click()
                             expect(page.locator("#image-partitions")).to_contain_text("Verified chunk-stream",timeout=30000)
+                            expect(page.locator("#image-partitions")).to_contain_text("Catalog-verified chunk stream")
                             expect(page.locator("#recovery-entries")).to_contain_text("HELLO.TXT")
                             capture("35-large-verified-native-tree","#image-detail-panel",mobile=True)
                             page.get_by_label("New recovery folder").fill("Large native recovered "+str(width))

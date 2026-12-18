@@ -67,6 +67,7 @@ def main():
             require(archives._chunks(row) is not None and row["hash"]==original,"Verified chunk manifest missing")
             scan=archives.inspect(1,image)
             require(scan["supported"] and "metadata" in scan["modes"],f"Large verified parser failed: {scan['partitions']}")
+            require(any("Catalog-verified chunk stream" in v["status"] for v in scan["partitions"]),"Large-image provenance status mislabeled")
             normal=next(e for e in scan["entries"] if not e["deleted"] and e["path"][-1]=="HELLO.TXT")
             deleted=next(e for e in scan["entries"] if e["deleted"] and e["path"][-1].endswith("OST.TXT"))
             j=archives.prepare_recovery(1,image,"beta",[],"single-native","metadata",[deleted["id"]])
