@@ -1,0 +1,1 @@
+PASS: generated populated exFAT image, detached before parser

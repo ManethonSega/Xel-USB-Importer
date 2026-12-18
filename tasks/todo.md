@@ -47,26 +47,30 @@ All items are planned at publication, not evidence. Update after every checkpoin
 
 ## [Run 8: Real disk imaging, image library and file recovery](../docs/RUN_8.md)
 
-- [ ] Intake: verify current main, preceding evidence, revise task order if needed.
+- [x] Intake: verify current main, preceding evidence, revise task order if needed.
 - [ ] **8.0:** Isolated raw authority/worker integration per Run 7 evidence; independent typed checks, verified RO FD, process group, no unmanaged holders; physical gate stays closed.
 - [ ] **8.0a:** Pinned immutable large saved-image descriptor and bounded persistent native parser; preserve sealed sample protection, verify identity, bounds, mutation, cleanup and authority. Checkpoint before dependent work.
 - [ ] **8.1:** Managed ddrescue worker in imaging.py/tool_engines.py/jobs.py, fixed validated arguments, geometry/identity, output image/map, gentle first pass, bounded retries, checkpoint, pause/cancel and resumable association. Handle sparse logical capacity and real free space.
 - [ ] **8.2:** Job-manage image registration, hashing, coverage and provenance, library tags/filters, optional healthy source comparison, immutable finalized image policy (read-only access plus configured ZFS snapshot/hold where supported).
-- [ ] Checkpoint after 8.2: confirm actual acceptance, safety, dependencies, update remaining work.
+- [x] Checkpoint after 8.2: confirm actual acceptance, safety, dependencies, update remaining work.
 - [ ] **8.3:** Real TSK partition/filesystem browsing, paginated tree and extraction with deep paths and safe output. Validate sector offsets, bounds and formats; isolate hostile parsers/output names.
 - [ ] **8.4:** Real deleted-entry metadata and signature recovery (TSK/PhotoRec) with supported search/filter/type selection, recoverable names/relationships, separate output, unknown paths and incomplete/false-positive disclosure. Healthy direct scan only within same protection and explicit review.
-- [ ] Checkpoint after 8.4: confirm actual acceptance, safety, dependencies, update remaining work.
+- [x] Checkpoint after 8.4: confirm actual acceptance, safety, dependencies, update remaining work.
 - [ ] **8.5:** Chained image/hash/review/extract/metadata/deep scan jobs with provenance, enforced image coverage/space gate, approval, cancellation, failure and retry. UI distinguishes incomplete capture, saved hash, optional comparison and recovery.
-- [ ] **8.6:** Package engines, licenses and isolation; native-worker automated tests, browser recovery workflows, fault/restart, ownership regression, audit and successor.
-- [ ] Full regression, actual browser screenshots, standalone offline build/reload/engine/lifecycle and applicable integration tests; record exact evidence.
-- [ ] Open-ended audit, correct defects, retest and update requirement statuses, reports, README, gallery and this checklist.
-- [ ] Edit ../docs/RUN_9.md with actual results and revised successor plan/decision; commit and verify GitHub.
+- [x] **8.6:** Package engines, licenses and isolation; native-worker automated tests, browser recovery workflows, fault/restart, ownership regression, audit and successor.
+- [x] Full regression, actual browser screenshots, standalone offline build/reload/engine/lifecycle and applicable integration tests; record exact evidence.
+- [x] Open-ended audit, correct defects, retest and update requirement statuses, reports, README, gallery and this checklist.
+- [x] Edit ../docs/RUN_9.md with actual results and revised successor plan/decision; commit and verify GitHub.
 
-**Outcome/evidence:** Pending. **Blockers/owner/next action:** Pending.
+**Outcome/evidence:** 0.8.0 [tested source](https://github.com/ManethonSega/Xel-USB-Importer/commit/e9c666aa8483f14f539411f6b944a5f6e0adac3a), [CI](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50386846196), [exact evidence](../docs/evidence/run8/README.md), [task audit](../docs/RUN_8.md). 105 tests; F14 M→P, F17 P→S in tested software scope, 16 S/25 P/3 M. All unchecked tasks have remaining original acceptance conditions.
+
+**Blockers/owner/next action:** Developer Run 9: independent source authority, large immutable reader, generic carving, physical map/reconnect and all holders, real mixed job budgets, D+ feasibility. Administrator Run 11: actual target/controller/ACL/quota, disposable USB, no originals. [Updated Run 9](../docs/RUN_9.md).
 
 ## [Run 9: D+ and parallel performance](../docs/RUN_9.md)
 
 - [ ] Intake: verify current main, preceding evidence, revise task order if needed.
+- [ ] **9.0:** Carry 8.0: independent raw-source authority, typed live read-only proof, authenticated IPC and all-holder cleanup.
+- [ ] **9.0a:** Carry 8.0a: immutable large saved-image bounded reader and parser/output sandbox, no weakening sealed 128 MiB reader.
 - [ ] **9.1:** Re-evaluate official TrueNAS 25.10 supported device/hotplug/service mechanisms, container device policy, helper privilege boundary, and Run 6 probe. Threat model and implementation decision in deployment/dplus. Define authenticated request, identity, RO FD/stream, revocation and cleanup contract.
 - [ ] **9.2:** Implement scoped helper/provider and authenticated local IPC, allowlisted host USB ancestry/ports and deny boot/app/pool/internal disks; securely open O_RDONLY and pass seekable access to managed process. Revalidate each lease; terminate all holder processes on revoke/removal and confirm before release; helper failure fails closed.
 - [ ] Checkpoint after 9.2: confirm actual acceptance, safety, dependencies, update remaining work.

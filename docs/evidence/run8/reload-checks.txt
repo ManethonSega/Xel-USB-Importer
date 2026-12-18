@@ -1,0 +1,23 @@
+Loaded image: xel-usb-importer:ci-e9c666aa8483f14f539411f6b944a5f6e0adac3a
+No broken requirements found.
+PASS: cgroup aggregate 2 CPU / 4 GiB; three workers measured 1.98 CPU equivalents and 110350336 additional charged bytes
+PASS: packaged C guest metadata, epoch invalidation, writable denial and closed physical gate (generated sysfs only)
+PASS: actual multi-volume GPT FAT32/ext4 image, both trees verified
+PASS: queued registration and detached real GPT multi-volume extraction with immutable sealed snapshot
+PASS: non-digest-known sealed FAT deleted metadata and bytes recovered; saved image unchanged
+PASS: actual managed GNU ddrescue checkpoint, stop, retained map and resume; full image byte comparison
+PASS: native worker cannot open another file or write the sealed source
+PASS: actual fat16 parser, file bytes, verified import and immutable image
+PASS: actual fat32 parser, file bytes, verified import and immutable image
+PASS: actual ext4 parser, file bytes, verified import and immutable image
+PASS: actual ntfs parser, file bytes, verified import and immutable image
+PASS: actual exfat parser, empty volume, verified import and immutable image
+PASS: packaged queue, two scheduled images, durable reports and resource settings
+PASS: packaged managed image indexing and SHA-256 verification
+PASS: packaged large sparse image indexing, 4Kn partition metadata and queued checksum; filesystem parser blocked
+PASS: packaged runtime HTTPS, static UI, authorization, import, image, detached extraction, both recovery modes, digest and sign-out
+PASS: stopped backup, clean restore, reboot, root/source review, report and map continuity, local C to D+ to C switching, active-service exclusion and manual activation fail-closed
+GNU ddrescue 1.27
+GNU ddrescue 1.27
+PASS: actual ddrescue descriptor acquisition and map continuation
+PASS: independently loaded bundle and repeated offline qualification

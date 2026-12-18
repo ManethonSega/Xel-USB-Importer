@@ -1,0 +1,10 @@
+PASS: actual multi-volume GPT FAT32/ext4 image, both trees verified
+PASS: queued registration and detached real GPT multi-volume extraction with immutable sealed snapshot
+PASS: non-digest-known sealed FAT deleted metadata and bytes recovered; saved image unchanged
+PASS: actual managed GNU ddrescue checkpoint, stop, retained map and resume; full image byte comparison
+PASS: native worker cannot open another file or write the sealed source
+PASS: actual fat16 parser, file bytes, verified import and immutable image
+PASS: actual fat32 parser, file bytes, verified import and immutable image
+PASS: actual ext4 parser, file bytes, verified import and immutable image
+PASS: actual ntfs parser, file bytes, verified import and immutable image
+PASS: actual exfat parser, file bytes, verified import and immutable image

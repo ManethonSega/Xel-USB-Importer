@@ -98,3 +98,8 @@ Start with a small, replaceable batch. Review the report before increasing concu
 ## Run 7 lab evidence (not H01–H12 target acceptance)
 
 [Final logs and archive](evidence/run7/README.md) record H03/H04 related independent app grant denial, actual isolated Samba/CIFS ACL/write denial and server-side read, real multi-format fixture tree/hash comparison; H08 related disposable loop revocation and child reaping; H10/H11 related packaged offline HTTPS and restored fixture state. These are Linux runner lab tests, not actual TrueNAS/Lenovo C or D+ results. H01–H12 target qualification remains unperformed/blocked until the final candidate and disposable media. No hardware originals needed.
+
+
+## Run 8 lab evidence (not H01–H12 target acceptance)
+
+[Final evidence](evidence/run8/README.md), [Run 8 task audit](RUN_8.md): H05-related actual managed healthy demo ddrescue map stop/resume and whole-byte read-back; H09-related queued registration/verification, 4Kn geometry, detached bounded multi-volume extraction, actual unknown-digest FAT16 deleted metadata and known-fixture signature recovery; H03/H04-related isolated CIFS extraction and grant revocation; H10/H11-related exact standalone build/reload and desktop/mobile UI. Tests used generated files and disposable Linux loops, no TrueNAS host, actual USB or bad physical disk. No change to target H01–H12 acceptance. The independent physical source authority and large-image parser gates remain blocked.

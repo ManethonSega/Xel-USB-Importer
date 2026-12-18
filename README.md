@@ -1,9 +1,9 @@
 # Xel USB Importer
 
-An offline web application in development for **TrueNAS Community Edition 25.10**, intended to import USB files, create disk images and recover deleted files. In the current package these workflows run only on disposable fixtures; arbitrary physical USB devices are not supported. The server owns the queue so browser closure does not stop jobs.
+An offline web application in development for **TrueNAS Community Edition 25.10**, intended to import USB files, create disk images and recover deleted files. The current development package runs managed imaging on disposable demo media and bounded recovery on authorized saved images; arbitrary physical USB devices are not supported. The server owns the queue so browser closure does not stop jobs.
 
-> **Project status · Run 7 native filesystem development candidate (0.7.0)**
-> The repository contains the specification, five-run plan, and a synthetic file-import, whole-disk imaging, image-library and recovery application with a concurrent queue, scheduling, reports, resource settings, private metadata backup/restore, diagnostics and manual activation request. Run 6 adds C guest USB metadata discovery and source lease primitives. Run 7 adds native read-only parsing and verified import of generated filesystem samples, independently reviewed destination grants, supervised RO loop worker and isolated CIFS lab checks. No installer or physical USB acquisition is qualified; keep original media disconnected during development.
+> **Project status · Run 8 native image lifecycle development candidate (0.8.0)**
+> The repository contains the specification, five-run plan, and a synthetic file-import, whole-disk imaging, image-library and recovery application with a concurrent queue, scheduling, reports, resource settings, private metadata backup/restore, diagnostics and manual activation request. Run 6 adds C guest USB metadata discovery and source lease primitives. Run 7 adds native read-only parsing and verified import of generated filesystem samples, independently reviewed destination grants, supervised RO loop worker and isolated CIFS lab checks. Run 8 adds actual managed GNU ddrescue demo imaging and map continuation, queued raw image registration and checksum verification, bounded detached multi-volume extraction and conservative deleted FAT metadata. Large images can be indexed and previewed, but not recovered. Generic signature carving and physical USB remain blocked. No installer is qualified; keep original media disconnected during development.
 
 [Full specification](docs/Xel_USB_Importer_Functional_Specification.md) · [Five-run plan](docs/FIVE_RUNS.md) · [44 requirement checks](docs/REQUIREMENTS.md) · [Hardware acceptance](docs/ACCEPTANCE.md) · [Current open-ended audit](docs/OPEN_ENDED_AUDIT.md)
 
@@ -25,25 +25,27 @@ The open-ended audit found 29 remaining gaps (24 partial, 5 missing). The contin
 Every run must test and package the standalone runtime, perform an open-ended audit, update actual screenshots and evidence, and revise the next run based on verified results before committing. Run 11 updates the [release/remediation handoff](docs/NEXT_ACTION.md). User-side testing starts only after the software candidate is complete; production use remains blocked until applicable physical safety and acceptance checks pass.
 
 
-[Run 7 architecture and threat model](docs/RUN_7_ARCHITECTURE.md) · [Run 7 implementation checkpoint](docs/RUN_7.md) · [Run 6 history](docs/RUN_6.md)
+[Run 8 native architecture](docs/RUN_8_ARCHITECTURE.md) · [Run 8 implementation checkpoint](docs/RUN_8.md) · [Run 7 architecture and threat model](docs/RUN_7_ARCHITECTURE.md) · [Run 7 implementation checkpoint](docs/RUN_7.md) · [Run 6 history](docs/RUN_6.md)
 
 ## Screenshots and audit results
 
-**[View the current screenshot gallery](docs/screenshots/run7/README.md)**: 41 actual browser captures (28 desktop and 13 mobile), including all demo panels, real C blocked state, generated-sysfs interactions, fixed native FAT import and separate administrator review. [Run 6 gallery](docs/screenshots/run6/README.md). [Historical 0.5.1 gallery](docs/screenshots/README.md).
+**[View the current screenshot gallery](docs/screenshots/run8/README.md)**: 53 actual browser captures (34 desktop and 19 mobile), including all demo panels, registered-image verification, saved native tree, deleted metadata and large 4Kn geometry, plus real C blocked state. [Run 7 gallery](docs/screenshots/run7/README.md). [Run 6 gallery](docs/screenshots/run6/README.md). [Historical 0.5.1 gallery](docs/screenshots/README.md).
 
-![USB archive dashboard in the actual 0.7.0 demo](docs/screenshots/run7/1280-02-dashboard.png)
+![USB archive dashboard in the actual 0.8.0 demo](docs/screenshots/run8/1280-02-dashboard.png)
 
 | Audit status (44 requirements) | Count |
 | :-- | --: |
-| Implemented in tested offline/fixture scope | 15 |
+| Implemented in tested offline/fixture scope | 16 |
 | Partially implemented | 25 |
-| Central production implementation missing | 4 |
+| Central production implementation missing | 3 |
 
 [Successful 0.5.1 CI](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50350476002): 74 regression tests, actual desktop/mobile browser smoke, offline bundled-tool build and independent clean-load/retest all passed. These checks do **not** qualify live USB or physical source protection.
 
 **Run 6 evidence:** [Final CI](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50372677781) passed all three jobs: 85 regression tests, actual disposable Linux loop read-only check, browser workflows, offline build and independent clean archive reload. [Evidence, exact bundle manifest and results](docs/evidence/run6/README.md). All 29 remaining F gaps remain open; six advanced, none fully closed. [Revised Run 7](docs/RUN_7.md).
 
 **Run 7 evidence:** [Final CI](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50378737895) passed all three jobs: 94 regression tests, populated real multi-format filesystem corpus, actual RO loop supervision and independent source/destination denial, real isolated CIFS copy and ACL/grant denial, offline build/reload. [Exact artifacts and test logs](docs/evidence/run7/README.md). F08 advances missing to partial; all 29 gaps remain open. No physical acquisition and no arbitrary saved-image parser exposed to operators. [Revised Run 8](docs/RUN_8.md).
+
+**Run 8 evidence:** [Final CI](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50386846196), [exact evidence and verified development archive](docs/evidence/run8/README.md). 105 regression tests, actual managed ddrescue stop/resume and byte comparison, bounded native saved-image extraction and deleted FAT recovery, queued catalog checks, 4Kn geometry, isolated CIFS and offline packaging. F14 advances M to P, F17 P to S in tested software scope only. **28 outstanding gaps.** [Revised Run 9](docs/RUN_9.md). No physical USB or arbitrary large-image recovery qualification.
 
 ## Development plan
 
@@ -57,7 +59,7 @@ Each run has one deliverable and a set of checks. Each requirement has one prima
 | [4. Operations](docs/FIVE_RUNS.md#run-4) | Finish the dashboard, simultaneous jobs, CPU and RAM controls, scheduling and reports | 9 | Fixture implementation delivered; production qualification open |
 | [5. Release candidate](docs/FIVE_RUNS.md#run-5) | Validate integration, package offline, test upgrades and prepare the operator handoff | 4 plus all 44 reviewed | Development implementation; production release blocked |
 
-**Run 5 decision:** [Development bundle only](docs/RUN_5.md). See the [current 44-item audit](docs/OPEN_ENDED_AUDIT.md) and [historical Run 5 audit](docs/RELEASE_AUDIT.md). Read the [Run 4 checkpoint](docs/RUN_4.md), [Run 3 checkpoint](docs/RUN_3.md), [Run 2 checkpoint](docs/RUN_2.md), [Run 1 checkpoint](docs/RUN_1.md) and [developer deployment foundations](deployment/README.md). Xel's first physical test session must wait for an implemented, qualified candidate. The existing bundle is for synthetic demonstration only.
+**Run 5 decision:** [Development bundle only](docs/RUN_5.md). See the [current 44-item audit](docs/OPEN_ENDED_AUDIT.md) and [historical Run 5 audit](docs/RELEASE_AUDIT.md). Read the [Run 4 checkpoint](docs/RUN_4.md), [Run 3 checkpoint](docs/RUN_3.md), [Run 2 checkpoint](docs/RUN_2.md), [Run 1 checkpoint](docs/RUN_1.md) and [developer deployment foundations](deployment/README.md). Xel's first physical test session must wait for an implemented, qualified candidate. The existing bundle is a development package for disposable media and bounded saved-image workflows, not physical-source testing.
 
 **Standalone release requirement:** the final offline install must bundle the runtime, all application code, web assets, recovery engines and their dependencies. The [standalone build recipe](deployment/standalone/README.md) produces a development bundle, not a hardware-qualified distributable. Xel will not need to install recovery commands individually. The [continuous packaging and test workflow](.github/workflows/standalone.yml) now checks each change with the real bundled tools, browser regression, offline runtime smoke and clean-runner archive reload when a suitable GitHub Actions runner is available. The [packaging checkpoint](docs/PACKAGING_CHECKPOINT.md) records local evidence and blockers.
 

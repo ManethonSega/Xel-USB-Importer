@@ -1,6 +1,6 @@
 # Requirements and acceptance register
 
-**Current status:** [Run 7 development candidate (0.7.0)](RUN_7.md), [ongoing open-ended audit](OPEN_ENDED_AUDIT.md). Historical results below remain revision-specific.
+**Current status:** [Run 8 development candidate (0.8.0)](RUN_8.md), [ongoing open-ended audit](OPEN_ENDED_AUDIT.md). Historical results below remain revision-specific.
 
 [Home](../README.md) · [Plan](FIVE_RUNS.md) · [Hardware checklist](ACCEPTANCE.md) · [Original requirements](Xel_USB_Importer_Functional_Specification.md#2-functional-requirements)
 
@@ -39,6 +39,23 @@ Baseline counts remain **15 S, 24 P, 5 M** until complete applicable implementat
 | F07 | P | Managed child, read-only FD verified at kernel ABI, independent denials; genuine controller ancestry and pool/host exclusion open. | Blocked / blocked |
 
 **Updated counts: 15 S, 25 P, 4 M.** All other historical classifications unchanged. F11/F37 remain S only within already tested fixture scope; native reader's 512 depth, 128 MiB source and unsupported metadata limits must not be presented as complete preservation on arbitrary media. F14 and F33 are the other two M items. All 29 remaining gaps stay open. [Run 8 handoff](RUN_8.md).
+
+### Run 8 candidate status
+
+[Final CI evidence](evidence/run8/README.md), [task audit and supported formats](RUN_8.md). 105 tests, real managed demo ddrescue, actual bounded multi-format saved-image extraction and deleted FAT metadata, queued catalog and 4Kn geometry, actual CIFS. No target qualification.
+
+| F ID | Current status | Software evidence and remaining dependency | Target C / D+ |
+| --- | --- | --- | --- |
+| F14 | P (previous M) | Actual managed GNU ddrescue on disposable sealed full-disk demo; canonical map and stopped/resumed byte comparison. Physical input, large source and fault lifecycle open. | Blocked / blocked |
+| F15 | P | Bounded retry and supervised checkpoint on demo; fault injection separately tested. Genuine deteriorating HDD and disconnect not tested. | Blocked / blocked |
+| F17 | S (previous P, tested software only) | Queue-backed authorized registration/verification, metadata and tags/date/device/status/location filters, partition geometry for 512/4096, coverage/hash separation and linked report authorization. Larger files indexed and previewed, not recovered. | Not target-tested / not target-tested |
+| F18 | P | Real detached allocated extraction via sealed TSK, multi-volume and actual CIFS. 128 MiB / depth 512 cap, unsupported names/metadata, large immutable reader open. | Blocked / blocked |
+| F19 | P | Saved-image recovery and existing chain, no direct physical healthy source scan. | Blocked / blocked |
+| F20 | P | Actual non-digest-known FAT16 deleted entries and verified recovered bytes, limited FAT metadata, unknown path/first-character warning. Broader filesystems and timestamps open. | Blocked / blocked |
+| F21 | P | Actual PhotoRec known-fixture PDF/PNG, generic carving disabled, safe parser/output sandbox open. | Blocked / blocked |
+| F40 | P | Existing chain plus managed native demo map, checksum, extraction and catalog jobs; real physical chain, review and concurrency open. | Blocked / blocked |
+
+**Updated counts: 16 S, 25 P, 3 M, 28 gaps open.** Remaining M: F06, F32, F33. All prior statuses remain unless superseded above. No F is hardware-qualified by this evidence. F17 software pass is not approval of large-image extraction (F18) or ZFS snapshot policy. [Revised Run 9](RUN_9.md).
 
 Each F-number links to its full wording in Revision 1.1. The checks below give a concrete way to challenge the implementation. They supplement the baseline. Each requirement appears once under the run responsible for it. Run 5 reviews every requirement across the integrated application. See [Run 5 release audit](RELEASE_AUDIT.md) for precise limitations.
 

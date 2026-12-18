@@ -17,3 +17,9 @@ The recovery browser limits DOM rendering to 100 entries/page; the bounded compl
 ## Remaining work
 
 8.0 and 8.0a remain open: no dedicated raw authority service or persistent large immutable descriptor worker. Actual source acquisition from arbitrary media, true native bad-sector/reconnect/checkpoint fault lifecycle, generic deep carving, native parallel resource budgets, actual TrueNAS credentials/quota/ACL, root ownership and final C/D+ install remain blocked. Keep all physical access disabled. Lab/fixture qualification must not be presented as production readiness.
+
+## Final candidate refinements
+
+- The managed demo ddrescue path reconciles native map extents into the canonical map at 1 MiB domain checkpoints. Stop discards uncommitted domain coverage; continuation validates identity, hashes and map before rereading that domain. No actual defective physical media or multi-terabyte checkpoint guarantee.
+- Large authorized raw images can be registered/verified and show bounded partition geometry at logical sector size 512 or 4096. Layout preview does not invoke TSK or read the entire file into memory. Recovery remains unavailable beyond the sealed-snapshot limit. Registered file hashes are not a claim of source coverage.
+- Opening a new image resets its recovery method to Extract, its destination folder name, schedule and signature selections. Linked jobs and search results obey current root grants; no retained unauthorized job links. Raw source and generic deep carving remain closed.

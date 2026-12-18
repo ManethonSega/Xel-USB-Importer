@@ -1,6 +1,6 @@
 # Run 8: Real disk imaging, image library and file recovery
 
-**Status:** Planned, not implemented by this document.
+**Status:** 0.8.0 development candidate, software checkpoint delivered; production acceptance remains blocked.
 
 **Owns:** F14, F15, F17, F18, F19, F20, F21, F40
 
@@ -51,3 +51,31 @@ Edit [RUN_9.md](RUN_9.md): document tested engine invocation, lease/descriptor l
 ### Run 7 integration constraints
 
 Reuse `native_reader.Slice`, bounded GPT/MBR parsing, strict hex name protocol and native worker supervision for the next implementation where appropriate. Current C helper accepts **only sealed regular memfd slices** and is an allocated-entry reader, not a physical or large saved-image reader. Do not remove the seal or descriptor checks merely to make ddrescue/PhotoRec work. Design independent large-image pinning/immutable storage, verified raw-handle worker and subprocess ownership. Use schema 8 registered-root grants and revocation boundary in every native job. No claim of actual target C or D+ or arbitrary recovery. See final CI and evidence above.
+
+
+## Actual implementation and task audit (2026-12-18)
+
+[Tested source](https://github.com/ManethonSega/Xel-USB-Importer/commit/e9c666aa8483f14f539411f6b944a5f6e0adac3a), [CI](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50386846196), [exact evidence](evidence/run8/README.md), [native architecture](RUN_8_ARCHITECTURE.md), [actual UI captures](screenshots/run8/README.md).
+
+| Task | Delivered and exercised | Unclosed acceptance / next owner |
+| --- | --- | --- |
+| 8.0 | Existing typed RO lease lab and child exit controls retained. New bounded native supervisor (fixed CLI, inherited descriptors, deadline, output cap, parent-death signal, process group). | Blocked: independent raw authority, every holder stopped, physical automount isolation, C/D+ real access. Run 9. |
+| 8.0a | Authorized saved image opened by descriptor-relative path; exact size, indexed hash and read-only identity checked; sealed snapshot for native parser. 512/4096-byte sector geometry; large image layout preview without mounting or arbitrary parser. | Partial: persistent immutable large-image reader and ZFS snapshots/holds. No weakening 128 MiB / depth 512 parser cap. Run 9. |
+| 8.1 | Managed GNU ddrescue actual disposable demo acquisition, unique map, fixed read-only source, validated range reconciliation at 1 MiB checkpoints, stop/resume and exact full-image comparison. Simulated faults retained as separate test path. | Partial: physical source, authentic bad media, repeated disconnect and fault map resume at scale. Run 9/11. |
+| 8.2 | Queued registration and verification, original-device/date/tag/status/location filtering, geometry, coverage/hash, linked job reports and revocation. Registration of large sparse 4Kn raw fixture. Hash mismatch does not update original digest. | F17 software scope achieved; ZFS immutability and independent healthy physical comparison remain open. |
+| 8.3 | Real isolated TSK allocated-entry browsing/extraction from bounded registered raw images, multi-partition GPT/MBR, native FAT16/FAT32/ext4/NTFS/populated exFAT corpus, separate output and read-back, actual CIFS extraction. | Partial: arbitrary large images, all metadata and deep paths, hostile format qualification. Run 9. |
+| 8.4 | Conservative deleted FAT metadata extracted from previously unknown digest; actual known-fixture PhotoRec PDF/PNG retained; UI disables unavailable modes. | Partial: generic signature carving, broader deleted metadata/timestamps, healthy physical direct scan. Run 9/11. |
+| 8.5 | Catalog jobs share persistent queue, permission checks before and during read, image and map verification, recovery provenance, existing chained jobs and partial statuses. | Partial: full native workflow across interruption/review, concurrent resource enforcement and real physical source release. Run 9. |
+| 8.6 | Full software regression, bundled native tools, offline package/reload, lab integration, real browser capture, final audit and successor. | Target acceptance separate, still blocked. |
+
+### Supported-format matrix
+
+| Operation | Tested input | Explicit limits |
+| --- | --- | --- |
+| Whole-disk ddrescue | Preselected sealed disposable fixture, healthy actual native engine | No arbitrary USB or damaged physical device acquisition |
+| Register / verify / layout | Approved raw files, 512/4096 logical sector, sparse large geometry | Index/read/hash independent of coverage; large layout preview is not recovery |
+| Allocated files | FAT16, FAT32, ext4, NTFS and populated exFAT; multi-volume GPT/MBR | Sealed bounded native input, portable names only, unsupported entries and metadata reported |
+| Deleted metadata | Actual FAT16 sample not whitelisted by digest; conservative FAT16/FAT32 entry implementation | No general claim about deleted directories, historic bytes or timestamps |
+| Deep signature recovery | Exact known built-in PDF/PNG fixture | Arbitrary registered-image PhotoRec deliberately disabled |
+
+**Audit result:** F14 M→P, F17 P→S within tested software scope; other six Run 8 IDs remain P. Totals **16 S / 25 P / 3 M**, 28 gaps open, not 36/44. Neither physical mode is qualified. No original media or actual server tested. [Revised Run 9](RUN_9.md).
