@@ -34,15 +34,19 @@ def finish_state(conn,j,state,detail):
     row=conn.execute("SELECT request FROM job_controls WHERE job_id=?",(j,)).fetchone()
     if state=="interrupted" and row and row[0]=="cancel":
         state,detail="cancelled","Cancelled at a safe checkpoint; partial output retained"
-    conn.execute("UPDATE job_controls SET finished=?,stage=?,speed=NULL,request=NULL WHERE job_id=?",(time.time(),state,j))
+    conn.execute("UPDATE job_controls SET finished=?,stage=?,speed=NULL,request=NULL,queue_reason=NULL WHERE job_id=?",(time.time(),state,j))
     return state,detail
 
 def progress(conn,j,n,stage):
     row=conn.execute("SELECT progress_bytes,progress_at,started,speed FROM job_controls WHERE job_id=?",(j,)).fetchone()
     if not row:return
     now=time.time();before=row["progress_at"] or row["started"] or now;dt=now-before
-    # Short fixture runs have no credible rate estimate. Use durable work deltas, not elapsed wall time since enqueue.
-    speed=(n-row["progress_bytes"])/dt if dt>=.25 and n>=row["progress_bytes"] else row["speed"]
+    # Keep a sample baseline until at least 250 ms has elapsed. Updating the
+    # baseline at every fast chunk would starve the rate calculation forever.
+    if row["progress_at"] is not None and 0<=dt<.25 and n>=row["progress_bytes"]:
+        conn.execute("UPDATE job_controls SET stage=? WHERE job_id=?",(stage,j))
+        return
+    speed=(n-row["progress_bytes"])/dt if dt>=.25 and n>=row["progress_bytes"] else None
     conn.execute("UPDATE job_controls SET progress_bytes=?,progress_at=?,speed=?,stage=? WHERE job_id=?",
                  (n,now,speed,stage,j))
 

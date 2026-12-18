@@ -11,7 +11,8 @@ import tempfile
 
 from xel_importer import auth, performance, raw_fixture
 from xel_importer.app import create_app
-from xel_importer.jobs import csv_report, schedule_time
+from xel_importer.jobs import csv_report, schedule_time, progress
+from xel_importer.fixtures import Entry, Volume
 from xel_importer.importer import ImportDenied
 from fastapi.testclient import TestClient
 
@@ -75,7 +76,7 @@ class Run4Tests(unittest.TestCase):
         with patch.object(self.adapter,"read_raw",side_effect=gate):
             j1=self.image("one");j2=self.image("two",self.b)
             self.assertTrue(entered[self.a.id].wait(4));self.assertTrue(entered[self.b.id].wait(4))
-            j3=self.image("three")
+            j3=self.post("imports",{"connection":self.a.id,"root":"root","name":"three","selection":[["volume-01"]]})["job"]
             q=self.wait(lambda:(r if (r:=self.jobs()[j3])["queue_reason"]=="Waiting for physical source" else None))
             self.assertEqual(q["state"],"queued")
             self.post("jobs/"+j3+"/action",{"action":"first"},200)
@@ -208,6 +209,26 @@ class Run4Tests(unittest.TestCase):
         self.db.recover()
         row=self.jobs()[j];self.assertEqual(row["state"],"interrupted")
         self.assertIn("Schedule held",row["queue_reason"])
+
+    def test_fast_chunk_sampling_and_exact_duplicate_distinction(self):
+        due=(datetime.now(timezone.utc)+timedelta(minutes=1)).isoformat()
+        j=self.image("sample",local_time=due,timezone="UTC")
+        # Fast chunks across several sub-250ms calls must accumulate a real rate.
+        for when,count in ((10.,0),(10.1,100),(10.2,200),(10.3,300)):
+            with patch("xel_importer.jobs.time.time",return_value=when),self.db.connect() as c:
+                progress(c,j,count,"copying payload")
+        with self.db.connect() as c:
+            row=c.execute("SELECT progress_bytes,speed FROM job_controls WHERE job_id=?",(j,)).fetchone()
+        self.assertEqual(row["progress_bytes"],300);self.assertAlmostEqual(row["speed"],1000,places=4)
+        self.post("jobs/"+j+"/action",{"action":"cancel"},200)
+        source=self.adapter.attach("demo-1","custom-medium","Exact match fixture",volumes=(Volume("volume-01","Data","ext4",(
+            Entry(("match1",),"file",b"abc"),Entry(("match2",),"file",b"abc"),Entry(("different",),"file",b"xyz"))),))
+        self.adapter.approve(source.id,1)
+        j=self.post("imports",{"connection":source.id,"root":"root","name":"exact"})["job"]
+        self.terminal(j,"completed")
+        duplicates=self.client.get("/api/jobs/"+j+"/report").json()["duplicates"]
+        self.assertEqual({(d["path"][-1],d["other_path"][-1]) for d in duplicates},{("match1","match2"),("match2","match1")})
+        self.assertEqual((self.root/"exact"/"volume-01"/"different").read_bytes(),b"xyz")
 
     def test_csv_formula_escaping(self):
         data={"id":"job","state":"failed","detail":"=1+1","entries":[{"path":["=HYPERLINK(1)"],"bytes":1,"status":"skipped","detail":"  @SUM(1)"}]}
