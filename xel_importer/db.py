@@ -34,6 +34,31 @@ MIGRATIONS = (
     CREATE TABLE events(id INTEGER PRIMARY KEY, job_id TEXT REFERENCES jobs(id), kind TEXT NOT NULL, detail TEXT NOT NULL, created REAL NOT NULL);
     """,
     "CREATE INDEX events_job ON events(job_id, id); CREATE INDEX jobs_state ON jobs(state);",
+    """
+    CREATE TABLE devices(id TEXT PRIMARY KEY, label TEXT NOT NULL, model TEXT NOT NULL, serial TEXT, last_port TEXT NOT NULL);
+    CREATE TABLE connection_details(connection_id TEXT PRIMARY KEY REFERENCES connections(id), device_id TEXT NOT NULL REFERENCES devices(id),
+        fingerprint TEXT NOT NULL, reliable INTEGER NOT NULL CHECK(reliable IN (0,1)), volumes TEXT NOT NULL);
+    CREATE TABLE medium_rules(user_id INTEGER REFERENCES users(id), medium_id TEXT REFERENCES media(id), fingerprint TEXT NOT NULL,
+        decision TEXT NOT NULL CHECK(decision IN ('allow','block')), PRIMARY KEY(user_id,medium_id));
+    CREATE TABLE connection_blocks(user_id INTEGER REFERENCES users(id), connection_id TEXT REFERENCES connections(id),
+        PRIMARY KEY(user_id,connection_id));
+    CREATE TABLE source_events(id INTEGER PRIMARY KEY, connection_id TEXT REFERENCES connections(id), user_id INTEGER REFERENCES users(id),
+        kind TEXT NOT NULL, detail TEXT NOT NULL, created REAL NOT NULL);
+    CREATE TABLE imports(job_id TEXT PRIMARY KEY REFERENCES jobs(id), medium_id TEXT NOT NULL REFERENCES media(id), fingerprint TEXT NOT NULL,
+        selection TEXT NOT NULL, destination_parts TEXT NOT NULL, destination_name TEXT NOT NULL, stage_name TEXT NOT NULL,
+        parent_device INTEGER NOT NULL, parent_inode INTEGER NOT NULL, root_identity TEXT NOT NULL,
+        output_device INTEGER, output_inode INTEGER, stage_device INTEGER, stage_inode INTEGER,
+        estimated_bytes INTEGER NOT NULL, reserved_bytes INTEGER NOT NULL, bytes_verified INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE import_entries(job_id TEXT NOT NULL REFERENCES jobs(id), path TEXT NOT NULL, kind TEXT NOT NULL,
+        bytes INTEGER NOT NULL, mtime_ns INTEGER, atime_ns INTEGER, expected_hash TEXT, status TEXT NOT NULL,
+        detail TEXT NOT NULL DEFAULT '', device INTEGER, inode INTEGER, PRIMARY KEY(job_id,path));
+    CREATE TABLE import_issues(id INTEGER PRIMARY KEY, job_id TEXT NOT NULL REFERENCES jobs(id), path TEXT NOT NULL,
+        severity TEXT NOT NULL, detail TEXT NOT NULL);
+    CREATE TABLE import_settings(id INTEGER PRIMARY KEY CHECK(id=1), min_free_bytes INTEGER NOT NULL CHECK(min_free_bytes>=0));
+    INSERT INTO import_settings VALUES(1,1073741824);
+    CREATE INDEX imports_medium ON imports(medium_id);
+    CREATE INDEX import_entries_status ON import_entries(job_id,status);
+    """,
 )
 
 def prepare_state(path: Path) -> Path:
@@ -83,8 +108,9 @@ class Database:
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             db.execute("""INSERT INTO events(job_id,kind,detail,created)
-                       SELECT id,'interrupted','Service restarted',? FROM jobs WHERE state='running'""", (time.time(),))
-            db.execute("UPDATE jobs SET state='interrupted',detail='Service restarted; check before resuming' WHERE state='running'")
+                       SELECT id,'interrupted','Service restarted',? FROM jobs WHERE state IN ('running','queued')""", (time.time(),))
+            db.execute("UPDATE jobs SET state='interrupted',detail='Service restarted; check before resuming' WHERE state IN ('running','queued')")
+            db.execute("DELETE FROM reservations WHERE job_id IN (SELECT id FROM jobs WHERE state NOT IN ('queued','running'))")
             db.execute("UPDATE connections SET attached=0")
             db.execute("DELETE FROM source_grants")
             db.execute("DELETE FROM sessions WHERE expires<=?", (time.time(),))

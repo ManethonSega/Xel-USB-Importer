@@ -156,8 +156,10 @@ class FoundationTests(unittest.TestCase):
         self.assertTrue(a.status(c.id)["busy"])
         self.assertTrue(a.read(c.id,lease,0,8))
         a.revoke(c.id,1)
-        self.assertFalse(a.status(c.id)["busy"])
+        self.assertTrue(a.status(c.id)["busy"])
         with self.assertRaises(SourceDenied):a.read(c.id,lease,0,8)
+        a.close(c.id,lease)
+        self.assertFalse(a.status(c.id)["busy"])
         replacement=a.attach(c.port,c.medium,c.label)
         self.assertNotEqual(c.id,replacement.id)
         with self.assertRaises(SourceDenied):a.open_readonly(c.id,1)
@@ -175,6 +177,46 @@ class FoundationTests(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT verified FROM manifests").fetchone()[0],1)
         self.assertEqual(self.post("/api/sample-test",{"root":"demo","connection":"/dev/sda"}).status_code,403)
 
+    def test_import_api_end_to_end_and_authorization(self):
+        self.assertEqual(self.client.get("/api/device-history").status_code,401)
+        self.login()
+        source=self.client.get("/api/sources").json()["sources"][0]["id"]
+        inventory="/api/sources/"+source+"/inventory"
+        self.assertEqual(self.client.get(inventory).status_code,403)
+        self.assertEqual(self.post("/api/sources/decision",{"connection":source,"decision":"once"}).status_code,200)
+        data=self.client.get(inventory).json()
+        self.assertGreater(len(data["volumes"]),1)
+        self.assertTrue(data["entries"])
+        body={"connection":source,"root":"demo","name":"API archive","selection":None}
+        self.assertEqual(self.client.post("/api/imports",json=body).status_code,403)
+        self.assertEqual(self.post("/api/import-settings",{"min_free_bytes":0}).json(),{"min_free_bytes":0})
+        preview=self.post("/api/imports/preflight",body).json()
+        self.assertTrue(preview["can_start"],preview)
+        self.assertGreater(preview["files"],0)
+        start=self.post("/api/imports",body)
+        self.assertEqual(start.status_code,202,start.text)
+        job=start.json()["job"]
+        for _ in range(250):
+            r=self.client.get("/api/imports/"+job)
+            self.assertEqual(r.status_code,200)
+            result=r.json()
+            if result["state"] not in ("queued","running"):break
+            time.sleep(.02)
+        self.assertEqual(result["state"],"completed",result)
+        self.assertEqual(result["verified_files"],preview["files"])
+        self.assertTrue(all(e["expected_hash"] for e in result["entries"] if e["kind"]=="file"))
+        self.assertTrue((self.root/"API archive").is_dir())
+        self.assertEqual(self.client.get(inventory).status_code,403)
+        self.assertEqual(self.post("/api/imports/"+job+"/resume",{"connection":source}).status_code,409)
+        history=self.client.get("/api/device-history").json()["connections"]
+        self.assertTrue(any(j["id"]==job for c in history for j in c["jobs"]))
+        self.assertEqual(self.post("/api/sources/release",{"connection":source}).status_code,200)
+        new=self.post("/api/demo/reconnect",{"connection":"fixture-a"})
+        self.assertEqual(new.status_code,200)
+        self.assertNotEqual(new.json()["source"],source)
+        self.assertEqual(self.post("/api/logout",{}).status_code,200)
+        self.assertEqual(self.client.get("/api/imports/"+job).status_code,401)
+
     def test_recover_restart(self):
         source=self.app.state.adapter.discover()[0]
         self.app.state.adapter.approve(source.id,1)
@@ -186,7 +228,7 @@ class FoundationTests(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT state FROM jobs WHERE id='j'").fetchone()[0],"interrupted")
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM source_grants").fetchone()[0],0)
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM connections WHERE attached=1").fetchone()[0],0)
-            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0],2)
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0],3)
 
     def test_real_modes_disabled_and_secure_cookie(self):
         for mode in ("C","D+"):

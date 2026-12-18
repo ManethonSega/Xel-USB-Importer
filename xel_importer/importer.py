@@ -1,0 +1,582 @@
+"""Run 2: durable, verified file imports from an approved source adapter.
+
+Physical sources cannot be opened in this release. The worker deliberately
+publishes only from a new staging file using atomic no-replace semantics.
+"""
+import contextlib
+import ctypes
+import errno
+import hashlib
+import json
+import os
+import stat
+import time
+import unicodedata
+import uuid
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import PurePosixPath
+
+from . import storage
+from .devices import SourceDenied
+
+CHUNK = 1024 * 1024
+FILE_READ = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK
+
+class ImportDenied(Exception):
+    pass
+
+def encode(path):
+    return json.dumps(list(path),ensure_ascii=False,separators=(",",":"))
+
+def decode(path):
+    return tuple(json.loads(path))
+
+def identity(fd):
+    st=os.fstat(fd)
+    return st.st_dev,st.st_ino
+
+def path_prefix(a,b):
+    return len(a)<=len(b) and tuple(b[:len(a)])==tuple(a)
+
+def portable_name(name,limit):
+    storage.component(name)
+    if len(os.fsencode(name))>limit:
+        raise storage.StorageDenied("Component exceeds destination name limit")
+    if any(ord(c)<32 or c in '<>:"|?*' for c in name) or name.endswith((" ",".")):
+        raise storage.StorageDenied("Name cannot safely be represented on an unqualified SMB destination")
+    stem=name.split(".",1)[0].upper()
+    if stem in {"CON","PRN","AUX","NUL",*(f"COM{i}" for i in range(1,10)),*(f"LPT{i}" for i in range(1,10))}:
+        raise storage.StorageDenied("Reserved destination name")
+    return name
+
+def path_key(name):
+    return unicodedata.normalize("NFC",name).casefold()
+
+@contextlib.contextmanager
+def descend(fd,parts):
+    """Walk relative to a pinned directory, without symlinks or nested mounts."""
+    opened=os.dup(fd)
+    mount=storage.mount_id(fd)
+    try:
+        for name in parts:
+            child=os.open(storage.component(name),storage.DIR_FLAGS,dir_fd=opened)
+            os.close(opened);opened=child
+            if storage.mount_id(opened)!=mount:
+                raise ImportDenied("Nested mount is outside the authorized destination")
+        yield opened
+    finally:
+        os.close(opened)
+
+def file_fd(parent,name):
+    fd=os.open(storage.component(name),FILE_READ,dir_fd=parent)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode) or storage.mount_id(fd)!=storage.mount_id(parent):
+            raise ImportDenied("Destination entry is not a regular file on the same mount")
+        return fd
+    except BaseException:
+        os.close(fd);raise
+
+def rename_exclusive(srcdir,source,dstdir,dest):
+    """Do not fall back to a replacing rename if the target lacks support."""
+    fn=getattr(ctypes.CDLL(None,use_errno=True),"renameat2",None)
+    if fn is None:
+        raise ImportDenied("Atomic no-replace publication is unavailable")
+    fn.argtypes=(ctypes.c_int,ctypes.c_char_p,ctypes.c_int,ctypes.c_char_p,ctypes.c_uint)
+    fn.restype=ctypes.c_int
+    if fn(srcdir,os.fsencode(storage.component(source)),dstdir,os.fsencode(storage.component(dest)),1)!=0:
+        code=ctypes.get_errno()
+        raise OSError(code,os.strerror(code),dest)
+
+def hash_fd(fd,check=lambda:None):
+    h=hashlib.sha256();n=0
+    while True:
+        check()
+        chunk=os.read(fd,CHUNK)
+        if not chunk:break
+        h.update(chunk);n+=len(chunk)
+    return n,h.hexdigest()
+
+def free_bytes(fd):
+    st=os.fstatvfs(fd)
+    return st.f_bavail*st.f_frsize
+
+def estimate(entries,block_size):
+    # Conservative allocation estimate for regular files and directory metadata.
+    return sum(max(block_size,((e["bytes"]+block_size-1)//block_size)*block_size)
+               for e in entries if e["status"]!="skipped")
+
+class ImportEngine:
+    def __init__(self,db,adapter):
+        self.db=db
+        self.adapter=adapter
+        self.executor=ThreadPoolExecutor(max_workers=1,thread_name_prefix="xel-import")
+
+    def shutdown(self):
+        self.executor.shutdown(wait=True,cancel_futures=False)
+
+    def _plan(self,uid,connection,selection,name_limit):
+        c,volumes,readable=self.adapter.inspect(connection,uid)
+        by_volume={v.id:v for v in readable}
+        info={v["id"]:v for v in volumes}
+        selected=None if selection is None else [tuple(p) for p in selection]
+        if selected is not None and not selected:
+            raise ImportDenied("Select at least one folder, file or volume")
+        available={(v["id"],) for v in volumes}
+        available.update((v.id,*e.path) for v in readable for e in v.entries)
+        if selected is not None and any(p not in available for p in selected):
+            raise ImportDenied("Selection is unknown or changed; refresh the inventory")
+        entries=[];issues=[]
+        for vid,vinfo in info.items():
+            relevant=[p for p in selected or [] if p and p[0]==vid]
+            if selected is not None and not relevant:continue
+            if vinfo["status"]!="readable":
+                issues.append({"path":[vid],"severity":"error","detail":vinfo["reason"]+
+                               ("; imaging candidate, unavailable until Run 3 and hardware qualification" if vinfo["image_candidate"] else "")})
+                continue
+            volume=by_volume[vid]
+            rows={e.path:e for e in volume.entries}
+            if len(rows)!=len(volume.entries):
+                issues.append({"path":[vid],"severity":"error","detail":"Duplicate source paths; volume refused"})
+                continue
+            included={path for path in rows if selected is None or any(
+                path_prefix(p,(vid,*path)) or path_prefix((vid,*path),p) for p in relevant)}
+            # Detect collisions among all source siblings, including those outside selection.
+            groups=defaultdict(list)
+            for path in rows:
+                if path:groups[(path[:-1],path_key(path[-1]))].append(path)
+            collisions={p for group in groups.values() if len(group)>1 for p in group}
+            bad={}
+            for path in sorted(rows,key=lambda x:(len(x),x)):
+                e=rows[path]
+                reason=None
+                if not path or any(path_prefix(p,path) for p in bad):
+                    reason="Ancestor cannot be reproduced safely"
+                elif len(path)>1 and (path[:-1] not in rows or rows[path[:-1]].kind!="dir"):
+                    reason="Source directory inventory is inconsistent"
+                elif path in collisions:
+                    reason="Case or Unicode normalization collision; name preserved in report"
+                elif e.kind not in ("file","dir"):
+                    reason="Unsupported link or special entry; never followed"
+                else:
+                    try:portable_name(path[-1],name_limit)
+                    except (storage.StorageDenied,UnicodeError) as exc:reason=str(exc)
+                if reason:bad[path]=reason
+            try:portable_name(vid,name_limit)
+            except storage.StorageDenied as exc:
+                issues.append({"path":[vid],"severity":"error","detail":str(exc)})
+                continue
+            entries.append({"path":[vid],"kind":"dir","bytes":0,"mtime_ns":None,"atime_ns":None,"status":"pending","detail":""})
+            for path in sorted(included,key=lambda x:(len(x),x)):
+                e=rows[path];reason=bad.get(path,"")
+                entry={"path":[vid,*path],"kind":e.kind,"bytes":e.size,"mtime_ns":e.mtime_ns,
+                       "atime_ns":e.atime_ns,"status":"skipped" if reason else "pending","detail":reason}
+                entries.append(entry)
+                if reason:issues.append({"path":entry["path"],"severity":"error","detail":reason})
+                if e.note:issues.append({"path":entry["path"],"severity":"warning","detail":e.note})
+        issues.append({"path":[],"severity":"warning","detail":"Ownership, ACLs, creation times, alternate streams and extended attributes are not reproduced by this fixture reader. File access and modification times are attempted."})
+        return c,volumes,entries,issues
+
+    def inventory(self,uid,connection):
+        c,volumes,readable=self.adapter.inspect(connection,uid)
+        result=[]
+        for v in readable:
+            result.extend({"path":[v.id,*e.path],"kind":e.kind,"bytes":e.size,"mtime_ns":e.mtime_ns} for e in v.entries)
+        return {"connection":c.id,"volumes":volumes,"entries":result,
+                "selection_default":"all readable volumes and entries"}
+
+    def _capacity(self,conn,fd,exclude=None):
+        floor=conn.execute("SELECT min_free_bytes FROM import_settings WHERE id=1").fetchone()[0]
+        other=conn.execute("""SELECT COALESCE(SUM(bytes),0) FROM reservations
+                             WHERE (? IS NULL OR job_id<>?)""",(exclude,exclude)).fetchone()[0]
+        free=free_bytes(fd)
+        return {"free_bytes":free,"reserved_bytes":other,"minimum_free_bytes":floor,
+                "usable_bytes":max(0,free-floor-other),"quota":"Not independently known; filesystem available space and write errors enforced"}
+
+    def _path_conflict(self,conn,root,parts,name,parent_id,exclude=None):
+        proposed=PurePosixPath(root["path"],*parts,name).parts
+        for row in conn.execute("""SELECT imports.*,roots.path AS root_path FROM imports
+                                 JOIN jobs ON job_id=jobs.id JOIN roots ON root_id=roots.id
+                                 WHERE (? IS NULL OR job_id<>?)""",(exclude,exclude)):
+            existing=PurePosixPath(row["root_path"],*json.loads(row["destination_parts"]),row["destination_name"]).parts
+            stage=PurePosixPath(row["root_path"],*json.loads(row["destination_parts"]),row["stage_name"]).parts
+            if any(path_prefix(a,b) or path_prefix(b,a) for a,b in [(existing,proposed),(stage,proposed)]):
+                raise ImportDenied("Destination overlaps an existing import or retained staging folder")
+            if (row["parent_device"],row["parent_inode"])==parent_id and path_key(row["destination_name"])==path_key(name):
+                raise ImportDenied("Destination conflicts with an existing import")
+
+    @staticmethod
+    def _existing(fd,name):
+        try:return os.stat(storage.component(name),dir_fd=fd,follow_symlinks=False)
+        except FileNotFoundError:return None
+
+    def preview(self,uid,connection,root,parts,name,selection):
+        with storage.directory(self.db,uid,root,parts) as (grant,fd):
+            if grant["kind"]!="demo":
+                raise ImportDenied("Run 2 synthetic imports require a development root")
+            limit=os.fpathconf(fd,"PC_NAME_MAX")
+            portable_name(name,limit)
+            c,volumes,entries,issues=self._plan(uid,connection,selection,limit)
+            required=estimate(entries,os.fstatvfs(fd).f_frsize)
+            with self.db.connect() as conn:
+                capacity=self._capacity(conn,fd)
+                conflict=None
+                try:
+                    self._path_conflict(conn,grant,parts,name,identity(fd))
+                    if self._existing(fd,name):raise ImportDenied("Destination already exists; choose a new folder")
+                except ImportDenied as exc:conflict=str(exc)
+            return {"connection":c.id,"root":grant["label"],"destination":str(PurePosixPath(grant["path"],*parts,name)),
+                    "selection":selection,"volumes":volumes,"files":sum(e["kind"]=="file" and e["status"]!="skipped" for e in entries),
+                    "directories":sum(e["kind"]=="dir" and e["status"]!="skipped" for e in entries),
+                    "bytes":sum(e["bytes"] for e in entries if e["status"]!="skipped"),
+                    "estimated_allocation_bytes":required,"capacity":capacity,"conflict":conflict,
+                    "issues":issues,"can_start":required<=capacity["usable_bytes"] and not conflict and bool(entries)}
+
+    def prepare(self,uid,connection,root,parts,name,selection):
+        job=uuid.uuid4().hex;stage=".xel-work-"+job
+        with storage.directory(self.db,uid,root,parts) as (grant,fd):
+            if grant["kind"]!="demo":raise ImportDenied("Synthetic imports require a development root")
+            limit=os.fpathconf(fd,"PC_NAME_MAX");portable_name(name,limit);portable_name(stage,limit)
+            c,volumes,entries,issues=self._plan(uid,connection,selection,limit)
+            if not entries:raise ImportDenied("No readable selected volume; review preflight instead")
+            bytes_total=sum(e["bytes"] for e in entries if e["status"]!="skipped")
+            required=estimate(entries,os.fstatvfs(fd).f_frsize)
+            parent_id=identity(fd)
+            with self.db.connect() as conn:
+                conn.execute("BEGIN IMMEDIATE")
+                self._path_conflict(conn,grant,parts,name,parent_id)
+                if self._existing(fd,name) or self._existing(fd,stage):
+                    raise ImportDenied("Destination or staging folder already exists")
+                if required>self._capacity(conn,fd)["usable_bytes"]:
+                    raise ImportDenied("Insufficient unreserved capacity or free-space floor")
+                if conn.execute("""SELECT 1 FROM jobs JOIN connection_details cd ON jobs.connection_id=cd.connection_id
+                                WHERE state IN ('queued','running') AND cd.device_id=?""",(c.device,)).fetchone():
+                    raise ImportDenied("Another job already owns this device")
+                conn.execute("INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?)",(job,uid,connection,root,encode((*parts,name)),
+                             "import","queued",time.time(),"Awaiting worker"))
+                conn.execute("""INSERT INTO imports(job_id,medium_id,fingerprint,selection,destination_parts,destination_name,
+                             stage_name,parent_device,parent_inode,root_identity,estimated_bytes,reserved_bytes)
+                             VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                             (job,c.medium,c.fingerprint,json.dumps(selection),encode(parts),name,stage,*parent_id,
+                              json.dumps(grant,sort_keys=True),bytes_total,required))
+                conn.execute("INSERT INTO reservations VALUES(?,?,?)",(job,root,required))
+                for e in entries:
+                    conn.execute("""INSERT INTO import_entries(job_id,path,kind,bytes,mtime_ns,atime_ns,status,detail)
+                                 VALUES (?,?,?,?,?,?,?,?)""",(job,encode(e["path"]),e["kind"],e["bytes"],e["mtime_ns"],e["atime_ns"],e["status"],e["detail"]))
+                for issue in issues:self._issue(conn,job,issue["path"],issue["severity"],issue["detail"])
+                self._event(conn,job,"queued","Destination and source reservation accepted")
+        return job
+
+    @staticmethod
+    def _event(conn,job,kind,detail):
+        conn.execute("INSERT INTO events(job_id,kind,detail,created) VALUES(?,?,?,?)",(job,kind,detail,time.time()))
+
+    @staticmethod
+    def _issue(conn,job,path,severity,detail):
+        conn.execute("INSERT INTO import_issues(job_id,path,severity,detail) VALUES(?,?,?,?)",(job,encode(path),severity,detail))
+
+    def _record(self,job):
+        with self.db.connect() as conn:
+            row=conn.execute("SELECT jobs.*,imports.* FROM jobs JOIN imports ON jobs.id=imports.job_id WHERE jobs.id=?",(job,)).fetchone()
+            if row is None:raise ImportDenied("Unknown import job")
+            return dict(row)
+
+    def _owned(self,uid,job):
+        row=self._record(job)
+        if row["user_id"]!=uid:raise ImportDenied("Import job is not authorized")
+        return row
+
+    def _rows(self,job):
+        with self.db.connect() as conn:
+            return [dict(r) for r in conn.execute("SELECT * FROM import_entries WHERE job_id=?",(job,))]
+
+    def _init_folders(self,row,lease):
+        job=row["id"]
+        with storage.directory(self.db,row["user_id"],row["root_id"],decode(row["destination_parts"])) as (grant,fd):
+            self._parent_check(row,grant,fd)
+            for name,prefix in [(row["destination_name"],"output"),(row["stage_name"],"stage")]:
+                self.adapter.assert_active(row["connection_id"],lease)
+                if row[prefix+"_inode"] is None:
+                    # If the process died between mkdir and recording identity, never adopt an unknown folder.
+                    os.mkdir(name,0o700,dir_fd=fd)
+                    with descend(fd,(name,)) as child:
+                        dev,ino=identity(child);os.fsync(fd)
+                    with self.db.connect() as conn:
+                        conn.execute(f"UPDATE imports SET {prefix}_device=?,{prefix}_inode=? WHERE job_id=?",(dev,ino,job))
+                else:
+                    with descend(fd,(name,)) as child:
+                        self._check_identity(row,prefix,child)
+        return self._record(job)
+
+    @staticmethod
+    def _parent_check(row,grant,fd):
+        if json.dumps(grant,sort_keys=True)!=row["root_identity"] or identity(fd)!=(row["parent_device"],row["parent_inode"]):
+            raise ImportDenied("Authorized destination or parent identity changed")
+
+    @staticmethod
+    def _check_identity(row,prefix,fd):
+        if identity(fd)!=(row[prefix+"_device"],row[prefix+"_inode"]):
+            raise ImportDenied("Retained "+prefix+" folder identity changed")
+
+    @contextlib.contextmanager
+    def _dirs(self,row):
+        with storage.directory(self.db,row["user_id"],row["root_id"],decode(row["destination_parts"])) as (grant,parent):
+            self._parent_check(row,grant,parent)
+            with descend(parent,(row["destination_name"],)) as output, descend(parent,(row["stage_name"],)) as stage:
+                self._check_identity(row,"output",output);self._check_identity(row,"stage",stage)
+                yield output,stage
+
+    @contextlib.contextmanager
+    def _tracked_dir(self,row,output,path):
+        with descend(output,path) as fd:
+            if path:
+                with self.db.connect() as conn:
+                    entry=conn.execute("SELECT kind,device,inode FROM import_entries WHERE job_id=? AND path=?",(row["id"],encode(path))).fetchone()
+                if not entry or entry["kind"]!="dir" or identity(fd)!=(entry["device"],entry["inode"]):
+                    raise ImportDenied("Tracked directory changed: "+encode(path))
+            yield fd
+
+    def _check(self,row,lease,needed=0):
+        self.adapter.assert_active(row["connection_id"],lease)
+        with self._dirs(row) as (_,stage):
+            with self.db.connect() as conn:
+                if self._capacity(conn,stage,row["id"])["usable_bytes"]<needed:
+                    raise ImportDenied("Free-space floor or outstanding reservation reached")
+
+    def _source_hash(self,row,lease,path,length):
+        h=hashlib.sha256();offset=0
+        while offset<length:
+            self._check(row,lease)
+            chunk=self.adapter.read_file(row["connection_id"],lease,path[0],path[1:],offset,min(CHUNK,length-offset))
+            if not chunk or len(chunk)>length-offset:raise ImportDenied("Unexpected end or size change in source file")
+            h.update(chunk);offset+=len(chunk)
+        if self.adapter.read_file(row["connection_id"],lease,path[0],path[1:],offset,1):
+            raise ImportDenied("Source file grew during import")
+        return h.hexdigest()
+
+    def _directory(self,row,entry,lease):
+        path=decode(entry["path"]);self._check(row,lease,4096)
+        with self._dirs(row) as (out,_),self._tracked_dir(row,out,path[:-1]) as parent:
+            current=self._existing(parent,path[-1])
+            if entry["inode"] is None:
+                if current is not None:raise ImportDenied("Unrecognized destination directory")
+                os.mkdir(path[-1],0o700,dir_fd=parent)
+                with descend(parent,(path[-1],)) as child:dev,ino=identity(child)
+                os.fsync(parent)
+                with self.db.connect() as conn:
+                    conn.execute("UPDATE import_entries SET status='created',device=?,inode=? WHERE job_id=? AND path=?",(dev,ino,row["id"],entry["path"]))
+            elif current is None or (current.st_dev,current.st_ino)!=(entry["device"],entry["inode"]) or not stat.S_ISDIR(current.st_mode):
+                raise ImportDenied("Retained directory changed or disappeared")
+
+    def _hash_destination(self,fd):
+        # Independent read after the write descriptor has been closed.
+        return hash_fd(fd)
+
+    def _verify_existing(self,row,entry,lease):
+        path=decode(entry["path"])
+        with self._dirs(row) as (out,_),self._tracked_dir(row,out,path[:-1]) as parent:
+            current=self._existing(parent,path[-1])
+            if current is None:
+                if entry["status"]=="verified":raise ImportDenied("Previously verified file is missing")
+                return False
+            if entry["status"] not in ("publishing","verified") or entry["inode"] is None or (current.st_dev,current.st_ino)!=(entry["device"],entry["inode"]):
+                raise ImportDenied("Destination file already exists or was replaced; retained without overwrite")
+            fd=file_fd(parent,path[-1])
+            try:
+                if identity(fd)!=(entry["device"],entry["inode"]):raise ImportDenied("Published file identity changed")
+                length,digest=self._hash_destination(fd)
+                if (length,digest)!=(entry["bytes"],entry["expected_hash"]) or self._source_hash(row,lease,path,entry["bytes"])!=digest:
+                    raise ImportDenied("Previously published file no longer matches source and manifest")
+                self._times(row,entry,fd)
+            finally:os.close(fd)
+            self._check(row,lease)
+            self._verified(row,entry,digest)
+            return True
+
+    def _times(self,row,entry,fd):
+        if entry["mtime_ns"] is None:return
+        try:
+            os.utime(fd,ns=(entry["atime_ns"],entry["mtime_ns"]))
+            st=os.fstat(fd)
+            if (st.st_atime_ns,st.st_mtime_ns)!=(entry["atime_ns"],entry["mtime_ns"]):
+                raise OSError("Timestamp precision differs")
+        except OSError as exc:
+            with self.db.connect() as conn:
+                self._issue(conn,row["id"],decode(entry["path"]),"warning","Timestamp preservation incomplete: "+str(exc))
+
+    def _verified(self,row,entry,digest):
+        with self.db.connect() as conn:
+            conn.execute("UPDATE import_entries SET status='verified',expected_hash=? WHERE job_id=? AND path=?",
+                         (digest,row["id"],entry["path"]))
+            conn.execute("INSERT OR REPLACE INTO manifests VALUES(?,?,?,?,1)",(row["id"],entry["path"],entry["bytes"],digest))
+            conn.execute("UPDATE imports SET bytes_verified=(SELECT COALESCE(SUM(bytes),0) FROM import_entries WHERE job_id=? AND status='verified' AND kind='file') WHERE job_id=?", (row["id"],row["id"]))
+            self._event(conn,row["id"],"verified",entry["path"])
+
+    def _copy(self,row,entry,lease):
+        job=row["id"];path=decode(entry["path"])
+        self._check(row,lease)
+        if self._verify_existing(row,entry,lease):return
+        temp="partial-"+uuid.uuid4().hex
+        with self._dirs(row) as (out,stage),self._tracked_dir(row,out,path[:-1]) as parent:
+            if self._existing(parent,path[-1]):raise ImportDenied("Destination already exists")
+            h=hashlib.sha256();offset=0
+            raw=os.open(temp,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC,0o600,dir_fd=stage)
+            with os.fdopen(raw,"wb",buffering=0) as target:
+                while offset<entry["bytes"]:
+                    amount=min(CHUNK,entry["bytes"]-offset)
+                    self._check(row,lease,amount)
+                    data=self.adapter.read_file(row["connection_id"],lease,path[0],path[1:],offset,amount)
+                    if not data or len(data)>amount:raise ImportDenied("Unexpected end or size change in source")
+                    self._check(row,lease,len(data))
+                    written=0
+                    while written<len(data):
+                        n=target.write(data[written:])
+                        if not n:raise ImportDenied("Short destination write")
+                        written+=n
+                    h.update(data);offset+=len(data)
+                self._check(row,lease)
+                if self.adapter.read_file(row["connection_id"],lease,path[0],path[1:],offset,1):
+                    raise ImportDenied("Source file grew during import")
+                os.fsync(target.fileno())
+                stage_id=identity(target.fileno())
+            fd=file_fd(stage,temp)
+            try:
+                if identity(fd)!=stage_id:raise ImportDenied("Staging file identity changed")
+                size,digest=self._hash_destination(fd)
+                if (size,digest)!=(entry["bytes"],h.hexdigest()):
+                    raise ImportDenied("Checksum mismatch in separate destination read-back")
+                self._times(row,entry,fd)
+                os.fsync(fd)
+            finally:os.close(fd)
+            self._check(row,lease)
+            # Verify the currently reachable destination directory still matches the pinned parent.
+            with self._dirs(row) as (fresh_out,fresh_stage),self._tracked_dir(row,fresh_out,path[:-1]) as fresh_parent:
+                if identity(fresh_parent)!=identity(parent) or identity(fresh_stage)!=identity(stage):
+                    raise ImportDenied("Destination moved during transfer")
+                st=self._existing(stage,temp)
+                if st is None or (st.st_dev,st.st_ino)!=stage_id:
+                    raise ImportDenied("Staged output changed before publication")
+                with self.db.connect() as conn:
+                    conn.execute("UPDATE import_entries SET status='publishing',expected_hash=?,device=?,inode=? WHERE job_id=? AND path=?",
+                                 (digest,*stage_id,job,entry["path"]))
+                self.adapter.assert_active(row["connection_id"],lease)
+                rename_exclusive(stage,temp,parent,path[-1])
+                os.fsync(stage);os.fsync(parent)
+            self._verified(row,entry,digest)
+
+    def _finish_inventory(self,row,lease):
+        expected={decode(e["path"]):e for e in self._rows(row["id"]) if e["status"]!="skipped"}
+        actual=set()
+        with self._dirs(row) as (out,_):
+            stack=[()]
+            while stack:
+                path=stack.pop()
+                self._check(row,lease)
+                with self._tracked_dir(row,out,path) as fd:
+                    for name in os.listdir(fd):
+                        sub=(*path,name);actual.add(sub)
+                        e=expected.get(sub)
+                        if e is None:raise ImportDenied("Unexpected destination entry: "+encode(sub))
+                        st=os.stat(name,dir_fd=fd,follow_symlinks=False)
+                        if (st.st_dev,st.st_ino)!=(e["device"],e["inode"]):
+                            raise ImportDenied("Destination entry identity differs: "+encode(sub))
+                        if e["kind"]=="dir" and stat.S_ISDIR(st.st_mode):stack.append(sub)
+                        elif e["kind"]=="file" and stat.S_ISREG(st.st_mode):
+                            # Final recheck catches changes after publication, not a second source pass.
+                            child=file_fd(fd,name)
+                            try:
+                                if self._hash_destination(child)!=(e["bytes"],e["expected_hash"]):
+                                    raise ImportDenied("Final destination checksum mismatch: "+encode(sub))
+                                self._times(row,e,child)
+                            finally:os.close(child)
+                        else:raise ImportDenied("Destination entry type differs: "+encode(sub))
+            if actual!=set(expected):
+                raise ImportDenied("Missing destination entries: "+json.dumps([list(p) for p in sorted(set(expected)-actual)],ensure_ascii=False))
+            # Directory timestamps must be set after creating descendants.
+            for path in sorted((p for p,e in expected.items() if e["kind"]=="dir"),key=len,reverse=True):
+                with self._tracked_dir(row,out,path) as child:self._times(row,expected[path],child)
+        with self.db.connect() as conn:
+            conn.execute("UPDATE import_entries SET status='verified' WHERE job_id=? AND kind='dir' AND status='created'",(row["id"],))
+
+    def run(self,job):
+        lease=None;row=self._record(job);path=()
+        with self.db.connect() as conn:
+            changed=conn.execute("UPDATE jobs SET state='running',detail='Checking approved source' WHERE id=? AND state='queued'",(job,)).rowcount
+        if changed!=1:return
+        state="interrupted";detail="Worker stopped before completing"
+        try:
+            c,_,_=self.adapter.inspect(row["connection_id"],row["user_id"])
+            if (c.medium,c.fingerprint)!=(row["medium_id"],row["fingerprint"]):
+                raise ImportDenied("Source medium identity or content changed")
+            lease=self.adapter.open_readonly(c.id,row["user_id"])
+            row=self._init_folders(row,lease)
+            for entry in sorted((e for e in self._rows(job) if e["status"]!="skipped"),
+                                key=lambda e:(e["kind"]!="dir",len(decode(e["path"])),decode(e["path"]))):
+                path=decode(entry["path"])
+                if entry["kind"]=="dir":self._directory(row,entry,lease)
+                else:self._copy(row,entry,lease)
+            path=()
+            self._finish_inventory(row,lease)
+            with self.db.connect() as conn:
+                errors=conn.execute("SELECT COUNT(*) FROM import_issues WHERE job_id=? AND severity='error'",(job,)).fetchone()[0]
+            state="failed" if errors else "completed"
+            detail="Partial import: inaccessible entries listed in report" if errors else "Verified selected inventory and file contents"
+        except Exception as exc:
+            detail=str(exc) if isinstance(exc,(ImportDenied,SourceDenied,storage.StorageDenied,OSError)) else "Unexpected import failure ("+type(exc).__name__+")"
+            state="interrupted"
+            with self.db.connect() as conn:
+                self._issue(conn,job,path,"attempt",detail)
+        finally:
+            try:
+                if lease is not None:self.adapter.close(row["connection_id"],lease)
+            except Exception:
+                state="interrupted";detail="Worker source release could not be confirmed"
+            with self.db.connect() as conn:
+                conn.execute("DELETE FROM reservations WHERE job_id=?",(job,))
+                conn.execute("UPDATE jobs SET state=?,detail=? WHERE id=?",(state,detail,job))
+                self._event(conn,job,state,detail)
+
+    def submit(self,job):
+        self.executor.submit(self.run,job)
+        return job
+
+    def resume(self,uid,job,connection):
+        row=self._owned(uid,job)
+        if row["state"]!="interrupted":raise ImportDenied("Only interrupted imports can resume")
+        c,_,_=self.adapter.inspect(connection,uid)
+        if not self.adapter.confidence(c) or (c.medium,c.fingerprint)!=(row["medium_id"],row["fingerprint"]):
+            raise ImportDenied("Source identity is ambiguous or content has changed")
+        with storage.directory(self.db,uid,row["root_id"],decode(row["destination_parts"])) as (grant,fd):
+            self._parent_check(row,grant,fd)
+            for prefix,name in [("output",row["destination_name"]),("stage",row["stage_name"])]:
+                if row[prefix+"_inode"] is not None:
+                    with descend(fd,(name,)) as child:self._check_identity(row,prefix,child)
+                elif self._existing(fd,name):raise ImportDenied("Unrecognized retained folder; start a new import")
+            needed=estimate([e for e in self._rows(job) if e["status"] not in ("verified","created")],os.fstatvfs(fd).f_frsize)
+            with self.db.connect() as conn:
+                conn.execute("BEGIN IMMEDIATE")
+                if conn.execute("SELECT state FROM jobs WHERE id=?",(job,)).fetchone()[0]!="interrupted":
+                    raise ImportDenied("Job state changed")
+                if conn.execute("""SELECT 1 FROM jobs JOIN connection_details cd ON jobs.connection_id=cd.connection_id
+                                WHERE state IN ('running','queued') AND cd.device_id=?""",(c.device,)).fetchone():
+                    raise ImportDenied("Another job already owns this device")
+                if needed>self._capacity(conn,fd)["usable_bytes"]:raise ImportDenied("Insufficient capacity to resume")
+                conn.execute("INSERT INTO reservations VALUES(?,?,?)",(job,row["root_id"],needed))
+                conn.execute("UPDATE jobs SET connection_id=?,state='queued',detail='Resume requested' WHERE id=?",(connection,job))
+                self._event(conn,job,"queued","Resume requested after identity checks")
+        return job
+
+    def report(self,uid,job):
+        row=self._owned(uid,job)
+        entries=self._rows(job)
+        with self.db.connect() as conn:
+            issues=[dict(r) for r in conn.execute("SELECT path,severity,detail FROM import_issues WHERE job_id=? ORDER BY id",(job,))]
+            events=[dict(r) for r in conn.execute("SELECT kind,detail,created FROM events WHERE job_id=? ORDER BY id",(job,))]
+        for item in entries+issues:item["path"]=list(decode(item["path"]))
+        return {"id":job,"state":row["state"],"detail":row["detail"],"medium":row["medium_id"],
+                "source_connection":row["connection_id"],"selection":json.loads(row["selection"]),"destination_root":row["root_id"],
+                "destination_parts":[*decode(row["destination_parts"]),row["destination_name"]],"retained_staging":row["stage_name"],
+                "estimated_bytes":row["estimated_bytes"],"bytes_verified":row["bytes_verified"],
+                "verified_files":sum(e["kind"]=="file" and e["status"]=="verified" for e in entries),
+                "verified_directories":sum(e["kind"]=="dir" and e["status"]=="verified" for e in entries),
+                "entries":entries,"issues":issues,"events":events}

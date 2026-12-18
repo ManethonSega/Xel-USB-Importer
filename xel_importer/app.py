@@ -1,4 +1,4 @@
-"""Offline Run 1 web service; real device operations remain unavailable."""
+"""Offline Run 2 web service; physical sources remain unavailable."""
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 import hashlib
@@ -19,6 +19,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from . import auth, storage
 from .db import Database
 from .devices import SyntheticAdapter, DisabledAdapter, SourceDenied
+from .importer import ImportEngine, ImportDenied
 
 ASSETS = Path(__file__).parent / "static"
 COOKIE = "xel_session"
@@ -40,6 +41,23 @@ class Sample(Body):
     connection: str
     parts: list[str] = Field(default_factory=list,max_length=512)
 
+class SourceAction(Body):
+    connection: str = Field(max_length=128)
+    decision: str = Field(max_length=32)
+
+class ImportRequest(Body):
+    connection: str = Field(max_length=128)
+    root: str = Field(max_length=128)
+    parts: list[str] = Field(default_factory=list)
+    name: str = Field(min_length=1,max_length=255)
+    selection: list[list[str]] | None = None
+
+class ResumeRequest(Body):
+    connection: str = Field(max_length=128)
+
+class SpaceSetting(Body):
+    min_free_bytes: int = Field(ge=0,le=2**60)
+
 def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
     if mode not in ("demo","C","D+"):
         raise ValueError("Invalid mode")
@@ -59,7 +77,11 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         with db.singleton():
             db.recover()
             app.state.adapter = SyntheticAdapter(db) if mode=="demo" else DisabledAdapter(mode)
-            yield
+            app.state.imports=ImportEngine(db,app.state.adapter)
+            try:
+                yield
+            finally:
+                app.state.imports.shutdown()
 
     app = FastAPI(title="Xel USB Importer",docs_url=None,redoc_url=None,openapi_url=None,lifespan=lifespan)
     app.state.db = db
@@ -90,6 +112,10 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
     @app.exception_handler(SourceDenied)
     async def denied(request,exc):
         return JSONResponse({"detail":str(exc)},status_code=403)
+
+    @app.exception_handler(ImportDenied)
+    async def import_denied(request,exc):
+        return JSONResponse({"detail":str(exc)},status_code=409)
 
     @app.get("/")
     def index():
@@ -139,7 +165,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
                 r["available"]=False
         with db.connect() as conn:
             schema=conn.execute("PRAGMA user_version").fetchone()[0]
-        return {"mode":mode,"live_usb":False,"reason":"Run 1: physical USB access is unqualified",
+        return {"mode":mode,"live_usb":False,"reason":"Run 2: synthetic file import only; physical USB access is unqualified",
                 "roots":roots,"tools":{tool:bool(shutil.which(tool)) for tool in TOOLS},
                 "schema":schema,"cpu_count":os.cpu_count(),"memory_bytes":os.sysconf("SC_PHYS_PAGES")*os.sysconf("SC_PAGE_SIZE"),
                 "synthetic_test":mode=="demo","transport":"https" if secure else "loopback development"}
@@ -165,14 +191,105 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
 
     @app.get("/api/sources")
     def sources(request: Request):
+        uid=operator(request)
+        return {"sources":[{**asdict(c),**app.state.adapter.describe(c.id,uid)} for c in app.state.adapter.discover()],"live_usb":False}
+    
+    @app.post("/api/sources/decision")
+    def source_decision(payload: SourceAction,request: Request):
+        uid=operator(request)
+        app.state.adapter.decide(payload.connection,uid,payload.decision)
+        return app.state.adapter.describe(payload.connection,uid)
+
+    @app.post("/api/sources/release")
+    def source_release(payload: ResumeRequest,request: Request):
         operator(request)
-        return {"sources":[asdict(c) for c in app.state.adapter.discover()],"live_usb":False}
+        app.state.adapter.release(payload.connection)
+        return {"released":True,"note":"Synthetic source released"}
+
+    @app.post("/api/demo/reconnect")
+    def reconnect(payload: ResumeRequest,request: Request):
+        operator(request)
+        if mode!="demo" or payload.connection not in ("fixture-a","fixture-b"):
+            raise HTTPException(409,"Only built-in synthetic sources may be reconnected")
+        adapter=app.state.adapter
+        port,label=("demo-1","Sample USB A") if payload.connection=="fixture-a" else ("demo-2","Sample USB B")
+        for c in adapter.discover():
+            if c.port==port:
+                raise HTTPException(409,"Release the currently connected sample first")
+        c=adapter.attach(port,payload.connection,label)
+        return {"source":c.id}
+    
+    @app.get("/api/sources/{connection}/inventory")
+    def source_inventory(connection: str,request: Request):
+        uid=operator(request)
+        return app.state.imports.inventory(uid,connection)
+
+    @app.get("/api/device-history")
+    def device_history(request: Request):
+        uid=operator(request)
+        connected={c.id for c in app.state.adapter.discover()}
+        with db.connect() as conn:
+            rows=conn.execute("""SELECT connections.id,connections.medium_id,connections.port,connections.attached,
+                        devices.label,devices.model,devices.serial,connection_details.device_id,
+                        connection_details.reliable,connection_details.fingerprint
+                        FROM connections JOIN connection_details ON connections.id=connection_details.connection_id
+                        JOIN devices ON connection_details.device_id=devices.id
+                        WHERE connections.attached=1 OR connections.id IN
+                        (SELECT connection_id FROM source_events WHERE user_id=?)
+                        OR connections.id IN(SELECT connection_id FROM jobs WHERE user_id=?)
+                        ORDER BY connections.rowid DESC LIMIT 200""",(uid,uid))
+            result=[]
+            for row in rows:
+                d=dict(row);d["connected"]=d["id"] in connected
+                d["events"]=[dict(e) for e in conn.execute(
+                    "SELECT kind,created FROM source_events WHERE connection_id=? AND (user_id=? OR user_id IS NULL) ORDER BY id",(d["id"],uid))]
+                d["jobs"]=[dict(j) for j in conn.execute(
+                    "SELECT id,state,operation FROM jobs WHERE user_id=? AND connection_id=?",(uid,d["id"]))]
+                result.append(d)
+        return {"connections":result}
+
+    @app.get("/api/import-settings")
+    def import_settings(request: Request):
+        operator(request)
+        with db.connect() as conn:
+            return dict(conn.execute("SELECT min_free_bytes FROM import_settings WHERE id=1").fetchone())
+
+    @app.post("/api/import-settings")
+    def set_import_settings(payload: SpaceSetting,request: Request):
+        operator(request)
+        with db.connect() as conn:
+            conn.execute("UPDATE import_settings SET min_free_bytes=? WHERE id=1",(payload.min_free_bytes,))
+        return {"min_free_bytes":payload.min_free_bytes}
+
+    @app.post("/api/imports/preflight")
+    def import_preflight(payload: ImportRequest,request: Request):
+        uid=operator(request)
+        return app.state.imports.preview(uid,payload.connection,payload.root,payload.parts,payload.name,payload.selection)
+
+    @app.post("/api/imports",status_code=202)
+    def import_start(payload: ImportRequest,request: Request):
+        uid=operator(request)
+        job=app.state.imports.prepare(uid,payload.connection,payload.root,payload.parts,payload.name,payload.selection)
+        app.state.imports.submit(job)
+        return {"job":job}
+
+    @app.get("/api/imports/{job}")
+    def import_report(job: str,request: Request):
+        return app.state.imports.report(operator(request),job)
+
+    @app.post("/api/imports/{job}/resume",status_code=202)
+    def import_resume(job: str,payload: ResumeRequest,request: Request):
+        uid=operator(request)
+        app.state.imports.resume(uid,job,payload.connection)
+        app.state.imports.submit(job)
+        return {"job":job}
+
 
     @app.get("/api/jobs")
     def jobs(request: Request):
         uid=operator(request)
         with db.connect() as conn:
-            return [dict(r) for r in conn.execute("SELECT id,operation,state,detail,created FROM jobs WHERE user_id=? ORDER BY created DESC LIMIT 100",(uid,))]
+            return [dict(r) for r in conn.execute("""SELECT jobs.id,operation,state,detail,created,imports.estimated_bytes,imports.bytes_verified FROM jobs LEFT JOIN imports ON jobs.id=imports.job_id WHERE user_id=? ORDER BY created DESC LIMIT 100""",(uid,))]
 
     @app.post("/api/sample-test")
     def sample(payload: Sample,request: Request):
@@ -211,5 +328,4 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
                 raise HTTPException(409,"Synthetic test failed; any output was retained")
             finally:
                 adapter.close(payload.connection,lease)
-                adapter.revoke(payload.connection,uid)
     return app

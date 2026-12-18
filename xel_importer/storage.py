@@ -4,6 +4,7 @@ Real roots must be the exact CIFS mountpoint and source registered by the instal
 Never use a directory that has become a local fallback after a share disconnect.
 """
 import contextlib
+import errno
 import os
 import re
 import stat
@@ -90,7 +91,7 @@ def directory(db, user, root_id, parts):
         validate_root(root_fd, root)
         yield root, fd
     except OSError as exc:
-        raise StorageDenied("Destination unavailable or folder inaccessible") from exc
+        raise StorageDenied("Destination unavailable or folder inaccessible ("+errno.errorcode.get(exc.errno,"I/O error")+")") from exc
     finally:
         if fd is not None:
             os.close(fd)
