@@ -217,6 +217,45 @@ class FoundationTests(unittest.TestCase):
         self.assertEqual(self.post("/api/logout",{}).status_code,200)
         self.assertEqual(self.client.get("/api/imports/"+job).status_code,401)
 
+    def test_image_api_and_detached_recovery(self):
+        self.assertEqual(self.client.get("/api/images").status_code,401)
+        self.login()
+        source=self.client.get("/api/sources").json()["sources"][0]["id"]
+        body={"connection":source,"root":"demo","name":"API image"}
+        self.assertEqual(self.post("/api/images/preflight",body).status_code,403)
+        self.post("/api/sources/decision",{"connection":source,"decision":"once"})
+        preview=self.post("/api/images/preflight",body)
+        self.assertEqual(preview.status_code,200,preview.text)
+        self.assertGreater(preview.json()["size"],0)
+        self.assertEqual(self.client.post("/api/images",json=body).status_code,403)
+        start=self.post("/api/images",body)
+        self.assertEqual(start.status_code,202,start.text)
+        j=start.json()["job"]
+        def wait(job):
+            for _ in range(500):
+                response=self.client.get("/api/archive-jobs/"+job)
+                self.assertEqual(response.status_code,200,response.text)
+                data=response.json()
+                if data["state"] not in ("queued","running"):return data
+                time.sleep(.02)
+            self.fail("Job did not reach a terminal state")
+        self.assertEqual(wait(j)["state"],"completed")
+        self.assertEqual(self.post("/api/sources/release",{"connection":source}).status_code,200)
+        self.assertTrue(self.post("/api/images/"+j+"/verify",{}).json()["matches"])
+        scan=self.client.get("/api/images/"+j+"/inspect").json()
+        self.assertTrue(scan["supported"])
+        result=self.post("/api/images/"+j+"/recover",{"root":"demo","name":"API recovery","mode":"metadata"})
+        self.assertEqual(result.status_code,202,result.text)
+        self.assertEqual(wait(result.json()["job"])["state"],"completed")
+        self.assertTrue((self.root/"API recovery"/"_OST.TXT").is_file())
+        self.assertTrue(self.post("/api/images/"+j+"/verify",{}).json()["matches"])
+        all_images=self.client.get("/api/images?q=API").json()["images"]
+        self.assertEqual(all_images[0]["id"],j)
+        self.assertEqual(len(all_images[0]["recovery_runs"]),1)
+        self.assertEqual(self.client.get("/api/jobs").status_code,200)
+        self.post("/api/logout",{})
+        self.assertEqual(self.client.get("/api/images/"+j+"/inspect").status_code,401)
+
     def test_recover_restart(self):
         source=self.app.state.adapter.discover()[0]
         self.app.state.adapter.approve(source.id,1)
@@ -228,7 +267,7 @@ class FoundationTests(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT state FROM jobs WHERE id='j'").fetchone()[0],"interrupted")
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM source_grants").fetchone()[0],0)
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM connections WHERE attached=1").fetchone()[0],0)
-            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0],3)
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0],4)
 
     def test_real_modes_disabled_and_secure_cookie(self):
         for mode in ("C","D+"):

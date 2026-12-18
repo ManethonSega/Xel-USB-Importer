@@ -176,10 +176,10 @@ async function refreshJobs(){
   for(const j of jobs){
     const li=document.createElement("li"),detail=document.createElement("div"),state=document.createElement("strong");
     state.className="report-status";state.textContent=j.state+" · ";detail.append(state,document.createTextNode(j.detail||j.operation));li.append(detail);
-    if(j.operation==="import"){
+    if(["import","image","recovery"].includes(j.operation)){
       const progress=document.createElement("progress");progress.max=Math.max(1,j.estimated_bytes||0);progress.value=j.bytes_verified||0;progress.setAttribute("aria-label","Verified bytes");
       li.append(progress,document.createTextNode(fmtBytes(j.bytes_verified)+" / "+fmtBytes(j.estimated_bytes)+" verified"));
-      const button=document.createElement("button");button.className="secondary";button.textContent="View report";button.onclick=()=>run(()=>openReport(j.id));li.append(button);
+      const button=document.createElement("button");button.className="secondary";button.textContent="View report";button.onclick=()=>run(()=>j.operation==="import"?openReport(j.id):openArchiveReport(j.id));li.append(button);
     }
     q("jobs").append(li);
   }
@@ -200,4 +200,105 @@ q("logout").onclick=()=>{loggedIn=false;foundationLogout();};
 setInterval(()=>{if(loggedIn&&!q("workspace").hidden)refreshJobs().catch(()=>{});},2000);
 
 q("refresh").onclick=()=>run(refresh);
+
+// Run 3 imaging and detached recovery. No untrusted HTML or device path input.
+let currentImage=null, imagePreviewPayload=null, imageEntries=[], selectedRecovery=new Set();
+function fields(el,values){
+  el.replaceChildren();
+  for(const [label,value] of values){const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value??"";el.append(dt,dd);}
+}
+function imageBody(){return {connection:q("import-source").value,root:selected,parts:[...parts],name:q("image-name").value,retries:Number(q("image-retries").value),chain:q("image-chain").value||null};}
+function invalidateImage(){
+  imagePreviewPayload=null;q("image-start").disabled=true;q("image-preflight").replaceChildren();
+  q("image-target").textContent="Destination: "+(roots.find(r=>r.id===selected)?.label||"No storage selected")+" / "+[...parts,q("image-name").value||"(new folder)"].join(" / ");
+}
+const oldTarget=targetText;targetText=function(){oldTarget();invalidateImage();};
+const oldRenderDevice=renderDevice;renderDevice=function(){oldRenderDevice();invalidateImage();const d=selectedDevice();q("image-preview").disabled=!d||!["once","remembered"].includes(d.authorization);};
+for(const id of ["image-name","image-retries","image-chain"])q(id).oninput=invalidateImage;
+q("image-preview").onclick=()=>run(async()=>{
+  invalidateImage();const body=imageBody();const d=await api("images/preflight",body);
+  q("image-preflight").textContent=fmtBytes(d.size)+" whole disk · "+fmtBytes(d.required_bytes)+" reserved · "+d.sector+" byte sectors";
+  imagePreviewPayload=JSON.stringify(body);q("image-start").disabled=false;
+});
+q("image-start").onclick=()=>run(async()=>{
+  const body=imageBody();if(imagePreviewPayload!==JSON.stringify(body))throw new Error("Preview changed; review again.");
+  invalidateImage();await api("images",body);status("Imaging queued; you may close the browser.");await refreshJobs();await refreshSources();await refreshLibrary();
+});
+async function refreshLibrary(){
+  const result=await api("images?"+new URLSearchParams({q:q("library-query").value}));q("image-library").replaceChildren();
+  for(const image of result.images){
+    const li=document.createElement("li"),btn=document.createElement("button");
+    btn.textContent=image.label+" · "+image.status+" · "+fmtBytes(image.size);btn.className="secondary";btn.onclick=()=>run(()=>openImage(image));
+    li.append(btn);q("image-library").append(li);
+  }
+  if(!result.images.length)item(q("image-library"),"No matching images");
+}
+q("library-search").onclick=q("library-refresh").onclick=()=>run(refreshLibrary);
+const tags=id=>q(id).value.split(",").map(x=>x.trim()).filter(Boolean);
+q("register-image").onclick=()=>run(async()=>{
+  await api("images/register",{root:selected,parts:[...parts],filename:q("register-file").value,label:q("register-label").value,tags:tags("register-tags")});
+  status("Raw image indexed read-only");await refreshLibrary();
+});
+async function openImage(i){
+  currentImage=i;q("image-detail-panel").hidden=false;q("recovery-controls").hidden=true;imageEntries=[];selectedRecovery.clear();
+  fields(q("image-detail"),[["Name",i.label],["Status",i.status],["Location",i.location.join(" / ")],["Engine",i.engine],["Logical size",fmtBytes(i.size)],["SHA-256",i.sha256||"Not saved"],["Protection",i.protection_note],["Chain",i.chain_state||"None"]]);
+  q("image-tags").value=i.tags.join(", ");q("image-partitions").replaceChildren();q("image-coverage").replaceChildren();
+  if(i.coverage){for(const [label,key] of [["Readable","readable_bytes"],["Unreadable","unreadable_bytes"],["Untried","untried_bytes"]])item(q("image-coverage"),label,fmtBytes(i.coverage[key]));}
+  else item(q("image-coverage"),"Registered file: original disk coverage unknown");
+  q("image-inspect").disabled=!["complete","registered"].includes(i.status);
+  q("image-verify").disabled=!i.sha256||["queued","running"].includes(i.status);
+  q("image-stop").hidden=!["queued","running"].includes(i.status);
+  q("image-resume").hidden=!i.job||!["interrupted","partial"].includes(i.status);
+  q("image-compare").hidden=!i.job||i.status!=="complete";
+  q("chain-continue").hidden=!i.chain||i.status!=="complete"||Boolean(i.chain_job);
+  if(i.job){
+    const r=await api("archive-jobs/"+encodeURIComponent(i.job));
+    for(const range of r.ranges.filter(r=>r.status!=="+"&&r.status!=="?"))item(q("image-coverage"),"Unreadable offset "+range.offset+" · "+fmtBytes(range.bytes),range.attempts+" attempt(s)");
+  }
+}
+async function refreshCurrent(){const result=await api("images");const i=result.images.find(x=>x.id===currentImage?.id);if(i)await openImage(i);await refreshLibrary();}
+q("image-close").onclick=()=>{q("image-detail-panel").hidden=true;currentImage=null;};
+q("image-stop").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/stop",{});status("Stop requested");await refreshCurrent();});
+q("image-resume").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/resume",{connection:q("import-source").value,retries:Number(q("image-retries").value)});await refreshCurrent();});
+q("image-verify").onclick=()=>run(async()=>{const r=await api("images/"+currentImage.id+"/verify",{});status(!r.matches?"WARNING: saved checksum mismatch":r.map_matches===false?"WARNING: image checksum matches but sector map changed":"Saved checksum matches");});
+q("image-compare").onclick=()=>run(async()=>{
+  if(!window.confirm("Only compare healthy media. This rereads the entire original fixture. Continue?"))return;
+  const r=await api("images/"+currentImage.id+"/compare",{connection:q("import-source").value,confirmed:true});status(r.matches?"Source comparison matches":"Source comparison mismatch");
+});
+q("chain-continue").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/continue-chain",{});await refreshCurrent();});
+q("tags-save").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/tags",{tags:tags("image-tags")});await refreshCurrent();});
+q("image-inspect").onclick=()=>run(async()=>{
+  const r=await api("images/"+currentImage.id+"/inspect");q("image-partitions").replaceChildren();
+  for(const p of r.partitions)item(q("image-partitions"),"Partition "+p.id+" · "+fmtBytes(p.bytes),p.status);
+  if(!r.supported){item(q("image-partitions"),r.note);q("recovery-controls").hidden=true;return;}
+  imageEntries=r.entries;q("recovery-controls").hidden=false;renderRecovery();
+});
+function renderRecovery(){
+  q("recovery-entries").replaceChildren();const mode=q("recovery-mode").value;
+  q("signature-controls").hidden=mode!=="deep";q("recover-all").disabled=mode==="deep";
+  if(mode==="deep")return;
+  for(const e of imageEntries.filter(e=>e.deleted===(mode==="metadata"))){
+    const li=document.createElement("li"),label=document.createElement("label"),cb=document.createElement("input"),txt=document.createElement("span");
+    cb.type="checkbox";cb.checked=selectedRecovery.has(e.id);cb.disabled=q("recover-all").checked;
+    cb.onchange=()=>{if(cb.checked)selectedRecovery.add(e.id);else selectedRecovery.delete(e.id);};
+    txt.textContent=e.path.join(" / ")+(e.note?" · "+e.note:"");label.append(cb,txt);li.append(label);q("recovery-entries").append(li);
+  }
+}
+q("recover-all").onchange=renderRecovery;q("recovery-mode").onchange=()=>{selectedRecovery.clear();renderRecovery();};
+q("recover-start").onclick=()=>run(async()=>{
+  const mode=q("recovery-mode").value;const types=["pdf","png"].filter(x=>q("sig-"+x).checked);
+  if(mode==="deep"&&!types.length)throw new Error("Select at least one signature type");
+  await api("images/"+currentImage.id+"/recover",{root:selected,parts:[...parts],name:q("recovery-name").value,mode,selection:mode==="deep"||q("recover-all").checked?null:[...selectedRecovery],types,free_only:q("free-only").checked});
+  status("Recovery queued. Original USB is not required.");await refreshJobs();
+});
+async function openArchiveReport(j){
+  const r=await api("archive-jobs/"+j);q("archive-report-panel").hidden=false;
+  fields(q("archive-report"),[["State",r.state],["Operation",r.operation],["Details",r.detail],["Output",r.destination.join(" / ")],["Image",r.image.label],["Image checksum",r.image.sha256||"Not saved"],["Chain",r.image.chain_state||"None"]]);
+  q("archive-entries").replaceChildren();
+  for(const e of r.entries)item(q("archive-entries"),e.path.join(" / ")+(e.note?" · "+e.note:""),e.sha256||e.kind);
+  for(const range of r.ranges.filter(r=>r.status!=="+"&&r.status!=="?"))item(q("archive-entries"),"Unreadable offset "+range.offset,fmtBytes(range.bytes));
+  if(r.operation==="image")await openImage(r.image);
+}
+q("archive-report-close").onclick=()=>{q("archive-report-panel").hidden=true;};
+const run2Refresh=refresh;refresh=async function(){await run2Refresh();const setup=await api("setup");q("image-panel").hidden=!setup.synthetic_test;q("library-panel").hidden=false;await refreshLibrary();};
 run(refresh);

@@ -6,7 +6,7 @@
 <script defer src="/assets/app.js"></script>
 </head>
 <body>
-<header><div class="brand"><span class="mark" aria-hidden="true">X</span><div><strong>Xel USB Importer</strong><small>Local archive · Run 2</small></div></div><button id="logout" class="secondary" hidden>Sign out</button></header>
+<header><div class="brand"><span class="mark" aria-hidden="true">X</span><div><strong>Xel USB Importer</strong><small>Local archive · Run 3</small></div></div><button id="logout" class="secondary" hidden>Sign out</button></header>
 <main>
 <section id="login-panel" class="login">
 <h1>Sign in</h1><p>Use your local importer account.</p>
@@ -33,11 +33,37 @@
 <label>Minimum free space (GiB)<input id="floor" type="number" min="0" step="0.25"></label><button id="save-floor" class="secondary">Save free-space limit</button>
 <div class="actions"><button id="preview">Preview import</button><button id="start" disabled>Start verified import</button></div>
 <div id="preflight" class="summary" aria-live="polite"></div></div></div></section>
+<section id="image-panel" class="panel wide" hidden>
+<div class="intro"><div><h2>Create a complete disk image</h2><p>Uses the whole-disk development fixture for the approved source above. This is separate from the file-import fixture, including unallocated sectors.</p></div></div>
+<div class="import-grid">
+<div><label>New image folder<input id="image-name" maxlength="200" placeholder="Old drive image"></label>
+<label>Retry passes<select id="image-retries"><option value="0">0 · Read accessible areas first</option><option value="1">1 · Retry failed sectors</option><option value="2">2 · Maximum retries</option></select></label>
+<label>After acquisition<select id="image-chain"><option value="">Save image only</option><option value="metadata">Recover deleted metadata</option><option value="deep">Scan signatures</option></select></label>
+<p class="hint">Do not retry a deteriorating drive automatically. An incomplete image pauses the recovery chain.</p>
+<div class="actions"><button id="image-preview">Preview image</button><button id="image-start" disabled>Start imaging</button></div><div id="image-preflight" class="summary" aria-live="polite"></div></div>
+<div><h3>Image information</h3><p>Logical size is reserved even for sparse images. Coverage and SHA-256 are separate. Complete images are made read-only locally; a NAS snapshot is not implied.</p><p id="image-target"></p></div></div></section>
+<section id="library-panel" class="panel wide" hidden>
+<div class="intro"><div><h2>Image library</h2><p>Index authorized raw images. Only known test images can be inspected and recovered until the bundled production engines are qualified.</p></div><button id="library-refresh" class="secondary">Refresh library</button></div>
+<div class="import-grid"><div><label>Search images<input id="library-query" placeholder="Name, device, date, tag, status"></label><button id="library-search" class="secondary">Search</button><ul id="image-library" class="checks selection"></ul></div>
+<div><h3>Register an existing raw image</h3><p class="hint">Select its parent folder using Authorized destinations above. The file is opened read-only.</p><label>Image filename<input id="register-file" placeholder="archive.img"></label><label>Image label<input id="register-label" placeholder="Laptop archive"></label><label>Tags (comma-separated)<input id="register-tags" placeholder="personal, laptop"></label><button id="register-image" class="secondary">Register image</button></div></div></section>
+<section id="image-detail-panel" class="panel wide" hidden>
+<div class="intro"><h2>Image details and recovery</h2><button id="image-close" class="secondary">Close</button></div>
+<dl id="image-detail"></dl><div class="actions"><button id="image-verify" class="secondary">Verify saved checksum</button><button id="image-inspect" class="secondary">Browse image</button><button id="image-stop" class="secondary" hidden>Stop at checkpoint</button><button id="image-resume" class="secondary" hidden>Resume with approved source</button><button id="image-compare" class="secondary" hidden>Compare healthy source (extra read)</button><button id="chain-continue" class="secondary" hidden>Retry recovery chain</button></div>
+<label>Tags<input id="image-tags"></label><button id="tags-save" class="secondary">Save tags</button>
+<h3>Coverage and partition layout</h3><ul id="image-coverage" class="checks selection"></ul><ul id="image-partitions" class="checks"></ul>
+<div id="recovery-controls" hidden>
+<h3>Extract or recover from saved image</h3><label>Method<select id="recovery-mode"><option value="extract">Extract existing files</option><option value="metadata">Recover deleted metadata</option><option value="deep">Scan by signature</option></select></label>
+<label class="toggle"><input id="recover-all" type="checkbox" checked> All matching entries</label>
+<ul id="recovery-entries" class="selection"></ul>
+<div id="signature-controls" hidden><label class="toggle"><input id="sig-pdf" type="checkbox" checked> PDF</label><label class="toggle"><input id="sig-png" type="checkbox" checked> PNG</label><label class="toggle"><input id="free-only" type="checkbox" checked> Free space only</label><p class="hint">Signature candidates may lack names, be duplicates or be incomplete. Fixture signatures only.</p></div>
+<label>New recovery folder<input id="recovery-name" maxlength="200" placeholder="Recovered files"></label><button id="recover-start">Start recovery</button></div>
+</section>
+<section id="archive-report-panel" class="panel wide" hidden><div class="intro"><h2>Archive job report</h2><button id="archive-report-close" class="secondary">Close</button></div><dl id="archive-report"></dl><ul id="archive-entries" class="checks selection"></ul></section>
 <section id="sample-panel" class="panel"><h2>Test import</h2><p>Copy a small built-in sample to your development archive and compare its checksum.</p><label>Sample source<select id="source"></select></label><button id="sample">Run synthetic test</button></section>
 <section class="panel"><h2>Recent jobs</h2><ul id="jobs" class="checks jobs"></ul></section>
 <section id="report-panel" class="panel wide" hidden><div class="intro"><h2>Import report</h2><button class="secondary" id="close-report">Close report</button></div><dl id="report-summary"></dl><h3>Exceptions and limitations</h3><ul id="report-issues" class="checks"></ul><h3>File and folder manifest</h3><ul id="report-entries" class="checks selection"></ul><button id="resume" class="secondary" hidden>Resume with selected source</button></section>
 <section id="registry-panel" class="panel wide" hidden><h2>Device registry</h2><ul id="registry" class="checks selection"></ul></section>
 </div></section>
 <p id="message" role="status" aria-live="polite"></p>
-</main><footer>All processing stays local. Run 2 uses synthetic devices only.</footer>
+</main><footer>All processing stays local. Run 3 uses synthetic USB devices and known image fixtures only.</footer>
 </body></html>

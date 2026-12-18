@@ -1,0 +1,585 @@
+"""Run 3 image acquisition and recovery. Hardware engines stay gated.
+
+Only the immutable whole-disk fixture can be acquired by this checkpoint.
+Saved ordinary raw files may be indexed, but only known fixture images are
+parsed for extraction. Unknown files never reach an unqualified parser.
+"""
+import contextlib
+import errno
+import hashlib
+import json
+import os
+import stat
+import time
+import uuid
+
+from . import raw_fixture as fixture, storage
+from .importer import ImportDenied, identity, portable_name, encode, decode, descend, file_fd, hash_fd, free_bytes, rename_exclusive
+
+MAX_RETRIES=2
+MAP_NAME="disk.map"
+IMAGE_NAME="disk.img"
+
+def write_all(fd,data,offset=0):
+    while data:
+        n=os.pwrite(fd,data,offset)
+        if n<=0:raise OSError("Short write")
+        offset+=n;data=data[n:]
+
+def digest_fd(fd):
+    os.lseek(fd,0,os.SEEK_SET)
+    return hash_fd(fd)
+
+def map_text(image,rows):
+    # GNU-style ranges; synthetic tool identity is explicitly stated.
+    lines=["# Xel synthetic sector map; not a GNU ddrescue execution",
+           "# image "+image["id"]+" source "+image["fingerprint"],
+           "# current_pos current_status current_pass","0x0 ? 1",
+           "# pos size status"]
+    lines.extend(f"0x{r['offset']:X} 0x{r['bytes']:X} {r['status']}" for r in rows)
+    return ("\n".join(lines)+"\n").encode()
+
+def coverage(rows,size):
+    totals={"?":0,"+":0,"-":0};end=0
+    for r in rows:
+        if r["offset"]!=end or r["bytes"]<=0 or r["status"] not in totals:
+            raise ImportDenied("Invalid or incomplete range map")
+        end+=r["bytes"];totals[r["status"]]+=r["bytes"]
+    if end!=size:raise ImportDenied("Range map has incorrect logical size")
+    return {"readable_bytes":totals["+"],"unreadable_bytes":totals["-"],"untried_bytes":totals["?"],"size":size}
+
+class ArchiveEngine:
+    def __init__(self,db,adapter,imports):
+        self.db=db;self.adapter=adapter;self.imports=imports
+        self.executor=imports.executor # Shared serial worker until Run 4.
+
+    def _row(self,sql,params):
+        with self.db.connect() as conn:r=conn.execute(sql,params).fetchone()
+        if not r:raise ImportDenied("Unknown or unauthorized archive record")
+        return dict(r)
+
+    def image(self,uid,i):
+        return self._row("SELECT * FROM images WHERE id=? AND user_id=?",(i,uid))
+
+    def _task(self,j):
+        return self._row("SELECT jobs.*,archive_tasks.* FROM jobs JOIN archive_tasks ON id=job_id WHERE id=?",(j,))
+
+    def _ranges(self,i):
+        with self.db.connect() as conn:return [dict(r) for r in conn.execute("SELECT * FROM image_ranges WHERE image_id=? ORDER BY offset",(i,))]
+
+    def _event(self,conn,j,kind,detail):
+        self.imports._event(conn,j,kind,detail)
+
+    def _capacity(self,conn,fd,required,exclude=None):
+        data=self.imports._capacity(conn,fd,exclude)
+        if required>data["usable_bytes"]:raise ImportDenied("Insufficient unreserved capacity or free-space floor")
+        return data
+
+    def _budget(self,size,sector):
+        # Full logical capacity + conservative range-map and directory overhead.
+        return size + (size//sector + 1)*128 + 65536
+
+    def _destination(self,conn,grant,fd,parts,name):
+        portable_name(name,os.fpathconf(fd,"PC_NAME_MAX"))
+        self.imports._path_conflict(conn,grant,parts,name,identity(fd))
+        if self.imports._existing(fd,name):raise ImportDenied("Destination exists; choose a fresh folder")
+
+    def _record_task(self,conn,j,uid,connection,grant,fd,parts,name,operation,budget,image,mode,selection=None,parent=None):
+        root=grant["id"]
+        conn.execute("INSERT INTO jobs VALUES(?,?,?,?,?,?,?,?,?)",(j,uid,connection,root,encode((*parts,name)),operation,"queued",time.time(),"Awaiting worker"))
+        conn.execute("""INSERT INTO archive_tasks(job_id,parent_device,parent_inode,root_identity,parent_parts,name,image_id,
+                      mode,selection,byte_budget,parent_job) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                     (j,*identity(fd),json.dumps(grant,sort_keys=True),encode(parts),name,image,mode,json.dumps(selection),budget,parent))
+        conn.execute("INSERT INTO reservations VALUES(?,?,?)",(j,root,budget))
+        self._event(conn,j,"queued","Archive task reserved")
+
+    def _source(self,uid,connection):
+        c,info=self.adapter.raw_info(connection,uid)
+        if not c.read_only or not info["unmounted"] or info["size"]<=0 or info["sector"]<=0 or info["size"]%info["sector"]:
+            raise ImportDenied("Whole-disk geometry or protection is unverified")
+        if info["engine"]!="synthetic sector reader":raise ImportDenied("Physical imaging engine is not qualified")
+        return c,info
+
+    def preview(self,uid,connection,root,parts,name):
+        c,info=self._source(uid,connection)
+        with storage.directory(self.db,uid,root,parts) as (grant,fd):
+            if grant["kind"]!="demo":raise ImportDenied("Synthetic acquisition requires a development root")
+            required=self._budget(info["size"],info["sector"])
+            with self.db.connect() as conn:
+                self._destination(conn,grant,fd,parts,name)
+                capacity=self._capacity(conn,fd,required)
+        return {"source":c.label,"size":info["size"],"sector":info["sector"],"required_bytes":required,
+                "destination":"/".join([grant["path"],*parts,name]),"capacity":capacity,
+                "engine":info["engine"],"can_start":True}
+
+    def prepare(self,uid,connection,root,parts,name,retries=0,chain=None):
+        if retries not in range(MAX_RETRIES+1) or chain not in (None,"metadata","deep"):
+            raise ImportDenied("Invalid retry count or recovery chain")
+        c,info=self._source(uid,connection)
+        j=uuid.uuid4().hex;size=info["size"];sector=info["sector"];budget=self._budget(size,sector)
+        with storage.directory(self.db,uid,root,parts) as (grant,fd):
+            if grant["kind"]!="demo":raise ImportDenied("Synthetic acquisition requires a development root")
+            with self.db.connect() as conn:
+                conn.execute("BEGIN IMMEDIATE")
+                self._destination(conn,grant,fd,parts,name);self._capacity(conn,fd,budget)
+                self._lock_source(conn,c)
+                self._record_task(conn,j,uid,c.id,grant,fd,parts,name,"image",budget,j,"image")
+                conn.execute("""INSERT INTO images(id,user_id,job_id,root_id,parts,filename,label,medium,fingerprint,
+                    source_fingerprint,size,sector,engine,status,created,root_identity,retries,chain,chain_state)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    (j,uid,j,root,encode((*parts,name)),IMAGE_NAME,name,c.medium,info["fingerprint"],c.fingerprint,size,sector,
+                     info["engine"],"queued",time.time(),json.dumps(grant,sort_keys=True),retries,chain,"acquisition" if chain else None))
+                conn.executemany("INSERT INTO image_ranges(image_id,offset,bytes,status) VALUES(?,?,?,'?')",
+                    ((j,o,min(fixture.CHUNK,size-o)) for o in range(0,size,fixture.CHUNK)))
+                conn.execute("INSERT INTO image_maps VALUES(?,?,?)",(j,encode((*parts,name,MAP_NAME)),info["fingerprint"]))
+        return j
+
+    def _lock_source(self,conn,c):
+        if conn.execute("""SELECT 1 FROM jobs JOIN connection_details cd ON jobs.connection_id=cd.connection_id
+                          WHERE state IN ('queued','running') AND cd.device_id=?""",(c.device,)).fetchone():
+            raise ImportDenied("Another job already owns this device")
+
+    @contextlib.contextmanager
+    def _parent(self,t):
+        with storage.directory(self.db,t["user_id"],t["root_id"],decode(t["parent_parts"])) as (g,fd):
+            if json.dumps(g,sort_keys=True)!=t["root_identity"] or identity(fd)!=(t["parent_device"],t["parent_inode"]):
+                raise ImportDenied("Destination identity or authorization changed")
+            yield fd
+
+    @contextlib.contextmanager
+    def _output(self,t,create=False):
+        with self._parent(t) as parent:
+            if t["output_inode"] is None:
+                if not create:raise ImportDenied("Output not initialized")
+                os.mkdir(t["name"],0o700,dir_fd=parent)
+                with descend(parent,(t["name"],)) as fd:
+                    with self.db.connect() as conn:
+                        conn.execute("UPDATE archive_tasks SET output_device=?,output_inode=? WHERE job_id=?",(*identity(fd),t["job_id"]))
+                    os.fsync(parent)
+                    yield fd
+            else:
+                with descend(parent,(t["name"],)) as fd:
+                    if identity(fd)!=(t["output_device"],t["output_inode"]):raise ImportDenied("Output directory replaced")
+                    yield fd
+
+    def _regular(self,folder,name,ids=None,write=False,new=False):
+        flags=(os.O_RDWR if write else os.O_RDONLY)|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK
+        if new:flags|=os.O_CREAT|os.O_EXCL
+        fd=os.open(storage.component(name),flags,0o600,dir_fd=folder)
+        try:
+            s=os.fstat(fd)
+            if not stat.S_ISREG(s.st_mode) or s.st_nlink!=1 or storage.mount_id(fd)!=storage.mount_id(folder) or (ids and identity(fd)!=ids):
+                raise ImportDenied("Unexpected file identity or type")
+            return fd
+        except BaseException:os.close(fd);raise
+
+    def _sync_map(self,fd,i):
+        data=map_text(i,self._ranges(i["id"]))
+        write_all(fd,data);os.ftruncate(fd,len(data));os.fsync(fd)
+
+    def _check_map(self,fd,i):
+        expected=map_text(i,self._ranges(i["id"]))
+        if os.fstat(fd).st_size!=len(expected) or os.pread(fd,len(expected),0)!=expected:
+            raise ImportDenied("Map identity or content mismatch; retained for review")
+
+    def _check_source(self,t,i,lease,needed=0):
+        self.adapter.assert_active(t["connection_id"],lease)
+        current=self.image(t["user_id"],i["id"])
+        if current["stop"]:raise ImportDenied("Stopped at a safe checkpoint")
+        with self._output(self._task(t["id"])) as fd:
+            with self.db.connect() as conn:self._capacity(conn,fd,needed,t["id"])
+
+    def _open_capture(self,folder,i):
+        if i["inode"] is None:
+            image=self._regular(folder,IMAGE_NAME,write=True,new=True)
+            try:mp=self._regular(folder,MAP_NAME,write=True,new=True)
+            except BaseException:os.close(image);raise
+            try:
+                os.ftruncate(image,i["size"]);os.fsync(image)
+                self._sync_map(mp,i);os.fsync(folder)
+                with self.db.connect() as conn:
+                    conn.execute("UPDATE images SET device=?,inode=?,map_device=?,map_inode=? WHERE id=?",(*identity(image),*identity(mp),i["id"]))
+                return image,mp
+            except BaseException:os.close(image);os.close(mp);raise
+        image=self._regular(folder,IMAGE_NAME,(i["device"],i["inode"]),write=True)
+        try:
+            mp=self._regular(folder,MAP_NAME,(i["map_device"],i["map_inode"]),write=True)
+            try:
+                self._check_map(mp,i)
+                if os.fstat(image).st_size!=i["size"]:raise ImportDenied("Image size changed")
+                if i["hash"] and digest_fd(image)[1]!=i["hash"]:raise ImportDenied("Retained image checksum changed")
+                for r in self._ranges(i["id"]):
+                    if r["status"]=="+" and hashlib.sha256(os.pread(image,r["bytes"],r["offset"])).hexdigest()!=r["hash"]:
+                        raise ImportDenied("Retained readable range checksum changed")
+                return image,mp
+            except BaseException:os.close(mp);raise
+        except BaseException:os.close(image);raise
+
+    def _capture_range(self,t,i,image,mp,lease,r):
+        self._check_source(t,i,lease,r["bytes"])
+        status="+";digest=None
+        try:
+            data=self.adapter.read_raw(t["connection_id"],lease,r["offset"],r["bytes"])
+            if len(data)!=r["bytes"]:raise OSError(errno.EIO,"Short source read")
+        except OSError as exc:
+            if exc.errno!=errno.EIO:raise
+            status="-"
+        if status=="+":
+            self._check_source(t,i,lease,r["bytes"])
+            write_all(image,data,r["offset"]);os.fsync(image)
+            digest=hashlib.sha256(data).hexdigest()
+        with self.db.connect() as conn:
+            conn.execute("UPDATE image_ranges SET status=?,hash=?,attempts=attempts+1 WHERE image_id=? AND offset=?",
+                         (status,digest,i["id"],r["offset"]))
+            conn.execute("UPDATE archive_tasks SET bytes_done=(SELECT COALESCE(SUM(bytes),0) FROM image_ranges WHERE image_id=? AND status='+') WHERE job_id=?",(i["id"],t["id"]))
+        self._sync_map(mp,i)
+
+    def _split_bad(self,i,mp):
+        with self.db.connect() as conn:
+            for r in conn.execute("SELECT * FROM image_ranges WHERE image_id=? AND status='-' AND bytes>?",(i["id"],i["sector"])).fetchall():
+                conn.execute("DELETE FROM image_ranges WHERE image_id=? AND offset=?",(i["id"],r["offset"]))
+                conn.executemany("INSERT INTO image_ranges VALUES(?,?,?,'-',?,NULL)",
+                    ((i["id"],o,i["sector"],r["attempts"]) for o in range(r["offset"],r["offset"]+r["bytes"],i["sector"])))
+        self._sync_map(mp,i)
+
+    def _finish(self,j,state,detail):
+        with self.db.connect() as conn:
+            conn.execute("UPDATE jobs SET state=?,detail=? WHERE id=?",(state,detail,j))
+            conn.execute("DELETE FROM reservations WHERE job_id=?",(j,))
+            self._event(conn,j,state,detail)
+
+    def run_image(self,j):
+        with self.db.connect() as conn:
+            changed=conn.execute("UPDATE jobs SET state='running',detail='Acquiring sectors' WHERE id=? AND state='queued'",(j,)).rowcount
+            if changed:conn.execute("UPDATE images SET status='running' WHERE id=?",(j,))
+        if not changed:return
+        t=self._task(j);i=self.image(t["user_id"],j)
+        lease=None;state="interrupted";status="interrupted";detail="Acquisition interrupted";digest=None;protected=False
+        try:
+            c,info=self._source(t["user_id"],t["connection_id"])
+            if (c.medium,c.fingerprint,info["fingerprint"],info["size"],info["sector"])!=(i["medium"],i["source_fingerprint"],i["fingerprint"],i["size"],i["sector"]):
+                raise ImportDenied("Source identity or geometry changed")
+            if i["stop"]:raise ImportDenied("Stopped before acquiring source")
+            lease=self.adapter.open_readonly(c.id,t["user_id"])
+            with self._output(t,create=True) as folder:
+                image,mp=self._open_capture(folder,i)
+                try:
+                    for r in self._ranges(j):
+                        if r["status"]=="?":self._capture_range(t,i,image,mp,lease,r)
+                    # No retry until every initially accessible range has been attempted.
+                    for attempt in range(1,i["retries"]+1):
+                        if not any(r["status"]=="-" and r["attempts"]<=attempt for r in self._ranges(j)):continue
+                        self._check_source(t,i,lease)
+                        self._split_bad(i,mp)
+                        for r in self._ranges(j):
+                            if r["status"]=="-" and r["attempts"]<=attempt:self._capture_range(t,i,image,mp,lease,r)
+                    cv=coverage(self._ranges(j),i["size"])
+                    self._check_source(t,i,lease)
+                    os.fsync(image);self._check_map(mp,i)
+                    n,digest=digest_fd(image)
+                    if n!=i["size"]:raise ImportDenied("Saved image size mismatch")
+                    if cv["readable_bytes"]==i["size"]:
+                        if digest!=i["fingerprint"]:raise ImportDenied("Synthetic source and image checksum mismatch")
+                        os.fchmod(image,0o400);os.fchmod(mp,0o400);os.fsync(image);os.fsync(mp);os.fsync(folder)
+                        protected=True;status="complete";state="completed";detail="Full coverage and saved SHA-256 verified"
+                    else:
+                        status="partial";detail="Partial coverage; missing ranges are not genuine zeros"
+                except BaseException:
+                    # Only hash the pinned job-owned file; never perform a second source read.
+                    os.fsync(image)
+                    _,digest=digest_fd(image)
+                    raise
+                finally:os.close(image);os.close(mp)
+        except Exception as exc:
+            detail=str(exc)
+        finally:
+            if lease is not None:self.adapter.close(t["connection_id"],lease)
+            with self.db.connect() as conn:
+                # A bad map or replaced file is not accepted as a fresh baseline.
+                conn.execute("UPDATE images SET status=?,hash=COALESCE(?,hash),protected=?,chain_state=CASE WHEN chain IS NULL THEN NULL WHEN ?='complete' THEN 'ready' ELSE 'review required' END WHERE id=?",
+                    (status,digest,int(protected),status,j))
+            self._finish(j,state,detail)
+        if status=="complete" and i["chain"]:
+            try:self.continue_chain(i["user_id"],j)
+            except (ImportDenied,storage.StorageDenied) as exc:
+                with self.db.connect() as conn:
+                    conn.execute("UPDATE images SET chain_state=? WHERE id=?",("review required: "+str(exc),j))
+
+    def submit(self,j):
+        t=self._task(j)
+        self.executor.submit(self.run_image if t["operation"]=="image" else self.run_recovery,j)
+
+    def stop(self,uid,j):
+        i=self.image(uid,j)
+        if not i["job_id"]:raise ImportDenied("Existing image has no acquisition job")
+        with self.db.connect() as conn:
+            if conn.execute("UPDATE images SET stop=1 WHERE id=? AND status IN ('queued','running')",(j,)).rowcount!=1:
+                raise ImportDenied("Only active acquisition can stop")
+        return {"stop_requested":True}
+
+    def resume(self,uid,j,connection,retries):
+        i=self.image(uid,j);t=self._task(j)
+        if retries not in range(MAX_RETRIES+1) or retries<i["retries"]:raise ImportDenied("Retry budget cannot decrease or exceed two")
+        if t["state"]!="interrupted" or i["status"] not in ("interrupted","partial"):
+            raise ImportDenied("Only interrupted or partial acquisition can resume")
+        if i["status"]=="partial" and retries<=i["retries"]:
+            raise ImportDenied("Partial image needs an explicit additional bounded retry pass")
+        c,info=self._source(uid,connection)
+        if (c.medium,c.fingerprint,info["fingerprint"],info["size"],info["sector"])!=(i["medium"],i["source_fingerprint"],i["fingerprint"],i["size"],i["sector"]):
+            raise ImportDenied("Source identity or geometry changed")
+        # Validate retained map and bytes before accepting a resumed job.
+        if i["inode"] is not None:
+            with self._output(t) as fd:
+                image,mp=self._open_capture(fd,i)
+                os.close(image);os.close(mp)
+        with self._parent(t) as fd:
+            with self.db.connect() as conn:
+                conn.execute("BEGIN IMMEDIATE")
+                if conn.execute("SELECT state FROM jobs WHERE id=?",(j,)).fetchone()[0]!="interrupted":raise ImportDenied("Job state changed")
+                self._lock_source(conn,c);self._capacity(conn,fd,t["byte_budget"])
+                conn.execute("INSERT INTO reservations VALUES(?,?,?)",(j,t["root_id"],t["byte_budget"]))
+                conn.execute("UPDATE jobs SET state='queued',connection_id=?,detail='Resume requested' WHERE id=?",(connection,j))
+                conn.execute("UPDATE images SET status='queued',stop=0,retries=? WHERE id=?",(retries,j))
+                self._event(conn,j,"queued","Source, map and destination checked for resume")
+        return j
+
+    def _file(self,uid,i):
+        return self._image_file(uid,i)
+
+    @contextlib.contextmanager
+    def _image_file(self,uid,i):
+        with storage.directory(self.db,uid,i["root_id"],decode(i["parts"])) as (g,folder):
+            if json.dumps(g,sort_keys=True)!=i["root_identity"]:raise ImportDenied("Image root authorization changed")
+            if not i["inode"]:raise ImportDenied("Image not initialized")
+            if i["job_id"]:
+                t=self._task(i["job_id"])
+                if identity(folder)!=(t["output_device"],t["output_inode"]):raise ImportDenied("Image directory replaced")
+            fd=self._regular(folder,i["filename"],(i["device"],i["inode"]))
+            try:
+                if os.fstat(fd).st_size!=i["size"]:raise ImportDenied("Image size changed")
+                yield fd
+            finally:os.close(fd)
+
+    def register(self,uid,root,parts,filename,label,tags):
+        if not filename.lower().endswith((".img",".raw",".dd")):raise ImportDenied("Only ordinary raw image files are supported")
+        if not label.strip():raise ImportDenied("Give the image a name")
+        j=uuid.uuid4().hex
+        with storage.directory(self.db,uid,root,parts) as (g,folder):
+            fd=self._regular(folder,filename)
+            try:
+                start=os.fstat(fd);n,digest=digest_fd(fd);end=os.fstat(fd)
+                if n<=0 or n%fixture.SECTOR or n!=start.st_size or (start.st_mtime_ns,start.st_ctime_ns)!=(end.st_mtime_ns,end.st_ctime_ns):
+                    raise ImportDenied("Raw file must be stable, nonempty and sector-aligned")
+                with self.db.connect() as conn:
+                    conn.execute("BEGIN IMMEDIATE")
+                    if conn.execute("SELECT 1 FROM images WHERE device=? AND inode=?",identity(fd)).fetchone():raise ImportDenied("Image already indexed")
+                    # An existing image must not be a mutable output managed by another task.
+                    self.imports._path_conflict(conn,g,parts,filename,identity(folder))
+                    conn.execute("""INSERT INTO images(id,user_id,root_id,parts,filename,label,size,sector,engine,status,
+                        created,tags,hash,root_identity,device,inode) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                        (j,uid,root,encode(parts),filename,label,n,512,"registered raw file","registered",time.time(),json.dumps(tags),digest,json.dumps(g,sort_keys=True),*identity(fd)))
+            finally:os.close(fd)
+        return j
+
+    def tag(self,uid,i,tags):
+        record=self.image(uid,i);storage.granted_root(self.db,uid,record["root_id"])
+        with self.db.connect() as conn:conn.execute("UPDATE images SET tags=? WHERE id=?",(json.dumps(tags),i))
+
+    def library(self,uid,query=""):
+        with self.db.connect() as conn:rows=[dict(r) for r in conn.execute("SELECT * FROM images WHERE user_id=? ORDER BY created DESC",(uid,))]
+        result=[]
+        for i in rows:
+            try:storage.granted_root(self.db,uid,i["root_id"])
+            except storage.StorageDenied:continue
+            summary=self.summary(i)
+            haystack=" ".join(str(summary[k]) for k in ("label","medium","status","tags","location","created","date"))
+            if query.casefold() in haystack.casefold():result.append(summary)
+        return result
+
+    def summary(self,i):
+        cv=coverage(self._ranges(i["id"]),i["size"]) if i["job_id"] else None
+        with self.db.connect() as conn:
+            linked=[dict(r) for r in conn.execute("SELECT jobs.id,operation,state,detail FROM jobs JOIN archive_tasks ON id=job_id WHERE image_id=? AND id<>?",(i["id"],i["id"]))]
+        return {"id":i["id"],"job":i["job_id"],"label":i["label"],"medium":i["medium"],"status":i["status"],"size":i["size"],"sector":i["sector"],"created":i["created"],
+                "date":time.strftime("%Y-%m-%d",time.gmtime(i["created"])),"tags":json.loads(i["tags"]),"sha256":i["hash"],"engine":i["engine"],
+                "location":[i["root_id"],*decode(i["parts"]),i["filename"]],"coverage":cv,"protected_mode":bool(i["protected"]),
+                "protection_note":"Read-only mode set at finalization; not a verified immutable snapshot or hold" if i["protected"] else "Not immutable",
+                "retry_passes":i["retries"],"chain":i["chain"],"chain_state":i["chain_state"],"chain_job":i["chain_job"],"recovery_runs":linked}
+
+    def report(self,uid,j):
+        t=self._task(j)
+        if t["user_id"]!=uid:raise ImportDenied("Archive task is not authorized")
+        storage.granted_root(self.db,uid,t["root_id"])
+        i=self.image(uid,t["image_id"])
+        with self.db.connect() as conn:
+            entries=[dict(r) for r in conn.execute("SELECT * FROM recovery_entries WHERE job_id=? ORDER BY path",(j,))]
+            events=[dict(r) for r in conn.execute("SELECT kind,detail,created FROM events WHERE job_id=? ORDER BY id",(j,))]
+        for e in entries:e["path"]=list(decode(e["path"]))
+        return {"id":j,"state":t["state"],"detail":t["detail"],"operation":t["operation"],"image":self.summary(i),
+                "ranges":self._ranges(i["id"]) if t["operation"]=="image" else [],
+                "destination":[t["root_id"],*decode(t["parent_parts"]),t["name"]],"entries":entries,"events":events,
+                "bytes_done":t["bytes_done"],"byte_budget":t["byte_budget"]}
+
+    def verify(self,uid,j):
+        i=self.image(uid,j)
+        if i["status"] not in ("complete","partial","interrupted","registered") or not i["hash"]:raise ImportDenied("No saved digest to verify")
+        with self._file(uid,i) as fd:
+            n,digest=digest_fd(fd);read_only=not bool(os.fstat(fd).st_mode&0o222)
+        map_matches=None
+        if i["job_id"]:
+            try:
+                with self._output(self._task(i["job_id"])) as folder:
+                    mp=self._regular(folder,MAP_NAME,(i["map_device"],i["map_inode"]))
+                    try:self._check_map(mp,i)
+                    finally:os.close(mp)
+                map_matches=True
+            except (ImportDenied,storage.StorageDenied,OSError):map_matches=False
+        return {"matches":n==i["size"] and digest==i["hash"],"sha256":digest,"coverage":self.summary(i)["coverage"],
+                "map_matches":map_matches,"local_read_only_mode":read_only}
+
+    def compare(self,uid,j,connection,confirmed):
+        i=self.image(uid,j)
+        if not confirmed or i["status"]!="complete":raise ImportDenied("Explicit healthy-source comparison of a complete image required")
+        c,info=self._source(uid,connection)
+        if not info["healthy"] or (c.medium,info["fingerprint"],c.fingerprint)!=(i["medium"],i["fingerprint"],i["source_fingerprint"]):
+            raise ImportDenied("Source changed, unhealthy or unverified")
+        if not self.verify(uid,j)["matches"]:raise ImportDenied("Saved image changed")
+        with self.db.connect() as conn:self._lock_source(conn,c)
+        lease=self.adapter.open_readonly(c.id,uid)
+        try:
+            h=hashlib.sha256()
+            for offset in range(0,i["size"],fixture.CHUNK):
+                data=self.adapter.read_raw(c.id,lease,offset,min(fixture.CHUNK,i["size"]-offset))
+                if len(data)!=min(fixture.CHUNK,i["size"]-offset):raise ImportDenied("Short source read")
+                h.update(data)
+            return {"matches":h.hexdigest()==i["hash"],"source_sha256":h.hexdigest(),"explicit_second_pass":True}
+        finally:self.adapter.close(c.id,lease)
+
+    def inspect(self,uid,j):
+        i=self.image(uid,j)
+        if i["status"] not in ("complete","registered"):raise ImportDenied("Incomplete image requires coverage review; recovery disabled")
+        if i["job_id"]:
+            with self._output(self._task(i["job_id"])) as folder:
+                mp=self._regular(folder,MAP_NAME,(i["map_device"],i["map_inode"]))
+                try:self._check_map(mp,i)
+                finally:os.close(mp)
+        with self._file(uid,i) as fd:
+            n,sha=digest_fd(fd)
+            if n!=i["size"] or sha!=i["hash"]:raise ImportDenied("Image checksum changed")
+            partitions=fixture.partitions(os.pread(fd,512,0),n)
+            medium=fixture.known_medium(sha)
+            if medium is not None:
+                data=os.pread(fd,n,0)
+                entries=fixture.fixture_entries(data)
+                for p in partitions:p["status"]="Known FAT16 fixture (not a qualified general FAT driver)"
+            else:entries=[]
+        return {"image":self.summary(i),"partitions":partitions,"entries":entries,
+                "supported":medium is not None,"note":"Known fixture reader only" if medium else "Unqualified image; The Sleuth Kit and PhotoRec not enabled"}
+
+    def _selection(self,uid,i,mode,selection,types,free_only):
+        scan=self.inspect(uid,i["id"])
+        if not scan["supported"]:raise ImportDenied(scan["note"])
+        with self._file(uid,i) as fd:data=os.pread(fd,i["size"],0)
+        if fixture.sha(data)!=i["hash"]:raise ImportDenied("Image checksum changed")
+        if mode=="deep":
+            if not types or any(t not in ("pdf","png") for t in types):raise ImportDenied("Choose qualified fixture signature types")
+            entries=list(fixture.signatures(data,types,free_only))
+        elif mode in ("extract","metadata"):
+            entries=[e for e in scan["entries"] if e["deleted"]==(mode=="metadata")]
+            if selection is not None:
+                ids={e["id"]:e for e in entries}
+                if not selection or any(x not in ids for x in selection):raise ImportDenied("Unknown or empty entry selection")
+                prefixes=[ids[x]["path"] for x in selection]
+                entries=[e for e in entries if any(e["path"][:len(p)]==p for p in prefixes)]
+        else:raise ImportDenied("Unknown recovery method")
+        if not entries:raise ImportDenied("No matching recoverable entries")
+        return data,entries
+
+    def prepare_recovery(self,uid,j,root,parts,name,mode,selection=None,types=None,free_only=True,parent=None):
+        i=self.image(uid,j);types=["pdf","png"] if types is None else types
+        _,entries=self._selection(uid,i,mode,selection,types,free_only)
+        k=uuid.uuid4().hex
+        with storage.directory(self.db,uid,root,parts) as (g,fd):
+            if g["kind"]!="demo":raise ImportDenied("Fixture extraction requires a development root")
+            budget=sum(max(4096,((e["bytes"]+4095)//4096)*4096) for e in entries)+65536
+            with self.db.connect() as conn:
+                conn.execute("BEGIN IMMEDIATE")
+                self._destination(conn,g,fd,parts,name);self._capacity(conn,fd,budget)
+                if parent:
+                    if conn.execute("SELECT chain_job FROM images WHERE id=?",(parent,)).fetchone()[0]:raise ImportDenied("Recovery chain already submitted")
+                self._record_task(conn,k,uid,None,g,fd,parts,name,"recovery",budget,j,mode,
+                                  {"ids":selection,"types":types,"free_only":free_only},parent)
+                if parent:conn.execute("UPDATE images SET chain_job=?,chain_state='recovery queued' WHERE id=?",(k,parent))
+        return k
+
+    def run_recovery(self,j):
+        with self.db.connect() as conn:
+            changed=conn.execute("UPDATE jobs SET state='running',detail='Reading saved image' WHERE id=? AND state='queued'",(j,)).rowcount
+        if not changed:return
+        t=self._task(j);state="interrupted";detail="Scan interrupted; restart into new output"
+        try:
+            i=self.image(t["user_id"],t["image_id"]);opt=json.loads(t["selection"])
+            data,entries=self._selection(t["user_id"],i,t["mode"],opt["ids"],opt["types"],opt["free_only"])
+            with self._output(t,create=True) as root:
+                known_dirs={():identity(root)}
+                for e in entries:
+                    for name in e["path"]:portable_name(name,os.fpathconf(root,"PC_NAME_MAX"))
+                    # Revalidate source and destination grants for each output.
+                    storage.granted_root(self.db,t["user_id"],i["root_id"])
+                    with self._output(self._task(j)) as check:
+                        with self.db.connect() as conn:self._capacity(conn,check,e["bytes"],j)
+                    path=e["path"];parents=path[:-1] if e["kind"]=="file" else path
+                    opened=os.dup(root)
+                    try:
+                        prefix=()
+                        for name in parents:
+                            prefix=(*prefix,name)
+                            if prefix not in known_dirs:os.mkdir(name,0o700,dir_fd=opened)
+                            child=os.open(name,storage.DIR_FLAGS,dir_fd=opened)
+                            os.close(opened);opened=child
+                            if storage.mount_id(opened)!=storage.mount_id(root):raise ImportDenied("Nested output mount")
+                            actual=identity(opened)
+                            if prefix in known_dirs and known_dirs[prefix]!=actual:raise ImportDenied("Recovery directory replaced")
+                            known_dirs[prefix]=actual
+                        sha=None
+                        if e["kind"]=="file":
+                            payload=data[e["offset"]:e["offset"]+e["bytes"]]
+                            if len(payload)!=e["bytes"]:raise ImportDenied("Image entry truncated")
+                            temp=".xel-partial-"+uuid.uuid4().hex
+                            fd=self._regular(opened,temp,write=True,new=True)
+                            try:
+                                write_all(fd,payload);os.fsync(fd)
+                                sha=hashlib.sha256(payload).hexdigest()
+                                if digest_fd(fd)!=(len(payload),sha):raise ImportDenied("Recovery read-back mismatch")
+                                if e["mtime_ns"] is not None:os.utime(fd,ns=(e["mtime_ns"],e["mtime_ns"]))
+                                os.fsync(fd)
+                            finally:os.close(fd)
+                            rename_exclusive(opened,temp,opened,path[-1])
+                        os.fsync(opened)
+                        with self.db.connect() as conn:
+                            conn.execute("INSERT INTO recovery_entries VALUES(?,?,?,?,?,?)",(j,encode(path),e["bytes"],sha,e["note"],e["kind"]))
+                            conn.execute("UPDATE archive_tasks SET bytes_done=bytes_done+? WHERE job_id=?",(e["bytes"],j))
+                    finally:os.close(opened)
+                # Reapply directory timestamps after children have been published.
+                for e in sorted((e for e in entries if e["kind"]=="dir"),key=lambda e:-len(e["path"])):
+                    with descend(root,e["path"]) as d:os.utime(d,ns=(e["mtime_ns"],e["mtime_ns"]));os.fsync(d)
+                os.fsync(root)
+            if not self.verify(t["user_id"],i["id"])["matches"]:raise ImportDenied("Image changed during recovery")
+            state="completed";detail="Selected fixture output verified; recovered files may lack original names or completeness"
+        except Exception as exc:detail=str(exc)+". Retained output; restart into a new folder."
+        self._finish(j,state,detail)
+        if t["parent_job"]:
+            with self.db.connect() as conn:conn.execute("UPDATE images SET chain_state=? WHERE id=?",("recovery "+state,t["parent_job"]))
+
+    def continue_chain(self,uid,j):
+        i=self.image(uid,j)
+        if not i["chain"] or i["status"]!="complete" or i["chain_job"]:raise ImportDenied("Chain requires a fully acquired image and no prior recovery run")
+        t=self._task(j)
+        name=t["name"]+"-recovered-"+j[:8]
+        k=self.prepare_recovery(uid,j,t["root_id"],decode(t["parent_parts"]),name,i["chain"],parent=j)
+        try:self.submit(k)
+        except RuntimeError:
+            self._finish(k,"interrupted","Service stopping; restart recovery into a new output")
+            with self.db.connect() as conn:conn.execute("UPDATE images SET chain_state='recovery interrupted' WHERE id=?",(j,))
+            raise ImportDenied("Service stopped before recovery could start")
+        return k

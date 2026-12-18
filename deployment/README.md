@@ -48,3 +48,7 @@ Serve the UI with the certificate and key, as in the `c/xel-importer.service.exa
 The custom app scaffold deliberately exposes no devices, broad capabilities, Docker socket or host device directories. It refers to a future offline image. Do not install it yet. The experiment in `dplus/fd_probe.py` passes only a sealed synthetic memfd through a private socketpair. The receiver can seek and cannot write; the controlled child must be stopped before releasing its descriptor. The separate `ddrescue_probe.py` tests actual GNU ddrescue if installed.
 
 A later qualified D+ deployment must establish restricted dynamic device access with verified host USB origin and drive identity. See [Docker dynamic device documentation](https://docs.docker.com/reference/cli/docker/container/run/#using-dynamically-created-devices---device-cgroup-rule). Avoid broad device allow rules. The descriptor probe does not establish that the real TrueNAS helper can grant safe raw-disk access. If D+ cannot meet these conditions, leave it unavailable and keep the open requirements in the register.
+
+## Run 3 standalone package and image tools
+
+See [standalone build and offline release gate](standalone/README.md) and [Run 3 evidence](../docs/RUN_3.md). The web service includes a synthetic image and recovery worker. The separate tool CLI contracts and disposable qualification script are not connected to physical media. Neither C nor D+ has passed production source protection or actual tool qualification.

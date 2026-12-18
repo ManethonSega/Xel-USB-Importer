@@ -1,0 +1,10 @@
+**
+!requirements.lock
+!xel_importer/
+!xel_importer/**
+xel_importer/**/__pycache__/
+xel_importer/**/*.pyc
+!deployment/
+!deployment/standalone/
+!deployment/standalone/Dockerfile
+!deployment/standalone/qualify.py

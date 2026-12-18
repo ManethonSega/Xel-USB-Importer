@@ -6,7 +6,7 @@ import json
 import time
 import uuid
 
-from . import fixtures
+from . import fixtures, raw_fixture
 from .filesystems import access_decision
 
 class SourceDenied(Exception):
@@ -206,6 +206,22 @@ class SyntheticAdapter:
             self._range(offset,length)
             return data[offset:offset+length]
 
+    def raw_info(self,connection_id,user):
+        c,_,_=self.inspect(connection_id,user)
+        if c.medium not in ("fixture-a","fixture-b") or not self.confidence(c):
+            raise SourceDenied("No reliable whole-disk fixture")
+        raw=raw_fixture.whole_disk(c.medium)
+        return c,{"size":len(raw),"sector":raw_fixture.SECTOR,"fingerprint":raw_fixture.sha(raw),
+                  "engine":"synthetic sector reader","healthy":True,"unmounted":True}
+
+    def read_raw(self,connection_id,lease,offset,length):
+        with self.lock:
+            c,_=self._leased(connection_id,lease)
+            self._range(offset,length)
+            if c.medium not in ("fixture-a","fixture-b"):
+                raise SourceDenied("No whole-disk fixture")
+            return raw_fixture.whole_disk(c.medium)[offset:offset+length]
+
     @staticmethod
     def _range(offset,length):
         if offset<0 or not 0<=length<=1024*1024:
@@ -277,4 +293,4 @@ class DisabledAdapter:
         return []
     def _deny(self,*args):
         raise SourceDenied(f"Option {self.method} has not passed physical qualification")
-    approve=open_readonly=read=close=revoke=status=release=describe=decide=inspect=entries=read_file=assert_active=_deny
+    approve=open_readonly=read=close=revoke=status=release=describe=decide=inspect=entries=read_file=assert_active=raw_info=read_raw=_deny

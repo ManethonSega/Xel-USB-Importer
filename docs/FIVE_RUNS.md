@@ -20,6 +20,7 @@ The complete [Revision 1.1](Xel_USB_Importer_Functional_Specification.md) is the
 | Local HTTPS | Choose a stable local hostname, issue a matching certificate from a private certificate authority and document client trust, expiry and renewal. Keep the signing key off the importer. Never ask users to ignore browser warnings. |
 | Source strategy | Default to ordinary import for healthy, replaceable material. Recommend imaging first for unique data, deletion recovery or suspect filesystems, regardless of device type. Stop on signs of mechanical failure. No automatic extra source pass. |
 | Completed data | Remove job write privileges after completion. Protect finalized images, maps and manifests with storage permissions and an administrator-managed snapshot policy. Report protection only when confirmed. Keep independent backup status separate. |
+| Standalone package | Operator receives a complete offline install artifact for the selected method, including the application/runtime, UI, GNU ddrescue, The Sleuth Kit, TestDisk, PhotoRec and all transitive libraries. Acquisition of dependencies occurs at developer build time only. No individual tool installation or runtime network access. Run 3 adds a build recipe; Run 5 requires a verified packaged product and runtime environment, not just source code. |
 | Switching | Stop, checkpoint, release, back up, migrate, recheck, then activate one method. A live toggle could give two services control of the same source. |
 
 ## How to execute each run

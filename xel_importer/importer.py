@@ -195,6 +195,14 @@ class ImportEngine:
 
     def _path_conflict(self,conn,root,parts,name,parent_id,exclude=None):
         proposed=PurePosixPath(root["path"],*parts,name).parts
+        for row in conn.execute("""SELECT archive_tasks.*,roots.path AS root_path FROM archive_tasks
+                                 JOIN jobs ON job_id=jobs.id JOIN roots ON root_id=roots.id
+                                 WHERE (? IS NULL OR job_id<>?)""",(exclude,exclude)):
+            existing=PurePosixPath(row["root_path"],*json.loads(row["parent_parts"]),row["name"]).parts
+            if path_prefix(existing,proposed) or path_prefix(proposed,existing):
+                raise ImportDenied("Destination overlaps an image or recovery output")
+            if (row["parent_device"],row["parent_inode"])==parent_id and path_key(row["name"])==path_key(name):
+                raise ImportDenied("Destination conflicts with an image or recovery output")
         for row in conn.execute("""SELECT imports.*,roots.path AS root_path FROM imports
                                  JOIN jobs ON job_id=jobs.id JOIN roots ON root_id=roots.id
                                  WHERE (? IS NULL OR job_id<>?)""",(exclude,exclude)):

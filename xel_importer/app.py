@@ -20,6 +20,7 @@ from . import auth, storage
 from .db import Database
 from .devices import SyntheticAdapter, DisabledAdapter, SourceDenied
 from .importer import ImportEngine, ImportDenied
+from .imaging import ArchiveEngine
 
 ASSETS = Path(__file__).parent / "static"
 COOKIE = "xel_session"
@@ -55,6 +56,38 @@ class ImportRequest(Body):
 class ResumeRequest(Body):
     connection: str = Field(max_length=128)
 
+class ImageRequest(Body):
+    connection: str = Field(max_length=128)
+    root: str = Field(max_length=128)
+    parts: list[str] = Field(default_factory=list,max_length=512)
+    name: str = Field(min_length=1,max_length=200)
+    retries: int = Field(default=0,ge=0,le=2)
+    chain: str | None = None
+
+class ImageResume(ResumeRequest):
+    retries: int = Field(default=0,ge=0,le=2)
+
+class CompareImage(ResumeRequest):
+    confirmed: bool = False
+
+class Tags(Body):
+    tags: list[str] = Field(default_factory=list,max_length=32)
+
+class RegisterImage(Tags):
+    root: str = Field(max_length=128)
+    parts: list[str] = Field(default_factory=list,max_length=512)
+    filename: str = Field(max_length=255)
+    label: str = Field(min_length=1,max_length=200)
+
+class RecoverImage(Body):
+    root: str = Field(max_length=128)
+    parts: list[str] = Field(default_factory=list,max_length=512)
+    name: str = Field(min_length=1,max_length=200)
+    mode: str = Field(max_length=32)
+    selection: list[str] | None = None
+    types: list[str] = Field(default_factory=lambda:["pdf","png"],max_length=16)
+    free_only: bool = True
+
 class SpaceSetting(Body):
     min_free_bytes: int = Field(ge=0,le=2**60)
 
@@ -78,6 +111,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
             db.recover()
             app.state.adapter = SyntheticAdapter(db) if mode=="demo" else DisabledAdapter(mode)
             app.state.imports=ImportEngine(db,app.state.adapter)
+            app.state.archives=ArchiveEngine(db,app.state.adapter,app.state.imports)
             try:
                 yield
             finally:
@@ -165,7 +199,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
                 r["available"]=False
         with db.connect() as conn:
             schema=conn.execute("PRAGMA user_version").fetchone()[0]
-        return {"mode":mode,"live_usb":False,"reason":"Run 2: synthetic file import only; physical USB access is unqualified",
+        return {"mode":mode,"live_usb":False,"reason":"Run 3: synthetic import, imaging and recovery; physical USB access and production tools are unqualified",
                 "roots":roots,"tools":{tool:bool(shutil.which(tool)) for tool in TOOLS},
                 "schema":schema,"cpu_count":os.cpu_count(),"memory_bytes":os.sysconf("SC_PHYS_PAGES")*os.sysconf("SC_PAGE_SIZE"),
                 "synthetic_test":mode=="demo","transport":"https" if secure else "loopback development"}
@@ -285,11 +319,77 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         return {"job":job}
 
 
+    @app.post("/api/images/preflight")
+    def image_preview(payload: ImageRequest,request: Request):
+        return app.state.archives.preview(operator(request),payload.connection,payload.root,payload.parts,payload.name)
+
+    @app.post("/api/images",status_code=202)
+    def image_start(payload: ImageRequest,request: Request):
+        engine=app.state.archives
+        j=engine.prepare(operator(request),payload.connection,payload.root,payload.parts,payload.name,payload.retries,payload.chain)
+        engine.submit(j)
+        return {"job":j,"image":j}
+
+    @app.get("/api/images")
+    def image_library(request: Request,q: str=""):
+        return {"images":app.state.archives.library(operator(request),q)}
+
+    @app.post("/api/images/register",status_code=201)
+    def image_register(payload: RegisterImage,request: Request):
+        if any(len(tag)>80 for tag in payload.tags):raise ImportDenied("Tags must be at most 80 characters")
+        j=app.state.archives.register(operator(request),payload.root,payload.parts,payload.filename,payload.label,payload.tags)
+        return {"image":j}
+
+    @app.post("/api/images/{j}/tags")
+    def image_tags(j: str,payload: Tags,request: Request):
+        if any(len(tag)>80 for tag in payload.tags):raise ImportDenied("Tags must be at most 80 characters")
+        app.state.archives.tag(operator(request),j,payload.tags)
+        return {"saved":True}
+
+    @app.get("/api/images/{j}/inspect")
+    def image_inspect(j: str,request: Request):
+        return app.state.archives.inspect(operator(request),j)
+
+    @app.post("/api/images/{j}/verify")
+    def image_verify(j: str,request: Request):
+        return app.state.archives.verify(operator(request),j)
+
+    @app.post("/api/images/{j}/compare")
+    def image_compare(j: str,payload: CompareImage,request: Request):
+        return app.state.archives.compare(operator(request),j,payload.connection,payload.confirmed)
+
+    @app.post("/api/images/{j}/stop")
+    def image_stop(j: str,request: Request):
+        return app.state.archives.stop(operator(request),j)
+
+    @app.post("/api/images/{j}/resume",status_code=202)
+    def image_resume(j: str,payload: ImageResume,request: Request):
+        engine=app.state.archives
+        engine.resume(operator(request),j,payload.connection,payload.retries)
+        engine.submit(j)
+        return {"job":j}
+
+    @app.post("/api/images/{j}/recover",status_code=202)
+    def image_recover(j: str,payload: RecoverImage,request: Request):
+        engine=app.state.archives
+        k=engine.prepare_recovery(operator(request),j,payload.root,payload.parts,payload.name,payload.mode,
+                                  payload.selection,payload.types,payload.free_only)
+        engine.submit(k)
+        return {"job":k}
+
+    @app.post("/api/images/{j}/continue-chain",status_code=202)
+    def image_chain(j: str,request: Request):
+        return {"job":app.state.archives.continue_chain(operator(request),j)}
+
+    @app.get("/api/archive-jobs/{j}")
+    def image_report(j: str,request: Request):
+        return app.state.archives.report(operator(request),j)
+
     @app.get("/api/jobs")
     def jobs(request: Request):
         uid=operator(request)
         with db.connect() as conn:
-            return [dict(r) for r in conn.execute("""SELECT jobs.id,operation,state,detail,created,imports.estimated_bytes,imports.bytes_verified FROM jobs LEFT JOIN imports ON jobs.id=imports.job_id WHERE user_id=? ORDER BY created DESC LIMIT 100""",(uid,))]
+            return [dict(r) for r in conn.execute("""SELECT jobs.id,jobs.operation,jobs.state,jobs.detail,jobs.created,COALESCE(imports.estimated_bytes,images.size,archive_tasks.byte_budget) AS estimated_bytes,COALESCE(imports.bytes_verified,archive_tasks.bytes_done) AS bytes_verified FROM jobs LEFT JOIN imports ON jobs.id=imports.job_id LEFT JOIN archive_tasks ON jobs.id=archive_tasks.job_id LEFT JOIN images ON jobs.id=images.job_id WHERE jobs.user_id=? ORDER BY jobs.created DESC LIMIT 100""",(uid,))]
 
     @app.post("/api/sample-test")
     def sample(payload: Sample,request: Request):

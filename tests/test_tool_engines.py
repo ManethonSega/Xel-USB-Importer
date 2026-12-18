@@ -1,0 +1,45 @@
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from xel_importer.tool_engines import ddrescue_argv,parse_ddrescue_map,tsk_argv,photorec_argv
+from xel_importer import raw_fixture as fixture
+
+class ToolContracts(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
+        self.work=Path(self.temp.name)
+        self.p=self.work/"fixture.img";self.p.write_bytes(fixture.whole_disk("fixture-a"))
+        self.source=os.open(self.p,os.O_RDONLY)
+        self.output=os.open(self.work/"image.img",os.O_RDWR|os.O_CREAT|os.O_EXCL,0o600)
+        self.addCleanup(os.close,self.source);self.addCleanup(os.close,self.output)
+        self.patch=patch("xel_importer.tool_engines.tool",side_effect=lambda t:"/fixture-bin/"+t)
+        self.patch.start();self.addCleanup(self.patch.stop)
+
+    def test_ddrescue_arguments_no_force_and_readonly(self):
+        args=ddrescue_argv(self.source,self.output,self.work/"map",512,fixture.SIZE)
+        self.assertIn("--no-scrape",args);self.assertNotIn("--force",args)
+        self.assertIn(f"/proc/self/fd/{self.source}",args)
+        with self.assertRaises(ValueError):ddrescue_argv(self.output,self.source,self.work/"map",512,512)
+        with self.assertRaises(ValueError):ddrescue_argv(self.source,self.output,self.work/"map",512,fixture.SIZE,9)
+        same=os.open(self.p,os.O_RDWR)
+        try:
+            with self.assertRaises(ValueError):ddrescue_argv(self.source,same,self.work/"map",512,fixture.SIZE)
+        finally:os.close(same)
+
+    def test_map_coverage_independent_of_hash(self):
+        result=parse_ddrescue_map("# header\n0x0 ? 1\n0x0 0x200 +\n0x200 0x200 -\n0x400 0x200 *\n",1536)
+        self.assertEqual((result["readable_bytes"],result["bad_bytes"],result["pending_bytes"]),(512,512,512))
+        for bad in ["0x0 ? 1\n0x200 0x200 +","0x0 ? 1\n0x0 0x200 X","0x0 ? 1\n0x0 0x0 +","0x0 ? 1\n0x0 0x200 +"]:
+            with self.assertRaises(ValueError):parse_ddrescue_map(bad,1024)
+
+    def test_tsk_and_photorec_safe_arguments(self):
+        self.assertIn("-d",tsk_argv("fls",self.source,offset=fixture.START,deleted=True))
+        self.assertIn("-r",tsk_argv("icat",self.source,offset=fixture.START,inode="5",deleted=True))
+        with self.assertRaises(ValueError):tsk_argv("icat",self.source,offset=fixture.START,inode="--help")
+        with self.assertRaises(ValueError):tsk_argv("testdisk",self.source)
+        a=photorec_argv(self.source,self.work/"carve",["png"],True)
+        self.assertIn("everything,disable,png,enable",a[-1]);self.assertIn("freespace",a[-1])
+        with self.assertRaises(ValueError):photorec_argv(self.source,self.work/"carve",["search,write"],True)
+        with self.assertRaises(ValueError):photorec_argv(self.source,self.p,["png"],True)

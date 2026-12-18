@@ -59,6 +59,25 @@ MIGRATIONS = (
     CREATE INDEX imports_medium ON imports(medium_id);
     CREATE INDEX import_entries_status ON import_entries(job_id,status);
     """,
+    """
+    CREATE TABLE archive_tasks(job_id TEXT PRIMARY KEY REFERENCES jobs(id), parent_device INTEGER NOT NULL,
+      parent_inode INTEGER NOT NULL, root_identity TEXT NOT NULL, parent_parts TEXT NOT NULL, name TEXT NOT NULL,
+      output_device INTEGER, output_inode INTEGER, image_id TEXT, mode TEXT NOT NULL, selection TEXT,
+      byte_budget INTEGER NOT NULL, bytes_done INTEGER NOT NULL DEFAULT 0, parent_job TEXT REFERENCES jobs(id));
+    CREATE TABLE images(id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), job_id TEXT UNIQUE REFERENCES jobs(id),
+      root_id TEXT NOT NULL REFERENCES roots(id), parts TEXT NOT NULL, filename TEXT NOT NULL, label TEXT NOT NULL,
+      medium TEXT, fingerprint TEXT, source_fingerprint TEXT, size INTEGER NOT NULL, sector INTEGER NOT NULL,
+      engine TEXT NOT NULL, status TEXT NOT NULL, created REAL NOT NULL, tags TEXT NOT NULL DEFAULT '[]',
+      hash TEXT, root_identity TEXT NOT NULL, device INTEGER, inode INTEGER, map_device INTEGER, map_inode INTEGER,
+      protected INTEGER NOT NULL DEFAULT 0, stop INTEGER NOT NULL DEFAULT 0,
+      retries INTEGER NOT NULL DEFAULT 0, chain TEXT, chain_state TEXT, chain_job TEXT REFERENCES jobs(id));
+    CREATE TABLE image_ranges(image_id TEXT REFERENCES images(id), offset INTEGER NOT NULL, bytes INTEGER NOT NULL,
+      status TEXT NOT NULL CHECK(status IN ('?','+','-')), attempts INTEGER NOT NULL DEFAULT 0, hash TEXT,
+      PRIMARY KEY(image_id,offset));
+    CREATE TABLE recovery_entries(job_id TEXT REFERENCES jobs(id), path TEXT NOT NULL, bytes INTEGER NOT NULL,
+      sha256 TEXT, note TEXT NOT NULL, kind TEXT NOT NULL, PRIMARY KEY(job_id,path));
+    CREATE INDEX archive_task_image ON archive_tasks(image_id);
+    """,
 )
 
 def prepare_state(path: Path) -> Path:
@@ -110,6 +129,7 @@ class Database:
             db.execute("""INSERT INTO events(job_id,kind,detail,created)
                        SELECT id,'interrupted','Service restarted',? FROM jobs WHERE state IN ('running','queued')""", (time.time(),))
             db.execute("UPDATE jobs SET state='interrupted',detail='Service restarted; check before resuming' WHERE state IN ('running','queued')")
+            db.execute("UPDATE images SET status='interrupted' WHERE status IN ('queued','running')")
             db.execute("DELETE FROM reservations WHERE job_id IN (SELECT id FROM jobs WHERE state NOT IN ('queued','running'))")
             db.execute("UPDATE connections SET attached=0")
             db.execute("DELETE FROM source_grants")
