@@ -86,6 +86,8 @@ header{height:var(--bar);position:sticky;top:0;z-index:4;display:flex;align-item
 .launch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 22px}
 .launch a{display:flex;align-items:center;gap:14px;padding:23px 18px;text-decoration:none;color:var(--ink);border-radius:10px}
 .launch a+a{border-left:1px solid var(--line)}
+.launch:has(#home-import[hidden]){grid-template-columns:1fr}
+.launch:has(#home-import[hidden]) a{border:none}
 .launch a:hover{background:#f3faf9}
 .launch a svg{background:#dbf3eb;color:#086854;width:44px;height:44px;padding:10px;border-radius:11px}
 .launch a:nth-child(2) svg{background:#e5effc;color:#255899}

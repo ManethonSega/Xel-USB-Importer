@@ -15,6 +15,9 @@ from xel_importer.auth import password_hash
 from xel_importer.db import Database
 from playwright.sync_api import expect
 
+# A panel crop excludes the sticky header and any transient status overlay.
+PANEL_STYLE="header, #feedback { visibility: hidden !important }"
+
 def openssl(*args):
     subprocess.run(["openssl",*args],check=True,capture_output=True)
 
@@ -94,7 +97,7 @@ def main():
                             else:external.append(route.request.url);route.abort()
                         page.route("**/*",route_handler)
                         page.goto(origin)
-                        def capture(name,selector=None,mobile=False):
+                        def capture(name,selector=None):
                             if screenshot_dir is None:return
                             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),name
                             path=screenshot_dir/(f"{width}-{name}.png")
@@ -102,11 +105,11 @@ def main():
                                 panel=page.locator(selector);panel.wait_for(state="visible")
                                 # Keep stationary app chrome out of full-height panel crops.
                                 panel.screenshot(path=str(path),animations="disabled",
-                                    style="header, #feedback { visibility: hidden !important }")
+                                    style=PANEL_STYLE)
                             else:page.screenshot(path=str(path),animations="disabled")
                             print("Screenshot:",path.name)
                         page.get_by_role("heading",name="Sign in").wait_for()
-                        capture("01-sign-in",mobile=True)
+                        capture("01-sign-in")
                         page.get_by_label("Password").fill(password)
                         page.get_by_role("button",name="Sign in").click()
                         page.get_by_role("heading",name="USB archive dashboard").wait_for()
@@ -119,11 +122,10 @@ def main():
                             page.keyboard.press("Escape")
                             expect(page.locator("#menu")).to_be_focused()
                         page.evaluate("window.scrollTo(0,0)")
-                        capture("02-dashboard",mobile=True)
+                        capture("02-dashboard")
                         navigate(page,"diagnostics-panel")
                         capture("03-system-checks",'.panel:has(h2:text-is("System checks"))')
                         navigate(page,"destinations")
-                        capture("04-destinations",'.panel:has(h2:text-is("Authorized destinations"))')
                         page.get_by_label("New folder").fill("Test "+str(width))
                         page.get_by_role("button",name="Create",exact=True).click()
                         page.get_by_text("Folder created",exact=True).wait_for()
@@ -153,7 +155,7 @@ def main():
                         page.get_by_label("New import folder").fill("Archive "+str(width))
                         page.get_by_role("button",name="Browse approved contents").click()
                         page.locator("#selection li").first.wait_for()
-                        capture("07-import-selection","#import-panel",mobile=True)
+                        capture("07-import-selection","#import-panel")
                         page.get_by_role("button",name="Preview import").click()
                         expect(page.locator("#start")).to_be_enabled()
                         capture("08-import-preflight","#import-panel")
@@ -182,7 +184,7 @@ def main():
                         page.get_by_label("Concurrent jobs").fill("2")
                         page.get_by_role("button",name="Save performance settings").click()
                         page.get_by_text("Performance settings saved.",exact=False).wait_for(timeout=15000)
-                        capture("10-performance","#settings-panel",mobile=True)
+                        capture("10-performance","#settings-panel")
                         page.locator("#activation-status").filter(has_text="disabled").wait_for(timeout=15000)
                         page.get_by_label("Request live USB access").check()
                         page.get_by_role("button",name="Save activation setting").click()
@@ -208,6 +210,12 @@ def main():
                         page.locator("#image-library button").filter(has_text="Image "+str(width)).first.wait_for()
                         capture("14-library","#library-panel")
                         page.locator("#image-library button").filter(has_text="Image "+str(width)).first.click()
+                        page.locator("#original-label").click()
+                        expect(page.locator("#original-slot #import-source")).to_be_visible()
+                        expect(page.locator("#resume-options")).to_be_hidden()
+                        expect(page.locator("#image-compare")).to_be_visible()
+                        capture("40-source-comparison","#image-detail-panel")
+                        page.locator("#original-label").click()
                         page.get_by_role("button",name="Browse image").click()
                         page.locator("#recovery-controls").wait_for(state="visible")
                         page.get_by_label("Search image paths").fill("HELLO")
@@ -225,7 +233,7 @@ def main():
                         capture("38-filtered-selection","#recovery-controls")
                         page.locator("#recover-all").check()
                         page.get_by_label("Search image paths").fill("")
-                        capture("15-image-extraction","#image-detail-panel",mobile=True)
+                        capture("15-image-extraction","#image-detail-panel")
                         page.get_by_role("combobox",name="Recovery method",exact=True).select_option("metadata")
                         page.get_by_label("New recovery folder").fill("Recovered "+str(width))
                         capture("16-metadata-recovery","#image-detail-panel")
@@ -238,6 +246,11 @@ def main():
                         page.locator("#return-image").click()
                         page.get_by_role("combobox",name="Recovery method",exact=True).select_option("deep")
                         capture("18-signature-recovery","#image-detail-panel")
+                        page.locator("#sig-pdf").uncheck()
+                        page.locator("#sig-png").uncheck()
+                        expect(page.locator("#recover-start")).to_be_disabled()
+                        page.locator("#sig-pdf").check()
+                        expect(page.locator("#recover-start")).to_be_enabled()
                         page.get_by_role("combobox",name="Recovery method",exact=True).select_option("metadata")
                         # Schedule an independent scan far in the future, then cancel from the queue.
                         page.get_by_label("New recovery folder").fill("Scheduled "+str(width))
@@ -270,7 +283,7 @@ def main():
                         page.get_by_role("button",name="Save label").click()
                         expect(page.locator("#registry-feedback")).to_contain_text("Label saved")
                         expect(page.locator("#registry")).to_contain_text("Archive reader "+str(width))
-                        capture("21-device-registry","#registry-panel",mobile=True)
+                        capture("21-device-registry","#registry-panel")
                         navigate(page,"import-panel")
                         has_native=page.locator("#native-source").is_visible()
                         if has_native:
@@ -284,11 +297,11 @@ def main():
                             page.get_by_label("New import folder").fill("Native archive "+str(width))
                             page.get_by_role("button",name="Preview import").click()
                             expect(page.locator("#start")).to_be_enabled(timeout=20000)
-                            capture("26-native-import-preview","#import-panel",mobile=True)
+                            capture("26-native-import-preview","#import-panel")
                             native_job,completed=submit("Start verified import","/api/imports")
                             completed.get_by_role("button",name="View report",exact=True).click()
                             expect(page.locator("#report-summary")).to_contain_text("completed")
-                            capture("27-native-import-report","#report-panel",mobile=True)
+                            capture("27-native-import-report","#report-panel")
                             page.get_by_role("button",name="Close report",exact=True).click()
                             assert (root/("Native archive "+str(width))/"volume-01"/"DOCS"/"HELLO.TXT").read_bytes()==b"Saved on fixture-a\n"
                             print(f"PASS: native file import from actual sealed FAT image at {width}x{height}")
@@ -296,7 +309,7 @@ def main():
                         review=page.locator("#access-pending li").filter(has_text="Fixture archive "+("1" if width==1280 else "2"))
                         review.get_by_label("Approve entire registered root").select_option("demo")
                         assert review.get_by_role("button",name="Approve",exact=True).evaluate("(b) => b.offsetHeight >= 44 && b.scrollWidth <= b.clientWidth")
-                        capture("28-destination-review",'.panel:has(h2:text-is("Authorized destinations"))',mobile=True)
+                        capture("28-destination-review",'.panel:has(h2:text-is("Authorized destinations"))')
                         review.get_by_role("button",name="Approve",exact=True).click()
                         expect(page.locator("#access-grants")).to_contain_text("review-fixture")
                         print(f"PASS: independent registered-root approval at {width}x{height}")
@@ -313,11 +326,11 @@ def main():
                         navigate(page,"library-panel")
                         page.get_by_role("button",name="Refresh library").click()
                         page.locator("#image-library button").filter(has_text=f"Saved native {width}").click()
-                        capture("29-registered-image","#image-detail-panel",mobile=True)
+                        capture("29-registered-image","#image-detail-panel")
                         verify_job,completed=submit("Verify saved checksum",f"/api/images/{iid}/verify-job")
                         completed.get_by_role("button",name="View report",exact=True).click()
                         expect(page.locator("#archive-report")).to_contain_text("Saved SHA-256 matches")
-                        capture("30-image-verify-report","#archive-report-panel",mobile=True)
+                        capture("30-image-verify-report","#archive-report-panel")
                         page.locator("#archive-report-close").click()
                         page.locator("#return-image").click()
                         if has_native:
@@ -326,15 +339,15 @@ def main():
                             expect(page.locator("#recovery-mode option[value=deep]")).to_have_attribute("disabled","")
                             expect(page.get_by_label("Schedule recovery (optional local time)")).to_have_value("")
                             expect(page.get_by_label("New recovery folder")).to_have_value("")
-                            capture("31-native-saved-tree","#image-detail-panel",mobile=True)
+                            capture("31-native-saved-tree","#image-detail-panel")
                             page.get_by_role("combobox",name="Recovery method",exact=True).select_option("metadata")
                             expect(page.locator("#recovery-entries")).to_contain_text("OST.TXT",timeout=20000)
                             page.get_by_label("New recovery folder").fill("Native deleted "+str(width))
-                            capture("32-native-deleted-preview","#image-detail-panel",mobile=True)
+                            capture("32-native-deleted-preview","#image-detail-panel")
                             k,done=submit("Start recovery",f"/api/images/{iid}/recover")
                             done.get_by_role("button",name="View report",exact=True).click()
                             expect(page.locator("#archive-report")).to_contain_text("Selected sealed saved-image")
-                            capture("33-native-deleted-report","#archive-report-panel",mobile=True)
+                            capture("33-native-deleted-report","#archive-report-panel")
                             page.locator("#archive-report-close").click()
                             assert any(p.read_bytes()==b"Deleted but still recoverable on fixture-b\n" for p in (root/("Native deleted "+str(width))).rglob("*.TXT"))
                             print(f"PASS: registered, queued verification, native detached FAT tree and deleted recovery at {width}x{height}")
@@ -350,7 +363,7 @@ def main():
                         expect(page.locator("#image-partitions")).to_contain_text("Geometry preview only")
                         expect(page.locator("#image-partitions")).to_contain_text("Partition geometry only")
                         expect(page.locator("#recovery-controls")).to_be_hidden()
-                        capture("34-large-image-geometry","#image-detail-panel",mobile=True)
+                        capture("34-large-image-geometry","#image-detail-panel")
                         navigate(page,"library-panel")
                         page.get_by_label("Logical sector size").select_option("512")
                         if has_native:
@@ -367,12 +380,12 @@ def main():
                             expect(page.locator("#image-partitions")).to_contain_text("Verified chunk-stream",timeout=30000)
                             expect(page.locator("#image-partitions")).to_contain_text("Catalog-verified chunk stream")
                             expect(page.locator("#recovery-entries")).to_contain_text("HELLO.TXT")
-                            capture("35-large-verified-native-tree","#image-detail-panel",mobile=True)
+                            capture("35-large-verified-native-tree","#image-detail-panel")
                             page.get_by_label("New recovery folder").fill("Large native recovered "+str(width))
                             _,completed=submit("Start recovery",f'/api/images/{reg["image"]}/recover')
                             completed.get_by_role("button",name="View report",exact=True).click()
                             expect(page.locator("#archive-report")).to_contain_text("Selected verified chunk-stream")
-                            capture("36-large-verified-recovery-report","#archive-report-panel",mobile=True)
+                            capture("36-large-verified-recovery-report","#archive-report-panel")
                             assert (root/("Large native recovered "+str(width))/"volume-01"/"DOCS"/"HELLO.TXT").read_bytes()==b"Saved on fixture-b\n"
                             page.locator("#archive-report-close").click()
                         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -422,7 +435,7 @@ def main():
                             if screenshot_dir:
                                 for name,selector in [("22-c-registry-blocked","#registry-panel"),("23-c-activation-blocked","#activation-panel")]:
                                     navigate(page,"registry-panel" if "registry" in selector else "settings-panel")
-                                    page.locator(selector).screenshot(path=str(screenshot_dir/f"{width}-{name}.png"),animations="disabled")
+                                    page.locator(selector).screenshot(style=PANEL_STYLE,path=str(screenshot_dir/f"{width}-{name}.png"),animations="disabled")
                             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                             assert not errors,errors
                             context.close()
@@ -462,12 +475,12 @@ def main():
                             expect(page.locator("#physical-candidates")).to_contain_text("once")
                             expect(page.get_by_role("button",name="Record approval intent")).to_be_disabled()
                             if screenshot_dir:
-                                page.locator("#registry-panel").screenshot(path=str(screenshot_dir/f"{width}-24-c-fixture-intent.png"),animations="disabled")
+                                page.locator("#registry-panel").screenshot(style=PANEL_STYLE,path=str(screenshot_dir/f"{width}-24-c-fixture-intent.png"),animations="disabled")
                             page.get_by_role("button",name="Block connection",exact=True).click()
                             expect(page.locator("#physical-candidates")).to_contain_text("blocked")
                             expect(page.get_by_role("button",name="Unblock connection",exact=True)).to_be_enabled()
                             if screenshot_dir:
-                                page.locator("#registry-panel").screenshot(path=str(screenshot_dir/f"{width}-25-c-fixture-blocked.png"),animations="disabled")
+                                page.locator("#registry-panel").screenshot(style=PANEL_STYLE,path=str(screenshot_dir/f"{width}-25-c-fixture-blocked.png"),animations="disabled")
                             page.get_by_role("button",name="Unblock connection",exact=True).click()
                             expect(page.get_by_role("button",name="Record approval intent")).to_be_enabled()
                             expect(page.locator("#import-panel")).to_be_hidden()
