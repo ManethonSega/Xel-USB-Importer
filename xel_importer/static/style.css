@@ -317,3 +317,12 @@ summary:hover{text-decoration:underline}
 #all-choice input{scroll-margin-block:calc(var(--bar) + 32px) 140px}
 #found{overflow-anchor:none}
 #recovery-entries li:has(button){min-height:48px}
+
+.setup-steps {display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:.65rem;list-style:none;padding:0}
+.setup-steps li {display:flex;align-items:center;gap:.5rem;min-width:0}
+.setup-steps button {text-align:left;flex:1;min-width:0;white-space:normal}
+.setup-steps button[aria-current="step"] {outline:2px solid currentColor;outline-offset:2px}
+.setup-card {border:1px solid var(--border,#708090);border-radius:8px;padding:1rem;margin:1rem 0}
+.setup-card h3 {margin-top:0}
+.setup-progress {font-size:.875rem}
+@media(max-width:760px){.setup-steps {grid-template-columns:1fr}}

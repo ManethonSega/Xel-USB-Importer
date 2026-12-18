@@ -120,3 +120,8 @@ Latest classification supplement: [exact evidence](evidence/run9/README.md), [ta
 ## Interface review before Run 10
 
 The [interface audit](INTERFACE_REVIEW.md) records navigation, destination selection, recovery scope and job feedback corrections. [Browser gallery](screenshots/pre-run10/README.md) and [test evidence](evidence/pre-run10/README.md). The functional counts above remain unchanged.
+
+
+## Run 10 audit delta
+
+0.10.0 [implementation checkpoint](RUN_10.md), [installation guide](INSTALL_0_10.md), [gated Run 11](RUN_11.md). Guest installer, setup workflow, diagnostic fingerprints and archive image/map copy verification implemented within the limited development scope. C metadata-only and D+ disabled; no bootable guest image, full archive transfer/rebind, generic carving or actual physical source authority. Counts unchanged: **16 S / 25 P / 3 M**. Independent CI evidence pending; physical qualification remains blocked. No user testing of originals.

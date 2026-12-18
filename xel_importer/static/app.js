@@ -769,9 +769,30 @@ async function loadPerformance(){
 function profileChanged(){const name=q("profile").value,p=profileStatus?.profiles[name];if(p){q("cpu").value=p.cpu;q("ram").value=p.ram_gib;q("slots").value=p.slots;}for(const id of ["cpu","ram","slots"])q(id).readOnly=name!=="Custom";}
 q("profile").onchange=profileChanged;
 q("performance-form").onsubmit=e=>{e.preventDefault();run(async()=>{const s=await api("performance",{profile:q("profile").value,cpu:Number(q("cpu").value),ram_gib:Number(q("ram").value),slots:Number(q("slots").value),priority:q("priority").value,rate_mib:q("rate").value?Number(q("rate").value):null});renderEffective(s);status("Performance settings saved. "+s.note);await refreshJobs();});};
+let setupSteps=[],setupIndex=0;
+function renderSetup(){
+  if(!setupSteps.length)return;
+  setupIndex=Math.min(setupIndex,setupSteps.length-1);
+  q("setup-steps").replaceChildren();
+  setupSteps.forEach((step,index)=>{
+    const li=document.createElement("li"),button=actionButton(step.title,()=>{setupIndex=index;renderSetup();});
+    if(index===setupIndex)button.setAttribute("aria-current","step");
+    const state=document.createElement("span");state.className="status";state.textContent=step.status;
+    li.append(button,state);q("setup-steps").append(li);
+  });
+  const step=setupSteps[setupIndex];
+  q("setup-progress").textContent="Check "+(setupIndex+1)+" of "+setupSteps.length;
+  q("setup-title").textContent=step.title;q("setup-state").textContent=step.status;
+  q("setup-detail").textContent=step.detail;q("setup-action").href="#"+step.link;
+  q("setup-back").disabled=setupIndex===0;q("setup-next").disabled=setupIndex===setupSteps.length-1;
+}
+q("setup-back").onclick=()=>{setupIndex--;renderSetup();};
+q("setup-next").onclick=()=>{setupIndex++;renderSetup();};
+q("setup-refresh").onclick=()=>run(refreshDiagnostics);
 async function refreshDiagnostics(){
   const data=await api("diagnostics");
   const activation=data.activation;
+  setupSteps=data.setup_steps;renderSetup();
   q("activation-request").checked=activation.requested;
   q("activation-status").textContent=activation.state+" · "+activation.note;
   q("activation-checks").replaceChildren();
@@ -780,9 +801,9 @@ async function refreshDiagnostics(){
     ["Available destinations",data.destinations.available],["Pending review",data.destinations.pending_review],
     ["Source approvals pending review",data.source_approvals_pending_review],
     ["Approved physical ports",data.source_access.physical_approved_ports],["Physical read-only proof",data.source_access.physical_protection],
-    ["Lowest usable destination capacity",fmtBytes(data.destinations.lowest_usable_bytes)]]);
+    ["Lowest usable destination capacity",fmtBytes(data.destinations.lowest_usable_bytes)],["Private state",data.state_storage.private?"Yes":"Review"],["State free space",fmtBytes(data.state_storage.free_bytes)],["CPU requested / kernel",(data.resources.requested_cpu+" / "+(data.resources.observed_cpu??"Unbounded"))],["RAM kernel ceiling",fmtBytes(data.resources.observed_memory_bytes)]]);
   q("diagnostics-tools").replaceChildren();
-  for(const [tool,present] of Object.entries(data.dependencies))item(q("diagnostics-tools"),tool,present?(data.dependency_versions[tool]||"Version not recorded"):"Unavailable");
+  for(const [tool,present] of Object.entries(data.dependencies))item(q("diagnostics-tools"),tool,present?((data.dependency_versions[tool]||"Version not recorded")+" · "+data.tool_integrity[tool]):"Unavailable");
   q("diagnostics-issues").replaceChildren();
   for(const issue of data.issues)item(q("diagnostics-issues"),issue.code+" · "+issue.remedy);
 }
@@ -879,7 +900,7 @@ const views={
   "image-detail-panel":["Image details","library-panel"],"history-panel":["Jobs"],
   "report-panel":["Import report","history-panel"],"archive-report-panel":["Archive report","history-panel"],
   "settings-panel":["Settings"],"activation-panel":["USB protection","settings-panel"],
-  "diagnostics-panel":["Diagnostics"],"checks-panel":["System checks","diagnostics-panel"],
+  "setup-panel":["Setup guide"],"diagnostics-panel":["Diagnostics"],"checks-panel":["System checks","diagnostics-panel"],
   "sample-panel":["Test import","diagnostics-panel"]
 };
 let pageId="",returnTo=null,ready=false;
@@ -918,6 +939,7 @@ function showPage(id,focus=true){
     renderDevice();
   }
   if(id==="library-panel")run(refreshLibrary);
+  if(id==="setup-panel")run(refreshDiagnostics);
   if(id!=="destinations")returnTo=null;
   q("return-folder").hidden=!returnTo;
   if(focus){

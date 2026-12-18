@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")/../.."
 version="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')"
 image="${XEL_BUILD_IMAGE:-xel-usb-importer:$version-dev}"
-base="${XEL_BASE_IMAGE:-python:3.12-slim-bookworm}"
+base="${XEL_BASE_IMAGE:-python@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64}"
 output="${1:-dist/xel-usb-importer-$version-dev.tar}"
 revision="${GITHUB_SHA:-unknown}"
 for file in "$output" "$output.sha256" "$output.inventory.txt" "$output.manifest.json" "$output.config.tar.gz" "$output.c-config.tar.gz" "$output.dplus-disabled.tar.gz"; do
@@ -27,12 +27,12 @@ stage="$(mktemp -d "$(dirname "$output")/.xel-bundle.XXXXXX")"
 archive="$stage/$(basename "$output")"
 trap 'rm -rf -- "$stage"' EXIT HUP INT TERM
 docker run --rm --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sh "$image" -c \
-    'set -eu; printf "%s\n" "=== OS packages (all installed) ==="; dpkg-query -W -f="\${Package}\t\${Version}\t\${Architecture}\n"; printf "%s\n" "=== Python packages ==="; python -m pip freeze --all; printf "%s\n" "=== Wheel hashes ==="; cat /opt/xel-importer/wheel-sha256.txt; printf "%s\n" "=== Executable hashes ==="; for t in ddrescue mmls fls icat testdisk photorec xel-fs-reader; do sha256sum "$(command -v "$t")"; done' > "$archive.inventory.txt"
+    'set -eu; printf "%s\n" "=== OS packages (all installed) ==="; dpkg-query -W -f="\${Package}\t\${Version}\t\${Architecture}\n"; printf "%s\n" "=== Python packages ==="; python -m pip freeze --all; printf "%s\n" "=== Wheel hashes ==="; cat /opt/xel-importer/wheel-sha256.txt; printf "%s\n" "=== Executable hashes ==="; for t in ddrescue mmls fls icat testdisk photorec xel-fs-reader; do sha256sum "$(command -v "$t")"; done; printf "%s\n" "=== CycloneDX SBOM ==="; cat /opt/xel-importer/licenses/sbom.cdx.json' > "$archive.inventory.txt"
 docker image save "$image" > "$archive"
 # This companion includes only source-controlled, non-secret installation templates.
 tar -czf "$archive.config.tar.gz" deployment/c/compose.example.yaml deployment/c/xel-importer.service.example deployment/c/host_preflight.py deployment/c/source-policy.example.json \
-    deployment/dplus/compose.example.yaml deployment/demo/compose.example.yaml deployment/standalone/README.md deployment/README.md docs/RUN_6.md docs/RUN_6_ARCHITECTURE.md docs/RUN_9_ARCHITECTURE.md
-tar -czf "$archive.c-config.tar.gz" deployment/c/compose.example.yaml deployment/c/xel-importer.service.example deployment/c/inventory.py deployment/c/udev_inventory.py deployment/c/host_preflight.py deployment/c/source-policy.example.json deployment/standalone/README.md docs/RUN_6.md docs/RUN_6_ARCHITECTURE.md docs/RUN_9_ARCHITECTURE.md
+    deployment/dplus/compose.example.yaml deployment/demo/compose.example.yaml deployment/standalone/guest_install.py deployment/standalone/bundle_metadata.py docs/INSTALL_0_10.md deployment/standalone/README.md deployment/README.md docs/RUN_6.md docs/RUN_6_ARCHITECTURE.md docs/RUN_9_ARCHITECTURE.md
+tar -czf "$archive.c-config.tar.gz" deployment/c/compose.example.yaml deployment/c/xel-importer.service.example deployment/c/inventory.py deployment/c/udev_inventory.py deployment/c/host_preflight.py deployment/c/source-policy.example.json deployment/standalone/guest_install.py deployment/standalone/bundle_metadata.py docs/INSTALL_0_10.md deployment/standalone/README.md docs/RUN_6.md docs/RUN_6_ARCHITECTURE.md docs/RUN_9_ARCHITECTURE.md
 tar -czf "$archive.dplus-disabled.tar.gz" deployment/dplus/compose.example.yaml deployment/dplus/fd_probe.py deployment/dplus/ddrescue_probe.py deployment/standalone/README.md docs/RUN_6.md docs/RUN_6_ARCHITECTURE.md docs/RUN_9_ARCHITECTURE.md
 (cd "$stage" && sha256sum "$(basename "$archive")" > "$(basename "$archive").sha256")
 python3 deployment/standalone/bundle_metadata.py create "$archive" "$id" "$resolved" "$revision" > "$archive.manifest.json"

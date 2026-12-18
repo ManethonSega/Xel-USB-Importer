@@ -29,9 +29,10 @@
 <a href="#library-panel" id="recovery-nav" data-icon="recover">Images &amp; recovery</a>
 <a href="#history-panel" data-icon="jobs">Jobs <span id="job-count" hidden></span></a>
 <div class="nav-group">System</div>
+<a href="#setup-panel" data-icon="settings">Setup guide</a>
 <a href="#settings-panel" data-icon="settings">Settings</a>
 <a href="#diagnostics-panel" data-icon="pulse">Diagnostics</a>
-<small class="version">Local archive · 0.9.0</small>
+<small class="version">Local archive · 0.10.0</small>
 </nav>
 <div class="layout">
 <aside class="notice"><span data-icon="lock"></span><div><strong>Physical USB access disabled</strong><p id="reason">Keep original drives disconnected.</p></div><a href="#activation-panel">Review checks</a></aside>
@@ -145,6 +146,14 @@
 <p>Request manual activation for the selected deployment method. The app will not bypass any failed source safety check.</p>
 <label class="toggle"><input id="activation-request" type="checkbox"> Request live USB access</label>
 <div class="actions"><button id="activation-save">Save activation setting</button></div><p id="activation-status" role="status"></p><ul id="activation-checks" class="checks"></ul>
+</section>
+<section class="panel wide" id="setup-panel">
+<div class="intro"><div><h2>Setup guide</h2><p>Review installation checks before importing. Hardware activation is not part of this guide.</p></div><button id="setup-refresh" class="secondary">Refresh checks</button></div>
+<div class="setup-progress" aria-live="polite" id="setup-progress"></div>
+<ol id="setup-steps" class="setup-steps"></ol>
+<div class="setup-card" id="setup-card"><h3 id="setup-title"></h3><span class="status" id="setup-state"></span><p id="setup-detail"></p><a id="setup-action" href="#diagnostics-panel">Open related screen</a></div>
+<div class="actions"><button id="setup-back" class="secondary">Back</button><button id="setup-next">Next check</button><a href="#dashboard">Return to overview</a></div>
+<p class="hint">A completed review is not an authorization to access original disks. Installation, certificates and share grants are administrator operations.</p>
 </section>
 <section class="panel wide" id="diagnostics-panel"><h2>Diagnostics and support</h2><p>Checks are redacted: no drive identifiers, passwords, paths or private reports are included.</p>
 <div class="actions"><button class="secondary" id="diagnostics-refresh">Refresh diagnostics</button><a href="/api/diagnostics?download=true" download="xel-diagnostics.json">Download redacted diagnostics</a></div>

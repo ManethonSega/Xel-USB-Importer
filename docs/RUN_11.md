@@ -40,7 +40,9 @@ This is a cross-check index; use each F's full original acceptance wording. Reco
 
 ## Incoming handoff
 
-Pending actual Run 10 outcome. Run 10 must update this section and test parameters with exact offline artifacts, candidate revision, full software evidence, blockers and target preparation guide.
+**0.10.0 development handoff: target acceptance BLOCKED.** The [installation guide](INSTALL_0_10.md) prepares an already installed Linux guest, not a fully bootable VM or qualified TrueNAS app. C still has metadata only; D+ remains unavailable. Do not start testing with Xel's originals, and do not treat the CI package as a production installer. The 44-item register retains 16 S / 25 P / 3 M. See the [Run 10 checkpoint](RUN_10.md).
+
+Before H01–H12 can begin, developer must close the original 10.0/10.0a source authority, general carving, native parser/lease, and D+ qualification blockers, finish supported deployment and resource/app-state review, and cover archive tree/reference migration and backup reconciliation. The local guest smoke is no proof of IOMMU/USB controller or TrueNAS ACL/ZFS integration. **No physical testing is authorized by this handoff.** After software readiness, use a dedicated test dataset and expendable USB media with known bytes, unplug/reconnect and source write-protection checks, never the eleven RAIDZ2 members, boot SSD, apps SSD or any sole copy. Keep the hardware checklist unmodified; record any unavailable gate as blocked. Exact new artifact/test results will be linked after CI.
 
 ## Mandatory terminal successor update
 

@@ -1,6 +1,6 @@
 # Requirements and acceptance register
 
-**Current status:** [Run 9 development candidate (0.9.0)](RUN_9.md), [ongoing open-ended audit](OPEN_ENDED_AUDIT.md). Historical results below remain revision-specific.
+**Current status:** [Run 10 development candidate (0.10.0)](RUN_10.md), [ongoing open-ended audit](OPEN_ENDED_AUDIT.md). Historical results below remain revision-specific.
 
 [Home](../README.md) · [Plan](FIVE_RUNS.md) · [Hardware checklist](ACCEPTANCE.md) · [Original requirements](Xel_USB_Importer_Functional_Specification.md#2-functional-requirements)
 
@@ -174,3 +174,15 @@ Begin at **Planned**. Change to **In progress**, **Blocked** or **Software passe
 | [F31](Xel_USB_Importer_Functional_Specification.md?plain=1#L71) | Installation and switching | SHOULD | Rehearse stopped migration C to D+ and back. Concurrent ownership is refused. Failed transfer rolls back without two active services. | [H12](ACCEPTANCE.md#h12) | Local stopped migration and lock exercised; physical install/switch blocked ([Run 5](RUN_5.md)) |
 | [F42](Xel_USB_Importer_Functional_Specification.md?plain=1#L82) | Diagnostics | MUST | Remove the helper or a required tool. Diagnostics identify the problem and remedy. Export hides credentials, paths and device identifiers. | [H10](ACCEPTANCE.md#h10) | Redacted diagnostics and activation preference implemented; target integration open ([Run 5](RUN_5.md)) |
 | [F44](Xel_USB_Importer_Functional_Specification.md?plain=1#L84) | Upgrade and portability | MUST | Restore settings, registry, queue, reports and maps on a clean installation. Revalidate ports, source and destination before resuming any job. | [H11](ACCEPTANCE.md#h11) | Metadata backup, clean restore and schema rollback exercised; cross-host archive portability open ([Run 5](RUN_5.md)) |
+
+
+### Run 10 candidate delta
+
+| Requirement | Status | Evidence and remaining gap |
+| --- | --- | --- |
+| F02 | P | Offline importable OCI package and actual guest preparation path, setup guide, trust and storage checks; no complete VM appliance or qualified TrueNAS installer. |
+| F31 | P | Stopped local transition preserved, image/map portability checking; genuine C/D+ handover blocked. |
+| F42 | P | Setup checklist, state/resources/tool/permission diagnostics and redacted download; no independently qualified hardware/host service checks. |
+| F44 | P | Pinned base, dependency inventory, component SBOM, offline image hash, TLS/config checks, backup and retained image/map validation; no fully supported physical install or complete archived tree migration. |
+
+All other rows retain the Run 9 classification pending full regression and missing production implementation. Counts 16 S / 25 P / 3 M; physical no-go.

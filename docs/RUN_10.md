@@ -1,6 +1,6 @@
 # Run 10: Standalone installation, diagnostics and portability
 
-**Status:** Planned, not implemented by this document.
+**Status:** 0.10.0 development implementation checkpoint; independent packaged CI evidence pending. Not software-complete.
 
 **Owns:** F02, F31, F42, F44
 
@@ -53,3 +53,20 @@ Re-evaluate at 10.0, 10.2 and 10.4. The intended Run 11 target validation is not
 ## Mandatory successor update
 
 Edit [RUN_11.md](RUN_11.md) with exact release candidate commit/tag, artifact locations/hashes, supported setup prerequisites, installation and rollback instructions, complete 44-item software evidence, actual C/D+ status, required disposable drives/isolated test dataset, target-only risks and test parameters. Tailor H01–H12 to verified artifacts; list blocked requirements and owner without skipping any. If software not complete, mark acceptance blocked and propose prerequisite remediation rather than asking Xel to test incomplete or unsafe software. Update master plan/checklist.
+
+
+## Implementation checkpoint (0.10.0)
+
+The original requirements remain binding. The incoming physical source authority and generic carving blockers were not solved by installation work. No changes to the physical access gate. A C guest installation helper generates restrictive Compose configuration after validating the exact OCI manifest, private state, TLS chain and hostname, and a mounted scoped CIFS share (or a strictly network-disabled no-share lab). It is not a Linux VM appliance or TrueNAS-native installer. The D+ configuration remains disabled. See the [versioned installation guide](INSTALL_0_10.md).
+
+| Work item | Actual code and new test acceptance | Status |
+| --- | --- | --- |
+| 10.0 / 10.0a | Existing lab protection, native parsing and large saved-image reader unchanged. No production C raw acquisition, general carving or supported D+ helper. | Blocked |
+| 10.1 | Digest-derived image ID checks, default pinned base, restrictive guest configuration, package inventory plus CycloneDX component list and actual executable hashes; offline Compose install/check in clean CI. Existing compatible guest and Docker are prerequisites. | Partial |
+| 10.2 | Six accessible setup checks (method/protection, HTTPS, SSD state, scoped archive, limits/tools, disposable sample), direct links to relevant screens, backward/forward review, browser regression. Manual administrator steps, no automatic certificate trust or controller setup. | Partial |
+| 10.3 | Redacted state capacity, diagnostic tool digest mismatch, destination capacity and current/requested CPU/RAM. Diagnostic hashes are evidence, not runtime execution attestation. | Partial |
+| 10.4 | Stopped-service manifest validates actual registered image and canonical map bytes, trusted chunk/full/range digests, copied file bytes against private manifest, and rejects symlinks/missing or mutated bytes. Restored indexing becomes interrupted, review/grants remain blocked. Imported tree and exported reports not included; no automatic rebind of copies or atomic cross-dataset backup. | Partial |
+| 10.5 | Existing stopped local mode rehearsal retained. Actual C↔D+ handoff lacks both qualified authorities. | Blocked |
+| 10.6 | Version 0.10.0 runtime packaging, standalone CI and browser regression; no production release. | Partial |
+
+**Software counts remain conservative: 16 S, 25 P, 3 M (28 open).** F02, F31, F42, F44 advance within the development scope but do not meet their complete acceptance. Other 40 entries carry forward [Run 9](RUN_9.md) and [requirements register](REQUIREMENTS.md) status, with regression mandatory. No hardware evidence. Run 11 remains gated by developer remediation.

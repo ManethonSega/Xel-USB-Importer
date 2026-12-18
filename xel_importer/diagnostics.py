@@ -1,4 +1,5 @@
 """Redacted health report constructed from a fixed allowlist, never raw logs/paths."""
+import hashlib
 import os
 import json
 from pathlib import Path
@@ -6,7 +7,7 @@ import re
 import shutil
 import time
 
-from . import __version__, storage
+from . import __version__, storage, performance
 from .db import MIGRATIONS
 from .tool_engines import TOOLS
 
@@ -49,6 +50,27 @@ def tool_versions(present):
     except (OSError,ValueError,TypeError,KeyError):pass
     return {tool:versions.get(package) if present.get(tool) else None for tool,package in TOOL_PACKAGE.items()}
 
+TOOL_HASHES=Path("/opt/xel-importer/tool-sha256.txt")
+
+def tool_integrity(present):
+    expected={}
+    try:
+        for line in TOOL_HASHES.read_text().splitlines():
+            digest,path=line.split(None,1)
+            if re.fullmatch(r"[a-f0-9]{64}",digest):expected[Path(path).name]=(digest,path)
+    except (OSError,ValueError):pass
+    results={}
+    for name in present:
+        if not present[name]:results[name]="missing";continue
+        if name not in expected:results[name]="not recorded";continue
+        digest,path=expected[name]
+        try:
+            actual=shutil.which(name)
+            with open(actual,"rb") as f:actual_digest=hashlib.file_digest(f,"sha256").hexdigest()
+            results[name]="matches" if actual==path and actual_digest==digest else "mismatch"
+        except OSError:results[name]="unavailable"
+    return results
+
 def report(db,uid,mode,secure,adapter=None):
     with db.connect() as c:
         roots=[r[0] for r in c.execute("SELECT root_id FROM root_grants WHERE user_id=?",(uid,))]
@@ -58,6 +80,7 @@ def report(db,uid,mode,secure,adapter=None):
         checked=c.execute("PRAGMA user_version").fetchone()[0]
         reserved=c.execute("SELECT COALESCE(SUM(bytes),0) FROM reservations").fetchone()[0]
         floor=c.execute("SELECT min_free_bytes FROM import_settings WHERE id=1").fetchone()[0]
+        sample=c.execute("SELECT COUNT(*) FROM jobs WHERE user_id=? AND operation='import' AND state='completed'",(uid,)).fetchone()[0]
         counts={state:c.execute("SELECT COUNT(*) FROM jobs WHERE user_id=? AND state=?",(uid,state)).fetchone()[0]
                 for state in ("queued","running","interrupted","completed","failed","cancelled")}
     available=0;writable_hint=0;usable=[]
@@ -67,8 +90,19 @@ def report(db,uid,mode,secure,adapter=None):
                 available+=1;writable_hint+=int(os.access(f"/proc/self/fd/{fd}",os.W_OK))
                 fs=os.fstatvfs(fd);usable.append(max(0,fs.f_bavail*fs.f_frsize-reserved-floor))
         except (storage.StorageDenied,OSError):pass
-    present={name:bool(shutil.which(name)) for name in (*TOOLS,"openssl")}
+    present={name:bool(shutil.which(name)) for name in (*TOOLS,"openssl","xel-fs-reader")}
+    integrity=tool_integrity(present)
+    resources=performance.describe(db)
+    try:
+        fs=os.statvfs(db.state);state_free=fs.f_bavail*fs.f_frsize
+        state_private=db.state.stat().st_uid==os.getuid() and not db.state.stat().st_mode&0o077
+    except OSError:state_free=None;state_private=False
     issues=[]
+    if not state_private or state_free is None or state_free<64*2**20:
+        issues.append({"code":"STATE_STORAGE_REVIEW","remedy":"Stop intake; check SSD state ownership, private permissions and free space (64 MiB warning floor, not a capacity guarantee)."})
+    if not resources["hard_limits_match"]:issues.append({"code":"RESOURCE_ENVELOPE_PENDING","remedy":"Review CPU/RAM requests, apply limits while stopped, restart and verify kernel ceilings."})
+    if any(v=="mismatch" for v in integrity.values()):issues.append({"code":"TOOL_DIGEST_MISMATCH","remedy":"Stop native jobs and reload a trusted verified bundle; do not rely on an altered executable."})
+    if usable and min(usable)==0:issues.append({"code":"DESTINATION_CAPACITY","remedy":"Review free space, reservations and the configured capacity floor."})
     if mode!="demo":issues.append({"code":"HARDWARE_ADAPTER_BLOCKED","remedy":"Complete method-specific disposable-device qualification; do not connect original media."})
     if mode=="D+":issues.append({"code":"HELPER_UNAVAILABLE","remedy":"Restricted helper is only a disabled prototype; do not grant broad device permissions."})
     if checked!=len(MIGRATIONS):issues.append({"code":"SCHEMA_MISMATCH","remedy":"Stop service and restore a matching private backup or migrate a verified copy."})
@@ -80,8 +114,19 @@ def report(db,uid,mode,secure,adapter=None):
     if approvals:issues.append({"code":"SOURCE_APPROVAL_REVIEW_REQUIRED","remedy":"Reapprove the original medium after review; retained registry is not authorization."})
     if not secure:issues.append({"code":"DEVELOPMENT_HTTP","remedy":"Use trusted local HTTPS for non-demo access."})
     inventory=adapter.summary() if adapter is not None else None
+    def step(title,status,detail,link):
+        return {"title":title,"status":status,"detail":detail,"link":link}
+    setup=[
+      step("Deployment and USB protection","Blocked","Mode "+mode+". No physical acquisition authority is qualified. Keep originals disconnected.","activation-panel"),
+      step("HTTPS and local account","Review" if secure else "Blocked","Signed in over HTTPS. Confirm CA recognition on every browser independently." if secure else "Loopback development HTTP only. Install a trusted local certificate before LAN use.","diagnostics-panel"),
+      step("SSD application state","Ready" if state_private and state_free is not None and state_free>=64*2**20 else "Review","Private state and free space checked. SSD placement and backups require administrator confirmation.","diagnostics-panel"),
+      step("Archive share and permission","Review" if available and writable_hint and usable and min(usable)>0 else "Blocked","Review authorized RAIDZ2 dataset, exact CIFS mount and scoped account. A write hint is not ACL qualification.","destinations"),
+      step("CPU, memory and bundled tools","Ready" if resources["hard_limits_match"] and all(v=="matches" for v in integrity.values()) else "Review","Compare requested versus enforced limits and tool fingerprints. Restart after stopped administrator changes.","settings-panel"),
+      step("Disposable sample and reports","Review" if sample else "Pending","Completed import records exist, but actual sample verification must be reviewed." if sample else "Run a synthetic test import only in demo mode. Review its copy report before proceeding.","sample-panel" if mode=="demo" else "history-panel")]
     return {"format":1,"version":__version__,"mode":mode,"transport":"https" if secure else "local development",
-            "schema":checked,"dependencies":present,"dependency_versions":tool_versions(present),
+            "schema":checked,"dependencies":present,"dependency_versions":tool_versions(present),"tool_integrity":integrity,
+            "resources":{"requested_cpu":resources["requested"]["cpu"],"requested_ram_gib":resources["requested"]["ram_gib"],"observed_cpu":resources["kernel"]["cpu"],"observed_memory_bytes":resources["kernel"]["memory_bytes"],"match":resources["hard_limits_match"]},
+            "state_storage":{"free_bytes":state_free,"private":bool(state_private)},"setup_steps":setup,
             "version_source":"Packaged OS inventory, not runtime binary attestation",
             "source_access":{"physical_approved_ports":0,"synthetic_approved_ports":2 if mode=="demo" else 0,
                              "physical_protection":"unverified","adapter":"synthetic" if mode=="demo" else "linux guest metadata" if inventory else "disabled",

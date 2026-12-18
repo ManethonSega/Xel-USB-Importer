@@ -134,3 +134,8 @@ python -m xel_importer --state /var/lib/xel-importer resource-envelope --admin-c
 This prints a JSON Compose override, without changing anything. Choose administrator maxima within the assigned VM/container and preserve memory for TrueNAS/ZFS. Save the output privately, merge it with the matching base Compose template, validate the merged config, and apply through the supported installation method only after the service is stopped. On restart compare requested CPU/RAM against observed kernel limits in Settings; do not infer applied limits from the file alone. The override changes only CPU/RAM and maximum request settings, never device permissions. D+ and C physical access remain disabled. Run 10 must qualify the exact installer and beginner workflow.
 
 A queued registration or matching checksum verification prepares a chunk manifest for eligible raw images above 128 MiB up to 4 TiB. The native parser reads only verified bytes through an inherited socket, no mutable descriptor. An image without a manifest or readable qualified filesystem remains geometry-only. The manifest is trusted private control-plane metadata; matching bytes do not imply original source coverage. No generic PhotoRec or physical acquisition qualification. See [Run 9 architecture](../../docs/RUN_9_ARCHITECTURE.md).
+
+
+## 0.10.0 offline guest development installation
+
+See [versioned setup, trust, storage and maintenance guide](../../docs/INSTALL_0_10.md). The runtime is standalone inside an existing prepared compatible Linux guest. Actual guest OS/Docker preparation, controller assignment and D+ deployment are not bundled or qualified.

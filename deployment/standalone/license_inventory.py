@@ -37,6 +37,19 @@ def main():
     data={"format":1,"scope":"installed dependency inventory and available licensing evidence; not a legal review or signed SBOM",
           "os":packages,"python":python}
     (out/"inventory.json").write_text(json.dumps(data,indent=2)+"\n")
+    # CycloneDX inventory of installed components, not signed or vulnerability-scanned.
+    from urllib.parse import quote
+    from xel_importer import __version__
+    components=[]
+    for item in packages:
+        purl="pkg:deb/debian/"+quote(item["name"],safe="")+"@"+quote(item["version"],safe="")+"?arch="+quote(item["architecture"],safe="")
+        components.append({"type":"library","name":item["name"],"version":item["version"],"purl":purl,"bom-ref":purl})
+    for item in python:
+        purl="pkg:pypi/"+quote(item["name"].lower().replace("_","-"),safe="")+"@"+quote(item["version"],safe="")
+        components.append({"type":"library","name":item["name"],"version":item["version"],"purl":purl,"bom-ref":purl})
+    components.append({"type":"application","name":"xel-fs-reader","version":__version__,"bom-ref":"xel-fs-reader"})
+    sbom={"bomFormat":"CycloneDX","specVersion":"1.5","version":1,"metadata":{"component":{"type":"application","name":"Xel USB Importer","version":__version__}},"components":components}
+    (out/"sbom.cdx.json").write_text(json.dumps(sbom,indent=2)+"\n")
     print("Dependency license inventory:",len(packages),"OS packages,",len(python),"Python packages;",
           sum(p["license_evidence"] is None for p in packages),"OS copyright files unavailable")
     if not packages or not python:raise RuntimeError("Empty dependency inventory")

@@ -132,6 +132,10 @@ jobs:
           mkdir -p evidence
           set -o pipefail
           sh deployment/standalone/verify_bundle.sh dist/xel-dev-linux-amd64.tar 2>&1 | tee evidence/reload.txt
+      - name: Install verified runtime in isolated offline Linux guest-shaped lab
+        run: |
+          set -o pipefail
+          sudo python3 deployment/standalone/guest_install_smoke.py dist/xel-dev-linux-amd64.tar 2>&1 | tee evidence/guest-install.txt
       - name: Upload reload evidence
         if: always()
         uses: actions/upload-artifact@v4

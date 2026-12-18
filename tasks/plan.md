@@ -87,3 +87,8 @@ Six further runs are an engineering plan, not a calendar guarantee. If target ha
 ## Actual Run 9 handoff checkpoint
 
 0.9.0 [exact source](https://github.com/ManethonSega/Xel-USB-Importer/commit/9e7622ad5fa54d8bdb2331911e78ad090b53e64e), [evidence](../docs/evidence/run9/README.md), [task audit](../docs/RUN_9.md), [revised Run 10](../docs/RUN_10.md). 112 tests, 57 actual browser captures (36 desktop, 21 mobile), all three CI jobs passed. Verified chunk-stream recovery, real mixed native jobs, aggregate kernel resource controls and progress. **16 S / 25 P / 3 M**, 28 open, projected progress not achieved. F33 D+ unavailable; C metadata only. Developer carries 10.0/10.0a: independent source authority, general recovery sandbox and large-image qualification. Setup, actual installer, resource envelope apply, schema 9 backup/restore and migration must agree with tested contracts. Hardware remains explicitly blocked until complete software.
+
+
+## Actual Run 10 handoff checkpoint
+
+0.10.0 [implementation checkpoint](../docs/RUN_10.md), [installation guide](../docs/INSTALL_0_10.md), [gated Run 11](../docs/RUN_11.md). Guest installer, setup workflow, diagnostic fingerprints and archive image/map copy verification implemented within the limited development scope. C metadata-only and D+ disabled; no bootable guest image, full archive transfer/rebind, generic carving or actual physical source authority. Counts unchanged: **16 S / 25 P / 3 M**. Independent CI evidence pending; physical qualification remains blocked. No user testing of originals.

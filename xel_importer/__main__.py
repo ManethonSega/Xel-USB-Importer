@@ -12,7 +12,7 @@ from .app import create_app
 from .auth import password_hash
 from .db import Database
 from .storage import absolute_directory, validate_root
-from . import maintenance, performance
+from . import maintenance, performance, archive_portability
 
 def main():
     parser=argparse.ArgumentParser()
@@ -36,6 +36,12 @@ def main():
     restore=sub.add_parser("restore",help="Restore a trusted backup into an empty state directory")
     restore.add_argument("--from-backup",type=Path,required=True)
     restore.add_argument("--rollback-exact",action="store_true",help="Preserve backup schema for the matching older runtime")
+    manifest=sub.add_parser("archive-manifest",help="Stopped-service retained image and map verification, excluding imported file trees")
+    manifest.add_argument("--root",required=True)
+    manifest.add_argument("--to",type=Path,required=True)
+    copy=sub.add_parser("verify-archive-copy",help="Verify copied image/map bytes without granting or rebinding them")
+    copy.add_argument("--manifest",type=Path,required=True)
+    copy.add_argument("--copy-root",type=Path,required=True)
     switch=sub.add_parser("switch-mode",help="Stopped local mode transition, with a new backup")
     switch.add_argument("--from-mode",choices=maintenance.MODES,required=True)
     switch.add_argument("--to-mode",choices=maintenance.MODES,required=True)
@@ -61,8 +67,14 @@ def main():
         maintenance.restore(args.state,args.from_backup,rollback_exact=args.rollback_exact)
         print("State restored without replacing existing state; review destinations and source approvals")
         return
+    if args.command=="verify-archive-copy":
+        print(f"Verified {archive_portability.verify_copy(args.manifest,args.copy_root)} image/map files; no grants changed")
+        return
     db=Database(args.state)
-    if args.command=="resource-envelope":
+    if args.command=="archive-manifest":
+        result=archive_portability.write(db,args.root,args.to)
+        print(f"Verified {len(result['entries'])} image/map files; {len(result['not_initialized'])} uninitialized records; archive data not included")
+    elif args.command=="resource-envelope":
         with db.singleton():
             try:result=performance.resource_envelope(performance.settings(db),args.admin_cpu,args.admin_ram_gib)
             except ValueError as exc:sys.exit(str(exc))

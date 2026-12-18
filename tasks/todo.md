@@ -121,3 +121,8 @@ All items are planned at publication, not evidence. Update after every checkpoin
 - [ ] Edit ../docs/NEXT_ACTION.md with actual results and revised successor plan/decision; commit and verify GitHub.
 
 **Outcome/evidence:** Pending. **Blockers/owner/next action:** Pending.
+
+
+## Run 10 checkpoint
+
+0.10.0 [implementation checkpoint](../docs/RUN_10.md), [installation guide](../docs/INSTALL_0_10.md), [gated Run 11](../docs/RUN_11.md). Guest installer, setup workflow, diagnostic fingerprints and archive image/map copy verification implemented within the limited development scope. C metadata-only and D+ disabled; no bootable guest image, full archive transfer/rebind, generic carving or actual physical source authority. Counts unchanged: **16 S / 25 P / 3 M**. Independent CI evidence pending; physical qualification remains blocked. No user testing of originals.
