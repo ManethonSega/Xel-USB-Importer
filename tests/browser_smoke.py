@@ -250,7 +250,9 @@ def main():
                         if page.locator("#native-source").is_visible():
                             page.get_by_role("button",name="Browse image").click()
                             expect(page.locator("#recovery-entries")).to_contain_text("HELLO.TXT",timeout=20000)
-                            expect(page.locator("#recovery-mode option[value=deep]")).to_be_disabled()
+                            expect(page.locator("#recovery-mode option[value=deep]")).to_have_attribute("disabled","")
+                            expect(page.get_by_label("Schedule recovery (optional local time)")).to_have_value("")
+                            expect(page.get_by_label("New recovery folder")).to_have_value("")
                             capture("31-native-saved-tree","#image-detail-panel",mobile=True)
                             page.get_by_label("Method").select_option("metadata")
                             expect(page.locator("#recovery-entries")).to_contain_text("OST.TXT",timeout=20000)

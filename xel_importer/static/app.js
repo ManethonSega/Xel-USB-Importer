@@ -372,6 +372,10 @@ q("register-image").onclick=()=>run(async()=>{
   status("Image indexing queued. Review progress in Jobs.");await refreshLibrary();await refreshJobs();
 });
 async function openImage(i){
+  if(currentImage?.id!==i.id){
+    q("recovery-name").value="";q("recovery-schedule").value="";q("recover-all").checked=true;
+    for(const id of ["sig-pdf","sig-png","free-only"])q(id).checked=true;
+  }
   currentImage=i;q("image-detail-panel").hidden=false;q("recovery-controls").hidden=true;imageEntries=[];selectedRecovery.clear();q("recovery-search").value="";q("recovery-mode").value="extract";q("recovery-nav").href="#image-detail-panel";
   fields(q("image-detail"),[["Name",i.label],["Status",i.status],["Original device",i.original_device||"Unknown"],["Location",[i.root_label,...i.location.slice(1)].join(" / ")],["Engine",i.engine],["Logical size",fmtBytes(i.size)],["Logical sector",i.sector+" bytes"],["SHA-256",i.sha256||"Not saved"],["Protection",i.protection_note],["Chain",i.chain_state||"None"]]);
   q("image-linked-jobs").replaceChildren();
