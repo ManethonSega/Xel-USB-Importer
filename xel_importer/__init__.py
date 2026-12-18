@@ -1,2 +1,2 @@
-"""Xel USB Importer. Run 4 operations development."""
-__version__ = "0.4.0"
+"""Xel USB Importer. Run 5 integration checkpoint."""
+__version__ = "0.5.0"

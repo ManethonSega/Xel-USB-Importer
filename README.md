@@ -2,8 +2,8 @@
 
 An offline web application planned for **TrueNAS Community Edition 25.10**. Plug in a USB drive, choose a folder on the server, and start a verified file import, a full disk image or a recovery job. The server does the work, so closing the browser should leave the transfer running.
 
-> **Project status · Run 4 development checkpoint**
-> The repository contains the specification, five-run plan, and a synthetic file-import, whole-disk imaging, image-library and recovery application with a concurrent queue, scheduling, reports and resource settings. No installer or physical USB access is qualified. Keep original media disconnected during development.
+> **Project status · Run 5 development checkpoint (0.5.0)**
+> The repository contains the specification, five-run plan, and a synthetic file-import, whole-disk imaging, image-library and recovery application with a concurrent queue, scheduling, reports, resource settings, private metadata backup/restore, diagnostics and manual activation request. No installer or physical USB access is qualified. Keep original media disconnected during development.
 
 [Full specification](docs/Xel_USB_Importer_Functional_Specification.md) · [Five-run plan](docs/FIVE_RUNS.md) · [44 requirement checks](docs/REQUIREMENTS.md) · [Hardware acceptance](docs/ACCEPTANCE.md)
 
@@ -17,9 +17,9 @@ Each run has one deliverable and a set of checks. Each requirement has one prima
 | [2. File imports](docs/FIVE_RUNS.md#run-2) | Detect drives, preserve folders, verify copies and resume safely | 13 | Synthetic implementation delivered, qualification open |
 | [3. Imaging and recovery](docs/FIVE_RUNS.md#run-3) | Capture disk images, browse them and recover files without changing the source | 9 | Synthetic imaging and recovery delivered, native tools and hardware unqualified |
 | [4. Operations](docs/FIVE_RUNS.md#run-4) | Finish the dashboard, simultaneous jobs, CPU and RAM controls, scheduling and reports | 9 | Fixture implementation delivered; production qualification open |
-| [5. Release candidate](docs/FIVE_RUNS.md#run-5) | Validate integration, package offline, test upgrades and prepare the operator handoff | 4 plus all 44 retested | Planned |
+| [5. Release candidate](docs/FIVE_RUNS.md#run-5) | Validate integration, package offline, test upgrades and prepare the operator handoff | 4 plus all 44 reviewed | Development implementation; production release blocked |
 
-**Next work** is Run 5. Read the [Run 4 checkpoint](docs/RUN_4.md), [Run 3 checkpoint](docs/RUN_3.md), [Run 2 checkpoint](docs/RUN_2.md), [Run 1 checkpoint](docs/RUN_1.md) and [developer deployment foundations](deployment/README.md). Xel's first test session comes after Run 5, once a complete candidate passes the development checks. Only expendable devices and synthetic files belong in that session.
+**Run 5 decision:** [Development bundle only](docs/RUN_5.md). See the [44-item release audit](docs/RELEASE_AUDIT.md). Read the [Run 4 checkpoint](docs/RUN_4.md), [Run 3 checkpoint](docs/RUN_3.md), [Run 2 checkpoint](docs/RUN_2.md), [Run 1 checkpoint](docs/RUN_1.md) and [developer deployment foundations](deployment/README.md). Xel's first test session comes after Run 5, once a complete candidate passes the development checks. Only expendable devices and synthetic files belong in that session.
 
 **Standalone release requirement:** the final offline install must bundle the runtime, all application code, web assets, recovery engines and their dependencies. The [standalone build recipe](deployment/standalone/README.md) produces a development bundle, not a hardware-qualified distributable. Xel will not need to install recovery commands individually. The [continuous packaging and test workflow](.github/workflows/standalone.yml) now checks each change with the real bundled tools, browser regression, offline runtime smoke and clean-runner archive reload when a suitable GitHub Actions runner is available. The [packaging checkpoint](docs/PACKAGING_CHECKPOINT.md) records local evidence and blockers.
 

@@ -1,0 +1,61 @@
+"""Redacted health report constructed from a fixed allowlist, never raw logs/paths."""
+import os
+import shutil
+import time
+
+from . import __version__, storage
+from .db import MIGRATIONS
+from .tool_engines import TOOLS
+
+def activation(db,mode):
+    with db.connect() as c:
+        row=c.execute("SELECT activation_requested,generation FROM deployment WHERE id=1").fetchone()
+    return {"requested":bool(row[0]),"effective":False,"mode":mode,
+            "state":"pending qualification" if row[0] else "disabled",
+            "checks":[
+                {"id":"adapter","passed":False,"detail":"No hardware-qualified source adapter is installed"},
+                {"id":"ownership","passed":False,"detail":"Dedicated controller or restricted helper and exclusive hardware ownership not verified"},
+                {"id":"protection","passed":False,"detail":"Read-only block protection and source identity must be verified for each physical connection"},
+                {"id":"destination","passed":False,"detail":"Real TrueNAS destination permissions and integration not qualified"}],
+            "note":"Manual activation records intent only. It cannot grant physical access or bypass a safety check."}
+
+def set_activation(db,mode,requested):
+    with db.connect() as c:
+        c.execute("UPDATE deployment SET activation_requested=? WHERE id=1",(int(requested),))
+        c.execute("INSERT INTO maintenance_events(kind,created,detail) VALUES(?,?,?)",
+                  ("activation-request",time.time(),"Enable requested; blocked by qualification" if requested else "Activation disabled"))
+    return activation(db,mode)
+
+def report(db,uid,mode,secure):
+    with db.connect() as c:
+        roots=[r[0] for r in c.execute("SELECT root_id FROM root_grants WHERE user_id=?",(uid,))]
+        pending=c.execute("""SELECT COUNT(*) FROM root_review r JOIN root_grants g ON r.root_id=g.root_id
+                            WHERE g.user_id=?""",(uid,)).fetchone()[0]
+        approvals=c.execute("SELECT COUNT(*) FROM review_approvals WHERE user_id=?",(uid,)).fetchone()[0]
+        checked=c.execute("PRAGMA user_version").fetchone()[0]
+        counts={state:c.execute("SELECT COUNT(*) FROM jobs WHERE user_id=? AND state=?",(uid,state)).fetchone()[0]
+                for state in ("queued","running","interrupted","completed","failed","cancelled")}
+    available=0;writable_hint=0
+    for root in roots:
+        try:
+            with storage.directory(db,uid,root,[]) as (_,fd):
+                available+=1;writable_hint+=int(os.access(f"/proc/self/fd/{fd}",os.W_OK))
+        except (storage.StorageDenied,OSError):pass
+    present={name:bool(shutil.which(name)) for name in (*TOOLS,"openssl")}
+    issues=[]
+    if mode!="demo":issues.append({"code":"HARDWARE_ADAPTER_BLOCKED","remedy":"Complete method-specific disposable-device qualification; do not connect original media."})
+    if mode=="D+":issues.append({"code":"HELPER_UNAVAILABLE","remedy":"Restricted helper is only a disabled prototype; do not grant broad device permissions."})
+    if checked!=len(MIGRATIONS):issues.append({"code":"SCHEMA_MISMATCH","remedy":"Stop service and restore a matching private backup or migrate a verified copy."})
+    for name,value in present.items():
+        if not value:issues.append({"code":"DEPENDENCY_"+name.upper()+"_MISSING","remedy":"Rebuild or reload the complete verified offline package. Fixture jobs are separate from native engines."})
+    if pending:issues.append({"code":"ROOT_REVIEW_REQUIRED","remedy":"Administrator must review the exact configured root using stopped-service review-root."})
+    if available<len(roots) or not roots:issues.append({"code":"DESTINATION_UNAVAILABLE","remedy":"Check authorized mount, SMB credentials and permissions; no local fallback is allowed."})
+    if writable_hint<available:issues.append({"code":"DESTINATION_WRITE_HINT_FAILED","remedy":"Recheck share ACL and service identity; a write operation must still validate permissions."})
+    if approvals:issues.append({"code":"SOURCE_APPROVAL_REVIEW_REQUIRED","remedy":"Reapprove the original medium after review; retained registry is not authorization."})
+    if not secure:issues.append({"code":"DEVELOPMENT_HTTP","remedy":"Use trusted local HTTPS for non-demo access."})
+    return {"format":1,"version":__version__,"mode":mode,"transport":"https" if secure else "local development",
+            "schema":checked,"dependencies":present,"native_live_engines_enabled":False,"activation":activation(db,mode),
+            "destinations":{"authorized":len(roots),"available":available,"writable_hint":writable_hint,"pending_review":pending},
+            "source_approvals_pending_review":approvals,"job_counts":counts,"issues":issues,
+            "retention":"No automatic deletion of originals, completed outputs, maps or partial work.",
+            "scope":"Redacted: fixed codes, tool names, counts and release status; no identities, paths, credentials, raw errors or reports."}

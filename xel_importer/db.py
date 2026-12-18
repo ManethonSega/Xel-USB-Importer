@@ -3,6 +3,7 @@ import contextlib
 import fcntl
 import os
 import sqlite3
+import stat
 import time
 from pathlib import Path
 
@@ -91,6 +92,15 @@ MIGRATIONS = (
     CREATE INDEX controls_queue ON job_controls(queue_order);
     CREATE INDEX manifests_hash ON manifests(bytes,sha256) WHERE verified=1;
     """,
+    """
+    CREATE TABLE deployment(id INTEGER PRIMARY KEY CHECK(id=1), mode TEXT CHECK(mode IN ('demo','C','D+')),
+      generation INTEGER NOT NULL DEFAULT 0, activation_requested INTEGER NOT NULL DEFAULT 0 CHECK(activation_requested IN (0,1)));
+    INSERT INTO deployment(id) VALUES(1);
+    CREATE TABLE root_review(root_id TEXT PRIMARY KEY REFERENCES roots(id), reason TEXT NOT NULL);
+    CREATE TABLE review_approvals(user_id INTEGER REFERENCES users(id), medium_id TEXT REFERENCES media(id), fingerprint TEXT NOT NULL,
+      PRIMARY KEY(user_id,medium_id));
+    CREATE TABLE maintenance_events(id INTEGER PRIMARY KEY, kind TEXT NOT NULL, created REAL NOT NULL, detail TEXT NOT NULL);
+    """,
 
 )
 
@@ -101,6 +111,21 @@ def prepare_state(path: Path) -> Path:
     if path.is_symlink() or st.st_uid != os.getuid() or st.st_mode & 0o077:
         raise RuntimeError("State directory must be owned by this user, private (0700), and not a symlink")
     return path
+
+@contextlib.contextmanager
+def state_lock(state):
+    """One local state owner; no claim about inter-host filesystem lock semantics."""
+    state=prepare_state(Path(state))
+    fd=os.open(state/"service.lock",os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW|os.O_CLOEXEC,0o600)
+    try:
+        info=os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.getuid() or info.st_nlink!=1:
+            raise RuntimeError("Invalid service lock")
+        os.fchmod(fd,0o600)
+        try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError as exc:raise RuntimeError("Another instance owns this state directory; stop the service first") from exc
+        yield
+    finally:os.close(fd)
 
 class Database:
     def __init__(self, path: Path):
@@ -125,17 +150,30 @@ class Database:
             db.close()
 
     def initialize(self):
-        fd = os.open(self.path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
-        os.close(fd)
-        os.chmod(self.path, 0o600)
-        with self.connect() as db:
-            db.execute("PRAGMA journal_mode=WAL")
-            current = db.execute("PRAGMA user_version").fetchone()[0]
-            if current > len(MIGRATIONS):
-                raise RuntimeError("Database is newer than this app")
-            for version in range(current, len(MIGRATIONS)):
-                db.executescript("BEGIN IMMEDIATE;\n" + MIGRATIONS[version] +
-                                 f"\nPRAGMA user_version={version+1}; COMMIT;")
+        fd=os.open(self.path,os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW|os.O_CLOEXEC,0o600)
+        try:
+            st=os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode) or st.st_uid!=os.getuid() or st.st_nlink!=1:
+                raise RuntimeError("Invalid state database")
+            os.fchmod(fd,0o600)
+        finally:os.close(fd)
+        with self.connect() as conn:current=conn.execute("PRAGMA user_version").fetchone()[0]
+        if current>len(MIGRATIONS):raise RuntimeError("Database is newer than this app; restore a matching backup into a clean state")
+        if current==len(MIGRATIONS):return
+        with state_lock(self.state),self.connect() as conn:
+            conn.execute("PRAGMA journal_mode=WAL")
+            current=conn.execute("PRAGMA user_version").fetchone()[0]
+            if current>len(MIGRATIONS):raise RuntimeError("Database is newer than this app")
+            for version in range(current,len(MIGRATIONS)):
+                conn.executescript("BEGIN IMMEDIATE;\n"+MIGRATIONS[version]+f"\nPRAGMA user_version={version+1}; COMMIT;")
+
+    def bind_mode(self,mode):
+        with self.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row=conn.execute("SELECT mode FROM deployment WHERE id=1").fetchone()
+            if row[0] is not None and row[0]!=mode:
+                raise RuntimeError("Deployment mode differs; stop service and use switch-mode with a fresh backup")
+            conn.execute("UPDATE deployment SET mode=? WHERE id=1",(mode,))
 
     def recover(self):
         with self.connect() as db:
@@ -155,9 +193,4 @@ class Database:
 
     @contextlib.contextmanager
     def singleton(self):
-        with (self.state / "service.lock").open("a") as lock:
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError as exc:
-                raise RuntimeError("Another instance owns this state directory") from exc
-            yield
+        with state_lock(self.state):yield

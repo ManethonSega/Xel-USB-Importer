@@ -6,7 +6,7 @@
 <script defer src="/assets/app.js"></script>
 </head>
 <body>
-<header><div class="brand"><span class="mark" aria-hidden="true">X</span><div><strong>Xel USB Importer</strong><small>Local archive · Run 4</small></div></div><button id="logout" class="secondary" hidden>Sign out</button></header>
+<header><div class="brand"><span class="mark" aria-hidden="true">X</span><div><strong>Xel USB Importer</strong><small>Local archive · Run 5</small></div></div><button id="logout" class="secondary" hidden>Sign out</button></header>
 <main>
 <section id="login-panel" class="login">
 <h1>Sign in</h1><p>Use your local importer account.</p>
@@ -75,8 +75,17 @@
 <label>New job priority<select id="priority"><option value="background">Background</option><option value="normal">Normal</option><option value="high">High</option></select></label>
 <label>Managed copy rate (MiB/s, blank for unlimited)<input id="rate" type="number" min=".25" step=".25"></label><button>Save performance settings</button></form>
 <div><h3>Requested and effective limits</h3><dl id="effective-limits"></dl><p id="limit-note"></p><p class="hint">One deep scan at a time. Existing jobs are allowed to finish when the concurrent limit is reduced.</p></div></div></section>
+<section class="panel wide" id="activation-panel"><h2>Settings · Live USB activation</h2>
+<p>Request manual activation for the selected deployment method. The app will not bypass any failed source safety check.</p>
+<label class="toggle"><input id="activation-request" type="checkbox"> Request live USB access</label>
+<div class="actions"><button id="activation-save">Save activation setting</button></div><p id="activation-status" role="status"></p><ul id="activation-checks" class="checks"></ul>
+</section>
+<section class="panel wide" id="diagnostics-panel"><h2>Diagnostics and support</h2><p>Checks are redacted: no drive identifiers, passwords, paths or private reports are included.</p>
+<div class="actions"><button class="secondary" id="diagnostics-refresh">Refresh diagnostics</button><a href="/api/diagnostics?download=true" download="xel-diagnostics.json">Download redacted diagnostics</a></div>
+<dl id="diagnostics-summary"></dl><ul id="diagnostics-issues" class="checks"></ul>
+<p class="hint">Application metadata backup, restoration and deployment switching are stopped-service administrator operations. Originals, images, maps and partial results are never automatically removed.</p></section>
 <section id="registry-panel" class="panel wide" hidden><h2>Device registry</h2><ul id="registry" class="checks selection"></ul></section>
 </div></section>
 <p id="message" role="status" aria-live="polite"></p>
-</main><footer>All processing stays local. Run 4 uses synthetic USB devices and known image fixtures only.</footer>
+</main><footer>All processing stays local. Run 5 uses synthetic USB devices and known image fixtures only; live USB is not qualified.</footer>
 </body></html>

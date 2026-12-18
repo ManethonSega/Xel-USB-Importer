@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Plan](FIVE_RUNS.md) · [Hardware checklist](ACCEPTANCE.md) · [Original requirements](Xel_USB_Importer_Functional_Specification.md#2-functional-requirements)
 
-Each F-number links to its full wording in Revision 1.1. The checks below give a concrete way to challenge the implementation. They supplement the baseline. Each requirement appears once under the run responsible for it. Run 5 repeats the checks across the integrated application.
+Each F-number links to its full wording in Revision 1.1. The checks below give a concrete way to challenge the implementation. They supplement the baseline. Each requirement appears once under the run responsible for it. Run 5 reviews every requirement across the integrated application. See [Run 5 release audit](RELEASE_AUDIT.md) for precise limitations.
 
 **How to read priorities**
 
@@ -99,7 +99,7 @@ Begin at **Planned**. Change to **In progress**, **Blocked** or **Software passe
 
 | ID | Function | Priority | Pass condition | Test | Status |
 | :-- | :-- | :-- | :-- | :-- | :-- |
-| [F30](Xel_USB_Importer_Functional_Specification.md?plain=1#L65) | Data retention | MUST | Verify original files, images, maps, reports and partial outputs survive a failed upgrade and cancellation. Unrelated accounts cannot open sensitive results. | [H11](ACCEPTANCE.md#h11) | Planned |
-| [F31](Xel_USB_Importer_Functional_Specification.md?plain=1#L71) | Installation and switching | SHOULD | Rehearse stopped migration C to D+ and back. Concurrent ownership is refused. Failed transfer rolls back without two active services. | [H12](ACCEPTANCE.md#h12) | Planned |
-| [F42](Xel_USB_Importer_Functional_Specification.md?plain=1#L82) | Diagnostics | MUST | Remove the helper or a required tool. Diagnostics identify the problem and remedy. Export hides credentials, paths and device identifiers. | [H10](ACCEPTANCE.md#h10) | Planned |
-| [F44](Xel_USB_Importer_Functional_Specification.md?plain=1#L84) | Upgrade and portability | MUST | Restore settings, registry, queue, reports and maps on a clean installation. Revalidate ports, source and destination before resuming any job. | [H11](ACCEPTANCE.md#h11) | Planned |
+| [F30](Xel_USB_Importer_Functional_Specification.md?plain=1#L65) | Data retention | MUST | Verify original files, images, maps, reports and partial outputs survive a failed upgrade and cancellation. Unrelated accounts cannot open sensitive results. | [H11](ACCEPTANCE.md#h11) | Retention and restore exercised with fixtures; actual ZFS/SMB protection open ([Run 5](RUN_5.md)) |
+| [F31](Xel_USB_Importer_Functional_Specification.md?plain=1#L71) | Installation and switching | SHOULD | Rehearse stopped migration C to D+ and back. Concurrent ownership is refused. Failed transfer rolls back without two active services. | [H12](ACCEPTANCE.md#h12) | Local stopped migration and lock exercised; physical install/switch blocked ([Run 5](RUN_5.md)) |
+| [F42](Xel_USB_Importer_Functional_Specification.md?plain=1#L82) | Diagnostics | MUST | Remove the helper or a required tool. Diagnostics identify the problem and remedy. Export hides credentials, paths and device identifiers. | [H10](ACCEPTANCE.md#h10) | Redacted diagnostics and activation preference implemented; target integration open ([Run 5](RUN_5.md)) |
+| [F44](Xel_USB_Importer_Functional_Specification.md?plain=1#L84) | Upgrade and portability | MUST | Restore settings, registry, queue, reports and maps on a clean installation. Revalidate ports, source and destination before resuming any job. | [H11](ACCEPTANCE.md#h11) | Metadata backup, clean restore and schema rollback exercised; cross-host archive portability open ([Run 5](RUN_5.md)) |

@@ -13,7 +13,7 @@ import stat
 import time
 import uuid
 
-from . import raw_fixture as fixture, storage
+from . import raw_fixture as fixture, storage, native_fixture
 from .importer import ImportDenied, identity, portable_name, encode, decode, descend, file_fd, hash_fd, free_bytes, rename_exclusive
 
 MAX_RETRIES=2
@@ -545,6 +545,11 @@ class ArchiveEngine:
             data,entries=self._selection(t["user_id"],i,t["mode"],opt["ids"],opt["types"],opt["free_only"])
             with self._parent(t) as fd:
                 with self.db.connect() as conn:self._capacity(conn,fd,t["byte_budget"],j)
+            native_payloads=None
+            if native_fixture.enabled():
+                stage(self.db,j,"running native recovery on known saved fixture")
+                native_payloads=native_fixture.recover(data,entries,t["mode"],opt["types"],opt["free_only"])
+                checkpoint(self.db,j)
             stage(self.db,j,"extracting or scanning saved fixture")
             with self._output(t,create=True) as root:
                 known_dirs={():identity(root)}
@@ -570,7 +575,7 @@ class ArchiveEngine:
                             known_dirs[prefix]=actual
                         sha=None
                         if e["kind"]=="file":
-                            payload=data[e["offset"]:e["offset"]+e["bytes"]]
+                            payload=(native_payloads[e["id"]] if native_payloads is not None else data[e["offset"]:e["offset"]+e["bytes"]])
                             if len(payload)!=e["bytes"]:raise ImportDenied("Image entry truncated")
                             temp=".xel-partial-"+uuid.uuid4().hex
                             fd=self._regular(opened,temp,write=True,new=True)
@@ -596,6 +601,7 @@ class ArchiveEngine:
             stage(self.db,j,"verifying original image digest")
             if not self.verify(t["user_id"],i["id"])["matches"]:raise ImportDenied("Image changed during recovery")
             state="completed";detail="Selected fixture output verified; recovered files may lack original names or completeness"
+            if native_payloads is not None:detail+="; native TSK/PhotoRec worker bytes verified"
         except Exception as exc:detail=str(exc)+". Retained output; restart into a new folder."
         state=self._finish(j,state,detail)
         if t["parent_job"]:

@@ -32,8 +32,9 @@ gate, not an automatic release or live installation.
    runtime user; exercise registration, login/session security, file import,
    whole fixture acquisition, detached tree extraction, metadata recovery,
    signature recovery, checksum comparison, two scheduled images, report export, resource settings and sign-out. This remains a
-   synthetic app workflow; actual native tools run in the separate tool test
-   and are not exposed as a real-media worker until qualified.
+   synthetic app workflow; actual native tools run in the separate tool test and the known-digest fixture
+   recovery worker. They are not exposed as a real-media worker until qualified.
+   The lifecycle test also checks stopped-service backup, restore, activation gates, and mode switching.
 5. Export the image and handoff configuration only when the image checks pass.
    A separate fresh runner verifies hashes, loads that exact image ID and
    repeats both native and application checks with networking disabled. Both
@@ -59,6 +60,8 @@ This creates matching files:
   versions, wheel hashes and native executable hashes.
 - `xel-dev-linux-amd64.tar.config.tar.gz`: non-secret C guest/D+ deployment
   templates and guidance, never active host configuration.
+- `xel-dev-linux-amd64.tar.c-config.tar.gz`: separate C development scaffold.
+- `xel-dev-linux-amd64.tar.dplus-disabled.tar.gz`: disabled D+ prototype and evidence probes.
 - `xel-dev-linux-amd64.tar.manifest.json`: image ID, source revision, pinned
   base digest, target architecture and checksums of the archive and companions.
 
@@ -100,3 +103,7 @@ qualified isolated helper. Do not install on Xel's server during development.
   protection, process revocation and SMB/ZFS semantics separately. Never
   silently substitute a fixture engine in a real operation.
 - No live candidate is delivered before the relevant qualification gates pass.
+
+## Run 5 status
+
+See [Run 5](../../docs/RUN_5.md) for backup/restore, rollback, demo setup and the manual activation setting. The image includes installed dependency/license evidence in `/opt/xel-importer/licenses`; extract it for review if needed. No claim is made of a signed SBOM, full OS reproducibility, or legal distribution review. Both physical methods remain blocked.

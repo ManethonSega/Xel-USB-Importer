@@ -267,7 +267,7 @@ class FoundationTests(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT state FROM jobs WHERE id='j'").fetchone()[0],"interrupted")
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM source_grants").fetchone()[0],0)
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM connections WHERE attached=1").fetchone()[0],0)
-            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0],5)
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0],6)
 
     def test_real_modes_disabled_and_secure_cookie(self):
         for mode in ("C","D+"):

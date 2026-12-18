@@ -7,7 +7,7 @@ image="${XEL_BUILD_IMAGE:-xel-usb-importer:$version-dev}"
 base="${XEL_BASE_IMAGE:-python:3.12-slim-bookworm}"
 output="${1:-dist/xel-usb-importer-$version-dev.tar}"
 revision="${GITHUB_SHA:-unknown}"
-for file in "$output" "$output.sha256" "$output.inventory.txt" "$output.manifest.json" "$output.config.tar.gz"; do
+for file in "$output" "$output.sha256" "$output.inventory.txt" "$output.manifest.json" "$output.config.tar.gz" "$output.c-config.tar.gz" "$output.dplus-disabled.tar.gz"; do
     if [ -e "$file" ] || [ -L "$file" ]; then
         echo "Choose a fresh output path; no prior bundle will be overwritten." >&2; exit 1
     fi
@@ -31,11 +31,13 @@ docker run --rm --pull never --network none --read-only --cap-drop ALL --securit
 docker image save "$image" > "$archive"
 # This companion includes only source-controlled, non-secret installation templates.
 tar -czf "$archive.config.tar.gz" deployment/c/compose.example.yaml deployment/c/xel-importer.service.example \
-    deployment/dplus/compose.example.yaml deployment/standalone/README.md deployment/README.md
+    deployment/dplus/compose.example.yaml deployment/demo/compose.example.yaml deployment/standalone/README.md deployment/README.md docs/RUN_5.md
+tar -czf "$archive.c-config.tar.gz" deployment/c/compose.example.yaml deployment/c/xel-importer.service.example deployment/c/inventory.py deployment/c/udev_inventory.py deployment/standalone/README.md docs/RUN_5.md
+tar -czf "$archive.dplus-disabled.tar.gz" deployment/dplus/compose.example.yaml deployment/dplus/fd_probe.py deployment/dplus/ddrescue_probe.py deployment/standalone/README.md docs/RUN_5.md
 (cd "$stage" && sha256sum "$(basename "$archive")" > "$(basename "$archive").sha256")
 python3 deployment/standalone/bundle_metadata.py create "$archive" "$id" "$resolved" "$revision" > "$archive.manifest.json"
 python3 deployment/standalone/bundle_metadata.py verify "$archive"
-for suffix in .inventory.txt .config.tar.gz .sha256 .manifest.json ""; do
+for suffix in .inventory.txt .config.tar.gz .c-config.tar.gz .dplus-disabled.tar.gz .sha256 .manifest.json ""; do
     ln "$archive$suffix" "$output$suffix"
 done
 printf '%s\n' "Development bundle created: $output (not hardware-qualified)"

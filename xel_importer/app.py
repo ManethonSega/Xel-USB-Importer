@@ -1,4 +1,4 @@
-"""Offline Run 4 web service; physical sources remain unavailable."""
+"""Offline Run 5 web service; physical sources remain unavailable."""
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 import hashlib
@@ -22,7 +22,7 @@ from .db import Database
 from .devices import SyntheticAdapter, DisabledAdapter, SourceDenied
 from .importer import ImportEngine, ImportDenied
 from .imaging import ArchiveEngine
-from . import performance
+from . import performance, diagnostics
 from .jobs import JobManager, schedule_time, csv_report
 
 ASSETS = Path(__file__).parent / "static"
@@ -111,6 +111,9 @@ class RetryJob(Body):
     name: str = Field(min_length=1,max_length=200)
     connection: str | None = Field(default=None,max_length=128)
 
+class ActivationSetting(Body):
+    requested: bool
+
 class SpaceSetting(Body):
     min_free_bytes: int = Field(ge=0,le=2**60)
 
@@ -131,6 +134,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
     @asynccontextmanager
     async def lifespan(app):
         with db.singleton():
+            db.bind_mode(mode)
             db.recover()
             app.state.adapter = SyntheticAdapter(db) if mode=="demo" else DisabledAdapter(mode)
             app.state.imports=ImportEngine(db,app.state.adapter)
@@ -229,10 +233,28 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
             floor=conn.execute("SELECT min_free_bytes FROM import_settings WHERE id=1").fetchone()[0]
         for r in roots:
             if r["available"]:r["usable_bytes"]=max(0,r["free_bytes"]-reserved-floor)
-        return {"mode":mode,"live_usb":False,"reason":"Run 4: synthetic import, imaging, recovery and job management; physical USB access and production tools are unqualified",
+        return {"mode":mode,"live_usb":False,"reason":"Manual activation is available as a request in Settings. Physical USB access and production workers are not qualified.",
                 "roots":roots,"reserved_bytes":reserved,"minimum_free_bytes":floor,"tools":{tool:bool(shutil.which(tool)) for tool in TOOLS},
                 "schema":schema,"cpu_count":os.cpu_count(),"memory_bytes":os.sysconf("SC_PHYS_PAGES")*os.sysconf("SC_PAGE_SIZE"),
                 "synthetic_test":mode=="demo","transport":"https" if secure else "loopback development"}
+
+    @app.get("/api/diagnostics")
+    def diagnostic_report(request: Request,download: bool=False):
+        uid=operator(request)
+        data=diagnostics.report(db,uid,mode,secure)
+        if download:
+            return JSONResponse(data,headers={"Content-Disposition":"attachment; filename=xel-diagnostics.json"})
+        return data
+
+    @app.get("/api/activation")
+    def activation_status(request: Request):
+        operator(request)
+        return diagnostics.activation(db,mode)
+
+    @app.post("/api/activation")
+    def activation_setting(payload: ActivationSetting,request: Request):
+        operator(request)
+        return diagnostics.set_activation(db,mode,payload.requested)
 
     @app.get("/api/folders")
     def folders(request: Request,root: str,parts: str=""):

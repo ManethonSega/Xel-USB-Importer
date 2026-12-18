@@ -11,6 +11,7 @@ from .app import create_app
 from .auth import password_hash
 from .db import Database
 from .storage import absolute_directory, validate_root
+from . import maintenance
 
 def main():
     parser=argparse.ArgumentParser()
@@ -24,6 +25,17 @@ def main():
     root.add_argument("--label",required=True)
     root.add_argument("--mount",type=Path,required=True)
     root.add_argument("--source",required=True,help="Exact CIFS source from /proc/self/mountinfo")
+    backup=sub.add_parser("backup",help="Stopped-service private control-plane backup (not archive files)")
+    backup.add_argument("--to",type=Path,required=True)
+    restore=sub.add_parser("restore",help="Restore a trusted backup into an empty state directory")
+    restore.add_argument("--from-backup",type=Path,required=True)
+    restore.add_argument("--rollback-exact",action="store_true",help="Preserve backup schema for the matching older runtime")
+    switch=sub.add_parser("switch-mode",help="Stopped local mode transition, with a new backup")
+    switch.add_argument("--from-mode",choices=maintenance.MODES,required=True)
+    switch.add_argument("--to-mode",choices=maintenance.MODES,required=True)
+    switch.add_argument("--backup-to",type=Path,required=True)
+    review=sub.add_parser("review-root",help="Revalidate the configured destination as the service identity")
+    review.add_argument("--id",required=True)
     serve=sub.add_parser("serve")
     serve.add_argument("--mode",choices=["demo","C","D+"],default="demo")
     serve.add_argument("--origin",default="http://127.0.0.1:8765")
@@ -32,8 +44,22 @@ def main():
     serve.add_argument("--key")
     args=parser.parse_args()
     os.umask(0o077)
+    if args.command=="backup":
+        maintenance.backup(args.state,args.to)
+        print("Private metadata backup completed; archive bytes are not included")
+        return
+    if args.command=="restore":
+        maintenance.restore(args.state,args.from_backup,rollback_exact=args.rollback_exact)
+        print("State restored without replacing existing state; review destinations and source approvals")
+        return
     db=Database(args.state)
-    if args.command=="init":
+    if args.command=="switch-mode":
+        maintenance.switch_mode(db,args.from_mode,args.to_mode,args.backup_to)
+        print("Stopped local mode transition recorded; live hardware remains disabled")
+    elif args.command=="review-root":
+        maintenance.review_root(db,args.id)
+        print("Configured root revalidated; retained file identities must still match")
+    elif args.command=="init":
         with db.singleton(), db.connect() as conn:
             if conn.execute("SELECT 1 FROM users").fetchone():
                 sys.exit("Operator already exists; initialization will not replace data")

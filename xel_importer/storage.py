@@ -68,6 +68,8 @@ def granted_root(db, user, root_id):
                            WHERE user_id=? AND roots.id=?""", (user,root_id)).fetchone()
         if row is None:
             raise StorageDenied("Destination is not authorized")
+        if conn.execute("SELECT 1 FROM root_review WHERE root_id=?",(root_id,)).fetchone():
+            raise StorageDenied("Restored destination requires administrator revalidation")
         return dict(row)
 
 @contextlib.contextmanager

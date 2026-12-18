@@ -19,16 +19,18 @@ def validate_base(value):
 
 def create(archive, image_id, base, revision):
     archive=Path(archive)
-    return {"schema":1,"qualification":"development-only","platform":"linux/amd64",
+    return {"schema":2,"qualification":"development-only","platform":"linux/amd64",
             "image_id":validate_id(image_id),"base_image":validate_base(base),"source_revision":revision,
             "archive":{"name":archive.name,"bytes":archive.stat().st_size,"sha256":file_hash(archive)},
             "dependency_inventory_sha256":file_hash(str(archive)+".inventory.txt"),
-            "configuration_sha256":file_hash(str(archive)+".config.tar.gz")}
+            "configuration_sha256":file_hash(str(archive)+".config.tar.gz"),
+            "c_configuration_sha256":file_hash(str(archive)+".c-config.tar.gz"),
+            "dplus_disabled_sha256":file_hash(str(archive)+".dplus-disabled.tar.gz")}
 
 def verify(archive):
     archive=Path(archive)
     with open(str(archive)+".manifest.json",encoding="utf-8") as fh:m=json.load(fh)
-    if m.get("schema")!=1 or m.get("qualification")!="development-only" or m.get("platform")!="linux/amd64":
+    if m.get("schema")!=2 or m.get("qualification")!="development-only" or m.get("platform")!="linux/amd64":
         raise ValueError("Unexpected bundle metadata")
     expected=create(archive,m["image_id"],m["base_image"],m["source_revision"])
     if m!=expected:raise ValueError("Bundle archive or dependency fingerprint differs")

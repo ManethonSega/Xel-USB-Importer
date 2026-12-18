@@ -374,4 +374,25 @@ async function loadPerformance(){
 function profileChanged(){const name=q("profile").value,p=profileStatus?.profiles[name];if(p){q("cpu").value=p.cpu;q("ram").value=p.ram_gib;q("slots").value=p.slots;}for(const id of ["cpu","ram","slots"])q(id).readOnly=name!=="Custom";}
 q("profile").onchange=profileChanged;
 q("performance-form").onsubmit=e=>{e.preventDefault();run(async()=>{const s=await api("performance",{profile:q("profile").value,cpu:Number(q("cpu").value),ram_gib:Number(q("ram").value),slots:Number(q("slots").value),priority:q("priority").value,rate_mib:q("rate").value?Number(q("rate").value):null});renderEffective(s);status("Performance settings saved. "+s.note);await refreshJobs();});};
+async function refreshDiagnostics(){
+  const data=await api("diagnostics");
+  const activation=data.activation;
+  q("activation-request").checked=activation.requested;
+  q("activation-status").textContent=activation.state+" · "+activation.note;
+  q("activation-checks").replaceChildren();
+  for(const check of activation.checks)item(q("activation-checks"),check.detail,check.passed?"Verified":"Not qualified");
+  fields(q("diagnostics-summary"),[["Version",data.version],["Method",data.mode],["Authorized destinations",data.destinations.authorized],
+    ["Available destinations",data.destinations.available],["Pending review",data.destinations.pending_review],
+    ["Source approvals pending review",data.source_approvals_pending_review]]);
+  q("diagnostics-issues").replaceChildren();
+  for(const issue of data.issues)item(q("diagnostics-issues"),issue.code+" · "+issue.remedy);
+}
+q("activation-save").onclick=()=>run(async()=>{
+  await api("activation",{requested:q("activation-request").checked});
+  await refreshDiagnostics();
+  status("Activation preference saved; live USB remains blocked until qualified.");
+});
+q("diagnostics-refresh").onclick=()=>run(refreshDiagnostics);
+const beforeRun5Refresh=refresh;
+refresh=async function(){await beforeRun5Refresh();await refreshDiagnostics();};
 run(refresh);

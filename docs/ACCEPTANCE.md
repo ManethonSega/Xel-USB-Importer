@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Five runs](FIVE_RUNS.md) · [Requirements](REQUIREMENTS.md) · [Original release tests](Xel_USB_Importer_Functional_Specification.md#7-build-order-and-release-tests)
 
-**Current status** · No tests have been run on the server. This is the test plan for after Run 5. The installer and guided test screens are future deliverables.
+**Current status** · No tests have been run on the server. This is the test plan for after Run 5. The 0.5.0 development bundle has no qualified physical USB adapter. Do not begin operator testing of original media; manual activation requests are fail-closed. See [Run 5](RUN_5.md).
 
 ## Before the first session
 

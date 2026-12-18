@@ -123,7 +123,9 @@ def main():
                 for name,mode,extra in (("Package extraction","extract",{}),("Package metadata","metadata",{}),
                                         ("Package signatures","deep",{"types":["png"],"free_only":True})):
                     recovery=request("/api/images/"+job+"/recover",{"root":"demo","name":name,"mode":mode,**extra},expected=202)["job"]
-                    wait("/api/archive-jobs/"+recovery)
+                    result=wait("/api/archive-jobs/"+recovery)
+                    if "--allow-missing-tools" not in sys.argv:
+                        require("native TSK/PhotoRec worker bytes verified" in result["detail"],"Native application recovery worker did not run")
                 require((root/"Package metadata"/"_OST.TXT").read_bytes()==b"Deleted but still recoverable on fixture-a\n","Metadata bytes differ")
                 candidates=list((root/"Package signatures").glob("*.png"))
                 require(len(candidates)==1 and candidates[0].read_bytes()==raw_fixture.png(),"Signature bytes differ")

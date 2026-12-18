@@ -157,6 +157,7 @@ class SyntheticAdapter:
                             conn.execute("DELETE FROM connection_blocks WHERE user_id=? AND connection_id=?",(user,current))
                 else:
                     raise SourceDenied("Unknown authorization decision")
+                conn.execute("DELETE FROM review_approvals WHERE user_id=? AND medium_id=?",(user,c.medium))
                 self._event(conn,c.id,decision,"Source permission changed",user)
 
     def approve(self,connection_id,user_id):

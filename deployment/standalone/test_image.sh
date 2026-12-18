@@ -13,3 +13,5 @@ run -m pip check
 run /opt/xel-importer/qualify.py
 run /opt/xel-importer/qualify_resources.py
 run /opt/xel-importer/offline_smoke.py
+run /opt/xel-importer/lifecycle_smoke.py
+run /opt/xel-importer/probes/ddrescue_probe.py

@@ -27,13 +27,17 @@ RUN --network=none --mount=type=bind,from=wheels,source=/wheelhouse,target=/whee
     && python -m pip check \
     && cp SHA256SUMS /opt/xel-importer/wheel-sha256.txt
 COPY xel_importer ./xel_importer
+COPY deployment/standalone/license_inventory.py ./license_inventory.py
+RUN python /opt/xel-importer/license_inventory.py /opt/xel-importer/licenses
 COPY deployment/standalone/qualify.py ./qualify.py
 COPY deployment/standalone/qualify_resources.py ./qualify_resources.py
 COPY deployment/standalone/offline_smoke.py ./offline_smoke.py
+COPY deployment/standalone/lifecycle_smoke.py ./lifecycle_smoke.py
+COPY deployment/dplus/fd_probe.py deployment/dplus/ddrescue_probe.py ./probes/
 RUN for tool in ddrescue mmls fls icat testdisk photorec openssl; do command -v "$tool" || exit 1; done \
     && mkdir -p /var/lib/xel-importer && chown 10001:10001 /var/lib/xel-importer && chmod 0700 /var/lib/xel-importer
 USER 10001:10001
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/opt/xel-importer
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/opt/xel-importer XEL_NATIVE_FIXTURE_RECOVERY=1
 ENTRYPOINT ["python","-m","xel_importer","--state","/var/lib/xel-importer"]
 # No default credentials, device access or live configuration.
 CMD ["--help"]

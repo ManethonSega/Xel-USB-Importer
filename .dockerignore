@@ -9,3 +9,9 @@ xel_importer/**/*.pyc
 !deployment/standalone/Dockerfile
 !deployment/standalone/qualify.py
 !deployment/standalone/offline_smoke.py
+!deployment/standalone/qualify_resources.py
+!deployment/standalone/license_inventory.py
+!deployment/standalone/lifecycle_smoke.py
+!deployment/dplus/
+!deployment/dplus/fd_probe.py
+!deployment/dplus/ddrescue_probe.py

@@ -1,0 +1,44 @@
+"""Build-time dependency/license evidence. Not an assertion of legal compliance."""
+import importlib.metadata as md
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+
+def main():
+    out=Path(sys.argv[1]);out.mkdir(mode=0o755)
+    osdir=out/"os";osdir.mkdir();pydir=out/"python";pydir.mkdir()
+    packages=[]
+    listing=subprocess.check_output(["dpkg-query","-W","-f=${Package}\t${Version}\t${Architecture}\n"],text=True)
+    for line in listing.splitlines():
+        name,version,arch=line.split("\t");license_path=Path("/usr/share/doc")/name/"copyright"
+        destination=osdir/(name+".copyright")
+        if license_path.is_file():shutil.copyfile(license_path,destination)
+        packages.append({"name":name,"version":version,"architecture":arch,
+                         "license_evidence":str(destination.relative_to(out)) if destination.exists() else None})
+    python=[]
+    for dist in sorted(md.distributions(),key=lambda d:d.metadata["Name"].lower()):
+        name=dist.metadata["Name"];version=dist.version
+        safe=re.sub(r"[^a-zA-Z0-9._-]","_",name)
+        folder=pydir/safe;folder.mkdir(exist_ok=True)
+        for file in dist.files or []:
+            parts=file.parts
+            if not any(part.endswith(".dist-info") for part in parts):continue
+            base=file.name.lower()
+            if base=="metadata" or any(word in base for word in ("license","licence","copying","notice","copyright")):
+                source=Path(dist.locate_file(file))
+                if source.is_file():
+                    dest=folder/("_".join(parts[1:]) if len(parts)>1 else file.name)
+                    shutil.copyfile(source,dest)
+        python.append({"name":name,"version":version,"license":dist.metadata.get("License-Expression") or dist.metadata.get("License"),
+                       "evidence":[str(p.relative_to(out)) for p in sorted(folder.iterdir())]})
+    data={"format":1,"scope":"installed dependency inventory and available licensing evidence; not a legal review or signed SBOM",
+          "os":packages,"python":python}
+    (out/"inventory.json").write_text(json.dumps(data,indent=2)+"\n")
+    print("Dependency license inventory:",len(packages),"OS packages,",len(python),"Python packages;",
+          sum(p["license_evidence"] is None for p in packages),"OS copyright files unavailable")
+    if not packages or not python:raise RuntimeError("Empty dependency inventory")
+
+if __name__=="__main__":main()
