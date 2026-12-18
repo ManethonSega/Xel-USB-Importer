@@ -14,3 +14,15 @@
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:0.01ms!important;transition-duration:0.01ms!important}}
 /* Keep protection status intact instead of breaking it mid-word on phones. */
 #activation-checks .status{flex:0 0 auto;max-width:33%;overflow-wrap:normal;text-align:right}
+
+/* Run 7: independent review controls and legible report/status rows. */
+.checks li > .item-text,.summary li > .item-text{min-width:0;flex:1 1 auto;overflow-wrap:anywhere}
+.checks li > .status,.summary li > .status{flex:0 0 auto;max-width:35%;text-align:right;overflow-wrap:normal}
+.summary li:has(> .status),#report-issues li:has(> .status){display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+#access-pending .access-review-card{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:12px 0}
+#access-pending .access-review-card p{margin:0;font-weight:600;color:var(--text)}
+#access-pending .access-review-card select{width:100%;min-height:44px}
+#access-pending .access-review-card .actions{margin:0}
+#access-pending .access-review-card button,#access-grants button{min-height:44px;white-space:nowrap;overflow-wrap:normal}
+#access-grants li{align-items:center}
+#access-grants li>span{min-width:0}

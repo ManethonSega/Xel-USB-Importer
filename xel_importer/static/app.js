@@ -14,7 +14,7 @@ async function api(path, body) {
   return data;
 }
 function item(list, text, value) {
-  const li=document.createElement("li");li.textContent=text;
+  const li=document.createElement("li"),label=document.createElement("span");label.className="item-text";label.textContent=text;li.append(label);
   if(value!==undefined){const span=document.createElement("span");span.className="status";span.textContent=value;li.append(span);}
   list.append(li);
 }
@@ -73,7 +73,7 @@ function selectedDevice(){return deviceList.find(d=>d.id===q("import-source").va
 function renderDevice(){
   const d=selectedDevice();
   q("volumes").replaceChildren();
-  q("device-info").textContent=d?[d.model,d.port,d.serial||"No serial",fmtBytes(d.size),d.authorization,d.busy?"Worker active":"Safe to release"].join(" · "):"No connected samples";
+  q("device-info").textContent=d?[d.model,d.port,d.native_sample?"Read-only sealed image":(d.serial||"No serial"),fmtBytes(d.size),d.authorization,d.busy?"Worker active":"Safe to release sample"].join(" · "):"No connected samples";
   const allowed=d&&["once","remembered"].includes(d.authorization);
   q("once").disabled=!d||d.authorization==="blocked";
   q("remember").disabled=!d||!d.recognition_reliable||d.authorization==="blocked";
@@ -183,6 +183,8 @@ q("release").onclick=()=>run(async()=>{await api("sources/release",{connection:q
 for(const [id,fixture] of [["reconnect-a","fixture-a"],["reconnect-b","fixture-b"]])q(id).onclick=()=>run(async()=>{await api("demo/reconnect",{connection:fixture});await refreshSources();status("Sample reconnected");});
 q("inventory").onclick=()=>run(async()=>{
   const data=await api("sources/"+encodeURIComponent(q("import-source").value)+"/inventory");
+  const selectedSource=selectedDevice();
+  if(selectedSource&&selectedSource.id===data.connection){selectedSource.volumes=data.volumes;renderDevice();}
   inventoryRows=[...data.volumes.map(v=>({path:[v.id],kind:"volume",bytes:v.bytes})),...data.entries];
   selectedPaths.clear();renderSelection();invalidatePreview();status("Approved contents loaded");
 });
@@ -495,7 +497,7 @@ async function refreshAccess(){
   q("access-review").hidden=data.role!=="administrator";
   q("access-pending").replaceChildren();q("access-grants").replaceChildren();
   for(const entry of data.pending){
-    const li=document.createElement("li"),title=document.createElement("p");title.textContent=entry.username+": "+entry.requested;li.append(title);
+    const li=document.createElement("li"),title=document.createElement("p");li.className="access-review-card";title.textContent=entry.username+": "+entry.requested;li.append(title);
     const label=document.createElement("label");label.textContent="Approve entire registered root";
     const select=document.createElement("select"),blank=document.createElement("option");blank.value="";blank.textContent="Select a root";select.append(blank);
     for(const root of data.registered_roots){const option=document.createElement("option");option.value=root.id;option.textContent=root.label+" · "+root.path;select.append(option);}
