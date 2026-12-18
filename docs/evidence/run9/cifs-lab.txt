@@ -1,0 +1,3 @@
+PASS: actual CIFS verified native file copy and server-side bytes
+PASS: actual CIFS registered saved image, detached verified extraction and queued verification revoke
+PASS: actual loopback CIFS registered-root access, server denied write to read-only share, app grant revoked

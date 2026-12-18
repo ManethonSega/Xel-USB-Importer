@@ -1,6 +1,6 @@
 # Requirements and acceptance register
 
-**Current status:** [Run 8 development candidate (0.8.0)](RUN_8.md), [ongoing open-ended audit](OPEN_ENDED_AUDIT.md). Historical results below remain revision-specific.
+**Current status:** [Run 9 development candidate (0.9.0)](RUN_9.md), [ongoing open-ended audit](OPEN_ENDED_AUDIT.md). Historical results below remain revision-specific.
 
 [Home](../README.md) · [Plan](FIVE_RUNS.md) · [Hardware checklist](ACCEPTANCE.md) · [Original requirements](Xel_USB_Importer_Functional_Specification.md#2-functional-requirements)
 
@@ -56,6 +56,22 @@ Baseline counts remain **15 S, 24 P, 5 M** until complete applicable implementat
 | F40 | P | Existing chain plus managed native demo map, checksum, extraction and catalog jobs; real physical chain, review and concurrency open. | Blocked / blocked |
 
 **Updated counts: 16 S, 25 P, 3 M, 28 gaps open.** Remaining M: F06, F32, F33. All prior statuses remain unless superseded above. No F is hardware-qualified by this evidence. F17 software pass is not approval of large-image extraction (F18) or ZFS snapshot policy. [Revised Run 9](RUN_9.md).
+
+### Run 9 candidate status
+
+[Final CI evidence](evidence/run9/README.md), [task audit](RUN_9.md), [architecture](RUN_9_ARCHITECTURE.md). 112 tests, 57 actual browser captures (36 desktop, 21 mobile), all three CI jobs passed. No target qualification.
+
+| F ID | Current status | Software evidence and remaining dependency | Target C / D+ |
+| --- | --- | --- | --- |
+| F22 | P | Actual mixed managed ddrescue and large-image native extraction, third same-image verify queued, revoke unrelated destination and retain partial. Two physical sources and all-holder fault lifecycle open. | Blocked / blocked |
+| F24 | P | Stage-specific rescued/hashed/copied/recovered work, conditional hash-phase ETA, live child and cgroup counters; actual USB throughput and reconnect with physical jobs open. | Blocked / blocked |
+| F29 | P | Actual aggregate container limits 2 CPU / 4 GiB and alternate 1 CPU / 2 GiB, administrator-reviewed stopped apply, slots and copy pace. No native I/O limit; settings are pending without apply and read-back. | Blocked / blocked |
+| F33 | M | Supported restricted TrueNAS-native hotplug authority not demonstrated; private raw IPC prototype only, D+ disabled. | Not applicable / blocked |
+| F18, F20 | P | Actual verified large saved-image native FAT tree, deleted metadata and recovery beyond sealed cap; 4 TiB design cap, no actual multi-TB, ZFS immutability or broad metadata qualification. | Blocked / blocked |
+| F06, F32 | M | Kernel read-only and peer-checked disposable worker primitives only; physical authority/controller/automount still missing. | Blocked / blocked (D+ N/A for F32) |
+| F21 | P | General carving still disabled, fixed fixture only. | Blocked / blocked |
+
+**Current counts: 16 S, 25 P, 3 M, 28 open.** All prior classifications remain. No automatic increment from a lab scope advance. [Run 10 blocking handoff](RUN_10.md).
 
 Each F-number links to its full wording in Revision 1.1. The checks below give a concrete way to challenge the implementation. They supplement the baseline. Each requirement appears once under the run responsible for it. Run 5 reviews every requirement across the integrated application. See [Run 5 release audit](RELEASE_AUDIT.md) for precise limitations.
 

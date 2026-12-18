@@ -103,3 +103,8 @@ Start with a small, replaceable batch. Review the report before increasing concu
 ## Run 8 lab evidence (not H01–H12 target acceptance)
 
 [Final evidence](evidence/run8/README.md), [Run 8 task audit](RUN_8.md): H05-related actual managed healthy demo ddrescue map stop/resume and whole-byte read-back; H09-related queued registration/verification, 4Kn geometry, detached bounded multi-volume extraction, actual unknown-digest FAT16 deleted metadata and known-fixture signature recovery; H03/H04-related isolated CIFS extraction and grant revocation; H10/H11-related exact standalone build/reload and desktop/mobile UI. Tests used generated files and disposable Linux loops, no TrueNAS host, actual USB or bad physical disk. No change to target H01–H12 acceptance. The independent physical source authority and large-image parser gates remain blocked.
+
+
+## Run 9 lab evidence (not H01–H12 target acceptance)
+
+[Final exact evidence](evidence/run9/README.md) records H06-related actual simultaneous disposable native imaging and verified large-image extraction, independent revoke and queued third; H07-related observed 2 CPU / 4 GiB and 1 CPU / 2 GiB container ceilings; H09-related 134,221,824-byte verified FAT image and altered chunk rejection; H10/H11-related standalone exact offline build/reload and desktop/mobile screenshots. H01/H02 actual controller, arbitrary USB and independently privileged authority remain blocked; no physical target USB, drive faults, hardware rates or RAIDZ2 tested. F33 D+ remains unavailable. No change to hardware acceptance.

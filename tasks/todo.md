@@ -68,26 +68,29 @@ All items are planned at publication, not evidence. Update after every checkpoin
 
 ## [Run 9: D+ and parallel performance](../docs/RUN_9.md)
 
-- [ ] Intake: verify current main, preceding evidence, revise task order if needed.
+- [x] Intake: verify current main, preceding evidence, revise task order if needed.
 - [ ] **9.0:** Carry 8.0: independent raw-source authority, typed live read-only proof, authenticated IPC and all-holder cleanup.
 - [ ] **9.0a:** Carry 8.0a: immutable large saved-image bounded reader and parser/output sandbox, no weakening sealed 128 MiB reader.
-- [ ] **9.1:** Re-evaluate official TrueNAS 25.10 supported device/hotplug/service mechanisms, container device policy, helper privilege boundary, and Run 6 probe. Threat model and implementation decision in deployment/dplus. Define authenticated request, identity, RO FD/stream, revocation and cleanup contract.
+- [x] **9.1:** (Feasibility decision; D+ blocked) Re-evaluate official TrueNAS 25.10 supported device/hotplug/service mechanisms, container device policy, helper privilege boundary, and Run 6 probe. Threat model and implementation decision in deployment/dplus. Define authenticated request, identity, RO FD/stream, revocation and cleanup contract.
 - [ ] **9.2:** Implement scoped helper/provider and authenticated local IPC, allowlisted host USB ancestry/ports and deny boot/app/pool/internal disks; securely open O_RDONLY and pass seekable access to managed process. Revalidate each lease; terminate all holder processes on revoke/removal and confirm before release; helper failure fails closed.
-- [ ] Checkpoint after 9.2: confirm actual acceptance, safety, dependencies, update remaining work.
+- [x] Checkpoint after 9.2: confirm actual acceptance, safety, dependencies, update remaining work.
 - [ ] **9.3:** Common scheduler jobs.py and engines: per-medium exclusive leases, independent maps/manifests, queue capacity, recovery/image registration/verification managed; process groups and budget shared across all workers, scheduling and cross-job failure isolation.
 - [ ] **9.4:** Actual resource enforcement in performance.py and deployment services: user CPU count, memory limit, max jobs, priorities, supported I/O control, Eco/Balanced/Performance/Intensive/Custom profiles; per-process and aggregate limits across native children. Cap within administrator host/VM/container allowance, protect OS/ZFS memory.
-- [ ] Checkpoint after 9.4: confirm actual acceptance, safety, dependencies, update remaining work.
+- [x] Checkpoint after 9.4: confirm actual acceptance, safety, dependencies, update remaining work.
 - [ ] **9.5:** Native telemetry and UI: per-job stage, logical/rescued/copied bytes, rate, elapsed, conditional ETA and uncertainty, errors and aggregate throughput; settings persist; avoid busy polling and misleading USB vs cached-read speeds.
 - [ ] **9.6:** Build C and D+ separate offline candidate packages with common worker and safety logic; tool and service lifecycle, D+ disabled on unqualified platform, lab proof, review and successor handoff.
-- [ ] Full regression, actual browser screenshots, standalone offline build/reload/engine/lifecycle and applicable integration tests; record exact evidence.
-- [ ] Open-ended audit, correct defects, retest and update requirement statuses, reports, README, gallery and this checklist.
-- [ ] Edit ../docs/RUN_10.md with actual results and revised successor plan/decision; commit and verify GitHub.
+- [x] Full available software regression, actual browser screenshots, standalone offline build/reload/engine/lifecycle and applicable integration tests; record exact evidence.
+- [x] Open-ended audit, correct defects, retest and update requirement statuses, reports, README, gallery and this checklist.
+- [x] Edit ../docs/RUN_10.md with actual results and revised successor plan/decision; commit and verify GitHub.
 
-**Outcome/evidence:** Pending. **Blockers/owner/next action:** Pending.
+**Outcome/evidence:** 112 tests, 57 actual browser captures (36 desktop, 21 mobile), all three CI jobs passed. [Exact evidence](../docs/evidence/run9/README.md), [task audit](../docs/RUN_9.md), [CI](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50394760163). 16 S / 25 P / 3 M, 28 open. Unchecked tasks remain incomplete.
+
+**Blockers/owner/next action:** Developer Run 10: independent C authority, supported D+ decision, general carving, actual install/diagnostics/resource apply, schema 9 migration and archive validation. Administrator Run 11: controller/automount, actual permissions/quotas/ZFS and disposable-media tests only after software complete. Neither physical mode enabled.
 
 ## [Run 10: Standalone installation, diagnostics and portability](../docs/RUN_10.md)
 
 - [ ] Intake: verify current main, preceding evidence, revise task order if needed.
+- [ ] **10.0/10.0a:** Carry independent raw authority, verified large-image / generic recovery qualification, [revised prerequisites](../docs/RUN_10.md#revised-sequence-and-blocking-acceptance-criteria).
 - [ ] **10.1:** Verify supported TrueNAS 25.10 install/import and virtual machine mechanisms, build pinned offline runtime and deployable C VM image/bundle plus D+ install package for proven helper, with manifests/checksums/license inventory/SBOM, integrity and dependency review, trust and storage prerequisites. deployment/standalone, deployment/c, deployment/dplus, CI.
 - [ ] **10.2:** Setup wizard for method selection, isolated controller/port preflight, trusted HTTPS certificate setup, account/ACL share grant, app/destination capacity, tools, actual CPU/RAM ceilings and safe sample job; beginner instructions with explicit manual administrator actions.
 - [ ] Checkpoint after 10.2: confirm actual acceptance, safety, dependencies, update remaining work.

@@ -1,0 +1,4 @@
+PASS: actual verified large-image chunk-stream FAT browse and detached deleted-file recovery; 134221824 bytes, unchanged SHA-256; one job 2.521s
+PASS: modified catalog chunk rejected before native parsing
+PASS: actual managed ddrescue and verified native extraction overlap; third same-image verify queued; root revoke interrupted only imaging and retained partial output
+MEASURE: {"active_native_child": {"active_native_processes": 1, "rchar": 40106, "read_bytes": 0, "sampled_native_processes": 1, "wchar": 16, "write_bytes": 0}, "aggregate_cpu_equivalents": 1.057, "elapsed_seconds": 3.024, "kernel_cpu_cap": null, "kernel_memory_cap": null, "sampled_memory_bytes": 2311278592}

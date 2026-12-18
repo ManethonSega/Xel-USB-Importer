@@ -1,0 +1,28 @@
+Loaded image: xel-usb-importer:ci-9e7622ad5fa54d8bdb2331911e78ad090b53e64e
+No broken requirements found.
+PASS: cgroup aggregate 2 CPU / 4 GiB; three workers measured 2.02 CPU equivalents and 110862336 additional charged bytes
+PASS: packaged C guest metadata, epoch invalidation, writable denial and closed physical gate (generated sysfs only)
+PASS: actual multi-volume GPT FAT32/ext4 image, both trees verified
+PASS: queued registration and detached real GPT multi-volume extraction with immutable sealed snapshot
+PASS: non-digest-known sealed FAT deleted metadata and bytes recovered; saved image unchanged
+PASS: actual managed GNU ddrescue checkpoint, stop, retained map and resume; full image byte comparison
+PASS: native worker cannot open another file or write the sealed source
+PASS: actual fat16 parser, file bytes, verified import and immutable image
+PASS: actual fat32 parser, file bytes, verified import and immutable image
+PASS: actual ext4 parser, file bytes, verified import and immutable image
+PASS: actual ntfs parser, file bytes, verified import and immutable image
+PASS: actual exfat parser, empty volume, verified import and immutable image
+PASS: actual verified large-image chunk-stream FAT browse and detached deleted-file recovery; 134221824 bytes, unchanged SHA-256; one job 2.340s
+PASS: modified catalog chunk rejected before native parsing
+PASS: actual managed ddrescue and verified native extraction overlap; third same-image verify queued; root revoke interrupted only imaging and retained partial output
+MEASURE: {"active_native_child": {"active_native_processes": 1, "rchar": 39756, "read_bytes": 0, "sampled_native_processes": 1, "wchar": 16, "write_bytes": 0}, "aggregate_cpu_equivalents": 1.084, "elapsed_seconds": 2.98, "kernel_cpu_cap": 2.0, "kernel_memory_cap": 4294967296, "sampled_memory_bytes": 59973632}
+PASS: alternate administrator envelope 1 CPU / 2 GiB observed by actual independent offline container
+PASS: packaged queue, two scheduled images, durable reports and resource settings
+PASS: packaged managed image indexing and SHA-256 verification
+PASS: packaged large sparse image indexing, 4Kn partition metadata and queued checksum; unsupported filesystem recovery blocked
+PASS: packaged runtime HTTPS, static UI, authorization, import, image, detached extraction, both recovery modes, digest and sign-out
+PASS: stopped backup, clean restore, reboot, root/source review, report and map continuity, local C to D+ to C switching, active-service exclusion and manual activation fail-closed
+GNU ddrescue 1.27
+GNU ddrescue 1.27
+PASS: actual ddrescue descriptor acquisition and map continuation
+PASS: independently loaded bundle and repeated offline qualification

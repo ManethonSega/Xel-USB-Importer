@@ -2,8 +2,8 @@
 
 An offline web application in development for **TrueNAS Community Edition 25.10**, intended to import USB files, create disk images and recover deleted files. The current development package runs managed imaging on disposable demo media and bounded recovery on authorized saved images; arbitrary physical USB devices are not supported. The server owns the queue so browser closure does not stop jobs.
 
-> **Project status · Run 8 native image lifecycle development candidate (0.8.0)**
-> The repository contains the specification, five-run plan, and a synthetic file-import, whole-disk imaging, image-library and recovery application with a concurrent queue, scheduling, reports, resource settings, private metadata backup/restore, diagnostics and manual activation request. Run 6 adds C guest USB metadata discovery and source lease primitives. Run 7 adds native read-only parsing and verified import of generated filesystem samples, independently reviewed destination grants, supervised RO loop worker and isolated CIFS lab checks. Run 8 adds actual managed GNU ddrescue demo imaging and map continuation, queued raw image registration and checksum verification, bounded detached multi-volume extraction and conservative deleted FAT metadata. Large images can be indexed and previewed, but not recovered. Generic signature carving and physical USB remain blocked. No installer is qualified; keep original media disconnected during development.
+> **Project status · Run 9 verified image and parallel worker development candidate (0.9.0)**
+> The repository contains the specification, five-run plan, and a synthetic file-import, whole-disk imaging, image-library and recovery application with a concurrent queue, scheduling, reports, resource settings, private metadata backup/restore, diagnostics and manual activation request. Run 6 adds C guest USB metadata discovery and source lease primitives. Run 7 adds native read-only parsing and verified import of generated filesystem samples, independently reviewed destination grants, supervised RO loop worker and isolated CIFS lab checks. Run 8 adds actual managed GNU ddrescue demo imaging and map continuation, queued raw image registration and checksum verification, bounded detached multi-volume extraction and conservative deleted FAT metadata. Run 9 adds bounded catalog-verified large saved-image parsing and extraction, independent mixed native jobs, observed container resource ceilings and stage-specific progress. Images up to 4 TiB are a design limit, not a tested maximum. Generic signature carving, live physical USB and D+ remain blocked. No installer is qualified; keep original media disconnected during development.
 
 [Full specification](docs/Xel_USB_Importer_Functional_Specification.md) · [Five-run plan](docs/FIVE_RUNS.md) · [44 requirement checks](docs/REQUIREMENTS.md) · [Hardware acceptance](docs/ACCEPTANCE.md) · [Current open-ended audit](docs/OPEN_ENDED_AUDIT.md)
 
@@ -25,13 +25,13 @@ The open-ended audit found 29 remaining gaps (24 partial, 5 missing). The contin
 Every run must test and package the standalone runtime, perform an open-ended audit, update actual screenshots and evidence, and revise the next run based on verified results before committing. Run 11 updates the [release/remediation handoff](docs/NEXT_ACTION.md). User-side testing starts only after the software candidate is complete; production use remains blocked until applicable physical safety and acceptance checks pass.
 
 
-[Run 8 native architecture](docs/RUN_8_ARCHITECTURE.md) · [Run 8 implementation checkpoint](docs/RUN_8.md) · [Run 7 architecture and threat model](docs/RUN_7_ARCHITECTURE.md) · [Run 7 implementation checkpoint](docs/RUN_7.md) · [Run 6 history](docs/RUN_6.md)
+[Run 9 architecture](docs/RUN_9_ARCHITECTURE.md) · [Run 9 implementation checkpoint](docs/RUN_9.md) · [Run 8 native architecture](docs/RUN_8_ARCHITECTURE.md) · [Run 8 implementation checkpoint](docs/RUN_8.md) · [Run 7 architecture and threat model](docs/RUN_7_ARCHITECTURE.md) · [Run 7 implementation checkpoint](docs/RUN_7.md) · [Run 6 history](docs/RUN_6.md)
 
 ## Screenshots and audit results
 
-**[View the current screenshot gallery](docs/screenshots/run8/README.md)**: 53 actual browser captures (34 desktop and 19 mobile), including all demo panels, registered-image verification, saved native tree, deleted metadata and large 4Kn geometry, plus real C blocked state. [Run 7 gallery](docs/screenshots/run7/README.md). [Run 6 gallery](docs/screenshots/run6/README.md). [Historical 0.5.1 gallery](docs/screenshots/README.md).
+**[View the current screenshot gallery](docs/screenshots/run9/README.md)**: 57 actual browser captures (36 desktop and 21 mobile), including all demo panels, large verified saved-image browsing and recovery, resource settings, queue and real C blocked state. [Run 8 gallery](docs/screenshots/run8/README.md). [Run 7 gallery](docs/screenshots/run7/README.md). [Run 6 gallery](docs/screenshots/run6/README.md). [Historical 0.5.1 gallery](docs/screenshots/README.md).
 
-![USB archive dashboard in the actual 0.8.0 demo](docs/screenshots/run8/1280-02-dashboard.png)
+![USB archive dashboard in the actual 0.9.0 demo](docs/screenshots/run9/1280-02-dashboard.png)
 
 | Audit status (44 requirements) | Count |
 | :-- | --: |
@@ -46,6 +46,8 @@ Every run must test and package the standalone runtime, perform an open-ended au
 **Run 7 evidence:** [Final CI](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50378737895) passed all three jobs: 94 regression tests, populated real multi-format filesystem corpus, actual RO loop supervision and independent source/destination denial, real isolated CIFS copy and ACL/grant denial, offline build/reload. [Exact artifacts and test logs](docs/evidence/run7/README.md). F08 advances missing to partial; all 29 gaps remain open. No physical acquisition and no arbitrary saved-image parser exposed to operators. [Revised Run 8](docs/RUN_8.md).
 
 **Run 8 evidence:** [Final CI](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50386846196), [exact evidence and verified development archive](docs/evidence/run8/README.md). 105 regression tests, actual managed ddrescue stop/resume and byte comparison, bounded native saved-image extraction and deleted FAT recovery, queued catalog checks, 4Kn geometry, isolated CIFS and offline packaging. F14 advances M to P, F17 P to S in tested software scope only. **28 outstanding gaps.** [Revised Run 9](docs/RUN_9.md). No physical USB or arbitrary large-image recovery qualification.
+
+**Run 9 evidence:** [Final CI](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50394760163), [exact evidence and verified development archive](docs/evidence/run9/README.md). 112 tests, 57 actual browser captures (36 desktop, 21 mobile), all three CI jobs passed. Real 128 MiB + 4 KiB catalog-verified FAT image, native concurrent imaging/extraction, queued same-image verification, independent revocation, actual 2 CPU / 4 GiB and 1 CPU / 2 GiB ceilings. **28 outstanding gaps remain.** [Revised Run 10](docs/RUN_10.md). D+ remains unavailable; no physical access, generic carving or qualified TrueNAS installer.
 
 ## Development plan
 
