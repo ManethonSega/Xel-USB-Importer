@@ -89,14 +89,14 @@ All items are planned at publication, not evidence. Update after every checkpoin
 
 ## [Run 10: Standalone installation, diagnostics and portability](../docs/RUN_10.md)
 
-- [ ] Intake: verify current main, preceding evidence, revise task order if needed.
+- [x] Intake: verify current main, preceding evidence, revise task order if needed.
 - [ ] **10.0/10.0a:** Carry independent raw authority, verified large-image / generic recovery qualification, [revised prerequisites](../docs/RUN_10.md#revised-sequence-and-blocking-acceptance-criteria).
 - [ ] **10.1:** Verify supported TrueNAS 25.10 install/import and virtual machine mechanisms, build pinned offline runtime and deployable C VM image/bundle plus D+ install package for proven helper, with manifests/checksums/license inventory/SBOM, integrity and dependency review, trust and storage prerequisites. deployment/standalone, deployment/c, deployment/dplus, CI.
 - [ ] **10.2:** Setup wizard for method selection, isolated controller/port preflight, trusted HTTPS certificate setup, account/ACL share grant, app/destination capacity, tools, actual CPU/RAM ceilings and safe sample job; beginner instructions with explicit manual administrator actions.
-- [ ] Checkpoint after 10.2: confirm actual acceptance, safety, dependencies, update remaining work.
+- [x] Checkpoint after 10.2: confirm actual acceptance, safety, dependencies, update remaining work.
 - [ ] **10.3:** Diagnostics and health checks for real provider/helper, device ownership, port/RO gates, native worker/queue, both storage roles, actual limits and disk/share availability; redacted export and actionable remediation in diagnostics.py/UI.
 - [ ] **10.4:** Backup/restore and upgrades: state/settings/registry/queue/history/maps/reports/reference manifest, associated archive transfer/validation or deliberate retained dataset references, protected credentials re-provisioned separately, migration schema and rollback. Never overwrite/delete originals. maintenance.py and deployment scripts.
-- [ ] Checkpoint after 10.4: confirm actual acceptance, safety, dependencies, update remaining work.
+- [x] Checkpoint after 10.4: confirm actual acceptance, safety, dependencies, update remaining work.
 - [ ] **10.5:** Stopped C↔D+ installation migration and rollback: stop intake, checkpoint/release all devices, back up state, shut down old service, prove exclusive ownership, validate new method, recover on failure. No live toggle or simultaneous ownership.
 - [ ] **10.6:** Full integrated candidate audit and release packaging, version/tag and version-specific installation manual, screenshots of all screens, end-to-end isolated rehearsal and target qualification kit for Run 11.
 - [ ] Full regression, actual browser screenshots, standalone offline build/reload/engine/lifecycle and applicable integration tests; record exact evidence.
@@ -125,4 +125,4 @@ All items are planned at publication, not evidence. Update after every checkpoin
 
 ## Run 10 checkpoint
 
-0.10.0 [implementation checkpoint](../docs/RUN_10.md), [installation guide](../docs/INSTALL_0_10.md), [gated Run 11](../docs/RUN_11.md). Guest installer, setup workflow, diagnostic fingerprints and archive image/map copy verification implemented within the limited development scope. C metadata-only and D+ disabled; no bootable guest image, full archive transfer/rebind, generic carving or actual physical source authority. Counts unchanged: **16 S / 25 P / 3 M**. Independent CI evidence pending; physical qualification remains blocked. No user testing of originals.
+0.10.0 [implementation checkpoint](../docs/RUN_10.md), [installation guide](../docs/INSTALL_0_10.md), [gated Run 11](../docs/RUN_11.md). Guest installer, setup workflow, diagnostic fingerprints and archive image/map copy verification implemented within the limited development scope. C metadata-only and D+ disabled; no bootable guest image, full archive transfer/rebind, generic carving or actual physical source authority. Counts unchanged: **16 S / 25 P / 3 M**. [120 tests, 92 browser captures, all three CI jobs including actual offline guest install passed](../docs/evidence/run10/README.md); physical qualification remains blocked. No user testing of originals.

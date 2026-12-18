@@ -1,8 +1,8 @@
 # Next action after Run 11
 
-**Status: pending. No production authorization.**
+**Status: Run 11 target acceptance blocked by the Run 10 software audit. No production authorization.**
 
-Terminal handoff target for [Run 11](RUN_11.md), not a release result.
+Terminal handoff target for [Run 11](RUN_11.md), not a release result. [Run 10 evidence](evidence/run10/README.md) shows 120 passing tests and offline guest setup, but 28 requirements remain partial or missing. Developer remediation precedes disposable target acceptance.
 
 At Run 11 close, record actual tested release revision, hashes, 44-item status counts, C/D+ qualification, H01–H12 evidence, residual risk and decision.
 

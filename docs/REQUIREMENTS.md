@@ -185,4 +185,4 @@ Begin at **Planned**. Change to **In progress**, **Blocked** or **Software passe
 | F42 | P | Setup checklist, state/resources/tool/permission diagnostics and redacted download; no independently qualified hardware/host service checks. |
 | F44 | P | Pinned base, dependency inventory, component SBOM, offline image hash, TLS/config checks, backup and retained image/map validation; no fully supported physical install or complete archived tree migration. |
 
-All other rows retain the Run 9 classification pending full regression and missing production implementation. Counts 16 S / 25 P / 3 M; physical no-go.
+All other rows retain the Run 9 classification after [120 passing tests and exact packaging evidence](evidence/run10/README.md); remaining production implementation is still absent. Counts 16 S / 25 P / 3 M; physical no-go.

@@ -1,6 +1,6 @@
 # Run 10: Standalone installation, diagnostics and portability
 
-**Status:** 0.10.0 development implementation checkpoint; independent packaged CI evidence pending. Not software-complete.
+**Status:** 0.10.0 development implementation checkpoint; implemented and verified within its development scope. Not software-complete.
 
 **Owns:** F02, F31, F42, F44
 
@@ -70,3 +70,19 @@ The original requirements remain binding. The incoming physical source authority
 | 10.6 | Version 0.10.0 runtime packaging, standalone CI and browser regression; no production release. | Partial |
 
 **Software counts remain conservative: 16 S, 25 P, 3 M (28 open).** F02, F31, F42, F44 advance within the development scope but do not meet their complete acceptance. Other 40 entries carry forward [Run 9](RUN_9.md) and [requirements register](REQUIREMENTS.md) status, with regression mandatory. No hardware evidence. Run 11 remains gated by developer remediation.
+
+
+### All 44 status reconciliation
+
+| Status | IDs | Count |
+| --- | --- | ---: |
+| S (implemented within tested scope, not hardware qualification) | F01 F11 F12 F13 F16 F17 F23 F27 F28 F30 F35 F37 F38 F39 F41 F43 | 16 |
+| P (partial) | F02 F03 F04 F05 F07 F08 F09 F10 F14 F15 F18 F19 F20 F21 F22 F24 F25 F26 F29 F31 F34 F36 F40 F42 F44 | 25 |
+| M (central production implementation missing) | F06 F32 F33 | 3 |
+
+This reconciles each ID once, including F08, F14 and F17 changes from prior audits. No increase in implemented count based on partial progress. The original software and target pass conditions remain authoritative.
+
+
+### Final verification and repository audit
+
+[Exact corrected source and all three successful CI jobs](evidence/run10/README.md), [120 regression tests](evidence/run10/regression.txt), [92 browser captures](screenshots/run10/README.md), [offline install check](evidence/run10/guest-install.txt), [verified package manifest](evidence/run10/bundle-manifest.json), [component SBOM](evidence/run10/sbom.cdx.json). The initial browser regression revealed a function-name collision; it was corrected and the full suite was rerun on the corrected source. Visual review of desktop and mobile setup captures shows no clipping. Reconciled all 44 IDs against the original register, kept the source protection gate closed, and revised Run 11 with explicit prerequisite remediation. The tested guest lab uses no NAS mounted archive or real USB; the separate CIFS loopback and block labs cannot substitute for them. The 10.1/10.2/10.3/10.4 checkpoints advance partial requirements only. 10.0/10.0a and 10.5 remain blocked; full 10.6 release gate is not met. No production tag or user test kit is declared.

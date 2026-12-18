@@ -1,0 +1,97 @@
+PASS: live HTTPS certificate validation and Secure session cookie
+Screenshot: 1280-01-sign-in.png
+Screenshot: 1280-02-dashboard.png
+Screenshot: 1280-45-setup-guide.png
+Screenshot: 1280-46-setup-share.png
+Screenshot: 1280-03-system-checks.png
+Screenshot: 1280-04-destinations.png
+Screenshot: 1280-05-setup-test.png
+Screenshot: 1280-06-setup-report.png
+Screenshot: 1280-41-split-browser.png
+Screenshot: 1280-37-import-workspace.png
+Screenshot: 1280-07-import-selection.png
+Screenshot: 1280-08-import-preflight.png
+Screenshot: 1280-09-import-report.png
+Screenshot: 1280-10-performance.png
+Screenshot: 1280-11-manual-activation.png
+Screenshot: 1280-12-diagnostics.png
+Screenshot: 1280-42-imaging-source.png
+Screenshot: 1280-43-imaging-destination.png
+Screenshot: 1280-13-image-preflight.png
+Screenshot: 1280-14-library.png
+Screenshot: 1280-40-source-comparison.png
+Screenshot: 1280-44-recovery-file-types.png
+Screenshot: 1280-38-filtered-selection.png
+Screenshot: 1280-15-image-extraction.png
+Screenshot: 1280-16-metadata-recovery.png
+Screenshot: 1280-17-recovery-report.png
+Screenshot: 1280-18-signature-recovery.png
+Screenshot: 1280-39-active-jobs.png
+Screenshot: 1280-19-queue-and-scheduling.png
+Screenshot: 1280-20-history.png
+Screenshot: 1280-21-device-registry.png
+Screenshot: 1280-26-native-import-preview.png
+Screenshot: 1280-27-native-import-report.png
+PASS: native file import from actual sealed FAT image at 1280x900
+Screenshot: 1280-28-destination-review.png
+PASS: independent registered-root approval at 1280x900
+Screenshot: 1280-29-registered-image.png
+Screenshot: 1280-30-image-verify-report.png
+Screenshot: 1280-31-native-saved-tree.png
+Screenshot: 1280-32-native-deleted-preview.png
+Screenshot: 1280-33-native-deleted-report.png
+PASS: registered, queued verification, native detached FAT tree and deleted recovery at 1280x900
+Screenshot: 1280-34-large-image-geometry.png
+Screenshot: 1280-35-large-verified-native-tree.png
+Screenshot: 1280-36-large-verified-recovery-report.png
+PASS: 1280x900, sign-in, folder, sample, exact-job import, reconnect, resource settings, image, recovery, schedule/cancel, sign-out; no external requests
+Screenshot: 390-01-sign-in.png
+Screenshot: 390-02-dashboard.png
+Screenshot: 390-45-setup-guide.png
+Screenshot: 390-46-setup-share.png
+Screenshot: 390-03-system-checks.png
+Screenshot: 390-04-destinations.png
+Screenshot: 390-05-setup-test.png
+Screenshot: 390-06-setup-report.png
+Screenshot: 390-41-split-browser.png
+Screenshot: 390-37-import-workspace.png
+Screenshot: 390-07-import-selection.png
+Screenshot: 390-08-import-preflight.png
+Screenshot: 390-09-import-report.png
+Screenshot: 390-10-performance.png
+Screenshot: 390-11-manual-activation.png
+Screenshot: 390-12-diagnostics.png
+Screenshot: 390-42-imaging-source.png
+Screenshot: 390-43-imaging-destination.png
+Screenshot: 390-13-image-preflight.png
+Screenshot: 390-14-library.png
+Screenshot: 390-40-source-comparison.png
+Screenshot: 390-44-recovery-file-types.png
+Screenshot: 390-38-filtered-selection.png
+Screenshot: 390-15-image-extraction.png
+Screenshot: 390-16-metadata-recovery.png
+Screenshot: 390-17-recovery-report.png
+Screenshot: 390-18-signature-recovery.png
+Screenshot: 390-39-active-jobs.png
+Screenshot: 390-19-queue-and-scheduling.png
+Screenshot: 390-20-history.png
+Screenshot: 390-21-device-registry.png
+Screenshot: 390-26-native-import-preview.png
+Screenshot: 390-27-native-import-report.png
+PASS: native file import from actual sealed FAT image at 390x844
+Screenshot: 390-28-destination-review.png
+PASS: independent registered-root approval at 390x844
+Screenshot: 390-29-registered-image.png
+Screenshot: 390-30-image-verify-report.png
+Screenshot: 390-31-native-saved-tree.png
+Screenshot: 390-32-native-deleted-preview.png
+Screenshot: 390-33-native-deleted-report.png
+PASS: registered, queued verification, native detached FAT tree and deleted recovery at 390x844
+Screenshot: 390-34-large-image-geometry.png
+Screenshot: 390-35-large-verified-native-tree.png
+Screenshot: 390-36-large-verified-recovery-report.png
+PASS: 390x844, sign-in, folder, sample, exact-job import, reconnect, resource settings, image, recovery, schedule/cancel, sign-out; no external requests
+PASS: C metadata-only mode 1280x900, blocked inventory, disabled label control, manual activation cannot bypass gate
+PASS: C metadata-only mode 390x844, blocked inventory, disabled label control, manual activation cannot bypass gate
+PASS: C generated-sysfs browser fixture 1280x900, metadata, intent, block, unblock, physical import still disabled
+PASS: C generated-sysfs browser fixture 390x844, metadata, intent, block, unblock, physical import still disabled
