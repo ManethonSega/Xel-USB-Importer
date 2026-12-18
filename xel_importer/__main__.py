@@ -1,5 +1,6 @@
 """Installer-controlled account and root setup, and single-process service launcher."""
 import argparse
+import json
 from getpass import getpass
 import os
 from pathlib import Path
@@ -11,7 +12,7 @@ from .app import create_app
 from .auth import password_hash
 from .db import Database
 from .storage import absolute_directory, validate_root
-from . import maintenance
+from . import maintenance, performance
 
 def main():
     parser=argparse.ArgumentParser()
@@ -39,6 +40,9 @@ def main():
     switch.add_argument("--from-mode",choices=maintenance.MODES,required=True)
     switch.add_argument("--to-mode",choices=maintenance.MODES,required=True)
     switch.add_argument("--backup-to",type=Path,required=True)
+    envelope=sub.add_parser("resource-envelope",help="Print a stopped-service Compose resource-only override; never change host limits")
+    envelope.add_argument("--admin-cpu",type=float,required=True)
+    envelope.add_argument("--admin-ram-gib",type=float,required=True)
     review=sub.add_parser("review-root",help="Revalidate the configured destination as the service identity")
     review.add_argument("--id",required=True)
     serve=sub.add_parser("serve")
@@ -58,7 +62,12 @@ def main():
         print("State restored without replacing existing state; review destinations and source approvals")
         return
     db=Database(args.state)
-    if args.command=="switch-mode":
+    if args.command=="resource-envelope":
+        with db.singleton():
+            try:result=performance.resource_envelope(performance.settings(db),args.admin_cpu,args.admin_ram_gib)
+            except ValueError as exc:sys.exit(str(exc))
+        print(json.dumps(result,indent=2))
+    elif args.command=="switch-mode":
         maintenance.switch_mode(db,args.from_mode,args.to_mode,args.backup_to)
         print("Stopped local mode transition recorded; live hardware remains disabled")
     elif args.command=="review-root":

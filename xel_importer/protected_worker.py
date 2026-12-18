@@ -6,6 +6,9 @@ source grant and destination on every read. This module never sets block
 flags, mounts, accepts browser paths, or changes the live-gate decision.
 """
 import os
+import ctypes
+import socket
+import resource
 import selectors
 import signal
 import struct
@@ -24,29 +27,39 @@ MAX_READ=1024*1024
 def _read_exact(stream,n):
     result=bytearray()
     while len(result)<n:
-        chunk=stream.read(n-len(result))
+        chunk=stream.recv(n-len(result))
         if not chunk:raise EOFError
         result.extend(chunk)
     return bytes(result)
 
 def _child(args):
     """Fixed binary protocol on inherited pipe/descriptor, no filesystem paths."""
-    fd,major,minor,seq,size,sector=map(int,args)
+    fd,channel_fd,parent,major,minor,seq,size,sector=map(int,args)
     record=BlockIdentity("", "", (major,minor),seq,size,sector,"","","",(),True,True,"WORKER_ONLY")
+    channel=socket.socket(fileno=channel_fd)
     try:
+        # Private inherited channel: no listening socket, no browser path,
+        # no descriptor passing on the protocol. Linux SO_PEERCRED identifies
+        # the socketpair creator; only the trusted launcher owns its peer.
+        libc=ctypes.CDLL(None,use_errno=True)
+        if libc.prctl(1,signal.SIGKILL,0,0,0) or os.getppid()!=parent:
+            raise SourceDenied("Authority parent lost")
+        pid,uid,gid=struct.unpack("3i",channel.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
+        if (pid,uid)!=(parent,os.getuid()) or libc.prctl(38,1,0,0,0):raise SourceDenied("Unauthorized authority peer")
+        resource.setrlimit(resource.RLIMIT_CORE,(0,0))
         verify_fd(fd,record)
         while True:
-            request=_read_exact(sys.stdin.buffer,REQUEST.size)
+            request=_read_exact(channel,REQUEST.size)
             offset,length=REQUEST.unpack(request)
             if length>MAX_READ or offset+length>size:raise SourceDenied("Invalid source read")
             verify_fd(fd,record)
             data=os.pread(fd,length,offset)
             verify_fd(fd,record)
             if len(data)!=length:raise SourceDenied("Unexpected block read length")
-            sys.stdout.buffer.write(REPLY.pack(len(data))+data);sys.stdout.buffer.flush()
+            channel.sendall(REPLY.pack(len(data))+data)
     except EOFError:return 0
     except (OSError,ValueError,SourceDenied):return 2
-    finally:os.close(fd)
+    finally:channel.close();os.close(fd)
 
 class ProtectedWorker:
     """One bounded, serial, independently revalidated source-only worker.
@@ -62,12 +75,17 @@ class ProtectedWorker:
 
     def __init__(self,fd,record,authorized,timeout=30):
         self.record=record;self.authorized=authorized;self.timeout=timeout
-        self.lock=threading.RLock();self.stop=threading.Event();self.process=None
+        self.lock=threading.RLock();self.stop=threading.Event();self.process=None;self.channel=None
         if not record.eligible or not record.read_only or not _allowed(authorized,record):raise SourceDenied("Unqualified source or authorization")
         verify_fd(fd,record)
-        self.process=subprocess.Popen([sys.executable,"-m","xel_importer.protected_worker",str(fd),
-            *map(str,(*record.dev,record.diskseq,record.size,record.sector))],stdin=subprocess.PIPE,stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,pass_fds=(fd,),start_new_session=True,bufsize=0)
+        parent,child=socket.socketpair(socket.AF_UNIX,socket.SOCK_STREAM)
+        try:
+            self.process=subprocess.Popen([sys.executable,"-m","xel_importer.protected_worker",str(fd),str(child.fileno()),str(os.getpid()),
+                *map(str,(*record.dev,record.diskseq,record.size,record.sector))],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,pass_fds=(fd,child.fileno()),start_new_session=True)
+            self.channel=parent;self.channel.settimeout(timeout)
+        except BaseException:parent.close();raise
+        finally:child.close()
         if not self._active():
             self.close()
             raise SourceDenied("Source grant changed while worker started")
@@ -82,11 +100,11 @@ class ProtectedWorker:
     def _receive(self,n,deadline):
         out=bytearray()
         with selectors.DefaultSelector() as selector:
-            selector.register(self.process.stdout,selectors.EVENT_READ)
+            selector.register(self.channel,selectors.EVENT_READ)
             while len(out)<n:
                 if not self._active() or time.monotonic()>deadline:raise SourceDenied("Source authorization, worker or read deadline lost")
                 if not selector.select(.1):continue
-                data=os.read(self.process.stdout.fileno(),min(65536,n-len(out)))
+                data=self.channel.recv(min(65536,n-len(out)))
                 if not data:raise SourceDenied("Source worker terminated")
                 out.extend(data)
         return bytes(out)
@@ -98,7 +116,7 @@ class ProtectedWorker:
             try:
                 if not self._active():raise SourceDenied("Worker authorization revoked")
                 request=REQUEST.pack(offset,length)
-                if self.process.stdin.write(request)!=len(request):raise SourceDenied("Worker request interrupted")
+                self.channel.sendall(request)
                 deadline=time.monotonic()+self.timeout
                 size,=REPLY.unpack(self._receive(REPLY.size,deadline))
                 if size!=length:raise SourceDenied("Unexpected worker response")
@@ -119,7 +137,8 @@ class ProtectedWorker:
                 except ProcessLookupError:pass
                 try:p.wait(timeout=5)
                 except subprocess.TimeoutExpired as exc:raise SourceDenied("Worker release cannot be confirmed") from exc
-            p.stdin.close();p.stdout.close();self.process=None
+            if self.channel is not None:self.channel.close();self.channel=None
+            self.process=None
 
 def _allowed(callback,record):
     try:
@@ -128,5 +147,5 @@ def _allowed(callback,record):
     except Exception:return False
 
 if __name__=="__main__":
-    if len(sys.argv)!=7:raise SystemExit(2)
+    if len(sys.argv)!=9:raise SystemExit(2)
     raise SystemExit(_child(sys.argv[1:]))

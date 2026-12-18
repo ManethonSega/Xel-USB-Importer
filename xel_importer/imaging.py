@@ -13,7 +13,7 @@ import stat
 import time
 import uuid
 
-from . import raw_fixture as fixture, storage, native_fixture, native_acquisition, native_reader
+from . import raw_fixture as fixture, storage, native_fixture, native_acquisition, native_reader, verified_image
 import shutil
 from .importer import ImportDenied, identity, portable_name, encode, decode, descend, file_fd, hash_fd, free_bytes, rename_exclusive
 
@@ -479,13 +479,16 @@ class ArchiveEngine:
         from .jobs import checkpoint,progress
         uid=t["user_id"];j=t["id"]
         with self._parent(t),self._file(uid,i) as fd:
-            start=os.fstat(fd);h=hashlib.sha256()
-            for offset in range(0,i["size"],1048576):
+            start=os.fstat(fd);h=hashlib.sha256();chunks=bytearray()
+            manifest=native_reader.MAX_IMAGE<i["size"]<=verified_image.MAX_SIZE
+            step=verified_image.CHUNK if manifest else 1048576
+            for offset in range(0,i["size"],step):
                 checkpoint(self.db,j)
                 with self._parent(t),self._file(uid,i):pass
-                block=os.pread(fd,min(1048576,i["size"]-offset),offset)
-                if len(block)!=min(1048576,i["size"]-offset):raise ImportDenied("Saved file truncated")
+                block=os.pread(fd,min(step,i["size"]-offset),offset)
+                if len(block)!=min(step,i["size"]-offset):raise ImportDenied("Saved file truncated")
                 h.update(block)
+                if manifest:chunks.extend(hashlib.sha256(block).digest())
                 with self.db.connect() as conn:
                     conn.execute("UPDATE archive_tasks SET bytes_done=? WHERE job_id=?",(offset+len(block),j))
                     progress(conn,j,offset+len(block),"hashing saved image")
@@ -494,7 +497,21 @@ class ArchiveEngine:
             end=os.fstat(fd)
             if (start.st_mtime_ns,start.st_ctime_ns,start.st_size,start.st_nlink)!=(end.st_mtime_ns,end.st_ctime_ns,end.st_size,end.st_nlink):
                 raise ImportDenied("Image changed during hashing")
-            return h.hexdigest()
+            return h.hexdigest(),bytes(chunks) if manifest else None
+
+    def _save_chunks(self,conn,i,digest,chunks):
+        if chunks is None:return
+        if len(chunks)!=verified_image.manifest_length(i["size"]):raise ImportDenied("Chunk manifest length mismatch")
+        conn.execute("""INSERT INTO verified_chunks VALUES(?,?,?,?,?,?)
+             ON CONFLICT(image_id) DO UPDATE SET size=excluded.size,sha256=excluded.sha256,
+             chunk_size=excluded.chunk_size,digests=excluded.digests,created=excluded.created""",
+             (i["id"],i["size"],digest,verified_image.CHUNK,chunks,time.time()))
+
+    def _chunks(self,i,*,load=True):
+        with self.db.connect() as conn:
+            row=conn.execute("SELECT "+("digests" if load else "length(digests)")+" FROM verified_chunks WHERE image_id=? AND size=? AND sha256=? AND chunk_size=? AND length(digests)=?",
+               (i["id"],i["size"],i["hash"],verified_image.CHUNK,verified_image.manifest_length(i["size"]))).fetchone()
+        return row[0] if row else None
 
     def run_catalog(self,j):
         with self.db.connect() as conn:
@@ -504,12 +521,13 @@ class ArchiveEngine:
         state="interrupted";detail="Catalog operation interrupted"
         try:
             from .jobs import checkpoint
-            digest=self._catalog_hash(t,i)
+            digest,chunks=self._catalog_hash(t,i)
             checkpoint(self.db,j)
             if t["mode"]=="register":
                 with self.db.connect() as conn:
                     if conn.execute("UPDATE images SET status='registered',hash=? WHERE id=? AND status='indexing'",(digest,i["id"])).rowcount!=1:
                         raise ImportDenied("Registration state changed")
+                    self._save_chunks(conn,i,digest,chunks)
                 detail="Saved raw image indexed; original source coverage unknown";state="completed"
             else:
                 map_ok=True
@@ -522,7 +540,9 @@ class ArchiveEngine:
                     except (ImportDenied,storage.StorageDenied,OSError):map_ok=False
                 state="completed" if digest==i["hash"] and map_ok else "failed"
                 detail=("Saved SHA-256 matches" if digest==i["hash"] else "Saved SHA-256 mismatch")+"; "+("map matches" if i["job_id"] and map_ok else "map mismatch" if i["job_id"] else "original coverage unknown")
-                with self.db.connect() as conn:self._event(conn,j,"digest",digest)
+                with self.db.connect() as conn:
+                    if state=="completed":self._save_chunks(conn,i,digest,chunks)
+                    self._event(conn,j,"digest",digest)
         except Exception as exc:detail=str(exc)
         finally:
             if t["mode"]=="register" and state!="completed":
@@ -633,8 +653,13 @@ class ArchiveEngine:
             self._check_saved(uid,i)
             return True
         with self._file(uid,i) as fd:
-            with native_reader.ImageReader.saved(fd,i["size"],i["hash"],authorized,i["sector"]) as reader:
-                yield reader
+            if i["size"]<=native_reader.MAX_IMAGE:
+                reader=native_reader.ImageReader.saved(fd,i["size"],i["hash"],authorized,i["sector"])
+            else:
+                chunks=self._chunks(i)
+                if chunks is None:raise ImportDenied("Queue checksum verification to build the verified read manifest")
+                reader=native_reader.ImageReader.verified(fd,i["size"],chunks,authorized,i["sector"])
+            with reader:yield reader
 
     def _native_inventory(self,reader):
         partitions=[];entries=[]
@@ -667,11 +692,12 @@ class ArchiveEngine:
                                     "note":"Deleted FAT metadata; original name and recovered content may be incomplete or overwritten; reported name "+original[-1],
                                     "volume":vid,"native_path":original})
         except (native_reader.SourceDenied,ValueError) as exc:
-            if not reader.authorized():raise
+            if isinstance(exc,verified_image.IntegrityDenied) or not reader.authorized():raise
             partitions.append({"id":"deleted scan","bytes":0,"status":"Deleted metadata unavailable: "+str(exc)})
         return partitions,entries
 
-    def inspect(self,uid,j):
+    def inspect(self,uid,j,check=lambda:True):
+        if not check():raise ImportDenied("Image inspection permission revoked")
         i=self.image(uid,j);self._check_saved(uid,i)
         medium=fixture.known_medium(i["hash"]) if i["sector"]==fixture.SECTOR else None
         # Exact known fixture retains established recovery/selection semantics.
@@ -685,12 +711,15 @@ class ArchiveEngine:
                 for p in partitions:p["status"]="Known FAT16 fixture (native recovery when bundled)"
             return {"image":self.summary(i),"partitions":partitions,"entries":entries,
                     "supported":True,"modes":["extract","metadata","deep"],"note":"Known fixture reader"}
-        if i["size"]<=native_reader.MAX_IMAGE and shutil.which("xel-fs-reader"):
-            with self._saved_reader(uid,i) as reader:
+        large=i["size"]>native_reader.MAX_IMAGE
+        qualified=not large or i["size"]<=verified_image.MAX_SIZE and self._chunks(i,load=False)
+        if qualified and shutil.which("xel-fs-reader"):
+            with self._saved_reader(uid,i,check) as reader:
                 partitions,entries=self._native_inventory(reader)
-            return {"image":self.summary(i),"partitions":partitions,"entries":entries,
-                    "supported":bool(entries),"modes":(["extract"]+(["metadata"] if any(e["deleted"] for e in entries) else [])) if entries else [],
-                    "note":"Bounded sealed native saved-image extraction; unsupported entries/metadata not reproduced. Conservative FAT deleted metadata when available; signature recovery only for exact built-in fixture."}
+            if entries or not large:
+                return {"image":self.summary(i),"partitions":partitions,"entries":entries,
+                        "supported":bool(entries),"modes":(["extract"]+(["metadata"] if any(e["deleted"] for e in entries) else [])) if entries else [],
+                        "note":("Verified chunk-stream saved-image extraction; only catalog-matching bytes reach the parser. " if large else "Bounded sealed native saved-image extraction; ")+"Unsupported entries/metadata not reproduced. Conservative FAT deleted metadata when available; signature recovery only for exact built-in fixture."}
         # Geometry-only metadata for large images: bounded MBR/GPT header
         # validation reads at most the two small partition tables, never runs
         # a filesystem parser and never claims the saved SHA was rechecked.
@@ -711,10 +740,10 @@ class ArchiveEngine:
                 raise ImportDenied("Image changed during layout preview")
             with self._file(uid,i):pass
         return {"image":self.summary(i),"partitions":partitions,"entries":[],"supported":False,"modes":[],
-                "note":"Geometry preview only; no filesystem parser started. Queue SHA-256 verification before relying on saved bytes. Native extraction requires a sealed image up to 128 MiB."}
+                "note":"Geometry preview only; no readable qualified filesystem available. Queue SHA-256 verification to prepare a verified read manifest for eligible images up to 4 TiB. Original coverage remains independent."}
 
-    def _selection(self,uid,i,mode,selection,types,free_only):
-        scan=self.inspect(uid,i["id"])
+    def _selection(self,uid,i,mode,selection,types,free_only,check=lambda:True):
+        scan=self.inspect(uid,i["id"],check)
         if not scan["supported"] or mode not in scan["modes"]:raise ImportDenied(scan["note"])
         data=None
         if i["sector"]==fixture.SECTOR and fixture.known_medium(i["hash"]) is not None:
@@ -759,6 +788,7 @@ class ArchiveEngine:
                     if conn.execute("SELECT chain_job FROM images WHERE id=?",(parent,)).fetchone()[0]:raise ImportDenied("Recovery chain already submitted")
                 self._record_task(conn,k,uid,None,g,fd,parts,name,"recovery",budget,j,mode,
                                   {"ids":selection,"types":types,"free_only":free_only},parent)
+                conn.execute("UPDATE archive_tasks SET payload_bytes=? WHERE job_id=?",(sum(e["bytes"] for e in entries),k))
                 if parent:conn.execute("UPDATE images SET chain_job=?,chain_state='recovery queued' WHERE id=?",(k,parent))
         return k
 
@@ -772,12 +802,12 @@ class ArchiveEngine:
             from .jobs import checkpoint,stage,progress
             checkpoint(self.db,j)
             i=self.image(t["user_id"],t["image_id"]);opt=json.loads(t["selection"])
-            data,entries=self._selection(t["user_id"],i,t["mode"],opt["ids"],opt["types"],opt["free_only"])
             def authorized():
                 checkpoint(self.db,j)
                 self._check_saved(t["user_id"],i)
                 with self._parent(t):pass
                 return True
+            data,entries=self._selection(t["user_id"],i,t["mode"],opt["ids"],opt["types"],opt["free_only"],authorized)
             reader=None
             if data is None:
                 reader=stack.enter_context(self._saved_reader(t["user_id"],i,authorized))
@@ -848,10 +878,24 @@ class ArchiveEngine:
                 os.fsync(root)
             checkpoint(self.db,j)
             stage(self.db,j,"verifying original image digest")
-            if not self.verify(t["user_id"],i["id"])["matches"]:raise ImportDenied("Image changed during recovery")
+            # For large saved files the last full digest check runs inside the
+            # queued recovery job, not a blocking browser request.
+            if i["size"]>native_reader.MAX_IMAGE:
+                h=hashlib.sha256()
+                with self._file(t["user_id"],i) as fd:
+                    before=verified_image.identity(os.fstat(fd))
+                    for off in range(0,i["size"],verified_image.CHUNK):
+                        authorized();n=min(verified_image.CHUNK,i["size"]-off)
+                        payload=os.pread(fd,n,off)
+                        if len(payload)!=n:raise ImportDenied("Saved image truncated during final verification")
+                        h.update(payload)
+                    authorized()
+                    if verified_image.identity(os.fstat(fd))!=before or h.hexdigest()!=i["hash"]:
+                        raise ImportDenied("Image changed during recovery")
+            elif not self.verify(t["user_id"],i["id"])["matches"]:raise ImportDenied("Image changed during recovery")
             state="completed";detail="Selected fixture output verified; recovered files may lack original names or completeness"
             if native_payloads is not None:detail+="; native TSK/PhotoRec worker bytes verified"
-            if reader:detail="Selected sealed saved-image tree and file bytes verified; unsupported metadata and entries not reproduced"
+            if reader:detail=("Selected verified chunk-stream saved-image" if i["size"]>native_reader.MAX_IMAGE else "Selected sealed saved-image")+" tree and file bytes verified; unsupported metadata and entries not reproduced"
         except Exception as exc:detail=str(exc)+". Retained output; restart into a new folder."
         finally:stack.close()
         state=self._finish(j,state,detail)

@@ -1,5 +1,6 @@
 """Conservative resource discovery, explicit requested versus kernel-enforced caps."""
 import json
+import math
 import os
 from pathlib import Path
 import threading
@@ -39,7 +40,18 @@ def limits(root=Path("/sys/fs/cgroup")):
     usage = _read(group / "memory.current")
     stat = _read(group / "cpu.stat") or ""
     times = dict(line.split() for line in stat.splitlines() if len(line.split()) == 2)
+    io=_read(group/"io.stat")
+    io_totals=None
+    if io is not None:
+        io_totals={"rbytes":0,"wbytes":0}
+        for line in io.splitlines():
+            for field in line.split()[1:]:
+                key,sep,value=field.partition("=")
+                if sep and key in io_totals:io_totals[key]+=int(value)
+    events=_read(group/"memory.events") or ""
+    mem_events={key:int(value) for key,value in (line.split() for line in events.splitlines() if len(line.split())==2)}
     return {"cpu": cpus, "memory_bytes": ram, "memory_used": int(usage) if usage else None,
+            "io_bytes":io_totals,"memory_events":mem_events,
             "cpu_usage_usec": int(times["usage_usec"]) if "usage_usec" in times else None,
             "affinity": len(os.sched_getaffinity(0)), "cgroup_v2": (group / "cpu.max").exists()}
 
@@ -47,11 +59,38 @@ def settings(db):
     with db.connect() as conn:
         return dict(conn.execute("SELECT profile,cpu,ram_gib,slots,deep_slots,priority,rate_mib FROM performance WHERE id=1").fetchone())
 
+def _admin_ceiling():
+    """Only deployment-provisioned env, never a browser parameter."""
+    cpu=os.environ.get("XEL_ADMIN_CPU_MAX");ram=os.environ.get("XEL_ADMIN_RAM_MAX_GIB")
+    if cpu is None and ram is None:return None
+    try:
+        c,m=float(cpu),float(ram)
+        if not (math.isfinite(c) and math.isfinite(m) and .25<=c<=128 and .25<=m<=1024):raise ValueError()
+        return c,m
+    except (TypeError,ValueError):return None
+
 def availability(observed):
-    # The unqualified environment has a conservative software budget, not a hard cap.
+    # A configured ceiling authorizes *requests* above the current cgroup
+    # only after the administrator reapplies an independently reviewed limit.
+    ceiling=_admin_ceiling()
+    if ceiling is not None:return min(observed["affinity"],ceiling[0]),ceiling[1]
     max_cpu = min(observed["affinity"], observed["cpu"] if observed["cpu"] is not None else 2)
     max_mem = observed["memory_bytes"]/GIB if observed["memory_bytes"] is not None else 4
     return max_cpu, max_mem
+
+def resource_envelope(prefs,admin_cpu,admin_ram_gib):
+    """JSON Compose override; does not launch containers or change host cgroups.
+    Administrator chooses ceilings independently, and observed caps are
+    separately read back after a stopped-service restart.
+    """
+    if not (math.isfinite(admin_cpu) and math.isfinite(admin_ram_gib) and
+            .25<=admin_cpu<=128 and .25<=admin_ram_gib<=1024):
+        raise ValueError("Invalid administrator resource ceiling")
+    cpu,ram=prefs["cpu"],prefs["ram_gib"]
+    if not (.25<=cpu<=admin_cpu and .25<=ram<=admin_ram_gib):
+        raise ValueError("Requested budget exceeds administrator ceiling")
+    return {"services":{"web":{"cpus":cpu,"mem_limit":int(ram*GIB),
+        "environment":{"XEL_ADMIN_CPU_MAX":str(admin_cpu),"XEL_ADMIN_RAM_MAX_GIB":str(admin_ram_gib)}}}}
 
 def validate(data, observed):
     profile = data["profile"]
@@ -75,12 +114,12 @@ def describe(db, observed=None):
     observed = limits() if observed is None else observed
     prefs = settings(db)
     max_cpu, max_mem = availability(observed)
-    match = (observed["cpu"] == prefs["cpu"] and observed["memory_bytes"] == int(prefs["ram_gib"] * GIB))
+    match = (observed["cpu"] == prefs["cpu"] and observed["memory_bytes"] == int(prefs["ram_gib"] * GIB) and observed["affinity"]>=prefs["cpu"])
     return {"requested": prefs, "kernel": observed,
             "hard_limits_match": match,
             "pending": not match,
             "note": ("Requested CPU and memory match the observed kernel ceilings." if match else
-                     "CPU/RAM request is pending administrator configuration of the guest service or container; no hard cap is claimed from app settings."),
+                     "CPU/RAM request is pending a stopped-service administrator resource-envelope apply and kernel read-back; app settings do not change host limits."),
             "profiles": {name: {"cpu": c,"ram_gib": m,"slots": j,"available": c<=max_cpu and m<=max_mem}
                          for name,(c,m,j) in PROFILES.items()},
             "maximum": {"cpu":max_cpu,"ram_gib":max_mem,"slots":MAX_SLOTS,"deep_slots":1},

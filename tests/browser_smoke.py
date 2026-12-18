@@ -30,6 +30,8 @@ def main():
         for width in (1280,390):
             data=bytearray(whole_disk("fixture-b"));data[-1]=7
             (root/f"saved-{width}.img").write_bytes(data)
+            with (root/f"large-native-{width}.img").open("wb") as fd:
+                fd.write(data);fd.truncate(128*1024**2+4096)
             with (root/f"large-{width}.img").open("wb") as fd:
                 fd.truncate(128*1024**2+4096)
                 mbr=bytearray(4096);struct.pack_into("<B3sB3sII",mbr,446,0,b"\0"*3,0x83,b"\0"*3,1,100)
@@ -277,6 +279,26 @@ def main():
                         expect(page.locator("#recovery-controls")).to_be_hidden()
                         capture("34-large-image-geometry","#image-detail-panel",mobile=True)
                         page.get_by_label("Logical sector size").select_option("512")
+                        if page.locator("#native-source").is_visible():
+                            page.get_by_label("Image filename").fill(f"large-native-{width}.img")
+                            page.get_by_label("Image label").fill(f"Large native {width}")
+                            with page.expect_response(lambda r:r.url==origin+"/api/images/register-job" and r.request.method=="POST") as response:
+                                page.get_by_role("button",name="Register image",exact=True).click()
+                            result=response.value;assert result.status==202,result.text();reg=result.json()
+                            page.locator(f'#jobs li[data-job-id="{reg["job"]}"][data-state="completed"]').wait_for(timeout=45000)
+                            page.get_by_role("button",name="Refresh library").click()
+                            page.locator("#image-library button").filter(has_text=f"Large native {width}").click()
+                            page.get_by_role("button",name="Browse image").click()
+                            expect(page.locator("#image-partitions")).to_contain_text("Verified chunk-stream",timeout=30000)
+                            expect(page.locator("#recovery-entries")).to_contain_text("HELLO.TXT")
+                            capture("35-large-verified-native-tree","#image-detail-panel",mobile=True)
+                            page.get_by_label("New recovery folder").fill("Large native recovered "+str(width))
+                            _,completed=submit("Start recovery",f'/api/images/{reg["image"]}/recover')
+                            completed.get_by_role("button",name="View report",exact=True).click()
+                            expect(page.locator("#archive-report")).to_contain_text("Selected verified chunk-stream")
+                            capture("36-large-verified-recovery-report","#archive-report-panel",mobile=True)
+                            assert (root/("Large native recovered "+str(width))/"volume-01"/"DOCS"/"HELLO.TXT").read_bytes()==b"Saved on fixture-b\n"
+                            page.locator("#archive-report-close").click()
                         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                         assert not errors and not external,(errors,external)
                         page.get_by_role("button",name="Sign out").click()

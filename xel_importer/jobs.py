@@ -1,4 +1,5 @@
 """One durable queue, one dispatcher. No physical source access is introduced."""
+import contextlib
 import csv
 import io
 import json
@@ -8,7 +9,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from concurrent.futures import ThreadPoolExecutor
 
-from . import performance, storage
+from . import performance, storage, telemetry
 from .importer import ImportDenied, decode
 
 def schedule_time(local, zone):
@@ -38,9 +39,11 @@ def finish_state(conn,j,state,detail):
     return state,detail
 
 def progress(conn,j,n,stage):
-    row=conn.execute("SELECT progress_bytes,progress_at,started,speed FROM job_controls WHERE job_id=?",(j,)).fetchone()
+    row=conn.execute("SELECT progress_bytes,progress_at,started,speed,stage FROM job_controls WHERE job_id=?",(j,)).fetchone()
     if not row:return
     now=time.time();before=row["progress_at"] or row["started"] or now;dt=now-before
+    if row["stage"]!=stage or n<row["progress_bytes"]:
+        conn.execute("UPDATE job_controls SET progress_bytes=?,progress_at=?,speed=NULL,stage=? WHERE job_id=?",(n,now,stage,j));return
     # Keep a sample baseline until at least 250 ms has elapsed. Updating the
     # baseline at every fast chunk would starve the rate calculation forever.
     if row["progress_at"] is not None and 0<=dt<.25 and n>=row["progress_bytes"]:
@@ -51,13 +54,13 @@ def progress(conn,j,n,stage):
                  (n,now,speed,stage,j))
 
 def stage(db,j,value):
-    with db.connect() as conn:conn.execute("UPDATE job_controls SET stage=? WHERE job_id=?",(value,j))
+    with db.connect() as conn:conn.execute("UPDATE job_controls SET stage=?,speed=NULL,progress_at=NULL WHERE job_id=? AND stage<>?",(value,j,value))
 
 class JobManager:
     def __init__(self,db,imports,archives):
         self.db=db;self.imports=imports;self.archives=archives
         self.lock=threading.RLock();self.wake=threading.Event();self.stopping=False
-        self.active={};self.pool=ThreadPoolExecutor(max_workers=performance.MAX_SLOTS,thread_name_prefix="xel-job")
+        self.active={};self.preview_image=None;self.pool=ThreadPoolExecutor(max_workers=performance.MAX_SLOTS,thread_name_prefix="xel-job")
         self.thread=threading.Thread(target=self._loop,name="xel-dispatch",daemon=True)
         self.thread.start()
 
@@ -104,19 +107,20 @@ class JobManager:
             with self.db.connect() as conn:
                 # Immutable physical device identity, not partition/connection ID.
                 rows=[dict(r) for r in conn.execute("""SELECT jobs.*,job_controls.*,cd.device_id,
-                    archive_tasks.mode FROM jobs JOIN job_controls ON job_controls.job_id=jobs.id
+                    archive_tasks.mode,archive_tasks.image_id AS saved_id FROM jobs JOIN job_controls ON job_controls.job_id=jobs.id
                     LEFT JOIN connection_details cd ON cd.connection_id=jobs.connection_id
                     LEFT JOIN archive_tasks ON archive_tasks.job_id=jobs.id
                     WHERE jobs.state='queued' ORDER BY queue_order""")]
                 for row in rows:
                     j=row["id"]
                     if j in self.active:continue
-                    device=row["device_id"];deep=row["mode"]=="deep"
+                    device=row["device_id"];deep=row["mode"]=="deep";saved=row["saved_id"]
                     reason=None
                     if row["not_before"] is not None and row["not_before"]>time.time():reason="Scheduled start"
                     elif device and any(a[0]==device for a in self.active.values()):reason="Waiting for physical source"
                     elif deep and sum(a[1] for a in self.active.values())>=prefs["deep_slots"]:reason="Waiting for deep-scan slot"
-                    elif len(self.active)>=prefs["slots"]:reason="Waiting for job slot"
+                    elif saved and (saved==self.preview_image or any(a[2]==saved for a in self.active.values())):reason="Waiting for saved image"
+                    elif len(self.active)+int(self.preview_image is not None)>=prefs["slots"]:reason="Waiting for job slot"
                     elif pressure:reason="Waiting: aggregate memory pressure"
                     if reason:
                         conn.execute("UPDATE job_controls SET queue_reason=? WHERE job_id=?",(reason,j));continue
@@ -126,17 +130,36 @@ class JobManager:
                     conn.execute("UPDATE job_controls SET started=?,queue_reason=NULL,stage='validating',settings=? WHERE job_id=?",
                                  (time.time(),json.dumps(prefs),j))
                     conn.execute("INSERT INTO events(job_id,kind,detail,created) VALUES(?,?,?,?)",(j,"dispatch","Job slot and source assigned",time.time()))
-                    self.active[j]=(device,deep)
+                    self.active[j]=(device,deep,saved)
                     # Commit visibility before worker reads/updates its row.
                     conn.commit()
                     self.pool.submit(self._run,j,row["operation"])
 
+    @contextlib.contextmanager
+    def large_preview(self,image):
+        # A large synchronous layout/preflight read must share admission with
+        # managed jobs. Only one preview; never reserve output or block queue
+        # thread while an HTTP request waits. An operator can retry if busy.
+        with self.lock:
+            prefs=performance.settings(self.db);kernel=performance.limits()
+            if (self.stopping or self.preview_image is not None or len(self.active)>=prefs["slots"] or
+                any(a[2]==image for a in self.active.values()) or
+                kernel["memory_bytes"] and kernel["memory_used"] is not None and
+                kernel["memory_used"]>=.9*kernel["memory_bytes"]):
+                raise ImportDenied("Wait for a free large-image preview slot")
+            self.preview_image=image
+        try:yield
+        finally:
+            with self.lock:self.preview_image=None
+            self.wake.set()
+
     def _run(self,j,operation):
         try:
-            if operation=="import":self.imports.run(j)
-            elif operation=="image":self.archives.run_image(j)
-            elif operation in ("register","verify"):self.archives.run_catalog(j)
-            else:self.archives.run_recovery(j)
+            with telemetry.worker_scope(j):
+                if operation=="import":self.imports.run(j)
+                elif operation=="image":self.archives.run_image(j)
+                elif operation in ("register","verify"):self.archives.run_catalog(j)
+                else:self.archives.run_recovery(j)
         except Exception as exc:
             with self.db.connect() as conn:
                 row=conn.execute("SELECT state FROM jobs WHERE id=?",(j,)).fetchone()
@@ -187,6 +210,7 @@ class JobManager:
         # Keep queued work for recovery; ask active workers to checkpoint.
         with self.db.connect() as conn:
             conn.execute("UPDATE job_controls SET request=COALESCE(request,'pause') WHERE job_id IN (SELECT id FROM jobs WHERE state='running')")
+            for j in tuple(self.active):conn.execute("UPDATE job_controls SET request=COALESCE(request,'pause') WHERE job_id=?",(j,))
         self.pool.shutdown(wait=True)
 
 def csv_report(report):

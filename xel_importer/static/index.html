@@ -7,7 +7,7 @@
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to content</a>
-<header><div class="brand"><span class="mark" aria-hidden="true">X</span><div><strong>Xel USB Importer</strong><small>Local archive · 0.8.0 candidate</small></div></div><button id="logout" class="secondary" hidden>Sign out</button></header>
+<header><div class="brand"><span class="mark" aria-hidden="true">X</span><div><strong>Xel USB Importer</strong><small>Local archive · 0.9.0 candidate</small></div></div><button id="logout" class="secondary" hidden>Sign out</button></header>
 <main id="main-content" tabindex="-1">
 <section id="login-panel" class="login">
 <h1>Sign in</h1><p>Use your local importer account.</p>
@@ -71,7 +71,7 @@
 <section id="sample-panel" class="panel"><h2>Test import</h2><p>Copy a small built-in sample to your development archive and compare its checksum.</p><label>Sample source<select id="source"></select></label><button id="sample">Run synthetic test</button></section>
 <section class="panel wide" id="history-panel"><h2>Queue and history</h2><p class="hint">Paused imports and images can resume after approving the original source again. Scans restart in a fresh folder. Cancel never deletes retained work.</p><ul id="jobs" class="checks jobs"></ul></section>
 <section id="report-panel" class="panel wide" hidden><div class="intro"><h2>Import report</h2><button class="secondary" id="close-report">Close report</button></div><dl id="report-summary"></dl><h3>Exceptions and limitations</h3><ul id="report-issues" class="checks"></ul><h3>File and folder manifest</h3><ul id="report-entries" class="checks selection"></ul><button id="resume" class="secondary" hidden>Resume with selected source</button></section>
-<section id="settings-panel" class="panel wide"><h2>Settings · Performance</h2><p class="hint">CPU and RAM are aggregate installation ceilings. Changes are pending until the administrator configures the service/container; job slots and copy rate apply within the app.</p>
+<section id="settings-panel" class="panel wide"><h2>Settings · Performance</h2><p class="hint">CPU and RAM are aggregate installation ceilings. CPU/RAM changes require a stopped-service administrator resource-envelope apply and kernel read-back; job slots and managed copy rate apply in the app.</p>
 <div class="import-grid"><form id="performance-form">
 <label>Resource profile<select id="profile"><option>Eco</option><option>Balanced</option><option>Performance</option><option>Intensive</option><option>Custom</option></select></label>
 <label>CPU equivalents<input id="cpu" type="number" min=".25" step=".25" required></label>

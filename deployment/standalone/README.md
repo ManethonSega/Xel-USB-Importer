@@ -122,3 +122,15 @@ The build/reload gate additionally executes `qualify_c.py` against generated sys
 The native build stage compiles `xel-fs-reader` against the distribution TSK and seccomp libraries. Runtime includes the compiled reader, linked runtime libraries and a compressed generated corpus; compiler and disk formatters remain in the build stage. The no-network build and clean-reload gate runs `qualify_native.py`. The app's **Load real filesystem sample** action uses only the built-in known disposable FAT image, never uploaded or live media. No host device grants are added. See [Run 7](../../docs/RUN_7.md).
 
 For destination authorization, stopped-service CLI `grant-share --id ... --label ... --mount ... --source ... --user ...` registers the exact pre-mounted CIFS root and optionally grants a single named operator. Omitting `--user` registers without granting. Existing installations must explicitly designate a local review administrator using `set-admin --username ...`; new `init` creates an administrator. `create-user --username ...` creates an ungranted operator. The independent administrator reviews requests and grants entire pre-registered roots, not arbitrary supplied paths. No SMB passwords are entered into the app. A TrueNAS administrator must provision the restricted service account, dataset ACL and mount credentials separately; no host configuration is performed by this package.
+
+## 0.9.0 resource envelope and verified saved image development
+
+The app's resource settings save requested ceilings, slots and copy rate. To apply CPU/RAM limits in a **reviewed compatible Linux container deployment**, stop the service and keep the private state directory. From the matching bundled runtime, as its state owner, execute:
+
+```sh
+python -m xel_importer --state /var/lib/xel-importer resource-envelope --admin-cpu 2 --admin-ram-gib 4
+```
+
+This prints a JSON Compose override, without changing anything. Choose administrator maxima within the assigned VM/container and preserve memory for TrueNAS/ZFS. Save the output privately, merge it with the matching base Compose template, validate the merged config, and apply through the supported installation method only after the service is stopped. On restart compare requested CPU/RAM against observed kernel limits in Settings; do not infer applied limits from the file alone. The override changes only CPU/RAM and maximum request settings, never device permissions. D+ and C physical access remain disabled. Run 10 must qualify the exact installer and beginner workflow.
+
+A queued registration or matching checksum verification prepares a chunk manifest for eligible raw images above 128 MiB up to 4 TiB. The native parser reads only verified bytes through an inherited socket, no mutable descriptor. An image without a manifest or readable qualified filesystem remains geometry-only. The manifest is trusted private control-plane metadata; matching bytes do not imply original source coverage. No generic PhotoRec or physical acquisition qualification. See [Run 9 architecture](../../docs/RUN_9_ARCHITECTURE.md).

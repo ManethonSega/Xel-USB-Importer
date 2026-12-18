@@ -118,6 +118,13 @@ MIGRATIONS = (
         root_id TEXT REFERENCES roots(id), kind TEXT NOT NULL, created REAL NOT NULL);
     """,
 
+    """
+    ALTER TABLE archive_tasks ADD COLUMN payload_bytes INTEGER;
+    CREATE TABLE verified_chunks(image_id TEXT PRIMARY KEY REFERENCES images(id),
+        size INTEGER NOT NULL, sha256 TEXT NOT NULL, chunk_size INTEGER NOT NULL,
+        digests BLOB NOT NULL, created REAL NOT NULL);
+    """,
+
 )
 
 def prepare_state(path: Path) -> Path:

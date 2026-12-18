@@ -14,6 +14,7 @@ import sys
 import time
 
 from .devices import SourceDenied
+from . import telemetry
 
 def _launch():
     parent=int(sys.argv[1])
@@ -37,6 +38,7 @@ def run(argv,fds,work,authorized,timeout=90,limit=32*1024**2,graceful=False):
     env["PYTHONPATH"]=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     p=subprocess.Popen(cmd,cwd=work,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,
                        stderr=subprocess.PIPE,pass_fds=tuple(fds),start_new_session=True)
+    telemetry.attach(p)
     data={1:bytearray(),2:bytearray()}
     deadline=time.monotonic()+timeout
     def stop(sig):
@@ -67,6 +69,7 @@ def run(argv,fds,work,authorized,timeout=90,limit=32*1024**2,graceful=False):
                 stop(signal.SIGKILL)
                 try:p.wait(timeout=5)
                 except subprocess.TimeoutExpired as exc:raise SourceDenied("Native worker exit unconfirmed") from exc
+        telemetry.detach(p)
         p.stdout.close();p.stderr.close()
 
 if __name__=="__main__":

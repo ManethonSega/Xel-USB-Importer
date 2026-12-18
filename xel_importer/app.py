@@ -1,4 +1,5 @@
 """Offline Run 7 web service; C discovers metadata, physical acquisition stays gated."""
+import contextlib
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 import hashlib
@@ -24,7 +25,7 @@ from .native_demo import DemoAdapter
 from .c_adapter import CAdapter
 from .importer import ImportEngine, ImportDenied
 from .imaging import ArchiveEngine
-from . import performance, diagnostics
+from . import performance, diagnostics, telemetry
 from .jobs import JobManager, schedule_time, csv_report
 
 ASSETS = Path(__file__).parent / "static"
@@ -490,9 +491,16 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         app.state.archives.tag(operator(request),j,payload.tags)
         return {"saved":True}
 
+    def image_preview_slot(uid,j):
+        from .native_reader import MAX_IMAGE
+        record=app.state.archives.image(uid,j)
+        storage.granted_root(db,uid,record["root_id"])
+        return app.state.jobs.large_preview(j) if record["size"]>MAX_IMAGE else contextlib.nullcontext()
+
     @app.get("/api/images/{j}/inspect")
     def image_inspect(j: str,request: Request):
-        return app.state.archives.inspect(operator(request),j)
+        uid=operator(request)
+        with image_preview_slot(uid,j):return app.state.archives.inspect(uid,j)
 
     @app.post("/api/images/{j}/verify")
     def image_verify(j: str,request: Request):
@@ -525,14 +533,17 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
     def image_recover(j: str,payload: RecoverImage,request: Request):
         engine=app.state.archives
         opts=schedule(payload)
-        k=engine.prepare_recovery(operator(request),j,payload.root,payload.parts,payload.name,payload.mode,
-                                  payload.selection,payload.types,payload.free_only)
+        uid=operator(request)
+        with image_preview_slot(uid,j):
+            k=engine.prepare_recovery(uid,j,payload.root,payload.parts,payload.name,payload.mode,
+                                      payload.selection,payload.types,payload.free_only)
         engine.submit(k,**opts)
         return {"job":k}
 
     @app.post("/api/images/{j}/continue-chain",status_code=202)
     def image_chain(j: str,request: Request):
-        return {"job":app.state.archives.continue_chain(operator(request),j)}
+        uid=operator(request)
+        with image_preview_slot(uid,j):return {"job":app.state.archives.continue_chain(uid,j)}
 
     @app.get("/api/archive-jobs/{j}")
     def image_report(j: str,request: Request):
@@ -542,8 +553,10 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
     def performance_status(request: Request):
         operator(request)
         data=performance.describe(db)
-        with app.state.jobs.lock:data["active_jobs"]=len(app.state.jobs.active)
-        data["slot_change_pending"]=data["active_jobs"]>data["effective_slots"]
+        with app.state.jobs.lock:
+            data["active_jobs"]=len(app.state.jobs.active)
+            data["active_large_previews"]=int(app.state.jobs.preview_image is not None)
+        data["slot_change_pending"]=data["active_jobs"]+data["active_large_previews"]>data["effective_slots"]
         return data
 
     @app.post("/api/performance")
@@ -556,8 +569,10 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
                           deep_slots=:deep_slots,priority=:priority,rate_mib=:rate_mib WHERE id=1""",data)
         app.state.jobs.wake.set()
         result=performance.describe(db)
-        with app.state.jobs.lock:result["active_jobs"]=len(app.state.jobs.active)
-        result["slot_change_pending"]=result["active_jobs"]>result["effective_slots"]
+        with app.state.jobs.lock:
+            result["active_jobs"]=len(app.state.jobs.active)
+            result["active_large_previews"]=int(app.state.jobs.preview_image is not None)
+        result["slot_change_pending"]=result["active_jobs"]+result["active_large_previews"]>result["effective_slots"]
         return result
 
     @app.get("/api/jobs")
@@ -566,8 +581,9 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         now=time.time()
         with db.connect() as conn:
             rows=conn.execute("""SELECT jobs.id,jobs.operation,jobs.state,jobs.detail,jobs.created,jobs.connection_id,
-                jobs.root_id,jobs.relative_path,media.label AS source_label,
-                COALESCE(imports.estimated_bytes,images.size) AS estimated_bytes,
+                jobs.root_id,jobs.relative_path,COALESCE(media.label,saved.label) AS source_label,
+                CASE WHEN jobs.operation='recovery' THEN archive_tasks.payload_bytes
+                     ELSE COALESCE(imports.estimated_bytes,images.size,saved.size) END AS estimated_bytes,
                 COALESCE(imports.bytes_verified,archive_tasks.bytes_done) AS bytes_verified,
                 job_controls.started,job_controls.finished,job_controls.request,job_controls.not_before,
                 job_controls.local_time,job_controls.timezone,job_controls.queue_reason,job_controls.stage,
@@ -575,9 +591,12 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
                 (SELECT COUNT(*) FROM import_issues WHERE import_issues.job_id=jobs.id AND severity='error')+
                 (SELECT COUNT(*) FROM image_ranges WHERE image_id=jobs.id AND status='-') AS errors
                 FROM jobs LEFT JOIN imports ON jobs.id=imports.job_id LEFT JOIN archive_tasks ON jobs.id=archive_tasks.job_id
-                LEFT JOIN images ON jobs.id=images.job_id LEFT JOIN job_controls ON jobs.id=job_controls.job_id
+                LEFT JOIN images ON jobs.id=images.job_id LEFT JOIN images saved ON saved.id=archive_tasks.image_id LEFT JOIN job_controls ON jobs.id=job_controls.job_id
                 LEFT JOIN connections ON jobs.connection_id=connections.id LEFT JOIN media ON connections.medium_id=media.id
                 WHERE jobs.user_id=? AND jobs.root_id IN(SELECT root_id FROM root_grants WHERE user_id=?)
+                AND jobs.root_id NOT IN(SELECT root_id FROM root_review)
+                AND (saved.id IS NULL OR (saved.root_id IN(SELECT root_id FROM root_grants WHERE user_id=jobs.user_id)
+                     AND saved.root_id NOT IN(SELECT root_id FROM root_review)))
                 ORDER BY CASE WHEN jobs.state IN ('running','queued') THEN 0 ELSE 1 END,
                 CASE WHEN jobs.state IN ('running','queued') THEN job_controls.queue_order END,jobs.created DESC LIMIT 200""",(uid,uid))
             result=[]
@@ -586,8 +605,15 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
                 d["destination"]=report_path(d.pop("relative_path"),legacy_sample=d["operation"]=="sample")
                 d["elapsed_seconds"]=max(0,(d["finished"] or now)-d["started"]) if d["started"] else None
                 if d["state"]!="running" or not d["progress_at"] or now-d["progress_at"]>5:d["speed"]=None
-                # Verification and scans have unknown remaining work; never fabricate ETA.
+                # Work units are not interchangeable with physical device I/O.
+                d["work_label"]={"image":"rescued","register":"hashed","verify":"hashed","import":"verified","recovery":"verified output"}.get(d["operation"],"processed")
+                d["work_bytes"]=d["bytes_verified"]
                 d["eta_seconds"]=None
+                if (d["state"]=="running" and d["operation"] in ("register","verify") and d["stage"]=="hashing saved image"
+                    and d["speed"] and d["speed"]>0 and d["estimated_bytes"] is not None and d["work_bytes"] is not None):
+                    # Only an estimated remaining hash phase, never end-to-end.
+                    d["eta_seconds"]=max(0,d["estimated_bytes"]-d["work_bytes"])/d["speed"]
+                d["native_io"]=telemetry.snapshot(d["id"])
                 d["alert"]=("Verified completion" if d["state"]=="completed" else
                     "Partial or failed: review report" if d["state"]=="failed" else
                     "Review required: "+d["detail"] if d["state"]=="interrupted" else
@@ -624,7 +650,8 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
             k=archives.prepare(uid,payload.connection or t["connection_id"],t["root_id"],json.loads(t["parent_parts"]),payload.name,i["retries"],i["chain"])
         elif row["operation"]=="recovery":
             t=archives._task(j);opt=json.loads(t["selection"])
-            k=archives.prepare_recovery(uid,t["image_id"],t["root_id"],json.loads(t["parent_parts"]),payload.name,t["mode"],opt["ids"],opt["types"],opt["free_only"])
+            with image_preview_slot(uid,t["image_id"]):
+                k=archives.prepare_recovery(uid,t["image_id"],t["root_id"],json.loads(t["parent_parts"]),payload.name,t["mode"],opt["ids"],opt["types"],opt["free_only"])
         else:raise ImportDenied("Unsupported retry operation")
         app.state.jobs.submit(k,retry_of=j)
         return {"job":k}

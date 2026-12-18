@@ -143,7 +143,7 @@ def main():
                 require(not layout["supported"] and layout["partitions"][0]["bytes"]==409600,"Large geometry or safe gate mismatch")
                 q=request("/api/images/"+item["image"]+"/verify-job",{},expected=202)
                 wait("/api/archive-jobs/"+q["job"])
-                print("PASS: packaged large sparse image indexing, 4Kn partition metadata and queued checksum; filesystem parser blocked")
+                print("PASS: packaged large sparse image indexing, 4Kn partition metadata and queued checksum; unsupported filesystem recovery blocked")
 
                 for name,mode,extra in (("Package extraction","extract",{}),("Package metadata","metadata",{}),
                                         ("Package signatures","deep",{"types":["pdf","png"],"free_only":True})):

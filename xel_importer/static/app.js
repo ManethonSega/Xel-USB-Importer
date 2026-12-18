@@ -247,7 +247,12 @@ q("resume").onclick=()=>run(async()=>{
   const id=currentReport.id;await api("imports/"+encodeURIComponent(id)+"/resume",{connection:q("import-source").value});
   await refreshJobs();await refreshSources();await openReport(id);status("Resume queued");
 });
-async function refreshJobs(){
+let jobsRefresh=null;
+function refreshJobs(){
+  if(!jobsRefresh)jobsRefresh=refreshJobsOnce().finally(()=>{jobsRefresh=null;});
+  return jobsRefresh;
+}
+async function refreshJobsOnce(){
   const jobs=await api("jobs");q("jobs").replaceChildren();
   const alerts=[];
   for(const j of jobs){
@@ -257,10 +262,11 @@ async function refreshJobs(){
     if(["import","image","recovery","register","verify"].includes(j.operation)){
       const target=document.createElement("p");target.textContent=(j.source_label||"Saved image")+" → "+[j.root_id,...j.destination].join(" / ");
       li.append(target);
-      const progress=document.createElement("progress");if(j.estimated_bytes!==null){progress.max=Math.max(1,j.estimated_bytes);progress.value=j.bytes_verified||0;}else if(j.state!=="running"){progress.max=1;progress.value=j.state==="completed"?1:0;}
-      progress.setAttribute("aria-label","Verified bytes");
-      li.append(progress,document.createTextNode(fmtBytes(j.bytes_verified)+" verified"+(j.progress_bytes>j.bytes_verified?" · "+fmtBytes(j.progress_bytes)+" processed":"")+(j.estimated_bytes===null?"":" / "+fmtBytes(j.estimated_bytes))));
-      const info=document.createElement("p");info.className="hint";info.textContent=[j.stage||j.state,j.speed==null?"Rate unknown":fmtBytes(j.speed)+"/s",j.elapsed_seconds==null?"Not started":Math.round(j.elapsed_seconds)+" s elapsed","ETA unknown",j.errors+" recorded errors",j.queue_reason,j.request?"Requested: "+j.request:null,j.local_time?j.local_time+" "+j.timezone:null].filter(Boolean).join(" · ");li.append(info);
+      const progress=document.createElement("progress");if(j.estimated_bytes!==null){progress.max=Math.max(1,j.estimated_bytes);progress.value=j.work_bytes||0;}else if(j.state!=="running"){progress.max=1;progress.value=j.state==="completed"?1:0;}
+      progress.setAttribute("aria-label",j.work_label+" bytes");
+      li.append(progress,document.createTextNode(fmtBytes(j.work_bytes)+" "+j.work_label+(j.estimated_bytes===null?"":" / "+fmtBytes(j.estimated_bytes))));
+      const info=document.createElement("p");info.className="hint";info.textContent=[j.stage||j.state,j.speed==null?"Rate unknown":fmtBytes(j.speed)+"/s "+j.work_label,j.elapsed_seconds==null?"Not started":Math.round(j.elapsed_seconds)+" s elapsed",j.eta_seconds==null?"ETA unknown":"Hash phase ≈ "+Math.ceil(j.eta_seconds)+" s remaining",j.errors+" recorded errors",j.queue_reason,j.request?"Requested: "+j.request:null,j.local_time?j.local_time+" "+j.timezone:null].filter(Boolean).join(" · ");li.append(info);
+      if(j.native_io?.active_native_processes){const io=document.createElement("p");io.className="hint";io.textContent="Live native children: "+j.native_io.active_native_processes+" · kernel read/write counters "+fmtBytes(j.native_io.read_bytes)+" / "+fmtBytes(j.native_io.write_bytes)+" (not USB speed)";li.append(io);}
       const actions=document.createElement("div");actions.className="actions";
       const add=(name,fn)=>{const b=document.createElement("button");b.className="secondary";b.textContent=name;b.onclick=()=>run(fn);actions.append(b);};
       add("View report",()=>j.operation==="import"?openReport(j.id):openArchiveReport(j.id));
@@ -309,7 +315,7 @@ async function refreshJobs(){
   for(const r of setup.roots){if(!r.available)item(q("alerts"),r.label+" · storage unavailable","review");else if(r.usable_bytes===0)item(q("alerts"),r.label+" · free-space floor reached","review");}
   if(scope.kernel.memory_used!=null&&scope.kernel.memory_bytes&&scope.kernel.memory_used>=.8*scope.kernel.memory_bytes)item(q("alerts"),"Aggregate memory pressure","review");
   fields(q("dashboard-metrics"),[["Running",jobs.filter(j=>j.state==="running").length],["Queued",jobs.filter(j=>j.state==="queued").length],
-    ["Measured managed throughput",jobs.some(j=>j.speed!=null)?fmtBytes(jobs.reduce((n,j)=>n+(j.speed||0),0))+"/s":"Unknown"],["Unreserved storage above free-space floor",free||"Unavailable"],
+    ["Observed job work rates",jobs.some(j=>j.speed!=null)?Object.entries(jobs.filter(j=>j.speed!=null).reduce((a,j)=>(a[j.work_label]=(a[j.work_label]||0)+j.speed,a),{})).map(([k,v])=>fmtBytes(v)+"/s "+k).join(" · "):"Unknown"],["Unreserved storage above free-space floor",free||"Unavailable"],
     ["Kernel CPU ceiling",scope.kernel.cpu??"Unverified"],["Kernel memory used",fmtBytes(scope.kernel.memory_used)]]);
 }
 // Reuse the Run 1 refresh flow and refresh target after directory navigation.
@@ -371,7 +377,9 @@ q("register-image").onclick=()=>run(async()=>{
   await api("images/register-job",{root:selected,parts:[...parts],filename:q("register-file").value,label:q("register-label").value,tags:tags("register-tags"),sector:Number(q("register-sector").value)});
   status("Image indexing queued. Review progress in Jobs.");await refreshLibrary();await refreshJobs();
 });
+let inspectEpoch=0;
 async function openImage(i){
+  inspectEpoch++;
   if(currentImage?.id!==i.id){
     q("recovery-name").value="";q("recovery-schedule").value="";q("recover-all").checked=true;
     for(const id of ["sig-pdf","sig-png","free-only"])q(id).checked=true;
@@ -400,7 +408,7 @@ async function openImage(i){
   }
 }
 async function refreshCurrent(){const result=await api("images");const i=result.images.find(x=>x.id===currentImage?.id);if(i)await openImage(i);await refreshLibrary();}
-q("image-close").onclick=()=>{q("image-detail-panel").hidden=true;currentImage=null;q("recovery-nav").href="#library-panel";};
+q("image-close").onclick=()=>{inspectEpoch++;q("image-detail-panel").hidden=true;currentImage=null;q("recovery-nav").href="#library-panel";};
 q("image-stop").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/stop",{});status("Stop requested");await refreshCurrent();});
 q("image-resume").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/resume",{connection:q("import-source").value,retries:Number(q("image-retries").value)});await refreshCurrent();});
 q("image-verify").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/verify-job",{});status("Verification queued. Review checksum and map results in Jobs.");await refreshJobs();});
@@ -411,7 +419,9 @@ q("image-compare").onclick=()=>run(async()=>{
 q("chain-continue").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/continue-chain",{});await refreshCurrent();});
 q("tags-save").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/tags",{tags:tags("image-tags")});await refreshCurrent();});
 q("image-inspect").onclick=()=>run(async()=>{
-  const r=await api("images/"+currentImage.id+"/inspect");q("image-partitions").replaceChildren();
+  const epoch=++inspectEpoch,id=currentImage.id;
+  const r=await api("images/"+id+"/inspect");if(epoch!==inspectEpoch||currentImage?.id!==id)return;
+  q("image-partitions").replaceChildren();
   for(const p of r.partitions)item(q("image-partitions"),"Partition "+p.id+" · "+fmtBytes(p.bytes),p.status);
   item(q("image-partitions"),r.note);
   if(!r.supported){q("recovery-controls").hidden=true;return;}
@@ -462,7 +472,7 @@ function renderEffective(s){
   const last=profileStatus;profileStatus=s;
   const cpuDelta=last&&s.kernel.cpu_usage_usec!=null&&last.kernel.cpu_usage_usec!=null&&last.sampleAt?Math.max(0,(s.kernel.cpu_usage_usec-last.kernel.cpu_usage_usec)/((Date.now()-last.sampleAt)*1000)):null;
   s.sampleAt=Date.now();
-  fields(q("effective-limits"),[["Requested",s.requested.cpu+" CPU / "+s.requested.ram_gib+" GiB"],["Observed hard CPU cap",s.kernel.cpu??"Unavailable"],["Observed hard RAM cap",fmtBytes(s.kernel.memory_bytes)],["Aggregate CPU usage",cpuDelta==null?"Unknown":cpuDelta.toFixed(2)+" CPU equivalents"],["Aggregate RAM usage",fmtBytes(s.kernel.memory_used)],["Admission slots",s.effective_slots+(s.slot_change_pending?" (draining active jobs)":"")],["Copy rate",s.requested.rate_mib==null?"Unlimited":s.requested.rate_mib+" MiB/s"]]);
+  fields(q("effective-limits"),[["Requested",s.requested.cpu+" CPU / "+s.requested.ram_gib+" GiB"],["Observed hard CPU cap",s.kernel.cpu??"Unavailable"],["Observed hard RAM cap",fmtBytes(s.kernel.memory_bytes)],["Aggregate CPU usage",cpuDelta==null?"Unknown":cpuDelta.toFixed(2)+" CPU equivalents"],["Aggregate RAM usage",fmtBytes(s.kernel.memory_used)],["Kernel storage I/O totals",s.kernel.io_bytes?fmtBytes(s.kernel.io_bytes.rbytes)+" read / "+fmtBytes(s.kernel.io_bytes.wbytes)+" written":"Unavailable"],["Memory pressure events",s.kernel.memory_events?.oom==null?"Unknown":String(s.kernel.memory_events.oom)+" OOM events"],["Admission slots",s.effective_slots+(s.slot_change_pending?" (draining active jobs)":"")],["Copy rate",s.requested.rate_mib==null?"Unlimited":s.requested.rate_mib+" MiB/s"]]);
   q("limit-note").textContent=s.note+" "+s.rate_scope;
 }
 async function loadPerformance(){

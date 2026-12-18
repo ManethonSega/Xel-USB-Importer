@@ -14,12 +14,15 @@ from pathlib import Path
 import selectors
 import shutil
 import signal
+import socket
 import struct
 import subprocess
 import time
 import zlib
 
 from .devices import SourceDenied
+from . import telemetry
+from .verified_image import VerifiedImage, IntegrityDenied
 
 MAX_IMAGE=128*1024*1024
 MAX_LIST=32*1024*1024
@@ -100,15 +103,18 @@ def seal_saved(fd,expected_size,expected_hash,authorized):
         return os.open(f"/proc/self/fd/{dest}",os.O_RDONLY|os.O_CLOEXEC)
     finally:os.close(dest)
 
+def _pread(fd,length,offset):
+    return fd.read(offset,length) if isinstance(fd,VerifiedImage) else os.pread(fd,length,offset)
+
 def partitions(fd,sector=512):
     """Bound GPT and primary MBR partitions; refuse overlap/truncation/extended.
     GPT CRCs and primary/backup agreement are required. No guessed offsets.
     """
     if sector not in (512,4096):raise SourceDenied("Unsupported sector size")
-    size=os.fstat(fd).st_size
+    size=fd.size if isinstance(fd,VerifiedImage) else os.fstat(fd).st_size
     if size<sector or size%sector:raise SourceDenied("Invalid disk geometry")
     sectors=size//sector
-    first=os.pread(fd,sector,0)
+    first=_pread(fd,sector,0)
     def valid(start,count):
         if not start or not count or start+count>sectors:raise SourceDenied("Partition outside image")
         return Slice(start*sector,count*sector,sector)
@@ -118,7 +124,7 @@ def partitions(fd,sector=512):
             raise SourceDenied("Overlapping partitions")
         return tuple(items)
     def gpt(lba):
-        header=os.pread(fd,sector,lba*sector)
+        header=_pread(fd,sector,lba*sector)
         if header[:8]!=b"EFI PART":raise SourceDenied("Invalid GPT signature")
         rev,hs,crc,reserved=struct.unpack_from("<IIII",header,8)
         if rev!=0x10000 or not 92<=hs<=sector or reserved:raise SourceDenied("Invalid GPT header")
@@ -133,7 +139,7 @@ def partitions(fd,sector=512):
             raise SourceDenied("Invalid GPT table bounds")
         if (lba==1 and table+table_blocks>lo) or (lba!=1 and table<=hi):
             raise SourceDenied("GPT table overlaps usable data")
-        entries=os.pread(fd,table_size,table*sector)
+        entries=_pread(fd,table_size,table*sector)
         if len(entries)!=table_size or zlib.crc32(entries)!=checksum:raise SourceDenied("GPT table checksum mismatch")
         return lo,hi,header[56:72],n,entry,entries
     if first[510:512]==b"\x55\xaa":
@@ -170,7 +176,7 @@ def flagged_volume(fd,s):
     A clean flag is not a health guarantee. NTFS volume state is checked inside
     the native worker; no actual original is accepted by this fixture reader.
     """
-    header=os.pread(fd,min(s.length,2048),s.start)
+    header=_pread(fd,min(s.length,2048),s.start)
     if header[3:11]==b"-FVE-FS-" or header[:6]==b"LUKS\xba\xbe":
         return "locked","Encrypted volume; image first"
     if header[3:11]==b"EXFAT   " and len(header)>=108:
@@ -187,45 +193,88 @@ def flagged_volume(fd,s):
         where=reserved*bps+width
         if bps not in (512,1024,2048,4096) or not reserved or where+width>s.length:
             return "unreadable","Invalid FAT geometry"
-        value=int.from_bytes(os.pread(fd,width,s.start+where),"little")
+        value=int.from_bytes(_pread(fd,width,s.start+where),"little")
         mask=0x0c000000 if fat32 else 0xc000
         if value&mask!=mask:return "dirty","FAT dirty or hard-error flag; image first"
     return None
+
+class ReadChannel:
+    """Bounded private inherited socket. Nonblocking I/O and one in-flight
+    request prevent a malformed child from stalling the supervisor."""
+    REQUEST=struct.Struct("=QQ")
+    def __init__(self,sock,source,slice_):
+        self.socket=sock;self.source=source;self.slice=slice_
+        self.socket.setblocking(False)
+        self.request=bytearray();self.response=memoryview(b"")
+    def ready(self,selector,events):
+        if events&selectors.EVENT_READ:
+            try:data=self.socket.recv(self.REQUEST.size-len(self.request))
+            except BlockingIOError:return
+            if not data:
+                if self.request or self.response:raise SourceDenied("Native read channel truncated")
+                selector.unregister(self.socket);return
+            self.request.extend(data)
+            if len(self.request)==self.REQUEST.size:
+                offset,n=self.REQUEST.unpack(self.request);self.request.clear()
+                if not 0<n<=1048576 or offset<self.slice.start or offset+n>self.slice.start+self.slice.length:
+                    raise SourceDenied("Native parser requested bytes outside its partition")
+                self.response=memoryview(self.source.read(offset,n))
+                if len(self.response)!=n:raise SourceDenied("Native verified byte response truncated")
+                selector.modify(self.socket,selectors.EVENT_WRITE,"broker")
+        elif events&selectors.EVENT_WRITE:
+            try:n=self.socket.send(self.response)
+            except BlockingIOError:return
+            if n<=0:raise SourceDenied("Native read channel closed")
+            self.response=self.response[n:]
+            if not self.response:selector.modify(self.socket,selectors.EVENT_READ,"broker")
 
 def _run(fd,slice_,args,authorized,limit,timeout=35):
     binary=shutil.which("xel-fs-reader")
     if binary is None:raise SourceDenied("Native filesystem reader is not installed")
     if not authorized():raise SourceDenied("Source or destination permission revoked")
-    # The binary independently verifies FD seals and filters syscalls.
-    argv=[binary,str(fd),str(slice_.start),str(slice_.length),str(slice_.sector),*map(str,args)]
+    # The binary independently verifies FD seals OR the private inherited
+    # channel's peer credentials. Never hand a mutable file descriptor to TSK.
+    parent_sock=child_sock=None
+    env={"LC_ALL":"C","TZ":"UTC","PATH":"/usr/bin:/bin","XEL_PARENT_PID":str(os.getpid())}
     try:
+        if isinstance(fd,VerifiedImage):
+            parent_sock,child_sock=socket.socketpair(socket.AF_UNIX,socket.SOCK_STREAM)
+            channel=ReadChannel(parent_sock,fd,slice_)
+            child_fd=child_sock.fileno();env["XEL_BROKER_SIZE"]=str(fd.size)
+        else:child_fd=fd;channel=None
+        argv=[binary,str(child_fd),str(slice_.start),str(slice_.length),str(slice_.sector),*map(str,args)]
         with subprocess.Popen(argv,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
-                              pass_fds=(fd,),start_new_session=True,env={"LC_ALL":"C","TZ":"UTC","PATH":"/usr/bin:/bin","XEL_PARENT_PID":str(os.getpid())}) as p:
+                              pass_fds=(child_fd,),start_new_session=True,env=env) as p:
+            if child_sock is not None:child_sock.close();child_sock=None
+            telemetry.attach(p)
             try:
                 output=bytearray();deadline=time.monotonic()+timeout
                 with selectors.DefaultSelector() as sel:
-                    sel.register(p.stdout,selectors.EVENT_READ)
-                    while True:
+                    sel.register(p.stdout,selectors.EVENT_READ,"stdout")
+                    if channel:sel.register(parent_sock,selectors.EVENT_READ,"broker")
+                    while sel.get_map() or p.poll() is None:
                         if not authorized():raise SourceDenied("Source or destination permission revoked during native read")
                         if time.monotonic()>deadline:raise SourceDenied("Native filesystem worker timed out")
-                        if not sel.select(.1):continue
-                        data=os.read(p.stdout.fileno(),65536)
-                        if not data:break
-                        output.extend(data)
-                        if len(output)>limit:raise SourceDenied("Native filesystem worker exceeded output bound")
-                    # Child has closed stdout but could still stall.
-                    while p.poll() is None:
-                        if not authorized() or time.monotonic()>deadline:raise SourceDenied("Native worker completion unconfirmed")
-                        time.sleep(.02)
-                if p.returncode!=0:raise SourceDenied("Native reader refused, damaged or unsupported filesystem")
+                        for key,events in sel.select(.05):
+                            if key.data=="broker":channel.ready(sel,events);continue
+                            data=os.read(p.stdout.fileno(),65536)
+                            if not data:sel.unregister(p.stdout);continue
+                            output.extend(data)
+                            if len(output)>limit:raise SourceDenied("Native filesystem worker exceeded output bound")
+                    if p.returncode!=0:raise SourceDenied("Native reader refused, damaged or unsupported filesystem")
+                if isinstance(fd,VerifiedImage):fd.check()
                 if not authorized():raise SourceDenied("Source or destination permission revoked")
                 return bytes(output)
             finally:
+                telemetry.detach(p)
                 if p.poll() is None:
                     try:os.killpg(p.pid,signal.SIGKILL)
                     except ProcessLookupError:pass
                     p.wait(timeout=5)
     except (OSError,subprocess.SubprocessError) as exc:raise SourceDenied("Native reader unavailable or cleanup failed") from exc
+    finally:
+        if child_sock is not None:child_sock.close()
+        if parent_sock is not None:parent_sock.close()
 
 def parse_listing(data):
     lines=data.split(b"\n")
@@ -273,9 +322,17 @@ class ImageReader:
         self.fd=seal_saved(fd,size,digest,authorized)
         self.authorized=authorized;self.volumes=();self.deleted={};self.sector=sector
         return self
+    @classmethod
+    def verified(cls,fd,size,digests,authorized,sector=512):
+        if sector not in (512,4096) or size%sector:raise SourceDenied("Saved image sector geometry invalid")
+        self=cls.__new__(cls)
+        self.fd=VerifiedImage(fd,size,digests,authorized)
+        self.authorized=authorized;self.volumes=();self.deleted={};self.sector=sector
+        return self
     def close(self):
         if self.fd is not None:
-            fd,self.fd=self.fd,None;os.close(fd)
+            fd,self.fd=self.fd,None
+            if not isinstance(fd,VerifiedImage):os.close(fd)
     def __enter__(self):return self
     def __exit__(self,*args):self.close()
     def inventory(self):
@@ -291,6 +348,8 @@ class ImageReader:
                 fs,entries=parse_listing(_run(self.fd,s,["list"],self.authorized,MAX_LIST))
                 result.append(NativeVolume(vid,vid,fs,entries,s,s.length))
             except SourceDenied as exc:
+                if isinstance(exc,IntegrityDenied):raise
+                if isinstance(self.fd,VerifiedImage):self.fd.check()
                 if not self.authorized():raise
                 result.append(NativeVolume(vid,vid,"unknown",(),s,s.length,"unreadable",str(exc)))
         self.volumes=tuple(result)
