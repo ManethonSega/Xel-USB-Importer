@@ -175,6 +175,7 @@ async function refreshJobs(){
   const jobs=await api("jobs");q("jobs").replaceChildren();
   for(const j of jobs){
     const li=document.createElement("li"),detail=document.createElement("div"),state=document.createElement("strong");
+    li.dataset.jobId=j.id;li.dataset.state=j.state;li.dataset.operation=j.operation;
     state.className="report-status";state.textContent=j.state+" · ";detail.append(state,document.createTextNode(j.detail||j.operation));li.append(detail);
     if(["import","image","recovery"].includes(j.operation)){
       const progress=document.createElement("progress");progress.max=Math.max(1,j.estimated_bytes||0);progress.value=j.bytes_verified||0;progress.setAttribute("aria-label","Verified bytes");

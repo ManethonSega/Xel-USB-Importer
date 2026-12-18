@@ -72,3 +72,7 @@ are distinct: the app's Run 3 worker is still a fixture worker. Actual
 native integration, guest/runtime package completion, OS dependency snapshot
 and complete SBOM/license evidence, hardware and SMB qualification, full release
 testing and the remaining Run 4/5 requirements still stand. Do not use originals.
+
+## First GitHub Actions execution
+
+[Run 50325868332](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50325868332) tested commit `cf07e9cd7ca71fe1e5a3344941d1389dfc90f5d6`. The real standalone build passed: all six native checks (TestDisk version only), the unchanged fixture assertion and the packaged offline application smoke passed, and the development archive was exported. The Python regression step passed. Desktop browser passed but mobile browser timed out on a completed-job selector because the smoke used an unscoped earlier job. The clean-runner reload was correctly skipped. The follow-up explicitly tracks the submitted job ID, scopes the report to that job and repeats CI. This identifies a test synchronization defect, not evidence that the underlying import failed. Physical media and native worker integration are still unqualified.
