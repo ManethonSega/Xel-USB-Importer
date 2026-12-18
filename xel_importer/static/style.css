@@ -310,3 +310,10 @@ summary:hover{text-decoration:underline}
   .save-recovery{gap:0}
   #selection button{min-height:44px}
 }
+
+#all-choice{padding:9px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;min-height:48px}
+#all-choice:has(:checked){background:var(--hover);border-color:#9bbfb8}
+#all-choice input,#recovery-entries input{width:22px;height:22px;cursor:pointer}
+#all-choice input{scroll-margin-block:calc(var(--bar) + 32px) 140px}
+#found{overflow-anchor:none}
+#recovery-entries li:has(button){min-height:48px}

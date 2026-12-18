@@ -79,7 +79,12 @@ q("tiles").onclick=()=>{
   const icons=q("folders").classList.toggle("tiles");
   q("tiles").setAttribute("aria-pressed",String(icons));
 };
-const folderData=loc=>api("folders?"+new URLSearchParams({root:loc.root,parts:loc.parts.join("/")}));
+async function folderData(loc){
+  const data=await api("folders?"+new URLSearchParams({root:loc.root,parts:loc.parts.join("/")}));
+  // Internal staging directories are never useful output choices.
+  data.folders=data.folders.filter(name=>!/^\.xel-work-[a-f0-9]{32}$/.test(name));
+  return data;
+}
 async function secondView(loc){
   const epoch=++secondEpoch;
   second=loc;q("swap").disabled=true;q("second-folders").replaceChildren();
@@ -162,7 +167,7 @@ function selectedDevice(){return deviceList.find(d=>d.id===q("import-source").va
 function renderDevice(){
   const d=selectedDevice();
   q("volumes").replaceChildren();
-  q("device-info").textContent=d?[d.model,d.port,d.native_sample?"Read-only sealed image":(d.serial||"No serial"),fmtBytes(d.size),d.authorization,d.busy?"Worker active":"Safe to release sample"].join(" · "):"No connected samples";
+  q("device-info").textContent=d?[d.model,d.port,d.native_sample?"Read-only sealed image":(d.serial||"No serial"),fmtBytes(d.size)+" in volumes",d.authorization,d.busy?"Worker active":"Safe to release sample"].join(" · "):"No connected samples";
   const allowed=d&&["once","remembered"].includes(d.authorization);
   q("once").hidden=q("remember").hidden=!!allowed||d?.authorization==="blocked";
   q("unblock").hidden=d?.authorization!=="blocked";
@@ -448,7 +453,7 @@ async function refreshJobsOnce(){
   else {
     deviceList=currentSources;
     if(actual){
-      q("device-info").textContent=[actual.model,actual.port,actual.serial||"No serial",fmtBytes(actual.size),actual.authorization,actual.busy?"Worker active":"Safe to release"].join(" · ");
+      q("device-info").textContent=[actual.model,actual.port,actual.serial||"No serial",fmtBytes(actual.size)+" in volumes",actual.authorization,actual.busy?"Worker active":"Safe to release"].join(" · ");
       q("release").disabled=actual.busy;
       if(previous.authorization!==actual.authorization||previous.busy!==actual.busy){invalidatePreview();renderDevice();}
     }
@@ -500,7 +505,7 @@ function diskInventory(d){
   q("disk-map").replaceChildren();
   if(!d){diskPage(0,false);return;}
   const title=document.createElement("strong");
-  title.textContent=d.label+" · "+fmtBytes(d.size)+" · Whole disk";
+  title.textContent=d.label+" · Volumes on this source";
   const list=document.createElement("ul");list.className="checks";
   for(const v of d.volumes)item(list,v.label+" · "+v.filesystem,fmtBytes(v.bytes));
   q("disk-map").append(title,list);
@@ -954,7 +959,7 @@ function homeDrives(list){
   if(!list.length){item(container,currentMode==="C"?"Open Devices to review discovery and protection.":"No sample drives connected.");return;}
   for(const d of list){
     const li=document.createElement("li"),label=document.createElement("strong"),sub=document.createElement("small"),meta=document.createElement("div");
-    label.textContent=d.label;sub.textContent=d.port+" · "+fmtBytes(d.size);
+    label.textContent=d.label;sub.textContent=d.port+" · "+fmtBytes(d.size)+" in volumes";
     meta.append(label,sub);li.append(icon("drive"),meta);
     const permission=document.createElement("span");
     permission.textContent=d.busy?"In use":({once:"Allowed once",remembered:"Approved",blocked:"Blocked"})[d.authorization]||"Needs approval";
