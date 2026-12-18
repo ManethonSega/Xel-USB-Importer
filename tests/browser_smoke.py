@@ -277,12 +277,12 @@ def main():
                             expect(page.get_by_role("button",name="Record approval intent")).to_be_disabled()
                             if screenshot_dir:
                                 page.locator("#registry-panel").screenshot(path=str(screenshot_dir/f"{width}-24-c-fixture-intent.png"),animations="disabled")
-                            page.get_by_role("button",name="Block connection").click()
+                            page.get_by_role("button",name="Block connection",exact=True).click()
                             expect(page.locator("#physical-candidates")).to_contain_text("blocked")
-                            expect(page.get_by_role("button",name="Unblock connection")).to_be_enabled()
+                            expect(page.get_by_role("button",name="Unblock connection",exact=True)).to_be_enabled()
                             if screenshot_dir:
                                 page.locator("#registry-panel").screenshot(path=str(screenshot_dir/f"{width}-25-c-fixture-blocked.png"),animations="disabled")
-                            page.get_by_role("button",name="Unblock connection").click()
+                            page.get_by_role("button",name="Unblock connection",exact=True).click()
                             expect(page.get_by_role("button",name="Record approval intent")).to_be_enabled()
                             expect(page.locator("#import-panel")).to_be_hidden()
                             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
