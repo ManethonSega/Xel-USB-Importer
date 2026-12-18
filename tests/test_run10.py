@@ -41,6 +41,13 @@ class GuestConfigTests(unittest.TestCase):
         self.assertTrue(all(not v["bind"]["create_host_path"] for v in c["volumes"]))
         self.assertTrue(c["volumes"][1]["read_only"])
 
+    def test_lan_bind_is_explicit_and_private(self):
+        with patch.object(guest_install,"mount_source",return_value="//nas/archive"):
+            c=self.config(lab=False,archive=self.archive,origin="https://nas.local:8765",bind_ip="192.168.1.20")
+            self.assertEqual(c["ports"],["192.168.1.20:8765:8765"])
+            for ip in ("0.0.0.0","8.8.8.8","224.0.0.1"):
+                with self.assertRaises(ValueError):self.config(lab=False,archive=self.archive,bind_ip=ip)
+
     def test_reject_unsafe_inputs(self):
         for kw in (dict(origin="http://127.0.0.1:8765"),dict(origin="https://other:8765"),
                    dict(origin="https://127.0.0.1:8765/path"),dict(cpu=float("nan")),dict(archive=self.archive),

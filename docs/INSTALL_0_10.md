@@ -25,6 +25,8 @@ sudo python3 deployment/standalone/guest_install.py \
   --output /srv/xel-install/install.json
 ```
 
+If the origin uses a local DNS hostname, supply `--bind-ip` with the actual private IPv4 address of the guest. The installer does not perform DNS lookups, and does not permit wildcard or public interface publication.
+
 The configuration uses no privileged container, device passthrough, broad `/dev`, Docker socket or network pull. It binds only the selected share/state/TLS directories; image ID verified before a digest-derived local tag is created. Keep the local Docker administrator trusted; check the tag's ID against the manifest before every start/update. Use the same Compose project directory and configuration for all commands. Stop the service and wait until the worker has released resources before every maintenance operation.
 
 ```sh

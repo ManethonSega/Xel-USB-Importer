@@ -770,12 +770,12 @@ function profileChanged(){const name=q("profile").value,p=profileStatus?.profile
 q("profile").onchange=profileChanged;
 q("performance-form").onsubmit=e=>{e.preventDefault();run(async()=>{const s=await api("performance",{profile:q("profile").value,cpu:Number(q("cpu").value),ram_gib:Number(q("ram").value),slots:Number(q("slots").value),priority:q("priority").value,rate_mib:q("rate").value?Number(q("rate").value):null});renderEffective(s);status("Performance settings saved. "+s.note);await refreshJobs();});};
 let setupSteps=[],setupIndex=0;
-function renderSetup(){
+function renderSetupGuide(){
   if(!setupSteps.length)return;
   setupIndex=Math.min(setupIndex,setupSteps.length-1);
   q("setup-steps").replaceChildren();
   setupSteps.forEach((step,index)=>{
-    const li=document.createElement("li"),button=actionButton(step.title,()=>{setupIndex=index;renderSetup();});
+    const li=document.createElement("li"),button=actionButton(step.title,()=>{setupIndex=index;renderSetupGuide();});
     if(index===setupIndex)button.setAttribute("aria-current","step");
     const state=document.createElement("span");state.className="status";state.textContent=step.status;
     li.append(button,state);q("setup-steps").append(li);
@@ -786,13 +786,13 @@ function renderSetup(){
   q("setup-detail").textContent=step.detail;q("setup-action").href="#"+step.link;
   q("setup-back").disabled=setupIndex===0;q("setup-next").disabled=setupIndex===setupSteps.length-1;
 }
-q("setup-back").onclick=()=>{setupIndex--;renderSetup();};
-q("setup-next").onclick=()=>{setupIndex++;renderSetup();};
+q("setup-back").onclick=()=>{setupIndex--;renderSetupGuide();};
+q("setup-next").onclick=()=>{setupIndex++;renderSetupGuide();};
 q("setup-refresh").onclick=()=>run(refreshDiagnostics);
 async function refreshDiagnostics(){
   const data=await api("diagnostics");
   const activation=data.activation;
-  setupSteps=data.setup_steps;renderSetup();
+  setupSteps=data.setup_steps;renderSetupGuide();
   q("activation-request").checked=activation.requested;
   q("activation-status").textContent=activation.state+" · "+activation.note;
   q("activation-checks").replaceChildren();

@@ -1,5 +1,6 @@
 """Prepare the verified, device-free offline runtime in a Linux guest, not on TrueNAS."""
 import argparse
+import ipaddress
 import json
 import math
 import os
@@ -45,14 +46,13 @@ def check_tls(tls, host):
             raise ValueError("TLS private key must belong to UID 10001 with mode 0600 or stricter")
         if name!="server.key" and st.st_mode&0o022:
             raise ValueError("Certificate files must not be writable by group/others")
-    import ipaddress
     try:ipaddress.ip_address(host);flag="-verify_ip"
     except ValueError:flag="-verify_hostname"
     run("openssl","verify","-CAfile",str(tls/"ca.pem"),flag,host,str(tls/"server.pem"))
     if run("openssl","x509","-in",str(tls/"server.pem"),"-pubkey","-noout") != run("openssl","pkey","-in",str(tls/"server.key"),"-pubout"):
         raise ValueError("TLS certificate and key disagree")
 
-def configuration(image, state, tls, origin, cpu, ram, archive=None, lab=False):
+def configuration(image, state, tls, origin, cpu, ram, archive=None, lab=False, bind_ip=None):
     uri=urlsplit(origin)
     if uri.scheme!="https" or not uri.hostname or not uri.port or uri.username or uri.password or uri.path or uri.query or uri.fragment:
         raise ValueError("Use an HTTPS origin with an explicit port and no path")
@@ -65,7 +65,7 @@ def configuration(image, state, tls, origin, cpu, ram, archive=None, lab=False):
         raise ValueError("State, TLS and archive directories must be disjoint")
     if state.stat().st_uid!=UID or state.stat().st_mode&0o077:
         raise ValueError("State directory must be private and owned by UID 10001")
-    if lab and (uri.hostname!="127.0.0.1" or archive is not None):
+    if lab and (uri.hostname!="127.0.0.1" or archive is not None or bind_ip is not None):
         raise ValueError("Isolated lab uses loopback only, without an archive mount")
     if not lab and archive is None:
         raise ValueError("Production-shaped guest setup requires a scoped CIFS mount")
@@ -84,8 +84,9 @@ def configuration(image, state, tls, origin, cpu, ram, archive=None, lab=False):
         source=mount_source(paths[2])
         service["volumes"].append(bind(paths[2],"/archive"))
         # Explicit IPv4 guest interface, never public wildcard on host.
-        import socket
-        ip=socket.gethostbyname(uri.hostname)
+        ip=ipaddress.IPv4Address(bind_ip or uri.hostname)
+        if not (ip.is_loopback or ip in ipaddress.IPv4Network("10.0.0.0/8") or ip in ipaddress.IPv4Network("172.16.0.0/12") or ip in ipaddress.IPv4Network("192.168.0.0/16")):
+            raise ValueError("Publish only on an explicit private IPv4 guest interface")
         service["ports"]=[f"{ip}:{uri.port}:{uri.port}"]
         print("Review scoped CIFS source before granting /archive:",source)
     return {"services":{"web":service}}
@@ -97,7 +98,7 @@ def prepare(args):
     directory(output.parent)
     if output.exists() or output.is_symlink():raise ValueError("Use a new configuration path")
     image=verify(args.bundle)
-    config=configuration(image,args.state,args.tls,args.origin,args.cpu,args.ram,args.archive,args.loopback_lab)
+    config=configuration(image,args.state,args.tls,args.origin,args.cpu,args.ram,args.archive,args.loopback_lab,getattr(args,"bind_ip",None))
     # Docker Compose accepts the exact content-addressed image ID. Tag it locally
     # with a unique digest-derived name, then assert the ID before writing config.
     run("docker","image","load","-i",str(args.bundle))
@@ -115,7 +116,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     for name in ("bundle","state","tls","output"):p.add_argument("--"+name,type=Path,required=True)
     p.add_argument("--origin",required=True);p.add_argument("--cpu",type=float,default=2);p.add_argument("--ram",type=float,default=4)
-    p.add_argument("--archive",type=Path);p.add_argument("--loopback-lab",action="store_true")
+    p.add_argument("--bind-ip",help="Explicit private guest IPv4 address when the HTTPS origin uses a hostname");p.add_argument("--archive",type=Path);p.add_argument("--loopback-lab",action="store_true")
     prepare(p.parse_args())
 
 if __name__=="__main__":main()

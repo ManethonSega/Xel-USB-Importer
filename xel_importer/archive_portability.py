@@ -38,7 +38,8 @@ def fingerprint(fd, size=None, chunks=None, ranges=()):
             chunk_count+=1
     if chunks is not None and len(chunks)!=chunk_count*32:raise RuntimeError("Archive chunk manifest length differs")
     for r in ranges:
-        if r["status"]!="+" or r["hash"] is None:continue
+        if r["status"]!="+":continue
+        if r["hash"] is None:raise RuntimeError("Readable range is missing its trusted digest")
         part=hashlib.sha256()
         for offset in range(r["offset"],r["offset"]+r["bytes"],step):
             n=min(step,r["offset"]+r["bytes"]-offset)
