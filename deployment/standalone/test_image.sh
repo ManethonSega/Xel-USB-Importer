@@ -4,11 +4,12 @@
 set -eu
 image="${1:?Supply an existing local image tag or ID}"
 run() {
-    docker run --rm --pull never --network none --read-only \
+    docker run --rm --pull never --network none --read-only --cpus 2 --memory 4g \
         --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m \
         --cap-drop ALL --security-opt no-new-privileges \
         --entrypoint python "$image" "$@"
 }
 run -m pip check
 run /opt/xel-importer/qualify.py
+run /opt/xel-importer/qualify_resources.py
 run /opt/xel-importer/offline_smoke.py

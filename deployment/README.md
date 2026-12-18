@@ -56,3 +56,10 @@ See [standalone build and offline release gate](standalone/README.md) and [Run 3
 ## Continuous standalone qualification
 
 [Packaging checkpoint](../docs/PACKAGING_CHECKPOINT.md) and [standalone workflow](../.github/workflows/standalone.yml). Build/test/export/reload the same native-tool package for every development change. This is separate from the C and D+ hardware acceptance gates. No installation or hardware test is requested from Xel yet.
+
+
+## Run 4 job queue and resource ceilings
+
+The shared scheduler admits two jobs by default, at most one deep extraction scan, and one job per physical device. A queued job is held after an application restart; review it, reapprove the source and resume or restart into a new folder. One-time grants are consumed by a single source lease, so a second job may need another explicit approval; reliable remembered grants are suitable when the operator wants queued tasks on that source.
+
+The C service and C/D+ compose examples define an illustrative 2 CPU / 4 GiB **aggregate** ceiling for the entire web process and descendants. Only the observed kernel limits are reported enforced. Change the administrator-managed cgroup/container configuration when requested CPU or RAM differs; never grant a web app host cgroup write access. Deep-scan slots, admission limits and managed file-copy rate are handled by the app. Queue priority is not OS nice/I/O scheduling. Host limits and helper overhead must be qualified on TrueNAS separately.

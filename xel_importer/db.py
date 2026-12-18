@@ -78,6 +78,20 @@ MIGRATIONS = (
       sha256 TEXT, note TEXT NOT NULL, kind TEXT NOT NULL, PRIMARY KEY(job_id,path));
     CREATE INDEX archive_task_image ON archive_tasks(image_id);
     """,
+    """
+    CREATE TABLE job_controls(job_id TEXT PRIMARY KEY REFERENCES jobs(id), queue_order INTEGER NOT NULL,
+        not_before REAL, local_time TEXT, timezone TEXT, request TEXT CHECK(request IN ('pause','cancel')),
+        started REAL, finished REAL, queue_reason TEXT, settings TEXT NOT NULL DEFAULT '{}',
+        retry_of TEXT REFERENCES jobs(id), progress_bytes INTEGER NOT NULL DEFAULT 0,
+        progress_at REAL, speed REAL, stage TEXT NOT NULL DEFAULT 'queued');
+    CREATE TABLE performance(id INTEGER PRIMARY KEY CHECK(id=1), profile TEXT NOT NULL,
+        cpu REAL NOT NULL, ram_gib REAL NOT NULL, slots INTEGER NOT NULL, deep_slots INTEGER NOT NULL,
+        priority TEXT NOT NULL, rate_mib REAL);
+    INSERT INTO performance VALUES(1,'Balanced',2,4,2,1,'normal',NULL);
+    CREATE INDEX controls_queue ON job_controls(queue_order);
+    CREATE INDEX manifests_hash ON manifests(bytes,sha256) WHERE verified=1;
+    """,
+
 )
 
 def prepare_state(path: Path) -> Path:
@@ -130,6 +144,10 @@ class Database:
                        SELECT id,'interrupted','Service restarted',? FROM jobs WHERE state IN ('running','queued')""", (time.time(),))
             db.execute("UPDATE jobs SET state='interrupted',detail='Service restarted; check before resuming' WHERE state IN ('running','queued')")
             db.execute("UPDATE images SET status='interrupted' WHERE status IN ('queued','running')")
+            db.execute("""UPDATE job_controls SET request=NULL,finished=?,speed=NULL,stage='interrupted',
+                       queue_reason=CASE WHEN not_before IS NOT NULL THEN 'Schedule held after restart; review and resume explicitly'
+                                         ELSE 'Service restarted; review before resuming' END
+                       WHERE job_id IN(SELECT id FROM jobs WHERE state='interrupted') AND finished IS NULL""",(time.time(),))
             db.execute("DELETE FROM reservations WHERE job_id IN (SELECT id FROM jobs WHERE state NOT IN ('queued','running'))")
             db.execute("UPDATE connections SET attached=0")
             db.execute("DELETE FROM source_grants")

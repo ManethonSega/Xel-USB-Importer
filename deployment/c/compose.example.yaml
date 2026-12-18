@@ -2,7 +2,7 @@
 # No device access, host /dev, capabilities or Docker socket.
 services:
   web:
-    image: "${XEL_IMAGE:-xel-usb-importer:0.3.0-dev}"
+    image: "${XEL_IMAGE:-xel-usb-importer:0.4.0-dev}"
     pull_policy: never
     user: "10001:10001"
     command:
@@ -20,6 +20,8 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     read_only: true
+    cpus: 2.0
+    mem_limit: 4g
     tmpfs: ["/tmp"]
     ports: ["8443:8443"]
     volumes:

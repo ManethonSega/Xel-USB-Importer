@@ -111,6 +111,9 @@ class ImportEngine:
         self.db=db
         self.adapter=adapter
         self.executor=ThreadPoolExecutor(max_workers=1,thread_name_prefix="xel-import")
+        self.manager=None
+        from .performance import CopyPacer
+        self.pacer=CopyPacer(db)
 
     def shutdown(self):
         self.executor.shutdown(wait=True,cancel_futures=False)
@@ -229,6 +232,9 @@ class ImportEngine:
             with self.db.connect() as conn:
                 capacity=self._capacity(conn,fd)
                 conflict=None
+                previous=conn.execute("""SELECT jobs.id,jobs.state FROM imports JOIN jobs ON jobs.id=job_id
+                    JOIN root_grants ON root_grants.root_id=jobs.root_id AND root_grants.user_id=jobs.user_id
+                    WHERE jobs.user_id=? AND imports.medium_id=? AND imports.fingerprint=? ORDER BY jobs.created DESC LIMIT 50""",(uid,c.medium,c.fingerprint)).fetchall()
                 try:
                     self._path_conflict(conn,grant,parts,name,identity(fd))
                     if self._existing(fd,name):raise ImportDenied("Destination already exists; choose a new folder")
@@ -238,7 +244,7 @@ class ImportEngine:
                     "directories":sum(e["kind"]=="dir" and e["status"]!="skipped" for e in entries),
                     "bytes":sum(e["bytes"] for e in entries if e["status"]!="skipped"),
                     "estimated_allocation_bytes":required,"capacity":capacity,"conflict":conflict,
-                    "issues":issues,"can_start":required<=capacity["usable_bytes"] and not conflict and bool(entries)}
+                    "issues":issues,"previous_imports":[dict(r) for r in previous],"can_start":required<=capacity["usable_bytes"] and not conflict and bool(entries)}
 
     def prepare(self,uid,connection,root,parts,name,selection):
         job=uuid.uuid4().hex;stage=".xel-work-"+job
@@ -257,7 +263,7 @@ class ImportEngine:
                     raise ImportDenied("Destination or staging folder already exists")
                 if required>self._capacity(conn,fd)["usable_bytes"]:
                     raise ImportDenied("Insufficient unreserved capacity or free-space floor")
-                if conn.execute("""SELECT 1 FROM jobs JOIN connection_details cd ON jobs.connection_id=cd.connection_id
+                if not self.manager and conn.execute("""SELECT 1 FROM jobs JOIN connection_details cd ON jobs.connection_id=cd.connection_id
                                 WHERE state IN ('queued','running') AND cd.device_id=?""",(c.device,)).fetchone():
                     raise ImportDenied("Another job already owns this device")
                 conn.execute("INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?)",(job,uid,connection,root,encode((*parts,name)),
@@ -345,6 +351,8 @@ class ImportEngine:
             yield fd
 
     def _check(self,row,lease,needed=0):
+        from .jobs import checkpoint
+        checkpoint(self.db,row["id"])
         self.adapter.assert_active(row["connection_id"],lease)
         with self._dirs(row) as (_,stage):
             with self.db.connect() as conn:
@@ -419,6 +427,8 @@ class ImportEngine:
             conn.execute("INSERT OR REPLACE INTO manifests VALUES(?,?,?,?,1)",(row["id"],entry["path"],entry["bytes"],digest))
             conn.execute("UPDATE imports SET bytes_verified=(SELECT COALESCE(SUM(bytes),0) FROM import_entries WHERE job_id=? AND status='verified' AND kind='file') WHERE job_id=?", (row["id"],row["id"]))
             self._event(conn,row["id"],"verified",entry["path"])
+            from .jobs import progress
+            progress(conn,row["id"],conn.execute("SELECT bytes_verified FROM imports WHERE job_id=?",(row["id"],)).fetchone()[0],"copying and verifying")
 
     def _copy(self,row,entry,lease):
         job=row["id"];path=decode(entry["path"])
@@ -436,12 +446,18 @@ class ImportEngine:
                     data=self.adapter.read_file(row["connection_id"],lease,path[0],path[1:],offset,amount)
                     if not data or len(data)>amount:raise ImportDenied("Unexpected end or size change in source")
                     self._check(row,lease,len(data))
+                    self.pacer.wait(len(data),lambda:self._check(row,lease))
                     written=0
                     while written<len(data):
                         n=target.write(data[written:])
                         if not n:raise ImportDenied("Short destination write")
                         written+=n
                     h.update(data);offset+=len(data)
+                    if self.manager:
+                        from .jobs import progress
+                        with self.db.connect() as conn:
+                            verified=conn.execute("SELECT bytes_verified FROM imports WHERE job_id=?",(job,)).fetchone()[0]
+                            progress(conn,job,verified+offset,"copying payload")
                 self._check(row,lease)
                 if self.adapter.read_file(row["connection_id"],lease,path[0],path[1:],offset,1):
                     raise ImportDenied("Source file grew during import")
@@ -467,6 +483,8 @@ class ImportEngine:
                 with self.db.connect() as conn:
                     conn.execute("UPDATE import_entries SET status='publishing',expected_hash=?,device=?,inode=? WHERE job_id=? AND path=?",
                                  (digest,*stage_id,job,entry["path"]))
+                from .jobs import checkpoint
+                checkpoint(self.db,job)
                 self.adapter.assert_active(row["connection_id"],lease)
                 rename_exclusive(stage,temp,parent,path[-1])
                 os.fsync(stage);os.fsync(parent)
@@ -513,10 +531,18 @@ class ImportEngine:
         if changed!=1:return
         state="interrupted";detail="Worker stopped before completing"
         try:
+            from .jobs import checkpoint,stage
+            checkpoint(self.db,job)
             c,_,_=self.adapter.inspect(row["connection_id"],row["user_id"])
             if (c.medium,c.fingerprint)!=(row["medium_id"],row["fingerprint"]):
                 raise ImportDenied("Source medium identity or content changed")
+            with storage.directory(self.db,row["user_id"],row["root_id"],decode(row["destination_parts"])) as (grant,fd):
+                self._parent_check(row,grant,fd)
+                with self.db.connect() as conn:
+                    reserved=conn.execute("SELECT bytes FROM reservations WHERE job_id=?",(job,)).fetchone()
+                    if not reserved or self._capacity(conn,fd,job)["usable_bytes"]<reserved[0]:raise ImportDenied("Insufficient capacity at execution time")
             lease=self.adapter.open_readonly(c.id,row["user_id"])
+            stage(self.db,job,"copying and verifying")
             row=self._init_folders(row,lease)
             for entry in sorted((e for e in self._rows(job) if e["status"]!="skipped"),
                                 key=lambda e:(e["kind"]!="dir",len(decode(e["path"])),decode(e["path"]))):
@@ -524,6 +550,7 @@ class ImportEngine:
                 if entry["kind"]=="dir":self._directory(row,entry,lease)
                 else:self._copy(row,entry,lease)
             path=()
+            stage(self.db,job,"final inventory verification")
             self._finish_inventory(row,lease)
             with self.db.connect() as conn:
                 errors=conn.execute("SELECT COUNT(*) FROM import_issues WHERE job_id=? AND severity='error'",(job,)).fetchone()[0]
@@ -540,11 +567,14 @@ class ImportEngine:
             except Exception:
                 state="interrupted";detail="Worker source release could not be confirmed"
             with self.db.connect() as conn:
+                from .jobs import finish_state
+                state,detail=finish_state(conn,job,state,detail)
                 conn.execute("DELETE FROM reservations WHERE job_id=?",(job,))
                 conn.execute("UPDATE jobs SET state=?,detail=? WHERE id=?",(state,detail,job))
                 self._event(conn,job,state,detail)
 
-    def submit(self,job):
+    def submit(self,job,**options):
+        if self.manager:return self.manager.submit(job,**options)
         self.executor.submit(self.run,job)
         return job
 
@@ -565,7 +595,7 @@ class ImportEngine:
                 conn.execute("BEGIN IMMEDIATE")
                 if conn.execute("SELECT state FROM jobs WHERE id=?",(job,)).fetchone()[0]!="interrupted":
                     raise ImportDenied("Job state changed")
-                if conn.execute("""SELECT 1 FROM jobs JOIN connection_details cd ON jobs.connection_id=cd.connection_id
+                if not self.manager and conn.execute("""SELECT 1 FROM jobs JOIN connection_details cd ON jobs.connection_id=cd.connection_id
                                 WHERE state IN ('running','queued') AND cd.device_id=?""",(c.device,)).fetchone():
                     raise ImportDenied("Another job already owns this device")
                 if needed>self._capacity(conn,fd)["usable_bytes"]:raise ImportDenied("Insufficient capacity to resume")
@@ -576,6 +606,7 @@ class ImportEngine:
 
     def report(self,uid,job):
         row=self._owned(uid,job)
+        storage.granted_root(self.db,uid,row["root_id"])
         entries=self._rows(job)
         with self.db.connect() as conn:
             issues=[dict(r) for r in conn.execute("SELECT path,severity,detail FROM import_issues WHERE job_id=? ORDER BY id",(job,))]

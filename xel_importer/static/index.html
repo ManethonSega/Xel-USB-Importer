@@ -6,16 +6,18 @@
 <script defer src="/assets/app.js"></script>
 </head>
 <body>
-<header><div class="brand"><span class="mark" aria-hidden="true">X</span><div><strong>Xel USB Importer</strong><small>Local archive · Run 3</small></div></div><button id="logout" class="secondary" hidden>Sign out</button></header>
+<header><div class="brand"><span class="mark" aria-hidden="true">X</span><div><strong>Xel USB Importer</strong><small>Local archive · Run 4</small></div></div><button id="logout" class="secondary" hidden>Sign out</button></header>
 <main>
 <section id="login-panel" class="login">
 <h1>Sign in</h1><p>Use your local importer account.</p>
 <form id="login"><label>Username<input name="username" autocomplete="username" required maxlength="128" value="xel"></label><label>Password<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label><button>Sign in</button></form>
 </section>
 <section id="workspace" hidden>
-<div class="intro"><div><p class="eyebrow">USB import</p><h1>Prepare your importer</h1><p>Choose an approved sample device and a destination. Preview and verify the import before handling original media.</p></div><button id="refresh" class="secondary">Refresh checks</button></div>
+<div class="intro"><div><p class="eyebrow">USB import</p><h1>USB archive dashboard</h1><p>Choose an approved sample device and a destination. Preview and verify the import before handling original media.</p></div><button id="refresh" class="secondary">Refresh checks</button></div>
 <div class="notice" role="status"><strong>Physical USB access disabled</strong><p id="reason">Hardware qualification is pending.</p></div>
+<nav class="section-nav" aria-label="Workspace sections"><a href="#dashboard">Dashboard</a><a href="#import-panel">Import</a><a href="#image-panel">Imaging</a><a href="#library-panel">Library</a><a href="#image-detail-panel">Recovery</a><a href="#history-panel">History</a><a href="#settings-panel">Settings</a></nav>
 <div class="layout">
+<section class="panel wide" id="dashboard"><h2>Dashboard</h2><dl id="dashboard-metrics"></dl><h3>Alerts</h3><ul id="alerts" class="checks" aria-live="polite"></ul></section>
 <section class="panel"><h2>System checks</h2><dl id="checks"></dl><h3>Import and recovery tools</h3><ul id="tools" class="checks"></ul></section>
 <section class="panel"><h2>Authorized destinations</h2><label>Storage root<select id="root"></select></label><div class="path"><button id="up" class="secondary">Up</button><span id="path" aria-live="polite"></span></div><ul id="folders" class="folders"></ul>
 <form id="mkdir" class="inline"><label>New folder<input name="name" required maxlength="255" placeholder="Folder name"></label><button>Create</button></form>
@@ -31,6 +33,7 @@
 <label class="toggle"><input id="all-files" type="checkbox" checked> Import all accessible volumes and files</label>
 <ul id="selection" class="selection"></ul><p class="hint">To choose individual volumes or paths, uncheck “Import all” and browse approved contents. Selecting a folder includes its descendants.</p>
 <label>Minimum free space (GiB)<input id="floor" type="number" min="0" step="0.25"></label><button id="save-floor" class="secondary">Save free-space limit</button>
+<label>Schedule import (optional local time)<input id="import-schedule" type="datetime-local"></label><p class="hint schedule-zone"></p>
 <div class="actions"><button id="preview">Preview import</button><button id="start" disabled>Start verified import</button></div>
 <div id="preflight" class="summary" aria-live="polite"></div></div></div></section>
 <section id="image-panel" class="panel wide" hidden>
@@ -40,6 +43,7 @@
 <label>Retry passes<select id="image-retries"><option value="0">0 · Read accessible areas first</option><option value="1">1 · Retry failed sectors</option><option value="2">2 · Maximum retries</option></select></label>
 <label>After acquisition<select id="image-chain"><option value="">Save image only</option><option value="metadata">Recover deleted metadata</option><option value="deep">Scan signatures</option></select></label>
 <p class="hint">Do not retry a deteriorating drive automatically. An incomplete image pauses the recovery chain.</p>
+<label>Schedule imaging (optional local time)<input id="image-schedule" type="datetime-local"></label><p class="hint schedule-zone"></p>
 <div class="actions"><button id="image-preview">Preview image</button><button id="image-start" disabled>Start imaging</button></div><div id="image-preflight" class="summary" aria-live="polite"></div></div>
 <div><h3>Image information</h3><p>Logical size is reserved even for sparse images. Coverage and SHA-256 are separate. Complete images are made read-only locally; a NAS snapshot is not implied.</p><p id="image-target"></p></div></div></section>
 <section id="library-panel" class="panel wide" hidden>
@@ -56,14 +60,23 @@
 <label class="toggle"><input id="recover-all" type="checkbox" checked> All matching entries</label>
 <ul id="recovery-entries" class="selection"></ul>
 <div id="signature-controls" hidden><label class="toggle"><input id="sig-pdf" type="checkbox" checked> PDF</label><label class="toggle"><input id="sig-png" type="checkbox" checked> PNG</label><label class="toggle"><input id="free-only" type="checkbox" checked> Free space only</label><p class="hint">Signature candidates may lack names, be duplicates or be incomplete. Fixture signatures only.</p></div>
-<label>New recovery folder<input id="recovery-name" maxlength="200" placeholder="Recovered files"></label><button id="recover-start">Start recovery</button></div>
+<label>New recovery folder<input id="recovery-name" maxlength="200" placeholder="Recovered files"></label><label>Schedule recovery (optional local time)<input id="recovery-schedule" type="datetime-local"></label><p class="hint schedule-zone"></p><button id="recover-start">Start recovery</button></div>
 </section>
 <section id="archive-report-panel" class="panel wide" hidden><div class="intro"><h2>Archive job report</h2><button id="archive-report-close" class="secondary">Close</button></div><dl id="archive-report"></dl><ul id="archive-entries" class="checks selection"></ul></section>
 <section id="sample-panel" class="panel"><h2>Test import</h2><p>Copy a small built-in sample to your development archive and compare its checksum.</p><label>Sample source<select id="source"></select></label><button id="sample">Run synthetic test</button></section>
-<section class="panel"><h2>Recent jobs</h2><ul id="jobs" class="checks jobs"></ul></section>
+<section class="panel wide" id="history-panel"><h2>Queue and history</h2><p class="hint">Paused imports and images can resume after approving the original source again. Scans restart in a fresh folder. Cancel never deletes retained work.</p><ul id="jobs" class="checks jobs"></ul></section>
 <section id="report-panel" class="panel wide" hidden><div class="intro"><h2>Import report</h2><button class="secondary" id="close-report">Close report</button></div><dl id="report-summary"></dl><h3>Exceptions and limitations</h3><ul id="report-issues" class="checks"></ul><h3>File and folder manifest</h3><ul id="report-entries" class="checks selection"></ul><button id="resume" class="secondary" hidden>Resume with selected source</button></section>
+<section id="settings-panel" class="panel wide"><h2>Settings · Performance</h2><p class="hint">CPU and RAM are aggregate installation ceilings. Changes are pending until the administrator configures the service/container; job slots and copy rate apply within the app.</p>
+<div class="import-grid"><form id="performance-form">
+<label>Resource profile<select id="profile"><option>Eco</option><option>Balanced</option><option>Performance</option><option>Intensive</option><option>Custom</option></select></label>
+<label>CPU equivalents<input id="cpu" type="number" min=".25" step=".25" required></label>
+<label>RAM (GiB)<input id="ram" type="number" min=".25" step=".25" required></label>
+<label>Concurrent jobs<input id="slots" type="number" min="1" max="4" required></label>
+<label>New job priority<select id="priority"><option value="background">Background</option><option value="normal">Normal</option><option value="high">High</option></select></label>
+<label>Managed copy rate (MiB/s, blank for unlimited)<input id="rate" type="number" min=".25" step=".25"></label><button>Save performance settings</button></form>
+<div><h3>Requested and effective limits</h3><dl id="effective-limits"></dl><p id="limit-note"></p><p class="hint">One deep scan at a time. Existing jobs are allowed to finish when the concurrent limit is reduced.</p></div></div></section>
 <section id="registry-panel" class="panel wide" hidden><h2>Device registry</h2><ul id="registry" class="checks selection"></ul></section>
 </div></section>
 <p id="message" role="status" aria-live="polite"></p>
-</main><footer>All processing stays local. Run 3 uses synthetic USB devices and known image fixtures only.</footer>
+</main><footer>All processing stays local. Run 4 uses synthetic USB devices and known image fixtures only.</footer>
 </body></html>

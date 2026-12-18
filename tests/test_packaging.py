@@ -64,11 +64,15 @@ class PackagingTests(unittest.TestCase):
         self.assertTrue(any("BASE_IMAGE="+BASE in x for x in cmds))
         self.assertTrue(any("/opt/xel-importer/qualify.py" in x for x in cmds))
         self.assertTrue(any("/opt/xel-importer/offline_smoke.py" in x for x in cmds))
+        resource=next(x for x in cmds if "/opt/xel-importer/qualify_resources.py" in x)
+        self.assertEqual(resource[resource.index("--cpus")+1],"2")
+        self.assertEqual(resource[resource.index("--memory")+1],"4g")
         r=self.invoke("verify_bundle.sh")
         self.assertEqual(r.returncode,0,r.stderr)
         self.assertTrue(self.loaded.exists())
         self.assertEqual(sum("/opt/xel-importer/qualify.py" in x for x in self.commands()),2)
         self.assertEqual(sum("/opt/xel-importer/offline_smoke.py" in x for x in self.commands()),2)
+        self.assertEqual(sum("/opt/xel-importer/qualify_resources.py" in x for x in self.commands()),2)
         self.assertNotEqual(self.invoke("verify_bundle.sh").returncode,0)
 
     def test_failed_native_check_never_exports(self):

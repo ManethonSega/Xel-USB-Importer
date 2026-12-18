@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from xel_importer.db import Database
+from xel_importer import storage
 from xel_importer.devices import SyntheticAdapter, SourceDenied
 from xel_importer.fixtures import Entry, Volume, STAMP, built_in, fingerprint
 from xel_importer.filesystems import access_decision, POLICIES
@@ -180,7 +181,8 @@ class ImportTests(unittest.TestCase):
         with self.db.connect() as conn:
             conn.execute("DELETE FROM root_grants WHERE user_id=1")
         self.engine.run(job)
-        self.assertEqual(self.engine.report(1,job)["state"],"interrupted")
+        with self.assertRaises(storage.StorageDenied):self.engine.report(1,job)
+        with self.db.connect() as conn:self.assertEqual(conn.execute("SELECT state FROM jobs WHERE id=?",(job,)).fetchone()[0],"interrupted")
         self.assertFalse((self.root/"first").exists())
         with self.db.connect() as conn:self.assertEqual(conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0],0)
 

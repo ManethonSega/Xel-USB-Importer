@@ -51,7 +51,7 @@ def coverage(rows,size):
 class ArchiveEngine:
     def __init__(self,db,adapter,imports):
         self.db=db;self.adapter=adapter;self.imports=imports
-        self.executor=imports.executor # Shared serial worker until Run 4.
+        self.executor=imports.executor # Direct engine test fallback; production app uses JobManager.
 
     def _row(self,sql,params):
         with self.db.connect() as conn:r=conn.execute(sql,params).fetchone()
@@ -135,7 +135,7 @@ class ArchiveEngine:
         return j
 
     def _lock_source(self,conn,c):
-        if conn.execute("""SELECT 1 FROM jobs JOIN connection_details cd ON jobs.connection_id=cd.connection_id
+        if not self.imports.manager and conn.execute("""SELECT 1 FROM jobs JOIN connection_details cd ON jobs.connection_id=cd.connection_id
                           WHERE state IN ('queued','running') AND cd.device_id=?""",(c.device,)).fetchone():
             raise ImportDenied("Another job already owns this device")
 
@@ -183,6 +183,8 @@ class ArchiveEngine:
             raise ImportDenied("Map identity or content mismatch; retained for review")
 
     def _check_source(self,t,i,lease,needed=0):
+        from .jobs import checkpoint
+        checkpoint(self.db,t["id"])
         self.adapter.assert_active(t["connection_id"],lease)
         current=self.image(t["user_id"],i["id"])
         if current["stop"]:raise ImportDenied("Stopped at a safe checkpoint")
@@ -233,6 +235,9 @@ class ArchiveEngine:
                          (status,digest,i["id"],r["offset"]))
             conn.execute("UPDATE archive_tasks SET bytes_done=(SELECT COALESCE(SUM(bytes),0) FROM image_ranges WHERE image_id=? AND status='+') WHERE job_id=?",(i["id"],t["id"]))
         self._sync_map(mp,i)
+        with self.db.connect() as conn:
+            from .jobs import progress
+            progress(conn,t["id"],conn.execute("SELECT bytes_done FROM archive_tasks WHERE job_id=?",(t["id"],)).fetchone()[0],"acquiring sectors")
 
     def _split_bad(self,i,mp):
         with self.db.connect() as conn:
@@ -244,9 +249,13 @@ class ArchiveEngine:
 
     def _finish(self,j,state,detail):
         with self.db.connect() as conn:
+            from .jobs import finish_state
+            state,detail=finish_state(conn,j,state,detail)
             conn.execute("UPDATE jobs SET state=?,detail=? WHERE id=?",(state,detail,j))
             conn.execute("DELETE FROM reservations WHERE job_id=?",(j,))
             self._event(conn,j,state,detail)
+            if state=="cancelled":conn.execute("UPDATE images SET status='cancelled' WHERE job_id=?",(j,))
+        return state
 
     def run_image(self,j):
         with self.db.connect() as conn:
@@ -256,11 +265,16 @@ class ArchiveEngine:
         t=self._task(j);i=self.image(t["user_id"],j)
         lease=None;state="interrupted";status="interrupted";detail="Acquisition interrupted";digest=None;protected=False
         try:
+            from .jobs import checkpoint,stage
+            checkpoint(self.db,j)
             c,info=self._source(t["user_id"],t["connection_id"])
             if (c.medium,c.fingerprint,info["fingerprint"],info["size"],info["sector"])!=(i["medium"],i["source_fingerprint"],i["fingerprint"],i["size"],i["sector"]):
                 raise ImportDenied("Source identity or geometry changed")
             if i["stop"]:raise ImportDenied("Stopped before acquiring source")
+            with self._parent(t) as fd:
+                with self.db.connect() as conn:self._capacity(conn,fd,t["byte_budget"],j)
             lease=self.adapter.open_readonly(c.id,t["user_id"])
+            stage(self.db,j,"acquiring sectors")
             with self._output(t,create=True) as folder:
                 image,mp=self._open_capture(folder,i)
                 try:
@@ -276,7 +290,9 @@ class ArchiveEngine:
                     cv=coverage(self._ranges(j),i["size"])
                     self._check_source(t,i,lease)
                     os.fsync(image);self._check_map(mp,i)
+                    stage(self.db,j,"verifying saved image")
                     n,digest=digest_fd(image)
+                    checkpoint(self.db,j)
                     if n!=i["size"]:raise ImportDenied("Saved image size mismatch")
                     if cv["readable_bytes"]==i["size"]:
                         if digest!=i["fingerprint"]:raise ImportDenied("Synthetic source and image checksum mismatch")
@@ -293,7 +309,10 @@ class ArchiveEngine:
         except Exception as exc:
             detail=str(exc)
         finally:
-            if lease is not None:self.adapter.close(t["connection_id"],lease)
+            try:
+                if lease is not None:self.adapter.close(t["connection_id"],lease)
+            except Exception:
+                state="interrupted";status="interrupted";detail="Worker source release could not be confirmed"
             with self.db.connect() as conn:
                 # A bad map or replaced file is not accepted as a fresh baseline.
                 conn.execute("UPDATE images SET status=?,hash=COALESCE(?,hash),protected=?,chain_state=CASE WHEN chain IS NULL THEN NULL WHEN ?='complete' THEN 'ready' ELSE 'review required' END WHERE id=?",
@@ -305,7 +324,8 @@ class ArchiveEngine:
                 with self.db.connect() as conn:
                     conn.execute("UPDATE images SET chain_state=? WHERE id=?",("review required: "+str(exc),j))
 
-    def submit(self,j):
+    def submit(self,j,**options):
+        if self.imports.manager:return self.imports.manager.submit(j,**options)
         t=self._task(j)
         self.executor.submit(self.run_image if t["operation"]=="image" else self.run_recovery,j)
 
@@ -411,6 +431,7 @@ class ArchiveEngine:
         if t["user_id"]!=uid:raise ImportDenied("Archive task is not authorized")
         storage.granted_root(self.db,uid,t["root_id"])
         i=self.image(uid,t["image_id"])
+        storage.granted_root(self.db,uid,i["root_id"])
         with self.db.connect() as conn:
             entries=[dict(r) for r in conn.execute("SELECT * FROM recovery_entries WHERE job_id=? ORDER BY path",(j,))]
             events=[dict(r) for r in conn.execute("SELECT kind,detail,created FROM events WHERE job_id=? ORDER BY id",(j,))]
@@ -518,11 +539,17 @@ class ArchiveEngine:
         if not changed:return
         t=self._task(j);state="interrupted";detail="Scan interrupted; restart into new output"
         try:
+            from .jobs import checkpoint,stage,progress
+            checkpoint(self.db,j)
             i=self.image(t["user_id"],t["image_id"]);opt=json.loads(t["selection"])
             data,entries=self._selection(t["user_id"],i,t["mode"],opt["ids"],opt["types"],opt["free_only"])
+            with self._parent(t) as fd:
+                with self.db.connect() as conn:self._capacity(conn,fd,t["byte_budget"],j)
+            stage(self.db,j,"extracting or scanning saved fixture")
             with self._output(t,create=True) as root:
                 known_dirs={():identity(root)}
                 for e in entries:
+                    checkpoint(self.db,j)
                     for name in e["path"]:portable_name(name,os.fpathconf(root,"PC_NAME_MAX"))
                     # Revalidate source and destination grants for each output.
                     storage.granted_root(self.db,t["user_id"],i["root_id"])
@@ -559,15 +586,18 @@ class ArchiveEngine:
                         with self.db.connect() as conn:
                             conn.execute("INSERT INTO recovery_entries VALUES(?,?,?,?,?,?)",(j,encode(path),e["bytes"],sha,e["note"],e["kind"]))
                             conn.execute("UPDATE archive_tasks SET bytes_done=bytes_done+? WHERE job_id=?",(e["bytes"],j))
+                            progress(conn,j,conn.execute("SELECT bytes_done FROM archive_tasks WHERE job_id=?",(j,)).fetchone()[0],"extracting or scanning saved fixture")
                     finally:os.close(opened)
                 # Reapply directory timestamps after children have been published.
                 for e in sorted((e for e in entries if e["kind"]=="dir"),key=lambda e:-len(e["path"])):
                     with descend(root,e["path"]) as d:os.utime(d,ns=(e["mtime_ns"],e["mtime_ns"]));os.fsync(d)
                 os.fsync(root)
+            checkpoint(self.db,j)
+            stage(self.db,j,"verifying original image digest")
             if not self.verify(t["user_id"],i["id"])["matches"]:raise ImportDenied("Image changed during recovery")
             state="completed";detail="Selected fixture output verified; recovered files may lack original names or completeness"
         except Exception as exc:detail=str(exc)+". Retained output; restart into a new folder."
-        self._finish(j,state,detail)
+        state=self._finish(j,state,detail)
         if t["parent_job"]:
             with self.db.connect() as conn:conn.execute("UPDATE images SET chain_state=? WHERE id=?",("recovery "+state,t["parent_job"]))
 

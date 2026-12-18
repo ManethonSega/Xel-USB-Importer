@@ -1,0 +1,217 @@
+"""Run 4 workflows against real worker code and durable fixture storage."""
+from datetime import datetime, timedelta, timezone
+import csv
+import io
+import threading
+import time
+import unittest
+from unittest.mock import patch
+from pathlib import Path
+import tempfile
+
+from xel_importer import auth, performance, raw_fixture
+from xel_importer.app import create_app
+from xel_importer.jobs import csv_report, schedule_time
+from xel_importer.importer import ImportDenied
+from fastapi.testclient import TestClient
+
+ORIGIN="http://127.0.0.1:8765"
+HEADERS={"Origin":ORIGIN,"X-Xel-Request":"1"}
+
+class Run4Tests(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name)/"archive";self.root.mkdir()
+        self.app=create_app(Path(tmp.name));self.db=self.app.state.db
+        st=self.root.stat()
+        with self.db.connect() as c:
+            c.execute("INSERT INTO users VALUES(1,'xel',?)",(auth.password_hash("fixture-only-password"),))
+            c.execute("INSERT INTO users VALUES(2,'other',?)",(auth.password_hash("fixture-only-password"),))
+            c.execute("INSERT INTO roots VALUES('root','Archive',?,'demo',NULL,?,?)",(str(self.root),st.st_dev,st.st_ino))
+            c.execute("INSERT INTO root_grants VALUES(1,'root')")
+            c.execute("UPDATE import_settings SET min_free_bytes=0")
+        self.client=TestClient(self.app,base_url=ORIGIN);self.client.__enter__()
+        self.addCleanup(self.client.__exit__,None,None,None)
+        self.post("login",{"username":"xel","password":"fixture-only-password"},200)
+        self.adapter=self.app.state.adapter
+        self.a,self.b=self.adapter.discover()
+        for source in (self.a,self.b):self.adapter.decide(source.id,1,"remember")
+
+    def post(self,path,body,code=202):
+        r=self.client.post("/api/"+path,json=body,headers=HEADERS)
+        self.assertEqual(r.status_code,code,r.text)
+        return r.json()
+
+    def jobs(self):
+        r=self.client.get("/api/jobs");self.assertEqual(r.status_code,200)
+        return {j["id"]:j for j in r.json()}
+
+    def wait(self,predicate,timeout=12):
+        end=time.monotonic()+timeout
+        while time.monotonic()<end:
+            value=predicate()
+            if value:return value
+            time.sleep(.025)
+        self.fail("Timed out: "+str(self.jobs()))
+
+    def terminal(self,j,state):
+        row=self.wait(lambda:(r if (r:=self.jobs()[j])["state"] not in ("queued","running") else None))
+        self.assertEqual(row["state"],state,row)
+        self.wait(lambda:j not in self.app.state.jobs.active)
+        return row
+
+    def image(self,name,source=None,**extra):
+        return self.post("images",{"connection":(source or self.a).id,"root":"root","name":name,**extra})["job"]
+
+    def test_two_images_same_device_queue_disconnect_other_progress(self):
+        entered={self.a.id:threading.Event(),self.b.id:threading.Event()};release=threading.Event()
+        self.addCleanup(release.set)
+        original=self.adapter.read_raw
+        def gate(cid,lease,offset,length):
+            if offset==0:
+                entered[cid].set()
+                if not release.wait(8):raise RuntimeError("Gate timeout")
+            return original(cid,lease,offset,length)
+        with patch.object(self.adapter,"read_raw",side_effect=gate):
+            j1=self.image("one");j2=self.image("two",self.b)
+            self.assertTrue(entered[self.a.id].wait(4));self.assertTrue(entered[self.b.id].wait(4))
+            j3=self.image("three")
+            q=self.wait(lambda:(r if (r:=self.jobs()[j3])["queue_reason"]=="Waiting for physical source" else None))
+            self.assertEqual(q["state"],"queued")
+            self.post("jobs/"+j3+"/action",{"action":"first"},200)
+            self.adapter.disconnect(self.a.id);release.set()
+            self.terminal(j1,"interrupted");self.terminal(j2,"completed");self.terminal(j3,"interrupted")
+        self.assertEqual((self.root/"two"/"disk.img").read_bytes(),raw_fixture.whole_disk(self.b.medium))
+        self.assertTrue(self.adapter.status(self.b.id)["safe_to_remove"])
+        self.assertFalse((self.root/"three").exists())
+
+    def test_cancel_active_and_queue_pause_repeat_safe(self):
+        entered=threading.Event();release=threading.Event();self.addCleanup(release.set)
+        original=self.adapter.read_raw
+        def gate(cid,lease,offset,length):
+            if offset==raw_fixture.CHUNK:
+                entered.set()
+                if not release.wait(8):raise RuntimeError("Gate timeout")
+            return original(cid,lease,offset,length)
+        with patch.object(self.adapter,"read_raw",side_effect=gate):
+            j=self.image("active");self.assertTrue(entered.wait(4))
+            k=self.image("queued")
+            self.post("jobs/"+k+"/action",{"action":"pause"},200)
+            self.post("jobs/"+k+"/action",{"action":"pause"},200)
+            self.terminal(k,"interrupted")
+            self.post("jobs/"+j+"/action",{"action":"cancel"},200)
+            self.post("jobs/"+j+"/action",{"action":"cancel"},200)
+            release.set();self.terminal(j,"cancelled")
+        self.assertTrue((self.root/"active"/"disk.img").is_file())
+        self.assertFalse((self.root/"queued").exists())
+        self.assertTrue(self.adapter.status(self.a.id)["safe_to_remove"])
+        self.post("images/"+k+"/resume",{"connection":self.a.id})
+        self.terminal(k,"completed")
+        n=self.post("jobs/"+j+"/retry",{"name":"new-image","connection":self.a.id})["job"]
+        self.terminal(n,"completed")
+        self.assertNotEqual(n,j)
+        self.assertTrue((self.root/"active"/"disk.img").is_file())
+
+    def test_schedule_changed_source_and_cancelled_scan_restart(self):
+        due=(datetime.now(timezone.utc)+timedelta(seconds=1.5)).isoformat()
+        j=self.image("scheduled",local_time=due,timezone="UTC")
+        self.adapter.disconnect(self.a.id)
+        other=self.adapter.attach("demo-1","fixture-b","Different medium")
+        self.adapter.approve(other.id,1)
+        self.terminal(j,"interrupted")
+        self.assertFalse((self.root/"scheduled").exists())
+        self.post("images/"+j+"/resume",{"connection":other.id},403)
+        self.adapter.disconnect(other.id)
+        i=self.image("valid",self.b);self.terminal(i,"completed")
+        due=(datetime.now(timezone.utc)+timedelta(minutes=1)).isoformat()
+        r=self.post("images/"+i+"/recover",{"root":"root","name":"held","mode":"metadata","local_time":due,"timezone":"UTC"})["job"]
+        self.post("jobs/"+r+"/action",{"action":"cancel"},200);self.terminal(r,"cancelled")
+        retry=self.post("jobs/"+r+"/retry",{"name":"fresh"})["job"];self.terminal(retry,"completed")
+        self.assertTrue((self.root/"fresh"/"_OST.TXT").is_file());self.assertFalse((self.root/"held").exists())
+
+    def test_duplicate_reports_and_scope(self):
+        for name in ("copy1","copy2"):
+            j=self.post("imports",{"connection":self.a.id,"root":"root","name":name})["job"]
+            self.terminal(j,"completed")
+        report=self.client.get("/api/jobs/"+j+"/report").json()
+        self.assertTrue(report["duplicates"])
+        self.assertTrue(all(d["sha256"] for d in report["duplicates"]))
+        self.assertTrue((self.root/"copy1").exists() and (self.root/"copy2").exists())
+        csvdata=self.client.get("/api/jobs/"+j+"/report?format=csv")
+        self.assertEqual(csvdata.status_code,200);self.assertIn("duplicate,",csvdata.text)
+        self.post("logout",{},200)
+        self.post("login",{"username":"other","password":"fixture-only-password"},200)
+        self.assertEqual(self.client.get("/api/jobs/"+j+"/report").status_code,409)
+        self.assertEqual(self.client.get("/api/jobs").json(),[])
+
+    def test_settings_validate_and_persist(self):
+        observed={"cpu":2,"memory_bytes":4*2**30,"memory_used":1,"cpu_usage_usec":1,"affinity":8,"cgroup_v2":True}
+        with patch("xel_importer.performance.limits",return_value=observed):
+            config=self.client.get("/api/performance").json()
+            self.assertTrue(config["hard_limits_match"])
+            self.assertFalse(config["profiles"]["Performance"]["available"])
+            base={"cpu":2,"ram_gib":4,"slots":2,"priority":"normal","rate_mib":None}
+            self.post("performance",{"profile":"Intensive",**base},409)
+            result=self.post("performance",{"profile":"Eco",**base},200)
+            self.assertTrue(result["pending"]);self.assertEqual(result["effective_slots"],1)
+            self.assertEqual(performance.settings(self.db)["profile"],"Eco")
+            result=self.post("performance",{"profile":"Custom",**base,"rate_mib":2},200)
+            self.assertTrue(result["hard_limits_match"])
+        for name,vals in performance.PROFILES.items():
+            big={**observed,"cpu":8,"memory_bytes":16*2**30}
+            self.assertEqual(performance.validate({"profile":name,**base,"deep_slots":1},big)["slots"],vals[2])
+
+    def test_deep_scan_slot_and_aggregate_copy_rate(self):
+        image=self.image("base");self.terminal(image,"completed")
+        entered=threading.Event();release=threading.Event();self.addCleanup(release.set)
+        engine=self.app.state.archives;original=engine._selection
+        def gate(*args,**kwargs):
+            if threading.current_thread().name.startswith("xel-job"):
+                entered.set()
+                if not release.wait(8):raise RuntimeError("Gate timeout")
+            return original(*args,**kwargs)
+        with patch.object(engine,"_selection",side_effect=gate):
+            j=self.post("images/"+image+"/recover",{"root":"root","name":"deep1","mode":"deep","types":["png"]})["job"]
+            self.assertTrue(entered.wait(4))
+            k=self.post("images/"+image+"/recover",{"root":"root","name":"deep2","mode":"deep","types":["png"]})["job"]
+            self.wait(lambda:self.jobs()[k]["queue_reason"]=="Waiting for deep-scan slot")
+            self.assertEqual(self.jobs()[k]["state"],"queued")
+            release.set();self.terminal(j,"completed");self.terminal(k,"completed")
+        # A real shared limiter across two active copy workers, not per-job caps.
+        with self.db.connect() as c:c.execute("UPDATE performance SET rate_mib=4")
+        start=time.monotonic();jobs=[]
+        for name,source in (("paced1",self.a),("paced2",self.b)):
+            jobs.append(self.post("imports",{"connection":source.id,"root":"root","name":name})["job"])
+        count=sum(self.terminal(j,"completed")["bytes_verified"] for j in jobs)
+        self.assertGreaterEqual(time.monotonic()-start,count/(4*2**20)-.05)
+
+    def test_scheduled_approval_revocation_and_space_floor(self):
+        due=(datetime.now(timezone.utc)+timedelta(seconds=1)).isoformat()
+        j=self.image("revoked",local_time=due,timezone="UTC")
+        self.adapter.revoke(self.a.id,1)
+        self.terminal(j,"interrupted")
+        self.assertFalse((self.root/"revoked").exists())
+        self.adapter.decide(self.a.id,1,"remember")
+        due=(datetime.now(timezone.utc)+timedelta(seconds=1)).isoformat()
+        j=self.image("floor",local_time=due,timezone="UTC")
+        self.post("import-settings",{"min_free_bytes":2**50},200)
+        row=self.terminal(j,"interrupted")
+        self.assertIn("capacity",row["detail"])
+        self.assertFalse((self.root/"floor").exists())
+
+    def test_schedule_missed_on_recovery_and_dst_validation(self):
+        with self.assertRaises(ImportDenied):schedule_time("2027-03-28T02:30:00+01:00","Europe/Berlin")
+        with self.assertRaises(ImportDenied):schedule_time("2027-03-28T03:30:00","Europe/Berlin")
+        due=(datetime.now(timezone.utc)+timedelta(minutes=1)).isoformat()
+        j=self.image("future",local_time=due,timezone="UTC")
+        self.app.state.jobs.shutdown()
+        self.db.recover()
+        row=self.jobs()[j];self.assertEqual(row["state"],"interrupted")
+        self.assertIn("Schedule held",row["queue_reason"])
+
+    def test_csv_formula_escaping(self):
+        data={"id":"job","state":"failed","detail":"=1+1","entries":[{"path":["=HYPERLINK(1)"],"bytes":1,"status":"skipped","detail":"  @SUM(1)"}]}
+        rows=list(csv.reader(io.StringIO(csv_report(data))))
+        self.assertEqual(rows[1][-1],"'=1+1")
+        self.assertEqual(rows[2][1],"'=HYPERLINK(1)")
+        self.assertEqual(rows[2][-1],"'  @SUM(1)")

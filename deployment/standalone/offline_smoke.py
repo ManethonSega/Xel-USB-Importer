@@ -3,6 +3,7 @@
 No test-only Python packages, devices, Internet access or host mounts required.
 Run from the exported container as the non-root application identity.
 """
+from datetime import datetime, timedelta, timezone
 import http.cookiejar
 import json
 import os
@@ -84,7 +85,24 @@ def main():
                 if "--allow-missing-tools" not in sys.argv:
                     require(all(setup["tools"].get(t) for t in TOOLS),"Packaged native executable unavailable")
                 request("/api/import-settings",{"min_free_bytes":0})
+                prefs=request("/api/performance")
+                if "--allow-missing-tools" not in sys.argv:
+                    require(prefs["hard_limits_match"],"Package aggregate cgroup mismatch")
+                require(prefs["effective_slots"]==2,"Default queue limit mismatch")
+                sources=request("/api/sources")["sources"]
+                for d in sources:request("/api/sources/decision",{"connection":d["id"],"decision":"once"})
+                future=(datetime.now(timezone.utc)+timedelta(seconds=2)).isoformat()
+                scheduled=[]
+                for idx,d in enumerate(sources):
+                    scheduled.append(request("/api/images",{"connection":d["id"],"root":"demo","name":"Parallel "+str(idx),"local_time":future,"timezone":"UTC"},expected=202)["job"])
+                for job in scheduled:wait("/api/archive-jobs/"+job)
+                report=request("/api/jobs/"+scheduled[0]+"/report")
+                require(bool(report["provenance"]["controls"]["started"]),"Missing persisted start time")
+                require(b"provenance" in request("/api/jobs/"+scheduled[0]+"/report?format=csv",raw=True),"Missing report CSV")
+                print("PASS: packaged queue, two scheduled images, durable reports and resource settings")
+
                 source=request("/api/sources")["sources"][0]["id"]
+                request("/api/sources/decision",{"connection":source,"decision":"revoke"})
                 body={"connection":source,"root":"demo","name":"Package import","selection":None}
                 request("/api/imports/preflight",body,expected=403)
                 request("/api/sources/decision",{"connection":source,"decision":"once"})

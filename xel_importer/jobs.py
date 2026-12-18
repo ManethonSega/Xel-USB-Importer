@@ -1,0 +1,205 @@
+"""One durable queue, one dispatcher. No physical source access is introduced."""
+import csv
+import io
+import json
+import threading
+import time
+from datetime import datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from concurrent.futures import ThreadPoolExecutor
+
+from . import performance, storage
+from .importer import ImportDenied, decode
+
+def schedule_time(local, zone):
+    if local is None and zone is None:return None
+    if not local or not zone:raise ImportDenied("Scheduled time and IANA timezone are both required")
+    try:
+        dt=datetime.fromisoformat(local)
+        if dt.tzinfo is None:raise ValueError()
+        actual=dt.astimezone(ZoneInfo(zone))
+        if actual.replace(tzinfo=None)!=dt.replace(tzinfo=None) or actual.utcoffset()!=dt.utcoffset():raise ValueError()
+        ts=dt.timestamp()
+    except (ValueError,ZoneInfoNotFoundError,OverflowError):
+        raise ImportDenied("Use an explicit local time, UTC offset and matching IANA timezone (including DST)")
+    if ts<=time.time():raise ImportDenied("Scheduled start must be in the future")
+    return ts
+
+def checkpoint(db,j):
+    with db.connect() as conn:
+        row=conn.execute("SELECT request FROM job_controls WHERE job_id=?",(j,)).fetchone()
+    if row and row[0]:raise ImportDenied("Operator "+row[0]+" requested; stopped at a checkpoint")
+
+def finish_state(conn,j,state,detail):
+    row=conn.execute("SELECT request FROM job_controls WHERE job_id=?",(j,)).fetchone()
+    if state=="interrupted" and row and row[0]=="cancel":
+        state,detail="cancelled","Cancelled at a safe checkpoint; partial output retained"
+    conn.execute("UPDATE job_controls SET finished=?,stage=?,speed=NULL,request=NULL WHERE job_id=?",(time.time(),state,j))
+    return state,detail
+
+def progress(conn,j,n,stage):
+    row=conn.execute("SELECT progress_bytes,progress_at,started,speed FROM job_controls WHERE job_id=?",(j,)).fetchone()
+    if not row:return
+    now=time.time();before=row["progress_at"] or row["started"] or now;dt=now-before
+    # Short fixture runs have no credible rate estimate. Use durable work deltas, not elapsed wall time since enqueue.
+    speed=(n-row["progress_bytes"])/dt if dt>=.25 and n>=row["progress_bytes"] else row["speed"]
+    conn.execute("UPDATE job_controls SET progress_bytes=?,progress_at=?,speed=?,stage=? WHERE job_id=?",
+                 (n,now,speed,stage,j))
+
+def stage(db,j,value):
+    with db.connect() as conn:conn.execute("UPDATE job_controls SET stage=? WHERE job_id=?",(value,j))
+
+class JobManager:
+    def __init__(self,db,imports,archives):
+        self.db=db;self.imports=imports;self.archives=archives
+        self.lock=threading.RLock();self.wake=threading.Event();self.stopping=False
+        self.active={};self.pool=ThreadPoolExecutor(max_workers=performance.MAX_SLOTS,thread_name_prefix="xel-job")
+        self.thread=threading.Thread(target=self._loop,name="xel-dispatch",daemon=True)
+        self.thread.start()
+
+    def submit(self,j,*,not_before=None,local_time=None,timezone=None,retry_of=None):
+        with self.lock,self.db.connect() as conn:
+            if self.stopping:raise RuntimeError("Service is stopping")
+            conn.execute("BEGIN IMMEDIATE")
+            row=conn.execute("SELECT state FROM jobs WHERE id=?",(j,)).fetchone()
+            if not row or row[0]!="queued":raise ImportDenied("Only queued jobs may be submitted")
+            prefs_data=performance.settings(self.db)
+            rank=conn.execute("SELECT COALESCE(MAX(queue_order),0)+1 FROM job_controls").fetchone()[0]
+            if prefs_data["priority"]!="background":
+                edge=conn.execute("""SELECT MIN(queue_order) FROM job_controls JOIN jobs ON jobs.id=job_id
+                    WHERE state='queued' AND ( ?='high' OR json_extract(settings,'$.priority')='background')""",
+                    (prefs_data["priority"],)).fetchone()[0]
+                if edge is not None:
+                    rank=edge
+                    conn.execute("UPDATE job_controls SET queue_order=queue_order+1 WHERE queue_order>=?",(rank,))
+            prefs=json.dumps(prefs_data)
+            conn.execute("""INSERT INTO job_controls(job_id,queue_order,not_before,local_time,timezone,settings,retry_of)
+                            VALUES(?,?,?,?,?,?,?) ON CONFLICT(job_id) DO UPDATE SET queue_order=excluded.queue_order,
+                            not_before=excluded.not_before,local_time=excluded.local_time,timezone=excluded.timezone,
+                            settings=excluded.settings,started=NULL,finished=NULL,request=NULL,speed=NULL,
+                            progress_at=NULL,queue_reason=NULL,stage='queued'""",(j,rank,not_before,local_time,timezone,prefs,retry_of))
+        self.wake.set()
+        return j
+
+    def _loop(self):
+        while not self.stopping:
+            try:self.dispatch()
+            except Exception:
+                # A DB/transient dispatch error must not kill the queue; surface through diagnostics.
+                import logging
+                logging.exception("Queue dispatch failed")
+            self.wake.wait(.1);self.wake.clear()
+
+    def dispatch(self):
+        with self.lock:
+            if self.stopping:return
+            prefs=performance.settings(self.db)
+            kernel=performance.limits()
+            pressure=bool(kernel["memory_bytes"] and kernel["memory_used"] is not None and
+                          kernel["memory_used"] >= .9*kernel["memory_bytes"])
+            with self.db.connect() as conn:
+                # Immutable physical device identity, not partition/connection ID.
+                rows=[dict(r) for r in conn.execute("""SELECT jobs.*,job_controls.*,cd.device_id,
+                    archive_tasks.mode FROM jobs JOIN job_controls ON job_controls.job_id=jobs.id
+                    LEFT JOIN connection_details cd ON cd.connection_id=jobs.connection_id
+                    LEFT JOIN archive_tasks ON archive_tasks.job_id=jobs.id
+                    WHERE jobs.state='queued' ORDER BY queue_order""")]
+                for row in rows:
+                    j=row["id"]
+                    if j in self.active:continue
+                    device=row["device_id"];deep=row["mode"]=="deep"
+                    reason=None
+                    if row["not_before"] is not None and row["not_before"]>time.time():reason="Scheduled start"
+                    elif device and any(a[0]==device for a in self.active.values()):reason="Waiting for physical source"
+                    elif deep and sum(a[1] for a in self.active.values())>=prefs["deep_slots"]:reason="Waiting for deep-scan slot"
+                    elif len(self.active)>=prefs["slots"]:reason="Waiting for job slot"
+                    elif pressure:reason="Waiting: aggregate memory pressure"
+                    if reason:
+                        conn.execute("UPDATE job_controls SET queue_reason=? WHERE job_id=?",(reason,j));continue
+                    # If the service was asleep across a scheduled start, require explicit review.
+                    if row["not_before"] is not None and time.time()-row["not_before"]>60:
+                        self._queued_stop(conn,j,"interrupted","Missed scheduled start; review and resume explicitly");continue
+                    conn.execute("UPDATE job_controls SET started=?,queue_reason=NULL,stage='validating',settings=? WHERE job_id=?",
+                                 (time.time(),json.dumps(prefs),j))
+                    conn.execute("INSERT INTO events(job_id,kind,detail,created) VALUES(?,?,?,?)",(j,"dispatch","Job slot and source assigned",time.time()))
+                    self.active[j]=(device,deep)
+                    # Commit visibility before worker reads/updates its row.
+                    conn.commit()
+                    self.pool.submit(self._run,j,row["operation"])
+
+    def _run(self,j,operation):
+        try:
+            if operation=="import":self.imports.run(j)
+            elif operation=="image":self.archives.run_image(j)
+            else:self.archives.run_recovery(j)
+        except Exception as exc:
+            with self.db.connect() as conn:
+                row=conn.execute("SELECT state FROM jobs WHERE id=?",(j,)).fetchone()
+                if row and row[0] in ("queued","running"):
+                    self._queued_stop(conn,j,"interrupted","Worker exited unexpectedly ("+type(exc).__name__+"); review retained output")
+        finally:
+            with self.lock:self.active.pop(j,None)
+            self.wake.set()
+
+    @staticmethod
+    def _queued_stop(conn,j,state,detail):
+        state,detail=finish_state(conn,j,state,detail)
+        conn.execute("UPDATE jobs SET state=?,detail=? WHERE id=?",(state,detail,j))
+        conn.execute("UPDATE images SET status=?,chain_state=CASE WHEN chain IS NULL THEN NULL ELSE ? END WHERE job_id=?",(state,"review required",j))
+        conn.execute("UPDATE images SET chain_state=? WHERE chain_job=?",("recovery "+state,j))
+        conn.execute("DELETE FROM reservations WHERE job_id=?",(j,))
+        conn.execute("INSERT INTO events(job_id,kind,detail,created) VALUES(?,?,?,?)",(j,state,detail,time.time()))
+
+    def action(self,uid,j,action):
+        with self.lock,self.db.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row=conn.execute("SELECT jobs.*,job_controls.request FROM jobs JOIN job_controls ON job_controls.job_id=jobs.id WHERE id=? AND user_id=?",(j,uid)).fetchone()
+            if not row:raise ImportDenied("Unknown or unauthorized job")
+            if not conn.execute("SELECT 1 FROM root_grants WHERE root_id=? AND user_id=?",(row["root_id"],uid)).fetchone():raise ImportDenied("Destination is not authorized")
+            state=row["state"]
+            if action in ("pause","cancel"):
+                target="cancelled" if action=="cancel" else "interrupted"
+                if state==target:return {"state":state}
+                if state not in ("queued","running"):raise ImportDenied("Job is not active")
+                if state=="queued" and j not in self.active:
+                    self._queued_stop(conn,j,target,"Operator "+action+"; retained output")
+                else:
+                    if row["request"]=="cancel" and action=="pause":raise ImportDenied("Cancellation already requested")
+                    conn.execute("UPDATE job_controls SET request=? WHERE job_id=?",(action,j))
+                    conn.execute("INSERT INTO events(job_id,kind,detail,created) VALUES(?,?,?,?)",(j,"control",action+" requested",time.time()))
+                self.wake.set();return {"state":target if state=="queued" and j not in self.active else state,"requested":action}
+            if action not in ("first","last") or state!="queued" or j in self.active:
+                raise ImportDenied("Only waiting jobs may be reordered")
+            # Move within the queue, including priority bands, by making the explicit order authoritative.
+            edge=conn.execute("SELECT "+("MIN" if action=="first" else "MAX")+"(queue_order) FROM job_controls").fetchone()[0]
+            conn.execute("UPDATE job_controls SET queue_order=? WHERE job_id=?",(edge+(-1 if action=="first" else 1),j))
+        self.wake.set();return {"state":"queued"}
+
+    def shutdown(self):
+        with self.lock:self.stopping=True
+        self.wake.set();self.thread.join()
+        # Keep queued work for recovery; ask active workers to checkpoint.
+        with self.db.connect() as conn:
+            conn.execute("UPDATE job_controls SET request=COALESCE(request,'pause') WHERE job_id IN (SELECT id FROM jobs WHERE state='running')")
+        self.pool.shutdown(wait=True)
+
+def csv_report(report):
+    """Fixed schema; every potentially formula-like text cell is escaped."""
+    def safe(x):
+        if not isinstance(x,str):return x
+        if x.lstrip().startswith(("=","+","-","@")) or x.startswith(("\t","\r","\n")):return "'"+x
+        return x
+    out=io.StringIO(newline="");w=csv.writer(out)
+    w.writerow(["kind","path_or_offset","bytes","sha256","status","detail"])
+    w.writerow(["summary",safe(report["id"]),"","",safe(report["state"]),safe(report["detail"])])
+    for e in report.get("entries",[]):
+        w.writerow(["entry",safe("/".join(e["path"])),e["bytes"],safe(e.get("sha256") or e.get("expected_hash") or ""),safe(e.get("status",e.get("kind"))),safe(e.get("detail",e.get("note","")))])
+    for e in report.get("issues",[]):
+        w.writerow(["issue",safe("/".join(e["path"])),"","",safe(e["severity"]),safe(e["detail"])])
+    for d in report.get("duplicates",[]):
+        w.writerow(["duplicate",safe("/".join(d["path"])),d["bytes"],safe(d["sha256"]),"retained",safe(d["job_id"]+" / "+"/".join(d["other_path"]))])
+    for r in report.get("ranges",[]):
+        w.writerow(["range",r["offset"],r["bytes"],safe(r.get("hash") or ""),safe(r["status"]),r["attempts"]])
+    for e in report.get("events",[]):w.writerow(["event",e["created"],"","",safe(e["kind"]),safe(e["detail"])])
+    w.writerow(["provenance","","","","",safe(json.dumps({k:v for k,v in report.items() if k not in ("entries","issues","ranges","events","duplicates")},ensure_ascii=False))])
+    return out.getvalue()

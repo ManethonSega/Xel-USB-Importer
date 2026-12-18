@@ -28,10 +28,10 @@ gate, not an automatic release or live installation.
    and compare a known unallocated PNG. Execute TestDisk's version-only command
    (repair is not an allowed app feature). Recompare the original image bytes.
    All missing tools, incorrect bytes and failed invocations fail this gate.
-4. Start the installed application over trusted loopback HTTPS as the non-root
+4. Measure the actual aggregate cgroup v2 2-CPU and 4-GiB ceilings under a three-process CPU/memory load. Check the charged memory increase rather than intentionally causing OOM. Start the installed application over trusted loopback HTTPS as the non-root
    runtime user; exercise registration, login/session security, file import,
    whole fixture acquisition, detached tree extraction, metadata recovery,
-   signature recovery, checksum comparison and sign-out. This remains a
+   signature recovery, checksum comparison, two scheduled images, report export, resource settings and sign-out. This remains a
    synthetic app workflow; actual native tools run in the separate tool test
    and are not exposed as a real-media worker until qualified.
 5. Export the image and handoff configuration only when the image checks pass.
@@ -73,6 +73,8 @@ This refuses the reload check if the expected image already exists locally.
 Only load trusted build artifacts: a checksum validates transport integrity,
 not publisher identity. The package inventory is evidence of resolved versions,
 not by itself a complete signed SBOM, reproducible OS snapshot or license audit.
+
+The C and D+ compose examples specify a 2-CPU and 4-GiB aggregate web-service ceiling. The packaged test uses the same ceilings. The app reads observed cgroup limits; it does not grant itself access to change the cgroup or the Docker socket. CPU/RAM preferences differing from the observed ceilings are pending administrator configuration. The optional rate limit applies only to managed file-copy payload, not native engines. tzdata is included for offline timezone conversion.
 
 The C and D+ compose examples use `pull_policy: never`, the runtime's existing
 entrypoint, non-root user and private state mount. Both are validated as

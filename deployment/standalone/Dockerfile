@@ -15,7 +15,7 @@ LABEL org.opencontainers.image.title="Xel USB Importer" \
       org.opencontainers.image.base.name="${BASE_IMAGE}" \
       org.xel.qualification="development-only"
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    gddrescue sleuthkit testdisk ca-certificates openssl \
+    gddrescue sleuthkit testdisk ca-certificates openssl tzdata \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /opt/xel-importer
 COPY requirements.lock ./
@@ -28,6 +28,7 @@ RUN --network=none --mount=type=bind,from=wheels,source=/wheelhouse,target=/whee
     && cp SHA256SUMS /opt/xel-importer/wheel-sha256.txt
 COPY xel_importer ./xel_importer
 COPY deployment/standalone/qualify.py ./qualify.py
+COPY deployment/standalone/qualify_resources.py ./qualify_resources.py
 COPY deployment/standalone/offline_smoke.py ./offline_smoke.py
 RUN for tool in ddrescue mmls fls icat testdisk photorec openssl; do command -v "$tool" || exit 1; done \
     && mkdir -p /var/lib/xel-importer && chown 10001:10001 /var/lib/xel-importer && chmod 0700 /var/lib/xel-importer

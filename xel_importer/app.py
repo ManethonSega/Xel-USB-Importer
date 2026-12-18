@@ -1,7 +1,8 @@
-"""Offline Run 2 web service; physical sources remain unavailable."""
+"""Offline Run 4 web service; physical sources remain unavailable."""
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 import hashlib
+import json
 import os
 from pathlib import Path
 import secrets
@@ -21,6 +22,8 @@ from .db import Database
 from .devices import SyntheticAdapter, DisabledAdapter, SourceDenied
 from .importer import ImportEngine, ImportDenied
 from .imaging import ArchiveEngine
+from . import performance
+from .jobs import JobManager, schedule_time, csv_report
 
 ASSETS = Path(__file__).parent / "static"
 COOKIE = "xel_session"
@@ -46,7 +49,11 @@ class SourceAction(Body):
     connection: str = Field(max_length=128)
     decision: str = Field(max_length=32)
 
-class ImportRequest(Body):
+class Scheduled(Body):
+    local_time: str | None = Field(default=None,max_length=64)
+    timezone: str | None = Field(default=None,max_length=128)
+
+class ImportRequest(Scheduled):
     connection: str = Field(max_length=128)
     root: str = Field(max_length=128)
     parts: list[str] = Field(default_factory=list)
@@ -56,7 +63,7 @@ class ImportRequest(Body):
 class ResumeRequest(Body):
     connection: str = Field(max_length=128)
 
-class ImageRequest(Body):
+class ImageRequest(Scheduled):
     connection: str = Field(max_length=128)
     root: str = Field(max_length=128)
     parts: list[str] = Field(default_factory=list,max_length=512)
@@ -79,7 +86,7 @@ class RegisterImage(Tags):
     filename: str = Field(max_length=255)
     label: str = Field(min_length=1,max_length=200)
 
-class RecoverImage(Body):
+class RecoverImage(Scheduled):
     root: str = Field(max_length=128)
     parts: list[str] = Field(default_factory=list,max_length=512)
     name: str = Field(min_length=1,max_length=200)
@@ -87,6 +94,22 @@ class RecoverImage(Body):
     selection: list[str] | None = None
     types: list[str] = Field(default_factory=lambda:["pdf","png"],max_length=16)
     free_only: bool = True
+
+class PerformanceSetting(Body):
+    profile: str = Field(max_length=32)
+    cpu: float = Field(ge=.25,le=128)
+    ram_gib: float = Field(ge=.25,le=1024)
+    slots: int = Field(ge=1,le=4)
+    deep_slots: int = Field(default=1,ge=1,le=1)
+    priority: str = Field(default="normal",max_length=16)
+    rate_mib: float | None = Field(default=None,ge=.25,le=10000)
+
+class JobAction(Body):
+    action: str = Field(max_length=16)
+
+class RetryJob(Body):
+    name: str = Field(min_length=1,max_length=200)
+    connection: str | None = Field(default=None,max_length=128)
 
 class SpaceSetting(Body):
     min_free_bytes: int = Field(ge=0,le=2**60)
@@ -112,9 +135,12 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
             app.state.adapter = SyntheticAdapter(db) if mode=="demo" else DisabledAdapter(mode)
             app.state.imports=ImportEngine(db,app.state.adapter)
             app.state.archives=ArchiveEngine(db,app.state.adapter,app.state.imports)
+            app.state.jobs=JobManager(db,app.state.imports,app.state.archives)
+            app.state.imports.manager=app.state.jobs
             try:
                 yield
             finally:
+                app.state.jobs.shutdown()
                 app.state.imports.shutdown()
 
     app = FastAPI(title="Xel USB Importer",docs_url=None,redoc_url=None,openapi_url=None,lifespan=lifespan)
@@ -199,8 +225,12 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
                 r["available"]=False
         with db.connect() as conn:
             schema=conn.execute("PRAGMA user_version").fetchone()[0]
-        return {"mode":mode,"live_usb":False,"reason":"Run 3: synthetic import, imaging and recovery; physical USB access and production tools are unqualified",
-                "roots":roots,"tools":{tool:bool(shutil.which(tool)) for tool in TOOLS},
+            reserved=conn.execute("SELECT COALESCE(SUM(bytes),0) FROM reservations").fetchone()[0]
+            floor=conn.execute("SELECT min_free_bytes FROM import_settings WHERE id=1").fetchone()[0]
+        for r in roots:
+            if r["available"]:r["usable_bytes"]=max(0,r["free_bytes"]-reserved-floor)
+        return {"mode":mode,"live_usb":False,"reason":"Run 4: synthetic import, imaging, recovery and job management; physical USB access and production tools are unqualified",
+                "roots":roots,"reserved_bytes":reserved,"minimum_free_bytes":floor,"tools":{tool:bool(shutil.which(tool)) for tool in TOOLS},
                 "schema":schema,"cpu_count":os.cpu_count(),"memory_bytes":os.sysconf("SC_PHYS_PAGES")*os.sysconf("SC_PAGE_SIZE"),
                 "synthetic_test":mode=="demo","transport":"https" if secure else "loopback development"}
 
@@ -300,11 +330,16 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         uid=operator(request)
         return app.state.imports.preview(uid,payload.connection,payload.root,payload.parts,payload.name,payload.selection)
 
+    def schedule(payload):
+        return {"not_before":schedule_time(payload.local_time,payload.timezone),
+                "local_time":payload.local_time,"timezone":payload.timezone}
+
     @app.post("/api/imports",status_code=202)
     def import_start(payload: ImportRequest,request: Request):
         uid=operator(request)
+        opts=schedule(payload)
         job=app.state.imports.prepare(uid,payload.connection,payload.root,payload.parts,payload.name,payload.selection)
-        app.state.imports.submit(job)
+        app.state.imports.submit(job,**opts)
         return {"job":job}
 
     @app.get("/api/imports/{job}")
@@ -314,8 +349,12 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
     @app.post("/api/imports/{job}/resume",status_code=202)
     def import_resume(job: str,payload: ResumeRequest,request: Request):
         uid=operator(request)
-        app.state.imports.resume(uid,job,payload.connection)
-        app.state.imports.submit(job)
+        with app.state.jobs.lock:
+            row=app.state.imports._owned(uid,job)
+            if row["state"] in ("queued","running") and row["connection_id"]==payload.connection:return {"job":job}
+            if job in app.state.jobs.active:raise ImportDenied("Worker is still releasing its source; retry shortly")
+            app.state.imports.resume(uid,job,payload.connection)
+            app.state.imports.submit(job)
         return {"job":job}
 
 
@@ -326,8 +365,9 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
     @app.post("/api/images",status_code=202)
     def image_start(payload: ImageRequest,request: Request):
         engine=app.state.archives
+        opts=schedule(payload)
         j=engine.prepare(operator(request),payload.connection,payload.root,payload.parts,payload.name,payload.retries,payload.chain)
-        engine.submit(j)
+        engine.submit(j,**opts)
         return {"job":j,"image":j}
 
     @app.get("/api/images")
@@ -356,25 +396,34 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
 
     @app.post("/api/images/{j}/compare")
     def image_compare(j: str,payload: CompareImage,request: Request):
-        return app.state.archives.compare(operator(request),j,payload.connection,payload.confirmed)
+        uid=operator(request)
+        with app.state.jobs.lock:
+            if app.state.jobs.active:raise ImportDenied("Wait for active work before comparing an original source")
+            return app.state.archives.compare(uid,j,payload.connection,payload.confirmed)
 
     @app.post("/api/images/{j}/stop")
     def image_stop(j: str,request: Request):
-        return app.state.archives.stop(operator(request),j)
+        return app.state.jobs.action(operator(request),j,"pause")
 
     @app.post("/api/images/{j}/resume",status_code=202)
     def image_resume(j: str,payload: ImageResume,request: Request):
         engine=app.state.archives
-        engine.resume(operator(request),j,payload.connection,payload.retries)
-        engine.submit(j)
+        uid=operator(request)
+        with app.state.jobs.lock:
+            row=engine.image(uid,j);task=engine._task(j)
+            if task["state"] in ("queued","running") and task["connection_id"]==payload.connection and row["retries"]==payload.retries:return {"job":j}
+            if j in app.state.jobs.active:raise ImportDenied("Worker is still releasing its source; retry shortly")
+            engine.resume(uid,j,payload.connection,payload.retries)
+            engine.submit(j)
         return {"job":j}
 
     @app.post("/api/images/{j}/recover",status_code=202)
     def image_recover(j: str,payload: RecoverImage,request: Request):
         engine=app.state.archives
+        opts=schedule(payload)
         k=engine.prepare_recovery(operator(request),j,payload.root,payload.parts,payload.name,payload.mode,
                                   payload.selection,payload.types,payload.free_only)
-        engine.submit(k)
+        engine.submit(k,**opts)
         return {"job":k}
 
     @app.post("/api/images/{j}/continue-chain",status_code=202)
@@ -385,47 +434,160 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
     def image_report(j: str,request: Request):
         return app.state.archives.report(operator(request),j)
 
+    @app.get("/api/performance")
+    def performance_status(request: Request):
+        operator(request)
+        data=performance.describe(db)
+        with app.state.jobs.lock:data["active_jobs"]=len(app.state.jobs.active)
+        data["slot_change_pending"]=data["active_jobs"]>data["effective_slots"]
+        return data
+
+    @app.post("/api/performance")
+    def performance_save(payload: PerformanceSetting,request: Request):
+        operator(request)
+        try:data=performance.validate(payload.model_dump(),performance.limits())
+        except ValueError as exc:raise ImportDenied(str(exc))
+        with app.state.jobs.lock,db.connect() as conn:
+            conn.execute("""UPDATE performance SET profile=:profile,cpu=:cpu,ram_gib=:ram_gib,slots=:slots,
+                          deep_slots=:deep_slots,priority=:priority,rate_mib=:rate_mib WHERE id=1""",data)
+        app.state.jobs.wake.set()
+        return performance.describe(db)
+
     @app.get("/api/jobs")
     def jobs(request: Request):
         uid=operator(request)
+        now=time.time()
         with db.connect() as conn:
-            return [dict(r) for r in conn.execute("""SELECT jobs.id,jobs.operation,jobs.state,jobs.detail,jobs.created,COALESCE(imports.estimated_bytes,images.size,archive_tasks.byte_budget) AS estimated_bytes,COALESCE(imports.bytes_verified,archive_tasks.bytes_done) AS bytes_verified FROM jobs LEFT JOIN imports ON jobs.id=imports.job_id LEFT JOIN archive_tasks ON jobs.id=archive_tasks.job_id LEFT JOIN images ON jobs.id=images.job_id WHERE jobs.user_id=? ORDER BY jobs.created DESC LIMIT 100""",(uid,))]
+            rows=conn.execute("""SELECT jobs.id,jobs.operation,jobs.state,jobs.detail,jobs.created,jobs.connection_id,
+                jobs.root_id,jobs.relative_path,media.label AS source_label,
+                COALESCE(imports.estimated_bytes,images.size) AS estimated_bytes,
+                COALESCE(imports.bytes_verified,archive_tasks.bytes_done) AS bytes_verified,
+                job_controls.started,job_controls.finished,job_controls.request,job_controls.not_before,
+                job_controls.local_time,job_controls.timezone,job_controls.queue_reason,job_controls.stage,
+                job_controls.progress_at,job_controls.speed,job_controls.progress_bytes,archive_tasks.mode,
+                (SELECT COUNT(*) FROM import_issues WHERE import_issues.job_id=jobs.id AND severity='error')+
+                (SELECT COUNT(*) FROM image_ranges WHERE image_id=jobs.id AND status='-') AS errors
+                FROM jobs LEFT JOIN imports ON jobs.id=imports.job_id LEFT JOIN archive_tasks ON jobs.id=archive_tasks.job_id
+                LEFT JOIN images ON jobs.id=images.job_id LEFT JOIN job_controls ON jobs.id=job_controls.job_id
+                LEFT JOIN connections ON jobs.connection_id=connections.id LEFT JOIN media ON connections.medium_id=media.id
+                WHERE jobs.user_id=? AND jobs.root_id IN(SELECT root_id FROM root_grants WHERE user_id=?)
+                ORDER BY CASE WHEN jobs.state IN ('running','queued') THEN 0 ELSE 1 END,
+                CASE WHEN jobs.state IN ('running','queued') THEN job_controls.queue_order END,jobs.created DESC LIMIT 200""",(uid,uid))
+            result=[]
+            for row in rows:
+                d=dict(row)
+                try:d["destination"]=json.loads(d.pop("relative_path"))
+                except (ValueError,TypeError):d["destination"]=[]
+                d["elapsed_seconds"]=max(0,(d["finished"] or now)-d["started"]) if d["started"] else None
+                if d["state"]!="running" or not d["progress_at"] or now-d["progress_at"]>5:d["speed"]=None
+                # Verification and scans have unknown remaining work; never fabricate ETA.
+                d["eta_seconds"]=None
+                d["alert"]=("Verified completion" if d["state"]=="completed" else
+                    "Partial or failed: review report" if d["state"]=="failed" else
+                    "Review required: "+d["detail"] if d["state"]=="interrupted" else
+                    "Cancelled; retained output" if d["state"]=="cancelled" else d["queue_reason"])
+                result.append(d)
+            return result
+
+    @app.post("/api/jobs/{j}/action")
+    def job_action(j: str,payload: JobAction,request: Request):
+        return app.state.jobs.action(operator(request),j,payload.action)
+
+    def owned_job(uid,j):
+        with db.connect() as conn:
+            row=conn.execute("SELECT * FROM jobs WHERE id=? AND user_id=?",(j,uid)).fetchone()
+        if not row:raise ImportDenied("Unknown or unauthorized job")
+        storage.granted_root(db,uid,row["root_id"])
+        return dict(row)
+
+    @app.post("/api/jobs/{j}/retry",status_code=202)
+    def job_retry(j: str,payload: RetryJob,request: Request):
+        uid=operator(request)
+        row=owned_job(uid,j)
+        if row["state"] not in ("interrupted","failed","cancelled"):raise ImportDenied("Retry requires an unsuccessful terminal job")
+        imports=app.state.imports;archives=app.state.archives
+        if row["operation"]=="import":
+            t=imports._owned(uid,j)
+            c,_,_=app.state.adapter.inspect(payload.connection or t["connection_id"],uid)
+            if (c.medium,c.fingerprint)!=(t["medium_id"],t["fingerprint"]):raise ImportDenied("Retry requires the original approved medium")
+            k=imports.prepare(uid,payload.connection or t["connection_id"],t["root_id"],json.loads(t["destination_parts"]),payload.name,json.loads(t["selection"]))
+        elif row["operation"]=="image":
+            t=archives._task(j);i=archives.image(uid,j)
+            c,info=archives._source(uid,payload.connection or t["connection_id"])
+            if (c.medium,c.fingerprint,info["fingerprint"])!=(i["medium"],i["source_fingerprint"],i["fingerprint"]):raise ImportDenied("Retry requires the original approved medium")
+            k=archives.prepare(uid,payload.connection or t["connection_id"],t["root_id"],json.loads(t["parent_parts"]),payload.name,i["retries"],i["chain"])
+        elif row["operation"]=="recovery":
+            t=archives._task(j);opt=json.loads(t["selection"])
+            k=archives.prepare_recovery(uid,t["image_id"],t["root_id"],json.loads(t["parent_parts"]),payload.name,t["mode"],opt["ids"],opt["types"],opt["free_only"])
+        else:raise ImportDenied("Unsupported retry operation")
+        app.state.jobs.submit(k,retry_of=j)
+        return {"job":k}
+
+    @app.get("/api/jobs/{j}/report")
+    def job_report(j: str,request: Request,format: str="json"):
+        uid=operator(request);row=owned_job(uid,j)
+        if row["operation"]=="import":report=app.state.imports.report(uid,j)
+        elif row["operation"] in ("image","recovery"):report=app.state.archives.report(uid,j)
+        else:raise ImportDenied("No detailed report for this operation")
+        with db.connect() as conn:
+            control=conn.execute("SELECT * FROM job_controls WHERE job_id=?",(j,)).fetchone()
+            duplicates=[]
+            if row["operation"]=="import":
+                for d in conn.execute("""SELECT a.relative_path AS path,b.relative_path AS other_path,b.job_id,a.bytes,a.sha256
+                    FROM manifests a JOIN manifests b ON a.bytes=b.bytes AND a.sha256=b.sha256
+                    JOIN jobs bj ON bj.id=b.job_id JOIN root_grants rg ON rg.root_id=bj.root_id AND rg.user_id=bj.user_id
+                    WHERE a.job_id=? AND a.verified=1 AND b.verified=1 AND bj.user_id=?
+                    AND (a.job_id<>b.job_id OR a.relative_path<>b.relative_path)
+                    ORDER BY a.relative_path,b.job_id,b.relative_path LIMIT 1001""",(j,uid)):
+                    duplicates.append({**dict(d),"path":json.loads(d["path"]),"other_path":json.loads(d["other_path"])})
+        report["provenance"]={"user_id":uid,"created":row["created"],"operation":row["operation"],"source_connection":row["connection_id"],
+                              "controls":dict(control) if control else None}
+        report["duplicates"]=duplicates[:1000]
+        report["duplicates_truncated"]=len(duplicates)>1000
+        if format=="json":return report
+        if format=="csv":return Response(csv_report(report),media_type="text/csv",headers={"Content-Disposition":f'attachment; filename="xel-{j}.csv"'})
+        if format=="text":return Response(f"{report['state']}: {report['detail']}\n"+json.dumps(report,ensure_ascii=False,indent=2),media_type="text/plain")
+        raise ImportDenied("Unknown report format")
 
     @app.post("/api/sample-test")
     def sample(payload: Sample,request: Request):
         uid=operator(request)
         if mode!="demo":
             raise HTTPException(409,"Only the synthetic setup test is available")
-        root=storage.granted_root(db,uid,payload.root)
-        if root["kind"]!="demo":
-            raise HTTPException(403,"Synthetic test requires a development root")
-        adapter=app.state.adapter
-        job=uuid.uuid4().hex
-        name="sample-"+job+".txt"
-        # This one explicit action approves one built-in fixture for the setup test.
-        with storage.directory(db,uid,payload.root,payload.parts) as (_,fd):
-            adapter.approve(payload.connection,uid)
-            lease=adapter.open_readonly(payload.connection,uid)
-            try:
-                with db.connect() as conn:
-                    conn.execute("INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?)",(job,uid,payload.connection,payload.root,"/".join(payload.parts),"sample","running",time.time(),"Synthetic fixture"))
-                    conn.execute("INSERT INTO outputs(job_id,relative_path) VALUES (?,?)",(job,name))
-                data=adapter.read(payload.connection,lease,0,1024)
-                with os.fdopen(os.open(name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=fd),"wb") as out:
-                    out.write(data)
-                    out.flush()
-                    os.fsync(out.fileno())
-                with os.fdopen(os.open(name,os.O_RDONLY|os.O_NOFOLLOW,dir_fd=fd),"rb") as saved:
-                    actual=hashlib.sha256(saved.read()).hexdigest()
-                expected=hashlib.sha256(data).hexdigest()
-                with db.connect() as conn:
-                    conn.execute("INSERT INTO manifests VALUES (?,?,?,?,?)",(job,name,len(data),expected,int(actual==expected)))
-                    conn.execute("UPDATE jobs SET state=?,detail=? WHERE id=?",("completed" if actual==expected else "failed","Synthetic read-back matched" if actual==expected else "Checksum mismatch",job))
-                return {"job":job,"verified":actual==expected,"file":name}
-            except Exception:
-                with db.connect() as conn:
-                    conn.execute("UPDATE jobs SET state='failed',detail='Setup test interrupted; output retained' WHERE id=?",(job,))
-                raise HTTPException(409,"Synthetic test failed; any output was retained")
-            finally:
-                adapter.close(payload.connection,lease)
+        with app.state.jobs.lock:
+            with db.connect() as conn:
+                if app.state.jobs.active or conn.execute("SELECT 1 FROM jobs WHERE state IN ('queued','running')").fetchone():
+                    raise ImportDenied("Wait for queued or active work before running the setup test")
+            root=storage.granted_root(db,uid,payload.root)
+            if root["kind"]!="demo":
+                raise HTTPException(403,"Synthetic test requires a development root")
+            adapter=app.state.adapter
+            job=uuid.uuid4().hex
+            name="sample-"+job+".txt"
+            # This one explicit action approves one built-in fixture for the setup test.
+            with storage.directory(db,uid,payload.root,payload.parts) as (_,fd):
+                adapter.approve(payload.connection,uid)
+                lease=adapter.open_readonly(payload.connection,uid)
+                try:
+                    with db.connect() as conn:
+                        conn.execute("INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?)",(job,uid,payload.connection,payload.root,"/".join(payload.parts),"sample","running",time.time(),"Synthetic fixture"))
+                        conn.execute("INSERT INTO outputs(job_id,relative_path) VALUES (?,?)",(job,name))
+                    data=adapter.read(payload.connection,lease,0,1024)
+                    with os.fdopen(os.open(name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=fd),"wb") as out:
+                        out.write(data)
+                        out.flush()
+                        os.fsync(out.fileno())
+                    with os.fdopen(os.open(name,os.O_RDONLY|os.O_NOFOLLOW,dir_fd=fd),"rb") as saved:
+                        actual=hashlib.sha256(saved.read()).hexdigest()
+                    expected=hashlib.sha256(data).hexdigest()
+                    with db.connect() as conn:
+                        conn.execute("INSERT INTO manifests VALUES (?,?,?,?,?)",(job,name,len(data),expected,int(actual==expected)))
+                        conn.execute("UPDATE jobs SET state=?,detail=? WHERE id=?",("completed" if actual==expected else "failed","Synthetic read-back matched" if actual==expected else "Checksum mismatch",job))
+                    return {"job":job,"verified":actual==expected,"file":name}
+                except Exception:
+                    with db.connect() as conn:
+                        conn.execute("UPDATE jobs SET state='failed',detail='Setup test interrupted; output retained' WHERE id=?",(job,))
+                    raise HTTPException(409,"Synthetic test failed; any output was retained")
+                finally:
+                    adapter.close(payload.connection,lease)
     return app

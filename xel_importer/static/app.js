@@ -126,6 +126,7 @@ q("inventory").onclick=()=>run(async()=>{
 });
 q("all-files").onchange=()=>{renderSelection();invalidatePreview();};
 q("import-name").oninput=targetText;
+q("import-schedule").oninput=invalidatePreview;
 q("save-floor").onclick=()=>run(async()=>{
   const n=Number(q("floor").value);
   if(!Number.isFinite(n)||n<0)throw new Error("Enter a nonnegative amount");
@@ -133,7 +134,7 @@ q("save-floor").onclick=()=>run(async()=>{
 });
 function requestBody(){
   return {connection:q("import-source").value,root:selected,parts:[...parts],name:q("import-name").value,
-          selection:q("all-files").checked?null:[...selectedPaths.values()]};
+          selection:q("all-files").checked?null:[...selectedPaths.values()],...scheduled("import-schedule")};
 }
 q("preview").onclick=()=>run(async()=>{
   invalidatePreview();const body=requestBody();
@@ -147,6 +148,7 @@ q("preview").onclick=()=>run(async()=>{
   item(list,"Estimated allocation",fmtBytes(p.estimated_allocation_bytes));
   item(list,"Unreserved space after minimum free-space limit",fmtBytes(p.capacity.usable_bytes));
   if(p.conflict)item(list,p.conflict);
+  if(p.previous_imports?.length)item(list,"Earlier imports of this source: "+p.previous_imports.length+"; all source paths will be retained.");
   for(const issue of p.issues)item(list,(issue.path.join(" / ")||"Metadata")+" · "+issue.detail,issue.severity);
   if(p.can_start){preflightPayload=JSON.stringify(body);q("start").disabled=false;}
 });
@@ -163,6 +165,8 @@ async function openReport(job){
   }
   q("report-issues").replaceChildren();for(const i of r.issues)item(q("report-issues"),(i.path.join(" / ")||"General")+": "+i.detail,i.severity);
   q("report-entries").replaceChildren();for(const e of r.entries)item(q("report-entries"),e.path.join(" / ")+(e.expected_hash?" · SHA-256 "+e.expected_hash:""),e.status);
+  const full=await api("jobs/"+encodeURIComponent(job)+"/report");
+  for(const d of full.duplicates)item(q("report-issues"),"Exact duplicate, retained: "+d.path.join(" / ")+" = "+d.other_path.join(" / "),"warning");
   q("resume").hidden=r.state!=="interrupted";
 }
 q("close-report").onclick=()=>{q("report-panel").hidden=true;currentReport=null;};
@@ -173,18 +177,61 @@ q("resume").onclick=()=>run(async()=>{
 });
 async function refreshJobs(){
   const jobs=await api("jobs");q("jobs").replaceChildren();
+  const alerts=[];
   for(const j of jobs){
     const li=document.createElement("li"),detail=document.createElement("div"),state=document.createElement("strong");
     li.dataset.jobId=j.id;li.dataset.state=j.state;li.dataset.operation=j.operation;
-    state.className="report-status";state.textContent=j.state+" · ";detail.append(state,document.createTextNode(j.detail||j.operation));li.append(detail);
+    state.className="report-status";state.textContent=j.state+" · "+j.operation+" · ";detail.append(state,document.createTextNode(j.detail||j.operation));li.append(detail);
     if(["import","image","recovery"].includes(j.operation)){
-      const progress=document.createElement("progress");progress.max=Math.max(1,j.estimated_bytes||0);progress.value=j.bytes_verified||0;progress.setAttribute("aria-label","Verified bytes");
-      li.append(progress,document.createTextNode(fmtBytes(j.bytes_verified)+" / "+fmtBytes(j.estimated_bytes)+" verified"));
-      const button=document.createElement("button");button.className="secondary";button.textContent="View report";button.onclick=()=>run(()=>j.operation==="import"?openReport(j.id):openArchiveReport(j.id));li.append(button);
+      const target=document.createElement("p");target.textContent=(j.source_label||"Saved image")+" → "+[j.root_id,...j.destination].join(" / ");
+      li.append(target);
+      const progress=document.createElement("progress");if(j.estimated_bytes!==null){progress.max=Math.max(1,j.estimated_bytes);progress.value=j.bytes_verified||0;}else if(j.state!=="running"){progress.max=1;progress.value=j.state==="completed"?1:0;}
+      progress.setAttribute("aria-label","Verified bytes");
+      li.append(progress,document.createTextNode(fmtBytes(j.bytes_verified)+" verified"+(j.progress_bytes>j.bytes_verified?" · "+fmtBytes(j.progress_bytes)+" processed":"")+(j.estimated_bytes===null?"":" / "+fmtBytes(j.estimated_bytes))));
+      const info=document.createElement("p");info.className="hint";info.textContent=[j.stage||j.state,j.speed==null?"Rate unknown":fmtBytes(j.speed)+"/s",j.elapsed_seconds==null?"Not started":Math.round(j.elapsed_seconds)+" s elapsed","ETA unknown",j.errors+" recorded errors",j.queue_reason,j.request?"Requested: "+j.request:null,j.local_time?j.local_time+" "+j.timezone:null].filter(Boolean).join(" · ");li.append(info);
+      const actions=document.createElement("div");actions.className="actions";
+      const add=(name,fn)=>{const b=document.createElement("button");b.className="secondary";b.textContent=name;b.onclick=()=>run(fn);actions.append(b);};
+      add("View report",()=>j.operation==="import"?openReport(j.id):openArchiveReport(j.id));
+      for(const type of ["json","csv","text"]){const a=document.createElement("a");a.href="/api/jobs/"+j.id+"/report?format="+type;a.download="xel-"+j.id+"."+type;a.textContent=type.toUpperCase()+" report";actions.append(a);}
+      const action=async a=>{await api("jobs/"+j.id+"/action",{action:a});await refreshJobs();};
+      if(j.state==="queued"){add("Move first",()=>action("first"));add("Move last",()=>action("last"));}
+      if(["queued","running"].includes(j.state)){
+        if(!j.request){add("Pause",()=>action("pause"));add("Cancel",async()=>{if(confirm("Cancel this job? Partial output will be retained."))await action("cancel");});}
+      }
+      if(j.state==="interrupted"&&j.operation!=="recovery"){
+        add("Resume",async()=>{await api(j.operation==="image"?"images/"+j.id+"/resume":"imports/"+j.id+"/resume",{connection:q("import-source").value,...(j.operation==="image"?{retries:Number(q("image-retries").value)}:{})});await refreshJobs();});
+      }
+      if(["interrupted","failed","cancelled"].includes(j.state)){
+        add(j.operation==="recovery"?"Restart scan":"Retry in new folder",async()=>{const name=prompt("New destination folder (old output stays untouched)");if(!name)return;await api("jobs/"+j.id+"/retry",{name,connection:q("import-source").value||null});await refreshJobs();});
+      }
+      li.append(actions);
     }
+    if(j.alert)alerts.push([j.operation+" · "+j.alert,j.state]);
     q("jobs").append(li);
   }
   if(!jobs.length)item(q("jobs"),"No jobs yet");
+  const refreshed=await api("sources"),currentSources=refreshed.sources;
+  const previous=selectedDevice(),actual=currentSources.find(d=>d.id===previous?.id);
+  if(currentSources.map(d=>d.id).join()!==deviceList.map(d=>d.id).join()){await refreshSources();}
+  else {
+    deviceList=currentSources;
+    if(actual){
+      q("device-info").textContent=[actual.model,actual.port,actual.serial||"No serial",fmtBytes(actual.size),actual.authorization,actual.busy?"Worker active":"Safe to release"].join(" · ");
+      q("release").disabled=actual.busy;
+      if(previous.authorization!==actual.authorization&&!actual.busy)renderDevice();
+    }
+  }
+  const waiting=currentSources.filter(d=>!["once","remembered"].includes(d.authorization));
+  q("alerts").replaceChildren();for(const [msg,state] of alerts.slice(0,8))item(q("alerts"),msg,state);
+  for(const d of waiting)item(q("alerts"),d.label+" · waiting for approval",d.authorization);
+  const scope=await api("performance");renderEffective(scope);
+  const setup=await api("setup");
+  const free=setup.roots.filter(r=>r.available).map(r=>r.label+": "+fmtBytes(r.usable_bytes)).join("; ");
+  for(const r of setup.roots){if(!r.available)item(q("alerts"),r.label+" · storage unavailable","review");else if(r.usable_bytes===0)item(q("alerts"),r.label+" · free-space floor reached","review");}
+  if(scope.kernel.memory_used!=null&&scope.kernel.memory_bytes&&scope.kernel.memory_used>=.8*scope.kernel.memory_bytes)item(q("alerts"),"Aggregate memory pressure","review");
+  fields(q("dashboard-metrics"),[["Running",jobs.filter(j=>j.state==="running").length],["Queued",jobs.filter(j=>j.state==="queued").length],
+    ["Measured managed throughput",jobs.some(j=>j.speed!=null)?fmtBytes(jobs.reduce((n,j)=>n+(j.speed||0),0))+"/s":"Unknown"],["Unreserved storage above free-space floor",free||"Unavailable"],
+    ["Kernel CPU ceiling",scope.kernel.cpu??"Unverified"],["Kernel memory used",fmtBytes(scope.kernel.memory_used)]]);
 }
 // Reuse the Run 1 refresh flow and refresh target after directory navigation.
 const foundationFolders=folders;
@@ -208,14 +255,14 @@ function fields(el,values){
   el.replaceChildren();
   for(const [label,value] of values){const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value??"";el.append(dt,dd);}
 }
-function imageBody(){return {connection:q("import-source").value,root:selected,parts:[...parts],name:q("image-name").value,retries:Number(q("image-retries").value),chain:q("image-chain").value||null};}
+function imageBody(){return {connection:q("import-source").value,root:selected,parts:[...parts],name:q("image-name").value,retries:Number(q("image-retries").value),chain:q("image-chain").value||null,...scheduled("image-schedule")};}
 function invalidateImage(){
   imagePreviewPayload=null;q("image-start").disabled=true;q("image-preflight").replaceChildren();
   q("image-target").textContent="Destination: "+(roots.find(r=>r.id===selected)?.label||"No storage selected")+" / "+[...parts,q("image-name").value||"(new folder)"].join(" / ");
 }
 const oldTarget=targetText;targetText=function(){oldTarget();invalidateImage();};
 const oldRenderDevice=renderDevice;renderDevice=function(){oldRenderDevice();invalidateImage();const d=selectedDevice();q("image-preview").disabled=!d||!["once","remembered"].includes(d.authorization);};
-for(const id of ["image-name","image-retries","image-chain"])q(id).oninput=invalidateImage;
+for(const id of ["image-name","image-retries","image-chain","image-schedule"])q(id).oninput=invalidateImage;
 q("image-preview").onclick=()=>run(async()=>{
   invalidateImage();const body=imageBody();const d=await api("images/preflight",body);
   q("image-preflight").textContent=fmtBytes(d.size)+" whole disk · "+fmtBytes(d.required_bytes)+" reserved · "+d.sector+" byte sectors";
@@ -289,7 +336,7 @@ q("recover-all").onchange=renderRecovery;q("recovery-mode").onchange=()=>{select
 q("recover-start").onclick=()=>run(async()=>{
   const mode=q("recovery-mode").value;const types=["pdf","png"].filter(x=>q("sig-"+x).checked);
   if(mode==="deep"&&!types.length)throw new Error("Select at least one signature type");
-  await api("images/"+currentImage.id+"/recover",{root:selected,parts:[...parts],name:q("recovery-name").value,mode,selection:mode==="deep"||q("recover-all").checked?null:[...selectedRecovery],types,free_only:q("free-only").checked});
+  await api("images/"+currentImage.id+"/recover",{root:selected,parts:[...parts],name:q("recovery-name").value,mode,selection:mode==="deep"||q("recover-all").checked?null:[...selectedRecovery],types,free_only:q("free-only").checked,...scheduled("recovery-schedule")});
   status("Recovery queued. Original USB is not required.");await refreshJobs();
 });
 async function openArchiveReport(j){
@@ -301,5 +348,30 @@ async function openArchiveReport(j){
   if(r.operation==="image")await openImage(r.image);
 }
 q("archive-report-close").onclick=()=>{q("archive-report-panel").hidden=true;};
-const run2Refresh=refresh;refresh=async function(){await run2Refresh();const setup=await api("setup");q("image-panel").hidden=!setup.synthetic_test;q("library-panel").hidden=false;await refreshLibrary();};
+const run2Refresh=refresh;refresh=async function(){await run2Refresh();const setup=await api("setup");q("image-panel").hidden=!setup.synthetic_test;q("library-panel").hidden=false;await refreshLibrary();await loadPerformance();};
+const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
+for(const el of document.querySelectorAll(".schedule-zone"))el.textContent="Timezone: "+zone+". Blank starts now. Missed starts after restart require review.";
+function scheduled(id){
+  const value=q(id).value;
+  if(!value)return {};
+  const date=new Date(value),offset=-date.getTimezoneOffset(),sign=offset>=0?"+":"-",abs=Math.abs(offset);
+  return {local_time:value+sign+String(Math.floor(abs/60)).padStart(2,"0")+":"+String(abs%60).padStart(2,"0"),timezone:zone};
+}
+let profileStatus=null;
+function renderEffective(s){
+  const last=profileStatus;profileStatus=s;
+  const cpuDelta=last&&s.kernel.cpu_usage_usec!=null&&last.kernel.cpu_usage_usec!=null&&last.sampleAt?Math.max(0,(s.kernel.cpu_usage_usec-last.kernel.cpu_usage_usec)/((Date.now()-last.sampleAt)*1000)):null;
+  s.sampleAt=Date.now();
+  fields(q("effective-limits"),[["Requested",s.requested.cpu+" CPU / "+s.requested.ram_gib+" GiB"],["Observed hard CPU cap",s.kernel.cpu??"Unavailable"],["Observed hard RAM cap",fmtBytes(s.kernel.memory_bytes)],["Aggregate CPU usage",cpuDelta==null?"Unknown":cpuDelta.toFixed(2)+" CPU equivalents"],["Aggregate RAM usage",fmtBytes(s.kernel.memory_used)],["Admission slots",s.effective_slots+(s.slot_change_pending?" (draining active jobs)":"")],["Copy rate",s.requested.rate_mib==null?"Unlimited":s.requested.rate_mib+" MiB/s"]]);
+  q("limit-note").textContent=s.note+" "+s.rate_scope;
+}
+async function loadPerformance(){
+  const s=await api("performance");renderEffective(s);
+  for(const o of q("profile").options){if(s.profiles[o.value]){o.disabled=!s.profiles[o.value].available;o.textContent=o.value+(o.disabled?" (over budget)":"");}}
+  const p=s.requested;q("profile").value=p.profile;q("cpu").value=p.cpu;q("ram").value=p.ram_gib;q("slots").value=p.slots;q("priority").value=p.priority;q("rate").value=p.rate_mib??"";
+  q("cpu").max=s.maximum.cpu;q("ram").max=s.maximum.ram_gib;profileChanged();
+}
+function profileChanged(){const name=q("profile").value,p=profileStatus?.profiles[name];if(p){q("cpu").value=p.cpu;q("ram").value=p.ram_gib;q("slots").value=p.slots;}for(const id of ["cpu","ram","slots"])q(id).readOnly=name!=="Custom";}
+q("profile").onchange=profileChanged;
+q("performance-form").onsubmit=e=>{e.preventDefault();run(async()=>{const s=await api("performance",{profile:q("profile").value,cpu:Number(q("cpu").value),ram_gib:Number(q("ram").value),slots:Number(q("slots").value),priority:q("priority").value,rate_mib:q("rate").value?Number(q("rate").value):null});renderEffective(s);status("Performance settings saved. "+s.note);await refreshJobs();});};
 run(refresh);
