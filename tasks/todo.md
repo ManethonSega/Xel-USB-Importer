@@ -6,24 +6,29 @@ All items are planned at publication, not evidence. Update after every checkpoin
 
 ## [Run 6: Protected physical source foundation](../docs/RUN_6.md)
 
-- [ ] Intake: verify current main, preceding evidence, revise task order if needed.
+- [x] Intake: verify current main, preceding evidence, revise task order if needed.
 - [ ] **6.1:** Read official TrueNAS 25.10 virtualization/PCI passthrough guidance; inventory controller, IOMMU groups and guest/host disks; threat model and architecture decision in deployment/c and docs. Specify provider interface (enumerate, lease, revoke, release) and state machine.
 - [ ] **6.2:** Integrate Linux sysfs/udev inventory, startup enumeration, event reconciliation and removal; secure device/medium/connection identities and editable labels in devices.py, db.py, deployment/c.
-- [ ] Checkpoint after 6.2: confirm actual acceptance, safety, dependencies, update remaining work.
+- [x] Checkpoint after 6.2: confirm actual acceptance, safety, dependencies, update remaining work.
 - [ ] **6.3:** Implement minimal privileged opener, source-only handles and lease checks, block read-only validation before access; disable automount/replay. Match trusted major/minor, geometry and connection; reject forbidden ancestry, writes and TOCTOU replacement.
 - [ ] **6.4:** Enforce independent port, medium and destination grants at queue start/revalidation; registry labels, allow once/remember/block/revoke, Settings manual activation intent; audit reason codes.
-- [ ] Checkpoint after 6.4: confirm actual acceptance, safety, dependencies, update remaining work.
-- [ ] **6.5:** Time-box D+ feasibility: official support, dynamic device events, scoped device access, read-only seekable descriptor and native process inheritance; review revocation limits of duplicated FDs and no host-wide writable access. Restricted probes under deployment/dplus, not active production.
+- [x] Checkpoint after 6.4: confirm actual acceptance, safety, dependencies, update remaining work.
+- [x] **6.5:** Time-box D+ feasibility: official support, dynamic device events, scoped device access, read-only seekable descriptor and native process inheritance; review revocation limits of duplicated FDs and no host-wide writable access. Restricted probes under deployment/dplus, not active production.
 - [ ] **6.6:** Wire C service and candidate packaging, diagnostics, UI, full regression, audit and successor update.
-- [ ] Full regression, actual browser screenshots, standalone offline build/reload/engine/lifecycle and applicable integration tests; record exact evidence.
-- [ ] Open-ended audit, correct defects, retest and update requirement statuses, reports, README, gallery and this checklist.
-- [ ] Edit ../docs/RUN_7.md with actual results and revised successor plan/decision; commit and verify GitHub.
+- [x] Full available software regression, actual browser screenshots, standalone offline build/reload/engine/lifecycle and disposable-loop integration tests; [exact evidence](../docs/evidence/run6/README.md). Physical testing remains blocked.
+- [x] Open-ended audit, correct defects, retest and update requirement statuses, reports, README, gallery and this checklist.
+- [x] Edit ../docs/RUN_7.md with actual results and revised successor plan/decision; commit and verify GitHub.
 
-**Outcome/evidence:** Pending. **Blockers/owner/next action:** Pending.
+**Outcome/evidence:** Run 6 candidate implemented; 85 local regression tests passed (11 new), C generated-sysfs packaged check passed, D+ sealed fixture probe passed, source code and syntax verified. [Tested revision 545d746](https://github.com/ManethonSega/Xel-USB-Importer/commit/545d74620b4bcd651c187e2bb70c7406eb5c097d), [CI run](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50372677781), [Run 6 report](../docs/RUN_6.md), [final CI and artifact proofs](../docs/evidence/run6/README.md). All three final jobs passed. Checkboxes require full criteria; unresolved hardware and worker checks remain unchecked.
+
+**Task evidence breakdown:** 6.1 official docs, preflight and threat model implemented, actual target inventory blocked; 6.2 integrated metadata/event candidate tested on generated sysfs, genuine hotplug blocked; 6.3 validated FD primitive and disposable loop evidence, automatic protection/isolated worker blocked; 6.4 source/port intent and labels tested, actual destination joint authorization blocked; 6.5 D+ feasibility decision recorded; 6.6 package/candidate evidence and successor update recorded, physical qualification blocked.
+
+**Blockers/owner/next action:** Developer: integrate isolated worker, actual pre-filesystem protection, joint ACL/port/operator grant in Run 7; owner/admin: actual controller/IOMMU, guest automount and hardware tests only in Run 11. No physical source acquisition enabled. D+ helper feasibility Run 9. Recorded incoming handoff in Run 7; no user originals needed.
 
 ## [Run 7: Complete real filesystem import](../docs/RUN_7.md)
 
 - [ ] Intake: verify current main, preceding evidence, revise task order if needed.
+- [ ] **7.0/7.0a (carried from Run 6):** Implement isolated source worker and prove pre-parser RO protection lifecycle on disposable media. Keep physical source gate closed; [revised integration contract](../docs/RUN_7.md#revised-prerequisites-and-integration-contract).
 - [ ] **7.1:** Destination adapter, scoped TrueNAS service-account/ACL model, admin authorization review, role UI, trusted local HTTPS and durable credentials isolated from browser secrets. Safe descriptor-relative folder browse/create in storage.py, app.py, db.py.
 - [ ] **7.2:** Enumerate partitions (GPT/MBR, multiple volumes); isolated read-only filesystem access for NTFS, exFAT, FAT32, ext4 with pinned tools/drivers, no replay/repair or unprotected mount. Identify locked/unsupported types.
 - [ ] Checkpoint after 7.2: confirm actual acceptance, safety, dependencies, update remaining work.

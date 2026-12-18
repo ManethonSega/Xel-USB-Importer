@@ -1,5 +1,7 @@
 # Application screenshot gallery (0.5.1)
 
+**Newest gallery:** [Run 6, 0.6.0 (35 actual captures)](run6/README.md). Historical captures below are preserved.
+
 [Repository home](../../README.md) · [44-function audit](../OPEN_ENDED_AUDIT.md) · [Successful CI run](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50350476002)
 
 **These are real browser screenshots, not mockups.** Captured by Playwright Chromium from the source-checkout application's live HTTPS demo on GitHub Actions, tested commit `90cf3b42730bea1acfd6e6170570b725e80099b9`. The test uses disposable synthetic device and file fixtures; no real user data, TrueNAS host, USB drive or private credentials were used. All 74 regression tests and both browser sizes passed. The separate bundled-runtime and independent offline reload jobs also passed, including actual known-fixture recovery tools. The browser test runner itself is not the Docker image, so missing native tools and unverified CPU/RAM caps in screenshots are expected. Physical USB is deliberately disabled.

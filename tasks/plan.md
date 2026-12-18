@@ -6,7 +6,7 @@
 
 Deliver all 44 requirements in one standalone, offline product for TrueNAS Community Edition 25.10, supporting C (isolated USB controller in a VM) and D+ (restricted native deployment with a dedicated device-access helper). Target: Xel's Lenovo x3650 M5, dual Xeon E5-2640 v4, 64 GB ECC, OS SSD, apps SSD, 11 x 4 TB RAIDZ2 pool, about 12 TB of irreplaceable source data. Discover actual installed hardware/configuration; never use originals for development.
 
-Planning baseline: main `299b50b40e4d60849f7223462848cb554b43e14f`, app 0.5.1. Audit: 15 S (implemented within tested software/fixture scope), 24 P (partial), five M (central production implementation missing). Last tested code `90cf3b42730bea1acfd6e6170570b725e80099b9` ([three passing CI jobs](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50350476002), 74 regression tests). Gallery: 26 actual fixture screenshots. No live access mode or production installer qualified. This is a prospective plan, not evidence of further implementation.
+Planning baseline: main `299b50b40e4d60849f7223462848cb554b43e14f`, app 0.5.1. Audit: 15 S (implemented within tested software/fixture scope), 24 P (partial), five M (central production implementation missing). Last tested code `90cf3b42730bea1acfd6e6170570b725e80099b9` ([three passing CI jobs](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50350476002), 74 regression tests). Gallery: 26 actual fixture screenshots. No live access mode or production installer qualified. This is the historical planning baseline, not evidence of further implementation. See [Run 6](../docs/RUN_6.md) and the [current requirements register](../docs/REQUIREMENTS.md) for actual candidate progress and remaining gates.
 
 ## Sequence and ownership
 
@@ -58,6 +58,10 @@ Before finishing Runs 6 through 10, edit the **next run's plan file** under Inco
 - Update master plan, checklist, requirements register and README so successor starts from delivered state; check links and push revised successor with completed run evidence.
 
 Run 11 has no planned Run 12. It must update [NEXT_ACTION.md](../docs/NEXT_ACTION.md) with actual release decision, remaining defects, owner, verification/retest procedure and next action (deployment if all gates pass, otherwise explicitly proposed remediation with a revised successor plan). Do not rename gaps as future enhancements.
+
+## Actual Run 6 handoff checkpoint
+
+0.6.0 candidate code [545d746](https://github.com/ManethonSega/Xel-USB-Importer/commit/545d74620b4bcd651c187e2bb70c7406eb5c097d) implements C metadata discovery, observation invalidation, private labels, permission intent and internal RO descriptor validation. [Final CI, exact bundle and browser evidence](../docs/evidence/run6/README.md). No target/production acquisition qualified. The 29 gaps remain open, baseline counts unchanged; do not treat projected 21/44 as achieved. The revised [Run 7 prerequisite](../docs/RUN_7.md#revised-prerequisites-and-integration-contract) carries F06/F07/F32 and F36 into isolated worker/ACL integration and safe automatic protection, while independent filesystem fixture work continues. D+ feasibility evidence in [authority contract](../docs/RUN_6_ARCHITECTURE.md) carries forward to Run 9.
 
 ## Checkpoints
 

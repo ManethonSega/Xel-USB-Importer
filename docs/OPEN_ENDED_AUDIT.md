@@ -4,6 +4,8 @@ Baseline: GitHub main commit [5aaa4d8](https://github.com/ManethonSega/Xel-USB-I
 
 **Release decision: NOT READY for production USB storage.** The implemented app is an offline demonstration and development package, not the finished importer described by the specification. Both live modes use the disabled adapter. Do not connect Xel's irreplaceable media.
 
+**Run 6 continuation:** [0.6.0 implementation checkpoint](RUN_6.md) and [authority contract](RUN_6_ARCHITECTURE.md). The previous audit remains a historical baseline; the updated register describes current candidate software and blockers. [Final Run 6 evidence](evidence/run6/README.md) records the exact tested code, package and 35 browser screenshots. No F ID has been closed by plan or unqualified metadata work.
+
 **Follow-up plan:** [Runs 6 to 11](../tasks/plan.md) assigns every P/M item below to a primary run and rechecks every S item; [task checklist](../tasks/todo.md). This historical audit is unchanged in substance; the plan is not evidence of additional completion.
 
 **Status counts:** 15 S (implemented and tested in current software/fixture scope), 24 P (partial functionality), 5 M (central production implementation missing). Total: 44. No item is labeled hardware qualified; S is not production acceptance.

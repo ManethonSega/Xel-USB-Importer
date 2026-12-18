@@ -32,7 +32,7 @@ Checkpoints after 9.2 and 9.4. Execute [common contract](../tasks/plan.md#mandat
 
 ## Incoming handoff
 
-Pending actual Run 8 result; Run 6 feasibility findings must be referenced. Run 8 must revise this section and tasks with delivered native-worker contracts and remaining gaps.
+Pending actual Run 8 result. Run 6 feasibility is recorded in [the authority and threat model](RUN_6_ARCHITECTURE.md): no supported restricted TrueNAS-native dynamic helper demonstrated; sealed fixture SCM_RIGHTS verifies that a child retains read access after the helper closes its copy. All holder processes must be stopped before release; never use wildcard block device permissions. D+ remains blocked. Run 8 must revise this section and tasks with delivered native-worker contracts and remaining gaps.
 
 ## Mandatory successor update
 

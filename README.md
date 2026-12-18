@@ -29,9 +29,9 @@ Every run must test and package the standalone runtime, perform an open-ended au
 
 ## Screenshots and audit results
 
-**[View the screenshot gallery](docs/screenshots/README.md)**: historical 0.5.1 captures (21 desktop and 5 mobile) from the tested application, including file import, imaging, recovery, settings and reports.
+**[View the current screenshot gallery](docs/screenshots/run6/README.md)**: 35 actual browser captures (25 desktop and 10 mobile), including all demo panels, real C blocked state and generated-sysfs candidate interactions. [Historical 0.5.1 gallery](docs/screenshots/README.md).
 
-![USB archive dashboard in the actual 0.5.1 demo](docs/screenshots/1280-02-dashboard.png)
+![USB archive dashboard in the actual 0.6.0 demo](docs/screenshots/run6/1280-02-dashboard.png)
 
 | Audit status (44 requirements) | Count |
 | :-- | --: |
@@ -40,6 +40,8 @@ Every run must test and package the standalone runtime, perform an open-ended au
 | Central production implementation missing | 5 |
 
 [Successful 0.5.1 CI](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50350476002): 74 regression tests, actual desktop/mobile browser smoke, offline bundled-tool build and independent clean-load/retest all passed. These checks do **not** qualify live USB or physical source protection.
+
+**Run 6 evidence:** [Final CI](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50372677781) passed all three jobs: 85 regression tests, actual disposable Linux loop read-only check, browser workflows, offline build and independent clean archive reload. [Evidence, exact bundle manifest and results](docs/evidence/run6/README.md). All 29 remaining F gaps remain open; six advanced, none fully closed. [Revised Run 7](docs/RUN_7.md).
 
 ## Development plan
 

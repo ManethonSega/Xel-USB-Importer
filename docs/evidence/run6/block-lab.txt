@@ -1,0 +1,1 @@
+PASS: actual disposable loop read-only kernel ioctls, bytes, denied write, stale generation and unchanged backing hash

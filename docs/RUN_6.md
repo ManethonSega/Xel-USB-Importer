@@ -1,6 +1,6 @@
 # Run 6: Protected physical source foundation
 
-**Status:** 0.6.0 development candidate implemented; physical acquisition and target acceptance remain blocked. See [architecture and source authority](RUN_6_ARCHITECTURE.md). Exact CI and final handoff evidence to be recorded after testing the committed candidate.
+**Status:** 0.6.0 development candidate implemented; physical acquisition and target acceptance remain blocked. See [architecture and source authority](RUN_6_ARCHITECTURE.md). See [verification evidence](evidence/run6/README.md) and [Run 7 handoff](RUN_7.md).
 
 **Owns:** F05, F06, F07, F32, F34, F36
 
@@ -47,7 +47,22 @@ Complete common handoff and edit [RUN_7.md](RUN_7.md) before pushing close. Prov
 - Added root-owned optional policy, host read-only PCI/IOMMU preflight, actual block descriptor verification primitive and typed independent lease checks. Existing block RO is required; automatic physical protection, isolated privileged worker, and real mount/worker supervision remain open.
 - Added per-operator reader labels and 15-minute one-connection approval intent, revoke/block/unblock, deny remembered physical media, fail-closed manual activation. Schema 7 migration is additive. No source sector reads via the app.
 - D+ sealed fixture transport rechecked, including child's ability to read after helper FD close. D+ remains disabled.
-- Local evidence: 85 Python regression tests passed (11 new); earlier baseline 74 passed. Package C check against generated sysfs passed; Python compilation, JS/shell syntax, pip check and sealed fixture probe passed. Local physical/loop, Docker and actual Chromium unavailable; independent CI will attempt disposable loop, browser, OCI build and clean archive reload. No original media accessed.
-- UI applies existing product design and focused selected guidance: explicit candidate state, accessible labels/forms, keyboard focus, 44px controls for new registry, responsive layout and no false safe-removal claim. Use actual CI screenshots and distinguish rendered and hardware evidence. Guidelines applied from packaged Vercel snapshot if live rules unavailable; Impeccable manual review, UI/UX Pro Max error/disabled-state search.
+- Local evidence: 85 Python regression tests passed (11 new); earlier baseline 74 passed. Package C check against generated sysfs passed; Python compilation, JS/shell syntax, pip check and sealed fixture probe passed. Independent CI 50360224603 passed all three jobs, including actual disposable loop read-only kernel ABI (not USB), browser, native tools, OCI build and clean offline reload. No original media accessed.
+- UI applies existing product design and focused selected guidance: explicit candidate state, accessible labels/forms, keyboard focus, 44px controls for new registry, responsive layout and no false safe-removal claim. Actual Chromium screenshots reviewed together at 1280 and 390 widths. Impeccable manual operating-app guidance, UI/UX Pro Max error/disabled-state catalog search and packaged Vercel Web Interface Guidelines snapshot applied without redesign. Found mobile protection status mid-word wrapping and corrected CSS; additional C generated-sysfs browser test initially failed due to ambiguous Block/Unblock locator, corrected exact-match selector. Native design engine not run, no claim of formal accessibility certification.
 
 No hardware-qualified status change. All six owners remain open pending integration or physical evidence. F06/F32 central production implementation not yet closed. F36 depends on Run 7 real destination/worker integration.
+
+### Open-ended audit findings and disposition
+
+| Severity | Evidence | Disposition |
+| :-- | :-- | :-- |
+| Critical (unqualified) | No physical controller, no privileged isolated worker, no automatic RO provisioning or automount proof. | Gate remains closed; C web exposes metadata only; Run 7/8 isolated worker and Run 11 physical acceptance. Never connect originals. |
+| High (unqualified) | No reliable medium fingerprint for card swaps/cloned USB readers; observations are ephemeral. | No remembered physical grants; per-connection 15-minute intent; kernel event/geometry invalidations; actual hardware verification pending. |
+| High (unqualified) | D+ helper FD close is not revocation; controlled child could read after parent close. | D+ remains disabled; Run 9 process/FD holder supervision and supported mechanism proof. |
+| High (unqualified) | Destination ACL and SMB semantics not actually verified; record lease requires all independent checks. | Run 7 real destination and authorization integration, keep physical gate closed. |
+| Medium (fixed) | Legacy regression hardcoded DB schema 6 despite additive migration 7. | Assert current migration length, exercise old schema/restore; full regression pass. |
+| Medium (fixed) | Registry action state must distinguish label, permission intent, actual read-only evidence and acquisition. | Private labels, candidate-only source cards, disabled/no-safe-removal state and explicit reason codes; desktop/mobile browser workflow. |
+| Medium (fixed) | Mobile protection status could split "Not qualified" mid-word. | Nonshrinking bounded status column, rerender on both viewports. |
+| Test harness (fixed) | New browser Block selector also matched Unblock. | Use exact accessible button names; run full workflow at final revision. |
+
+**Release decision:** development candidate only, no acquisition or production authorization. No new fully closed F requirement claimed; six primary gaps advanced and remain visible. Final tested code [545d746](https://github.com/ManethonSega/Xel-USB-Importer/commit/545d74620b4bcd651c187e2bb70c7406eb5c097d), [all three final CI jobs passed](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50372677781). [Exact archive manifest, regression logs and screenshot gallery](evidence/run6/README.md). Run 7 contains blocking source-worker and protection carry-over, not a bypass, and may build independent filesystem/ACL components with disposable fixtures.

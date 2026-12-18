@@ -6,6 +6,21 @@
 
 **Continuation:** [Runs 6 to 11 master plan](../tasks/plan.md) and [living checklist](../tasks/todo.md) assign the 29 audited gaps exactly once and retest all 44. Historical ownership below is preserved; use the continuation plan for upcoming work. Each run must update the next run and this register with actual implementation, test evidence and separate C/D+ hardware status. Publishing the plan does not change any existing result.
 
+### Run 6 candidate status (new continuation evidence)
+
+The [0.6.0 Run 6 report](RUN_6.md) and [authority contract](RUN_6_ARCHITECTURE.md) supplement the original register below. [Final CI evidence](evidence/run6/README.md) for exact 0.6.0 revision: 85 regression tests, real disposable-loop RO kernel check, C metadata browser flows, offline bundle build/reload all passed. No claim of physical qualification or closing outstanding requirements.
+
+| F ID | Current implementation status | Software evidence and remaining dependency | Target C / D+ |
+| :-- | :-- | :-- | :-- |
+| F05 | Partial | Actual Linux sysfs/netlink metadata provider, generated sysfs and event tests; genuine controller hotplug not yet proven. | Blocked / blocked |
+| F06 | Central production implementation missing; source-only primitive candidate | Kernel RO verification and typed lease primitive, no source acquisition path, no auto protection/automount qualification. Run 7 isolated worker; Run 11 target. | Blocked / blocked |
+| F07 | Partial | Pinned controller/port/ancestry, read-only descriptor identity and denied stale observation; live internal disk exclusion must be verified. | Blocked / blocked |
+| F32 | Central production acquisition missing; C metadata adapter implemented | Real guest metadata integration, preflight and package template; no controller assignment, worker or VM qualification. Run 7/10/11. | Blocked / not applicable |
+| F34 | Partial | Per-user reader labels, distinct medium/connection epoch, approval expiry. Reliable physical medium identity and genuine swap require target proof. | Blocked / blocked |
+| F36 | Partial | Port policy and source intent separate, typed destination check; real TrueNAS ACL/worker revalidation Run 7. | Blocked / blocked |
+
+Baseline counts remain **15 S, 24 P, 5 M** until complete applicable implementation/evidence is available. The added candidate logic advances these gaps but does not close them. F35/F43 regression checked within software scope; manual activation remains intent only.
+
 Each F-number links to its full wording in Revision 1.1. The checks below give a concrete way to challenge the implementation. They supplement the baseline. Each requirement appears once under the run responsible for it. Run 5 reviews every requirement across the integrated application. See [Run 5 release audit](RELEASE_AUDIT.md) for precise limitations.
 
 **How to read priorities**
