@@ -16,7 +16,19 @@ from xel_importer.db import Database
 from playwright.sync_api import expect
 
 # A panel crop excludes the sticky header and any transient status overlay.
-PANEL_STYLE="header, #feedback { visibility: hidden !important }"
+def capture_panel(page,selector,path):
+    panel=page.locator(selector)
+    panel.wait_for(state="visible")
+    chrome=page.locator("header, #feedback, .skip-link")
+    # Keep the header's layout space. The app CSP rejects injected stylesheets.
+    previous=chrome.evaluate_all("nodes => nodes.map(n => n.style.visibility)")
+    try:
+        chrome.evaluate_all("nodes => nodes.forEach(n => n.style.visibility='hidden')")
+        assert chrome.evaluate_all("nodes => nodes.every(n => getComputedStyle(n).visibility==='hidden')")
+        panel.screenshot(path=str(path),animations="disabled")
+    finally:
+        chrome.evaluate_all("(nodes, old) => nodes.forEach((n, i) => n.style.visibility=old[i])",previous)
+
 
 def openssl(*args):
     subprocess.run(["openssl",*args],check=True,capture_output=True)
@@ -102,10 +114,7 @@ def main():
                             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),name
                             path=screenshot_dir/(f"{width}-{name}.png")
                             if selector:
-                                panel=page.locator(selector);panel.wait_for(state="visible")
-                                # Keep stationary app chrome out of full-height panel crops.
-                                panel.screenshot(path=str(path),animations="disabled",
-                                    style=PANEL_STYLE)
+                                capture_panel(page,selector,path)
                             else:page.screenshot(path=str(path),animations="disabled")
                             print("Screenshot:",path.name)
                         page.get_by_role("heading",name="Sign in").wait_for()
@@ -151,6 +160,7 @@ def main():
                         expect(page.locator("#path")).not_to_contain_text("Test "+str(width))
                         page.locator("#return-folder").click()
                         expect(page.locator("#import-name")).to_have_value("Keep this")
+                        page.evaluate("window.scrollTo(0,0)")
                         capture("37-import-workspace")
                         page.get_by_label("New import folder").fill("Archive "+str(width))
                         page.get_by_role("button",name="Browse approved contents").click()
@@ -269,6 +279,8 @@ def main():
                         with page.expect_response(lambda r:r.url==origin+"/api/performance",timeout=10000):
                             pass
                         expect(pause).to_be_focused()
+                        expect(page.locator("#job-notice")).to_contain_text("Recovery queued")
+                        expect(page.locator("#feedback")).to_be_hidden()
                         capture("39-active-jobs")
                         capture("19-queue-and-scheduling","#history-panel")
                         page.once("dialog",lambda dialog:dialog.accept())
@@ -435,7 +447,7 @@ def main():
                             if screenshot_dir:
                                 for name,selector in [("22-c-registry-blocked","#registry-panel"),("23-c-activation-blocked","#activation-panel")]:
                                     navigate(page,"registry-panel" if "registry" in selector else "settings-panel")
-                                    page.locator(selector).screenshot(style=PANEL_STYLE,path=str(screenshot_dir/f"{width}-{name}.png"),animations="disabled")
+                                    capture_panel(page,selector,screenshot_dir/f"{width}-{name}.png")
                             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                             assert not errors,errors
                             context.close()
@@ -475,12 +487,12 @@ def main():
                             expect(page.locator("#physical-candidates")).to_contain_text("once")
                             expect(page.get_by_role("button",name="Record approval intent")).to_be_disabled()
                             if screenshot_dir:
-                                page.locator("#registry-panel").screenshot(style=PANEL_STYLE,path=str(screenshot_dir/f"{width}-24-c-fixture-intent.png"),animations="disabled")
+                                capture_panel(page,"#registry-panel",screenshot_dir/f"{width}-24-c-fixture-intent.png")
                             page.get_by_role("button",name="Block connection",exact=True).click()
                             expect(page.locator("#physical-candidates")).to_contain_text("blocked")
                             expect(page.get_by_role("button",name="Unblock connection",exact=True)).to_be_enabled()
                             if screenshot_dir:
-                                page.locator("#registry-panel").screenshot(style=PANEL_STYLE,path=str(screenshot_dir/f"{width}-25-c-fixture-blocked.png"),animations="disabled")
+                                capture_panel(page,"#registry-panel",screenshot_dir/f"{width}-25-c-fixture-blocked.png")
                             page.get_by_role("button",name="Unblock connection",exact=True).click()
                             expect(page.get_by_role("button",name="Record approval intent")).to_be_enabled()
                             expect(page.locator("#import-panel")).to_be_hidden()

@@ -77,7 +77,7 @@ q("root").onchange=()=>{selected=q("root").value;parts=[];run(folders);};
 q("up").onclick=()=>{parts.pop();run(folders);};
 q("mkdir").onsubmit=e=>{e.preventDefault();const name=e.target.elements.name.value;run(async()=>{await api("folders",{root:selected,parts,name});e.target.reset();await folders();status("Folder created");});};
 q("request").onsubmit=e=>{e.preventDefault();const path=e.target.elements.path.value;run(async()=>{const r=await api("folder-requests",{path});e.target.reset();await refreshAccess();status(r.status);});};
-q("sample").onclick=()=>run(async()=>{const r=await api("sample-test",{root:selected,parts,connection:q("source").value});await refresh();jobSubmitted();status(r.verified?"Sample verified: "+r.file:"Sample checksum mismatch");});
+q("sample").onclick=()=>run(async()=>{const r=await api("sample-test",{root:selected,parts,connection:q("source").value});await refresh();jobSubmitted(r.verified?"Sample verified: "+r.file:"Sample checksum mismatch");});
 
 // Run 2 controls. All text is rendered through textContent; source names
 // remain data, never HTML. A preflight is required by the interface; the
@@ -257,7 +257,7 @@ q("preview").onclick=()=>run(async()=>{
 });
 q("start").onclick=()=>run(async()=>{
   const body=requestBody();if(preflightPayload!==JSON.stringify(body))throw new Error("Selection changed. Preview again.");
-  invalidatePreview();const data=await api("imports",body);jobSubmitted();status("Import submitted. You may close the browser.");
+  invalidatePreview();const data=await api("imports",body);jobSubmitted("Import submitted. You may close the browser.");
   await refreshJobs();await refreshSources();
 });
 async function openReport(job){
@@ -411,7 +411,7 @@ q("image-preview").onclick=()=>run(async()=>{
 });
 q("image-start").onclick=()=>run(async()=>{
   const body=imageBody();if(imagePreviewPayload!==JSON.stringify(body))throw new Error("Preview changed; review again.");
-  invalidateImage();await api("images",body);jobSubmitted();status("Imaging queued. You may close the browser.");await refreshJobs();await refreshSources();await refreshLibrary();
+  invalidateImage();await api("images",body);jobSubmitted("Imaging queued. You may close the browser.");await refreshJobs();await refreshSources();await refreshLibrary();
 });
 let libraryEpoch=0;
 async function refreshLibrary(){
@@ -433,7 +433,7 @@ q("library-refresh").onclick=()=>run(refreshLibrary);
 const tags=id=>q(id).value.split(",").map(x=>x.trim()).filter(Boolean);
 q("register-image").onclick=()=>run(async()=>{
   await api("images/register-job",{root:selected,parts:[...parts],filename:q("register-file").value,label:q("register-label").value,tags:tags("register-tags"),sector:Number(q("register-sector").value)});
-  jobSubmitted();status("Image indexing queued. Review progress in Jobs.");await refreshLibrary();await refreshJobs();
+  jobSubmitted("Image indexing queued. Review progress in Jobs.");await refreshLibrary();await refreshJobs();
 });
 function updateResume(){
   q("image-resume").disabled=q("image-compare").disabled||!q("resume-retries").value;
@@ -488,9 +488,9 @@ q("image-resume").onclick=()=>run(async()=>{
   const retries=Number(q("resume-retries").value);
   if(!confirm("Resume "+currentImage.label+" from "+selectedDevice().label+" with "+retries+" retry passes?"))return;
   await api("images/"+currentImage.id+"/resume",{connection:q("import-source").value,retries});
-  jobSubmitted();await refreshJobs();
+  jobSubmitted("Resume queued. Review progress in Jobs.");await refreshJobs();
 });
-q("image-verify").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/verify-job",{});jobSubmitted();status("Verification queued. Review checksum and map results in Jobs.");await refreshJobs();});
+q("image-verify").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/verify-job",{});jobSubmitted("Verification queued. Review checksum and map results in Jobs.");await refreshJobs();});
 q("image-compare").onclick=()=>run(async()=>{
   if(!window.confirm("Read all of "+selectedDevice().label+" again to compare with "+currentImage.label+"? Only continue with healthy media."))return;
   const r=await api("images/"+currentImage.id+"/compare",{connection:q("import-source").value,confirmed:true});status(r.matches?"Source comparison matches":"Source comparison mismatch");
@@ -529,7 +529,7 @@ q("recover-start").onclick=()=>run(async()=>{
   if(mode!=="deep"&&q("recover-all").checked&&q("recovery-search").value.trim()&&!confirm("Recover ALL entries, including those hidden by search? Cancel to select specific paths."))return;
   if(mode==="deep"&&!types.length)throw new Error("Select at least one signature type");
   await api("images/"+currentImage.id+"/recover",{root:selected,parts:[...parts],name:q("recovery-name").value,mode,selection:mode==="deep"||q("recover-all").checked?null:[...selectedRecovery],types,free_only:q("free-only").checked,...scheduled("recovery-schedule")});
-  jobSubmitted();status("Recovery queued. Original USB is not required.");await refreshJobs();
+  jobSubmitted("Recovery queued. Original USB is not required.");await refreshJobs();
 });
 async function openArchiveReport(j){
   const r=await api("archive-jobs/"+j);q("archive-report-panel").hidden=false;
@@ -695,6 +695,7 @@ function showPage(id,focus=true){
   if(!ready)return;
   if(!Object.hasOwn(views,id)||q(id).hidden)id="dashboard";
   const [title,parent]=views[id],active=parent||id;
+  if(id!=="history-panel")q("job-notice").hidden=true;
   pageId=id;layoutMenu();q("return-image").hidden=!currentImage;
   for(const key of Object.keys(views)){
     const group=views[key][1]||key;
@@ -778,8 +779,10 @@ function enableWorkspace(setup){
   const first=!ready;ready=true;
   showPage(first?location.hash.slice(1):pageId,first);
 }
-function jobSubmitted(){
+function jobSubmitted(message){
   q("job-filter").value="all";filterJobs();go("history-panel");
+  q("job-notice").hidden=false;q("job-notice").textContent=message;
+
 }
 function filterJobs(){
   const filter=q("job-filter").value;
