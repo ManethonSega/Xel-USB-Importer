@@ -7,6 +7,20 @@ An offline web application in development for **TrueNAS Community Edition 25.10*
 
 [Full specification](docs/Xel_USB_Importer_Functional_Specification.md) · [Five-run plan](docs/FIVE_RUNS.md) · [44 requirement checks](docs/REQUIREMENTS.md) · [Hardware acceptance](docs/ACCEPTANCE.md) · [Current open-ended audit](docs/OPEN_ENDED_AUDIT.md)
 
+## Screenshots and audit results
+
+**[View the complete screenshot gallery](docs/screenshots/README.md)**: 21 desktop and 5 mobile captures from the tested application, including file import, imaging, recovery, settings and reports.
+
+![USB archive dashboard in the actual 0.5.1 demo](docs/screenshots/1280-02-dashboard.png)
+
+| Audit status (44 requirements) | Count |
+| :-- | --: |
+| Implemented in tested offline/fixture scope | 15 |
+| Partially implemented | 24 |
+| Central production implementation missing | 5 |
+
+[Successful 0.5.1 CI](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50350476002): 74 regression tests, actual desktop/mobile browser smoke, offline bundled-tool build and independent clean-load/retest all passed. These checks do **not** qualify live USB or physical source protection.
+
 ## Development plan
 
 Each run has one deliverable and a set of checks. Each requirement has one primary run, even when later runs test it again. The counts below show planned coverage.
