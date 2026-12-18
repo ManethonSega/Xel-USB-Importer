@@ -147,11 +147,17 @@ class SyntheticAdapter:
                         lease=self.leases.get(current)
                         if lease and lease[1]==user:
                             self.leases[current]=(lease[0],user,False)
-                    conn.execute("DELETE FROM medium_rules WHERE user_id=? AND medium_id=?",(user,c.medium))
+                    if decision=="revoke":
+                        # Revocation removes permission, never a persistent denial.
+                        conn.execute("DELETE FROM medium_rules WHERE user_id=? AND medium_id=? AND decision='allow'",(user,c.medium))
+                    elif decision=="unblock":
+                        conn.execute("DELETE FROM medium_rules WHERE user_id=? AND medium_id=?",(user,c.medium))
+                    else:
+                        conn.execute("DELETE FROM medium_rules WHERE user_id=? AND medium_id=? AND decision='allow'",(user,c.medium))
                     if decision=="block":
                         conn.execute("INSERT OR IGNORE INTO connection_blocks VALUES (?,?)",(user,c.id))
                         if self.confidence(c):
-                            conn.execute("INSERT INTO medium_rules VALUES (?,?,?,'block')",(user,c.medium,c.fingerprint))
+                            conn.execute("INSERT OR REPLACE INTO medium_rules VALUES (?,?,?,'block')",(user,c.medium,c.fingerprint))
                     elif decision=="unblock":
                         for current in ids:
                             conn.execute("DELETE FROM connection_blocks WHERE user_id=? AND connection_id=?",(user,current))

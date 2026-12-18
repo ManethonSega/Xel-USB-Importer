@@ -1,10 +1,10 @@
 # Developer deployment foundations
 
-These examples prepare the structure for future C and D+ releases. They have not been installed on TrueNAS. Do not use the Run 1 build to acquire original drives.
+These examples prepare the structure for future C and D+ releases. They have not been installed on TrueNAS. The current 0.5.1 development bundle still does not support original drives. See [current audit](../docs/OPEN_ENDED_AUDIT.md).
 
 ## Local development
 
-Use Linux with Python 3.12. The tested packages are pinned in `requirements.lock` and `requirements-test.lock`. Acquisition of the offline wheelhouse takes place while internet is available. Bundle the wheelhouse and matching engine packages in Run 5. The app itself fetches nothing.
+Use Linux with Python 3.12. The tested packages are pinned in `requirements.lock` and `requirements-test.lock`. Acquisition of the offline wheelhouse takes place while internet is available. The standalone OCI build bundles the Python/runtime and matching engine packages. The app itself fetches nothing.
 
 ```bash
 python3 -m venv .venv
@@ -13,7 +13,7 @@ python3 -m venv .venv
 .venv/bin/python -m xel_importer --state "$PWD/run-state" serve
 ```
 
-Open http://127.0.0.1:8765 on the development machine. The initialization prompt sets the only local password. No default password is installed. The demo creates a private synthetic archive under the state directory. Normal user testing will wait for Run 5.
+Open http://127.0.0.1:8765 on the development machine. The initialization prompt sets the only local password. No default password is installed. The demo creates a private synthetic archive under the state directory. Physical-device testing must wait for an implemented, qualified adapter.
 
 For an offline developer install with a previously downloaded compatible wheelhouse, replace the pip command with:
 
@@ -45,13 +45,13 @@ Serve the UI with the certificate and key, as in the `c/xel-importer.service.exa
 
 ## Option D+
 
-The custom app scaffold deliberately exposes no devices, broad capabilities, Docker socket or host device directories. It refers to a future offline image. Do not install it yet. The experiment in `dplus/fd_probe.py` passes only a sealed synthetic memfd through a private socketpair. The receiver can seek and cannot write; the controlled child must be stopped before releasing its descriptor. The separate `ddrescue_probe.py` tests actual GNU ddrescue if installed.
+The custom app scaffold deliberately exposes no devices, broad capabilities, Docker socket or host device directories. It refers to the current offline development image. Do not install it yet. The experiment in `dplus/fd_probe.py` passes only a sealed synthetic memfd through a private socketpair. The receiver can seek and cannot write; the controlled child must be stopped before releasing its descriptor. The separate `ddrescue_probe.py` tests actual GNU ddrescue if installed.
 
 A later qualified D+ deployment must establish restricted dynamic device access with verified host USB origin and drive identity. See [Docker dynamic device documentation](https://docs.docker.com/reference/cli/docker/container/run/#using-dynamically-created-devices---device-cgroup-rule). Avoid broad device allow rules. The descriptor probe does not establish that the real TrueNAS helper can grant safe raw-disk access. If D+ cannot meet these conditions, leave it unavailable and keep the open requirements in the register.
 
 ## Run 3 standalone package and image tools
 
-See [standalone build and offline release gate](standalone/README.md) and [Run 3 evidence](../docs/RUN_3.md). The web service includes a synthetic image and recovery worker. The separate tool CLI contracts and disposable qualification script are not connected to physical media. Neither C nor D+ has passed production source protection or actual tool qualification.
+See [standalone build and offline release gate](standalone/README.md) and [Run 3 evidence](../docs/RUN_3.md). The web service includes a synthetic image and recovery worker. The separate tool CLI contracts and disposable qualification script are not connected to physical media. Neither C nor D+ has passed production source protection. Real bundled tools are qualified only on disposable fixtures.
 
 ## Continuous standalone qualification
 

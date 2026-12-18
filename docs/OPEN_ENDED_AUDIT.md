@@ -1,0 +1,79 @@
+# Open-ended post-Run-5 audit | 0.5.1
+
+Baseline: GitHub main commit [5aaa4d8](https://github.com/ManethonSega/Xel-USB-Importer/commit/5aaa4d850da0f9fd2a11157634bfd611c168cd9a), verified local tree `ca265fad804ae23091f807205bd384136406c347`. Baseline [CI 50344948254](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50344948254) passed all three jobs. The original [specification](Xel_USB_Importer_Functional_Specification.md) remains unchanged. This audit supplements the historical Run 5 register.
+
+**Release decision: NOT READY for production USB storage.** The implemented app is an offline demonstration and development package, not the finished importer described by the specification. Both live modes use the disabled adapter. Do not connect Xel's irreplaceable media.
+
+**Status counts:** 15 S (implemented and tested in current software/fixture scope), 24 P (partial functionality), 5 M (central production implementation missing). Total: 44. No item is labeled hardware qualified; S is not production acceptance.
+
+| ID | Function | Scope | Observed implementation and remaining gap |
+| :-- | :-- | :--: | :-- |
+| [F01](REQUIREMENTS.md) | Offline interface | S | Bundled assets, HTTPS and desktop/mobile Chromium; Docker no-network tests. Real private LAN and mobile CA trust untested. |
+| [F02](REQUIREMENTS.md) | Setup wizard | P | Setup checks and disposable sample work; tool inventory versions added. No step-by-step installation wizard or verified physical media. |
+| [F03](REQUIREMENTS.md) | Authorization | P | Local HTTPS account, CSRF, expiry, grants and path requests. No TrueNAS-integrated approval/review workflow, delegated identity or role UI. |
+| [F04](REQUIREMENTS.md) | Actual destination tree | P | Descriptor-relative folder browser and write checks, including symlink refusal. CIFS mount checks exist; real ACLs/shares untested. |
+| [F05](REQUIREMENTS.md) | Device discovery | P | Synthetic insert/remove/reconnect and separate reader/media/connection registry. C inventory/udev probes are not integrated into a live adapter. |
+| [F06](REQUIREMENTS.md) | Protect originals | M | No actual block read-only, mount prevention or physical USB ownership implementation; real modes intentionally disabled. |
+| [F07](REQUIREMENTS.md) | Prevent wrong-disk access | P | Rejects system-marked fixture, arbitrary /dev paths and raw output. No actual pool/boot enumeration or live identity checks. |
+| [F08](REQUIREMENTS.md) | Filesystems and partitions | M | NTFS/exFAT/FAT32/ext4 policy contracts and fixture examples only. No qualified filesystem mounting or real multi-volume adapter. |
+| [F09](REQUIREMENTS.md) | Preflight | P | Fixture source/target preflight, reservations and free-space checks. Quotas are not independently measured; no suspect-drive hardware preflight. |
+| [F10](REQUIREMENTS.md) | Complete file import | P | Complete synthetic tree copy and exceptions; real filesystem reader is not connected to import engine. |
+| [F11](REQUIREMENTS.md) | Deep directory trees | S | Iterative paths and explicit collision/name exceptions exercised. Actual SMB filename/path semantics remain untested. |
+| [F12](REQUIREMENTS.md) | Safe output | S | Exclusive publication and retained staging tested with race/failure injection. Real CIFS hardlink/rename semantics not qualified. |
+| [F13](REQUIREMENTS.md) | Integrity | S | SHA-256 source/read-back and inventory checks including empty folders. Not a physical ZFS scrub or cache-bypassing proof. |
+| [F14](REQUIREMENTS.md) | Disk imaging | M | Synthetic acquisition, raw file and map. Actual ddrescue CLI is bundled/tested on disposable regular file/descriptor; not a live imaging worker. |
+| [F15](REQUIREMENTS.md) | Damaged drives | P | Fixture fault injection, retry limits and checkpoint stop. No real HDD fault or disconnect behavior, native engine cancellation incomplete. |
+| [F16](REQUIREMENTS.md) | Image integrity | S | Saved hash, coverage and map identity separated; map-tamper comparison defect fixed. Healthy source comparison still fixture only. |
+| [F17](REQUIREMENTS.md) | Image library | P | Library registers ordinary sector-aligned raw files, tags, searches and hashes; known fixture FAT and bounded MBR preview only. Large registration/hash operations synchronous and not job-managed. |
+| [F18](REQUIREMENTS.md) | Browse and extract | P | Known-image extraction and path search; real TSK on digest-known fixture; arbitrary filesystems/partitions unavailable. |
+| [F19](REQUIREMENTS.md) | Deleted-file recovery | P | Synthetic chain image then recovery. Direct healthy live-drive scans are not implemented. |
+| [F20](REQUIREMENTS.md) | Metadata recovery | P | Deleted fixture metadata and exact bytes from TSK; arbitrary image deleted entries and timestamp fidelity not qualified. |
+| [F21](REQUIREMENTS.md) | Deep recovery | P | Signature type selection and known-fixture PhotoRec; do not infer general PDF/PNG or other arbitrary image recovery. Actual package test checks selected types. |
+| [F22](REQUIREMENTS.md) | Parallel work | P | Independent fixture jobs and source locks tested; external image registration/verify calls outside queue; live/native engine resource coordination open. |
+| [F23](REQUIREMENTS.md) | Job controls | S | Fixture reorder, pause, retry, resume, cancel and fresh scan output. Native long-running process checkpoint/revocation not qualified. |
+| [F24](REQUIREMENTS.md) | Progress | P | Job stage, bytes, speed, elapsed, errors, aggregate metrics and reconnect. ETA deliberately unknown; no physical rates. |
+| [F25](REQUIREMENTS.md) | Interruption | P | Fixture disconnect, changed medium and safe resume. Live removal signals and retained physical maps unimplemented. |
+| [F26](REQUIREMENTS.md) | Safe removal | P | Synthetic leases and safe release. No physical partition unmount/all-handle confirmation or automatic hardware release. |
+| [F27](REQUIREMENTS.md) | Reports and history | S | JSON/CSV/text and history, restricted by account and root; setup report added, previous legacy rows remain readable. |
+| [F28](REQUIREMENTS.md) | Alerts | S | Fixture alerts for approval, cancellation, completion, failed/interrupted and low capacity; real device events untested. |
+| [F29](REQUIREMENTS.md) | Resource settings | P | Stored requested CPU/RAM, job slots, priority and managed copy pacer. Kernel limits require administrator configuration; native engines not rate-limited. |
+| [F30](REQUIREMENTS.md) | Data retention | S | Fixture no-overwrite, partial retention, private metadata backup. ZFS snapshots/holds, real ACLs, off-server data backup remain necessary. |
+| [F31](REQUIREMENTS.md) | Installation and switching | P | Separate documented C/D+ configuration and stopped local mode switch. Not a TrueNAS app/VM appliance or real hardware handover. |
+| [F32](REQUIREMENTS.md) | Option C | M | Only isolated-controller design, guest inventory and udev probes; no controller passthrough installer or block adapter. |
+| [F33](REQUIREMENTS.md) | Option D+ | M | Disabled D+ prototype and sealed fixture descriptor test only; no scoped production helper/service or live revocation. |
+| [F34](REQUIREMENTS.md) | Device registry | P | Synthetic reader/medium/connection and event history, recognition confidence. No real device identity or user-editable source label management. |
+| [F35](REQUIREMENTS.md) | Approval and revocation | S | Fixture approvals, block/unblock and revocation tests; persistent block preservation fixed. Physical grants unavailable. |
+| [F36](REQUIREMENTS.md) | Separate permissions | P | Independent fixture source, port and storage decisions; real approved-port and TrueNAS destination permissions unavailable. |
+| [F37](REQUIREMENTS.md) | Selective imports | S | Selected fixture file/folder/volume paths and reported scope. Physical filesystem reader unwired. |
+| [F38](REQUIREMENTS.md) | Duplicate awareness | S | Fixture prior-import and exact-hash duplicate warnings without merging/deleting. Large archive scale unqualified. |
+| [F39](REQUIREMENTS.md) | Scheduling | S | Timezone-aware schedule, missed-start review and source revalidation. Real media scheduling unqualified. |
+| [F40](REQUIREMENTS.md) | Chained jobs | P | Fixture chain with full coverage/space gate, provenance, retry. Physical imaging and arbitrary recovery unavailable. |
+| [F41](REQUIREMENTS.md) | Resource profiles | S | Five profiles, budget validation and effective/pending ceilings. Actual VM/container administrator configuration still external. |
+| [F42](REQUIREMENTS.md) | Diagnostics | P | Redacted diagnostics, tools/version inventory, effective mode, capacity and failed physical gates. Real VM/helper health and physical ports not implemented. |
+| [F43](REQUIREMENTS.md) | Safe degradation | S | Fail-closed production modes, manual activation remains intent only and independent authorized file work continues. Physical qualification absent. |
+| [F44](REQUIREMENTS.md) | Upgrade and portability | P | Stopped metadata backup/restore, schema rollback, permission revalidation and retained image/map references. No actual archive transfer, prior runtime or cross-host qualification. |
+
+## Confirmed defects and corrections
+
+| Severity | Finding | Correction / evidence |
+| :-- | :-- | :-- |
+| High | Revoke could erase persistent blocked-medium rule, so reconnect asked for permission again. | Preserve explicit block until unblock. Regression failed before fix, passed after. |
+| High | Image/source comparison checked the saved image digest but ignored altered sector map. | Refuse comparison unless both checks pass, before leasing the source. Regression failed before, passed after. |
+| Medium | Synthetic setup job had no downloadable detailed report and legacy paths were not JSON. Duplicate lookup could ingest sample manifest format. | Add scoped sample report + JSON/CSV/text UI, normalize new sample paths with legacy reader, exclude setup jobs from import duplicate detection. Regression failed before, passed after. |
+| Medium | Save-performance response omitted draining-slot feedback. | Return active jobs and slot-change pending state immediately. |
+| Medium | Recovery UI had no path filter; Recovery navigation pointed at a hidden panel before image selection. | Add path filter that never silently changes recovery scope and route navigation to image library until selection. |
+| Medium | Diagnostic versions and usable capacity missing from UI. | Show fixed packaged tool/version names, unqualified physical protection, approved physical port count, and lowest available destination capacity; keep identities and paths out. |
+
+## Testing and independent limitations
+
+- Reproduce the local suite with `python -m unittest discover -s tests -v`. The real Chromium test takes screenshots from the actual application running over HTTPS, using only disposable fixtures. Screenshot generation is tied to the same regression workflow. See [CI workflow](../.github/workflows/standalone.yml) and the results for the audit commit.
+- The bundled test uses real ddrescue, TSK and PhotoRec against small deterministic fixtures, with no hardware access or network. TestDisk is version-only, repair is intentionally disabled.
+- The source environment has neither Docker nor a complete Chromium executable; actual browser/OCI execution is on the independent GitHub Actions runners. No hardware test was attempted.
+- A code review and fixture pass cannot establish the safety of arbitrary USB filesystems. Nor do they prove actual SMB quota, ZFS scrub, throughput, USB-controller isolation, descriptor revocation or sustained load.
+- Remaining release order: (1) implement and qualify real C adapter and read-only mounts, (2) bind actual native acquisition and arbitrary saved-image workers to the safe access model, (3) validate installation on disposable devices, SMB and ZFS, (4) only then qualify D+ or ship it explicitly disabled, (5) execute all H01–H12 tests. Do not add a bypass to manual activation.
+
+## Repository hygiene and documentation
+
+- Original functional specification preserved; historical run reports describe tested revisions, not present-day completion. Current README and requirements register distinguish demo, partial and missing production features.
+- No private archive data, credentials, generated certificates, state databases or physical-device images belong in Git. Browser screenshots use only disposable fixtures and never contain personal filenames or credentials.
+- Release packages are development OCI archives; no ready-to-install TrueNAS catalog app or VM has been produced. Runtime dependencies bundled within the image, no assertion of a complete signed SBOM, reproducible OS snapshot or legal distribution review.

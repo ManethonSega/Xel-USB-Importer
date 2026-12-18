@@ -1,5 +1,7 @@
 # Run 5 | Integration, offline packaging and handoff (0.5.0)
 
+**Current status:** [Post-Run-5 open-ended audit (0.5.1)](OPEN_ENDED_AUDIT.md). Historical results below remain revision-specific.
+
 **Release decision:** development bundle only. Neither C nor D+ has a qualified
 live USB adapter. No physical source access, production installer or operator
 release is approved. The five development runs do not establish that the 44

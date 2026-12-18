@@ -117,6 +117,14 @@ class ActivationSetting(Body):
 class SpaceSetting(Body):
     min_free_bytes: int = Field(ge=0,le=2**60)
 
+def report_path(value,*,legacy_sample=False):
+    """Decode a stored report path; older sample jobs used slash-separated text."""
+    try:parts=json.loads(value)
+    except (ValueError,TypeError):parts=None
+    if isinstance(parts,list) and all(isinstance(part,str) for part in parts):return parts
+    if legacy_sample and isinstance(value,str):return value.split("/") if value else []
+    return []
+
 def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
     if mode not in ("demo","C","D+"):
         raise ValueError("Invalid mode")
@@ -473,7 +481,10 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
             conn.execute("""UPDATE performance SET profile=:profile,cpu=:cpu,ram_gib=:ram_gib,slots=:slots,
                           deep_slots=:deep_slots,priority=:priority,rate_mib=:rate_mib WHERE id=1""",data)
         app.state.jobs.wake.set()
-        return performance.describe(db)
+        result=performance.describe(db)
+        with app.state.jobs.lock:result["active_jobs"]=len(app.state.jobs.active)
+        result["slot_change_pending"]=result["active_jobs"]>result["effective_slots"]
+        return result
 
     @app.get("/api/jobs")
     def jobs(request: Request):
@@ -498,8 +509,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
             result=[]
             for row in rows:
                 d=dict(row)
-                try:d["destination"]=json.loads(d.pop("relative_path"))
-                except (ValueError,TypeError):d["destination"]=[]
+                d["destination"]=report_path(d.pop("relative_path"),legacy_sample=d["operation"]=="sample")
                 d["elapsed_seconds"]=max(0,(d["finished"] or now)-d["started"]) if d["started"] else None
                 if d["state"]!="running" or not d["progress_at"] or now-d["progress_at"]>5:d["speed"]=None
                 # Verification and scans have unknown remaining work; never fabricate ETA.
@@ -550,6 +560,17 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         uid=operator(request);row=owned_job(uid,j)
         if row["operation"]=="import":report=app.state.imports.report(uid,j)
         elif row["operation"] in ("image","recovery"):report=app.state.archives.report(uid,j)
+        elif row["operation"]=="sample":
+            with db.connect() as conn:
+                manifest=[dict(m) for m in conn.execute("SELECT relative_path,bytes,sha256,verified FROM manifests WHERE job_id=?",(j,))]
+                events=[dict(e) for e in conn.execute("SELECT kind,detail,created FROM events WHERE job_id=? ORDER BY id",(j,))]
+            entries=[{"path":report_path(m["relative_path"],legacy_sample=True),"bytes":m["bytes"],
+                      "sha256":m["sha256"],"status":"verified" if m["verified"] else "mismatch"}
+                     for m in manifest]
+            report={"id":j,"state":row["state"],"detail":row["detail"],"operation":"sample",
+                    "destination":[row["root_id"],*report_path(row["relative_path"],legacy_sample=True)],
+                    "entries":entries,"events":events,"verified_files":sum(e["status"]=="verified" for e in entries),
+                    "bytes_verified":sum(e["bytes"] for e in entries if e["status"]=="verified")}
         else:raise ImportDenied("No detailed report for this operation")
         with db.connect() as conn:
             control=conn.execute("SELECT * FROM job_controls WHERE job_id=?",(j,)).fetchone()
@@ -559,6 +580,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
                     FROM manifests a JOIN manifests b ON a.bytes=b.bytes AND a.sha256=b.sha256
                     JOIN jobs bj ON bj.id=b.job_id JOIN root_grants rg ON rg.root_id=bj.root_id AND rg.user_id=bj.user_id
                     WHERE a.job_id=? AND a.verified=1 AND b.verified=1 AND bj.user_id=?
+                    AND bj.operation='import' AND NOT EXISTS (SELECT 1 FROM root_review rr WHERE rr.root_id=bj.root_id)
                     AND (a.job_id<>b.job_id OR a.relative_path<>b.relative_path)
                     ORDER BY a.relative_path,b.job_id,b.relative_path LIMIT 1001""",(j,uid)):
                     duplicates.append({**dict(d),"path":json.loads(d["path"]),"other_path":json.loads(d["other_path"])})
@@ -592,8 +614,9 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
                 lease=adapter.open_readonly(payload.connection,uid)
                 try:
                     with db.connect() as conn:
-                        conn.execute("INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?)",(job,uid,payload.connection,payload.root,"/".join(payload.parts),"sample","running",time.time(),"Synthetic fixture"))
+                        conn.execute("INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?)",(job,uid,payload.connection,payload.root,json.dumps(payload.parts),"sample","running",time.time(),"Synthetic fixture"))
                         conn.execute("INSERT INTO outputs(job_id,relative_path) VALUES (?,?)",(job,name))
+                        conn.execute("INSERT INTO events(job_id,kind,detail,created) VALUES(?,?,?,?)",(job,"started","Synthetic setup test started",time.time()))
                     data=adapter.read(payload.connection,lease,0,1024)
                     with os.fdopen(os.open(name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=fd),"wb") as out:
                         out.write(data)
@@ -603,8 +626,10 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
                         actual=hashlib.sha256(saved.read()).hexdigest()
                     expected=hashlib.sha256(data).hexdigest()
                     with db.connect() as conn:
-                        conn.execute("INSERT INTO manifests VALUES (?,?,?,?,?)",(job,name,len(data),expected,int(actual==expected)))
+                        conn.execute("INSERT INTO manifests VALUES (?,?,?,?,?)",(job,json.dumps([name]),len(data),expected,int(actual==expected)))
                         conn.execute("UPDATE jobs SET state=?,detail=? WHERE id=?",("completed" if actual==expected else "failed","Synthetic read-back matched" if actual==expected else "Checksum mismatch",job))
+                    with db.connect() as conn:
+                        conn.execute("INSERT INTO events(job_id,kind,detail,created) VALUES(?,?,?,?)",(job,"completed" if actual==expected else "failed","Synthetic read-back matched" if actual==expected else "Checksum mismatch",time.time()))
                     return {"job":job,"verified":actual==expected,"file":name}
                 except Exception:
                     with db.connect() as conn:

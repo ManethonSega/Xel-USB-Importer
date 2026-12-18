@@ -121,6 +121,16 @@ class ImportTests(unittest.TestCase):
             self.assertGreaterEqual(conn.execute("SELECT COUNT(*) FROM source_events").fetchone()[0],10)
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM devices WHERE id=?",(old.device,)).fetchone()[0],1)
     
+    def test_revoke_cannot_erase_a_remembered_block(self):
+        self.adapter.decide(self.a.id,1,"block")
+        self.adapter.decide(self.a.id,1,"revoke")
+        self.adapter.disconnect(self.a.id)
+        again=self.adapter.attach(self.a.port,self.a.medium,self.a.label)
+        self.assertEqual(self.adapter.describe(again.id,1)["authorization"],"blocked")
+        with self.assertRaises(SourceDenied):self.adapter.approve(again.id,1)
+        self.adapter.decide(again.id,1,"unblock")
+        self.assertEqual(self.adapter.describe(again.id,1)["authorization"],"ask")
+
     def test_filesystem_policy_and_partial_explicit_report(self):
         volumes=tuple(Volume("volume-"+str(i),fs,fs,(Entry(("sample",),"file",fs.encode()),))
                       for i,fs in enumerate(("ntfs","exfat","fat32","ext4")))

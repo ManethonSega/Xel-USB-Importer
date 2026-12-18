@@ -464,7 +464,9 @@ class ArchiveEngine:
         c,info=self._source(uid,connection)
         if not info["healthy"] or (c.medium,info["fingerprint"],c.fingerprint)!=(i["medium"],i["fingerprint"],i["source_fingerprint"]):
             raise ImportDenied("Source changed, unhealthy or unverified")
-        if not self.verify(uid,j)["matches"]:raise ImportDenied("Saved image changed")
+        verified=self.verify(uid,j)
+        if not verified["matches"] or verified["map_matches"] is not True:
+            raise ImportDenied("Saved image or sector map changed; source comparison refused")
         with self.db.connect() as conn:self._lock_source(conn,c)
         lease=self.adapter.open_readonly(c.id,uid)
         try:

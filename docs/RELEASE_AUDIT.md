@@ -1,5 +1,7 @@
 # Run 5 release audit
 
+**Current status:** [Post-Run-5 open-ended audit (0.5.1)](OPEN_ENDED_AUDIT.md). Historical results below remain revision-specific.
+
 Every requirement remains open for production acceptance. The register links the concrete pass conditions and earlier tests. The table records the current scope of software evidence, not 44 passes. [Run 5](RUN_5.md) · [Requirements](REQUIREMENTS.md) · [Lenovo acceptance](ACCEPTANCE.md).
 
 | ID | Function | Priority | Hardware test | Evidence / limitation |

@@ -121,14 +121,16 @@ def main():
                 require(request("/api/images/"+job+"/inspect")["supported"],"Image not browsable")
                 root=state/"demo-archive"
                 for name,mode,extra in (("Package extraction","extract",{}),("Package metadata","metadata",{}),
-                                        ("Package signatures","deep",{"types":["png"],"free_only":True})):
+                                        ("Package signatures","deep",{"types":["pdf","png"],"free_only":True})):
                     recovery=request("/api/images/"+job+"/recover",{"root":"demo","name":name,"mode":mode,**extra},expected=202)["job"]
                     result=wait("/api/archive-jobs/"+recovery)
                     if "--allow-missing-tools" not in sys.argv:
                         require("native TSK/PhotoRec worker bytes verified" in result["detail"],"Native application recovery worker did not run")
                 require((root/"Package metadata"/"_OST.TXT").read_bytes()==b"Deleted but still recoverable on fixture-a\n","Metadata bytes differ")
                 candidates=list((root/"Package signatures").glob("*.png"))
-                require(len(candidates)==1 and candidates[0].read_bytes()==raw_fixture.png(),"Signature bytes differ")
+                require(len(candidates)==1 and candidates[0].read_bytes()==raw_fixture.png(),"PNG signature bytes differ")
+                pdfs=list((root/"Package signatures").glob("*.pdf"))
+                require(len(pdfs)==1 and pdfs[0].read_bytes()==raw_fixture.PDF,"PDF signature bytes differ")
                 require(request("/api/images/"+job+"/verify",{})["matches"],"Recovery altered the image")
                 request("/api/logout",{})
                 request("/api/images",expected=401)

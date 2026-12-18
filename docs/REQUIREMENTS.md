@@ -1,5 +1,7 @@
 # Requirements and acceptance register
 
+**Current status:** [Post-Run-5 open-ended audit (0.5.1)](OPEN_ENDED_AUDIT.md). Historical results below remain revision-specific.
+
 [Home](../README.md) · [Plan](FIVE_RUNS.md) · [Hardware checklist](ACCEPTANCE.md) · [Original requirements](Xel_USB_Importer_Functional_Specification.md#2-functional-requirements)
 
 Each F-number links to its full wording in Revision 1.1. The checks below give a concrete way to challenge the implementation. They supplement the baseline. Each requirement appears once under the run responsible for it. Run 5 reviews every requirement across the integrated application. See [Run 5 release audit](RELEASE_AUDIT.md) for precise limitations.

@@ -177,6 +177,24 @@ class FoundationTests(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT verified FROM manifests").fetchone()[0],1)
         self.assertEqual(self.post("/api/sample-test",{"root":"demo","connection":"/dev/sda"}).status_code,403)
 
+    def test_setup_sample_report_and_legacy_path(self):
+        self.login()
+        self.assertEqual(self.post("/api/folders",{"root":"demo","name":"sample-folder"}).status_code,201)
+        source=self.client.get("/api/sources").json()["sources"][0]["id"]
+        result=self.post("/api/sample-test",{"root":"demo","connection":source,"parts":["sample-folder"]}).json()
+        job=result["job"];path="/api/jobs/"+job+"/report"
+        data=self.client.get(path)
+        self.assertEqual(data.status_code,200,data.text)
+        self.assertEqual(data.json()["entries"][0]["path"],[result["file"]])
+        self.assertEqual(data.json()["destination"],["demo","sample-folder"])
+        self.assertIn("entry,",self.client.get(path+"?format=csv").text)
+        self.assertEqual(self.client.get("/api/jobs").json()[0]["destination"],["sample-folder"])
+        with self.db.connect() as conn:
+            conn.execute("UPDATE jobs SET relative_path='sample-folder' WHERE id=?",(job,))
+            conn.execute("UPDATE manifests SET relative_path=? WHERE job_id=?",(result["file"],job))
+        self.assertEqual(self.client.get(path).json()["entries"][0]["path"],[result["file"]])
+        self.assertEqual(self.client.get("/api/jobs").json()[0]["destination"],["sample-folder"])
+
     def test_import_api_end_to_end_and_authorization(self):
         self.assertEqual(self.client.get("/api/device-history").status_code,401)
         self.login()

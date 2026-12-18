@@ -1,5 +1,7 @@
 # Packaging infrastructure checkpoint (between Runs 3 and 4)
 
+**Current status:** [Post-Run-5 open-ended audit (0.5.1)](OPEN_ENDED_AUDIT.md). Historical results below remain revision-specific.
+
 Parent: Run 3 commit `cf0d1264d066691ee1e32dea98e7cfc45a3c7033`. The user requested
 continuous packaging and testing of the actual bundled software, not just
 simulated command construction. All 44 baseline requirements and open hardware

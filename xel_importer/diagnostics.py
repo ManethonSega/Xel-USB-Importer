@@ -1,5 +1,8 @@
 """Redacted health report constructed from a fixed allowlist, never raw logs/paths."""
 import os
+import json
+from pathlib import Path
+import re
 import shutil
 import time
 
@@ -26,6 +29,23 @@ def set_activation(db,mode,requested):
                   ("activation-request",time.time(),"Enable requested; blocked by qualification" if requested else "Activation disabled"))
     return activation(db,mode)
 
+# Fixed package names only. Do not execute arbitrary binaries or expose paths.
+PACKAGE_INVENTORY=Path("/opt/xel-importer/licenses/inventory.json")
+TOOL_PACKAGE={"ddrescue":"gddrescue","mmls":"sleuthkit","fls":"sleuthkit","icat":"sleuthkit",
+              "testdisk":"testdisk","photorec":"testdisk","openssl":"openssl"}
+
+def tool_versions(present):
+    """Report packaged OS versions; do not infer versions from binary presence."""
+    versions={}
+    try:
+        data=json.loads(PACKAGE_INVENTORY.read_text())
+        for entry in data["os"]:
+            name=entry["name"];version=entry["version"]
+            if name in TOOL_PACKAGE.values() and isinstance(version,str) and re.fullmatch(r"[a-zA-Z0-9.+:~_-]{1,100}",version):
+                versions[name]=version
+    except (OSError,ValueError,TypeError,KeyError):pass
+    return {tool:versions.get(package) if present.get(tool) else None for tool,package in TOOL_PACKAGE.items()}
+
 def report(db,uid,mode,secure):
     with db.connect() as c:
         roots=[r[0] for r in c.execute("SELECT root_id FROM root_grants WHERE user_id=?",(uid,))]
@@ -33,13 +53,16 @@ def report(db,uid,mode,secure):
                             WHERE g.user_id=?""",(uid,)).fetchone()[0]
         approvals=c.execute("SELECT COUNT(*) FROM review_approvals WHERE user_id=?",(uid,)).fetchone()[0]
         checked=c.execute("PRAGMA user_version").fetchone()[0]
+        reserved=c.execute("SELECT COALESCE(SUM(bytes),0) FROM reservations").fetchone()[0]
+        floor=c.execute("SELECT min_free_bytes FROM import_settings WHERE id=1").fetchone()[0]
         counts={state:c.execute("SELECT COUNT(*) FROM jobs WHERE user_id=? AND state=?",(uid,state)).fetchone()[0]
                 for state in ("queued","running","interrupted","completed","failed","cancelled")}
-    available=0;writable_hint=0
+    available=0;writable_hint=0;usable=[]
     for root in roots:
         try:
             with storage.directory(db,uid,root,[]) as (_,fd):
                 available+=1;writable_hint+=int(os.access(f"/proc/self/fd/{fd}",os.W_OK))
+                fs=os.fstatvfs(fd);usable.append(max(0,fs.f_bavail*fs.f_frsize-reserved-floor))
         except (storage.StorageDenied,OSError):pass
     present={name:bool(shutil.which(name)) for name in (*TOOLS,"openssl")}
     issues=[]
@@ -54,8 +77,12 @@ def report(db,uid,mode,secure):
     if approvals:issues.append({"code":"SOURCE_APPROVAL_REVIEW_REQUIRED","remedy":"Reapprove the original medium after review; retained registry is not authorization."})
     if not secure:issues.append({"code":"DEVELOPMENT_HTTP","remedy":"Use trusted local HTTPS for non-demo access."})
     return {"format":1,"version":__version__,"mode":mode,"transport":"https" if secure else "local development",
-            "schema":checked,"dependencies":present,"native_live_engines_enabled":False,"activation":activation(db,mode),
-            "destinations":{"authorized":len(roots),"available":available,"writable_hint":writable_hint,"pending_review":pending},
+            "schema":checked,"dependencies":present,"dependency_versions":tool_versions(present),
+            "version_source":"Packaged OS inventory, not runtime binary attestation",
+            "source_access":{"physical_approved_ports":0,"synthetic_approved_ports":2 if mode=="demo" else 0,
+                             "physical_protection":"unverified","adapter":"synthetic" if mode=="demo" else "disabled"},
+            "native_live_engines_enabled":False,"activation":activation(db,mode),
+            "destinations":{"authorized":len(roots),"available":available,"writable_hint":writable_hint,"pending_review":pending,"lowest_usable_bytes":min(usable) if usable else None},
             "source_approvals_pending_review":approvals,"job_counts":counts,"issues":issues,
             "retention":"No automatic deletion of originals, completed outputs, maps or partial work.",
             "scope":"Redacted: fixed codes, tool names, counts and release status; no identities, paths, credentials, raw errors or reports."}

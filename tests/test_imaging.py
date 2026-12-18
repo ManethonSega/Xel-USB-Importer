@@ -250,6 +250,8 @@ class ArchiveTests(unittest.TestCase):
         self.assertTrue(r["matches"])
         self.assertFalse(r["map_matches"])
         with self.assertRaises(ImportDenied):self.engine.inspect(1,j)
+        self.adapter.approve(self.a.id,1)
+        with self.assertRaises(ImportDenied):self.engine.compare(1,j,self.a.id,True)
 
     def test_resume_after_restart(self):
         j=self.prepare()

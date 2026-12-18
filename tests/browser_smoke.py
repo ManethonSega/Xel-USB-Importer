@@ -11,11 +11,16 @@ import httpx
 from playwright.sync_api import sync_playwright
 from xel_importer.auth import password_hash
 from xel_importer.db import Database
+from playwright.sync_api import expect
 
 def openssl(*args):
     subprocess.run(["openssl",*args],check=True,capture_output=True)
 
 def main():
+    screenshot_dir=os.environ.get("XEL_SCREENSHOTS")
+    if screenshot_dir:
+        screenshot_dir=Path(screenshot_dir)
+        screenshot_dir.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         base=Path(tmp); state=base/"state"; db=Database(state)
         root=state/"demo-archive";root.mkdir();st=root.stat()
@@ -65,17 +70,43 @@ def main():
                             else:external.append(route.request.url);route.abort()
                         page.route("**/*",route_handler)
                         page.goto(origin)
+                        def capture(name,selector=None,mobile=False):
+                            if screenshot_dir is None or (width==390 and not mobile):return
+                            path=screenshot_dir/(f"{width}-{name}.png")
+                            if selector:
+                                panel=page.locator(selector);panel.wait_for(state="visible")
+                                panel.screenshot(path=str(path),animations="disabled")
+                            else:page.screenshot(path=str(path),animations="disabled")
+                            print("Screenshot:",path.name)
+                        page.get_by_role("heading",name="Sign in").wait_for()
+                        capture("01-sign-in",mobile=True)
                         page.get_by_label("Password").fill(password)
                         page.get_by_role("button",name="Sign in").click()
                         page.get_by_role("heading",name="USB archive dashboard").wait_for()
+                        page.locator("#activation-status").filter(has_text="disabled").wait_for(timeout=15000)
+                        page.evaluate("window.scrollTo(0,0)")
+                        capture("02-dashboard",mobile=True)
+                        capture("03-system-checks",'.panel:has(h2:text-is("System checks"))')
+                        capture("04-destinations",'.panel:has(h2:text-is("Authorized destinations"))')
                         page.get_by_label("New folder").fill("Test "+str(width))
                         page.get_by_role("button",name="Create",exact=True).click()
                         page.get_by_text("Folder created",exact=True).wait_for()
+                        capture("04-destinations",'.panel:has(h2:text-is("Authorized destinations"))')
                         page.get_by_role("button",name="Run synthetic test").click()
                         page.get_by_text("Sample verified:",exact=False).wait_for()
+                        capture("05-setup-test","#sample-panel")
+                        page.get_by_role("button",name="View setup report").first.click()
+                        expect(page.locator("#report-summary")).to_contain_text("Synthetic read-back matched")
+                        capture("06-setup-report","#report-panel")
+                        page.get_by_role("button",name="Close report",exact=True).click()
                         page.get_by_role("button",name="Allow once").click()
                         page.get_by_label("New import folder").fill("Archive "+str(width))
+                        page.get_by_role("button",name="Browse approved contents").click()
+                        page.locator("#selection li").first.wait_for()
+                        capture("07-import-selection","#import-panel",mobile=True)
                         page.get_by_role("button",name="Preview import").click()
+                        expect(page.locator("#start")).to_be_enabled()
+                        capture("08-import-preflight","#import-panel")
                         def submit(button,path):
                             # Track the exact submitted ID, never a previous completed job.
                             with page.expect_response(lambda r:r.url==origin+path and r.request.method=="POST") as response:
@@ -88,9 +119,9 @@ def main():
                             return job,completed
                         job,completed=submit("Start verified import","/api/imports")
                         completed.get_by_role("button",name="View report",exact=True).click()
-                        from playwright.sync_api import expect
                         expect(page.locator("#report-summary dd").first).to_have_text("completed",timeout=15000)
                         page.locator("#report-summary dd").filter(has_text="Archive "+str(width)).wait_for(timeout=15000)
+                        capture("09-import-report","#report-panel")
                         page.get_by_role("button",name="Close report",exact=True).click()
                         # A reload is a genuine browser reconnection, with server-owned results.
                         page.reload()
@@ -100,25 +131,46 @@ def main():
                         page.get_by_label("Concurrent jobs").fill("2")
                         page.get_by_role("button",name="Save performance settings").click()
                         page.get_by_text("Performance settings saved.",exact=False).wait_for(timeout=15000)
+                        capture("10-performance","#settings-panel",mobile=True)
                         page.locator("#activation-status").filter(has_text="disabled").wait_for(timeout=15000)
                         page.get_by_label("Request live USB access").check()
                         page.get_by_role("button",name="Save activation setting").click()
                         expect(page.locator("#activation-status")).to_contain_text("pending qualification")
+                        capture("11-manual-activation","#activation-panel")
+                        capture("12-diagnostics","#diagnostics-panel")
                         page.get_by_label("Request live USB access").uncheck()
                         page.get_by_role("button",name="Save activation setting").click()
                         expect(page.locator("#activation-status")).to_contain_text("disabled")
                         page.get_by_role("button",name="Allow once").click()
                         page.get_by_label("New image folder").fill("Image "+str(width))
                         page.get_by_role("button",name="Preview image").click()
+                        expect(page.locator("#image-start")).to_be_enabled()
+                        capture("13-image-preflight","#image-panel")
                         image_job,completed=submit("Start imaging","/api/images")
                         assert "Full coverage and saved SHA-256 verified" in completed.inner_text()
                         page.get_by_role("button",name="Refresh library").click()
+                        page.locator("#image-library button").filter(has_text="Image "+str(width)).first.wait_for()
+                        capture("14-library","#library-panel")
                         page.locator("#image-library button").filter(has_text="Image "+str(width)).first.click()
                         page.get_by_role("button",name="Browse image").click()
+                        page.locator("#recovery-controls").wait_for(state="visible")
+                        page.get_by_label("Search image paths").fill("HELLO")
+                        expect(page.locator("#recovery-entries")).to_contain_text("HELLO.TXT")
+                        expect(page.locator("#recovery-entries")).not_to_contain_text("EMPTY")
+                        page.get_by_label("Search image paths").fill("")
+                        capture("15-image-extraction","#image-detail-panel",mobile=True)
                         page.get_by_label("Method").select_option("metadata")
                         page.get_by_label("New recovery folder").fill("Recovered "+str(width))
+                        capture("16-metadata-recovery","#image-detail-panel")
                         recovery_job,completed=submit("Start recovery","/api/images/"+image_job+"/recover")
                         assert "Selected fixture output verified" in completed.inner_text()
+                        completed.get_by_role("button",name="View report",exact=True).click()
+                        expect(page.locator("#archive-report")).to_contain_text("completed")
+                        capture("17-recovery-report","#archive-report-panel")
+                        page.locator("#archive-report-close").click()
+                        page.get_by_label("Method").select_option("deep")
+                        capture("18-signature-recovery","#image-detail-panel")
+                        page.get_by_label("Method").select_option("metadata")
                         # Schedule an independent scan far in the future, then cancel from the queue.
                         page.get_by_label("New recovery folder").fill("Scheduled "+str(width))
                         page.get_by_label("Schedule recovery (optional local time)").fill("2099-01-01T12:00")
@@ -129,9 +181,14 @@ def main():
                         sid=scheduled.json()["job"]
                         queued=page.locator(f'#jobs li[data-job-id="{sid}"][data-state="queued"]')
                         queued.wait_for(timeout=15000)
+                        capture("19-queue-and-scheduling","#history-panel")
                         page.once("dialog",lambda dialog:dialog.accept())
                         queued.get_by_role("button",name="Cancel",exact=True).click()
                         page.locator(f'#jobs li[data-job-id="{sid}"][data-state="cancelled"]').wait_for(timeout=15000)
+                        capture("20-history","#history-panel")
+                        page.get_by_role("button",name="Refresh devices").click()
+                        page.locator("#registry li").first.wait_for()
+                        capture("21-device-registry","#registry-panel")
                         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                         assert not errors and not external,(errors,external)
                         page.get_by_role("button",name="Sign out").click()

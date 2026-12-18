@@ -167,7 +167,15 @@ async function openReport(job){
   q("report-entries").replaceChildren();for(const e of r.entries)item(q("report-entries"),e.path.join(" / ")+(e.expected_hash?" · SHA-256 "+e.expected_hash:""),e.status);
   const full=await api("jobs/"+encodeURIComponent(job)+"/report");
   for(const d of full.duplicates)item(q("report-issues"),"Exact duplicate, retained: "+d.path.join(" / ")+" = "+d.other_path.join(" / "),"warning");
-  q("resume").hidden=r.state!=="interrupted";
+  q("resume").hidden=r.state!=="interrupted";q("report-panel").scrollIntoView({block:"start"});
+}
+async function openSampleReport(job){
+  const r=await api("jobs/"+encodeURIComponent(job)+"/report");
+  currentReport=null;q("report-panel").hidden=false;
+  fields(q("report-summary"),[["State",r.state],["Details",r.detail],["Destination",r.destination.join(" / ")],["Verified",fmtBytes(r.bytes_verified)+" · "+r.verified_files+" files"]]);
+  q("report-issues").replaceChildren();q("report-entries").replaceChildren();
+  for(const entry of r.entries)item(q("report-entries"),entry.path.join(" / ")+" · SHA-256 "+entry.sha256,entry.status);
+  q("resume").hidden=true;q("report-panel").scrollIntoView({block:"start"});
 }
 q("close-report").onclick=()=>{q("report-panel").hidden=true;currentReport=null;};
 q("resume").onclick=()=>run(async()=>{
@@ -204,6 +212,12 @@ async function refreshJobs(){
       if(["interrupted","failed","cancelled"].includes(j.state)){
         add(j.operation==="recovery"?"Restart scan":"Retry in new folder",async()=>{const name=prompt("New destination folder (old output stays untouched)");if(!name)return;await api("jobs/"+j.id+"/retry",{name,connection:q("import-source").value||null});await refreshJobs();});
       }
+      li.append(actions);
+    }else if(j.operation==="sample"){
+      const target=document.createElement("p");target.textContent=[j.root_id,...j.destination].join(" / ");li.append(target);
+      const actions=document.createElement("div");actions.className="actions";
+      const b=document.createElement("button");b.className="secondary";b.textContent="View setup report";b.onclick=()=>run(()=>openSampleReport(j.id));actions.append(b);
+      for(const type of ["json","csv","text"]){const a=document.createElement("a");a.href="/api/jobs/"+j.id+"/report?format="+type;a.download="xel-"+j.id+"."+type;a.textContent=type.toUpperCase()+" report";actions.append(a);}
       li.append(actions);
     }
     if(j.alert)alerts.push([j.operation+" · "+j.alert,j.state]);
@@ -288,7 +302,7 @@ q("register-image").onclick=()=>run(async()=>{
   status("Raw image indexed read-only");await refreshLibrary();
 });
 async function openImage(i){
-  currentImage=i;q("image-detail-panel").hidden=false;q("recovery-controls").hidden=true;imageEntries=[];selectedRecovery.clear();
+  currentImage=i;q("image-detail-panel").hidden=false;q("recovery-controls").hidden=true;imageEntries=[];selectedRecovery.clear();q("recovery-search").value="";q("recovery-nav").href="#image-detail-panel";
   fields(q("image-detail"),[["Name",i.label],["Status",i.status],["Location",i.location.join(" / ")],["Engine",i.engine],["Logical size",fmtBytes(i.size)],["SHA-256",i.sha256||"Not saved"],["Protection",i.protection_note],["Chain",i.chain_state||"None"]]);
   q("image-tags").value=i.tags.join(", ");q("image-partitions").replaceChildren();q("image-coverage").replaceChildren();
   if(i.coverage){for(const [label,key] of [["Readable","readable_bytes"],["Unreadable","unreadable_bytes"],["Untried","untried_bytes"]])item(q("image-coverage"),label,fmtBytes(i.coverage[key]));}
@@ -305,7 +319,7 @@ async function openImage(i){
   }
 }
 async function refreshCurrent(){const result=await api("images");const i=result.images.find(x=>x.id===currentImage?.id);if(i)await openImage(i);await refreshLibrary();}
-q("image-close").onclick=()=>{q("image-detail-panel").hidden=true;currentImage=null;};
+q("image-close").onclick=()=>{q("image-detail-panel").hidden=true;currentImage=null;q("recovery-nav").href="#library-panel";};
 q("image-stop").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/stop",{});status("Stop requested");await refreshCurrent();});
 q("image-resume").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/resume",{connection:q("import-source").value,retries:Number(q("image-retries").value)});await refreshCurrent();});
 q("image-verify").onclick=()=>run(async()=>{const r=await api("images/"+currentImage.id+"/verify",{});status(!r.matches?"WARNING: saved checksum mismatch":r.map_matches===false?"WARNING: image checksum matches but sector map changed":"Saved checksum matches");});
@@ -323,16 +337,19 @@ q("image-inspect").onclick=()=>run(async()=>{
 });
 function renderRecovery(){
   q("recovery-entries").replaceChildren();const mode=q("recovery-mode").value;
-  q("signature-controls").hidden=mode!=="deep";q("recover-all").disabled=mode==="deep";
+  q("signature-controls").hidden=mode!=="deep";q("recovery-search-row").hidden=mode==="deep";q("recover-all").disabled=mode==="deep";
   if(mode==="deep")return;
-  for(const e of imageEntries.filter(e=>e.deleted===(mode==="metadata"))){
+  const term=q("recovery-search").value.trim().toLocaleLowerCase();
+  const matches=imageEntries.filter(e=>e.deleted===(mode==="metadata")&&e.path.join(" / ").toLocaleLowerCase().includes(term));
+  if(!matches.length)item(q("recovery-entries"),"No matching paths. The selected recovery scope is unchanged.");
+  for(const e of matches){
     const li=document.createElement("li"),label=document.createElement("label"),cb=document.createElement("input"),txt=document.createElement("span");
     cb.type="checkbox";cb.checked=selectedRecovery.has(e.id);cb.disabled=q("recover-all").checked;
     cb.onchange=()=>{if(cb.checked)selectedRecovery.add(e.id);else selectedRecovery.delete(e.id);};
     txt.textContent=e.path.join(" / ")+(e.note?" · "+e.note:"");label.append(cb,txt);li.append(label);q("recovery-entries").append(li);
   }
 }
-q("recover-all").onchange=renderRecovery;q("recovery-mode").onchange=()=>{selectedRecovery.clear();renderRecovery();};
+q("recover-all").onchange=renderRecovery;q("recovery-search").oninput=renderRecovery;q("recovery-mode").onchange=()=>{selectedRecovery.clear();q("recovery-search").value="";renderRecovery();};
 q("recover-start").onclick=()=>run(async()=>{
   const mode=q("recovery-mode").value;const types=["pdf","png"].filter(x=>q("sig-"+x).checked);
   if(mode==="deep"&&!types.length)throw new Error("Select at least one signature type");
@@ -383,7 +400,11 @@ async function refreshDiagnostics(){
   for(const check of activation.checks)item(q("activation-checks"),check.detail,check.passed?"Verified":"Not qualified");
   fields(q("diagnostics-summary"),[["Version",data.version],["Method",data.mode],["Authorized destinations",data.destinations.authorized],
     ["Available destinations",data.destinations.available],["Pending review",data.destinations.pending_review],
-    ["Source approvals pending review",data.source_approvals_pending_review]]);
+    ["Source approvals pending review",data.source_approvals_pending_review],
+    ["Approved physical ports",data.source_access.physical_approved_ports],["Physical read-only proof",data.source_access.physical_protection],
+    ["Lowest usable destination capacity",fmtBytes(data.destinations.lowest_usable_bytes)]]);
+  q("diagnostics-tools").replaceChildren();
+  for(const [tool,present] of Object.entries(data.dependencies))item(q("diagnostics-tools"),tool,present?(data.dependency_versions[tool]||"Version not recorded"):"Unavailable");
   q("diagnostics-issues").replaceChildren();
   for(const issue of data.issues)item(q("diagnostics-issues"),issue.code+" · "+issue.remedy);
 }

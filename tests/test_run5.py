@@ -78,6 +78,16 @@ class Run5Tests(unittest.TestCase):
         for secret in ("private-account","secret-hash","private-token","private-medium","private-port","private-label","private-fingerprint",str(self.base)):
             self.assertNotIn(secret,blob)
 
+    def test_packaged_tool_versions_are_allowlisted(self):
+        path=self.base/"inventory.json"
+        path.write_text(json.dumps({"os":[{"name":"gddrescue","version":"1.27-1"},{"name":"testdisk","version":"secret /private/path"}]}))
+        with patch.object(diagnostics,"PACKAGE_INVENTORY",path):
+            versions=diagnostics.tool_versions({"ddrescue":True,"testdisk":True,"photorec":True})
+        self.assertEqual(versions["ddrescue"],"1.27-1")
+        self.assertIsNone(versions["testdisk"])
+        self.assertIsNone(versions["photorec"])
+        self.assertIsNone(versions["fls"])
+
     def test_schema5_upgrade_and_exact_rollback(self):
         legacy=self.base/"legacy";legacy.mkdir(mode=0o700)
         path=legacy/"state.sqlite"

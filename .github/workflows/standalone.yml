@@ -36,7 +36,7 @@ jobs:
       - name: Actual desktop and mobile browser
         run: |
           set -o pipefail
-          PYTHONPATH=. python tests/browser_smoke.py 2>&1 | tee evidence/browser.txt
+          XEL_SCREENSHOTS=evidence/screenshots PYTHONPATH=. python tests/browser_smoke.py 2>&1 | tee evidence/browser.txt
       - name: Upload regression evidence
         if: always()
         uses: actions/upload-artifact@v4

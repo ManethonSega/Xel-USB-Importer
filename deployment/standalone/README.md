@@ -107,3 +107,7 @@ qualified isolated helper. Do not install on Xel's server during development.
 ## Run 5 status
 
 See [Run 5](../../docs/RUN_5.md) for backup/restore, rollback, demo setup and the manual activation setting. The image includes installed dependency/license evidence in `/opt/xel-importer/licenses`; extract it for review if needed. No claim is made of a signed SBOM, full OS reproducibility, or legal distribution review. Both physical methods remain blocked.
+
+## Current audit
+
+See [0.5.1 audit](../../docs/OPEN_ENDED_AUDIT.md). The browser regression uploads a real screenshot gallery from the disposable HTTPS demo using `XEL_SCREENSHOTS=evidence/screenshots`. Images are documentation, not evidence of physical USB support.
