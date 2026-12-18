@@ -34,28 +34,95 @@ function item(list, text, value) {
   list.append(li);
 }
 function options(el,values,label,id){el.replaceChildren();for(const v of values){const o=document.createElement("option");o.value=v[id];o.textContent=v[label];el.append(o);}}
-let folderEpoch=0;
+function actionButton(title,handle,art){
+  const button=document.createElement("button");
+  button.type="button";button.className="secondary";
+  if(art)button.append(icon(art));
+  button.append(document.createTextNode(title));button.onclick=handle;return button;
+}
+function trail(node,title,path,visit){
+  node.replaceChildren();
+  [title,...path].forEach((name,index)=>{
+    const b=actionButton(name,()=>visit(path.slice(0,index)));
+    if(index===path.length){b.setAttribute("aria-current","location");b.disabled=true;}
+    node.append(b);
+  });
+}
+let folderEpoch=0,secondEpoch=0,second=null,backStack=[],forwardStack=[],children=[];
+function locationCopy(){return {root:selected,parts:[...parts]};}
+function visitFolder(path,root=selected,history=true){
+  if(history){backStack.push(locationCopy());forwardStack=[];}
+  selected=root;parts=[...path];q("root").value=root;q("folder-filter").value="";
+  run(folders);
+}
+function moveFolder(from,to){
+  if(!from.length)return;
+  to.push(locationCopy());const loc=from.pop();visitFolder(loc.parts,loc.root,false);
+}
+q("folder-back").onclick=()=>moveFolder(backStack,forwardStack);
+q("folder-forward").onclick=()=>moveFolder(forwardStack,backStack);
+function folderRows(node,names,open){
+  node.replaceChildren();
+  for(const name of names){
+    const li=document.createElement("li");li.append(actionButton(name,()=>open(name),"folder"));node.append(li);
+  }
+  if(!names.length)item(node,"No folders here");
+}
+function filterFolders(){
+  const term=q("folder-filter").value.trim().toLocaleLowerCase();
+  const names=children.filter(name=>name.toLocaleLowerCase().includes(term));
+  folderRows(q("folders"),names,name=>visitFolder([...parts,name]));
+  q("folder-count").textContent=names.length+" of "+children.length+" folders";
+}
+q("folder-filter").oninput=filterFolders;
+q("tiles").onclick=()=>{
+  const icons=q("folders").classList.toggle("tiles");
+  q("tiles").setAttribute("aria-pressed",String(icons));
+};
+const folderData=loc=>api("folders?"+new URLSearchParams({root:loc.root,parts:loc.parts.join("/")}));
+async function secondView(loc){
+  const epoch=++secondEpoch;
+  second=loc;q("swap").disabled=true;q("second-folders").replaceChildren();
+  const root=roots.find(r=>r.id===loc.root);
+  trail(q("second-path"),root?.label||"Unavailable",loc.parts,p=>run(()=>secondView({root:loc.root,parts:p})));
+  if(!root?.available){item(q("second-folders"),"Location unavailable");return;}
+  const data=await folderData(loc);
+  if(epoch!==secondEpoch)return;
+  q("swap").disabled=false;
+  folderRows(q("second-folders"),data.folders,name=>run(()=>secondView({root:loc.root,parts:[...loc.parts,name]})));
+}
+q("split").onclick=()=>{
+  const open=q("second").hidden;
+  q("second").hidden=!open;q("split").setAttribute("aria-pressed",String(open));
+  if(open)run(()=>secondView(locationCopy()));
+  else{second=null;secondEpoch++;q("second-folders").replaceChildren();}
+};
+q("swap").onclick=()=>{
+  const before=locationCopy();visitFolder(second.parts,second.root);run(()=>secondView(before));
+};
 async function folders(){
   const epoch=++folderEpoch;
-  q("folders").replaceChildren();q("path").replaceChildren();targetText();updateLocations();
-  const crumbs=[roots.find(r=>r.id===selected)?.label||"No destination",...parts];
-  crumbs.forEach((name,index)=>{
-    const b=document.createElement("button");b.className="secondary";b.textContent=name;
-    if(index===parts.length){b.setAttribute("aria-current","location");b.disabled=true;}
-    else b.onclick=()=>{parts=parts.slice(0,index);run(folders);};
-    q("path").append(b);
-  });
+  children=[];q("folders").replaceChildren();q("folder-count").textContent="";
+  targetText();updateLocations();
+  const root=roots.find(r=>r.id===selected);
+  trail(q("path"),root?.label||"No destination",parts,p=>visitFolder(p));
+  q("folder-back").disabled=!backStack.length;q("folder-forward").disabled=!forwardStack.length;
+  q("places").replaceChildren();
+  for(const r of roots){
+    const b=actionButton(r.label,()=>visitFolder([],r.id),"drive");
+    b.disabled=!r.available;
+    if(r.id===selected)b.setAttribute("aria-current","location");
+    q("places").append(b);
+  }
   q("up").disabled=!parts.length;
-  const available=roots.some(r=>r.id===selected && r.available);
-  for(const node of q("mkdir").elements)node.disabled=!available;
-  q("sample").disabled=!available||!q("source").value;
-  if(!available){item(q("folders"),"Choose an available root or request access below.");return;}
-  q("return-folder").disabled=true;
-  const data=await api("folders?"+new URLSearchParams({root:selected,parts:parts.join("/")}));
+  for(const node of q("mkdir").elements)node.disabled=!root?.available;
+  q("sample").disabled=!root?.available||!q("source").value;
+  q("return-folder").disabled=true;q("folder-filter").disabled=true;
+  if(!root?.available){item(q("folders"),"Choose an available root or request access below.");return;}
+  const data=await folderData(locationCopy());
   if(epoch!==folderEpoch)return;
-  q("return-folder").disabled=false;
-  for(const name of data.folders){const li=document.createElement("li"),button=document.createElement("button");button.append(icon("folder"),document.createTextNode(name));button.onclick=()=>{parts.push(name);run(folders);};li.append(button);q("folders").append(li);}
-  if(!data.folders.length)item(q("folders"),"No subfolders");
+  q("folder-filter").disabled=false;q("return-folder").disabled=false;
+  children=data.folders;filterFolders();
 }
 function renderSetup(data){
   q("login-panel").hidden=true;q("logout").hidden=false;
@@ -65,6 +132,8 @@ function renderSetup(data){
   }
   q("tools").replaceChildren();for(const [tool,present] of Object.entries(data.tools))item(q("tools"),tool,present?"Found":"Unavailable");
   roots=data.roots;
+  backStack=[];forwardStack=[];
+  if(second)run(()=>secondView(second));
   options(q("root"),roots.map(r=>({...r,label:r.label+(r.available?"":" (unavailable)")})),"label","id");
   if(!roots.some(r=>r.id===selected)){selected=roots[0]?.id||"";parts=[];}q("root").value=selected;
   q("sample-panel").hidden=!data.synthetic_test;
@@ -73,9 +142,9 @@ async function run(action){try{status("");await action();}catch(e){status(e.mess
 q("login").onsubmit=e=>{e.preventDefault();const p=Object.fromEntries(new FormData(e.target));q("login").elements.password.value="";run(async()=>{await api("login",p);await refresh();});};
 q("logout").onclick=()=>run(async()=>{await api("logout",{});signedOut();history.replaceState(null,"",location.pathname);location.reload();});
 q("refresh").onclick=()=>run(refresh);
-q("root").onchange=()=>{selected=q("root").value;parts=[];run(folders);};
-q("up").onclick=()=>{parts.pop();run(folders);};
-q("mkdir").onsubmit=e=>{e.preventDefault();const name=e.target.elements.name.value;run(async()=>{await api("folders",{root:selected,parts,name});e.target.reset();await folders();status("Folder created");});};
+q("root").onchange=()=>visitFolder([],q("root").value);
+q("up").onclick=()=>visitFolder(parts.slice(0,-1));
+q("mkdir").onsubmit=e=>{e.preventDefault();const name=e.target.elements.name.value;run(async()=>{await api("folders",{root:selected,parts,name});e.target.reset();q("folder-filter").value="";await folders();if(second)await secondView(second);status("Folder created");});};
 q("request").onsubmit=e=>{e.preventDefault();const path=e.target.elements.path.value;run(async()=>{const r=await api("folder-requests",{path});e.target.reset();await refreshAccess();status(r.status);});};
 q("sample").onclick=()=>run(async()=>{const r=await api("sample-test",{root:selected,parts,connection:q("source").value});await refresh();jobSubmitted(r.verified?"Sample verified: "+r.file:"Sample checksum mismatch");});
 
@@ -106,17 +175,26 @@ function renderDevice(){
   q("release").disabled=!d||d.busy;
   q("inventory").disabled=!allowed;
   q("preview").disabled=!allowed;
-  q("image-preview").disabled=!allowed||!!d?.native_sample;
+  q("image-preview").disabled=!allowed||!!d?.native_sample;diskInventory(d);
   q("image-compare").disabled=!allowed||!!d?.native_sample||d?.busy;
   updateResume();
   invalidateImage();
   if(d)for(const v of d.volumes)item(q("volumes"),v.label+" · "+v.filesystem+" · "+fmtBytes(v.bytes)+" · "+v.reason,v.status);
   if(!allowed){inventoryRows=[];selectedPaths.clear();renderSelection();}
 }
+let sourcePath=[];
+q("source-filter").oninput=renderSelection;
 function renderSelection(){
+  q("source-browser").hidden=!inventoryRows.length;
+  if(!inventoryRows.length){sourcePath=[];q("source-filter").value="";}
+  function openSource(path){sourcePath=path;q("source-filter").value="";renderSelection();}
+  trail(q("source-path"),"All volumes",sourcePath,openSource);
+  const term=q("source-filter").value.trim().toLocaleLowerCase();
   q("selection").replaceChildren();importScope();
   const all=q("all-files").checked;
   for(const entry of inventoryRows){
+    if(sourcePath.length&&(entry.path.length<=sourcePath.length||!sourcePath.every((part,i)=>entry.path[i]===part)))continue;
+    if(term&&!entry.path.join("/").toLocaleLowerCase().includes(term))continue;
     const key=JSON.stringify(entry.path),li=document.createElement("li"),label=document.createElement("label"),cb=document.createElement("input"),txt=document.createElement("span");
     cb.type="checkbox";cb.checked=all||selectedPaths.has(key);
     cb.onchange=()=>{
@@ -125,7 +203,12 @@ function renderSelection(){
     };
     cb.disabled=all;
     txt.textContent=(entry.kind==="dir"?"Folder · ":entry.kind==="volume"?"Volume · ":"")+entry.path.join(" / ")+(entry.kind==="file"?" · "+fmtBytes(entry.bytes):"");
-    label.append(cb,icon(entry.kind==="file"?"file":"folder"),txt);li.append(label);q("selection").append(li);
+    label.append(cb,icon(entry.kind==="file"?"file":"folder"),txt);li.append(label);
+    if(["dir","volume"].includes(entry.kind)){
+      const open=actionButton("Open",()=>openSource(entry.path));
+      open.setAttribute("aria-label","Open "+entry.path.join(" / "));li.append(open);
+    }
+    q("selection").append(li);
   }
 }
 function importScope(){
@@ -397,8 +480,38 @@ function fields(el,values){
   el.replaceChildren();
   for(const [label,value] of values){const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value??"";el.append(dt,dd);}
 }
+let diskStep=0;
+function diskPage(index,focus=true){
+  diskStep=index;
+  const panels=["disk-source","disk-output","disk-review"];
+  panels.forEach((id,n)=>{
+    q(id).hidden=index!==n;
+    const label=q("image-steps").children[n];
+    if(n===index)label.setAttribute("aria-current","step");
+    else label.removeAttribute("aria-current");
+  });
+  if(focus&&pageId==="image-panel"){
+    const heading=q(panels[index]).querySelector("h3");
+    heading.tabIndex=-1;heading.focus({preventScroll:true});heading.scrollIntoView({block:"nearest"});
+  }
+}
+function diskInventory(d){
+  q("image-next").disabled=q("image-preview").disabled;
+  q("disk-map").replaceChildren();
+  if(!d){diskPage(0,false);return;}
+  const title=document.createElement("strong");
+  title.textContent=d.label+" · "+fmtBytes(d.size)+" · Whole disk";
+  const list=document.createElement("ul");list.className="checks";
+  for(const v of d.volumes)item(list,v.label+" · "+v.filesystem,fmtBytes(v.bytes));
+  q("disk-map").append(title,list);
+  if(q("image-next").disabled&&diskStep)diskPage(0,false);
+}
+q("image-next").onclick=()=>diskPage(1);
+q("image-back").onclick=()=>diskPage(0);
+q("image-edit").onclick=()=>{invalidateImage();diskPage(1);};
 function imageBody(){return {connection:q("import-source").value,root:selected,parts:[...parts],name:q("image-name").value,retries:Number(q("image-retries").value),chain:q("image-chain").value||null,...scheduled("image-schedule")};}
 function invalidateImage(){
+  if(diskStep===2)diskPage(1,false);
   imagePreviewPayload=null;q("image-start").disabled=true;q("image-preflight").replaceChildren();
   q("image-target").textContent="Destination: "+(roots.find(r=>r.id===selected)?.label||"No storage selected")+" / "+[...parts,q("image-name").value||"(new folder)"].join(" / ");
 }
@@ -408,10 +521,12 @@ q("image-preview").onclick=()=>run(async()=>{
   if(JSON.stringify(body)!==JSON.stringify(imageBody()))return;
   q("image-preflight").textContent=fmtBytes(d.size)+" whole disk · "+fmtBytes(d.required_bytes)+" reserved · "+d.sector+" byte sectors · "+d.engine;
   reviewTarget("image-preflight",body);imagePreviewPayload=JSON.stringify(body);q("image-start").disabled=false;
+  fields(q("image-choices"),[["Scope","Entire disk, including unallocated sectors"],["Destination",destinationName()+" / "+body.name],["Retry passes",String(body.retries)],["After imaging",q("image-chain").selectedOptions[0].textContent],["Timing",startTime("image-schedule").slice(3)]]);
+  diskPage(2);
 });
 q("image-start").onclick=()=>run(async()=>{
   const body=imageBody();if(imagePreviewPayload!==JSON.stringify(body))throw new Error("Preview changed; review again.");
-  invalidateImage();await api("images",body);jobSubmitted("Imaging queued. You may close the browser.");await refreshJobs();await refreshSources();await refreshLibrary();
+  invalidateImage();await api("images",body);diskPage(0,false);q("image-name").value="";q("image-schedule").value="";q("image-retries").value="0";q("image-chain").value="";jobSubmitted("Imaging queued. You may close the browser.");await refreshJobs();await refreshSources();await refreshLibrary();
 });
 let libraryEpoch=0;
 async function refreshLibrary(){
@@ -504,29 +619,113 @@ q("image-inspect").onclick=()=>run(async()=>{
   for(const p of r.partitions)item(q("image-partitions"),"Partition "+p.id+" · "+fmtBytes(p.bytes),p.status);
   item(q("image-partitions"),r.note);
   if(!r.supported){q("recovery-controls").hidden=true;return;}
-  imageEntries=r.entries;recoveryPage=0;for(const opt of q("recovery-mode").options)opt.disabled=!r.modes.includes(opt.value);if(q("recovery-mode").selectedOptions[0].disabled)q("recovery-mode").value=r.modes[0];q("recovery-controls").hidden=false;renderRecovery();
+  imageEntries=r.entries;selectedRecovery.clear();resetResults();for(const opt of q("recovery-mode").options)opt.disabled=!r.modes.includes(opt.value);if(q("recovery-mode").selectedOptions[0].disabled)q("recovery-mode").value=r.modes[0];q("recovery-controls").hidden=false;renderRecovery();q("found-heading").focus();
 });
-function renderRecovery(){
-  q("recovery-entries").replaceChildren();const mode=q("recovery-mode").value;
-  q("signature-controls").hidden=mode!=="deep";q("recovery-search-row").hidden=mode==="deep";q("recover-all").disabled=mode==="deep";
-  q("search-note").hidden=mode==="deep";q("recover-all").closest("label").hidden=mode==="deep";
-  q("recovery-page").hidden=mode==="deep";scopeSummary();if(mode==="deep")return;
-  const term=q("recovery-search").value.trim().toLocaleLowerCase();
-  const matches=imageEntries.filter(e=>e.deleted===(mode==="metadata")&&e.path.join(" / ").toLocaleLowerCase().includes(term));
-  if(!matches.length)item(q("recovery-entries"),"No matching paths. The selected recovery scope is unchanged.");
-  const pages=Math.max(1,Math.ceil(matches.length/100));q("recovery-prev").hidden=q("recovery-next").hidden=pages===1;recoveryPage=Math.min(recoveryPage,pages-1);q("recovery-page-label").textContent=(pages>1?"Page "+(recoveryPage+1)+" of "+pages+" · ":"")+matches.length+(matches.length===1?" entry":" entries");q("recovery-prev").disabled=recoveryPage===0;q("recovery-next").disabled=recoveryPage>=pages-1;
-  for(const e of matches.slice(recoveryPage*100,(recoveryPage+1)*100)){
-    const li=document.createElement("li"),label=document.createElement("label"),cb=document.createElement("input"),txt=document.createElement("span");
-    cb.type="checkbox";cb.checked=q("recover-all").checked||selectedRecovery.has(e.id);cb.disabled=q("recover-all").checked;
-    cb.onchange=()=>{if(cb.checked)selectedRecovery.add(e.id);else selectedRecovery.delete(e.id);scopeSummary();};
-    txt.textContent=e.path.join(" / ")+(e.note?" · "+e.note:"");label.append(cb,icon(e.kind==="dir"?"folder":"file"),txt);li.append(label);q("recovery-entries").append(li);
-  }
+let resultView="path",resultFolder=[],resultType="",listed=[],inspected=null;
+function fileGroup(entry){
+  if(entry.kind==="dir")return "Folders";
+  const ext=entry.path.at(-1).split(".").at(-1).toLowerCase();
+  for(const [name,extensions] of [
+    ["Pictures","jpg jpeg png gif bmp heic tiff tif raw webp svg"],
+    ["Documents","pdf doc docx odt txt rtf ppt pptx xls xlsx csv md"],
+    ["Video","mov avi mp4 mkv webm mpeg mpg"],
+    ["Audio","mp3 wav aac flac m4a ogg"],
+    ["Archives","zip rar tar gz 7z bz2 xz"]
+  ])if(extensions.split(" ").includes(ext))return name;
+  return "Other files";
 }
-q("recovery-prev").onclick=()=>{recoveryPage--;renderRecovery();};q("recovery-next").onclick=()=>{recoveryPage++;renderRecovery();};q("recover-all").onchange=renderRecovery;q("recovery-search").oninput=()=>{recoveryPage=0;renderRecovery();};q("recovery-mode").onchange=()=>{selectedRecovery.clear();q("recovery-search").value="";recoveryPage=0;renderRecovery();};
+function isFiltered(){
+  return !!(q("recovery-search").value.trim()||resultFolder.length||resultType);
+}
+function resetResults(view="path",clearSearch=true){
+  resultView=view;resultFolder=[];resultType="";recoveryPage=0;inspected=null;
+  if(clearSearch)q("recovery-search").value="";
+}
+function inspectEntry(entry){
+  inspected=entry;
+  q("file-details").replaceChildren();
+  q("file-guide").textContent=entry?"Metadata only. File contents stay closed.":"Choose a name to inspect its location and size.";
+  for(const btn of q("recovery-entries").querySelectorAll("button"))btn.setAttribute("aria-pressed",String(btn.dataset.id===entry?.id));
+  if(!entry)return;
+  const props=[["Name",entry.path.at(-1)],["Location",entry.path.slice(0,-1).join(" / ")||"Image root"],
+    ["Type",fileGroup(entry)],["Status",entry.deleted?"Deleted entry":"Existing entry"]];
+  if(entry.kind!=="dir")props.push(["Size",fmtBytes(entry.bytes)]);
+  if(entry.note)props.push(["Notes",entry.note]);
+  fields(q("file-details"),props);
+}
+function groupResults(items){
+  const groups=q("result-groups");groups.replaceChildren();
+  const byType=resultView==="type";
+  q("by-type").setAttribute("aria-pressed",String(byType));
+  q("by-path").setAttribute("aria-pressed",String(!byType));
+  function link(name,selected,change,art){
+    const button=actionButton(name,()=>{change();recoveryPage=0;renderRecovery();},art);
+    button.setAttribute("aria-pressed",String(selected));groups.append(button);
+  }
+  link((byType?"All types":"All paths")+" ("+items.length+")",!resultType&&!resultFolder.length,()=>{resultType="";resultFolder=[];});
+  if(byType){
+    const types=new Map();
+    for(const entry of items){const group=fileGroup(entry);types.set(group,(types.get(group)||0)+1);}
+    for(const [name,n] of [...types].sort())link(name+" ("+n+")",resultType===name,()=>{resultType=name;});
+    return resultType?items.filter(e=>fileGroup(e)===resultType):items;
+  }
+  const depth=resultFolder.length;
+  const nested=items.filter(e=>depth===0||(e.path.length>depth&&resultFolder.every((part,i)=>e.path[i]===part)));
+  if(depth)link("Up one level",false,()=>{resultFolder.pop();});
+  const folders=new Set();
+  for(const e of nested)if(e.path.length>depth+1||e.kind==="dir")folders.add(e.path[depth]);
+  for(const name of [...folders].sort())link(name,false,()=>{resultFolder.push(name);},"folder");
+  return nested;
+}
+function renderRecovery(){
+  const list=q("recovery-entries"),mode=q("recovery-mode").value;
+  list.replaceChildren();q("found").hidden=mode==="deep";q("signature-controls").hidden=mode!=="deep";
+  if(mode==="deep"){scopeSummary();return;}
+  const term=q("recovery-search").value.trim().toLocaleLowerCase();
+  const candidates=imageEntries.filter(e=>e.deleted===(mode==="metadata"));
+  const matches=groupResults(candidates).filter(e=>e.path.join(" / ").toLocaleLowerCase().includes(term));
+  const order=q("result-sort").value;
+  if(order==="size")matches.sort((a,b)=>b.bytes-a.bytes);
+  else if(order==="name")matches.sort((a,b)=>a.path.at(-1).localeCompare(b.path.at(-1)));
+  else matches.sort((a,b)=>a.path.join("/").localeCompare(b.path.join("/")));
+  q("result-title").textContent=resultType||resultFolder.join(" / ")||(mode==="metadata"?"Deleted entries":"Existing entries");
+  if(!matches.length)item(list,"No matching paths. Reset filters or change the recovery method.");
+  const pages=Math.max(1,Math.ceil(matches.length/100));
+  recoveryPage=Math.min(recoveryPage,pages-1);
+  q("recovery-page").hidden=pages===1;
+  q("recovery-page-label").textContent=(pages>1?"Page "+(recoveryPage+1)+" of "+pages+" · ":"")+matches.length+" of "+candidates.length;
+  q("recovery-prev").disabled=recoveryPage===0;q("recovery-next").disabled=recoveryPage>=pages-1;
+  listed=matches.slice(recoveryPage*100,(recoveryPage+1)*100);
+  q("select-shown").disabled=!listed.some(e=>e.kind!=="dir");
+  for(const e of listed){
+    const li=document.createElement("li"),cb=document.createElement("input"),size=document.createElement("small");
+    cb.type="checkbox";cb.checked=q("recover-all").checked||selectedRecovery.has(e.id);cb.disabled=q("recover-all").checked;
+    cb.setAttribute("aria-label","Select "+e.path.join(" / "));
+    cb.onchange=()=>{if(cb.checked)selectedRecovery.add(e.id);else selectedRecovery.delete(e.id);inspectEntry(e);scopeSummary();};
+    const detail=actionButton(e.path.join(" / "),()=>inspectEntry(e),e.kind==="dir"?"folder":"file");
+    detail.dataset.id=e.id;size.textContent=e.kind==="dir"?"Folder":fmtBytes(e.bytes);
+    li.append(cb,detail,size);list.append(li);
+  }
+  inspectEntry(listed.includes(inspected)?inspected:listed[0]);scopeSummary();
+}
+q("by-path").onclick=()=>{resetResults("path",false);renderRecovery();};
+q("by-type").onclick=()=>{resetResults("type",false);renderRecovery();};
+q("clear-filters").onclick=()=>{resetResults(resultView);renderRecovery();};
+q("result-sort").onchange=()=>{recoveryPage=0;renderRecovery();};
+q("select-shown").onclick=()=>{
+  selectedRecovery=new Set(listed.filter(e=>e.kind!=="dir").map(e=>e.id));
+  q("recover-all").checked=false;renderRecovery();
+};
+q("clear-choice").onclick=()=>{selectedRecovery.clear();q("recover-all").checked=false;renderRecovery();};
+q("recovery-prev").onclick=()=>{recoveryPage--;renderRecovery();};
+q("recovery-next").onclick=()=>{recoveryPage++;renderRecovery();};
+q("recover-all").onchange=()=>{selectedRecovery.clear();renderRecovery();};
+q("recovery-search").oninput=()=>{recoveryPage=0;renderRecovery();};
+q("recovery-mode").onchange=()=>{selectedRecovery.clear();resetResults();renderRecovery();};
 q("recover-start").onclick=()=>run(async()=>{
   const mode=q("recovery-mode").value;const types=["pdf","png"].filter(x=>q("sig-"+x).checked);
   requireName("recovery-name");
-  if(mode!=="deep"&&q("recover-all").checked&&q("recovery-search").value.trim()&&!confirm("Recover ALL entries, including those hidden by search? Cancel to select specific paths."))return;
+  if(mode!=="deep"&&q("recover-all").checked&&isFiltered()&&!confirm("Recover ALL entries, including those hidden by search or filters? Cancel to select specific paths."))return;
   if(mode==="deep"&&!types.length)throw new Error("Select at least one signature type");
   await api("images/"+currentImage.id+"/recover",{root:selected,parts:[...parts],name:q("recovery-name").value,mode,selection:mode==="deep"||q("recover-all").checked?null:[...selectedRecovery],types,free_only:q("free-only").checked,...scheduled("recovery-schedule")});
   jobSubmitted("Recovery queued. Original USB is not required.");await refreshJobs();
@@ -799,11 +998,12 @@ q("return-image").onclick=()=>go("image-detail-panel");
 function scopeSummary(){
   const mode=q("recovery-mode").value,all=q("recover-all").checked;
   const count=imageEntries.filter(e=>e.deleted===(mode==="metadata")).length;
-  const term=q("recovery-search").value.trim();
+  const term=isFiltered();
   const types=["pdf","png"].filter(t=>q("sig-"+t).checked).map(t=>t.toUpperCase());
   const scope=mode==="deep"?(types.length?"Scan for "+types.join(", ")+(q("free-only").checked?" in free space":" on the whole image"):"Choose a file type") :
-    all?"All "+count+(count===1?" entry":" entries")+(term?", including any hidden by search":""):selectedRecovery.size+(selectedRecovery.size===1?" selected path":" selected paths")+", including folder contents";
-  q("recovery-scope").textContent=scope+" → "+destinationName()+" / "+(q("recovery-name").value||"(new folder)")+startTime("recovery-schedule");
+    all?"All "+count+(count===1?" entry":" entries")+(term?", including any hidden by search or filters":""):selectedRecovery.size+(selectedRecovery.size===1?" selected path":" selected paths")+", including folder contents";
+  const hidden=all||mode==="deep"?0:[...selectedRecovery].filter(id=>!listed.some(e=>id===e.id)).length;
+  q("recovery-scope").textContent=scope+(hidden?" ("+hidden+" outside this page)":"")+" → "+destinationName()+" / "+(q("recovery-name").value||"(new folder)")+startTime("recovery-schedule");
   q("recovery-scope").classList.toggle("caution",mode!=="deep"&&all&&!!term);
   q("recover-start").disabled=mode==="deep"?!types.length:(all?!count:!selectedRecovery.size);
 }
