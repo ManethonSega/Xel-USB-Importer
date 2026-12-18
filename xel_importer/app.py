@@ -1,0 +1,215 @@
+"""Offline Run 1 web service; real device operations remain unavailable."""
+from contextlib import asynccontextmanager
+from dataclasses import asdict
+import hashlib
+import os
+from pathlib import Path
+import secrets
+import shutil
+import threading
+import time
+import uuid
+from urllib.parse import urlsplit
+
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, Field, ConfigDict
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from . import auth, storage
+from .db import Database
+from .devices import SyntheticAdapter, DisabledAdapter, SourceDenied
+
+ASSETS = Path(__file__).parent / "static"
+COOKIE = "xel_session"
+TOOLS = ["ddrescue","mmls","fls","icat","testdisk","photorec"]
+
+class Body(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+class Login(Body):
+    username: str = Field(max_length=128)
+    password: str = Field(max_length=256)
+class Folder(Body):
+    root: str = Field(max_length=128)
+    parts: list[str] = Field(default_factory=list,max_length=512)
+    name: str = Field(max_length=255)
+class AccessRequest(Body):
+    path: str = Field(min_length=1,max_length=2048)
+class Sample(Body):
+    root: str
+    connection: str
+    parts: list[str] = Field(default_factory=list,max_length=512)
+
+def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
+    if mode not in ("demo","C","D+"):
+        raise ValueError("Invalid mode")
+    parsed = urlsplit(origin)
+    if parsed.scheme not in ("http","https") or not parsed.hostname or parsed.path or parsed.username or parsed.query or parsed.fragment:
+        raise ValueError("Origin must contain only scheme, host and optional port")
+    secure = parsed.scheme == "https"
+    if not secure and (mode != "demo" or parsed.hostname not in ("localhost","127.0.0.1","::1")):
+        raise ValueError("HTTPS required outside loopback development")
+    db = Database(state)
+    limiter = threading.Lock()
+    failed = []
+    dummy = auth.password_hash(secrets.token_hex(16))
+
+    @asynccontextmanager
+    async def lifespan(app):
+        with db.singleton():
+            db.recover()
+            app.state.adapter = SyntheticAdapter(db) if mode=="demo" else DisabledAdapter(mode)
+            yield
+
+    app = FastAPI(title="Xel USB Importer",docs_url=None,redoc_url=None,openapi_url=None,lifespan=lifespan)
+    app.state.db = db
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=[parsed.hostname])
+
+    @app.middleware("http")
+    async def boundary(request: Request, call_next):
+        if request.method not in ("GET","HEAD","OPTIONS"):
+            if request.headers.get("origin") != origin or request.headers.get("x-xel-request") != "1":
+                return JSONResponse({"detail":"Request origin or CSRF header missing"},status_code=403)
+        if secure and request.url.scheme != "https":
+            return JSONResponse({"detail":"HTTPS required"},status_code=403)
+        response = await call_next(request)
+        response.headers["Cache-Control"]="no-store"
+        response.headers["X-Content-Type-Options"]="nosniff"
+        response.headers["X-Frame-Options"]="DENY"
+        response.headers["Referrer-Policy"]="no-referrer"
+        response.headers["Content-Security-Policy"]="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
+        return response
+
+    def operator(request):
+        user=auth.lookup(db,request.cookies.get(COOKIE))
+        if not user:
+            raise HTTPException(401,"Sign in required")
+        return user["id"]
+
+    @app.exception_handler(storage.StorageDenied)
+    @app.exception_handler(SourceDenied)
+    async def denied(request,exc):
+        return JSONResponse({"detail":str(exc)},status_code=403)
+
+    @app.get("/")
+    def index():
+        return FileResponse(ASSETS/"index.html")
+    @app.get("/assets/{name}")
+    def asset(name: str):
+        if name not in ("app.js","style.css"):
+            raise HTTPException(404)
+        return FileResponse(ASSETS/name)
+
+    @app.post("/api/login")
+    def login(payload: Login,response: Response):
+        with limiter:
+            now=time.monotonic()
+            failed[:]=[t for t in failed if now-t<60]
+            if len(failed)>=5:
+                raise HTTPException(429,"Wait one minute before trying again")
+            with db.connect() as conn:
+                row=conn.execute("SELECT * FROM users WHERE username=?",(payload.username,)).fetchone()
+            correct=auth.matches(payload.password,row["password_hash"] if row else dummy)
+            if not row or not correct:
+                failed.append(now)
+                raise HTTPException(401,"Incorrect sign-in")
+            failed.clear()
+            token=auth.issue(db,row["id"])
+        response.set_cookie(COOKIE,token,max_age=auth.SESSION_SECONDS,httponly=True,secure=secure,samesite="strict",path="/")
+        return {"username":row["username"]}
+
+    @app.post("/api/logout")
+    def logout(request: Request,response: Response):
+        auth.revoke(db,request.cookies.get(COOKIE))
+        response.delete_cookie(COOKIE,path="/",secure=secure,httponly=True,samesite="strict")
+        return {"ok":True}
+
+    @app.get("/api/setup")
+    def setup(request: Request):
+        uid=operator(request)
+        with db.connect() as conn:
+            roots=[dict(r) for r in conn.execute("SELECT roots.id,label FROM roots JOIN root_grants ON roots.id=root_id WHERE user_id=?",(uid,))]
+        for r in roots:
+            try:
+                with storage.directory(db,uid,r["id"],[]) as (_,fd):
+                    r["available"]=True
+                    r["free_bytes"]=os.fstatvfs(fd).f_bavail*os.fstatvfs(fd).f_frsize
+                    r["writable_hint"]=os.access(f"/proc/self/fd/{fd}",os.W_OK)
+            except storage.StorageDenied:
+                r["available"]=False
+        with db.connect() as conn:
+            schema=conn.execute("PRAGMA user_version").fetchone()[0]
+        return {"mode":mode,"live_usb":False,"reason":"Run 1: physical USB access is unqualified",
+                "roots":roots,"tools":{tool:bool(shutil.which(tool)) for tool in TOOLS},
+                "schema":schema,"cpu_count":os.cpu_count(),"memory_bytes":os.sysconf("SC_PHYS_PAGES")*os.sysconf("SC_PAGE_SIZE"),
+                "synthetic_test":mode=="demo","transport":"https" if secure else "loopback development"}
+
+    @app.get("/api/folders")
+    def folders(request: Request,root: str,parts: str=""):
+        uid=operator(request)
+        path=parts.split("/") if parts else []
+        return {"folders":storage.list_folders(db,uid,root,path)}
+
+    @app.post("/api/folders",status_code=201)
+    def folder(payload: Folder,request: Request):
+        uid=operator(request)
+        storage.create_folder(db,uid,payload.root,payload.parts,payload.name)
+        return {"created":True}
+
+    @app.post("/api/folder-requests",status_code=201)
+    def request_folder(payload: AccessRequest,request: Request):
+        uid=operator(request)
+        with db.connect() as conn:
+            conn.execute("INSERT INTO folder_requests(user_id,requested,created) VALUES (?,?,?)",(uid,payload.path,time.time()))
+        return {"status":"Awaiting administrator review"}
+
+    @app.get("/api/sources")
+    def sources(request: Request):
+        operator(request)
+        return {"sources":[asdict(c) for c in app.state.adapter.discover()],"live_usb":False}
+
+    @app.get("/api/jobs")
+    def jobs(request: Request):
+        uid=operator(request)
+        with db.connect() as conn:
+            return [dict(r) for r in conn.execute("SELECT id,operation,state,detail,created FROM jobs WHERE user_id=? ORDER BY created DESC LIMIT 100",(uid,))]
+
+    @app.post("/api/sample-test")
+    def sample(payload: Sample,request: Request):
+        uid=operator(request)
+        if mode!="demo":
+            raise HTTPException(409,"Only the synthetic setup test is available")
+        root=storage.granted_root(db,uid,payload.root)
+        if root["kind"]!="demo":
+            raise HTTPException(403,"Synthetic test requires a development root")
+        adapter=app.state.adapter
+        job=uuid.uuid4().hex
+        name="sample-"+job+".txt"
+        # This one explicit action approves one built-in fixture for the setup test.
+        with storage.directory(db,uid,payload.root,payload.parts) as (_,fd):
+            adapter.approve(payload.connection,uid)
+            lease=adapter.open_readonly(payload.connection,uid)
+            try:
+                with db.connect() as conn:
+                    conn.execute("INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?)",(job,uid,payload.connection,payload.root,"/".join(payload.parts),"sample","running",time.time(),"Synthetic fixture"))
+                    conn.execute("INSERT INTO outputs(job_id,relative_path) VALUES (?,?)",(job,name))
+                data=adapter.read(payload.connection,lease,0,1024)
+                with os.fdopen(os.open(name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=fd),"wb") as out:
+                    out.write(data)
+                    out.flush()
+                    os.fsync(out.fileno())
+                with os.fdopen(os.open(name,os.O_RDONLY|os.O_NOFOLLOW,dir_fd=fd),"rb") as saved:
+                    actual=hashlib.sha256(saved.read()).hexdigest()
+                expected=hashlib.sha256(data).hexdigest()
+                with db.connect() as conn:
+                    conn.execute("INSERT INTO manifests VALUES (?,?,?,?,?)",(job,name,len(data),expected,int(actual==expected)))
+                    conn.execute("UPDATE jobs SET state=?,detail=? WHERE id=?",("completed" if actual==expected else "failed","Synthetic read-back matched" if actual==expected else "Checksum mismatch",job))
+                return {"job":job,"verified":actual==expected,"file":name}
+            except Exception:
+                with db.connect() as conn:
+                    conn.execute("UPDATE jobs SET state='failed',detail='Setup test interrupted; output retained' WHERE id=?",(job,))
+                raise HTTPException(409,"Synthetic test failed; any output was retained")
+            finally:
+                adapter.close(payload.connection,lease)
+                adapter.revoke(payload.connection,uid)
+    return app

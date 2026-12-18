@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xel USB Importer</title><link rel="stylesheet" href="/assets/style.css">
+<script defer src="/assets/app.js"></script>
+</head>
+<body>
+<header><div class="brand"><span class="mark" aria-hidden="true">X</span><div><strong>Xel USB Importer</strong><small>Local archive · Run 1</small></div></div><button id="logout" class="secondary" hidden>Sign out</button></header>
+<main>
+<section id="login-panel" class="login">
+<h1>Sign in</h1><p>Use your local importer account.</p>
+<form id="login"><label>Username<input name="username" autocomplete="username" required maxlength="128" value="xel"></label><label>Password<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label><button>Sign in</button></form>
+</section>
+<section id="workspace" hidden>
+<div class="intro"><div><p class="eyebrow">Setup &amp; diagnostics</p><h1>Prepare your importer</h1><p>Check storage access and run a test with synthetic files before handling original media.</p></div><button id="refresh" class="secondary">Refresh checks</button></div>
+<div class="notice" role="status"><strong>Physical USB access disabled</strong><p id="reason">Hardware qualification is pending.</p></div>
+<div class="layout">
+<section class="panel"><h2>System checks</h2><dl id="checks"></dl><h3>Import and recovery tools</h3><ul id="tools" class="checks"></ul></section>
+<section class="panel"><h2>Authorized destinations</h2><label>Storage root<select id="root"></select></label><div class="path"><button id="up" class="secondary">Up</button><span id="path" aria-live="polite"></span></div><ul id="folders" class="folders"></ul>
+<form id="mkdir" class="inline"><label>New folder<input name="name" required maxlength="255" placeholder="Folder name"></label><button>Create</button></form>
+<form id="request" class="inline"><label>Request another destination<input name="path" required maxlength="2048" placeholder="Folder path"></label><button class="secondary">Request</button></form></section>
+<section id="sample-panel" class="panel"><h2>Test import</h2><p>Copy a small built-in sample to your development archive and compare its checksum.</p><label>Sample source<select id="source"></select></label><button id="sample">Run synthetic test</button></section>
+<section class="panel"><h2>Recent test jobs</h2><ul id="jobs" class="checks"></ul></section>
+</div></section>
+<p id="message" role="status" aria-live="polite"></p>
+</main><footer>All processing stays local. Run 1 does not read actual USB drives.</footer>
+</body></html>

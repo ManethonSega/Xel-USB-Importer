@@ -1,0 +1,119 @@
+"""Descriptor-relative traversal of operator-authorized roots on Linux.
+
+Real roots must be the exact CIFS mountpoint and source registered by the installer.
+Never use a directory that has become a local fallback after a share disconnect.
+"""
+import contextlib
+import os
+import re
+import stat
+from pathlib import Path
+
+DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+
+class StorageDenied(Exception):
+    pass
+
+def component(name):
+    if not isinstance(name, str) or not name or name in (".", "..") or any(c in name for c in "/\\\x00"):
+        raise StorageDenied("Invalid folder component")
+    return name
+
+def absolute_directory(path):
+    path = Path(path)
+    if not path.is_absolute() or ".." in path.parts:
+        raise StorageDenied("Invalid configured root")
+    fd = os.open("/", DIR_FLAGS)
+    try:
+        for part in path.parts[1:]:
+            next_fd = os.open(part, DIR_FLAGS, dir_fd=fd)
+            os.close(fd)
+            fd = next_fd
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+def mount_id(fd):
+    for line in Path(f"/proc/self/fdinfo/{fd}").read_text().splitlines():
+        if line.startswith("mnt_id:"):
+            return int(line.split()[1])
+    raise StorageDenied("Mount identity unavailable")
+
+def unescape_mount(value):
+    return re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), value)
+
+def mount_records():
+    for line in Path("/proc/self/mountinfo").read_text().splitlines():
+        left, right = line.split(" - ", 1)
+        fields, fs = left.split(), right.split()
+        yield int(fields[0]), unescape_mount(fields[4]), fs[0], unescape_mount(fs[1]), fields[5].split(",")
+
+def validate_root(fd, root):
+    st = os.fstat(fd)
+    if root["kind"] == "demo":
+        if (st.st_dev, st.st_ino) != (root["device"], root["inode"]):
+            raise StorageDenied("Development root was replaced")
+    elif root["kind"] == "cifs":
+        expected = (mount_id(fd), root["path"], "cifs", root["source"])
+        if not any(r[:4] == expected and "rw" in r[4] for r in mount_records()):
+            raise StorageDenied("Expected writable SMB share is not mounted")
+    else:
+        raise StorageDenied("Unknown destination type")
+
+def granted_root(db, user, root_id):
+    with db.connect() as conn:
+        row = conn.execute("""SELECT roots.* FROM roots JOIN root_grants ON roots.id=root_id
+                           WHERE user_id=? AND roots.id=?""", (user,root_id)).fetchone()
+        if row is None:
+            raise StorageDenied("Destination is not authorized")
+        return dict(row)
+
+@contextlib.contextmanager
+def directory(db, user, root_id, parts):
+    root = granted_root(db, user, root_id)
+    root_fd = fd = None
+    try:
+        root_fd = absolute_directory(root["path"])
+        validate_root(root_fd, root)
+        fd = os.dup(root_fd)
+        identity = mount_id(root_fd)
+        for part in parts:
+            child = os.open(component(part), DIR_FLAGS, dir_fd=fd)
+            os.close(fd)
+            fd = child
+            if mount_id(fd) != identity:
+                raise StorageDenied("Nested mount is outside this destination")
+        # Recheck the grant and mount before any operation using the pinned directory.
+        if granted_root(db,user,root_id) != root:
+            raise StorageDenied("Destination grant changed")
+        validate_root(root_fd, root)
+        yield root, fd
+    except OSError as exc:
+        raise StorageDenied("Destination unavailable or folder inaccessible") from exc
+    finally:
+        if fd is not None:
+            os.close(fd)
+        if root_fd is not None:
+            os.close(root_fd)
+
+def list_folders(db, user, root_id, parts):
+    with directory(db,user,root_id,parts) as (_, fd):
+        result = []
+        for name in os.listdir(fd):
+            try:
+                st = os.stat(name,dir_fd=fd,follow_symlinks=False)
+                if stat.S_ISDIR(st.st_mode):
+                    child = os.open(name,DIR_FLAGS,dir_fd=fd)
+                    try:
+                        if mount_id(child) == mount_id(fd):
+                            result.append(name)
+                    finally:
+                        os.close(child)
+            except OSError:
+                continue
+        return sorted(result, key=str.casefold)
+
+def create_folder(db,user,root_id,parts,name):
+    with directory(db,user,root_id,parts) as (_,fd):
+        os.mkdir(component(name), mode=0o750,dir_fd=fd)

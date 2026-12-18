@@ -1,0 +1,24 @@
+# Linux guest only, never install on the TrueNAS host. Template, unqualified.
+[Unit]
+Description=Xel USB Importer
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=simple
+User=xel-importer
+Group=xel-importer
+WorkingDirectory=/opt/xel-importer
+ExecStart=/opt/xel-importer/.venv/bin/python -m xel_importer --state /var/lib/xel-importer serve --mode C --origin https://importer.home.arpa:8443 --bind 0.0.0.0 --cert /etc/xel-importer/tls.crt --key /etc/xel-importer/tls.key
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/xel-importer /mnt/xel-archive
+# These limits are illustrative ceilings. Live source worker is not enabled.
+CPUQuota=200%
+MemoryMax=4G
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target

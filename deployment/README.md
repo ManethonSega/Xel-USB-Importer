@@ -1,0 +1,50 @@
+# Developer deployment foundations
+
+These examples prepare the structure for future C and D+ releases. They have not been installed on TrueNAS. Do not use the Run 1 build to acquire original drives.
+
+## Local development
+
+Use Linux with Python 3.12. The tested packages are pinned in `requirements.lock` and `requirements-test.lock`. Acquisition of the offline wheelhouse takes place while internet is available. Bundle the wheelhouse and matching engine packages in Run 5. The app itself fetches nothing.
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-test.lock
+.venv/bin/python -m xel_importer --state "$PWD/run-state" init --demo
+.venv/bin/python -m xel_importer --state "$PWD/run-state" serve
+```
+
+Open http://127.0.0.1:8765 on the development machine. The initialization prompt sets the only local password. No default password is installed. The demo creates a private synthetic archive under the state directory. Normal user testing will wait for Run 5.
+
+For an offline developer install with a previously downloaded compatible wheelhouse, replace the pip command with:
+
+```bash
+.venv/bin/python -m pip install --no-index --find-links wheelhouse -r requirements-test.lock
+```
+
+## Option C
+
+The VM is the main target. On the final Lenovo, use TrueNAS 25.10's Virtual Machines device configuration to assign a dedicated PCI USB controller only after validating IOMMU isolation and reset behavior. See [VM device setup](https://www.truenas.com/docs/scale/25.10/scaletutorials/virtualmachines/addmanagevmdevicesscale/) and [network bridge setup](https://www.truenas.com/docs/scale/25.10/scaletutorials/network/interfaces/settingupbridge/). Record the physical sockets and controller group. Do not assign a controller that shares the boot or pool controller, keyboard or host management dependencies. Allocate 4 virtual CPUs and 8 GiB for initial tests, then measure.
+
+Use a minimal Linux guest without a desktop automounter. Verify udisks and other automatic mounts are absent or disabled before adding the controller or connecting test media. The run-one `c/inventory.py --watch` only observes mass-storage interface candidates via sysfs polling; it never opens or mounts a disk. It is not authoritative, cannot detect all rapid swaps and does not approve any source. Run 2 must use actual udev events and block-level identity checks.
+
+Create a non-administrator TrueNAS SMB identity and grant it access to approved archive datasets. Configure an exact guest mountpoint such as `/mnt/xel-archive`. Keep the CIFS credential in a guest root-owned mode-0600 file outside application state, use supported SMB3 settings and confirm the share is mounted. Do not give the app shell or admin credentials. Using an unprivileged service account, initialize a non-demo user and then register the verified mount (example paths and account are placeholders).
+
+```bash
+python3 -m xel_importer --state /var/lib/xel-importer init
+python3 -m xel_importer --state /var/lib/xel-importer grant-share \
+  --id archive --label 'Personal archive' --mount /mnt/xel-archive --source //nas/archive
+```
+
+The real root check compares the actual Linux mount ID, exact mountpoint, CIFS type, source and read-write mount flag. An administrator should test ACLs with disposable data and record evidence. Do not place a fallback directory under the boot disk. The service template has PrivateDevices enabled because it exposes only management and approved destination browsing at this stage. Future source workers need a separate qualified read-only hardware interface.
+
+## Local HTTPS
+
+Choose an internal DNS name, for example importer.home.arpa, and configure local DNS. Generate a private CA on a trusted administration machine, keep its signing key offline, generate a leaf key and CSR for the VM, sign with a subject alternative name matching the hostname, and install only the leaf certificate and key in the guest. Restrict key access to the service account. Import the CA certificate into the authorized clients' trust stores (including mobile devices) and verify the hostname and expiry. Renew the leaf before expiry. The test script demonstrates generation and verified TLS using temporary test files only.
+
+Serve the UI with the certificate and key, as in the `c/xel-importer.service.example` template. App mode C requires HTTPS. The sole HTTP exception is a loopback-only synthetic development server.
+
+## Option D+
+
+The custom app scaffold deliberately exposes no devices, broad capabilities, Docker socket or host device directories. It refers to a future offline image. Do not install it yet. The experiment in `dplus/fd_probe.py` passes only a sealed synthetic memfd through a private socketpair. The receiver can seek and cannot write; the controlled child must be stopped before releasing its descriptor. The separate `ddrescue_probe.py` tests actual GNU ddrescue if installed.
+
+A later qualified D+ deployment must establish restricted dynamic device access with verified host USB origin and drive identity. See [Docker dynamic device documentation](https://docs.docker.com/reference/cli/docker/container/run/#using-dynamically-created-devices---device-cgroup-rule). Avoid broad device allow rules. The descriptor probe does not establish that the real TrueNAS helper can grant safe raw-disk access. If D+ cannot meet these conditions, leave it unavailable and keep the open requirements in the register.

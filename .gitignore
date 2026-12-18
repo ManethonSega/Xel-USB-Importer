@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.coverage
+run-state/
+wheelhouse/
+dist/
+*.sqlite*
+*.pem
+*.key
+*.crt
+*.img
+*.map
+.env
