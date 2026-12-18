@@ -11,7 +11,7 @@ An offline web application in development for **TrueNAS Community Edition 25.10*
 
 [Detailed master plan](tasks/plan.md) · [Living checklist](tasks/todo.md)
 
-The open-ended audit found 29 remaining gaps (24 partial, 5 missing). The continuation plan assigns each gap exactly once, retests the other 15 and retains all 44 original requirements. No implementation status changes merely because a plan is published.
+The original audit found 29 gaps (24 partial, 5 missing). The Run 9 review leaves 28 open (25 partial, 3 missing). The continuation plan assigns the original gaps to individual runs and rechecks all 44 requirements in Run 11.
 
 | Run | Scope | Remaining-gap owners |
 | :-- | :-- | --: |
@@ -29,9 +29,17 @@ Every run must test and package the standalone runtime, perform an open-ended au
 
 ## Screenshots and audit results
 
-**[View the current screenshot gallery](docs/screenshots/run9/README.md)**: 57 actual browser captures (36 desktop and 21 mobile), including all demo panels, large verified saved-image browsing and recovery, resource settings, queue and real C blocked state. [Run 8 gallery](docs/screenshots/run8/README.md). [Run 7 gallery](docs/screenshots/run7/README.md). [Run 6 gallery](docs/screenshots/run6/README.md). [Historical 0.5.1 gallery](docs/screenshots/README.md).
+**[Explore 44 desktop and 44 mobile screenshots](docs/screenshots/pre-run10/README.md)** · [Critique and corrections](docs/INTERFACE_REVIEW.md) · [Verification evidence](docs/evidence/pre-run10/README.md)
 
-![USB archive dashboard in the actual 0.9.0 demo](docs/screenshots/run9/1280-02-dashboard.png)
+Start from Overview to import files, create a disk image or recover from a saved image. Browse authorized folders in two panes. Imaging guides you from the source drive to the destination and a final review. Recovery lets you browse by path or file type and inspect file details before choosing where to save. Jobs opens after submission.
+
+| Browse and compare folders | Review a disk image | Choose files to recover |
+| --- | --- | --- |
+| [![Split browser](docs/screenshots/pre-run10/1280-41-split-browser.png)](docs/screenshots/pre-run10/1280-41-split-browser.png) | [![Imaging review](docs/screenshots/pre-run10/1280-13-image-preflight.png)](docs/screenshots/pre-run10/1280-13-image-preflight.png) | [![Recovery results](docs/screenshots/pre-run10/1280-44-recovery-file-types.png)](docs/screenshots/pre-run10/1280-44-recovery-file-types.png) |
+
+[Previous Run 9 gallery](docs/screenshots/run9/README.md). [Run 8 gallery](docs/screenshots/run8/README.md). [Run 7 gallery](docs/screenshots/run7/README.md). [Run 6 gallery](docs/screenshots/run6/README.md). [Historical 0.5.1 gallery](docs/screenshots/README.md).
+
+![USB archive dashboard in the actual 0.9.0 demo](docs/screenshots/pre-run10/1280-02-dashboard.png)
 
 | Audit status (44 requirements) | Count |
 | :-- | --: |
@@ -48,6 +56,8 @@ Every run must test and package the standalone runtime, perform an open-ended au
 **Run 8 evidence:** [Final CI](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50386846196), [exact evidence and verified development archive](docs/evidence/run8/README.md). 105 regression tests, actual managed ddrescue stop/resume and byte comparison, bounded native saved-image extraction and deleted FAT recovery, queued catalog checks, 4Kn geometry, isolated CIFS and offline packaging. F14 advances M to P, F17 P to S in tested software scope only. **28 outstanding gaps.** [Revised Run 9](docs/RUN_9.md). No physical USB or arbitrary large-image recovery qualification.
 
 **Run 9 evidence:** [Final CI](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50394760163), [exact evidence and verified development archive](docs/evidence/run9/README.md). 112 tests, 57 actual browser captures (36 desktop, 21 mobile), all three CI jobs passed. Real 128 MiB + 4 KiB catalog-verified FAT image, native concurrent imaging/extraction, queued same-image verification, independent revocation, actual 2 CPU / 4 GiB and 1 CPU / 2 GiB ceilings. **28 outstanding gaps remain.** [Revised Run 10](docs/RUN_10.md). D+ remains unavailable; no physical access, generic carving or qualified TrueNAS installer.
+
+[Pre-Run 10 test results](docs/evidence/pre-run10/README.md) cover the updated browser workflows and a clean offline reload of the development package. The application remains at 0.9.0.
 
 ## Development plan
 

@@ -6,6 +6,10 @@
 
 [Master plan](../tasks/plan.md) | [Tasks](../tasks/todo.md) | [Previous: Run 9](RUN_9.md) | [Next: Run 11](RUN_11.md)
 
+## Interface handoff before implementation
+
+Start from the [reviewed interface](INTERFACE_REVIEW.md) and its [browser evidence](evidence/pre-run10/README.md). Keep first-time setup separate from everyday tasks, with a way back to Settings and Diagnostics. Test direct navigation, independent split-pane browsing, imaging step reversal, recovery selection across path and type filters, form state on folder return, keyboard access, mobile layouts, blocked activation and job recovery after reload. Retain the source and destination review and the explicit confirmation for recovery of filtered-out entries. Preserve the existing physical restrictions and all requirements below. This review closes no production gaps.
+
 ## Objective and dependencies
 
 Produce actual installable offline candidates, not example Compose files alone. C deployment uses a prepared Linux VM appliance/offline installation bundle and documented isolated controller assignment; D+ uses a supported TrueNAS-native app/package and restricted helper only if proved in Run 9. Keep apps/state on designated SSD storage and archive output on selected authorized RAIDZ2 dataset; never place app state on TrueNAS boot SSD by silently modifying host OS. Setup wizard guides necessary administrator and operator steps. No target-user testing until candidate complete.

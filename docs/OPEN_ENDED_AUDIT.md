@@ -116,3 +116,7 @@ Latest classification supplement: [exact evidence](evidence/run9/README.md), [ta
 - Defects addressed: deep-scan queue reason ordering regression, native provenance and recovery stage labels misleading for large verified image; corrected and retested. Explicit grant filtering for saved-image job history. Raw authority, filesystem coverage, permissions/quotas, physical throughput, general carving and actual installer still unresolved.
 
 **Current totals (44): 16 S / 25 P / 3 M. 28 gaps remain** (F22/F24/F29 stay P, F33 stays M; additionally F06/F32 M). No new S because pass conditions still incomplete. [Run 10](RUN_10.md) carries the real access/worker and image prerequisites plus setup, diagnostics, backup, installer and stopped migration. No target testing until complete software; no originals until actual acceptance.
+
+## Interface review before Run 10
+
+The [interface audit](INTERFACE_REVIEW.md) records navigation, destination selection, recovery scope and job feedback corrections. [Browser gallery](screenshots/pre-run10/README.md) and [test evidence](evidence/pre-run10/README.md). The functional counts above remain unchanged.
