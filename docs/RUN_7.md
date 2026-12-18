@@ -1,6 +1,6 @@
 # Run 7: Complete real filesystem import
 
-**Status:** Planned, not implemented by this document.
+**Status:** Development candidate implemented; production acquisition and target qualification remain blocked. See evidence and open gates below.
 
 **Owns:** F03, F04, F08, F09, F10, F25, F26
 
@@ -65,3 +65,23 @@ Edit [RUN_8.md](RUN_8.md): supply tested raw-handle API, mount isolation/cleanup
 A supervised raw block worker prototype now checks an already read-only FD at the kernel ABI in a separate process, with bounded request/reply, independent authority checks throughout, process-group termination and confirmed child exit. It remains internal to a future isolated authority service; no API or physical acquisition enabled. Automatic kernel read-only provisioning and guest automount isolation are not qualified; require preprotected media and independent target qualification. A disposable loop lab exercises read-only access and each independent denial, including mid-read revocation.
 
 The generated corpus now includes a real multi-volume GPT image and long Unicode ext4 paths. On the ephemeral CI runner we attempt a disposable populated exFAT image and isolated loopback Samba/CIFS checks. A failed capability check is explicitly BLOCKED, never a successful physical test. The native demo source can test an explicitly approved writable CIFS root; all other synthetic and physical input gates remain unchanged.
+
+## Final verified result and open-ended audit
+
+**Development candidate 0.7.0, not production-complete.** Code `7b6f733aee3d321fc125d1c8d1962f6b195f8a02`; [CI](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50378737895) all three jobs passed. [Final evidence](evidence/run7/README.md); [41 actual screenshots](screenshots/run7/README.md); [implementation and security boundary](RUN_7_ARCHITECTURE.md). All 94 tests passed (nine additional compared with Run 6). No user hardware or originals were used.
+
+| Work item | Verified advance | Still open |
+| --- | --- | --- |
+| 7.0 / 7.0a | Supervised read-only block process; disposable loop, five independent authority conditions, live revoke/reap, denied write, medium hash unchanged | Pre-filesystem RO provisioning, trusted isolated authority service, actual hotplug/automount and hardware ownership |
+| 7.1 | Schema 8 role and request review; registered roots; real isolated SMB/CIFS copy, server-side bytes, ACL denial and grant revocation; no browser admin secrets | Actual scoped TrueNAS service account / ACL / trust / quota and system setup |
+| 7.2 | Real FAT16/FAT32/ext4/NTFS/exFAT allocated entries, GPT/MBR, multi-volume tree; no mounts in reader; dirty/unsupported refusal; sealed worker isolation | Arbitrary and large media, sustained parser, broader corruption/unsupported/locked cases |
+| 7.3 | Native sample integrated copy, hash/tree verify, staging, no-overwrite, deep (32 levels), Unicode/hidden/empty folders | General native media and scale; 128 MiB source and 512-level parsing bound; unsupported metadata explicit; pooled quota/health tests |
+| 7.4 | Actual kernel RO loop and managed child termination with denial/revocation | Physical substitution, kernel-blocked reads, durable physical resume and complete release |
+| 7.5 | Native fixed sample preview/report, separate admin review, desktop and mobile, revalidate during copy/read-back | Native scheduling, arbitrary physical selection, full interruption experience, physical notifications |
+| 7.6 | Full regression, actual browser screenshots, bundled build, independent archive reload and history/restore tests | Real target acceptance and finished standalone installer |
+
+Audit findings/fixes: Native process isolation is separate from application authorization; do not make web service privileged. Python environments can omit exported seal constants: use checked Linux ABI constants and test actual sealing, not a bypass. Browser review corrected narrow-button wrapping, stale volume selection and report wording; responsive test checks action height and overflow. Native read-back verifies copy path, not physical disk or scrub. Source data unchanged in corpus and block lab. No unsupported metadata is silently claimed preserved. New local role migration requires explicit administrator action and does not grant previously unapproved roots. No production scope uplift for successful packet, protocol or fixture checks.
+
+**Requirements:** F08 advances M to P (actual multi-format filesystem engine). F03/F04/F09/F10/F25/F26/F36 stay P; F06/F32 stay M; F07 remains P. F11 and other historical S entries stay within the original tested fixture scope, not full physical/native coverage. General directory preservation is still bound by native limits. Current totals: **15 S, 25 P, 4 M**, 29 open, zero closed by this run. Full target qualification remains blocked. [Updated register](REQUIREMENTS.md) and [updated audit](OPEN_ENDED_AUDIT.md).
+
+**Successor:** [Run 8 revised prerequisites and acceptance](RUN_8.md#incoming-handoff). Prioritize immutable large-image descriptors and independently supervised workers before extending ddrescue/TSK/PhotoRec to arbitrary saved images. Do not remove sealed-source guard, enable physical flag, or claim a map complete just because hashes match. Reuse scoped review/callback and CIFS negative lab; carry remaining native source lifetime and target safety to Runs 8–11. Original specification unchanged.

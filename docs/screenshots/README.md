@@ -168,3 +168,5 @@ XEL_SCREENSHOTS=evidence/screenshots PYTHONPATH=. python tests/browser_smoke.py
 ```
 
 Each push's regression-evidence artifact contains screenshots captured by that run. The PNG files here are the verified screenshots from the audit revision. Capture dimensions and hashes are recorded in [MANIFEST.md](MANIFEST.md).
+
+**Latest:** [Run 7 gallery (41 actual captures)](run7/README.md). [Run 6 gallery](run6/README.md). Historical captures above remain tied to their tested release.

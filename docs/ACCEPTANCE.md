@@ -94,3 +94,7 @@ Display each result independently, including **not performed** where appropriate
 - [ ] Any unqualified feature or access method remains unavailable. Retest after a relevant controller, operating system, driver or deployment change.
 
 Start with a small, replaceable batch. Review the report before increasing concurrency. Preserve originals. No acceptance result authorizes automatic deletion or formatting.
+
+## Run 7 lab evidence (not H01–H12 target acceptance)
+
+[Final logs and archive](evidence/run7/README.md) record H03/H04 related independent app grant denial, actual isolated Samba/CIFS ACL/write denial and server-side read, real multi-format fixture tree/hash comparison; H08 related disposable loop revocation and child reaping; H10/H11 related packaged offline HTTPS and restored fixture state. These are Linux runner lab tests, not actual TrueNAS/Lenovo C or D+ results. H01–H12 target qualification remains unperformed/blocked until the final candidate and disposable media. No hardware originals needed.

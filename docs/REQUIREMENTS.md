@@ -1,6 +1,6 @@
 # Requirements and acceptance register
 
-**Current status:** [Post-Run-5 open-ended audit (0.5.1)](OPEN_ENDED_AUDIT.md). Historical results below remain revision-specific.
+**Current status:** [Run 7 development candidate (0.7.0)](RUN_7.md), [ongoing open-ended audit](OPEN_ENDED_AUDIT.md). Historical results below remain revision-specific.
 
 [Home](../README.md) · [Plan](FIVE_RUNS.md) · [Hardware checklist](ACCEPTANCE.md) · [Original requirements](Xel_USB_Importer_Functional_Specification.md#2-functional-requirements)
 
@@ -20,6 +20,25 @@ The [0.6.0 Run 6 report](RUN_6.md) and [authority contract](RUN_6_ARCHITECTURE.m
 | F36 | Partial | Port policy and source intent separate, typed destination check; real TrueNAS ACL/worker revalidation Run 7. | Blocked / blocked |
 
 Baseline counts remain **15 S, 24 P, 5 M** until complete applicable implementation/evidence is available. The added candidate logic advances these gaps but does not close them. F35/F43 regression checked within software scope; manual activation remains intent only.
+
+### Run 7 candidate status
+
+[Final CI evidence](evidence/run7/README.md): 94 tests; native real corpus and isolated CIFS and block process lab checks; package and independent reload. No target qualification.
+
+| F ID | Current status | Software evidence and remaining dependency | Target C / D+ |
+| --- | --- | --- | --- |
+| F03 | P | Explicit independent admin review and grant revoke, schema 8; actual scoped TrueNAS service account and trusted TLS setup open. | Blocked / blocked |
+| F04 | P | Registered writable CIFS root, verified server-side bytes, server denied read-only share; true target ACL/quota/TOCTOU and subtree scope open. | Blocked / blocked |
+| F08 | P (previous M) | Actual bounded, isolated multi-format allocated-entry parsing and copy; real FAT16/FAT32/ext4/NTFS/exFAT, MBR/GPT; fixed native UI sample only. Arbitrary/large and damaged originals open. | Blocked / blocked |
+| F09 | P | Existing preflight and native parser bounded/refusal checks; live disk health and fragile-drive policy incomplete. | Blocked / blocked |
+| F10 | P | Actual native fixture full tree and verified content; real arbitrary device, full metadata, quota and long path limits open. | Blocked / blocked |
+| F25 | P | Child termination and grant revocation on disposable loop; physical unplug/restart and resume incomplete. | Blocked / blocked |
+| F26 | P | Confirmed child exit and unchanged read-only loop; all physical handles and exclusive release remain unqualified. | Blocked / blocked |
+| F36 | P | Independent typed checks and destination grants, actual root service denied unauthorized write, mid-job revoked; production authority wiring incomplete. | Blocked / blocked |
+| F06, F32 | M | RO worker on disposable loop strengthens primitive; no physical automatic protection/acquisition or controller/automount qualification. | Blocked / blocked (D+ N/A for F32) |
+| F07 | P | Managed child, read-only FD verified at kernel ABI, independent denials; genuine controller ancestry and pool/host exclusion open. | Blocked / blocked |
+
+**Updated counts: 15 S, 25 P, 4 M.** All other historical classifications unchanged. F11/F37 remain S only within already tested fixture scope; native reader's 512 depth, 128 MiB source and unsupported metadata limits must not be presented as complete preservation on arbitrary media. F14 and F33 are the other two M items. All 29 remaining gaps stay open. [Run 8 handoff](RUN_8.md).
 
 Each F-number links to its full wording in Revision 1.1. The checks below give a concrete way to challenge the implementation. They supplement the baseline. Each requirement appears once under the run responsible for it. Run 5 reviews every requirement across the integrated application. See [Run 5 release audit](RELEASE_AUDIT.md) for precise limitations.
 

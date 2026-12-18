@@ -27,25 +27,29 @@ All items are planned at publication, not evidence. Update after every checkpoin
 
 ## [Run 7: Complete real filesystem import](../docs/RUN_7.md)
 
-- [ ] Intake: verify current main, preceding evidence, revise task order if needed.
+- [x] Intake: verify current main, preceding evidence, revise task order if needed.
 - [ ] **7.0/7.0a (carried from Run 6):** Implement isolated source worker and prove pre-parser RO protection lifecycle on disposable media. Keep physical source gate closed; [revised integration contract](../docs/RUN_7.md#revised-prerequisites-and-integration-contract).
 - [ ] **7.1:** Destination adapter, scoped TrueNAS service-account/ACL model, admin authorization review, role UI, trusted local HTTPS and durable credentials isolated from browser secrets. Safe descriptor-relative folder browse/create in storage.py, app.py, db.py.
 - [ ] **7.2:** Enumerate partitions (GPT/MBR, multiple volumes); isolated read-only filesystem access for NTFS, exFAT, FAT32, ext4 with pinned tools/drivers, no replay/repair or unprotected mount. Identify locked/unsupported types.
-- [ ] Checkpoint after 7.2: confirm actual acceptance, safety, dependencies, update remaining work.
+- [x] Checkpoint after 7.2: confirm actual acceptance, safety, dependencies, update remaining work.
 - [ ] **7.3:** Bind reader to importer.py/source_tree.py, full tree and subtree, metadata, long paths, Unicode, empty/hidden folders, collision handling, no overwrite and staging publication. Health/space/target preview, shared reservations and quota/loss checks.
 - [ ] **7.4:** Real interruption, identity revalidation and safe removal across all source handles, mounts and workers; durable manifests, checkpoints and resume. UI accurate safe-to-remove state.
-- [ ] Checkpoint after 7.4: confirm actual acceptance, safety, dependencies, update remaining work.
+- [x] Checkpoint after 7.4: confirm actual acceptance, safety, dependencies, update remaining work.
 - [ ] **7.5:** One-click end-to-end UX, import reports, exact exceptions, directory/hash verification, alerts and duplicate awareness; revalidate scheduling/grants at launch.
-- [ ] **7.6:** Package dependencies, full common regression, lab integration, audit and handoff.
-- [ ] Full regression, actual browser screenshots, standalone offline build/reload/engine/lifecycle and applicable integration tests; record exact evidence.
-- [ ] Open-ended audit, correct defects, retest and update requirement statuses, reports, README, gallery and this checklist.
-- [ ] Edit ../docs/RUN_8.md with actual results and revised successor plan/decision; commit and verify GitHub.
+- [x] **7.6:** Package dependencies, full common regression, lab integration, audit and handoff.
+- [x] Full regression, actual browser screenshots, standalone offline build/reload/engine/lifecycle and applicable integration tests; record exact evidence.
+- [x] Open-ended audit, correct defects, retest and update requirement statuses, reports, README, gallery and this checklist.
+- [x] Edit ../docs/RUN_8.md with actual results and revised successor plan/decision; commit and verify GitHub.
 
-**Outcome/evidence:** Pending. **Blockers/owner/next action:** Pending.
+**Outcome/evidence:** 0.7.0 candidate [7b6f733](https://github.com/ManethonSega/Xel-USB-Importer/commit/7b6f733aee3d321fc125d1c8d1962f6b195f8a02), [final CI](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50378737895), [exact evidence](../docs/evidence/run7/README.md), [report and task audit](../docs/RUN_7.md). 94 tests; all three jobs passed; 41 actual screenshots. F08 M→P only, 15 S/25 P/4 M. All 29 gaps remain. 7.6 software evidence delivered; unchecked implementation tasks require full acceptance.
+
+**Blockers/owner/next action:** Developer: raw authority and immutable large image integration (8.0/8.0a), native recovery, durable maps/physical resume, health, capacity, metadata, service ACL; true deployment in Runs 9/10. Administrator (Run 11): dedicated controller/IOMMU, preprotected disposable media, genuine USB, actual TrueNAS ACL/quota and independent scrub. No live acquisition enabled. Updated Run 8 contract.
 
 ## [Run 8: Real disk imaging, image library and file recovery](../docs/RUN_8.md)
 
 - [ ] Intake: verify current main, preceding evidence, revise task order if needed.
+- [ ] **8.0:** Isolated raw authority/worker integration per Run 7 evidence; independent typed checks, verified RO FD, process group, no unmanaged holders; physical gate stays closed.
+- [ ] **8.0a:** Pinned immutable large saved-image descriptor and bounded persistent native parser; preserve sealed sample protection, verify identity, bounds, mutation, cleanup and authority. Checkpoint before dependent work.
 - [ ] **8.1:** Managed ddrescue worker in imaging.py/tool_engines.py/jobs.py, fixed validated arguments, geometry/identity, output image/map, gentle first pass, bounded retries, checkpoint, pause/cancel and resumable association. Handle sparse logical capacity and real free space.
 - [ ] **8.2:** Job-manage image registration, hashing, coverage and provenance, library tags/filters, optional healthy source comparison, immutable finalized image policy (read-only access plus configured ZFS snapshot/hold where supported).
 - [ ] Checkpoint after 8.2: confirm actual acceptance, safety, dependencies, update remaining work.

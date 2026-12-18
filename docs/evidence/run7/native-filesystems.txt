@@ -1,0 +1,7 @@
+PASS: actual multi-volume GPT FAT32/ext4 image, both trees verified
+PASS: native worker cannot open another file or write the sealed source
+PASS: actual fat16 parser, file bytes, verified import and immutable image
+PASS: actual fat32 parser, file bytes, verified import and immutable image
+PASS: actual ext4 parser, file bytes, verified import and immutable image
+PASS: actual ntfs parser, file bytes, verified import and immutable image
+PASS: actual exfat parser, file bytes, verified import and immutable image

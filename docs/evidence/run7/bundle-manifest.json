@@ -1,0 +1,17 @@
+{
+  "schema": 2,
+  "qualification": "development-only",
+  "platform": "linux/amd64",
+  "image_id": "sha256:9030d7637d63644e963f56f64b17f192ed4069444d8c4341d7d9a1165272260b",
+  "base_image": "python@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64",
+  "source_revision": "7b6f733aee3d321fc125d1c8d1962f6b195f8a02",
+  "archive": {
+    "name": "xel-dev-linux-amd64.tar",
+    "bytes": 241750016,
+    "sha256": "72344d54d9bc33b443977fe278877df1e5b0979274dc5e938e8b8393a347d548"
+  },
+  "dependency_inventory_sha256": "4d621b59fe3cc8808af606b212a4844232d59b0fea238f3b8f93f2f4fe2f6353",
+  "configuration_sha256": "ab417f4996eb42a4a6924c2e8193349456bee3e52daf5e456fbb11060a3bb15b",
+  "c_configuration_sha256": "91a654d7a4367af080709055bf300a3267796884c393a54f79cac07908b2ece3",
+  "dplus_disabled_sha256": "b609f5ffaf0adf211646d7e99854717bdec240f6fe9221adbfaee04a48ea5171"
+}

@@ -73,3 +73,7 @@ Run 11 has no planned Run 12. It must update [NEXT_ACTION.md](../docs/NEXT_ACTIO
 - Run 11: real final-server H01–H12 using expendable USB media and isolated test dataset; per-requirement, per-method evidence. Release only if gates pass.
 
 Six further runs are an engineering plan, not a calendar guarantee. If target hardware or a supported D+ mechanism cannot meet the spec, further work or explicit scope approval is necessary. A C-only release may be considered separately, not represented as the completed two-mode product.
+
+## Actual Run 7 handoff checkpoint
+
+0.7.0 code [7b6f733](https://github.com/ManethonSega/Xel-USB-Importer/commit/7b6f733aee3d321fc125d1c8d1962f6b195f8a02), [final evidence](../docs/evidence/run7/README.md), [report](../docs/RUN_7.md) and [next plan](../docs/RUN_8.md). 94 tests and all three CI jobs passed, distributed offline archive verified. Real bounded native corpus, isolated RO process and Samba/CIFS advances. F08 M→P only; **15 S / 25 P / 4 M**, all 29 outstanding; the projected 28/44 is not achieved. Keep F06/F07/F32/F36 source/ACL dependencies open. Run 8 adds 8.0 and 8.0a (both L): independently supervised authority/worker and pinned immutable large saved-image reader before arbitrary native recovery. Do not weaken existing physical gate or sealed-source checks. Test actual source/map/worker lifecycle, isolated CIFS negative cases and original all-44 pass conditions. Final target qualification and physical work remain Run 11 after complete software candidate.

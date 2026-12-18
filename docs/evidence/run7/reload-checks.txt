@@ -1,0 +1,42 @@
+Loaded image: xel-usb-importer:ci-7b6f733aee3d321fc125d1c8d1962f6b195f8a02
+WARNING: The directory '/.cache/pip' or its parent directory is not owned or is not writable by the current user. The cache has been disabled. Check the permissions and owner of that directory. If executing pip with sudo, you should use sudo's -H flag.
+No broken requirements found.
+{
+"ddrescue": {
+"status": "passed",
+"reason": "Disposable regular-file acquisition and same-map continuation; full bytes and map compared"
+"mmls": {
+"status": "passed",
+"reason": "Expected FAT16 partition offset"
+"fls": {
+"status": "passed",
+"reason": "Allocated and deleted entries located"
+"icat": {
+"status": "passed",
+"reason": "Allocated and deleted file bytes extracted exactly"
+"testdisk": {
+"status": "passed",
+"reason": "Actual executable version check only; repair deliberately not enabled"
+"photorec": {
+"status": "passed",
+"reason": "Known unallocated PNG recovered and byte-compared"
+"source_unchanged": {
+"status": "passed",
+"reason": "Original disposable image byte comparison"
+}
+PASS: cgroup aggregate 2 CPU / 4 GiB; three workers measured 1.98 CPU equivalents and 110333952 additional charged bytes
+PASS: packaged C guest metadata, epoch invalidation, writable denial and closed physical gate (generated sysfs only)
+PASS: actual multi-volume GPT FAT32/ext4 image, both trees verified
+PASS: native worker cannot open another file or write the sealed source
+PASS: actual fat16 parser, file bytes, verified import and immutable image
+PASS: actual fat32 parser, file bytes, verified import and immutable image
+PASS: actual ext4 parser, file bytes, verified import and immutable image
+PASS: actual ntfs parser, file bytes, verified import and immutable image
+PASS: actual exfat parser, empty volume, verified import and immutable image
+PASS: packaged queue, two scheduled images, durable reports and resource settings
+PASS: packaged runtime HTTPS, static UI, authorization, import, image, detached extraction, both recovery modes, digest and sign-out
+PASS: stopped backup, clean restore, reboot, root/source review, report and map continuity, local C to D+ to C switching, active-service exclusion and manual activation fail-closed
+GNU ddrescue 1.27
+GNU ddrescue 1.27
+PASS: actual ddrescue descriptor acquisition and map continuation
+PASS: independently loaded bundle and repeated offline qualification
