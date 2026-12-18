@@ -1,8 +1,10 @@
-# Design scaffold only; physical hardware integration is unqualified.
+# Linux guest metadata candidate only; physical hardware integration is unqualified.
+# Optional: mount a root-owned guest policy file at /etc/xel-importer/c-source-policy.json:ro.
+# Do not mount host /dev or enable raw acquisition.
 # No device access, host /dev, capabilities or Docker socket.
 services:
   web:
-    image: "${XEL_IMAGE:-xel-usb-importer:0.5.1-dev}"
+    image: "${XEL_IMAGE:-xel-usb-importer:0.6.0-dev}"
     pull_policy: never
     user: "10001:10001"
     command:

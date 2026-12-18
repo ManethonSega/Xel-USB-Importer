@@ -188,7 +188,11 @@ def main():
                         capture("20-history","#history-panel")
                         page.get_by_role("button",name="Refresh devices").click()
                         page.locator("#registry li").first.wait_for()
-                        capture("21-device-registry","#registry-panel")
+                        page.get_by_label("Reader label").fill("Archive reader "+str(width))
+                        page.get_by_role("button",name="Save label").click()
+                        expect(page.locator("#registry-feedback")).to_contain_text("Label saved")
+                        expect(page.locator("#registry")).to_contain_text("Archive reader "+str(width))
+                        capture("21-device-registry","#registry-panel",mobile=True)
                         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                         assert not errors and not external,(errors,external)
                         page.get_by_role("button",name="Sign out").click()
@@ -201,5 +205,48 @@ def main():
             try:process.wait(timeout=5)
             except subprocess.TimeoutExpired:process.kill();process.wait()
             process.stderr.close()
+        if "--https-only" not in sys.argv:
+            cstate=base/"c-state";cdb=Database(cstate)
+            with cdb.connect() as conn:conn.execute("INSERT INTO users VALUES(1,'xel',?)",(password_hash(password),))
+            cprocess=subprocess.Popen([sys.executable,"-m","xel_importer","--state",str(cstate),"serve","--mode","C","--origin",origin,"--cert",str(cert),"--key",str(key)],stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,text=True)
+            try:
+                with httpx.Client(verify=ctx,trust_env=False) as client:
+                    for _ in range(100):
+                        try:
+                            if client.get(origin+"/").status_code==200:break
+                        except httpx.TransportError:pass
+                        time.sleep(.1)
+                    else:raise RuntimeError("C HTTPS server did not start")
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch(headless=True,args=["--no-sandbox"],**({"executable_path":os.environ["CHROMIUM"]} if os.environ.get("CHROMIUM") else {}))
+                    try:
+                        for width,height in [(1280,900),(390,844)]:
+                            context=browser.new_context(viewport={"width":width,"height":height},ignore_https_errors=True,reduced_motion="reduce")
+                            page=context.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+                            page.goto(origin)
+                            page.get_by_label("Password").fill(password)
+                            page.get_by_role("button",name="Sign in").click()
+                            page.get_by_role("heading",name="Device registry").wait_for()
+                            expect(page.locator("#physical-inventory-status")).to_contain_text("No trusted guest controller policy configured")
+                            expect(page.locator("#registry-save")).to_be_disabled()
+                            expect(page.locator("#import-nav")).to_be_hidden()
+                            expect(page.locator("#import-panel")).to_be_hidden()
+                            page.get_by_label("Request live USB access").check()
+                            page.get_by_role("button",name="Save activation setting").click()
+                            expect(page.locator("#activation-status")).to_contain_text("pending qualification")
+                            expect(page.locator("#activation-checks")).to_contain_text("POLICY_NOT_CONFIGURED")
+                            if screenshot_dir:
+                                for name,selector in [("22-c-registry-blocked","#registry-panel"),("23-c-activation-blocked","#activation-panel")]:
+                                    page.locator(selector).screenshot(path=str(screenshot_dir/f"{width}-{name}.png"),animations="disabled")
+                            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                            assert not errors,errors
+                            context.close()
+                            print(f"PASS: C metadata-only mode {width}x{height}, blocked inventory, disabled label control, manual activation cannot bypass gate")
+                    finally:browser.close()
+            finally:
+                cprocess.terminate()
+                try:cprocess.wait(timeout=5)
+                except subprocess.TimeoutExpired:cprocess.kill();cprocess.wait()
+                cprocess.stderr.close()
 if __name__=="__main__":
     main()

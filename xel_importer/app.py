@@ -1,4 +1,4 @@
-"""Offline Run 5 web service; physical sources remain unavailable."""
+"""Offline Run 6 web service; C discovers metadata, physical acquisition stays gated."""
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 import hashlib
@@ -20,6 +20,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from . import auth, storage
 from .db import Database
 from .devices import SyntheticAdapter, DisabledAdapter, SourceDenied
+from .c_adapter import CAdapter
 from .importer import ImportEngine, ImportDenied
 from .imaging import ArchiveEngine
 from . import performance, diagnostics
@@ -48,6 +49,10 @@ class Sample(Body):
 class SourceAction(Body):
     connection: str = Field(max_length=128)
     decision: str = Field(max_length=32)
+
+class SourceLabel(Body):
+    connection: str = Field(max_length=128)
+    label: str = Field(min_length=1,max_length=100)
 
 class Scheduled(Body):
     local_time: str | None = Field(default=None,max_length=64)
@@ -144,7 +149,8 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         with db.singleton():
             db.bind_mode(mode)
             db.recover()
-            app.state.adapter = SyntheticAdapter(db) if mode=="demo" else DisabledAdapter(mode)
+            app.state.adapter = SyntheticAdapter(db) if mode=="demo" else CAdapter.from_guest(db) if mode=="C" else DisabledAdapter(mode)
+            if mode=="C": app.state.adapter.start()
             app.state.imports=ImportEngine(db,app.state.adapter)
             app.state.archives=ArchiveEngine(db,app.state.adapter,app.state.imports)
             app.state.jobs=JobManager(db,app.state.imports,app.state.archives)
@@ -154,6 +160,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
             finally:
                 app.state.jobs.shutdown()
                 app.state.imports.shutdown()
+                if mode=="C": app.state.adapter.shutdown()
 
     app = FastAPI(title="Xel USB Importer",docs_url=None,redoc_url=None,openapi_url=None,lifespan=lifespan)
     app.state.db = db
@@ -249,7 +256,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
     @app.get("/api/diagnostics")
     def diagnostic_report(request: Request,download: bool=False):
         uid=operator(request)
-        data=diagnostics.report(db,uid,mode,secure)
+        data=diagnostics.report(db,uid,mode,secure,app.state.adapter if mode=="C" else None)
         if download:
             return JSONResponse(data,headers={"Content-Disposition":"attachment; filename=xel-diagnostics.json"})
         return data
@@ -257,12 +264,12 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
     @app.get("/api/activation")
     def activation_status(request: Request):
         operator(request)
-        return diagnostics.activation(db,mode)
+        return diagnostics.activation(db,mode,app.state.adapter if mode=="C" else None)
 
     @app.post("/api/activation")
     def activation_setting(payload: ActivationSetting,request: Request):
         operator(request)
-        return diagnostics.set_activation(db,mode,payload.requested)
+        return diagnostics.set_activation(db,mode,payload.requested,app.state.adapter if mode=="C" else None)
 
     @app.get("/api/folders")
     def folders(request: Request,root: str,parts: str=""):
@@ -286,7 +293,10 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
     @app.get("/api/sources")
     def sources(request: Request):
         uid=operator(request)
-        return {"sources":[{**asdict(c),**app.state.adapter.describe(c.id,uid)} for c in app.state.adapter.discover()],"live_usb":False}
+        adapter=app.state.adapter
+        if mode=="C":
+            return {"sources":adapter.sources(uid),"live_usb":False,"candidate_only":True,"inventory":adapter.summary(refresh=False)}
+        return {"sources":[{**asdict(c),**adapter.describe(c.id,uid)} for c in adapter.discover()],"live_usb":False,"candidate_only":False}
     
     @app.post("/api/sources/decision")
     def source_decision(payload: SourceAction,request: Request):
@@ -324,14 +334,15 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         connected={c.id for c in app.state.adapter.discover()}
         with db.connect() as conn:
             rows=conn.execute("""SELECT connections.id,connections.medium_id,connections.port,connections.attached,
-                        devices.label,devices.model,devices.serial,connection_details.device_id,
+                        COALESCE(device_labels.label,devices.label) AS label,devices.model,devices.serial,connection_details.device_id,
                         connection_details.reliable,connection_details.fingerprint
                         FROM connections JOIN connection_details ON connections.id=connection_details.connection_id
                         JOIN devices ON connection_details.device_id=devices.id
+                        LEFT JOIN device_labels ON device_labels.device_id=devices.id AND device_labels.user_id=?
                         WHERE connections.attached=1 OR connections.id IN
                         (SELECT connection_id FROM source_events WHERE user_id=?)
                         OR connections.id IN(SELECT connection_id FROM jobs WHERE user_id=?)
-                        ORDER BY connections.rowid DESC LIMIT 200""",(uid,uid))
+                        ORDER BY connections.rowid DESC LIMIT 200""",(uid,uid,uid))
             result=[]
             for row in rows:
                 d=dict(row);d["connected"]=d["id"] in connected
@@ -341,6 +352,24 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
                     "SELECT id,state,operation FROM jobs WHERE user_id=? AND connection_id=?",(uid,d["id"]))]
                 result.append(d)
         return {"connections":result}
+
+    @app.post("/api/device-label")
+    def device_label(payload: SourceLabel,request: Request):
+        uid=operator(request)
+        label=payload.label.strip()
+        if not label or any(not ch.isprintable() for ch in label):
+            raise HTTPException(422,"Enter a printable label of 1 to 100 characters")
+        with db.connect() as conn:
+            row=conn.execute("""SELECT d.device_id FROM connection_details d JOIN connections c ON d.connection_id=c.id
+                WHERE c.id=? AND (c.attached=1 OR c.id IN (SELECT connection_id FROM source_events WHERE user_id=?)
+                OR c.id IN (SELECT connection_id FROM jobs WHERE user_id=?))""",(payload.connection,uid,uid)).fetchone()
+            if row is None:
+                raise SourceDenied("Unknown device registry entry")
+            conn.execute("""INSERT INTO device_labels(user_id,device_id,label) VALUES(?,?,?)
+                ON CONFLICT(user_id,device_id) DO UPDATE SET label=excluded.label""",(uid,row[0],label))
+            conn.execute("INSERT INTO source_events(connection_id,user_id,kind,detail,created) VALUES(?,?,?,?,?)",
+                         (payload.connection,uid,"label-updated","Private reader label updated",time.time()))
+        return {"label":label}
 
     @app.get("/api/import-settings")
     def import_settings(request: Request):

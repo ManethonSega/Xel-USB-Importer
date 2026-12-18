@@ -1,2 +1,2 @@
-"""Xel USB Importer. Run 5 integration checkpoint."""
-__version__ = "0.5.1"
+"""Xel USB Importer. Run 6 protected-source candidate."""
+__version__ = "0.6.0"

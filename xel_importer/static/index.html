@@ -6,16 +6,17 @@
 <script defer src="/assets/app.js"></script>
 </head>
 <body>
-<header><div class="brand"><span class="mark" aria-hidden="true">X</span><div><strong>Xel USB Importer</strong><small>Local archive · 0.5.1 audit</small></div></div><button id="logout" class="secondary" hidden>Sign out</button></header>
-<main>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header><div class="brand"><span class="mark" aria-hidden="true">X</span><div><strong>Xel USB Importer</strong><small>Local archive · 0.6.0 candidate</small></div></div><button id="logout" class="secondary" hidden>Sign out</button></header>
+<main id="main-content" tabindex="-1">
 <section id="login-panel" class="login">
 <h1>Sign in</h1><p>Use your local importer account.</p>
 <form id="login"><label>Username<input name="username" autocomplete="username" required maxlength="128" value="xel"></label><label>Password<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label><button>Sign in</button></form>
 </section>
 <section id="workspace" hidden>
-<div class="intro"><div><p class="eyebrow">USB import</p><h1>USB archive dashboard</h1><p>Choose an approved sample device and a destination. Preview and verify the import before handling original media.</p></div><button id="refresh" class="secondary">Refresh checks</button></div>
+<div class="intro"><div><h1>USB archive dashboard</h1><p id="dashboard-description">Choose an approved sample device and a destination. Preview and verify the import before handling original media.</p></div><button id="refresh" class="secondary">Refresh checks</button></div>
 <div class="notice" role="status"><strong>Physical USB access disabled</strong><p id="reason">Hardware qualification is pending.</p></div>
-<nav class="section-nav" aria-label="Workspace sections"><a href="#dashboard">Dashboard</a><a href="#import-panel">Import</a><a href="#image-panel">Imaging</a><a href="#library-panel">Library</a><a href="#library-panel" id="recovery-nav">Recovery</a><a href="#history-panel">History</a><a href="#settings-panel">Settings</a></nav>
+<nav class="section-nav" aria-label="Workspace sections"><a href="#dashboard">Dashboard</a><a href="#registry-panel" id="devices-nav">Devices</a><a href="#import-panel" id="import-nav">Import</a><a href="#image-panel" id="imaging-nav">Imaging</a><a href="#library-panel">Library</a><a href="#library-panel" id="recovery-nav">Recovery</a><a href="#history-panel">History</a><a href="#settings-panel">Settings</a></nav>
 <div class="layout">
 <section class="panel wide" id="dashboard"><h2>Dashboard</h2><dl id="dashboard-metrics"></dl><h3>Alerts</h3><ul id="alerts" class="checks" aria-live="polite"></ul></section>
 <section class="panel"><h2>System checks</h2><dl id="checks"></dl><h3>Import and recovery tools</h3><ul id="tools" class="checks"></ul></section>
@@ -85,8 +86,22 @@
 <div class="actions"><button class="secondary" id="diagnostics-refresh">Refresh diagnostics</button><a href="/api/diagnostics?download=true" download="xel-diagnostics.json">Download redacted diagnostics</a></div>
 <dl id="diagnostics-summary"></dl><h3>Packaged dependency versions</h3><ul id="diagnostics-tools" class="checks"></ul><h3>Issues</h3><ul id="diagnostics-issues" class="checks"></ul>
 <p class="hint">Application metadata backup, restoration and deployment switching are stopped-service administrator operations. Originals, images, maps and partial results are never automatically removed.</p></section>
-<section id="registry-panel" class="panel wide" hidden><h2>Device registry</h2><ul id="registry" class="checks selection"></ul></section>
+<section id="registry-panel" class="panel wide" hidden>
+<div class="intro"><div><h2>Device registry</h2><p id="registry-explanation">Recognition and connection history. Labels are for identification, not permission.</p></div><button id="registry-refresh" class="secondary">Refresh registry</button></div>
+<div id="physical-inventory" hidden>
+<div class="source-gate" role="status"><strong>Discovery only · acquisition blocked</strong><p id="physical-inventory-status">Checking guest inventory…</p></div>
+<ul id="physical-candidates" class="source-list"></ul>
+</div>
+<h3>Connection history</h3><ul id="registry" class="checks selection"></ul>
+<form id="registry-label-form" class="registry-form">
+<label>Registry entry<select id="registry-device" name="device"></select></label>
+<label>Reader label<input id="registry-label" name="label" maxlength="100" required autocomplete="off"></label>
+<button id="registry-save" type="submit">Save label</button>
+<p class="hint">A physical reader label identifies the port and reader type, not a removable card or its contents.</p>
+<p id="registry-feedback" role="status" aria-live="polite"></p>
+</form>
+</section>
 </div></section>
 <p id="message" role="status" aria-live="polite"></p>
-</main><footer>All processing stays local. Run 5 uses synthetic USB devices and known image fixtures only; live USB is not qualified.</footer>
+</main><footer>All processing stays local. Run 6 adds C guest metadata discovery. Physical acquisition remains blocked pending qualification.</footer>
 </body></html>

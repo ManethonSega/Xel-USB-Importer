@@ -2,8 +2,8 @@
 
 An offline web application in development for **TrueNAS Community Edition 25.10**, intended to import USB files, create disk images and recover deleted files. In the current package these workflows run only on disposable fixtures; arbitrary physical USB devices are not supported. The server owns the queue so browser closure does not stop jobs.
 
-> **Project status · Post-Run-5 audit checkpoint (0.5.1)**
-> The repository contains the specification, five-run plan, and a synthetic file-import, whole-disk imaging, image-library and recovery application with a concurrent queue, scheduling, reports, resource settings, private metadata backup/restore, diagnostics and manual activation request. No installer or physical USB access is qualified. Keep original media disconnected during development.
+> **Project status · Run 6 protected-source development candidate (0.6.0)**
+> The repository contains the specification, five-run plan, and a synthetic file-import, whole-disk imaging, image-library and recovery application with a concurrent queue, scheduling, reports, resource settings, private metadata backup/restore, diagnostics and manual activation request. Run 6 adds C guest USB metadata discovery, protection and connection checks, registry labels and candidate source-only lease primitives. No installer or physical USB acquisition is qualified; keep original media disconnected during development.
 
 [Full specification](docs/Xel_USB_Importer_Functional_Specification.md) · [Five-run plan](docs/FIVE_RUNS.md) · [44 requirement checks](docs/REQUIREMENTS.md) · [Hardware acceptance](docs/ACCEPTANCE.md) · [Current open-ended audit](docs/OPEN_ENDED_AUDIT.md)
 
@@ -25,9 +25,11 @@ The open-ended audit found 29 remaining gaps (24 partial, 5 missing). The contin
 Every run must test and package the standalone runtime, perform an open-ended audit, update actual screenshots and evidence, and revise the next run based on verified results before committing. Run 11 updates the [release/remediation handoff](docs/NEXT_ACTION.md). User-side testing starts only after the software candidate is complete; production use remains blocked until applicable physical safety and acceptance checks pass.
 
 
+[Run 6 architecture and threat model](docs/RUN_6_ARCHITECTURE.md) · [Run 6 implementation checkpoint](docs/RUN_6.md)
+
 ## Screenshots and audit results
 
-**[View the complete screenshot gallery](docs/screenshots/README.md)**: 21 desktop and 5 mobile captures from the tested application, including file import, imaging, recovery, settings and reports.
+**[View the screenshot gallery](docs/screenshots/README.md)**: historical 0.5.1 captures (21 desktop and 5 mobile) from the tested application, including file import, imaging, recovery, settings and reports.
 
 ![USB archive dashboard in the actual 0.5.1 demo](docs/screenshots/1280-02-dashboard.png)
 

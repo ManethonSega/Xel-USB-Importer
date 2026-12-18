@@ -111,3 +111,8 @@ See [Run 5](../../docs/RUN_5.md) for backup/restore, rollback, demo setup and th
 ## Current audit
 
 See [0.5.1 audit](../../docs/OPEN_ENDED_AUDIT.md). The browser regression uploads a real screenshot gallery from the disposable HTTPS demo using `XEL_SCREENSHOTS=evidence/screenshots`. Images are documentation, not evidence of physical USB support.
+
+
+## Run 6 package gate (0.6.0)
+
+The build/reload gate additionally executes `qualify_c.py` against generated sysfs metadata and a temporary private DB, confirms identity invalidation and refusal of physical reads, and ships the C read-only preflight and example policy. The independent CI lab may create a **disposable read-only loop device** to check actual block ioctls; it is not a physical USB test. See [Run 6 authority](../../docs/RUN_6_ARCHITECTURE.md). No host device mount, root web service, broad capabilities or production helper permissions are added.

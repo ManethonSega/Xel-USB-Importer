@@ -1,0 +1,224 @@
+"""Run 6: disposable sysfs fixtures, never access actual block devices."""
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from xel_importer.c_source import GuestPolicy, LinuxInventory, ConnectionTracker, LeaseChecks, SourceLease, read_only_open, SourceDenied
+from deployment.c.host_preflight import inspect_controller
+from xel_importer.app import create_app
+from fastapi.testclient import TestClient
+from xel_importer.c_adapter import CAdapter
+from xel_importer.db import Database
+from xel_importer.auth import password_hash
+
+
+class SysfsFixture:
+    def __init__(self, base):
+        self.base = base
+        self.sys = base / "sys"
+        self.block = self.sys / "class/block"
+        self.block.mkdir(parents=True)
+        self.pci = self.sys / "devices/pci0000:00/0000:00:14.0"
+        self.pci.mkdir(parents=True)
+        (self.pci / "class").write_text("0x0c0330")
+        self.device = self.pci / "usb1/1-2"
+        self.interface = self.device / "1-2:1.0"
+        self.interface.mkdir(parents=True)
+        (self.device / "idVendor").write_text("1234")
+        (self.device / "idProduct").write_text("abcd")
+        (self.device / "devpath").write_text("2")
+        (self.device / "serial").write_text("same-reader")
+        (self.interface / "bInterfaceClass").write_text("08")
+        self.disk = self.interface / "host0/target0:0:0/0:0:0:0/block/sda"
+        self.disk.mkdir(parents=True)
+        for key, value in {"dev":"8:0","diskseq":"12","size":"2048","ro":"1","queue/logical_block_size":"512","device/model":"Fixture disk"}.items():
+            f = self.disk / key
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(value)
+        (self.disk / "holders").mkdir()
+        (self.block / "sda").symlink_to(self.disk)
+        self.mountinfo = base / "mountinfo"
+        self.mountinfo.write_text("1 0 0:1 / / rw - tmpfs tmpfs rw\n")
+        self.swaps = base / "swaps"
+        self.swaps.write_text("Filename Type Size Used Priority\n")
+        self.policy = GuestPolicy("0000:00:14.0", frozenset({"usb1/2"}))
+        self.inv = LinuxInventory(self.policy, self.sys, self.mountinfo, self.swaps)
+
+    def partition(self):
+        part = self.disk / "sda1"
+        part.mkdir()
+        (part / "partition").write_text("1")
+        (part / "dev").write_text("8:1")
+        (part / "size").write_text("1024")
+        (part / "ro").write_text("1")
+        (part / "holders").mkdir()
+        (self.block / "sda1").symlink_to(part)
+        return part
+
+
+class SourceProviderTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+        self.fx = SysfsFixture(self.base)
+
+    def test_inventory_read_only_partitions_and_mount_rejection(self):
+        part = self.fx.partition()
+        [record] = self.fx.inv.scan()
+        self.assertTrue(record.eligible)
+        self.assertEqual(record.size, 1048576)
+        self.assertEqual(record.partitions[0].number, 1)
+        self.fx.mountinfo.write_text("1 0 8:1 / /mnt/source ro - ext4 /dev/sda1 ro\n")
+        self.assertFalse(self.fx.inv.scan()[0].eligible)
+        self.fx.mountinfo.write_text("")
+        (part / "ro").write_text("0")
+        self.assertFalse(self.fx.inv.scan()[0].eligible)
+
+    def test_policy_denies_other_port_writable_missing_sequence_and_nonusb(self):
+        inv = LinuxInventory(GuestPolicy("0000:00:14.0", frozenset({"usb1/8"})), self.fx.sys,self.fx.mountinfo,self.fx.swaps)
+        self.assertFalse(inv.scan()[0].eligible)
+        (self.fx.disk / "ro").write_text("0")
+        self.assertFalse(self.fx.inv.scan()[0].eligible)
+        (self.fx.disk / "diskseq").unlink()
+        self.assertEqual(self.fx.inv.scan(), [])
+        (self.fx.disk / "diskseq").write_text("12")
+        (self.fx.interface / "bInterfaceClass").write_text("03")
+        self.assertEqual(self.fx.inv.scan(), [])
+
+    def test_controller_and_holder_fail_closed(self):
+        (self.fx.disk / "holders/dm-0").mkdir()
+        self.assertFalse(self.fx.inv.scan()[0].eligible)
+        (self.fx.disk / "holders/dm-0").rmdir()
+        (self.fx.pci / "class").write_text("0x010000")
+        self.assertEqual(self.fx.inv.scan(), [])
+
+    def test_connection_epoch_invalidates_reused_path_and_events(self):
+        tracker = ConnectionTracker()
+        [r] = self.fx.inv.scan()
+        a = tracker.reconcile([r])[0][0]
+        self.assertEqual(tracker.reconcile([r])[0][0], a)
+        (self.fx.disk / "diskseq").write_text("13")
+        b = tracker.reconcile(self.fx.inv.scan())[0][0]
+        self.assertNotEqual(a,b)
+        c = tracker.reconcile(self.fx.inv.scan(),invalidate=True)[0][0]
+        self.assertNotEqual(b,c)
+        tracker.reconcile([])
+        self.assertNotEqual(c,tracker.reconcile(self.fx.inv.scan())[0][0])
+
+    def test_block_opener_denies_regular_file_before_read(self):
+        (self.base / "sda").write_bytes(b"fixture only")
+        [r] = self.fx.inv.scan()
+        with self.assertRaises(SourceDenied):
+            read_only_open(r, self.base)
+        self.assertEqual((self.base / "sda").read_bytes(),b"fixture only")
+
+    def test_registry_permissions_never_activate_physical_workers(self):
+        db = Database(self.base / "state")
+        with db.connect() as c:
+            c.execute("INSERT INTO users VALUES (1,'xel',?)",(password_hash("fixture-only-password"),))
+        adapter = CAdapter(db, inventory=self.fx.inv, monitor=None)
+        [source] = adapter.discover()
+        self.assertEqual(adapter.describe(source.id,1)["authorization"],"ask")
+        adapter.decide(source.id,1,"once")
+        self.assertEqual(adapter.describe(source.id,1)["authorization"],"once")
+        with db.connect() as c:c.execute("UPDATE c_grant_expiry SET expires=0")
+        self.assertEqual(adapter.describe(source.id,1)["authorization"],"ask")
+        adapter.decide(source.id,1,"once")
+        with self.assertRaises(SourceDenied):adapter.open_readonly(source.id,1)
+        with self.assertRaises(SourceDenied):adapter.decide(source.id,1,"remember")
+        adapter.decide(source.id,1,"block")
+        adapter.decide(source.id,1,"revoke")
+        self.assertEqual(adapter.describe(source.id,1)["authorization"],"blocked")
+        (self.fx.disk / "diskseq").write_text("13")
+        [nextsource] = adapter.discover()
+        self.assertNotEqual(source.id,nextsource.id)
+        self.assertEqual(adapter.describe(nextsource.id,1)["authorization"],"ask")
+        with self.assertRaises(SourceDenied):adapter.describe(source.id,1)
+        adapter.shutdown()
+
+
+    def test_worker_checks_each_independent_grant_before_open(self):
+        record=self.fx.inv.scan()[0]
+        with patch("xel_importer.c_source.read_only_open") as opener:
+            for i in range(5):
+                checks=[True]*5;checks[i]=False
+                with self.assertRaises(SourceDenied):
+                    SourceLease(record,lambda r:LeaseChecks(*checks))
+            with self.assertRaises(SourceDenied):
+                SourceLease(record,lambda r:True)
+            opener.assert_not_called()
+
+    def test_lease_revocation_during_read_closes_descriptor(self):
+        record=self.fx.inv.scan()[0]
+        file=self.base/"payload";file.write_bytes(b"fixture")
+        fd=os.open(file,os.O_RDONLY)
+        states=iter([True,True,True,False])
+        with patch("xel_importer.c_source.read_only_open",return_value=fd),patch("xel_importer.c_source.verify_fd"):
+            lease=SourceLease(record,lambda r:LeaseChecks(True,True,True,True,next(states)))
+            with self.assertRaises(SourceDenied):lease.read(0,7)
+            self.assertIsNone(lease.fd)
+            with self.assertRaises(OSError):os.fstat(fd)
+        self.assertEqual(file.read_bytes(),b"fixture")
+
+    def test_monitor_failure_invalidates_pending_approval(self):
+        db=Database(self.base/"state")
+        with db.connect() as c:c.execute("INSERT INTO users VALUES (1,'xel',?)",(password_hash("fixture-only-password"),))
+        from unittest.mock import Mock
+        monitor=Mock();monitor.changed.return_value=False
+        adapter=CAdapter(db,self.fx.inv,monitor)
+        [a]=adapter.discover()
+        adapter.decide(a.id,1,"once")
+        monitor.changed.side_effect=SourceDenied("event lost")
+        self.assertEqual(adapter.discover(),[])
+        with db.connect() as c:self.assertEqual(c.execute("SELECT COUNT(*) FROM source_grants").fetchone()[0],0)
+        monitor.changed.side_effect=None
+        [b]=adapter.discover()
+        self.assertNotEqual(a.id,b.id)
+        self.assertEqual(adapter.describe(b.id,1)["authorization"],"ask")
+
+    def test_preflight_mixed_iommu_group_is_not_qualified(self):
+        pci=self.fx.sys/"bus/pci/devices";pci.mkdir(parents=True)
+        (pci/self.fx.pci.name).symlink_to(self.fx.pci)
+        group=self.fx.sys/"kernel/iommu_groups/4";(group/"devices").mkdir(parents=True)
+        (group/"devices"/self.fx.pci.name).symlink_to(self.fx.pci)
+        (group/"devices/0000:00:15.0").mkdir()
+        (self.fx.pci/"iommu_group").symlink_to(group)
+        result=inspect_controller(self.fx.pci.name,self.fx.sys)
+        self.assertTrue(result["controller_class_usb"])
+        self.assertFalse(result["isolated_group_hint"])
+        self.assertFalse(result["qualified"])
+
+    def test_C_api_labels_and_intent_never_enable_acquisition(self):
+        origin="https://testserver"
+        headers={"Origin":origin,"X-Xel-Request":"1"}
+        app=create_app(self.base/"state","C",origin)
+        db=app.state.db
+        with db.connect() as c:
+            c.execute("INSERT INTO users VALUES(1,'xel',?)",(password_hash("fixture-only-password"),))
+            c.execute("INSERT INTO users VALUES(2,'other',?)",(password_hash("fixture-other-password"),))
+        adapter=CAdapter(db,self.fx.inv)
+        with patch("xel_importer.app.CAdapter.from_guest",return_value=adapter),TestClient(app,base_url=origin) as client:
+            self.assertEqual(client.get("/api/sources").status_code,401)
+            self.assertEqual(client.post("/api/login",json={"username":"xel","password":"fixture-only-password"},headers=headers).status_code,200)
+            result=client.get("/api/sources").json()
+            self.assertTrue(result["candidate_only"])
+            self.assertFalse(result["live_usb"])
+            [source]=result["sources"];cid=source["id"]
+            self.assertNotIn(str(self.fx.disk),str(result))
+            self.assertEqual(client.post("/api/device-label",json={"connection":cid,"label":"Card reader A"},headers=headers).status_code,200)
+            self.assertEqual(client.get("/api/device-history").json()["connections"][0]["label"],"Card reader A")
+            self.assertEqual(client.post("/api/device-label",json={"connection":"forged","label":"Wrong"},headers=headers).status_code,403)
+            self.assertEqual(client.post("/api/sources/decision",json={"connection":cid,"decision":"once"},headers=headers).status_code,200)
+            self.assertFalse(client.post("/api/activation",json={"requested":True},headers=headers).json()["effective"])
+            self.assertEqual(client.get("/api/sources/"+cid+"/inventory").status_code,403)
+            self.assertEqual(client.post("/api/sources/release",json={"connection":cid},headers=headers).status_code,403)
+            self.assertEqual(client.post("/api/logout",json={},headers=headers).status_code,200)
+            self.assertEqual(client.post("/api/login",json={"username":"other","password":"fixture-other-password"},headers=headers).status_code,200)
+            self.assertEqual(client.get("/api/device-history").json()["connections"][0]["label"],"Fixture disk")
+
+
+if __name__ == "__main__":
+    unittest.main()

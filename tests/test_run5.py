@@ -101,7 +101,7 @@ class Run5Tests(unittest.TestCase):
         restored=self.base/"upgrade"
         maintenance.restore(restored,backup)
         with Database(restored).connect() as c:
-            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0],6)
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0],len(MIGRATIONS))
         rollback=self.base/"rollback"
         maintenance.restore(rollback,backup,rollback_exact=True)
         with sqlite3.connect(rollback/"state.sqlite") as c:

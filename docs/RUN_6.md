@@ -1,6 +1,6 @@
 # Run 6: Protected physical source foundation
 
-**Status:** Planned, not implemented by this document.
+**Status:** 0.6.0 development candidate implemented; physical acquisition and target acceptance remain blocked. See [architecture and source authority](RUN_6_ARCHITECTURE.md). Exact CI and final handoff evidence to be recorded after testing the committed candidate.
 
 **Owns:** F05, F06, F07, F32, F34, F36
 
@@ -40,3 +40,14 @@ Initial baseline from 0.5.1 audit. On start, confirm current repository, tested 
 ## Mandatory successor update
 
 Complete common handoff and edit [RUN_7.md](RUN_7.md) before pushing close. Provide exact lease/provider interface, actual supported identity/protection checks, mount constraints and failure events, destination authorization gaps, fixtures and tests, C gate and D+ feasibility. Revise Run 7 tasks/acceptance to match tested foundation; if C is blocked, do not enable real sources. Carry findings to Run 9. Update master plan and checklist from actual evidence.
+
+## Implementation checkpoint (2026-12-18)
+
+- Added Linux guest metadata provider, allowlisted controller/ports, bounded sysfs disk/partition scan, kernel event reconciliation and per-connection epoch. Metadata candidates only, no browser-controlled disk paths or filesystem opens.
+- Added root-owned optional policy, host read-only PCI/IOMMU preflight, actual block descriptor verification primitive and typed independent lease checks. Existing block RO is required; automatic physical protection, isolated privileged worker, and real mount/worker supervision remain open.
+- Added per-operator reader labels and 15-minute one-connection approval intent, revoke/block/unblock, deny remembered physical media, fail-closed manual activation. Schema 7 migration is additive. No source sector reads via the app.
+- D+ sealed fixture transport rechecked, including child's ability to read after helper FD close. D+ remains disabled.
+- Local evidence: 85 Python regression tests passed (11 new); earlier baseline 74 passed. Package C check against generated sysfs passed; Python compilation, JS/shell syntax, pip check and sealed fixture probe passed. Local physical/loop, Docker and actual Chromium unavailable; independent CI will attempt disposable loop, browser, OCI build and clean archive reload. No original media accessed.
+- UI applies existing product design and focused selected guidance: explicit candidate state, accessible labels/forms, keyboard focus, 44px controls for new registry, responsive layout and no false safe-removal claim. Use actual CI screenshots and distinguish rendered and hardware evidence. Guidelines applied from packaged Vercel snapshot if live rules unavailable; Impeccable manual review, UI/UX Pro Max error/disabled-state search.
+
+No hardware-qualified status change. All six owners remain open pending integration or physical evidence. F06/F32 central production implementation not yet closed. F36 depends on Run 7 real destination/worker integration.

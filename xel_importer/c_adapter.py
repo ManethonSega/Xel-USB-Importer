@@ -1,0 +1,201 @@
+"""Option C guest metadata adapter; source I/O remains independently gated.
+
+The web service never opens a physical block device. A dedicated worker must
+use c_source.SourceLease after target and destination qualification in later
+runs. Discovered devices are not qualified sources.
+"""
+from dataclasses import asdict
+import hashlib
+import json
+from threading import RLock, Event, Thread
+import time
+
+from .devices import Connection, DisabledAdapter, SourceDenied
+from .c_source import GuestPolicy, LinuxInventory, ConnectionTracker, KernelMonitor
+
+
+class CAdapter(DisabledAdapter):
+    def __init__(self,db,inventory=None,monitor=None,*,monitor_required=False):
+        super().__init__("C")
+        self.db=db
+        self.inventory=inventory
+        self.monitor=monitor
+        self.monitor_required=monitor_required
+        self.tracker=ConnectionTracker()
+        self.lock=RLock()
+        self.active={}
+        self.health="POLICY_NOT_CONFIGURED" if inventory is None else "INVENTORY_PENDING"
+        self.stop=Event()
+        self.thread=None
+
+    @classmethod
+    def from_guest(cls,db):
+        try:policy=GuestPolicy.load()
+        except (OSError,ValueError,TypeError):
+            return cls(db,monitor_required=True)
+        inventory=LinuxInventory(policy)
+        try:monitor=KernelMonitor()
+        except OSError:monitor=None
+        return cls(db,inventory,monitor,monitor_required=True)
+
+    def _event(self,conn,cid,kind,detail,user=None):
+        conn.execute("INSERT INTO source_events(connection_id,user_id,kind,detail,created) VALUES(?,?,?,?,?)",
+                     (cid,user,kind,detail,time.time()))
+
+    def _refresh(self):
+        with self.lock:
+            records=[]
+            invalid=False
+            try:
+                if self.inventory is None:
+                    self.health="POLICY_NOT_CONFIGURED"
+                    invalid=True
+                elif self.monitor is None and self.monitor_required:
+                    self.health="KERNEL_MONITOR_UNAVAILABLE"
+                    invalid=True
+                else:
+                    if self.monitor is not None:
+                        invalid=self.monitor.changed()
+                    records=self.inventory.scan()
+                    # Events during scan invalidate the entire observation.
+                    if self.monitor is not None and self.monitor.changed():
+                        invalid=True
+                        records=self.inventory.scan()
+                        if self.monitor.changed():
+                            raise SourceDenied("Inventory changed during reconciliation")
+                    self.health="METADATA_ONLY"
+            except (OSError,ValueError,SourceDenied,RuntimeError):
+                invalid=True
+                records=[]
+                self.health="INVENTORY_UNAVAILABLE"
+            pairs,removed=self.tracker.reconcile(records,invalidate=invalid)
+            with self.db.connect() as conn:
+                for cid in removed:
+                    conn.execute("UPDATE connections SET attached=0 WHERE id=?",(cid,))
+                    conn.execute("DELETE FROM source_grants WHERE connection_id=?",(cid,))
+                    self._event(conn,cid,"disconnected","Physical observation invalidated")
+                nextactive={}
+                for cid,r in pairs:
+                    # Model and descriptor are untrusted metadata. Reader hint is
+                    # only a label grouping by physical port/type, not identity.
+                    reader="c-reader-"+hashlib.sha256(r.reader_hint.encode()).hexdigest()[:32]
+                    medium="c-medium-"+cid
+                    source=Connection(cid,medium,r.model,r.port,r.size,True,r.read_only,False,
+                                      reader,r.model,None,"observation-"+cid,False)
+                    nextactive[cid]=(source,r)
+                    if cid in self.active:continue
+                    conn.execute("INSERT OR IGNORE INTO media VALUES(?,?,?)",(medium,r.model,source.fingerprint))
+                    conn.execute("""INSERT INTO devices VALUES(?,?,?,?,?)
+                        ON CONFLICT(id) DO UPDATE SET last_port=excluded.last_port,model=excluded.model""",
+                        (reader,r.model,r.model,None,r.port))
+                    conn.execute("INSERT INTO connections VALUES(?,?,?,1)",(cid,medium,r.port))
+                    conn.execute("INSERT INTO connection_details VALUES(?,?,?,?,?)",
+                                 (cid,reader,source.fingerprint,0,json.dumps(self._volumes(r))))
+                    self._event(conn,cid,"attached","Physical metadata candidate; no acquisition")
+                self.active=nextactive
+
+    @staticmethod
+    def _volumes(r):
+        return [{"id":str(p.number),"label":f"Partition {p.number}","bytes":p.size,
+                 "filesystem":"Not inspected","status":"blocked","read_only":p.read_only,
+                 "reason":"Filesystem inspection requires a qualified reader","image_candidate":False,
+                 "image_available":False} for p in r.partitions]
+
+    def discover(self):
+        with self.lock:
+            self._refresh()
+            return [c for c,_ in self.active.values()]
+
+    def _checked(self,cid):
+        if cid not in self.active:raise SourceDenied("USB observation expired; refresh devices")
+        return self.active[cid]
+
+    def _auth(self,conn,cid,user):
+        if conn.execute("SELECT 1 FROM connection_blocks WHERE user_id=? AND connection_id=?",(user,cid)).fetchone():
+            return "blocked"
+        expiry=conn.execute("SELECT expires FROM c_grant_expiry WHERE user_id=? AND connection_id=?",(user,cid)).fetchone()
+        if expiry and expiry[0]>time.time():
+            return "once"
+        conn.execute("DELETE FROM source_grants WHERE user_id=? AND connection_id=?",(user,cid))
+        return "ask"
+
+    def describe(self,cid,user):
+        with self.lock:
+            c,r=self._checked(cid)
+            with self.db.connect() as conn:
+                return {"authorization":self._auth(conn,cid,user),"recognition_reliable":False,
+                        "busy":False,"volumes":self._volumes(r),"candidate_only":True,
+                        "port_approved":r.port in self.inventory.policy.ports,
+                        "source_eligible_hint":r.eligible,"reason_code":r.reason,
+                        "safe_to_remove":False,"physical_access":False}
+
+    def sources(self,user):
+        with self.lock:
+            return [{**asdict(c),**self.describe(c.id,user)} for c in self.discover()]
+
+    def decide(self,cid,user,decision):
+        with self.lock:
+            self._refresh()
+            c,r=self._checked(cid)
+            with self.db.connect() as conn:
+                if decision=="remember":
+                    raise SourceDenied("Physical medium identity is not verified; remembered approval unavailable")
+                if decision=="once":
+                    if not r.eligible or self._auth(conn,cid,user)=="blocked":
+                        raise SourceDenied("Source protection/port review or unblock required")
+                    # An intent for this observation only. No raw read is enabled.
+                    conn.execute("INSERT OR IGNORE INTO source_grants VALUES(?,?)",(user,cid))
+                    conn.execute("INSERT OR REPLACE INTO c_grant_expiry VALUES(?,?,?)",(user,cid,time.time()+900))
+                elif decision in ("block","revoke","unblock"):
+                    conn.execute("DELETE FROM source_grants WHERE user_id=? AND connection_id=?",(user,cid))
+                    if decision=="block":
+                        conn.execute("INSERT OR IGNORE INTO connection_blocks VALUES(?,?)",(user,cid))
+                    elif decision=="unblock":
+                        conn.execute("DELETE FROM connection_blocks WHERE user_id=? AND connection_id=?",(user,cid))
+                else:raise SourceDenied("Unknown authorization decision")
+                self._event(conn,cid,decision,"Connection permission intent; physical reads remain disabled",user)
+
+    def approve(self,cid,user):
+        self.decide(cid,user,"once")
+
+    def revoke(self,cid,user):
+        self.decide(cid,user,"revoke")
+
+    def status(self,cid):
+        with self.lock:
+            self._refresh()
+            c,r=self._checked(cid)
+            return {"present":True,"read_only":r.read_only,"busy":False,"safe_to_remove":False,
+                    "physical_access":False,"reason_code":r.reason}
+
+    def start(self):
+        if self.inventory is None:return
+        def poll():
+            while not self.stop.is_set():
+                try:self._refresh()
+                except Exception:
+                    # No data access is allowed even if a durable registry write fails.
+                    with self.lock:
+                        self.active={}
+                        self.tracker=ConnectionTracker()
+                        self.health="INVENTORY_UNAVAILABLE"
+                self.stop.wait(1)
+        self.thread=Thread(target=poll,name="xel-c-inventory",daemon=True)
+        self.thread.start()
+
+    def summary(self,*,refresh=True):
+        with self.lock:
+            if refresh:self._refresh()
+            return {"adapter":"linux guest metadata","state":self.health,"candidates":len(self.active),
+                    "configured_ports":len(self.inventory.policy.ports) if self.inventory else 0,
+                    "eligible_hints":sum(r.eligible for _,r in self.active.values())}
+
+    def shutdown(self):
+        self.stop.set()
+        if self.thread is not None:self.thread.join(timeout=5)
+        with self.lock:
+            if self.monitor is not None:
+                self.monitor.close()
+                self.monitor=None
+            self.inventory=None
+            self._refresh()

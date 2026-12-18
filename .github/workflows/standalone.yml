@@ -33,6 +33,10 @@ jobs:
           python -m compileall -q xel_importer deployment tests
           node --check xel_importer/static/app.js
           for script in deployment/standalone/*.sh; do sh -n "$script"; done
+      - name: Disposable Linux loop kernel read-only ABI check (not USB)
+        run: |
+          set -o pipefail
+          sudo env PYTHONPATH="$PWD" /usr/bin/python3 tests/lab_loop_readonly.py 2>&1 | tee evidence/block-lab.txt
       - name: Actual desktop and mobile browser
         run: |
           set -o pipefail

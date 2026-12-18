@@ -101,6 +101,13 @@ MIGRATIONS = (
       PRIMARY KEY(user_id,medium_id));
     CREATE TABLE maintenance_events(id INTEGER PRIMARY KEY, kind TEXT NOT NULL, created REAL NOT NULL, detail TEXT NOT NULL);
     """,
+    """
+    CREATE TABLE device_labels(user_id INTEGER NOT NULL REFERENCES users(id), device_id TEXT NOT NULL REFERENCES devices(id),
+      label TEXT NOT NULL CHECK(length(label) BETWEEN 1 AND 100), PRIMARY KEY(user_id,device_id));
+    CREATE TABLE c_grant_expiry(user_id INTEGER NOT NULL, connection_id TEXT NOT NULL, expires REAL NOT NULL,
+      PRIMARY KEY(user_id,connection_id), FOREIGN KEY(user_id,connection_id)
+      REFERENCES source_grants(user_id,connection_id) ON DELETE CASCADE);
+    """,
 
 )
 

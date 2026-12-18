@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from xel_importer import auth, storage
 from xel_importer.app import create_app
-from xel_importer.db import Database
+from xel_importer.db import Database, MIGRATIONS
 from xel_importer.devices import SourceDenied
 from deployment.dplus.fd_probe import run_probe, pass_fixture
 from deployment.c.inventory import usb_inventory, CandidateObserver
@@ -285,7 +285,7 @@ class FoundationTests(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT state FROM jobs WHERE id='j'").fetchone()[0],"interrupted")
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM source_grants").fetchone()[0],0)
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM connections WHERE attached=1").fetchone()[0],0)
-            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0],6)
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0],len(MIGRATIONS))
 
     def test_real_modes_disabled_and_secure_cookie(self):
         for mode in ("C","D+"):

@@ -30,10 +30,10 @@ docker run --rm --pull never --network none --read-only --cap-drop ALL --securit
     'set -eu; printf "%s\n" "=== OS packages (all installed) ==="; dpkg-query -W -f="\${Package}\t\${Version}\t\${Architecture}\n"; printf "%s\n" "=== Python packages ==="; python -m pip freeze --all; printf "%s\n" "=== Wheel hashes ==="; cat /opt/xel-importer/wheel-sha256.txt; printf "%s\n" "=== Executable hashes ==="; for t in ddrescue mmls fls icat testdisk photorec; do sha256sum "$(command -v "$t")"; done' > "$archive.inventory.txt"
 docker image save "$image" > "$archive"
 # This companion includes only source-controlled, non-secret installation templates.
-tar -czf "$archive.config.tar.gz" deployment/c/compose.example.yaml deployment/c/xel-importer.service.example \
-    deployment/dplus/compose.example.yaml deployment/demo/compose.example.yaml deployment/standalone/README.md deployment/README.md docs/RUN_5.md
-tar -czf "$archive.c-config.tar.gz" deployment/c/compose.example.yaml deployment/c/xel-importer.service.example deployment/c/inventory.py deployment/c/udev_inventory.py deployment/standalone/README.md docs/RUN_5.md
-tar -czf "$archive.dplus-disabled.tar.gz" deployment/dplus/compose.example.yaml deployment/dplus/fd_probe.py deployment/dplus/ddrescue_probe.py deployment/standalone/README.md docs/RUN_5.md
+tar -czf "$archive.config.tar.gz" deployment/c/compose.example.yaml deployment/c/xel-importer.service.example deployment/c/host_preflight.py deployment/c/source-policy.example.json \
+    deployment/dplus/compose.example.yaml deployment/demo/compose.example.yaml deployment/standalone/README.md deployment/README.md docs/RUN_6.md docs/RUN_6_ARCHITECTURE.md
+tar -czf "$archive.c-config.tar.gz" deployment/c/compose.example.yaml deployment/c/xel-importer.service.example deployment/c/inventory.py deployment/c/udev_inventory.py deployment/c/host_preflight.py deployment/c/source-policy.example.json deployment/standalone/README.md docs/RUN_6.md docs/RUN_6_ARCHITECTURE.md
+tar -czf "$archive.dplus-disabled.tar.gz" deployment/dplus/compose.example.yaml deployment/dplus/fd_probe.py deployment/dplus/ddrescue_probe.py deployment/standalone/README.md docs/RUN_6.md docs/RUN_6_ARCHITECTURE.md
 (cd "$stage" && sha256sum "$(basename "$archive")" > "$(basename "$archive").sha256")
 python3 deployment/standalone/bundle_metadata.py create "$archive" "$id" "$resolved" "$revision" > "$archive.manifest.json"
 python3 deployment/standalone/bundle_metadata.py verify "$archive"

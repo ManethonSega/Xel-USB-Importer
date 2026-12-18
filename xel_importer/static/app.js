@@ -62,7 +62,7 @@ q("sample").onclick=()=>run(async()=>{const r=await api("sample-test",{root:sele
 // Run 2 controls. All text is rendered through textContent; source names
 // remain data, never HTML. A preflight is required by the interface; the
 // server revalidates everything independently when a job is submitted.
-let deviceList=[],inventoryRows=[],selectedPaths=new Map(),preflightPayload=null,currentReport=null,loggedIn=false;
+let currentMode="demo",physicalSignature="",deviceList=[],inventoryRows=[],selectedPaths=new Map(),preflightPayload=null,currentReport=null,loggedIn=false;
 const fmtBytes=n=>n===null||n===undefined?"Unknown":n<1024?n+" B":n<2**20?(n/1024).toFixed(1)+" KiB":n<2**30?(n/2**20).toFixed(2)+" MiB":(n/2**30).toFixed(2)+" GiB";
 function invalidatePreview(){preflightPayload=null;q("start").disabled=true;q("preflight").replaceChildren();}
 function targetText(){
@@ -105,10 +105,72 @@ async function refreshSources(){
   if(deviceList.some(d=>d.id===old))q("import-source").value=old;
   else {inventoryRows=[];selectedPaths.clear();renderSelection();}
   renderDevice();invalidatePreview();
-  const registry=await api("device-history");
-  q("registry").replaceChildren();
-  for(const d of registry.connections)item(q("registry"),d.label+" · "+d.medium_id+" · "+(d.connected?"Connected":"Previous connection"),d.jobs.length+" jobs");
+  await refreshRegistry();
 }
+const physicalReasons={
+  PORT_NOT_APPROVED:"Port not approved. Ask the administrator to review guest port policy.",
+  BLOCK_READ_ONLY_REQUIRED:"Kernel read-only protection is absent. Do not mount or read this device.",
+  SOURCE_IN_USE:"A mount or block holder is present. Administrator review required.",
+  TARGET_QUALIFICATION_REQUIRED:"Metadata checks passed. Target protection and acquisition remain unqualified."
+};
+const inventoryMessages={
+  POLICY_NOT_CONFIGURED:"No trusted guest controller policy configured. Keep original media disconnected.",
+  KERNEL_MONITOR_UNAVAILABLE:"Kernel event monitoring is unavailable. Detection and approvals are blocked.",
+  INVENTORY_UNAVAILABLE:"Guest inventory could not be verified. Recheck the controller and event monitor.",
+  METADATA_ONLY:"Controller metadata is available. USB candidates are not authorized for acquisition.",
+  INVENTORY_PENDING:"Waiting for a guest inventory observation."
+};
+let registryRows=[];
+function renderPhysical(data){
+  const inv=data.inventory;
+  if(!inv)return;
+  q("physical-inventory-status").textContent=(inventoryMessages[inv.state]||"Inventory unavailable.")+" "+inv.candidates+" candidates · "+inv.configured_ports+" configured ports";
+  const list=q("physical-candidates");list.replaceChildren();
+  if(!data.sources.length){item(list,"No observable USB storage candidates. Connect only expendable test media after administrator review.");return;}
+  for(const d of data.sources){
+    const li=document.createElement("li"),title=document.createElement("strong"),details=document.createElement("p"),reason=document.createElement("p"),actions=document.createElement("div");
+    title.textContent=d.model+" · "+fmtBytes(d.size);
+    details.textContent=d.port+" · "+(d.read_only?"Kernel read-only indicated":"Read-only not indicated")+" · "+(d.port_approved?"Configured port":"Unapproved port")+" · "+d.authorization;
+    reason.textContent=physicalReasons[d.reason_code]||"Protection cannot be verified.";
+    reason.className="source-reason";
+    li.append(title,details,reason);
+    if(d.volumes.length){const volumes=document.createElement("ul");volumes.className="checks";for(const v of d.volumes)item(volumes,v.label+" · "+fmtBytes(v.bytes),v.read_only?"Read-only indicated":"Blocked");li.append(volumes);}
+    actions.className="actions";
+    for(const [decision,label,disabled] of [["once","Record approval intent",!d.source_eligible_hint||d.authorization==="blocked"||d.authorization==="once"],["block","Block connection",d.authorization==="blocked"],["unblock","Unblock connection",d.authorization!=="blocked"],["revoke","Revoke intent",d.authorization!=="once"]]){
+      const button=document.createElement("button");button.className="secondary";button.textContent=label;button.disabled=disabled;
+      button.onclick=()=>run(async()=>{button.disabled=true;try{await api("sources/decision",{connection:d.id,decision});await refreshPhysical(true);status("Connection permission updated. Acquisition remains blocked.");}finally{button.disabled=disabled;}});
+      actions.append(button);
+    }
+    li.append(actions);list.append(li);
+  }
+}
+async function refreshPhysical(force=false){
+  const data=await api("sources"),sig=JSON.stringify(data);
+  if(force||sig!==physicalSignature){physicalSignature=sig;renderPhysical(data);await refreshRegistry();}
+}
+async function refreshRegistry(){
+  const data=await api("device-history"),old=q("registry-device").value;
+  registryRows=data.connections;
+  q("registry").replaceChildren();
+  if(!registryRows.length)item(q("registry"),"No connections recorded yet.");
+  for(const row of registryRows)item(q("registry"),row.label+" · "+row.port+" · "+(row.connected?"Connected":"Previous connection"),row.jobs.length+" jobs");
+  options(q("registry-device"),registryRows.map(r=>({...r,label:r.label+" · "+r.port+(r.connected?" (connected)":" (previous)")})),"label","id");
+  if(registryRows.some(r=>r.id===old)){q("registry-device").value=old;}
+  else loadRegistryLabel();
+  for(const el of [q("registry-device"),q("registry-label"),q("registry-save")])el.disabled=!registryRows.length;
+}
+function loadRegistryLabel(){q("registry-label").value=registryRows.find(r=>r.id===q("registry-device").value)?.label||"";}
+q("registry-device").onchange=loadRegistryLabel;
+q("registry-refresh").onclick=()=>run(async()=>{if(currentMode==="C")await refreshPhysical(true);else await refreshRegistry();});
+q("registry-label-form").onsubmit=e=>{
+  e.preventDefault();
+  run(async()=>{const id=q("registry-device").value,label=q("registry-label").value,button=q("registry-save");button.disabled=true;
+    q("registry-feedback").textContent="Saving…";
+    try{const result=await api("device-label",{connection:id,label});await refreshRegistry();q("registry-label").value=result.label;q("registry-feedback").textContent="Label saved. Source permissions are unchanged.";}
+    catch(error){q("registry-feedback").textContent=error.message;throw error;}
+    finally{button.disabled=!registryRows.length;}
+  });
+};
 async function chooseDecision(decision){
   const d=selectedDevice();if(!d)return;
   await api("sources/decision",{connection:d.id,decision});await refreshSources();
@@ -224,7 +286,8 @@ async function refreshJobs(){
     q("jobs").append(li);
   }
   if(!jobs.length)item(q("jobs"),"No jobs yet");
-  const refreshed=await api("sources"),currentSources=refreshed.sources;
+  const refreshed=await api("sources"),currentSources=refreshed.candidate_only?[]:refreshed.sources;
+  if(refreshed.candidate_only){const sig=JSON.stringify(refreshed);if(sig!==physicalSignature){physicalSignature=sig;renderPhysical(refreshed);await refreshRegistry();}}
   const previous=selectedDevice(),actual=currentSources.find(d=>d.id===previous?.id);
   if(currentSources.map(d=>d.id).join()!==deviceList.map(d=>d.id).join()){await refreshSources();}
   else {
@@ -253,8 +316,12 @@ folders=async function(){await foundationFolders();targetText();};
 const foundationRefresh=refresh;
 refresh=async function(){
   await foundationRefresh();loggedIn=true;
-  const setup=await api("setup");q("import-panel").hidden=!setup.synthetic_test;q("registry-panel").hidden=!setup.synthetic_test;
+  const setup=await api("setup");currentMode=setup.mode;q("import-panel").hidden=!setup.synthetic_test;
+  q("registry-panel").hidden=setup.mode==="D+";q("devices-nav").hidden=setup.mode==="D+";
+  q("physical-inventory").hidden=setup.mode!=="C";q("import-nav").hidden=!setup.synthetic_test;q("imaging-nav").hidden=!setup.synthetic_test;
+  q("dashboard-description").textContent=setup.synthetic_test?"Choose an approved sample device and destination. Preview and verify the import before handling original media.":"Check the guest inventory, source protection and authorized destinations. Physical import and imaging remain blocked.";
   if(setup.synthetic_test){await refreshSources();q("floor").value=(await api("import-settings")).min_free_bytes/2**30;}
+  else if(setup.mode==="C"){await refreshPhysical(true);}
   await refreshJobs();
 };
 const foundationLogout=q("logout").onclick;

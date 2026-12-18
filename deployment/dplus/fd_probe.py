@@ -53,18 +53,20 @@ def run_probe():
             else:
                 raise RuntimeError("Write unexpectedly succeeded")
             child=subprocess.Popen([sys.executable,"-c",
-                 "import os,sys,time; fd=int(sys.argv[1]); os.lseek(fd,4,0); assert os.read(fd,9)=="+repr(PAYLOAD[4:13])+"; print('seek OK',flush=True); time.sleep(120)",str(fd)],
-                 pass_fds=(fd,),stdout=subprocess.PIPE,text=True)
+                 "import os,sys,time; fd=int(sys.argv[1]); os.lseek(fd,4,0); assert os.read(fd,9)=="+repr(PAYLOAD[4:13])+"; print('seek OK',flush=True); input(); assert os.pread(fd,9,4)=="+repr(PAYLOAD[4:13])+"; print('still readable',flush=True); time.sleep(120)",str(fd)],
+                 pass_fds=(fd,),stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
             try:
                 assert child.stdout.readline().strip()=="seek OK"
                 # A child still owns its descriptor after the parent's close.
                 os.close(fd)
                 fd=None
                 assert child.poll() is None
+                child.stdin.write("\n");child.stdin.flush()
+                assert child.stdout.readline().strip()=="still readable"
             finally:
                 child.terminate()
                 child.wait(timeout=5)
-                child.stdout.close()
+                child.stdout.close();child.stdin.close()
             return "PASS: SCM_RIGHTS, inherited read-only seekable fd, worker termination"
         finally:
             if fd is not None:
