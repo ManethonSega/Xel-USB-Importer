@@ -8,6 +8,7 @@ import tempfile
 import time
 
 import httpx
+from xel_importer.raw_fixture import whole_disk
 from playwright.sync_api import sync_playwright
 from xel_importer.auth import password_hash
 from xel_importer.db import Database
@@ -25,6 +26,9 @@ def main():
         base=Path(tmp); state=base/"state"; db=Database(state)
         root=state/"demo-archive";root.mkdir();st=root.stat()
         password="browser-only-fixture-password"
+        for width in (1280,390):
+            data=bytearray(whole_disk("fixture-b"));data[-1]=7
+            (root/f"saved-{width}.img").write_bytes(data)
         with db.connect() as conn:
             conn.execute("INSERT INTO users VALUES (1,'xel',?)",(password_hash(password),))
             conn.execute("INSERT INTO roots VALUES ('demo','Synthetic archive',?,'demo',NULL,?,?)",(str(root),st.st_dev,st.st_ino))
@@ -222,6 +226,38 @@ def main():
                         review.get_by_role("button",name="Approve",exact=True).click()
                         expect(page.locator("#access-grants")).to_contain_text("review-fixture")
                         print(f"PASS: independent registered-root approval at {width}x{height}")
+                        page.get_by_label("Image filename").fill(f"saved-{width}.img")
+                        page.get_by_label("Image label").fill(f"Saved native {width}")
+                        page.get_by_label("Tags (comma-separated)").fill("native, test")
+                        with page.expect_response(lambda r:r.url==origin+"/api/images/register-job" and r.request.method=="POST") as response:
+                            page.get_by_role("button",name="Register image",exact=True).click()
+                        result=response.value;assert result.status==202,result.text()
+                        reg=result.json();rid=reg["job"];iid=reg["image"]
+                        page.locator(f'#jobs li[data-job-id="{rid}"][data-state="completed"]').wait_for(timeout=30000)
+                        page.get_by_role("button",name="Refresh library").click()
+                        page.locator("#image-library button").filter(has_text=f"Saved native {width}").click()
+                        capture("29-registered-image","#image-detail-panel",mobile=True)
+                        verify_job,completed=submit("Verify saved checksum",f"/api/images/{iid}/verify-job")
+                        completed.get_by_role("button",name="View report",exact=True).click()
+                        expect(page.locator("#archive-report")).to_contain_text("Saved SHA-256 matches")
+                        capture("30-image-verify-report","#archive-report-panel",mobile=True)
+                        page.locator("#archive-report-close").click()
+                        if page.locator("#native-source").is_visible():
+                            page.get_by_role("button",name="Browse image").click()
+                            expect(page.locator("#recovery-entries")).to_contain_text("HELLO.TXT",timeout=20000)
+                            expect(page.locator("#recovery-mode option[value=deep]")).to_be_disabled()
+                            capture("31-native-saved-tree","#image-detail-panel",mobile=True)
+                            page.get_by_label("Method").select_option("metadata")
+                            expect(page.locator("#recovery-entries")).to_contain_text("OST.TXT",timeout=20000)
+                            page.get_by_label("New recovery folder").fill("Native deleted "+str(width))
+                            capture("32-native-deleted-preview","#image-detail-panel",mobile=True)
+                            k,done=submit("Start recovery",f"/api/images/{iid}/recover")
+                            done.get_by_role("button",name="View report",exact=True).click()
+                            expect(page.locator("#archive-report")).to_contain_text("Selected sealed saved-image")
+                            capture("33-native-deleted-report","#archive-report-panel",mobile=True)
+                            page.locator("#archive-report-close").click()
+                            assert any(p.read_bytes()==b"Deleted but still recoverable on fixture-b\n" for p in (root/("Native deleted "+str(width))).rglob("*.TXT"))
+                            print(f"PASS: registered, queued verification, native detached FAT tree and deleted recovery at {width}x{height}")
                         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                         assert not errors and not external,(errors,external)
                         page.get_by_role("button",name="Sign out").click()

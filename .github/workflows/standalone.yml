@@ -28,7 +28,7 @@ jobs:
       - name: Build native reader and generate disposable filesystem corpus
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libtsk-dev libseccomp-dev dosfstools mtools e2fsprogs ntfs-3g exfatprogs
+          sudo apt-get install -y --no-install-recommends libtsk-dev libseccomp-dev dosfstools mtools e2fsprogs ntfs-3g exfatprogs gddrescue sleuthkit testdisk
           gcc -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wl,-z,relro,-z,now -o /tmp/xel-fs-reader xel_importer/native/reader.c -ltsk -lseccomp
           sudo install -m 0755 /tmp/xel-fs-reader /usr/local/bin/xel-fs-reader
           python deployment/standalone/make_native_corpus.py /tmp/xel-native-corpus
@@ -64,7 +64,7 @@ jobs:
       - name: Actual desktop and mobile browser
         run: |
           set -o pipefail
-          XEL_SCREENSHOTS=evidence/screenshots PYTHONPATH=. python tests/browser_smoke.py 2>&1 | tee evidence/browser.txt
+          XEL_NATIVE_IMAGING=1 XEL_NATIVE_FIXTURE_RECOVERY=1 XEL_SCREENSHOTS=evidence/screenshots PYTHONPATH=. python tests/browser_smoke.py 2>&1 | tee evidence/browser.txt
       - name: Upload regression evidence
         if: always()
         uses: actions/upload-artifact@v4

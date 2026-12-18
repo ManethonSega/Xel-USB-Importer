@@ -135,6 +135,7 @@ class JobManager:
         try:
             if operation=="import":self.imports.run(j)
             elif operation=="image":self.archives.run_image(j)
+            elif operation in ("register","verify"):self.archives.run_catalog(j)
             else:self.archives.run_recovery(j)
         except Exception as exc:
             with self.db.connect() as conn:
@@ -151,6 +152,7 @@ class JobManager:
         conn.execute("UPDATE jobs SET state=?,detail=? WHERE id=?",(state,detail,j))
         conn.execute("UPDATE images SET status=?,chain_state=CASE WHEN chain IS NULL THEN NULL ELSE ? END WHERE job_id=?",(state,"review required",j))
         conn.execute("UPDATE images SET chain_state=? WHERE chain_job=?",("recovery "+state,j))
+        conn.execute("UPDATE images SET status='index interrupted' WHERE status='indexing' AND id IN (SELECT image_id FROM archive_tasks WHERE job_id=? AND mode='register')",(j,))
         conn.execute("DELETE FROM reservations WHERE job_id=?",(j,))
         conn.execute("INSERT INTO events(job_id,kind,detail,created) VALUES(?,?,?,?)",(j,state,detail,time.time()))
 

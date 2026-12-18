@@ -254,7 +254,7 @@ async function refreshJobs(){
     const li=document.createElement("li"),detail=document.createElement("div"),state=document.createElement("strong");
     li.dataset.jobId=j.id;li.dataset.state=j.state;li.dataset.operation=j.operation;
     state.className="report-status";state.textContent=j.state+" · "+j.operation+" · ";detail.append(state,document.createTextNode(j.detail||j.operation));li.append(detail);
-    if(["import","image","recovery"].includes(j.operation)){
+    if(["import","image","recovery","register","verify"].includes(j.operation)){
       const target=document.createElement("p");target.textContent=(j.source_label||"Saved image")+" → "+[j.root_id,...j.destination].join(" / ");
       li.append(target);
       const progress=document.createElement("progress");if(j.estimated_bytes!==null){progress.max=Math.max(1,j.estimated_bytes);progress.value=j.bytes_verified||0;}else if(j.state!=="running"){progress.max=1;progress.value=j.state==="completed"?1:0;}
@@ -270,10 +270,10 @@ async function refreshJobs(){
       if(["queued","running"].includes(j.state)){
         if(!j.request){add("Pause",()=>action("pause"));add("Cancel",async()=>{if(confirm("Cancel this job? Partial output will be retained."))await action("cancel");});}
       }
-      if(j.state==="interrupted"&&j.operation!=="recovery"){
+      if(j.state==="interrupted"&&["image","import"].includes(j.operation)){
         add("Resume",async()=>{await api(j.operation==="image"?"images/"+j.id+"/resume":"imports/"+j.id+"/resume",{connection:q("import-source").value,...(j.operation==="image"?{retries:Number(q("image-retries").value)}:{})});await refreshJobs();});
       }
-      if(["interrupted","failed","cancelled"].includes(j.state)){
+      if(["interrupted","failed","cancelled"].includes(j.state)&&["image","import","recovery"].includes(j.operation)){
         add(j.operation==="recovery"?"Restart scan":"Retry in new folder",async()=>{const name=prompt("New destination folder (old output stays untouched)");if(!name)return;await api("jobs/"+j.id+"/retry",{name,connection:q("import-source").value||null});await refreshJobs();});
       }
       li.append(actions);
@@ -334,7 +334,7 @@ setInterval(()=>{if(loggedIn&&!q("workspace").hidden)refreshJobs().catch(()=>{})
 q("refresh").onclick=()=>run(refresh);
 
 // Run 3 imaging and detached recovery. No untrusted HTML or device path input.
-let currentImage=null, imagePreviewPayload=null, imageEntries=[], selectedRecovery=new Set();
+let currentImage=null, imagePreviewPayload=null, imageEntries=[], selectedRecovery=new Set(), recoveryPage=0;
 function fields(el,values){
   el.replaceChildren();
   for(const [label,value] of values){const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value??"";el.append(dt,dd);}
@@ -349,7 +349,7 @@ const oldRenderDevice=renderDevice;renderDevice=function(){oldRenderDevice();inv
 for(const id of ["image-name","image-retries","image-chain","image-schedule"])q(id).oninput=invalidateImage;
 q("image-preview").onclick=()=>run(async()=>{
   invalidateImage();const body=imageBody();const d=await api("images/preflight",body);
-  q("image-preflight").textContent=fmtBytes(d.size)+" whole disk · "+fmtBytes(d.required_bytes)+" reserved · "+d.sector+" byte sectors";
+  q("image-preflight").textContent=fmtBytes(d.size)+" whole disk · "+fmtBytes(d.required_bytes)+" reserved · "+d.sector+" byte sectors · "+d.engine;
   imagePreviewPayload=JSON.stringify(body);q("image-start").disabled=false;
 });
 q("image-start").onclick=()=>run(async()=>{
@@ -368,8 +368,8 @@ async function refreshLibrary(){
 q("library-search").onclick=q("library-refresh").onclick=()=>run(refreshLibrary);
 const tags=id=>q(id).value.split(",").map(x=>x.trim()).filter(Boolean);
 q("register-image").onclick=()=>run(async()=>{
-  await api("images/register",{root:selected,parts:[...parts],filename:q("register-file").value,label:q("register-label").value,tags:tags("register-tags")});
-  status("Raw image indexed read-only");await refreshLibrary();
+  await api("images/register-job",{root:selected,parts:[...parts],filename:q("register-file").value,label:q("register-label").value,tags:tags("register-tags")});
+  status("Image indexing queued. Review progress in Jobs.");await refreshLibrary();await refreshJobs();
 });
 async function openImage(i){
   currentImage=i;q("image-detail-panel").hidden=false;q("recovery-controls").hidden=true;imageEntries=[];selectedRecovery.clear();q("recovery-search").value="";q("recovery-nav").href="#image-detail-panel";
@@ -392,7 +392,7 @@ async function refreshCurrent(){const result=await api("images");const i=result.
 q("image-close").onclick=()=>{q("image-detail-panel").hidden=true;currentImage=null;q("recovery-nav").href="#library-panel";};
 q("image-stop").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/stop",{});status("Stop requested");await refreshCurrent();});
 q("image-resume").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/resume",{connection:q("import-source").value,retries:Number(q("image-retries").value)});await refreshCurrent();});
-q("image-verify").onclick=()=>run(async()=>{const r=await api("images/"+currentImage.id+"/verify",{});status(!r.matches?"WARNING: saved checksum mismatch":r.map_matches===false?"WARNING: image checksum matches but sector map changed":"Saved checksum matches");});
+q("image-verify").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/verify-job",{});status("Verification queued. Review checksum and map results in Jobs.");await refreshJobs();});
 q("image-compare").onclick=()=>run(async()=>{
   if(!window.confirm("Only compare healthy media. This rereads the entire original fixture. Continue?"))return;
   const r=await api("images/"+currentImage.id+"/compare",{connection:q("import-source").value,confirmed:true});status(r.matches?"Source comparison matches":"Source comparison mismatch");
@@ -402,24 +402,26 @@ q("tags-save").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/t
 q("image-inspect").onclick=()=>run(async()=>{
   const r=await api("images/"+currentImage.id+"/inspect");q("image-partitions").replaceChildren();
   for(const p of r.partitions)item(q("image-partitions"),"Partition "+p.id+" · "+fmtBytes(p.bytes),p.status);
-  if(!r.supported){item(q("image-partitions"),r.note);q("recovery-controls").hidden=true;return;}
-  imageEntries=r.entries;q("recovery-controls").hidden=false;renderRecovery();
+  item(q("image-partitions"),r.note);
+  if(!r.supported){q("recovery-controls").hidden=true;return;}
+  imageEntries=r.entries;recoveryPage=0;for(const opt of q("recovery-mode").options)opt.disabled=!r.modes.includes(opt.value);if(q("recovery-mode").selectedOptions[0].disabled)q("recovery-mode").value=r.modes[0];q("recovery-controls").hidden=false;renderRecovery();
 });
 function renderRecovery(){
   q("recovery-entries").replaceChildren();const mode=q("recovery-mode").value;
   q("signature-controls").hidden=mode!=="deep";q("recovery-search-row").hidden=mode==="deep";q("recover-all").disabled=mode==="deep";
-  if(mode==="deep")return;
+  q("recovery-page").hidden=mode==="deep";if(mode==="deep")return;
   const term=q("recovery-search").value.trim().toLocaleLowerCase();
   const matches=imageEntries.filter(e=>e.deleted===(mode==="metadata")&&e.path.join(" / ").toLocaleLowerCase().includes(term));
   if(!matches.length)item(q("recovery-entries"),"No matching paths. The selected recovery scope is unchanged.");
-  for(const e of matches){
+  const pages=Math.max(1,Math.ceil(matches.length/100));recoveryPage=Math.min(recoveryPage,pages-1);q("recovery-page-label").textContent="Page "+(recoveryPage+1)+" of "+pages+" · "+matches.length+" entries";q("recovery-prev").disabled=recoveryPage===0;q("recovery-next").disabled=recoveryPage>=pages-1;
+  for(const e of matches.slice(recoveryPage*100,(recoveryPage+1)*100)){
     const li=document.createElement("li"),label=document.createElement("label"),cb=document.createElement("input"),txt=document.createElement("span");
     cb.type="checkbox";cb.checked=selectedRecovery.has(e.id);cb.disabled=q("recover-all").checked;
     cb.onchange=()=>{if(cb.checked)selectedRecovery.add(e.id);else selectedRecovery.delete(e.id);};
     txt.textContent=e.path.join(" / ")+(e.note?" · "+e.note:"");label.append(cb,txt);li.append(label);q("recovery-entries").append(li);
   }
 }
-q("recover-all").onchange=renderRecovery;q("recovery-search").oninput=renderRecovery;q("recovery-mode").onchange=()=>{selectedRecovery.clear();q("recovery-search").value="";renderRecovery();};
+q("recovery-prev").onclick=()=>{recoveryPage--;renderRecovery();};q("recovery-next").onclick=()=>{recoveryPage++;renderRecovery();};q("recover-all").onchange=renderRecovery;q("recovery-search").oninput=()=>{recoveryPage=0;renderRecovery();};q("recovery-mode").onchange=()=>{selectedRecovery.clear();q("recovery-search").value="";recoveryPage=0;renderRecovery();};
 q("recover-start").onclick=()=>run(async()=>{
   const mode=q("recovery-mode").value;const types=["pdf","png"].filter(x=>q("sig-"+x).checked);
   if(mode==="deep"&&!types.length)throw new Error("Select at least one signature type");

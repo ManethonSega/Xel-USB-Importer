@@ -198,6 +198,7 @@ class Database:
                        SELECT id,'interrupted','Service restarted',? FROM jobs WHERE state IN ('running','queued')""", (time.time(),))
             db.execute("UPDATE jobs SET state='interrupted',detail='Service restarted; check before resuming' WHERE state IN ('running','queued')")
             db.execute("UPDATE images SET status='interrupted' WHERE status IN ('queued','running')")
+            db.execute("UPDATE images SET status='index interrupted' WHERE status='indexing'")
             db.execute("""UPDATE job_controls SET request=NULL,finished=?,speed=NULL,stage='interrupted',
                        queue_reason=CASE WHEN not_before IS NOT NULL THEN 'Schedule held after restart; review and resume explicitly'
                                          ELSE 'Service restarted; review before resuming' END

@@ -12,25 +12,25 @@ import re
 import tempfile
 
 from . import raw_fixture as fixture
-from .tool_engines import tsk_argv, photorec_argv, run_cli
+from .tool_engines import tsk_argv, photorec_argv
+from .native_process import run
+from .native_reader import seal_image
 
 class NativeFixtureDenied(RuntimeError):pass
 
 def enabled():
     return os.environ.get("XEL_NATIVE_FIXTURE_RECOVERY")=="1"
 
-def recover(data,entries,mode,types,free_only):
+def recover(data,entries,mode,types,free_only,authorized=lambda:True):
     if fixture.known_medium(fixture.sha(data)) is None:
         raise NativeFixtureDenied("Native fixture worker requires an exact built-in raw image")
     with tempfile.TemporaryDirectory(prefix="xel-native-fixture-") as directory:
-        work=Path(directory);source=work/"fixture.img"
-        source.write_bytes(data);source.chmod(0o400)
-        fd=os.open(source,os.O_RDONLY|os.O_NOFOLLOW)
+        work=Path(directory);fd=seal_image(data)
         try:
             expected={e["id"]:data[e["offset"]:e["offset"]+e["bytes"]] for e in entries if e["kind"]=="file"}
             result={}
             if mode in ("extract","metadata"):
-                listing=run_cli(tsk_argv("fls",fd,offset=fixture.START,deleted=mode=="metadata"),[fd],work).stdout.decode(errors="strict")
+                listing=run(tsk_argv("fls",fd,offset=fixture.START,deleted=mode=="metadata"),[fd],work,authorized).decode(errors="strict")
                 addresses={}
                 for line in listing.splitlines():
                     m=re.search(r"([0-9]+(?:-[0-9]+){0,2}):\s+(.+)$",line)
@@ -43,9 +43,9 @@ def recover(data,entries,mode,types,free_only):
                     if e["deleted"] and name.startswith("_"):alternatives.extend((name[1:],"?"+name[1:]))
                     ids=[address for n in alternatives for address in addresses.get(n,[])]
                     if len(ids)!=1:raise NativeFixtureDenied("Native metadata address is missing or ambiguous")
-                    result[e["id"]]=run_cli(tsk_argv("icat",fd,offset=fixture.START,inode=ids[0],deleted=e["deleted"]),[fd],work).stdout
+                    result[e["id"]]=run(tsk_argv("icat",fd,offset=fixture.START,inode=ids[0],deleted=e["deleted"]),[fd],work,authorized)
             elif mode=="deep":
-                run_cli(photorec_argv(fd,work/"carved",types,free_only),[fd],work,timeout=90)
+                run(photorec_argv(fd,work/"carved",types,free_only),[fd],work,authorized,timeout=90)
                 candidates={}
                 for path in work.glob("carved.*/**/*"):
                     if path.is_file() and not path.is_symlink() and path.stat().st_size<=len(data):
@@ -57,7 +57,7 @@ def recover(data,entries,mode,types,free_only):
                     result[entry_id]=found
             else:raise NativeFixtureDenied("Unsupported native fixture operation")
             if result!=expected:raise NativeFixtureDenied("Native recovery output differs from expected selected fixture bytes")
-            if hashlib.sha256(source.read_bytes()).hexdigest()!=fixture.sha(data):
+            if not authorized() or hashlib.sha256(os.pread(fd,len(data),0)).hexdigest()!=fixture.sha(data):
                 raise NativeFixtureDenied("Native parser changed its disposable input")
             return result
         finally:os.close(fd)

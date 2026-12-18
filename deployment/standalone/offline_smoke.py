@@ -115,11 +115,20 @@ def main():
                 image={"connection":source,"root":"demo","name":"Package image"}
                 request("/api/images/preflight",image)
                 job=request("/api/images",image,expected=202)["job"]
-                wait("/api/archive-jobs/"+job)
+                capture=wait("/api/archive-jobs/"+job)
+                if "--allow-missing-tools" not in sys.argv:
+                    require("GNU ddrescue executed" in capture["detail"],"Native application imaging worker did not run")
                 request("/api/sources/release",{"connection":source})
                 require(request("/api/images/"+job+"/verify",{})["matches"],"Saved image digest mismatch")
                 require(request("/api/images/"+job+"/inspect")["supported"],"Image not browsable")
                 root=state/"demo-archive"
+                test_file=root/"registered-sample.img";test_file.write_bytes(raw_fixture.whole_disk("fixture-b"))
+                registered=request("/api/images/register-job",{"root":"demo","filename":test_file.name,"label":"Registered sample","tags":["package"]},expected=202)
+                wait("/api/archive-jobs/"+registered["job"])
+                verify=request("/api/images/"+registered["image"]+"/verify-job",{},expected=202)
+                wait("/api/archive-jobs/"+verify["job"])
+                require(test_file.read_bytes()==raw_fixture.whole_disk("fixture-b"),"Catalog changed source")
+                print("PASS: packaged managed image indexing and SHA-256 verification")
                 for name,mode,extra in (("Package extraction","extract",{}),("Package metadata","metadata",{}),
                                         ("Package signatures","deep",{"types":["pdf","png"],"free_only":True})):
                     recovery=request("/api/images/"+job+"/recover",{"root":"demo","name":name,"mode":mode,**extra},expected=202)["job"]

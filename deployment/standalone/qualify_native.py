@@ -12,6 +12,7 @@ from xel_importer.db import Database
 from xel_importer.native_demo import DemoAdapter
 from xel_importer.native_reader import ImageReader,partitions,_run
 from xel_importer.importer import ImportEngine
+from xel_importer.imaging import ArchiveEngine
 
 PAYLOAD=b"Xel known native file corpus\n"
 
@@ -26,7 +27,7 @@ def qualify(corpus):
             conn.execute("INSERT INTO roots VALUES('root','Lab output',?,'demo',NULL,?,?)",(str(root),st.st_dev,st.st_ino))
             conn.execute("INSERT INTO root_grants VALUES(1,'root')")
             conn.execute("UPDATE import_settings SET min_free_bytes=0")
-        adapter=DemoAdapter(db);engine=ImportEngine(db,adapter)
+        adapter=DemoAdapter(db);engine=ImportEngine(db,adapter);archives=ArchiveEngine(db,adapter,engine)
         try:
             deep=tuple(f"long-directory-{i:02d}" for i in range(32))+("études-مرحبا.txt",)
             datasets=[("fat16",raw_fixture.whole_disk("fixture-a"),{("DOCS","HELLO.TXT"):b"Saved on fixture-a\n"})]
@@ -62,7 +63,35 @@ def qualify(corpus):
             require(engine.report(1,job)["state"]=="completed","GPT multi-volume import not complete")
             for vid in ("volume-01","volume-02"):require((root/"gpt"/vid/"Nested"/"sample.txt").read_bytes()==PAYLOAD,"GPT copy mismatch")
             print("PASS: actual multi-volume GPT FAT32/ext4 image, both trees verified")
+            # Exercise the actual saved-image catalog and detached archive path,
+            # not only the raw parser API. Source is a registered file, not USB.
+            path=root/"saved-gpt.img";path.write_bytes(disk)
+            digest=hashlib.sha256(disk).hexdigest()
+            j,im=archives.queue_register(1,"root",[],path.name,"Saved GPT",["lab"]);archives.run_catalog(j)
+            require(archives.report(1,j)["state"]=="completed","Queued GPT registration failed")
+            scan=archives.inspect(1,im)
+            require(scan["supported"] and len([p for p in scan["partitions"] if isinstance(p["id"],int)])==2,"Saved GPT inventory failed")
+            k=archives.prepare_recovery(1,im,"root",[],"saved-gpt-tree","extract");archives.run_recovery(k)
+            report=archives.report(1,k)
+            require(report["state"]=="completed",f"Saved GPT extraction failed: {report['detail']}")
+            for vid in ("volume-01","volume-02"):require((root/"saved-gpt-tree"/vid/"Nested"/"sample.txt").read_bytes()==PAYLOAD,"Saved GPT byte mismatch")
+            require(hashlib.sha256(path.read_bytes()).hexdigest()==digest,"Saved GPT input changed")
+            print("PASS: queued registration and detached real GPT multi-volume extraction with immutable sealed snapshot")
             del disk,imgs
+            # The changed trailing sector makes this a genuinely non-digest-known
+            # image, while retaining the actual FAT table and deleted metadata.
+            lost=bytearray(raw_fixture.whole_disk("fixture-b"));lost[-1]=123
+            path=root/"saved-deleted.img";path.write_bytes(lost)
+            j,im=archives.queue_register(1,"root",[],path.name,"Saved FAT deleted test",[]);archives.run_catalog(j)
+            scan=archives.inspect(1,im)
+            candidates=[e for e in scan["entries"] if e["deleted"] and e["path"][-1].endswith("OST.TXT")]
+            require(len(candidates)==1,f"Native FAT deleted metadata not found: {scan['partitions']}")
+            k=archives.prepare_recovery(1,im,"root",[],"saved-deleted-output","metadata",[candidates[0]["id"]]);archives.run_recovery(k)
+            report=archives.report(1,k)
+            require(report["state"]=="completed",f"Native FAT deleted extraction failed: {report['detail']}")
+            require((root/"saved-deleted-output"/Path(*candidates[0]["path"])).read_bytes()==b"Deleted but still recoverable on fixture-b\n","Native FAT deleted bytes mismatch")
+            require(path.read_bytes()==lost,"Deleted image mutated")
+            print("PASS: non-digest-known sealed FAT deleted metadata and bytes recovered; saved image unchanged")
             for fs,data,expected in datasets:
                 digest=hashlib.sha256(data).hexdigest()
                 with ImageReader(data) as reader:

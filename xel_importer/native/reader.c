@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>
+#include <signal.h>
 
 #define MAX_ENTRIES 100000
 #define MAX_DEPTH 512
@@ -68,7 +69,7 @@ static const char *kind(TSK_FS_FILE *file) {
     if(file->meta->type==TSK_FS_META_TYPE_LNK) return "link";
     return "special";
 }
-static void visit(TSK_FS_INFO *fs, TSK_INUM_T inode, unsigned parent, TSK_INUM_T *anc, unsigned depth) {
+static void visit(TSK_FS_INFO *fs, TSK_INUM_T inode, unsigned parent, TSK_INUM_T *anc, unsigned depth, int deleted) {
     if(depth>=MAX_DEPTH) fail();
     for(unsigned i=0;i<depth;i++) if(anc[i]==inode) fail();
     anc[depth]=inode;
@@ -79,17 +80,26 @@ static void visit(TSK_FS_INFO *fs, TSK_INUM_T inode, unsigned parent, TSK_INUM_T
         TSK_FS_FILE *f=tsk_fs_dir_get(dir,i);
         if(!f || !f->name || !f->name->name) fail();
         const char *name=f->name->name;
-        if(!(f->name->flags & TSK_FS_NAME_FLAG_ALLOC) || !strcmp(name,".") || !strcmp(name,"..")
+        if(!strcmp(name,".") || !strcmp(name,"..")
            || f->name->type==TSK_FS_NAME_TYPE_VIRT || f->name->type==TSK_FS_NAME_TYPE_VIRT_DIR || f->name->meta_addr==fs->last_inum || (TSK_FS_TYPE_ISNTFS(fs->ftype) && f->name->meta_addr<16)) {
             tsk_fs_file_close(f); continue; /* deleted, synthetic orphan dir, NTFS system metadata */
+        }
+        /* Only FAT deleted file names whose metadata is still unallocated.
+           Never follow deleted directories or recover an allocated inode
+           under a stale deleted name. Allocated directory paths are retained. */
+        int allocated=(f->name->flags & TSK_FS_NAME_FLAG_ALLOC)!=0;
+        int lost=(!allocated && f->meta && (f->meta->flags & TSK_FS_META_FLAG_UNALLOC)
+                  && !(f->meta->flags & TSK_FS_META_FLAG_ALLOC) && f->meta->type==TSK_FS_META_TYPE_REG);
+        if((!deleted && !allocated) || (deleted && !lost && (!allocated || strcmp(kind(f),"dir")))) {
+            tsk_fs_file_close(f);continue;
         }
         size_t len=strnlen(name,4097);
         if(!len || len>4096 || ++count>MAX_ENTRIES) fail();
         unsigned id=count;
-        const char *type=kind(f);
+        const char *type=lost?"deleted":kind(f);
         TSK_INUM_T address=f->name->meta_addr;
-        if(!strcmp(type,"file") && (f->meta->size<0)) fail();
-        uint64_t bytes=!strcmp(type,"file")?(uint64_t)f->meta->size:0;
+        if((!strcmp(type,"file") || !strcmp(type,"deleted")) && (f->meta->size<0)) fail();
+        uint64_t bytes=(!strcmp(type,"file") || !strcmp(type,"deleted"))?(uint64_t)f->meta->size:0;
         /* Names are hex encoded, so delimiters/newlines cannot forge records. */
         printf("%u\t%u\t%" PRIu64 "\t%s\t%" PRIu64 "\t%" PRId64 "\t%" PRId64 "\t",
              id,parent,(uint64_t)address,type,bytes,f->meta?(int64_t)f->meta->mtime:0,
@@ -97,12 +107,14 @@ static void visit(TSK_FS_INFO *fs, TSK_INUM_T inode, unsigned parent, TSK_INUM_T
         for(size_t j=0;j<len;j++) printf("%02x",(unsigned char)name[j]);
         putchar('\n');
         tsk_fs_file_close(f);
-        if(!strcmp(type,"dir")) visit(fs,address,id,anc,depth+1);
+        if(!strcmp(type,"dir")) visit(fs,address,id,anc,depth+1,deleted);
     }
     tsk_fs_dir_close(dir);
 }
 int main(int argc, char **argv) {
     if(argc!=6 && argc!=9) fail();
+    const char *parent=getenv("XEL_PARENT_PID");
+    if(!parent || prctl(PR_SET_PDEATHSIG,SIGKILL,0,0,0) || (uint64_t)getppid()!=number(parent)) fail();
     uint64_t rawfd=number(argv[1]), start=number(argv[2]), length=number(argv[3]), sector=number(argv[4]);
     if(rawfd<3 || rawfd>65535 || (sector!=512 && sector!=4096) || !length || start%sector || length%sector) fail();
     int fd=(int)rawfd;
@@ -139,16 +151,21 @@ int main(int argc, char **argv) {
         if(!attr || tsk_fs_attr_read(attr,0,(char*)info,sizeof(info),TSK_FS_FILE_READ_FLAG_NONE)!=(ssize_t)sizeof(info) || (info[10]&1)) fail();
         tsk_fs_file_close(volume);
     }
-    if(argc==6 && !strcmp(argv[5],"list")) {
+    int fat=fs->ftype==TSK_FS_TYPE_FAT16 || fs->ftype==TSK_FS_TYPE_FAT32;
+    if(argc==6 && (!strcmp(argv[5],"list") || (!strcmp(argv[5],"deleted") && fat))) {
         printf("XEL1\t%s\n",type);
         TSK_INUM_T ancestors[MAX_DEPTH];
-        visit(fs,fs->root_inum,0,ancestors,0);
+        visit(fs,fs->root_inum,0,ancestors,0,!strcmp(argv[5],"deleted"));
         printf("END\t%u\n",count);
-    } else if(argc==9 && !strcmp(argv[5],"read")) {
+    } else if(argc==9 && (!strcmp(argv[5],"read") || (fat && !strcmp(argv[5],"read-deleted")))) {
         uint64_t addr=number(argv[6]), off=number(argv[7]), len=number(argv[8]);
         if(len>MAX_READ || addr<fs->first_inum || addr>fs->last_inum) fail();
         TSK_FS_FILE *f=tsk_fs_file_open_meta(fs,NULL,(TSK_INUM_T)addr);
-        if(!f || strcmp(kind(f),"file") || f->meta->size<0 || off>(uint64_t)f->meta->size) fail();
+        if(!f || !f->meta || f->meta->size<0 || off>(uint64_t)f->meta->size) fail();
+        if(!strcmp(argv[5],"read-deleted")) {
+            if(f->meta->type!=TSK_FS_META_TYPE_REG || !(f->meta->flags & TSK_FS_META_FLAG_UNALLOC)
+                || (f->meta->flags & TSK_FS_META_FLAG_ALLOC)) fail();
+        } else if(strcmp(kind(f),"file")) fail();
         if(len>(uint64_t)f->meta->size-off) len=(uint64_t)f->meta->size-off;
         char *buf=malloc((size_t)len+1); if(!buf) fail();
         if(len && tsk_fs_file_read(f,(TSK_OFF_T)off,buf,(size_t)len,TSK_FS_FILE_READ_FLAG_NONE)!=(ssize_t)len) fail();

@@ -7,6 +7,8 @@ Native parser output is validated before use; production C remains gated.
 from dataclasses import dataclass
 import binascii
 import fcntl
+import hashlib
+import stat
 import os
 from pathlib import Path
 import selectors
@@ -66,6 +68,37 @@ def seal_image(data):
         if fcntl.fcntl(fd,F_GET_SEALS)&SEALS!=SEALS:raise SourceDenied("Could not seal source image")
         return os.open(f"/proc/self/fd/{fd}",os.O_RDONLY|os.O_CLOEXEC)
     finally:os.close(fd)
+
+def seal_saved(fd,expected_size,expected_hash,authorized):
+    """Stream a bounded pinned regular file into a sealed snapshot. Never
+    parse mutable storage or consume a path from the browser. The stored SHA
+    is the provenance anchor, not merely a fresh hash of changed content.
+    """
+    start=os.fstat(fd)
+    if (not stat.S_ISREG(start.st_mode) or start.st_nlink!=1
+        or fcntl.fcntl(fd,fcntl.F_GETFL)&os.O_ACCMODE!=os.O_RDONLY
+        or start.st_size!=expected_size or not 512<=expected_size<=MAX_IMAGE
+        or expected_size%512 or not expected_hash):
+        raise SourceDenied("Saved image is not a bounded read-only regular file")
+    identity=lambda st:(st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns,st.st_ctime_ns,st.st_nlink)
+    dest=os.memfd_create("xel-saved-image",os.MFD_ALLOW_SEALING|os.MFD_CLOEXEC)
+    try:
+        h=hashlib.sha256()
+        for offset in range(0,expected_size,1048576):
+            if not authorized():raise SourceDenied("Saved image permission revoked")
+            block=os.pread(fd,min(1048576,expected_size-offset),offset)
+            if len(block)!=min(1048576,expected_size-offset):raise SourceDenied("Saved image truncated")
+            h.update(block)
+            view=memoryview(block)
+            while view:
+                n=os.write(dest,view);view=view[n:]
+        if (not authorized() or identity(os.fstat(fd))!=identity(start)
+            or h.hexdigest()!=expected_hash):
+            raise SourceDenied("Saved image changed or permission revoked")
+        fcntl.fcntl(dest,F_ADD_SEALS,SEALS)
+        if fcntl.fcntl(dest,F_GET_SEALS)&SEALS!=SEALS:raise SourceDenied("Saved image seal failed")
+        return os.open(f"/proc/self/fd/{dest}",os.O_RDONLY|os.O_CLOEXEC)
+    finally:os.close(dest)
 
 def partitions(fd,sector=512):
     """Bound GPT and primary MBR partitions; refuse overlap/truncation/extended.
@@ -167,7 +200,7 @@ def _run(fd,slice_,args,authorized,limit,timeout=35):
     argv=[binary,str(fd),str(slice_.start),str(slice_.length),str(slice_.sector),*map(str,args)]
     try:
         with subprocess.Popen(argv,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
-                              pass_fds=(fd,),start_new_session=True,env={"LC_ALL":"C","TZ":"UTC","PATH":"/usr/bin:/bin"}) as p:
+                              pass_fds=(fd,),start_new_session=True,env={"LC_ALL":"C","TZ":"UTC","PATH":"/usr/bin:/bin","XEL_PARENT_PID":str(os.getpid())}) as p:
             try:
                 output=bytearray();deadline=time.monotonic()+timeout
                 with selectors.DefaultSelector() as sel:
@@ -213,7 +246,7 @@ def parse_listing(data):
             if not name or name in (".","..") or "/" in name or "\0" in name:
                 raise ValueError("Invalid path component")
             kind=kind.decode("ascii");size=int(size)
-            if kind not in ("file","dir","link","special","unreadable") or not 0<=size<2**63 or kind!="file" and size:
+            if kind not in ("file","dir","link","special","unreadable","deleted") or not 0<=size<2**63 or kind not in ("file","deleted") and size:
                 raise ValueError("Invalid entry")
             path=(*directory[int(parent)],name)
             if path in paths or len(path)>512:raise ValueError("Duplicate or too-deep path")
@@ -232,7 +265,13 @@ class ImageReader:
     """Exclusive bounded fixture session. Never accepts physical block devices."""
     def __init__(self,data,authorized=lambda:True):
         self.fd=seal_image(data);self.authorized=authorized
-        self.volumes=()
+        self.volumes=();self.deleted={}
+    @classmethod
+    def saved(cls,fd,size,digest,authorized):
+        self=cls.__new__(cls)
+        self.fd=seal_saved(fd,size,digest,authorized)
+        self.authorized=authorized;self.volumes=();self.deleted={}
+        return self
     def close(self):
         if self.fd is not None:
             fd,self.fd=self.fd,None;os.close(fd)
@@ -255,13 +294,23 @@ class ImageReader:
                 result.append(NativeVolume(vid,vid,"unknown",(),s,s.length,"unreadable",str(exc)))
         self.volumes=tuple(result)
         return self.volumes
-    def read(self,volume,path,offset,length):
+    def deleted_inventory(self):
+        """Conservative FAT-only deleted regular entries; other types unavailable."""
+        self.deleted={}
+        for v in self.volumes:
+            if v.status=="readable" and v.filesystem in ("fat16","fat32"):
+                fs,entries=parse_listing(_run(self.fd,v.slice,["deleted"],self.authorized,MAX_LIST))
+                if fs!=v.filesystem:raise SourceDenied("Deleted inventory filesystem changed")
+                self.deleted[v.id]=tuple(e for e in entries if e.kind=="deleted")
+        return self.deleted
+
+    def read(self,volume,path,offset,length,deleted=False):
         if self.fd is None or type(offset) is not int or type(length) is not int or offset<0 or not 0<=length<=1048576:
             raise SourceDenied("Invalid native file read")
         v=next((v for v in self.volumes if v.id==volume and v.status=="readable"),None)
-        entry=next((e for e in v.entries if e.path==tuple(path)),None) if v else None
-        if not entry or entry.kind!="file" or offset>entry.size:raise SourceDenied("Unlisted or nonregular native entry")
+        entry=next((e for e in (self.deleted.get(v.id,()) if deleted else v.entries) if e.path==tuple(path)),None) if v else None
+        if not entry or entry.kind!=("deleted" if deleted else "file") or offset>entry.size:raise SourceDenied("Unlisted or nonregular native entry")
         expected=min(length,entry.size-offset)
-        data=_run(self.fd,v.slice,["read",entry.inode,offset,length],self.authorized,expected)
+        data=_run(self.fd,v.slice,["read-deleted" if deleted else "read",entry.inode,offset,length],self.authorized,expected)
         if len(data)!=expected:raise SourceDenied("Native read returned unexpected byte count")
         return data

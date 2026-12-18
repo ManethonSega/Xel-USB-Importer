@@ -468,6 +468,21 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         j=app.state.archives.register(operator(request),payload.root,payload.parts,payload.filename,payload.label,payload.tags)
         return {"image":j}
 
+    @app.post("/api/images/register-job",status_code=202)
+    def image_register_job(payload: RegisterImage,request: Request):
+        if any(len(tag)>80 for tag in payload.tags):raise ImportDenied("Tags must be at most 80 characters")
+        engine=app.state.archives
+        job,image=engine.queue_register(operator(request),payload.root,payload.parts,payload.filename,payload.label,payload.tags)
+        engine.submit(job)
+        return {"job":job,"image":image}
+
+    @app.post("/api/images/{j}/verify-job",status_code=202)
+    def image_verify_job(j: str,request: Request):
+        engine=app.state.archives
+        job=engine.queue_verify(operator(request),j)
+        engine.submit(job)
+        return {"job":job,"image":j}
+
     @app.post("/api/images/{j}/tags")
     def image_tags(j: str,payload: Tags,request: Request):
         if any(len(tag)>80 for tag in payload.tags):raise ImportDenied("Tags must be at most 80 characters")
@@ -617,7 +632,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
     def job_report(j: str,request: Request,format: str="json"):
         uid=operator(request);row=owned_job(uid,j)
         if row["operation"]=="import":report=app.state.imports.report(uid,j)
-        elif row["operation"] in ("image","recovery"):report=app.state.archives.report(uid,j)
+        elif row["operation"] in ("image","recovery","register","verify"):report=app.state.archives.report(uid,j)
         elif row["operation"]=="sample":
             with db.connect() as conn:
                 manifest=[dict(m) for m in conn.execute("SELECT relative_path,bytes,sha256,verified FROM manifests WHERE job_id=?",(j,))]
