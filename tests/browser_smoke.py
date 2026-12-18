@@ -126,7 +126,7 @@ def main():
                         # A reload is a genuine browser reconnection, with server-owned results.
                         page.reload()
                         page.locator(f'#jobs li[data-job-id="{job}"][data-state="completed"]').wait_for(timeout=15000)
-                        page.wait_for_function("document.getElementById('cpu').value !== ''")
+                        expect(page.locator("#cpu")).not_to_have_value("",timeout=15000)
                         page.get_by_label("Resource profile").select_option("Custom")
                         page.get_by_label("Concurrent jobs").fill("2")
                         page.get_by_role("button",name="Save performance settings").click()
