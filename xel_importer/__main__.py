@@ -25,6 +25,11 @@ def main():
     root.add_argument("--label",required=True)
     root.add_argument("--mount",type=Path,required=True)
     root.add_argument("--source",required=True,help="Exact CIFS source from /proc/self/mountinfo")
+    root.add_argument("--user",help="Grant to this existing local account only; omit to register an ungranted root")
+    account=sub.add_parser("create-user",help="Create another local operator while service is stopped")
+    account.add_argument("--username",required=True)
+    role=sub.add_parser("set-admin",help="Locally assign independent review administrator while service is stopped")
+    role.add_argument("--username",required=True)
     backup=sub.add_parser("backup",help="Stopped-service private control-plane backup (not archive files)")
     backup.add_argument("--to",type=Path,required=True)
     restore=sub.add_parser("restore",help="Restore a trusted backup into an empty state directory")
@@ -66,7 +71,8 @@ def main():
             password=getpass("New operator password (12+ characters): ")
             if password!=getpass("Repeat password: "):
                 sys.exit("Passwords differ")
-            conn.execute("INSERT INTO users(username,password_hash) VALUES (?,?)",(args.username,password_hash(password)))
+            uid=conn.execute("INSERT INTO users(username,password_hash) VALUES (?,?)",(args.username,password_hash(password))).lastrowid
+            conn.execute("INSERT INTO user_roles VALUES (?,'admin')",(uid,))
             if args.demo:
                 folder=db.state/"demo-archive"
                 folder.mkdir(mode=0o700,exist_ok=True)
@@ -76,6 +82,18 @@ def main():
                 conn.execute("INSERT INTO roots VALUES (?,?,?,?,?,?,?)",("demo","Synthetic archive",str(folder),"demo",None,st.st_dev,st.st_ino))
                 conn.execute("INSERT INTO root_grants SELECT id,'demo' FROM users")
         print("Operator initialized")
+    elif args.command=="create-user":
+        with db.singleton(),db.connect() as conn:
+            password=getpass("New operator password (12+ characters): ")
+            if password!=getpass("Repeat password: "):sys.exit("Passwords differ")
+            conn.execute("INSERT INTO users(username,password_hash) VALUES (?,?)",(args.username,password_hash(password)))
+        print("Operator created without destination grants")
+    elif args.command=="set-admin":
+        with db.singleton(),db.connect() as conn:
+            user=conn.execute("SELECT id FROM users WHERE username=?",(args.username,)).fetchone()
+            if user is None:sys.exit("Unknown operator")
+            conn.execute("INSERT OR IGNORE INTO user_roles VALUES (?,'admin')",(user[0],))
+        print("Local administrator role assigned")
     elif args.command=="grant-share":
         mount=str(args.mount.absolute())
         item={"kind":"cifs","path":mount,"source":args.source}
@@ -86,8 +104,11 @@ def main():
             os.close(fd)
         with db.singleton(),db.connect() as conn:
             conn.execute("INSERT INTO roots VALUES (?,?,?,?,?,?,?)",(args.id,args.label,mount,"cifs",args.source,None,None))
-            conn.execute("INSERT INTO root_grants SELECT id,? FROM users",(args.id,))
-        print("Share granted")
+            if args.user:
+                user=conn.execute("SELECT id FROM users WHERE username=?",(args.user,)).fetchone()
+                if user is None:sys.exit("Unknown operator; share registration rolled back")
+                conn.execute("INSERT INTO root_grants VALUES (?,?)",(user[0],args.id))
+        print("Share registered; grant scoped to selected account if supplied")
     else:
         origin=urlsplit(args.origin)
         secure=origin.scheme=="https"

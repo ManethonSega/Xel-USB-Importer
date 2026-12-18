@@ -1,4 +1,4 @@
-"""Offline Run 6 web service; C discovers metadata, physical acquisition stays gated."""
+"""Offline Run 7 web service; C discovers metadata, physical acquisition stays gated."""
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 import hashlib
@@ -17,9 +17,10 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, ConfigDict
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import auth, storage
+from . import auth, storage, destination_access
 from .db import Database
 from .devices import SyntheticAdapter, DisabledAdapter, SourceDenied
+from .native_demo import DemoAdapter
 from .c_adapter import CAdapter
 from .importer import ImportEngine, ImportDenied
 from .imaging import ArchiveEngine
@@ -28,7 +29,7 @@ from .jobs import JobManager, schedule_time, csv_report
 
 ASSETS = Path(__file__).parent / "static"
 COOKIE = "xel_session"
-TOOLS = ["ddrescue","mmls","fls","icat","testdisk","photorec"]
+TOOLS = ["ddrescue","mmls","fls","icat","testdisk","photorec","xel-fs-reader"]
 
 class Body(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -41,6 +42,13 @@ class Folder(Body):
     name: str = Field(max_length=255)
 class AccessRequest(Body):
     path: str = Field(min_length=1,max_length=2048)
+class DestinationReview(Body):
+    request_id: int = Field(gt=0)
+    decision: str = Field(max_length=8)
+    root: str | None = Field(default=None,max_length=128)
+class DestinationRevoke(Body):
+    user_id: int = Field(gt=0)
+    root: str = Field(max_length=128)
 class Sample(Body):
     root: str
     connection: str
@@ -149,7 +157,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         with db.singleton():
             db.bind_mode(mode)
             db.recover()
-            app.state.adapter = SyntheticAdapter(db) if mode=="demo" else CAdapter.from_guest(db) if mode=="C" else DisabledAdapter(mode)
+            app.state.adapter = DemoAdapter(db) if mode=="demo" else CAdapter.from_guest(db) if mode=="C" else DisabledAdapter(mode)
             if mode=="C": app.state.adapter.start()
             app.state.imports=ImportEngine(db,app.state.adapter)
             app.state.archives=ArchiveEngine(db,app.state.adapter,app.state.imports)
@@ -251,7 +259,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         return {"mode":mode,"live_usb":False,"reason":"Manual activation is available as a request in Settings. Physical USB access and production workers are not qualified.",
                 "roots":roots,"reserved_bytes":reserved,"minimum_free_bytes":floor,"tools":{tool:bool(shutil.which(tool)) for tool in TOOLS},
                 "schema":schema,"cpu_count":os.cpu_count(),"memory_bytes":os.sysconf("SC_PHYS_PAGES")*os.sysconf("SC_PAGE_SIZE"),
-                "synthetic_test":mode=="demo","transport":"https" if secure else "loopback development"}
+                "synthetic_test":mode=="demo","native_sample":mode=="demo" and bool(shutil.which("xel-fs-reader")),"transport":"https" if secure else "loopback development"}
 
     @app.get("/api/diagnostics")
     def diagnostic_report(request: Request,download: bool=False):
@@ -289,6 +297,27 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         with db.connect() as conn:
             conn.execute("INSERT INTO folder_requests(user_id,requested,created) VALUES (?,?,?)",(uid,payload.path,time.time()))
         return {"status":"Awaiting administrator review"}
+
+    @app.get("/api/destination-access")
+    def destination_requests(request: Request):
+        return destination_access.overview(db,operator(request))
+
+    @app.post("/api/destination-access/review")
+    def review_destination(payload: DestinationReview,request: Request):
+        destination_access.decide(db,operator(request),payload.request_id,payload.decision,payload.root)
+        return {"reviewed":True}
+
+    @app.post("/api/destination-access/revoke")
+    def revoke_destination(payload: DestinationRevoke,request: Request):
+        destination_access.revoke(db,operator(request),payload.user_id,payload.root)
+        return {"revoked":True}
+
+    @app.post("/api/demo/native-source",status_code=201)
+    def native_source(request: Request):
+        operator(request)
+        if mode!="demo":raise SourceDenied("Native sample is available only in demo mode")
+        c=app.state.adapter.attach_native()
+        return {"connection":c.id}
 
     @app.get("/api/sources")
     def sources(request: Request):

@@ -19,3 +19,6 @@ xel_importer/**/*.pyc
 !deployment/dplus/
 !deployment/dplus/fd_probe.py
 !deployment/dplus/ddrescue_probe.py
+
+!deployment/standalone/make_native_corpus.py
+!deployment/standalone/qualify_native.py

@@ -37,3 +37,7 @@ Pending actual Run 7 result. Run 7 must revise section and integration/tests wit
 ## Mandatory successor update
 
 Edit [RUN_9.md](RUN_9.md): document tested engine invocation, lease/descriptor lifetime and revocation, process-group controls, durable map/manifest checkpoint guarantees, progress telemetry, resource measurement design and limitations. Include actual CPU/memory/I/O observations where measurable, D+ feasibility dependencies and simultaneous test fixtures. Revise concurrency budgets and D+ cases; carry unclosed native items and update master plan/checklist.
+
+### Run 7 candidate integration notes (pending final verification)
+
+Reuse `native_reader.Slice`, bounded GPT/MBR parsing, strict hex name protocol and native worker supervision for the next implementation where appropriate. Current C helper accepts **only sealed regular memfd slices** and is an allocated-entry reader, not a physical or large saved-image reader. Do not remove the seal or descriptor checks merely to make ddrescue/PhotoRec work. Design independent large-image pinning/immutable storage, verified raw-handle worker and subprocess ownership. Use schema 8 registered-root grants and revocation boundary in every native job. No claim of actual target C or D+ or arbitrary recovery. Final CI and evidence to be added to Run 7 handoff.

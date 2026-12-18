@@ -109,6 +109,15 @@ MIGRATIONS = (
       REFERENCES source_grants(user_id,connection_id) ON DELETE CASCADE);
     """,
 
+    """
+    CREATE TABLE user_roles(user_id INTEGER PRIMARY KEY REFERENCES users(id), role TEXT NOT NULL CHECK(role IN ('admin')));
+    CREATE TABLE destination_reviews(request_id INTEGER PRIMARY KEY REFERENCES folder_requests(id), reviewer INTEGER NOT NULL REFERENCES users(id),
+        root_id TEXT REFERENCES roots(id), decision TEXT NOT NULL CHECK(decision IN ('approve','deny')),
+        reviewed REAL NOT NULL, CHECK((decision='approve' AND root_id IS NOT NULL) OR (decision='deny' AND root_id IS NULL)));
+    CREATE TABLE destination_events(id INTEGER PRIMARY KEY, actor INTEGER REFERENCES users(id), user_id INTEGER REFERENCES users(id),
+        root_id TEXT REFERENCES roots(id), kind TEXT NOT NULL, created REAL NOT NULL);
+    """,
+
 )
 
 def prepare_state(path: Path) -> Path:

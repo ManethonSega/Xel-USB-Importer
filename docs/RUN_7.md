@@ -53,3 +53,9 @@ Checkpoints after 7.2 and 7.4. Execute [common contract](../tasks/plan.md#mandat
 ## Mandatory successor update
 
 Edit [RUN_8.md](RUN_8.md): supply tested raw-handle API, mount isolation/cleanup, destination/credential API, quota and publication semantics, interruption/revalidation state, image/recovery output policy, corpus and failures. Adjust Run 8 tests to delivered storage and safety interfaces. Identify F36 status and native interruption checks remaining. Update master plan, checklist and required evidence.
+
+## Candidate checkpoint (2026-12-18)
+
+- Native development reader uses bounded MBR/GPT geometry, sealed regular memfd slices and a separate TSK process with a restrictive syscall allowlist. It does not mount, replay, repair, open host paths or accept physical blocks. The actual demo native file-import path is opt-in and accepts a fixed generated image. Corpus execution and package CI results must be recorded before any format-support claim.
+- Schema 8 adds explicit local review administrator roles, request decisions and grant audit events. A separate administrator grants only pre-registered roots and cannot self-approve; locally managed SMB account and ACL remain external. No web credentials for SMB. New CLI registers a share without granting all users. Existing operators require explicit local admin designation.
+- Native file copies use independent source/destination authorization callback, exclusive staging, separately flushed/read-back SHA-256, full inventory and retained partials. Recheck grants during bounded native worker reads and destination hashing. Physical C and D+ gates stay closed; no actual hardware or real SMB claim.

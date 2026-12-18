@@ -25,6 +25,13 @@ jobs:
           python -m pip install -r requirements-browser.lock
           python -m pip check
           python -m playwright install --with-deps chromium
+      - name: Build native reader and generate disposable filesystem corpus
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libtsk-dev libseccomp-dev dosfstools mtools e2fsprogs ntfs-3g exfatprogs
+          gcc -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wl,-z,relro,-z,now -o /tmp/xel-fs-reader xel_importer/native/reader.c -ltsk -lseccomp
+          sudo install -m 0755 /tmp/xel-fs-reader /usr/local/bin/xel-fs-reader
+          python deployment/standalone/make_native_corpus.py /tmp/xel-native-corpus
       - name: Unit, API, packaging contracts and syntax
         run: |
           mkdir -p evidence
@@ -37,6 +44,10 @@ jobs:
         run: |
           set -o pipefail
           sudo env PYTHONPATH="$PWD" /usr/bin/python3 tests/lab_loop_readonly.py 2>&1 | tee evidence/block-lab.txt
+      - name: Actual native filesystems and verified importer
+        run: |
+          set -o pipefail
+          PYTHONPATH=. python deployment/standalone/qualify_native.py /tmp/xel-native-corpus 2>&1 | tee evidence/native-filesystems.txt
       - name: Actual desktop and mobile browser
         run: |
           set -o pipefail

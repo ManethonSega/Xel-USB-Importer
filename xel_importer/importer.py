@@ -177,7 +177,7 @@ class ImportEngine:
                 entries.append(entry)
                 if reason:issues.append({"path":entry["path"],"severity":"error","detail":reason})
                 if e.note:issues.append({"path":entry["path"],"severity":"warning","detail":e.note})
-        issues.append({"path":[],"severity":"warning","detail":"Ownership, ACLs, creation times, alternate streams and extended attributes are not reproduced by this fixture reader. File access and modification times are attempted."})
+        issues.append({"path":[],"severity":"warning","detail":"Ownership, ACLs, creation times, alternate streams and extended attributes are not reproduced by this reader. File access and modification times are attempted. Verification catches copy-path errors; it is not an independent ZFS scrub or a cache-bypassing disk check."})
         return c,volumes,entries,issues
 
     def inventory(self,uid,connection):
@@ -384,9 +384,9 @@ class ImportEngine:
             elif current is None or (current.st_dev,current.st_ino)!=(entry["device"],entry["inode"]) or not stat.S_ISDIR(current.st_mode):
                 raise ImportDenied("Retained directory changed or disappeared")
 
-    def _hash_destination(self,fd):
+    def _hash_destination(self,fd,check=lambda:None):
         # Independent read after the write descriptor has been closed.
-        return hash_fd(fd)
+        return hash_fd(fd,check)
 
     def _verify_existing(self,row,entry,lease):
         path=decode(entry["path"])
@@ -400,7 +400,7 @@ class ImportEngine:
             fd=file_fd(parent,path[-1])
             try:
                 if identity(fd)!=(entry["device"],entry["inode"]):raise ImportDenied("Published file identity changed")
-                length,digest=self._hash_destination(fd)
+                length,digest=self._hash_destination(fd,lambda:self._check(row,lease))
                 if (length,digest)!=(entry["bytes"],entry["expected_hash"]) or self._source_hash(row,lease,path,entry["bytes"])!=digest:
                     raise ImportDenied("Previously published file no longer matches source and manifest")
                 self._times(row,entry,fd)
@@ -466,7 +466,7 @@ class ImportEngine:
             fd=file_fd(stage,temp)
             try:
                 if identity(fd)!=stage_id:raise ImportDenied("Staging file identity changed")
-                size,digest=self._hash_destination(fd)
+                size,digest=self._hash_destination(fd,lambda:self._check(row,lease))
                 if (size,digest)!=(entry["bytes"],h.hexdigest()):
                     raise ImportDenied("Checksum mismatch in separate destination read-back")
                 self._times(row,entry,fd)
@@ -511,7 +511,7 @@ class ImportEngine:
                             # Final recheck catches changes after publication, not a second source pass.
                             child=file_fd(fd,name)
                             try:
-                                if self._hash_destination(child)!=(e["bytes"],e["expected_hash"]):
+                                if self._hash_destination(child,lambda:self._check(row,lease))!=(e["bytes"],e["expected_hash"]):
                                     raise ImportDenied("Final destination checksum mismatch: "+encode(sub))
                                 self._times(row,e,child)
                             finally:os.close(child)
@@ -541,7 +541,15 @@ class ImportEngine:
                 with self.db.connect() as conn:
                     reserved=conn.execute("SELECT bytes FROM reservations WHERE job_id=?",(job,)).fetchone()
                     if not reserved or self._capacity(conn,fd,job)["usable_bytes"]<reserved[0]:raise ImportDenied("Insufficient capacity at execution time")
-            lease=self.adapter.open_readonly(c.id,row["user_id"])
+            def destination():
+                try:
+                    checkpoint(self.db,job)
+                    with storage.directory(self.db,row["user_id"],row["root_id"],decode(row["destination_parts"])) as (grant,fd):
+                        self._parent_check(row,grant,fd)
+                    return True
+                except Exception:return False
+            opener=getattr(self.adapter,"open_for_import",None)
+            lease=opener(c.id,row["user_id"],destination) if opener else self.adapter.open_readonly(c.id,row["user_id"])
             stage(self.db,job,"copying and verifying")
             row=self._init_folders(row,lease)
             for entry in sorted((e for e in self._rows(job) if e["status"]!="skipped"),
@@ -552,6 +560,7 @@ class ImportEngine:
             path=()
             stage(self.db,job,"final inventory verification")
             self._finish_inventory(row,lease)
+            self._check(row,lease)
             with self.db.connect() as conn:
                 errors=conn.execute("SELECT COUNT(*) FROM import_issues WHERE job_id=? AND severity='error'",(job,)).fetchone()[0]
             state="failed" if errors else "completed"

@@ -52,6 +52,7 @@ def mount_records():
 
 def validate_root(fd, root):
     st = os.fstat(fd)
+    if os.fstatvfs(fd).f_flag & os.ST_RDONLY: raise StorageDenied("Destination filesystem is read-only")
     if root["kind"] == "demo":
         if (st.st_dev, st.st_ino) != (root["device"], root["inode"]):
             raise StorageDenied("Development root was replaced")

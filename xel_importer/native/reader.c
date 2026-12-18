@@ -1,0 +1,160 @@
+/* Read-only TSK worker for sealed disposable image slices, not live media.
+ * API: https://www.sleuthkit.org/sleuthkit/docs/api-docs/4.15.0-develop/fspage.html
+ * External bounded reader: https://www.sleuthkit.org/sleuthkit/docs/api-docs/4.12.1/group__imglib.html
+ * No path input. A native parser is not assumed to be safe merely because it reads.
+ */
+#define _GNU_SOURCE
+#include <tsk/libtsk.h>
+#include <seccomp.h>
+#include <sys/prctl.h>
+#include <sys/resource.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <stdint.h>
+#include <inttypes.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <errno.h>
+
+#define MAX_ENTRIES 100000
+#define MAX_DEPTH 512
+#define MAX_READ 1048576
+typedef struct { TSK_IMG_INFO base; int fd; uint64_t start, length; } Slice;
+static unsigned count;
+static unsigned long long number(const char *s) {
+    char *end; errno=0;
+    if (!*s || *s<'0' || *s>'9') exit(2);
+    unsigned long long v=strtoull(s,&end,10);
+    if(errno || *end) exit(2);
+    return v;
+}
+static void fail(void) { fputs("Native reader refused or could not read image\n",stderr); exit(2); }
+static ssize_t slice_read(TSK_IMG_INFO *image, TSK_OFF_T offset, char *buf, size_t length) {
+    Slice *s=(Slice*)image;
+    if(offset<0 || (uint64_t)offset>s->length || length>s->length-(uint64_t)offset) return -1;
+    return pread(s->fd,buf,length,(off_t)(s->start+(uint64_t)offset));
+}
+static void slice_close(TSK_IMG_INFO *image) { free(image); }
+static void slice_stat(TSK_IMG_INFO *image, FILE *out) { (void)image; (void)out; }
+static void limit(int resource, rlim_t value) {
+    struct rlimit r={value,value}; if(setrlimit(resource,&r)) fail();
+}
+static void isolate(int source) {
+    /* Fail closed before parsing; allow only necessary process-local syscalls.
+       No open, socket, mount, ioctl, fork, exec or writes to the source FD. */
+    limit(RLIMIT_AS,512*1024*1024); limit(RLIMIT_CPU,30); limit(RLIMIT_CORE,0);
+    if(prctl(PR_SET_NO_NEW_PRIVS,1,0,0,0)) fail();
+    scmp_filter_ctx c=seccomp_init(SCMP_ACT_ERRNO(EPERM)); if(!c) fail();
+    int calls[]={SCMP_SYS(brk),SCMP_SYS(mmap),SCMP_SYS(munmap),SCMP_SYS(mremap),
+        SCMP_SYS(mprotect),SCMP_SYS(madvise),SCMP_SYS(futex),SCMP_SYS(clock_gettime),
+        SCMP_SYS(rt_sigaction),SCMP_SYS(rt_sigprocmask),SCMP_SYS(rt_sigreturn),
+        SCMP_SYS(exit),SCMP_SYS(exit_group),SCMP_SYS(getpid),SCMP_SYS(gettid),
+        SCMP_SYS(getrandom),SCMP_SYS(fstat),SCMP_SYS(newfstatat),SCMP_SYS(lseek),
+        SCMP_SYS(close),SCMP_SYS(sched_yield)};
+    for(size_t i=0;i<sizeof(calls)/sizeof(calls[0]);i++)
+        if(seccomp_rule_add(c,SCMP_ACT_ALLOW,calls[i],0)) fail();
+    if(seccomp_rule_add(c,SCMP_ACT_ALLOW,SCMP_SYS(pread64),1,SCMP_A0(SCMP_CMP_EQ,source))) fail();
+    for(int f=1;f<=2;f++)
+        if(seccomp_rule_add(c,SCMP_ACT_ALLOW,SCMP_SYS(write),1,SCMP_A0(SCMP_CMP_EQ,f))) fail();
+    if(seccomp_load(c)) fail();
+    seccomp_release(c);
+}
+static const char *kind(TSK_FS_FILE *file) {
+    if(!file->meta || !(file->meta->flags & TSK_FS_META_FLAG_ALLOC)) return "unreadable";
+    if(file->meta->type==TSK_FS_META_TYPE_REG) return "file";
+    if(file->meta->type==TSK_FS_META_TYPE_DIR) return "dir";
+    if(file->meta->type==TSK_FS_META_TYPE_LNK) return "link";
+    return "special";
+}
+static void visit(TSK_FS_INFO *fs, TSK_INUM_T inode, unsigned parent, TSK_INUM_T *anc, unsigned depth) {
+    if(depth>=MAX_DEPTH) fail();
+    for(unsigned i=0;i<depth;i++) if(anc[i]==inode) fail();
+    anc[depth]=inode;
+    TSK_FS_DIR *dir=tsk_fs_dir_open_meta(fs,inode); if(!dir) fail();
+    size_t n=tsk_fs_dir_getsize(dir);
+    if(n>MAX_ENTRIES) fail();
+    for(size_t i=0;i<n;i++) {
+        TSK_FS_FILE *f=tsk_fs_dir_get(dir,i);
+        if(!f || !f->name || !f->name->name) fail();
+        const char *name=f->name->name;
+        if(!(f->name->flags & TSK_FS_NAME_FLAG_ALLOC) || !strcmp(name,".") || !strcmp(name,"..")
+           || f->name->type==TSK_FS_NAME_TYPE_VIRT || f->name->type==TSK_FS_NAME_TYPE_VIRT_DIR || f->name->meta_addr==fs->last_inum || (TSK_FS_TYPE_ISNTFS(fs->ftype) && f->name->meta_addr<16)) {
+            tsk_fs_file_close(f); continue; /* deleted, synthetic orphan dir, NTFS system metadata */
+        }
+        size_t len=strnlen(name,4097);
+        if(!len || len>4096 || ++count>MAX_ENTRIES) fail();
+        unsigned id=count;
+        const char *type=kind(f);
+        TSK_INUM_T address=f->name->meta_addr;
+        if(!strcmp(type,"file") && (f->meta->size<0)) fail();
+        uint64_t bytes=!strcmp(type,"file")?(uint64_t)f->meta->size:0;
+        /* Names are hex encoded, so delimiters/newlines cannot forge records. */
+        printf("%u\t%u\t%" PRIu64 "\t%s\t%" PRIu64 "\t%" PRId64 "\t%" PRId64 "\t",
+             id,parent,(uint64_t)address,type,bytes,f->meta?(int64_t)f->meta->mtime:0,
+             f->meta?(int64_t)f->meta->atime:0);
+        for(size_t j=0;j<len;j++) printf("%02x",(unsigned char)name[j]);
+        putchar('\n');
+        tsk_fs_file_close(f);
+        if(!strcmp(type,"dir")) visit(fs,address,id,anc,depth+1);
+    }
+    tsk_fs_dir_close(dir);
+}
+int main(int argc, char **argv) {
+    if(argc!=6 && argc!=9) fail();
+    uint64_t rawfd=number(argv[1]), start=number(argv[2]), length=number(argv[3]), sector=number(argv[4]);
+    if(rawfd<3 || rawfd>65535 || (sector!=512 && sector!=4096) || !length || start%sector || length%sector) fail();
+    int fd=(int)rawfd;
+    struct stat st;
+    int seals=fcntl(fd,F_GET_SEALS);
+    if(fstat(fd,&st) || !S_ISREG(st.st_mode) || st.st_size<0 ||
+       (fcntl(fd,F_GETFL)&O_ACCMODE)!=O_RDONLY || seals<0 ||
+       (seals&(F_SEAL_WRITE|F_SEAL_GROW|F_SEAL_SHRINK|F_SEAL_SEAL))!=(F_SEAL_WRITE|F_SEAL_GROW|F_SEAL_SHRINK|F_SEAL_SEAL) ||
+       start>(uint64_t)st.st_size || length>(uint64_t)st.st_size-start) fail();
+    Slice *s=calloc(1,sizeof(*s)); if(!s) fail();
+    s->base.tag=TSK_IMG_INFO_TAG; s->fd=fd; s->start=start; s->length=length;
+    isolate(fd);
+    if(argc==6 && !strcmp(argv[5],"probe")) {
+        errno=0;
+        if(open("/dev/null",O_RDONLY)!=-1 || errno!=EPERM) fail();
+        errno=0;
+        if(pwrite(fd,"X",1,0)!=-1 || errno!=EPERM) fail();
+        puts("XEL restricted parser probe passed");
+        return fflush(stdout)?2:0;
+    }
+    TSK_IMG_INFO *img=tsk_img_open_external(s,(TSK_OFF_T)length,(unsigned)sector,slice_read,slice_close,slice_stat);
+    if(!img) fail();
+    TSK_FS_INFO *fs=tsk_fs_open_img(img,0,TSK_FS_TYPE_DETECT);
+    if(!fs) fail();
+    const char *type=fs->ftype==TSK_FS_TYPE_NTFS?"ntfs":fs->ftype==TSK_FS_TYPE_EXFAT?"exfat":
+        fs->ftype==TSK_FS_TYPE_FAT32?"fat32":fs->ftype==TSK_FS_TYPE_FAT16?"fat16":
+        fs->ftype==TSK_FS_TYPE_EXT4?"ext4":NULL;
+    if(!type || fs->block_size==0 || fs->block_count>length/fs->block_size) fail();
+    if(fs->ftype==TSK_FS_TYPE_NTFS) {
+        TSK_FS_FILE *volume=tsk_fs_file_open_meta(fs,NULL,3);
+        if(!volume) fail();
+        const TSK_FS_ATTR *attr=tsk_fs_file_attr_get_type(volume,(TSK_FS_ATTR_TYPE_ENUM)0x70,0,0);
+        unsigned char info[12];
+        if(!attr || tsk_fs_attr_read(attr,0,(char*)info,sizeof(info),TSK_FS_FILE_READ_FLAG_NONE)!=(ssize_t)sizeof(info) || (info[10]&1)) fail();
+        tsk_fs_file_close(volume);
+    }
+    if(argc==6 && !strcmp(argv[5],"list")) {
+        printf("XEL1\t%s\n",type);
+        TSK_INUM_T ancestors[MAX_DEPTH];
+        visit(fs,fs->root_inum,0,ancestors,0);
+        printf("END\t%u\n",count);
+    } else if(argc==9 && !strcmp(argv[5],"read")) {
+        uint64_t addr=number(argv[6]), off=number(argv[7]), len=number(argv[8]);
+        if(len>MAX_READ || addr<fs->first_inum || addr>fs->last_inum) fail();
+        TSK_FS_FILE *f=tsk_fs_file_open_meta(fs,NULL,(TSK_INUM_T)addr);
+        if(!f || strcmp(kind(f),"file") || f->meta->size<0 || off>(uint64_t)f->meta->size) fail();
+        if(len>(uint64_t)f->meta->size-off) len=(uint64_t)f->meta->size-off;
+        char *buf=malloc((size_t)len+1); if(!buf) fail();
+        if(len && tsk_fs_file_read(f,(TSK_OFF_T)off,buf,(size_t)len,TSK_FS_FILE_READ_FLAG_NONE)!=(ssize_t)len) fail();
+        if(fwrite(buf,1,(size_t)len,stdout)!=(size_t)len) fail();
+        free(buf); tsk_fs_file_close(f);
+    } else fail();
+    tsk_fs_close(fs); tsk_img_close(img);
+    return fflush(stdout)?2:0;
+}

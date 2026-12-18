@@ -1,0 +1,267 @@
+"""Bounded real filesystem worker for sealed development images.
+
+No HTTP-provided paths, kernel mounts, journal replay, raw device access, or
+writes. The process sees only an immutable regular slice and stdout/stderr.
+Native parser output is validated before use; production C remains gated.
+"""
+from dataclasses import dataclass
+import binascii
+import fcntl
+import os
+from pathlib import Path
+import selectors
+import shutil
+import signal
+import struct
+import subprocess
+import time
+import zlib
+
+from .devices import SourceDenied
+
+MAX_IMAGE=128*1024*1024
+MAX_LIST=32*1024*1024
+MAX_ENTRIES=100_000
+SEALS=0x0001|0x0002|0x0004|0x0008 # Linux UAPI; some CPython builds omit the symbols
+F_ADD_SEALS=getattr(fcntl,"F_ADD_SEALS",1033)
+F_GET_SEALS=getattr(fcntl,"F_GET_SEALS",1034)
+
+@dataclass(frozen=True)
+class Slice:
+    start:int
+    length:int
+    sector:int=512
+
+@dataclass(frozen=True)
+class NativeEntry:
+    path:tuple[str,...]
+    kind:str
+    size:int
+    mtime_ns:int|None
+    atime_ns:int|None
+    inode:int
+    note:str=""
+
+@dataclass(frozen=True)
+class NativeVolume:
+    id:str
+    label:str
+    filesystem:str
+    entries:tuple[NativeEntry,...]
+    slice:Slice
+    size:int
+    status:str="readable"
+    reason:str="Sealed disposable image; userspace read-only parser"
+
+def seal_image(data):
+    if not isinstance(data,bytes) or not 512<=len(data)<=MAX_IMAGE or len(data)%512:
+        raise SourceDenied("Development image size is invalid")
+    fd=os.memfd_create("xel-sealed-image",os.MFD_ALLOW_SEALING|os.MFD_CLOEXEC)
+    try:
+        view=memoryview(data)
+        while view:
+            n=os.write(fd,view)
+            view=view[n:]
+        fcntl.fcntl(fd,F_ADD_SEALS,SEALS)
+        if fcntl.fcntl(fd,F_GET_SEALS)&SEALS!=SEALS:raise SourceDenied("Could not seal source image")
+        return os.open(f"/proc/self/fd/{fd}",os.O_RDONLY|os.O_CLOEXEC)
+    finally:os.close(fd)
+
+def partitions(fd,sector=512):
+    """Bound GPT and primary MBR partitions; refuse overlap/truncation/extended.
+    GPT CRCs and primary/backup agreement are required. No guessed offsets.
+    """
+    if sector not in (512,4096):raise SourceDenied("Unsupported sector size")
+    size=os.fstat(fd).st_size
+    if size<sector or size%sector:raise SourceDenied("Invalid disk geometry")
+    sectors=size//sector
+    first=os.pread(fd,sector,0)
+    def valid(start,count):
+        if not start or not count or start+count>sectors:raise SourceDenied("Partition outside image")
+        return Slice(start*sector,count*sector,sector)
+    def check_overlap(items):
+        ordered=sorted(items,key=lambda p:p.start)
+        if any(a.start+a.length>b.start for a,b in zip(ordered,ordered[1:])):
+            raise SourceDenied("Overlapping partitions")
+        return tuple(items)
+    def gpt(lba):
+        header=os.pread(fd,sector,lba*sector)
+        if header[:8]!=b"EFI PART":raise SourceDenied("Invalid GPT signature")
+        rev,hs,crc,reserved=struct.unpack_from("<IIII",header,8)
+        if rev!=0x10000 or not 92<=hs<=sector or reserved:raise SourceDenied("Invalid GPT header")
+        copy=bytearray(header[:hs]);copy[16:20]=b"\0"*4
+        if zlib.crc32(copy)!=crc:raise SourceDenied("GPT header checksum mismatch")
+        own,other,lo,hi=struct.unpack_from("<QQQQ",header,24)
+        table,n,entry,checksum=struct.unpack_from("<QIII",header,72)
+        if own!=lba or other!= (sectors-1 if lba==1 else 1) or not 2<=lo<=hi<sectors-1:
+            raise SourceDenied("Invalid GPT geometry")
+        table_size=n*entry;table_blocks=(table_size+sector-1)//sector
+        if not 1<=n<=1024 or not 128<=entry<=1024 or entry%8 or table<2 or table+table_blocks>sectors-1:
+            raise SourceDenied("Invalid GPT table bounds")
+        if (lba==1 and table+table_blocks>lo) or (lba!=1 and table<=hi):
+            raise SourceDenied("GPT table overlaps usable data")
+        entries=os.pread(fd,table_size,table*sector)
+        if len(entries)!=table_size or zlib.crc32(entries)!=checksum:raise SourceDenied("GPT table checksum mismatch")
+        return lo,hi,header[56:72],n,entry,entries
+    if first[510:512]==b"\x55\xaa":
+        mbr=[struct.unpack_from("<B3sB3sII",first,446+i*16) for i in range(4)]
+        if any(p[2]==0xee for p in mbr):
+            if sum(p[2]!=0 for p in mbr)!=1 or not any(p[2]==0xee and p[4]==1 and p[5]==min(sectors-1,0xffffffff) for p in mbr):
+                raise SourceDenied("Hybrid or invalid protective MBR")
+            primary=gpt(1);backup=gpt(sectors-1)
+            if primary!=backup:raise SourceDenied("GPT primary and backup differ")
+            lo,hi,_,n,entry,table=primary
+            slices=[];ids=set()
+            for i in range(n):
+                e=table[i*entry:(i+1)*entry]
+                if not any(e[:16]):continue
+                if not any(e[16:32]) or e[16:32] in ids:raise SourceDenied("Invalid GPT partition identity")
+                ids.add(e[16:32])
+                start,end=struct.unpack_from("<QQ",e,32)
+                if not lo<=start<=end<=hi:raise SourceDenied("GPT partition outside usable range")
+                slices.append(valid(start,end-start+1))
+            if not slices:raise SourceDenied("No GPT partitions")
+            return check_overlap(slices)
+        # A boot sector can have the same signature and nonzero bootstrap bytes.
+        # Recognize genuine superfloppy BPB/OEM signatures before interpreting MBR.
+        if first[3:11] in (b"NTFS    ",b"EXFAT   ") or (first[0] in (0xeb,0xe9) and first[54:62] in (b"FAT12   ",b"FAT16   ") or first[82:90]==b"FAT32   "):
+            return (Slice(0,size,sector),)
+        if any(p[2] for p in mbr):
+            if any(p[0] not in (0,0x80) or (p[2]==0 and (p[4] or p[5])) or p[2] in (5,15,0x85) for p in mbr):
+                raise SourceDenied("Unsupported or malformed MBR")
+            return check_overlap([valid(p[4],p[5]) for p in mbr if p[2]])
+    return (Slice(0,size,sector),)
+
+def flagged_volume(fd,s):
+    """Recognize obvious locked/dirty filesystems before native traversal.
+    A clean flag is not a health guarantee. NTFS volume state is checked inside
+    the native worker; no actual original is accepted by this fixture reader.
+    """
+    header=os.pread(fd,min(s.length,2048),s.start)
+    if header[3:11]==b"-FVE-FS-" or header[:6]==b"LUKS\xba\xbe":
+        return "locked","Encrypted volume; image first"
+    if header[3:11]==b"EXFAT   " and len(header)>=108:
+        if struct.unpack_from("<H",header,106)[0]&6:
+            return "dirty","exFAT dirty or media failure flag; image first"
+    if len(header)>=2048 and header[1080:1082]==b"\x53\xef":
+        state=struct.unpack_from("<H",header,1082)[0]
+        incompatible=struct.unpack_from("<I",header,1120)[0]
+        if state!=1 or incompatible&4:return "dirty","ext filesystem not clean or requires journal recovery; image first"
+    if len(header)>=512 and (header[54:62]==b"FAT16   " or header[82:90]==b"FAT32   "):
+        bps=struct.unpack_from("<H",header,11)[0];reserved=struct.unpack_from("<H",header,14)[0]
+        fat32=header[82:90]==b"FAT32   "
+        width=4 if fat32 else 2
+        where=reserved*bps+width
+        if bps not in (512,1024,2048,4096) or not reserved or where+width>s.length:
+            return "unreadable","Invalid FAT geometry"
+        value=int.from_bytes(os.pread(fd,width,s.start+where),"little")
+        mask=0x0c000000 if fat32 else 0xc000
+        if value&mask!=mask:return "dirty","FAT dirty or hard-error flag; image first"
+    return None
+
+def _run(fd,slice_,args,authorized,limit,timeout=35):
+    binary=shutil.which("xel-fs-reader")
+    if binary is None:raise SourceDenied("Native filesystem reader is not installed")
+    if not authorized():raise SourceDenied("Source or destination permission revoked")
+    # The binary independently verifies FD seals and filters syscalls.
+    argv=[binary,str(fd),str(slice_.start),str(slice_.length),str(slice_.sector),*map(str,args)]
+    try:
+        with subprocess.Popen(argv,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
+                              pass_fds=(fd,),start_new_session=True,env={"LC_ALL":"C","TZ":"UTC","PATH":"/usr/bin:/bin"}) as p:
+            try:
+                output=bytearray();deadline=time.monotonic()+timeout
+                with selectors.DefaultSelector() as sel:
+                    sel.register(p.stdout,selectors.EVENT_READ)
+                    while True:
+                        if not authorized():raise SourceDenied("Source or destination permission revoked during native read")
+                        if time.monotonic()>deadline:raise SourceDenied("Native filesystem worker timed out")
+                        if not sel.select(.1):continue
+                        data=os.read(p.stdout.fileno(),65536)
+                        if not data:break
+                        output.extend(data)
+                        if len(output)>limit:raise SourceDenied("Native filesystem worker exceeded output bound")
+                    # Child has closed stdout but could still stall.
+                    while p.poll() is None:
+                        if not authorized() or time.monotonic()>deadline:raise SourceDenied("Native worker completion unconfirmed")
+                        time.sleep(.02)
+                if p.returncode!=0:raise SourceDenied("Native reader refused, damaged or unsupported filesystem")
+                if not authorized():raise SourceDenied("Source or destination permission revoked")
+                return bytes(output)
+            finally:
+                if p.poll() is None:
+                    try:os.killpg(p.pid,signal.SIGKILL)
+                    except ProcessLookupError:pass
+                    p.wait(timeout=5)
+    except (OSError,subprocess.SubprocessError) as exc:raise SourceDenied("Native reader unavailable or cleanup failed") from exc
+
+def parse_listing(data):
+    lines=data.split(b"\n")
+    if len(lines)<3 or lines[-1]!=b"" or not lines[0].startswith(b"XEL1\t"):
+        raise SourceDenied("Incomplete native inventory")
+    try:fs=lines[0][5:].decode("ascii")
+    except UnicodeError as exc:raise SourceDenied("Invalid filesystem identifier") from exc
+    if fs not in ("ntfs","exfat","fat32","fat16","ext4"):raise SourceDenied("Unsupported filesystem")
+    result=[];directory={0:()};paths=set()
+    if len(lines)-3>MAX_ENTRIES:raise SourceDenied("Inventory entry limit exceeded")
+    try:
+        if lines[-2]!=f"END\t{len(lines)-3}".encode():raise ValueError("Missing completion marker")
+        for idx,line in enumerate(lines[1:-2],1):
+            ident,parent,inode,kind,size,mtime,atime,name=line.split(b"\t")
+            if int(ident)!=idx or int(parent) not in directory or not 0<=int(inode)<2**63:
+                raise ValueError("Invalid parent or metadata address")
+            name=binascii.unhexlify(name).decode("utf-8","strict")
+            if not name or name in (".","..") or "/" in name or "\0" in name:
+                raise ValueError("Invalid path component")
+            kind=kind.decode("ascii");size=int(size)
+            if kind not in ("file","dir","link","special","unreadable") or not 0<=size<2**63 or kind!="file" and size:
+                raise ValueError("Invalid entry")
+            path=(*directory[int(parent)],name)
+            if path in paths or len(path)>512:raise ValueError("Duplicate or too-deep path")
+            paths.add(path)
+            if kind=="dir":directory[idx]=path
+            def timestamp(x):
+                value=int(x)*10**9
+                return value if 0<value<2**63 else None
+            m,a=timestamp(mtime),timestamp(atime)
+            if m is None or a is None:m=a=None
+            result.append(NativeEntry(path,kind,size,m,a,int(inode),"Filesystem timestamps have limited precision" if fs!="ext4" else ""))
+    except (ValueError,UnicodeError,OverflowError) as exc:raise SourceDenied("Native inventory is malformed or ambiguous; no silent path substitution") from exc
+    return fs,tuple(result)
+
+class ImageReader:
+    """Exclusive bounded fixture session. Never accepts physical block devices."""
+    def __init__(self,data,authorized=lambda:True):
+        self.fd=seal_image(data);self.authorized=authorized
+        self.volumes=()
+    def close(self):
+        if self.fd is not None:
+            fd,self.fd=self.fd,None;os.close(fd)
+    def __enter__(self):return self
+    def __exit__(self,*args):self.close()
+    def inventory(self):
+        if self.fd is None or not self.authorized():raise SourceDenied("Read handle closed or authorization revoked")
+        result=[]
+        for i,s in enumerate(partitions(self.fd),1):
+            if not self.authorized():raise SourceDenied("Authorization revoked during inventory")
+            vid=f"volume-{i:02d}"
+            flag=flagged_volume(self.fd,s)
+            if flag:
+                result.append(NativeVolume(vid,vid,"unknown",(),s,s.length,*flag));continue
+            try:
+                fs,entries=parse_listing(_run(self.fd,s,["list"],self.authorized,MAX_LIST))
+                result.append(NativeVolume(vid,vid,fs,entries,s,s.length))
+            except SourceDenied as exc:
+                if not self.authorized():raise
+                result.append(NativeVolume(vid,vid,"unknown",(),s,s.length,"unreadable",str(exc)))
+        self.volumes=tuple(result)
+        return self.volumes
+    def read(self,volume,path,offset,length):
+        if self.fd is None or type(offset) is not int or type(length) is not int or offset<0 or not 0<=length<=1048576:
+            raise SourceDenied("Invalid native file read")
+        v=next((v for v in self.volumes if v.id==volume and v.status=="readable"),None)
+        entry=next((e for e in v.entries if e.path==tuple(path)),None) if v else None
+        if not entry or entry.kind!="file" or offset>entry.size:raise SourceDenied("Unlisted or nonregular native entry")
+        expected=min(length,entry.size-offset)
+        data=_run(self.fd,v.slice,["read",entry.inode,offset,length],self.authorized,expected)
+        if len(data)!=expected:raise SourceDenied("Native read returned unexpected byte count")
+        return data

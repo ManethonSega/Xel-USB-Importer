@@ -7,6 +7,12 @@ COPY requirements.lock ./
 RUN python -m pip download --only-binary=:all: --dest /wheelhouse -r requirements.lock \
     && (cd /wheelhouse && sha256sum *.whl > SHA256SUMS)
 
+FROM ${BASE_IMAGE} AS native-build
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev libtsk-dev libseccomp-dev dosfstools mtools e2fsprogs ntfs-3g exfatprogs && rm -rf /var/lib/apt/lists/*
+COPY xel_importer/native/reader.c /build/reader.c
+COPY deployment/standalone/make_native_corpus.py /build/make_native_corpus.py
+RUN gcc -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wl,-z,relro,-z,now -o /build/xel-fs-reader /build/reader.c -ltsk -lseccomp && python /build/make_native_corpus.py /build/corpus
+
 FROM ${BASE_IMAGE} AS runtime
 ARG SOURCE_REVISION=unknown
 ARG BASE_IMAGE
@@ -15,7 +21,7 @@ LABEL org.opencontainers.image.title="Xel USB Importer" \
       org.opencontainers.image.base.name="${BASE_IMAGE}" \
       org.xel.qualification="development-only"
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    gddrescue sleuthkit testdisk ca-certificates openssl tzdata \
+    gddrescue sleuthkit testdisk ca-certificates openssl tzdata libseccomp2 \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /opt/xel-importer
 COPY requirements.lock ./
@@ -27,6 +33,9 @@ RUN --network=none --mount=type=bind,from=wheels,source=/wheelhouse,target=/whee
     && python -m pip check \
     && cp SHA256SUMS /opt/xel-importer/wheel-sha256.txt
 COPY xel_importer ./xel_importer
+COPY --from=native-build /build/xel-fs-reader /usr/local/bin/xel-fs-reader
+COPY --from=native-build /build/corpus ./native-corpus
+COPY deployment/standalone/qualify_native.py ./qualify_native.py
 COPY deployment/standalone/license_inventory.py ./license_inventory.py
 RUN python /opt/xel-importer/license_inventory.py /opt/xel-importer/licenses
 COPY deployment/standalone/qualify.py ./qualify.py
@@ -36,7 +45,7 @@ COPY deployment/c/host_preflight.py deployment/c/source-policy.example.json ./c-
 COPY deployment/standalone/offline_smoke.py ./offline_smoke.py
 COPY deployment/standalone/lifecycle_smoke.py ./lifecycle_smoke.py
 COPY deployment/dplus/fd_probe.py deployment/dplus/ddrescue_probe.py ./probes/
-RUN for tool in ddrescue mmls fls icat testdisk photorec openssl; do command -v "$tool" || exit 1; done \
+RUN for tool in ddrescue mmls fls icat testdisk photorec openssl xel-fs-reader; do command -v "$tool" || exit 1; done \
     && mkdir -p /var/lib/xel-importer && chown 10001:10001 /var/lib/xel-importer && chmod 0700 /var/lib/xel-importer
 USER 10001:10001
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/opt/xel-importer XEL_NATIVE_FIXTURE_RECOVERY=1

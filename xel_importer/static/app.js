@@ -56,7 +56,7 @@ q("refresh").onclick=()=>run(refresh);
 q("root").onchange=()=>{selected=q("root").value;parts=[];run(folders);};
 q("up").onclick=()=>{parts.pop();run(folders);};
 q("mkdir").onsubmit=e=>{e.preventDefault();const name=e.target.elements.name.value;run(async()=>{await api("folders",{root:selected,parts,name});e.target.reset();await folders();status("Folder created");});};
-q("request").onsubmit=e=>{e.preventDefault();const path=e.target.elements.path.value;run(async()=>{const r=await api("folder-requests",{path});e.target.reset();status(r.status);});};
+q("request").onsubmit=e=>{e.preventDefault();const path=e.target.elements.path.value;run(async()=>{const r=await api("folder-requests",{path});e.target.reset();await refreshAccess();status(r.status);});};
 q("sample").onclick=()=>run(async()=>{const r=await api("sample-test",{root:selected,parts,connection:q("source").value});await refresh();status(r.verified?"Sample verified: "+r.file:"Sample checksum mismatch");});
 
 // Run 2 controls. All text is rendered through textContent; source names
@@ -320,6 +320,7 @@ refresh=async function(){
   q("registry-panel").hidden=setup.mode==="D+";q("devices-nav").hidden=setup.mode==="D+";
   q("physical-inventory").hidden=setup.mode!=="C";q("import-nav").hidden=!setup.synthetic_test;q("imaging-nav").hidden=!setup.synthetic_test;
   q("dashboard-description").textContent=setup.synthetic_test?"Choose an approved sample device and destination. Preview and verify the import before handling original media.":"Check the guest inventory, source protection and authorized destinations. Physical import and imaging remain blocked.";
+  q("native-source").hidden=!setup.native_sample;await refreshAccess();
   if(setup.synthetic_test){await refreshSources();q("floor").value=(await api("import-settings")).min_free_bytes/2**30;}
   else if(setup.mode==="C"){await refreshPhysical(true);}
   await refreshJobs();
@@ -342,7 +343,7 @@ function invalidateImage(){
   q("image-target").textContent="Destination: "+(roots.find(r=>r.id===selected)?.label||"No storage selected")+" / "+[...parts,q("image-name").value||"(new folder)"].join(" / ");
 }
 const oldTarget=targetText;targetText=function(){oldTarget();invalidateImage();};
-const oldRenderDevice=renderDevice;renderDevice=function(){oldRenderDevice();invalidateImage();const d=selectedDevice();q("image-preview").disabled=!d||!["once","remembered"].includes(d.authorization);};
+const oldRenderDevice=renderDevice;renderDevice=function(){oldRenderDevice();invalidateImage();const d=selectedDevice();q("image-preview").disabled=!d||d.native_sample||!["once","remembered"].includes(d.authorization);};
 for(const id of ["image-name","image-retries","image-chain","image-schedule"])q(id).oninput=invalidateImage;
 q("image-preview").onclick=()=>run(async()=>{
   invalidateImage();const body=imageBody();const d=await api("images/preflight",body);
@@ -484,3 +485,38 @@ q("diagnostics-refresh").onclick=()=>run(refreshDiagnostics);
 const beforeRun5Refresh=refresh;
 refresh=async function(){await beforeRun5Refresh();await refreshDiagnostics();};
 run(refresh);
+
+async function refreshAccess(){
+  const data=await api("destination-access");
+  q("access-role").textContent=data.role==="administrator"?"Local administrator · registered roots only":"Operator · requests require independent administrator review";
+  q("access-requests").replaceChildren();
+  for(const entry of data.requests)item(q("access-requests"),entry.requested+(entry.root?" → "+entry.root:""),entry.status);
+  if(!data.requests.length)item(q("access-requests"),"No destination requests.");
+  q("access-review").hidden=data.role!=="administrator";
+  q("access-pending").replaceChildren();q("access-grants").replaceChildren();
+  for(const entry of data.pending){
+    const li=document.createElement("li"),title=document.createElement("p");title.textContent=entry.username+": "+entry.requested;li.append(title);
+    const label=document.createElement("label");label.textContent="Approve entire registered root";
+    const select=document.createElement("select"),blank=document.createElement("option");blank.value="";blank.textContent="Select a root";select.append(blank);
+    for(const root of data.registered_roots){const option=document.createElement("option");option.value=root.id;option.textContent=root.label+" · "+root.path;select.append(option);}
+    label.append(select);li.append(label);
+    const actions=document.createElement("div");actions.className="actions";
+    const approve=document.createElement("button"),deny=document.createElement("button");approve.className="secondary";deny.className="secondary";approve.textContent="Approve";deny.textContent="Deny";approve.disabled=true;
+    select.onchange=()=>{approve.disabled=!select.value;};
+    approve.onclick=()=>run(async()=>{await api("destination-access/review",{request_id:entry.id,decision:"approve",root:select.value});await refreshAccess();status("Registered destination granted");});
+    deny.onclick=()=>run(async()=>{await api("destination-access/review",{request_id:entry.id,decision:"deny"});await refreshAccess();status("Request denied");});
+    actions.append(approve,deny);li.append(actions);q("access-pending").append(li);
+  }
+  if(!data.pending.length)item(q("access-pending"),"No requests from other operators.");
+  for(const grant of data.grants){
+    const li=document.createElement("li"),span=document.createElement("span"),button=document.createElement("button");
+    span.textContent=grant.username+" · "+grant.label;button.textContent="Revoke grant";button.className="secondary";
+    button.onclick=()=>run(async()=>{if(!window.confirm("Revoke this operator’s destination access? Active work will stop when revalidated."))return;await api("destination-access/revoke",{user_id:grant.user_id,root:grant.root_id});await refreshAccess();status("Destination grant revoked");});
+    li.append(span,button);q("access-grants").append(li);
+  }
+  if(!data.grants.length)item(q("access-grants"),"No other operators have destination grants.");
+}
+q("native-source").onclick=()=>run(async()=>{
+  const result=await api("demo/native-source",{});await refreshSources();q("import-source").value=result.connection;
+  inventoryRows=[];selectedPaths.clear();renderSelection();renderDevice();invalidatePreview();status("Real filesystem sample loaded. Approve access and preview the copy.");
+});
