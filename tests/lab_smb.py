@@ -16,7 +16,8 @@ from xel_importer.db import Database
 from xel_importer.importer import ImportEngine
 from xel_importer.native_demo import DemoAdapter
 from xel_importer.storage import StorageDenied,create_folder,granted_root
-from xel_importer import destination_access
+from xel_importer import destination_access,raw_fixture
+from xel_importer.imaging import ArchiveEngine
 
 def sudo(*args,**kwargs):
     return subprocess.run(["sudo","-n",*map(str,args)],capture_output=True,timeout=25,**kwargs)
@@ -107,7 +108,25 @@ read only = yes
                 else:
                     assert (share/"verified"/"volume-01"/"DOCS"/"HELLO.TXT").read_bytes()==b"Saved on fixture-a\n"
                     print("PASS: actual CIFS verified native file copy and server-side bytes")
+                # Known FAT structure but not a built-in digest; register through
+                # mounted CIFS and compare detached recovery on the server side.
+                saved=bytearray(raw_fixture.whole_disk("fixture-b"));saved[-1]=17
+                (share/"saved.img").write_bytes(saved)
+                archives=ArchiveEngine(db,adapter,engine)
+                j,image=archives.queue_register(2,"archive",[],"saved.img","SMB saved image",[])
+                archives.run_catalog(j)
+                if archives.report(2,j)["state"]!="completed":raise RuntimeError("CIFS catalog failed")
+                k=archives.prepare_recovery(2,image,"archive",[],"saved-output","extract")
+                archives.run_recovery(k)
+                report=archives.report(2,k)
+                if report["state"]!="completed":raise RuntimeError("CIFS recovery failed: "+report["detail"])
+                assert (share/"saved-output"/"volume-01"/"DOCS"/"HELLO.TXT").read_bytes()==b"Saved on fixture-b\n"
+                assert (share/"saved.img").read_bytes()==saved
+                q=archives.queue_verify(2,image)
                 destination_access.revoke(db,1,2,"archive")
+                archives.run_catalog(q)
+                with db.connect() as c:assert c.execute("SELECT state FROM jobs WHERE id=?",(q,)).fetchone()[0]=="interrupted"
+                print("PASS: actual CIFS registered saved image, detached verified extraction and queued verification revoke")
                 try:granted_root(db,2,"archive")
                 except StorageDenied:pass
                 else:raise RuntimeError("Application revocation failed")

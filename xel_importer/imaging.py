@@ -285,18 +285,19 @@ class ArchiveEngine:
                         def authorized():
                             self._check_source(t,i,lease)
                             return True
-                        rows=native_acquisition.capture(i,image,map_text(i,self._ranges(j)),authorized)
-                        # Only reconciled native extents enter the durable checkpoint.
-                        self._check_source(t,i,lease)
-                        with self.db.connect() as conn:
-                            conn.execute("DELETE FROM image_ranges WHERE image_id=?",(j,))
-                            conn.executemany("INSERT INTO image_ranges VALUES(?,?,?,?,?,?)",
-                                ((j,r["offset"],r["bytes"],r["status"],r["attempts"],r["hash"]) for r in rows))
-                            n=sum(r["bytes"] for r in rows if r["status"]=="+")
-                            conn.execute("UPDATE archive_tasks SET bytes_done=? WHERE job_id=?",(n,j))
-                            from .jobs import progress
-                            progress(conn,j,n,"native map checkpoint")
-                        self._sync_map(mp,i)
+                        for rows,version in native_acquisition.capture(i,image,map_text(i,self._ranges(j)),authorized):
+                            # Only reconciled native extents enter the durable checkpoint.
+                            self._check_source(t,i,lease)
+                            with self.db.connect() as conn:
+                                conn.execute("DELETE FROM image_ranges WHERE image_id=?",(j,))
+                                conn.executemany("INSERT INTO image_ranges VALUES(?,?,?,?,?,?)",
+                                    ((j,r["offset"],r["bytes"],r["status"],r["attempts"],r["hash"]) for r in rows))
+                                n=sum(r["bytes"] for r in rows if r["status"]=="+")
+                                conn.execute("UPDATE archive_tasks SET bytes_done=? WHERE job_id=?",(n,j))
+                                from .jobs import progress
+                                progress(conn,j,n,"native map checkpoint")
+                                self._event(conn,j,"native-checkpoint",version+"; "+str(n)+" rescued bytes")
+                            self._sync_map(mp,i)
                     else:
                         for r in self._ranges(j):
                             if r["status"]=="?":self._capture_range(t,i,image,mp,lease,r)
@@ -723,7 +724,7 @@ class ArchiveEngine:
             from .importer import path_key
             seen={}
             for e in entries:
-                for name in e["path"]:portable_name(name,os.fpathconf(fd,"PC_NAME_MAX"))
+                for component in e["path"]:portable_name(component,os.fpathconf(fd,"PC_NAME_MAX"))
                 for depth in range(1,len(e["path"])+1):
                     prefix=tuple(e["path"][:depth]);key=tuple(path_key(x) for x in prefix)
                     if key in seen and seen[key]!=prefix:raise ImportDenied("Recovery path has a case or normalization collision")

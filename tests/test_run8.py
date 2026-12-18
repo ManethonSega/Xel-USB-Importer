@@ -96,3 +96,14 @@ class Run8Tests(unittest.TestCase):
         self.assertEqual(native_process.run([sys.executable,"-c","print('ok')"],[],self.state,lambda:True),b"ok\n")
         with self.assertRaises(SourceDenied):
             native_process.run([sys.executable,"-c","print('x'*20000)"],[],self.state,lambda:True,limit=1024)
+
+
+    def test_exact_requested_recovery_folder_not_source_component(self):
+        image=test_imaging.ArchiveTests.complete(self)
+        j=self.engine.prepare_recovery(1,image,"root",[],"requested recovery folder","extract")
+        self.engine.run_recovery(j)
+        self.assertEqual(self.engine.report(1,j)["state"],"completed")
+        self.assertEqual((self.root/"requested recovery folder"/"DOCS"/"HELLO.TXT").read_bytes(),b"Saved on fixture-a\n")
+
+    prepare=test_imaging.ArchiveTests.prepare
+    approve=test_imaging.ArchiveTests.approve

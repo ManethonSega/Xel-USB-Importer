@@ -11,7 +11,7 @@ import tempfile
 
 from . import native_reader, raw_fixture
 from .native_process import run
-from .tool_engines import ddrescue_argv, parse_ddrescue_map
+from .tool_engines import ddrescue_argv, parse_ddrescue_map, tool
 from .devices import SourceDenied
 
 ENGINE="GNU ddrescue (sealed demo medium)"
@@ -30,26 +30,30 @@ def capture(i,output,current_map,authorized):
         with tempfile.TemporaryDirectory(prefix="xel-ddrescue-") as directory:
             work=Path(directory);mp=work/"disk.map"
             mp.write_bytes(current_map)
-            run(ddrescue_argv(source,output,mp,i["sector"],i["size"]),[source,output],work,
-                authorized,graceful=True)
-            if i["retries"]:
-                run(ddrescue_argv(source,output,mp,i["sector"],i["size"],i["retries"],first=False),
-                    [source,output],work,authorized,graceful=True)
-            if not authorized():raise SourceDenied("Native acquisition permission revoked")
-            if mp.stat().st_size>8*1024**2:raise SourceDenied("Native map exceeds bound")
-            cv=parse_ddrescue_map(mp.read_text(encoding="ascii"),i["size"])
-            os.fsync(output)
-            rows=[]
-            for offset,length,status in cv["extents"]:
-                if offset%i["sector"] or length%i["sector"]:raise SourceDenied("Native map geometry invalid")
-                for pos in range(offset,offset+length,raw_fixture.CHUNK):
-                    n=min(raw_fixture.CHUNK,offset+length-pos);digest=None
-                    if not authorized():raise SourceDenied("Native checkpoint permission revoked")
-                    if status=="+":
-                        payload=os.pread(output,n,pos)
-                        if len(payload)!=n or payload!=data[pos:pos+n]:raise SourceDenied("Native image bytes differ from known demo medium")
-                        digest=hashlib.sha256(payload).hexdigest()
-                    rows.append({"offset":pos,"bytes":n,"status":status if status in ("+","-") else "?","hash":digest,
-                                 "attempts":0 if status not in ("+","-") else 1})
-            return rows
+            version=run([tool("ddrescue"),"--version"],[],work,authorized,limit=8192).decode("ascii").splitlines()[0]
+            if not version.startswith("GNU ddrescue "):raise SourceDenied("Unexpected acquisition executable")
+            # Scope each invocation; checkpoint before moving to the next range.
+            # The map covers the full logical disk even for a restricted domain.
+            domains=[(offset,min(1048576,i["size"]-offset),True) for offset in range(0,i["size"],1048576)]
+            if i["retries"]:domains.append((0,i["size"],False))
+            for offset,length,first in domains:
+                run(ddrescue_argv(source,output,mp,i["sector"],i["size"],i["retries"] if not first else 0,
+                                  first,offset,length),[source,output],work,authorized,graceful=True)
+                if not authorized():raise SourceDenied("Native acquisition permission revoked")
+                if mp.stat().st_size>8*1024**2:raise SourceDenied("Native map exceeds bound")
+                cv=parse_ddrescue_map(mp.read_text(encoding="ascii"),i["size"])
+                os.fsync(output)
+                rows=[]
+                for start,length,status in cv["extents"]:
+                    if start%i["sector"] or length%i["sector"]:raise SourceDenied("Native map geometry invalid")
+                    for pos in range(start,start+length,raw_fixture.CHUNK):
+                        n=min(raw_fixture.CHUNK,start+length-pos);digest=None
+                        if not authorized():raise SourceDenied("Native checkpoint permission revoked")
+                        if status=="+":
+                            payload=os.pread(output,n,pos)
+                            if len(payload)!=n or payload!=data[pos:pos+n]:raise SourceDenied("Native image bytes differ from known demo medium")
+                            digest=hashlib.sha256(payload).hexdigest()
+                        rows.append({"offset":pos,"bytes":n,"status":status if status in ("+","-") else "?","hash":digest,
+                                     "attempts":0 if status not in ("+","-") else 1})
+                yield rows,version
     finally:os.close(source)

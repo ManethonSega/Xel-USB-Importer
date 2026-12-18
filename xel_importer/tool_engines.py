@@ -25,7 +25,7 @@ def regular_readonly(fd):
         raise ValueError("Qualification requires an open read-only regular fixture file")
     return f"/proc/self/fd/{fd}"
 
-def ddrescue_argv(source,output,progress,sector,size,retries=0,first=True):
+def ddrescue_argv(source,output,progress,sector,size,retries=0,first=True,offset=0,length=None):
     src=regular_readonly(source)
     ost=os.fstat(output);sst=os.fstat(source)
     if (not stat.S_ISREG(ost.st_mode) or ost.st_nlink!=1 or
@@ -37,9 +37,12 @@ def ddrescue_argv(source,output,progress,sector,size,retries=0,first=True):
     progress=Path(progress)
     if not progress.is_absolute() or progress.is_symlink() or progress.exists() and not progress.is_file():
         raise ValueError("Map must be a private regular file path")
+    length=size-offset if length is None else length
+    if type(offset) is not int or type(length) is not int or offset<0 or length<=0 or offset%sector or length%sector or offset+length>size:
+        raise ValueError("Invalid acquisition domain")
     opts=["--no-scrape"] if first else [f"--retry-passes={retries}"]
     # No --force, no raw output paths, no shell; reserved FD and private map.
-    return [tool("ddrescue"),f"--sector-size={sector}",f"--size={size}",*opts,src,f"/proc/self/fd/{output}",str(progress)]
+    return [tool("ddrescue"),f"--sector-size={sector}",f"--size={length}",f"--input-position={offset}",*opts,src,f"/proc/self/fd/{output}",str(progress)]
 
 def parse_ddrescue_map(text,size):
     """Parse documented map status and contiguous extent coverage, independently of digest."""

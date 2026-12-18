@@ -1,5 +1,7 @@
 """Real parser/copy qualification on generated regular disk images, not USB."""
 import gzip
+import os
+from unittest.mock import patch
 import hashlib
 import struct
 import zlib
@@ -92,6 +94,32 @@ def qualify(corpus):
             require((root/"saved-deleted-output"/Path(*candidates[0]["path"])).read_bytes()==b"Deleted but still recoverable on fixture-b\n","Native FAT deleted bytes mismatch")
             require(path.read_bytes()==lost,"Deleted image mutated")
             print("PASS: non-digest-known sealed FAT deleted metadata and bytes recovered; saved image unchanged")
+            # Stop after a real native engine domain has committed. Resume from
+            # that saved map, not a simulator, and verify exact whole-disk bytes.
+            from xel_importer.native_acquisition import ENGINE
+            from xel_importer import native_acquisition
+            ordinary=next(s for s in adapter.discover() if s.medium=="fixture-a")
+            adapter.approve(ordinary.id,1)
+            with patch.dict(os.environ,{"XEL_NATIVE_IMAGING":"1"}):
+                j=archives.prepare(1,ordinary.id,"root",[],"native-stop-resume")
+                orig=native_acquisition.capture
+                def pause_after_domain(*args,**kwargs):
+                    for rows,version in orig(*args,**kwargs):
+                        yield rows,version
+                        archives.stop(1,j)
+                with patch.object(native_acquisition,"capture",side_effect=pause_after_domain):
+                    archives.run_image(j)
+                result=archives.report(1,j)
+                require(result["state"]=="interrupted" and 0<result["image"]["coverage"]["readable_bytes"]<raw_fixture.SIZE,
+                        f"Native partial checkpoint failed: {result['detail']}")
+                require(archives.verify(1,j)["map_matches"],"Retained native map mismatch")
+                adapter.approve(ordinary.id,1);archives.resume(1,j,ordinary.id,0);archives.run_image(j)
+                result=archives.report(1,j)
+                require(result["state"]=="completed" and result["image"]["engine"]==ENGINE,f"Native resume failed: {result['detail']}")
+                require((root/"native-stop-resume"/"disk.img").read_bytes()==raw_fixture.whole_disk("fixture-a"),"Native resumed bytes differ")
+                require(archives.verify(1,j)["map_matches"],"Completed native map mismatch")
+                print("PASS: actual managed GNU ddrescue checkpoint, stop, retained map and resume; full image byte comparison")
+
             for fs,data,expected in datasets:
                 digest=hashlib.sha256(data).hexdigest()
                 with ImageReader(data) as reader:
