@@ -1,0 +1,71 @@
+# Completion plan: Runs 6 to 11
+
+[Home](../README.md) | [Original specification](../docs/Xel_USB_Importer_Functional_Specification.md) | [Historical Runs 1 to 5](../docs/FIVE_RUNS.md) | [Audit](../docs/OPEN_ENDED_AUDIT.md) | [Living checklist](todo.md) | [Hardware checks](../docs/ACCEPTANCE.md)
+
+## Objective and baseline
+
+Deliver all 44 requirements in one standalone, offline product for TrueNAS Community Edition 25.10, supporting C (isolated USB controller in a VM) and D+ (restricted native deployment with a dedicated device-access helper). Target: Xel's Lenovo x3650 M5, dual Xeon E5-2640 v4, 64 GB ECC, OS SSD, apps SSD, 11 x 4 TB RAIDZ2 pool, about 12 TB of irreplaceable source data. Discover actual installed hardware/configuration; never use originals for development.
+
+Planning baseline: main `299b50b40e4d60849f7223462848cb554b43e14f`, app 0.5.1. Audit: 15 S (implemented within tested software/fixture scope), 24 P (partial), five M (central production implementation missing). Last tested code `90cf3b42730bea1acfd6e6170570b725e80099b9` ([three passing CI jobs](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50350476002), 74 regression tests). Gallery: 26 actual fixture screenshots. No live access mode or production installer qualified. This is a prospective plan, not evidence of further implementation.
+
+## Sequence and ownership
+
+| Run | New gap owners (each exactly once) | M | P | Target cumulative software coverage* | Exit deliverable |
+| --- | --- | ---: | ---: | ---: | --- |
+| [6: Safe device foundation](../docs/RUN_6.md) | F05 F06 F07 F32 F34 F36 | 2 | 4 | 21/44 | C adapter, protected source lease and device registry |
+| [7: Real filesystem import](../docs/RUN_7.md) | F03 F04 F08 F09 F10 F25 F26 | 1 | 6 | 28/44 | Complete file import to authorized destination, safe interruption and release |
+| [8: Native imaging and recovery](../docs/RUN_8.md) | F14 F15 F17 F18 F19 F20 F21 F40 | 1 | 7 | 36/44 | Integrated real engines and preserved image workflows |
+| [9: D+ and parallel performance](../docs/RUN_9.md) | F22 F24 F29 F33 | 1 | 3 | 40/44 | Restricted D+ candidate and enforced worker budgets |
+| [10: Standalone installation and resilience](../docs/RUN_10.md) | F02 F31 F42 F44 | 0 | 4 | 44/44 | Offline installable candidates, migration and restore |
+| [11: Final acceptance](../docs/RUN_11.md) | All F01–F44, H01–H12 | 0 | 0 | 44/44 target-qualified only if proven | Evidence-backed release decision |
+| **Outstanding total** | **29 distinct gaps** | **5** | **24** | | |
+
+\* Targets, not promised status changes. F36 destination enforcement depends on Run 7; F25/F26 native imaging behavior needs Run 8; F31/F44 method migration needs both methods. If a dependency or acceptance test fails keep the affected requirement open. No hardware status follows from these counts.
+
+Already S, retest throughout: F01 F11 F12 F13 F16 F23 F27 F28 F30 F35 F37 F38 F39 F41 F43. All original requirements and priorities remain in the register.
+
+## Non-negotiable architecture and safety
+
+- C first: separate dedicated controller and validated isolation. D+ separate installation, not an unrestricted container or a live mode toggle. Start D+ feasibility in Run 6; finish in Run 9 only if a proven security model exists. Verify current official TrueNAS 25.10 documentation and actual hardware compatibility before implementing. Never quietly drop either method.
+- Reject boot/app/pool/internal and unknown devices, stale handles and unapproved controllers/ports. Check read-only before reads and each connection/lease. Disable automount, replay and repair. Keep parsing of hostile media isolated; least privilege, bounded jobs, explicit supported types. No browser-supplied raw device path or writable source.
+- Manual activation in Settings is administrator intent only. Independently validate ownership and live protection; show failed checks. On uncertainty, revoke/isolate, stop workers, retain partial output; leave authorized saved-image work available. Optional hardware write blocker for irreplaceable originals; software read-only is weaker.
+- Image-first for fragile, unique or unknown HDDs. No prolonged scans of fragile originals. Native ddrescue captures readable sectors and maintains map. Hashes, coverage, directory verification, SMB read-back, ZFS scrub and independent backup checks establish different claims. An incomplete image cannot be marked complete.
+- Administrator-configured scoped service account and ACL-limited shares/datasets, protected credentials, trusted local HTTPS and independent app source/destination grants. No per-job TrueNAS admin secret or browser-session-dependent jobs. No fallback to OS/apps SSD for archive outputs. Preserve tree and supported metadata; record exact exceptions, no flattening or overwrite. Distinct images, maps, reports and recovery outputs. No automatic delete, format, repair or permission widening.
+- Standalone: all executable runtime dependencies, native engines, UI assets, migration/service scripts, health checks and offline install artifacts bundled. TrueNAS/hypervisor/controller/pool/ACLs and administrator trust are prerequisites, not bundled substitutes. No internet necessary to install/start/use a prepared release. Versions, hashes, licenses and security review. No personal data, credentials, device dumps or disk images in Git.
+- Development uses disposable generated images, Linux loop devices, isolated sandbox VMs and fault injection. Loop devices do not prove genuine USB hotplug. If developer spare hardware is available, document environment and protection. User-side qualification starts only after Run 10 candidate is complete, in Run 11. Never fill production pool or connect irreplaceable originals.
+
+## Mandatory execution contract for every run
+
+1. Read latest GitHub main, spec, register, audit, prior results, living checklist, updated incoming handoff. Confirm revisions, dependencies and environment. Verify baseline. Resolve failed prerequisites before dependent work or explicitly block that path; never weaken safety.
+2. Execute tasks in dependency order, adding failing reproducer/acceptance case before production fixes, then prove correction with actual implementation. Test success, denial, errors, restart and regression. After every two or three tasks checkpoint evidence, safety, remaining effort and adjust plan. Each task records actual files, tests, result and owner.
+3. Build and verify standalone artifacts each run: clean build, dependency/version manifest, checksums, offline runtime, native tool execution, independent reload/restore and service lifecycle; validate both deployment configs (not proof of deployment). Keep unqualified modes gated. Update CI and packaging with each dependency.
+4. Execute full Python/API suite, JS and shell syntax, desktop/mobile browser flow and packaged native-engine tests. Expand tests for assigned and affected prior F IDs. Run integration in appropriate isolation. Missing hardware, permissions, runners, dependencies or evidence means BLOCKED, never PASS. Document exact corrective action.
+5. Open-ended audit code, safety, access control, data integrity, failure handling, UI, test gaps, package, upgrades and docs against original spec. Fix regressions and repeat affected and full tests. Capture actual desktop/mobile UI screenshots of new and affected screens, including errors and blocked states; refresh cumulative gallery and manifest with exact code revision, hashes, dimensions and demo/lab/target labels. No mock or private data.
+6. Write versioned run result report with tested commit, commands, actual results, CI links, artifact names/digests, test environment, limitations, F-ID status and outstanding work. Preserve original spec and historical reports. Do not delete user data or history. Update README, requirements register, acceptance evidence, checklist, master plan and gallery.
+7. Commit implementation, test exact revision, commit evidence/handoff afterward (retest if runtime changes). Push, verify remote branch/commit and links. Bad safety checks, regressions, corrupt output, failed packaged build or missing required evidence block acceptance. Do not claim a blocked run completed.
+
+### Evidence and exit rules
+
+For each F ID track distinct implementation (missing/partial/implemented), test (not run/fail/fixture/lab passed with environment and commit), C and D+ target qualification (not applicable/not run/blocked/fail/pass) and evidence. A fixture PASS never closes a live-device qualification. Complete software means original pass conditions and dependent integration tests are met; mark target-dependent results conditional. Keep unsafe methods blocked; authorized unrelated functionality may continue with visible limitations. Run 11 requires all applicable H checks and both methods, not just C.
+
+### Mandatory adaptive handoff to the next run
+
+Before finishing Runs 6 through 10, edit the **next run's plan file** under Incoming handoff, using actual results:
+- Previous outcome, exact tested commit, run report, CI outcomes, artifact hashes and available test environment.
+- Actual F-ID implementation/verification status and new/open defects, priority, owner, blockers and dependencies.
+- Updated interfaces, schemas, API/CLI, configuration, controller/helper contract, resource and package requirements, migrations, constraints and fixtures.
+- Revise successor tasks, order, estimates, acceptance tests and integration points as needed. Carry unresolved work with owner; do not silently drop original acceptance criteria or rewrite history. If infeasible, record alternatives and decision required from Sega.
+- Update master plan, checklist, requirements register and README so successor starts from delivered state; check links and push revised successor with completed run evidence.
+
+Run 11 has no planned Run 12. It must update [NEXT_ACTION.md](../docs/NEXT_ACTION.md) with actual release decision, remaining defects, owner, verification/retest procedure and next action (deployment if all gates pass, otherwise explicitly proposed remediation with a revised successor plan). Do not rename gaps as future enhancements.
+
+## Checkpoints
+
+- Run 6: safety contract and C; if isolation unproved, stop source-dependent work and build only safe independent components.
+- Run 7: authorized destination, full real file copy, no writes, fail-closed interruption.
+- Run 8: native workers use same lease and queue model; coverage and recovery verified on known fixtures.
+- Run 9: both candidates share security contracts, measured parallel work and enforceable budgets; D+ unavailable if protection unproved.
+- Run 10: software-complete installable offline candidates, beginner guide, developer-system lifecycle evidence. Do not claim all 44 if gates remain.
+- Run 11: real final-server H01–H12 using expendable USB media and isolated test dataset; per-requirement, per-method evidence. Release only if gates pass.
+
+Six further runs are an engineering plan, not a calendar guarantee. If target hardware or a supported D+ mechanism cannot meet the spec, further work or explicit scope approval is necessary. A C-only release may be considered separately, not represented as the completed two-mode product.

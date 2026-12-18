@@ -7,6 +7,24 @@ An offline web application in development for **TrueNAS Community Edition 25.10*
 
 [Full specification](docs/Xel_USB_Importer_Functional_Specification.md) · [Five-run plan](docs/FIVE_RUNS.md) · [44 requirement checks](docs/REQUIREMENTS.md) · [Hardware acceptance](docs/ACCEPTANCE.md) · [Current open-ended audit](docs/OPEN_ENDED_AUDIT.md)
 
+## Completion roadmap: Runs 6 to 11
+
+[Detailed master plan](tasks/plan.md) · [Living checklist](tasks/todo.md)
+
+The open-ended audit found 29 remaining gaps (24 partial, 5 missing). The continuation plan assigns each gap exactly once, retests the other 15 and retains all 44 original requirements. No implementation status changes merely because a plan is published.
+
+| Run | Scope | Remaining-gap owners |
+| :-- | :-- | --: |
+| [6](docs/RUN_6.md) | C, physical USB discovery and read-only safety | 6 |
+| [7](docs/RUN_7.md) | Real filesystems, full authorized import and interruption | 7 |
+| [8](docs/RUN_8.md) | Native imaging, recovery and image library | 8 |
+| [9](docs/RUN_9.md) | D+, parallel jobs and CPU/RAM control | 4 |
+| [10](docs/RUN_10.md) | Complete offline install, setup, diagnostics and portability | 4 |
+| [11](docs/RUN_11.md) | Final hardware qualification and decision on all 44 | All 44 rechecked |
+
+Every run must test and package the standalone runtime, perform an open-ended audit, update actual screenshots and evidence, and revise the next run based on verified results before committing. Run 11 updates the [release/remediation handoff](docs/NEXT_ACTION.md). User-side testing starts only after the software candidate is complete; production use remains blocked until applicable physical safety and acceptance checks pass.
+
+
 ## Screenshots and audit results
 
 **[View the complete screenshot gallery](docs/screenshots/README.md)**: 21 desktop and 5 mobile captures from the tested application, including file import, imaging, recovery, settings and reports.

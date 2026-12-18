@@ -4,6 +4,8 @@
 
 [Home](../README.md) · [Plan](FIVE_RUNS.md) · [Hardware checklist](ACCEPTANCE.md) · [Original requirements](Xel_USB_Importer_Functional_Specification.md#2-functional-requirements)
 
+**Continuation:** [Runs 6 to 11 master plan](../tasks/plan.md) and [living checklist](../tasks/todo.md) assign the 29 audited gaps exactly once and retest all 44. Historical ownership below is preserved; use the continuation plan for upcoming work. Each run must update the next run and this register with actual implementation, test evidence and separate C/D+ hardware status. Publishing the plan does not change any existing result.
+
 Each F-number links to its full wording in Revision 1.1. The checks below give a concrete way to challenge the implementation. They supplement the baseline. Each requirement appears once under the run responsible for it. Run 5 reviews every requirement across the integrated application. See [Run 5 release audit](RELEASE_AUDIT.md) for precise limitations.
 
 **How to read priorities**

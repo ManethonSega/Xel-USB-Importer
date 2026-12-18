@@ -1,0 +1,107 @@
+# Living execution checklist: Runs 6 to 11
+
+[Master plan](plan.md) | [Requirements](../docs/REQUIREMENTS.md) | [Audit baseline](../docs/OPEN_ENDED_AUDIT.md)
+
+All items are planned at publication, not evidence. Update after every checkpoint. Tick only when task acceptance is proven; record the exact revision/evidence and mark blocked with owner and next action instead of ticking. Preserve original IDs and tasks when revising.
+
+## [Run 6: Protected physical source foundation](../docs/RUN_6.md)
+
+- [ ] Intake: verify current main, preceding evidence, revise task order if needed.
+- [ ] **6.1:** Read official TrueNAS 25.10 virtualization/PCI passthrough guidance; inventory controller, IOMMU groups and guest/host disks; threat model and architecture decision in deployment/c and docs. Specify provider interface (enumerate, lease, revoke, release) and state machine.
+- [ ] **6.2:** Integrate Linux sysfs/udev inventory, startup enumeration, event reconciliation and removal; secure device/medium/connection identities and editable labels in devices.py, db.py, deployment/c.
+- [ ] Checkpoint after 6.2: confirm actual acceptance, safety, dependencies, update remaining work.
+- [ ] **6.3:** Implement minimal privileged opener, source-only handles and lease checks, block read-only validation before access; disable automount/replay. Match trusted major/minor, geometry and connection; reject forbidden ancestry, writes and TOCTOU replacement.
+- [ ] **6.4:** Enforce independent port, medium and destination grants at queue start/revalidation; registry labels, allow once/remember/block/revoke, Settings manual activation intent; audit reason codes.
+- [ ] Checkpoint after 6.4: confirm actual acceptance, safety, dependencies, update remaining work.
+- [ ] **6.5:** Time-box D+ feasibility: official support, dynamic device events, scoped device access, read-only seekable descriptor and native process inheritance; review revocation limits of duplicated FDs and no host-wide writable access. Restricted probes under deployment/dplus, not active production.
+- [ ] **6.6:** Wire C service and candidate packaging, diagnostics, UI, full regression, audit and successor update.
+- [ ] Full regression, actual browser screenshots, standalone offline build/reload/engine/lifecycle and applicable integration tests; record exact evidence.
+- [ ] Open-ended audit, correct defects, retest and update requirement statuses, reports, README, gallery and this checklist.
+- [ ] Edit ../docs/RUN_7.md with actual results and revised successor plan/decision; commit and verify GitHub.
+
+**Outcome/evidence:** Pending. **Blockers/owner/next action:** Pending.
+
+## [Run 7: Complete real filesystem import](../docs/RUN_7.md)
+
+- [ ] Intake: verify current main, preceding evidence, revise task order if needed.
+- [ ] **7.1:** Destination adapter, scoped TrueNAS service-account/ACL model, admin authorization review, role UI, trusted local HTTPS and durable credentials isolated from browser secrets. Safe descriptor-relative folder browse/create in storage.py, app.py, db.py.
+- [ ] **7.2:** Enumerate partitions (GPT/MBR, multiple volumes); isolated read-only filesystem access for NTFS, exFAT, FAT32, ext4 with pinned tools/drivers, no replay/repair or unprotected mount. Identify locked/unsupported types.
+- [ ] Checkpoint after 7.2: confirm actual acceptance, safety, dependencies, update remaining work.
+- [ ] **7.3:** Bind reader to importer.py/source_tree.py, full tree and subtree, metadata, long paths, Unicode, empty/hidden folders, collision handling, no overwrite and staging publication. Health/space/target preview, shared reservations and quota/loss checks.
+- [ ] **7.4:** Real interruption, identity revalidation and safe removal across all source handles, mounts and workers; durable manifests, checkpoints and resume. UI accurate safe-to-remove state.
+- [ ] Checkpoint after 7.4: confirm actual acceptance, safety, dependencies, update remaining work.
+- [ ] **7.5:** One-click end-to-end UX, import reports, exact exceptions, directory/hash verification, alerts and duplicate awareness; revalidate scheduling/grants at launch.
+- [ ] **7.6:** Package dependencies, full common regression, lab integration, audit and handoff.
+- [ ] Full regression, actual browser screenshots, standalone offline build/reload/engine/lifecycle and applicable integration tests; record exact evidence.
+- [ ] Open-ended audit, correct defects, retest and update requirement statuses, reports, README, gallery and this checklist.
+- [ ] Edit ../docs/RUN_8.md with actual results and revised successor plan/decision; commit and verify GitHub.
+
+**Outcome/evidence:** Pending. **Blockers/owner/next action:** Pending.
+
+## [Run 8: Real disk imaging, image library and file recovery](../docs/RUN_8.md)
+
+- [ ] Intake: verify current main, preceding evidence, revise task order if needed.
+- [ ] **8.1:** Managed ddrescue worker in imaging.py/tool_engines.py/jobs.py, fixed validated arguments, geometry/identity, output image/map, gentle first pass, bounded retries, checkpoint, pause/cancel and resumable association. Handle sparse logical capacity and real free space.
+- [ ] **8.2:** Job-manage image registration, hashing, coverage and provenance, library tags/filters, optional healthy source comparison, immutable finalized image policy (read-only access plus configured ZFS snapshot/hold where supported).
+- [ ] Checkpoint after 8.2: confirm actual acceptance, safety, dependencies, update remaining work.
+- [ ] **8.3:** Real TSK partition/filesystem browsing, paginated tree and extraction with deep paths and safe output. Validate sector offsets, bounds and formats; isolate hostile parsers/output names.
+- [ ] **8.4:** Real deleted-entry metadata and signature recovery (TSK/PhotoRec) with supported search/filter/type selection, recoverable names/relationships, separate output, unknown paths and incomplete/false-positive disclosure. Healthy direct scan only within same protection and explicit review.
+- [ ] Checkpoint after 8.4: confirm actual acceptance, safety, dependencies, update remaining work.
+- [ ] **8.5:** Chained image/hash/review/extract/metadata/deep scan jobs with provenance, enforced image coverage/space gate, approval, cancellation, failure and retry. UI distinguishes incomplete capture, saved hash, optional comparison and recovery.
+- [ ] **8.6:** Package engines, licenses and isolation; native-worker automated tests, browser recovery workflows, fault/restart, ownership regression, audit and successor.
+- [ ] Full regression, actual browser screenshots, standalone offline build/reload/engine/lifecycle and applicable integration tests; record exact evidence.
+- [ ] Open-ended audit, correct defects, retest and update requirement statuses, reports, README, gallery and this checklist.
+- [ ] Edit ../docs/RUN_9.md with actual results and revised successor plan/decision; commit and verify GitHub.
+
+**Outcome/evidence:** Pending. **Blockers/owner/next action:** Pending.
+
+## [Run 9: D+ and parallel performance](../docs/RUN_9.md)
+
+- [ ] Intake: verify current main, preceding evidence, revise task order if needed.
+- [ ] **9.1:** Re-evaluate official TrueNAS 25.10 supported device/hotplug/service mechanisms, container device policy, helper privilege boundary, and Run 6 probe. Threat model and implementation decision in deployment/dplus. Define authenticated request, identity, RO FD/stream, revocation and cleanup contract.
+- [ ] **9.2:** Implement scoped helper/provider and authenticated local IPC, allowlisted host USB ancestry/ports and deny boot/app/pool/internal disks; securely open O_RDONLY and pass seekable access to managed process. Revalidate each lease; terminate all holder processes on revoke/removal and confirm before release; helper failure fails closed.
+- [ ] Checkpoint after 9.2: confirm actual acceptance, safety, dependencies, update remaining work.
+- [ ] **9.3:** Common scheduler jobs.py and engines: per-medium exclusive leases, independent maps/manifests, queue capacity, recovery/image registration/verification managed; process groups and budget shared across all workers, scheduling and cross-job failure isolation.
+- [ ] **9.4:** Actual resource enforcement in performance.py and deployment services: user CPU count, memory limit, max jobs, priorities, supported I/O control, Eco/Balanced/Performance/Intensive/Custom profiles; per-process and aggregate limits across native children. Cap within administrator host/VM/container allowance, protect OS/ZFS memory.
+- [ ] Checkpoint after 9.4: confirm actual acceptance, safety, dependencies, update remaining work.
+- [ ] **9.5:** Native telemetry and UI: per-job stage, logical/rescued/copied bytes, rate, elapsed, conditional ETA and uncertainty, errors and aggregate throughput; settings persist; avoid busy polling and misleading USB vs cached-read speeds.
+- [ ] **9.6:** Build C and D+ separate offline candidate packages with common worker and safety logic; tool and service lifecycle, D+ disabled on unqualified platform, lab proof, review and successor handoff.
+- [ ] Full regression, actual browser screenshots, standalone offline build/reload/engine/lifecycle and applicable integration tests; record exact evidence.
+- [ ] Open-ended audit, correct defects, retest and update requirement statuses, reports, README, gallery and this checklist.
+- [ ] Edit ../docs/RUN_10.md with actual results and revised successor plan/decision; commit and verify GitHub.
+
+**Outcome/evidence:** Pending. **Blockers/owner/next action:** Pending.
+
+## [Run 10: Standalone installation, diagnostics and portability](../docs/RUN_10.md)
+
+- [ ] Intake: verify current main, preceding evidence, revise task order if needed.
+- [ ] **10.1:** Verify supported TrueNAS 25.10 install/import and virtual machine mechanisms, build pinned offline runtime and deployable C VM image/bundle plus D+ install package for proven helper, with manifests/checksums/license inventory/SBOM, integrity and dependency review, trust and storage prerequisites. deployment/standalone, deployment/c, deployment/dplus, CI.
+- [ ] **10.2:** Setup wizard for method selection, isolated controller/port preflight, trusted HTTPS certificate setup, account/ACL share grant, app/destination capacity, tools, actual CPU/RAM ceilings and safe sample job; beginner instructions with explicit manual administrator actions.
+- [ ] Checkpoint after 10.2: confirm actual acceptance, safety, dependencies, update remaining work.
+- [ ] **10.3:** Diagnostics and health checks for real provider/helper, device ownership, port/RO gates, native worker/queue, both storage roles, actual limits and disk/share availability; redacted export and actionable remediation in diagnostics.py/UI.
+- [ ] **10.4:** Backup/restore and upgrades: state/settings/registry/queue/history/maps/reports/reference manifest, associated archive transfer/validation or deliberate retained dataset references, protected credentials re-provisioned separately, migration schema and rollback. Never overwrite/delete originals. maintenance.py and deployment scripts.
+- [ ] Checkpoint after 10.4: confirm actual acceptance, safety, dependencies, update remaining work.
+- [ ] **10.5:** Stopped C↔D+ installation migration and rollback: stop intake, checkpoint/release all devices, back up state, shut down old service, prove exclusive ownership, validate new method, recover on failure. No live toggle or simultaneous ownership.
+- [ ] **10.6:** Full integrated candidate audit and release packaging, version/tag and version-specific installation manual, screenshots of all screens, end-to-end isolated rehearsal and target qualification kit for Run 11.
+- [ ] Full regression, actual browser screenshots, standalone offline build/reload/engine/lifecycle and applicable integration tests; record exact evidence.
+- [ ] Open-ended audit, correct defects, retest and update requirement statuses, reports, README, gallery and this checklist.
+- [ ] Edit ../docs/RUN_11.md with actual results and revised successor plan/decision; commit and verify GitHub.
+
+**Outcome/evidence:** Pending. **Blockers/owner/next action:** Pending.
+
+## [Run 11: Real hardware qualification and final release decision](../docs/RUN_11.md)
+
+- [ ] Intake: verify current main, preceding evidence, revise task order if needed.
+- [ ] **11.1:** Review all 44 software evidence entries, verify exact artifact digests, hardware configuration, backup, access and trust, isolated test dataset, known test corpus and disposable media. Install offline on target using Run 10 guide.
+- [ ] **11.2:** H01–H04: C controller isolation, D+ restricted hotplug and helper loss, device identity, permission approval/revocation, safe release, actual authorized storage tree and full/selected file import from real USB.
+- [ ] Checkpoint after 11.2: confirm actual acceptance, safety, dependencies, update remaining work.
+- [ ] **11.3:** H05/H09: physical disk image, independent geometry/coverage/hash, damaged-range simulation, pause/resume with actual native workers, extract and metadata/signature recovery from saved image with originals unplugged.
+- [ ] **11.4:** H06–H08: two or more independent source jobs within validated power/thermal and resource budgets, mixed native jobs, pause/cancel/restart/reconnect, lost share/quota, revoked grants and scheduling. Record combined/per-source throughput, CPU and peak RAM, USB mode and bottlenecks.
+- [ ] Checkpoint after 11.4: confirm actual acceptance, safety, dependencies, update remaining work.
+- [ ] **11.5:** H10–H12: offline LAN and mobile trusted HTTPS, diagnostics redaction, actual backup/restore and rollback, stopped migration C to D+ and back, retest ownership and permissions after migration. Validate independent backup sample and administrator-authorized ZFS scrub evidence separately from copy-path verification.
+- [ ] **11.6:** Independent open-ended audit of all requirements, code/package/repo, fix regressions with tests and new exact candidate when necessary; rerun affected H checks and full software tests. Refresh all screenshots and acceptance matrix; final report and release decision.
+- [ ] Full regression, actual browser screenshots, standalone offline build/reload/engine/lifecycle and applicable integration tests; record exact evidence.
+- [ ] Open-ended audit, correct defects, retest and update requirement statuses, reports, README, gallery and this checklist.
+- [ ] Edit ../docs/NEXT_ACTION.md with actual results and revised successor plan/decision; commit and verify GitHub.
+
+**Outcome/evidence:** Pending. **Blockers/owner/next action:** Pending.
