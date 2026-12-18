@@ -248,5 +248,52 @@ def main():
                 try:cprocess.wait(timeout=5)
                 except subprocess.TimeoutExpired:cprocess.kill();cprocess.wait()
                 cprocess.stderr.close()
+            # Same real application and HTTPS, but generated sysfs fixture in
+            # this test-only child; never install a policy or attach hardware.
+            fstate=base/"c-fixture-state";fdb=Database(fstate)
+            with fdb.connect() as conn:conn.execute("INSERT INTO users VALUES(1,'xel',?)",(password_hash(password),))
+            fixture_process=subprocess.Popen([sys.executable,str(Path(__file__).with_name("c_browser_fixture.py")),str(base/"guest-fixture"),"--state",str(fstate),"serve","--mode","C","--origin",origin,"--cert",str(cert),"--key",str(key)],stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,text=True)
+            try:
+                with httpx.Client(verify=ctx,trust_env=False) as client:
+                    for _ in range(100):
+                        try:
+                            if client.get(origin+"/").status_code==200:break
+                        except httpx.TransportError:pass
+                        time.sleep(.1)
+                    else:raise RuntimeError("C fixture HTTPS server did not start")
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch(headless=True,args=["--no-sandbox"],**({"executable_path":os.environ["CHROMIUM"]} if os.environ.get("CHROMIUM") else {}))
+                    try:
+                        for width,height in [(1280,900),(390,844)]:
+                            context=browser.new_context(viewport={"width":width,"height":height},ignore_https_errors=True,reduced_motion="reduce")
+                            page=context.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+                            page.goto(origin)
+                            page.get_by_label("Password").fill(password)
+                            page.get_by_role("button",name="Sign in").click()
+                            expect(page.locator("#physical-candidates")).to_contain_text("Fixture disk")
+                            expect(page.locator("#physical-candidates")).to_contain_text("Target protection and acquisition remain unqualified")
+                            page.get_by_role("button",name="Record approval intent").click()
+                            expect(page.locator("#physical-candidates")).to_contain_text("once")
+                            expect(page.get_by_role("button",name="Record approval intent")).to_be_disabled()
+                            if screenshot_dir:
+                                page.locator("#registry-panel").screenshot(path=str(screenshot_dir/f"{width}-24-c-fixture-intent.png"),animations="disabled")
+                            page.get_by_role("button",name="Block connection").click()
+                            expect(page.locator("#physical-candidates")).to_contain_text("blocked")
+                            expect(page.get_by_role("button",name="Unblock connection")).to_be_enabled()
+                            if screenshot_dir:
+                                page.locator("#registry-panel").screenshot(path=str(screenshot_dir/f"{width}-25-c-fixture-blocked.png"),animations="disabled")
+                            page.get_by_role("button",name="Unblock connection").click()
+                            expect(page.get_by_role("button",name="Record approval intent")).to_be_enabled()
+                            expect(page.locator("#import-panel")).to_be_hidden()
+                            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                            assert not errors,errors
+                            context.close()
+                            print(f"PASS: C generated-sysfs browser fixture {width}x{height}, metadata, intent, block, unblock, physical import still disabled")
+                    finally:browser.close()
+            finally:
+                fixture_process.terminate()
+                try:fixture_process.wait(timeout=5)
+                except subprocess.TimeoutExpired:fixture_process.kill();fixture_process.wait()
+                fixture_process.stderr.close()
 if __name__=="__main__":
     main()

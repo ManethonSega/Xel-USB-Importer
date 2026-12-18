@@ -12,3 +12,5 @@
 #registry li span{flex-shrink:0}button:not(:disabled):hover{filter:brightness(.93)}button:disabled{cursor:not-allowed}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #116b59;outline-offset:3px}
 @media(max-width:720px){.registry-form{grid-template-columns:1fr}.registry-form button{width:100%}.source-list .actions button{flex:1 1 44%}#registry-refresh{width:100%}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:0.01ms!important;transition-duration:0.01ms!important}}
+/* Keep protection status intact instead of breaking it mid-word on phones. */
+#activation-checks .status{flex:0 0 auto;max-width:33%;overflow-wrap:normal;text-align:right}
