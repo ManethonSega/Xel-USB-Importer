@@ -401,7 +401,8 @@ class ArchiveEngine:
                 yield fd
             finally:os.close(fd)
 
-    def register(self,uid,root,parts,filename,label,tags):
+    def register(self,uid,root,parts,filename,label,tags,sector=512):
+        if sector not in (512,4096):raise ImportDenied("Choose 512 or 4096 byte logical sectors")
         if not filename.lower().endswith((".img",".raw",".dd")):raise ImportDenied("Only ordinary raw image files are supported")
         if not label.strip():raise ImportDenied("Give the image a name")
         j=uuid.uuid4().hex
@@ -411,7 +412,7 @@ class ArchiveEngine:
                 start=os.fstat(fd)
                 if start.st_size>native_reader.MAX_IMAGE:raise ImportDenied("Use queued registration for large images")
                 n,digest=digest_fd(fd);end=os.fstat(fd)
-                if n<=0 or n%fixture.SECTOR or n!=start.st_size or (start.st_mtime_ns,start.st_ctime_ns)!=(end.st_mtime_ns,end.st_ctime_ns):
+                if n<=0 or n%sector or n!=start.st_size or (start.st_mtime_ns,start.st_ctime_ns)!=(end.st_mtime_ns,end.st_ctime_ns):
                     raise ImportDenied("Raw file must be stable, nonempty and sector-aligned")
                 with self.db.connect() as conn:
                     conn.execute("BEGIN IMMEDIATE")
@@ -420,7 +421,7 @@ class ArchiveEngine:
                     self.imports._path_conflict(conn,g,parts,filename,identity(folder))
                     conn.execute("""INSERT INTO images(id,user_id,root_id,parts,filename,label,size,sector,engine,status,
                         created,tags,hash,root_identity,device,inode) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                        (j,uid,root,encode(parts),filename,label,n,512,"registered raw file","registered",time.time(),json.dumps(tags),digest,json.dumps(g,sort_keys=True),*identity(fd)))
+                        (j,uid,root,encode(parts),filename,label,n,sector,"registered raw file","registered",time.time(),json.dumps(tags),digest,json.dumps(g,sort_keys=True),*identity(fd)))
             finally:os.close(fd)
         return j
 
@@ -433,7 +434,8 @@ class ArchiveEngine:
                      (j,*identity(folder),json.dumps(g,sort_keys=True),i["parts"],i["filename"],i["id"],mode))
         self._event(conn,j,"queued","Read-only image catalog task")
 
-    def queue_register(self,uid,root,parts,filename,label,tags):
+    def queue_register(self,uid,root,parts,filename,label,tags,sector=512):
+        if sector not in (512,4096):raise ImportDenied("Choose 512 or 4096 byte logical sectors")
         if not filename.lower().endswith((".img",".raw",".dd")) or not label.strip():
             raise ImportDenied("Choose an ordinary raw image and a name")
         j=uuid.uuid4().hex;image=uuid.uuid4().hex
@@ -441,12 +443,12 @@ class ArchiveEngine:
             fd=self._regular(folder,filename)
             try:
                 st=os.fstat(fd)
-                if st.st_size<=0 or st.st_size%512:raise ImportDenied("Image must be nonempty and sector-aligned")
+                if st.st_size<=0 or st.st_size%sector:raise ImportDenied("Image must be nonempty and sector-aligned")
                 with self.db.connect() as conn:
                     conn.execute("BEGIN IMMEDIATE")
                     old=conn.execute("SELECT * FROM images WHERE device=? AND inode=?",identity(fd)).fetchone()
                     if old:
-                        if old["user_id"]!=uid or old["status"]!="index interrupted" or old["root_id"]!=root or old["parts"]!=encode(parts) or old["filename"]!=filename or old["size"]!=st.st_size:
+                        if old["user_id"]!=uid or old["status"]!="index interrupted" or old["root_id"]!=root or old["parts"]!=encode(parts) or old["filename"]!=filename or old["size"]!=st.st_size or old["sector"]!=sector:
                             raise ImportDenied("Image already indexed or pending")
                         image=old["id"]
                         conn.execute("UPDATE images SET status='indexing',label=?,tags=? WHERE id=?",(label,json.dumps(tags),image))
@@ -454,7 +456,7 @@ class ArchiveEngine:
                         self.imports._path_conflict(conn,g,parts,filename,identity(folder))
                         conn.execute("""INSERT INTO images(id,user_id,root_id,parts,filename,label,size,sector,engine,status,
                             created,tags,root_identity,device,inode) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                            (image,uid,root,encode(parts),filename,label,st.st_size,512,"registered raw file","indexing",
+                            (image,uid,root,encode(parts),filename,label,st.st_size,sector,"registered raw file","indexing",
                              time.time(),json.dumps(tags),json.dumps(g,sort_keys=True),*identity(fd)))
                     i=dict(conn.execute("SELECT * FROM images WHERE id=?",(image,)).fetchone())
                     self._catalog_task(conn,j,uid,i,g,folder,"register")
@@ -538,15 +540,21 @@ class ArchiveEngine:
             try:storage.granted_root(self.db,uid,i["root_id"])
             except storage.StorageDenied:continue
             summary=self.summary(i)
-            haystack=" ".join(str(summary[k]) for k in ("label","medium","status","tags","location","created","date"))
+            haystack=" ".join(str(summary[k]) for k in ("label","medium","original_device","status","tags","location","root_label","created","date"))
             if query.casefold() in haystack.casefold():result.append(summary)
         return result
 
     def summary(self,i):
         cv=coverage(self._ranges(i["id"]),i["size"]) if i["job_id"] else None
         with self.db.connect() as conn:
-            linked=[dict(r) for r in conn.execute("SELECT jobs.id,operation,state,detail FROM jobs JOIN archive_tasks ON id=job_id WHERE image_id=? AND id<>?",(i["id"],i["id"]))]
-        return {"id":i["id"],"job":i["job_id"],"label":i["label"],"medium":i["medium"],"status":i["status"],"size":i["size"],"sector":i["sector"],"created":i["created"],
+            linked=[dict(r) for r in conn.execute("""SELECT jobs.id,operation,state,detail FROM jobs JOIN archive_tasks ON id=job_id
+                WHERE image_id=? AND id<>? AND jobs.user_id=?
+                AND root_id IN (SELECT root_id FROM root_grants WHERE user_id=?)
+                AND root_id NOT IN (SELECT root_id FROM root_review)
+                ORDER BY jobs.created DESC LIMIT 200""",(i["id"],i["id"],i["user_id"],i["user_id"]))]
+            device=conn.execute("SELECT label FROM media WHERE id=?",(i["medium"],)).fetchone()
+            root=conn.execute("SELECT label FROM roots WHERE id=?",(i["root_id"],)).fetchone()
+        return {"id":i["id"],"job":i["job_id"],"label":i["label"],"medium":i["medium"],"original_device":device[0] if device else None,"root_label":root[0] if root else i["root_id"],"status":i["status"],"size":i["size"],"sector":i["sector"],"created":i["created"],
                 "date":time.strftime("%Y-%m-%d",time.gmtime(i["created"])),"tags":json.loads(i["tags"]),"sha256":i["hash"],"engine":i["engine"],
                 "location":[i["root_id"],*decode(i["parts"]),i["filename"]],"coverage":cv,"protected_mode":bool(i["protected"]),
                 "protection_note":"Read-only mode set at finalization; not a verified immutable snapshot or hold" if i["protected"] else "Not immutable",
@@ -625,7 +633,7 @@ class ArchiveEngine:
             self._check_saved(uid,i)
             return True
         with self._file(uid,i) as fd:
-            with native_reader.ImageReader.saved(fd,i["size"],i["hash"],authorized) as reader:
+            with native_reader.ImageReader.saved(fd,i["size"],i["hash"],authorized,i["sector"]) as reader:
                 yield reader
 
     def _native_inventory(self,reader):
@@ -665,7 +673,7 @@ class ArchiveEngine:
 
     def inspect(self,uid,j):
         i=self.image(uid,j);self._check_saved(uid,i)
-        medium=fixture.known_medium(i["hash"])
+        medium=fixture.known_medium(i["hash"]) if i["sector"]==fixture.SECTOR else None
         # Exact known fixture retains established recovery/selection semantics.
         if medium is not None:
             with self._file(uid,i) as fd:
@@ -683,20 +691,33 @@ class ArchiveEngine:
             return {"image":self.summary(i),"partitions":partitions,"entries":entries,
                     "supported":bool(entries),"modes":(["extract"]+(["metadata"] if any(e["deleted"] for e in entries) else [])) if entries else [],
                     "note":"Bounded sealed native saved-image extraction; unsupported entries/metadata not reproduced. Conservative FAT deleted metadata when available; signature recovery only for exact built-in fixture."}
-        # Large images are indexed and verified as jobs, not parsed or
-        # synchronously hashed from a browser request.
+        # Geometry-only metadata for large images: bounded MBR/GPT header
+        # validation reads at most the two small partition tables, never runs
+        # a filesystem parser and never claims the saved SHA was rechecked.
         with self._file(uid,i) as fd:
+            start=os.fstat(fd)
             if i["size"]<=native_reader.MAX_IMAGE:
                 n,sha=digest_fd(fd)
                 if n!=i["size"] or sha!=i["hash"]:raise ImportDenied("Image checksum changed")
-        return {"image":self.summary(i),"partitions":[],"entries":[],"supported":False,"modes":[],
-                "note":"Saved image exceeds native sealed snapshot bound or reader unavailable; no parser started"}
+            try:
+                slices=native_reader.partitions(fd,i["sector"])
+                partitions=[{"id":n,"start_sector":v.start//v.sector,"sectors":v.length//v.sector,"bytes":v.length,
+                             "status":"Whole-image candidate; no validated partition table" if v.start==0 else "Partition geometry only; filesystem unqualified"}
+                            for n,v in enumerate(slices,1)]
+            except native_reader.SourceDenied as exc:
+                partitions=[{"id":"layout","bytes":0,"status":"Layout refused: "+str(exc)}]
+            end=os.fstat(fd)
+            if (start.st_mtime_ns,start.st_ctime_ns,start.st_size)!=(end.st_mtime_ns,end.st_ctime_ns,end.st_size):
+                raise ImportDenied("Image changed during layout preview")
+            with self._file(uid,i):pass
+        return {"image":self.summary(i),"partitions":partitions,"entries":[],"supported":False,"modes":[],
+                "note":"Geometry preview only; no filesystem parser started. Queue SHA-256 verification before relying on saved bytes. Native extraction requires a sealed image up to 128 MiB."}
 
     def _selection(self,uid,i,mode,selection,types,free_only):
         scan=self.inspect(uid,i["id"])
         if not scan["supported"] or mode not in scan["modes"]:raise ImportDenied(scan["note"])
         data=None
-        if fixture.known_medium(i["hash"]) is not None:
+        if i["sector"]==fixture.SECTOR and fixture.known_medium(i["hash"]) is not None:
             with self._file(uid,i) as fd:data=os.pread(fd,i["size"],0)
             if fixture.sha(data)!=i["hash"]:raise ImportDenied("Image checksum changed")
         if mode=="deep":

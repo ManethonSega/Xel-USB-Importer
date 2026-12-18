@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -29,6 +30,10 @@ def main():
         for width in (1280,390):
             data=bytearray(whole_disk("fixture-b"));data[-1]=7
             (root/f"saved-{width}.img").write_bytes(data)
+            with (root/f"large-{width}.img").open("wb") as fd:
+                fd.truncate(128*1024**2+4096)
+                mbr=bytearray(4096);struct.pack_into("<B3sB3sII",mbr,446,0,b"\0"*3,0x83,b"\0"*3,1,100)
+                mbr[510:512]=b"\x55\xaa";fd.seek(0);fd.write(mbr)
         with db.connect() as conn:
             conn.execute("INSERT INTO users VALUES (1,'xel',?)",(password_hash(password),))
             conn.execute("INSERT INTO roots VALUES ('demo','Synthetic archive',?,'demo',NULL,?,?)",(str(root),st.st_dev,st.st_ino))
@@ -258,6 +263,18 @@ def main():
                             page.locator("#archive-report-close").click()
                             assert any(p.read_bytes()==b"Deleted but still recoverable on fixture-b\n" for p in (root/("Native deleted "+str(width))).rglob("*.TXT"))
                             print(f"PASS: registered, queued verification, native detached FAT tree and deleted recovery at {width}x{height}")
+                        page.get_by_label("Image filename").fill(f"large-{width}.img")
+                        page.get_by_label("Image label").fill(f"Large geometry {width}")
+                        page.get_by_label("Logical sector size").select_option("4096")
+                        large_job,done=submit("Register image","/api/images/register-job")
+                        page.get_by_role("button",name="Refresh library").click()
+                        page.locator("#image-library button").filter(has_text=f"Large geometry {width}").click()
+                        page.get_by_role("button",name="Browse image").click()
+                        expect(page.locator("#image-partitions")).to_contain_text("Geometry preview only")
+                        expect(page.locator("#image-partitions")).to_contain_text("Partition geometry only")
+                        expect(page.locator("#recovery-controls")).to_be_hidden()
+                        capture("34-large-image-geometry","#image-detail-panel",mobile=True)
+                        page.get_by_label("Logical sector size").select_option("512")
                         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                         assert not errors and not external,(errors,external)
                         page.get_by_role("button",name="Sign out").click()

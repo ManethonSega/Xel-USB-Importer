@@ -107,3 +107,39 @@ class Run8Tests(unittest.TestCase):
 
     prepare=test_imaging.ArchiveTests.prepare
     approve=test_imaging.ArchiveTests.approve
+
+    def test_large_sparse_catalog_geometry_and_library_filters(self):
+        import struct
+        path=self.root/"large-archive.img";size=native_reader.MAX_IMAGE+4096
+        with path.open("wb") as fd:
+            fd.truncate(size)
+            mbr=bytearray(4096)
+            struct.pack_into("<B3sB3sII",mbr,446,0,b"\0"*3,0x83,b"\0"*3,1,100)
+            mbr[510:512]=b"\x55\xaa";fd.seek(0);fd.write(mbr)
+        job,image=self.engine.queue_register(1,"root",[],path.name,"Large saved disk",["research"],4096)
+        self.engine.run_catalog(job)
+        record=self.engine.image(1,image)
+        self.assertEqual(record["sector"],4096)
+        self.assertEqual(record["size"],size)
+        for query in ("Large saved","research","large-archive.img","registered","Archive",self.engine.summary(record)["date"]):
+            self.assertIn(image,[i["id"] for i in self.engine.library(1,query)],query)
+        preview=self.engine.inspect(1,image)
+        self.assertFalse(preview["supported"]);self.assertEqual(preview["partitions"][0]["bytes"],100*4096)
+        self.assertIn("geometry only",preview["partitions"][0]["status"])
+        j=self.engine.queue_verify(1,image);self.engine.run_catalog(j)
+        self.assertEqual(self.engine.report(1,j)["state"],"completed")
+        self.assertEqual(len(self.engine.summary(record)["recovery_runs"]),2)
+        with self.assertRaises(ImportDenied):self.engine.verify(1,image)
+        with self.assertRaises(ImportDenied):self.engine.prepare_recovery(1,image,"root",[],"no unsafe parse","extract")
+
+    def test_linked_jobs_hidden_after_destination_revocation(self):
+        image=test_imaging.ArchiveTests.complete(self)
+        self.assertIn(image,[i["id"] for i in self.engine.library(1,self.engine.summary(self.engine.image(1,image))["original_device"])])
+        other=self.state/"another";other.mkdir();st=other.stat()
+        with self.db.connect() as c:
+            c.execute("INSERT INTO roots VALUES('second','Second',?,'demo',NULL,?,?)",(str(other),st.st_dev,st.st_ino))
+            c.execute("INSERT INTO root_grants VALUES(1,'second')")
+        k=self.engine.prepare_recovery(1,image,"second",[],"output","extract");self.engine.run_recovery(k)
+        self.assertIn(k,[x["id"] for x in self.engine.summary(self.engine.image(1,image))["recovery_runs"]])
+        with self.db.connect() as c:c.execute("DELETE FROM root_grants WHERE user_id=1 AND root_id='second'")
+        self.assertNotIn(k,[x["id"] for x in self.engine.summary(self.engine.image(1,image))["recovery_runs"]])

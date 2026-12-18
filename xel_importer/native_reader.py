@@ -265,12 +265,13 @@ class ImageReader:
     """Exclusive bounded fixture session. Never accepts physical block devices."""
     def __init__(self,data,authorized=lambda:True):
         self.fd=seal_image(data);self.authorized=authorized
-        self.volumes=();self.deleted={}
+        self.volumes=();self.deleted={};self.sector=512
     @classmethod
-    def saved(cls,fd,size,digest,authorized):
+    def saved(cls,fd,size,digest,authorized,sector=512):
+        if sector not in (512,4096) or size%sector:raise SourceDenied("Saved image sector geometry invalid")
         self=cls.__new__(cls)
         self.fd=seal_saved(fd,size,digest,authorized)
-        self.authorized=authorized;self.volumes=();self.deleted={}
+        self.authorized=authorized;self.volumes=();self.deleted={};self.sector=sector
         return self
     def close(self):
         if self.fd is not None:
@@ -280,7 +281,7 @@ class ImageReader:
     def inventory(self):
         if self.fd is None or not self.authorized():raise SourceDenied("Read handle closed or authorization revoked")
         result=[]
-        for i,s in enumerate(partitions(self.fd),1):
+        for i,s in enumerate(partitions(self.fd,self.sector),1):
             if not self.authorized():raise SourceDenied("Authorization revoked during inventory")
             vid=f"volume-{i:02d}"
             flag=flagged_volume(self.fd,s)

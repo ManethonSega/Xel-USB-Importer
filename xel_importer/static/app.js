@@ -368,12 +368,19 @@ async function refreshLibrary(){
 q("library-search").onclick=q("library-refresh").onclick=()=>run(refreshLibrary);
 const tags=id=>q(id).value.split(",").map(x=>x.trim()).filter(Boolean);
 q("register-image").onclick=()=>run(async()=>{
-  await api("images/register-job",{root:selected,parts:[...parts],filename:q("register-file").value,label:q("register-label").value,tags:tags("register-tags")});
+  await api("images/register-job",{root:selected,parts:[...parts],filename:q("register-file").value,label:q("register-label").value,tags:tags("register-tags"),sector:Number(q("register-sector").value)});
   status("Image indexing queued. Review progress in Jobs.");await refreshLibrary();await refreshJobs();
 });
 async function openImage(i){
-  currentImage=i;q("image-detail-panel").hidden=false;q("recovery-controls").hidden=true;imageEntries=[];selectedRecovery.clear();q("recovery-search").value="";q("recovery-nav").href="#image-detail-panel";
-  fields(q("image-detail"),[["Name",i.label],["Status",i.status],["Location",i.location.join(" / ")],["Engine",i.engine],["Logical size",fmtBytes(i.size)],["SHA-256",i.sha256||"Not saved"],["Protection",i.protection_note],["Chain",i.chain_state||"None"]]);
+  currentImage=i;q("image-detail-panel").hidden=false;q("recovery-controls").hidden=true;imageEntries=[];selectedRecovery.clear();q("recovery-search").value="";q("recovery-mode").value="extract";q("recovery-nav").href="#image-detail-panel";
+  fields(q("image-detail"),[["Name",i.label],["Status",i.status],["Original device",i.original_device||"Unknown"],["Location",[i.root_label,...i.location.slice(1)].join(" / ")],["Engine",i.engine],["Logical size",fmtBytes(i.size)],["Logical sector",i.sector+" bytes"],["SHA-256",i.sha256||"Not saved"],["Protection",i.protection_note],["Chain",i.chain_state||"None"]]);
+  q("image-linked-jobs").replaceChildren();
+  for(const job of i.recovery_runs){
+    const li=document.createElement("li"),b=document.createElement("button");
+    b.className="secondary";b.textContent=job.operation+" · "+job.state+" · View report";
+    b.onclick=()=>run(()=>openArchiveReport(job.id));li.append(b);q("image-linked-jobs").append(li);
+  }
+  if(!i.recovery_runs.length)item(q("image-linked-jobs"),"No related jobs");
   q("image-tags").value=i.tags.join(", ");q("image-partitions").replaceChildren();q("image-coverage").replaceChildren();
   if(i.coverage){for(const [label,key] of [["Readable","readable_bytes"],["Unreadable","unreadable_bytes"],["Untried","untried_bytes"]])item(q("image-coverage"),label,fmtBytes(i.coverage[key]));}
   else item(q("image-coverage"),"Registered file: original disk coverage unknown");

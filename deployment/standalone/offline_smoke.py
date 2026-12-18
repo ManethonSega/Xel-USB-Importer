@@ -129,6 +129,22 @@ def main():
                 wait("/api/archive-jobs/"+verify["job"])
                 require(test_file.read_bytes()==raw_fixture.whole_disk("fixture-b"),"Catalog changed source")
                 print("PASS: packaged managed image indexing and SHA-256 verification")
+                # A larger sparse raw image is catalogued with 4Kn geometry
+                # while actual filesystem parsing remains explicitly gated.
+                import struct
+                large=root/"large-sparse.img"
+                with large.open("wb") as f:
+                    f.truncate(128*1024**2+4096)
+                    mbr=bytearray(4096);struct.pack_into("<B3sB3sII",mbr,446,0,b"\0"*3,0x83,b"\0"*3,1,100)
+                    mbr[510:512]=b"\x55\xaa";f.seek(0);f.write(mbr)
+                item=request("/api/images/register-job",{"root":"demo","filename":large.name,"label":"Large 4Kn","sector":4096,"tags":["geometry"]},expected=202)
+                wait("/api/archive-jobs/"+item["job"])
+                layout=request("/api/images/"+item["image"]+"/inspect")
+                require(not layout["supported"] and layout["partitions"][0]["bytes"]==409600,"Large geometry or safe gate mismatch")
+                q=request("/api/images/"+item["image"]+"/verify-job",{},expected=202)
+                wait("/api/archive-jobs/"+q["job"])
+                print("PASS: packaged large sparse image indexing, 4Kn partition metadata and queued checksum; filesystem parser blocked")
+
                 for name,mode,extra in (("Package extraction","extract",{}),("Package metadata","metadata",{}),
                                         ("Package signatures","deep",{"types":["pdf","png"],"free_only":True})):
                     recovery=request("/api/images/"+job+"/recover",{"root":"demo","name":name,"mode":mode,**extra},expected=202)["job"]

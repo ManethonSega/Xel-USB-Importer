@@ -98,6 +98,7 @@ class RegisterImage(Tags):
     parts: list[str] = Field(default_factory=list,max_length=512)
     filename: str = Field(max_length=255)
     label: str = Field(min_length=1,max_length=200)
+    sector: int = 512
 
 class RecoverImage(Scheduled):
     root: str = Field(max_length=128)
@@ -465,14 +466,14 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
     @app.post("/api/images/register",status_code=201)
     def image_register(payload: RegisterImage,request: Request):
         if any(len(tag)>80 for tag in payload.tags):raise ImportDenied("Tags must be at most 80 characters")
-        j=app.state.archives.register(operator(request),payload.root,payload.parts,payload.filename,payload.label,payload.tags)
+        j=app.state.archives.register(operator(request),payload.root,payload.parts,payload.filename,payload.label,payload.tags,payload.sector)
         return {"image":j}
 
     @app.post("/api/images/register-job",status_code=202)
     def image_register_job(payload: RegisterImage,request: Request):
         if any(len(tag)>80 for tag in payload.tags):raise ImportDenied("Tags must be at most 80 characters")
         engine=app.state.archives
-        job,image=engine.queue_register(operator(request),payload.root,payload.parts,payload.filename,payload.label,payload.tags)
+        job,image=engine.queue_register(operator(request),payload.root,payload.parts,payload.filename,payload.label,payload.tags,payload.sector)
         engine.submit(job)
         return {"job":job,"image":image}
 
