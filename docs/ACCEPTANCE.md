@@ -1,0 +1,96 @@
+# Acceptance on the Lenovo
+
+[Home](../README.md) · [Five runs](FIVE_RUNS.md) · [Requirements](REQUIREMENTS.md) · [Original release tests](Xel_USB_Importer_Functional_Specification.md#7-build-order-and-release-tests)
+
+**Current status** · No tests have been run on the server. This is the test plan for after Run 5. The installer and guided test screens are future deliverables.
+
+## Before the first session
+
+The development team runs automated tests during every run. Xel begins only when a candidate, checksums, installation instructions, known limitations and rollback instructions are available. Choose one access method. Qualify the other separately if available.
+
+Use two spare USB devices with synthetic files whose expected names and hashes are known. Provide an additional test source for queue tests, a test image with known deleted samples and a quota-limited test folder. Keep original media disconnected. Do not interrupt power, unplug pool members or create faults on real drives. Use fixtures to simulate physical failures. An administrator handles VM, network and storage changes. Xel can perform the normal workflows in the browser.
+
+Record the build, selected method, TrueNAS patch version, controller, tool versions, test identifier, expected and actual outcome, pass or fail, and local evidence location. Keep identifying details on the server. Only sanitized summaries belong in this repository.
+
+## What could go wrong?
+
+| Risk | Required control | Stop immediately if |
+| :-- | :-- | :-- |
+| Wrong source or folder | Approved ports, fresh identity checks, independent destination permissions and exclusive outputs | A server disk appears as a source or an existing file changes |
+| Source altered during detection | Disable automount, verify read-only protection before filesystem access, use a tested hardware write blocker when stronger protection is needed | Protection is unknown or an original would need repair |
+| Damaged drive | Read accessible regions first, limit retries, retain maps and preserve partial coverage | Mechanical clicking, repeated dropouts or sudden deterioration occur |
+| Malformed filesystem or hostile USB device | Separate parsing from host storage privileges, isolate approved ports, deny arbitrary device operations and never execute imported files | A worker gains unnecessary device or host access |
+| Destination disconnects or fills | Verify share identity and rights, check quota and reservations, stop safely | Writes fall back to the application SSD or an unverified folder |
+| Loss of completed data | Restrict writes to active jobs, protect finalized results, verify backups and rehearse restoration | The only surviving copy would be at risk |
+
+## H01
+
+**Administrator · Confirm the active method.** Use the [Run 1 controls](FIVE_RUNS.md#run-1). For C, confirm the guest owns a separate controller, unrelated host devices still work and the VM restarts reliably. For D+, confirm restricted access after startup and loss of access when the helper fails. Verify a new stick can appear while a different one is active. Reject unknown protection states. Do not change host controller ownership on an active production system.
+
+## H02
+
+**Operator · Detect and release a device.** Connect a spare drive. Confirm the application shows a source approval prompt, remains idle until commanded and verifies read-only status. Exercise allow once, remembered approval, block and revoke. Swap a card in the same reader and try two identical models. Confirm no ambiguous identity is silently trusted. Use safe removal and compare the test source with its original fixture.
+
+## H03
+
+**Administrator and operator · Check access.** Sign in with a trusted local certificate. Browse only approved folders, create a new destination and try a restricted folder. A request can be recorded but cannot grant itself access. Revoke a test grant before a queued job starts. Restore it only after confirming the job waits for review.
+
+## H04
+
+**Operator · Copy the complete tree.** Import the supplied multi-volume fixture. Compare hidden files, empty folders, multilingual names, deep nesting and supported dates with the inventory. Check the report for deliberate incompatibilities and duplicates. Repeat using a selected subtree. Existing data must survive. Run the provided mismatch test and confirm it names the affected file.
+
+## H05
+
+**Operator · Capture an image.** Create an image of a healthy disposable disk. Check the logical size, map, coverage and saved checksum. Run the supplied partial-read simulation. The result must remain incomplete even if the saved image has a valid hash. Verify unrelated progress maps are refused. No damaged original is required.
+
+## H06
+
+**Operator · Exercise simultaneous jobs.** Start one image on each of two spare drives and queue another task. Simulate a disconnect on one test source. The other job continues. Replace the first source with a different drive and confirm resume is blocked. Reconnect the original test source, confirm its identity and resume. Check pause, cancellation, queue order and browser reconnection.
+
+## H07
+
+**Administrator · Measure resource use.** Try one and two simultaneous jobs, then more only within confirmed power and hardware limits. Record per-device throughput, combined speed, peak memory, actual CPU allowance and errors. Select each available performance profile and custom limits. Verify shared enforcement and safe deferral of reductions. An unavailable profile must explain the restriction.
+
+## H08
+
+**Administrator · Simulate failure.** Use the isolated test share to simulate quota exhaustion, lost access and a worker restart. Never fill the production pool. Ensure partial files and maps survive, no fallback path receives bytes and the queue reports why it stopped. Test a scheduled start after changing the source. Check low-space, cancellation and interruption notices.
+
+## H09
+
+**Operator · Recover from a saved image.** Disconnect the original test drive after release. Open the saved fixture, extract a known subtree and compare its contents. Run metadata recovery and signature scanning into separate folders. Compare against the expected recoverable samples. Confirm the image checksum remains unchanged and incomplete results require review.
+
+## H10
+
+**Operator · Work without internet.** Retain local networking and disconnect internet access in the test environment. Restart the candidate, complete an import, close the browser and reconnect from a trusted device. Verify history, report export, warnings, diagnostic redaction and absence of external downloads. A missing optional engine should disable only affected work.
+
+## H11
+
+**Administrator · Restore the application.** Back up application state to protected storage. Restore onto a clean test installation and rehearse rollback. Confirm job history, map associations, reports, image references and partial output survive. Recheck permissions before any new reads. Restore a sample file from an independent backup and compare it with its expected contents.
+
+## H12
+
+**Administrator · Migrate between methods only when both are available.** On a separate test installation, stop intake, checkpoint work, release devices, back up state and shut down the old service. Activate the other method only after confirming exclusive ownership. Repeat port, permission and identity checks. Test both directions and rollback. Record blocked if either method is unavailable.
+
+## What “verified” means
+
+Display each result independently, including **not performed** where appropriate.
+
+| Evidence | What it establishes | Limit |
+| :-- | :-- | :-- |
+| Directory comparison | Planned files and folders are accounted for | File bytes still need comparison |
+| File hash and destination read-back | The destination read returned the bytes hashed during the copy | Flush and close first. Bypass client cache where possible. Server cache may still answer |
+| ddrescue map | Identifies rescued, missing and unfinished ranges | A file of the expected length can still have holes or unreadable regions |
+| Saved image checksum | Later comparisons can detect a change to the saved image | Missing sectors do not become recovered when a digest matches |
+| Optional source comparison | A healthy drive matched the image on an independent read | Requires extra source activity. Skip on fragile devices |
+| Administrator's ZFS scrub result | Stored blocks were checked against ZFS checksums | Does not prove source selection or copying was correct |
+| Separate backup restore | The sampled backup can be restored and compared | A snapshot on the same pool shares its failure risks |
+
+## Decision after testing
+
+- [ ] All relevant safety checks pass for the chosen method. Every skipped or blocked test is documented.
+- [ ] Known-good imports, interruption recovery and image extraction match expected results.
+- [ ] Reports distinguish failed verification, partial acquisition and verified output.
+- [ ] Destinations, retention, recovery of application state and backup restoration have been checked.
+- [ ] Any unqualified feature or access method remains unavailable. Retest after a relevant controller, operating system, driver or deployment change.
+
+Start with a small, replaceable batch. Review the report before increasing concurrency. Preserve originals. No acceptance result authorizes automatic deletion or formatting.

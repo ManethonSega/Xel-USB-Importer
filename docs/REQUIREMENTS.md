@@ -1,0 +1,103 @@
+# Requirements and acceptance register
+
+[Home](../README.md) · [Plan](FIVE_RUNS.md) · [Hardware checklist](ACCEPTANCE.md) · [Original requirements](Xel_USB_Importer_Functional_Specification.md#2-functional-requirements)
+
+Each F-number links to its full wording in Revision 1.1. The checks below give a concrete way to challenge the implementation. They supplement the baseline. Each requirement appears once under the run responsible for it. Run 5 repeats the checks across the integrated application.
+
+**How to read priorities**
+
+- **MUST** blocks a candidate for the selected method. Protection rules always apply.
+- **SHOULD** is planned within the five runs. A gap requires an explicit limitation and an open item. Access-method requirements become mandatory for that method.
+- **MAY** is planned after the higher priorities in its run. A deferred item remains visible. All 44 are required before claiming complete coverage in the product.
+
+**How to record progress**
+
+Begin at **Planned**. Change to **In progress**, **Blocked** or **Software passed** with a link to a sanitized test report and the tested commit. Use **Hardware passed** only for actual tests, recording C and D+ separately. For a blocked item give the reason and next check. A simulated result cannot qualify physical USB access. Test every applicable condition in the full specification before closing the item.
+
+| Primary run | MUST | SHOULD | MAY | Total |
+| :-- | --: | --: | --: | --: |
+| [Run 1](#run-1) | 8 | 1 | 0 | 9 |
+| [Run 2](#run-2) | 11 | 2 | 0 | 13 |
+| [Run 3](#run-3) | 4 | 5 | 0 | 9 |
+| [Run 4](#run-4) | 6 | 0 | 3 | 9 |
+| [Run 5](#run-5) | 3 | 1 | 0 | 4 |
+| **Total** | 32 | 9 | 3 | 44 |
+
+## Run 1
+
+[Work plan](FIVE_RUNS.md#run-1)
+
+| ID | Function | Priority | Pass condition | Test | Status |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| [F01](Xel_USB_Importer_Functional_Specification.md?plain=1#L36) | Offline interface | MUST | Start the app offline with networking restricted to the LAN. Desktop and mobile clients load all assets and complete sign-in without external requests. | [H10](ACCEPTANCE.md#h10) | Planned |
+| [F02](Xel_USB_Importer_Functional_Specification.md?plain=1#L37) | Setup wizard | MUST | Remove a required tool and deny the destination in turn. The wizard identifies each problem, blocks affected actions and offers a disposable test import when restored. | [H01](ACCEPTANCE.md#h01) | Planned |
+| [F03](Xel_USB_Importer_Functional_Specification.md?plain=1#L38) | Authorization | MUST | Reject expired sessions and unapproved roots. A folder request cannot grant itself access. Completing a permitted job needs no TrueNAS admin password. | [H03](ACCEPTANCE.md#h03) | Planned |
+| [F04](Xel_USB_Importer_Functional_Specification.md?plain=1#L39) | Actual destination tree | MUST | Create a nested output under an allowed share. Hidden roots, parent traversal, a symlink escape and a read-only target remain inaccessible. | [H03](ACCEPTANCE.md#h03) | Planned |
+| [F07](Xel_USB_Importer_Functional_Specification.md?plain=1#L42) | Prevent wrong-disk access | MUST | Reject boot, app and pool devices, unapproved ports, stale device handles and every physical output target. | [H01](ACCEPTANCE.md#h01) | Planned |
+| [F32](Xel_USB_Importer_Functional_Specification.md?plain=1#L72) | Option C | MUST | Assign one isolated controller and insert an unseen drive during another operation. The VM stays up, unrelated host devices remain available and reboot works. | [H01](ACCEPTANCE.md#h01) | Planned |
+| [F33](Xel_USB_Importer_Functional_Specification.md?plain=1#L73) | Option D+ | SHOULD | Prove hot-plug, restricted seekable read access, genuine ddrescue resume and revocation. Reject forged requests, internal disks and helper failure without widening permissions. | [H01](ACCEPTANCE.md#h01) | Planned |
+| [F36](Xel_USB_Importer_Functional_Specification.md?plain=1#L76) | Separate permissions | MUST | Vary port policy, medium permission and destination rights individually. Denial at any layer prevents execution even for a remembered drive. | [H03](ACCEPTANCE.md#h03) | Planned |
+| [F43](Xel_USB_Importer_Functional_Specification.md?plain=1#L83) | Safe degradation | MUST | Force an unknown protection state. Source operations are disabled with a reason while authorized saved-image work remains available. | [H01](ACCEPTANCE.md#h01) | Planned |
+
+## Run 2
+
+[Work plan](FIVE_RUNS.md#run-2)
+
+| ID | Function | Priority | Pass condition | Test | Status |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| [F05](Xel_USB_Importer_Functional_Specification.md?plain=1#L40) | Device discovery | MUST | Discover connected and newly inserted devices. Display correct partitions and connection identity. A card swap creates a fresh medium event. | [H02](ACCEPTANCE.md#h02) | Planned |
+| [F06](Xel_USB_Importer_Functional_Specification.md?plain=1#L41) | Protect originals | MUST | Prove protection precedes access. Unsafe mounts are refused. Compare source bytes before and after import, including a dirty filesystem fixture. | [H02](ACCEPTANCE.md#h02) | Planned |
+| [F08](Xel_USB_Importer_Functional_Specification.md?plain=1#L43) | Filesystems and partitions | MUST | Exercise NTFS, exFAT, FAT32 and ext4 fixtures with multiple volumes. Only qualified drivers import. Locked or unsupported volumes receive explicit results. | [H04](ACCEPTANCE.md#h04) | Planned |
+| [F09](Xel_USB_Importer_Functional_Specification.md?plain=1#L44) | Preflight | MUST | Two requests that fit separately but exceed the combined budget cannot both start. Recheck quotas and never fall back to local storage. | [H08](ACCEPTANCE.md#h08) | Planned |
+| [F10](Xel_USB_Importer_Functional_Specification.md?plain=1#L45) | Complete file import | MUST | Compare file and folder inventories including hidden files, empty folders, Unicode and timestamps. List unsupported metadata without silently dropping entries. | [H04](ACCEPTANCE.md#h04) | Planned |
+| [F11](Xel_USB_Importer_Functional_Specification.md?plain=1#L46) | Deep directory trees | MUST | Reproduce a deep tree exactly where allowed. Report the exact source path for overlong components and case collisions without flattening or renaming. | [H04](ACCEPTANCE.md#h04) | Planned |
+| [F12](Xel_USB_Importer_Functional_Specification.md?plain=1#L47) | Safe output | MUST | Interrupt publication and race two writes to one name. Existing bytes survive, the incomplete file remains distinct and reports stay outside the tree. | [H04](ACCEPTANCE.md#h04) | Planned |
+| [F13](Xel_USB_Importer_Functional_Specification.md?plain=1#L48) | Integrity | MUST | Inject one byte mismatch and one missing directory. The report identifies both. Success requires matching hashes and the selected inventory. | [H04](ACCEPTANCE.md#h04) | Planned |
+| [F25](Xel_USB_Importer_Functional_Specification.md?plain=1#L60) | Interruption | MUST | Disconnect A and attach an identical model. A stays interrupted until identity and output match. B continues. Reused device paths confer no trust. | [H06](ACCEPTANCE.md#h06) | Planned |
+| [F26](Xel_USB_Importer_Functional_Specification.md?plain=1#L61) | Safe removal | MUST | Hold one source handle open. Safe removal stays unavailable until every volume and worker releases the source. | [H02](ACCEPTANCE.md#h02) | Planned |
+| [F34](Xel_USB_Importer_Functional_Specification.md?plain=1#L74) | Device registry | SHOULD | Store device, medium and connection separately across restarts. Two identical models and swapped cards never inherit an ambiguous approval. | [H02](ACCEPTANCE.md#h02) | Planned |
+| [F35](Xel_USB_Importer_Functional_Specification.md?plain=1#L75) | Approval and revocation | MUST | Check once-only access, persistent approval, block, unblock and mid-job revocation. Stop all new reads after revocation and preserve partial output. | [H02](ACCEPTANCE.md#h02) | Planned |
+| [F37](Xel_USB_Importer_Functional_Specification.md?plain=1#L77) | Selective imports | SHOULD | Select one deep subtree from a multi-volume source. Preserve relative paths, name the selection in the report and exclude all unrelated entries. | [H04](ACCEPTANCE.md#h04) | Planned |
+
+## Run 3
+
+[Work plan](FIVE_RUNS.md#run-3)
+
+| ID | Function | Priority | Pass condition | Test | Status |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| [F14](Xel_USB_Importer_Functional_Specification.md?plain=1#L49) | Disk imaging | MUST | Image a known whole disk including its partition table and unallocated area. Verify logical size, sector geometry, unique map and identity after restart. | [H05](ACCEPTANCE.md#h05) | Planned |
+| [F15](Xel_USB_Importer_Functional_Specification.md?plain=1#L50) | Damaged drives | MUST | Simulate bad sectors and repeated removal. Accessible data is captured first, retry limits hold, missing ranges remain visible and stop works. | [H05](ACCEPTANCE.md#h05) | Planned |
+| [F16](Xel_USB_Importer_Functional_Specification.md?plain=1#L51) | Image integrity | MUST | Hash a partial image and change a saved byte. Missing coverage remains partial and later comparison detects the edit. No forced second source read. | [H05](ACCEPTANCE.md#h05) | Planned |
+| [F17](Xel_USB_Importer_Functional_Specification.md?plain=1#L52) | Image library | SHOULD | Register an existing image, search by device, tag and date and distinguish interrupted, partial and complete entries with linked runs. | [H09](ACCEPTANCE.md#h09) | Planned |
+| [F18](Xel_USB_Importer_Functional_Specification.md?plain=1#L53) | Browse and extract | MUST | With the source unplugged, extract a known subtree into another permitted folder. Its hashes match and the image remains unchanged. | [H09](ACCEPTANCE.md#h09) | Planned |
+| [F19](Xel_USB_Importer_Functional_Specification.md?plain=1#L54) | Deleted-file recovery | SHOULD | Offer image-first recovery. A direct scan of a healthy disposable source requires confirmation, read-only protection and a separate output. | [H09](ACCEPTANCE.md#h09) | Planned |
+| [F20](Xel_USB_Importer_Functional_Specification.md?plain=1#L55) | Metadata recovery | SHOULD | Select a recoverable deleted sample with surviving metadata. Recover available names and relationships and explicitly flag unknown paths or incomplete data. | [H09](ACCEPTANCE.md#h09) | Planned |
+| [F21](Xel_USB_Importer_Functional_Specification.md?plain=1#L56) | Deep recovery | SHOULD | Recover a signature-only fixture with selected file types. Show only supported scan modes. Keep results separate and flag lost names. | [H09](ACCEPTANCE.md#h09) | Planned |
+| [F40](Xel_USB_Importer_Functional_Specification.md?plain=1#L80) | Chained jobs | SHOULD | Chain image, hash, review and recovery. Insufficient space or incomplete coverage pauses the chain. Retain the original job identity through every stage. | [H09](ACCEPTANCE.md#h09) | Planned |
+
+## Run 4
+
+[Work plan](FIVE_RUNS.md#run-4)
+
+| ID | Function | Priority | Pass condition | Test | Status |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| [F22](Xel_USB_Importer_Functional_Specification.md?plain=1#L57) | Parallel work | MUST | Run two independent sources. Queue two partitions of one source. Each running job has an independent map or manifest and output. | [H06](ACCEPTANCE.md#h06) | Planned |
+| [F23](Xel_USB_Importer_Functional_Specification.md?plain=1#L58) | Job controls | MUST | Pause at a checkpoint, reorder, restart and cancel. A tool without resume starts in a distinct directory and keeps its earlier results. | [H06](ACCEPTANCE.md#h06) | Planned |
+| [F24](Xel_USB_Importer_Functional_Specification.md?plain=1#L59) | Progress | MUST | After a browser reconnect, stage, rates, bytes, errors and queue reason match worker events. Unknown completion time is shown honestly. | [H06](ACCEPTANCE.md#h06) | Planned |
+| [F27](Xel_USB_Importer_Functional_Specification.md?plain=1#L62) | Reports and history | MUST | Compare history with a known fixture after restart. Summary and export agree on counts, hashes, bad sectors and errors. No secrets appear. | [H10](ACCEPTANCE.md#h10) | Planned |
+| [F28](Xel_USB_Importer_Functional_Specification.md?plain=1#L63) | Alerts | MUST | Exercise completion, low space, approval, interruption, cancellation and partial results. A skipped item prevents an unqualified success notice. | [H08](ACCEPTANCE.md#h08) | Planned |
+| [F29](Xel_USB_Importer_Functional_Specification.md?plain=1#L64) | Resource settings | MUST | Measure the combined CPU and memory ceiling across two workers. Settings survive restart. Pending changes and unavailable rate limits are explicit. | [H07](ACCEPTANCE.md#h07) | Planned |
+| [F38](Xel_USB_Importer_Functional_Specification.md?plain=1#L78) | Duplicate awareness | MAY | Find identical files with different names and distinguish equal-size files with different bytes. Warn without deleting, merging or replacing. | [H04](ACCEPTANCE.md#h04) | Planned |
+| [F39](Xel_USB_Importer_Functional_Specification.md?plain=1#L79) | Scheduling | MAY | Schedule a job, change the medium or revoke access before it runs and confirm it waits. Show what happened to a missed start after reboot. | [H08](ACCEPTANCE.md#h08) | Planned |
+| [F41](Xel_USB_Importer_Functional_Specification.md?plain=1#L81) | Resource profiles | MAY | Validate Eco, Balanced, Performance, Intensive and Custom. Reject oversized requests and distinguish requested, pending and enforced limits. | [H07](ACCEPTANCE.md#h07) | Planned |
+
+## Run 5
+
+[Work plan](FIVE_RUNS.md#run-5)
+
+| ID | Function | Priority | Pass condition | Test | Status |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| [F30](Xel_USB_Importer_Functional_Specification.md?plain=1#L65) | Data retention | MUST | Verify original files, images, maps, reports and partial outputs survive a failed upgrade and cancellation. Unrelated accounts cannot open sensitive results. | [H11](ACCEPTANCE.md#h11) | Planned |
+| [F31](Xel_USB_Importer_Functional_Specification.md?plain=1#L71) | Installation and switching | SHOULD | Rehearse stopped migration C to D+ and back. Concurrent ownership is refused. Failed transfer rolls back without two active services. | [H12](ACCEPTANCE.md#h12) | Planned |
+| [F42](Xel_USB_Importer_Functional_Specification.md?plain=1#L82) | Diagnostics | MUST | Remove the helper or a required tool. Diagnostics identify the problem and remedy. Export hides credentials, paths and device identifiers. | [H10](ACCEPTANCE.md#h10) | Planned |
+| [F44](Xel_USB_Importer_Functional_Specification.md?plain=1#L84) | Upgrade and portability | MUST | Restore settings, registry, queue, reports and maps on a clean installation. Revalidate ports, source and destination before resuming any job. | [H11](ACCEPTANCE.md#h11) | Planned |
