@@ -229,6 +229,7 @@ class SourceProviderTests(unittest.TestCase):
         with db.connect() as c:
             c.execute("INSERT INTO users VALUES(1,'xel',?)",(password_hash("fixture-only-password"),))
             c.execute("INSERT INTO users VALUES(2,'other',?)",(password_hash("fixture-other-password"),))
+            c.execute("INSERT INTO user_roles VALUES(1,'admin')")
         adapter=CAdapter(db,self.fx.inv)
         with patch("xel_importer.app.CAdapter.from_guest",return_value=adapter),TestClient(app,base_url=origin) as client:
             self.assertEqual(client.get("/api/sources").status_code,401)

@@ -1,0 +1,8 @@
+Run 16 regression job 155873269435: 94 "Screenshot:" lines (47 per width).
+Compared with tracked gallery filenames, six captures per width are not logged:
+22-c-registry-blocked, 23-c-activation-blocked, 24-c-fixture-intent,
+25-c-fixture-blocked, 52-dplus-activation-blocked, 53-dplus-helper-fixture.
+Source inspection shows these capture_panel calls lacked the separate log
+statement used by the demo path. This explains the logging discrepancy, not
+proof that the original artifact contained each image. Run 17 adds logging
+to all six points. New exact artifact count and visual review remain pending.

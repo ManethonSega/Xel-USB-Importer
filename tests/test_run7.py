@@ -91,7 +91,7 @@ class ReviewTests(unittest.TestCase):
                 c.execute("INSERT INTO users VALUES(?,?,?)",(uid,name,password_hash("test-only-password")))
             c.execute("INSERT INTO user_roles VALUES(1,'admin')")
             c.execute("INSERT INTO roots VALUES('root','Archive',?,'demo',NULL,?,?)",(str(root),st.st_dev,st.st_ino))
-            c.execute("INSERT INTO folder_requests VALUES(1,2,'Archive requested',0)")
+            c.execute("INSERT INTO folder_requests VALUES(1,2,?,0)",(str(root),))
             c.execute("INSERT INTO folder_requests VALUES(2,1,'My request',0)")
     def test_role_visibility_and_grant_revoke(self):
         self.assertEqual(destination_access.overview(self.db,3)["requests"],[])

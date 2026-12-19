@@ -212,6 +212,11 @@ class Database:
                        SELECT cd.device_id,'Reviewed capture restart; verify prior holder release',?
                        FROM jobs JOIN images ON images.job_id=jobs.id JOIN connection_details cd ON cd.connection_id=jobs.connection_id
                        WHERE jobs.state='running' AND images.engine='GNU ddrescue (reviewed disposable descriptor)'""",(time.time(),))
+            db.execute("""INSERT OR IGNORE INTO source_quarantine(device_id,reason,created)
+                       SELECT cd.device_id,'Reviewed import restart; verify prior holder release',?
+                       FROM jobs JOIN connection_details cd ON cd.connection_id=jobs.connection_id
+                       WHERE jobs.state='running' AND jobs.operation='import'
+                       AND (cd.device_id LIKE 'reviewed-%' OR cd.device_id LIKE 'c-reader-%')""",(time.time(),))
             db.execute("""INSERT INTO events(job_id,kind,detail,created)
                        SELECT id,'interrupted','Service restarted',? FROM jobs WHERE state IN ('running','queued')""", (time.time(),))
             db.execute("UPDATE jobs SET state='interrupted',detail='Service restarted; check before resuming' WHERE state IN ('running','queued')")

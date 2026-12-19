@@ -1080,13 +1080,17 @@ async function refreshAccess(){
   q("access-requests").replaceChildren();
   for(const entry of data.requests)item(q("access-requests"),entry.requested+(entry.root?" → "+entry.root:""),entry.status);
   if(!data.requests.length)item(q("access-requests"),"No destination requests.");
-  q("access-review").hidden=data.role!=="administrator";
+  const isAdmin=data.role==="administrator";
+  q("access-review").hidden=!isAdmin;
+  for(const id of ["floor","save-floor","activation-request","activation-save"])q(id).disabled=!isAdmin;
+  for(const field of q("performance-form").querySelectorAll("input,select,button"))field.disabled=!isAdmin;
+  q("settings-role-note").hidden=isAdmin;
   q("access-pending").replaceChildren();q("access-grants").replaceChildren();
   for(const entry of data.pending){
     const li=document.createElement("li"),title=document.createElement("p");li.className="access-review-card";title.textContent=entry.username+": "+entry.requested;li.append(title);
-    const label=document.createElement("label");label.textContent="Approve entire registered root";
+    const label=document.createElement("label");label.textContent="Approve exact registered root";
     const select=document.createElement("select"),blank=document.createElement("option");blank.value="";blank.textContent="Select a root";select.append(blank);
-    for(const root of data.registered_roots){const option=document.createElement("option");option.value=root.id;option.textContent=root.label+" · "+root.path;select.append(option);}
+    for(const root of data.registered_roots.filter(root=>root.path===entry.requested)){const option=document.createElement("option");option.value=root.id;option.textContent=root.label+" · "+root.path;select.append(option);}
     label.append(select);li.append(label);
     const actions=document.createElement("div");actions.className="actions";
     const approve=document.createElement("button"),deny=document.createElement("button");approve.className="secondary";deny.className="secondary";approve.textContent="Approve";deny.textContent="Deny";approve.disabled=true;

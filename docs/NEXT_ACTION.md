@@ -1,3 +1,7 @@
+# Current Run 17 handoff
+
+**PARTIAL, NO-GO.** [Run 17 corrections](RUN_17.md), [Run 17A required](RUN_17A.md), [evidence](evidence/run17/README.md). Next is Run 17A, not Run 18. Strict 4 S / 40 P / 0 M; 0/12 H per method. The former handoff below is historical.
+
 # Current Run 16 handoff and remaining engineering
 
 **Current controlling plan:** [Run 16 report](RUN_16.md) · [requirement and dependency map](RUN_16_COMPONENTS.md) · [active Runs 17–24](REMAINING_RUNS.md) · [all 16 upstream components](OPEN_SOURCE_INTEGRATION.md) · [mandatory Agent Skills and corrective-run protocol](RUN_EXECUTION_PROTOCOL.md). Next is Run 17: common publication and source safety, not feature expansion. Exact Run 16 [CI](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50516882354) passed all three jobs, 192 regression tests and offline package/reload. 4 S / 40 P / 0 M; 0/12 target per method. Older assignments below are historical.

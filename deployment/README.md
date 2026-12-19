@@ -1,6 +1,6 @@
 # Developer deployment foundations
 
-These examples prepare the structure for future C and D+ releases. They have not been installed on TrueNAS. The current 0.16.0 development candidate still does not support original drives. See [current status](../docs/RUN_16.md) and [Run 16 evidence](../docs/evidence/run16/README.md).
+These examples prepare the structure for future C and D+ releases. They have not been installed on TrueNAS. The current 0.17.0 development candidate still does not support original drives. See [current status](../docs/RUN_17.md) and [Run 16 evidence](../docs/evidence/run16/README.md).
 
 ## Local development
 

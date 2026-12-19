@@ -15,7 +15,7 @@
 | Run | Primary acceptance IDs | Count | Entry dependency | Core deliverable |
 | --- | --- | ---: | --- | --- |
 | 17 | F03 F04 F06 F07 F09 F12 F13 F26 F36 F43 | 10 | Run 16 + exact CI | Common authorization, source/write safety, verified final publication |
-| 18 | F05 F08 F10 F11 F32 F34 F35 F37 | 8 | 17 safety contract accepted | C device discovery and ordinary complete/selected file import |
+| 18 | F05 F08 F10 F11 F32 F34 F35 F37 | 8 | 17A safety contract accepted | C device discovery and ordinary complete/selected file import |
 | 19 | F14 F15 F16 F22 F24 F25 F29 | 7 | 17 writer + 18 source/import | ddrescue imaging, concurrent jobs, limits, reliable resumption |
 | 20 | F17 F18 F19 F20 F21 F40 | 6 | 17-19 trusted image/map and release | Integrated saved-image recovery, PhotoRec, TestDisk discovery, image-first chain |
 | 21 | F23 F27 F28 F39 | 4 | 20 catalog and recovery contracts | Operator UX, advanced format adapters/previews, saved sessions and reporting |
@@ -39,9 +39,13 @@ Total 40 partial F IDs each assigned exactly once. The four existing S IDs are r
 
 **Exit:** A01/A02 false-verification and file-escape reproductions, wrong medium, conflicting locks, quarantine, role/grant, and denied-write readiness defects demonstrably fail safely. Shared output/source contracts usable by Run 18, no physical unlock. Update Run 18 with exact API, test failures fixed, remaining F and per-method dependencies. If gate fails propose **17A: targeted safety closure**, e.g. publication race regression, independent authority or permission remediation; block Run 18 until relevant safety gates pass. Additional skills: api-and-interface-design, security-and-hardening, doubt-driven-development, deprecation-and-migration if schema changes, browser-testing-with-devtools, debugging-and-error-recovery if needed.
 
+### Run 17 handoff (0.17.0)
+
+**PARTIAL, Run 18 blocked.** [Implemented corrections](RUN_17.md), [evidence](evidence/run17/README.md), [required Run 17A](RUN_17A.md). All 10 primary requirements remain P: positive/negative fixture evidence improves, but common publication confinement, durable scoped CIFS and authority-level restart/exclusion cannot yet meet the gate. No production activation. Run 17A must validate the exact commit and finish these contracts before the discovery workflow proceeds.
+
 ## Run 18: USB discovery and complete file import (Option C)
 
-**Components:** UDisks2/udev, Smartmontools, TSK/libtsk, Rsync comparative adapter, FileBrowser Quantum and Dolphin interaction references. A03/A05/A11/A18; F05 F08 F10 F11 F32 F34 F35 F37.
+**Entry gate revised after Run 17:** Run 17A must pass. Preserve admin-only global settings, exact registered root approval, confirmed reachable output and source quarantine; use isolated qualified destination and source boundaries. Carry the UDisks2 guest test and independent event handling only after safety contract is accepted. **Components:** UDisks2/udev, Smartmontools, TSK/libtsk, Rsync comparative adapter, FileBrowser Quantum and Dolphin interaction references. A03/A05/A11/A18; F05 F08 F10 F11 F32 F34 F35 F37.
 
 | Slice | Implement and verify |
 | --- | --- |

@@ -32,6 +32,7 @@ class FoundationTests(unittest.TestCase):
         st=self.root.stat()
         with self.db.connect() as conn:
             conn.execute("INSERT INTO users VALUES (1,'xel',?)",(auth.password_hash(PASSWORD),))
+            conn.execute("INSERT INTO user_roles VALUES(1,'admin')")
             conn.execute("INSERT INTO roots VALUES ('demo','Fixture archive',?,'demo',NULL,?,?)",(str(self.root),st.st_dev,st.st_ino))
             conn.execute("INSERT INTO root_grants VALUES (1,'demo')")
             conn.execute("INSERT INTO roots VALUES ('hidden','Hidden',?,'demo',NULL,?,?)",(str(self.root),st.st_dev,st.st_ino))

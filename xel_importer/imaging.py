@@ -119,6 +119,7 @@ class ArchiveEngine:
         reviewed=self._reviewed(info,uid,connection,root,parts,name,reviewed_job)
         with storage.directory(self.db,uid,root,parts) as (grant,fd):
             if grant["kind"]!="demo" and not (reviewed and grant["kind"]=="cifs"):raise ImportDenied("Acquisition requires an approved development or reviewed CIFS root")
+            storage.probe_write(fd)
             required=self._budget(info["size"],info["sector"])
             with self.db.connect() as conn:
                 self._destination(conn,grant,fd,parts,name)
@@ -136,6 +137,7 @@ class ArchiveEngine:
         j=reviewed_job or uuid.uuid4().hex;size=info["size"];sector=info["sector"];budget=self._budget(size,sector)
         with storage.directory(self.db,uid,root,parts) as (grant,fd):
             if grant["kind"]!="demo" and not (reviewed and grant["kind"]=="cifs"):raise ImportDenied("Acquisition requires an approved development or reviewed CIFS root")
+            storage.probe_write(fd)
             with self.db.connect() as conn:
                 conn.execute("BEGIN IMMEDIATE")
                 self._destination(conn,grant,fd,parts,name);self._capacity(conn,fd,budget)
@@ -152,6 +154,8 @@ class ArchiveEngine:
         return j
 
     def _lock_source(self,conn,c):
+        from .jobs import require_source_clear
+        require_source_clear(conn,c.device)
         if not self.imports.manager and conn.execute("""SELECT 1 FROM jobs JOIN connection_details cd ON jobs.connection_id=cd.connection_id
                           WHERE state IN ('queued','running') AND cd.device_id=?""",(c.device,)).fetchone():
             raise ImportDenied("Another job already owns this device")
@@ -207,6 +211,24 @@ class ArchiveEngine:
         if current["stop"]:raise ImportDenied("Stopped at a safe checkpoint")
         with self._output(self._task(t["id"])) as fd:
             with self.db.connect() as conn:self._capacity(conn,fd,needed,t["id"])
+            if current["inode"] is not None:
+                self._capture_paths(fd,current)
+
+    def _capture_paths(self,folder,i,expected=None):
+        """Check reachable image and map, not merely previously opened descriptors."""
+        with contextlib.ExitStack() as stack:
+            image=self._regular(folder,IMAGE_NAME,(i["device"],i["inode"]))
+            stack.callback(os.close,image)
+            mp=self._regular(folder,MAP_NAME,(i["map_device"],i["map_inode"]))
+            stack.callback(os.close,mp)
+            if os.fstat(image).st_size!=i["size"]:raise ImportDenied("Reachable image size changed")
+            if expected is not None:
+                self._check_map(mp,i)
+                if digest_fd(image)!=expected:raise ImportDenied("Reachable image checksum changed")
+                # Verify names again after the potentially long reread.
+                for name,fd in ((IMAGE_NAME,image),(MAP_NAME,mp)):
+                    check=self._regular(folder,name,identity(fd))
+                    os.close(check)
 
     def _open_capture(self,folder,i):
         if i["inode"] is None:
@@ -285,6 +307,8 @@ class ArchiveEngine:
             from .jobs import checkpoint,stage
             checkpoint(self.db,j)
             c,info=self._source(t["user_id"],t["connection_id"])
+            from .jobs import require_source_clear
+            with self.db.connect() as conn:require_source_clear(conn,c.device)
             if (c.medium,c.fingerprint,info["fingerprint"],info["size"],info["sector"])!=(i["medium"],i["source_fingerprint"],i["fingerprint"],i["size"],i["sector"]):
                 raise ImportDenied("Source identity or geometry changed")
             if i["stop"]:raise ImportDenied("Stopped before acquiring source")
@@ -350,10 +374,16 @@ class ArchiveEngine:
                     else:
                         status="partial";detail="Partial coverage; missing ranges are not genuine zeros"
                 except BaseException:
-                    # Only hash the pinned job-owned file; never perform a second source read.
+                    # A displaced or revoked output is not a trusted digest baseline.
+                    # Never perform a second source read after failure.
                     if i["engine"]!=reviewed_native.ENGINE:
-                        os.fsync(image)
-                        _,digest=digest_fd(image)
+                        try:
+                            with self._output(self._task(j)) as reachable:
+                                reopened=self._regular(reachable,IMAGE_NAME,identity(image))
+                                try:os.fsync(image);_,digest=digest_fd(reopened)
+                                finally:os.close(reopened)
+                        except (OSError,ImportDenied,storage.StorageDenied):
+                            digest=None
                     else:
                         # Preserve the last committed checkpoint; do not read
                         # a revoked destination to make a new trusted baseline.
@@ -367,10 +397,17 @@ class ArchiveEngine:
             try:
                 if lease is not None:self.adapter.close(t["connection_id"],lease)
             except Exception:
-                state="interrupted";status="interrupted";detail="Worker source release could not be confirmed"
-                if i["engine"]==reviewed_native.ENGINE:
-                    from .jobs import quarantine_source
-                    quarantine_source(self.db,t["connection_id"],detail)
+                state="interrupted";status="interrupted";protected=False;detail="Worker source release could not be confirmed"
+                from .jobs import quarantine_source
+                quarantine_source(self.db,t["connection_id"],detail)
+            if status in ("complete","partial"):
+                try:
+                    with self._output(self._task(j)) as reachable:
+                        self._capture_paths(reachable,self.image(t["user_id"],j),(i["size"],digest))
+                    with self._output(self._task(j)) as reachable:
+                        self._capture_paths(reachable,self.image(t["user_id"],j))
+                except Exception as exc:
+                    state="interrupted";status="interrupted";protected=False;detail=str(exc)
             with self.db.connect() as conn:
                 # A bad map or replaced file is not accepted as a fresh baseline.
                 conn.execute("UPDATE images SET status=?,hash=CASE WHEN ? THEN ? ELSE COALESCE(?,hash) END,protected=?,chain_state=CASE WHEN chain IS NULL THEN NULL WHEN ?='complete' THEN 'ready' ELSE 'review required' END WHERE id=?",
@@ -816,6 +853,7 @@ class ArchiveEngine:
         k=uuid.uuid4().hex
         with storage.directory(self.db,uid,root,parts) as (g,fd):
             if g["kind"] not in ("demo","cifs"):raise ImportDenied("Recovery requires an approved development or CIFS root")
+            storage.probe_write(fd)
             # Refuse path aliases/collisions before writing any file; never
             # silently flatten or overwrite on a case-insensitive SMB share.
             from .importer import path_key
@@ -838,6 +876,43 @@ class ArchiveEngine:
                 conn.execute("UPDATE archive_tasks SET payload_bytes=? WHERE job_id=?",(sum(e["bytes"] for e in entries),k))
                 if parent:conn.execute("UPDATE images SET chain_job=?,chain_state='recovery queued' WHERE id=?",(k,parent))
         return k
+
+    @contextlib.contextmanager
+    def _recovery_directory(self,j,path,known_dirs):
+        """Reopen from authorized root and check every tracked ancestor."""
+        with self._output(self._task(j)) as root, contextlib.ExitStack() as stack:
+            fd=root
+            if identity(fd)!=known_dirs[()]:raise ImportDenied("Recovery output replaced")
+            for n,name in enumerate(path,1):
+                child=os.open(name,storage.DIR_FLAGS,dir_fd=fd)
+                stack.callback(os.close,child)
+                if identity(child)!=known_dirs[path[:n]] or storage.mount_id(child)!=storage.mount_id(root):
+                    raise ImportDenied("Recovery directory replaced")
+                fd=child
+            yield fd
+
+    def _recovery_file(self,j,path,known_dirs,ids,expected):
+        with self._recovery_directory(j,path[:-1],known_dirs) as folder:
+            fd=self._regular(folder,path[-1],ids)
+            try:
+                if digest_fd(fd)!=expected:raise ImportDenied("Published recovery checksum mismatch")
+                with self._recovery_directory(j,path[:-1],known_dirs) as reachable:
+                    check=self._regular(reachable,path[-1],ids);os.close(check)
+            finally:os.close(fd)
+
+    def _recovery_inventory(self,j,known_dirs,known_files):
+        children_by_parent={path:set() for path in known_dirs}
+        for path in set(known_dirs)|set(known_files):
+            if path:children_by_parent[path[:-1]].add(path)
+        for path in known_dirs:
+            with self._recovery_directory(j,path,known_dirs) as folder:
+                actual={(*path,name) for name in os.listdir(folder)}
+                children=children_by_parent[path]
+                if actual!=children:raise ImportDenied("Recovery output inventory changed")
+        for path,(ids,expected_digest) in known_files.items():
+            from .jobs import checkpoint
+            checkpoint(self.db,j)
+            self._recovery_file(j,path,known_dirs,ids,expected_digest)
 
     def run_recovery(self,j):
         with self.db.connect() as conn:
@@ -874,7 +949,7 @@ class ArchiveEngine:
                 checkpoint(self.db,j)
             stage(self.db,j,"extracting sealed saved image" if reader else "extracting or scanning saved image")
             with self._output(t,create=True) as root:
-                known_dirs={():identity(root)}
+                known_dirs={():identity(root)};known_files={}
                 for e in entries:
                     checkpoint(self.db,j)
                     for name in e["path"]:portable_name(name,os.fpathconf(root,"PC_NAME_MAX"))
@@ -882,7 +957,7 @@ class ArchiveEngine:
                     storage.granted_root(self.db,t["user_id"],i["root_id"])
                     with self._output(self._task(j)) as check:
                         with self.db.connect() as conn:self._capacity(conn,check,e["bytes"],j)
-                    path=e["path"];parents=path[:-1] if e["kind"]=="file" else path
+                    path=tuple(e["path"]);parents=path[:-1] if e["kind"]=="file" else path
                     opened=os.dup(root)
                     try:
                         prefix=()
@@ -915,9 +990,13 @@ class ArchiveEngine:
                                 if digest_fd(fd)!=(e["bytes"],sha):raise ImportDenied("Recovery read-back mismatch")
                                 authorized()
                                 if e["mtime_ns"] is not None:os.utime(fd,ns=(e["mtime_ns"],e["mtime_ns"]))
-                                os.fsync(fd)
+                                os.fsync(fd);ids=identity(fd)
+                                with self._recovery_directory(j,parents,known_dirs) as reachable:
+                                    check=self._regular(reachable,temp,ids);os.close(check)
                             finally:os.close(fd)
                             rename_exclusive(opened,temp,opened,path[-1])
+                            self._recovery_file(j,path,known_dirs,ids,(e["bytes"],sha))
+                            known_files[path]=(ids,(e["bytes"],sha))
                         os.fsync(opened)
                         with self.db.connect() as conn:
                             conn.execute("INSERT INTO recovery_entries VALUES(?,?,?,?,?,?)",(j,encode(path),e["bytes"],sha,e["note"],e["kind"]))
@@ -926,7 +1005,7 @@ class ArchiveEngine:
                     finally:os.close(opened)
                 # Reapply directory timestamps after children have been published.
                 for e in sorted((e for e in entries if e["kind"]=="dir" and e["mtime_ns"] is not None),key=lambda e:-len(e["path"])):
-                    with descend(root,e["path"]) as d:os.utime(d,ns=(e["mtime_ns"],e["mtime_ns"]));os.fsync(d)
+                    with self._recovery_directory(j,tuple(e["path"]),known_dirs) as d:os.utime(d,ns=(e["mtime_ns"],e["mtime_ns"]));os.fsync(d)
                 os.fsync(root)
             checkpoint(self.db,j)
             stage(self.db,j,"verifying original image digest")
@@ -945,6 +1024,8 @@ class ArchiveEngine:
                     if verified_image.identity(os.fstat(fd))!=before or h.hexdigest()!=i["hash"]:
                         raise ImportDenied("Image changed during recovery")
             elif not self.verify(t["user_id"],i["id"])["matches"]:raise ImportDenied("Image changed during recovery")
+            self._recovery_inventory(j,known_dirs,known_files)
+            checkpoint(self.db,j)
             state="completed";detail="Selected fixture output verified; recovered files may lack original names or completeness"
             if native_payloads is not None:detail+="; native TSK/PhotoRec worker bytes verified"
             if reader:detail=("Selected verified chunk-stream saved-image" if i["size"]>native_reader.MAX_IMAGE else "Selected sealed saved-image")+" tree and file bytes verified; unsupported metadata and entries not reproduced"

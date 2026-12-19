@@ -1,3 +1,7 @@
+# Current plan: Run 17A required
+
+[Run 17 candidate](../docs/RUN_17.md), [Run 17A corrective slices](../docs/RUN_17A.md), [remaining runs](../docs/REMAINING_RUNS.md). Do not start Run 18 before the safety phase gate passes. Historical plan follows.
+
 # Completion plan: Runs 6 to 11
 
 [Home](../README.md) | [Original specification](../docs/Xel_USB_Importer_Functional_Specification.md) | [Historical Runs 1 to 5](../docs/FIVE_RUNS.md) | [Audit](../docs/OPEN_ENDED_AUDIT.md) | [Living checklist](todo.md) | [Hardware checks](../docs/ACCEPTANCE.md)

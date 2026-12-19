@@ -1,0 +1,83 @@
+/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_image_preview_rejects_write_denial (test_run17_security.PreflightTests.test_image_preview_rejects_write_denial) ... FAIL
+test_account_rate_limit_is_not_global (test_run17_security.SecurityTests.test_account_rate_limit_is_not_global) ... FAIL
+test_operator_cannot_mutate_global_settings (test_run17_security.SecurityTests.test_operator_cannot_mutate_global_settings) ...
+  test_operator_cannot_mutate_global_settings (test_run17_security.SecurityTests.test_operator_cannot_mutate_global_settings) (endpoint='/api/activation') ... FAIL
+  test_operator_cannot_mutate_global_settings (test_run17_security.SecurityTests.test_operator_cannot_mutate_global_settings) (endpoint='/api/import-settings') ... FAIL
+  test_operator_cannot_mutate_global_settings (test_run17_security.SecurityTests.test_operator_cannot_mutate_global_settings) (endpoint='/api/performance') ... FAIL
+test_subtree_request_cannot_grant_parent (test_run17_security.SecurityTests.test_subtree_request_cannot_grant_parent) ... FAIL
+test_unknown_users_do_not_globally_lock_out_operator (test_run17_security.SecurityTests.test_unknown_users_do_not_globally_lock_out_operator) ... FAIL
+test_new_connection_epoch_cannot_acquire_existing_source (test_run17_security.SourceLockTests.test_new_connection_epoch_cannot_acquire_existing_source) ... FAIL
+
+======================================================================
+FAIL: test_image_preview_rejects_write_denial (test_run17_security.PreflightTests.test_image_preview_rejects_write_denial)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run17_security.py", line 98, in test_image_preview_rejects_write_denial
+    with self.assertRaises(storage.StorageDenied):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: StorageDenied not raised
+
+======================================================================
+FAIL: test_account_rate_limit_is_not_global (test_run17_security.SecurityTests.test_account_rate_limit_is_not_global)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run17_security.py", line 59, in test_account_rate_limit_is_not_global
+    self.assertEqual(self.login('admin').status_code,200)
+AssertionError: 429 != 200
+
+======================================================================
+FAIL: test_operator_cannot_mutate_global_settings (test_run17_security.SecurityTests.test_operator_cannot_mutate_global_settings) (endpoint='/api/activation')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run17_security.py", line 45, in test_operator_cannot_mutate_global_settings
+    self.assertEqual(self.post(endpoint,payload).status_code,403)
+AssertionError: 200 != 403
+
+======================================================================
+FAIL: test_operator_cannot_mutate_global_settings (test_run17_security.SecurityTests.test_operator_cannot_mutate_global_settings) (endpoint='/api/import-settings')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run17_security.py", line 45, in test_operator_cannot_mutate_global_settings
+    self.assertEqual(self.post(endpoint,payload).status_code,403)
+AssertionError: 200 != 403
+
+======================================================================
+FAIL: test_operator_cannot_mutate_global_settings (test_run17_security.SecurityTests.test_operator_cannot_mutate_global_settings) (endpoint='/api/performance')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run17_security.py", line 45, in test_operator_cannot_mutate_global_settings
+    self.assertEqual(self.post(endpoint,payload).status_code,403)
+AssertionError: 200 != 403
+
+======================================================================
+FAIL: test_subtree_request_cannot_grant_parent (test_run17_security.SecurityTests.test_subtree_request_cannot_grant_parent)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run17_security.py", line 62, in test_subtree_request_cannot_grant_parent
+    with self.assertRaises(storage.StorageDenied):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: StorageDenied not raised
+
+======================================================================
+FAIL: test_unknown_users_do_not_globally_lock_out_operator (test_run17_security.SecurityTests.test_unknown_users_do_not_globally_lock_out_operator)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run17_security.py", line 53, in test_unknown_users_do_not_globally_lock_out_operator
+    self.assertEqual(self.login('operator').status_code,200)
+AssertionError: 429 != 200
+
+======================================================================
+FAIL: test_new_connection_epoch_cannot_acquire_existing_source (test_run17_security.SourceLockTests.test_new_connection_epoch_cannot_acquire_existing_source)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run17_security.py", line 78, in test_new_connection_epoch_cannot_acquire_existing_source
+    with self.assertRaises(test_c_authority.SourceDenied):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: SourceDenied not raised
+
+----------------------------------------------------------------------
+Ran 6 tests in 2.488s
+
+FAILED (failures=8)

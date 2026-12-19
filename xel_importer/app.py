@@ -157,7 +157,8 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         raise ValueError("HTTPS required outside loopback development")
     db = Database(state)
     limiter = threading.Lock()
-    failed = []
+    failed = {}
+    client_attempts = {}
     dummy = auth.password_hash(secrets.token_hex(16))
 
     @asynccontextmanager
@@ -205,6 +206,12 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
             raise HTTPException(401,"Sign in required")
         return user["id"]
 
+    def administrator(request):
+        uid=operator(request)
+        if not destination_access.admin(db,uid):
+            raise HTTPException(403,"Administrator required")
+        return uid
+
     @app.exception_handler(storage.StorageDenied)
     @app.exception_handler(SourceDenied)
     async def denied(request,exc):
@@ -224,19 +231,32 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         return FileResponse(ASSETS/name)
 
     @app.post("/api/login")
-    def login(payload: Login,response: Response):
+    def login(payload: Login,response: Response,request: Request):
+        # Trust the server-observed peer only, never arbitrary forwarded headers.
+        # Unknown accounts share a bounded bucket; a single bad account does
+        # not lock every other operator out. Limit total peer work as well.
+        peer=request.client.host if request.client else "unknown-peer"
         with limiter:
             now=time.monotonic()
-            failed[:]=[t for t in failed if now-t<60]
-            if len(failed)>=5:
+            for buckets in (failed,client_attempts):
+                for key in list(buckets):
+                    recent=[t for t in buckets[key] if now-t<60]
+                    if recent:buckets[key]=recent
+                    else:del buckets[key]
+            if (peer not in client_attempts and len(client_attempts)>=1024
+                or len(client_attempts.get(peer,[]))>=30):
                 raise HTTPException(429,"Wait one minute before trying again")
+            client_attempts.setdefault(peer,[]).append(now)
             with db.connect() as conn:
                 row=conn.execute("SELECT * FROM users WHERE username=?",(payload.username,)).fetchone()
+            key=(peer,row["id"] if row else None)
+            if (key not in failed and len(failed)>=4096 or len(failed.get(key,[]))>=5):
+                raise HTTPException(429,"Wait one minute before trying again")
             correct=auth.matches(payload.password,row["password_hash"] if row else dummy)
             if not row or not correct:
-                failed.append(now)
+                failed.setdefault(key,[]).append(now)
                 raise HTTPException(401,"Incorrect sign-in")
-            failed.clear()
+            failed.pop(key,None)
             token=auth.issue(db,row["id"])
         response.set_cookie(COOKIE,token,max_age=auth.SESSION_SECONDS,httponly=True,secure=secure,samesite="strict",path="/")
         return {"username":row["username"]}
@@ -286,7 +306,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
 
     @app.post("/api/activation")
     def activation_setting(payload: ActivationSetting,request: Request):
-        operator(request)
+        administrator(request)
         return diagnostics.set_activation(db,mode,payload.requested,app.state.adapter if mode in ("C","D+") else None)
 
     @app.get("/api/folders")
@@ -418,7 +438,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
 
     @app.post("/api/import-settings")
     def set_import_settings(payload: SpaceSetting,request: Request):
-        operator(request)
+        administrator(request)
         with db.connect() as conn:
             conn.execute("UPDATE import_settings SET min_free_bytes=? WHERE id=1",(payload.min_free_bytes,))
         return {"min_free_bytes":payload.min_free_bytes}
@@ -583,7 +603,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
 
     @app.post("/api/performance")
     def performance_save(payload: PerformanceSetting,request: Request):
-        operator(request)
+        administrator(request)
         try:data=performance.validate(payload.model_dump(),performance.limits())
         except ValueError as exc:raise ImportDenied(str(exc))
         with app.state.jobs.lock,db.connect() as conn:

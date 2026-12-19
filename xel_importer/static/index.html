@@ -32,7 +32,7 @@
 <a href="#setup-panel" data-icon="settings">Setup guide</a>
 <a href="#settings-panel" data-icon="settings">Settings</a>
 <a href="#diagnostics-panel" data-icon="pulse">Diagnostics</a>
-<small class="version">Local archive · 0.16.0</small>
+<small class="version">Local archive · 0.17.0</small>
 </nav>
 <div class="layout">
 <aside class="notice"><span data-icon="lock"></span><div><strong>Physical USB access disabled</strong><p id="reason">Keep original drives disconnected.</p></div><a href="#activation-panel">Review checks</a></aside>
@@ -62,7 +62,7 @@
 <form id="mkdir" class="inline"><label>New folder<input name="name" required maxlength="255" placeholder="Folder name"></label><button>Create</button></form>
 <div class="actions"><button id="return-folder" hidden>Use this folder</button></div>
 </div></div>
-<form id="request" class="inline"><label>Request another destination<input name="path" required maxlength="2048" placeholder="Folder path"></label><button class="secondary">Request</button></form>
+<form id="request" class="inline"><label>Request another destination<input name="path" required maxlength="2048" placeholder="Exact registered folder path"></label><button class="secondary">Request</button></form>
 <h3>Destination access</h3><p id="access-role" class="hint"></p><ul id="access-requests" class="checks"></ul>
 <div id="access-review" hidden><h3>Administrator review</h3><p class="hint">Only locally registered roots can be approved. A grant covers the entire registered root, not just the requested text.</p><ul id="access-pending" class="checks"></ul><h3>Current grants</h3><ul id="access-grants" class="checks"></ul></div></section>
 <section id="import-panel" class="panel wide" hidden>
@@ -149,7 +149,7 @@
 <section id="sample-panel" class="panel"><h2>Test import</h2><p>Copy a small built-in sample to your development archive and compare its checksum.</p><div class="location"><span><small>Destination</small><strong class="chosen-path"></strong></span><button class="secondary choose-folder">Change folder</button></div><label>Sample source<select id="source"></select></label><button id="sample">Run synthetic test</button></section>
 <section class="panel wide" id="history-panel"><div class="intro"><h2>Queue and history</h2><button class="secondary" id="return-image" hidden>Return to image</button></div><p id="job-notice" class="summary" role="status" hidden></p><p class="hint">Paused imports and images can resume after approving the original source again. Scans restart in a fresh folder. Cancel never deletes retained work.</p><label class="job-filter">Show jobs<select id="job-filter"><option value="all">All jobs</option><option value="active">Running and queued</option><option value="attention">Failed or interrupted</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></label><p id="empty-filter" hidden>No jobs match this filter.</p><ul id="jobs" class="checks jobs"></ul></section>
 <section id="report-panel" class="panel wide" hidden><div class="intro"><h2>Import report</h2><button class="secondary" id="close-report">Close report</button></div><dl id="report-summary"></dl><h3>Exceptions and limitations</h3><ul id="report-issues" class="checks"></ul><h3>File and folder manifest</h3><ul id="report-entries" class="checks selection"></ul><button id="resume" class="secondary" hidden>Resume with selected source</button></section>
-<section id="settings-panel" class="panel wide"><h2>Settings · Performance</h2><p class="hint">Job limits and copy speed apply in the app. An administrator must apply CPU and RAM changes while the service is stopped. Check the observed limits after restart.</p>
+<section id="settings-panel" class="panel wide"><h2>Settings · Performance</h2><p id="settings-role-note" hidden>Only an administrator can save server-wide settings.</p><p class="hint">Job limits and copy speed apply in the app. An administrator must apply CPU and RAM changes while the service is stopped. Check the observed limits after restart.</p>
 <div class="import-grid"><form id="performance-form">
 <label>Resource profile<select id="profile"><option>Eco</option><option>Balanced</option><option>Performance</option><option>Intensive</option><option>Custom</option></select></label>
 <label>CPU equivalents<input id="cpu" type="number" min=".25" step=".25" required></label>

@@ -67,7 +67,7 @@ def main():
             conn.execute("INSERT INTO root_grants VALUES(1,'demo')")
             conn.execute("INSERT INTO user_roles VALUES(1,'admin')")
             conn.execute("INSERT INTO users VALUES(2,'review-fixture',?)",(password_hash(password),))
-            for i in (1,2):conn.execute("INSERT INTO folder_requests VALUES(?,2,?,0)",(i,"Fixture archive "+str(i)))
+            for i in (1,2):conn.execute("INSERT INTO folder_requests VALUES(?,2,?,0)",(i,str(root)))
         with socket.socket() as sock:
             sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
         origin=f"https://127.0.0.1:{port}"
@@ -435,8 +435,8 @@ def main():
                             assert (root/("Native archive "+str(width))/"volume-01"/"DOCS"/"HELLO.TXT").read_bytes()==b"Saved on fixture-a\n"
                             print(f"PASS: native file import from actual sealed FAT image at {width}x{height}")
                         navigate(page,"destinations")
-                        review=page.locator("#access-pending li").filter(has_text="Fixture archive "+("1" if width==1280 else "2"))
-                        review.get_by_label("Approve entire registered root").select_option("demo")
+                        review=page.locator("#access-pending li").filter(has_text=str(root)).first
+                        review.get_by_label("Approve exact registered root").select_option("demo")
                         assert review.get_by_role("button",name="Approve",exact=True).evaluate("(b) => b.offsetHeight >= 44 && b.scrollWidth <= b.clientWidth")
                         capture("28-destination-review",'.panel:has(h2:text-is("Authorized destinations"))')
                         review.get_by_role("button",name="Approve",exact=True).click()
@@ -532,7 +532,9 @@ def main():
             process.stderr.close()
         if "--https-only" not in sys.argv:
             cstate=base/"c-state";cdb=Database(cstate)
-            with cdb.connect() as conn:conn.execute("INSERT INTO users VALUES(1,'xel',?)",(password_hash(password),))
+            with cdb.connect() as conn:
+                conn.execute("INSERT INTO users VALUES(1,'xel',?)",(password_hash(password),))
+                conn.execute("INSERT INTO user_roles VALUES(1,'admin')")
             cprocess=subprocess.Popen([sys.executable,"-m","xel_importer","--state",str(cstate),"serve","--mode","C","--origin",origin,"--cert",str(cert),"--key",str(key)],stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,text=True)
             try:
                 with httpx.Client(verify=ctx,trust_env=False) as client:
@@ -567,6 +569,7 @@ def main():
                                 for name,selector in [("22-c-registry-blocked","#registry-panel"),("23-c-activation-blocked","#activation-panel")]:
                                     navigate(page,"registry-panel" if "registry" in selector else "settings-panel")
                                     capture_panel(page,selector,screenshot_dir/f"{width}-{name}.png")
+                                    print(f"Screenshot: {width}-{name}.png")
                             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                             assert not errors,errors
                             context.close()
@@ -580,7 +583,9 @@ def main():
             # Same real application and HTTPS, but generated sysfs fixture in
             # this test-only child; never install a policy or attach hardware.
             fstate=base/"c-fixture-state";fdb=Database(fstate)
-            with fdb.connect() as conn:conn.execute("INSERT INTO users VALUES(1,'xel',?)",(password_hash(password),))
+            with fdb.connect() as conn:
+                conn.execute("INSERT INTO users VALUES(1,'xel',?)",(password_hash(password),))
+                conn.execute("INSERT INTO user_roles VALUES(1,'admin')")
             fixture_process=subprocess.Popen([sys.executable,str(Path(__file__).with_name("c_browser_fixture.py")),str(base/"guest-fixture"),"--state",str(fstate),"serve","--mode","C","--origin",origin,"--cert",str(cert),"--key",str(key)],stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,text=True)
             try:
                 with httpx.Client(verify=ctx,trust_env=False) as client:
@@ -612,11 +617,13 @@ def main():
                             expect(page.get_by_role("button",name="Record approval intent")).to_be_disabled()
                             if screenshot_dir:
                                 capture_panel(page,"#registry-panel",screenshot_dir/f"{width}-24-c-fixture-intent.png")
+                                print(f"Screenshot: {width}-24-c-fixture-intent.png")
                             page.get_by_role("button",name="Block connection",exact=True).click()
                             expect(page.locator("#physical-candidates")).to_contain_text("blocked")
                             expect(page.get_by_role("button",name="Unblock connection",exact=True)).to_be_enabled()
                             if screenshot_dir:
                                 capture_panel(page,"#registry-panel",screenshot_dir/f"{width}-25-c-fixture-blocked.png")
+                                print(f"Screenshot: {width}-25-c-fixture-blocked.png")
                             page.get_by_role("button",name="Unblock connection",exact=True).click()
                             expect(page.get_by_role("button",name="Record approval intent")).to_be_enabled()
                             expect(page.locator("#import-panel")).to_be_hidden()
@@ -635,7 +642,9 @@ def main():
             for simulated in (False, True):
                 dstate=base/("dplus-fixture-state" if simulated else "dplus-state")
                 ddb=Database(dstate)
-                with ddb.connect() as conn:conn.execute("INSERT INTO users VALUES(1,'xel',?)",(password_hash(password),))
+                with ddb.connect() as conn:
+                    conn.execute("INSERT INTO users VALUES(1,'xel',?)",(password_hash(password),))
+                    conn.execute("INSERT INTO user_roles VALUES(1,'admin')")
                 entry=[str(Path(__file__).with_name("dplus_browser_fixture.py"))] if simulated else ["-m","xel_importer"]
                 dprocess=subprocess.Popen([sys.executable,*entry,"--state",str(dstate),"serve","--mode","D+","--origin",origin,"--cert",str(cert),"--key",str(key)],stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,text=True)
                 try:
@@ -664,6 +673,7 @@ def main():
                                 expect(page.locator("#activation-checks")).to_contain_text("Restricted authority: "+("disposable-qualification" if simulated else "unavailable"))
                                 if screenshot_dir and not simulated:
                                     capture_panel(page,"#activation-panel",screenshot_dir/f"{width}-52-dplus-activation-blocked.png")
+                                    print(f"Screenshot: {width}-52-dplus-activation-blocked.png")
                                 navigate(page,"diagnostics-panel")
                                 expect(page.locator("#diagnostics-summary")).to_contain_text("Static D+ authority")
                                 expect(page.locator("#diagnostics-summary")).to_contain_text("Private disposable lab only; unavailable for live USB")
@@ -672,6 +682,7 @@ def main():
                                 expect(page.locator("#target-decision")).to_contain_text("Not approved for original drives")
                                 if screenshot_dir and simulated:
                                     capture_panel(page,"#diagnostics-panel",screenshot_dir/f"{width}-53-dplus-helper-fixture.png")
+                                    print(f"Screenshot: {width}-53-dplus-helper-fixture.png")
                                 assert not errors,errors
                                 context.close()
                                 print(f"PASS: D+ {'generated helper health' if simulated else 'disconnected'} {width}x{height}, physical jobs blocked")

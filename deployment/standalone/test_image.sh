@@ -13,6 +13,7 @@ run -m pip check
 run /opt/xel-importer/qualify.py
 run /opt/xel-importer/deployment/standalone/qualify_dftt.py /opt/xel-importer/tests/data/dftt
 run -m unittest discover -s /opt/xel-importer/tests -p test_run16.py --verbose
+run -m unittest --verbose test_run17_publication
 run /opt/xel-importer/qualify_resources.py
 run /opt/xel-importer/qualify_c.py
 run /opt/xel-importer/qualify_native.py /opt/xel-importer/native-corpus

@@ -226,7 +226,7 @@ class Authority:
         self.guard=guard; self.policy_current=policy_current; self.ticket=ticket
         self.destination=destination; self.protect=protect; self.worker_factory=worker_factory
         self.clock=clock; self.lock=threading.RLock(); self.tracker=ConnectionTracker()
-        self.current={}; self.leases={}; self.health="starting"; self.stopped=False
+        self.current={}; self.leases={}; self.lease_records={}; self.health="starting"; self.stopped=False
         self.failed_monitor=False; self.protection_attempts=set(); self.consumed=set()
 
     def refresh(self):
@@ -247,7 +247,7 @@ class Authority:
                         if key in self.protection_attempts:continue
                         self.protection_attempts.add(key)
                         # Never restore protection behind an already issued lease.
-                        if any(w is None or w.record.path==r.path for w in self.leases.values()):continue
+                        if self._busy(r):continue
                         if not self.policy_current() or not self.guard():raise SourceDenied("Protection policy changed")
                         changed=True
                         try:self.protect(r,self.inventory)
@@ -302,6 +302,12 @@ class Authority:
             present=present and self.current.get(cid)==record and self.health=="disposable-qualification"
         return LeaseChecks(present,port,approved,destination,present)
 
+    def _busy(self,record):
+        # A connection token rotates on events. The physical observation and
+        # port remain reserved until the old worker confirms release.
+        return any(r.dev==record.dev or r.path==record.path or r.port==record.port
+                   for r in self.lease_records.values())
+
     def acquire(self, cid, job, operator, destination):
         self.refresh()
         try: claim=(self.grant_broker.issue(cid,job,operator,destination,self.config.peer_uid)
@@ -309,28 +315,37 @@ class Authority:
         except Exception as exc:raise SourceDenied("Independent local ticket required") from exc
         with self.lock:
             record=self.current.get(cid)
-            if (record is None or not record.eligible or cid in self.leases or (cid,job) in self.consumed
+            if (record is None or not record.eligible or self._busy(record) or (cid,job) in self.consumed
                 or (claim.connection,claim.job,claim.operator,claim.destination)!=(cid,job,operator,destination)):
                 raise SourceDenied("Source or ticket unavailable")
             # Hold reservation before opening; no other holder can be issued.
             self.leases[cid]=None
+            self.lease_records[cid]=record
             self.consumed.add((cid,job))
+        opening=False
         try:
             authorized=lambda r:self._checks(cid,r,claim)
             if not authorized(record).allowed():raise SourceDenied("Independent authority gates denied")
+            opening=True
             worker=self.worker_factory(record,authorized,timeout=10,
                                        worker_uid=self.config.worker_uid,worker_gid=self.config.worker_gid)
             with self.lock:self.leases[cid]=worker
             return worker
         except BaseException:
-            with self.lock:self.leases.pop(cid,None)
+            # Factory failure after opening begins cannot prove that a
+            # partially started worker has released its descriptor. Retain
+            # the reservation until reviewed service shutdown/restart.
+            if not opening:
+                with self.lock:
+                    self.leases.pop(cid,None);self.lease_records.pop(cid,None)
             raise
 
     def release(self,cid,worker):
         worker.close()
         if not worker.released:raise SourceDenied("Release unconfirmed")
         with self.lock:
-            if self.leases.get(cid) is worker:self.leases.pop(cid,None)
+            if self.leases.get(cid) is worker:
+                self.leases.pop(cid,None);self.lease_records.pop(cid,None)
 
     def stop(self):
         with self.lock:

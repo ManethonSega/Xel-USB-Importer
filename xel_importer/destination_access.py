@@ -32,13 +32,15 @@ def decide(db,uid,request_id,decision,root_id):
         raise StorageDenied("Select a registered root for approval; denial does not grant a root")
     with db.connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        if not conn.execute("SELECT 1 FROM user_roles WHERE user_id=?",(uid,)).fetchone():raise StorageDenied("Administrator review required")
+        if not conn.execute("SELECT 1 FROM user_roles WHERE user_id=? AND role='admin'",(uid,)).fetchone():raise StorageDenied("Administrator review required")
         row=conn.execute("SELECT * FROM folder_requests WHERE id=?",(request_id,)).fetchone()
         if row is None or row["user_id"]==uid:raise StorageDenied("Request unavailable or self-approval disallowed")
         if conn.execute("SELECT 1 FROM destination_reviews WHERE request_id=?",(request_id,)).fetchone():raise StorageDenied("Request already reviewed")
         if decision=="approve":
             root=conn.execute("SELECT * FROM roots WHERE id=? AND NOT EXISTS(SELECT 1 FROM root_review WHERE root_id=roots.id)",(root_id,)).fetchone()
             if root is None:raise StorageDenied("Root is not registered or requires revalidation")
+            if row["requested"]!=root["path"]:
+                raise StorageDenied("Approval must match the exact requested registered root; register the requested subtree separately")
             fd=None
             try:
                 fd=absolute_directory(root["path"]);validate_root(fd,dict(root))
@@ -53,7 +55,7 @@ def decide(db,uid,request_id,decision,root_id):
 def revoke(db,uid,user,root):
     with db.connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        if not conn.execute("SELECT 1 FROM user_roles WHERE user_id=?",(uid,)).fetchone() or uid==user:
+        if not conn.execute("SELECT 1 FROM user_roles WHERE user_id=? AND role='admin'",(uid,)).fetchone() or uid==user:
             raise StorageDenied("Independent administrator required")
         if not conn.execute("DELETE FROM root_grants WHERE user_id=? AND root_id=?",(user,root)).rowcount:
             raise StorageDenied("Destination grant unavailable")

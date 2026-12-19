@@ -1,6 +1,6 @@
 [project]
 name = "xel-usb-importer"
-version = "0.16.0"
+version = "0.17.0"
 description = "Offline USB importer development"
 requires-python = ">=3.12,<3.13"
 dependencies = ["fastapi==0.141.1", "uvicorn==0.52.1"]

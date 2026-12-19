@@ -8,6 +8,7 @@ import errno
 import os
 import re
 import stat
+import uuid
 from pathlib import Path
 
 DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
@@ -121,3 +122,27 @@ def list_folders(db, user, root_id, parts):
 def create_folder(db,user,root_id,parts,name):
     with directory(db,user,root_id,parts) as (_,fd):
         os.mkdir(component(name), mode=0o750,dir_fd=fd)
+
+
+def probe_write(parent):
+    """Test a tiny exclusive write as the running service identity.
+
+    A successful probe is not a quota reservation or proof of future writes.
+    Remove only the uniquely named, still-identical probe that we created.
+    """
+    name=".xel-preflight-"+uuid.uuid4().hex
+    fd=None
+    try:
+        fd=os.open(name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC,0o600,dir_fd=parent)
+        if os.write(fd,b"X")!=1:raise StorageDenied("Destination write probe was short")
+        os.fsync(fd)
+    finally:
+        if fd is not None:
+            try:
+                own=os.fstat(fd)
+                current=os.stat(name,dir_fd=parent,follow_symlinks=False)
+                if (own.st_dev,own.st_ino)!=(current.st_dev,current.st_ino) or current.st_nlink!=1:
+                    raise StorageDenied("Destination write probe changed; retained for review")
+                os.unlink(name,dir_fd=parent)
+                os.fsync(parent)
+            finally:os.close(fd)

@@ -1,0 +1,51 @@
+test_image_and_map_replacement_during_read_rejected (test_run17_publication.PublicationTests.test_image_and_map_replacement_during_read_rejected) ...
+  test_image_and_map_replacement_during_read_rejected (test_run17_publication.PublicationTests.test_image_and_map_replacement_during_read_rejected) (filename='disk.img') ... FAIL
+  test_image_and_map_replacement_during_read_rejected (test_run17_publication.PublicationTests.test_image_and_map_replacement_during_read_rejected) (filename='disk.map') ... FAIL
+test_recovery_rechecks_earlier_file_after_source_verification (test_run17_publication.PublicationTests.test_recovery_rechecks_earlier_file_after_source_verification) ... FAIL
+test_recovery_rejects_moved_parent (test_run17_publication.PublicationTests.test_recovery_rejects_moved_parent) ... FAIL
+test_recovery_rejects_post_rename_corruption (test_run17_publication.PublicationTests.test_recovery_rejects_post_rename_corruption) ... FAIL
+
+======================================================================
+FAIL: test_image_and_map_replacement_during_read_rejected (test_run17_publication.PublicationTests.test_image_and_map_replacement_during_read_rejected) (filename='disk.img')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run17_publication.py", line 74, in test_image_and_map_replacement_during_read_rejected
+    self.assertNotEqual(report['state'], 'completed')
+AssertionError: 'completed' == 'completed'
+
+======================================================================
+FAIL: test_image_and_map_replacement_during_read_rejected (test_run17_publication.PublicationTests.test_image_and_map_replacement_during_read_rejected) (filename='disk.map')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run17_publication.py", line 74, in test_image_and_map_replacement_during_read_rejected
+    self.assertNotEqual(report['state'], 'completed')
+AssertionError: 'completed' == 'completed'
+
+======================================================================
+FAIL: test_recovery_rechecks_earlier_file_after_source_verification (test_run17_publication.PublicationTests.test_recovery_rechecks_earlier_file_after_source_verification)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run17_publication.py", line 57, in test_recovery_rechecks_earlier_file_after_source_verification
+    self.assertNotEqual(x.engine.report(1, k)['state'], 'completed')
+AssertionError: 'completed' == 'completed'
+
+======================================================================
+FAIL: test_recovery_rejects_moved_parent (test_run17_publication.PublicationTests.test_recovery_rejects_moved_parent)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run17_publication.py", line 42, in test_recovery_rejects_moved_parent
+    self.assertNotEqual(x.engine.report(1, k)['state'], 'completed')
+AssertionError: 'completed' == 'completed'
+
+======================================================================
+FAIL: test_recovery_rejects_post_rename_corruption (test_run17_publication.PublicationTests.test_recovery_rejects_post_rename_corruption)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run17_publication.py", line 28, in test_recovery_rejects_post_rename_corruption
+    self.assertNotEqual(x.engine.report(1, k)['state'], 'completed')
+AssertionError: 'completed' == 'completed'
+
+----------------------------------------------------------------------
+Ran 4 tests in 2.836s
+
+FAILED (failures=5)

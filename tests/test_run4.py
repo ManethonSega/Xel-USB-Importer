@@ -28,6 +28,7 @@ class Run4Tests(unittest.TestCase):
         with self.db.connect() as c:
             c.execute("INSERT INTO users VALUES(1,'xel',?)",(auth.password_hash("fixture-only-password"),))
             c.execute("INSERT INTO users VALUES(2,'other',?)",(auth.password_hash("fixture-only-password"),))
+            c.execute("INSERT INTO user_roles VALUES(1,'admin')")
             c.execute("INSERT INTO roots VALUES('root','Archive',?,'demo',NULL,?,?)",(str(self.root),st.st_dev,st.st_ino))
             c.execute("INSERT INTO root_grants VALUES(1,'root')")
             c.execute("UPDATE import_settings SET min_free_bytes=0")

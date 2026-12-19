@@ -32,6 +32,10 @@ def quarantine_source(db,cid,reason):
         conn.execute("""INSERT OR IGNORE INTO source_quarantine(device_id,reason,created)
             SELECT device_id,?,? FROM connection_details WHERE connection_id=?""",(reason,time.time(),cid))
 
+def require_source_clear(conn,device):
+    if conn.execute("SELECT 1 FROM source_quarantine WHERE device_id=?",(device,)).fetchone():
+        raise ImportDenied("Source release unconfirmed; independent review required")
+
 def checkpoint(db,j):
     with db.connect() as conn:
         row=conn.execute("SELECT request FROM job_controls WHERE job_id=?",(j,)).fetchone()

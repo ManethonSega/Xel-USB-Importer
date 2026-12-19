@@ -1,3 +1,13 @@
+# Run 17 living checklist
+
+- [x] Reproduce defects and implement focused regression corrections.
+- [x] Update admin settings and exact registered root UI, packaging test configuration, screenshots log coverage.
+- [ ] Whole shared writer containment, independent scoped SMB/credential and authority restart/exclusion proof.
+- [ ] Verify exact current CI/package and browser artifact.
+- [x] [Publish corrective Run 17A](../docs/RUN_17A.md); block Run 18.
+
+See [Run 17 report](../docs/RUN_17.md), strict F status unchanged. Historical checklist follows.
+
 # Living execution checklist: Runs 6 to 11
 
 [Master plan](plan.md) | [Requirements](../docs/REQUIREMENTS.md) | [Audit baseline](../docs/OPEN_ENDED_AUDIT.md)

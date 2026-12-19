@@ -233,6 +233,7 @@ class ImportEngine:
         if validate:validate(connection,uid,root,parts,name)
         with storage.directory(self.db,uid,root,parts) as (grant,fd):
             self._destination_allowed(connection,grant)
+            storage.probe_write(fd)
             limit=os.fpathconf(fd,"PC_NAME_MAX")
             portable_name(name,limit)
             c,volumes,entries,issues=self._plan(uid,connection,selection,limit)
@@ -265,6 +266,7 @@ class ImportEngine:
         stage=".xel-work-"+job
         with storage.directory(self.db,uid,root,parts) as (grant,fd):
             self._destination_allowed(connection,grant)
+            storage.probe_write(fd)
             limit=os.fpathconf(fd,"PC_NAME_MAX");portable_name(name,limit);portable_name(stage,limit)
             c,volumes,entries,issues=self._plan(uid,connection,selection,limit)
             if not entries:raise ImportDenied("No readable selected volume; review preflight instead")
@@ -278,6 +280,8 @@ class ImportEngine:
                     raise ImportDenied("Destination or staging folder already exists")
                 if required>self._capacity(conn,fd)["usable_bytes"]:
                     raise ImportDenied("Insufficient unreserved capacity or free-space floor")
+                from .jobs import require_source_clear
+                require_source_clear(conn,c.device)
                 if not self.manager and conn.execute("""SELECT 1 FROM jobs JOIN connection_details cd ON jobs.connection_id=cd.connection_id
                                 WHERE state IN ('queued','running') AND cd.device_id=?""",(c.device,)).fetchone():
                     raise ImportDenied("Another job already owns this device")
@@ -357,12 +361,16 @@ class ImportEngine:
 
     @contextlib.contextmanager
     def _tracked_dir(self,row,output,path):
-        with descend(output,path) as fd:
-            if path:
+        with contextlib.ExitStack() as stack:
+            fd=output
+            for n,name in enumerate(path,1):
+                child=os.open(name,storage.DIR_FLAGS,dir_fd=fd)
+                stack.callback(os.close,child)
                 with self.db.connect() as conn:
-                    entry=conn.execute("SELECT kind,device,inode FROM import_entries WHERE job_id=? AND path=?",(row["id"],encode(path))).fetchone()
-                if not entry or entry["kind"]!="dir" or identity(fd)!=(entry["device"],entry["inode"]):
-                    raise ImportDenied("Tracked directory changed: "+encode(path))
+                    entry=conn.execute("SELECT kind,device,inode FROM import_entries WHERE job_id=? AND path=?",(row["id"],encode(path[:n]))).fetchone()
+                if not entry or entry["kind"]!="dir" or identity(child)!=(entry["device"],entry["inode"]) or storage.mount_id(child)!=storage.mount_id(output):
+                    raise ImportDenied("Tracked directory changed: "+encode(path[:n]))
+                fd=child
             yield fd
 
     def _check(self,row,lease,needed=0):
@@ -551,6 +559,8 @@ class ImportEngine:
             validate=getattr(self.adapter,"validate_import_job",None)
             if validate:validate(row)
             c,_,_=self.adapter.inspect(row["connection_id"],row["user_id"])
+            from .jobs import require_source_clear
+            with self.db.connect() as conn:require_source_clear(conn,c.device)
             if (c.medium,c.fingerprint)!=(row["medium_id"],row["fingerprint"]):
                 raise ImportDenied("Source medium identity or content changed")
             with storage.directory(self.db,row["user_id"],row["root_id"],decode(row["destination_parts"])) as (grant,fd):
@@ -594,6 +604,8 @@ class ImportEngine:
                 if lease is not None:self.adapter.close(row["connection_id"],lease)
             except Exception:
                 state="interrupted";detail="Worker source release could not be confirmed"
+                from .jobs import quarantine_source
+                quarantine_source(self.db,row["connection_id"],detail)
             with self.db.connect() as conn:
                 from .jobs import finish_state
                 state,detail=finish_state(conn,job,state,detail)
@@ -623,6 +635,8 @@ class ImportEngine:
                 conn.execute("BEGIN IMMEDIATE")
                 if conn.execute("SELECT state FROM jobs WHERE id=?",(job,)).fetchone()[0]!="interrupted":
                     raise ImportDenied("Job state changed")
+                from .jobs import require_source_clear
+                require_source_clear(conn,c.device)
                 if not self.manager and conn.execute("""SELECT 1 FROM jobs JOIN connection_details cd ON jobs.connection_id=cd.connection_id
                                 WHERE state IN ('running','queued') AND cd.device_id=?""",(c.device,)).fetchone():
                     raise ImportDenied("Another job already owns this device")

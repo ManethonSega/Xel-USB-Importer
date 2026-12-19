@@ -159,3 +159,12 @@ The standalone runtime bundles the private reviewed descriptor capture adapter a
 ## 0.16.0 upstream consolidation
 
 See [Run 16](../../docs/RUN_16.md), [component and license register](../../docs/RUN_16_COMPONENTS.md), [test data](../../tests/data/dftt/README.md). Current Docker image default `xel-usb-importer:0.16.0-dev` in all three modes. Offline bundle test gate now executes sealed independent DFTT test images using actual installed upstream TSK, expects 11 byte-exact selected cases; records three FAT fragmentation diagnostic outcomes. Both original GPL archives remain intact in `tests/data/dftt` inside the build; the corpus ZIP digests are recorded in bundle inventory. No runtime network downloads and no original media. `XEL_REQUIRE_TOOL_MANIFEST=1` is set in packaged runtime: an executable missing/mismatched against manifest is refused before native execution. Keep root filesystem read-only. Physical access remains gated.
+
+## 0.17.0 safety correction candidate
+
+Default compose tag is now `xel-usb-importer:0.17.0-dev`. Build and independent
+reload run `test_run17_publication` in the packaged runtime; API/authority
+regressions run in the locked development CI. See [Run 17](../../docs/RUN_17.md)
+and [required 17A](../../docs/RUN_17A.md). Do not use originals. Global settings
+now require an admin; existing old installations without one should use
+the existing local stopped-service `set-admin` command.
