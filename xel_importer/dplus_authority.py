@@ -1,0 +1,306 @@
+"""Non-root, single-static-device D+ qualification broker (never an HTTP worker).
+
+A reviewed Docker device mapping provides the outer boundary, NOT this module.
+A host administrator must independently provide pre-protection; this service
+cannot set BLKROSET, change mappings, mount sources, or qualify TrueNAS.
+The only runnable example with a block mapping is the disposable CI loop lab.
+"""
+import os
+from pathlib import Path
+import re
+import signal
+import stat
+import sys
+import threading
+import time
+import uuid
+from dataclasses import dataclass
+
+from .c_authority import Server, Ticket, TOKEN, record_token, trusted_json, probe
+from .c_source import GuestPolicy, LinuxInventory, KernelMonitor, LeaseChecks, NODE
+from .devices import SourceDenied
+from .protected_worker import ProtectedWorker
+
+HELPER_UID = 10002
+PEER_UID = 10001
+PEER_GID = 10001
+POLICY = Path("/etc/xel-dplus/policy.json")
+TICKET = Path("/etc/xel-dplus/source-ticket.json")
+DESTINATION = Path("/etc/xel-dplus/destination-ticket.json")
+SOCKET = Path("/run/xel-dplus/control.sock")
+DIGEST = re.compile(r"[0-9a-f]{64}")
+
+
+@dataclass(frozen=True)
+class DplusPolicy:
+    controller: str
+    port: str
+    node: str
+    dev: tuple[int, int]
+    diskseq: int
+    observation: str
+    destinations: tuple[tuple[str, tuple[int, ...]], ...]
+    peer_uid: int = PEER_UID
+
+    @classmethod
+    def parse(cls, row):
+        if not isinstance(row, dict) or set(row) != {
+            "purpose", "controller", "port", "node", "dev", "diskseq", "observation", "destinations"
+        } or row["purpose"] != "disposable-static-device-qualification":
+            raise ValueError("Requires explicit disposable static policy")
+        if not isinstance(row["port"], str):
+            raise ValueError("Invalid port")
+        GuestPolicy(row["controller"], frozenset({row["port"]}))
+        node, dev, seq, token = (row[k] for k in ("node", "dev", "diskseq", "observation"))
+        if (not isinstance(node, str) or not NODE.fullmatch(node)
+                or not isinstance(dev, list) or len(dev) != 2
+                or any(type(n) is not int or not 0 <= n < 2**20 for n in dev)
+                or not dev[0] or type(seq) is not int or not 0 < seq < 2**64
+                or not isinstance(token, str) or not DIGEST.fullmatch(token)):
+            raise ValueError("Invalid exact block generation pin")
+        roots = row["destinations"]
+        if not isinstance(roots, dict) or not 1 <= len(roots) <= 32:
+            raise ValueError("Independent destination scope required")
+        for key, users in roots.items():
+            if (not isinstance(key, str) or not TOKEN.fullmatch(key) or not isinstance(users, list)
+                    or not 1 <= len(users) <= 64
+                    or any(type(u) is not int or not 0 < u < 2**31 for u in users)):
+                raise ValueError("Invalid destination scope")
+        return cls(row["controller"], row["port"], node, tuple(dev), seq, token,
+                   tuple(sorted((k, tuple(sorted(set(v)))) for k, v in roots.items())))
+
+    @classmethod
+    def load(cls):
+        return cls.parse(trusted_json(POLICY))
+
+    def matches(self, record):
+        return (record.name == self.node and record.dev == self.dev
+                and record.diskseq == self.diskseq and record.port == self.port
+                and record.eligible is True and record.read_only is True
+                and record_token(record) == self.observation)
+
+    def permits(self, claim):
+        return claim.operator in dict(self.destinations).get(claim.destination, ())
+
+
+def runtime_guard(policy):
+    """Minimum enforceable local prerequisites, not proof of host permissions."""
+    try:
+        if os.getuid() != HELPER_UID or os.geteuid() != HELPER_UID or os.getegid() != PEER_GID:
+            return False
+        fields = dict(line.split(":", 1) for line in Path("/proc/self/status").read_text().splitlines() if ":" in line)
+        if fields["NoNewPrivs"].strip() != "1" or any(
+            int(fields[key].strip(), 16) != 0 for key in ("CapEff", "CapPrm", "CapBnd", "CapAmb", "CapInh")
+        ):
+            return False
+        if not all(os.statvfs(path).f_flag & os.ST_RDONLY for path in ("/", "/sys", str(POLICY.parent))):
+            return False
+        # Reject additional exposed block nodes; never open a device to inventory it.
+        count = 0
+        found = []
+        def walk_error(exc):
+            raise exc
+        for parent, dirs, names in os.walk("/dev", followlinks=False, onerror=walk_error):
+            count += len(dirs) + len(names)
+            if count > 4096:
+                return False
+            for name in names:
+                path = Path(parent) / name
+                st = path.lstat()
+                if stat.S_ISBLK(st.st_mode):
+                    found.append((str(path), (os.major(st.st_rdev), os.minor(st.st_rdev))))
+        return found == [("/dev/" + policy.node, policy.dev)]
+    except (OSError, ValueError, KeyError):
+        return False
+
+
+class DplusAuthority:
+    """One exact attachment per helper lifetime. Any lost observation retires it.
+
+    No guest-root assumptions or automatic protection. Tickets and destination
+    receipts are separate root-owned files. The receipt is lab-only authorization,
+    not proof of actual TrueNAS ACL or destination capacity. Run 14 must additionally
+    revalidate the app's own source and destination grants.
+    """
+    def __init__(self, config, inventory, monitor, *, guard, policy_current, ticket,
+                 destination, worker_factory=ProtectedWorker.open, clock=time.time):
+        self.config = config
+        self.inventory = inventory
+        self.monitor = monitor
+        self.guard = guard
+        self.policy_current = policy_current
+        self.ticket = ticket
+        self.destination = destination
+        self.worker_factory = worker_factory
+        self.clock = clock
+        self.lock = threading.RLock()
+        self.cid = uuid.uuid4().hex
+        self.record = None
+        self.retired = False
+        self.leases = {}
+        self.consumed = set()
+
+    def refresh(self):
+        with self.lock:
+            if self.retired:
+                return
+            try:
+                if not self.guard() or not self.policy_current() or self.monitor.changed():
+                    raise SourceDenied("Mapping, policy, environment or epoch lost")
+                matches = [r for r in self.inventory.scan() if self.config.matches(r)]
+                if len(matches) != 1 or self.monitor.changed():
+                    raise SourceDenied("Pinned observation unavailable or changed")
+                if self.record is not None and self.record != matches[0]:
+                    raise SourceDenied("Device identity changed")
+                self.record = matches[0]
+            except Exception:
+                # A subsequent insertion or recovered monitor cannot resurrect an
+                # old policy/connection. Administrator must recreate the helper.
+                self.record = None
+                self.retired = True
+
+    def status(self):
+        self.refresh()
+        with self.lock:
+            r = self.record
+            return {"state": "blocked" if self.retired else "disposable-qualification",
+                    "protected": int(r is not None), "candidates": int(r is not None),
+                    "busy": len(self.leases), "qualified": False,
+                    "sources": [] if r is None else [{"connection": self.cid, "port": r.port,
+                        "model": r.model, "bytes": r.size, "read_only": True,
+                        "reason": "STATIC_MAPPING_TARGET_UNQUALIFIED", "observation": record_token(r)}]}
+
+    def _claims(self, claim):
+        try:
+            source = Ticket.parse(self.ticket(), self.clock()) == claim
+            dest = self.config.permits(claim) and Ticket.parse(self.destination(), self.clock()) == claim
+            source = source and Ticket.parse(self.ticket(), self.clock()) == claim
+            dest = dest and Ticket.parse(self.destination(), self.clock()) == claim
+            return source, dest
+        except Exception:
+            return False, False
+
+    def _checks(self, cid, record, claim):
+        self.refresh()
+        source, dest = self._claims(claim)
+        self.refresh()
+        with self.lock:
+            present = cid == self.cid and not self.retired and self.record == record
+        return LeaseChecks(present, self.config.matches(record), source, dest, present)
+
+    def acquire(self, cid, job, operator, destination):
+        self.refresh()
+        try:
+            claim = Ticket.parse(self.ticket(), self.clock())
+        except Exception as exc:
+            raise SourceDenied("Independent static-source ticket required") from exc
+        with self.lock:
+            r = self.record
+            if (cid != self.cid or r is None or self.retired or self.leases
+                    or claim.job in self.consumed or len(self.consumed) >= 256
+                    or (claim.connection, claim.job, claim.operator, claim.destination)
+                        != (cid, job, operator, destination)):
+                raise SourceDenied("Pinned source or grant unavailable; review mapping")
+            self.leases[cid] = None
+            self.consumed.add(claim.job)
+        worker = None
+        try:
+            checks = lambda record: self._checks(cid, record, claim)
+            if not checks(r).allowed():
+                raise SourceDenied("Separate source and destination tickets required")
+            # Already non-root and capability-free. No setuid, root launcher,
+            # SCM_RIGHTS or raw descriptor in the web process.
+            worker = self.worker_factory(r, checks, timeout=10)
+            with self.lock:
+                self.leases[cid] = worker
+            if not checks(r).allowed():
+                raise SourceDenied("Source or permission changed during worker start")
+            return worker
+        except BaseException:
+            if worker is not None:
+                self.release(cid, worker)
+            else:
+                with self.lock:
+                    self.leases.pop(cid, None)
+            raise
+
+    def release(self, cid, worker):
+        worker.close()
+        if not worker.released:
+            raise SourceDenied("Worker release cannot be confirmed")
+        with self.lock:
+            if self.leases.get(cid) is worker:
+                self.leases.pop(cid)
+
+    def stop(self):
+        with self.lock:
+            self.retired = True
+            self.record = None
+            workers = list(self.leases.items())
+        for cid, worker in workers:
+            if worker is not None:
+                try:
+                    self.release(cid, worker)
+                except SourceDenied:
+                    pass
+
+
+def serve_authority(authority, path=SOCKET):
+    """Serve the shared bounded read protocol, under a separate socket identity."""
+    parent = path.parent.lstat()
+    if (not stat.S_ISDIR(parent.st_mode) or parent.st_uid != HELPER_UID
+            or parent.st_gid != PEER_GID or parent.st_mode & 0o022):
+        raise SourceDenied("Untrusted static helper socket directory")
+    os.umask(0o077)
+    server = Server(path, authority)
+    stop = threading.Event()
+    previous = {}
+    def shutdown(signum, frame):
+        if not stop.is_set():
+            stop.set()
+            threading.Thread(target=server.shutdown, daemon=True).start()
+    try:
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            previous[sig] = signal.signal(sig, shutdown)
+        os.chmod(path, 0o660)
+        def poll():
+            while not stop.is_set():
+                authority.refresh()
+                stop.wait(.25)
+        thread = threading.Thread(target=poll, daemon=True)
+        thread.start()
+        server.serve_forever(.25)
+    finally:
+        stop.set()
+        authority.stop()
+        server.server_close()
+        path.unlink(missing_ok=True)
+        for sig, old in previous.items():
+            signal.signal(sig, old)
+
+
+def serve():
+    policy = DplusPolicy.load()
+    if not runtime_guard(policy):
+        raise SourceDenied("Non-root, cap-free, single preprotected mapping required")
+    monitor = KernelMonitor()
+    try:
+        authority = DplusAuthority(policy, LinuxInventory(GuestPolicy(policy.controller, frozenset({policy.port}))),
+            monitor, guard=lambda: runtime_guard(policy), policy_current=lambda: DplusPolicy.load() == policy,
+            ticket=lambda: trusted_json(TICKET), destination=lambda: trusted_json(DESTINATION))
+        serve_authority(authority)
+    finally:
+        monitor.close()
+
+
+def helper_health():
+    return probe(SOCKET, expected_uid=HELPER_UID)
+
+
+if __name__ == "__main__":
+    try:
+        if sys.argv[1:] != ["serve"]:
+            raise SourceDenied("Static qualification helper requires explicit serve command")
+        serve()
+    except (OSError, ValueError, SourceDenied):
+        raise SystemExit("Static D+ qualification prerequisites failed")

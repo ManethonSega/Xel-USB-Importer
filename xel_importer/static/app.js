@@ -1029,7 +1029,7 @@ async function refreshDiagnostics(){
   fields(q("diagnostics-summary"),[["Version",data.version],["Method",data.mode],["Authorized destinations",data.destinations.authorized],
     ["Available destinations",data.destinations.available],["Pending review",data.destinations.pending_review],
     ["Source approvals pending review",data.source_approvals_pending_review],
-    ["Approved physical ports",data.source_access.physical_approved_ports],["Physical read-only proof",data.source_access.physical_protection],["Guest authority",data.source_access.inventory?.authority?.state||"Not active"],
+    ["Approved physical ports",data.source_access.physical_approved_ports],["Physical read-only proof",data.source_access.physical_protection],[data.mode==="D+"?"Static D+ authority":"Guest authority",data.source_access.inventory?.authority?.state||"Not active"],
     ["Lowest usable destination capacity",fmtBytes(data.destinations.lowest_usable_bytes)],["Private state",data.state_storage.private?"Yes":"Review"],["State free space",fmtBytes(data.state_storage.free_bytes)],["CPU requested / kernel",(data.resources.requested_cpu+" / "+(data.resources.observed_cpu??"Unbounded"))],["RAM kernel ceiling",fmtBytes(data.resources.observed_memory_bytes)]]);
   q("diagnostics-tools").replaceChildren();
   for(const [tool,present] of Object.entries(data.dependencies))item(q("diagnostics-tools"),tool,present?((data.dependency_versions[tool]||"Version not recorded")+" · "+data.tool_integrity[tool]):"Unavailable");

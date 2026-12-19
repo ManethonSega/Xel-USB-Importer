@@ -20,7 +20,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import auth, storage, destination_access
 from .db import Database
-from .devices import SyntheticAdapter, DisabledAdapter, SourceDenied
+from .devices import SyntheticAdapter, SourceDenied
+from .dplus_adapter import DplusAdapter
 from .native_demo import DemoAdapter
 from .c_adapter import CAdapter
 from .importer import ImportEngine, ImportDenied
@@ -164,7 +165,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         with db.singleton():
             db.bind_mode(mode)
             db.recover()
-            app.state.adapter = DemoAdapter(db) if mode=="demo" else CAdapter.from_guest(db) if mode=="C" else DisabledAdapter(mode)
+            app.state.adapter = DemoAdapter(db) if mode=="demo" else CAdapter.from_guest(db) if mode=="C" else DplusAdapter()
             if mode=="C": app.state.adapter.start()
             app.state.imports=ImportEngine(db,app.state.adapter)
             app.state.archives=ArchiveEngine(db,app.state.adapter,app.state.imports)
@@ -273,7 +274,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
     @app.get("/api/diagnostics")
     def diagnostic_report(request: Request,download: bool=False):
         uid=operator(request)
-        data=diagnostics.report(db,uid,mode,secure,app.state.adapter if mode=="C" else None)
+        data=diagnostics.report(db,uid,mode,secure,app.state.adapter if mode in ("C","D+") else None)
         if download:
             return JSONResponse(data,headers={"Content-Disposition":"attachment; filename=xel-diagnostics.json"})
         return data
@@ -281,12 +282,12 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
     @app.get("/api/activation")
     def activation_status(request: Request):
         operator(request)
-        return diagnostics.activation(db,mode,app.state.adapter if mode=="C" else None)
+        return diagnostics.activation(db,mode,app.state.adapter if mode in ("C","D+") else None)
 
     @app.post("/api/activation")
     def activation_setting(payload: ActivationSetting,request: Request):
         operator(request)
-        return diagnostics.set_activation(db,mode,payload.requested,app.state.adapter if mode=="C" else None)
+        return diagnostics.set_activation(db,mode,payload.requested,app.state.adapter if mode in ("C","D+") else None)
 
     @app.get("/api/folders")
     def folders(request: Request,root: str,parts: str=""):

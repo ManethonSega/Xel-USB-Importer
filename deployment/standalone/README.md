@@ -143,3 +143,7 @@ See [versioned setup, trust, storage and maintenance guide](../../docs/INSTALL_0
 ## 0.12.0 guest authority
 
 The C configuration archive includes a separate standard-library-only disposable guest authority and opt-in service template. See [Run 12 qualification scope](../../docs/RUN_12.md). The web image stays unprivileged, default installer does not start the authority and no TrueNAS device access has been qualified. Both the build and offline reload run the included authority unit suite.
+
+## 0.13.0 D+ static helper candidate
+
+The D+ companion retains the disabled filename (.dplus-disabled.tar.gz); the source and invalid examples are included for developer review. The device-free offline runtime checks the helper contract. Separate CI jobs additionally map an exact runner-created read-only loop into a nonroot OCI helper using the built and reloaded image. No arbitrary physical mapping or host modification is shipped. See [Run 13](../../docs/RUN_13.md) and [D+ scope](../dplus/README.md).

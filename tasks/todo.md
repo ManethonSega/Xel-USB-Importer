@@ -141,3 +141,14 @@ All items are planned at publication, not evidence. Update after every checkpoin
 - [x] Revise Run 13 and remaining ownership in [plan](plan.md#runs-12-to-18).
 
 [Run 12 checkpoint](../docs/RUN_12.md) · [Exact CI and artifacts](../docs/evidence/run12/README.md) · [Next action](../docs/NEXT_ACTION.md). 144 regression tests, 102 captures, all three CI jobs passed. 16 S / 27 P / 1 M, 28 open. Original-media testing remains blocked.
+
+## Run 13 checkpoint
+
+- [x] Review TrueNAS 25.10 and Docker documented device access; exclude broad privilege.
+- [x] Separate non-root static helper, independent port/generation pin and receipts, lifecycle, diagnostics and fail-closed UI.
+- [x] Package helper and disabled examples, add unit and isolated OCI loop lab.
+- [ ] Verify actual CI build, reload, browser gallery and disposable OCI mapping.
+- [ ] Qualify arbitrary physical hotplug, pre-mount protection, internal-disk exclusion and target ownership on TrueNAS; do not broaden privilege or enable original-media access.
+- [ ] Record all-44 status, revised Run 14 and verified evidence.
+
+[Run 13](../docs/RUN_13.md). Target and physical jobs remain blocked.

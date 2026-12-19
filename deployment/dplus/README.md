@@ -1,0 +1,7 @@
+# D+ static helper candidate (not a physical-source deployment)
+
+The normal Compose file remains web-only with no devices, extra privileges, helper socket or host device paths. It is not a qualified importer. The separate runtime module implements a non-root helper restricted to a single explicitly mapped and **already protected** block generation. The included policy and ticket examples are deliberately invalid. No automatic root service, host udev changes, Docker API access, hotplug mapping or physical enable switch is shipped.
+
+The CI-only lab creates its own disposable loop file and uses the exact verified container image, one static read-only Docker device assignment, no capabilities, no network and the helper's separate Unix UID. Its generated USB ancestry, monitor and destination receipts do not qualify the actual TrueNAS host. See [Run 13 decision and tests](../../docs/RUN_13.md). Do not use the test scripts or helper with any original disk or run the C guest authority on TrueNAS.
+
+The production design is unresolved: a trusted administrator/orchestrator would have to provide an independently verified pre-protection, exact per-attachment mapping, boot/pool exclusion, reliable hotplug/revocation feed and real destination ACL rights. The supported TrueNAS interface and safe host lifecycle must be proven first. The web service never accepts a block FD or arbitrary host path. After a lost observation the static helper requires a newly reviewed mapping and restart; no stale approval is reused.

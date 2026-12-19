@@ -29,3 +29,5 @@ tests/**
 !tests/test_recovery_scan.py
 
 !tests/test_c_authority.py
+
+!tests/test_dplus_authority.py

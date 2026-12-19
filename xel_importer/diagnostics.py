@@ -15,7 +15,7 @@ def activation(db,mode,adapter=None):
     with db.connect() as c:
         row=c.execute("SELECT activation_requested,generation FROM deployment WHERE id=1").fetchone()
     inventory=adapter.summary() if adapter is not None else None
-    adapter_detail=("Linux guest inventory: "+inventory["state"]+". Guest authority: "+inventory["authority"]["state"]+". Acquisition is not qualified."
+    adapter_detail=(("Linux guest inventory: " if mode=="C" else "Static D+ helper: ")+inventory["state"]+(". Guest authority: " if mode=="C" else ". Restricted authority: ")+inventory["authority"]["state"]+". Acquisition is not qualified."
                     if inventory else "No hardware-qualified source adapter is installed")
     return {"requested":bool(row[0]),"effective":False,"mode":mode,
             "state":"pending qualification" if row[0] else "disabled",
@@ -91,7 +91,7 @@ TARGET_CHECKS=(
 def target_qualification():
     return {"decision":"NO-GO","source_authorized":False,
             "note":"No target-server acceptance evidence. Developer fixtures do not qualify physical access. Keep original media disconnected.",
-            "methods":{"C":"Guest authority candidate; production access blocked","D+":"Unavailable; helper unqualified"},
+            "methods":{"C":"Guest authority candidate; production access blocked","D+":"Static helper candidate; automatic hotplug and production access unavailable"},
             "checks":[{"id":key,"title":title,"status":"Not performed"} for key,title in TARGET_CHECKS]}
 
 def report(db,uid,mode,secure,adapter=None):
@@ -127,7 +127,7 @@ def report(db,uid,mode,secure,adapter=None):
     if any(v=="mismatch" for v in integrity.values()):issues.append({"code":"TOOL_DIGEST_MISMATCH","remedy":"Stop native jobs and reload a trusted verified bundle; do not rely on an altered executable."})
     if usable and min(usable)==0:issues.append({"code":"DESTINATION_CAPACITY","remedy":"Review free space, reservations and the configured capacity floor."})
     if mode!="demo":issues.append({"code":"HARDWARE_ADAPTER_BLOCKED","remedy":"Complete method-specific disposable-device qualification; do not connect original media."})
-    if mode=="D+":issues.append({"code":"HELPER_UNAVAILABLE","remedy":"Restricted helper is only a disabled prototype; do not grant broad device permissions."})
+    if mode=="D+":issues.append({"code":"HELPER_UNAVAILABLE","remedy":"Static read-only helper is a disposable lab candidate; automatic hotplug and target protection remain unverified. Do not grant broad device permissions."})
     if checked!=len(MIGRATIONS):issues.append({"code":"SCHEMA_MISMATCH","remedy":"Stop service and restore a matching private backup or migrate a verified copy."})
     for name,value in present.items():
         if not value:issues.append({"code":"DEPENDENCY_"+name.upper()+"_MISSING","remedy":"Rebuild or reload the complete verified offline package. Fixture jobs are separate from native engines."})
@@ -152,7 +152,7 @@ def report(db,uid,mode,secure,adapter=None):
             "state_storage":{"free_bytes":state_free,"private":bool(state_private)},"setup_steps":setup,
             "version_source":"Packaged OS inventory, not runtime binary attestation",
             "source_access":{"physical_approved_ports":0,"synthetic_approved_ports":2 if mode=="demo" else 0,
-                             "physical_protection":"unverified","adapter":"synthetic" if mode=="demo" else "linux guest metadata" if inventory else "disabled",
+                             "physical_protection":"unverified","adapter":"synthetic" if mode=="demo" else inventory["adapter"] if inventory else "disabled",
                              "inventory":inventory},
             "native_live_engines_enabled":False,"activation":activation(db,mode,adapter),"target_qualification":target_qualification(),
             "destinations":{"authorized":len(roots),"available":available,"writable_hint":writable_hint,"pending_review":pending,"lowest_usable_bytes":min(usable) if usable else None},

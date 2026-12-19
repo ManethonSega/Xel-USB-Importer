@@ -2,9 +2,9 @@
 
 An offline web application in development for **TrueNAS Community Edition 25.10**, intended to import USB files, create disk images and recover deleted files. The current development package runs managed imaging on disposable demo media and bounded recovery on authorized saved images; arbitrary physical USB devices are not supported. The server owns the queue so browser closure does not stop jobs.
 
-**Development build 0.12.0** · [Run 12 Option C authority](docs/RUN_12.md) · [Recovery guide and limits](docs/RECOVERY.md) · [Verification](docs/evidence/run12/README.md)
+**Development build 0.13.0 candidate** · [Run 13 static D+ helper](docs/RUN_13.md) · [Run 12 Option C authority](docs/RUN_12.md) · [Recovery guide and limits](docs/RECOVERY.md) · [Previous verified build](docs/evidence/run12/README.md)
 
-Choose a saved image in **Images & recovery**. Search for deleted names, browse existing files, or scan the image for seven file signatures. Review candidates by category, size, date or path, preview supported files, and recover a selection into a fresh authorized folder. The server saves signature-search progress. Keep original media disconnected. The new optional guest authority is restricted to disposable qualification; web physical acquisition and server acceptance remain blocked.
+Choose a saved image in **Images & recovery**. Search for deleted names, browse existing files, or scan the image for seven file signatures. Review candidates by category, size, date or path, preview supported files, and recover a selection into a fresh authorized folder. The server saves signature-search progress. Keep original media disconnected. Both optional source authority candidates are restricted to disposable qualification; web physical acquisition and server acceptance remain blocked.
 
 [Full specification](docs/Xel_USB_Importer_Functional_Specification.md) · [Five-run plan](docs/FIVE_RUNS.md) · [44 requirement checks](docs/REQUIREMENTS.md) · [Hardware acceptance](docs/ACCEPTANCE.md) · [Current open-ended audit](docs/RUN_12_AUDIT.md) · [Run 12 checkpoint](docs/RUN_12.md) · [Remaining runs](tasks/plan.md#runs-12-to-18)
 

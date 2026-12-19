@@ -630,5 +630,54 @@ def main():
                 try:fixture_process.wait(timeout=5)
                 except subprocess.TimeoutExpired:fixture_process.kill();fixture_process.wait()
                 fixture_process.stderr.close()
+            # D+ actual disconnected web mode, then generated healthy status.
+            # Both must leave physical jobs and manual activation disabled.
+            for simulated in (False, True):
+                dstate=base/("dplus-fixture-state" if simulated else "dplus-state")
+                ddb=Database(dstate)
+                with ddb.connect() as conn:conn.execute("INSERT INTO users VALUES(1,'xel',?)",(password_hash(password),))
+                entry=[str(Path(__file__).with_name("dplus_browser_fixture.py"))] if simulated else ["-m","xel_importer"]
+                dprocess=subprocess.Popen([sys.executable,*entry,"--state",str(dstate),"serve","--mode","D+","--origin",origin,"--cert",str(cert),"--key",str(key)],stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,text=True)
+                try:
+                    with httpx.Client(verify=ctx,trust_env=False) as client:
+                        for _ in range(100):
+                            try:
+                                if client.get(origin+"/").status_code==200:break
+                            except httpx.TransportError:pass
+                            time.sleep(.1)
+                        else:raise RuntimeError("D+ HTTPS server did not start")
+                    with sync_playwright() as pw:
+                        browser=pw.chromium.launch(headless=True,args=["--no-sandbox"],**({"executable_path":os.environ["CHROMIUM"]} if os.environ.get("CHROMIUM") else {}))
+                        try:
+                            for width,height in [(1280,900),(390,844)]:
+                                context=browser.new_context(viewport={"width":width,"height":height},ignore_https_errors=True,reduced_motion="reduce")
+                                page=context.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+                                page.goto(origin)
+                                page.get_by_label("Password").fill(password)
+                                page.get_by_role("button",name="Sign in").click()
+                                navigate(page,"settings-panel")
+                                expect(page.locator("#import-nav")).to_be_hidden()
+                                expect(page.locator("#devices-nav")).to_be_hidden()
+                                page.get_by_label("Request live USB access").check()
+                                page.get_by_role("button",name="Save activation setting").click()
+                                expect(page.locator("#activation-status")).to_contain_text("pending qualification")
+                                expect(page.locator("#activation-checks")).to_contain_text("Restricted authority: "+("disposable-qualification" if simulated else "unavailable"))
+                                if screenshot_dir and not simulated:
+                                    capture_panel(page,"#activation-panel",screenshot_dir/f"{width}-52-dplus-activation-blocked.png")
+                                navigate(page,"diagnostics-panel")
+                                expect(page.locator("#diagnostics-summary")).to_contain_text("Static D+ authority")
+                                expect(page.locator("#diagnostics-summary")).to_contain_text("disposable-qualification" if simulated else "unavailable")
+                                expect(page.locator("#target-decision")).to_contain_text("Not approved for original drives")
+                                if screenshot_dir and simulated:
+                                    capture_panel(page,"#diagnostics-panel",screenshot_dir/f"{width}-53-dplus-helper-fixture.png")
+                                assert not errors,errors
+                                context.close()
+                                print(f"PASS: D+ {'generated helper health' if simulated else 'disconnected'} {width}x{height}, physical jobs blocked")
+                        finally:browser.close()
+                finally:
+                    dprocess.terminate()
+                    try:dprocess.wait(timeout=5)
+                    except subprocess.TimeoutExpired:dprocess.kill();dprocess.wait()
+                    dprocess.stderr.close()
 if __name__=="__main__":
     main()

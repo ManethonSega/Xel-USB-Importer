@@ -1,0 +1,10 @@
+{
+  "purpose": "REVIEW_REQUIRED_NOT_AUTHORIZED",
+  "controller": "0000:00:00.0",
+  "port": "usb1/1",
+  "node": "sdz",
+  "dev": [0, 0],
+  "diskseq": 0,
+  "observation": "",
+  "destinations": {}
+}

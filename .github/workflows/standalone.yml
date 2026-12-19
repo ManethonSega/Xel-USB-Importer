@@ -110,6 +110,10 @@ jobs:
           mkdir -p evidence
           set -o pipefail
           sh deployment/standalone/build_bundle.sh dist/xel-dev-linux-amd64.tar 2>&1 | tee evidence/build.txt
+      - name: Actual restricted D+ static OCI loop mapping (not USB)
+        run: |
+          set -o pipefail
+          sudo env PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -B tests/lab_dplus_container.py "xel-usb-importer:ci-${{ github.sha }}" 2>&1 | tee evidence/dplus-lab.txt
       - name: Upload build evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -148,6 +152,11 @@ jobs:
         run: |
           set -o pipefail
           sudo python3 deployment/standalone/guest_install_smoke.py dist/xel-dev-linux-amd64.tar 2>&1 | tee evidence/guest-install.txt
+      - name: Independently reloaded D+ static OCI loop mapping (not USB)
+        run: |
+          set -o pipefail
+          image="$(python3 deployment/standalone/bundle_metadata.py verify dist/xel-dev-linux-amd64.tar)"
+          sudo env PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -B tests/lab_dplus_container.py "$image" 2>&1 | tee evidence/dplus-lab.txt
       - name: Upload reload evidence
         if: always()
         uses: actions/upload-artifact@v4
