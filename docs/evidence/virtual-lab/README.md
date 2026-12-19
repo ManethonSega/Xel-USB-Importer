@@ -65,6 +65,12 @@ Code commit [befcf16](https://github.com/ManethonSega/Xel-USB-Importer/commit/be
   guest, retain needed dependencies/polkit, retain normal dpkg triggers, and
   print bounded serial diagnostics on failure. New local contract test passes;
   exact corrected hosted guest qualification remains required.
+  Correction [806b4a6](https://github.com/ManethonSega/Xel-USB-Importer/commit/806b4a6f0379676f3138bfcd5fa502301352bf35):
+  [laboratory 50532130712](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50532130712)
+  and [standalone 50532130578](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50532130578).
+  Corrected local suite: 222 tests, 220 passed and 2 original AF_UNIX skips;
+  [local correction regression](correction-regression.txt). Both new hosted
+  workflows started; final result pending at evidence publication.
 - VL06 workflow executed on exact first code commit; first guest attempt failed, corrected hosted workflow must pass.
 
 [Standalone 50530882466](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50530882466):
