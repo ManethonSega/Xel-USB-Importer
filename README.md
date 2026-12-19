@@ -32,7 +32,9 @@ Every run must test and package the standalone runtime, perform an open-ended au
 
 [Run 11 terminal audit](docs/RUN_11_AUDIT.md) · [Test kit](docs/RUN_11_TEST_KIT.md) · [Proposed next engineering work](docs/NEXT_ACTION.md)
 
-## Screenshots and audit results
+## Screenshots
+
+The current gallery contains 102 real browser captures of development build 0.11.1 (51 desktop and 51 mobile). It uses disposable test data.
 
 | Deleted file and text preview | Signature results in dark mode |
 | --- | --- |
@@ -40,11 +42,17 @@ Every run must test and package the standalone runtime, perform an open-ended au
 
 [All 102 screenshots, desktop and mobile](docs/screenshots/recovery-0.11.1/README.md) · [Hex viewer](docs/screenshots/recovery-0.11.1/1280-49-disk-hex.png) · [Recovery report](docs/screenshots/recovery-0.11.1/1280-51-reconstruction-report.png) · [Recovery guide](docs/RECOVERY.md)
 
+| Hex and ASCII viewer | Completed recovery |
+| --- | --- |
+| [![Image hex viewer](docs/screenshots/recovery-0.11.1/1280-49-disk-hex.png)](docs/screenshots/recovery-0.11.1/1280-49-disk-hex.png) | [![Recovery report](docs/screenshots/recovery-0.11.1/1280-51-reconstruction-report.png)](docs/screenshots/recovery-0.11.1/1280-51-reconstruction-report.png) |
+
 | Browse and compare folders | Review a disk image | Choose files to recover |
 | --- | --- | --- |
 | [![Split browser](docs/screenshots/recovery-0.11.1/1280-41-split-browser.png)](docs/screenshots/recovery-0.11.1/1280-41-split-browser.png) | [![Imaging review](docs/screenshots/recovery-0.11.1/1280-13-image-preflight.png)](docs/screenshots/recovery-0.11.1/1280-13-image-preflight.png) | [![Recovery results](docs/screenshots/recovery-0.11.1/1280-44-recovery-file-types.png)](docs/screenshots/recovery-0.11.1/1280-44-recovery-file-types.png) |
 
 [Run 11 gallery](docs/screenshots/run11/README.md) · [Interface review](docs/INTERFACE_REVIEW.md) · [Run 10 gallery](docs/screenshots/run10/README.md). [Pre-Run 10 gallery](docs/screenshots/pre-run10/README.md). [Previous Run 9 gallery](docs/screenshots/run9/README.md). [Run 8 gallery](docs/screenshots/run8/README.md). [Run 7 gallery](docs/screenshots/run7/README.md). [Run 6 gallery](docs/screenshots/run6/README.md). [Historical 0.5.1 gallery](docs/screenshots/README.md).
+
+## Audit results
 
 | Audit status (44 requirements) | Count |
 | :-- | --: |

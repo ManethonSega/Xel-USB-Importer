@@ -1,6 +1,8 @@
-# Application screenshot gallery (0.5.1)
+# Application screenshot galleries
 
-**[Current pre-Run 10 gallery](pre-run10/README.md)** · [Run 9, 0.9.0 (57 actual captures)](run9/README.md). [Run 8 gallery](run8/README.md). Historical captures below are preserved.
+**[Latest 0.11.1 gallery (102 captures)](recovery-0.11.1/README.md)** · [Run 11](run11/README.md) · [Run 10](run10/README.md) · [Pre-Run 10 gallery](pre-run10/README.md) · [Run 9, 0.9.0 (57 actual captures)](run9/README.md). [Run 8 gallery](run8/README.md). Historical captures below are preserved.
+
+## Historical 0.5.1 gallery
 
 [Repository home](../../README.md) · [44-function audit](../OPEN_ENDED_AUDIT.md) · [Successful CI run](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50350476002)
 
