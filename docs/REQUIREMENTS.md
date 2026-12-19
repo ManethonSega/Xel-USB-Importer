@@ -1,6 +1,6 @@
 # Requirements and acceptance register
 
-**Current status:** [Run 11 development candidate (0.11.0)](RUN_11.md), [ongoing open-ended audit](OPEN_ENDED_AUDIT.md). Historical results below remain revision-specific.
+**Current status** · [Recovery 0.11.1](RECOVERY.md) · [Run 11 baseline (0.11.0)](RUN_11.md), [ongoing open-ended audit](OPEN_ENDED_AUDIT.md). Historical results below remain revision-specific.
 
 [Home](../README.md) · [Plan](FIVE_RUNS.md) · [Hardware checklist](ACCEPTANCE.md) · [Original requirements](Xel_USB_Importer_Functional_Specification.md#2-functional-requirements)
 
@@ -191,3 +191,7 @@ All other rows retain the Run 9 classification after [120 passing tests and exac
 ### Run 11 terminal status
 
 See [all 44 IDs and separate H01–H12 method decisions](RUN_11_AUDIT.md). 16 S / 25 P / 3 M, 28 open. New full-tree reconciliation and idle worker reaping passed in the [exact software evidence](evidence/run11/README.md) but do not prove physical implementation. No target access.
+
+### Saved-image recovery update 0.11.1
+
+F18, F19, F20, F21 and F40 remain partial. The [updated workspace](RECOVERY.md) adds explicit deleted-name and existing-file search, saved checkpoints, a bounded contiguous signature scanner, actual previews, a file and image hex viewer, filtering and selected reconstruction through the existing verified writer. The general scanner recognizes seven formats. The bundled PhotoRec path and free-space-only choice still apply to the known demonstration image. No new physical or target acceptance evidence. [Software tests](evidence/recovery-0.11.1/README.md).

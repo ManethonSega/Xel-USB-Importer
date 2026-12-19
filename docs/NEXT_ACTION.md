@@ -1,6 +1,6 @@
 # Terminal handoff after Run 11
 
-**NO-GO.** [Current release audit](RUN_11_AUDIT.md), [test kit](RUN_11_TEST_KIT.md). 0.11.0 developer candidate; 16 S / 25 P / 3 M, 28 open; H01–H12 not performed on either method. Neither original-media testing nor deployment of a physical helper is authorized.
+**NO-GO.** [Current release audit](RUN_11_AUDIT.md), [test kit](RUN_11_TEST_KIT.md). 0.11.0 baseline with [0.11.1 saved-image recovery update](RECOVERY.md), 16 S / 25 P / 3 M, 28 open; H01–H12 not performed on either method. Neither original-media testing nor deployment of a physical helper is authorized.
 
 ## Proposed next engineering run (Run 12, requires user approval)
 
@@ -12,4 +12,8 @@
 | 4 Developer | Complete portable deployment and verified archive reference migration/partial-work reconciliation, actual offline VM installation prerequisites and full dependency audit. Preserve all originals and history; no automatic rebind of copies. |
 | 5 Administrator with developer support | Only after software requirements meet their full acceptance, prepare isolated TrueNAS test dataset and two disposable USB devices; confirm controller isolation and actual backups. Run canonical H01–H12 separately for each supported method, with signed-off exact candidate evidence. |
 
-If hardware is unavailable or a safety gate remains blocked, stop at developer verification and report why. Do not use Xel's irreplaceable 12 TB originals, RAIDZ2 members, or either SSD. [Original acceptance](ACCEPTANCE.md) remains unchanged. [Exact new verification evidence](evidence/run11/README.md): 126 tests, 94 captures, all three CI jobs passed.
+If hardware is unavailable or a safety gate remains blocked, stop at developer verification and report why. Do not use Xel's irreplaceable 12 TB originals, RAIDZ2 members, or either SSD. [Original acceptance](ACCEPTANCE.md) remains unchanged. [Run 11 baseline evidence](evidence/run11/README.md): 126 tests, 94 captures, all three CI jobs passed.
+
+## Recovery follow-up after 0.11.1
+
+Retain the saved-image tests for selection, source changes, interrupted scans and mixed native jobs. Extend the seven-format contiguous scanner with validated fragmented-file recovery, wider deleted-filesystem coverage, reviewed free-space allocation maps, bounded PhotoRec isolation and output verification. Exercise large interrupted searches and independent corrupted-media samples. Verify concurrent preview and recovery before relaxing same-image exclusion. The [current support matrix](RECOVERY.md) separates previewable formats, file listing and signature recognition.

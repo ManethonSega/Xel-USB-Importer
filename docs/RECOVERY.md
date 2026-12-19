@@ -1,0 +1,51 @@
+# Find and recover files from an image
+
+Xel USB Importer 0.11.1 adds a recovery workspace to the offline browser app. Keep the original device disconnected. The current build works on saved ordinary raw images and cannot acquire a physical USB drive on the target server.
+
+## Choose a source
+
+Open **Images & recovery**. Choose a completed saved image, or expand **Register an existing raw image**. Choose an authorized folder, enter the exact filename and choose the correct logical sector size (512 or 4096 bytes). Supported extensions are `.img`, `.raw` and `.dd`. Registration reads the file and records its SHA-256. Wait for indexing to finish in **Jobs**, then return to the library.
+
+If a source has incomplete coverage, review its image report before proceeding. This build blocks recovery from incomplete images. A registered file may have been incomplete before registration. A matching checksum only confirms agreement with the bytes originally registered.
+
+## Search
+
+| Action | When to use it | What you get |
+| --- | --- | --- |
+| **Search for lost files** | You remember names or folders | Searches supported filesystem records. Deleted FAT16/FAT32 entries appear first when available. If there are no deleted names, Xel shows the existing entries and suggests a signature search. |
+| **Browse image** | You need existing files or the original tree | Opens the existing file list. The recovery method menu switches between available lists. |
+| **Search by signature** | A directory is missing, a volume is unreadable or filenames are gone | Scans the whole saved image, including allocated areas, for contiguous JPEG, PNG, GIF, PDF, WAV, AVI and WebP candidates. This path can work without a readable filesystem. |
+| **Hex viewer** | You want to inspect a known offset | Read-only hexadecimal and ASCII view by byte offset. Each page contains up to 512 bytes, regardless of logical sector size. |
+
+The file list can contain **existing** files, **deleted** directory records or **reconstructed** candidates depending on the selected method. A reconstructed candidate may be an existing file, a duplicate, a fragment or a false match. Xel uses an offset-based name because the original folder and name are unknown. It never assigns a speculative recovery percentage.
+
+The signature search runs on the server. Progress shows sectors searched, active search time, result count and bytes. Remaining time is estimated after the first checkpoint. Pause at a checkpoint and choose **Resume search** to continue. Closing the page leaves the server working. After a server restart, reopen **Saved searches only**, select the image and choose **Review saved search**. Resume explicitly. The same account can return from another browser on the server. The server stores search progress and results in its private database. Individual checkboxes, filters and your preview are local to the current view.
+
+## Review and recover
+
+1. Filter by picture, video, audio, document, archive or other type. Search a path, choose a size range or set a modification date. A date filter excludes undated files, including signature matches. Type groups use filename extensions. A file appearing under Pictures does not imply it can be previewed.
+2. Choose file list, file tiles, folder contents or folder tiles. Choose **Load thumbnails** in a tile view to preview up to eight eligible pictures on that page. Use the **Path** panel to step into folders. Selecting a folder includes its descendants. Select a filename for details, then **Preview contents** for plain text or supported small images. Use **Hex & ASCII** to inspect file bytes.
+3. **Select listed files only** replaces the selection with the files on the current page (up to 100). Checkboxes allow a selection across pages. **All entries for this method** includes hidden matches. For an active signature search, all means the current snapshot at submission. Newly discovered files require a separate selection.
+4. Use **Choose destination** to jump to the output controls. Choose **Change folder**, browse an authorized destination, and enter a fresh recovery folder name. Check the selection summary and start recovery. The writer reserves capacity and refuses existing output names. It keeps existing paths where available. Reconstructed files have generated names. Avoid the original device and preserve a separate backup.
+5. Check **Jobs** for progress. The server queues recovery of the same image until its signature search pauses or finishes. Pause the search to recover an early selection. For a large image, pause first if a preview slot is busy. **View report** shows output files and digests. A completed recovery offers **Open recovery folder** to navigate to the destination in Xel.
+
+A verified output means Xel read back the bytes it wrote. A corrupt file can still match the bytes in the image. Keep the original and the image until the recovered files have been checked.
+
+## Limits of this build
+
+| Area | Current scope |
+| --- | --- |
+| Source integrity | Ordinary files with authorized root and identity checks. Small images use a sealed snapshot. Larger images require a registered chunk digest catalog. The design limit is 4 TiB and the actual server remains untested. |
+| Search bounds | One background signature stream, 16 MiB checkpoints, 64 MiB per contiguous candidate, 4,096 candidates per image. A visible limit leaves the search incomplete. Excessive signature density stops scanning. Running time and memory have no commercial benchmark. |
+| Recognition | Header and end-marker matching or RIFF length checks. Nested markers, fragmentation, corruption and missing terminators can produce incomplete results. No general free-space-only mode. The sample free-space option only covers the bundled synthetic demonstration. |
+| Structure | Native saved-image extraction on supported FAT16, FAT32, exFAT, NTFS and ext4 fixtures, including generated multi-volume examples. Deleted names are conservative FAT-only. No general lost-partition rebuild, APFS, HFS+, ReFS or post-format tree reconstruction. |
+| Previews | First 4 KiB of plain UTF-8 text, bounded JPEG and PNG up to 512 KiB, 12 million pixels and 8,192 pixels per dimension. Other files use metadata or hex. Tile view loads up to eight eligible thumbnails on request. There is no full thumbnail library, media playback, camera reconstruction, video repair, professional RAW decoding or comprehensive signature database. |
+| Other storage | No RAID or Storage Spaces reconstruction, SSH discovery, mobile device acquisition, virtual filesystem mounting, Time Machine integration, DMG/VHD/VHDX conversion or BitLocker unlocking. Never enter a password or recovery key into a search or filename field. |
+| Hardware and utility features | Physical source access, device health monitoring, bad-sector controls, live drive scanning and server hardware acceptance remain open. No macOS utilities or desktop licensing are included. |
+| Sessions | Search results persist for each image digest on this server. They do not use another application's session format. Queued recovery and signature scanning have separate controls. Interrupted recovery writes need a fresh output folder. |
+
+## Development evidence
+
+The [scan integration tests](../tests/test_recovery_scan.py) exercise a non-demo raw image, split signatures, saved checkpoints, a recovered byte comparison, malformed selections, changes to the saved source, authorization loss, hex boundaries and the results cap. The [browser test](../tests/browser_smoke.py) exercises desktop and mobile flows. The [standalone package test](../deployment/standalone/test_image.sh) repeats the scan integration tests inside the offline container. Back up application metadata before upgrading. The new SQLite migration adds the search table. Use a matching pre-upgrade backup if rolling back the database.
+
+[Recovery gallery](screenshots/recovery-0.11.1/README.md) · [Test evidence](evidence/recovery-0.11.1/README.md) · [Hardware checklist](ACCEPTANCE.md)

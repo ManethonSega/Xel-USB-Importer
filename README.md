@@ -2,8 +2,9 @@
 
 An offline web application in development for **TrueNAS Community Edition 25.10**, intended to import USB files, create disk images and recover deleted files. The current development package runs managed imaging on disposable demo media and bounded recovery on authorized saved images; arbitrary physical USB devices are not supported. The server owns the queue so browser closure does not stop jobs.
 
-> **Project status · Run 11 development remediation and NO-GO decision (0.11.0)**
-> The repository contains the specification, five-run plan, and a synthetic file-import, whole-disk imaging, image-library and recovery application with a concurrent queue, scheduling, reports, resource settings, private metadata backup/restore, diagnostics and manual activation request. Run 6 adds C guest USB metadata discovery and source lease primitives. Run 7 adds native read-only parsing and verified import of generated filesystem samples, independently reviewed destination grants, supervised RO loop worker and isolated CIFS lab checks. Run 8 adds actual managed GNU ddrescue demo imaging and map continuation, queued raw image registration and checksum verification, bounded detached multi-volume extraction and conservative deleted FAT metadata. Run 9 adds bounded catalog-verified large saved-image parsing and extraction, independent mixed native jobs, observed container resource ceilings and stage-specific progress. Images up to 4 TiB are a design limit, not a tested maximum. Generic signature carving, live physical USB and D+ remain blocked. Run 10 introduces a restrictive offline Linux guest installer, setup walkthrough, diagnostic tool and capacity checks, and retained image/map verification. No TrueNAS or physical installer is qualified; keep original media disconnected during development.
+**Development build 0.11.1** · [Recovery guide and limits](docs/RECOVERY.md) · [Verification](docs/evidence/recovery-0.11.1/README.md)
+
+Choose a saved image in **Images & recovery**. Search for deleted names, browse existing files, or scan the image for seven file signatures. Review candidates by category, size, date or path, preview supported files, and recover a selection into a fresh authorized folder. The server saves signature-search progress. Keep original media disconnected. Physical acquisition and server acceptance remain blocked.
 
 [Full specification](docs/Xel_USB_Importer_Functional_Specification.md) · [Five-run plan](docs/FIVE_RUNS.md) · [44 requirement checks](docs/REQUIREMENTS.md) · [Hardware acceptance](docs/ACCEPTANCE.md) · [Current open-ended audit](docs/OPEN_ENDED_AUDIT.md)
 
@@ -33,24 +34,17 @@ Every run must test and package the standalone runtime, perform an open-ended au
 
 ## Screenshots and audit results
 
-| Setup walkthrough | Diagnostic checks |
+| Deleted file and text preview | Signature results in dark mode |
 | --- | --- |
-| [![Setup guide](docs/screenshots/run11/1280-45-setup-guide.png)](docs/screenshots/run11/1280-45-setup-guide.png) | [![Diagnostics](docs/screenshots/run11/1280-12-diagnostics.png)](docs/screenshots/run11/1280-12-diagnostics.png) |
+| [![Deleted file](docs/screenshots/recovery-0.11.1/1280-48-deleted-preview.png)](docs/screenshots/recovery-0.11.1/1280-48-deleted-preview.png) | [![Signature results](docs/screenshots/recovery-0.11.1/1280-50-signature-grid.png)](docs/screenshots/recovery-0.11.1/1280-50-signature-grid.png) |
 
-**[Explore all 94 Run 11 screenshots (47 desktop and 47 mobile)](docs/screenshots/run11/README.md)** · [Critique and corrections](docs/INTERFACE_REVIEW.md) · [Verification evidence](docs/evidence/run11/README.md)
-
-Start from Overview to import files, create a disk image or recover from a saved image. Browse authorized folders in two panes. Imaging guides you from the source drive to the destination and a final review. Recovery lets you browse by path or file type and inspect file details before choosing where to save. Jobs opens after submission.
+[All 102 screenshots, desktop and mobile](docs/screenshots/recovery-0.11.1/README.md) · [Hex viewer](docs/screenshots/recovery-0.11.1/1280-49-disk-hex.png) · [Recovery report](docs/screenshots/recovery-0.11.1/1280-51-reconstruction-report.png) · [Recovery guide](docs/RECOVERY.md)
 
 | Browse and compare folders | Review a disk image | Choose files to recover |
 | --- | --- | --- |
-| [![Split browser](docs/screenshots/run11/1280-41-split-browser.png)](docs/screenshots/run11/1280-41-split-browser.png) | [![Imaging review](docs/screenshots/run11/1280-13-image-preflight.png)](docs/screenshots/run11/1280-13-image-preflight.png) | [![Recovery results](docs/screenshots/run11/1280-44-recovery-file-types.png)](docs/screenshots/run11/1280-44-recovery-file-types.png) |
+| [![Split browser](docs/screenshots/recovery-0.11.1/1280-41-split-browser.png)](docs/screenshots/recovery-0.11.1/1280-41-split-browser.png) | [![Imaging review](docs/screenshots/recovery-0.11.1/1280-13-image-preflight.png)](docs/screenshots/recovery-0.11.1/1280-13-image-preflight.png) | [![Recovery results](docs/screenshots/recovery-0.11.1/1280-44-recovery-file-types.png)](docs/screenshots/recovery-0.11.1/1280-44-recovery-file-types.png) |
 
-[Run 10 gallery](docs/screenshots/run10/README.md). [Pre-Run 10 gallery](docs/screenshots/pre-run10/README.md). [Previous Run 9 gallery](docs/screenshots/run9/README.md). [Run 8 gallery](docs/screenshots/run8/README.md). [Run 7 gallery](docs/screenshots/run7/README.md). [Run 6 gallery](docs/screenshots/run6/README.md). [Historical 0.5.1 gallery](docs/screenshots/README.md).
-
-![USB archive dashboard in the actual 0.11.0 demo](docs/screenshots/run11/1280-02-dashboard.png)
-
-
-![Target qualification gate in the actual 0.11.0 demo](docs/screenshots/run11/1280-47-target-acceptance.png)
+[Run 11 gallery](docs/screenshots/run11/README.md) · [Interface review](docs/INTERFACE_REVIEW.md) · [Run 10 gallery](docs/screenshots/run10/README.md). [Pre-Run 10 gallery](docs/screenshots/pre-run10/README.md). [Previous Run 9 gallery](docs/screenshots/run9/README.md). [Run 8 gallery](docs/screenshots/run8/README.md). [Run 7 gallery](docs/screenshots/run7/README.md). [Run 6 gallery](docs/screenshots/run6/README.md). [Historical 0.5.1 gallery](docs/screenshots/README.md).
 
 | Audit status (44 requirements) | Count |
 | :-- | --: |
