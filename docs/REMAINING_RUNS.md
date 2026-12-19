@@ -45,6 +45,18 @@ Total 40 partial F IDs each assigned exactly once. The four existing S IDs are r
 
 ## Run 18: USB discovery and complete file import (Option C)
 
+**Latest continuation (19 December 2026):** [Run 17D bounded exit](RUN_17D.md#continuation-and-bounded-exit-decision-19-december-2026).
+CIFS, ZFS/SMB, desktop/mobile/native regression and runtime build and guest service qualification passed on
+3ccc1e8; independent offline reload pending.
+No Run 17E solely for pending CI. Once the reload passes and shared evidence
+is inspected, Run 18 is next on Sega's instruction. Preserve all original
+acceptance without requiring target hardware for isolated engineering.
+If a real shared failure is found, repair the specific failure in 17D;
+do not generate another milestone merely to repeat tests. Keep existing
+Run 18 work and its own exit evidence, including UDisks2 candidate decision,
+SMART, streaming TSK and measured Rsync decision.
+
+
 **Entry gate revised after Run 17B.1:** [Laboratory correction](RUN_17B1.md) passed exact qualification; Run 17D exact corrective qualification still must pass. [Virtual laboratory](VIRTUAL_LAB.md) qualification and [Run 17C](RUN_17C.md) must close the remaining safety gates. Exact Run 17A CI passed; inspect exact lab CI. No additional nominal runs without evidence. Preserve admin-only global settings, exact registered root approval, confirmed reachable output and source quarantine; use isolated qualified destination and source boundaries. Carry the UDisks2 guest test and independent event handling only after safety contract is accepted. **Components:** UDisks2/udev, Smartmontools, TSK/libtsk, Rsync comparative adapter, FileBrowser Quantum and Dolphin interaction references. A03/A05/A11/A18; F05 F08 F10 F11 F32 F34 F35 F37.
 
 | Slice | Implement and verify |

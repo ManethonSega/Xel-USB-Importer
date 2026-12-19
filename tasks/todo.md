@@ -320,7 +320,10 @@ Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 
 
 ## Run 17D (user authorized)
 - [x] Intake exact 17C follow-up logs, identify concrete failures.
-- [ ] 17D.1 and 17D.2 exact new real SMB/ZFS qualification; local focused results documented.
-- [ ] 17D.3 actual hosted systemd, distinct nonroot writer and preserved crash journal; local tests pass.
+- [x] 17D.1 and 17D.2 exact new real SMB/ZFS qualification; both previously failing lab jobs passed on 3ccc1e8.
+- [x] 17D.3 actual hosted systemd, distinct nonroot writer and preserved crash journal passed on 3ccc1e8.
 - [x] 17D.4 focused local archive/terminal and importer durability regressions.
 - [ ] 17D.5 full exact local/hosted native, browser and offline package evidence, review successor readiness.
+
+- [x] 17D.5 exact native/browser regression and bundled runtime build (256 tests, 114 logged screenshots).
+- [ ] 17D.5 independent offline reload; inspect actual results, then recommend Run 18 without additional nominal sub-run.

@@ -1,0 +1,10 @@
+test_guest_requires_independent_crash_outcome (test_virtual_lab_crash.VirtualLabCrashTests.test_guest_requires_independent_crash_outcome) ... ok
+test_guest_requires_systemd_outcome_separate_from_process_crash (test_virtual_lab_crash.VirtualLabCrashTests.test_guest_requires_systemd_outcome_separate_from_process_crash) ... ok
+test_lab_service_preserves_hardening_and_exact_guest_paths (test_virtual_lab_crash.VirtualLabCrashTests.test_lab_service_preserves_hardening_and_exact_guest_paths) ... ok
+test_sigkill_leaves_durable_journal_on_real_process_exit (test_virtual_lab_crash.VirtualLabCrashTests.test_sigkill_leaves_durable_journal_on_real_process_exit) ... ok
+
+----------------------------------------------------------------------
+Ran 256 tests in 201.865s
+
+OK (skipped=2)
+Review scoped CIFS source before granting /archive: //nas/archive

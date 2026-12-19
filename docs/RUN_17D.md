@@ -104,3 +104,69 @@ qualify. In particular client-side checks are not atomic against a server
 administrator with unrestricted write rights; server-side namespace
 confinement remains necessary. The candidate does not qualify network-link
 loss or actual TrueNAS credentials/controllers. Do not access originals.
+
+## Continuation and bounded exit decision (19 December 2026)
+
+Exact implementation candidate: [3ccc1e8](https://github.com/ManethonSega/Xel-USB-Importer/commit/3ccc1e8827e9c4311294f276a5a1027fd8166d76),
+tree `4224454c340e259d7c7701d180c707d0a3b6790f`.
+The previous 17C correction's standalone workflow 50542928969 subsequently
+completed all three jobs successfully. Do not substitute that result for 17D.
+The following is fresh evidence for the 17D implementation, not a new run.
+
+| Exact hosted job | Evidence / result |
+| --- | --- |
+| [Real ZFS/SMB quotas](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50543984160/job/155957910631) | PASS: both native import and ddrescue, actual user and dataset quota denial, payload interruption, separate competing writer, scoped ancestor/root rename and write denial, revoke, rename and detached mount, no false completion or fallback. |
+| [Real CIFS application](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50543984160/job/155957910723) | PASS: both concurrent reviewed acquisitions verified with unchanged sources and independent server hashes; actual native import, saved-image recovery, ACL, revoke/regrant, fallback denial. |
+| [Python/native/browser regression](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50543984144/job/155957910645) | PASS: 256 tests, no failures or skips reported; independent DFTT step, native, genuine delayed preflight, desktop/mobile and kernel read-only ABI. 114 named screenshots (57 each), all 106 previous Run 15 filenames retained plus eight stale-preflight states; capture logs reviewed, not a new visual inspection. |
+| [Bundled runtime](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50543984144/job/155957910507) | PASS: exact build, bundled tools and network-disabled verification, separately restricted static D+ loop mapping (not USB). |
+| [Virtual Debian USB guest](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50543984160/job/155957910470) | PASS: actual USB ancestry/hotplug, protection and unchanged sources; UDisks2 candidate; service SIGKILL, empty cgroup/runtime removal, durable quarantine, distinct writer UID and deliberate stopped-service lab review. |
+| [Independent offline archive reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50543984144/job/155959822732) | PENDING: exact archive checksum, clean-runner offline reload, native and restricted loop checks. |
+
+[Exact hosted log excerpts](evidence/run17d/hosted-qualification.txt).
+[Regression evidence and screenshots artifact](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50543984144/artifacts/17332582246)
+(expected retention 14 days; historical repository gallery unchanged).
+
+Fresh local verification: `python -m pip check` passed; `python -m unittest
+discover -s tests -v` ran 256 tests, 254 passed and two environment-specific
+skips; Python compileall, Node syntax and shell syntax checks passed.
+The hosted DFTT baseline retained 11 exact byte checks, three known FAT
+fragmented-file mismatches and both source images unchanged; the recovery
+limitation remains assigned to Run 20. No new RED/GREEN is claimed in this
+qualification-only continuation.
+
+Independent read-only review of the exact current candidate and hosted jobs
+found no new shared-safety blocker. It confirmed the transaction grant checks,
+final inventory verification and import sync ordering; CIFS timestamp checks
+remain intact. This is not a new cross-model review or a release security audit.
+The exact hosted guest subsequently passed all C, CRASH and UDISKS markers.
+Agent Skills applied on continuation: context and planning (exact predecessor
+intake and scoped exit), source-driven development (reuse existing proven
+code, no new API), test-driven verification (existing regression), doubt and
+code review (separate review), security (scoped authority threat boundary),
+CI/CD and verification-before-completion (exact job logs and artifacts), git
+workflow and documentation (evidence-only follow-up). No implementation
+changes were warranted by the passing jobs.
+
+An unrestricted server administrator is outside the demonstrated scoped account
+boundary. Lab mount detach is not physical network loss. D+ static loop access
+is not dynamic USB support. No hardware evidence, new production privileges,
+dependencies or schema changes.
+
+**Decision:** PENDING qualification, not FAIL. Do not create a Run 17E merely
+because CI is pending. Finish the one remaining exact offline reload job; inspect its actual result.
+If it passes and required evidence is present, close Run 17D as the shared
+disposable-lab development gate and recommend Run 18 directly, on Sega's
+instruction. If a concrete new safety failure occurs, name its exact test,
+root cause or hypothesis and remedy within 17D first. If an external resource
+is genuinely unavailable, report the specific blocker to Sega, rather than
+repeat nominal runs. Do not weaken any acceptance criterion or silently
+resequence dependent work.
+
+Run 18 is about qualifying discovery, read-only lease-based health and
+ordinary file import with the existing isolated lab boundary. Physical
+Lenovo/TrueNAS controller ownership, real target ACL and transport loss
+(H08), D+ dynamic hotplug and production installation belong to their already
+assigned Runs 22–24; not additional preconditions for disposable C development.
+Keep the strict 4 S / 40 P / 0 M and 0/12 H per method until whole criteria
+are met. No production activation or original media. No automatic start of
+Run 18 even if the CI finishes.

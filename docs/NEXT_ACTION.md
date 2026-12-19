@@ -1,3 +1,13 @@
+# Latest handoff: Run 17D continuation
+
+[Bounded exit and evidence](RUN_17D.md#continuation-and-bounded-exit-decision-19-december-2026).
+Exact implementation 3ccc1e8: actual ZFS/SMB, CIFS, regression/browser and
+bundled runtime and virtual guest passed. Independent offline archive reload
+pending. No new failure identified; do not create 17E for waiting.
+Run 18 is next on user instruction once the exact offline reload and shared evidence
+pass. Actual original-media access remains NO-GO. Strict 4 S / 40 P / 0 M,
+0/12 H per method. Earlier entries below are historical.
+
 # Current handoff: Run 17D qualification candidate
 
 [Run 17D candidate](RUN_17D.md#execution-report-19-december-2026-candidate-not-release):

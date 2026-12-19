@@ -1,3 +1,11 @@
+# Run 17D continuation: bounded exit
+- Exact 3ccc1e8 real CIFS and ZFS/SMB jobs, native/browser, runtime build and guest lifecycle passed.
+- Inspect exact independent offline archive reload when complete.
+- If passed, update 17D as development gate and recommend Run 18; no new
+  17-series run just for waiting. If failed, diagnose and repair concrete case.
+- Preserve all F/E/OSS/H and production block, no automatic Run 18.
+  [Evidence and exit](../docs/RUN_17D.md#continuation-and-bounded-exit-decision-19-december-2026).
+
 # Current Run 17D candidate
 User authorized 19 December 2026. [Run 17D report](../docs/RUN_17D.md): actual
 17C failures preserved, archive/import safety RED/GREEN, expanded independent

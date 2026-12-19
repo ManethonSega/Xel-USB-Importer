@@ -8,6 +8,12 @@ Choose a saved image in **Images & recovery**. Search for deleted names, browse 
 
 [Full specification](docs/Xel_USB_Importer_Functional_Specification.md) · [Five-run plan](docs/FIVE_RUNS.md) · [44 requirement checks](docs/REQUIREMENTS.md) · [Hardware acceptance](docs/ACCEPTANCE.md) · [Current independent open-ended audit](docs/POST_RUN_15_OPEN_ENDED_AUDIT.md) · [Historical Run 15 audit](docs/RUN_15_AUDIT.md) · [Run 15 checkpoint](docs/RUN_15.md) · [Remaining runs](docs/REMAINING_RUNS.md)
 
+**Latest 17D status:** [exact hosted evidence and bounded Run 18 gate](docs/RUN_17D.md#continuation-and-bounded-exit-decision-19-december-2026).
+Five of six hosted qualification jobs passed, including both previously
+failed storage labs, desktop/mobile regression and virtual USB service. Independent
+offline archive reload pending; no invented 17E. No physical deployment
+or original media. Earlier status references below are historical.
+
 ## Automated virtual laboratory (Run 17B)
 
 [Laboratory architecture and test contract](docs/VIRTUAL_LAB.md) · [Automation workflow](.github/workflows/virtual-laboratory.yml) · [Lab evidence](docs/evidence/virtual-lab/README.md) · [Run 17B.1 laboratory stabilization](docs/RUN_17B1.md) · [Revised safety closure Run 17C](docs/RUN_17C.md). Separate GitHub-hosted QEMU/Debian USB, real CIFS application and file-backed ZFS/SMB quota jobs run on every push/PR and can run manually. Run 17B.1 passed all six exact GitHub jobs (three laboratory and three standalone); [evidence](docs/RUN_17B1.md#final-result-pass-infrastructure-qualification-only). Run 17C [partial qualification](docs/RUN_17C.md#interim-qualification-result-partial--no-go): guest crash/restart passed; CIFS and ZFS app failures require further qualification. [Run 17D corrective candidate and evidence](docs/RUN_17D.md), local focused safety tests passed, exact hosted qualification pending; Run 18 blocked. No physical USB/TrueNAS readiness implied.
