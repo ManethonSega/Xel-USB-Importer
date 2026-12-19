@@ -147,3 +147,7 @@ The C configuration archive includes a separate standard-library-only disposable
 ## 0.13.0 D+ static helper candidate
 
 The D+ companion retains the disabled filename (.dplus-disabled.tar.gz); the source and invalid examples are included for developer review. The device-free offline runtime checks the helper contract. Separate CI jobs additionally map an exact runner-created read-only loop into a nonroot OCI helper using the built and reloaded image. No arbitrary physical mapping or host modification is shipped. See [Run 13](../../docs/RUN_13.md) and [D+ scope](../dplus/README.md).
+
+## 0.14.0 reviewed native import lab
+
+The offline runtime includes the private independently reviewed broker and bounded parser adapter. The build and independent clean reload execute the Run 14 native multi-volume managed-copy qualifier and broker unit tests. The CIFS regression lab separately tests an actual disposable Linux block loop with C authority, distinct writer and verified copy. No new privileged/default configuration, physical job endpoint or real TrueNAS grant service ships. [Run 14](../../docs/RUN_14.md) · [Exact package evidence](../../docs/evidence/run14/README.md).

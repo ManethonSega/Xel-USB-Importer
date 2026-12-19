@@ -1,0 +1,6 @@
+PASS: one-way kernel BLKROSET on an exclusively held disposable loop; verified identity and read-only state
+PASS: inherited read-only FD worker ran with unprivileged UID/GID
+PASS: actual disposable loop through supervised process; independent gates, destination revocation and child reaped
+PASS: duplicate exclusive open denied; idle grant revocation and unexpected worker death reaped; caller FD still separately owned
+PASS: real peer-credential Unix broker, unprivileged worker, byte match, idle ticket revoke, exclusive FD reacquired
+PASS: actual disposable loop read-only kernel ioctls, bytes, denied write, stale generation and unchanged backing hash

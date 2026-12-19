@@ -1,6 +1,6 @@
-# Run 13 handoff and remaining engineering
+# Run 14 handoff and remaining engineering
 
-**NO-GO.** [Current release audit](RUN_13_AUDIT.md), [test kit](RUN_11_TEST_KIT.md). 0.13.0, 16 S / 28 P / 0 M, 28 open; H01–H12 not performed on either method. Neither original-media testing nor deployment of a physical helper is authorized.
+**NO-GO.** [Current release audit](RUN_14_AUDIT.md), [test kit](RUN_11_TEST_KIT.md). 0.14.0, 16 S / 28 P / 0 M, 28 open; H01–H12 not performed on either method. Neither original-media testing nor deployment of a physical helper is authorized.
 
 ## Run 12 delivery and Run 13
 
@@ -25,6 +25,23 @@
 
 **Exit criterion:** independently validated source, authorized destination, real native multi-volume copy/reconciliation and safe interruption in disposable labs, with supported metadata and errors reported. No green upgrade for a requirement whose implementation or acceptance is still incomplete. Actual TrueNAS ACL/account configuration, controller ownership, real USB events and hardware checks remain separate. If the supported D+ boundary cannot be demonstrated, do not bypass it or silently remove the requirement; seek a decision on an alternative design. No originals during development.
 
+## Run 14 delivery and Run 15
+
+[Run 14 report](RUN_14.md), [all-44 audit](RUN_14_AUDIT.md), [exact software evidence](evidence/run14/README.md). Independently reviewed grant broker and bounded native import adapter are integrated into disposable private app jobs; the web production gate remains closed. The C loop-to-CIFS and simulated D+ parser paths do not prove physical hotplug or qualified TrueNAS deployment. Job receipts are exact and one-use; preflight and import have separate IDs, and a fresh review is necessary following restart or identity change. Keep F03/F04/F08/F09/F10 and F05/F06/F07/F32/F33/F34/F36 open where physical/ACL/target or persistence criteria remain unresolved.
+
+### Run 15: Physical-source imaging, retry, concurrency and release (F14, F15, F22, F24, F25, F26, F29)
+
+| Step | Work and acceptance |
+| --- | --- |
+| 15.0 | Verify latest tested Run 14 source, native reader and dual independent receipt contracts. C primary. D+ static sidecar only in disposable lab until automatic safe hotplug is proven; retain F33. Do not start original-media testing or grant broad host privileges. |
+| 15.1 | Design controlled, seekable acquisition bridge for actual GNU ddrescue from an independently preprotected C disposable block source. Never pass a browser path, permit a writable source open, copy C root access to host or mount originals. Prefer bounded source authority, or a separately confined worker receiving an exact read-only FD. Verify actual exclusive holder, exact source geometry, output identity, sector alignment, no arbitrary descriptor/paths, grant revoke and cleanup. Static D+ prototype must use its own restriction. |
+| 15.2 | Integrate acquisition with exact reviewed job and destination receipts, real CIFS writer validation, reservation and space checks. Native ddrescue first pass, bounded retries, durable range maps, error/coverage detail, hash separate from coverage; preserve partial image/map. Distinguish unreadable from untried, validate map geometry and never call a partial image complete. Test actual known-byte disposable loop image, simulated I/O faults/range errors, stopping and safe retry; do not intentionally harm physical disks. |
+| 15.3 | Restore/resume after process or broker restart only after source generation and independently reviewed identity, current scoped destination, exact image/map bytes and retained output identity checks. Stale receipt, device swap, changed map or path, disconnected share, low capacity, revoked grant and unconfirmed release all stop fail-closed. No automatic remembered approval for unverified media. |
+| 15.4 | Integrate actual shared queue admission and source locks across import/imaging/recovery, combined per-destination reservations and requested versus enforced CPU/RAM limits. Test two distinct disposable read-only loop sources and mixed native jobs without resetting RO; same-device partition jobs queue, cancellation and revoke isolate one job, monitor actual peak/cgroup limits and per-job metrics. If only simulated sources are available, record scope explicitly. |
+| 15.5 | Add operator progress, conservative ETA/unknown state, errors and safe release feedback, all while physical HTTP remains unavailable unless independent target qualification is proven. Exercise real desktop/mobile captures in named fixtures, native package build/reload, regression/failure injection and all-44 audit. Revise Run 16 recovery and image-first chain from actual source/image/map contracts and failures. |
+
+**Exit criterion:** real GNU ddrescue and verified managed map on a controlled disposable source, independent job/destination authority, safe retained partial data/resume review, exact source release and measured parallel resource controls in an appropriate lab. Hardware hotplug, power loss, TrueNAS ACL and actual target limits remain separate H gates; report blocked items, not assumed PASS. Carry forward hardware and production integration gates, no physical USB HTTP activation through a setting alone.
+
 ## Prioritized engineering checkpoints (historical Run 11 handoff, revised ownership below)
 
 | Priority and owner | Exact engineering exit criteria |
@@ -39,7 +56,7 @@ If hardware is unavailable or a safety gate remains blocked, stop at developer v
 
 ## Successor ownership
 
-Run 14 F03/F04/F08/F09/F10 integrates C internal disposable source sessions and tests static D+ only in the lab, pending its qualification, into the native parser, real source grant checks and authorized destination workflow; close C's outstanding filesystem/volume metadata and destination bridge. Run 15 F14/F15/F22/F24/F25/F26/F29 integrates physical ddrescue, managed concurrent leases and release. Run 16 F18/F19/F20/F21/F40 completes recovery and chaining. Run 17 F02/F31/F42/F44 delivers packaging, installation and migration; Run 18 checks all F01–F44 and H01–H12 on the actual target. Every run retests the integrated package, updates screenshots and the next run. See [plan](../tasks/plan.md#runs-12-to-18).
+Run 14 F03/F04/F08/F09/F10 integrates C internal disposable source sessions and tests static D+ only in the lab, pending its qualification, into the native parser, real source grant checks and authorized destination workflow; close C's outstanding filesystem/volume metadata and destination bridge. Run 15 F14/F15/F22/F24/F25/F26/F29 integrates controlled disposable native ddrescue, managed concurrent leases and release; actual physical integration remains gated. Run 16 F18/F19/F20/F21/F40 completes recovery and chaining. Run 17 F02/F31/F42/F44 delivers packaging, installation and migration; Run 18 checks all F01–F44 and H01–H12 on the actual target. Every run retests the integrated package, updates screenshots and the next run. See [plan](../tasks/plan.md#runs-12-to-18).
 
 ## Recovery follow-up after 0.11.1
 

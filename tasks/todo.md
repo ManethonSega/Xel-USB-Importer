@@ -152,3 +152,14 @@ All items are planned at publication, not evidence. Update after every checkpoin
 - [x] Record all-44 status, revised Run 14 and verified evidence.
 
 [Run 13](../docs/RUN_13.md) · [157 tests, 106 actual captures, exact artifacts and all three CI jobs passed](../docs/evidence/run13/README.md) · [Current audit](../docs/RUN_13_AUDIT.md) · [Run 14 plan](../docs/NEXT_ACTION.md#run-14-authorized-native-file-import-f03-f04-f08-f09-f10). 16 S / 28 P / 0 M, 28 open. Target and physical jobs remain blocked.
+
+## Run 14 checkpoint
+
+- [x] Intake Run 13 source, independent reviewed source and writer receipts, exact job binding, deny/revoke/replay and restart controls.
+- [x] Private source-to-native parser bridge and managed import, exact reviewed folder, selection, capacity, failure and full inventory checks.
+- [x] Add real disposable C loop/CIFS integration lab; equivalent D+ generated transport and separate restricted mappings.
+- [ ] Qualify actual TrueNAS writer ACL, quotas and persistent reviewed grants; USB hardware protection/inventory and physical job activation remain blocked.
+- [x] Verify exact standalone CI build/reload, regression and browser captures; all-44 audit and revised Run 15.
+- [ ] Perform target H01–H12 separately for both methods; do not test originals.
+
+[Run 14 report](../docs/RUN_14.md) · [Exact evidence, all three CI jobs](../docs/evidence/run14/README.md) · [Current audit](../docs/RUN_14_AUDIT.md) · [Run 15 handoff](../docs/NEXT_ACTION.md#run-15-physical-source-imaging-retry-concurrency-and-release-f14-f15-f22-f24-f25-f26-f29). **16 S / 28 P / 0 M, 28 open.**

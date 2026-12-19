@@ -1,18 +1,18 @@
 # Xel USB Importer
 
-An offline web application in development for **TrueNAS Community Edition 25.10**, intended to import USB files, create disk images and recover deleted files. The current development package runs managed imaging on disposable demo media and bounded recovery on authorized saved images; arbitrary physical USB devices are not supported. The server owns the queue so browser closure does not stop jobs.
+An offline web application in development for **TrueNAS Community Edition 25.10**, intended to import USB files, create disk images and recover deleted files. The current development package runs managed imaging on disposable demo media, bounded recovery on authorized saved images and private reviewed native import qualification. Arbitrary physical USB devices are not supported. The server owns the queue so browser closure does not stop jobs.
 
-**Development build 0.13.0 candidate** · [Run 13 static D+ helper](docs/RUN_13.md) · [Run 12 Option C authority](docs/RUN_12.md) · [Recovery guide and limits](docs/RECOVERY.md) · [Verified Run 13 build](docs/evidence/run13/README.md)
+**Development build 0.14.0 candidate** · [Run 14 reviewed native import](docs/RUN_14.md) · [Run 13 static D+ helper](docs/RUN_13.md) · [Run 12 Option C authority](docs/RUN_12.md) · [Recovery guide and limits](docs/RECOVERY.md) · [Verified Run 14 build](docs/evidence/run14/README.md)
 
 Choose a saved image in **Images & recovery**. Search for deleted names, browse existing files, or scan the image for seven file signatures. Review candidates by category, size, date or path, preview supported files, and recover a selection into a fresh authorized folder. The server saves signature-search progress. Keep original media disconnected. Both optional source authority candidates are restricted to disposable qualification; web physical acquisition and server acceptance remain blocked.
 
-[Full specification](docs/Xel_USB_Importer_Functional_Specification.md) · [Five-run plan](docs/FIVE_RUNS.md) · [44 requirement checks](docs/REQUIREMENTS.md) · [Hardware acceptance](docs/ACCEPTANCE.md) · [Current open-ended audit](docs/RUN_13_AUDIT.md) · [Run 13 checkpoint](docs/RUN_13.md) · [Remaining runs](tasks/plan.md#runs-12-to-18)
+[Full specification](docs/Xel_USB_Importer_Functional_Specification.md) · [Five-run plan](docs/FIVE_RUNS.md) · [44 requirement checks](docs/REQUIREMENTS.md) · [Hardware acceptance](docs/ACCEPTANCE.md) · [Current open-ended audit](docs/RUN_14_AUDIT.md) · [Run 14 checkpoint](docs/RUN_14.md) · [Remaining runs](tasks/plan.md#runs-12-to-18)
 
 ## Completion roadmap: Runs 6 to 11
 
 [Detailed master plan](tasks/plan.md) · [Living checklist](tasks/todo.md)
 
-The original audit found 29 gaps (24 partial, 5 missing). The Run 11 audit left 28 open (25 partial, 3 missing). Run 12 advanced F06 and F32 from missing to partial. Run 13 advances F33 from missing to partial, leaving **28 open (28 partial, 0 missing)**. No further requirement is fully closed. The [Runs 12 to 18 plan](tasks/plan.md#runs-12-to-18) and current audit track every remaining gate.
+The original audit found 29 gaps (24 partial, 5 missing). The Run 11 audit left 28 open (25 partial, 3 missing). Run 12 advanced F06 and F32 from missing to partial. Run 13 advances F33 from missing to partial, leaving **28 open (28 partial, 0 missing)**. Run 14 adds a private independently reviewed native import path and advances F03/F04/F08/F09/F10 without fully closing their acceptance. The [Runs 12 to 18 plan](tasks/plan.md#runs-12-to-18) and current audit track every remaining gate.
 
 | Run | Scope | Remaining-gap owners |
 | :-- | :-- | --: |
@@ -34,31 +34,31 @@ Every run must test and package the standalone runtime, perform an open-ended au
 
 ## Screenshots
 
-The latest verified gallery contains 106 real browser captures of development build 0.13.0 (53 desktop and 53 mobile). The screens use disposable test data and simulated C and D+ authority status, not physical hardware.
+The latest verified gallery contains 106 real browser captures of development build 0.14.0 (53 desktop and 53 mobile). The screens use disposable test data and simulated C and D+ authority status, not physical hardware. The private reviewed authority import lab has no operator-facing physical job page.
 
 | Deleted file and text preview | Signature results in dark mode |
 | --- | --- |
-| [![Deleted file](docs/screenshots/run13/1280-48-deleted-preview.png)](docs/screenshots/run13/1280-48-deleted-preview.png) | [![Signature results](docs/screenshots/run13/1280-50-signature-grid.png)](docs/screenshots/run13/1280-50-signature-grid.png) |
+| [![Deleted file](docs/screenshots/run14/1280-48-deleted-preview.png)](docs/screenshots/run14/1280-48-deleted-preview.png) | [![Signature results](docs/screenshots/run14/1280-50-signature-grid.png)](docs/screenshots/run14/1280-50-signature-grid.png) |
 
-[All 106 screenshots, desktop and mobile](docs/screenshots/run13/README.md) · [Hex viewer](docs/screenshots/run13/1280-49-disk-hex.png) · [Recovery report](docs/screenshots/run13/1280-51-reconstruction-report.png) · [Recovery guide](docs/RECOVERY.md)
+[All 106 screenshots, desktop and mobile](docs/screenshots/run14/README.md) · [Hex viewer](docs/screenshots/run14/1280-49-disk-hex.png) · [Recovery report](docs/screenshots/run14/1280-51-reconstruction-report.png) · [Recovery guide](docs/RECOVERY.md)
 
 | Hex and ASCII viewer | Completed recovery |
 | --- | --- |
-| [![Image hex viewer](docs/screenshots/run13/1280-49-disk-hex.png)](docs/screenshots/run13/1280-49-disk-hex.png) | [![Recovery report](docs/screenshots/run13/1280-51-reconstruction-report.png)](docs/screenshots/run13/1280-51-reconstruction-report.png) |
+| [![Image hex viewer](docs/screenshots/run14/1280-49-disk-hex.png)](docs/screenshots/run14/1280-49-disk-hex.png) | [![Recovery report](docs/screenshots/run14/1280-51-reconstruction-report.png)](docs/screenshots/run14/1280-51-reconstruction-report.png) |
 
 | Browse and compare folders | Review a disk image | Choose files to recover |
 | --- | --- | --- |
-| [![Split browser](docs/screenshots/run13/1280-41-split-browser.png)](docs/screenshots/run13/1280-41-split-browser.png) | [![Imaging review](docs/screenshots/run13/1280-13-image-preflight.png)](docs/screenshots/run13/1280-13-image-preflight.png) | [![Recovery results](docs/screenshots/run13/1280-44-recovery-file-types.png)](docs/screenshots/run13/1280-44-recovery-file-types.png) |
+| [![Split browser](docs/screenshots/run14/1280-41-split-browser.png)](docs/screenshots/run14/1280-41-split-browser.png) | [![Imaging review](docs/screenshots/run14/1280-13-image-preflight.png)](docs/screenshots/run14/1280-13-image-preflight.png) | [![Recovery results](docs/screenshots/run14/1280-44-recovery-file-types.png)](docs/screenshots/run14/1280-44-recovery-file-types.png) |
 
-[Run 12 gallery](docs/screenshots/run12/README.md) · [Historical 0.11.1 gallery](docs/screenshots/recovery-0.11.1/README.md) · [Run 11 gallery](docs/screenshots/run11/README.md) · [Interface review](docs/INTERFACE_REVIEW.md) · [Run 10 gallery](docs/screenshots/run10/README.md). [Pre-Run 10 gallery](docs/screenshots/pre-run10/README.md). [Previous Run 9 gallery](docs/screenshots/run9/README.md). [Run 8 gallery](docs/screenshots/run8/README.md). [Run 7 gallery](docs/screenshots/run7/README.md). [Run 6 gallery](docs/screenshots/run6/README.md). [Historical 0.5.1 gallery](docs/screenshots/README.md).
+[Run 13 gallery](docs/screenshots/run13/README.md) · [Run 12 gallery](docs/screenshots/run12/README.md) · [Historical 0.11.1 gallery](docs/screenshots/recovery-0.11.1/README.md) · [Run 11 gallery](docs/screenshots/run11/README.md) · [Interface review](docs/INTERFACE_REVIEW.md) · [Run 10 gallery](docs/screenshots/run10/README.md). [Pre-Run 10 gallery](docs/screenshots/pre-run10/README.md). [Previous Run 9 gallery](docs/screenshots/run9/README.md). [Run 8 gallery](docs/screenshots/run8/README.md). [Run 7 gallery](docs/screenshots/run7/README.md). [Run 6 gallery](docs/screenshots/run6/README.md). [Historical 0.5.1 gallery](docs/screenshots/README.md).
 
 | C authority status and blocked source | Manual approval on disposable fixture |
 | --- | --- |
-| [![Authority status](docs/screenshots/run13/1280-22-c-registry-blocked.png)](docs/screenshots/run13/1280-22-c-registry-blocked.png) | [![Approval intent](docs/screenshots/run13/1280-24-c-fixture-intent.png)](docs/screenshots/run13/1280-24-c-fixture-intent.png) |
+| [![Authority status](docs/screenshots/run14/1280-22-c-registry-blocked.png)](docs/screenshots/run14/1280-22-c-registry-blocked.png) | [![Approval intent](docs/screenshots/run14/1280-24-c-fixture-intent.png)](docs/screenshots/run14/1280-24-c-fixture-intent.png) |
 
 | D+ manual activation remains blocked | Static helper diagnostic (simulated health) |
 | --- | --- |
-| [![Activation blocked](docs/screenshots/run13/1280-52-dplus-activation-blocked.png)](docs/screenshots/run13/1280-52-dplus-activation-blocked.png) | [![Helper diagnostic](docs/screenshots/run13/1280-53-dplus-helper-fixture.png)](docs/screenshots/run13/1280-53-dplus-helper-fixture.png) |
+| [![Activation blocked](docs/screenshots/run14/1280-52-dplus-activation-blocked.png)](docs/screenshots/run14/1280-52-dplus-activation-blocked.png) | [![Helper diagnostic](docs/screenshots/run14/1280-53-dplus-helper-fixture.png)](docs/screenshots/run14/1280-53-dplus-helper-fixture.png) |
 
 ## Audit results
 
@@ -144,3 +144,5 @@ Keep images, recovered data, USB identifiers, real file lists, reports, password
 **Run 12 checkpoint:** [All three software CI jobs passed](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50499435481); [144 tests, 102 captures, real disposable-loop kernel/broker evidence and verified development archive](docs/evidence/run12/README.md). F06/F32 advance missing to partial, 16 S / 27 P / 1 M. Actual USB/TrueNAS qualification and native jobs remain blocked. [Run 13 handoff](docs/NEXT_ACTION.md#run-12-delivery-and-run-13).
 
 **Run 13 checkpoint:** [Exact CI and artifacts](docs/evidence/run13/README.md), [all-44 audit](docs/RUN_13_AUDIT.md). 157 regression tests, 106 actual browser captures and actual restricted static OCI loop mapping with unchanged backing hash. F33 M→P, **16 S / 28 P / 0 M**, 28 open. A static sidecar is not automatic hotplug, and acquisition is still blocked. No user or original-media testing. [Revised Run 14](docs/NEXT_ACTION.md#run-14-authorized-native-file-import-f03-f04-f08-f09-f10).
+
+**Run 14 checkpoint:** [Exact CI and artifacts](docs/evidence/run14/README.md), [all-44 audit](docs/RUN_14_AUDIT.md). 169 regression tests, 106 actual browser captures, actual disposable C loop through peer-checked authority native parser to a real isolated CIFS destination; C/D+ reviewed generated transport tests with native multi-volume copy, permission and capacity interruption. **16 S / 28 P / 0 M**, 28 open. TrueNAS ACL, physical acquisition, live job integration and automatic D+ hotplug remain blocked. [Run 15 handoff](docs/NEXT_ACTION.md#run-15-physical-source-imaging-retry-concurrency-and-release-f14-f15-f22-f24-f25-f26-f29).
