@@ -45,5 +45,23 @@ second-model review, RED/GREEN incremental implementation, security safety
 boundaries, five-axis code review/simplification, CI automation and observable
 artifacts, debugging/error recovery, Git/documentation and handoff. No new
 runtime dependency or physical access. Contract in [VIRTUAL_LAB](../../VIRTUAL_LAB.md).
-All VL gates pending exact CI; 4 S / 40 P / 0 M and hardware H unchanged.
+## Exact hosted evidence
+
+Code commit [befcf16](https://github.com/ManethonSega/Xel-USB-Importer/commit/befcf16d3e15f2f54a7d309e1f5e114e57ec23fb).
+[Virtual laboratory 50530882488](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50530882488):
+
+- VL04 passed: independent actual CIFS application laboratory, including
+  native verified copy, parallel ddrescue, image extraction and revoked ACL.
+- VL05 passed: separate real file-backed OpenZFS pool with actual per-user
+  and dataset quota enforcement over two authenticated CIFS sessions and
+  positive sibling ACL control. See [selected log lines](storage-ci.txt).
+  This is server-side quota evidence, not yet app import/recovery quota evidence.
+- VL01–03 guest job: awaiting completion; not counted as passed.
+- VL06 workflow executed on exact code commit; full gate awaits all jobs.
+
+[Standalone 50530882466](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50530882466):
+bundled runtime build and hosted Python/browser regression passed (221 tests);
+independent archive load/offline retest passed. All three jobs SUCCESS.
+
+4 S / 40 P / 0 M and hardware H unchanged.
 Run 17C carries original 17B gates, then Run 18 only if accepted.

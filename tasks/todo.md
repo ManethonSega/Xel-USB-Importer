@@ -295,6 +295,6 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 ## Run 17B infrastructure
 
 - [ ] VL01–03: Debian/QEMU isolated guest and real USB event, policy, RO FD and journal tests.
-- [ ] VL04–05: independent existing CIFS integration and file-backed ZFS quota/ACL.
+- [x] VL04–05: independent existing CIFS integration and file-backed ZFS quota/ACL (actual hosted jobs passed on befcf16, see docs/evidence/virtual-lab/storage-ci.txt).
 - [ ] VL06: hosted workflow, evidence, local regression and exact CI.
 - [ ] Run 17C successor: remaining source/destination/restart/browser safety tests; physical H unchanged.

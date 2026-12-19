@@ -1,0 +1,35 @@
+Exact code commit befcf16d3e15f2f54a7d309e1f5e114e57ec23fb
+Virtual laboratory run 50530882488, jobs 155916891977 and 155916892163.
+Both jobs completed SUCCESS. Selected actual log lines follow.
+
+zfs-2.2.2-0ubuntu9.5
+zfs-kmod-2.4.1-1ubuntu5.1
+PASS: distinct SMB credentials and sessions; sibling independently exists and denied to first account
+{"user_quota": 8388608, "user_used": 8659456, "first_client": {"bytes_written": 8388608, "errno": 28}, "dataset_quota": 33554432, "dataset_used": 33610752, "second_client": {"bytes_written": 24117248, "errno": 28}, "pool_free": 972776448}
+PASS: actual server-side user and dataset quota denies real CIFS allocating writes while pool has space
+
+PASS: scoped server export writable; same credential denied sibling export
+PASS: denied root is ungranted, unreadable subtree hidden, authorized root does not override server child ACL
+PASS: read-only server share denied during preflight
+PASS: actual CIFS verified native file copy and server-side bytes
+PASS: genuine server ACL loss after reservation prevented native import publication
+PASS: actual peer-checked C session, native parser, managed queue and CIFS verified writer
+PASS: exact read-only loop source unchanged and exclusive FD released after real CIFS import
+PASS: server-side bytes from independently reviewed actual loop/CIFS job
+PASS: actual GNU ddrescue, two distinct exclusive read-only loops, one managed queue and real CIFS verified output
+PASS: both disposable backing hashes unchanged; exclusive kernel reopen confirmed after ddrescue release
+PASS: actual server-side bytes of both independently reviewed loop images
+PASS: actual CIFS registered saved image, detached verified extraction and queued verification revoke
+PASS: actual loopback CIFS registered-root access, server denied write to read-only share, app grant revoked
+PASS: app revoke survives state restart; explicit fresh grant restores exact existing CIFS access
+PASS: actual CIFS unmount refused local fallback and retained local sentinel
+LIMIT: server-side ACL errors exercised; independently enforced per-user/dataset quota not available in this lab
+
+Note: quota is proved by the separate ZFS job against real CIFS writes,
+not the application's import/recovery queue. Integrating both in Run 17C is still needed.
+
+Standalone workflow 50530882466, independent archive/offline job 155918616776, SUCCESS.
+2026-12-19T19:45:59.3981036Z PASS: alternate administrator envelope 1 CPU / 2 GiB observed by actual independent offline container
+2026-12-19T19:46:22.4192335Z PASS: independently loaded bundle and repeated offline qualification
+2026-12-19T19:46:30.4284007Z PASS: verified offline Compose guest, trusted TLS, login, resource read-back, tool fingerprints, blocked source access, restart and uninstall retention
+2026-12-19T19:46:31.5119578Z PASS: exact static OCI read-only device boundary and unchanged backing hash (loop only; no USB or TrueNAS)
