@@ -93,7 +93,7 @@ def drive_job(db,record,cid,root,name,preflight,job,socket_path,authority_uid,*,
         j=engine.prepare(1,cid,"root",[],name,selection,reviewed_job=job)
         if fault and fault(db,j,adapter,engine)=="restart":
             manager.shutdown()
-            Database(db.state)
+            Database(db.state).recover()
             return engine.report(1,j)
         engine.submit(j)
         deadline=time.monotonic()+120
@@ -187,6 +187,8 @@ def qualify(corpus):
         assert (root/"volume-02"/deep).read_bytes()==b"Xel known native file corpus\n"
         assert (root/"volume-03"/"sample.txt").read_bytes()==b"Xel known native file corpus\n"
         assert (root/"volume-04").is_dir()
+        if (corpus/"exfat-populated").exists():
+            assert (root/"volume-04"/"Nested"/"sample.txt").read_bytes()==b"Xel known native file corpus\n"
         print("PASS: actual four-volume native GPT parser and managed copy, hidden, Unicode, deep and empty folders")
         for fault in ("queued","running","disconnect","capacity","restart"):
             run_one(base/fault,data,"C",fault)

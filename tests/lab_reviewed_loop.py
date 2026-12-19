@@ -50,6 +50,7 @@ def main(root):
         shutil.copytree(Path(__file__).resolve().parents[1]/"xel_importer",modules/"xel_importer",ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copyfile(Path(__file__).resolve().parents[1]/"deployment/standalone/qualify_run14.py",modules/"qualify_run14.py")
         shutil.copyfile(__file__,modules/"lab_reviewed_loop.py")
+        os.chdir(modules)  # inherited worker cwd must be traversable after UID drop
         os.environ["PYTHONPATH"]=str(modules)
         env={**os.environ,"PYTHONDONTWRITEBYTECODE":"1","PATH":"/usr/local/bin:/usr/bin:/bin"}
         state=base/"state";state.mkdir(mode=0o700);os.chown(state,uid,gid)
