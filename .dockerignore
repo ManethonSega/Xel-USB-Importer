@@ -31,3 +31,6 @@ tests/**
 !tests/test_c_authority.py
 
 !tests/test_dplus_authority.py
+
+!deployment/standalone/qualify_run14.py
+!tests/test_run14.py

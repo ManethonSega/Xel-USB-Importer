@@ -56,6 +56,10 @@ jobs:
         run: |
           set -o pipefail
           XEL_NATIVE_IMAGING=1 XEL_NATIVE_FIXTURE_RECOVERY=1 PYTHONPATH=. python deployment/standalone/qualify_run9.py 2>&1 | tee evidence/mixed-native.txt
+      - name: Reviewed native import and independent grant transport lab
+        run: |
+          set -o pipefail
+          PYTHONPATH=. python deployment/standalone/qualify_run14.py /tmp/xel-native-corpus 2>&1 | tee evidence/reviewed-native.txt
       - name: Isolated loopback CIFS authorization and copy lab
         run: |
           set -o pipefail

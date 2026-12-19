@@ -123,7 +123,8 @@ class DplusAuthority:
     revalidate the app's own source and destination grants.
     """
     def __init__(self, config, inventory, monitor, *, guard, policy_current, ticket,
-                 destination, worker_factory=ProtectedWorker.open, clock=time.time):
+                 destination, worker_factory=ProtectedWorker.open, clock=time.time, grant_broker=None):
+        self.grant_broker = grant_broker
         self.config = config
         self.inventory = inventory
         self.monitor = monitor
@@ -172,6 +173,9 @@ class DplusAuthority:
 
     def _claims(self, claim):
         try:
+            if self.grant_broker:
+                source,dest=self.grant_broker.checks(claim)
+                return source,dest and self.config.permits(claim)
             source = Ticket.parse(self.ticket(), self.clock()) == claim
             dest = self.config.permits(claim) and Ticket.parse(self.destination(), self.clock()) == claim
             source = source and Ticket.parse(self.ticket(), self.clock()) == claim
@@ -191,7 +195,8 @@ class DplusAuthority:
     def acquire(self, cid, job, operator, destination):
         self.refresh()
         try:
-            claim = Ticket.parse(self.ticket(), self.clock())
+            claim = (self.grant_broker.issue(cid,job,operator,destination,self.config.peer_uid)
+                     if self.grant_broker else Ticket.parse(self.ticket(), self.clock()))
         except Exception as exc:
             raise SourceDenied("Independent static-source ticket required") from exc
         with self.lock:

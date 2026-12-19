@@ -220,7 +220,8 @@ class Authority:
     """Independent gate and lease lifecycle. No raw FD is returned to a client."""
     def __init__(self, config, inventory, monitor, *, guard, policy_current, ticket,
                  destination, protect=protect_record, worker_factory=ProtectedWorker.open,
-                 clock=time.time):
+                 clock=time.time, grant_broker=None):
+        self.grant_broker=grant_broker
         self.config=config; self.inventory=inventory; self.monitor=monitor
         self.guard=guard; self.policy_current=policy_current; self.ticket=ticket
         self.destination=destination; self.protect=protect; self.worker_factory=worker_factory
@@ -263,7 +264,8 @@ class Authority:
                     raise
                 pairs,_=self.tracker.reconcile(records,invalidate=changed)
                 self.current=dict(pairs)
-                self.consumed={claim for claim in self.consumed if claim.connection in self.current and claim.expires>self.clock()}
+                self.consumed={key for key in self.consumed if key[0] in self.current}
+                if len(self.consumed)>4096:raise SourceDenied("Review history exceeds bound; restart")
                 self.health="disposable-qualification"
             except Exception:
                 self.tracker.reconcile([],invalidate=True)
@@ -284,10 +286,13 @@ class Authority:
             present=self.current.get(cid)==record and self.health=="disposable-qualification"
             port=record.eligible and record.read_only
         try:
-            approved=Ticket.parse(self.ticket(),self.clock())==claim
+            approved,receipt=(self.grant_broker.checks(claim) if self.grant_broker else
+                              (Ticket.parse(self.ticket(),self.clock())==claim,True))
             root=next((r for r in self.config.destinations if r.id==claim.destination and claim.operator in r.operators),None)
-            destination=bool(root and self.destination(root,self.config.peer_uid,self.config.peer_gid))
-            approved=approved and Ticket.parse(self.ticket(),self.clock())==claim
+            destination=bool(receipt and root and self.destination(root,self.config.peer_uid,self.config.peer_gid))
+            if self.grant_broker:
+                a,d=self.grant_broker.checks(claim);approved=approved and a;destination=destination and d
+            else:approved=approved and Ticket.parse(self.ticket(),self.clock())==claim
         except Exception:
             approved=destination=False
         # The last check is for this explicitly configured disposable lab only.
@@ -299,16 +304,17 @@ class Authority:
 
     def acquire(self, cid, job, operator, destination):
         self.refresh()
-        try: claim=Ticket.parse(self.ticket(),self.clock())
+        try: claim=(self.grant_broker.issue(cid,job,operator,destination,self.config.peer_uid)
+                    if self.grant_broker else Ticket.parse(self.ticket(),self.clock()))
         except Exception as exc:raise SourceDenied("Independent local ticket required") from exc
         with self.lock:
             record=self.current.get(cid)
-            if (record is None or not record.eligible or cid in self.leases or claim in self.consumed
+            if (record is None or not record.eligible or cid in self.leases or (cid,job) in self.consumed
                 or (claim.connection,claim.job,claim.operator,claim.destination)!=(cid,job,operator,destination)):
                 raise SourceDenied("Source or ticket unavailable")
             # Hold reservation before opening; no other holder can be issued.
             self.leases[cid]=None
-            self.consumed.add(claim)
+            self.consumed.add((cid,job))
         try:
             authorized=lambda r:self._checks(cid,r,claim)
             if not authorized(record).allowed():raise SourceDenied("Independent authority gates denied")
@@ -370,6 +376,9 @@ class Handler(socketserver.StreamRequestHandler):
                         raise SourceDenied("Read exceeds bound")
                     payload=worker.read(req["offset"],req["length"])
                     _send(self.wfile,{"ok":True,"data":base64.b64encode(payload).decode("ascii")})
+                elif op=="check" and set(req)=={"op"} and worker is not None:
+                    worker.read(0,0)
+                    _send(self.wfile,{"ok":True})
                 elif op=="release" and set(req)=={"op"} and worker is not None:
                     authority.release(cid,worker); worker=None; cid=None
                     _send(self.wfile,{"ok":True,"released":True})

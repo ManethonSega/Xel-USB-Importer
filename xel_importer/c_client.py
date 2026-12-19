@@ -59,6 +59,14 @@ class QualificationReader:
         if not isinstance(result,dict) or result.get("ok") is not True:raise SourceDenied("Authority denied or interrupted")
         return result
 
+    def check(self):
+        with self.lock:
+            try:
+                self._check();self._request({"op":"check"});self._check()
+            except (OSError,ValueError,TypeError,KeyError,SourceDenied) as exc:
+                self._disconnect()
+                raise SourceDenied("Source or writer receipt lost") from exc
+
     def read(self,offset,length):
         if type(offset) is not int or type(length) is not int or offset<0 or not 0<length<=MAX_READ or offset+length>self.record.size:
             raise SourceDenied("Invalid source range")

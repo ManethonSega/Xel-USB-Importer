@@ -23,7 +23,7 @@ def activation(db,mode,adapter=None):
                 {"id":"adapter","passed":False,"detail":adapter_detail},
                 {"id":"ownership","passed":False,"detail":"Dedicated controller or restricted helper and exclusive hardware ownership not verified"},
                 {"id":"protection","passed":False,"detail":"Read-only block protection and source identity must be verified for each physical connection"},
-                {"id":"destination","passed":False,"detail":"Real TrueNAS destination permissions and integration not qualified"}],
+                {"id":"destination","passed":False,"detail":"Reviewed native import is a private disposable lab path only; real TrueNAS destination permissions and physical jobs not qualified"}],
             "note":"Manual activation records intent only. It cannot grant physical access or bypass a safety check."}
 
 def set_activation(db,mode,requested,adapter=None):
@@ -154,7 +154,7 @@ def report(db,uid,mode,secure,adapter=None):
             "source_access":{"physical_approved_ports":0,"synthetic_approved_ports":2 if mode=="demo" else 0,
                              "physical_protection":"unverified","adapter":"synthetic" if mode=="demo" else inventory["adapter"] if inventory else "disabled",
                              "inventory":inventory},
-            "native_live_engines_enabled":False,"activation":activation(db,mode,adapter),"target_qualification":target_qualification(),
+            "native_live_engines_enabled":False,"reviewed_native_import":"Private disposable lab only; unavailable for live USB","activation":activation(db,mode,adapter),"target_qualification":target_qualification(),
             "destinations":{"authorized":len(roots),"available":available,"writable_hint":writable_hint,"pending_review":pending,"lowest_usable_bytes":min(usable) if usable else None},
             "source_approvals_pending_review":approvals,"job_counts":counts,"issues":issues,
             "retention":"No automatic deletion of originals, completed outputs, maps or partial work.",

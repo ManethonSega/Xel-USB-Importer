@@ -23,6 +23,7 @@ import zlib
 from .devices import SourceDenied
 from . import telemetry
 from .verified_image import VerifiedImage, IntegrityDenied
+from .c_client import QualificationReader
 
 MAX_IMAGE=128*1024*1024
 MAX_LIST=32*1024*1024
@@ -103,15 +104,42 @@ def seal_saved(fd,expected_size,expected_hash,authorized):
         return os.open(f"/proc/self/fd/{dest}",os.O_RDONLY|os.O_CLOEXEC)
     finally:os.close(dest)
 
+class AuthorityStream:
+    """Only the independently peer-checked qualification channel, never a path.
+
+    Parser receives an inherited private socket. A failed authorization or
+    read is fatal, not an ordinary unreadable-filesystem result.
+    """
+    def __init__(self,reader):
+        if type(reader) is not QualificationReader:
+            raise SourceDenied("Independent qualification reader required")
+        self.reader=reader
+        self.size=reader.record.size
+        self.check()
+
+    def check(self):
+        try:self.reader.check()
+        except SourceDenied as exc:raise IntegrityDenied("Authority session interrupted") from exc
+
+    def read(self,offset,length):
+        try:return self.reader.read(offset,length)
+        except SourceDenied as exc:raise IntegrityDenied("Authority source range unavailable") from exc
+
+    def close(self):
+        if not self.reader.close():raise SourceDenied("Authority release unconfirmed")
+
+def _stream(fd):
+    return isinstance(fd,(VerifiedImage,AuthorityStream))
+
 def _pread(fd,length,offset):
-    return fd.read(offset,length) if isinstance(fd,VerifiedImage) else os.pread(fd,length,offset)
+    return fd.read(offset,length) if _stream(fd) else os.pread(fd,length,offset)
 
 def partitions(fd,sector=512):
     """Bound GPT and primary MBR partitions; refuse overlap/truncation/extended.
     GPT CRCs and primary/backup agreement are required. No guessed offsets.
     """
     if sector not in (512,4096):raise SourceDenied("Unsupported sector size")
-    size=fd.size if isinstance(fd,VerifiedImage) else os.fstat(fd).st_size
+    size=fd.size if _stream(fd) else os.fstat(fd).st_size
     if size<sector or size%sector:raise SourceDenied("Invalid disk geometry")
     sectors=size//sector
     first=_pread(fd,sector,0)
@@ -237,7 +265,7 @@ def _run(fd,slice_,args,authorized,limit,timeout=35):
     parent_sock=child_sock=None
     env={"LC_ALL":"C","TZ":"UTC","PATH":"/usr/bin:/bin","XEL_PARENT_PID":str(os.getpid())}
     try:
-        if isinstance(fd,VerifiedImage):
+        if _stream(fd):
             parent_sock,child_sock=socket.socketpair(socket.AF_UNIX,socket.SOCK_STREAM)
             channel=ReadChannel(parent_sock,fd,slice_)
             child_fd=child_sock.fileno();env["XEL_BROKER_SIZE"]=str(fd.size)
@@ -262,7 +290,7 @@ def _run(fd,slice_,args,authorized,limit,timeout=35):
                             output.extend(data)
                             if len(output)>limit:raise SourceDenied("Native filesystem worker exceeded output bound")
                     if p.returncode!=0:raise SourceDenied("Native reader refused, damaged or unsupported filesystem")
-                if isinstance(fd,VerifiedImage):fd.check()
+                if _stream(fd):fd.check()
                 if not authorized():raise SourceDenied("Source or destination permission revoked")
                 return bytes(output)
             finally:
@@ -329,10 +357,20 @@ class ImageReader:
         self.fd=VerifiedImage(fd,size,digests,authorized)
         self.authorized=authorized;self.volumes=();self.deleted={};self.sector=sector
         return self
+    @classmethod
+    def authority(cls,reader,authorized):
+        if reader.record.sector not in (512,4096) or reader.record.size%reader.record.sector:
+            raise SourceDenied("Authority source sector geometry invalid")
+        self=cls.__new__(cls)
+        self.fd=AuthorityStream(reader)
+        self.authorized=authorized;self.volumes=();self.deleted={};self.sector=reader.record.sector
+        return self
+
     def close(self):
         if self.fd is not None:
             fd,self.fd=self.fd,None
-            if not isinstance(fd,VerifiedImage):os.close(fd)
+            if isinstance(fd,AuthorityStream):fd.close()
+            elif not _stream(fd):os.close(fd)
     def __enter__(self):return self
     def __exit__(self,*args):self.close()
     def inventory(self):
@@ -347,17 +385,19 @@ class ImageReader:
             try:
                 fs,entries=parse_listing(_run(self.fd,s,["list"],self.authorized,MAX_LIST))
                 result.append(NativeVolume(vid,vid,fs,entries,s,s.length,reason=(
-                    "Catalog-verified chunk stream; userspace read-only parser" if isinstance(self.fd,VerifiedImage)
+                    "Independent disposable authority; userspace read-only parser" if isinstance(self.fd,AuthorityStream)
+                    else "Catalog-verified chunk stream; userspace read-only parser" if _stream(self.fd)
                     else "Sealed image snapshot; userspace read-only parser")))
             except SourceDenied as exc:
                 if isinstance(exc,IntegrityDenied):raise
-                if isinstance(self.fd,VerifiedImage):self.fd.check()
+                if _stream(self.fd):self.fd.check()
                 if not self.authorized():raise
                 result.append(NativeVolume(vid,vid,"unknown",(),s,s.length,"unreadable",str(exc)))
         self.volumes=tuple(result)
         return self.volumes
     def deleted_inventory(self):
         """Conservative FAT-only deleted regular entries; other types unavailable."""
+        if isinstance(self.fd,AuthorityStream):raise SourceDenied("Live deleted-file recovery is not qualified")
         self.deleted={}
         for v in self.volumes:
             if v.status=="readable" and v.filesystem in ("fat16","fat32"):
@@ -367,6 +407,7 @@ class ImageReader:
         return self.deleted
 
     def read(self,volume,path,offset,length,deleted=False):
+        if deleted and isinstance(self.fd,AuthorityStream):raise SourceDenied("Live deleted-file recovery is not qualified")
         if self.fd is None or type(offset) is not int or type(length) is not int or offset<0 or not 0<=length<=1048576:
             raise SourceDenied("Invalid native file read")
         v=next((v for v in self.volumes if v.id==volume and v.status=="readable"),None)

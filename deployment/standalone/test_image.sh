@@ -16,6 +16,8 @@ run /opt/xel-importer/qualify_c.py
 run /opt/xel-importer/qualify_native.py /opt/xel-importer/native-corpus
 run /opt/xel-importer/qualify_run9.py
 run /opt/xel-importer/qualify_run11.py
+run /opt/xel-importer/qualify_run14.py /opt/xel-importer/native-corpus
+run -m unittest --verbose test_run14
 run -m unittest --verbose test_recovery_scan
 run -m unittest --verbose test_c_authority
 run -m unittest --verbose test_dplus_authority

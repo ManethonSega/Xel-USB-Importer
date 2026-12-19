@@ -9,6 +9,7 @@ import errno
 import hashlib
 import json
 import os
+import re
 import stat
 import time
 import unicodedata
@@ -228,6 +229,8 @@ class ImportEngine:
             raise ImportDenied("Only the explicitly selected native development sample may test an approved SMB root")
 
     def preview(self,uid,connection,root,parts,name,selection):
+        validate=getattr(self.adapter,"validate_request",None)
+        if validate:validate(connection,uid,root,parts,name)
         with storage.directory(self.db,uid,root,parts) as (grant,fd):
             self._destination_allowed(connection,grant)
             limit=os.fpathconf(fd,"PC_NAME_MAX")
@@ -251,8 +254,15 @@ class ImportEngine:
                     "estimated_allocation_bytes":required,"capacity":capacity,"conflict":conflict,
                     "issues":issues,"previous_imports":[dict(r) for r in previous],"can_start":required<=capacity["usable_bytes"] and not conflict and bool(entries)}
 
-    def prepare(self,uid,connection,root,parts,name,selection):
-        job=uuid.uuid4().hex;stage=".xel-work-"+job
+    def prepare(self,uid,connection,root,parts,name,selection,*,reviewed_job=None):
+        validate=getattr(self.adapter,"validate_request",None)
+        if validate:
+            validate(connection,uid,root,parts,name)
+            if reviewed_job!=self.adapter.import_job:raise ImportDenied("Exact reviewed job required")
+        elif reviewed_job is not None:raise ImportDenied("Reviewed job is for private qualification only")
+        job=reviewed_job or uuid.uuid4().hex
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}",job):raise ImportDenied("Invalid reviewed job identity")
+        stage=".xel-work-"+job
         with storage.directory(self.db,uid,root,parts) as (grant,fd):
             self._destination_allowed(connection,grant)
             limit=os.fpathconf(fd,"PC_NAME_MAX");portable_name(name,limit);portable_name(stage,limit)
@@ -538,6 +548,8 @@ class ImportEngine:
         try:
             from .jobs import checkpoint,stage
             checkpoint(self.db,job)
+            validate=getattr(self.adapter,"validate_import_job",None)
+            if validate:validate(row)
             c,_,_=self.adapter.inspect(row["connection_id"],row["user_id"])
             if (c.medium,c.fingerprint)!=(row["medium_id"],row["fingerprint"]):
                 raise ImportDenied("Source medium identity or content changed")
@@ -555,7 +567,8 @@ class ImportEngine:
                     return True
                 except Exception:return False
             opener=getattr(self.adapter,"open_for_import",None)
-            lease=opener(c.id,row["user_id"],destination) if opener else self.adapter.open_readonly(c.id,row["user_id"])
+            reviewed=getattr(self.adapter,"open_reviewed_import",None)
+            lease=reviewed(row,destination) if reviewed else (opener(c.id,row["user_id"],destination) if opener else self.adapter.open_readonly(c.id,row["user_id"]))
             stage(self.db,job,"copying and verifying")
             row=self._init_folders(row,lease)
             for entry in sorted((e for e in self._rows(job) if e["status"]!="skipped"),

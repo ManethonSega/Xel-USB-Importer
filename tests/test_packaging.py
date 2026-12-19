@@ -82,9 +82,12 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(sum("test_recovery_scan" in x for x in self.commands()),2)
         self.assertEqual(sum("test_c_authority" in x for x in self.commands()),2)
         self.assertEqual(sum("test_dplus_authority" in x for x in self.commands()),2)
+        self.assertEqual(sum("test_run14" in x for x in self.commands()),2)
+        self.assertEqual(sum("/opt/xel-importer/qualify_run14.py" in x for x in self.commands()),2)
         import tarfile
         with tarfile.open(str(self.output)+".c-config.tar.gz") as archive:
             self.assertIn("xel_importer/c_authority.py",archive.getnames())
+            self.assertIn("xel_importer/import_grants.py",archive.getnames())
             self.assertIn("deployment/c/xel-c-authority.service.example",archive.getnames())
         with tarfile.open(str(self.output)+".dplus-disabled.tar.gz") as archive:
             self.assertIn("xel_importer/dplus_authority.py",archive.getnames())

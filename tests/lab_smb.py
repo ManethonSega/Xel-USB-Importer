@@ -108,6 +108,14 @@ read only = yes
                 else:
                     assert (share/"verified"/"volume-01"/"DOCS"/"HELLO.TXT").read_bytes()==b"Saved on fixture-a\n"
                     print("PASS: actual CIFS verified native file copy and server-side bytes")
+                # Independently reviewed C import, real block loop and distinct peer.
+                lab=subprocess.run(["sudo","-n","env","PYTHONPATH="+str(Path.cwd()),"PYTHONDONTWRITEBYTECODE=1",
+                                    "/usr/bin/python3","-B","tests/lab_reviewed_loop.py",str(mnt)],
+                                   capture_output=True,text=True,timeout=230)
+                print(lab.stdout,end="")
+                if lab.returncode:raise RuntimeError(lab.stderr)
+                assert (share/"authority-import"/"volume-01"/"DOCS"/"HELLO.TXT").read_bytes()==b"Saved on fixture-a\n"
+                print("PASS: server-side bytes from independently reviewed actual loop/CIFS job")
                 # Known FAT structure but not a built-in digest; register through
                 # mounted CIFS and compare detached recovery on the server side.
                 saved=bytearray(raw_fixture.whole_disk("fixture-b"));saved[-1]=17
