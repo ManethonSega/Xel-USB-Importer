@@ -5,6 +5,11 @@ scope; 17B was resequenced at Sega's request to create the
 [permanent virtual laboratory](VIRTUAL_LAB.md). Read the exact lab and
 standalone CI results first, correct failed/blocked infrastructure steps
 before claiming lab success. No production activation; no original media.
+The initial lab run 50530882488 passed real SMB/ACL and ZFS quota jobs but
+failed guest provisioning (initramfs rebuild timeout). The targeted lab-only
+correction is already in the repository; inspect its exact CI and resolve
+any remaining guest failures before advancing 17C.2–5. See
+[evidence](evidence/virtual-lab/README.md).
 
 | Gate | Action and acceptance |
 |---|---|

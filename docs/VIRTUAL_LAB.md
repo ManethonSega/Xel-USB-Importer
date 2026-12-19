@@ -48,6 +48,9 @@ minutes depend on account allowance.
 
 Official source references:
 - https://cloud.debian.org/images/cloud/bookworm/latest/
+- https://packages.debian.org/bookworm/amd64/udisks2
+- https://packages.debian.org/bookworm/amd64/ntfs-3g
+- https://manpages.debian.org/bookworm/apt/apt-get.8.en.html
 - https://www.qemu.org/docs/master/system/devices/usb.html
 - https://www.qemu.org/docs/master/interop/qemu-qmp-ref.html
 - https://cloudinit.readthedocs.io/en/latest/reference/datasources/nocloud.html

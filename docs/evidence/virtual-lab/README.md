@@ -56,8 +56,16 @@ Code commit [befcf16](https://github.com/ManethonSega/Xel-USB-Importer/commit/be
   and dataset quota enforcement over two authenticated CIFS sessions and
   positive sibling ACL control. See [selected log lines](storage-ci.txt).
   This is server-side quota evidence, not yet app import/recovery quota evidence.
-- VL01–03 guest job: awaiting completion; not counted as passed.
-- VL06 workflow executed on exact code commit; full gate awaits all jobs.
+- VL01–03 guest job failed at the 600-second provisioning timeout;
+  Debian booted, installed UDisks2 and stalled while rebuilding initramfs.
+  Both generated writable source backing hashes remained exact. See
+  [guest failure artifact](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50530882488/artifacts/17326779299)
+  and [selected diagnostics](guest-provisioning.txt). USB had not yet been attached.
+  Targeted correction: exclude optional apt recommendations in the disposable
+  guest, retain needed dependencies/polkit, retain normal dpkg triggers, and
+  print bounded serial diagnostics on failure. New local contract test passes;
+  exact corrected hosted guest qualification remains required.
+- VL06 workflow executed on exact first code commit; first guest attempt failed, corrected hosted workflow must pass.
 
 [Standalone 50530882466](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50530882466):
 bundled runtime build and hosted Python/browser regression passed (221 tests);

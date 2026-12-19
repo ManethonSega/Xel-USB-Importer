@@ -14,6 +14,15 @@ class VirtualLabTests(unittest.TestCase):
                      f"bad  {name}\n"):
             with self.assertRaises(ValueError):host.manifest_digest(text,name)
 
+    def test_guest_provisions_only_required_packages(self):
+        config=host.guest_cloud_config(b"archive",{},"#!/bin/sh\ntrue\n")
+        self.assertIn("polkitd",config["packages"])
+        options=next(x for x in config["write_files"]
+                     if x["path"]=="/etc/apt/apt.conf.d/99-xel-lab")
+        self.assertEqual(options["content"],'APT::Install-Recommends "false";\n')
+        self.assertTrue(config["package_update"])
+        self.assertNotIn("fuse3",config["packages"])
+
     def test_qmp_events_before_result_and_matching_id(self):
         data=io.BytesIO(b'{"QMP":{"version":{}}}\n'
                         b'{"event":"DEVICE_DELETED","data":{"device":"b"}}\n'

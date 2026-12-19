@@ -85,6 +85,23 @@ def wait_for(log, marker, vm, seconds):
     raise RuntimeError(f"Timed out waiting for {marker}")
 
 
+def guest_cloud_config(archive,sources,script):
+    def write(path,content,mode="0600",encoded=False):
+        result={"path":path,"permissions":mode,"content":content}
+        if encoded:result["encoding"]="b64"
+        return result
+    # No filesystem mounting/repair tools are required for this source-only
+    # guest. UDisks2 recommends ntfs-3g (which pulls fuse3/initramfs triggers).
+    # Keep required runtime and polkit explicit; don't suppress dpkg triggers.
+    return {"ssh_pwauth":False,"disable_root":True,"ssh_deletekeys":True,
+            "package_update":True,"packages":["udisks2","python3-dbus","libpam-systemd","polkitd"],
+            "write_files":[write("/etc/apt/apt.conf.d/99-xel-lab",'APT::Install-Recommends "false";\n',"0644"),
+                           write("/root/xel-lab.tar.gz",base64.b64encode(archive).decode(),encoded=True),
+                           write("/root/xel-lab-sources.json",json.dumps(sources)),
+                           write("/root/xel-lab-start",script,"0700")],
+            "runcmd":[["systemd-run","--no-block","--unit=xel-lab","/root/xel-lab-start"]]}
+
+
 def prepare(work, evidence):
     from xel_importer.raw_fixture import whole_disk
     path=work/IMAGE
@@ -112,10 +129,6 @@ def prepare(work, evidence):
                 if item.is_file() and not item.is_symlink() and "__pycache__" not in item.parts:
                     tar.add(item,arcname=str(item.relative_to(ROOT)),recursive=False)
         tar.add(ROOT/"tests/virtual_lab/guest.py",arcname="guest.py")
-    def write(path,content,mode="0600",encoded=False):
-        result={"path":path,"permissions":mode,"content":content}
-        if encoded:result["encoding"]="b64"
-        return result
     script="""#!/bin/sh
 set -eu
 exec >/dev/ttyS0 2>&1
@@ -139,12 +152,7 @@ cd /opt/xel-lab
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=. python3 -u guest.py
 echo XEL:PASS
 """
-    config={"ssh_pwauth":False,"disable_root":True,"ssh_deletekeys":True,
-            "package_update":True,"packages":["udisks2","python3-dbus","libpam-systemd"],
-            "write_files":[write("/root/xel-lab.tar.gz",base64.b64encode(buf.getvalue()).decode(),encoded=True),
-                           write("/root/xel-lab-sources.json",json.dumps(sources)),
-                           write("/root/xel-lab-start",script,"0700")],
-            "runcmd":[["systemd-run","--no-block","--unit=xel-lab","/root/xel-lab-start"]]}
+    config=guest_cloud_config(buf.getvalue(),sources,script)
     (work/"user-data").write_text("#cloud-config\n"+json.dumps(config))
     (work/"meta-data").write_text("instance-id: xel-ci-lab\nlocal-hostname: xel-ci-lab\n")
     run("cloud-localds",str(work/"seed.iso"),str(work/"user-data"),str(work/"meta-data"))
@@ -205,6 +213,12 @@ def main(evidence):
                 markers=[x for x in serial.read_text(errors="replace").splitlines() if x.startswith("XEL:")]
                 if markers!=["XEL:PROVISIONED","XEL:OFFLINE","XEL:UNPLUG","XEL:REATTACH","XEL:PASS"]:
                     raise RuntimeError(f"Unexpected guest marker sequence: {markers}")
+            except Exception:
+                # Preserve full serial artifact and show a bounded diagnostic
+                # directly in job logs, even if artifact retrieval is unavailable.
+                if serial.exists():
+                    print("Guest serial tail:",*serial.read_text(errors="replace").splitlines()[-35:],sep="\n",flush=True)
+                raise
             finally:
                 if vm.poll() is None:vm.terminate()
                 try:vm.wait(timeout=10)

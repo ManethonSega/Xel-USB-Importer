@@ -1,0 +1,49 @@
+Exact first guest job 155916892279: failure; artifact 17326779299.
+[  134.515848] cloud-init[575]: Setting up fuse3 (3.14.0-4) ...
+[  134.882001] cloud-init[575]: update-initramfs: deferring update (trigger activated)
+[  147.295006] cloud-init[575]: Setting up udisks2 (2.9.4-4+deb12u2) ...
+[  159.949143] cloud-init[575]: update-initramfs: Generating /boot/initrd.img-6.1.0-59-amd64
+
+Host timeout: XEL:PROVISIONED not observed in 600 seconds.
+
+{
+  "a": {
+    "expected": "aaf523367b232051b3d4b04d2f5bb0fdd56043d90c911952dec76030a762be83",
+    "actual": "aaf523367b232051b3d4b04d2f5bb0fdd56043d90c911952dec76030a762be83"
+  },
+  "b": {
+    "expected": "98bf70905eb327065e85e94ae12c59bda5342f6b1ff929d44f4ed927988ade35",
+    "actual": "98bf70905eb327065e85e94ae12c59bda5342f6b1ff929d44f4ed927988ade35"
+  }
+}
+
+RED local provisioning contract before correction:
+test_guest_provisions_only_required_packages (test_virtual_lab.VirtualLabTests.test_guest_provisions_only_required_packages) ... ERROR
+test_manifest_exact_unique_and_digest (test_virtual_lab.VirtualLabTests.test_manifest_exact_unique_and_digest) ... ok
+test_qmp_events_before_result_and_matching_id (test_virtual_lab.VirtualLabTests.test_qmp_events_before_result_and_matching_id) ... ok
+test_qmp_failure_and_mismatched_reply (test_virtual_lab.VirtualLabTests.test_qmp_failure_and_mismatched_reply) ... ok
+
+======================================================================
+ERROR: test_guest_provisions_only_required_packages (test_virtual_lab.VirtualLabTests.test_guest_provisions_only_required_packages)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_virtual_lab.py", line 18, in test_guest_provisions_only_required_packages
+    config=host.guest_cloud_config(b"archive",{},"#!/bin/sh\ntrue\n")
+           ^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'virtual_lab.host' has no attribute 'guest_cloud_config'
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.001s
+
+FAILED (errors=1)
+
+GREEN after correction:
+test_guest_provisions_only_required_packages (test_virtual_lab.VirtualLabTests.test_guest_provisions_only_required_packages) ... ok
+test_manifest_exact_unique_and_digest (test_virtual_lab.VirtualLabTests.test_manifest_exact_unique_and_digest) ... ok
+test_qmp_events_before_result_and_matching_id (test_virtual_lab.VirtualLabTests.test_qmp_events_before_result_and_matching_id) ... ok
+test_qmp_failure_and_mismatched_reply (test_virtual_lab.VirtualLabTests.test_qmp_failure_and_mismatched_reply) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.000s
+
+OK
