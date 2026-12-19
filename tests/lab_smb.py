@@ -88,8 +88,12 @@ read only = yes
                 c.execute("INSERT INTO user_roles VALUES(1,'admin')")
                 for name,path in [("archive",mnt),("denied",ro)]:
                     c.execute("INSERT INTO roots VALUES(?,?,?,'cifs',?,NULL,NULL)",(name,name,str(path),"//127.0.0.1/"+name))
-                    c.execute("INSERT INTO folder_requests(user_id,requested,created) VALUES(2,?,0)",(name,))
+                    c.execute("INSERT INTO folder_requests(user_id,requested,created) VALUES(2,?,0)",(str(path),))
+                c.execute("INSERT INTO folder_requests(user_id,requested,created) VALUES(2,?,0)",(str(mnt/"subtree"),))
                 c.execute("UPDATE import_settings SET min_free_bytes=0")
+            try:destination_access.decide(db,1,3,"approve","archive")
+            except StorageDenied:pass
+            else:raise RuntimeError("Subtree request allowed a wider share")
             destination_access.decide(db,1,1,"approve","archive")
             create_folder(db,2,"archive",[],"test")
             try:
@@ -100,6 +104,9 @@ read only = yes
             adapter=DemoAdapter(db);source=adapter.attach_native();adapter.approve(source.id,2)
             engine=ImportEngine(db,adapter)
             try:
+                try:engine.preview(2,source.id,"denied",[],"must-not-start",None)
+                except StorageDenied:print("PASS: read-only server share denied during preflight")
+                else:raise RuntimeError("Read-only server share passed preflight")
                 job=engine.prepare(2,source.id,"archive",[],"verified",None);engine.run(job)
                 report=engine.report(2,job)
                 if report["state"]!="completed":

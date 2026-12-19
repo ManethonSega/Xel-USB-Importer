@@ -18,3 +18,10 @@ checkpoint when native is active; synthetic mode injects during raw read.
 Both branches must prove the injected fault actually executed. No application
 safety criterion was relaxed. Five local publication fixture tests passed;
 native packaged evidence still must be retrieved for the corrected revision.
+
+Initial regression job 155892070190 also reached the real isolated CIFS lab,
+then failed because its folder-request fixture provided a share label, not
+the exact path now required by authorization. Updated the lab fixture to
+request its exact registered mount path, assert refusal of a broader share
+for a subtree request, and demand read-only SMB denial in import preflight.
+Local compile passed; real CI is required to verify these lab additions.

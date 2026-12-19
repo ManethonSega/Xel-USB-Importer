@@ -27,3 +27,8 @@ engine's actual checkpoint and requires a positive assertion that injection
 occurred. Five local publication methods passed. Final local full suite
 after the context correction: 205 reported, 203 passed, two socket skips;
 the engine-aware test refinement was rerun focused. [Detailed record](package-context.txt).
+
+Initial regression job 155892070190 reached the isolated CIFS lab and
+failed on the historical share-label request fixture. The lab now requests
+the exact path and additionally asserts rejection of a broader grant and
+read-only share preflight. The stricter production boundary is unchanged.
