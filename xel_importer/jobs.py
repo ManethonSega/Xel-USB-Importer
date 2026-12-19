@@ -26,6 +26,12 @@ def schedule_time(local, zone):
     if ts<=time.time():raise ImportDenied("Scheduled start must be in the future")
     return ts
 
+def quarantine_source(db,cid,reason):
+    """Retain a source lock across service restarts after unconfirmed release."""
+    with db.connect() as conn:
+        conn.execute("""INSERT OR IGNORE INTO source_quarantine(device_id,reason,created)
+            SELECT device_id,?,? FROM connection_details WHERE connection_id=?""",(reason,time.time(),cid))
+
 def checkpoint(db,j):
     with db.connect() as conn:
         row=conn.execute("SELECT request FROM job_controls WHERE job_id=?",(j,)).fetchone()
@@ -117,6 +123,7 @@ class JobManager:
                     device=row["device_id"];deep=row["mode"]=="deep";saved=row["saved_id"]
                     reason=None
                     if row["not_before"] is not None and row["not_before"]>time.time():reason="Scheduled start"
+                    elif device and conn.execute("SELECT 1 FROM source_quarantine WHERE device_id=?",(device,)).fetchone():reason="Source release unconfirmed; independent review required"
                     elif device and any(a[0]==device for a in self.active.values()):reason="Waiting for physical source"
                     elif deep and int(self.scanning)+sum(a[1] for a in self.active.values())>=prefs["deep_slots"]:reason="Waiting for deep-scan slot"
                     elif saved and (saved==self.preview_image or any(a[2]==saved for a in self.active.values())):reason="Waiting for saved image"

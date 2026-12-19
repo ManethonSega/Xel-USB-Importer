@@ -16,6 +16,9 @@ import time
 from .devices import SourceDenied
 from . import telemetry
 
+class NativeReleaseUnconfirmed(SourceDenied):
+    """Native process may still own inherited descriptors."""
+
 def _launch():
     parent=int(sys.argv[1])
     libc=ctypes.CDLL(None,use_errno=True)
@@ -68,7 +71,7 @@ def run(argv,fds,work,authorized,timeout=90,limit=32*1024**2,graceful=False):
             if p.poll() is None:
                 stop(signal.SIGKILL)
                 try:p.wait(timeout=5)
-                except subprocess.TimeoutExpired as exc:raise SourceDenied("Native worker exit unconfirmed") from exc
+                except subprocess.TimeoutExpired as exc:raise NativeReleaseUnconfirmed("Native worker exit unconfirmed") from exc
         telemetry.detach(p)
         p.stdout.close();p.stderr.close()
 

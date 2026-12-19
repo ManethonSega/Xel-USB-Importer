@@ -16,6 +16,8 @@ import uuid
 from . import recovery_scan
 from . import raw_fixture as fixture, storage, native_fixture, native_acquisition, native_reader, verified_image
 import shutil
+from . import reviewed_native_acquisition as reviewed_native
+from .reviewed_imaging import ReviewedImageAdapter, ReviewedImageRouter
 from .importer import ImportDenied, identity, portable_name, encode, decode, descend, file_fd, hash_fd, free_bytes, rename_exclusive
 
 MAX_RETRIES=2
@@ -34,7 +36,7 @@ def digest_fd(fd):
 
 def map_text(image,rows):
     # GNU-style ranges; synthetic tool identity is explicitly stated.
-    lines=["# Xel canonical GNU ddrescue extent checkpoint" if image["engine"]==native_acquisition.ENGINE else "# Xel synthetic sector map; not a GNU ddrescue execution",
+    lines=["# Xel canonical GNU ddrescue extent checkpoint" if image["engine"] in (native_acquisition.ENGINE,reviewed_native.ENGINE) else "# Xel synthetic sector map; not a GNU ddrescue execution",
            "# image "+image["id"]+" source "+image["fingerprint"],
            "# current_pos current_status current_pass","0x0 ? 1",
            "# pos size status"]
@@ -99,14 +101,24 @@ class ArchiveEngine:
         c,info=self.adapter.raw_info(connection,uid)
         if not c.read_only or not info["unmounted"] or info["size"]<=0 or info["sector"]<=0 or info["size"]%info["sector"]:
             raise ImportDenied("Whole-disk geometry or protection is unverified")
+        if info["engine"]==reviewed_native.ENGINE and isinstance(self.adapter,(ReviewedImageAdapter,ReviewedImageRouter)):
+            return c,info
         if info["engine"]!="synthetic sector reader":raise ImportDenied("Physical imaging engine is not qualified")
         if native_acquisition.enabled():info={**info,"engine":native_acquisition.ENGINE}
         return c,info
 
-    def preview(self,uid,connection,root,parts,name):
+    def _reviewed(self,info,uid,connection,root,parts,name,job):
+        if info["engine"]==reviewed_native.ENGINE:
+            self.adapter.validate_image_request(connection,uid,root,parts,name,job)
+            return True
+        if job is not None:raise ImportDenied("Reviewed imaging is private qualification only")
+        return False
+
+    def preview(self,uid,connection,root,parts,name,*,reviewed_job=None):
         c,info=self._source(uid,connection)
+        reviewed=self._reviewed(info,uid,connection,root,parts,name,reviewed_job)
         with storage.directory(self.db,uid,root,parts) as (grant,fd):
-            if grant["kind"]!="demo":raise ImportDenied("Synthetic acquisition requires a development root")
+            if grant["kind"]!="demo" and not (reviewed and grant["kind"]=="cifs"):raise ImportDenied("Acquisition requires an approved development or reviewed CIFS root")
             required=self._budget(info["size"],info["sector"])
             with self.db.connect() as conn:
                 self._destination(conn,grant,fd,parts,name)
@@ -115,13 +127,15 @@ class ArchiveEngine:
                 "destination":"/".join([grant["path"],*parts,name]),"capacity":capacity,
                 "engine":info["engine"],"can_start":True}
 
-    def prepare(self,uid,connection,root,parts,name,retries=0,chain=None):
+    def prepare(self,uid,connection,root,parts,name,retries=0,chain=None,*,reviewed_job=None):
         if retries not in range(MAX_RETRIES+1) or chain not in (None,"metadata","deep"):
             raise ImportDenied("Invalid retry count or recovery chain")
         c,info=self._source(uid,connection)
-        j=uuid.uuid4().hex;size=info["size"];sector=info["sector"];budget=self._budget(size,sector)
+        reviewed=self._reviewed(info,uid,connection,root,parts,name,reviewed_job)
+        if reviewed and chain:raise ImportDenied("Reviewed physical-like image chain remains gated")
+        j=reviewed_job or uuid.uuid4().hex;size=info["size"];sector=info["sector"];budget=self._budget(size,sector)
         with storage.directory(self.db,uid,root,parts) as (grant,fd):
-            if grant["kind"]!="demo":raise ImportDenied("Synthetic acquisition requires a development root")
+            if grant["kind"]!="demo" and not (reviewed and grant["kind"]=="cifs"):raise ImportDenied("Acquisition requires an approved development or reviewed CIFS root")
             with self.db.connect() as conn:
                 conn.execute("BEGIN IMMEDIATE")
                 self._destination(conn,grant,fd,parts,name);self._capacity(conn,fd,budget)
@@ -276,17 +290,29 @@ class ArchiveEngine:
             if i["stop"]:raise ImportDenied("Stopped before acquiring source")
             with self._parent(t) as fd:
                 with self.db.connect() as conn:self._capacity(conn,fd,t["byte_budget"],j)
-            lease=self.adapter.open_readonly(c.id,t["user_id"])
+            if i["engine"]==reviewed_native.ENGINE:
+                def destination():
+                    checkpoint(self.db,j)
+                    with self._parent(t) as fd:
+                        with self.db.connect() as conn:self._capacity(conn,fd,min(i["size"],reviewed_native.DOMAIN),j)
+                    return True
+                lease=self.adapter.open_reviewed_image(t,i,destination)
+            else:lease=self.adapter.open_readonly(c.id,t["user_id"])
             stage(self.db,j,"acquiring sectors")
             with self._output(t,create=True) as folder:
                 image,mp=self._open_capture(folder,i)
                 try:
-                    if i["engine"]==native_acquisition.ENGINE:
-                        stage(self.db,j,"running GNU ddrescue on sealed demo medium")
+                    if i["engine"] in (native_acquisition.ENGINE,reviewed_native.ENGINE):
+                        reviewed=i["engine"]==reviewed_native.ENGINE
+                        if reviewed and i["inode"] is not None:self.adapter.validate_resume(t,i,image,mp)
+                        stage(self.db,j,"running GNU ddrescue on reviewed disposable descriptor" if reviewed else "running GNU ddrescue on sealed demo medium")
                         def authorized():
-                            self._check_source(t,i,lease)
+                            self._check_source(t,i,lease,min(i["size"],reviewed_native.DOMAIN) if reviewed else 0)
                             return True
-                        for rows,version in native_acquisition.capture(i,image,map_text(i,self._ranges(j)),authorized):
+                        prior=self._ranges(j)
+                        capture=(self.adapter.capture_native(c.id,lease,i,image,map_text(i,prior),prior,authorized) if reviewed else
+                                 native_acquisition.capture(i,image,map_text(i,prior),authorized))
+                        for rows,version in capture:
                             # Only reconciled native extents enter the durable checkpoint.
                             self._check_source(t,i,lease)
                             with self.db.connect() as conn:
@@ -315,17 +341,24 @@ class ArchiveEngine:
                     stage(self.db,j,"verifying saved image")
                     n,digest=digest_fd(image)
                     checkpoint(self.db,j)
+                    self._check_source(t,i,lease)
                     if n!=i["size"]:raise ImportDenied("Saved image size mismatch")
                     if cv["readable_bytes"]==i["size"]:
-                        if digest!=i["fingerprint"]:raise ImportDenied("Synthetic source and image checksum mismatch")
+                        if digest!=i["fingerprint"]:raise ImportDenied("Trusted source and image checksum mismatch")
                         os.fchmod(image,0o400);os.fchmod(mp,0o400);os.fsync(image);os.fsync(mp);os.fsync(folder)
-                        protected=True;status="complete";state="completed";detail="Full coverage and saved SHA-256 verified"+("; GNU ddrescue executed on sealed demo medium" if i["engine"]==native_acquisition.ENGINE else "")
+                        protected=True;status="complete";state="completed";detail="Full coverage and saved SHA-256 verified"+("; GNU ddrescue executed on sealed demo medium" if i["engine"]==native_acquisition.ENGINE else "; GNU ddrescue executed on reviewed disposable descriptor" if i["engine"]==reviewed_native.ENGINE else "")
                     else:
                         status="partial";detail="Partial coverage; missing ranges are not genuine zeros"
                 except BaseException:
                     # Only hash the pinned job-owned file; never perform a second source read.
-                    os.fsync(image)
-                    _,digest=digest_fd(image)
+                    if i["engine"]!=reviewed_native.ENGINE:
+                        os.fsync(image)
+                        _,digest=digest_fd(image)
+                    else:
+                        # Preserve the last committed checkpoint; do not read
+                        # a revoked destination to make a new trusted baseline.
+                        try:os.fsync(image)
+                        except OSError:pass
                     raise
                 finally:os.close(image);os.close(mp)
         except Exception as exc:
@@ -335,10 +368,13 @@ class ArchiveEngine:
                 if lease is not None:self.adapter.close(t["connection_id"],lease)
             except Exception:
                 state="interrupted";status="interrupted";detail="Worker source release could not be confirmed"
+                if i["engine"]==reviewed_native.ENGINE:
+                    from .jobs import quarantine_source
+                    quarantine_source(self.db,t["connection_id"],detail)
             with self.db.connect() as conn:
                 # A bad map or replaced file is not accepted as a fresh baseline.
-                conn.execute("UPDATE images SET status=?,hash=COALESCE(?,hash),protected=?,chain_state=CASE WHEN chain IS NULL THEN NULL WHEN ?='complete' THEN 'ready' ELSE 'review required' END WHERE id=?",
-                    (status,digest,int(protected),status,j))
+                conn.execute("UPDATE images SET status=?,hash=CASE WHEN ? THEN ? ELSE COALESCE(?,hash) END,protected=?,chain_state=CASE WHEN chain IS NULL THEN NULL WHEN ?='complete' THEN 'ready' ELSE 'review required' END WHERE id=?",
+                    (status,int(i["engine"]==reviewed_native.ENGINE),digest,digest,int(protected),status,j))
             self._finish(j,state,detail)
         if status=="complete" and i["chain"]:
             try:self.continue_chain(i["user_id"],j)
@@ -359,7 +395,7 @@ class ArchiveEngine:
                 raise ImportDenied("Only active acquisition can stop")
         return {"stop_requested":True}
 
-    def resume(self,uid,j,connection,retries):
+    def resume(self,uid,j,connection,retries,*,reviewed_attempt=None):
         i=self.image(uid,j);t=self._task(j)
         if retries not in range(MAX_RETRIES+1) or retries<i["retries"]:raise ImportDenied("Retry budget cannot decrease or exceed two")
         if t["state"]!="interrupted" or i["status"] not in ("interrupted","partial"):
@@ -369,11 +405,18 @@ class ArchiveEngine:
         c,info=self._source(uid,connection)
         if (c.medium,c.fingerprint,info["fingerprint"],info["size"],info["sector"])!=(i["medium"],i["source_fingerprint"],i["fingerprint"],i["size"],i["sector"]):
             raise ImportDenied("Source identity or geometry changed")
+        if i["engine"]==reviewed_native.ENGINE:
+            adapter=self.adapter.for_connection(connection) if isinstance(self.adapter,ReviewedImageRouter) else self.adapter
+            if not isinstance(adapter,ReviewedImageAdapter) or reviewed_attempt!=adapter.attempt.receipt or connection!=t["connection_id"] or i["inode"] is None:
+                raise ImportDenied("Fresh private same-attachment resume review and retained output required")
+        elif reviewed_attempt is not None:raise ImportDenied("Reviewed attempt is private qualification only")
         # Validate retained map and bytes before accepting a resumed job.
         if i["inode"] is not None:
             with self._output(t) as fd:
                 image,mp=self._open_capture(fd,i)
-                os.close(image);os.close(mp)
+                try:
+                    if i["engine"]==reviewed_native.ENGINE:self.adapter.validate_resume(t,i,image,mp)
+                finally:os.close(image);os.close(mp)
         with self._parent(t) as fd:
             with self.db.connect() as conn:
                 conn.execute("BEGIN IMMEDIATE")
@@ -619,7 +662,7 @@ class ArchiveEngine:
         i=self.image(uid,j)
         if not confirmed or i["status"]!="complete":raise ImportDenied("Explicit healthy-source comparison of a complete image required")
         c,info=self._source(uid,connection)
-        if not info["healthy"] or (c.medium,info["fingerprint"],c.fingerprint)!=(i["medium"],i["fingerprint"],i["source_fingerprint"]):
+        if info["engine"]==reviewed_native.ENGINE or not info["healthy"] or (c.medium,info["fingerprint"],c.fingerprint)!=(i["medium"],i["fingerprint"],i["source_fingerprint"]):
             raise ImportDenied("Source changed, unhealthy or unverified")
         verified=self.verify(uid,j)
         if not verified["matches"] or verified["map_matches"] is not True:

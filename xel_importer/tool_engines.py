@@ -25,14 +25,21 @@ def regular_readonly(fd):
         raise ValueError("Qualification requires an open read-only regular fixture file")
     return f"/proc/self/fd/{fd}"
 
-def ddrescue_argv(source,output,progress,sector,size,retries=0,first=True,offset=0,length=None):
-    src=regular_readonly(source)
+def ddrescue_argv(source,output,progress,sector,size,retries=0,first=True,offset=0,length=None,*,reviewed_block=None):
+    if reviewed_block is None:
+        src=regular_readonly(source);source_size=os.fstat(source).st_size
+    else:
+        from .c_source import verify_fd
+        if reviewed_block.reason!="LAB_ONLY" or not re.fullmatch(r"loop[0-9]+",reviewed_block.name):raise ValueError("Only disposable loop descriptor permitted")
+        verify_fd(source,reviewed_block)
+        if fcntl.fcntl(source,fcntl.F_GETFL)&os.O_ACCMODE!=os.O_RDONLY:raise ValueError("Read-only block FD required")
+        src=f"/proc/self/fd/{source}";source_size=reviewed_block.size
     ost=os.fstat(output);sst=os.fstat(source)
     if (not stat.S_ISREG(ost.st_mode) or ost.st_nlink!=1 or
         fcntl.fcntl(output,fcntl.F_GETFL)&os.O_ACCMODE!=os.O_RDWR or
         (ost.st_dev,ost.st_ino)==(sst.st_dev,sst.st_ino)):
         raise ValueError("Output must be a distinct exclusive regular file")
-    if sector not in (512,4096) or size<=0 or size%sector or size>sst.st_size or retries not in (0,1,2):
+    if sector not in (512,4096) or size<=0 or size%sector or size>source_size or retries not in (0,1,2):
         raise ValueError("Invalid fixture geometry or retry budget")
     progress=Path(progress)
     if not progress.is_absolute() or progress.is_symlink() or progress.exists() and not progress.is_file():

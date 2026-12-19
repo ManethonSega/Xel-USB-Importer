@@ -129,6 +129,9 @@ MIGRATIONS = (
     CREATE TABLE recovery_scans(image_id TEXT PRIMARY KEY REFERENCES images(id),
         digest TEXT NOT NULL, payload TEXT NOT NULL, updated REAL NOT NULL);
     """,
+    """
+    CREATE TABLE source_quarantine(device_id TEXT PRIMARY KEY REFERENCES devices(id), reason TEXT NOT NULL, created REAL NOT NULL);
+    """,
 )
 
 def prepare_state(path: Path) -> Path:
@@ -205,6 +208,10 @@ class Database:
     def recover(self):
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
+            db.execute("""INSERT OR IGNORE INTO source_quarantine(device_id,reason,created)
+                       SELECT cd.device_id,'Reviewed capture restart; verify prior holder release',?
+                       FROM jobs JOIN images ON images.job_id=jobs.id JOIN connection_details cd ON cd.connection_id=jobs.connection_id
+                       WHERE jobs.state='running' AND images.engine='GNU ddrescue (reviewed disposable descriptor)'""",(time.time(),))
             db.execute("""INSERT INTO events(job_id,kind,detail,created)
                        SELECT id,'interrupted','Service restarted',? FROM jobs WHERE state IN ('running','queued')""", (time.time(),))
             db.execute("UPDATE jobs SET state='interrupted',detail='Service restarted; check before resuming' WHERE state IN ('running','queued')")

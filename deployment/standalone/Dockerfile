@@ -44,6 +44,8 @@ COPY deployment/standalone/qualify_run9.py ./qualify_run9.py
 COPY deployment/standalone/qualify_run11.py ./qualify_run11.py
 COPY deployment/standalone/qualify_run14.py ./qualify_run14.py
 COPY tests/test_run14.py ./test_run14.py
+COPY deployment/standalone/qualify_run15.py ./qualify_run15.py
+COPY tests/test_run15.py ./test_run15.py
 COPY tests/test_recovery_scan.py ./test_recovery_scan.py
 COPY tests/test_c_authority.py ./test_c_authority.py
 COPY tests/test_dplus_authority.py ./test_dplus_authority.py

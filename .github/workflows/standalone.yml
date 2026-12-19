@@ -60,6 +60,10 @@ jobs:
         run: |
           set -o pipefail
           PYTHONPATH=. python deployment/standalone/qualify_run14.py /tmp/xel-native-corpus 2>&1 | tee evidence/reviewed-native.txt
+      - name: Reviewed native ddrescue, concurrent queue and resume lab
+        run: |
+          set -o pipefail
+          PYTHONPATH=. python deployment/standalone/qualify_run15.py 2>&1 | tee evidence/reviewed-imaging.txt
       - name: Isolated loopback CIFS authorization and copy lab
         run: |
           set -o pipefail

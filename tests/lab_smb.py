@@ -116,6 +116,15 @@ read only = yes
                 if lab.returncode:raise RuntimeError(lab.stderr)
                 assert (share/"authority-import"/"volume-01"/"DOCS"/"HELLO.TXT").read_bytes()==b"Saved on fixture-a\n"
                 print("PASS: server-side bytes from independently reviewed actual loop/CIFS job")
+                imaging=subprocess.run(["sudo","-n","env","PYTHONPATH="+str(Path.cwd()),"PYTHONDONTWRITEBYTECODE=1",
+                                    "/usr/bin/python3","-B","tests/lab_reviewed_imaging.py",str(mnt)],
+                                   capture_output=True,text=True,timeout=230)
+                print(imaging.stdout,end="")
+                if imaging.returncode:raise RuntimeError(imaging.stderr)
+                for n,medium in enumerate(("fixture-a","fixture-b")):
+                    assert (share/("reviewed-image-"+str(n))/"disk.img").read_bytes()==raw_fixture.whole_disk(medium)
+                print("PASS: actual server-side bytes of both independently reviewed loop images")
+
                 # Known FAT structure but not a built-in digest; register through
                 # mounted CIFS and compare detached recovery on the server side.
                 saved=bytearray(raw_fixture.whole_disk("fixture-b"));saved[-1]=17
