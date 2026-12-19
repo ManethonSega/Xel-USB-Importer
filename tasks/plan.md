@@ -107,8 +107,8 @@ The 0.11.1 baseline remains 16 S, 25 P, 3 M (28 open). The following ownership m
 | [12](../docs/RUN_12.md) | F05 F06 F07 F32 F34 F36 | Separate C source authority, automatic protection, controller/epoch eligibility and independent grants |
 | [13](../docs/RUN_13.md) | F33 | D+ restricted authority and exclusive device ownership, same safety tests |
 | [14](../docs/RUN_14.md) | F03 F04 F08 F09 F10 | App source/authority integration, real ACL, complete file import |
-| [15](../docs/NEXT_ACTION.md#run-15-physical-source-imaging-retry-concurrency-and-release-f14-f15-f22-f24-f25-f26-f29) | F14 F15 F22 F24 F25 F26 F29 | Physical imaging, interruption, release and resource limits |
-| 16 | F18 F19 F20 F21 F40 | General saved-image recovery and image-first chain |
+| [15](../docs/RUN_15.md) | F14 F15 F22 F24 F25 F26 F29 | Physical imaging, interruption, release and resource limits |
+| [16](../docs/NEXT_ACTION.md#run-16-saved-image-recovery-and-image-first-chaining-f18-f19-f20-f21-f40) | F18 F19 F20 F21 F40 | General saved-image recovery and image-first chain |
 | 17 | F02 F31 F42 F44 | Standalone setup, diagnostics, stopped migration and portability |
 | 18 | All F01–F44 and H01–H12 | Actual Lenovo acceptance separately for C and D+ |
 
@@ -125,3 +125,7 @@ The counts are goals. A separate disposable source qualification environment is 
 ## Actual Run 14 handoff checkpoint
 
 0.14.0 [exact source](https://github.com/ManethonSega/Xel-USB-Importer/commit/ced35325924077cc6076f5abb3a21475cf188f58), [report](../docs/RUN_14.md), [all-44 audit](../docs/RUN_14_AUDIT.md), [exact evidence](../docs/evidence/run14/README.md). Independent reviewed receipts plus private native source-to-verified writer pipeline; real disposable C loop/CIFS and generated D+ transport, actual parser and shared app queue. **16 S / 28 P / 0 M, 28 open**. No actual target qualification or physical HTTP jobs. [Revised Run 15](../docs/NEXT_ACTION.md#run-15-physical-source-imaging-retry-concurrency-and-release-f14-f15-f22-f24-f25-f26-f29) carries one-use authority, separate destination scope, retained map/identity, measured parallel work and release. Actual persistent trusted grant issuance, TrueNAS ACL/quota, healthy USB selection and real D+ arbitrary hotplug remain open.
+
+## Actual Run 15 handoff checkpoint
+
+0.15.0 [exact source](https://github.com/ManethonSega/Xel-USB-Importer/commit/cdf26101a2686038f1a7aadbfb97c230c63a605a), [report](../docs/RUN_15.md), [all-44 audit](../docs/RUN_15_AUDIT.md), [exact evidence](../docs/evidence/run15/README.md). Private reviewed ddrescue disposable source, shared queue, same-device serialization, retained map and reviewed restart, durable quarantine. **16 S / 28 P / 0 M, 28 open**. No actual target qualification or physical HTTP jobs. [Revised Run 16](../docs/NEXT_ACTION.md#run-16-saved-image-recovery-and-image-first-chaining-f18-f19-f20-f21-f40) owns independent saved-image workflow, complete coverage and source release gates, wider deleted metadata, bounded signature scans and verified extraction; update Run 17 after evidence.

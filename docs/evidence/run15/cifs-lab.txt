@@ -1,0 +1,10 @@
+PASS: actual CIFS verified native file copy and server-side bytes
+PASS: actual peer-checked C session, native parser, managed queue and CIFS verified writer
+PASS: exact read-only loop source unchanged and exclusive FD released after real CIFS import
+PASS: server-side bytes from independently reviewed actual loop/CIFS job
+PASS: actual GNU ddrescue, two distinct exclusive read-only loops, one managed queue and real CIFS verified output
+MEASURE: actual loop queue overlap 2; observed native-child overlap 2; sampled cgroup memory 2420805632
+PASS: both disposable backing hashes unchanged; exclusive kernel reopen confirmed after ddrescue release
+PASS: actual server-side bytes of both independently reviewed loop images
+PASS: actual CIFS registered saved image, detached verified extraction and queued verification revoke
+PASS: actual loopback CIFS registered-root access, server denied write to read-only share, app grant revoked

@@ -1,6 +1,6 @@
-# Run 14 handoff and remaining engineering
+# Run 15 handoff and remaining engineering
 
-**NO-GO.** [Current release audit](RUN_14_AUDIT.md), [test kit](RUN_11_TEST_KIT.md). 0.14.0, 16 S / 28 P / 0 M, 28 open; H01–H12 not performed on either method. Neither original-media testing nor deployment of a physical helper is authorized.
+**NO-GO.** [Current release audit](RUN_15_AUDIT.md), [test kit](RUN_11_TEST_KIT.md). 0.15.0, 16 S / 28 P / 0 M, 28 open; H01–H12 not performed on either method. Neither original-media testing nor deployment of a physical helper is authorized.
 
 ## Run 12 delivery and Run 13
 
@@ -42,6 +42,23 @@
 
 **Exit criterion:** real GNU ddrescue and verified managed map on a controlled disposable source, independent job/destination authority, safe retained partial data/resume review, exact source release and measured parallel resource controls in an appropriate lab. Hardware hotplug, power loss, TrueNAS ACL and actual target limits remain separate H gates; report blocked items, not assumed PASS. Carry forward hardware and production integration gates, no physical USB HTTP activation through a setting alone.
 
+## Run 15 delivery and Run 16
+
+[Run 15 report](RUN_15.md), [all-44 audit](RUN_15_AUDIT.md), [exact software evidence](evidence/run15/README.md). Private reviewed descriptor acquisition connects actual GNU ddrescue, pinned image/map, queue and writer. The 128 MiB disposable bound, trusted known source digest and same-attachment resume review are explicit limits, not generic physical acquisition. Unconfirmed release quarantines the physical key across restart; do not bypass by clearing state or permitting broad device access. Actual TrueNAS, arbitrary USB, new-attachment resume, target ACL/quotas, D+ direct imaging and production source/worker composition remain pending.
+
+### Run 16: Saved-image recovery and image-first chaining (F18, F19, F20, F21, F40)
+
+| Step | Work and acceptance |
+| --- | --- |
+| 16.0 | Intake exact Run 15 candidate, retain complete-map and trusted SHA checks; verify saved-image identity and retained ranges across reboot, check both independent source and destination scopes, no live recovery on original media. Review F14/F15/F25/F26 release and identity restrictions before any private chain. |
+| 16.1 | Extend the saved-image sandbox and detached readers; validate native allocated tree and explicit filesystem support, larger chunk-stream sources with approved geometry and known digest, unsupported/error reporting and path metadata. Test damaged/unknown layout and hostile metadata, deep Unicode tree, selection, rebind, cancellation and authorization loss; do not auto-mount originals or allow user-provided raw paths. |
+| 16.2 | Expand deleted-metadata recovery with actual filesystem-specific known-deleted corpus; preserve original paths where demonstrable and mark missing/reconstructed metadata explicitly. Test recoverable, overwritten, fragmented and encrypted/unsupported cases separately. Do not equate discovered entries with recovered intact bytes. |
+| 16.3 | Improve deep signature scan using independently verified saved-image ranges, safe bounded parser/carver, controlled PhotoRec handling and validated allocation-map/free-space support where demonstrated. Persistent scan state, deduplication by provenance, actual signature and fragmentation metrics, safe thumbnails, filter and selective recovery. Record unsupported formats and fragmented video limitations, no proprietary recovery claims. |
+| 16.4 | Connect image-first workflow only after complete trusted coverage, map/digest/identity and confirmed source release. Queue saved-image-only recovery after explicit authorized destination selection; incomplete or quarantined images never automatically chain. Test independent jobs, permission loss, changed image/map, resume after controlled restart, capacity, cancellation, exact recovered report and no overwrite. Physical HTTP chain remains unavailable while original-media safety gates remain open. |
+| 16.5 | Actual browser desktop/mobile workflow and representative failure screenshots, package new native dependencies (if any), build and independent offline reload, regression and all-44 audit. Revise Run 17 deployment/migration with actual saved-image contracts, remaining integration and target acceptance gates. |
+
+**Exit criterion:** independently validated image-first and recovery workflow on authorized disposable/saved images, conservative known-format support and verified selected outputs with provenance. No green upgrade for unsupported arbitrary filesystem recovery, target integration or physical source gaps. Preserve all prior evidence and both C/D+ requirements; seek explicit scope decision before dropping any. No original-media testing.
+
 ## Prioritized engineering checkpoints (historical Run 11 handoff, revised ownership below)
 
 | Priority and owner | Exact engineering exit criteria |
@@ -56,7 +73,7 @@ If hardware is unavailable or a safety gate remains blocked, stop at developer v
 
 ## Successor ownership
 
-Run 14 F03/F04/F08/F09/F10 integrates C internal disposable source sessions and tests static D+ only in the lab, pending its qualification, into the native parser, real source grant checks and authorized destination workflow; close C's outstanding filesystem/volume metadata and destination bridge. Run 15 F14/F15/F22/F24/F25/F26/F29 integrates controlled disposable native ddrescue, managed concurrent leases and release; actual physical integration remains gated. Run 16 F18/F19/F20/F21/F40 completes recovery and chaining. Run 17 F02/F31/F42/F44 delivers packaging, installation and migration; Run 18 checks all F01–F44 and H01–H12 on the actual target. Every run retests the integrated package, updates screenshots and the next run. See [plan](../tasks/plan.md#runs-12-to-18).
+Run 14 F03/F04/F08/F09/F10 integrates C internal disposable source sessions and tests static D+ only in the lab, pending its qualification, into the native parser, real source grant checks and authorized destination workflow; close C's outstanding filesystem/volume metadata and destination bridge. Run 15 F14/F15/F22/F24/F25/F26/F29 integrates controlled disposable native ddrescue, managed concurrent leases and release; actual physical integration remains gated. Run 16 F18/F19/F20/F21/F40 extends recovery and chaining from exact Run 15 reviewed image/map and release contracts; do not chain incomplete or unconfirmed acquisitions. Run 17 F02/F31/F42/F44 delivers packaging, installation and migration; Run 18 checks all F01–F44 and H01–H12 on the actual target. Every run retests the integrated package, updates screenshots and the next run. See [plan](../tasks/plan.md#runs-12-to-18).
 
 ## Recovery follow-up after 0.11.1
 

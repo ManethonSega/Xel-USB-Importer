@@ -1,0 +1,5 @@
+PASS: non-root cap-free static device mapping refused writable open
+PASS: distinct Unix peer, actual exclusive mapped loop, byte match, idle destination revoke and release
+PASS: non-root cap-free static device mapping refused writable open
+PASS: forced helper teardown released FD; restart rejected stale ticket; injected monitor loss retired epoch
+PASS: exact static OCI read-only device boundary and unchanged backing hash (loop only; no USB or TrueNAS)

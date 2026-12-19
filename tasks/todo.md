@@ -163,3 +163,15 @@ All items are planned at publication, not evidence. Update after every checkpoin
 - [ ] Perform target H01–H12 separately for both methods; do not test originals.
 
 [Run 14 report](../docs/RUN_14.md) · [Exact evidence, all three CI jobs](../docs/evidence/run14/README.md) · [Current audit](../docs/RUN_14_AUDIT.md) · [Run 15 handoff](../docs/NEXT_ACTION.md#run-15-physical-source-imaging-retry-concurrency-and-release-f14-f15-f22-f24-f25-f26-f29). **16 S / 28 P / 0 M, 28 open.**
+
+## Run 15 checkpoint
+
+- [x] Intake Run 14 independent review and retained source identity contracts.
+- [x] Private reviewed exact descriptor GNU ddrescue acquisition, map and bounded retry, retained digest review and quarantine.
+- [x] Generated sealed-source actual ddrescue lab, same-device queue serialization, actual test-mode error, controlled resume and failed-release tests.
+- [ ] Integrate durable production authority, actual source reattachment identity and D+ native imaging, optional mixed native transfer-rate cap and release-review workflow.
+- [ ] Perform H01–H12 on actual target only when safe; no original media.
+- [x] Verify exact standalone CI build, independent archive reload/offline install, 181 regression tests and 106 real captures.
+- [x] Update [all-44 audit](../docs/RUN_15_AUDIT.md) and [Run 16 plan](../docs/NEXT_ACTION.md#run-16-saved-image-recovery-and-image-first-chaining-f18-f19-f20-f21-f40).
+
+[Run 15 report](../docs/RUN_15.md) · [Exact evidence](../docs/evidence/run15/README.md). **16 S / 28 P / 0 M, 28 open.**

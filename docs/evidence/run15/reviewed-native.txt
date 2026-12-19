@@ -1,0 +1,10 @@
+PASS: C reviewed receipts, actual native parser and managed queue, exact file bytes and empty folder (generated transport)
+PASS: D+ reviewed receipts, actual native parser and managed queue, exact file bytes and empty folder (generated transport)
+PASS: two independent generated authority sessions and managed imports completed concurrently
+PASS: actual four-volume native GPT parser and managed copy, hidden, Unicode, deep and empty folders
+PASS: reviewed import queued failure stopped, no false completion or unsafe publication
+PASS: reviewed import running failure stopped, no false completion or unsafe publication
+PASS: reviewed import disconnect failure stopped, no false completion or unsafe publication
+PASS: reviewed import capacity failure stopped, no false completion or unsafe publication
+PASS: reviewed import restart failure stopped, no false completion or unsafe publication
+PASS: selected native import and unchanged immutable fixture

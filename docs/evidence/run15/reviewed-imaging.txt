@@ -1,0 +1,8 @@
+PASS: actual GNU ddrescue on two sealed reviewed sources, one durable queue, exact images and maps
+MEASURE: shared queue active 2; observed native-child overlap 2; sampled cgroup memory 2265817088
+PASS: distinct reviewed connection IDs with the same device identity serialized in the shared queue
+PASS: stopped native domain retained partial map, app restart, changed bytes refused, new reviewed resume completed
+PASS: actual ddrescue test-mode bad sector and bounded retry, partial coverage and saved map, recovery blocked
+PASS: reviewed imaging revoke refused completion; retained state
+PASS: reviewed imaging release refused completion; retained state
+PASS: reviewed imaging capacity refused completion; retained state

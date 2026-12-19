@@ -1,6 +1,6 @@
 # Requirements and acceptance register
 
-**Current status** · [Run 14 (0.14.0) reviewed native import](RUN_14.md) · [Run 13 (0.13.0) static D+ helper checkpoint](RUN_13.md) · [Run 12 (0.12.0) guest authority checkpoint](RUN_12.md) · [Recovery 0.11.1](RECOVERY.md) · [Run 11 baseline (0.11.0)](RUN_11.md), [current open-ended audit](RUN_14_AUDIT.md). Historical results below remain revision-specific.
+**Current status** · [Run 15 (0.15.0) reviewed imaging](RUN_15.md) · [Run 14 (0.14.0) reviewed native import](RUN_14.md) · [Run 13 (0.13.0) static D+ helper checkpoint](RUN_13.md) · [Run 12 (0.12.0) guest authority checkpoint](RUN_12.md) · [Recovery 0.11.1](RECOVERY.md) · [Run 11 baseline (0.11.0)](RUN_11.md), [current open-ended audit](RUN_15_AUDIT.md). Historical results below remain revision-specific.
 
 [Home](../README.md) · [Plan](FIVE_RUNS.md) · [Hardware checklist](ACCEPTANCE.md) · [Original requirements](Xel_USB_Importer_Functional_Specification.md#2-functional-requirements)
 
@@ -207,3 +207,7 @@ See [all 44 requirements and separate H01–H12 results](RUN_13_AUDIT.md). F33 m
 ### Run 14 candidate delta
 
 F03/F04/F08/F09/F10 are still P, with independently reviewed source/writer receipts, native parser via bounded C/D+ generated session streams, actual C disposable loop to verified CIFS import and full-tree/selection/permission/capacity/restart tests. F06/F22/F25/F32/F33/F36/F42 remain P, F43 remains S in software scope. **16 S / 28 P / 0 M, 28 open.** No production service enables the private broker; target scope, TrueNAS ACL and hardware acceptance remain unresolved. [All 44 and target gates](RUN_14_AUDIT.md) · [Exact evidence](evidence/run14/README.md) · [Run 15 handoff](NEXT_ACTION.md#run-15-physical-source-imaging-retry-concurrency-and-release-f14-f15-f22-f24-f25-f26-f29).
+
+### Run 15 candidate delta
+
+F14/F15/F22/F24/F25/F26/F29 remain P, with private reviewed GNU ddrescue descriptor acquisition, actual map checkpoints and simulated bad sectors, same-device serialization, controlled same-attachment restart review and durable uncertain-release quarantine. F06/F32/F33/F36/F40/F42 remain P, F43 remains S in software scope. **16 S / 28 P / 0 M, 28 open.** No physical HTTP endpoint, arbitrary USB, real TrueNAS grant or D+ native imaging. [All 44 and target gates](RUN_15_AUDIT.md) · [Exact evidence](evidence/run15/README.md) · [Run 16 handoff](NEXT_ACTION.md#run-16-saved-image-recovery-and-image-first-chaining-f18-f19-f20-f21-f40).

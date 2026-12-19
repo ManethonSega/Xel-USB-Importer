@@ -151,3 +151,7 @@ The D+ companion retains the disabled filename (.dplus-disabled.tar.gz); the sou
 ## 0.14.0 reviewed native import lab
 
 The offline runtime includes the private independently reviewed broker and bounded parser adapter. The build and independent clean reload execute the Run 14 native multi-volume managed-copy qualifier and broker unit tests. The CIFS regression lab separately tests an actual disposable Linux block loop with C authority, distinct writer and verified copy. No new privileged/default configuration, physical job endpoint or real TrueNAS grant service ships. [Run 14](../../docs/RUN_14.md) · [Exact package evidence](../../docs/evidence/run14/README.md).
+
+## 0.15.0 reviewed imaging lab
+
+The standalone runtime bundles the private reviewed descriptor capture adapter and actual ddrescue qualification for generated sealed sources, same-device serialization, simulated media errors, retained map review and restart. The CIFS CI lab separately uses two actual disposable read-only Linux loops in one private queue with distinct supervisor/writer UIDs. Production web source access remains disabled, the 128 MiB lab bound is intentional and D+ arbitrary physical imaging is not qualified. The default configuration does not start a helper or map any device. [Run 15](../../docs/RUN_15.md) · [Exact package evidence](../../docs/evidence/run15/README.md).

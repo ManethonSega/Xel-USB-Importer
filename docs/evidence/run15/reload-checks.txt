@@ -1,0 +1,111 @@
+Loaded image: xel-usb-importer:ci-cdf26101a2686038f1a7aadbfb97c230c63a605a
+No broken requirements found.
+PASS: cgroup aggregate 2 CPU / 4 GiB; three workers measured 2.00 CPU equivalents and 110616576 additional charged bytes
+PASS: packaged C guest metadata, epoch invalidation, writable denial and closed physical gate (generated sysfs only)
+PASS: actual multi-volume GPT FAT32/ext4 image, both trees verified
+PASS: queued registration and detached real GPT multi-volume extraction with immutable sealed snapshot
+PASS: non-digest-known sealed FAT deleted metadata and bytes recovered; saved image unchanged
+PASS: actual managed GNU ddrescue checkpoint, stop, retained map and resume; full image byte comparison
+PASS: native worker cannot open another file or write the sealed source
+PASS: actual fat16 parser, file bytes, verified import and immutable image
+PASS: actual fat32 parser, file bytes, verified import and immutable image
+PASS: actual ext4 parser, file bytes, verified import and immutable image
+PASS: actual ntfs parser, file bytes, verified import and immutable image
+PASS: actual exfat parser, empty volume, verified import and immutable image
+PASS: actual verified large-image chunk-stream FAT browse and detached deleted-file recovery; 134221824 bytes, unchanged SHA-256; one job 3.433s
+PASS: modified catalog chunk rejected before native parsing
+PASS: actual managed ddrescue and verified native extraction overlap; third same-image verify queued; root revoke interrupted only imaging and retained partial output
+MEASURE: {"active_native_child": {"active_native_processes": 1, "rchar": 39756, "read_bytes": 0, "sampled_native_processes": 1, "wchar": 16, "write_bytes": 0}, "aggregate_cpu_equivalents": 1.113, "elapsed_seconds": 4.458, "kernel_cpu_cap": 2.0, "kernel_memory_cap": 4294967296, "sampled_memory_bytes": 59867136}
+PASS: actual packaged completed import/recovery tree, image/map validation, independent copied bytes, clean restored root review, no automatic rebind, rejected extra tree, deterministic acceptance corpus and target NO-GO
+PASS: C reviewed receipts, actual native parser and managed queue, exact file bytes and empty folder (generated transport)
+PASS: D+ reviewed receipts, actual native parser and managed queue, exact file bytes and empty folder (generated transport)
+PASS: two independent generated authority sessions and managed imports completed concurrently
+PASS: actual four-volume native GPT parser and managed copy, hidden, Unicode, deep and empty folders
+PASS: reviewed import queued failure stopped, no false completion or unsafe publication
+PASS: reviewed import running failure stopped, no false completion or unsafe publication
+PASS: reviewed import disconnect failure stopped, no false completion or unsafe publication
+PASS: reviewed import capacity failure stopped, no false completion or unsafe publication
+PASS: reviewed import restart failure stopped, no false completion or unsafe publication
+PASS: selected native import and unchanged immutable fixture
+test_authority_stream_refuses_arbitrary_reader_or_path (test_run14.Tests.test_authority_stream_refuses_arbitrary_reader_or_path) ... ok
+test_broker_restart_discards_receipts (test_run14.Tests.test_broker_restart_discards_receipts) ... ok
+test_denial_each_independent_side (test_run14.Tests.test_denial_each_independent_side) ... ok
+test_exact_independent_receipts_and_replay (test_run14.Tests.test_exact_independent_receipts_and_replay) ... ok
+test_expiry_without_revocation (test_run14.Tests.test_expiry_without_revocation) ... ok
+test_invalid_reviews_and_duplicate_job (test_run14.Tests.test_invalid_reviews_and_duplicate_job) ... ok
+test_legacy_c_ticket_replay_with_new_expiry_denied (test_run14.Tests.test_legacy_c_ticket_replay_with_new_expiry_denied) ... ok
+test_mismatched_destination_scope (test_run14.Tests.test_mismatched_destination_scope) ... ok
+test_no_local_fallback_for_cifs (test_run14.Tests.test_no_local_fallback_for_cifs) ... ok
+test_private_job_id_not_accepted_by_normal_adapter (test_run14.Tests.test_private_job_id_not_accepted_by_normal_adapter) ... ok
+test_revocation_and_expiry (test_run14.Tests.test_revocation_and_expiry) ... ok
+test_writer_exact_folder_replacement_and_symlink (test_run14.Tests.test_writer_exact_folder_replacement_and_symlink) ... ok
+Ran 12 tests in 0.007s
+OK
+PASS: actual GNU ddrescue on two sealed reviewed sources, one durable queue, exact images and maps
+MEASURE: shared queue active 2; observed native-child overlap 2; sampled cgroup memory 77725696
+PASS: distinct reviewed connection IDs with the same device identity serialized in the shared queue
+PASS: stopped native domain retained partial map, app restart, changed bytes refused, new reviewed resume completed
+PASS: actual ddrescue test-mode bad sector and bounded retry, partial coverage and saved map, recovery blocked
+PASS: reviewed imaging revoke refused completion; retained state
+PASS: reviewed imaging release refused completion; retained state
+PASS: reviewed imaging capacity refused completion; retained state
+test_block_contract_cannot_use_regular_fd (test_run15.Tests.test_block_contract_cannot_use_regular_fd) ... ok
+test_distinguishes_bad_pending_and_readable (test_run15.Tests.test_distinguishes_bad_pending_and_readable) ... ok
+test_exact_sealed_fd_and_revocation (test_run15.Tests.test_exact_sealed_fd_and_revocation) ... ok
+test_map_non_sector_boundary_denied (test_run15.Tests.test_map_non_sector_boundary_denied) ... ok
+test_map_regression_and_changed_bytes_denied (test_run15.Tests.test_map_regression_and_changed_bytes_denied) ... ok
+test_native_child_unreaped_means_unconfirmed (test_run15.Tests.test_native_child_unreaped_means_unconfirmed) ... ok
+test_no_physical_fd_from_regular_fixture (test_run15.Tests.test_no_physical_fd_from_regular_fixture) ... ok
+test_quarantine_persists_after_restart (test_run15.Tests.test_quarantine_persists_after_restart) ... ok
+test_release_not_claimed_on_control_failure (test_run15.Tests.test_release_not_claimed_on_control_failure) ... ok
+test_resume_requires_both_digests (test_run15.Tests.test_resume_requires_both_digests) ... ok
+test_unsealed_file_refused (test_run15.Tests.test_unsealed_file_refused) ... ok
+test_wrong_digest_refused (test_run15.Tests.test_wrong_digest_refused) ... ok
+Ran 12 tests in 0.010s
+OK
+test_bounded_disk_and_deleted_text (test_recovery_scan.RecoveryScan.test_bounded_disk_and_deleted_text) ... ok
+test_checkpoint_survives_new_service_and_no_duplicate_matches (test_recovery_scan.RecoveryScan.test_checkpoint_survives_new_service_and_no_duplicate_matches) ... ok
+test_find_preview_and_recover_exact_png_without_filesystem (test_recovery_scan.RecoveryScan.test_find_preview_and_recover_exact_png_without_filesystem) ... ok
+test_result_limit_and_exclusive_slot (test_recovery_scan.RecoveryScan.test_result_limit_and_exclusive_slot) ... ok
+test_unknown_selection_and_changed_source_refused (test_recovery_scan.RecoveryScan.test_unknown_selection_and_changed_source_refused) ... ok
+Ran 5 tests in 0.599s
+OK
+test_actual_regular_file_rejected_before_kernel_operation (test_c_authority.CAuthorityTests.test_actual_regular_file_rejected_before_kernel_operation) ... ok
+test_all_independent_gates_and_exact_claim (test_c_authority.CAuthorityTests.test_all_independent_gates_and_exact_claim) ... ok
+test_event_generation_monitor_loss_and_policy_change (test_c_authority.CAuthorityTests.test_event_generation_monitor_loss_and_policy_change) ... ok
+test_exclusive_single_use_ticket_revoke_release (test_c_authority.CAuthorityTests.test_exclusive_single_use_ticket_revoke_release) ... ok
+test_guard_and_destination_revocation_during_lease (test_c_authority.CAuthorityTests.test_guard_and_destination_revocation_during_lease) ... ok
+test_never_protect_mounted_unapproved_or_unverified_guest (test_c_authority.CAuthorityTests.test_never_protect_mounted_unapproved_or_unverified_guest) ... ok
+test_one_way_kernel_flag_and_generation_checked (test_c_authority.CAuthorityTests.test_one_way_kernel_flag_and_generation_checked) ... ok
+test_protection_failure_not_retried_on_same_attachment (test_c_authority.CAuthorityTests.test_protection_failure_not_retried_on_same_attachment) ... ok
+test_same_ticket_cannot_reopen_after_release (test_c_authority.CAuthorityTests.test_same_ticket_cannot_reopen_after_release) ... ok
+test_socket_peer_status_bounded_read_and_disconnect (test_c_authority.CAuthorityTests.test_socket_peer_status_bounded_read_and_disconnect) ... ok
+test_strict_root_config_and_ticket_shape (test_c_authority.CAuthorityTests.test_strict_root_config_and_ticket_shape) ... ok
+test_writable_protection_attempt_once_and_no_restore_on_change (test_c_authority.CAuthorityTests.test_writable_protection_attempt_once_and_no_restore_on_change) ... ok
+Ran 12 tests in 0.540s
+OK
+test_exclusive_single_use_revoke_and_expiry (test_dplus_authority.DplusAuthorityTests.test_exclusive_single_use_revoke_and_expiry) ... ok
+test_missing_independent_destination_and_source (test_dplus_authority.DplusAuthorityTests.test_missing_independent_destination_and_source) ... ok
+test_monitor_lost_or_changed_retires (test_dplus_authority.DplusAuthorityTests.test_monitor_lost_or_changed_retires) ... ok
+test_no_root_or_capability_fallback (test_dplus_authority.DplusAuthorityTests.test_no_root_or_capability_fallback) ... ok
+test_removal_event_and_restart_new_connection (test_dplus_authority.DplusAuthorityTests.test_removal_event_and_restart_new_connection) ... ok
+test_revoked_destination_during_idle_or_read (test_dplus_authority.DplusAuthorityTests.test_revoked_destination_during_idle_or_read) ... ok
+test_runtime_or_policy_loss_retires (test_dplus_authority.DplusAuthorityTests.test_runtime_or_policy_loss_retires) ... ok
+test_socket_protocol_and_client_peer_identity (test_dplus_authority.DplusAuthorityTests.test_socket_protocol_and_client_peer_identity) ... ok
+test_static_readonly_and_redacted_status (test_dplus_authority.DplusAuthorityTests.test_static_readonly_and_redacted_status) ... ok
+test_strict_pin_and_purpose (test_dplus_authority.DplusAuthorityTests.test_strict_pin_and_purpose) ... ok
+test_unconfirmed_release_stays_busy (test_dplus_authority.DplusAuthorityTests.test_unconfirmed_release_stays_busy) ... ok
+test_web_adapter_remains_disabled_even_if_helper_healthy (test_dplus_authority.DplusAuthorityTests.test_web_adapter_remains_disabled_even_if_helper_healthy) ... ok
+test_wrong_device_and_removal_never_rebind (test_dplus_authority.DplusAuthorityTests.test_wrong_device_and_removal_never_rebind) ... ok
+Ran 13 tests in 0.515s
+OK
+PASS: alternate administrator envelope 1 CPU / 2 GiB observed by actual independent offline container
+PASS: packaged queue, two scheduled images, durable reports and resource settings
+PASS: packaged managed image indexing and SHA-256 verification
+PASS: packaged large sparse image indexing, 4Kn partition metadata and queued checksum; unsupported filesystem recovery blocked
+PASS: packaged runtime HTTPS, static UI, authorization, import, image, detached extraction, both recovery modes, digest and sign-out
+PASS: stopped backup, clean restore, reboot, root/source review, report and map continuity, local C to D+ to C switching, active-service exclusion and manual activation fail-closed
+GNU ddrescue 1.27
+GNU ddrescue 1.27
+PASS: actual ddrescue descriptor acquisition and map continuation
+PASS: independently loaded bundle and repeated offline qualification
