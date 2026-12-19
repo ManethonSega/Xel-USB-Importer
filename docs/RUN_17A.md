@@ -28,3 +28,52 @@ Use existing upstream engines and integration decisions; no runtime network.
 If the phase still fails, propose 17B naming actual unresolved cases or block
 for explicit user/resource decision. Only successful 17A plus documented
 dependencies can unblock Run 18. Actual H tests and original-media use remain NO-GO.
+
+## Execution report 0.17.1
+
+**PARTIAL/BLOCKED, no live acquisition.** Exact input
+[22530624](https://github.com/ManethonSega/Xel-USB-Importer/commit/22530624ce53cf0af5df9e774f90177a8433e7b0),
+[Run 17 CI 50523529476](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50523529476).
+The native CIFS and bundled jobs passed; browser failed and independent offline
+reload was skipped. This is not a successful phase acceptance.
+
+| Slice | Implemented/tested in development | Unclosed |
+|---|---|---|
+| 17A.1 | RED: three false completed results (post-release corruption, hard-linked file, map changed during final read). GREEN: shared single-link publication stamps, bounded final reads and fresh reachable paths, importer verification after confirmed release, second inventory/metadata recheck, fresh named recovery rename; included packaged regressions. | Cannot prevent an external writer moving the parent during the syscall: exclusive ACL containment and actual adversarial CIFS tests still needed. Hash read-back is logical verification, not physical ZFS scrub. |
+| 17A.2 | Administrator's space/performance/activation changes atomically save actor, scope, timestamp and before/after; rollback fault tests; denied write probe leaves grant pending. Browser ordinary operator access checks. Expanded isolated CIFS test of sibling denial, hidden/read-only children, ACL loss after reservation, revoke/restart and unmount fallback. | Updated CIFS lab needs exact CI; real per-user/dataset quota, competing writer and durable credential provisioning remain. One service account at configured mount, not impersonation or arbitrary subfolder access; no credential architecture change. |
+| 17A.3 | C authority journal independently writes and syncs holder identity before protection/acquisition, clears only confirmed known release, retains uncertain holds across process restart, refuses missing/corrupt state and cleans partially started worker. Root-owned guest-only state, no new capability. | Actual disposable controller guest absent. UDisks2 read-only FD API evaluated against existing sysfs/udev, not integrated or qualified; no broad D-Bus or production permission. Explicit reviewed recovery procedure still needs guest exercise. |
+| 17A.4 | Local full suite, actual desktop/mobile fixture browser, additional packaged publication and offline HTTPS audit check; exact DFTT/real native/package/reload rerun required in Actions. | CI on exact new commit, native and screenshot evidence separate from local fixture results; no target H tests. |
+
+### All-44 status
+
+Strict **4 S / 40 P / 0 M**, H 0/12 performed separately for C and D+.
+[All 44 explicit statuses and ownership](RUN_16_COMPONENTS.md) are unchanged;
+the 10 owned items have the following additional evidence, not whole closure:
+
+| F | New evidence | Remaining condition |
+|---|---|---|
+| F03 | Atomic admin changes; real-service write check on approval | Durable isolated account/ACL and restart, target authorization |
+| F04 | Exact path grant has write probe | Subtree confinement and no fallback on actual CIFS/target |
+| F06 | Durable independent pre-protection marker | Actual guest pre-mount RO/ancestry qualification |
+| F07 | Restart uncertain holder blocks all C until review | Actual authoritative controller exclusion/reattachment |
+| F09 | Service write probe before approval, late ACL loss lab | Real quotas, aggregate reservations and target |
+| F12 | Fresh descriptor-relative rename and stamps | Exclusive ACL and independent concurrency containment |
+| F13 | Actual named hashes after release, final inventory/rechecks | Real native/CIFS verification of revised path and throughput |
+| F26 | Independent holder journal and child cleanup | Real guest uncertain release/review and D+ parity |
+| F36 | Separate exact grant and write probe, role and settings audit | Actual isolated credential/ACL lifecycle and ordinary physical route |
+| F43 | Fail-closed journal and browser controls; upstream integrity checks retained | Exact packaged native/degraded workflow and production prerequisites |
+
+### Agent Skills and decisions
+
+Read and applied the required 15 skills listed above; baseline inspection,
+spec-driven gates, TDD RED/GREEN, security and source-driven comparison,
+incremental changes, API/role review, independent doubt-driven review, actual
+browser testing, package CI, documentation and Git handoff. No new upstream
+dependency, no weakening of physical access restrictions, no scope changes.
+Retention of an unresolved authority marker is conservative: restart may
+block every C source until local independent review. This is deliberate,
+not a UI override. No original data or target was accessed.
+
+[Evidence](evidence/run17a/README.md) and [Run 17B](RUN_17B.md) carry the open
+gates. Run 18 remains blocked; additional nominal runs cannot substitute for
+an isolated C guest and actual scoped ACL/quota resources.

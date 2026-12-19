@@ -1,6 +1,7 @@
 """Durable job and identity records; one app instance per state directory."""
 import contextlib
 import fcntl
+import json
 import os
 import sqlite3
 import stat
@@ -132,7 +133,17 @@ MIGRATIONS = (
     """
     CREATE TABLE source_quarantine(device_id TEXT PRIMARY KEY REFERENCES devices(id), reason TEXT NOT NULL, created REAL NOT NULL);
     """,
+    """
+    CREATE TABLE settings_events(id INTEGER PRIMARY KEY, actor INTEGER NOT NULL REFERENCES users(id),
+        scope TEXT NOT NULL CHECK(scope IN ('space','performance','activation')),
+        before TEXT NOT NULL, after TEXT NOT NULL, created REAL NOT NULL);
+    """,
 )
+
+def record_settings_change(conn,actor,scope,before,after):
+    """Append only nonsecret, fixed-schema settings values in the caller's transaction."""
+    conn.execute("INSERT INTO settings_events(actor,scope,before,after,created) VALUES(?,?,?,?,?)",
+                 (actor,scope,json.dumps(before,sort_keys=True),json.dumps(after,sort_keys=True),time.time()))
 
 def prepare_state(path: Path) -> Path:
     path = path.absolute()

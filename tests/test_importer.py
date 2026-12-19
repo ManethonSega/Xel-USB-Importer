@@ -76,6 +76,32 @@ class ImportTests(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0],0)
         self.assertNotIn(".xel",str(list(root.iterdir())))
     
+    def test_run17a_post_release_corruption_not_completed(self):
+        job=self.prepare()
+        close=self.adapter.close
+        def tamper(*args):
+            close(*args)
+            target=next(p for p in (self.root/"test").rglob("*") if p.is_file())
+            target.write_bytes(b"corrupted after source release")
+        with patch.object(self.adapter,"close",side_effect=tamper):
+            self.engine.run(job)
+        self.assertNotEqual(self.engine.report(1,job)["state"],"completed")
+
+    def test_run17a_hardlinked_published_file_not_completed(self):
+        job=self.prepare()
+        close=self.adapter.close
+        injected=False
+        def tamper(*args):
+            nonlocal injected
+            close(*args)
+            target=next(p for p in (self.root/"test").rglob("*") if p.is_file())
+            os.link(target,self.state/"unexpected-hardlink")
+            injected=True
+        with patch.object(self.adapter,"close",side_effect=tamper):
+            self.engine.run(job)
+        self.assertTrue(injected)
+        self.assertNotEqual(self.engine.report(1,job)["state"],"completed")
+
     def test_select_deep_subtree_and_single_file(self):
         selection=[["volume-01","Documents","Nested"],["volume-02","Photos","photo.txt"]]
         _,report=self.complete(selection=selection)

@@ -155,6 +155,122 @@ class CAuthorityTests(unittest.TestCase):
         with self.assertRaises(SourceDenied):worker.read(0,1)
         self.authority.release(cid,worker)
 
+    def test_journal_before_open_and_confirmed_release(self):
+        from xel_importer.c_authority import AuthorityJournal
+        with tempfile.TemporaryDirectory() as tmp:
+            fd=os.open(tmp,os.O_RDONLY|os.O_DIRECTORY)
+            try:
+                AuthorityJournal.initialize(fd)
+                with AuthorityJournal(fd) as journal:
+                    self.authority.journal=journal
+                    def factory(r,checks,**kw):
+                        # Independent view: the marker exists on disk before
+                        # the authority can possibly open a device.
+                        saved=json.loads((Path(tmp)/"holders.json").read_text())
+                        self.assertEqual(len(saved["holders"]),1)
+                        return FixtureWorker(r,checks,**kw)
+                    self.authority.worker_factory=factory
+                    cid=self.issue();worker=self.acquire(cid)
+                    with patch.object(worker,"close",return_value=None):
+                        with self.assertRaises(SourceDenied):self.authority.release(cid,worker)
+                    self.assertEqual(len(json.loads((Path(tmp)/"holders.json").read_text())["holders"]),1)
+                    self.authority.release(cid,worker)
+                    self.assertFalse(json.loads((Path(tmp)/"holders.json").read_text())["holders"])
+                with AuthorityJournal(fd) as restarted:
+                    self.assertFalse(restarted.restart_blocked)
+            finally:os.close(fd)
+
+    def test_uncertain_start_is_durable_and_restart_blocks_even_changed_device(self):
+        from xel_importer.c_authority import AuthorityJournal
+        with tempfile.TemporaryDirectory() as tmp:
+            fd=os.open(tmp,os.O_RDONLY|os.O_DIRECTORY)
+            try:
+                AuthorityJournal.initialize(fd)
+                with AuthorityJournal(fd) as journal:
+                    self.authority.journal=journal
+                    self.authority.worker_factory=Mock(side_effect=SourceDenied("Uncertain startup"))
+                    cid=self.issue()
+                    with self.assertRaises(SourceDenied):self.acquire(cid)
+                    self.assertEqual(self.authority.status()["busy"],1)
+                with AuthorityJournal(fd) as restarted:
+                    next_authority=Authority(self.config,self.inventory,self.monitor,guard=self.guard,
+                        policy_current=self.policy,ticket=lambda:self.ticket,destination=self.destination,
+                        protect=self.protect,worker_factory=Mock(),journal=restarted)
+                    self.inventory.scan.return_value=[record(path="/sys/devices/changed",dev=(8,16),
+                        port="usb2/17",diskseq=99,eligible=False,read_only=False,reason="BLOCK_READ_ONLY_REQUIRED")]
+                    self.assertEqual(next_authority.status()["state"],"blocked")
+                    self.protect.assert_not_called()
+                    with self.assertRaises(SourceDenied):next_authority.acquire(cid,"job1",1,"archive")
+                    next_authority.worker_factory.assert_not_called()
+            finally:os.close(fd)
+
+    def test_missing_corrupt_or_concurrently_owned_journal_cannot_start(self):
+        from xel_importer.c_authority import AuthorityJournal
+        with tempfile.TemporaryDirectory() as tmp:
+            fd=os.open(tmp,os.O_RDONLY|os.O_DIRECTORY)
+            try:
+                with self.assertRaises((OSError,SourceDenied)):AuthorityJournal(fd)
+                AuthorityJournal.initialize(fd)
+                with AuthorityJournal(fd):
+                    with self.assertRaises((OSError,SourceDenied)):AuthorityJournal(fd)
+                with self.assertRaises((OSError,SourceDenied)):AuthorityJournal.initialize(fd)
+                path=Path(tmp)/"holders.json";path.write_text("corrupt")
+                with self.assertRaises((ValueError,SourceDenied)):AuthorityJournal(fd)
+                path.unlink()
+                with self.assertRaises((OSError,SourceDenied)):AuthorityJournal.initialize(fd)
+            finally:os.close(fd)
+
+    def test_journal_write_failure_prevents_open(self):
+        from xel_importer.c_authority import AuthorityJournal
+        with tempfile.TemporaryDirectory() as tmp:
+            fd=os.open(tmp,os.O_RDONLY|os.O_DIRECTORY)
+            try:
+                AuthorityJournal.initialize(fd)
+                with AuthorityJournal(fd) as journal:
+                    self.authority.journal=journal
+                    self.authority.worker_factory=Mock()
+                    cid=self.issue()
+                    with patch("xel_importer.c_authority.os.fsync",side_effect=OSError("Simulated state failure")):
+                        with self.assertRaises((OSError,SourceDenied)):self.acquire(cid)
+                    self.assertEqual(self.authority.status()["state"],"blocked")
+                    self.authority.worker_factory.assert_not_called()
+            finally:os.close(fd)
+
+    def test_interrupted_protection_also_retains_source_holder_marker(self):
+        from xel_importer.c_authority import AuthorityJournal
+        with tempfile.TemporaryDirectory() as tmp:
+            fd=os.open(tmp,os.O_RDONLY|os.O_DIRECTORY)
+            try:
+                AuthorityJournal.initialize(fd)
+                with AuthorityJournal(fd) as journal:
+                    self.authority.journal=journal
+                    writable=record(eligible=False,read_only=False,reason="BLOCK_READ_ONLY_REQUIRED")
+                    self.inventory.scan.return_value=[writable]
+                    def uncertain(*args):
+                        self.assertEqual(len(json.loads((Path(tmp)/"holders.json").read_text())["holders"]),1)
+                        raise SourceDenied("Protection open/close uncertain")
+                    self.protect.side_effect=uncertain
+                    self.assertEqual(self.authority.status()["busy"],1)
+                    self.inventory.scan.return_value=[record()]
+                    cid=self.issue()
+                    with self.assertRaises(SourceDenied):self.acquire(cid)
+                with AuthorityJournal(fd) as restarted:self.assertTrue(restarted.restart_blocked)
+            finally:os.close(fd)
+
+    def test_worker_start_exception_reaps_created_child(self):
+        from xel_importer.protected_worker import ProtectedWorker
+        from xel_importer.c_source import LeaseChecks
+        process=Mock();process.poll.return_value=None;process.pid=123;process.wait.return_value=0
+        parent=Mock();parent.settimeout.side_effect=OSError("Simulated channel setup failure")
+        child=Mock();child.fileno.return_value=9
+        with patch("xel_importer.protected_worker.verify_fd"),\
+             patch("xel_importer.protected_worker.socket.socketpair",return_value=(parent,child)),\
+             patch("xel_importer.protected_worker.subprocess.Popen",return_value=process),\
+             patch("xel_importer.protected_worker.os.killpg"):
+            with self.assertRaises((OSError,SourceDenied)):
+                ProtectedWorker(4,record(),lambda r:LeaseChecks(True,True,True,True,True))
+        process.wait.assert_called_once_with(timeout=5)
+
     def test_socket_peer_status_bounded_read_and_disconnect(self):
         with tempfile.TemporaryDirectory() as tmp:
             path=Path(tmp)/"s"

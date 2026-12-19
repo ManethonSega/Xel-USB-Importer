@@ -4,7 +4,7 @@
 # No device access, host /dev, capabilities or Docker socket.
 services:
   web:
-    image: "${XEL_IMAGE:-xel-usb-importer:0.17.0-dev}"
+    image: "${XEL_IMAGE:-xel-usb-importer:0.17.1-dev}"
     pull_policy: never
     user: "10001:10001"
     command:

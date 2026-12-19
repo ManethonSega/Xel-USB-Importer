@@ -6,6 +6,7 @@ import getpass
 import os
 from pathlib import Path
 import secrets
+import shutil
 import socket
 import subprocess
 import tempfile
@@ -15,7 +16,7 @@ from xel_importer.auth import password_hash
 from xel_importer.db import Database
 from xel_importer.importer import ImportEngine
 from xel_importer.native_demo import DemoAdapter
-from xel_importer.storage import StorageDenied,create_folder,granted_root
+from xel_importer.storage import StorageDenied,create_folder,granted_root,list_folders
 from xel_importer import destination_access,raw_fixture
 from xel_importer.imaging import ArchiveEngine
 
@@ -23,11 +24,17 @@ def sudo(*args,**kwargs):
     return subprocess.run(["sudo","-n",*map(str,args)],capture_output=True,timeout=25,**kwargs)
 
 def main():
-    if sudo("true").returncode:
-        print("BLOCKED: isolated SMB lab does not have mount privileges");return
+    if os.getuid()==0 or not all(shutil.which(x) for x in ("sudo","smbd","smbpasswd","mount.cifs")) or sudo("true").returncode:
+        print("BLOCKED: isolated SMB lab requires a non-root service account, Samba/CIFS tools and dedicated runner mount privileges");return False
     with tempfile.TemporaryDirectory(prefix="xel-smb-lab-") as tmp:
-        base=Path(tmp);share=base/"share";read=base/"readonly";mnt=base/"mnt";ro=base/"ro"
-        for p in (share,read,mnt,ro,base/"private",base/"state",base/"cache",base/"locks",base/"run"):p.mkdir(mode=0o700)
+        base=Path(tmp);exports=base/"exports";exports.mkdir(mode=0o700)
+        share=exports/"authorized-subtree";sibling=exports/"denied-sibling";read=base/"readonly";mnt=base/"mnt";ro=base/"ro";outside=base/"outside-mount"
+        for p in (share,sibling,read,mnt,ro,outside,base/"private",base/"state",base/"cache",base/"locks",base/"run"):p.mkdir(mode=0o700)
+        (sibling/"private.txt").write_bytes(b"not part of the archive export")
+        (mnt/"fallback-sentinel").write_bytes(b"local mountpoint must remain untouched")
+        hidden=share/"hidden-folder";hidden.mkdir(mode=0o700);hidden.chmod(0)
+        denied_child=share/"readonly-child";denied_child.mkdir(mode=0o500)
+        late_child=share/"late-denial";late_child.mkdir(mode=0o700)
         user=getpass.getuser();password=secrets.token_urlsafe(24)
         with socket.socket() as sock:sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
         conf=base/"smb.conf"
@@ -51,16 +58,24 @@ disable spoolss = yes
 path = {share}
 valid users = {user}
 read only = no
+hide unreadable = yes
+[outside]
+path = {sibling}
+invalid users = {user}
+read only = yes
+browseable = no
 [denied]
 path = {read}
 valid users = {user}
 read only = yes
 """)
-        creds=base/"creds";creds.write_text(f"username={user}\npassword={password}\n");creds.chmod(0o600)
+        creds=base/"creds"
+        fd=os.open(creds,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+        with os.fdopen(fd,"w") as f:f.write(f"username={user}\npassword={password}\n")
         # Isolated password DB, never the CI runner's system Samba DB.
         if sudo("smbpasswd","-c",conf,"-s","-a",user,input=(password+"\n"+password+"\n").encode()).returncode:
             sudo("chown","-R",f"{os.getuid()}:{os.getgid()}",base)
-            print("BLOCKED: isolated Samba password database unavailable");return
+            print("BLOCKED: isolated Samba password database unavailable");return False
         daemon=subprocess.Popen(["sudo","-n","smbd","--foreground","--no-process-group","--configfile",str(conf)],
                                 stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
         mounted=[]
@@ -71,16 +86,21 @@ read only = yes
                     with socket.create_connection(("127.0.0.1",port),.1):break
                 except OSError:time.sleep(.1)
             else:
-                print("BLOCKED: isolated loopback Samba not reachable");return
+                print("BLOCKED: isolated loopback Samba not reachable");return False
             if daemon.poll() is not None:
-                print("BLOCKED: isolated Samba exited");return
+                print("BLOCKED: isolated Samba exited");return False
+            options=f"credentials={creds},port={port},vers=3.0,uid={os.getuid()},gid={os.getgid()},nodev,nosuid,noexec"
             for name,path in [("archive",mnt),("denied",ro)]:
                 source="//127.0.0.1/"+name
-                options=f"credentials={creds},port={port},vers=3.0,uid={os.getuid()},gid={os.getgid()},nodev,nosuid,noexec"
                 result=sudo("mount","-t","cifs",source,path,"-o",options)
                 if result.returncode:
-                    print("BLOCKED: isolated runner could not mount loopback CIFS");return
+                    print("BLOCKED: isolated runner could not mount loopback CIFS");return False
                 mounted.append(path)
+            if sudo("mount","-t","cifs","//127.0.0.1/outside",outside,"-o",options).returncode==0:
+                mounted.append(outside)
+                raise RuntimeError("Archive service credential mounted the denied sibling share")
+            assert (sibling/"private.txt").read_bytes()==b"not part of the archive export"
+            print("PASS: scoped server export writable; same credential denied sibling export")
             db=Database(base/"app")
             with db.connect() as c:
                 c.execute("INSERT INTO users VALUES(1,'admin',?)",(password_hash("test-only-admin"),))
@@ -98,9 +118,20 @@ read only = yes
             create_folder(db,2,"archive",[],"test")
             try:
                 destination_access.decide(db,1,2,"approve","denied")
-                create_folder(db,2,"denied",[],"test")
             except StorageDenied:pass
-            else:raise RuntimeError("Server read-only share allowed write")
+            else:raise RuntimeError("Server read-only share obtained writable app grant")
+            try:granted_root(db,2,"denied")
+            except StorageDenied:pass
+            else:raise RuntimeError("Denied server root retained app grant")
+            assert "hidden-folder" not in list_folders(db,2,"archive",[])
+            try:list_folders(db,2,"archive",["hidden-folder"])
+            except StorageDenied:pass
+            else:raise RuntimeError("Unreadable server directory opened")
+            try:create_folder(db,2,"archive",["readonly-child"],"must-not-exist")
+            except StorageDenied:pass
+            else:raise RuntimeError("Server ACL allowed forbidden child folder creation")
+            assert not (denied_child/"must-not-exist").exists()
+            print("PASS: denied root is ungranted, unreadable subtree hidden, authorized root does not override server child ACL")
             adapter=DemoAdapter(db);source=adapter.attach_native();adapter.approve(source.id,2)
             engine=ImportEngine(db,adapter)
             try:
@@ -110,11 +141,21 @@ read only = yes
                 job=engine.prepare(2,source.id,"archive",[],"verified",None);engine.run(job)
                 report=engine.report(2,job)
                 if report["state"]!="completed":
-                    print("BLOCKED: actual CIFS publication/verification did not complete; no unsafe fallback")
-                    print("CIFS import detail:",report["detail"])
+                    raise RuntimeError("Actual CIFS publication/verification did not complete: "+report["detail"])
                 else:
                     assert (share/"verified"/"volume-01"/"DOCS"/"HELLO.TXT").read_bytes()==b"Saved on fixture-a\n"
                     print("PASS: actual CIFS verified native file copy and server-side bytes")
+                # The actual server directory becomes unwritable after a valid
+                # preflight/reservation. No simulated filesystem exception.
+                adapter.approve(source.id,2)
+                blocked=engine.prepare(2,source.id,"archive",["late-denial"],"must-not-publish",None)
+                late_child.chmod(0o500)
+                try:
+                    engine.run(blocked)
+                    assert engine.report(2,blocked)["state"]=="interrupted"
+                    assert not (late_child/"must-not-publish").exists()
+                finally:late_child.chmod(0o700)
+                print("PASS: genuine server ACL loss after reservation prevented native import publication")
                 # Independently reviewed C import, real block loop and distinct peer.
                 lab=subprocess.run(["sudo","-n","env","PYTHONPATH="+str(Path.cwd()),"PYTHONDONTWRITEBYTECODE=1",
                                     "/usr/bin/python3","-B","tests/lab_reviewed_loop.py",str(mnt)],
@@ -156,6 +197,32 @@ read only = yes
                 else:raise RuntimeError("Application revocation failed")
                 print("PASS: actual loopback CIFS registered-root access, server denied write to read-only share, app grant revoked")
             finally:engine.shutdown()
+            # Reopen durable private state using the same still-mounted scoped
+            # service credential. Application grants are independent of SMB
+            # sessions, and a revoked app grant cannot return after restart.
+            db=Database(base/"app");db.recover()
+            try:create_folder(db,2,"archive",[],"revoked-after-restart")
+            except StorageDenied:pass
+            else:raise RuntimeError("Revoked app grant restored after service-state restart")
+            assert not (share/"revoked-after-restart").exists()
+            with db.connect() as c:
+                request=c.execute("INSERT INTO folder_requests(user_id,requested,created) VALUES(2,?,?)",(str(mnt),time.time())).lastrowid
+            destination_access.decide(db,1,request,"approve","archive")
+            db=Database(base/"app");db.recover()
+            create_folder(db,2,"archive",[],"allowed-after-restart")
+            assert (share/"allowed-after-restart").is_dir()
+            print("PASS: app revoke survives state restart; explicit fresh grant restores exact existing CIFS access")
+            # Unmount only this disposable lab mount and prove the underlying
+            # local directory is not accepted as a fallback, even with a grant.
+            if sudo("umount",mnt).returncode:raise RuntimeError("Lab CIFS unmount failed")
+            mounted.remove(mnt)
+            try:create_folder(db,2,"archive",[],"must-not-fallback")
+            except StorageDenied:pass
+            else:raise RuntimeError("Lost share wrote into local fallback")
+            assert sorted(p.name for p in mnt.iterdir())==["fallback-sentinel"]
+            assert (mnt/"fallback-sentinel").read_bytes()==b"local mountpoint must remain untouched"
+            print("PASS: actual CIFS unmount refused local fallback and retained local sentinel")
+            print("LIMIT: server-side ACL errors exercised; independently enforced per-user/dataset quota not available in this lab")
         finally:
             for m in reversed(mounted):
                 if sudo("umount",m).returncode:raise RuntimeError("Lab CIFS unmount failed")
@@ -164,5 +231,7 @@ read only = yes
             except subprocess.TimeoutExpired:daemon.kill();daemon.wait()
             # Samba creates files under root ownership in the private lab only.
             sudo("chown","-R",f"{os.getuid()}:{os.getgid()}",base)
+            hidden.chmod(0o700);denied_child.chmod(0o700)
+        return True
 
-if __name__=="__main__":main()
+if __name__=="__main__":raise SystemExit(0 if main() else 1)

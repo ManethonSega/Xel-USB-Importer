@@ -5,12 +5,14 @@ open descriptor. This independent socket protocol is not wired to HTTP jobs.
 No source paths, mount commands or writable operations are accepted over IPC.
 """
 import base64
+import fcntl
 import hashlib
 from dataclasses import asdict, dataclass
 import json
 import os
 from pathlib import Path
 import re
+import signal
 import socket
 import socketserver
 import stat
@@ -19,6 +21,7 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
 
 from . import storage
 from .c_source import (GuestPolicy, LinuxInventory, ConnectionTracker, KernelMonitor,
@@ -29,10 +32,153 @@ from .protected_worker import ProtectedWorker, MAX_READ
 CONFIG = Path("/etc/xel-importer/c-authority-policy.json")
 TICKET = Path("/etc/xel-importer/c-authority-ticket.json")
 SOCKET = Path("/run/xel-importer-authority/control.sock")
+STATE = Path("/var/lib/xel-importer-authority")
 TOKEN = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 CID = re.compile(r"[0-9a-f]{32}")
 MAX_REQUEST = 4096
 MAX_CLIENTS = 8
+
+
+def _state_directory():
+    # The independent authority owns this fixed local state directory. No web
+    # account, caller-supplied path, shared archive or volatile /run directory.
+    if os.geteuid()!=0:raise SourceDenied("Authority state requires local administrator")
+    for parent in STATE.parents:
+        st=parent.lstat()
+        if not stat.S_ISDIR(st.st_mode) or st.st_uid!=0 or st.st_mode&0o022:
+            raise SourceDenied("Untrusted authority state parent")
+    return os.open(STATE,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
+
+
+class AuthorityJournal:
+    """Independent local crash marker. Open nothing until its marker is durable.
+
+    A missing, corrupt, replaced or unavailable journal is a denial, not an
+    empty set. A prior-process marker blocks *all* source activity: neither
+    kernel dev numbers nor USB port paths prove identity across a restart.
+    The private lab can supply an already trusted directory FD; serve() uses
+    only the fixed root-owned state directory. No IPC command clears markers.
+    """
+    DATA="holders.json"
+    LOCK="authority.lock"
+    MAX=128
+    BYTES=1024*1024
+    FILE_FLAGS=os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK
+
+    @staticmethod
+    def _private_directory(fd):
+        st=os.fstat(fd)
+        if not stat.S_ISDIR(st.st_mode) or st.st_uid!=os.geteuid() or st.st_mode&0o077:
+            raise SourceDenied("Untrusted private authority state directory")
+
+    @staticmethod
+    def _private_file(fd):
+        st=os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_uid!=os.geteuid() or st.st_mode&0o077 or st.st_nlink!=1:
+            raise SourceDenied("Untrusted authority state file")
+
+    @classmethod
+    def initialize(cls,fd):
+        # Explicit one-time administrator setup only. Never repair/reset a
+        # previously initialized, incomplete or nonempty directory.
+        cls._private_directory(fd)
+        if os.listdir(fd):raise SourceDenied("Authority state already exists; independent review required")
+        lock=os.open(cls.LOCK,os.O_CREAT|os.O_EXCL|os.O_RDWR|cls.FILE_FLAGS,0o600,dir_fd=fd)
+        try:
+            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            with os.fdopen(os.open(cls.DATA,os.O_CREAT|os.O_EXCL|os.O_WRONLY|cls.FILE_FLAGS,0o600,dir_fd=fd),"wb") as out:
+                out.write(b'{"version":1,"holders":{}}\n');out.flush();os.fsync(out.fileno())
+            os.fsync(lock);os.fsync(fd)
+        finally:os.close(lock)
+
+    def __init__(self,fd):
+        self.fd=os.dup(fd);self.lockfd=None;self.failed=False
+        try:
+            self._private_directory(self.fd)
+            self.lockfd=os.open(self.LOCK,os.O_RDWR|self.FILE_FLAGS,dir_fd=self.fd)
+            self._private_file(self.lockfd)
+            fcntl.flock(self.lockfd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            self.holders=self._load()
+            self.restart_blocked=bool(self.holders)
+        except BaseException:
+            self.close();raise
+
+    def _load(self):
+        self._private_directory(self.fd)
+        # Refuse state if the lock path has been replaced/unlinked, even while
+        # its previously opened inode is still locked in this process.
+        self._private_file(self.lockfd)
+        lock=os.stat(self.LOCK,dir_fd=self.fd,follow_symlinks=False)
+        own=os.fstat(self.lockfd)
+        if (lock.st_dev,lock.st_ino)!=(own.st_dev,own.st_ino):raise SourceDenied("Authority state lock changed")
+        # A previous interrupted atomic write is also left for review. Do not
+        # silently discard a temporary holder record after a crash.
+        if set(os.listdir(self.fd))!={self.LOCK,self.DATA}:
+            raise SourceDenied("Incomplete or unexpected authority state; review required")
+        with os.fdopen(os.open(self.DATA,os.O_RDONLY|self.FILE_FLAGS,dir_fd=self.fd),"rb") as file:
+            self._private_file(file.fileno())
+            data=file.read(self.BYTES+1)
+        if len(data)>self.BYTES:raise SourceDenied("Authority journal exceeds bound")
+        def unique(pairs):
+            result={}
+            for key,value in pairs:
+                if key in result:raise SourceDenied("Duplicate authority journal key")
+                result[key]=value
+            return result
+        value=json.loads(data,object_pairs_hook=unique)
+        if (not isinstance(value,dict) or set(value)!={"version","holders"} or type(value["version"]) is not int
+            or value["version"]!=1 or not isinstance(value["holders"],dict) or len(value["holders"])>self.MAX):
+            raise SourceDenied("Invalid authority journal")
+        for cid,row in value["holders"].items():
+            if (not CID.fullmatch(cid) or not isinstance(row,dict) or set(row)!={"path","port","dev","diskseq"}
+                or not isinstance(row["path"],str) or not 1<=len(row["path"])<=4096 or not row["path"].startswith("/")
+                or not isinstance(row["port"],str) or not 1<=len(row["port"])<=128
+                or not isinstance(row["dev"],list) or len(row["dev"])!=2
+                or any(type(n) is not int or n<0 or n>=2**32 for n in row["dev"])
+                or type(row["diskseq"]) is not int or not 0<row["diskseq"]<2**64):
+                raise SourceDenied("Invalid holder identity")
+        return value["holders"]
+
+    def healthy(self):
+        if self.failed or self.fd is None:return False
+        try:
+            if self._load()!=self.holders:raise SourceDenied("Authority journal changed")
+            return True
+        except Exception:
+            self.failed=True;return False
+
+    def _save(self,holders):
+        if self.restart_blocked or not self.healthy():raise SourceDenied("Independent holder-state review required")
+        name="pending-"+uuid.uuid4().hex
+        try:
+            data=json.dumps({"version":1,"holders":holders},sort_keys=True,separators=(",",":")).encode()+b"\n"
+            if len(data)>self.BYTES or len(holders)>self.MAX:raise SourceDenied("Authority journal exceeds bound")
+            with os.fdopen(os.open(name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|self.FILE_FLAGS,0o600,dir_fd=self.fd),"wb") as out:
+                out.write(data);out.flush();os.fsync(out.fileno())
+            os.replace(name,self.DATA,src_dir_fd=self.fd,dst_dir_fd=self.fd)
+            os.fsync(self.fd)
+            self.holders=holders
+            if not self.healthy():raise SourceDenied("Cannot verify persisted holder state")
+        except BaseException:
+            # Keep any pending file: neither this process nor its successor
+            # may treat interrupted durable admission as an empty journal.
+            self.failed=True;raise
+
+    def reserve(self,cid,record):
+        if cid in self.holders:raise SourceDenied("Holder already recorded")
+        row={"path":record.path,"port":record.port,"dev":list(record.dev),"diskseq":record.diskseq}
+        self._save({**self.holders,cid:row})
+
+    def clear_confirmed(self,cid):
+        if cid not in self.holders:raise SourceDenied("Holder record missing")
+        self._save({k:v for k,v in self.holders.items() if k!=cid})
+
+    def close(self):
+        if self.lockfd is not None:os.close(self.lockfd);self.lockfd=None
+        if self.fd is not None:os.close(self.fd);self.fd=None
+
+    def __enter__(self):return self
+    def __exit__(self,*args):self.close()
 
 
 def record_token(record):
@@ -220,8 +366,9 @@ class Authority:
     """Independent gate and lease lifecycle. No raw FD is returned to a client."""
     def __init__(self, config, inventory, monitor, *, guard, policy_current, ticket,
                  destination, protect=protect_record, worker_factory=ProtectedWorker.open,
-                 clock=time.time, grant_broker=None):
+                 clock=time.time, grant_broker=None, journal=None):
         self.grant_broker=grant_broker
+        self.journal=journal
         self.config=config; self.inventory=inventory; self.monitor=monitor
         self.guard=guard; self.policy_current=policy_current; self.ticket=ticket
         self.destination=destination; self.protect=protect; self.worker_factory=worker_factory
@@ -235,6 +382,8 @@ class Authority:
             try:
                 if self.stopped or self.failed_monitor or self.monitor is None or not self.guard() or not self.policy_current():
                     raise SourceDenied("Authority prerequisites unavailable")
+                if self.journal is not None and (self.journal.restart_blocked or not self.journal.healthy()):
+                    raise SourceDenied("Independent holder-state review required")
                 try: changed=self.monitor.changed()
                 except Exception:
                     self.failed_monitor=True
@@ -250,8 +399,15 @@ class Authority:
                         if self._busy(r):continue
                         if not self.policy_current() or not self.guard():raise SourceDenied("Protection policy changed")
                         changed=True
+                        # The protection primitive itself temporarily owns an
+                        # exclusive source FD. A crash or uncertain close in
+                        # that operation is held to the same restart policy.
+                        marker=uuid.uuid4().hex
+                        if self.journal is not None:self.journal.reserve(marker,r)
                         try:self.protect(r,self.inventory)
                         except (OSError,ValueError,SourceDenied):pass
+                        else:
+                            if self.journal is not None:self.journal.clear_confirmed(marker)
                 records=self.inventory.scan()
                 if len(self.protection_attempts)>4096:raise SourceDenied("Protection history exceeds bound; review and restart")
                 try:
@@ -275,8 +431,9 @@ class Authority:
     def status(self):
         self.refresh()
         with self.lock:
+            recorded=set(self.journal.holders) if self.journal is not None else set()
             return {"state":self.health,"protected":sum(r.read_only and r.eligible for r in self.current.values()),
-                    "candidates":len(self.current),"busy":len(self.leases),"qualified":False,
+                    "candidates":len(self.current),"busy":len(recorded|set(self.leases)),"qualified":False,
                     "sources":[{"connection":cid,"port":r.port,"model":r.model,"bytes":r.size,
                                 "read_only":r.read_only,"reason":r.reason,"observation":record_token(r)} for cid,r in self.current.items()]}
 
@@ -305,8 +462,10 @@ class Authority:
     def _busy(self,record):
         # A connection token rotates on events. The physical observation and
         # port remain reserved until the old worker confirms release.
-        return any(r.dev==record.dev or r.path==record.path or r.port==record.port
-                   for r in self.lease_records.values())
+        return (any(r.dev==record.dev or r.path==record.path or r.port==record.port
+                   for r in self.lease_records.values()) or self.journal is not None and any(
+                   r["dev"]==list(record.dev) or r["path"]==record.path or r["port"]==record.port
+                   for r in self.journal.holders.values()))
 
     def acquire(self, cid, job, operator, destination):
         self.refresh()
@@ -326,15 +485,21 @@ class Authority:
         try:
             authorized=lambda r:self._checks(cid,r,claim)
             if not authorized(record).allowed():raise SourceDenied("Independent authority gates denied")
-            opening=True
+            with self.lock:
+                if self.stopped or self.current.get(cid)!=record:raise SourceDenied("Source changed in admission")
+                if self.journal is not None:self.journal.reserve(cid,record)
+                opening=True
             worker=self.worker_factory(record,authorized,timeout=10,
                                        worker_uid=self.config.worker_uid,worker_gid=self.config.worker_gid)
             with self.lock:self.leases[cid]=worker
+            if not authorized(record).allowed():
+                self.release(cid,worker)
+                raise SourceDenied("Source changed during worker startup")
             return worker
         except BaseException:
             # Factory failure after opening begins cannot prove that a
             # partially started worker has released its descriptor. Retain
-            # the reservation until reviewed service shutdown/restart.
+            # the reservation and durable marker through shutdown/restart.
             if not opening:
                 with self.lock:
                     self.leases.pop(cid,None);self.lease_records.pop(cid,None)
@@ -342,9 +507,10 @@ class Authority:
 
     def release(self,cid,worker):
         worker.close()
-        if not worker.released:raise SourceDenied("Release unconfirmed")
+        if worker.released is not True:raise SourceDenied("Release unconfirmed")
         with self.lock:
             if self.leases.get(cid) is worker:
+                if self.journal is not None:self.journal.clear_confirmed(cid)
                 self.leases.pop(cid,None);self.lease_records.pop(cid,None)
 
     def stop(self):
@@ -354,7 +520,7 @@ class Authority:
         for cid,worker in workers:
             if worker is not None:
                 try:self.release(cid,worker)
-                except SourceDenied:pass
+                except (OSError,ValueError,SourceDenied):pass
 
 
 def _send(stream, value):
@@ -446,20 +612,34 @@ def probe(path=SOCKET, *, expected_uid=0):
 def serve():
     if not guest_guard():raise SourceDenied("Requires an isolated disposable VM with automount services masked")
     config=AuthorityConfig.load(); policy=GuestPolicy.load()
+    statefd=_state_directory()
+    try:
+        with AuthorityJournal(statefd) as journal:
+            _serve(config,policy,journal)
+    finally:os.close(statefd)
+
+
+def _serve(config,policy,journal):
     inventory=LinuxInventory(policy,mountinfo=Path("/proc/1/mountinfo"))
     monitor=KernelMonitor()
     authority=Authority(config,inventory,monitor,guard=guest_guard,
         policy_current=lambda:AuthorityConfig.load()==config and GuestPolicy.load()==policy,
-        ticket=lambda:trusted_json(TICKET),destination=destination_hint)
+        ticket=lambda:trusted_json(TICKET),destination=destination_hint,journal=journal)
     # Never unlink a path we did not create. systemd owns the runtime directory.
     parent=SOCKET.parent.lstat()
     if not stat.S_ISDIR(parent.st_mode) or parent.st_uid!=0 or parent.st_mode&0o022:
         raise SourceDenied("Untrusted authority socket directory")
     os.umask(0o077)
     server=Server(SOCKET,authority)
+    stopped=threading.Event()
+    previous={}
+    def shutdown(signum,frame):
+        if not stopped.is_set():
+            stopped.set()
+            threading.Thread(target=server.shutdown,daemon=True).start()
     try:
+        for sig in (signal.SIGTERM,signal.SIGINT):previous[sig]=signal.signal(sig,shutdown)
         os.chown(SOCKET,0,config.peer_gid); os.chmod(SOCKET,0o660)
-        stopped=threading.Event()
         def poll():
             while not stopped.is_set():
                 authority.refresh()
@@ -469,6 +649,16 @@ def serve():
     finally:
         stopped.set();authority.stop();server.server_close();monitor.close()
         SOCKET.unlink(missing_ok=True)
+        for sig,old in previous.items():signal.signal(sig,old)
+
+
+def init_state():
+    # One-time local setup. The service never initializes or resets a missing
+    # journal on restart. A failed initialization is deliberately not retried.
+    if not guest_guard():raise SourceDenied("Requires an isolated disposable VM")
+    fd=_state_directory()
+    try:AuthorityJournal.initialize(fd)
+    finally:os.close(fd)
 
 
 def admin_status():
@@ -487,8 +677,9 @@ if __name__=="__main__":
     try:
         if sys.argv[1:]==["serve"]:serve()
         elif sys.argv[1:]==["status"]:print(json.dumps(admin_status(),indent=2))
+        elif sys.argv[1:]==["init-state"]:init_state()
         elif len(sys.argv)==4 and sys.argv[1]=="check-destination":
             raise SystemExit(0 if _check_destination(sys.argv[2],sys.argv[3]) else 2)
-        else:raise SystemExit("Specify serve, status or check-destination (internal)")
+        else:raise SystemExit("Specify init-state, serve, status or check-destination (internal)")
     except (OSError,ValueError,SourceDenied,storage.StorageDenied,subprocess.SubprocessError):
         raise SystemExit("Authority prerequisites or destination check failed")

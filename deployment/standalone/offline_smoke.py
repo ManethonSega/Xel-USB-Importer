@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import socket
+import sqlite3
 import ssl
 import subprocess
 import sys
@@ -85,6 +86,9 @@ def main():
                 if "--allow-missing-tools" not in sys.argv:
                     require(all(setup["tools"].get(t) for t in TOOLS),"Packaged native executable unavailable")
                 request("/api/import-settings",{"min_free_bytes":0})
+                with sqlite3.connect(state/"state.sqlite") as db:
+                    event=db.execute("SELECT actor,scope,before,after FROM settings_events ORDER BY id DESC LIMIT 1").fetchone()
+                    require(event is not None and event[0]==1 and event[1]=="space" and json.loads(event[3])=={"min_free_bytes":0},"Packaged administrator setting was not durably audited")
                 prefs=request("/api/performance")
                 if "--allow-missing-tools" not in sys.argv:
                     require(prefs["hard_limits_match"],"Package aggregate cgroup mismatch")

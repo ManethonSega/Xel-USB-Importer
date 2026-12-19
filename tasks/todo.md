@@ -1,3 +1,12 @@
+# Run 17A execution
+
+- [x] Read exact Run 17 CI and reproduce false completion cases.
+- [x] Harden publication checks and record RED/GREEN tests.
+- [x] Implement atomic administrator settings events and persistent C authority holder markers.
+- [ ] Qualify exclusive destination ACL, actual quota and independent USB guest; blocked pending resources.
+- [ ] Confirm exact new three-job CI and independent offline reload.
+- [x] Preserve all 44 and both methods, update [successor 17B](../docs/RUN_17B.md) and gate Run 18.
+
 # Run 17 living checklist
 
 - [x] Reproduce defects and implement focused regression corrections.

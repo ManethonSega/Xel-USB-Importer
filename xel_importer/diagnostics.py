@@ -7,7 +7,7 @@ import shutil
 import time
 
 from . import __version__, storage, performance
-from .db import MIGRATIONS
+from .db import MIGRATIONS,record_settings_change
 from .tool_engines import TOOLS
 from .engine_identity import TOOL_HASHES, status as engine_status
 
@@ -26,11 +26,14 @@ def activation(db,mode,adapter=None):
                 {"id":"destination","passed":False,"detail":"Reviewed native import is a private disposable lab path only; real TrueNAS destination permissions and physical jobs not qualified"}],
             "note":"Manual activation records intent only. It cannot grant physical access or bypass a safety check."}
 
-def set_activation(db,mode,requested,adapter=None):
+def set_activation(db,mode,requested,adapter=None,*,actor=None):
     with db.connect() as c:
+        c.execute("BEGIN IMMEDIATE")
+        before=bool(c.execute("SELECT activation_requested FROM deployment WHERE id=1").fetchone()[0])
         c.execute("UPDATE deployment SET activation_requested=? WHERE id=1",(int(requested),))
         c.execute("INSERT INTO maintenance_events(kind,created,detail) VALUES(?,?,?)",
                   ("activation-request",time.time(),"Enable requested; blocked by qualification" if requested else "Activation disabled"))
+        if actor is not None:record_settings_change(c,actor,"activation",{"requested":before},{"requested":bool(requested)})
     return activation(db,mode,adapter)
 
 # Fixed package names only. Do not execute arbitrary binaries or expose paths.

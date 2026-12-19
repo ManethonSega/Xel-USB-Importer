@@ -1,0 +1,4 @@
+PASS: packaged queue, two scheduled images, durable reports and resource settings
+PASS: packaged managed image indexing and SHA-256 verification
+PASS: packaged large sparse image indexing, 4Kn partition metadata and queued checksum; unsupported filesystem recovery blocked
+PASS: source-checkout (native binary presence bypassed) HTTPS, static UI, authorization, import, image, detached extraction, both recovery modes, digest and sign-out

@@ -1,3 +1,7 @@
+# Current Run 17A handoff
+
+**PARTIAL/BLOCKED, NO-GO.** [Run 17A evidence](evidence/run17a/README.md), [Run 17B gate](RUN_17B.md). First inspect exact candidate CI, then obtain an isolated authorized guest and CIFS namespace/quota lab, close remaining safety tests before Run 18. Strict 4 S / 40 P / 0 M, 0/12 H per method. Do not access originals. Earlier handoffs are historical.
+
 # Current Run 17 handoff
 
 **PARTIAL, NO-GO.** [Run 17 corrections](RUN_17.md), [Run 17A required](RUN_17A.md), [evidence](evidence/run17/README.md). Next is Run 17A, not Run 18. Strict 4 S / 40 P / 0 M; 0/12 H per method. The former handoff below is historical.

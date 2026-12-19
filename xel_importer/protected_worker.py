@@ -89,21 +89,23 @@ class ProtectedWorker:
                 raise SourceDenied("Unprivileged worker credentials required")
             credentials={"user":worker_uid,"group":worker_gid,"extra_groups":[]}
         parent,child=socket.socketpair(socket.AF_UNIX,socket.SOCK_STREAM)
+        self.channel=parent
         try:
-            self.process=subprocess.Popen([sys.executable,"-m","xel_importer.protected_worker",str(fd),str(child.fileno()),str(os.getpid()),str(os.getuid()),
-                *map(str,(*record.dev,record.diskseq,record.size,record.sector))],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
-                stderr=None if lab_stderr else subprocess.DEVNULL,pass_fds=(fd,child.fileno()),start_new_session=True,**credentials)
-            self.channel=parent;self.channel.settimeout(timeout)
-        except BaseException:parent.close();raise
-        finally:child.close()
-        if not self._active():
+            try:
+                self.process=subprocess.Popen([sys.executable,"-m","xel_importer.protected_worker",str(fd),str(child.fileno()),str(os.getpid()),str(os.getuid()),
+                    *map(str,(*record.dev,record.diskseq,record.size,record.sector))],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
+                    stderr=None if lab_stderr else subprocess.DEVNULL,pass_fds=(fd,child.fileno()),start_new_session=True,**credentials)
+                self.channel.settimeout(timeout)
+            finally:child.close()
+            if not self._active():raise SourceDenied("Source grant changed while worker started")
+            # A revoked idle lease must not keep an exclusive block descriptor.
+            # Reads already revalidate before/after bounded IPC. The watcher takes
+            # the same lock so callbacks and channel ownership remain serialized.
+            self.watchdog=threading.Thread(target=self._watch,name="xel-source-lease-watch",daemon=True)
+            self.watchdog.start()
+        except BaseException:
             self.close()
-            raise SourceDenied("Source grant changed while worker started")
-        # A revoked idle lease must not keep an exclusive block descriptor.
-        # Reads already revalidate before/after bounded IPC. The watcher takes
-        # the same lock so callbacks and channel ownership remain serialized.
-        self.watchdog=threading.Thread(target=self._watch,name="xel-source-lease-watch",daemon=True)
-        self.watchdog.start()
+            raise
 
     def _watch(self):
         while not self.stop.wait(.1):
@@ -163,6 +165,7 @@ class ProtectedWorker:
         with self.lock:
             p=self.process
             if p is None:
+                if self.channel is not None:self.channel.close();self.channel=None
                 self.release_event.set();return
             if p.poll() is None:
                 try:os.killpg(p.pid,signal.SIGKILL)

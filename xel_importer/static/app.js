@@ -156,7 +156,7 @@ q("sample").onclick=()=>run(async()=>{const r=await api("sample-test",{root:sele
 // Run 2 controls. All text is rendered through textContent; source names
 // remain data, never HTML. A preflight is required by the interface; the
 // server revalidates everything independently when a job is submitted.
-let currentMode="demo",physicalSignature="",deviceList=[],inventoryRows=[],selectedPaths=new Map(),preflightPayload=null,currentReport=null,loggedIn=false;
+let currentMode="demo",physicalSignature="",deviceList=[],inventoryRows=[],selectedPaths=new Map(),preflightPayload=null,currentReport=null,loggedIn=false,sourceDecisionPending=false;
 const fmtBytes=n=>n===null||n===undefined?"Unknown":n<1024?n+" B":n<2**20?(n/1024).toFixed(1)+" KiB":n<2**30?(n/2**20).toFixed(2)+" MiB":(n/2**30).toFixed(2)+" GiB";
 function invalidatePreview(){preflightPayload=null;q("start").disabled=true;q("preflight").replaceChildren();}
 function targetText(){
@@ -169,19 +169,21 @@ function renderDevice(){
   q("volumes").replaceChildren();
   q("device-info").textContent=d?[d.model,d.port,d.native_sample?"Read-only sealed image":(d.serial||"No serial"),fmtBytes(d.size)+" in volumes",d.authorization,d.busy?"Worker active":"Safe to release sample"].join(" · "):"No connected samples";
   const allowed=d&&["once","remembered"].includes(d.authorization);
+  const readReady=allowed&&!sourceDecisionPending;
   q("once").hidden=q("remember").hidden=!!allowed||d?.authorization==="blocked";
   q("unblock").hidden=d?.authorization!=="blocked";
-  q("approval-hint").textContent=!d?"Reconnect a sample under Device controls.":d.authorization==="blocked"?"Unblock this sample to request access.":d.native_sample&&pageId!=="import-panel"?"This sample supports file import only. Choose a whole-disk sample.":allowed?"Read access approved.":"Choose Allow once to read this sample for one job.";
-  q("once").disabled=!d||d.authorization==="blocked";
-  q("remember").disabled=!d||!d.recognition_reliable||d.authorization==="blocked";
-  q("block").disabled=!d||d.authorization==="blocked";
-  q("unblock").disabled=!d||d.authorization!=="blocked";
-  q("revoke").disabled=!d;
-  q("release").disabled=!d||d.busy;
-  q("inventory").disabled=!allowed;
-  q("preview").disabled=!allowed;
-  q("image-preview").disabled=!allowed||!!d?.native_sample;diskInventory(d);
-  q("image-compare").disabled=!allowed||!!d?.native_sample||d?.busy;
+  q("approval-hint").textContent=sourceDecisionPending?"Updating source permission…":!d?"Reconnect a sample under Device controls.":d.authorization==="blocked"?"Unblock this sample to request access.":d.native_sample&&pageId!=="import-panel"?"This sample supports file import only. Choose a whole-disk sample.":allowed?"Read access approved.":"Choose Allow once to read this sample for one job.";
+  for(const id of ["import-source","refresh-sources","reconnect-a","reconnect-b","native-source"])q(id).disabled=sourceDecisionPending;
+  q("once").disabled=sourceDecisionPending||!d||d.authorization==="blocked";
+  q("remember").disabled=sourceDecisionPending||!d||!d.recognition_reliable||d.authorization==="blocked";
+  q("block").disabled=sourceDecisionPending||!d||d.authorization==="blocked";
+  q("unblock").disabled=sourceDecisionPending||!d||d.authorization!=="blocked";
+  q("revoke").disabled=sourceDecisionPending||!d;
+  q("release").disabled=sourceDecisionPending||!d||d.busy;
+  q("inventory").disabled=!readReady;
+  q("preview").disabled=!readReady;
+  q("image-preview").disabled=!readReady||!!d?.native_sample;diskInventory(d);
+  q("image-compare").disabled=!readReady||!!d?.native_sample||d?.busy;
   updateResume();
   invalidateImage();
   if(d)for(const v of d.volumes)item(q("volumes"),v.label+" · "+v.filesystem+" · "+fmtBytes(v.bytes)+" · "+v.reason,v.status);
@@ -297,8 +299,13 @@ q("registry-label-form").onsubmit=e=>{
   });
 };
 async function chooseDecision(decision){
-  const d=selectedDevice();if(!d)return;
-  await api("sources/decision",{connection:d.id,decision});await refreshSources();
+  const d=selectedDevice();if(!d||sourceDecisionPending)return;
+  // Keep the source controls gated until BOTH the permission POST and the
+  // registry refresh settle. The source-list update alone must not enable an
+  // action whose feedback would then be overwritten by this older request.
+  sourceDecisionPending=true;invalidatePreview();renderDevice();
+  try{await api("sources/decision",{connection:d.id,decision});await refreshSources();}
+  finally{sourceDecisionPending=false;renderDevice();}
   status("Source permission updated");
 }
 for(const action of ["once","remember","block","unblock","revoke"])q(action).onclick=()=>run(()=>chooseDecision(action));
@@ -457,7 +464,7 @@ async function refreshJobsOnce(){
     deviceList=currentSources;
     if(actual){
       q("device-info").textContent=[actual.model,actual.port,actual.serial||"No serial",fmtBytes(actual.size)+" in volumes",actual.authorization,actual.busy?"Worker active":"Safe to release"].join(" · ");
-      q("release").disabled=actual.busy;
+      q("release").disabled=sourceDecisionPending||actual.busy;
       if(previous.authorization!==actual.authorization||previous.busy!==actual.busy){invalidatePreview();renderDevice();}
     }
   }
@@ -1089,8 +1096,9 @@ async function refreshAccess(){
   for(const entry of data.pending){
     const li=document.createElement("li"),title=document.createElement("p");li.className="access-review-card";title.textContent=entry.username+": "+entry.requested;li.append(title);
     const label=document.createElement("label");label.textContent="Approve exact registered root";
-    const select=document.createElement("select"),blank=document.createElement("option");blank.value="";blank.textContent="Select a root";select.append(blank);
-    for(const root of data.registered_roots.filter(root=>root.path===entry.requested)){const option=document.createElement("option");option.value=root.id;option.textContent=root.label+" · "+root.path;select.append(option);}
+    const matches=data.registered_roots.filter(root=>root.path===entry.requested);
+    const select=document.createElement("select"),blank=document.createElement("option");blank.value="";blank.textContent=matches.length?"Select a root":"No exact registered root";select.append(blank);select.disabled=!matches.length;
+    for(const root of matches){const option=document.createElement("option");option.value=root.id;option.textContent=root.label+" · "+root.path;select.append(option);}
     label.append(select);li.append(label);
     const actions=document.createElement("div");actions.className="actions";
     const approve=document.createElement("button"),deny=document.createElement("button");approve.className="secondary";deny.className="secondary";approve.textContent="Approve";deny.textContent="Deny";approve.disabled=true;

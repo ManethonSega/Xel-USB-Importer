@@ -2,7 +2,7 @@
 SMB credentials and ACL administration remain outside the web process.
 """
 import time
-from .storage import StorageDenied,absolute_directory,validate_root
+from .storage import StorageDenied,absolute_directory,validate_root,probe_write
 import os
 
 def admin(db,uid):
@@ -44,6 +44,10 @@ def decide(db,uid,request_id,decision,root_id):
             fd=None
             try:
                 fd=absolute_directory(root["path"]);validate_root(fd,dict(root))
+                # A nominal rw mount does not prove that the configured service
+                # credential can write this exact share/subtree. Keep the grant
+                # and review pending if the real exclusive write probe fails.
+                probe_write(fd)
             except OSError as exc:raise StorageDenied("Registered root unavailable") from exc
             finally:
                 if fd is not None:os.close(fd)

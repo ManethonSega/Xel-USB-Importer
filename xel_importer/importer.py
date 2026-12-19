@@ -72,7 +72,7 @@ def descend(fd,parts):
 def file_fd(parent,name):
     fd=os.open(storage.component(name),FILE_READ,dir_fd=parent)
     try:
-        if not stat.S_ISREG(os.fstat(fd).st_mode) or storage.mount_id(fd)!=storage.mount_id(parent):
+        if not stat.S_ISREG(os.fstat(fd).st_mode) or os.fstat(fd).st_nlink!=1 or storage.mount_id(fd)!=storage.mount_id(parent):
             raise ImportDenied("Destination entry is not a regular file on the same mount")
         return fd
     except BaseException:
@@ -88,6 +88,16 @@ def rename_exclusive(srcdir,source,dstdir,dest):
     if fn(srcdir,os.fsencode(storage.component(source)),dstdir,os.fsencode(storage.component(dest)),1)!=0:
         code=ctypes.get_errno()
         raise OSError(code,os.strerror(code),dest)
+
+def publication_stamp(fd):
+    """Snapshot observable file identity/content metadata, excluding read atime.
+
+    A stamp is a tamper detector, not a substitute for exclusive writer ACLs.
+    """
+    st=os.fstat(fd)
+    if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1:
+        raise ImportDenied("Published file is not an exclusively linked regular file")
+    return (st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns,st.st_ctime_ns,st.st_mode,st.st_nlink)
 
 def hash_fd(fd,check=lambda:None):
     h=hashlib.sha256();n=0
@@ -500,8 +510,8 @@ class ImportEngine:
             with self._dirs(row) as (fresh_out,fresh_stage),self._tracked_dir(row,fresh_out,path[:-1]) as fresh_parent:
                 if identity(fresh_parent)!=identity(parent) or identity(fresh_stage)!=identity(stage):
                     raise ImportDenied("Destination moved during transfer")
-                st=self._existing(stage,temp)
-                if st is None or (st.st_dev,st.st_ino)!=stage_id:
+                st=self._existing(fresh_stage,temp)
+                if st is None or st.st_nlink!=1 or (st.st_dev,st.st_ino)!=stage_id:
                     raise ImportDenied("Staged output changed before publication")
                 with self.db.connect() as conn:
                     conn.execute("UPDATE import_entries SET status='publishing',expected_hash=?,device=?,inode=? WHERE job_id=? AND path=?",
@@ -509,18 +519,23 @@ class ImportEngine:
                 from .jobs import checkpoint
                 checkpoint(self.db,job)
                 self.adapter.assert_active(row["connection_id"],lease)
-                rename_exclusive(stage,temp,parent,path[-1])
-                os.fsync(stage);os.fsync(parent)
+                rename_exclusive(fresh_stage,temp,fresh_parent,path[-1])
+                os.fsync(fresh_stage);os.fsync(fresh_parent)
             self._verified(row,entry,digest)
 
     def _finish_inventory(self,row,lease):
         expected={decode(e["path"]):e for e in self._rows(row["id"]) if e["status"]!="skipped"}
-        actual=set()
+        actual=set();stamps={}
+        def check():
+            from .jobs import checkpoint
+            checkpoint(self.db,row["id"])
+            if lease is not None:self.adapter.assert_active(row["connection_id"],lease)
+            with self._dirs(row):pass
         with self._dirs(row) as (out,_):
             stack=[()]
             while stack:
                 path=stack.pop()
-                self._check(row,lease)
+                check()
                 with self._tracked_dir(row,out,path) as fd:
                     for name in os.listdir(fd):
                         sub=(*path,name);actual.add(sub)
@@ -534,9 +549,11 @@ class ImportEngine:
                             # Final recheck catches changes after publication, not a second source pass.
                             child=file_fd(fd,name)
                             try:
-                                if self._hash_destination(child,lambda:self._check(row,lease))!=(e["bytes"],e["expected_hash"]):
-                                    raise ImportDenied("Final destination checksum mismatch: "+encode(sub))
+                                before=publication_stamp(child)
+                                if before[:2]!=(e["device"],e["inode"]) or self._hash_destination(child,check)!=(e["bytes"],e["expected_hash"]) or publication_stamp(child)!=before:
+                                    raise ImportDenied("Final destination checksum or identity mismatch: "+encode(sub))
                                 self._times(row,e,child)
+                                stamps[sub]=publication_stamp(child)
                             finally:os.close(child)
                         else:raise ImportDenied("Destination entry type differs: "+encode(sub))
             if actual!=set(expected):
@@ -544,6 +561,24 @@ class ImportEngine:
             # Directory timestamps must be set after creating descendants.
             for path in sorted((p for p,e in expected.items() if e["kind"]=="dir"),key=len,reverse=True):
                 with self._tracked_dir(row,out,path) as child:self._times(row,expected[path],child)
+        # A later file read can overlap mutation of an earlier file. Reopen
+        # all named directories and check the observed inventory/stamps again.
+        children={p:set() for p,e in expected.items() if e["kind"]=="dir"};children[()]=set()
+        for p in expected:children[p[:-1]].add(p[-1])
+        for path,names in children.items():
+            check()
+            with self._dirs(row) as (fresh,_),self._tracked_dir(row,fresh,path) as folder:
+                if set(os.listdir(folder))!=names:raise ImportDenied("Final destination inventory changed")
+                for name in names:
+                    sub=(*path,name)
+                    if sub in stamps:
+                        fd=file_fd(folder,name)
+                        try:
+                            if publication_stamp(fd)!=stamps[sub]:raise ImportDenied("Final destination file changed: "+encode(sub))
+                        finally:os.close(fd)
+                    else:
+                        with self._tracked_dir(row,fresh,sub):pass
+        check()
         with self.db.connect() as conn:
             conn.execute("UPDATE import_entries SET status='verified' WHERE job_id=? AND kind='dir' AND status='created'",(row["id"],))
 
@@ -587,8 +622,6 @@ class ImportEngine:
                 if entry["kind"]=="dir":self._directory(row,entry,lease)
                 else:self._copy(row,entry,lease)
             path=()
-            stage(self.db,job,"final inventory verification")
-            self._finish_inventory(row,lease)
             self._check(row,lease)
             with self.db.connect() as conn:
                 errors=conn.execute("SELECT COUNT(*) FROM import_issues WHERE job_id=? AND severity='error'",(job,)).fetchone()[0]
@@ -606,6 +639,13 @@ class ImportEngine:
                 state="interrupted";detail="Worker source release could not be confirmed"
                 from .jobs import quarantine_source
                 quarantine_source(self.db,row["connection_id"],detail)
+            if state in ("completed","failed"):
+                try:
+                    stage(self.db,job,"final inventory verification after source release")
+                    self._finish_inventory(row,None)
+                except Exception as exc:
+                    state="interrupted";detail=str(exc)
+                    with self.db.connect() as conn:self._issue(conn,job,(),"attempt",detail)
             with self.db.connect() as conn:
                 from .jobs import finish_state
                 state,detail=finish_state(conn,job,state,detail)

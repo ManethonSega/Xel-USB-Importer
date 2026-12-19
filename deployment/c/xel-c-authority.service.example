@@ -16,6 +16,15 @@ Environment=PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/xel-c-a
 UnsetEnvironment=PYTHONHOME PYTHONSTARTUP LD_PRELOAD LD_LIBRARY_PATH
 RuntimeDirectory=xel-importer-authority
 RuntimeDirectoryMode=0755
+# Persistent holder journal, not a volatile socket-directory marker. This
+# exact directory alone is writable under ProtectSystem=strict. Before the
+# first disposable guest service start, an administrator must create the
+# empty root-owned 0700 /var/lib/xel-importer-authority directory and run
+# /usr/bin/python3 -m xel_importer.c_authority init-state from /opt/xel-c-authority.
+# Stop and independently review any missing/corrupt state or surviving marker.
+# Never run init-state to clear prior holdings; there is no automated reset.
+StateDirectory=xel-importer-authority
+StateDirectoryMode=0700
 UMask=0077
 NoNewPrivileges=true
 CapabilityBoundingSet=CAP_SYS_ADMIN CAP_SETUID CAP_SETGID CAP_DAC_READ_SEARCH CAP_CHOWN CAP_KILL

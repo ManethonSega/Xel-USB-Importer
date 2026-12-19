@@ -306,8 +306,8 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
 
     @app.post("/api/activation")
     def activation_setting(payload: ActivationSetting,request: Request):
-        administrator(request)
-        return diagnostics.set_activation(db,mode,payload.requested,app.state.adapter if mode in ("C","D+") else None)
+        uid=administrator(request)
+        return diagnostics.set_activation(db,mode,payload.requested,app.state.adapter if mode in ("C","D+") else None,actor=uid)
 
     @app.get("/api/folders")
     def folders(request: Request,root: str,parts: str=""):
@@ -438,9 +438,13 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
 
     @app.post("/api/import-settings")
     def set_import_settings(payload: SpaceSetting,request: Request):
-        administrator(request)
+        from .db import record_settings_change
+        uid=administrator(request)
         with db.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            before=dict(conn.execute("SELECT min_free_bytes FROM import_settings WHERE id=1").fetchone())
             conn.execute("UPDATE import_settings SET min_free_bytes=? WHERE id=1",(payload.min_free_bytes,))
+            record_settings_change(conn,uid,"space",before,{"min_free_bytes":payload.min_free_bytes})
         return {"min_free_bytes":payload.min_free_bytes}
 
     @app.post("/api/imports/preflight")
@@ -603,12 +607,16 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
 
     @app.post("/api/performance")
     def performance_save(payload: PerformanceSetting,request: Request):
-        administrator(request)
+        from .db import record_settings_change
+        uid=administrator(request)
         try:data=performance.validate(payload.model_dump(),performance.limits())
         except ValueError as exc:raise ImportDenied(str(exc))
         with app.state.jobs.lock,db.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            before=dict(conn.execute("SELECT profile,cpu,ram_gib,slots,deep_slots,priority,rate_mib FROM performance WHERE id=1").fetchone())
             conn.execute("""UPDATE performance SET profile=:profile,cpu=:cpu,ram_gib=:ram_gib,slots=:slots,
                           deep_slots=:deep_slots,priority=:priority,rate_mib=:rate_mib WHERE id=1""",data)
+            record_settings_change(conn,uid,"performance",before,data)
         app.state.jobs.wake.set()
         result=performance.describe(db)
         with app.state.jobs.lock:

@@ -1,0 +1,32 @@
+test_run17a_post_release_corruption_not_completed (test_importer.ImportTests.test_run17a_post_release_corruption_not_completed) ... FAIL
+test_run17a_hardlinked_published_file_not_completed (test_importer.ImportTests.test_run17a_hardlinked_published_file_not_completed) ... FAIL
+test_run17a_map_changed_during_final_image_read (test_run17_publication.PublicationTests.test_run17a_map_changed_during_final_image_read) ... FAIL
+
+======================================================================
+FAIL: test_run17a_post_release_corruption_not_completed (test_importer.ImportTests.test_run17a_post_release_corruption_not_completed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_importer.py", line 88, in test_run17a_post_release_corruption_not_completed
+    self.assertNotEqual(self.engine.report(1,job)["state"],"completed")
+AssertionError: 'completed' == 'completed'
+
+======================================================================
+FAIL: test_run17a_hardlinked_published_file_not_completed (test_importer.ImportTests.test_run17a_hardlinked_published_file_not_completed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_importer.py", line 103, in test_run17a_hardlinked_published_file_not_completed
+    self.assertNotEqual(self.engine.report(1,job)["state"],"completed")
+AssertionError: 'completed' == 'completed'
+
+======================================================================
+FAIL: test_run17a_map_changed_during_final_image_read (test_run17_publication.PublicationTests.test_run17a_map_changed_during_final_image_read)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run17_publication.py", line 82, in test_run17a_map_changed_during_final_image_read
+    self.assertNotEqual(x.engine.report(1,j)["state"],"completed")
+AssertionError: 'completed' == 'completed'
+
+----------------------------------------------------------------------
+Ran 3 tests in 1.016s
+
+FAILED (failures=3)

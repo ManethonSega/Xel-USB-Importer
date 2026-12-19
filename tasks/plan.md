@@ -1,3 +1,5 @@
+**Current gate after Run 17A:** [0.17.1 evidence](../docs/evidence/run17a/README.md), [Run 17B](../docs/RUN_17B.md), [remaining runs](../docs/REMAINING_RUNS.md). Run 18 blocked pending exact CI and qualified guest/ACL tests. Historical plan follows.
+
 # Current plan: Run 17A required
 
 [Run 17 candidate](../docs/RUN_17.md), [Run 17A corrective slices](../docs/RUN_17A.md), [remaining runs](../docs/REMAINING_RUNS.md). Do not start Run 18 before the safety phase gate passes. Historical plan follows.

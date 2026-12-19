@@ -18,7 +18,7 @@ from . import raw_fixture as fixture, storage, native_fixture, native_acquisitio
 import shutil
 from . import reviewed_native_acquisition as reviewed_native
 from .reviewed_imaging import ReviewedImageAdapter, ReviewedImageRouter
-from .importer import ImportDenied, identity, portable_name, encode, decode, descend, file_fd, hash_fd, free_bytes, rename_exclusive
+from .importer import ImportDenied, identity, portable_name, encode, decode, descend, file_fd, hash_fd, free_bytes, rename_exclusive, publication_stamp
 
 MAX_RETRIES=2
 MAP_NAME="disk.map"
@@ -30,9 +30,9 @@ def write_all(fd,data,offset=0):
         if n<=0:raise OSError("Short write")
         offset+=n;data=data[n:]
 
-def digest_fd(fd):
+def digest_fd(fd,check=lambda:None):
     os.lseek(fd,0,os.SEEK_SET)
-    return hash_fd(fd)
+    return hash_fd(fd,check)
 
 def map_text(image,rows):
     # GNU-style ranges; synthetic tool identity is explicitly stated.
@@ -223,12 +223,20 @@ class ArchiveEngine:
             stack.callback(os.close,mp)
             if os.fstat(image).st_size!=i["size"]:raise ImportDenied("Reachable image size changed")
             if expected is not None:
+                from .jobs import checkpoint
+                def check():
+                    checkpoint(self.db,i["id"])
+                    with self._output(self._task(i["id"])) as reachable:
+                        for name,fd in ((IMAGE_NAME,image),(MAP_NAME,mp)):
+                            fresh=self._regular(reachable,name,identity(fd));os.close(fresh)
+                stamps=(publication_stamp(image),publication_stamp(mp))
                 self._check_map(mp,i)
-                if digest_fd(image)!=expected:raise ImportDenied("Reachable image checksum changed")
-                # Verify names again after the potentially long reread.
-                for name,fd in ((IMAGE_NAME,image),(MAP_NAME,mp)):
-                    check=self._regular(folder,name,identity(fd))
-                    os.close(check)
+                if digest_fd(image,check)!=expected:raise ImportDenied("Reachable image checksum changed")
+                # Map can change while the image is being hashed.
+                self._check_map(mp,i)
+                check()
+                if (publication_stamp(image),publication_stamp(mp))!=stamps:
+                    raise ImportDenied("Reachable image or map changed during verification")
 
     def _open_capture(self,folder,i):
         if i["inode"] is None:
@@ -895,9 +903,15 @@ class ArchiveEngine:
         with self._recovery_directory(j,path[:-1],known_dirs) as folder:
             fd=self._regular(folder,path[-1],ids)
             try:
-                if digest_fd(fd)!=expected:raise ImportDenied("Published recovery checksum mismatch")
-                with self._recovery_directory(j,path[:-1],known_dirs) as reachable:
-                    check=self._regular(reachable,path[-1],ids);os.close(check)
+                from .jobs import checkpoint
+                def authorized():
+                    checkpoint(self.db,j)
+                    with self._recovery_directory(j,path[:-1],known_dirs) as reachable:
+                        fresh=self._regular(reachable,path[-1],ids);os.close(fresh)
+                before=publication_stamp(fd)
+                if digest_fd(fd,authorized)!=expected or publication_stamp(fd)!=before:raise ImportDenied("Published recovery checksum mismatch")
+                authorized()
+                return before
             finally:os.close(fd)
 
     def _recovery_inventory(self,j,known_dirs,known_files):
@@ -909,10 +923,24 @@ class ArchiveEngine:
                 actual={(*path,name) for name in os.listdir(folder)}
                 children=children_by_parent[path]
                 if actual!=children:raise ImportDenied("Recovery output inventory changed")
+        stamps={}
         for path,(ids,expected_digest) in known_files.items():
             from .jobs import checkpoint
             checkpoint(self.db,j)
-            self._recovery_file(j,path,known_dirs,ids,expected_digest)
+            stamps[path]=self._recovery_file(j,path,known_dirs,ids,expected_digest)
+        for path in known_dirs:
+            checkpoint(self.db,j)
+            with self._recovery_directory(j,path,known_dirs) as folder:
+                if {(*path,name) for name in os.listdir(folder)}!=children_by_parent[path]:
+                    raise ImportDenied("Recovery output inventory changed")
+                for sub in children_by_parent[path]:
+                    if sub in stamps:
+                        fd=self._regular(folder,sub[-1],known_files[sub][0])
+                        try:
+                            if publication_stamp(fd)!=stamps[sub]:raise ImportDenied("Recovery file changed during final verification")
+                        finally:os.close(fd)
+                    else:
+                        with self._recovery_directory(j,sub,known_dirs):pass
 
     def run_recovery(self,j):
         with self.db.connect() as conn:
@@ -994,7 +1022,9 @@ class ArchiveEngine:
                                 with self._recovery_directory(j,parents,known_dirs) as reachable:
                                     check=self._regular(reachable,temp,ids);os.close(check)
                             finally:os.close(fd)
-                            rename_exclusive(opened,temp,opened,path[-1])
+                            with self._recovery_directory(j,parents,known_dirs) as reachable:
+                                check=self._regular(reachable,temp,ids);os.close(check)
+                                rename_exclusive(reachable,temp,reachable,path[-1])
                             self._recovery_file(j,path,known_dirs,ids,(e["bytes"],sha))
                             known_files[path]=(ids,(e["bytes"],sha))
                         os.fsync(opened)
@@ -1025,14 +1055,17 @@ class ArchiveEngine:
                         raise ImportDenied("Image changed during recovery")
             elif not self.verify(t["user_id"],i["id"])["matches"]:raise ImportDenied("Image changed during recovery")
             self._recovery_inventory(j,known_dirs,known_files)
-            checkpoint(self.db,j)
+            authorized()
             state="completed";detail="Selected fixture output verified; recovered files may lack original names or completeness"
             if native_payloads is not None:detail+="; native TSK/PhotoRec worker bytes verified"
             if reader:detail=("Selected verified chunk-stream saved-image" if i["size"]>native_reader.MAX_IMAGE else "Selected sealed saved-image")+" tree and file bytes verified; unsupported metadata and entries not reproduced"
             if t["mode"]=="carve":
                 detail="Signature candidate bytes verified. Original names and file integrity remain unknown."
         except Exception as exc:detail=str(exc)+". Retained output; restart into a new folder."
-        finally:stack.close()
+        finally:
+            try:stack.close()
+            except Exception:
+                state="interrupted";detail="Saved image reader release could not be confirmed; retained output"
         state=self._finish(j,state,detail)
         if t["parent_job"]:
             with self.db.connect() as conn:conn.execute("UPDATE images SET chain_state=? WHERE id=?",("recovery "+state,t["parent_job"]))

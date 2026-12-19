@@ -56,6 +56,48 @@ class PublicationTests(unittest.TestCase):
             x.engine.run_recovery(k)
         self.assertNotEqual(x.engine.report(1, k)['state'], 'completed')
 
+    def test_run17a_import_rechecks_after_confirmed_source_release(self):
+        x=self.x
+        x.approve()
+        j=x.imports.prepare(1,x.a.id,"root",[],"import",None)
+        close=x.adapter.close
+        changed=[]
+        def release(*args):
+            close(*args)
+            files=[p for p in (x.root/"import").rglob("*") if p.is_file()]
+            self.assertTrue(files)
+            files[0].write_bytes(b"changed after source release")
+            changed.append(files[0])
+        with patch.object(x.adapter,"close",side_effect=release):
+            x.imports.run(j)
+        self.assertTrue(changed)
+        self.assertNotEqual(x.imports.report(1,j)["state"],"completed")
+
+    def test_run17a_map_changed_during_final_image_read(self):
+        x=self.x
+        j=x.prepare()
+        close=x.adapter.close
+        digest=imaging.digest_fd
+        released=False
+        injected=False
+        def release(*args):
+            nonlocal released
+            close(*args)
+            released=True
+        def tamper(fd,*args,**kwargs):
+            nonlocal injected
+            result=digest(fd,*args,**kwargs)
+            if released and not injected:
+                target=x.root/"image"/"disk.map"
+                target.chmod(0o600)
+                target.write_bytes(b"map changed after its check")
+                injected=True
+            return result
+        with patch.object(x.adapter,"close",side_effect=release),patch.object(imaging,"digest_fd",side_effect=tamper):
+            x.engine.run_image(j)
+        self.assertTrue(injected)
+        self.assertNotEqual(x.engine.report(1,j)["state"],"completed")
+
     def test_unconfirmed_image_release_quarantines_even_after_restart(self):
         x=self.x
         j=x.prepare()

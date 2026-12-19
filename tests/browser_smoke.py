@@ -51,6 +51,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         base=Path(tmp); state=base/"state"; db=Database(state)
         root=state/"demo-archive";root.mkdir();st=root.stat()
+        unregistered=root/"Unregistered subtree"
         password="browser-only-fixture-password"
         for width in (1280,390):
             data=bytearray(whole_disk("fixture-b"));data[-1]=7
@@ -68,6 +69,7 @@ def main():
             conn.execute("INSERT INTO user_roles VALUES(1,'admin')")
             conn.execute("INSERT INTO users VALUES(2,'review-fixture',?)",(password_hash(password),))
             for i in (1,2):conn.execute("INSERT INTO folder_requests VALUES(?,2,?,0)",(i,str(root)))
+            conn.execute("INSERT INTO folder_requests VALUES(3,2,?,0)",(str(unregistered),))
         with socket.socket() as sock:
             sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
         origin=f"https://127.0.0.1:{port}"
@@ -161,7 +163,24 @@ def main():
                         capture("06-setup-report","#report-panel")
                         page.get_by_role("button",name="Close report",exact=True).click()
                         navigate(page,"import-panel")
-                        page.get_by_role("button",name="Allow once").click()
+                        # The source list reflects a grant before the registry refresh
+                        # has finished. Hold that real response to exercise the exact
+                        # ordering that used to overwrite the next validation error
+                        # with a delayed permission-success message.
+                        registry_url=origin+"/api/device-history"
+                        held_registry=[]
+                        def hold_registry(route):held_registry.append(route)
+                        page.route(registry_url,hold_registry)
+                        try:
+                            with page.expect_request(registry_url):
+                                page.get_by_role("button",name="Allow once").click()
+                            expect(page.locator("#device-info")).to_contain_text("once")
+                            expect(page.locator("#preview")).to_be_disabled(timeout=1000)
+                        finally:
+                            page.unroute(registry_url,hold_registry)
+                            for route in held_registry:route.continue_()
+                        expect(page.locator("#message")).to_have_text("Source permission updated")
+                        expect(page.locator("#preview")).to_be_enabled()
                         page.locator("#preview").click()
                         expect(page.locator("#import-name")).to_be_focused()
                         expect(page.locator("#message")).to_contain_text("Enter a new destination")
@@ -435,7 +454,11 @@ def main():
                             assert (root/("Native archive "+str(width))/"volume-01"/"DOCS"/"HELLO.TXT").read_bytes()==b"Saved on fixture-a\n"
                             print(f"PASS: native file import from actual sealed FAT image at {width}x{height}")
                         navigate(page,"destinations")
-                        review=page.locator("#access-pending li").filter(has_text=str(root)).first
+                        review=page.locator("#access-pending li").filter(has=page.get_by_text("review-fixture: "+str(root),exact=True)).first
+                        denied=page.locator("#access-pending li").filter(has=page.get_by_text("review-fixture: "+str(unregistered),exact=True))
+                        expect(denied.get_by_label("Approve exact registered root")).to_be_disabled()
+                        expect(denied.get_by_label("Approve exact registered root").locator("option")).to_have_count(1)
+                        expect(denied.get_by_role("button",name="Approve",exact=True)).to_be_disabled()
                         review.get_by_label("Approve exact registered root").select_option("demo")
                         assert review.get_by_role("button",name="Approve",exact=True).evaluate("(b) => b.offsetHeight >= 44 && b.scrollWidth <= b.clientWidth")
                         capture("28-destination-review",'.panel:has(h2:text-is("Authorized destinations"))')
@@ -522,6 +545,27 @@ def main():
                         assert not errors and not external,(errors,external)
                         page.get_by_role("button",name="Sign out").click()
                         page.get_by_role("heading",name="Sign in").wait_for()
+                        # The approved operator may use the granted archive but
+                        # must not change server-wide safety/resource settings.
+                        page.get_by_label("Username").fill("review-fixture")
+                        page.get_by_label("Password").fill(password)
+                        page.get_by_role("button",name="Sign in").click()
+                        navigate(page,"settings-panel")
+                        expect(page.locator("#settings-role-note")).to_be_visible()
+                        for control in page.locator("#performance-form input,#performance-form select,#performance-form button").all():
+                            expect(control).to_be_disabled()
+                        expect(page.locator("#activation-request")).to_be_disabled()
+                        expect(page.locator("#activation-save")).to_be_disabled()
+                        navigate(page,"import-panel")
+                        page.get_by_text("Schedule and free space",exact=True).click()
+                        expect(page.locator("#floor")).to_be_disabled()
+                        expect(page.locator("#save-floor")).to_be_disabled()
+                        navigate(page,"destinations")
+                        expect(page.locator("#access-review")).to_be_hidden()
+                        expect(page.locator("#access-requests")).to_contain_text("approve")
+                        page.get_by_role("button",name="Sign out").click()
+                        page.get_by_role("heading",name="Sign in").wait_for()
+                        print(f"PASS: ordinary-operator settings read-only and exact-root review {width}x{height}")
                         context.close()
                         print(f"PASS: {width}x{height}, sign-in, folder, sample, exact-job import, reconnect, resource settings, image, recovery, schedule/cancel, sign-out; no external requests")
                 finally:browser.close()
