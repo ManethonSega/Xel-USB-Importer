@@ -52,7 +52,7 @@ jobs:
           mkdir "$lab/xel_importer"
           cp xel_importer/{__init__,c_authority,c_source,protected_worker,devices,fixtures,raw_fixture,filesystems,storage}.py "$lab/xel_importer/"
           cp tests/lab_loop_readonly.py "$lab/"
-          (cd "$lab" && sudo env PYTHONPATH="$lab" /usr/bin/python3 lab_loop_readonly.py) 2>&1 | tee evidence/block-lab.txt
+          (cd "$lab" && sudo env PYTHONPATH="$lab" PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -B lab_loop_readonly.py) 2>&1 | tee evidence/block-lab.txt
       - name: Populate disposable exFAT corpus (not USB)
         run: |
           set -o pipefail
