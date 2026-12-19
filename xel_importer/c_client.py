@@ -1,0 +1,96 @@
+"""Private qualification-only guest client for future native source jobs.
+
+No HTTP endpoint calls this reader. The independently owned authority still
+requires its own current local disposable ticket. The application must prove
+source and destination grants before and after each bounded operation.
+"""
+import base64
+import json
+import socket
+import struct
+import threading
+
+from .c_authority import SOCKET, record_token
+from .devices import SourceDenied
+from .protected_worker import MAX_READ
+
+
+class QualificationReader:
+    def __init__(self, record, job, operator, destination, authorized, *, path=SOCKET, expected_uid=0):
+        self.record=record
+        self.authorized=authorized
+        self.lock=threading.RLock()
+        self.sock=None
+        self.stream=None
+        self.released=False
+        try:
+            self._check()
+            self.sock=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
+            self.sock.settimeout(30)
+            self.sock.connect(str(path))
+            _,uid,_=struct.unpack("3i",self.sock.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
+            if uid!=expected_uid:raise SourceDenied("Authority server credentials mismatch")
+            self.stream=self.sock.makefile("rwb")
+            status=self._request({"op":"status"})
+            if status.get("state")!="disposable-qualification" or status.get("qualified") is not False:
+                raise SourceDenied("Authority unavailable for disposable qualification")
+            matches=[r for r in status["sources"] if r.get("observation")==record_token(record) and r.get("read_only") is True]
+            if len(matches)!=1:raise SourceDenied("No unique independently observed source")
+            self._check()
+            self._request({"op":"acquire","connection":matches[0]["connection"],"job":job,
+                           "operator":operator,"destination":destination})
+            self._check()
+        except (OSError,ValueError,TypeError,KeyError,AttributeError,SourceDenied) as exc:
+            self._disconnect()
+            raise SourceDenied("Disposable acquisition denied; check independent grants") from exc
+
+    def _check(self):
+        try:allowed=self.authorized(self.record) is True
+        except Exception:allowed=False
+        if not allowed:raise SourceDenied("Application authorization changed")
+
+    def _request(self, row):
+        if self.stream is None:raise SourceDenied("Authority connection closed")
+        self.stream.write(json.dumps(row,separators=(",",":")).encode()+b"\n")
+        self.stream.flush()
+        data=self.stream.readline(MAX_READ*2+65537)
+        if not data.endswith(b"\n"):raise SourceDenied("Authority response incomplete or oversized")
+        result=json.loads(data)
+        if not isinstance(result,dict) or result.get("ok") is not True:raise SourceDenied("Authority denied or interrupted")
+        return result
+
+    def read(self,offset,length):
+        if type(offset) is not int or type(length) is not int or offset<0 or not 0<length<=MAX_READ or offset+length>self.record.size:
+            raise SourceDenied("Invalid source range")
+        with self.lock:
+            try:
+                self._check()
+                result=self._request({"op":"read","offset":offset,"length":length})
+                payload=base64.b64decode(result["data"],validate=True)
+                if len(payload)!=length:raise SourceDenied("Unexpected response length")
+                self._check()
+                return payload
+            except (OSError,ValueError,TypeError,KeyError,SourceDenied) as exc:
+                self._disconnect()
+                raise SourceDenied("Source interrupted; preserve partial output") from exc
+
+    def _disconnect(self):
+        if self.stream is not None:
+            try:self.stream.close()
+            except OSError:pass
+            finally:self.stream=None
+        if self.sock is not None:
+            try:self.sock.close()
+            except OSError:pass
+            finally:self.sock=None
+
+    def close(self):
+        with self.lock:
+            try:
+                if self.stream is not None:
+                    self.released=self._request({"op":"release"}).get("released") is True
+            except (OSError,ValueError,SourceDenied):
+                self.released=False
+            finally:
+                self._disconnect()
+            return self.released

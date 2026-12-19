@@ -1,4 +1,5 @@
-# Optional status-only web connection inside the dedicated guest.
+# Optional connection inside the dedicated guest. The current web UI uses status only.
+# The private protocol also permits an independently issued disposable ticket.
 # The separate privileged service is not started by Compose.
 services:
   web:

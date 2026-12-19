@@ -38,7 +38,7 @@ def broker_lab(directory, path, record, payload):
     def factory(r,checks,timeout,**credentials):
         if not checks(r).allowed():raise SourceDenied("Lab policy denied")
         fd=os.open(path,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
-        try:return ProtectedWorker(fd,r,checks,timeout,**credentials)
+        try:return ProtectedWorker(fd,r,checks,timeout,lab_stderr=True,**credentials)
         finally:os.close(fd)
     authority=Authority(config,Inventory(),Monitor(),guard=lambda:True,policy_current=lambda:True,
                         ticket=lambda:ticket,destination=lambda *args:True,worker_factory=factory)
@@ -190,7 +190,7 @@ def main():
                 assert worker.wait_released(5),"Unexpected worker death not observed/reaped"
                 assert worker.released
             finally:worker.close()
-            worker=ProtectedWorker(fd,record,lambda r:LeaseChecks(True,True,True,True,True),worker_uid=65534,worker_gid=65534)
+            worker=ProtectedWorker(fd,record,lambda r:LeaseChecks(True,True,True,True,True),worker_uid=65534,worker_gid=65534,lab_stderr=True)
             try:
                 assert worker.read(0,512)==payload[:512]
                 assert (Path("/proc")/str(worker.process.pid)/"status").read_text().split("Uid:")[1].splitlines()[0].split()==["65534"]*4

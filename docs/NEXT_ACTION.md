@@ -4,7 +4,7 @@
 
 ## Run 12 delivery and Run 13
 
-[Run 12](RUN_12.md) introduces an independently privileged guest-only disposable qualification authority, one-way kernel protection, separately reviewed local job and destination tickets, bounded IPC, unprivileged source worker and UI authority health. Physical HTTP jobs remain disabled. The local ticket is an engineering bridge; Run 14 must connect actual app job authorization and TrueNAS destination checks. Do not copy the C root service onto the TrueNAS host.
+[Run 12](RUN_12.md) introduces an independently privileged guest-only disposable qualification authority, one-way kernel protection, separately reviewed local job and destination tickets, bounded IPC, unprivileged source worker and UI authority health. Physical HTTP jobs remain disabled. The local ticket is an engineering bridge; Run 14 must connect actual app jobs to the internal dual-grant reader, automatic broker grant issuance and TrueNAS destination checks. Do not copy the C root service onto the TrueNAS host.
 
 **Run 13 (F33)**: Determine a supported restricted D+ device mechanism in TrueNAS 25.10. Prototype a separate native helper with independent port policy, actual source protection, peer validation, bounded seekable read path, per-connection epoch and no arbitrary host paths. Reuse the C protocol/lifecycle tests without sharing C's root guest deployment assumptions. Test hotplug, power loss, stale IDs, dropped permissions, revoked destination, monitor loss, helper failure, exclusive ownership and worker exit. D+ remains unavailable if a safe supported mechanism cannot be demonstrated. Obtain explicit scope decision before dropping D+. Update Run 14 based on actual results and retain every F06/F32 acceptance gap that is still open.
 

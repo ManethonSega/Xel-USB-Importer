@@ -5,7 +5,8 @@ open descriptor. This independent socket protocol is not wired to HTTP jobs.
 No source paths, mount commands or writable operations are accepted over IPC.
 """
 import base64
-from dataclasses import dataclass
+import hashlib
+from dataclasses import asdict, dataclass
 import json
 import os
 from pathlib import Path
@@ -32,6 +33,11 @@ TOKEN = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 CID = re.compile(r"[0-9a-f]{32}")
 MAX_REQUEST = 4096
 MAX_CLIENTS = 8
+
+
+def record_token(record):
+    """Match independently observed device generations without passing /dev paths."""
+    return hashlib.sha256(json.dumps(asdict(record),sort_keys=True,separators=(",",":")).encode()).hexdigest()
 
 
 def trusted_json(path):
@@ -270,7 +276,7 @@ class Authority:
             return {"state":self.health,"protected":sum(r.read_only and r.eligible for r in self.current.values()),
                     "candidates":len(self.current),"busy":len(self.leases),"qualified":False,
                     "sources":[{"connection":cid,"port":r.port,"model":r.model,"bytes":r.size,
-                                "read_only":r.read_only,"reason":r.reason} for cid,r in self.current.items()]}
+                                "read_only":r.read_only,"reason":r.reason,"observation":record_token(r)} for cid,r in self.current.items()]}
 
     def _checks(self, cid, record, claim):
         self.refresh()

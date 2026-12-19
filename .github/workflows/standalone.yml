@@ -43,7 +43,16 @@ jobs:
       - name: Disposable Linux loop kernel read-only ABI check (not USB)
         run: |
           set -o pipefail
-          sudo env PYTHONPATH="$PWD" /usr/bin/python3 tests/lab_loop_readonly.py 2>&1 | tee evidence/block-lab.txt
+          # The worker deliberately drops UID/GID. Runner home permissions
+          # are not a deployment dependency: stage minimal code in a dedicated
+          # traversable temporary directory, mirroring /opt in the guest.
+          lab="$(mktemp -d)"
+          trap 'rm -rf -- "$lab"' EXIT
+          chmod 0755 "$lab"
+          mkdir "$lab/xel_importer"
+          cp xel_importer/{__init__,c_authority,c_source,protected_worker,devices,fixtures,raw_fixture,filesystems,storage}.py "$lab/xel_importer/"
+          cp tests/lab_loop_readonly.py "$lab/"
+          (cd "$lab" && sudo env PYTHONPATH="$lab" /usr/bin/python3 lab_loop_readonly.py) 2>&1 | tee evidence/block-lab.txt
       - name: Populate disposable exFAT corpus (not USB)
         run: |
           set -o pipefail

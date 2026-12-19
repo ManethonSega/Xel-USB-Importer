@@ -36,6 +36,9 @@ def main():
         try:adapter.open_readonly(source.id,1)
         except SourceDenied:pass
         else:raise AssertionError("Physical acquisition unexpectedly enabled")
+        try:adapter.qualification_reader(source.id,1,"ungranted-root",[],"qualification")
+        except SourceDenied:pass
+        else:raise AssertionError("Independent application destination gate ignored")
         record=inventory.scan()[0]
         try:SourceLease(record,lambda r:LeaseChecks(True,True,True,True,False))
         except SourceDenied:pass

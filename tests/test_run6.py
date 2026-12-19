@@ -145,6 +145,31 @@ class SourceProviderTests(unittest.TestCase):
         adapter.shutdown()
 
 
+    def test_qualification_client_requires_application_grants_and_rechecks(self):
+        db=Database(self.base/"state")
+        folder=self.base/"archive";folder.mkdir();st=folder.stat()
+        with db.connect() as c:
+            c.execute("INSERT INTO users VALUES (1,'xel',?)",(password_hash("fixture-only-password"),))
+            c.execute("INSERT INTO roots VALUES(?,?,?,?,?,?,?)",("archive","Archive",str(folder),"demo",None,st.st_dev,st.st_ino))
+        adapter=CAdapter(db,self.fx.inv)
+        [source]=adapter.discover()
+        with patch("xel_importer.c_adapter.QualificationReader") as opener:
+            with self.assertRaises(SourceDenied):adapter.qualification_reader(source.id,1,"archive",[],"job")
+            adapter.decide(source.id,1,"once")
+            with self.assertRaises(SourceDenied):adapter.qualification_reader(source.id,1,"archive",[],"job")
+            opener.assert_not_called()
+            with db.connect() as c:c.execute("INSERT INTO root_grants VALUES(1,'archive')")
+            adapter.qualification_reader(source.id,1,"archive",[],"job")
+            record,_,_,_,check=opener.call_args.args
+            self.assertTrue(check(record))
+            with db.connect() as c:c.execute("DELETE FROM root_grants")
+            self.assertFalse(check(record))
+            with db.connect() as c:c.execute("INSERT INTO root_grants VALUES(1,'archive')")
+            self.assertTrue(check(record))
+            adapter.decide(source.id,1,"revoke")
+            self.assertFalse(check(record))
+        adapter.shutdown()
+
     def test_worker_checks_each_independent_grant_before_open(self):
         record=self.fx.inv.scan()[0]
         with patch("xel_importer.c_source.read_only_open") as opener:

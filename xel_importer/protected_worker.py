@@ -37,6 +37,7 @@ def _child(args):
     fd,channel_fd,parent,parent_uid,major,minor,seq,size,sector=map(int,args)
     record=BlockIdentity("", "", (major,minor),seq,size,sector,"","","",(),True,True,"WORKER_ONLY")
     channel=socket.socket(fileno=channel_fd)
+    stage="peer"
     try:
         # Private inherited channel: no listening socket, no browser path,
         # no descriptor passing on the protocol. Linux SO_PEERCRED identifies
@@ -47,7 +48,9 @@ def _child(args):
         pid,uid,gid=struct.unpack("3i",channel.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
         if (pid,uid)!=(parent,parent_uid) or libc.prctl(38,1,0,0,0) or libc.prctl(4,0,0,0,0):raise SourceDenied("Unauthorized authority peer")
         resource.setrlimit(resource.RLIMIT_CORE,(0,0))
+        stage="descriptor"
         verify_fd(fd,record)
+        stage="read"
         while True:
             request=_read_exact(channel,REQUEST.size)
             offset,length=REQUEST.unpack(request)
@@ -58,7 +61,9 @@ def _child(args):
             if len(data)!=length:raise SourceDenied("Unexpected block read length")
             channel.sendall(REPLY.pack(len(data))+data)
     except EOFError:return 0
-    except (OSError,ValueError,SourceDenied):return 2
+    except (OSError,ValueError,SourceDenied) as exc:
+        print("Source worker refused at "+stage+" ("+type(exc).__name__+")",file=sys.stderr)
+        return 2
     finally:channel.close();os.close(fd)
 
 class ProtectedWorker:
@@ -73,7 +78,7 @@ class ProtectedWorker:
         try:return cls(fd,record,authorized,timeout,worker_uid=worker_uid,worker_gid=worker_gid)
         finally:os.close(fd)
 
-    def __init__(self,fd,record,authorized,timeout=30,*,worker_uid=None,worker_gid=None):
+    def __init__(self,fd,record,authorized,timeout=30,*,worker_uid=None,worker_gid=None,lab_stderr=False):
         self.record=record;self.authorized=authorized;self.timeout=timeout
         self.lock=threading.RLock();self.stop=threading.Event();self.release_event=threading.Event();self.process=None;self.channel=None
         if not record.eligible or not record.read_only or not _allowed(authorized,record):raise SourceDenied("Unqualified source or authorization")
@@ -87,7 +92,7 @@ class ProtectedWorker:
         try:
             self.process=subprocess.Popen([sys.executable,"-m","xel_importer.protected_worker",str(fd),str(child.fileno()),str(os.getpid()),str(os.getuid()),
                 *map(str,(*record.dev,record.diskseq,record.size,record.sector))],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,pass_fds=(fd,child.fileno()),start_new_session=True,**credentials)
+                stderr=None if lab_stderr else subprocess.DEVNULL,pass_fds=(fd,child.fileno()),start_new_session=True,**credentials)
             self.channel=parent;self.channel.settimeout(timeout)
         except BaseException:parent.close();raise
         finally:child.close()

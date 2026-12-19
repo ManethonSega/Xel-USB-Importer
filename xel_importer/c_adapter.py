@@ -13,6 +13,9 @@ import time
 from .devices import Connection, DisabledAdapter, SourceDenied
 from .c_source import GuestPolicy, LinuxInventory, ConnectionTracker, KernelMonitor
 from .c_authority import probe
+from .c_client import QualificationReader
+from . import storage
+import os
 
 
 class CAdapter(DisabledAdapter):
@@ -102,6 +105,32 @@ class CAdapter(DisabledAdapter):
                  "filesystem":"Not inspected","status":"blocked","read_only":p.read_only,
                  "reason":"Filesystem inspection requires a qualified reader","image_candidate":False,
                  "image_available":False} for p in r.partitions]
+
+    def qualification_reader(self,cid,user,root,parts,job):
+        """Internal disposable-lab API. HTTP physical jobs remain disabled.
+
+        The broker has its own root-owned ticket and destination policy. This
+        side also checks the actual app grant and exact folder access as the
+        app identity. Both can independently revoke the same read.
+        """
+        parts=tuple(parts)
+        with self.lock:
+            self._refresh()
+            _,record=self._checked(cid)
+        def allowed(current):
+            try:
+                with self.lock:
+                    self._refresh()
+                    _,r=self._checked(cid)
+                    if current!=r or not r.eligible or not r.read_only:return False
+                    with self.db.connect() as conn:
+                        if self._auth(conn,cid,user)!="once":return False
+                with storage.directory(self.db,user,root,parts) as (_,fd):
+                    return os.access(f"/proc/self/fd/{fd}",os.W_OK|os.X_OK)
+            except (SourceDenied,storage.StorageDenied,OSError,ValueError):
+                return False
+        if not allowed(record):raise SourceDenied("Independent application source and folder approval required")
+        return QualificationReader(record,job,user,root,allowed)
 
     def discover(self):
         with self.lock:

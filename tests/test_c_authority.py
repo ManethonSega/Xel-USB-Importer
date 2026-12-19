@@ -15,6 +15,7 @@ from unittest.mock import Mock, patch
 
 from xel_importer.c_authority import (Authority, AuthorityConfig, Destination, Ticket,
                                       Server, probe, protect_record, _unmounted_everywhere)
+from xel_importer.c_client import QualificationReader
 from xel_importer.c_source import BlockIdentity, GuestPolicy, LinuxInventory, SourceDenied, protect_fd, BLKROSET
 
 
@@ -170,13 +171,23 @@ class CAuthorityTests(unittest.TestCase):
                 self.assertEqual(probe(path,expected_uid=os.getuid()+1)["state"],"unavailable")
                 if os.getuid()==0:return # root may inspect status but cannot acquire
                 cid=self.issue()
+                grant=Mock(return_value=True)
+                reader=QualificationReader(record(),"job1",1,"archive",grant,path=path,expected_uid=os.getuid())
+                self.assertEqual(reader.read(3,3),b"xxx")
+                grant.return_value=False
+                with self.assertRaises(SourceDenied):reader.read(0,1)
+                for _ in range(50):
+                    if not self.authority.leases:break
+                    time.sleep(.02)
+                self.assertFalse(self.authority.leases)
+                cid=self.issue(job="job2")
                 with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
                     conn.connect(str(path))
                     with conn.makefile("rwb") as stream:
                         def call(row):
                             stream.write(json.dumps(row).encode()+b"\n");stream.flush()
                             return json.loads(stream.readline())
-                        self.assertTrue(call({"op":"acquire","connection":cid,"job":"job1","operator":1,"destination":"archive"})["ok"])
+                        self.assertTrue(call({"op":"acquire","connection":cid,"job":"job2","operator":1,"destination":"archive"})["ok"])
                         self.assertEqual(base64.b64decode(call({"op":"read","offset":0,"length":4})["data"]),b"xxxx")
                         self.assertFalse(call({"op":"read","offset":0,"length":1048577})["ok"])
                 for _ in range(50):
