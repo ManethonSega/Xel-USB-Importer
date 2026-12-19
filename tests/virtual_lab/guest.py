@@ -1,5 +1,7 @@
 """Executed as root only inside the disposable QEMU guest from host.py."""
 import errno
+import ctypes
+import resource
 import fcntl
 import hashlib
 import json
@@ -26,6 +28,7 @@ from xel_importer.devices import SourceDenied
 from xel_importer.c_client import QualificationReader
 from xel_importer.import_grants import GrantBroker,Review
 from xel_importer.raw_fixture import whole_disk
+from xel_importer.smart_health import interpret_smart_json, MAX_REPORT
 
 CONTROLLER="0000:00:06.0"
 KNOWN={}
@@ -681,6 +684,57 @@ def crash_trial(policy,inv,new_b,*,systemd=False):
 
 
 
+def smart_daemon_guard():
+    """Package never becomes a background source monitor in this VM."""
+    for unit in ("smartmontools.service","smartd.service"):
+        assert os.readlink("/etc/systemd/system/"+unit)=="/dev/null"
+        status=subprocess.check_output(["systemctl","show","-p","LoadState","-p","ActiveState",unit],
+                                       timeout=5,text=True)
+        assert set(status.splitlines())=={"LoadState=masked","ActiveState=inactive"}
+    for proc in Path("/proc").iterdir():
+        if not proc.name.isdecimal():continue
+        try:name=(proc/"comm").read_text().strip()
+        except (FileNotFoundError,ProcessLookupError):continue
+        assert name!="smartd","Unexpected SMART daemon"
+
+
+def smart_trial():
+    """No USB attached, no block FD, no device path. Real tool negative only."""
+    assert network_down()
+    assert not LinuxInventory(GuestPolicy(CONTROLLER,frozenset({"usb1/1"}))).scan()
+    smart_daemon_guard()
+    run("dpkg-query","-W","smartmontools")
+    def restrict():
+        if ctypes.CDLL(None,use_errno=True).prctl(38,1,0,0,0):os._exit(127)
+        resource.setrlimit(resource.RLIMIT_CORE,(0,0))
+        resource.setrlimit(resource.RLIMIT_FSIZE,(MAX_REPORT,MAX_REPORT))
+    def command(args):
+        with tempfile.TemporaryFile() as output,tempfile.TemporaryFile() as errors:
+            result=subprocess.run(["/usr/sbin/smartctl",*args],stdin=subprocess.DEVNULL,
+                  stdout=output,stderr=errors,timeout=10,close_fds=True,
+                  user=WORKER_UID,group=WORKER_GID,extra_groups=[],start_new_session=True,
+                  env={"PATH":"/usr/bin:/bin","LC_ALL":"C"},preexec_fn=restrict)
+            output.seek(0)
+            return result.returncode,output.read(MAX_REPORT+1)
+    code,version=command(["--version"])
+    assert code==0 and version.startswith(b"smartctl ")
+    print("SMART package: "+version.splitlines()[0].decode("ascii"),flush=True)
+    with tempfile.TemporaryDirectory(prefix="xel-smart-negative-") as folder:
+        os.chmod(folder,0o755)
+        sample=Path(folder)/"not-a-device"
+        sample.write_bytes(b"synthetic regular file, no media")
+        os.chmod(sample,0o444)
+        assert stat.S_ISREG(sample.lstat().st_mode)
+        code,report=command(["--json","--health","-d","scsi",str(sample)])
+        parsed=json.loads(report)
+        assert type(parsed["smartctl"]["exit_status"]) is int and parsed["smartctl"]["exit_status"]==code
+        assert code!=0 and interpret_smart_json(report,code)=="unknown"
+        assert sample.read_bytes()==b"synthetic regular file, no media"
+    smart_daemon_guard()
+    print("LIMIT: actual smartctl JSON failure on regular file; live block commands not authorized or attempted; health unknown",flush=True)
+    print("SMART:LIMIT",flush=True)
+
+
 def main():
     global KNOWN
     assert os.geteuid()==0
@@ -692,6 +746,7 @@ def main():
     for p in Path("/sys/class/net").iterdir():
         if p.name!="lo":run("ip","link","set","dev",p.name,"down")
     assert network_down()
+    smart_trial()
     run("systemctl","start","udisks2.service")
     marker("OFFLINE")
     # Both root hubs can have the same port number, but controller is fixed.
@@ -796,6 +851,7 @@ def main():
     print("CRASH:PASS",flush=True)
     crash_trial(policy,inv,new_b,systemd=True)
     print("SERVICE:PASS",flush=True)
+    smart_daemon_guard()
     print("C:PASS",flush=True)
 
 

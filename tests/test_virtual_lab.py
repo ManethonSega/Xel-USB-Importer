@@ -28,6 +28,7 @@ class VirtualLabTests(unittest.TestCase):
         self.assertEqual(options["content"],'APT::Install-Recommends "false";\n')
         self.assertTrue(config["package_update"])
         self.assertNotIn("fuse3",config["packages"])
+        self.assertNotIn("smartmontools",config["packages"])  # separately masked before guest-only install
 
     def test_udisks_block_registration_matches_exact_device(self):
         from virtual_lab import guest
@@ -43,9 +44,9 @@ class VirtualLabTests(unittest.TestCase):
                 guest.udisks_block({path:{block:bad}},path,rec)
 
     def test_independent_udisks_outcome_cannot_be_missing_or_failure(self):
-        good=["XEL:PROVISIONED","XEL:OFFLINE","UDISKS:PASS","XEL:UNPLUG","XEL:REATTACH","CRASH:PASS","SERVICE:PASS","C:PASS","XEL:PASS"]
+        good=["XEL:PROVISIONED","SMART:LIMIT","XEL:OFFLINE","UDISKS:PASS","XEL:UNPLUG","XEL:REATTACH","CRASH:PASS","SERVICE:PASS","C:PASS","XEL:PASS"]
         host.verify_guest_outcomes(good)
-        for bad in (good[:2]+good[3:],good[:2]+["UDISKS:LIMIT"]+good[3:],good+["UDISKS:PASS"],good+["XEL:FAIL"]):
+        for bad in (good[:3]+good[4:],good[:3]+["UDISKS:LIMIT"]+good[4:],good[:1]+good[2:],good[:1]+["SMART:PASS"]+good[2:],good+["UDISKS:PASS"],good+["XEL:FAIL"]):
             with self.subTest(bad=bad),self.assertRaises(RuntimeError):host.verify_guest_outcomes(bad)
 
     def test_backing_verification_attempts_both_even_when_first_missing(self):
