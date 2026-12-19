@@ -40,19 +40,6 @@ jobs:
           python -m compileall -q xel_importer deployment tests
           node --check xel_importer/static/app.js
           for script in deployment/standalone/*.sh; do sh -n "$script"; done
-      - name: Disposable Linux loop kernel read-only ABI check (not USB)
-        run: |
-          set -o pipefail
-          # The worker deliberately drops UID/GID. Runner home permissions
-          # are not a deployment dependency: stage minimal code in a dedicated
-          # traversable temporary directory, mirroring /opt in the guest.
-          lab="$(mktemp -d)"
-          trap 'rm -rf -- "$lab"' EXIT
-          chmod 0755 "$lab"
-          mkdir "$lab/xel_importer"
-          cp xel_importer/{__init__,c_authority,c_source,protected_worker,devices,fixtures,raw_fixture,filesystems,storage}.py "$lab/xel_importer/"
-          cp tests/lab_loop_readonly.py "$lab/"
-          (cd "$lab" && sudo env PYTHONPATH="$lab" PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -B lab_loop_readonly.py) 2>&1 | tee evidence/block-lab.txt
       - name: Populate disposable exFAT corpus (not USB)
         run: |
           set -o pipefail
@@ -78,6 +65,21 @@ jobs:
         run: |
           set -o pipefail
           XEL_NATIVE_IMAGING=1 XEL_NATIVE_FIXTURE_RECOVERY=1 XEL_SCREENSHOTS=evidence/screenshots PYTHONPATH=. python tests/browser_smoke.py 2>&1 | tee evidence/browser.txt
+      - name: Disposable Linux loop kernel read-only ABI check (not USB)
+        run: |
+          set -o pipefail
+          # Run last: the one-way protection test deliberately does not
+          # clear a read-only flag on a reused kernel loop device.
+          # The worker deliberately drops UID/GID. Runner home permissions
+          # are not a deployment dependency: stage minimal code in a dedicated
+          # traversable temporary directory, mirroring /opt in the guest.
+          lab="$(mktemp -d)"
+          trap 'rm -rf -- "$lab"' EXIT
+          chmod 0755 "$lab"
+          mkdir "$lab/xel_importer"
+          cp xel_importer/{__init__,c_authority,c_source,protected_worker,devices,fixtures,raw_fixture,filesystems,storage}.py "$lab/xel_importer/"
+          cp tests/lab_loop_readonly.py "$lab/"
+          (cd "$lab" && sudo env PYTHONPATH="$lab" PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -B lab_loop_readonly.py) 2>&1 | tee evidence/block-lab.txt
       - name: Upload regression evidence
         if: always()
         uses: actions/upload-artifact@v4
