@@ -45,7 +45,18 @@ Total 40 partial F IDs each assigned exactly once. The four existing S IDs are r
 
 ## Run 18: USB discovery and complete file import (Option C)
 
-**Latest continuation (19 December 2026):** [Run 17D bounded exit](RUN_17D.md#continuation-and-bounded-exit-decision-19-december-2026).
+**Final entry decision (19 December 2026): READY on Sega's instruction.**
+[Run 17D exact final PASS](RUN_17D.md#final-decision-pass-shared-disposable-lab-gate-run-18-next):
+3ccc1e8, six of six hosted jobs including independent offline reload.
+No Run 17E necessary. Use qualified kernel-protected guest authority,
+scoped SMB, terminal grant and verification contracts; no source or
+destination permission widening. Preserve all original 18.1–18.5 acceptance.
+Physical controller/target ACL/transport loss, D+ dynamic USB and release
+qualification remain assigned to 22–24 as applicable, not inferred from
+virtual labs. Earlier entry statuses below are historical.
+
+
+**Historical interim continuation (19 December 2026):** [Run 17D bounded exit](RUN_17D.md#continuation-and-bounded-exit-decision-19-december-2026).
 CIFS, ZFS/SMB, desktop/mobile/native regression and runtime build and guest service qualification passed on
 3ccc1e8; independent offline reload pending.
 No Run 17E solely for pending CI. Once the reload passes and shared evidence

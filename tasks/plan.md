@@ -1,3 +1,9 @@
+# Run 17D completed: Run 18 next
+Exact 3ccc1e8 all six hosted jobs passed. [Final gate evidence](../docs/RUN_17D.md#final-decision-pass-shared-disposable-lab-gate-run-18-next).
+No 17E; request user instruction for Run 18. Preserve all original Run 18
+acceptance, no production or original media. Earlier pending plans below
+are historical.
+
 # Run 17D continuation: bounded exit
 - Exact 3ccc1e8 real CIFS and ZFS/SMB jobs, native/browser, runtime build and guest lifecycle passed.
 - Inspect exact independent offline archive reload when complete.

@@ -1,6 +1,6 @@
 # Requirements and acceptance register
 
-**Latest 17D evidence:** [bounded exit](RUN_17D.md#continuation-and-bounded-exit-decision-19-december-2026). Real CIFS and ZFS/SMB qualification passed for scoped laboratory credentials; actual regression and bundle build passed. Guest service also passed; independent reload pending. No new whole F acceptance; 4 S / 40 P / 0 M, H 0/12 per method.
+**Latest 17D evidence: PASS (shared lab development gate).** [Exact final result](RUN_17D.md#final-decision-pass-shared-disposable-lab-gate-run-18-next). All six hosted jobs passed for 3ccc1e8. Run 18 next on user instruction; no new whole F acceptance. 4 S / 40 P / 0 M, H 0/12 per method; all cross-mode/physical conditions retain their owners.
 
 **Run 17D qualification candidate:** [evidence and remaining boundaries](RUN_17D.md). Strict 4 S / 40 P / 0 M, all physical H unperformed. No full requirement status changes until exact gate accepted.
 

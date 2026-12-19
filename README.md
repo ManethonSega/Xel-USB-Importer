@@ -8,11 +8,12 @@ Choose a saved image in **Images & recovery**. Search for deleted names, browse 
 
 [Full specification](docs/Xel_USB_Importer_Functional_Specification.md) · [Five-run plan](docs/FIVE_RUNS.md) · [44 requirement checks](docs/REQUIREMENTS.md) · [Hardware acceptance](docs/ACCEPTANCE.md) · [Current independent open-ended audit](docs/POST_RUN_15_OPEN_ENDED_AUDIT.md) · [Historical Run 15 audit](docs/RUN_15_AUDIT.md) · [Run 15 checkpoint](docs/RUN_15.md) · [Remaining runs](docs/REMAINING_RUNS.md)
 
-**Latest 17D status:** [exact hosted evidence and bounded Run 18 gate](docs/RUN_17D.md#continuation-and-bounded-exit-decision-19-december-2026).
-Five of six hosted qualification jobs passed, including both previously
-failed storage labs, desktop/mobile regression and virtual USB service. Independent
-offline archive reload pending; no invented 17E. No physical deployment
-or original media. Earlier status references below are historical.
+**Latest 17D status: PASS (disposable-lab development gate).** [Exact final evidence and Run 18 handoff](docs/RUN_17D.md#final-decision-pass-shared-disposable-lab-gate-run-18-next).
+All six hosted jobs passed, including previously failed storage labs,
+virtual USB service, 256 hosted regression tests and independent offline
+archive reload. Run 18 is next on Sega's instruction; no Run 17E. No
+physical deployment or original media. Earlier status references below
+are historical.
 
 ## Automated virtual laboratory (Run 17B)
 

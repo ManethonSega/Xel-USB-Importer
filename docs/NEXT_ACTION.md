@@ -1,3 +1,13 @@
+# Latest handoff: Run 17D PASS, Run 18 next
+
+[Final gate decision](RUN_17D.md#final-decision-pass-shared-disposable-lab-gate-run-18-next).
+Exact implementation 3ccc1e8 passed all six hosted jobs, including actual
+virtual USB service, real CIFS and ZFS/SMB, full regression/browser, runtime
+build and independent offline archive reload. No Run 17E required. Run 18
+can start on Sega's instruction, using only existing disposable sources.
+Original media and production activation remain NO-GO. Strict 4 S / 40 P /
+0 M, 0/12 H per method. Earlier entries below are historical.
+
 # Latest handoff: Run 17D continuation
 
 [Bounded exit and evidence](RUN_17D.md#continuation-and-bounded-exit-decision-19-december-2026).

@@ -297,7 +297,7 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 - [x] VL01–03: Debian/QEMU isolated guest and real USB event, policy, RO FD and journal tests.
 - [x] VL04–05: independent existing CIFS integration and file-backed ZFS quota/ACL (actual hosted jobs passed on befcf16, see docs/evidence/virtual-lab/storage-ci.txt).
 - [x] VL06: hosted workflow, evidence, local regression and exact CI.
-- [ ] Run 17C successor: remaining source/destination/restart/browser safety tests; physical H unchanged.
+- [x] Run 17C successor: shared disposable-lab source/destination/restart/browser safety tests carried and passed in 17D; physical H unchanged.
 
 ## Run 17B.1: laboratory stabilization
 
@@ -310,10 +310,10 @@ Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 
 
 ## Run 17C: shared safety contract
 - [x] 17C.1: prior exact laboratory and standalone qualification inspected (see docs/evidence/run17c/intake.txt).
-- [ ] 17C.2: real app quota failure, two clients, confinement, revoke and fallback.
-- [ ] 17C.3: actual independent source service crash/restart and reviewed release, unchanged sources, UDisks2 candidate decision.
-- [ ] 17C.4: delayed genuine preflight response, overlapping requests, desktop/mobile.
-- [ ] 17C.5: full regression, exact hosted CI, reviewed evidence and successor; do not unlock Run 18 without all safety gates.
+- [x] 17C.2: real app quota failure, two clients, confinement, revoke and fallback (17D pass).
+- [x] 17C.3: actual independent source service crash/restart and reviewed release, unchanged sources, UDisks2 retained as candidate (17D pass).
+- [x] 17C.4: delayed genuine preflight response, overlapping requests, desktop/mobile (17D pass).
+- [x] 17C.5: full regression, exact hosted CI, reviewed evidence and successor (17D final pass).
 
 17C interim result: actual guest termination/restart passed, local browser full pass (100 captures); first real CIFS and ZFS app jobs failed. [Evidence](../docs/RUN_17C.md#interim-qualification-result-partial--no-go). Remaining criteria unchecked; [17D](../docs/RUN_17D.md) corrective gate before Run 18.
 
@@ -323,7 +323,7 @@ Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 
 - [x] 17D.1 and 17D.2 exact new real SMB/ZFS qualification; both previously failing lab jobs passed on 3ccc1e8.
 - [x] 17D.3 actual hosted systemd, distinct nonroot writer and preserved crash journal passed on 3ccc1e8.
 - [x] 17D.4 focused local archive/terminal and importer durability regressions.
-- [ ] 17D.5 full exact local/hosted native, browser and offline package evidence, review successor readiness.
+- [x] 17D.5 full exact local/hosted native, browser and offline package evidence, review successor readiness.
 
 - [x] 17D.5 exact native/browser regression and bundled runtime build (256 tests, 114 logged screenshots).
-- [ ] 17D.5 independent offline reload; inspect actual results, then recommend Run 18 without additional nominal sub-run.
+- [x] 17D.5 independent offline reload passed; exact 3ccc1e8 six of six jobs completed. Run 18 next on user instruction, no 17E.

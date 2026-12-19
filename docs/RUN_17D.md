@@ -170,3 +170,41 @@ assigned Runs 22–24; not additional preconditions for disposable C development
 Keep the strict 4 S / 40 P / 0 M and 0/12 H per method until whole criteria
 are met. No production activation or original media. No automatic start of
 Run 18 even if the CI finishes.
+
+## Final decision: PASS (shared disposable-lab gate), Run 18 next
+
+At 22:00 UTC on 19 December 2026 both exact implementation workflows
+completed successfully: [virtual lab 50543984160](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50543984160)
+and [standalone 50543984144](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50543984144),
+six of six jobs, zero failures. The last independent archive job verified
+the checksum, clean-runner load, repeated offline native/app tests,
+isolated guest-shaped installation and separate restricted D+ static loop
+checks. See [final exact excerpts](evidence/run17d/hosted-qualification.txt)
+and [reload artifact](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50543984144/artifacts/17331944568).
+The GitHub development bundle artifact 17332441771 has artifact digest
+`sha256:b8a27486088a0beaa78dedf62fa71d729a019486a443f45caf94f80b5fb2fafd`
+(not an independent local tar or image digest); the clean runner checked
+the actual bundle manifest/checksum before loading. No release artifact
+qualification is implied.
+
+17D.1–17D.5, including the carried 17C shared-safety lab conditions, are
+accepted within the explicitly disposable environment. The two real
+storage failures are corrected in the tested scenarios, no weakened
+source/verification criteria. Browser screenshots cover the earlier
+106 filenames plus eight stale-preflight states; local two socket skips
+were exercised in hosted jobs. The final gate is evidence-based and does
+not depend on further nominal 17-series work.
+
+**Run 18 can start on Sega's instruction. No Run 17E required.**
+Keep exact 3ccc1e8 as the qualified implementation (subsequent evidence
+commits do not change app code). Use the existing guest and scoped SMB
+contracts; select UDisks2 metadata/access only if appropriate, retain
+independent kernel protection and writer authority. Carry SMART and
+streaming TSK/Rsync evaluation to 18, imaging/retry to 19, known fragmented
+DFTT mismatch and recovery to 20, D+ dynamic USB to 22, standalone release
+qualification to 23, actual target H to 24. An unrestricted server admin,
+real physical controller, NAS/network/target ACL are not qualified by
+this lab; continue to block original-media and production use. Strict
+4 S / 40 P / 0 M, H 0/12 per method; no whole requirement is promoted
+without its complete applicable acceptance. The independent review and
+earlier 17D cross-model review are retained; no new model review claimed.
