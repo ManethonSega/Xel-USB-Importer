@@ -1,3 +1,16 @@
+# Run 18 authorized, in progress
+
+- [x] Intake exact accepted main and six-job Run 17D evidence; preserve existing safety gates.
+- [x] Reproduce unrelated-device connection invalidation (focused local RED, see [Run 18](../docs/RUN_18.md)).
+- [ ] 18.1: reconcile both reviews; correct scoped event invalidation across authority and app; actual guest duplicate-serial, A/B isolation, stale epoch and internal disk proof; decide UDisks2 vs sysfs.
+- [ ] 18.2: approved-lease SMART JSON with supported/unknown/error/timeout and safe advisory; verify no source-write commands.
+- [ ] 18.3: persistent bounded TSK streaming, known large-file/deep-tree and filesystem evidence.
+- [ ] 18.4: detached RO Rsync measurements and documented adoption/rejection, no safety bypass.
+- [ ] 18.5: actual C, authorized SMB, ordinary full/selected browser flow, negative tests, standalone/offline reload.
+- [ ] Full F/E/OSS/H audit, review, exact commit and hosted gates, then Run 19 handoff only if PASS.
+
+Previous entries retained below; historical gate statuses superseded by final Run 17D decision.
+
 # Run 17A execution
 
 - [x] Read exact Run 17 CI and reproduce false completion cases.
