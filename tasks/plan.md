@@ -113,3 +113,7 @@ The 0.11.1 baseline remains 16 S, 25 P, 3 M (28 open). The following ownership m
 | 18 | All F01–F44 and H01–H12 | Actual Lenovo acceptance separately for C and D+ |
 
 The counts are goals. A separate disposable source qualification environment is required for hardware-specific integration, and the final operator trial must use known expendable media. No qualification is inferred from a local or CI fixture. New Disk Drill-inspired features beyond the original specification require their own acceptance matrix.
+
+## Actual Run 12 handoff checkpoint
+
+0.12.0 [exact source](https://github.com/ManethonSega/Xel-USB-Importer/commit/78805b5ee86f9f15fae21e0341d9d31c0e7f5047), [audit](../docs/RUN_12_AUDIT.md), [verified evidence](../docs/evidence/run12/README.md) and [Run 13 handoff](../docs/NEXT_ACTION.md#run-12-delivery-and-run-13). 144 tests, 102 actual browser captures, all three software CI jobs passed; actual disposable-loop kernel RO, dropped-privilege socket broker, byte match, revoke and release. F06/F32 M→P; **16 S / 27 P / 1 M, 28 open**. D+ remains missing and unavailable; C is a disposable lab candidate with no HTTP physical jobs. Run 13 must reuse bounded-read and independent authorization contracts without importing C root privileges into the TrueNAS host. Keep F05/F06/F07/F32/F34/F36 open for target qualification and Run 14 app integration.

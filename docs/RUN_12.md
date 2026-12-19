@@ -16,16 +16,16 @@ The separate source-only guest authority is a development candidate for explicit
 
 ## Operator status and qualification
 
-| F | Baseline | Run 12 implementation | Still required for green |
+| F | Baseline → current | Run 12 implementation | Still required for green |
 | --- | --- | --- | --- |
-| F05 | P | Guest inventory including serial hints, partition and authority health metadata; fresh epochs | Physical hotplug, media changes, filesystem/volume labels and readable-space results |
-| F06 | M | One-way kernel protection candidate, namespace/mount/holder and identity checks, automatic protection in isolated guest | Actual pre-access protection across target controller, dirty media, no outside automount, and native integration |
-| F07 | P | Controller/port exclusion, current kernel identity and exclusive worker open | Actual exclusion of boot, both SSDs, all pool disks and occupied controller groups |
-| F32 | M | Separate guest authority implementation, guest-only service and peer protocol, isolated worker | Assign an actual dedicated controller, qualify hotplug/reboot/ownership, integrate browser jobs |
-| F34 | P | Serial hints without persistent identity assumptions, per-epoch grant expiry/revocation | Actual identical models, card swap, reliable medium fingerprint and history |
-| F36 | P | Separate local port, source-ticket and destination gates with revocation | Automatic broker grant issuance, app job and real TrueNAS ACL integration, effective target rights |
+| F05 | P → P | Guest inventory including serial hints, partition and authority health metadata; fresh epochs | Physical hotplug, media changes, filesystem/volume labels and readable-space results |
+| F06 | M → P | One-way kernel protection candidate, namespace/mount/holder and identity checks, automatic protection in isolated guest | Actual pre-access protection across target controller, dirty media, no outside automount, and native integration |
+| F07 | P → P | Controller/port exclusion, current kernel identity and exclusive worker open | Actual exclusion of boot, both SSDs, all pool disks and occupied controller groups |
+| F32 | M → P | Separate guest authority implementation, guest-only service and peer protocol, isolated worker | Assign an actual dedicated controller, qualify hotplug/reboot/ownership, integrate browser jobs |
+| F34 | P → P | Serial hints without persistent identity assumptions, per-epoch grant expiry/revocation | Actual identical models, card swap, reliable medium fingerprint and history |
+| F36 | P → P | Separate local port, source-ticket and destination gates with revocation | Automatic broker grant issuance, app job and real TrueNAS ACL integration, effective target rights |
 
-Current test results are recorded per tested revision. Until verified, the Run 11 counts remain the baseline. Do not mark a requirement green from an unqualified lab or a screenshot. H01–H12 remain unperformed on the intended server.
+[Run 12 audit](RUN_12_AUDIT.md): 16 S, 27 P, 1 M, 28 open. F06 and F32 advance M to P based on a central implementation and real disposable-loop broker evidence; none advance to green. [Exact test results and archive](evidence/run12/README.md). H01–H12 remain unperformed on the intended server.
 
 ## Optional disposable guest lab configuration
 

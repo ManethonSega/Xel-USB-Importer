@@ -1,0 +1,53 @@
+#16 1.895 No broken requirements found.
+#25 0.175 Dependency license inventory: 137 OS packages, 14 Python packages; 0 OS copyright files unavailable
+#30 [runtime 16/23] COPY tests/test_recovery_scan.py ./test_recovery_scan.py
+#31 [runtime 17/23] COPY tests/test_c_authority.py ./test_c_authority.py
+No broken requirements found.
+PASS: cgroup aggregate 2 CPU / 4 GiB; three workers measured 2.03 CPU equivalents and 110362624 additional charged bytes
+PASS: packaged C guest metadata, epoch invalidation, writable denial and closed physical gate (generated sysfs only)
+PASS: actual multi-volume GPT FAT32/ext4 image, both trees verified
+PASS: queued registration and detached real GPT multi-volume extraction with immutable sealed snapshot
+PASS: non-digest-known sealed FAT deleted metadata and bytes recovered; saved image unchanged
+PASS: actual managed GNU ddrescue checkpoint, stop, retained map and resume; full image byte comparison
+PASS: native worker cannot open another file or write the sealed source
+PASS: actual fat16 parser, file bytes, verified import and immutable image
+PASS: actual fat32 parser, file bytes, verified import and immutable image
+PASS: actual ext4 parser, file bytes, verified import and immutable image
+PASS: actual ntfs parser, file bytes, verified import and immutable image
+PASS: actual exfat parser, empty volume, verified import and immutable image
+PASS: actual verified large-image chunk-stream FAT browse and detached deleted-file recovery; 134221824 bytes, unchanged SHA-256; one job 2.353s
+PASS: modified catalog chunk rejected before native parsing
+PASS: actual managed ddrescue and verified native extraction overlap; third same-image verify queued; root revoke interrupted only imaging and retained partial output
+MEASURE: {"active_native_child": {"active_native_processes": 1, "rchar": 39756, "read_bytes": 0, "sampled_native_processes": 1, "wchar": 16, "write_bytes": 0}, "aggregate_cpu_equivalents": 1.091, "elapsed_seconds": 2.978, "kernel_cpu_cap": 2.0, "kernel_memory_cap": 4294967296, "sampled_memory_bytes": 60420096}
+PASS: actual packaged completed import/recovery tree, image/map validation, independent copied bytes, clean restored root review, no automatic rebind, rejected extra tree, deterministic acceptance corpus and target NO-GO
+test_bounded_disk_and_deleted_text (test_recovery_scan.RecoveryScan.test_bounded_disk_and_deleted_text) ... ok
+test_checkpoint_survives_new_service_and_no_duplicate_matches (test_recovery_scan.RecoveryScan.test_checkpoint_survives_new_service_and_no_duplicate_matches) ... ok
+test_find_preview_and_recover_exact_png_without_filesystem (test_recovery_scan.RecoveryScan.test_find_preview_and_recover_exact_png_without_filesystem) ... ok
+test_result_limit_and_exclusive_slot (test_recovery_scan.RecoveryScan.test_result_limit_and_exclusive_slot) ... ok
+test_unknown_selection_and_changed_source_refused (test_recovery_scan.RecoveryScan.test_unknown_selection_and_changed_source_refused) ... ok
+Ran 5 tests in 0.439s
+OK
+test_actual_regular_file_rejected_before_kernel_operation (test_c_authority.CAuthorityTests.test_actual_regular_file_rejected_before_kernel_operation) ... ok
+test_all_independent_gates_and_exact_claim (test_c_authority.CAuthorityTests.test_all_independent_gates_and_exact_claim) ... ok
+test_event_generation_monitor_loss_and_policy_change (test_c_authority.CAuthorityTests.test_event_generation_monitor_loss_and_policy_change) ... ok
+test_exclusive_single_use_ticket_revoke_release (test_c_authority.CAuthorityTests.test_exclusive_single_use_ticket_revoke_release) ... ok
+test_guard_and_destination_revocation_during_lease (test_c_authority.CAuthorityTests.test_guard_and_destination_revocation_during_lease) ... ok
+test_never_protect_mounted_unapproved_or_unverified_guest (test_c_authority.CAuthorityTests.test_never_protect_mounted_unapproved_or_unverified_guest) ... ok
+test_one_way_kernel_flag_and_generation_checked (test_c_authority.CAuthorityTests.test_one_way_kernel_flag_and_generation_checked) ... ok
+test_protection_failure_not_retried_on_same_attachment (test_c_authority.CAuthorityTests.test_protection_failure_not_retried_on_same_attachment) ... ok
+test_same_ticket_cannot_reopen_after_release (test_c_authority.CAuthorityTests.test_same_ticket_cannot_reopen_after_release) ... ok
+test_socket_peer_status_bounded_read_and_disconnect (test_c_authority.CAuthorityTests.test_socket_peer_status_bounded_read_and_disconnect) ... ok
+test_strict_root_config_and_ticket_shape (test_c_authority.CAuthorityTests.test_strict_root_config_and_ticket_shape) ... ok
+test_writable_protection_attempt_once_and_no_restore_on_change (test_c_authority.CAuthorityTests.test_writable_protection_attempt_once_and_no_restore_on_change) ... ok
+Ran 12 tests in 0.033s
+OK
+PASS: alternate administrator envelope 1 CPU / 2 GiB observed by actual independent offline container
+PASS: packaged queue, two scheduled images, durable reports and resource settings
+PASS: packaged managed image indexing and SHA-256 verification
+PASS: packaged large sparse image indexing, 4Kn partition metadata and queued checksum; unsupported filesystem recovery blocked
+PASS: packaged runtime HTTPS, static UI, authorization, import, image, detached extraction, both recovery modes, digest and sign-out
+PASS: stopped backup, clean restore, reboot, root/source review, report and map continuity, local C to D+ to C switching, active-service exclusion and manual activation fail-closed
+GNU ddrescue 1.27
+GNU ddrescue 1.27
+PASS: actual ddrescue descriptor acquisition and map continuation
+Development bundle created: dist/xel-dev-linux-amd64.tar (not hardware-qualified)

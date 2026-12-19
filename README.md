@@ -2,17 +2,17 @@
 
 An offline web application in development for **TrueNAS Community Edition 25.10**, intended to import USB files, create disk images and recover deleted files. The current development package runs managed imaging on disposable demo media and bounded recovery on authorized saved images; arbitrary physical USB devices are not supported. The server owns the queue so browser closure does not stop jobs.
 
-**Development build 0.12.0** · [Run 12 Option C authority](docs/RUN_12.md) · [Recovery guide and limits](docs/RECOVERY.md) · [Verification](docs/evidence/recovery-0.11.1/README.md)
+**Development build 0.12.0** · [Run 12 Option C authority](docs/RUN_12.md) · [Recovery guide and limits](docs/RECOVERY.md) · [Verification](docs/evidence/run12/README.md)
 
 Choose a saved image in **Images & recovery**. Search for deleted names, browse existing files, or scan the image for seven file signatures. Review candidates by category, size, date or path, preview supported files, and recover a selection into a fresh authorized folder. The server saves signature-search progress. Keep original media disconnected. The new optional guest authority is restricted to disposable qualification; web physical acquisition and server acceptance remain blocked.
 
-[Full specification](docs/Xel_USB_Importer_Functional_Specification.md) · [Five-run plan](docs/FIVE_RUNS.md) · [44 requirement checks](docs/REQUIREMENTS.md) · [Hardware acceptance](docs/ACCEPTANCE.md) · [Current open-ended audit](docs/OPEN_ENDED_AUDIT.md) · [Run 12 checkpoint](docs/RUN_12.md) · [Remaining runs](tasks/plan.md#runs-12-to-18)
+[Full specification](docs/Xel_USB_Importer_Functional_Specification.md) · [Five-run plan](docs/FIVE_RUNS.md) · [44 requirement checks](docs/REQUIREMENTS.md) · [Hardware acceptance](docs/ACCEPTANCE.md) · [Current open-ended audit](docs/RUN_12_AUDIT.md) · [Run 12 checkpoint](docs/RUN_12.md) · [Remaining runs](tasks/plan.md#runs-12-to-18)
 
 ## Completion roadmap: Runs 6 to 11
 
 [Detailed master plan](tasks/plan.md) · [Living checklist](tasks/todo.md)
 
-The original audit found 29 gaps (24 partial, 5 missing). The Run 11 audit leaves 28 open (25 partial, 3 missing). The continuation plan assigns the original gaps to individual runs and rechecks all 44 requirements in Run 11.
+The original audit found 29 gaps (24 partial, 5 missing). The Run 11 audit left 28 open (25 partial, 3 missing). Run 12 advances F06 and F32 from missing to partial, leaving **28 open (27 partial, 1 missing)**. The [Runs 12 to 18 plan](tasks/plan.md#runs-12-to-18) and current audit track every remaining gate.
 
 | Run | Scope | Remaining-gap owners |
 | :-- | :-- | --: |
@@ -34,31 +34,35 @@ Every run must test and package the standalone runtime, perform an open-ended au
 
 ## Screenshots
 
-The previous verified gallery contains 102 real browser captures of development build 0.11.1 (51 desktop and 51 mobile). It uses disposable test data.
+The latest verified gallery contains 102 real browser captures of development build 0.12.0 (51 desktop and 51 mobile). The screens use disposable test data and simulated Option C authority status, not physical hardware.
 
 | Deleted file and text preview | Signature results in dark mode |
 | --- | --- |
-| [![Deleted file](docs/screenshots/recovery-0.11.1/1280-48-deleted-preview.png)](docs/screenshots/recovery-0.11.1/1280-48-deleted-preview.png) | [![Signature results](docs/screenshots/recovery-0.11.1/1280-50-signature-grid.png)](docs/screenshots/recovery-0.11.1/1280-50-signature-grid.png) |
+| [![Deleted file](docs/screenshots/run12/1280-48-deleted-preview.png)](docs/screenshots/run12/1280-48-deleted-preview.png) | [![Signature results](docs/screenshots/run12/1280-50-signature-grid.png)](docs/screenshots/run12/1280-50-signature-grid.png) |
 
-[All 102 screenshots, desktop and mobile](docs/screenshots/recovery-0.11.1/README.md) · [Hex viewer](docs/screenshots/recovery-0.11.1/1280-49-disk-hex.png) · [Recovery report](docs/screenshots/recovery-0.11.1/1280-51-reconstruction-report.png) · [Recovery guide](docs/RECOVERY.md)
+[All 102 screenshots, desktop and mobile](docs/screenshots/run12/README.md) · [Hex viewer](docs/screenshots/run12/1280-49-disk-hex.png) · [Recovery report](docs/screenshots/run12/1280-51-reconstruction-report.png) · [Recovery guide](docs/RECOVERY.md)
 
 | Hex and ASCII viewer | Completed recovery |
 | --- | --- |
-| [![Image hex viewer](docs/screenshots/recovery-0.11.1/1280-49-disk-hex.png)](docs/screenshots/recovery-0.11.1/1280-49-disk-hex.png) | [![Recovery report](docs/screenshots/recovery-0.11.1/1280-51-reconstruction-report.png)](docs/screenshots/recovery-0.11.1/1280-51-reconstruction-report.png) |
+| [![Image hex viewer](docs/screenshots/run12/1280-49-disk-hex.png)](docs/screenshots/run12/1280-49-disk-hex.png) | [![Recovery report](docs/screenshots/run12/1280-51-reconstruction-report.png)](docs/screenshots/run12/1280-51-reconstruction-report.png) |
 
 | Browse and compare folders | Review a disk image | Choose files to recover |
 | --- | --- | --- |
-| [![Split browser](docs/screenshots/recovery-0.11.1/1280-41-split-browser.png)](docs/screenshots/recovery-0.11.1/1280-41-split-browser.png) | [![Imaging review](docs/screenshots/recovery-0.11.1/1280-13-image-preflight.png)](docs/screenshots/recovery-0.11.1/1280-13-image-preflight.png) | [![Recovery results](docs/screenshots/recovery-0.11.1/1280-44-recovery-file-types.png)](docs/screenshots/recovery-0.11.1/1280-44-recovery-file-types.png) |
+| [![Split browser](docs/screenshots/run12/1280-41-split-browser.png)](docs/screenshots/run12/1280-41-split-browser.png) | [![Imaging review](docs/screenshots/run12/1280-13-image-preflight.png)](docs/screenshots/run12/1280-13-image-preflight.png) | [![Recovery results](docs/screenshots/run12/1280-44-recovery-file-types.png)](docs/screenshots/run12/1280-44-recovery-file-types.png) |
 
-[Run 11 gallery](docs/screenshots/run11/README.md) · [Interface review](docs/INTERFACE_REVIEW.md) · [Run 10 gallery](docs/screenshots/run10/README.md). [Pre-Run 10 gallery](docs/screenshots/pre-run10/README.md). [Previous Run 9 gallery](docs/screenshots/run9/README.md). [Run 8 gallery](docs/screenshots/run8/README.md). [Run 7 gallery](docs/screenshots/run7/README.md). [Run 6 gallery](docs/screenshots/run6/README.md). [Historical 0.5.1 gallery](docs/screenshots/README.md).
+[Historical 0.11.1 gallery](docs/screenshots/recovery-0.11.1/README.md) · [Run 11 gallery](docs/screenshots/run11/README.md) · [Interface review](docs/INTERFACE_REVIEW.md) · [Run 10 gallery](docs/screenshots/run10/README.md). [Pre-Run 10 gallery](docs/screenshots/pre-run10/README.md). [Previous Run 9 gallery](docs/screenshots/run9/README.md). [Run 8 gallery](docs/screenshots/run8/README.md). [Run 7 gallery](docs/screenshots/run7/README.md). [Run 6 gallery](docs/screenshots/run6/README.md). [Historical 0.5.1 gallery](docs/screenshots/README.md).
+
+| C authority status and blocked source | Manual approval on disposable fixture |
+| --- | --- |
+| [![Authority status](docs/screenshots/run12/1280-22-c-registry-blocked.png)](docs/screenshots/run12/1280-22-c-registry-blocked.png) | [![Approval intent](docs/screenshots/run12/1280-24-c-fixture-intent.png)](docs/screenshots/run12/1280-24-c-fixture-intent.png) |
 
 ## Audit results
 
 | Audit status (44 requirements) | Count |
 | :-- | --: |
 | Implemented in tested offline/fixture scope | 16 |
-| Partially implemented | 25 |
-| Central production implementation missing | 3 |
+| Partially implemented | 27 |
+| Central production implementation missing | 1 |
 
 [Successful 0.5.1 CI](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50350476002): 74 regression tests, actual desktop/mobile browser smoke, offline bundled-tool build and independent clean-load/retest all passed. These checks do **not** qualify live USB or physical source protection.
 
@@ -84,7 +88,7 @@ Each run has one deliverable and a set of checks. Each requirement has one prima
 | [4. Operations](docs/FIVE_RUNS.md#run-4) | Finish the dashboard, simultaneous jobs, CPU and RAM controls, scheduling and reports | 9 | Fixture implementation delivered; production qualification open |
 | [5. Release candidate](docs/FIVE_RUNS.md#run-5) | Validate integration, package offline, test upgrades and prepare the operator handoff | 4 plus all 44 reviewed | Development implementation; production release blocked |
 
-**Run 5 decision:** [Development bundle only](docs/RUN_5.md). See the [current 44-item audit](docs/OPEN_ENDED_AUDIT.md) and [historical Run 5 audit](docs/RELEASE_AUDIT.md). Read the [Run 4 checkpoint](docs/RUN_4.md), [Run 3 checkpoint](docs/RUN_3.md), [Run 2 checkpoint](docs/RUN_2.md), [Run 1 checkpoint](docs/RUN_1.md) and [developer deployment foundations](deployment/README.md). Xel's first physical test session must wait for an implemented, qualified candidate. The existing bundle is a development package for disposable media and bounded saved-image workflows, not physical-source testing.
+**Run 5 decision:** [Development bundle only](docs/RUN_5.md). See the [historical post-Run-5 audit](docs/OPEN_ENDED_AUDIT.md) and [historical Run 5 audit](docs/RELEASE_AUDIT.md). Read the [Run 4 checkpoint](docs/RUN_4.md), [Run 3 checkpoint](docs/RUN_3.md), [Run 2 checkpoint](docs/RUN_2.md), [Run 1 checkpoint](docs/RUN_1.md) and [developer deployment foundations](deployment/README.md). Xel's first physical test session must wait for an implemented, qualified candidate. The existing bundle is a development package for disposable media and bounded saved-image workflows, not physical-source testing.
 
 **Standalone release requirement:** the final offline install must bundle the runtime, all application code, web assets, recovery engines and their dependencies. The [standalone build recipe](deployment/standalone/README.md) produces a development bundle, not a hardware-qualified distributable. Xel will not need to install recovery commands individually. The [continuous packaging and test workflow](.github/workflows/standalone.yml) now checks each change with the real bundled tools, browser regression, offline runtime smoke and clean-runner archive reload when a suitable GitHub Actions runner is available. The [packaging checkpoint](docs/PACKAGING_CHECKPOINT.md) records local evidence and blockers.
 
@@ -132,3 +136,5 @@ Keep images, recovered data, USB identifiers, real file lists, reports, password
 
 
 **Run 11 checkpoint:** actual completed tree reconciliation, acceptance corpus and idle source-worker reaping improvements; target NO-GO remains. [All 44 and H01–H12 audit](docs/RUN_11_AUDIT.md). [All three CI jobs passed](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50454592804); [126 tests, 94 captures, exact offline package and independent reload evidence](docs/evidence/run11/README.md). All twelve real hardware gates remain blocked.
+
+**Run 12 checkpoint:** [All three software CI jobs passed](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50499435481); [144 tests, 102 captures, real disposable-loop kernel/broker evidence and verified development archive](docs/evidence/run12/README.md). F06/F32 advance missing to partial, 16 S / 27 P / 1 M. Actual USB/TrueNAS qualification and native jobs remain blocked. [Run 13 handoff](docs/NEXT_ACTION.md#run-12-delivery-and-run-13).

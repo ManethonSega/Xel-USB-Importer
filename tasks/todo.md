@@ -136,8 +136,8 @@ All items are planned at publication, not evidence. Update after every checkpoin
 
 - [x] Independent C authority candidate, root policy, source protection and bounded IPC, registry revocation regression.
 - [x] Add standalone guest authority templates, local qualification client, unit and disposable-loop lab tests.
-- [ ] Verify CI, actual package and screenshot evidence for exact revision.
+- [x] Verify CI, actual package and screenshot evidence for exact revision.
 - [ ] Qualify actual controller, physical devices, safe source acquisition and TrueNAS integration.
 - [x] Revise Run 13 and remaining ownership in [plan](plan.md#runs-12-to-18).
 
-[Run 12 checkpoint](../docs/RUN_12.md) · [Next action](../docs/NEXT_ACTION.md). Original-media testing remains blocked.
+[Run 12 checkpoint](../docs/RUN_12.md) · [Exact CI and artifacts](../docs/evidence/run12/README.md) · [Next action](../docs/NEXT_ACTION.md). 144 regression tests, 102 captures, all three CI jobs passed. 16 S / 27 P / 1 M, 28 open. Original-media testing remains blocked.

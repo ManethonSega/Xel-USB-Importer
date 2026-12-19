@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Five runs](FIVE_RUNS.md) · [Requirements](REQUIREMENTS.md) · [Original release tests](Xel_USB_Importer_Functional_Specification.md#7-build-order-and-release-tests)
 
-**Current status** · No tests have been run on the server. Run 11 (0.11.0) remains NO-GO; both physical methods are unqualified. Do not begin operator testing of original media; manual activation requests are fail-closed. See [Run 11 audit](RUN_11_AUDIT.md) and [test kit](RUN_11_TEST_KIT.md).
+**Current status** · No tests have been run on the server. Run 12 (0.12.0) remains NO-GO; both physical methods are unqualified. Do not begin operator testing of original media; manual activation requests are fail-closed. See [Run 12 audit](RUN_12_AUDIT.md) and [test kit](RUN_11_TEST_KIT.md).
 
 ## Before the first session
 
