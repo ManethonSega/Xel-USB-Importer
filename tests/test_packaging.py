@@ -79,6 +79,7 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(sum("/opt/xel-importer/qualify.py" in x for x in self.commands()),2)
         self.assertEqual(sum("/opt/xel-importer/qualify_c.py" in x for x in self.commands()),2)
         self.assertEqual(sum("/opt/xel-importer/qualify_native.py" in x for x in self.commands()),2)
+        self.assertEqual(sum("test_recovery_scan" in x for x in self.commands()),2)
         self.assertEqual(sum("/opt/xel-importer/offline_smoke.py" in x for x in self.commands()),2)
         self.assertEqual(sum("/opt/xel-importer/qualify_resources.py" in x for x in self.commands()),2)
         self.assertNotEqual(self.invoke("verify_bundle.sh").returncode,0)
