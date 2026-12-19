@@ -97,3 +97,31 @@ ddrescue payload quota, actual production-like service restart and reviewed
 uncertain-release procedure, cross-root source read regrant and terminal
 publication gaps in any corrective successor. Never call this physical H
 qualification or mark F rows complete on partial evidence.
+
+## Interim qualification result: PARTIAL / NO-GO
+
+Candidate [38b0f75](https://github.com/ManethonSega/Xel-USB-Importer/commit/38b0f7585afa79e55b649c23605a9adfe813ff53), exact [virtual lab](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50542430658) and [standalone CI](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50542430682).
+
+| Evidence | Actual outcome |
+|---|---|
+| Local regression | 238 tests, 2 environment-specific skips, exit 0; additional queued regrant and terminal atomicity targeted tests passed. |
+| Local Chromium | Full desktop/mobile suite exit 0, 100 captures, no app page errors or external requests. Native conditional captures unavailable locally; Playwright internal teardown warnings were nonfatal. |
+| Hosted Debian guest | PASS, including actual live-holder SIGKILL, durable quarantine after restart, stale token denial, explicit clean release and unchanged sources. [Extract](evidence/run17c/guest-ci.txt). |
+| Hosted real CIFS | FAIL: actual native import and ACL/source tests passed, then both reviewed ddrescue outputs were conservatively interrupted by changed publication metadata. |
+| Hosted ZFS/SMB | FAIL: real quota witnesses passed; non-root app failed before admission because generated lab ancestor was execute-only, while secure traversal uses O_RDONLY directory opens. |
+| Standalone | Still running at report cutoff. Do not infer success. |
+
+[Actual failed job excerpts](evidence/run17c/hosted-failure-excerpts.txt),
+[local regression extract](evidence/run17c/regression-local.txt).
+A narrow follow-up candidate fixes the generated lab ancestor mode (root-owned,
+client group read/traverse; credentials/private directories unchanged) and
+adds diagnostic field names to the existing fail-closed image metadata test.
+The latter is instrumentation, **not a resolved CIFS defect**. The targeted
+metadata-change and tampered-map tests passed (2/2); no safety checks removed.
+Inspect the follow-up exact workflows rather than treating this correction as
+qualification. Investigate CIFS metadata observation and writeback behavior
+with independent server witness before any semantic change.
+
+**Next: [Run 17D](RUN_17D.md)** on user authorization if these residuals remain.
+Run 18 remains blocked. Strict 4 S / 40 P / 0 M, 0/12 H per method. No new
+production permissions, no source writes, no original media, no release.

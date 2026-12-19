@@ -1,7 +1,7 @@
 # Current Run 17C execution plan
 
 Accepted Run 17B.1 code bf6c8a7; read [Run 17C](../docs/RUN_17C.md).
-User approved this run on 19 December 2026. Preserve full prior plan below.
+User approved this run on 19 December 2026. Partial qualification: actual guest crash/restart passed, hosted CIFS and ZFS app failures; [17D corrective gate](../docs/RUN_17D.md) before Run 18. Preserve full prior plan below.
 Separate independent slices; no physical media or authorization expansion.
 
 - 17C.1: verify exact prior GitHub laboratory and package results, preserve logs. Done.

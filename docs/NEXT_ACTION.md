@@ -1,3 +1,13 @@
+# Current handoff: Run 17C partial / NO-GO
+
+[Run 17C result](RUN_17C.md#interim-qualification-result-partial--no-go):
+actual guest crash/restart passed; CIFS image verification and new ZFS app
+lab failed on the first candidate. Narrow lab correction and fail-closed
+diagnostics submitted for qualification. Read exact CI before proceeding.
+[Run 17D](RUN_17D.md) is the corrective successor (on user approval);
+Run 18 remains blocked. Strict 4 S / 40 P / 0 M, physical H 0/12 per method.
+No original media or production activation.
+
 # Current Run 17C implementation candidate
 
 [Run 17C](RUN_17C.md) user authorized. Intake accepted Run 17B.1; safety

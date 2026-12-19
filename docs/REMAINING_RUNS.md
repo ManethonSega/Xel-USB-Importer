@@ -15,7 +15,7 @@
 | Run | Primary acceptance IDs | Count | Entry dependency | Core deliverable |
 | --- | --- | ---: | --- | --- |
 | 17 | F03 F04 F06 F07 F09 F12 F13 F26 F36 F43 | 10 | Run 16 + exact CI | Common authorization, source/write safety, verified final publication |
-| 18 | F05 F08 F10 F11 F32 F34 F35 F37 | 8 | 17A + 17B laboratory + 17C safety contract accepted | C device discovery and ordinary complete/selected file import |
+| 18 | F05 F08 F10 F11 F32 F34 F35 F37 | 8 | 17A + 17B laboratory + 17C/17D safety contract accepted | C device discovery and ordinary complete/selected file import |
 | 19 | F14 F15 F16 F22 F24 F25 F29 | 7 | 17 writer + 18 source/import | ddrescue imaging, concurrent jobs, limits, reliable resumption |
 | 20 | F17 F18 F19 F20 F21 F40 | 6 | 17-19 trusted image/map and release | Integrated saved-image recovery, PhotoRec, TestDisk discovery, image-first chain |
 | 21 | F23 F27 F28 F39 | 4 | 20 catalog and recovery contracts | Operator UX, advanced format adapters/previews, saved sessions and reporting |
@@ -144,4 +144,4 @@ Run 17B.1 passed exact hosted laboratory and standalone qualification; Run 17C i
 
 **Run 17B.1:** [approved correction and evidence](RUN_17B1.md) addresses exact systemd and UDisks2 guest diagnosis, without changing production scope or reducing source protection. Exact code bf6c8a7 passed all six hosted jobs; 17C is next, no 17B.2 required.
 
-**Run 17C implementation in progress:** [candidate and evidence](RUN_17C.md). Run 18 is blocked pending exact qualification and all shared safety gates, including real in-flight confinement.
+**Run 17C partial / NO-GO:** [candidate and evidence](RUN_17C.md). Actual emulated guest crash/restart passed; hosted CIFS image verification and new ZFS app lab failed. [Run 17D](RUN_17D.md) is the corrective successor, contingent on user authorization and exact CI. Run 18 blocked pending all shared safety gates.

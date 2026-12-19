@@ -98,6 +98,23 @@ class PublicationTests(unittest.TestCase):
         self.assertTrue(injected)
         self.assertNotEqual(x.engine.report(1,j)["state"],"completed")
 
+    def test_image_metadata_change_still_fails_with_field_diagnostic(self):
+        x=self.x
+        j=x.prepare()
+        stamp=imaging.publication_stamp
+        count=0
+        def changing(fd):
+            nonlocal count
+            count+=1
+            result=list(stamp(fd))
+            if count==3:result[4]+=1
+            return tuple(result)
+        with patch.object(imaging,"publication_stamp",side_effect=changing):
+            x.engine.run_image(j)
+        report=x.engine.report(1,j)
+        self.assertEqual(report["state"],"interrupted")
+        self.assertIn("image.ctime",report["detail"])
+
     def test_unconfirmed_image_release_quarantines_even_after_restart(self):
         x=self.x
         j=x.prepare()

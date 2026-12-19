@@ -1,0 +1,8 @@
+test_guest_requires_independent_crash_outcome (test_virtual_lab_crash.VirtualLabCrashTests.test_guest_requires_independent_crash_outcome) ... ok
+test_sigkill_leaves_durable_journal_on_real_process_exit (test_virtual_lab_crash.VirtualLabCrashTests.test_sigkill_leaves_durable_journal_on_real_process_exit) ... ok
+
+----------------------------------------------------------------------
+Ran 238 tests in 230.187s
+
+OK (skipped=2)
+Review scoped CIFS source before granting /archive: //nas/archive

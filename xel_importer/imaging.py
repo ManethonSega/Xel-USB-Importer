@@ -235,8 +235,12 @@ class ArchiveEngine:
                 # Map can change while the image is being hashed.
                 self._check_map(mp,i)
                 check()
-                if (publication_stamp(image),publication_stamp(mp))!=stamps:
-                    raise ImportDenied("Reachable image or map changed during verification")
+                final=(publication_stamp(image),publication_stamp(mp))
+                if final!=stamps:
+                    fields=("device","inode","size","mtime","ctime","mode","links")
+                    changed=[label+"."+field for label,before,after in zip(("image","map"),stamps,final)
+                             for field,a,b in zip(fields,before,after) if a!=b]
+                    raise ImportDenied("Reachable image or map changed during verification: "+", ".join(changed))
 
     def _open_capture(self,folder,i):
         if i["inode"] is None:

@@ -1,0 +1,12 @@
+GitHub Actions job 155953053051 (success), candidate 38b0f7585afa79e55b649c23605a9adfe813ff53
+2026-12-19T21:36:35.1832687Z PASS: actual guest USB ancestry, distinct ports, denied sibling port, internal disk excluded
+2026-12-19T21:36:35.1835289Z PASS: UDisks2 exact Block exported, size and device number matched
+2026-12-19T21:36:35.1835825Z PASS: UDisks2 root-only experimental RO FD, seek, exact bytes, independent exclusivity and reopen; not kernel RO or authorization
+2026-12-19T21:36:35.1854725Z PASS: actual independently denied active masked service and synthetic automount, then guard recovered
+2026-12-19T21:36:35.1855074Z PASS: both initially writable virtual sources protected, exclusive RO FD and exact bytes
+2026-12-19T21:36:35.1855386Z PASS: QMP removal/reinsertion, kernel events, new diskseq and rejected stale source
+2026-12-19T21:36:35.1855704Z PASS: actual guest record, unresolved journal survives reopen and blocks C; no auto-clear
+2026-12-19T21:36:35.1856096Z PASS: actual peer-checked reviewed source + writer pair and explicit release cleared durable hold; missing writer review denied
+2026-12-19T21:36:35.1856640Z PASS: actual authority SIGKILL while live worker exclusive FD held, uncertain release, stale epochs denied, restart quarantined exact durable holder, kernel released, no auto-clear
+2026-12-19T21:36:35.1857028Z CRASH:PASS
+2026-12-19T21:36:35.1882033Z PASS: real emulated guest USB lifecycle and unchanged writable backing files

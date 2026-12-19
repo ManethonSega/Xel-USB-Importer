@@ -68,7 +68,11 @@ def main():
     if mod.returncode:raise RuntimeError("BLOCKED: runner ZFS kernel module unavailable: "+mod.stderr.decode().strip())
     print(output("zfs","version"),flush=True)
     suffix=uuid.uuid4().hex[:12];pool="xelci_"+suffix
-    base=Path(tempfile.mkdtemp(prefix="xel-zfs-ci-"));base.chmod(0o711)
+    base=Path(tempfile.mkdtemp(prefix="xel-zfs-ci-"))
+    # The app opens each absolute ancestor O_RDONLY|O_DIRECTORY, not
+    # merely traverses it. Permit the generated client group to read this
+    # lab-only ancestor; keep credentials and private directories at 0600/0700.
+    os.chown(base,0,gid);base.chmod(0o751)
     image=base/"vdev.file";fd=os.open(image,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
     try:os.ftruncate(fd,1024*MIB)
     finally:os.close(fd)

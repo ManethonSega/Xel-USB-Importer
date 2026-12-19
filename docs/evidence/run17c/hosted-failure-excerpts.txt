@@ -1,0 +1,25 @@
+GitHub Actions job 155953052853, candidate 38b0f7585afa79e55b649c23605a9adfe813ff53
+2026-12-19T21:33:43.2174148Z PASS: scoped server export writable; same credential denied sibling export
+2026-12-19T21:33:43.4788606Z PASS: denied root is ungranted, unreadable subtree hidden, authorized root does not override server child ACL
+2026-12-19T21:33:43.5051779Z PASS: read-only server share denied during preflight
+2026-12-19T21:33:43.9813612Z PASS: actual CIFS verified native file copy and server-side bytes
+2026-12-19T21:33:44.1078634Z PASS: genuine server ACL loss after reservation prevented native import publication
+2026-12-19T21:33:52.2863894Z PASS: actual peer-checked C session, native parser, managed queue and CIFS verified writer
+2026-12-19T21:33:52.2864599Z PASS: exact read-only loop source unchanged and exclusive FD released after real CIFS import
+2026-12-19T21:33:52.2866403Z PASS: server-side bytes from independently reviewed actual loop/CIFS job
+2026-12-19T21:33:55.9395467Z Traceback (most recent call last):
+2026-12-19T21:33:55.9409766Z RuntimeError: Traceback (most recent call last):
+2026-12-19T21:33:55.9413668Z RuntimeError: Traceback (most recent call last):
+2026-12-19T21:33:55.9434050Z AssertionError: [{'id': '022be95c19ad40eb8c1c1aea27ee17bd', 'state': 'interrupted', 'detail': 'Reachable image or map changed during verification', 'operation': 'image', 'image': {'scan_updated': None, 'id': '022be95c19ad40eb8c1c1aea27ee17bd', 'job': '022be95c19ad40eb8c1c1aea27ee17bd', 'label': 'reviewed-image-0', 'medium': 'reviewed-c6e8366cf71a4369ae810754f8b12bbc', 'original_device': 'Disposable imaging source', 'r [excerpt truncated]
+2026-12-19T21:33:55.9567369Z ##[error]Process completed with exit code 1.
+
+GitHub Actions job 155953053060, candidate 38b0f7585afa79e55b649c23605a9adfe813ff53
+2026-12-19T21:33:37.4871886Z PASS: distinct SMB credentials and sessions; sibling independently exists and denied to first account
+2026-12-19T21:33:38.3153117Z PASS: actual server-side user and dataset quota denies real CIFS allocating writes while pool has space
+2026-12-19T21:33:38.8770359Z Traceback (most recent call last):
+2026-12-19T21:33:38.8776304Z RuntimeError: App lab stopped before admitted checkpoint: Traceback (most recent call last):
+2026-12-19T21:33:38.8778271Z PermissionError: [Errno 13] Permission denied: 'xel-zfs-ci-swpeo0f_'
+2026-12-19T21:33:38.8778757Z Traceback (most recent call last):
+2026-12-19T21:33:38.8781577Z     except OSError as exc:raise StorageDenied("Registered root unavailable") from exc
+2026-12-19T21:33:38.8782054Z xel_importer.storage.StorageDenied: Registered root unavailable
+2026-12-19T21:33:38.8922832Z ##[error]Process completed with exit code 1.

@@ -314,3 +314,5 @@ Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 
 - [ ] 17C.3: actual independent source service crash/restart and reviewed release, unchanged sources, UDisks2 candidate decision.
 - [ ] 17C.4: delayed genuine preflight response, overlapping requests, desktop/mobile.
 - [ ] 17C.5: full regression, exact hosted CI, reviewed evidence and successor; do not unlock Run 18 without all safety gates.
+
+17C interim result: actual guest termination/restart passed, local browser full pass (100 captures); first real CIFS and ZFS app jobs failed. [Evidence](../docs/RUN_17C.md#interim-qualification-result-partial--no-go). Remaining criteria unchecked; [17D](../docs/RUN_17D.md) corrective gate before Run 18.
