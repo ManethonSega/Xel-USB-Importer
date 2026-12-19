@@ -13,6 +13,7 @@ import stat
 import time
 import uuid
 
+from . import recovery_scan
 from . import raw_fixture as fixture, storage, native_fixture, native_acquisition, native_reader, verified_image
 import shutil
 from .importer import ImportDenied, identity, portable_name, encode, decode, descend, file_fd, hash_fd, free_bytes, rename_exclusive
@@ -574,7 +575,8 @@ class ArchiveEngine:
                 ORDER BY jobs.created DESC LIMIT 200""",(i["id"],i["id"],i["user_id"],i["user_id"]))]
             device=conn.execute("SELECT label FROM media WHERE id=?",(i["medium"],)).fetchone()
             root=conn.execute("SELECT label FROM roots WHERE id=?",(i["root_id"],)).fetchone()
-        return {"id":i["id"],"job":i["job_id"],"label":i["label"],"medium":i["medium"],"original_device":device[0] if device else None,"root_label":root[0] if root else i["root_id"],"status":i["status"],"size":i["size"],"sector":i["sector"],"created":i["created"],
+            session=conn.execute("SELECT updated FROM recovery_scans WHERE image_id=? AND digest=?",(i["id"],i["hash"])).fetchone()
+        return {"scan_updated":session[0] if session else None,"id":i["id"],"job":i["job_id"],"label":i["label"],"medium":i["medium"],"original_device":device[0] if device else None,"root_label":root[0] if root else i["root_id"],"status":i["status"],"size":i["size"],"sector":i["sector"],"created":i["created"],
                 "date":time.strftime("%Y-%m-%d",time.gmtime(i["created"])),"tags":json.loads(i["tags"]),"sha256":i["hash"],"engine":i["engine"],
                 "location":[i["root_id"],*decode(i["parts"]),i["filename"]],"coverage":cv,"protected_mode":bool(i["protected"]),
                 "protection_note":"Read-only mode set at finalization; not a verified immutable snapshot or hold" if i["protected"] else "Not immutable",
@@ -719,7 +721,7 @@ class ArchiveEngine:
             if entries or not large:
                 return {"image":self.summary(i),"partitions":partitions,"entries":entries,
                         "supported":bool(entries),"modes":(["extract"]+(["metadata"] if any(e["deleted"] for e in entries) else [])) if entries else [],
-                        "note":("Verified chunk-stream saved-image extraction; only catalog-matching bytes reach the parser. " if large else "Bounded sealed native saved-image extraction; ")+"Unsupported entries/metadata not reproduced. Conservative FAT deleted metadata when available; signature recovery only for exact built-in fixture."}
+                        "note":("Verified chunk-stream saved-image extraction; only catalog-matching bytes reach the parser. " if large else "Bounded sealed native saved-image extraction; ")+"Unsupported entries/metadata not reproduced. Conservative FAT deleted metadata when available; use signature search for reconstructed candidates."}
         # Geometry-only metadata for large images: bounded MBR/GPT header
         # validation reads at most the two small partition tables, never runs
         # a filesystem parser and never claims the saved SHA was rechecked.
@@ -743,6 +745,8 @@ class ArchiveEngine:
                 "note":"Geometry preview only; no readable qualified filesystem available. Queue SHA-256 verification to prepare a verified read manifest for eligible images up to 4 TiB. Original coverage remains independent."}
 
     def _selection(self,uid,i,mode,selection,types,free_only,check=lambda:True):
+        if mode=="carve":
+            return None,recovery_scan.selected(self,uid,i,selection)
         scan=self.inspect(uid,i["id"],check)
         if not scan["supported"] or mode not in scan["modes"]:raise ImportDenied(scan["note"])
         data=None
@@ -811,7 +815,10 @@ class ArchiveEngine:
             reader=None
             if data is None:
                 reader=stack.enter_context(self._saved_reader(t["user_id"],i,authorized))
-                _,rechecked=self._native_inventory(reader)
+                if t["mode"]=="carve":
+                    rechecked=recovery_scan.selected(self,t["user_id"],i,opt["ids"])
+                else:
+                    _,rechecked=self._native_inventory(reader)
                 by_id={e["id"]:e for e in rechecked}
                 if any(by_id.get(e["id"])!=e for e in entries):raise ImportDenied("Native selection changed")
 
@@ -854,7 +861,9 @@ class ArchiveEngine:
                                 for offset in range(0,e["bytes"],1048576):
                                     authorized()
                                     n=min(1048576,e["bytes"]-offset)
-                                    if reader:payload=reader.read(e["volume"],e.get("native_path",path[1:]),offset,n,deleted=e["deleted"])
+                                    if t["mode"]=="carve":
+                                        payload=recovery_scan.read(reader,e["offset"]+offset,n)
+                                    elif reader:payload=reader.read(e["volume"],e.get("native_path",path[1:]),offset,n,deleted=e["deleted"])
                                     elif native_payloads is not None:payload=native_payloads[e["id"]][offset:offset+n]
                                     else:payload=data[e["offset"]+offset:e["offset"]+offset+n]
                                     if len(payload)!=n:raise ImportDenied("Image entry truncated")
@@ -896,6 +905,8 @@ class ArchiveEngine:
             state="completed";detail="Selected fixture output verified; recovered files may lack original names or completeness"
             if native_payloads is not None:detail+="; native TSK/PhotoRec worker bytes verified"
             if reader:detail=("Selected verified chunk-stream saved-image" if i["size"]>native_reader.MAX_IMAGE else "Selected sealed saved-image")+" tree and file bytes verified; unsupported metadata and entries not reproduced"
+            if t["mode"]=="carve":
+                detail="Signature candidate bytes verified. Original names and file integrity remain unknown."
         except Exception as exc:detail=str(exc)+". Retained output; restart into a new folder."
         finally:stack.close()
         state=self._finish(j,state,detail)

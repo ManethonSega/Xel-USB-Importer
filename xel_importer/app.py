@@ -25,7 +25,7 @@ from .native_demo import DemoAdapter
 from .c_adapter import CAdapter
 from .importer import ImportEngine, ImportDenied
 from .imaging import ArchiveEngine
-from . import performance, diagnostics, telemetry
+from . import performance, diagnostics, telemetry, recovery_scan
 from .jobs import JobManager, schedule_time, csv_report
 
 ASSETS = Path(__file__).parent / "static"
@@ -101,6 +101,11 @@ class RegisterImage(Tags):
     label: str = Field(min_length=1,max_length=200)
     sector: int = 512
 
+class FilePreview(Body):
+    mode: str = Field(max_length=16)
+    entry: str = Field(default="",max_length=128)
+    offset: int = Field(default=0,ge=0,le=2**42)
+
 class RecoverImage(Scheduled):
     root: str = Field(max_length=128)
     parts: list[str] = Field(default_factory=list,max_length=512)
@@ -165,9 +170,11 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
             app.state.archives=ArchiveEngine(db,app.state.adapter,app.state.imports)
             app.state.jobs=JobManager(db,app.state.imports,app.state.archives)
             app.state.imports.manager=app.state.jobs
+            app.state.scans=recovery_scan.ScanService(app.state.archives,app.state.jobs)
             try:
                 yield
             finally:
+                app.state.scans.shutdown()
                 app.state.jobs.shutdown()
                 app.state.imports.shutdown()
                 if mode=="C": app.state.adapter.shutdown()
@@ -497,6 +504,18 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         storage.granted_root(db,uid,record["root_id"])
         return app.state.jobs.large_preview(j) if record["size"]>MAX_IMAGE else contextlib.nullcontext()
 
+    @app.post("/api/images/{j}/search/{action}")
+    def search(j: str, action: str, request: Request):
+        if action not in ("start","pause","status"):
+            raise HTTPException(400,"Unknown search action")
+        return app.state.scans.request(operator(request),j,action)
+
+    @app.post("/api/images/{j}/preview")
+    def preview_file(j: str, payload: FilePreview, request: Request):
+        uid=operator(request)
+        with image_preview_slot(uid,j):
+            return recovery_scan.preview(app.state.archives,uid,j,payload.mode,payload.entry,payload.offset)
+
     @app.get("/api/images/{j}/inspect")
     def image_inspect(j: str,request: Request):
         uid=operator(request)
@@ -534,7 +553,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         engine=app.state.archives
         opts=schedule(payload)
         uid=operator(request)
-        with image_preview_slot(uid,j):
+        with (contextlib.nullcontext() if payload.mode=="carve" else image_preview_slot(uid,j)):
             k=engine.prepare_recovery(uid,j,payload.root,payload.parts,payload.name,payload.mode,
                                       payload.selection,payload.types,payload.free_only)
         engine.submit(k,**opts)

@@ -16,6 +16,7 @@ run /opt/xel-importer/qualify_c.py
 run /opt/xel-importer/qualify_native.py /opt/xel-importer/native-corpus
 run /opt/xel-importer/qualify_run9.py
 run /opt/xel-importer/qualify_run11.py
+run -m unittest -v test_recovery_scan
 # Alternate hard envelope, independently observed within the runtime.
 docker run --rm --pull never --network none --read-only --cpus 1 --memory 2g \
     --tmpfs /tmp:rw,noexec,nosuid,nodev,size=128m --cap-drop ALL --security-opt no-new-privileges \

@@ -60,7 +60,7 @@ class JobManager:
     def __init__(self,db,imports,archives):
         self.db=db;self.imports=imports;self.archives=archives
         self.lock=threading.RLock();self.wake=threading.Event();self.stopping=False
-        self.active={};self.preview_image=None;self.pool=ThreadPoolExecutor(max_workers=performance.MAX_SLOTS,thread_name_prefix="xel-job")
+        self.active={};self.preview_image=None;self.scanning=False;self.pool=ThreadPoolExecutor(max_workers=performance.MAX_SLOTS,thread_name_prefix="xel-job")
         self.thread=threading.Thread(target=self._loop,name="xel-dispatch",daemon=True)
         self.thread.start()
 
@@ -118,7 +118,7 @@ class JobManager:
                     reason=None
                     if row["not_before"] is not None and row["not_before"]>time.time():reason="Scheduled start"
                     elif device and any(a[0]==device for a in self.active.values()):reason="Waiting for physical source"
-                    elif deep and sum(a[1] for a in self.active.values())>=prefs["deep_slots"]:reason="Waiting for deep-scan slot"
+                    elif deep and int(self.scanning)+sum(a[1] for a in self.active.values())>=prefs["deep_slots"]:reason="Waiting for deep-scan slot"
                     elif saved and (saved==self.preview_image or any(a[2]==saved for a in self.active.values())):reason="Waiting for saved image"
                     elif len(self.active)+int(self.preview_image is not None)>=prefs["slots"]:reason="Waiting for job slot"
                     elif pressure:reason="Waiting: aggregate memory pressure"
@@ -136,21 +136,21 @@ class JobManager:
                     self.pool.submit(self._run,j,row["operation"])
 
     @contextlib.contextmanager
-    def large_preview(self,image):
+    def large_preview(self,image,scanning=False):
         # A large synchronous layout/preflight read must share admission with
         # managed jobs. Only one preview; never reserve output or block queue
         # thread while an HTTP request waits. An operator can retry if busy.
         with self.lock:
             prefs=performance.settings(self.db);kernel=performance.limits()
-            if (self.stopping or self.preview_image is not None or len(self.active)>=prefs["slots"] or
+            if (self.stopping or (scanning and any(a[1] for a in self.active.values())) or self.preview_image is not None or len(self.active)>=prefs["slots"] or
                 any(a[2]==image for a in self.active.values()) or
                 kernel["memory_bytes"] and kernel["memory_used"] is not None and
                 kernel["memory_used"]>=.9*kernel["memory_bytes"]):
                 raise ImportDenied("Wait for a free large-image preview slot")
-            self.preview_image=image
+            self.preview_image=image;self.scanning=scanning
         try:yield
         finally:
-            with self.lock:self.preview_image=None
+            with self.lock:self.preview_image=None;self.scanning=False
             self.wake.set()
 
     def _run(self,j,operation):

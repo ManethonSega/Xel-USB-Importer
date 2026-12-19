@@ -125,6 +125,10 @@ MIGRATIONS = (
         digests BLOB NOT NULL, created REAL NOT NULL);
     """,
 
+    """
+    CREATE TABLE recovery_scans(image_id TEXT PRIMARY KEY REFERENCES images(id),
+        digest TEXT NOT NULL, payload TEXT NOT NULL, updated REAL NOT NULL);
+    """,
 )
 
 def prepare_state(path: Path) -> Path:

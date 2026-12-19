@@ -42,6 +42,7 @@ COPY deployment/standalone/qualify.py ./qualify.py
 COPY deployment/standalone/qualify_resources.py ./qualify_resources.py
 COPY deployment/standalone/qualify_run9.py ./qualify_run9.py
 COPY deployment/standalone/qualify_run11.py ./qualify_run11.py
+COPY tests/test_recovery_scan.py ./test_recovery_scan.py
 COPY deployment/standalone/qualify_c.py ./qualify_c.py
 COPY deployment/c/host_preflight.py deployment/c/source-policy.example.json ./c-preflight/
 COPY deployment/standalone/offline_smoke.py ./offline_smoke.py

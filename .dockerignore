@@ -22,3 +22,8 @@ xel_importer/**/*.pyc
 
 !deployment/standalone/make_native_corpus.py
 !deployment/standalone/qualify_native.py
+!deployment/standalone/qualify_run9.py
+!deployment/standalone/qualify_run11.py
+!tests/
+tests/**
+!tests/test_recovery_scan.py
