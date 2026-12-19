@@ -274,23 +274,85 @@ def _command(argv, **kwargs):
     return subprocess.run(argv, capture_output=True, text=True, timeout=3, **kwargs)
 
 
-def guest_guard():
-    """Conservative guest-only prerequisite, not proof of host ownership.
+# System manager only, fixed executable/environment; never apply configuration
+# changes from this read-only guard. In particular a missing service is not a
+# permanent mask and a stopped but unmasked service can be activated by D-Bus.
+_GUARD_ENV={"PATH":"/usr/bin:/bin","LANG":"C","LC_ALL":"C","SYSTEMD_COLORS":"0"}
+_GUARD_STATES={"LoadState":"masked","UnitFileState":"masked","ActiveState":"inactive",
+               "SubState":"dead","MainPID":"0","ControlPID":"0","NeedDaemonReload":"no"}
 
-    Normal administrative actions, including automount configuration, remain
-    outside this service. No commands here change the OS or any controller.
+
+def _guard_query(argv):
+    try:
+        result=_command(argv,env=_GUARD_ENV)
+    except subprocess.TimeoutExpired:return None,"timeout"
+    except (OSError,UnicodeError):return None,"unavailable"
+    if result.returncode!=0:return result,"nonzero-exit"
+    if len(result.stdout)>65536:return None,"oversized-output"
+    return result,None
+
+
+def _named_properties(stdout, names):
+    values={}
+    for line in stdout.splitlines():
+        key,sep,value=line.partition("=")
+        if not sep or key not in names or key in values or not value or len(value)>256:
+            raise ValueError("Malformed systemd property output")
+        values[key]=value
+    if set(values)!=set(names):raise ValueError("Incomplete systemd property output")
+    return values
+
+
+def guest_guard_report():
+    """Fixed, read-only security observations; VM detection is not isolation proof.
+
+    Reports are for local disposable qualification diagnostics, not web API
+    responses. Unknown/malformed/failed observations always deny access.
     """
-    if os.geteuid()!=0 or _command(["/usr/bin/systemd-detect-virt","--vm","--quiet"]).returncode:
-        return False
+    report={"ok":False,"root":os.geteuid()==0,"vm":False,"services":{},"automounts":{}}
+    if not report["root"]:return report
+    _,error=_guard_query(["/usr/bin/systemd-detect-virt","--vm","--quiet"])
+    report["vm"]=error is None
+    if error is not None:
+        report["vm_error"]=error
+        return report
+    base=["/usr/bin/systemctl","--system","--no-pager"]
     for service in ("udisks2.service","autofs.service"):
-        result=_command(["/usr/bin/systemctl","is-enabled",service])
-        if result.stdout.strip()!="masked":
-            return False
-        active=_command(["/usr/bin/systemctl","is-active",service])
-        if active.stdout.strip()!="inactive":return False
-    result=_command(["/usr/bin/systemctl","list-units","--type=automount","--state=active",
-                     "--no-legend","--plain","--no-pager"])
-    return result.returncode==0 and not result.stdout.strip()
+        expected={"Id":service,**_GUARD_STATES}
+        result,error=_guard_query(base+["show","--all","--property="+",".join(expected),service])
+        check={"ok":False,"error":error}
+        report["services"][service]=check
+        if error is None:
+            try:values=_named_properties(result.stdout,expected)
+            except ValueError:check["error"]="malformed-properties"
+            else:
+                check["properties"]=values
+                check["mismatch"]=[key for key,value in expected.items() if values[key]!=value]
+                check["ok"]=not check["mismatch"]
+                if not check["ok"]:check["error"]="unsafe-state"
+    result,error=_guard_query(base+["list-units","--type=automount","--all","--no-legend","--plain"])
+    check={"ok":False,"error":error,"units":[]};report["automounts"]=check
+    if error is None:
+        seen=set()
+        for line in result.stdout.splitlines():
+            if not line.strip():continue
+            row=line.split(None,4)
+            if len(row)<4 or not row[0].endswith(".automount") or len(row[0])>256 or row[0] in seen:
+                check["error"]="malformed-unit-list";break
+            name,load,active,sub=row[:4];seen.add(name)
+            check["units"].append({"unit":name,"load":load,"active":active,"sub":sub})
+            # Refuse *all* non-inactive automounts, including transient or
+            # failed states. No special-case exemption for binfmt_misc.
+            if load not in ("loaded","masked","not-found") or active!="inactive" or sub!="dead":
+                check["error"]="unsafe-automount-state"
+        check["ok"]=check["error"] is None
+    report["ok"]=all(check["ok"] for check in report["services"].values()) and report["automounts"]["ok"]
+    return report
+
+
+def guest_guard():
+    """Conservative guest-only prerequisite; never changes the OS/controller."""
+    return guest_guard_report()["ok"]
 
 
 def _unmounted_everywhere(record, proc=Path("/proc")):

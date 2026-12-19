@@ -1,0 +1,82 @@
+# Run 17B.1: Virtual Laboratory Stabilization and UDisks2 Qualification
+
+Approved by Sega after the separate diagnosis; corrective run of 17B, gates
+17C.1 and thus Run 18. Baseline main `e0605245ee0beb80760ad1059ffd75135c126151`
+(doc-only), code `806b4a6f0379676f3138bfcd5fa502301352bf35`.
+[Exact virtual lab](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50532130712):
+VL04/VL05 pass, guest provision and hotplug metadata succeed, guard fails;
+[standalone](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50532130578)
+all three jobs pass. [Baseline guest evidence](evidence/run17b1/baseline-guest.txt).
+The earlier serial log establishes UDisks2 started during provisioning and
+an active binfmt automount was created at boot, not exact states at the guard
+failure. UnknownMethod does not identify which call failed. Both synthetic
+source hashes unchanged. No F or physical H closure, 4 S / 40 P / 0 M;
+OSS06 candidate only, F05/06/07/32/34/36 remain P, D+ independently pending.
+
+## Approved contract and slices
+
+- 17B.1a: log each old guard input at the failure stage; use named, unique
+  systemd properties and fail closed on missing, unmasked, active, uncertain
+  or query failure. Preserve permanent masking and no automount requirement.
+  The *disposable VM only* can explicitly stop the exact kernel binfmt
+  automount after verifying its identity/path; do not make a production
+  exception or change a production OS. Unknown automounts remain blocked.
+- 17B.1b: separate bounded UDisks2 object registration and real read-only
+  exclusive FD trial. Match exact `Block` object/size/dev number, explicit
+  D-Bus types, check independent generation/geometry/access and exclusivity,
+  compare bytes, verify release. Distinguish readiness, method and safety
+  failure. A successful candidate is not whole-device kernel protection or
+  permission to access originals; no adoption, no runtime dependency.
+- 17B.1c: test all relevant negative and positive cases against the disposable
+  QEMU environment and generated images only; preserve existing C raw source
+  protection, real kernel events, stale-handle denial, journal and source
+  hashes. Test suite and package/offline reload; exact VL01–06 CI and prior
+  browser states, independent storage labs. Repaired implementation must not
+  erase failed evidence. If either candidate/guard is not qualified, identify
+  precise remaining work before 17C; do not count absence of evidence as a pass.
+
+No new dependencies, permissions, production configuration, schema, hardware
+activation or source modifications. Version remains 0.17.1 development
+candidate (no release). Local tests simulate systemctl and D-Bus responses,
+not real host privileges; exact hosted guest is authoritative.
+
+Commands: `PYTHONPATH=. python -m unittest discover -s tests -p test_virtual_lab.py -v`,
+`PYTHONPATH=. python -m unittest discover -s tests -p test_c_authority.py -v`,
+full `python -m unittest discover -s tests -v`, `python -m pip check`,
+`python -m compileall -q xel_importer deployment tests`, `node --check xel_importer/static/app.js`,
+`git diff --check`; standalone shell syntax and DFTT corpus, exact CI.
+
+Official contract sources:
+- https://manpages.debian.org/bookworm/systemd/systemctl.1.en.html
+- https://www.freedesktop.org/software/systemd/man/org.freedesktop.systemd1.html
+- https://github.com/systemd/systemd/blob/main/units/proc-sys-fs-binfmt_misc.automount
+- https://dbus.freedesktop.org/doc/dbus-specification.html#standard-interfaces-objectmanager
+- https://storaged.org/doc/udisks2-api/2.9.2/gdbus-org.freedesktop.UDisks2.Block.html
+
+Execution report and exact evidence to follow below. No automatic successor.
+
+## Candidate implementation and local evidence
+
+Applied the core Agent Skills and the debugging, security, source-driven,
+incremental, TDD, CI, review, documentation and verification checklists.
+Independent review and separate second-model review completed (user requested
+both). Findings incorporated: named permanent-mask states, exact service
+identity before lab remediation, explicit D-Bus types and pinned unique
+owner, independently validated device identity, kernel-level exclusive claim
+(EBUSY from the actual open, not another call), separate qualification
+outcomes and checksums even if QEMU spawn fails. Negative tmpfs check must
+isolate the target automount. No production exemptions.
+
+- [Guard RED](evidence/run17b1/guard-red.txt) and [GREEN](evidence/run17b1/guard-green.txt).
+- [Trial RED](evidence/run17b1/trial-red.txt) and [GREEN](evidence/run17b1/trial-green.txt).
+- [Initial full regression](evidence/run17b1/regression-initial.txt): 231 tests,
+  2 environment-specific skips, before final review changes. Final 9 focused
+  virtual-lab tests passed; final full regression running at candidate commit.
+- pip dependency check, Python compilation, JavaScript and shell syntax,
+  whitespace checks passed locally. DFTT requires native fls identity, absent
+  here; exact hosted standalone/offline qualification is still mandatory.
+- No UI change; prior screenshot gallery retained. No release or F/H closure.
+
+**Candidate status: pending exact GitHub Actions guest and standalone evidence.**
+17C remains blocked until complete. If unresolved, create a focused 17B.2
+rather than relax safety or call a candidate limitation a pass.

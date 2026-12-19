@@ -1,0 +1,25 @@
+Baseline exact corrected commit 806b4a6f0379676f3138bfcd5fa502301352bf35
+CI 50532130712 guest job 155920790572 FAILED, artifact 17327721098.
+
+[   15.253857] systemd[1]: Set up automount proc-sys-fs-binfmt_misc.automount - Arbitrary Executable File Formats File System Automount Point.
+[  135.214691] cloud-init[575]: Cloud-init v. 22.4.2 finished at Sat, 19 Dec 2026 19:53:50 +0000. Datasource DataSourceNoCloud [seed=/dev/vdb][dsmode=net].  Up 135.06 seconds
+XEL:PROVISIONED
+XEL:OFFLINE
+PASS: actual guest USB ancestry, distinct ports, denied sibling port, internal disk excluded
+LIMIT: UDisks2 candidate rejected: org.freedesktop.DBus.Error.UnknownMethod
+Unit autofs.service does not exist, proceeding anyway.
+    assert guest_guard(),"Guest automount/virtualization guard failed"
+AssertionError: Guest automount/virtualization guard failed
+XEL:FAIL
+
+Actual host hashes after failure:
+{
+  "a": {
+    "expected": "aaf523367b232051b3d4b04d2f5bb0fdd56043d90c911952dec76030a762be83",
+    "actual": "aaf523367b232051b3d4b04d2f5bb0fdd56043d90c911952dec76030a762be83"
+  },
+  "b": {
+    "expected": "98bf70905eb327065e85e94ae12c59bda5342f6b1ff929d44f4ed927988ade35",
+    "actual": "98bf70905eb327065e85e94ae12c59bda5342f6b1ff929d44f4ed927988ade35"
+  }
+}

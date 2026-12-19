@@ -4,7 +4,7 @@ Run 17C carries the original [Run 17B safety gates](RUN_17B.md) verbatim in
 scope; 17B was resequenced at Sega's request to create the
 [permanent virtual laboratory](VIRTUAL_LAB.md). Read the exact lab and
 standalone CI results first, correct failed/blocked infrastructure steps
-before claiming lab success. No production activation; no original media.
+before claiming lab success. [Run 17B.1](RUN_17B1.md) is the approved corrective prerequisite, not a waiver. No production activation; no original media.
 The initial lab run 50530882488 passed real SMB/ACL and ZFS quota jobs but
 failed guest provisioning (initramfs rebuild timeout). The targeted lab-only
 correction is already in the repository; inspect its exact CI and resolve

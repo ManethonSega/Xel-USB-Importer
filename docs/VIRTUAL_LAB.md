@@ -67,3 +67,15 @@ Official source references:
 - Workflow permissions/trigger, no production changes; full available
   regression and exact workflow run. Publish actual statuses, never infer
   runtime success from source checks.
+
+## Run 17B.1 correction (qualification gate)
+
+[Run 17B.1](RUN_17B1.md) retains all VL criteria, with positive and negative
+named systemd states and actual UDisks2 FD qualification distinguished from
+independent C completion. The temporary guest setup can stop only the
+known kernel binfmt automount after exact identity/path validation, not
+exempt it from production policy. Any non-inactive automount denies admission.
+UDisks2 remains a guest-only experiment, with explicit result separate from
+C; an API visibility or method limitation fails the 17B.1 gate even if C
+completes. Runtime `guest_guard` is read-only and fail-closed. No daemon
+unmasking, host access, deployment or new runtime dependency.

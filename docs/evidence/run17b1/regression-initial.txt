@@ -1,0 +1,7 @@
+test_udisks_block_registration_matches_exact_device (test_virtual_lab.VirtualLabTests.test_udisks_block_registration_matches_exact_device) ... ok
+
+----------------------------------------------------------------------
+Ran 231 tests in 131.613s
+
+OK (skipped=2)
+Review scoped CIFS source before granting /archive: //nas/archive

@@ -1,0 +1,11 @@
+test_active_transitional_unknown_or_malformed_automounts_deny (test_guest_guard.GuestGuardTests.test_active_transitional_unknown_or_malformed_automounts_deny) ... ok
+test_exact_unit_masks_and_inactive_states_required (test_guest_guard.GuestGuardTests.test_exact_unit_masks_and_inactive_states_required) ... ok
+test_malformed_missing_duplicate_or_extra_properties_deny (test_guest_guard.GuestGuardTests.test_malformed_missing_duplicate_or_extra_properties_deny) ... ok
+test_masked_inactive_named_properties_any_order (test_guest_guard.GuestGuardTests.test_masked_inactive_named_properties_any_order) ... ok
+test_no_systemd_queries_as_non_root_or_outside_vm (test_guest_guard.GuestGuardTests.test_no_systemd_queries_as_non_root_or_outside_vm) ... ok
+test_query_errors_fail_closed_and_diagnostic_identifies_unit (test_guest_guard.GuestGuardTests.test_query_errors_fail_closed_and_diagnostic_identifies_unit) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.023s
+
+OK

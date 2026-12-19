@@ -1,0 +1,178 @@
+test_active_transitional_unknown_or_malformed_automounts_deny (test_guest_guard.GuestGuardTests.test_active_transitional_unknown_or_malformed_automounts_deny) ...
+  test_active_transitional_unknown_or_malformed_automounts_deny (test_guest_guard.GuestGuardTests.test_active_transitional_unknown_or_malformed_automounts_deny) (row='test.automount loaded activating waiting Description') ... FAIL
+  test_active_transitional_unknown_or_malformed_automounts_deny (test_guest_guard.GuestGuardTests.test_active_transitional_unknown_or_malformed_automounts_deny) (row='test.automount loaded deactivating waiting Description') ... FAIL
+  test_active_transitional_unknown_or_malformed_automounts_deny (test_guest_guard.GuestGuardTests.test_active_transitional_unknown_or_malformed_automounts_deny) (row='test.automount loaded failed failed Description') ... FAIL
+  test_active_transitional_unknown_or_malformed_automounts_deny (test_guest_guard.GuestGuardTests.test_active_transitional_unknown_or_malformed_automounts_deny) (row='test.automount loaded future waiting Description') ... FAIL
+  test_active_transitional_unknown_or_malformed_automounts_deny (test_guest_guard.GuestGuardTests.test_active_transitional_unknown_or_malformed_automounts_deny) (row='junk') ... FAIL
+test_exact_unit_masks_and_inactive_states_required (test_guest_guard.GuestGuardTests.test_exact_unit_masks_and_inactive_states_required) ...
+  test_exact_unit_masks_and_inactive_states_required (test_guest_guard.GuestGuardTests.test_exact_unit_masks_and_inactive_states_required) (change={'LoadState': 'not-found'}) ... FAIL
+  test_exact_unit_masks_and_inactive_states_required (test_guest_guard.GuestGuardTests.test_exact_unit_masks_and_inactive_states_required) (change={'SubState': 'running'}) ... FAIL
+  test_exact_unit_masks_and_inactive_states_required (test_guest_guard.GuestGuardTests.test_exact_unit_masks_and_inactive_states_required) (change={'MainPID': '14'}) ... FAIL
+  test_exact_unit_masks_and_inactive_states_required (test_guest_guard.GuestGuardTests.test_exact_unit_masks_and_inactive_states_required) (change={'ControlPID': '15'}) ... FAIL
+  test_exact_unit_masks_and_inactive_states_required (test_guest_guard.GuestGuardTests.test_exact_unit_masks_and_inactive_states_required) (change={'NeedDaemonReload': 'yes'}) ... FAIL
+  test_exact_unit_masks_and_inactive_states_required (test_guest_guard.GuestGuardTests.test_exact_unit_masks_and_inactive_states_required) (change={'Id': 'unexpected.service'}) ... FAIL
+test_exact_unit_masks_and_inactive_states_required (test_guest_guard.GuestGuardTests.test_exact_unit_masks_and_inactive_states_required) ... FAIL
+test_malformed_missing_duplicate_or_extra_properties_deny (test_guest_guard.GuestGuardTests.test_malformed_missing_duplicate_or_extra_properties_deny) ...
+  test_malformed_missing_duplicate_or_extra_properties_deny (test_guest_guard.GuestGuardTests.test_malformed_missing_duplicate_or_extra_properties_deny) (change={'MainPID': '0\nMainPID=0'}) ... FAIL
+  test_malformed_missing_duplicate_or_extra_properties_deny (test_guest_guard.GuestGuardTests.test_malformed_missing_duplicate_or_extra_properties_deny) (change={'ControlPID': '0\nFoo=bar'}) ... FAIL
+  test_malformed_missing_duplicate_or_extra_properties_deny (test_guest_guard.GuestGuardTests.test_malformed_missing_duplicate_or_extra_properties_deny) (change={'LoadState': ''}) ... FAIL
+test_malformed_missing_duplicate_or_extra_properties_deny (test_guest_guard.GuestGuardTests.test_malformed_missing_duplicate_or_extra_properties_deny) ... FAIL
+test_masked_inactive_named_properties_any_order (test_guest_guard.GuestGuardTests.test_masked_inactive_named_properties_any_order) ... ok
+test_no_systemd_queries_as_non_root_or_outside_vm (test_guest_guard.GuestGuardTests.test_no_systemd_queries_as_non_root_or_outside_vm) ... ok
+test_query_errors_fail_closed_and_diagnostic_identifies_unit (test_guest_guard.GuestGuardTests.test_query_errors_fail_closed_and_diagnostic_identifies_unit) ... ERROR
+
+======================================================================
+ERROR: test_query_errors_fail_closed_and_diagnostic_identifies_unit (test_guest_guard.GuestGuardTests.test_query_errors_fail_closed_and_diagnostic_identifies_unit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_guest_guard.py", line 77, in test_query_errors_fail_closed_and_diagnostic_identifies_unit
+    report=c_authority.guest_guard_report()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'xel_importer.c_authority' has no attribute 'guest_guard_report'
+
+======================================================================
+FAIL: test_active_transitional_unknown_or_malformed_automounts_deny (test_guest_guard.GuestGuardTests.test_active_transitional_unknown_or_malformed_automounts_deny) (row='test.automount loaded activating waiting Description')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_guest_guard.py", line 58, in test_active_transitional_unknown_or_malformed_automounts_deny
+    with self.subTest(row=row):self.assertFalse(self.evaluate(automounts=row+"\n"))
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_active_transitional_unknown_or_malformed_automounts_deny (test_guest_guard.GuestGuardTests.test_active_transitional_unknown_or_malformed_automounts_deny) (row='test.automount loaded deactivating waiting Description')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_guest_guard.py", line 58, in test_active_transitional_unknown_or_malformed_automounts_deny
+    with self.subTest(row=row):self.assertFalse(self.evaluate(automounts=row+"\n"))
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_active_transitional_unknown_or_malformed_automounts_deny (test_guest_guard.GuestGuardTests.test_active_transitional_unknown_or_malformed_automounts_deny) (row='test.automount loaded failed failed Description')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_guest_guard.py", line 58, in test_active_transitional_unknown_or_malformed_automounts_deny
+    with self.subTest(row=row):self.assertFalse(self.evaluate(automounts=row+"\n"))
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_active_transitional_unknown_or_malformed_automounts_deny (test_guest_guard.GuestGuardTests.test_active_transitional_unknown_or_malformed_automounts_deny) (row='test.automount loaded future waiting Description')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_guest_guard.py", line 58, in test_active_transitional_unknown_or_malformed_automounts_deny
+    with self.subTest(row=row):self.assertFalse(self.evaluate(automounts=row+"\n"))
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_active_transitional_unknown_or_malformed_automounts_deny (test_guest_guard.GuestGuardTests.test_active_transitional_unknown_or_malformed_automounts_deny) (row='junk')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_guest_guard.py", line 58, in test_active_transitional_unknown_or_malformed_automounts_deny
+    with self.subTest(row=row):self.assertFalse(self.evaluate(automounts=row+"\n"))
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_exact_unit_masks_and_inactive_states_required (test_guest_guard.GuestGuardTests.test_exact_unit_masks_and_inactive_states_required) (change={'LoadState': 'not-found'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_guest_guard.py", line 49, in test_exact_unit_masks_and_inactive_states_required
+    with self.subTest(change=change):self.assertFalse(self.evaluate(change))
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_exact_unit_masks_and_inactive_states_required (test_guest_guard.GuestGuardTests.test_exact_unit_masks_and_inactive_states_required) (change={'SubState': 'running'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_guest_guard.py", line 49, in test_exact_unit_masks_and_inactive_states_required
+    with self.subTest(change=change):self.assertFalse(self.evaluate(change))
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_exact_unit_masks_and_inactive_states_required (test_guest_guard.GuestGuardTests.test_exact_unit_masks_and_inactive_states_required) (change={'MainPID': '14'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_guest_guard.py", line 49, in test_exact_unit_masks_and_inactive_states_required
+    with self.subTest(change=change):self.assertFalse(self.evaluate(change))
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_exact_unit_masks_and_inactive_states_required (test_guest_guard.GuestGuardTests.test_exact_unit_masks_and_inactive_states_required) (change={'ControlPID': '15'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_guest_guard.py", line 49, in test_exact_unit_masks_and_inactive_states_required
+    with self.subTest(change=change):self.assertFalse(self.evaluate(change))
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_exact_unit_masks_and_inactive_states_required (test_guest_guard.GuestGuardTests.test_exact_unit_masks_and_inactive_states_required) (change={'NeedDaemonReload': 'yes'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_guest_guard.py", line 49, in test_exact_unit_masks_and_inactive_states_required
+    with self.subTest(change=change):self.assertFalse(self.evaluate(change))
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_exact_unit_masks_and_inactive_states_required (test_guest_guard.GuestGuardTests.test_exact_unit_masks_and_inactive_states_required) (change={'Id': 'unexpected.service'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_guest_guard.py", line 49, in test_exact_unit_masks_and_inactive_states_required
+    with self.subTest(change=change):self.assertFalse(self.evaluate(change))
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_exact_unit_masks_and_inactive_states_required (test_guest_guard.GuestGuardTests.test_exact_unit_masks_and_inactive_states_required)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_guest_guard.py", line 50, in test_exact_unit_masks_and_inactive_states_required
+    self.assertFalse(self.evaluate(returncode=1))
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_malformed_missing_duplicate_or_extra_properties_deny (test_guest_guard.GuestGuardTests.test_malformed_missing_duplicate_or_extra_properties_deny) (change={'MainPID': '0\nMainPID=0'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_guest_guard.py", line 63, in test_malformed_missing_duplicate_or_extra_properties_deny
+    with self.subTest(change=change):self.assertFalse(self.evaluate(change))
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_malformed_missing_duplicate_or_extra_properties_deny (test_guest_guard.GuestGuardTests.test_malformed_missing_duplicate_or_extra_properties_deny) (change={'ControlPID': '0\nFoo=bar'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_guest_guard.py", line 63, in test_malformed_missing_duplicate_or_extra_properties_deny
+    with self.subTest(change=change):self.assertFalse(self.evaluate(change))
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_malformed_missing_duplicate_or_extra_properties_deny (test_guest_guard.GuestGuardTests.test_malformed_missing_duplicate_or_extra_properties_deny) (change={'LoadState': ''})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_guest_guard.py", line 63, in test_malformed_missing_duplicate_or_extra_properties_deny
+    with self.subTest(change=change):self.assertFalse(self.evaluate(change))
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_malformed_missing_duplicate_or_extra_properties_deny (test_guest_guard.GuestGuardTests.test_malformed_missing_duplicate_or_extra_properties_deny)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_guest_guard.py", line 69, in test_malformed_missing_duplicate_or_extra_properties_deny
+    self.assertFalse(c_authority.guest_guard())
+AssertionError: True is not false
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.021s
+
+FAILED (failures=16, errors=1)

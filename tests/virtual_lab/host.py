@@ -85,6 +85,26 @@ def wait_for(log, marker, vm, seconds):
     raise RuntimeError(f"Timed out waiting for {marker}")
 
 
+def verify_guest_outcomes(lines):
+    markers=[x for x in lines if x.startswith(("XEL:","UDISKS:","C:"))]
+    expected=["XEL:PROVISIONED","XEL:OFFLINE","UDISKS:PASS","XEL:UNPLUG","XEL:REATTACH","C:PASS","XEL:PASS"]
+    limited=expected.copy();limited[2]="UDISKS:LIMIT"
+    if markers==limited:
+        raise RuntimeError("Independent C source lifecycle passed, but UDisks2 candidate remains unqualified")
+    if markers!=expected:
+        raise RuntimeError(f"Unexpected guest marker sequence: {markers}")
+
+
+def backing_checks(work,sources):
+    checks={}
+    for key,source in sources.items():
+        item={"expected":source["sha256"],"actual":None}
+        try:item["actual"]=digest(work/f"{key}.img")
+        except OSError as exc:item["error"]=type(exc).__name__
+        checks[key]=item
+    return checks
+
+
 def guest_cloud_config(archive,sources,script):
     def write(path,content,mode="0600",encoded=False):
         result={"path":path,"permissions":mode,"content":content}
@@ -188,8 +208,9 @@ def main(evidence):
             cmd+=["-blockdev",json.dumps({"driver":"file","filename":str(work/f"{label}.img"),"node-name":"file"+label}),
                   "-blockdev",json.dumps({"driver":"raw","file":"file"+label,"node-name":"src"+label})]
         with (evidence/"qemu-stderr.txt").open("w") as err:
-            vm=subprocess.Popen(cmd,stdout=err,stderr=err)
+            vm=None
             try:
+                vm=subprocess.Popen(cmd,stdout=err,stderr=err)
                 for _ in range(60):
                     if qmp.exists():break
                     if vm.poll() is not None:raise RuntimeError("QEMU failed to start")
@@ -204,15 +225,17 @@ def main(evidence):
                         q.command("set_link",{"name":"labnic","up":False})
                         wait_for(serial,"XEL:OFFLINE",vm,90)
                         attach(q,"a");attach(q,"b")
-                        wait_for(serial,"XEL:UNPLUG",vm,180)
+                        wait_for(serial,"XEL:UNPLUG",vm,360)
                         q.command("device_del",{"id":"stickb"});q.deleted("stickb")
                         wait_for(serial,"XEL:REATTACH",vm,90)
                         attach(q,"b")
                         wait_for(serial,"XEL:PASS",vm,180)
                 if vm.wait(timeout=60)!=0:raise RuntimeError("QEMU exit failure")
-                markers=[x for x in serial.read_text(errors="replace").splitlines() if x.startswith("XEL:")]
-                if markers!=["XEL:PROVISIONED","XEL:OFFLINE","XEL:UNPLUG","XEL:REATTACH","XEL:PASS"]:
-                    raise RuntimeError(f"Unexpected guest marker sequence: {markers}")
+                lines=serial.read_text(errors="replace").splitlines()
+                for line in lines:
+                    if line.startswith(("GUARD:","UDISKS:","C:","PASS:","LIMIT:")):
+                        print(line,flush=True)
+                verify_guest_outcomes(lines)
             except Exception:
                 # Preserve full serial artifact and show a bounded diagnostic
                 # directly in job logs, even if artifact retrieval is unavailable.
@@ -220,13 +243,16 @@ def main(evidence):
                     print("Guest serial tail:",*serial.read_text(errors="replace").splitlines()[-35:],sep="\n",flush=True)
                 raise
             finally:
-                if vm.poll() is None:vm.terminate()
-                try:vm.wait(timeout=10)
-                except subprocess.TimeoutExpired:vm.kill();vm.wait()
-                checks={k:{"expected":v["sha256"],"actual":digest(work/f"{k}.img")} for k,v in sources.items()}
-                (evidence/"source-checksums.json").write_text(json.dumps(checks,indent=2)+"\n")
-                if any(v["expected"]!=v["actual"] for v in checks.values()):
-                    raise RuntimeError("Disposable USB backing image changed")
+                try:
+                    if vm is not None:
+                        if vm.poll() is None:vm.terminate()
+                        try:vm.wait(timeout=10)
+                        except subprocess.TimeoutExpired:vm.kill();vm.wait()
+                finally:
+                    checks=backing_checks(work,sources)
+                    (evidence/"source-checksums.json").write_text(json.dumps(checks,indent=2)+"\n")
+                    if any(v["expected"]!=v["actual"] for v in checks.values()):
+                        raise RuntimeError("Disposable USB backing image changed or could not be verified")
         print("PASS: real emulated guest USB lifecycle and unchanged writable backing files")
 
 

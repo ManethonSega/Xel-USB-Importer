@@ -298,3 +298,9 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 - [x] VL04–05: independent existing CIFS integration and file-backed ZFS quota/ACL (actual hosted jobs passed on befcf16, see docs/evidence/virtual-lab/storage-ci.txt).
 - [ ] VL06: hosted workflow, evidence, local regression and exact CI.
 - [ ] Run 17C successor: remaining source/destination/restart/browser safety tests; physical H unchanged.
+
+## Run 17B.1: laboratory stabilization
+
+- [ ] 17B.1a: exact old guard input, named-state fail-closed regression and lab-only binfmt handling.
+- [ ] 17B.1b: bounded UDisks2 visibility, typed read-only FD, exact identity/seek/hash/exclusive/release tests.
+- [ ] 17B.1c: full local regression, exact hosted USB, CIFS/ZFS, standalone package/offline/browser; update 17C without advancing incomplete gates.

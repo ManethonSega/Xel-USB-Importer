@@ -1,3 +1,13 @@
+# Current Run 17B.1 corrective handoff
+
+[Run 17B.1](RUN_17B1.md) is the user-approved laboratory stabilization and
+UDisks2 qualification gate. Previous exact corrected CI passed VL04/05 and
+all standalone jobs; Debian boot/hotplug metadata passed but UDisks2 and
+source guard qualification failed. Do not start [Run 17C](RUN_17C.md) until
+exact new evidence is accepted. All original 17B safety gates remain in
+17C. Strict 4 S / 40 P / 0 M, 0/12 H per method. No original media or
+production activation.
+
 # Current Run 17B laboratory handoff
 
 The user approved establishing [the automated virtual laboratory](VIRTUAL_LAB.md). Exact Run 17A [CI](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50527725009) passed all three jobs. [Lab evidence](evidence/virtual-lab/README.md); inspect exact new laboratory and standalone CI. All original 17B closure gates remain in [Run 17C](RUN_17C.md), before Run 18. Strict 4 S / 40 P / 0 M; 0/12 H per method. Do not access originals.

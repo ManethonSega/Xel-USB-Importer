@@ -79,3 +79,5 @@ independent archive load/offline retest passed. All three jobs SUCCESS.
 
 4 S / 40 P / 0 M and hardware H unchanged.
 Run 17C carries original 17B gates, then Run 18 only if accepted.
+
+**Subsequent exact correction outcome:** 50532130712 guest failed after real Debian boot and USB enumeration, two storage jobs passed again; standalone 50532130578 all three jobs passed. [New corrective gate and baseline evidence](../../RUN_17B1.md). Earlier pending lines above are historical.
