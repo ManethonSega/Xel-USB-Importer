@@ -30,6 +30,6 @@ Neither documentation establishes a safe TrueNAS-supported arbitrary USB hotplug
 | New arbitrary physical USB hotplug without elevated device permissions | Unresolved on TrueNAS; cannot be enabled |
 | Pre-mount protection, internal-disk exclusion and host ownership | Target administrator evidence needed; unavailable |
 | Destination ACL and application jobs | Run 14; no physical web jobs |
-| Screenshot and offline package | CI exact evidence and current audit to be published after tests |
+| Screenshot and offline package | 106 actual browser captures, exact development package and independent reload evidence in [verification](evidence/run13/README.md) |
 
-F33 remains unqualified. The Run 12 baseline is 16 S, 27 P, 1 M until verified Run 13 evidence. H01–H12 remain unperformed. No originals connected.
+F33 advances M to P for the implemented static helper and actual disposable OCI mapping; target qualification remains absent. [Current audit](RUN_13_AUDIT.md): 16 S, 28 P, 0 M; 28 remain open. No green upgrades. H01–H12 remain unperformed. No originals connected. [Revised Run 14](NEXT_ACTION.md#run-14-authorized-native-file-import-f03-f04-f08-f09-f10).

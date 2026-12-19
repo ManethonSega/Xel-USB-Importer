@@ -1,6 +1,6 @@
 # Developer deployment foundations
 
-These examples prepare the structure for future C and D+ releases. They have not been installed on TrueNAS. The current 0.5.1 development bundle still does not support original drives. See [current audit](../docs/OPEN_ENDED_AUDIT.md).
+These examples prepare the structure for future C and D+ releases. They have not been installed on TrueNAS. The current 0.13.0 development bundle still does not support original drives. See [current audit](../docs/RUN_13_AUDIT.md) and [exact verification](../docs/evidence/run13/README.md).
 
 ## Local development
 
@@ -44,6 +44,8 @@ Choose an internal DNS name, for example importer.home.arpa, and configure local
 Serve the UI with the certificate and key, as in the `c/xel-importer.service.example` template. App mode C requires HTTPS. The sole HTTP exception is a loopback-only synthetic development server.
 
 ## Option D+
+
+**Run 13 update:** [Restricted static sidecar candidate](dplus/README.md) implements a bounded read path through a single preprotected mapping, verified in a disposable OCI loop lab. Automatic USB assignment and pre-mount protection on TrueNAS remain unresolved. The default installation is still device-free. Historical probe details follow.
 
 The custom app scaffold deliberately exposes no devices, broad capabilities, Docker socket or host device directories. It refers to the current offline development image. Do not install it yet. The experiment in `dplus/fd_probe.py` passes only a sealed synthetic memfd through a private socketpair. The receiver can seek and cannot write; the controlled child must be stopped before releasing its descriptor. The separate `ddrescue_probe.py` tests actual GNU ddrescue if installed.
 

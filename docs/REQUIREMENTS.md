@@ -1,6 +1,6 @@
 # Requirements and acceptance register
 
-**Current status** · [Run 12 (0.12.0) guest authority checkpoint](RUN_12.md) · [Recovery 0.11.1](RECOVERY.md) · [Run 11 baseline (0.11.0)](RUN_11.md), [current open-ended audit](RUN_12_AUDIT.md). Historical results below remain revision-specific.
+**Current status** · [Run 13 (0.13.0) static D+ helper checkpoint](RUN_13.md) · [Run 12 (0.12.0) guest authority checkpoint](RUN_12.md) · [Recovery 0.11.1](RECOVERY.md) · [Run 11 baseline (0.11.0)](RUN_11.md), [current open-ended audit](RUN_13_AUDIT.md). Historical results below remain revision-specific.
 
 [Home](../README.md) · [Plan](FIVE_RUNS.md) · [Hardware checklist](ACCEPTANCE.md) · [Original requirements](Xel_USB_Importer_Functional_Specification.md#2-functional-requirements)
 
@@ -96,7 +96,7 @@ Begin at **Planned**. Change to **In progress**, **Blocked** or **Software passe
 
 ## Run 12 candidate work
 
-The [Option C authority checkpoint](RUN_12.md) records new independent protection and bounded-read candidates for F05, F06, F07, F32, F34 and F36. Actual web physical job integration and H01/H02 remain blocked. F06 and F32 advance M to P based on the implemented guest-only authority and real disposable-loop/IPC evidence, not target qualification. The [current 44-item audit](RUN_12_AUDIT.md) records 16 S, 27 P, 1 M, 28 open; [exact evidence](evidence/run12/README.md). The [updated successor](NEXT_ACTION.md) preserves D+ and all 44 requirements.
+The [Option C authority checkpoint](RUN_12.md) records new independent protection and bounded-read candidates for F05, F06, F07, F32, F34 and F36. Actual web physical job integration and H01/H02 remain blocked. F06 and F32 advance M to P based on the implemented guest-only authority and real disposable-loop/IPC evidence, not target qualification. The [Run 12 44-item audit](RUN_12_AUDIT.md) records 16 S, 27 P, 1 M, 28 open; [exact evidence](evidence/run12/README.md). The [updated successor](NEXT_ACTION.md) preserves D+ and all 44 requirements.
 
 ## Run 1
 
@@ -199,3 +199,7 @@ See [all 44 IDs and separate H01–H12 method decisions](RUN_11_AUDIT.md). 16 S 
 ### Saved-image recovery update 0.11.1
 
 F18, F19, F20, F21 and F40 remain partial. The [updated workspace](RECOVERY.md) adds explicit deleted-name and existing-file search, saved checkpoints, a bounded contiguous signature scanner, actual previews, a file and image hex viewer, filtering and selected reconstruction through the existing verified writer. The general scanner recognizes seven formats. The bundled PhotoRec path and free-space-only choice still apply to the known demonstration image. No new physical or target acceptance evidence. [Software tests](evidence/recovery-0.11.1/README.md).
+
+### Run 13 candidate delta
+
+See [all 44 requirements and separate H01–H12 results](RUN_13_AUDIT.md). F33 moves M to P because a separate non-root helper with actual exact read-only OCI device mapping, independent receipts, bounded reads, exclusive ownership, revocation and release now exists. TrueNAS-supported arbitrary dynamic USB assignment, actual pre-mount protection, internal-disk exclusion and native physical job integration are not proven. F06/F07/F26/F34/F36/F42 remain P, F43 remains S in the tested software scope. **16 S / 28 P / 0 M, 28 open.** See [verified evidence](evidence/run13/README.md) and [Run 14](NEXT_ACTION.md#run-14-authorized-native-file-import-f03-f04-f08-f09-f10). No hardware acceptance.

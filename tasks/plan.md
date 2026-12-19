@@ -105,8 +105,8 @@ The 0.11.1 baseline remains 16 S, 25 P, 3 M (28 open). The following ownership m
 | Run | Owner IDs | Exit target |
 | --- | --- | --- |
 | [12](../docs/RUN_12.md) | F05 F06 F07 F32 F34 F36 | Separate C source authority, automatic protection, controller/epoch eligibility and independent grants |
-| [13](../docs/NEXT_ACTION.md#run-12-delivery-and-run-13) | F33 | D+ restricted authority and exclusive device ownership, same safety tests |
-| 14 | F03 F04 F08 F09 F10 | App source/authority integration, real ACL, complete file import |
+| [13](../docs/RUN_13.md) | F33 | D+ restricted authority and exclusive device ownership, same safety tests |
+| [14](../docs/NEXT_ACTION.md#run-14-authorized-native-file-import-f03-f04-f08-f09-f10) | F03 F04 F08 F09 F10 | App source/authority integration, real ACL, complete file import |
 | 15 | F14 F15 F22 F24 F25 F26 F29 | Physical imaging, interruption, release and resource limits |
 | 16 | F18 F19 F20 F21 F40 | General saved-image recovery and image-first chain |
 | 17 | F02 F31 F42 F44 | Standalone setup, diagnostics, stopped migration and portability |
@@ -117,3 +117,7 @@ The counts are goals. A separate disposable source qualification environment is 
 ## Actual Run 12 handoff checkpoint
 
 0.12.0 [exact source](https://github.com/ManethonSega/Xel-USB-Importer/commit/78805b5ee86f9f15fae21e0341d9d31c0e7f5047), [audit](../docs/RUN_12_AUDIT.md), [verified evidence](../docs/evidence/run12/README.md) and [Run 13 handoff](../docs/NEXT_ACTION.md#run-12-delivery-and-run-13). 144 tests, 102 actual browser captures, all three software CI jobs passed; actual disposable-loop kernel RO, dropped-privilege socket broker, byte match, revoke and release. F06/F32 M→P; **16 S / 27 P / 1 M, 28 open**. D+ remains missing and unavailable; C is a disposable lab candidate with no HTTP physical jobs. Run 13 must reuse bounded-read and independent authorization contracts without importing C root privileges into the TrueNAS host. Keep F05/F06/F07/F32/F34/F36 open for target qualification and Run 14 app integration.
+
+## Actual Run 13 handoff checkpoint
+
+0.13.0 [exact source](https://github.com/ManethonSega/Xel-USB-Importer/commit/e6980a60c083d946ee81cee4e486868b322f72bf), [report](../docs/RUN_13.md), [all-44 audit](../docs/RUN_13_AUDIT.md), [exact evidence](../docs/evidence/run13/README.md). F33 M→P, **16 S / 28 P / 0 M, 28 open**. Static single-device D+ helper tested on actual OCI disposable loop; automatic physical hotplug and independent pre-mount protection remain unresolved on TrueNAS. C remains primary and D+ is not waived. [Revised Run 14](../docs/NEXT_ACTION.md#run-14-authorized-native-file-import-f03-f04-f08-f09-f10) specifies independently issued grants and native bounded parser integration, actual CIFS ACL denial, tree-copy reconciliation and failure controls. Hardware gates remain unperformed.

@@ -147,8 +147,8 @@ All items are planned at publication, not evidence. Update after every checkpoin
 - [x] Review TrueNAS 25.10 and Docker documented device access; exclude broad privilege.
 - [x] Separate non-root static helper, independent port/generation pin and receipts, lifecycle, diagnostics and fail-closed UI.
 - [x] Package helper and disabled examples, add unit and isolated OCI loop lab.
-- [ ] Verify actual CI build, reload, browser gallery and disposable OCI mapping.
+- [x] Verify actual CI build, reload, browser gallery and disposable OCI mapping.
 - [ ] Qualify arbitrary physical hotplug, pre-mount protection, internal-disk exclusion and target ownership on TrueNAS; do not broaden privilege or enable original-media access.
-- [ ] Record all-44 status, revised Run 14 and verified evidence.
+- [x] Record all-44 status, revised Run 14 and verified evidence.
 
-[Run 13](../docs/RUN_13.md). Target and physical jobs remain blocked.
+[Run 13](../docs/RUN_13.md) · [157 tests, 106 actual captures, exact artifacts and all three CI jobs passed](../docs/evidence/run13/README.md) · [Current audit](../docs/RUN_13_AUDIT.md) · [Run 14 plan](../docs/NEXT_ACTION.md#run-14-authorized-native-file-import-f03-f04-f08-f09-f10). 16 S / 28 P / 0 M, 28 open. Target and physical jobs remain blocked.
