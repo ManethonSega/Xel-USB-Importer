@@ -26,3 +26,7 @@ review (unregistered subtree cannot be approved) and mobile import preflight
 Not an audit of every captured state. Full native gallery, independent
 DFTT, bundle and offline reload require exact CI. Historical galleries
 remain unchanged. Strict 4 S / 40 P / 0 M; gated by [17B](../../RUN_17B.md).
+
+## Exact CI result retrieved on Run 17B intake
+
+[Commit 3cee12c](https://github.com/ManethonSega/Xel-USB-Importer/commit/3cee12c0547a81fbb4f7a569db940edbe8d549d3), [Actions 50527725009](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50527725009): Python/browser regression, bundled runtime and independent load/retest all completed successfully. 218 regression tests; 106 screenshot log entries (not a fresh visual audit); actual native/CIFS import and imaging, scoped sibling/child ACL, permission loss, revoke/restart, unmount no fallback and saved recovery passed. Actual independent quota remained explicitly unavailable in that CIFS lab. New [virtual laboratory](../../VIRTUAL_LAB.md) separately targets this and actual emulated guest USB. Original 17B gates transferred without waiver to [Run 17C](../../RUN_17C.md).

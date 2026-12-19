@@ -8,6 +8,10 @@ Choose a saved image in **Images & recovery**. Search for deleted names, browse 
 
 [Full specification](docs/Xel_USB_Importer_Functional_Specification.md) · [Five-run plan](docs/FIVE_RUNS.md) · [44 requirement checks](docs/REQUIREMENTS.md) · [Hardware acceptance](docs/ACCEPTANCE.md) · [Current independent open-ended audit](docs/POST_RUN_15_OPEN_ENDED_AUDIT.md) · [Historical Run 15 audit](docs/RUN_15_AUDIT.md) · [Run 15 checkpoint](docs/RUN_15.md) · [Remaining runs](docs/REMAINING_RUNS.md)
 
+## Automated virtual laboratory (Run 17B)
+
+[Laboratory architecture and test contract](docs/VIRTUAL_LAB.md) · [Automation workflow](.github/workflows/virtual-laboratory.yml) · [Lab evidence](docs/evidence/virtual-lab/README.md) · [Revised safety closure Run 17C](docs/RUN_17C.md). Separate GitHub-hosted QEMU/Debian USB, real CIFS application and file-backed ZFS/SMB quota jobs run on every push/PR and can run manually. Results remain pending until the exact new workflow has passed; no physical USB/TrueNAS readiness implied.
+
 ## Active roadmap after Run 17A
 
 **0.17.1 candidate, PARTIAL/BLOCKED, NO-GO for originals.** Run 17A corrects publication verification, settings audit and authority restart handling and the browser race. [Run 17A report](docs/RUN_17A.md#execution-report-0171) · [Exact evidence](docs/evidence/run17a/README.md) · [Remaining safety gates: Run 17B](docs/RUN_17B.md). Run 18 stays gated. Strict 4 S / 40 P / 0 M, target 0/12 per method. The [remaining runs](docs/REMAINING_RUNS.md) and [16 upstream projects](docs/OPEN_SOURCE_INTEGRATION.md) preserve full scope; every corrective phase must apply [Agent Skills and successor update protocol](docs/RUN_EXECUTION_PROTOCOL.md). Historical screenshots and evidence are retained.

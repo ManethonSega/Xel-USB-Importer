@@ -1,0 +1,21 @@
+test_virtual_lab (unittest.loader._FailedTest.test_virtual_lab) ... ERROR
+
+======================================================================
+ERROR: test_virtual_lab (unittest.loader._FailedTest.test_virtual_lab)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_virtual_lab
+Traceback (most recent call last):
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/unittest/loader.py", line 396, in _find_test_path
+    module = self._get_module_from_name(name)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/unittest/loader.py", line 339, in _get_module_from_name
+    __import__(name)
+  File "/workspace/scratch/a83fddce6965/tests/test_virtual_lab.py", line 5, in <module>
+    from virtual_lab import host
+ImportError: cannot import name 'host' from 'virtual_lab' (unknown location)
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (errors=1)

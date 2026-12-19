@@ -17,3 +17,12 @@ If actual guest or ACL resources are unavailable, mark the phase BLOCKED and
 request them rather than running another nominal development phase with no
 new evidence. No hardware activation, target testing or original data access
 is authorized by this corrective plan alone. Keep D+ independently required.
+
+## Infrastructure resequencing (approved)
+
+Sega requested establishment of a permanent automated virtual laboratory.
+[VL01–06 contract](VIRTUAL_LAB.md) is the implemented infrastructure slice
+of Run 17B; **all** above original acceptance gates carry to
+[Run 17C](RUN_17C.md). Run 18 remains gated. The exact Run 17A CI has passed
+all three jobs; that does not establish real independent guest USB or quota
+coverage. See [actual lab evidence](evidence/virtual-lab/README.md).

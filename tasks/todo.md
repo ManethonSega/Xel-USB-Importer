@@ -291,3 +291,10 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 - [ ] Confirm real target and backup, execute H01–H12 separately for C and D+, record actual evidence and reassess F/E.
 - [ ] Verify phase exit, prior regression, exact package/CI and applicable target evidence, strict full F/E/OSS/H ledger.
 - [ ] Update successor/run plan with actual results; if unsuccessful propose 24A with corrective tasks and blocking gate before next dependent run.
+
+## Run 17B infrastructure
+
+- [ ] VL01–03: Debian/QEMU isolated guest and real USB event, policy, RO FD and journal tests.
+- [ ] VL04–05: independent existing CIFS integration and file-backed ZFS quota/ACL.
+- [ ] VL06: hosted workflow, evidence, local regression and exact CI.
+- [ ] Run 17C successor: remaining source/destination/restart/browser safety tests; physical H unchanged.

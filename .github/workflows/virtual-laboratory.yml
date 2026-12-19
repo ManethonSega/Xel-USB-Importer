@@ -1,0 +1,104 @@
+name: Automated virtual laboratory
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Hosted disposable runners only. No production secrets, NAS, persistent
+# runners, physical controller or host-device passthrough. Each job is independent.
+jobs:
+  usb-guest:
+    name: Debian guest / actual virtual USB
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install host-only emulation tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
+          mkdir -p evidence
+          qemu-system-x86_64 --version | tee evidence/qemu-version.txt
+          dpkg-query -W qemu-system-x86 qemu-utils cloud-image-utils | tee evidence/host-packages.txt
+      - name: Protocol and input contracts
+        run: |
+          set -o pipefail
+          python3 -m unittest discover -s tests -p test_virtual_lab.py -v 2>&1 | tee evidence/protocol.txt
+      - name: Boot real guest, provision, disconnect link, then test generated USB
+        run: |
+          set -o pipefail
+          PYTHONPATH=. python3 -u tests/virtual_lab/host.py --evidence evidence 2>&1 | tee evidence/guest-host.txt
+      - name: Upload virtual USB evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: virtual-usb-evidence-${{ github.sha }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14
+
+  cifs-app:
+    name: Independent real CIFS application laboratory
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install locked developer dependencies and native tools
+        run: |
+          python -m pip install -r requirements-test.lock
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends samba cifs-utils libtsk-dev libseccomp-dev gddrescue sleuthkit testdisk
+          gcc -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wl,-z,relro,-z,now -o /tmp/xel-fs-reader xel_importer/native/reader.c -ltsk -lseccomp
+          sudo install -m 0755 /tmp/xel-fs-reader /usr/local/bin/xel-fs-reader
+          mkdir -p evidence
+          dpkg-query -W samba cifs-utils libtsk-dev libseccomp-dev gddrescue sleuthkit testdisk | tee evidence/versions.txt
+      - name: Real scoped CIFS import, image, recovery and ACL lifecycle
+        run: |
+          set -o pipefail
+          PYTHONPATH=. python -u tests/lab_smb.py 2>&1 | tee evidence/cifs-app.txt
+      - name: Upload CIFS evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: virtual-cifs-evidence-${{ github.sha }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14
+
+  zfs-quota:
+    name: File-backed ZFS / authenticated SMB quotas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install isolated quota and SMB tools
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends zfsutils-linux samba cifs-utils acl
+          mkdir -p evidence
+          uname -r | tee evidence/kernel.txt
+          dpkg-query -W zfsutils-linux samba cifs-utils acl | tee evidence/versions.txt
+      - name: Real user and dataset quota enforcement, separate SMB credentials
+        run: |
+          set -o pipefail
+          sudo -n env GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -u tests/virtual_lab/quota.py 2>&1 | tee evidence/quota.txt
+      - name: Upload quota evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: virtual-zfs-evidence-${{ github.sha }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14

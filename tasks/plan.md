@@ -150,3 +150,10 @@ The counts are goals. A separate disposable source qualification environment is 
 Run 16 exact CI [50516882354](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50516882354) verified all 3 jobs. No new functionality promoted. Preserve all earlier unfinished conditions, resolve them by the active ownership ledger. Risk-ordered 17 safety (10) → 18 C source/import (8) → 19 ddrescue/resources (7) → 20 recovery (6) → 21 discovery/format/UX (4 plus E) → 22 independent D+ (1) → 23 packaging/migration (4) → 24 actual H (all Fs reassess). These are targets, not counts already closed. No scope deletion.
 
 Every parent run must actually load Agent Skills and use its verification steps, update the successor with exact evidence and carry outstanding F/E/OSS/H. For a missed planned gate propose an in-between lettered run, with RED/GREEN reproduction, rollback/safety, scoped tests, requirements, next-run dependency. Stop dependent work until the exit gate succeeds; if blocked externally ask Sega for decision/resources. Verified CI awaiting result does not mean PASS. No original media until safety gates and real hardware acceptance succeed. Use existing checklist and add focused tasks within each slice before implementation.
+
+## Run 17B infrastructure: permanent automated virtual laboratory
+
+See [contract](../docs/VIRTUAL_LAB.md). VL01–03: guest and actual USB
+emulation; VL04–05: real CIFS and file-backed ZFS; VL06: workflow evidence,
+review, and handoff. Run 17C closes original 17B safety criteria only after
+lab prerequisites are established. Both access methods and all 44 remain.

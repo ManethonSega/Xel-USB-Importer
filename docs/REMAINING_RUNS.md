@@ -1,6 +1,6 @@
 # Remaining development runs: upstream integration and verified closure
 
-**Active roadmap, revision 3 (19 December 2026).** Supersedes the original [Run 16 successor proposal](RUN_16_NEXT_RUNS.md), retained as history. This is a plan, not completed functionality or a production release. The requested 16 projects all receive a concrete owner, integration or evaluation deliverable, and acceptance test. Read [component execution matrix](OPEN_SOURCE_INTEGRATION.md), [mandatory run protocol](RUN_EXECUTION_PROTOCOL.md), [original F01-F44 specification](Xel_USB_Importer_Functional_Specification.md), [strict audit A01-A20](POST_RUN_15_OPEN_ENDED_AUDIT.md), [component register](RUN_16_COMPONENTS.md) and [hardware checklist](ACCEPTANCE.md).
+**Active roadmap, revision 4 (19 December 2026).** Supersedes the original [Run 16 successor proposal](RUN_16_NEXT_RUNS.md), retained as history. This is a plan, not completed functionality or a production release. The requested 16 projects all receive a concrete owner, integration or evaluation deliverable, and acceptance test. Read [component execution matrix](OPEN_SOURCE_INTEGRATION.md), [mandatory run protocol](RUN_EXECUTION_PROTOCOL.md), [original F01-F44 specification](Xel_USB_Importer_Functional_Specification.md), [strict audit A01-A20](POST_RUN_15_OPEN_ENDED_AUDIT.md), [component register](RUN_16_COMPONENTS.md) and [hardware checklist](ACCEPTANCE.md).
 
 ## Starting facts and assumptions
 
@@ -15,7 +15,7 @@
 | Run | Primary acceptance IDs | Count | Entry dependency | Core deliverable |
 | --- | --- | ---: | --- | --- |
 | 17 | F03 F04 F06 F07 F09 F12 F13 F26 F36 F43 | 10 | Run 16 + exact CI | Common authorization, source/write safety, verified final publication |
-| 18 | F05 F08 F10 F11 F32 F34 F35 F37 | 8 | 17A/17B safety contract accepted | C device discovery and ordinary complete/selected file import |
+| 18 | F05 F08 F10 F11 F32 F34 F35 F37 | 8 | 17A + 17B laboratory + 17C safety contract accepted | C device discovery and ordinary complete/selected file import |
 | 19 | F14 F15 F16 F22 F24 F25 F29 | 7 | 17 writer + 18 source/import | ddrescue imaging, concurrent jobs, limits, reliable resumption |
 | 20 | F17 F18 F19 F20 F21 F40 | 6 | 17-19 trusted image/map and release | Integrated saved-image recovery, PhotoRec, TestDisk discovery, image-first chain |
 | 21 | F23 F27 F28 F39 | 4 | 20 catalog and recovery contracts | Operator UX, advanced format adapters/previews, saved sessions and reporting |
@@ -45,7 +45,7 @@ Total 40 partial F IDs each assigned exactly once. The four existing S IDs are r
 
 ## Run 18: USB discovery and complete file import (Option C)
 
-**Entry gate revised after Run 17A:** [Run 17B](RUN_17B.md) must close the remaining safety gates; inspect exact 17A CI first. No additional nominal runs without resources for blocked guest/ACL tests. Preserve admin-only global settings, exact registered root approval, confirmed reachable output and source quarantine; use isolated qualified destination and source boundaries. Carry the UDisks2 guest test and independent event handling only after safety contract is accepted. **Components:** UDisks2/udev, Smartmontools, TSK/libtsk, Rsync comparative adapter, FileBrowser Quantum and Dolphin interaction references. A03/A05/A11/A18; F05 F08 F10 F11 F32 F34 F35 F37.
+**Entry gate revised after Run 17B:** [Virtual laboratory](VIRTUAL_LAB.md) qualification and [Run 17C](RUN_17C.md) must close the remaining safety gates. Exact Run 17A CI passed; inspect exact lab CI. No additional nominal runs without evidence. Preserve admin-only global settings, exact registered root approval, confirmed reachable output and source quarantine; use isolated qualified destination and source boundaries. Carry the UDisks2 guest test and independent event handling only after safety contract is accepted. **Components:** UDisks2/udev, Smartmontools, TSK/libtsk, Rsync comparative adapter, FileBrowser Quantum and Dolphin interaction references. A03/A05/A11/A18; F05 F08 F10 F11 F32 F34 F35 F37.
 
 | Slice | Implement and verify |
 | --- | --- |
@@ -138,3 +138,6 @@ Additional skills: shipping-and-launch, security-and-hardening, debugging-and-er
 ## Where to start
 
 Run 17B is the only corrective phase, subject to the actual prerequisite resources; Run 18 stays blocked. First read [mandatory run execution protocol](RUN_EXECUTION_PROTOCOL.md), [all-component execution matrix](OPEN_SOURCE_INTEGRATION.md), [Run 16 evidence](evidence/run16/README.md) and [living task checklist](../tasks/todo.md). Before coding, read current repo, confirm exact prerequisites, activate selected Agent Skills, subdivide slices to focused 1-5-file changes with RED/GREEN proof, and obtain decisions for conflicts. Each run updates this plan and the next run's tasks with actual evidence; if it fails, insert the named corrective run **before** its successor. Preserve completed history and never relabel pending evidence as success.
+
+
+**Run 17B infrastructure approved:** see [virtual laboratory](VIRTUAL_LAB.md), exact [evidence](evidence/virtual-lab/README.md) and [Run 17C successor](RUN_17C.md). Original 17B obligations preserved; Run 18 remains gated.

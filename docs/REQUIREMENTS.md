@@ -1,5 +1,7 @@
 # Requirements and acceptance register
 
+**Run 17B laboratory:** [Virtual lab contract](VIRTUAL_LAB.md), [evidence](evidence/virtual-lab/README.md), [Run 17C](RUN_17C.md). Infrastructure only: all 44 statuses unchanged (4 S / 40 P / 0 M), all H unperformed. Prior 17A exact CI passed all three jobs.
+
 **Current 0.17.1 Run 17A:** [Report](RUN_17A.md#execution-report-0171), [evidence](evidence/run17a/README.md), [Run 17B gate](RUN_17B.md). Strict 4 S / 40 P / 0 M. All 44 retain their explicit [Run 16 statuses](RUN_16_COMPONENTS.md); exact owned IDs and remaining tests below in the Run 17A report. Every H remains unperformed for both methods. No source activation. Earlier statuses are historical.
 
 **Current Run 17 candidate 0.17.0:** [implementation/evidence](RUN_17.md), [corrective Run 17A](RUN_17A.md). Strict status unchanged 4 S / 40 P / 0 M; ten Run 17 P requirements have new partial safety evidence, no complete acceptance. All H not performed. Earlier register entries remain historical.
