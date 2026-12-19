@@ -1,0 +1,49 @@
+test_a_file_with_incorrect_bytes_is_not_exact (test_run16.CorpusTests.test_a_file_with_incorrect_bytes_is_not_exact) ... ok
+test_changed_archive_refused_before_extraction (test_run16.CorpusTests.test_changed_archive_refused_before_extraction) ... ok
+test_published_archive_and_image_checksums (test_run16.CorpusTests.test_published_archive_and_image_checksums) ... ok
+test_duplicate_identity_refuses (test_run16.ToolIdentityTests.test_duplicate_identity_refuses) ... FAIL
+test_exact_binary_and_digest_required (test_run16.ToolIdentityTests.test_exact_binary_and_digest_required) ... FAIL
+test_missing_and_malformed_manifest_refuse (test_run16.ToolIdentityTests.test_missing_and_malformed_manifest_refuse) ... FAIL
+test_shadowed_path_rejected_even_with_same_bytes (test_run16.ToolIdentityTests.test_shadowed_path_rejected_even_with_same_bytes) ... FAIL
+test_unpackaged_dev_mode_only (test_run16.ToolIdentityTests.test_unpackaged_dev_mode_only) ... ok
+
+======================================================================
+FAIL: test_duplicate_identity_refuses (test_run16.ToolIdentityTests.test_duplicate_identity_refuses)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run16.py", line 42, in test_duplicate_identity_refuses
+    with self.assertRaises(RuntimeError):tool_engines.tool('ddrescue')
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: RuntimeError not raised
+
+======================================================================
+FAIL: test_exact_binary_and_digest_required (test_run16.ToolIdentityTests.test_exact_binary_and_digest_required)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run16.py", line 27, in test_exact_binary_and_digest_required
+    with self.assertRaises(RuntimeError):tool_engines.tool('ddrescue')
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: RuntimeError not raised
+
+======================================================================
+FAIL: test_missing_and_malformed_manifest_refuse (test_run16.ToolIdentityTests.test_missing_and_malformed_manifest_refuse)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run16.py", line 36, in test_missing_and_malformed_manifest_refuse
+    with self.assertRaises(RuntimeError):tool_engines.tool('ddrescue')
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: RuntimeError not raised
+
+======================================================================
+FAIL: test_shadowed_path_rejected_even_with_same_bytes (test_run16.ToolIdentityTests.test_shadowed_path_rejected_even_with_same_bytes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run16.py", line 32, in test_shadowed_path_rejected_even_with_same_bytes
+    with self.assertRaises(RuntimeError):tool_engines.tool('ddrescue')
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: RuntimeError not raised
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.107s
+
+FAILED (failures=4)

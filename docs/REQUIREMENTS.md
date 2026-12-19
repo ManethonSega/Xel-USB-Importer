@@ -1,6 +1,6 @@
 # Requirements and acceptance register
 
-**Current independent assessment:** [Post-Run-15 open-ended audit](POST_RUN_15_OPEN_ENDED_AUDIT.md), 4 S / 40 P / 0 M with stricter software closure criteria, no target H tests performed. Prior fixture-scope entries below are historical and must not override this assessment.
+**Current after Run 16:** [All-44 component and ownership map](RUN_16_COMPONENTS.md), 4 S / 40 P / 0 M, all hardware checks not performed. New engine-integrity and independent corpus evidence do not yet close any whole F item. **Baseline independent assessment:** [Post-Run-15 open-ended audit](POST_RUN_15_OPEN_ENDED_AUDIT.md), 4 S / 40 P / 0 M with stricter software closure criteria, no target H tests performed. Prior fixture-scope entries below are historical and must not override this assessment.
 
 **Historical Run 15 status** · [Run 15 (0.15.0) reviewed imaging](RUN_15.md) · [Run 14 (0.14.0) reviewed native import](RUN_14.md) · [Run 13 (0.13.0) static D+ helper checkpoint](RUN_13.md) · [Run 12 (0.12.0) guest authority checkpoint](RUN_12.md) · [Recovery 0.11.1](RECOVERY.md) · [Run 11 baseline (0.11.0)](RUN_11.md), [current open-ended audit](RUN_15_AUDIT.md). Historical results below remain revision-specific.
 

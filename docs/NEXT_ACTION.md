@@ -1,4 +1,6 @@
-# Run 15 handoff and remaining engineering
+# Current Run 16 handoff and remaining engineering
+
+**Current controlling plan:** [Run 16 report](RUN_16.md) · [requirement and dependency map](RUN_16_COMPONENTS.md) · [Runs 17–21](RUN_16_NEXT_RUNS.md). Run 17 now starts with publication and source safety, not feature expansion. 4 S / 40 P / 0 M; 0/12 target per method. Older Run 12–16 handoffs below remain historical, not instructions for the next run.
 
 **Post-Run-15 audit correction:** [Independent audit and closure-first proposal](POST_RUN_15_OPEN_ENDED_AUDIT.md#6-closure-first-recommendation-proposal-not-implemented) finds 4 S / 40 P / 0 M under stricter software criteria, including confirmed output-integrity defects. The original handoff below is historical; do not execute the old Run 16 plan unchanged. Obtain an explicit closure-plan decision before proceeding; do not drop requirements or weaken source protection.
 

@@ -2,11 +2,11 @@
 
 An offline web application in development for **TrueNAS Community Edition 25.10**, intended to import USB files, create disk images and recover deleted files. The current development package runs managed imaging on disposable demo media, bounded recovery on authorized saved images and private reviewed native import and ddrescue descriptor qualification. Arbitrary physical USB devices are not supported. The server owns the queue so browser closure does not stop jobs.
 
-**Development build 0.15.0 candidate** · [Run 15 reviewed imaging](docs/RUN_15.md) · [Run 14 reviewed native import](docs/RUN_14.md) · [Run 13 static D+ helper](docs/RUN_13.md) · [Run 12 Option C authority](docs/RUN_12.md) · [Recovery guide and limits](docs/RECOVERY.md) · [Verified Run 15 build](docs/evidence/run15/README.md)
+**Development build 0.16.0 candidate** · [Run 16 upstream consolidation](docs/RUN_16.md) · [44-item component map](docs/RUN_16_COMPONENTS.md) · [Current remaining runs 17–21](docs/RUN_16_NEXT_RUNS.md) · [Run 15 reviewed imaging](docs/RUN_15.md) · [Run 14 reviewed native import](docs/RUN_14.md) · [Run 13 static D+ helper](docs/RUN_13.md) · [Run 12 Option C authority](docs/RUN_12.md) · [Recovery guide and limits](docs/RECOVERY.md) · [Verified Run 15 build](docs/evidence/run15/README.md)
 
 Choose a saved image in **Images & recovery**. Search for deleted names, browse existing files, or scan the image for seven file signatures. Review candidates by category, size, date or path, preview supported files, and recover a selection into a fresh authorized folder. The server saves signature-search progress. Keep original media disconnected. Both optional source authority candidates are restricted to disposable qualification; web physical acquisition and server acceptance remain blocked.
 
-[Full specification](docs/Xel_USB_Importer_Functional_Specification.md) · [Five-run plan](docs/FIVE_RUNS.md) · [44 requirement checks](docs/REQUIREMENTS.md) · [Hardware acceptance](docs/ACCEPTANCE.md) · [Current independent open-ended audit](docs/POST_RUN_15_OPEN_ENDED_AUDIT.md) · [Historical Run 15 audit](docs/RUN_15_AUDIT.md) · [Run 15 checkpoint](docs/RUN_15.md) · [Remaining runs](tasks/plan.md#runs-12-to-18)
+[Full specification](docs/Xel_USB_Importer_Functional_Specification.md) · [Five-run plan](docs/FIVE_RUNS.md) · [44 requirement checks](docs/REQUIREMENTS.md) · [Hardware acceptance](docs/ACCEPTANCE.md) · [Current independent open-ended audit](docs/POST_RUN_15_OPEN_ENDED_AUDIT.md) · [Historical Run 15 audit](docs/RUN_15_AUDIT.md) · [Run 15 checkpoint](docs/RUN_15.md) · [Remaining runs](docs/RUN_16_NEXT_RUNS.md)
 
 ## Historical completion roadmap: Runs 6 to 11
 
@@ -34,7 +34,7 @@ Every run must test and package the standalone runtime, perform an open-ended au
 
 ## Screenshots
 
-The latest verified gallery contains 106 real browser captures of development build 0.15.0 (53 desktop and 53 mobile). The screens use disposable test data and simulated C and D+ authority status, not physical hardware. The private reviewed authority import and imaging labs have no operator-facing physical job page.
+The previous verified gallery contains 106 real browser captures of development build 0.15.0 (53 desktop and 53 mobile). The screens use disposable test data and simulated C and D+ authority status, not physical hardware. The private reviewed authority import and imaging labs have no operator-facing physical job page.
 
 | Deleted file and text preview | Signature results in dark mode |
 | --- | --- |
@@ -62,7 +62,7 @@ The latest verified gallery contains 106 real browser captures of development bu
 
 ## Audit results
 
-**Post-Run-15 independent audit: NO-GO.** [New all-44 assessment, findings, and closure proposal](docs/POST_RUN_15_OPEN_ENDED_AUDIT.md) reopens twelve formerly green requirements. The earlier 16/28/0 counts are historical fixture-scope results, not current software readiness. Confirmed synthetic failure injections exposed false verified completion and output-location integrity defects. Do not use originals or trust current completion reports for irreplaceable data. No runtime changes in this audit.
+**Post-Run-15 independent audit: NO-GO.** [New all-44 assessment, findings, and closure proposal](docs/POST_RUN_15_OPEN_ENDED_AUDIT.md) reopens twelve formerly green requirements. The earlier 16/28/0 counts are historical fixture-scope results, not current software readiness. Confirmed synthetic failure injections exposed false verified completion and output-location integrity defects. Do not use originals or trust current completion reports for irreplaceable data. The audit itself made no runtime changes. Run 16 enforces packaged executable identity and adds independent DFTT recovery tests, but these critical publication/authority defects remain.
 
 | Current strict software assessment (44 requirements) | Count |
 | :-- | --: |
@@ -71,7 +71,7 @@ The latest verified gallery contains 106 real browser captures of development bu
 | Central implementation missing | 0 |
 | Target H checks performed | 0 of 12 per method |
 
-[Current main CI](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50510241304) passed all three jobs (181 tests); [new audit evidence](docs/evidence/post-run15-audit/README.md) explains why green tests are insufficient. Preserve the original specification and both access methods. The closure-first recommendation is a proposal, not an implemented successor run.
+[Historical Run 15 CI](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50510241304) passed all three jobs (181 tests); [new audit evidence](docs/evidence/post-run15-audit/README.md) explains why green tests are insufficient. Preserve the original specification and both access methods. [Run 16 evidence](docs/evidence/run16/README.md) records independent upstream recovery with 11 exact and 3 incorrect known fragmented FAT cases, and updated [closure plan](docs/RUN_16_NEXT_RUNS.md). No new F is fully closed.
 
 [Successful 0.5.1 CI](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50350476002): 74 regression tests, actual desktop/mobile browser smoke, offline bundled-tool build and independent clean-load/retest all passed. These checks do **not** qualify live USB or physical source protection.
 

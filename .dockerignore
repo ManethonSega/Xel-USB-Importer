@@ -37,3 +37,9 @@ tests/**
 
 !deployment/standalone/qualify_run15.py
 !tests/test_run15.py
+
+!deployment/standalone/qualify_dftt.py
+!tests/test_run16.py
+!tests/data/
+!tests/data/dftt/
+!tests/data/dftt/**

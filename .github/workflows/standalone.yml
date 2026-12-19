@@ -40,6 +40,10 @@ jobs:
           python -m compileall -q xel_importer deployment tests
           node --check xel_importer/static/app.js
           for script in deployment/standalone/*.sh; do sh -n "$script"; done
+      - name: Independent DFTT ground-truth TSK comparison (sealed images only)
+        run: |
+          set -o pipefail
+          PYTHONPATH=. python deployment/standalone/qualify_dftt.py tests/data/dftt | tee evidence/dftt-recovery.json
       - name: Populate disposable exFAT corpus (not USB)
         run: |
           set -o pipefail

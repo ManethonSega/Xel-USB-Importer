@@ -21,6 +21,7 @@ import time
 import zlib
 
 from .devices import SourceDenied
+from .engine_identity import checked_tool
 from . import telemetry
 from .verified_image import VerifiedImage, IntegrityDenied
 from .c_client import QualificationReader
@@ -257,9 +258,9 @@ class ReadChannel:
             if not self.response:selector.modify(self.socket,selectors.EVENT_READ,"broker")
 
 def _run(fd,slice_,args,authorized,limit,timeout=35):
-    binary=shutil.which("xel-fs-reader")
-    if binary is None:raise SourceDenied("Native filesystem reader is not installed")
     if not authorized():raise SourceDenied("Source or destination permission revoked")
+    try:binary=checked_tool("xel-fs-reader")
+    except RuntimeError as exc:raise SourceDenied("Native filesystem reader executable is unavailable or unverified") from exc
     # The binary independently verifies FD seals OR the private inherited
     # channel's peer credentials. Never hand a mutable file descriptor to TSK.
     parent_sock=child_sock=None

@@ -1,0 +1,184 @@
+[
+  {
+    "id": "DFTT-6-FAT",
+    "image_sha256": "e6f1f3bc53d426ae6f81b2d7b75598bc95f7447853e38b8f9ca1d1b65f7b3512",
+    "source_unchanged": true,
+    "results": [
+      {
+        "file": "sing.dat",
+        "expected_bytes": 780,
+        "expected_md5": "59b20779f69ff9f0ac5fcd2c38835a79",
+        "required_baseline": true,
+        "metadata_address": "6",
+        "address_source": "unique deleted listing",
+        "status": "exact",
+        "bytes": 780,
+        "md5": "59b20779f69ff9f0ac5fcd2c38835a79",
+        "sha256": "799f8870dbb8b31511e1cd8102a43c94bd8ba76b987d338d4ba05ee32269490f"
+      },
+      {
+        "file": "mult1.dat",
+        "expected_bytes": 3801,
+        "expected_md5": "ffd27bd782bdce67750b6b9ee069d2ef",
+        "required_baseline": true,
+        "metadata_address": "7",
+        "address_source": "unique deleted listing",
+        "status": "exact",
+        "bytes": 3801,
+        "md5": "ffd27bd782bdce67750b6b9ee069d2ef",
+        "sha256": "aada10bcb73925a71b330eaceef5cd9f8484d733b45da70ea39cdb22cddf78c0"
+      },
+      {
+        "file": "frag1.dat",
+        "expected_bytes": 1584,
+        "expected_md5": "7a3bc5b763bef201202108f4ba128149",
+        "required_baseline": false,
+        "metadata_address": "4",
+        "address_source": "unique deleted listing",
+        "status": "different",
+        "bytes": 1584,
+        "md5": "c4f3b9a0f17d464f4fc61b94ecf6cc21",
+        "sha256": "6c8861e9ebd459ef7e845318dcbc78b97cf9007f20f8ac02686fd473ab465357"
+      },
+      {
+        "file": "frag2.dat",
+        "expected_bytes": 3873,
+        "expected_md5": "0e80ab84ef0087e60dfc67b88a1cf13e",
+        "required_baseline": false,
+        "metadata_address": "5",
+        "address_source": "unique deleted listing",
+        "status": "different",
+        "bytes": 3873,
+        "md5": "965370acfa85aa7e26ab04bbd45cdcae",
+        "sha256": "d5a526d4d7811b1a844109b4e5cc3580862fe9def8e5790413b14a806278a543"
+      },
+      {
+        "file": "dir1/mult2.dat",
+        "expected_bytes": 1715,
+        "expected_md5": "59cf0e9cd107bc1e75afb7374f6e05bb",
+        "required_baseline": true,
+        "metadata_address": "870",
+        "address_source": "unique deleted listing",
+        "status": "exact",
+        "bytes": 1715,
+        "md5": "59cf0e9cd107bc1e75afb7374f6e05bb",
+        "sha256": "8553e78eb8f13c9639f96c61cfba799bbb094376c5f86ec54cbc0afb8635e138"
+      },
+      {
+        "file": "dir1/dir2/frag3.dat",
+        "expected_bytes": 2027,
+        "expected_md5": "21121699487f3fbbdb9a4b3391b6d3e0",
+        "required_baseline": false,
+        "metadata_address": "965",
+        "address_source": "unique deleted listing",
+        "status": "different",
+        "bytes": 2027,
+        "md5": "a7a14ac62f79fdea4056ed5e8bcf97ef",
+        "sha256": "9ac31171d3fd6f509720a2b82516aa7d085279fd57c3ec381834b0576072c60d"
+      }
+    ]
+  },
+  {
+    "id": "DFTT-7-NTFS",
+    "image_sha256": "4138cc42148e3381e3c66eb50090f4a30416ae8c20247c2b9bad27cf8c764d88",
+    "source_unchanged": true,
+    "results": [
+      {
+        "file": "res1.dat",
+        "expected_bytes": 101,
+        "expected_md5": "9036637712b491904cd0bfbdbe648453",
+        "required_baseline": true,
+        "metadata_address": "37",
+        "address_source": "published MFT",
+        "status": "exact",
+        "bytes": 101,
+        "md5": "9036637712b491904cd0bfbdbe648453",
+        "sha256": "edf171b5da0fba963e0954c31aa691b4fde032b8fd1dea2dec9923bb1bbf567f"
+      },
+      {
+        "file": "sing1.dat",
+        "expected_bytes": 780,
+        "expected_md5": "59b20779f69ff9f0ac5fcd2c38835a79",
+        "required_baseline": true,
+        "metadata_address": "31",
+        "address_source": "published MFT",
+        "status": "exact",
+        "bytes": 780,
+        "md5": "59b20779f69ff9f0ac5fcd2c38835a79",
+        "sha256": "799f8870dbb8b31511e1cd8102a43c94bd8ba76b987d338d4ba05ee32269490f"
+      },
+      {
+        "file": "mult1.dat",
+        "expected_bytes": 3801,
+        "expected_md5": "ffd27bd782bdce67750b6b9ee069d2ef",
+        "required_baseline": true,
+        "metadata_address": "32-128-3",
+        "address_source": "published MFT",
+        "status": "exact",
+        "bytes": 3801,
+        "md5": "ffd27bd782bdce67750b6b9ee069d2ef",
+        "sha256": "aada10bcb73925a71b330eaceef5cd9f8484d733b45da70ea39cdb22cddf78c0"
+      },
+      {
+        "file": "mult1.dat:ADS",
+        "expected_bytes": 1234,
+        "expected_md5": "ba1b9eedb1c091ddca253d35dde8f616",
+        "required_baseline": true,
+        "metadata_address": "32-128-6",
+        "address_source": "published MFT",
+        "status": "exact",
+        "bytes": 1234,
+        "md5": "ba1b9eedb1c091ddca253d35dde8f616",
+        "sha256": "46ec753170adcc8fdbc4cf2d10ae042d5dbcf484c09146f0ba29ab621f246f0d"
+      },
+      {
+        "file": "frag1.dat",
+        "expected_bytes": 1584,
+        "expected_md5": "7a3bc5b763bef201202108f4ba128149",
+        "required_baseline": true,
+        "metadata_address": "29",
+        "address_source": "published MFT",
+        "status": "exact",
+        "bytes": 1584,
+        "md5": "7a3bc5b763bef201202108f4ba128149",
+        "sha256": "bd859916c83cdc3b1c17eee34f7f88270f5ad763a44f79997a6fda68b85e7760"
+      },
+      {
+        "file": "frag2.dat",
+        "expected_bytes": 3873,
+        "expected_md5": "0e80ab84ef0087e60dfc67b88a1cf13e",
+        "required_baseline": true,
+        "metadata_address": "30",
+        "address_source": "published MFT",
+        "status": "exact",
+        "bytes": 3873,
+        "md5": "0e80ab84ef0087e60dfc67b88a1cf13e",
+        "sha256": "f9196f6c1deb7c9272526b3d308a993e903df7ae39973864af9558db9f1471df"
+      },
+      {
+        "file": "dir1/mult2.dat",
+        "expected_bytes": 1715,
+        "expected_md5": "59cf0e9cd107bc1e75afb7374f6e05bb",
+        "required_baseline": true,
+        "metadata_address": "36",
+        "address_source": "published MFT",
+        "status": "exact",
+        "bytes": 1715,
+        "md5": "59cf0e9cd107bc1e75afb7374f6e05bb",
+        "sha256": "8553e78eb8f13c9639f96c61cfba799bbb094376c5f86ec54cbc0afb8635e138"
+      },
+      {
+        "file": "dir1/dir2/frag3.dat",
+        "expected_bytes": 2027,
+        "expected_md5": "21121699487f3fbbdb9a4b3391b6d3e0",
+        "required_baseline": true,
+        "metadata_address": "35",
+        "address_source": "published MFT",
+        "status": "exact",
+        "bytes": 2027,
+        "md5": "21121699487f3fbbdb9a4b3391b6d3e0",
+        "sha256": "01331adeaac1d7e93b138e28ed69fd1063319f32d79ed9958303de496ec08fe8"
+      }
+    ]
+  }
+]

@@ -8,17 +8,16 @@ import fcntl
 import os
 from pathlib import Path
 import re
-import shutil
 import stat
 import subprocess
+
+from .engine_identity import checked_tool
 
 TOOLS=("ddrescue","mmls","fls","icat","testdisk","photorec")
 
 def tool(name):
     if name not in TOOLS:raise ValueError("Unrecognized tool")
-    path=shutil.which(name)
-    if not path:raise RuntimeError(name+" is not bundled or installed")
-    return path
+    return checked_tool(name)
 
 def regular_readonly(fd):
     if not stat.S_ISREG(os.fstat(fd).st_mode) or fcntl.fcntl(fd,fcntl.F_GETFL)&os.O_ACCMODE!=os.O_RDONLY:

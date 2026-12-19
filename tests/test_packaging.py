@@ -77,6 +77,7 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(r.returncode,0,r.stderr)
         self.assertTrue(self.loaded.exists())
         self.assertEqual(sum("/opt/xel-importer/qualify.py" in x for x in self.commands()),2)
+        self.assertEqual(sum("/opt/xel-importer/deployment/standalone/qualify_dftt.py" in x for x in self.commands()),2)
         self.assertEqual(sum("/opt/xel-importer/qualify_c.py" in x for x in self.commands()),2)
         self.assertEqual(sum("/opt/xel-importer/qualify_native.py" in x for x in self.commands()),2)
         self.assertEqual(sum("test_recovery_scan" in x for x in self.commands()),2)

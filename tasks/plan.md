@@ -100,6 +100,8 @@ Six further runs are an engineering plan, not a calendar guarantee. If target ha
 
 ## Runs 12 to 18
 
+Historical schedule; superseded by [Run 16 consolidation and current Runs 17–21](../docs/RUN_16_NEXT_RUNS.md).
+
 The 0.11.1 baseline remains 16 S, 25 P, 3 M (28 open). The following ownership maps each remaining requirement exactly once. Subsequent runs must carry incomplete acceptance conditions forward, recheck all already implemented functions, update the next run, exact standalone build/reload evidence and actual browser galleries. Target hardware acceptance is separate.
 
 | Run | Owner IDs | Exit target |
@@ -129,3 +131,7 @@ The counts are goals. A separate disposable source qualification environment is 
 ## Actual Run 15 handoff checkpoint
 
 0.15.0 [exact source](https://github.com/ManethonSega/Xel-USB-Importer/commit/cdf26101a2686038f1a7aadbfb97c230c63a605a), [report](../docs/RUN_15.md), [all-44 audit](../docs/RUN_15_AUDIT.md), [exact evidence](../docs/evidence/run15/README.md). Private reviewed ddrescue disposable source, shared queue, same-device serialization, retained map and reviewed restart, durable quarantine. **16 S / 28 P / 0 M, 28 open**. No actual target qualification or physical HTTP jobs. [Revised Run 16](../docs/NEXT_ACTION.md#run-16-saved-image-recovery-and-image-first-chaining-f18-f19-f20-f21-f40) owns independent saved-image workflow, complete coverage and source release gates, wider deleted metadata, bounded signature scans and verified extraction; update Run 17 after evidence.
+
+## Actual Run 16 handoff checkpoint
+
+[Run 16](../docs/RUN_16.md), [complete component register](../docs/RUN_16_COMPONENTS.md), [evidence](../docs/evidence/run16/README.md). Actual independent DFTT FAT/NTFS: 11 exact byte checks, three FAT fragment mismatches, unchanged source. Packaged manifest execution guard and version-consistent deployment examples. Same strict 4 S / 40 P / 0 M. [Runs 17–21](../docs/RUN_16_NEXT_RUNS.md) replaces the old completion schedule, first common writer/source/permission safety. No original media.

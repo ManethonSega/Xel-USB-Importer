@@ -1,5 +1,4 @@
 """Redacted health report constructed from a fixed allowlist, never raw logs/paths."""
-import hashlib
 import os
 import json
 from pathlib import Path
@@ -10,6 +9,7 @@ import time
 from . import __version__, storage, performance
 from .db import MIGRATIONS
 from .tool_engines import TOOLS
+from .engine_identity import TOOL_HASHES, status as engine_status
 
 def activation(db,mode,adapter=None):
     with db.connect() as c:
@@ -50,26 +50,8 @@ def tool_versions(present):
     except (OSError,ValueError,TypeError,KeyError):pass
     return {tool:versions.get(package) if present.get(tool) else None for tool,package in TOOL_PACKAGE.items()}
 
-TOOL_HASHES=Path("/opt/xel-importer/tool-sha256.txt")
-
 def tool_integrity(present):
-    expected={}
-    try:
-        for line in TOOL_HASHES.read_text().splitlines():
-            digest,path=line.split(None,1)
-            if re.fullmatch(r"[a-f0-9]{64}",digest):expected[Path(path).name]=(digest,path)
-    except (OSError,ValueError):pass
-    results={}
-    for name in present:
-        if not present[name]:results[name]="missing";continue
-        if name not in expected:results[name]="not recorded";continue
-        digest,path=expected[name]
-        try:
-            actual=shutil.which(name)
-            with open(actual,"rb") as f:actual_digest=hashlib.file_digest(f,"sha256").hexdigest()
-            results[name]="matches" if actual==path and actual_digest==digest else "mismatch"
-        except OSError:results[name]="unavailable"
-    return results
+    return {name:engine_status(name,shutil.which(name) if present[name] else None,TOOL_HASHES) for name in present}
 
 # Fixed target checklist; no user input, credentials or hardware identifiers.
 # A local lab pass or an activation request must never change these values.
@@ -124,7 +106,7 @@ def report(db,uid,mode,secure,adapter=None):
     if not state_private or state_free is None or state_free<64*2**20:
         issues.append({"code":"STATE_STORAGE_REVIEW","remedy":"Stop intake; check SSD state ownership, private permissions and free space (64 MiB warning floor, not a capacity guarantee)."})
     if not resources["hard_limits_match"]:issues.append({"code":"RESOURCE_ENVELOPE_PENDING","remedy":"Review CPU/RAM requests, apply limits while stopped, restart and verify kernel ceilings."})
-    if any(v=="mismatch" for v in integrity.values()):issues.append({"code":"TOOL_DIGEST_MISMATCH","remedy":"Stop native jobs and reload a trusted verified bundle; do not rely on an altered executable."})
+    if any(v in ("mismatch","unavailable") for v in integrity.values()):issues.append({"code":"TOOL_DIGEST_MISMATCH","remedy":"Stop native jobs and reload a trusted verified bundle; do not rely on an altered executable."})
     if usable and min(usable)==0:issues.append({"code":"DESTINATION_CAPACITY","remedy":"Review free space, reservations and the configured capacity floor."})
     if mode!="demo":issues.append({"code":"HARDWARE_ADAPTER_BLOCKED","remedy":"Complete method-specific disposable-device qualification; do not connect original media."})
     if mode=="D+":issues.append({"code":"HELPER_UNAVAILABLE","remedy":"Static read-only helper is a disposable lab candidate; automatic hotplug and target protection remain unverified. Do not grant broad device permissions."})

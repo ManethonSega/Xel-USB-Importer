@@ -1,2 +1,2 @@
-"""Xel USB Importer. Run 8 native image development candidate."""
-__version__ = "0.15.0"
+"""Xel USB Importer. Run 16 upstream consolidation development candidate."""
+__version__ = "0.16.0"

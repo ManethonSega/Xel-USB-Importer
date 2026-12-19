@@ -175,3 +175,14 @@ All items are planned at publication, not evidence. Update after every checkpoin
 - [x] Update [all-44 audit](../docs/RUN_15_AUDIT.md) and [Run 16 plan](../docs/NEXT_ACTION.md#run-16-saved-image-recovery-and-image-first-chaining-f18-f19-f20-f21-f40).
 
 [Run 15 report](../docs/RUN_15.md) · [Exact evidence](../docs/evidence/run15/README.md). **16 S / 28 P / 0 M, 28 open.**
+
+## Run 16: upstream component integration and consolidation
+
+- [x] Map all 44, component choices and existing replacement boundaries.
+- [x] Verify independent DFTT archive and raw SHA-256 plus historical expected-file checks, test actual native TSK.
+- [x] Shared manifest guard with negative cases, current compose versions, bundled offline regression gate.
+- [x] Local regressions, FTS5 probe and [revised Runs 17–21](../docs/RUN_16_NEXT_RUNS.md).
+- [ ] Exact remote CI/package/reload and browser evidence on candidate; actual target H01–H12 remain separate and unperformed.
+- [ ] Close all 40 remaining whole-F acceptance obligations, beginning with Run 17.
+
+[Run 16](../docs/RUN_16.md) · [evidence](../docs/evidence/run16/README.md).
