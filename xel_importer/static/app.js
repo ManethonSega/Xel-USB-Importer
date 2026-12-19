@@ -158,7 +158,8 @@ q("sample").onclick=()=>run(async()=>{const r=await api("sample-test",{root:sele
 // server revalidates everything independently when a job is submitted.
 let currentMode="demo",physicalSignature="",deviceList=[],inventoryRows=[],selectedPaths=new Map(),preflightPayload=null,currentReport=null,loggedIn=false,sourceDecisionPending=false;
 const fmtBytes=n=>n===null||n===undefined?"Unknown":n<1024?n+" B":n<2**20?(n/1024).toFixed(1)+" KiB":n<2**30?(n/2**20).toFixed(2)+" MiB":(n/2**30).toFixed(2)+" GiB";
-function invalidatePreview(){preflightPayload=null;q("start").disabled=true;q("preflight").replaceChildren();}
+let importPreviewEpoch=0,imagePreviewEpoch=0;
+function invalidatePreview(){importPreviewEpoch++;preflightPayload=null;q("start").disabled=true;q("preflight").replaceChildren();}
 function targetText(){
   q("import-target").textContent="Destination: "+(roots.find(r=>r.id===selected)?.label||"No storage selected")+" / "+[...parts,q("import-name").value||"(new folder)"].join(" / ");
   invalidatePreview();invalidateImage();
@@ -330,18 +331,23 @@ q("import-schedule").oninput=invalidatePreview;
 q("save-floor").onclick=()=>run(async()=>{
   const n=Number(q("floor").value);
   if(!Number.isFinite(n)||n<0)throw new Error("Enter a nonnegative amount");
-  await api("import-settings",{min_free_bytes:Math.floor(n*2**30)});invalidatePreview();status("Free-space limit saved");
+  invalidatePreview();invalidateImage();
+  try{await api("import-settings",{min_free_bytes:Math.floor(n*2**30)});}
+  finally{invalidatePreview();invalidateImage();}
+  status("Free-space limit saved");
 });
 function requestBody(){
   return {connection:q("import-source").value,root:selected,parts:[...parts],name:q("import-name").value,
           selection:q("all-files").checked?null:[...selectedPaths.values()],...scheduled("import-schedule")};
 }
 q("preview").onclick=()=>run(async()=>{
-  invalidatePreview();const body=requestBody();
+  invalidatePreview();const epoch=importPreviewEpoch,body=requestBody();
   requireName("import-name");
   if(body.selection&&!body.selection.length)throw new Error("Select at least one path");
-  const p=await api("imports/preflight",body);
-  if(JSON.stringify(body)!==JSON.stringify(requestBody()))return;
+  let p;
+  try{p=await api("imports/preflight",body);}
+  catch(error){if(epoch!==importPreviewEpoch)return;throw error;}
+  if(epoch!==importPreviewEpoch||JSON.stringify(body)!==JSON.stringify(requestBody()))return;
   const el=q("preflight"),heading=document.createElement("strong"),list=document.createElement("ul");
   heading.textContent=p.can_start?"Ready to import":"Needs attention";el.append(heading,list);
   reviewTarget("preflight",body);item(list,p.destination);
@@ -526,14 +532,18 @@ q("image-back").onclick=()=>diskPage(0);
 q("image-edit").onclick=()=>{invalidateImage();diskPage(1);};
 function imageBody(){return {connection:q("import-source").value,root:selected,parts:[...parts],name:q("image-name").value,retries:Number(q("image-retries").value),chain:q("image-chain").value||null,...scheduled("image-schedule")};}
 function invalidateImage(){
+  imagePreviewEpoch++;
   if(diskStep===2)diskPage(1,false);
   imagePreviewPayload=null;q("image-start").disabled=true;q("image-preflight").replaceChildren();
   q("image-target").textContent="Destination: "+(roots.find(r=>r.id===selected)?.label||"No storage selected")+" / "+[...parts,q("image-name").value||"(new folder)"].join(" / ");
 }
 for(const id of ["image-name","image-retries","image-chain","image-schedule"])q(id).oninput=invalidateImage;
 q("image-preview").onclick=()=>run(async()=>{
-  invalidateImage();requireName("image-name");const body=imageBody();const d=await api("images/preflight",body);
-  if(JSON.stringify(body)!==JSON.stringify(imageBody()))return;
+  invalidateImage();requireName("image-name");const epoch=imagePreviewEpoch,body=imageBody();
+  let d;
+  try{d=await api("images/preflight",body);}
+  catch(error){if(epoch!==imagePreviewEpoch)return;throw error;}
+  if(epoch!==imagePreviewEpoch||JSON.stringify(body)!==JSON.stringify(imageBody()))return;
   q("image-preflight").textContent=fmtBytes(d.size)+" whole disk · "+fmtBytes(d.required_bytes)+" reserved · "+d.sector+" byte sectors · "+d.engine;
   reviewTarget("image-preflight",body);imagePreviewPayload=JSON.stringify(body);q("image-start").disabled=false;
   fields(q("image-choices"),[["Scope","Entire disk, including unallocated sectors"],["Destination",destinationName()+" / "+body.name],["Retry passes",String(body.retries)],["After imaging",q("image-chain").selectedOptions[0].textContent],["Timing",startTime("image-schedule").slice(3)]]);

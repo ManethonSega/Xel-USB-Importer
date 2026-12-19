@@ -1,0 +1,15 @@
+test_move_parent_during_directory_validation_denies_creation (test_run17c_confinement.FolderConfinementTests.test_move_parent_during_directory_validation_denies_creation) ... ok
+test_revoke_regrant_changes_durable_grant_snapshot (test_run17c_confinement.FolderConfinementTests.test_revoke_regrant_changes_durable_grant_snapshot) ... FAIL
+
+======================================================================
+FAIL: test_revoke_regrant_changes_durable_grant_snapshot (test_run17c_confinement.FolderConfinementTests.test_revoke_regrant_changes_durable_grant_snapshot)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run17c_confinement.py", line 55, in test_revoke_regrant_changes_durable_grant_snapshot
+    self.assertNotEqual(before,after)
+AssertionError: {'id': 'root', 'label': 'Archive', 'path': '/tmp/tmpcmv2i8q5/archive', 'kind': 'demo', 'source': None, 'device': 39, 'inode': 230356} == {'id': 'root', 'label': 'Archive', 'path': '/tmp/tmpcmv2i8q5/archive', 'kind': 'demo', 'source': None, 'device': 39, 'inode': 230356}
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.041s
+
+FAILED (failures=1)

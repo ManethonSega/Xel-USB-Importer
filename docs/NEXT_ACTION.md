@@ -1,3 +1,11 @@
+# Current Run 17C implementation candidate
+
+[Run 17C](RUN_17C.md) user authorized. Intake accepted Run 17B.1; safety
+changes and laboratory extensions submitted for exact qualification.
+Run 18 remains blocked pending all shared safety criteria. Strict
+4 S / 40 P / 0 M, 0/12 H per method. If residuals remain, use focused
+17D before Run 18. No original media or production activation.
+
 # Current handoff: Run 17C
 
 [Run 17B.1](RUN_17B1.md) passed, exact code `bf6c8a7d4a4232d480ddc0040f2aed7236b61322`:

@@ -5,6 +5,7 @@ Never use a directory that has become a local fallback after a share disconnect.
 """
 import contextlib
 import errno
+import json
 import os
 import re
 import stat
@@ -64,18 +65,46 @@ def validate_root(fd, root):
     else:
         raise StorageDenied("Unknown destination type")
 
-def granted_root(db, user, root_id):
+def grant_snapshot(conn,user,root_id):
+    row = conn.execute("""SELECT roots.* FROM roots JOIN root_grants ON roots.id=root_id
+                       WHERE user_id=? AND roots.id=?""",(user,root_id)).fetchone()
+    if row is None:
+        raise StorageDenied("Destination is not authorized")
+    if conn.execute("SELECT 1 FROM root_review WHERE root_id=?",(root_id,)).fetchone():
+        raise StorageDenied("Restored destination requires administrator revalidation")
+    result=dict(row)
+    # Existing immutable audit IDs distinguish grant lifetimes without a
+    # schema change or wall-clock comparison. Omit before first revoke for
+    # compatibility with existing authorized records.
+    epoch=conn.execute("""SELECT MAX(id) FROM destination_events
+        WHERE user_id=? AND root_id=? AND kind='revoke'""",(user,root_id)).fetchone()[0]
+    if epoch is not None:result["grant_revocation"]=epoch
+    return result
+
+
+def granted_root(db,user,root_id):
     with db.connect() as conn:
-        row = conn.execute("""SELECT roots.* FROM roots JOIN root_grants ON roots.id=root_id
-                           WHERE user_id=? AND roots.id=?""", (user,root_id)).fetchone()
-        if row is None:
-            raise StorageDenied("Destination is not authorized")
-        if conn.execute("SELECT 1 FROM root_review WHERE root_id=?",(root_id,)).fetchone():
-            raise StorageDenied("Restored destination requires administrator revalidation")
-        return dict(row)
+        conn.execute("BEGIN")
+        return grant_snapshot(conn,user,root_id)
+
+
+def same_archive_root(grant,saved):
+    """Existing independently reauthorized archives retain physical identity.
+
+    Active output jobs compare the complete grant snapshot, not this helper.
+    """
+    previous=json.loads(saved)
+    return {k:v for k,v in grant.items() if k!="grant_revocation"}=={
+        k:v for k,v in previous.items() if k!="grant_revocation"}
+
+
+def require_grant_snapshot(conn,user,root_id,saved):
+    if grant_snapshot(conn,user,root_id)!=json.loads(saved):
+        raise StorageDenied("Destination grant lifetime changed; review required")
 
 @contextlib.contextmanager
 def directory(db, user, root_id, parts):
+    parts = tuple(parts)
     root = granted_root(db, user, root_id)
     root_fd = fd = None
     try:
@@ -93,7 +122,32 @@ def directory(db, user, root_id, parts):
         if granted_root(db,user,root_id) != root:
             raise StorageDenied("Destination grant changed")
         validate_root(root_fd, root)
-        yield root, fd
+        # Rewalk the named path independently before handing a descriptor to
+        # a caller. A pinned directory alone may have been renamed outside the
+        # approved subtree. This is a detection check, not an atomic namespace
+        # lock: real CIFS roots also require server-side namespace confinement.
+        current_root = current = None
+        try:
+            current_root = absolute_directory(root["path"])
+            validate_root(current_root, root)
+            def same(a,b):
+                sa,sb=os.fstat(a),os.fstat(b)
+                return (sa.st_dev,sa.st_ino,mount_id(a))==(sb.st_dev,sb.st_ino,mount_id(b))
+            if not same(current_root,root_fd):
+                raise StorageDenied("Destination root changed")
+            current = os.dup(current_root)
+            for part in parts:
+                child = os.open(component(part),DIR_FLAGS,dir_fd=current)
+                os.close(current)
+                current = child
+                if mount_id(current)!=identity:
+                    raise StorageDenied("Nested mount is outside this destination")
+            if not same(current,fd) or granted_root(db,user,root_id)!=root:
+                raise StorageDenied("Destination ancestry or authorization changed")
+            yield root,current
+        finally:
+            if current is not None:os.close(current)
+            if current_root is not None:os.close(current_root)
     except OSError as exc:
         raise StorageDenied("Destination unavailable or folder inaccessible ("+errno.errorcode.get(exc.errno,"I/O error")+")") from exc
     finally:

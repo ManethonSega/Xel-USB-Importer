@@ -143,3 +143,5 @@ Run 17B.1 passed exact hosted laboratory and standalone qualification; Run 17C i
 **Run 17B infrastructure approved:** see [virtual laboratory](VIRTUAL_LAB.md), exact [evidence](evidence/virtual-lab/README.md) and [Run 17C successor](RUN_17C.md). Original 17B obligations preserved; Run 18 remains gated.
 
 **Run 17B.1:** [approved correction and evidence](RUN_17B1.md) addresses exact systemd and UDisks2 guest diagnosis, without changing production scope or reducing source protection. Exact code bf6c8a7 passed all six hosted jobs; 17C is next, no 17B.2 required.
+
+**Run 17C implementation in progress:** [candidate and evidence](RUN_17C.md). Run 18 is blocked pending exact qualification and all shared safety gates, including real in-flight confinement.

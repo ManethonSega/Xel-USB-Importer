@@ -1,0 +1,15 @@
+test_move_parent_during_directory_validation_denies_creation (test_run17c_confinement.FolderConfinementTests.test_move_parent_during_directory_validation_denies_creation) ... FAIL
+
+======================================================================
+FAIL: test_move_parent_during_directory_validation_denies_creation (test_run17c_confinement.FolderConfinementTests.test_move_parent_during_directory_validation_denies_creation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run17c_confinement.py", line 32, in test_move_parent_during_directory_validation_denies_creation
+    with self.assertRaises(storage.StorageDenied):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: StorageDenied not raised
+
+----------------------------------------------------------------------
+Ran 1 test in 0.017s
+
+FAILED (failures=1)

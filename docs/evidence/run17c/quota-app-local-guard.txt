@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/virtual_lab/quota_app.py", line 155, in <module>
+    main(Path(sys.argv[1]),Path(sys.argv[2]),sys.argv[3])
+  File "/workspace/scratch/a83fddce6965/tests/virtual_lab/quota_app.py", line 148, in main
+    raise RuntimeError("Only non-root disposable quota lab worker")
+RuntimeError: Only non-root disposable quota lab worker

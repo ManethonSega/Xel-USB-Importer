@@ -48,7 +48,7 @@ COPY deployment/standalone/qualify_run15.py ./qualify_run15.py
 COPY tests/test_run15.py ./test_run15.py
 COPY deployment/standalone/qualify_dftt.py ./deployment/standalone/qualify_dftt.py
 COPY tests/test_run16.py ./tests/test_run16.py
-COPY tests/test_imaging.py tests/test_run17_publication.py ./
+COPY tests/test_imaging.py tests/test_run17_publication.py tests/test_run17c_atomic.py tests/test_run17c_confinement.py ./
 COPY tests/data/dftt ./tests/data/dftt
 COPY tests/test_recovery_scan.py ./test_recovery_scan.py
 COPY tests/test_c_authority.py ./test_c_authority.py

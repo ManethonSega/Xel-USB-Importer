@@ -519,6 +519,7 @@ class ImportEngine:
                 from .jobs import checkpoint
                 checkpoint(self.db,job)
                 self.adapter.assert_active(row["connection_id"],lease)
+                self._check(row,lease)
                 rename_exclusive(fresh_stage,temp,fresh_parent,path[-1])
                 os.fsync(fresh_stage);os.fsync(fresh_parent)
             self._verified(row,entry,digest)
@@ -647,6 +648,11 @@ class ImportEngine:
                     state="interrupted";detail=str(exc)
                     with self.db.connect() as conn:self._issue(conn,job,(),"attempt",detail)
             with self.db.connect() as conn:
+                conn.execute("BEGIN IMMEDIATE")
+                if state in ("completed","failed"):
+                    try:storage.require_grant_snapshot(conn,row["user_id"],row["root_id"],row["root_identity"])
+                    except storage.StorageDenied as exc:
+                        state="interrupted";detail=str(exc)
                 from .jobs import finish_state
                 state,detail=finish_state(conn,job,state,detail)
                 conn.execute("DELETE FROM reservations WHERE job_id=?",(job,))

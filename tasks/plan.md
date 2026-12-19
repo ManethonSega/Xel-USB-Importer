@@ -1,3 +1,15 @@
+# Current Run 17C execution plan
+
+Accepted Run 17B.1 code bf6c8a7; read [Run 17C](../docs/RUN_17C.md).
+User approved this run on 19 December 2026. Preserve full prior plan below.
+Separate independent slices; no physical media or authorization expansion.
+
+- 17C.1: verify exact prior GitHub laboratory and package results, preserve logs. Done.
+- 17C.2a: integrate native app import and ddrescue with real ZFS CIFS quotas; verify write failure rather than preflight-only rejection. Exercise two separate credentials, competing writer and existing ACL/revoke/rename/no-fallback negatives. Hosted quota and CIFS gates.
+- 17C.3a: actual separate C authority child crash after durable acquisition, restart with unresolved journal and stale denial, reviewed release only; same generated source identity/hash checks. Hosted QEMU gate. UDisks2 candidate remains read-only experiment; no runtime adoption.
+- 17C.4a: actual browser delayed genuine preflight result after invalidation, same-body and overlap; RED then epoch fix, desktop/mobile.
+- 17C.5a: independent adversarial review and optional further model review, full local regression, hosted exact workflows, evidence and successor/requirements update. If incomplete, Run 17D or specific missing prerequisite before Run 18. No F closure without full criterion.
+
 **Current gate after Run 17A:** [0.17.1 evidence](../docs/evidence/run17a/README.md), [Run 17B](../docs/RUN_17B.md), [remaining runs](../docs/REMAINING_RUNS.md). Run 18 blocked pending exact CI and qualified guest/ACL tests. Historical plan follows.
 
 # Current plan: Run 17A required

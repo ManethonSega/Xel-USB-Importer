@@ -1,0 +1,16 @@
+test_guest_requires_independent_crash_outcome (test_virtual_lab_crash.VirtualLabCrashTests.test_guest_requires_independent_crash_outcome) ... FAIL
+test_sigkill_leaves_durable_journal_on_real_process_exit (test_virtual_lab_crash.VirtualLabCrashTests.test_sigkill_leaves_durable_journal_on_real_process_exit) ... ok
+
+======================================================================
+FAIL: test_guest_requires_independent_crash_outcome (test_virtual_lab_crash.VirtualLabCrashTests.test_guest_requires_independent_crash_outcome)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_virtual_lab_crash.py", line 17, in test_guest_requires_independent_crash_outcome
+    with self.assertRaises(RuntimeError):host.verify_guest_outcomes(old)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: RuntimeError not raised
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.191s
+
+FAILED (failures=1)

@@ -1,0 +1,14 @@
+test_terminal_transaction_failure_never_commits_complete_image (test_run17c_atomic.ImageAtomicityTests.test_terminal_transaction_failure_never_commits_complete_image) ... FAIL
+
+======================================================================
+FAIL: test_terminal_transaction_failure_never_commits_complete_image (test_run17c_atomic.ImageAtomicityTests.test_terminal_transaction_failure_never_commits_complete_image)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run17c_atomic.py", line 28, in test_terminal_transaction_failure_never_commits_complete_image
+    self.assertNotEqual(image["status"],"complete")
+AssertionError: 'complete' == 'complete'
+
+----------------------------------------------------------------------
+Ran 1 test in 1.322s
+
+FAILED (failures=1)

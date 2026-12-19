@@ -166,7 +166,7 @@ def _completed_trees(db,c,root):
                     expected.setdefault(prefix,{"path":list(prefix),"kind":"dir"})
         if t["output_inode"] is None:raise RuntimeError("Completed tree has no retained output identity")
         with storage.directory(db,j["user_id"],root,parent) as (grant,fd):
-            if json.dumps(grant,sort_keys=True)!=t["root_identity"]:raise RuntimeError("Archive root authorization differs")
+            if not storage.same_archive_root(grant,t["root_identity"]):raise RuntimeError("Archive root authorization differs")
             _directory_identity(fd,(t["parent_device"],t["parent_inode"]))
             with descend(fd,(name,)) as output:
                 identities[()]=(t["output_device"],t["output_inode"])
@@ -185,7 +185,7 @@ def build(db, root, include_trees=False):
                 not_initialized.append(i["id"]);continue
             if i["status"]=="indexing":raise RuntimeError("Stop indexing before reconciliation")
             with storage.directory(db,i["user_id"],root,parts) as (g,folder):
-                if json.dumps(g,sort_keys=True)!=i["root_identity"]:raise RuntimeError("Archive root authorization differs")
+                if not storage.same_archive_root(g,i["root_identity"]):raise RuntimeError("Archive root authorization differs")
                 if i["job_id"]:
                     t=c.execute("SELECT output_device,output_inode FROM archive_tasks WHERE job_id=?",(i["job_id"],)).fetchone()
                     f=os.fstat(folder)

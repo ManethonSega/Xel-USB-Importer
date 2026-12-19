@@ -86,8 +86,8 @@ def wait_for(log, marker, vm, seconds):
 
 
 def verify_guest_outcomes(lines):
-    markers=[x for x in lines if x.startswith(("XEL:","UDISKS:","C:"))]
-    expected=["XEL:PROVISIONED","XEL:OFFLINE","UDISKS:PASS","XEL:UNPLUG","XEL:REATTACH","C:PASS","XEL:PASS"]
+    markers=[x for x in lines if x.startswith(("XEL:","UDISKS:","CRASH:","C:"))]
+    expected=["XEL:PROVISIONED","XEL:OFFLINE","UDISKS:PASS","XEL:UNPLUG","XEL:REATTACH","CRASH:PASS","C:PASS","XEL:PASS"]
     limited=expected.copy();limited[2]="UDISKS:LIMIT"
     if markers==limited:
         raise RuntimeError("Independent C source lifecycle passed, but UDisks2 candidate remains unqualified")
@@ -229,11 +229,11 @@ def main(evidence):
                         q.command("device_del",{"id":"stickb"});q.deleted("stickb")
                         wait_for(serial,"XEL:REATTACH",vm,90)
                         attach(q,"b")
-                        wait_for(serial,"XEL:PASS",vm,180)
+                        wait_for(serial,"XEL:PASS",vm,420)  # includes actual service crash/restart lifecycle
                 if vm.wait(timeout=60)!=0:raise RuntimeError("QEMU exit failure")
                 lines=serial.read_text(errors="replace").splitlines()
                 for line in lines:
-                    if line.startswith(("GUARD:","UDISKS:","C:","PASS:","LIMIT:")):
+                    if line.startswith(("GUARD:","UDISKS:","CRASH:","C:","PASS:","LIMIT:")):
                         print(line,flush=True)
                 verify_guest_outcomes(lines)
             except Exception:

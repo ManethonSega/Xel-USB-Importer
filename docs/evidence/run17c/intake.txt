@@ -1,0 +1,8 @@
+Run 17C exact intake, 2026-12-19.
+Remote main: 97200e07497973aa44576a9c6b154e03fd973d2e (documentation only).
+Local tree: 8c075199ff55c569bb7244bc8ad2c9350c4078fc.
+Accepted baseline code: bf6c8a7d4a4232d480ddc0040f2aed7236b61322.
+GitHub workflow 50539404643: completed success (virtual laboratory).
+GitHub workflow 50539404563: completed success (standalone).
+No original media, existing deployment, TrueNAS host, broad privileges, new production dependencies or schema changes.
+Strict 4 S / 40 P / 0 M; 0/12 H per method.

@@ -46,3 +46,5 @@ tests/**
 
 !tests/test_imaging.py
 !tests/test_run17_publication.py
+!tests/test_run17c_atomic.py
+!tests/test_run17c_confinement.py

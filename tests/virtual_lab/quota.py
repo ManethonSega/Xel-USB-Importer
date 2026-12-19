@@ -172,6 +172,98 @@ read only = yes
                           "dataset_quota":dataset_limit,"dataset_used":dataset_used,
                           "second_client":second,"pool_free":pool_free}),flush=True)
         print("PASS: actual server-side user and dataset quota denies real CIFS allocating writes while pool has space",flush=True)
+        # Reset only the two known generated filler files; leave baseline
+        # evidence above intact. The same independently authenticated CIFS
+        # mount now serves actual app jobs after successful admission.
+        for name in ("user-quota.bin","dataset-quota.bin"):
+            (a/name).unlink()
+        run("zpool","sync",pool)
+        run("zfs","set","quota=96M",pool+"/allowed")
+        run("zfs","set",f"userquota@{u1}=48M",pool+"/allowed")
+        import sys
+        repo=Path(__file__).resolve().parents[2]
+        sys.path.insert(0,str(repo))
+        env={**os.environ,"PYTHONPATH":str(repo),"PYTHONDONTWRITEBYTECODE":"1"}
+        def client(code,*args):
+            return subprocess.run([sys.executable,"-c",code,*map(str,args)],
+                                  env=env,user=uid,group=gid,extra_groups=[],capture_output=True,
+                                  timeout=60,check=True)
+        # Seed enough actual allocation to enforce a subsequently lowered
+        # user quota even for a short map/payload write. No mocked errno.
+        client("import os,sys; f=open(sys.argv[1],'xb'); f.write(os.urandom(2*1024**2)); f.flush(); os.fsync(f.fileno()); f.close()",m1/"seed.bin")
+        run("zpool","sync",pool)
+        assert int(output("zfs","get","-Hp","-o","value",f"userused@{u1}",pool+"/allowed"))>=2*MIB
+        # The second independently authenticated session can still write
+        # under the first user's quota limit; no shared client credentials.
+        client("import pathlib,sys; pathlib.Path(sys.argv[1]).write_bytes(b'other account')",m2/"competitor.txt")
+        assert (a/"competitor.txt").stat().st_uid==u2
+        (a/"rename-origin").mkdir(mode=0o700);os.chown(a/"rename-origin",u1,pwd.getpwnam(one).pw_gid)
+        run("setfacl","-m",f"u:{two}:rwx",a/"rename-origin")
+        (a/"rename-origin"/"sentinel.txt").write_bytes(b"untouched")
+        os.chmod(a/"rename-origin"/"sentinel.txt",0o644)
+        for mode in ("positive","image-control","import","image","rename","revoke","disconnect"):
+            state=base/("app-"+mode);state.mkdir(mode=0o700);os.chown(state,uid,gid)
+            proc=subprocess.Popen([sys.executable,"-u",str(repo/"tests/virtual_lab/quota_app.py"),str(m1),str(state),mode],
+                                  env=env,user=uid,group=gid,extra_groups=[],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+            try:
+                deadline=time.monotonic()+70
+                while not (state/"ready").exists():
+                    if proc.poll() is not None:
+                        out,err=proc.communicate();raise RuntimeError("App lab stopped before admitted checkpoint: "+out+err)
+                    if time.monotonic()>deadline:raise RuntimeError("App lab checkpoint timed out")
+                    time.sleep(.025)
+                if mode in ("import","image"):
+                    # Actual quota changes after preflight and after the
+                    # app reached its write boundary; another server client
+                    # can still allocate data while this account is denied.
+                    run("zpool","sync",pool)
+                    run("zfs","set",f"userquota@{u1}=1M",pool+"/allowed")
+                    witness=fill(m1/("denial-"+mode+".bin"),uid,gid,2*MIB)
+                    assert witness["bytes_written"]==0,witness
+                    client("import pathlib,sys; pathlib.Path(sys.argv[1]).write_bytes(b'allowed other client')",m2/("compete-"+mode+".txt"))
+                    assert (a/("compete-"+mode+".txt")).stat().st_uid==u2
+                    print(json.dumps({"scenario":mode,"quota_denial":witness,"pool_free":int(output("zpool","list","-Hp","-o","free",pool))}),flush=True)
+                elif mode=="rename":
+                    client("import pathlib,sys; p=pathlib.Path(sys.argv[1]); p.rename(p.with_name('rename-moved')); p.mkdir(); (p/'replacement.txt').write_bytes(b'competitor')",m2/"rename-origin")
+                    assert (a/"rename-moved"/"sentinel.txt").read_bytes()==b"untouched"
+                    assert (a/"rename-origin"/"replacement.txt").stat().st_uid==u2
+                    run("setfacl","-m",f"u:{one}:rwx",a/"rename-origin")
+                elif mode=="revoke":
+                    client("from pathlib import Path; from xel_importer.db import Database; from xel_importer.destination_access import revoke; import sys; revoke(Database(Path(sys.argv[1])),2,1,'root')",state/"db")
+                elif mode=="disconnect":
+                    # No fallback after an admitted job; unmount only our own
+                    # exact generated client mount.
+                    run("umount",m1);mounted.remove(m1)
+                    os.chown(m1,uid,gid);m1.chmod(0o700)
+                    client("import pathlib,sys; p=pathlib.Path(sys.argv[1]); p.write_bytes(b'local only')",m1/"fallback-sentinel")
+                (state/"continue").touch()
+                out,err=proc.communicate(timeout=150);print(out,end="",flush=True)
+                if proc.returncode:raise RuntimeError("Quota app lab failure: "+err)
+                if mode=="positive":
+                    assert (a/"positive-import"/"volume-01"/"DOCS"/"HELLO.TXT").read_bytes()==b"Saved on fixture-a\n"
+                elif mode=="image-control":
+                    from xel_importer.raw_fixture import whole_disk
+                    assert (a/"positive-image"/"disk.img").read_bytes()==whole_disk("fixture-b")
+                elif mode=="import":
+                    assert not any(p.is_file() for p in (a/"quota-import").rglob("*"))
+                elif mode=="image":
+                    from xel_importer.raw_fixture import whole_disk
+                    image=a/"quota-image"/"disk.img"
+                    assert image.is_file() and image.read_bytes()!=whole_disk("fixture-b")
+                elif mode=="rename":
+                    assert sorted(p.name for p in (a/"rename-moved").iterdir())==["sentinel.txt"]
+                    assert sorted(p.name for p in (a/"rename-origin").iterdir())==["replacement.txt"]
+                elif mode in ("revoke","disconnect"):
+                    assert not (a/(mode+"-import")).exists()
+                if mode=="disconnect":
+                    assert sorted(p.name for p in m1.iterdir())==["fallback-sentinel"]
+                    assert (m1/"fallback-sentinel").read_bytes()==b"local only"
+            finally:
+                if proc.poll() is None:proc.kill();proc.wait(timeout=10)
+                if mode in ("import","image"):
+                    run("zfs","set",f"userquota@{u1}=48M",pool+"/allowed")
+        print("PASS: actual server quota interruption, independent competitor, moved ancestor, revoked grant and lost mount fail closed",flush=True)
+
     finally:
         # Only resources created by this invocation. Never force/destroy existing pools.
         failures=[]

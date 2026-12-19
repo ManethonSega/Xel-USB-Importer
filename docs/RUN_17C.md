@@ -27,3 +27,73 @@ Read and apply Agent Skills and mandatory protocol. No user authority,
 permission, source-access or production-architecture expansion. Strict
 4 S / 40 P / 0 M remains until whole acceptance criteria are met; both
 C/D+ hardware H01–H12 unperformed. Real emulation is not physical H evidence.
+
+## 17C execution, 19 December 2026
+
+Exact baseline and successful predecessor workflows: [intake](evidence/run17c/intake.txt).
+Approved scope only: generated disposable sources, separate hosted labs,
+no new production dependencies/schema/permissions and no physical devices.
+Core Agent Skills applied: using-agent-skills, context-engineering, planning
+and task breakdown, source-driven development (reuse existing verified
+interfaces), incremental implementation, test-driven development, security,
+doubt-driven development, code review, CI/CD, git workflow, documentation;
+debugging, frontend/browser, observability and simplification for applicable
+slices. Independent adversarial and second-model reviews identified concrete
+namespace, revocation ABA, crash consistency and stale-response defects.
+
+### Candidate changes
+- 17C.2: extend actual ZFS/CIFS lab with independently authenticated
+  second client, positive native file import and GNU ddrescue using generated
+  sealed source, actual post-admission payload and image-map allocation
+  failure, moved/replaced parent, independent revoke and writable local
+  mountpoint fallback denial. Both original server user/dataset quota tests
+  retained. New cases require exact hosted native tools; local privilege
+  prerequisites unavailable. Explicit limitation: per-account quota during
+  app write, not app-specific dataset quota; failed allocation on the image
+  map before ddrescue, not ddrescue payload; rename after admission before
+  acquisition, not during active write. These require follow-up evidence.
+- Namespace: independently rewalk pinned path before handing it to writer;
+  deterministic moved-parent regression [RED](evidence/run17c/confinement-red.txt)
+  [GREEN](evidence/run17c/confinement-green.txt). This detects a race, not
+  atomic containment. Exclusive server namespace ACL remains mandatory.
+- Destination grant snapshots now include latest revoke audit ID, if present,
+  without a schema migration. Regrant does not renew an old active job;
+  fresh reviewed jobs are permitted. Physical identity comparison for
+  already saved/re-authorized archives is distinct. Final import and image
+  transactions verify the grant snapshot under a SQLite write transaction.
+  [RED](evidence/run17c/regrant-red.txt) [GREEN](evidence/run17c/regrant-green.txt).
+  Cross-root saved-source revocation ABA and pre-publication race windows
+  still require separate review. An invalidated job retains partial files;
+  no deletion or unauthorized resume.
+- Image and job completion now commit in one transaction so interruption
+  before the job event cannot leave a protected completed image attached to
+  an interrupted job. [RED](evidence/run17c/atomic-red.txt)
+  [GREEN](evidence/run17c/atomic-green.txt); synthetic transaction interruption
+  and database restart, not physical process kill.
+- 17C.3: QEMU guest runs actual authority process, independently scoped
+  local writer/peer, two review sets, actual protected worker FD/read,
+  exclusive hold, reviewed release, clean restart/stale token, SIGKILL while
+  live lease held and journal persists across blocked restart, no automatic
+  clear. Host requires CRASH:PASS separately from C and UDisks.
+  [RED](evidence/run17c/crash-red.txt) [GREEN](evidence/run17c/crash-green.txt).
+  Local SIGKILL journal test uses synthetic observation only;
+  real emulated guest actual FD proof must come from hosted CI.
+  Local writer fixture is not real CIFS or production systemd service.
+  UDisks2 remains a root-only experimental candidate; no adoption or new
+  runtime privileges. No source hardware acceptance.
+- 17C.4: independent import/image request epochs, real delayed genuine
+  preflight results after source block/revoke, same-body settings change
+  and overlapping requests. [Import RED](evidence/run17c/ui-import-red.txt)
+  [Image RED](evidence/run17c/ui-image-red.txt). Backend authorization retained.
+- 17C.5: exact standalone test-image packaging extends both fresh build
+  and independent reload to new confinement/revocation/transaction tests.
+  No version release.
+
+Full phase acceptance remains separate from individual software regressions.
+Neither per-client ACL evidence alone nor client-side rewalk guarantees
+server-side exclusive namespace permissions. Retain the unresolved real
+during-write ancestor/competing-client cases, app-specific dataset quota,
+ddrescue payload quota, actual production-like service restart and reviewed
+uncertain-release procedure, cross-root source read regrant and terminal
+publication gaps in any corrective successor. Never call this physical H
+qualification or mark F rows complete on partial evidence.

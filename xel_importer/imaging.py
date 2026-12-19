@@ -294,15 +294,19 @@ class ArchiveEngine:
                     ((i["id"],o,i["sector"],r["attempts"]) for o in range(r["offset"],r["offset"]+r["bytes"],i["sector"])))
         self._sync_map(mp,i)
 
+    def _finish_transaction(self,conn,j,state,detail):
+        from .jobs import finish_state
+        state,detail=finish_state(conn,j,state,detail)
+        conn.execute("UPDATE jobs SET state=?,detail=? WHERE id=?",(state,detail,j))
+        conn.execute("DELETE FROM reservations WHERE job_id=?",(j,))
+        self._event(conn,j,state,detail)
+        if state=="cancelled":
+            conn.execute("UPDATE images SET status='cancelled' WHERE job_id=?",(j,))
+        return state
+
     def _finish(self,j,state,detail):
         with self.db.connect() as conn:
-            from .jobs import finish_state
-            state,detail=finish_state(conn,j,state,detail)
-            conn.execute("UPDATE jobs SET state=?,detail=? WHERE id=?",(state,detail,j))
-            conn.execute("DELETE FROM reservations WHERE job_id=?",(j,))
-            self._event(conn,j,state,detail)
-            if state=="cancelled":conn.execute("UPDATE images SET status='cancelled' WHERE job_id=?",(j,))
-        return state
+            return self._finish_transaction(conn,j,state,detail)
 
     def run_image(self,j):
         with self.db.connect() as conn:
@@ -417,10 +421,17 @@ class ArchiveEngine:
                 except Exception as exc:
                     state="interrupted";status="interrupted";protected=False;detail=str(exc)
             with self.db.connect() as conn:
+                conn.execute("BEGIN IMMEDIATE")
+                if status in ("complete","partial"):
+                    try:storage.require_grant_snapshot(conn,t["user_id"],t["root_id"],t["root_identity"])
+                    except storage.StorageDenied as exc:
+                        state="interrupted";status="interrupted";protected=False;detail=str(exc)
                 # A bad map or replaced file is not accepted as a fresh baseline.
                 conn.execute("UPDATE images SET status=?,hash=CASE WHEN ? THEN ? ELSE COALESCE(?,hash) END,protected=?,chain_state=CASE WHEN chain IS NULL THEN NULL WHEN ?='complete' THEN 'ready' ELSE 'review required' END WHERE id=?",
                     (status,int(i["engine"]==reviewed_native.ENGINE),digest,digest,int(protected),status,j))
-            self._finish(j,state,detail)
+                # Image and job completion must commit together. A process
+                # interruption rolls both back, allowing restart reconciliation.
+                self._finish_transaction(conn,j,state,detail)
         if status=="complete" and i["chain"]:
             try:self.continue_chain(i["user_id"],j)
             except (ImportDenied,storage.StorageDenied) as exc:
@@ -479,7 +490,7 @@ class ArchiveEngine:
     @contextlib.contextmanager
     def _image_file(self,uid,i):
         with storage.directory(self.db,uid,i["root_id"],decode(i["parts"])) as (g,folder):
-            if json.dumps(g,sort_keys=True)!=i["root_identity"]:raise ImportDenied("Image root authorization changed")
+            if not storage.same_archive_root(g,i["root_identity"]):raise ImportDenied("Image root authorization changed")
             if not i["inode"]:raise ImportDenied("Image not initialized")
             if i["job_id"]:
                 t=self._task(i["job_id"])

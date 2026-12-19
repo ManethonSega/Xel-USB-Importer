@@ -7,14 +7,24 @@ import os
 from pathlib import Path
 import subprocess
 import stat
+import signal
+import socket
+import struct
+import sys
+import select
+import threading
+from dataclasses import asdict
 import tempfile
 import time
 import uuid
 import xml.etree.ElementTree as ET
 
-from xel_importer.c_source import GuestPolicy,LinuxInventory,KernelMonitor,read_only_open,verify_identity,verify_fd,NODE
-from xel_importer.c_authority import Authority,AuthorityConfig,AuthorityJournal,guest_guard,guest_guard_report,_unmounted_everywhere
+from xel_importer.c_source import BlockIdentity,Partition,GuestPolicy,LinuxInventory,KernelMonitor,read_only_open,verify_identity,verify_fd,NODE
+from xel_importer.c_authority import Authority,AuthorityConfig,AuthorityJournal,Destination,Server,record_token,guest_guard,guest_guard_report,_unmounted_everywhere
 from xel_importer.devices import SourceDenied
+from xel_importer.c_client import QualificationReader
+from xel_importer.import_grants import GrantBroker,Review
+from xel_importer.raw_fixture import whole_disk
 
 CONTROLLER="0000:00:06.0"
 KNOWN={}
@@ -267,6 +277,212 @@ def mask_guest_services():
     print("PASS: actual independently denied active masked service and synthetic automount, then guard recovered",flush=True)
 
 
+# The service and peer below exist only within the provisioned offline QEMU
+# guest. They use the actual Authority, protected worker and Unix peer protocol,
+# not the production service path or a physical controller. The local writer
+# fixture qualifies source-side dual review; the CIFS/ZFS lab separately tests
+# real remote destination authority and writing.
+PEER_UID=65534
+PEER_GID=65534
+WORKER_UID=65533
+WORKER_GID=65533
+
+
+def crash_rpc(sock,row):
+    with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
+        conn.settimeout(45);conn.connect(str(sock))
+        _,uid,_=struct.unpack("3i",conn.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
+        assert uid==0,"Untrusted disposable authority server"
+        with conn.makefile("rwb") as stream:
+            stream.write(json.dumps(row).encode()+b"\n");stream.flush()
+            return json.loads(stream.readline(65537))
+
+
+def crash_authority(base,sock_name):
+    assert os.geteuid()==0 and network_down() and guest_guard()
+    # Restrict the harness to its QEMU-staged path and fresh root-owned lab
+    # state, with both already-protected observations pinned by the main test.
+    assert Path(__file__).resolve()==Path("/opt/xel-lab/guest.py")
+    assert base.parent==Path("/var/tmp") and base.name.startswith("xel-crash-")
+    st=base.lstat();assert stat.S_ISDIR(st.st_mode) and st.st_uid==0 and stat.S_IMODE(st.st_mode)==0o711
+    st=(base/"service.json").lstat();assert stat.S_ISREG(st.st_mode) and st.st_uid==0 and stat.S_IMODE(st.st_mode)==0o600
+    params=json.loads((base/"service.json").read_text())
+    inv=LinuxInventory(GuestPolicy(CONTROLLER,frozenset(params["ports"])),mountinfo=Path("/proc/1/mountinfo"))
+    def source_policy_current():
+        records=inv.scan()
+        return (network_down() and len(records)==2 and all(r.eligible and r.read_only for r in records)
+                and sorted(record_token(r) for r in records)==params["observations"])
+    assert source_policy_current()
+    state=os.open(base/"state",os.O_DIRECTORY|os.O_NOFOLLOW|os.O_RDONLY)
+    monitor=KernelMonitor()
+    writer=base/"writer"
+    def writer_current():
+        st=writer.lstat()
+        return (stat.S_ISDIR(st.st_mode) and [st.st_dev,st.st_ino]==params["writer"]
+                and (st.st_uid,st.st_gid,stat.S_IMODE(st.st_mode))==(PEER_UID,PEER_GID,0o700))
+    root=Destination("lab-root",str(writer),"local-disposable-writer",(PEER_UID,))
+    config=AuthorityConfig(PEER_UID,PEER_GID,WORKER_UID,WORKER_GID,(root,))
+    broker=None
+    try:
+        with AuthorityJournal(state) as journal:
+            auth=Authority(config,inv,monitor,guard=guest_guard,policy_current=source_policy_current,
+                ticket=lambda:{},destination=lambda d,u,g:d==root and (u,g)==(PEER_UID,PEER_GID) and writer_current(),journal=journal)
+            status=auth.status()
+            if not journal.restart_blocked:
+                match=[r for r in status["sources"] if r["port"]==params["target"] and r["read_only"]]
+                assert len(match)==1 and status["state"]=="disposable-qualification"
+                cid=match[0]["connection"]
+                # Separate source and writer review sets. Only the exact good
+                # pair matches; the source-only job deliberately lacks a writer.
+                def review(job):return Review(cid,job,PEER_UID,"lab-root",(),job,PEER_UID,time.time()+300)
+                good=review("approved-job")
+                broker=GrantBroker([good,review("source-only")],[good],
+                    lambda r:r.connection==cid and source_policy_current(),
+                    lambda r:writer_current())
+                auth.grant_broker=broker
+            else:
+                assert status["state"]=="blocked" and status["busy"]==1 and not status["sources"]
+            sock=base/sock_name
+            server=Server(sock,auth)
+            os.chown(sock,0,PEER_GID);sock.chmod(0o660)
+            signal.signal(signal.SIGTERM,lambda *_:threading.Thread(target=server.shutdown,daemon=True).start())
+            try:server.serve_forever(.1)
+            finally:server.server_close();auth.stop()
+    finally:
+        if broker is not None:broker.close()
+        os.close(state);monitor.close()
+
+
+def crash_peer(base,sock_name,mode,old_cid=""):
+    assert os.geteuid()==PEER_UID and os.getegid()==PEER_GID
+    assert os.access(base/"writer",os.W_OK|os.X_OK) and not os.access(base/"state",os.X_OK)
+    r=json.loads((base/"observation.json").read_text())
+    r["dev"]=tuple(r["dev"])
+    r["partitions"]=tuple(Partition(**{**p,"dev":tuple(p["dev"])}) for p in r["partitions"])
+    record=BlockIdentity(**r)
+    if mode=="stale":
+        # Read actual server reply, not a local client preflight failure.
+        assert crash_rpc(base/sock_name,{"op":"acquire","connection":old_cid,"job":"approved-job",
+            "operator":PEER_UID,"destination":"lab-root"})["ok"] is False
+        return
+    if mode=="source-only":
+        try:QualificationReader(record,"source-only",PEER_UID,"lab-root",lambda r:r==record,path=base/sock_name)
+        except SourceDenied:return
+        raise AssertionError("Independent writer review was bypassed")
+    reader=QualificationReader(record,"approved-job",PEER_UID,"lab-root",lambda r:r==record,path=base/sock_name)
+    try:
+        payload=reader.read(0,512)
+        assert payload==whole_disk("fixture-b")[:512]
+        if mode=="release":
+            assert reader.close() is True
+        else:
+            assert mode=="hold"
+            print("PEER:HOLDING",flush=True)
+            assert input()=="CHECK-AFTER-CRASH"
+            try:reader.read(0,512)
+            except SourceDenied:pass
+            else:raise AssertionError("Dead authority continued supplying data")
+            assert reader.close() is False and reader.released is False
+            print("PEER:UNCONFIRMED",flush=True)
+    finally:reader.close()
+
+
+def process_stop(proc,*,crash=False):
+    if proc.poll() is None:
+        (proc.kill if crash else proc.terminate)()
+        try:proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:proc.kill();proc.wait(timeout=10)
+    if crash:assert proc.returncode==-signal.SIGKILL,"Unexpected authority exit"
+
+
+def crash_trial(policy,inv,new_b):
+    # The fixture directory is private while the app peer can traverse only the
+    # socket parent and read the synthetic observation. State cannot be edited
+    # by the peer. Keep each service socket distinct across process epochs.
+    with tempfile.TemporaryDirectory(prefix="xel-crash-",dir="/var/tmp") as tmp:
+        base=Path(tmp);base.chmod(0o711)
+        state=base/"state";state.mkdir(mode=0o700)
+        fd=os.open(state,os.O_DIRECTORY|os.O_RDONLY)
+        try:AuthorityJournal.initialize(fd)
+        finally:os.close(fd)
+        writer=base/"writer";writer.mkdir(mode=0o700);os.chown(writer,PEER_UID,PEER_GID)
+        st=writer.lstat()
+        service=base/"service.json"
+        service.write_text(json.dumps({"ports":sorted(policy.ports),"target":new_b.port,"writer":[st.st_dev,st.st_ino],
+            "observations":sorted(record_token(r) for r in inv.scan())}));service.chmod(0o600)
+        obs=base/"observation.json";obs.write_text(json.dumps(asdict(new_b)));obs.chmod(0o644)
+        journal_path=state/AuthorityJournal.DATA
+        processes=[]
+        def start(sock):
+            proc=subprocess.Popen([sys.executable,str(Path(__file__).resolve()),"--crash-authority",str(base),sock])
+            processes.append(proc)
+            def ready():
+                assert proc.poll() is None,"Authority process exited during startup"
+                if not (base/sock).exists():return None
+                try:return crash_rpc(base/sock,{"op":"status"})
+                except OSError:return None
+            status=wait(ready,"Unix authority startup",90)
+            assert status["ok"] is True
+            return proc,status
+        def peer(sock,mode,*args,hold=False):
+            argv=[sys.executable,str(Path(__file__).resolve()),"--crash-peer",str(base),sock,mode,*args]
+            proc=subprocess.Popen(argv,user=PEER_UID,group=PEER_GID,extra_groups=[],text=True,
+                stdin=subprocess.PIPE if hold else subprocess.DEVNULL,stdout=subprocess.PIPE if hold else None)
+            processes.append(proc)
+            if not hold:assert proc.wait(timeout=90)==0
+            return proc
+        def connection(status):
+            assert status["state"]=="disposable-qualification" and status["qualified"] is False
+            match=[r for r in status["sources"] if r["port"]==new_b.port and r["read_only"]]
+            assert len(match)==1
+            return match[0]["connection"]
+        try:
+            first,status=start("first.sock");first_cid=connection(status)
+            peer("first.sock","source-only")
+            peer("first.sock","release")
+            assert json.loads(journal_path.read_bytes())["holders"]=={}
+            assert source_hash_checked(inv,new_b.port)==KNOWN["b"]["sha256"]
+            print("PASS: actual peer-checked reviewed source + writer pair and explicit release cleared durable hold; missing writer review denied",flush=True)
+            process_stop(first)
+            assert first.returncode==0,"Released authority did not stop cleanly"
+            second,status=start("second.sock");second_cid=connection(status)
+            assert first_cid!=second_cid
+            peer("second.sock","stale",first_cid)
+            held=peer("second.sock","hold",hold=True)
+            assert select.select([held.stdout],[],[],90)[0] and held.stdout.readline()=="PEER:HOLDING\n"
+            durable=journal_path.read_bytes();holders=json.loads(durable)["holders"]
+            assert set(holders)=={second_cid} and holders[second_cid]=={
+                "path":new_b.path,"port":new_b.port,"dev":list(new_b.dev),"diskseq":new_b.diskseq}
+            # This must be an actual kernel exclusivity refusal, not an arbitrary
+            # application error while opening the second descriptor.
+            try:duplicate=read_only_open(new_b)
+            except SourceDenied as exc:assert isinstance(exc.__cause__,OSError) and exc.__cause__.errno==errno.EBUSY
+            else:os.close(duplicate);raise AssertionError("Active worker failed kernel exclusivity")
+            process_stop(second,crash=True)
+            held.stdin.write("CHECK-AFTER-CRASH\n");held.stdin.flush()
+            out,_=held.communicate(timeout=90)
+            assert held.returncode==0 and out=="PEER:UNCONFIRMED\n",out
+            assert journal_path.read_bytes()==durable,"Crash removed or changed uncertain hold"
+            # Observe actual kernel FD release after parent/worker death; do not
+            # clear the journal on that basis. Descriptor reopened only by lab
+            # root for verification, never via blocked authority.
+            def reopened():
+                try:return source_hash_checked(inv,new_b.port)
+                except SourceDenied:return None
+            assert wait(reopened,"worker kernel release after authority death",30)==KNOWN["b"]["sha256"]
+            third,status=start("third.sock")
+            assert status["state"]=="blocked" and status["busy"]==1 and not status["sources"]
+            peer("third.sock","stale",second_cid)
+            assert journal_path.read_bytes()==durable
+            process_stop(third)
+            assert third.returncode==0,"Quarantined authority did not stop cleanly"
+            assert journal_path.read_bytes()==durable
+            print("PASS: actual authority SIGKILL while live worker exclusive FD held, uncertain release, stale epochs denied, restart quarantined exact durable holder, kernel released, no auto-clear",flush=True)
+        finally:
+            for proc in reversed(processes):process_stop(proc)
+
+
+
 def main():
     global KNOWN
     assert os.geteuid()==0
@@ -372,6 +588,8 @@ def main():
                 restarted.stop()
             print("PASS: actual guest record, unresolved journal survives reopen and blocks C; no auto-clear")
         finally:os.close(state);monitor.close()
+    crash_trial(policy,inv,new_b)
+    print("CRASH:PASS",flush=True)
     print("C:PASS",flush=True)
 
 
@@ -382,4 +600,8 @@ def source_hash_checked(inv,port):
     finally:os.close(fd)
 
 
-if __name__=="__main__":main()
+if __name__=="__main__":
+    if len(sys.argv)==4 and sys.argv[1]=="--crash-authority":crash_authority(Path(sys.argv[2]),sys.argv[3])
+    elif len(sys.argv) in (5,6) and sys.argv[1]=="--crash-peer":crash_peer(Path(sys.argv[2]),*sys.argv[3:])
+    elif len(sys.argv)==1:main()
+    else:raise SystemExit("Internal disposable guest invocation only")

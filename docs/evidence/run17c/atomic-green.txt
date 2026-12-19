@@ -1,0 +1,6 @@
+test_terminal_transaction_failure_never_commits_complete_image (test_run17c_atomic.ImageAtomicityTests.test_terminal_transaction_failure_never_commits_complete_image) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 1.727s
+
+OK

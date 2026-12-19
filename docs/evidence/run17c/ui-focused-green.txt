@@ -1,0 +1,17 @@
+/tmp/xel17c-green-import-final.txt:Screenshot: 1280-01-sign-in.png
+/tmp/xel17c-green-import-final.txt:Screenshot: 1280-50-imports-stale-permission.png
+/tmp/xel17c-green-import-final.txt:Screenshot: 1280-51-imports-stale-capacity.png
+/tmp/xel17c-green-import-final.txt:PASS: genuine imports preflight rejects stale permission/capacity and A-B-A edits; duplicate activation blocked at 1280px
+/tmp/xel17c-green-import-final.txt:Screenshot: 390-01-sign-in.png
+/tmp/xel17c-green-import-final.txt:Screenshot: 390-50-imports-stale-permission.png
+/tmp/xel17c-green-import-final.txt:Screenshot: 390-51-imports-stale-capacity.png
+/tmp/xel17c-green-import-final.txt:PASS: genuine imports preflight rejects stale permission/capacity and A-B-A edits; duplicate activation blocked at 390px
+/tmp/xel17c-green-image-final.txt:Screenshot: 1280-01-sign-in.png
+/tmp/xel17c-green-image-final.txt:Screenshot: 1280-50-images-stale-permission.png
+/tmp/xel17c-green-image-final.txt:Screenshot: 1280-51-images-stale-capacity.png
+/tmp/xel17c-green-image-final.txt:PASS: genuine images preflight rejects stale permission/capacity and A-B-A edits; duplicate activation blocked at 1280px
+/tmp/xel17c-green-image-final.txt:Screenshot: 390-01-sign-in.png
+/tmp/xel17c-green-image-final.txt:Screenshot: 390-50-images-stale-permission.png
+/tmp/xel17c-green-image-final.txt:Screenshot: 390-51-images-stale-capacity.png
+/tmp/xel17c-green-image-final.txt:PASS: genuine images preflight rejects stale permission/capacity and A-B-A edits; duplicate activation blocked at 390px
+Local Chromium focused scenarios. Teardown emitted Playwright Target closed warnings; hosted full browser still required.

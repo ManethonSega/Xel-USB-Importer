@@ -78,7 +78,7 @@ jobs:
   zfs-quota:
     name: File-backed ZFS / authenticated SMB quotas
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -86,11 +86,13 @@ jobs:
       - name: Install isolated quota and SMB tools
         run: |
           sudo apt-get update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends zfsutils-linux samba cifs-utils acl
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends zfsutils-linux samba cifs-utils acl libtsk-dev libseccomp-dev gddrescue sleuthkit testdisk
+          gcc -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wl,-z,relro,-z,now -o /tmp/xel-fs-reader xel_importer/native/reader.c -ltsk -lseccomp
+          sudo install -m 0755 /tmp/xel-fs-reader /usr/local/bin/xel-fs-reader
           mkdir -p evidence
           uname -r | tee evidence/kernel.txt
-          dpkg-query -W zfsutils-linux samba cifs-utils acl | tee evidence/versions.txt
-      - name: Real user and dataset quota enforcement, separate SMB credentials
+          dpkg-query -W zfsutils-linux samba cifs-utils acl libtsk-dev libseccomp-dev gddrescue sleuthkit testdisk | tee evidence/versions.txt
+      - name: Real user and dataset quotas plus native app positive and negative paths
         run: |
           set -o pipefail
           sudo -n env GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -u tests/virtual_lab/quota.py 2>&1 | tee evidence/quota.txt

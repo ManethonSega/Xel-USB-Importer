@@ -306,3 +306,11 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 - [x] 17B.1c: full local regression, exact hosted USB, CIFS/ZFS, standalone package/offline/browser; update 17C without advancing incomplete gates.
 
 Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 17B.2 needed. Run 17C remaining safety tasks unchecked.
+
+
+## Run 17C: shared safety contract
+- [x] 17C.1: prior exact laboratory and standalone qualification inspected (see docs/evidence/run17c/intake.txt).
+- [ ] 17C.2: real app quota failure, two clients, confinement, revoke and fallback.
+- [ ] 17C.3: actual independent source service crash/restart and reviewed release, unchanged sources, UDisks2 candidate decision.
+- [ ] 17C.4: delayed genuine preflight response, overlapping requests, desktop/mobile.
+- [ ] 17C.5: full regression, exact hosted CI, reviewed evidence and successor; do not unlock Run 18 without all safety gates.

@@ -1,0 +1,10 @@
+test_build_then_clean_reload (test_packaging.PackagingTests.test_build_then_clean_reload) ... ok
+test_failed_native_check_never_exports (test_packaging.PackagingTests.test_failed_native_check_never_exports) ... ok
+test_refuse_overwrite_and_detect_modified_archive (test_packaging.PackagingTests.test_refuse_overwrite_and_detect_modified_archive) ... ok
+test_run17_publication_files_are_in_build_context (test_packaging.PackagingTests.test_run17_publication_files_are_in_build_context) ... ok
+test_verify_sidecars_and_base_pin (test_packaging.PackagingTests.test_verify_sidecars_and_base_pin) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 14.899s
+
+OK

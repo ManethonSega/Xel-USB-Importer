@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/virtual_lab/quota.py", line 285, in <module>
+    if __name__=="__main__":main()
+                            ^^^^^^
+  File "/workspace/scratch/a83fddce6965/tests/virtual_lab/quota.py", line 62, in main
+    raise RuntimeError("Requires dedicated ephemeral GitHub-hosted runner via sudo")
+RuntimeError: Requires dedicated ephemeral GitHub-hosted runner via sudo

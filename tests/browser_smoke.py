@@ -43,6 +43,136 @@ def navigate(page,view):
     expect(page.locator("#"+view)).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),view
 
+def stale_preflight_cases(page,origin,width,kind,capture):
+    """Hold genuine successful endpoint responses across UI invalidations."""
+    image=kind=="images"
+    panel="image-panel" if image else "import-panel"
+    prefix="image-" if image else ""
+    target=page.locator("#"+prefix+"start")
+    ready=page.locator("#"+prefix+"preflight")
+    preview=page.locator("#"+prefix+"preview")
+    endpoint=origin+"/api/"+kind+"/preflight"
+    navigate(page,panel)
+    def allow():
+        if page.locator("#unblock").is_visible():
+            page.locator("#unblock").click()
+            expect(page.locator("#message")).to_have_text("Source permission updated")
+        if page.locator("#once").is_visible():
+            page.locator("#once").click()
+            expect(page.locator("#message")).to_have_text("Source permission updated")
+        if image and page.locator("#disk-source").is_visible():
+            page.locator("#image-next").click()
+        expect(preview).to_be_enabled()
+    allow()
+    page.locator("#image-name" if image else "#import-name").fill(f"Preflight race {width} {kind}")
+    pending=[]
+    def hold(route):
+        response=route.fetch()
+        assert response.ok,response.text()
+        if route.request.url.endswith("/imports/preflight"):assert response.json()["can_start"],response.json()
+        pending.append((route,response))
+    def request(button=preview,url=endpoint):
+        previous=len(pending)
+        with page.expect_request(url):button.press("Enter")
+        deadline=time.monotonic()+10
+        while len(pending)==previous and time.monotonic()<deadline:
+            # Pump the Playwright event loop until route.fetch has returned.
+            page.wait_for_timeout(25)
+        assert len(pending)==previous+1, "preflight was not intercepted"
+    def release(index=0):
+        route,response=pending.pop(index)
+        with page.expect_response(route.request.url) as result:
+            route.fulfill(response=response)
+        assert result.value.ok
+        assert result.value.finished() is None
+        # The response body must settle and the page process its callback before
+        # we assert absence; waiting only for 'disabled' can pass prematurely.
+        if not pending:page.wait_for_load_state("networkidle")
+        page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+    page.route(endpoint,hold)
+    other_endpoint=origin+"/api/imports/preflight" if image else None
+    if other_endpoint:page.route(other_endpoint,hold)
+    try:
+        # Approval change preserves the preflight request body, but the
+        # original successful response cannot authorize against a new state.
+        request()
+        navigate(page,"import-panel")
+        if image:
+            # Image and import controls are independent: begin real concurrent
+            # requests, then revoke their shared connection before either reply.
+            page.locator("#import-name").fill(f"Cross-kind race {width}")
+            request(page.locator("#preview"),other_endpoint)
+            assert len(pending)==2
+        decision=page.locator("#block" if not image else "#revoke")
+        if not decision.is_visible():page.get_by_text("Device controls",exact=True).click()
+        decision.click()
+        expect(page.locator("#message")).to_have_text("Source permission updated")
+        expect(page.locator("#device-info")).not_to_contain_text(" · once")
+        navigate(page,panel)
+        release()
+        expect(target).to_be_disabled()
+        expect(ready).to_be_empty()
+        if image:
+            release()
+            expect(page.locator("#start")).to_be_disabled()
+            expect(page.locator("#preflight")).to_be_empty()
+        capture("50-"+kind+"-stale-permission","#"+panel)
+        allow()
+
+        # An administrator changes the free-space limit without touching the
+        # request payload. Neither kind may use the earlier capacity estimate.
+        request()
+        navigate(page,"import-panel")
+        if not page.locator("#floor").is_visible():
+            page.get_by_text("Schedule and free space",exact=True).click()
+        floor=page.locator("#floor");old=floor.input_value()
+        floor.fill(str(float(old)+.25))
+        page.locator("#save-floor").click()
+        expect(page.locator("#message")).to_have_text("Free-space limit saved")
+        navigate(page,panel)
+        release()
+        expect(target).to_be_disabled()
+        expect(ready).to_be_empty()
+        capture("51-"+kind+"-stale-capacity","#"+panel)
+        navigate(page,"import-panel")
+        floor.fill(old);page.locator("#save-floor").click()
+        expect(page.locator("#message")).to_have_text("Free-space limit saved")
+        navigate(page,panel)
+        allow()
+
+        # Same-kind overlap is intentionally prevented by the existing
+        # aria-busy submission wrapper. Repeated activation while held must
+        # not emit a duplicate; an A -> B -> A edit still invalidates it.
+        name=page.locator("#image-name" if image else "#import-name")
+        original=name.input_value()
+        request()
+        expect(preview).to_have_attribute("aria-busy","true")
+        before=len(pending)
+        preview.press("Enter")
+        page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+        assert len(pending)==before
+        expect(preview).to_have_attribute("aria-busy","true")
+        name.fill(original+" newer");name.fill(original)
+        release()
+        expect(target).to_be_disabled()
+        expect(ready).to_be_empty()
+        expect(preview).not_to_have_attribute("aria-busy","true")
+        request();release()
+        expect(target).to_be_enabled()
+        print(f"PASS: genuine {kind} preflight rejects stale permission/capacity and A-B-A edits; duplicate activation blocked at {width}px")
+
+    finally:
+        page.unroute(endpoint,hold)
+        if other_endpoint:page.unroute(other_endpoint,hold)
+        for route,_ in pending:route.abort()
+    navigate(page,"import-panel")
+    if not page.locator("#revoke").is_visible():page.get_by_text("Device controls",exact=True).click()
+    page.locator("#revoke").click()
+    expect(page.locator("#message")).to_have_text("Source permission updated")
+    page.get_by_text("Device controls",exact=True).click()
+    page.locator("#import-name").fill("")
+
+
 def main():
     screenshot_dir=os.environ.get("XEL_SCREENSHOTS")
     if screenshot_dir:
@@ -127,6 +257,14 @@ def main():
                         expect(page.locator("#activation-status")).to_contain_text("disabled",timeout=15000)
                         expect(page.locator("#import-panel")).to_be_hidden()
                         expect(page.locator("#home-drives button").first).to_be_visible()
+                        case=os.environ.get("XEL_PREFLIGHT_ONLY")
+                        for kind in ([case] if case else ["imports","images"]):
+                            stale_preflight_cases(page,origin,width,kind,capture)
+                        if case:
+                            assert not errors,errors
+                            context.close()
+                            continue
+                        navigate(page,"dashboard")
                         if width==390:
                             page.locator("#menu").press("Enter")
                             expect(page.locator("#sections")).to_be_visible()
@@ -575,6 +713,7 @@ def main():
             except subprocess.TimeoutExpired:process.kill();process.wait()
             process.stderr.close()
         if "--https-only" not in sys.argv:
+            if os.environ.get("XEL_PREFLIGHT_ONLY"):return
             cstate=base/"c-state";cdb=Database(cstate)
             with cdb.connect() as conn:
                 conn.execute("INSERT INTO users VALUES(1,'xel',?)",(password_hash(password),))
