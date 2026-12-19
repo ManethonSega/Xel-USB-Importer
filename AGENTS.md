@@ -1,0 +1,8 @@
+# Xel USB Importer development instructions
+
+- Active roadmap: [docs/REMAINING_RUNS.md](docs/REMAINING_RUNS.md). Read it and [docs/NEXT_ACTION.md](docs/NEXT_ACTION.md) before beginning any remaining run. Historical run files and scope are preserved.
+- Every run and in-between corrective run must follow [mandatory execution protocol](docs/RUN_EXECUTION_PROTOCOL.md), **actively use the Agent Skills plugin**, record actual skills and evidence, and update the next run and acceptance/task ledgers on GitHub. Start with `using-agent-skills`, load the core and run-specific skills, follow required human approval/verification steps.
+- [Open-source execution matrix](docs/OPEN_SOURCE_INTEGRATION.md) assigns all 16 requested upstream projects, safety/acceptance and owner. Prefer actual established engines and independent test corpora; do not copy proprietary UI. No unsupported or redundant dependency, runtime network download, uncontrolled root privileges or silent scope change.
+- Use only disposable test images/media and isolated authorized destinations until real hardware qualification. No original media, RAIDZ2 members, boot/app SSDs, unsafe reset or source modification. Both Option C and D+ remain in scope. Never allow broad host device access or weaken read-only protections just to pass a test.
+- On unsuccessful run, write a specific corrective milestone (17A, etc.) before the next dependent run; no success claim without full acceptance, no lost F/E/OSS/H obligations. Report CI pending/blocked honestly; seek needed user decisions and do not auto-start the next run.
+- Commit verified changes and preserve existing user data, history, tests and scope. No destructive changes or deletions without permission.

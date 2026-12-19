@@ -1,0 +1,75 @@
+# Mandatory execution protocol for every remaining Xel run
+
+Applies to Runs 17-24 **and every inserted corrective run**. Requested by Sega on 19 December 2026. [Active plan](REMAINING_RUNS.md) · [Component matrix](OPEN_SOURCE_INTEGRATION.md) · [strict acceptance](REQUIREMENTS.md) · [hardware H checks](ACCEPTANCE.md).
+
+## 1. Agent Skills, actually applied on every run
+
+At start, load the available Agent Skills plugin's `using-agent-skills` and the relevant skills below, using the actual skill contents and following their verification steps. Do not merely print skill names. Record skill names, what action/test each drove and evidence in the run report. If the plugin or a necessary skill cannot be accessed, identify the unavailable skill and ask for resolution/alternative before calling the affected gate complete. No silent substitution. Human approval gates specified by skills apply; explicit request to implement an already approved run allows its agreed scope, not unapproved changes to permissions, dependencies, schemas, destructive behavior or scope. Surface assumptions/risks, stop for conflicts, request approval for material unresolved decisions; read exact upstream docs before introducing APIs.
+
+**Core all runs (including corrections):** using-agent-skills, context-engineering, planning-and-task-breakdown, source-driven-development, incremental-implementation (if implementing), test-driven-development, code-review-and-quality, doubt-driven-development, security-and-hardening, git-workflow-and-versioning, documentation-and-adrs, ci-cd-and-automation. Also use spec-driven-development and constraint-driven-development for changed/new contracts (record spec and approved acceptance before coding), code-simplification on changed code (don't delete user work), debugging-and-error-recovery for every failed gate. Additional skills by run are listed in [active roadmap](REMAINING_RUNS.md): api-and-interface-design, frontend-ui-engineering, browser-testing-with-devtools, performance-optimization, deprecation-and-migration, observability-and-instrumentation, shipping-and-launch as relevant. Actual project-wide Definition of Done and skill references must be read when applying these workflows. Use verification-before-completion if available to cross-check claims against fresh results. No code change means no false RED/GREEN test claim; hardware qualification uses actual acceptance evidence, not simulated implementation changes.
+
+## 2. Intake and focused execution
+
+1. Read exact GitHub default branch, last commit, previous run report, CI artifact status, active plan and F/E/H ledgers. Verify no unseen changes, historical status not mistaken for current. Read `AGENTS.md`, original requirements, component register and relevant implementation/tests. Log intake commit, allowed scope, prerequisites, approved changes and unresolved decisions. For each F list exact acceptance and concrete failing cases, not "implement Fxx".
+2. Update the run's explicit plan and `tasks/todo.md`. Break each slice into focused 1-5-file testable vertical changes, with actual commands, expected result and integration path (UI/API → independent source authority → upstream engine → scoped verified writer → report). Use a separate branch or safe small verified commits; keep failing or experimental code isolated and gated. No hardware/destructive access in software runs. Verify exact source and safety before choosing an upstream API, prefer safe adapter reuse to reimplementing. For each selected candidate document adoption/alternative, license and provenance, version, runtime dependencies, scope, threat model, independent data and integration/failure tests. Obtain necessary approval before new dependency/security-sensitive or schema changes.
+3. Reproduce relevant audit/bug/negative tests against baseline (RED), implement minimal fix, rerun (GREEN), and prove ordinary path with actual accepted source/engine and known bytes in isolated disposable lab. Run accurate independent ground truth tests separate from fabricated fixture-only checks; preserve failures, compare previous gate. No loosening tests or arbitrary baseline changes to turn green. Reassess every affected previous green requirement. Secure intermediate commits, no secrets/source paths/personal data in Git; no force push, no unreviewed privilege elevation, no deleting previous work or automatically overwriting original/output.
+4. Actual resource/read-only/authorization and no-write/error-state tests for new engine, cancellation/restart and limits; ordinary browser operator flow and distinct responsive UI where affected. Run fresh full suite and syntax, stand-alone artifact build and independent reload including all adopted engine tests and independent datasets. For UI capture all pages/states both desktop/mobile, compare current screenshot manifest with previous and explain missing/added coverage; mark previous screenshots historical, commit appropriate actual gallery or link validated artifact, never pretend current preview without output. Preserve current version tags/manifest/dependency evidence. Check secure dependency/license requirements before adoption and release (advisory scans may require online build environment, app itself offline).
+5. Review five axes (correctness, security, architecture, maintainability, performance); trace every F criterion and E item to exact evidence; record adverse results plus mitigation and hardware limits. Commit with descriptive scope and verify remote contents and source/tree identity, then inspect exact commit CI. If CI not yet finished, report PENDING/WAITING, not success. Do not force advance. On final completion update README, REQUIREMENTS, RECOVERY/support matrix when applicable, task list, next action, exact evidence, and active roadmap and next run (not only final chat). Preserve history. Add report `docs/RUN_17.md` etc., and `docs/evidence/run17/`; corrective run naming `docs/RUN_17A.md`, `docs/evidence/run17a/`.
+
+### Reusable verification commands (adapt only with rationale)
+
+From checkout:
+
+```sh
+python -m pip check
+python -m unittest discover -s tests -v
+python -m compileall -q xel_importer deployment tests
+node --check xel_importer/static/app.js
+for script in deployment/standalone/*.sh; do sh -n "$script" || exit; done
+PYTHONPATH=. python deployment/standalone/qualify_dftt.py tests/data/dftt
+git diff --check
+```
+
+Actual native/browser/OCI execution requires tools; run current `.github/workflows/standalone.yml` jobs on exact candidate, not an earlier commit. Adopted engine tests extend `deployment/standalone/test_image.sh`, `Dockerfile`, package provenance lock/inventory and offline bundle checks, test packaging and independent reload. Local command when Docker is available: `sh deployment/standalone/build_bundle.sh dist/xel-dev-linux-amd64.tar`, then independent clean offline runner `sh deployment/standalone/verify_bundle.sh dist/xel-dev-linux-amd64.tar`. CI and lab facts are separate from physical target. If a necessary environment is unavailable, state what cannot be run, use approved isolated CI/lab fallback if possible, otherwise block. Do not treat skipped tests as passed.
+
+## 3. Exit decision and in-between run control
+
+| Status | Meaning | Required next action |
+| --- | --- | --- |
+| PASS (phase gate) | All required slice acceptance tests and safety/CI gates pass with exact evidence. Explicit predeclared future cross-mode/physical dependencies stay pending in ledger, not green | Update successor with commit, actual F closure IDs, remaining dependencies, tested interfaces, resources, component decisions, new regressions and tests. Recommend starting successor |
+| PENDING CI / evidence | Exact job still running or result not retrieved | Wait/retrieve evidence, no successor declared ready; failure triggers correction |
+| PARTIAL | One or more agreed slices or a required acceptance target fail/incomplete (not previously declared future dependency) | Suggest and write a corrective run before successor; carry exact incomplete criteria, prohibit dependent work |
+| FAIL | Regression, critical security/data-integrity defect, broken package or invalid evidence | Preserve last verified safe candidate, record incident, block unsafe path, create corrective run before successor |
+| BLOCKED | Platform/permissions/hardware, license, skill, external prerequisite or user decision prevents proof | Explain prerequisite and consequence, suggest focused corrective/feasibility run if executable; otherwise wait for user. No repeated invented tests, no scope waiver by agent |
+
+The corrective run is named after its parent, e.g. **17A**, then 17B if necessary, not Run 18. It must state:
+- Parent and blocked successor, exact candidate commit, failed F/E/OSS/H IDs and A finding where applicable.
+- Root-cause evidence/repro or unresolved hypothesis, actual failed/omitted/skipped tests and their limits; specific expected result and safety/rollback constraints.
+- Focused corrective slices, relevant Agent Skills including debugging-and-error-recovery, prerequisites/approval, test datasets and exact commands, RED on parent candidate, GREEN on correction, independent relevant prior regression, exact offline package and CI verification.
+- Gate: close original failed criteria without scope reduction, new regressions or bypass; remaining planned external dependency named, ledger updated. If it passes, revise successor once more with actual contracts/evidence; if it fails, suggest next focused lettered run or block for real decision/resource. Never promote F to green for merely running more tests.
+- Do not auto-execute additional unrequested runs; publish concrete corrective plan and ask Sega to start it (or confirm necessary external input), not the dependent successor. Only explicitly agreed independent work may be resequenced after documenting dependency graph and blocked scope; no silent skip or move of acceptance.
+
+Example: Run 19 succeeds in healthy disk imaging but fails restart retry-budget reconciliation. Mark PARTIAL; in-between 19A repairs map/DB checkpoint and cumulative retry under known injected failures, repeats image coverage, source protection, release and concurrency tests. Update Run 20 entry to require 19A exact verified image/map/release contract; Run 20 cannot begin chain implementation until that gate passes.
+
+## 4. Handoff template (copy into each run's report and update successor)
+
+```text
+Run / candidate commit / prior baseline commit:
+Scope / approved explicit decisions and unresolved assumptions:
+Agent skills actually used / concrete action and evidence:
+F: previous S/P/M; final S/P/M; IDs changed and exact full-criterion reasons:
+Remaining F and predeclared later dependencies (one owner; no lost ID):
+E: tested/partial/blocked/approved scope decisions:
+OSS: version/role/decision/license/provenance/security/actual tests and limitations:
+A findings / negative baseline RED / corrected GREEN / remaining defects:
+Local tests ran/passed/failed/skipped; native independent input hashes/expected vs actual:
+Browser states/capture counts and gallery/manifest/links:
+Exact CI run/job outcomes, container artifact/image checksum, offline reload:
+C H01-H12 statuses / D+ H01-H12 statuses (actual target only):
+Gate decision: PASS | PENDING | PARTIAL | FAIL | BLOCKED
+If not PASS: corrective run ID, reproduction, tests, entry/exit conditions, needed approval:
+Next run: updated link and changed prerequisites, tasks, component selections, exact remaining IDs:
+Release disposition and risk/limitations:
+```
+
+Strict audit: S = complete tested software acceptance without known unmet software criteria; P = relevant implementation exists but incomplete or outstanding defect; M = central implementation missing. Record hardware unperformed/blocked/fail/pass separately. A narrow or fixture test, source diff, CI green, component installation or planned work alone is not S. The goal is 44/44 accepted software requirements plus agreed extended capability scope and real target acceptance, not a cosmetic green number. No safety gate can be overridden by manual intent or user impatience.

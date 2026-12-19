@@ -182,7 +182,93 @@ All items are planned at publication, not evidence. Update after every checkpoin
 - [x] Verify independent DFTT archive and raw SHA-256 plus historical expected-file checks, test actual native TSK.
 - [x] Shared manifest guard with negative cases, current compose versions, bundled offline regression gate.
 - [x] Local regressions, FTS5 probe and [revised Runs 17–21](../docs/RUN_16_NEXT_RUNS.md).
-- [ ] Exact remote CI/package/reload and browser evidence on candidate; actual target H01–H12 remain separate and unperformed.
+- [x] Exact remote CI/package/reload and browser logs/artifact metadata confirmed (all 3 jobs passed); actual target H01–H12 remain separate and unperformed. See [subsequent evidence](../docs/evidence/run16/README.md#exact-github-ci-confirmation-subsequent-verification).
 - [ ] Close all 40 remaining whole-F acceptance obligations, beginning with Run 17.
 
 [Run 16](../docs/RUN_16.md) · [evidence](../docs/evidence/run16/README.md).
+
+
+## Active Run 17 to 24 checkpoints
+
+The detailed tasks, acceptance IDs, component owners, verification and dependency criteria are in [active roadmap](../docs/REMAINING_RUNS.md) and [component execution matrix](../docs/OPEN_SOURCE_INTEGRATION.md). Historical checklists above remain unchanged except verified Run 16 CI. Every milestone has required [Agent Skills protocol](../docs/RUN_EXECUTION_PROTOCOL.md); expand each slice into testable focused changes before coding. All task checks below start open; planning is not completion.
+
+### Run 17: Common publication and safety boundary
+
+- [ ] Intake exact previous accepted commit and CI, load and apply core and specific Agent Skills, record scope/prerequisites and outstanding IDs.
+- [ ] 17.1: Reproduce exact audit injection cases on current source.
+- [ ] 17.2: Unify importer, recovery, image and map staging/publish and final reachable path verification (existing importer as starting point, Guymager concepts).
+- [ ] 17.3: Scoped persisted destination permission and durable service credential; real isolated SMB/CIFS allowed subtree versus denied sibling and actual write/quota/reserve preflight.
+- [ ] 17.4: Independent source policy, protected read descriptor, exact controller/physical identity, boot/app/pool exclusion, same-medium lock across connection epochs, quarantine across restart and unconfirmed release.
+- [ ] 17.5: Shared native engine dispatch and manifest, reject malformed/missing or changed required tools; correct degraded availability.
+- [ ] Verify phase exit, prior regression, exact package/CI and applicable target evidence, strict full F/E/OSS/H ledger.
+- [ ] Update successor/run plan with actual results; if unsuccessful propose 17A with corrective tasks and blocking gate before next dependent run.
+
+### Run 18: USB discovery and complete file import (Option C)
+
+- [ ] Intake exact previous accepted commit and CI, load and apply core and specific Agent Skills, record scope/prerequisites and outstanding IDs.
+- [ ] 18.1: Qualify exact C guest device API, choose UDisks2 metadata/events and narrow RO open if supported and demonstrably superior, otherwise existing udev/sysfs plus documented fallback.
+- [ ] 18.2: Under approved read-only lease, integrate smartctl JSON health/capability query with no write/self-test operations; bridge unsupported, timeout and unknown health must stay unknown.
+- [ ] 18.3: Replace repeated tiny TSK reader calls with persistent bounded sandboxed streaming reader, actual allocated FAT/NTFS/exFAT/ext4 and partition-aware trees; include unsupported/locked/damaged volumes.
+- [ ] 18.4: Run Rsync against qualified detached read-only trees only, compare actual throughput, CPU/RAM, paths/checksums with TSK/verified Xel writer.
+- [ ] 18.5: Full ordinary web connect/review → select source/whole or selected subtree → select exact authorized destination/new folder → copy → verify/report; actual isolated C authority and SMB bytes, unauthorized actor and partial failures.
+- [ ] Verify phase exit, prior regression, exact package/CI and applicable target evidence, strict full F/E/OSS/H ledger.
+- [ ] Update successor/run plan with actual results; if unsuccessful propose 18A with corrective tasks and blocking gate before next dependent run.
+
+### Run 19: Imaging, damage handling and parallel acquisition
+
+- [ ] Intake exact previous accepted commit and CI, load and apply core and specific Agent Skills, record scope/prerequisites and outstanding IDs.
+- [ ] 19.1: Use real GNU ddrescue with fixed reviewed options, seekable RO FD, unique staged image and canonical map, exact physical geometry.
+- [ ] 19.2: Durable ddrescue map/DB checkpoints and cumulative retry policy across interruption, reboot and attachment review; bounded retries/skipped ranges and gentle first pass.
+- [ ] 19.3: Unified queue admission/resource budget across import, verify, imaging, recovery, preview/HTTP work; cgroup effective CPU/RAM, concurrency ceilings, I/O limits, truthful throughput/progress/ETA and unknown state.
+- [ ] 19.4: Guided image-source/work-size/destination/review/progress/report UX (Rescuezilla/Guymager patterns, distinct Xel UI), bad-sector map derived from validated ddrescue map, SMART recommendation.
+- [ ] Verify phase exit, prior regression, exact package/CI and applicable target evidence, strict full F/E/OSS/H ledger.
+- [ ] Update successor/run plan with actual results; if unsuccessful propose 19A with corrective tasks and blocking gate before next dependent run.
+
+### Run 20: Core recovery and image-first chain
+
+- [ ] Intake exact previous accepted commit and CI, load and apply core and specific Agent Skills, record scope/prerequisites and outstanding IDs.
+- [ ] 20.1: Safe library/history state versus current verified identity; browse actual registered sealed or chunk-verified images, multi-volume tree and valid recovered partitions.
+- [ ] 20.2: Expand TSK metadata recovery beyond fixture-only FAT, integration through actual job/UI/authorized writer.
+- [ ] 20.3: Integrate TestDisk non-writing discovery only on isolated saved images with fixed commands, no repair/partition write, no unlocked raw host device.
+- [ ] 20.4: Real bounded PhotoRec on generic approved image under sandbox with constrained private staging, file types and explicitly supported free-only vs whole scans, quota/time/cancellation, progress and honest resume capability.
+- [ ] 20.5: Link complete image and confirmed independent release to authorized recovery stage; prevent on incomplete/replaced input, parent/child durable linkage and exact job/retry association after restart.
+- [ ] Verify phase exit, prior regression, exact package/CI and applicable target evidence, strict full F/E/OSS/H ledger.
+- [ ] Update successor/run plan with actual results; if unsuccessful propose 20A with corrective tasks and blocking gate before next dependent run.
+
+### Run 21: Recovery explorer, advanced formats, previews and operator workflow
+
+- [ ] Intake exact previous accepted commit and CI, load and apply core and specific Agent Skills, record scope/prerequisites and outstanding IDs.
+- [ ] 21.1: Introduce parameterized, authorization-scoped SQLite paging/FTS5 for large catalog/history with verified pre-migration backup and restore, search/filter/type/date/path, persistent saved sessions.
+- [ ] 21.2: Evaluate libguestfs/QEMU isolated read-only saved-image access (VHD/VHDX/DMG only where actual support proved) and libyal per-format candidates (libewf, libfsapfs, libfsntfs, libbde).
+- [ ] 21.3: LibRaw and FFmpeg/ffprobe bounded worker/derivative preview, format allowlist and no network/embedded URLs, no arbitrary executable/codec args; actual sample RAW photos/videos, malformed media, resource limits, accurate unsupported/preview failure.
+- [ ] 21.4: Distinct Xel recovery explorer inspired by Autopsy and Quantum (categories, filters, list/tile/folder modes, previews, bounded hex, selection/size, safe recovery destination), job-specific pause/resume/cancel/retry, durable notifications with true partial/errors, reports/history/export and schedule delay vs missed semantics.
+- [ ] 21.5: Evaluate other requested extended scope (RAID/Storage Spaces, remote SSH, mobile/Time Machine, protection utilities etc.) against available upstream capabilities without expanding live device access.
+- [ ] Verify phase exit, prior regression, exact package/CI and applicable target evidence, strict full F/E/OSS/H ledger.
+- [ ] Update successor/run plan with actual results; if unsuccessful propose 21A with corrective tasks and blocking gate before next dependent run.
+
+### Run 22: D+ independent hotplug and parity
+
+- [ ] Intake exact previous accepted commit and CI, load and apply core and specific Agent Skills, record scope/prerequisites and outstanding IDs.
+- [ ] 22.1: Verify official TrueNAS 25.10 and OCI supported interfaces, separately qualify dynamic grants, seekable RO device, exact ancestry and independent exclusion in disposable lab.
+- [ ] 22.2: Implement narrow supported D+ device lifecycle/FD transport if proven, exact revocation, per-medium lock, source identity across reconnect, independent approval and failed-release quarantine.
+- [ ] 22.3: Execute same browser ordinary import + ddrescue imaging + saved image recovery, authorized destination, parallel resource controls and negative tests with D+ restricted lab pathway; C equivalence/regression and blocked unsafe paths.
+- [ ] 22.4: Package D+ supported ancillary components with separate configuration/install requirements; exact sandbox/policy evidence.
+- [ ] Verify phase exit, prior regression, exact package/CI and applicable target evidence, strict full F/E/OSS/H ledger.
+- [ ] Update successor/run plan with actual results; if unsuccessful propose 22A with corrective tasks and blocking gate before next dependent run.
+
+### Run 23: Standalone installation, dependency qualification and migration
+
+- [ ] Intake exact previous accepted commit and CI, load and apply core and specific Agent Skills, record scope/prerequisites and outstanding IDs.
+- [ ] 23.1: Freeze selected upstream versions, source/provenance, manifests, license/notice and corresponding source obligations, SBOM/transitive footprint, advisory checks and patch/rollback policy.
+- [ ] 23.2: Clean offline install and wizard of exact version for C and qualified D+, explicit device/server/ACL prerequisites, trusted LAN certificate, exact destination/subtree, effective resources, SMART/tool checks and real disposable test import.
+- [ ] 23.3: Enforce verified backup before schema migration, versioned transaction, integrity and rollback, restore exact catalog/job/permissions/map/image identity with re-review.
+- [ ] 23.4: Full independent strict audit F01–F44, E crosswalk and current gallery, exact code/artifact hash plus local checks and CI build/reload, all audit findings resolved or separately blocked (no release with unresolved critical/high reachable defects).
+- [ ] Verify phase exit, prior regression, exact package/CI and applicable target evidence, strict full F/E/OSS/H ledger.
+- [ ] Update successor/run plan with actual results; if unsuccessful propose 23A with corrective tasks and blocking gate before next dependent run.
+
+### Run 24: Physical Lenovo/TrueNAS qualification
+
+- [ ] Intake exact previous accepted commit and CI, load and apply core and specific Agent Skills, record scope/prerequisites and outstanding IDs.
+- [ ] Confirm real target and backup, execute H01–H12 separately for C and D+, record actual evidence and reassess F/E.
+- [ ] Verify phase exit, prior regression, exact package/CI and applicable target evidence, strict full F/E/OSS/H ledger.
+- [ ] Update successor/run plan with actual results; if unsuccessful propose 24A with corrective tasks and blocking gate before next dependent run.

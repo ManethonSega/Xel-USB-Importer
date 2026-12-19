@@ -1,17 +1,17 @@
 # Run 16 component map and reuse decision register
 
-[Run 16](RUN_16.md) · [Original requirements](REQUIREMENTS.md) · [Independent post-Run-15 audit](POST_RUN_15_OPEN_ENDED_AUDIT.md) · [Successor plan](RUN_16_NEXT_RUNS.md)
+[Run 16](RUN_16.md) · [Original requirements](REQUIREMENTS.md) · [Independent post-Run-15 audit](POST_RUN_15_OPEN_ENDED_AUDIT.md) · [Active successor plan](REMAINING_RUNS.md) · [Component execution matrix](OPEN_SOURCE_INTEGRATION.md)
 
 **Principle:** Use a maintained engine's supported API, executable or library rather than copy its implementation into an unmaintained fork. Integrate once with Xel's policy boundary and UI. Native CLI is not a sandbox and open source is not equivalent to safe. Retain the proven C/D+ contracts, sealed/bounded reads, least privilege, authorized publication, immutable evidence, job controls and offline app. No wholesale import of another application or its root service. No new runtime third-party binaries added here. References support evaluation, not acceptance.
 
 ## Every original requirement: selection and closure test
 
-S/P states carried exactly from the stricter post-Run-15 assessment; new independent engine evidence does not confer whole-feature completion. Primary closure owners are Runs 17–20, with a separate hardware run 21.
+S/P states carried exactly from the stricter post-Run-15 assessment; new independent engine evidence does not confer whole-feature completion. Primary closure owners were Runs 17–20 in the original proposal; below the owner column is updated to the active Runs 17–23, with separate hardware Run 24. Original proposal preserved at [RUN_16_NEXT_RUNS.md](RUN_16_NEXT_RUNS.md).
 
 | ID | Status | Upstream reuse / Xel boundary | Remaining or regression acceptance | Owner |
 | --- | --- | --- | --- | --- |
 | F01 | S | FastAPI/Uvicorn, local static web UI; FileBrowser Quantum and Dolphin interaction references | Preserve offline LAN TLS, desktop/mobile zero external requests | All |
-| F02 | P | Cockpit setup concepts; executable inventory, container manifests | Exact installed current version, dependency/permission failure and successful disposable test | 20 |
+| F02 | P | Cockpit setup concepts; executable inventory, container manifests | Exact installed current version, dependency/permission failure and successful disposable test | 23 |
 | F03 | P | Existing scrypt/session layer, SMB ACL and polkit in guest only | Admin-only global safety settings, durable scoped credentials, revoke/restart | 17 |
 | F04 | P | SMB/CIFS and descriptor-relative Xel writer; Quantum folder picker reference | Exact subtree grants, target identity, denied-write preflight and no local fallback | 17 |
 | F05 | P | Linux udev/sysfs, UDisks2 metadata/events candidate; Cockpit reference | Stable per-device events and correct fresh inventory/partition identity | 18 |
@@ -23,37 +23,37 @@ S/P states carried exactly from the stricter post-Run-15 assessment; new indepen
 | F11 | P | libtsk tree iteration; rsync comparison on safe tree | Very deep tree, multi-million entries, exact paths, supported OS path error reporting | 18 |
 | F12 | P | POSIX descriptor and staging semantics; Guymager publication/verification ideas | Common writer; all rename/replacement and concurrent output negative tests | 17 |
 | F13 | P | hashlib SHA-256, independent DFTT ground truth; rsync transfer checksum is insufficient | Final reachable bytes AND selected inventory, failed/missing output not verified | 17 |
-| F14 | P | GNU ddrescue (existing) | Exact real approved read-only source, >4 GiB/domain, pinned image/map/geometry | 18 |
-| F15 | P | GNU ddrescue and ddrescuelog; OpenSuperClone reference only | Cumulative bounded retries, bad/untried distinction, safe failure/resumption | 18 |
-| F16 | P | ddrescue map, Guymager evidence and ddrescueview visualization | Complete map vs SHA, final reachable image identity mutation test | 18 |
-| F17 | P | SQLite index, QEMU/libewf future format access; Autopsy catalog reference | Correct historical capture/current verify state, paginated catalog and identity recheck | 19 |
-| F18 | P | libtsk streaming parser; libguestfs read-only isolated image access candidate | Exact selected tree, durable provenance, bounded arbitrary approved saved-image access | 19 |
-| F19 | P | Image-first ddrescue + libtsk pipeline | Require full trusted image/map, confirmed release, separate authorized output | 19 |
-| F20 | P | TSK fls/icat, TestDisk undelete only if safe read-only integration; DFTT #6/#7 | Actual recovered-byte ground truth, names/paths/time/ADS and fragmented failure, no false verified | 19 |
-| F21 | P | PhotoRec signature engine; existing fixture worker only | Sandboxed generic scan, actual independent carving corpus, free-only scope, bounds, interruption | 19 |
-| F22 | P | Existing durable queue, OS FD locks and cgroups | Two independent sources, same-medium exclusion; all heavy work shares budget | 18 |
-| F23 | P | Native process/group lifecycle; existing job DB, Rescuezilla workflow | Correct job-specific pause/resume/cancel/retry and provenance | 19 |
-| F24 | P | ddrescue map/counters, SMART telemetry, ddrescueview reference | Honest per-stage progress/ETA, actual rates and unknowns | 18 |
-| F25 | P | GNU ddrescue map resume and existing writer checkpoints | Tear/reboot/new attachment identity, unrelated source continues | 18 |
+| F14 | P | GNU ddrescue (existing) | Exact real approved read-only source, >4 GiB/domain, pinned image/map/geometry | 19 |
+| F15 | P | GNU ddrescue and ddrescuelog; OpenSuperClone reference only | Cumulative bounded retries, bad/untried distinction, safe failure/resumption | 19 |
+| F16 | P | ddrescue map, Guymager evidence and ddrescueview visualization | Complete map vs SHA, final reachable image identity mutation test | 19 |
+| F17 | P | SQLite index, QEMU/libewf future format access; Autopsy catalog reference | Correct historical capture/current verify state, paginated catalog and identity recheck | 20 |
+| F18 | P | libtsk streaming parser; libguestfs read-only isolated image access candidate | Exact selected tree, durable provenance, bounded arbitrary approved saved-image access | 20 |
+| F19 | P | Image-first ddrescue + libtsk pipeline | Require full trusted image/map, confirmed release, separate authorized output | 20 |
+| F20 | P | TSK fls/icat, TestDisk undelete only if safe read-only integration; DFTT #6/#7 | Actual recovered-byte ground truth, names/paths/time/ADS and fragmented failure, no false verified | 20 |
+| F21 | P | PhotoRec signature engine; existing fixture worker only | Sandboxed generic scan, actual independent carving corpus, free-only scope, bounds, interruption | 20 |
+| F22 | P | Existing durable queue, OS FD locks and cgroups | Two independent sources, same-medium exclusion; all heavy work shares budget | 19 |
+| F23 | P | Native process/group lifecycle; existing job DB, Rescuezilla workflow | Correct job-specific pause/resume/cancel/retry and provenance | 21 |
+| F24 | P | ddrescue map/counters, SMART telemetry, ddrescueview reference | Honest per-stage progress/ETA, actual rates and unknowns | 19 |
+| F25 | P | GNU ddrescue map resume and existing writer checkpoints | Tear/reboot/new attachment identity, unrelated source continues | 19 |
 | F26 | P | Kernel close/exclusive FD, UDisks lifecycle reference | Durable quarantine on uncertain release incl. import/restart, no false safe removal | 17 |
-| F27 | P | SQLite and Autopsy report model | Paginated history, exact counts/bytes/errors/source/output provenance | 19 |
-| F28 | P | Existing durable events, native tool outcomes, Autopsy job view | Completion/cancel/partial/recovery notices persist and are truthful | 19 |
-| F29 | P | OCI cgroups, kernel readback, queue; no extra orchestration system | Aggregate CPU/RAM/concurrency/I/O limit across all operations, admin ceilings | 18 |
+| F27 | P | SQLite and Autopsy report model | Paginated history, exact counts/bytes/errors/source/output provenance | 21 |
+| F28 | P | Existing durable events, native tool outcomes, Autopsy job view | Completion/cancel/partial/recovery notices persist and are truthful | 21 |
+| F29 | P | OCI cgroups, kernel readback, queue; no extra orchestration system | Aggregate CPU/RAM/concurrency/I/O limit across all operations, admin ceilings | 19 |
 | F30 | S | Existing no-delete/overwrite policy; TrueNAS ZFS snapshot support for target | Retain originals and partials, no auto deletion or overwrite; separate target retention | All |
-| F31 | P | OCI offline archive and current version templates; guest installer | Clean exact package, offline reload, C and safe D+ stop/handoff; no dependencies at runtime | 20 |
+| F31 | P | OCI offline archive and current version templates; guest installer | Clean exact package, offline reload, C and safe D+ stop/handoff; no dependencies at runtime | 23 |
 | F32 | P | TrueNAS PCI passthrough + guest udev/UDisks metadata; existing C authority | Full app-to-authority read-only disposable controller workflow; H01 separate | 18 |
-| F33 | P | OCI read-only static mapping, existing independent D+ helper; no root host daemon import | Establish supported safe dynamic hotplug, seek FD, isolation, revocation; keep blocked otherwise | 18 |
+| F33 | P | OCI read-only static mapping, existing independent D+ helper; no root host daemon import | Establish supported safe dynamic hotplug, seek FD, isolation, revocation; keep blocked otherwise | 22 |
 | F34 | P | udev identifiers and UDisks event model; SQLite registry | Per-connection and physical identity, persistent pagination and provenance | 18 |
 | F35 | P | polkit pattern in guest, app grant registry | Remember exact approved media only; revoke in-flight and across restart | 18 |
 | F36 | P | SMB ACL + independent reader and writer receipts; polkit separation | Exact job/source/destination scope, deny one layer overrides approval | 17 |
 | F37 | P | libtsk inventory, FileBrowser Quantum/Dolphin tree UI | Authorized physical selection passed to actual import, original relative paths | 18 |
 | F38 | S | hashlib and existing duplicate reports, SQLite indexes | No auto-merge/delete, size/hash duplicate result with honest truncation | All |
-| F39 | P | Existing SQLite durable scheduler, no new broker | Distinguish delayed due to queue contention from missed job; current grants at launch | 19 |
-| F40 | P | ddrescue + libtsk/PhotoRec after release; durable queue and Autopsy ingest model | Parent/child restart/retry relation, prevent chain on incomplete/unreleased input | 19 |
+| F39 | P | Existing SQLite durable scheduler, no new broker | Distinguish delayed due to queue contention from missed job; current grants at launch | 21 |
+| F40 | P | ddrescue + libtsk/PhotoRec after release; durable queue and Autopsy ingest model | Parent/child restart/retry relation, prevent chain on incomplete/unreleased input | 20 |
 | F41 | S | Existing compact profiles, OCI/cgroups readback | Requested/effective/pending profile regression, no bypass F29 | All |
-| F42 | P | Smartmontools JSON read-only guest diagnostic candidate; tool identity/stats; Cockpit | Actual health/permissions/tool status, actionable diagnostics and unknown states | 20 |
+| F42 | P | Smartmontools JSON read-only guest diagnostic candidate; tool identity/stats; Cockpit | Actual health/permissions/tool status, actionable diagnostics and unknown states | 23 |
 | F43 | P | Existing fail-closed adapters and Run 16 `engine_identity` guard | Tested degraded workflows, unaffected operations available; no unsafe intent activation | 17 |
-| F44 | P | SQLite backup API, OCI offline bundle, original audit evidence | Verified pre-migration backup, transactional upgrade and restore/rollback, exact rebind | 20 |
+| F44 | P | SQLite backup API, OCI offline bundle, original audit evidence | Verified pre-migration backup, transactional upgrade and restore/rollback, exact rebind | 23 |
 
 Total 44 IDs: 4 S / 40 P / 0 M. Owner IDs are disjoint among partial items. The four S items regress in each relevant run. Hardware acceptance remains separate and unperformed. Extra Disk Drill-inspired capabilities remain explicitly separately scoped in the [independent audit](POST_RUN_15_OPEN_ENDED_AUDIT.md#5-extra-recovery-requirements-requested-after-the-44-item-specification).
 

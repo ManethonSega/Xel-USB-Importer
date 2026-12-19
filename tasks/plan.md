@@ -100,7 +100,7 @@ Six further runs are an engineering plan, not a calendar guarantee. If target ha
 
 ## Runs 12 to 18
 
-Historical schedule; superseded by [Run 16 consolidation and current Runs 17–21](../docs/RUN_16_NEXT_RUNS.md).
+Historical schedule; superseded by [active Runs 17–24](../docs/REMAINING_RUNS.md). The [initial Run 16 successor proposal](../docs/RUN_16_NEXT_RUNS.md) is historical.
 
 The 0.11.1 baseline remains 16 S, 25 P, 3 M (28 open). The following ownership maps each remaining requirement exactly once. Subsequent runs must carry incomplete acceptance conditions forward, recheck all already implemented functions, update the next run, exact standalone build/reload evidence and actual browser galleries. Target hardware acceptance is separate.
 
@@ -135,3 +135,12 @@ The counts are goals. A separate disposable source qualification environment is 
 ## Actual Run 16 handoff checkpoint
 
 [Run 16](../docs/RUN_16.md), [complete component register](../docs/RUN_16_COMPONENTS.md), [evidence](../docs/evidence/run16/README.md). Actual independent DFTT FAT/NTFS: 11 exact byte checks, three FAT fragment mismatches, unchanged source. Packaged manifest execution guard and version-consistent deployment examples. Same strict 4 S / 40 P / 0 M. [Runs 17–21](../docs/RUN_16_NEXT_RUNS.md) replaces the old completion schedule, first common writer/source/permission safety. No original media.
+
+
+## Active remaining runs: upstream integration (revision 2)
+
+[Detailed milestone requirements, vertical slices and failure-specific gates](../docs/REMAINING_RUNS.md) · [Component owners and separate E ledger](../docs/OPEN_SOURCE_INTEGRATION.md) · [Required Agent Skills, exit and corrective-run protocol](../docs/RUN_EXECUTION_PROTOCOL.md) · [Living checklist](todo.md#active-run-17-to-24-checkpoints).
+
+Run 16 exact CI [50516882354](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50516882354) verified all 3 jobs. No new functionality promoted. Preserve all earlier unfinished conditions, resolve them by the active ownership ledger. Risk-ordered 17 safety (10) → 18 C source/import (8) → 19 ddrescue/resources (7) → 20 recovery (6) → 21 discovery/format/UX (4 plus E) → 22 independent D+ (1) → 23 packaging/migration (4) → 24 actual H (all Fs reassess). These are targets, not counts already closed. No scope deletion.
+
+Every parent run must actually load Agent Skills and use its verification steps, update the successor with exact evidence and carry outstanding F/E/OSS/H. For a missed planned gate propose an in-between lettered run, with RED/GREEN reproduction, rollback/safety, scoped tests, requirements, next-run dependency. Stop dependent work until the exit gate succeeds; if blocked externally ask Sega for decision/resources. Verified CI awaiting result does not mean PASS. No original media until safety gates and real hardware acceptance succeed. Use existing checklist and add focused tasks within each slice before implementation.

@@ -1,5 +1,7 @@
 # Successor closure plan after Run 16 (replaces the pre-audit Runs 16–18 schedule)
 
+**Historical proposal, superseded 19 December 2026 by [the active Runs 17–24 roadmap](REMAINING_RUNS.md).** Preserved for traceability; do not execute the old run numbering.
+
 [Run 16](RUN_16.md) · [44 requirement/component map](RUN_16_COMPONENTS.md) · [Audit defects A01–A20](POST_RUN_15_OPEN_ENDED_AUDIT.md#3-prioritized-findings-and-corrective-acceptance-criteria)
 
 The 40 partial requirements receive exactly one primary owner below. This is a risk-ordered execution proposal, not a promise of four turns or a production deadline. Each future run must inspect current main and the previous evidence, run negative tests against the previous version, only mark green after the full software acceptance (not a mock or proof of engine capability), then update this file and the next run's exact remaining IDs, tested contracts, dependency decisions and failure evidence. If a run cannot close its assignment, carry IDs explicitly forward. Preserve all 44, advanced scope and both access methods; request a decision for any deliberate scope change. All prior green requirements get relevant regressions. Use disposable images/loop devices and isolated test SMB. User's original 12 TB, OS/app SSDs and pool members never used while release blocked.
