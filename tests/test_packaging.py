@@ -57,6 +57,14 @@ class PackagingTests(unittest.TestCase):
     def build(self):
         r=self.invoke("build_bundle.sh");self.assertEqual(r.returncode,0,r.stderr);return r
 
+    def test_run17_publication_files_are_in_build_context(self):
+        ignore=(ROOT/".dockerignore").read_text().splitlines()
+        dockerfile=(ROOT/"deployment/standalone/Dockerfile").read_text()
+        for path in ("tests/test_imaging.py","tests/test_run17_publication.py"):
+            self.assertTrue((ROOT/path).is_file())
+            self.assertIn("!"+path,ignore)
+            self.assertIn(path,dockerfile)
+
     def test_build_then_clean_reload(self):
         self.build()
         self.assertEqual(bundle_metadata.verify(self.output),IMAGE_ID)
@@ -84,6 +92,7 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(sum("test_c_authority" in x for x in self.commands()),2)
         self.assertEqual(sum("test_dplus_authority" in x for x in self.commands()),2)
         self.assertEqual(sum("test_run14" in x for x in self.commands()),2)
+        self.assertEqual(sum("test_run17_publication" in x for x in self.commands()),2)
         self.assertEqual(sum("/opt/xel-importer/qualify_run14.py" in x for x in self.commands()),2)
         import tarfile
         with tarfile.open(str(self.output)+".c-config.tar.gz") as archive:

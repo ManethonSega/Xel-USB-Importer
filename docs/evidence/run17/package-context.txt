@@ -1,0 +1,10 @@
+Initial exact commit ed21294d2c883887799bdf7d080859aa744886cc
+Workflow 50522924381, bundled-runtime job 155892070336:
+Docker failed on COPY tests/test_imaging.py tests/test_run17_publication.py:
+"failed to calculate checksum ... /tests/test_run17_publication.py: not found".
+Root cause: strict .dockerignore allowlist did not include both new inputs.
+New test_run17_publication_files_are_in_build_context failed before fix.
+Added precise file allowlist entries; added test verifying both build context
+and Dockerfile paths, and an assertion that build and independent reload call
+the new publication suite. Local packaging suite: 5 passed, 0 skipped.
+Actual re-run of build/reload still required; fake CLI is not native execution.

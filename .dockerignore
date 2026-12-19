@@ -43,3 +43,6 @@ tests/**
 !tests/data/
 !tests/data/dftt/
 !tests/data/dftt/**
+
+!tests/test_imaging.py
+!tests/test_run17_publication.py

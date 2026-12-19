@@ -10,3 +10,12 @@
 - [Screenshot log comparison](screenshot-coverage.txt) and logging fix. New screenshots not visually inspected; no new gallery images claimed.
 - Packaged regression is wired into Dockerfile and test_image.sh. Docker, installed native reader and ddrescue unavailable in the local executor. Exact remote CI including independent build/reload and actual browser artifacts is required; result pending at commit creation. Use the commit's linked Actions runs, not baseline evidence.
 - Strict phase PARTIAL regardless of CI because genuine shared publication containment, authorized scoped CIFS and durable independent authority gate remain incomplete. See [Run 17A](../../RUN_17A.md).
+
+## CI correction
+
+The initial exact [workflow 50522924381](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50522924381)
+failed its Docker build context check because the two new test files were
+excluded by .dockerignore. Fixed the narrow allowlist, added a red/green
+packaging context contract and build/reload invocation assertions.
+[Failure and correction](package-context.txt). Five local packaging tests pass.
+The corrected commit's own build/reload workflow is the required gate.
