@@ -246,7 +246,10 @@ let registryRows=[];
 function renderPhysical(data){
   const inv=data.inventory;
   if(!inv)return;
-  q("physical-inventory-status").textContent=(inventoryMessages[inv.state]||"Inventory unavailable.")+" "+inv.candidates+" candidates · "+inv.configured_ports+" configured ports";
+  const authority=inv.authority||{};
+  const authorityText=authority.state==="disposable-qualification"?("Guest authority: disposable qualification · "+authority.protected+" protected candidates"):authority.state==="blocked"?"Guest authority: prerequisites blocked":"Guest authority: disconnected";
+  q("physical-inventory-status").textContent=(inventoryMessages[inv.state]||"Inventory unavailable.")+" "+inv.candidates+" candidates · "+inv.configured_ports+" configured ports. "+authorityText+".";
+
   const list=q("physical-candidates");list.replaceChildren();
   if(!data.sources.length){item(list,"No observable USB storage candidates. Connect only expendable test media after administrator review.");return;}
   for(const d of data.sources){
@@ -1026,7 +1029,7 @@ async function refreshDiagnostics(){
   fields(q("diagnostics-summary"),[["Version",data.version],["Method",data.mode],["Authorized destinations",data.destinations.authorized],
     ["Available destinations",data.destinations.available],["Pending review",data.destinations.pending_review],
     ["Source approvals pending review",data.source_approvals_pending_review],
-    ["Approved physical ports",data.source_access.physical_approved_ports],["Physical read-only proof",data.source_access.physical_protection],
+    ["Approved physical ports",data.source_access.physical_approved_ports],["Physical read-only proof",data.source_access.physical_protection],["Guest authority",data.source_access.inventory?.authority?.state||"Not active"],
     ["Lowest usable destination capacity",fmtBytes(data.destinations.lowest_usable_bytes)],["Private state",data.state_storage.private?"Yes":"Review"],["State free space",fmtBytes(data.state_storage.free_bytes)],["CPU requested / kernel",(data.resources.requested_cpu+" / "+(data.resources.observed_cpu??"Unbounded"))],["RAM kernel ceiling",fmtBytes(data.resources.observed_memory_bytes)]]);
   q("diagnostics-tools").replaceChildren();
   for(const [tool,present] of Object.entries(data.dependencies))item(q("diagnostics-tools"),tool,present?((data.dependency_versions[tool]||"Version not recorded")+" · "+data.tool_integrity[tool]):"Unavailable");

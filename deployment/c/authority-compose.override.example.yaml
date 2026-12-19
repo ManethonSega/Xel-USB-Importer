@@ -1,0 +1,7 @@
+# Optional status-only web connection inside the dedicated guest.
+# The separate privileged service is not started by Compose.
+services:
+  web:
+    volumes:
+      - /run/xel-importer-authority:/run/xel-importer-authority:ro
+      - /etc/xel-importer/c-source-policy.json:/etc/xel-importer/c-source-policy.json:ro

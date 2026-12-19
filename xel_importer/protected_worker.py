@@ -34,7 +34,7 @@ def _read_exact(stream,n):
 
 def _child(args):
     """Fixed binary protocol on inherited pipe/descriptor, no filesystem paths."""
-    fd,channel_fd,parent,major,minor,seq,size,sector=map(int,args)
+    fd,channel_fd,parent,parent_uid,major,minor,seq,size,sector=map(int,args)
     record=BlockIdentity("", "", (major,minor),seq,size,sector,"","","",(),True,True,"WORKER_ONLY")
     channel=socket.socket(fileno=channel_fd)
     try:
@@ -45,7 +45,7 @@ def _child(args):
         if libc.prctl(1,signal.SIGKILL,0,0,0) or os.getppid()!=parent:
             raise SourceDenied("Authority parent lost")
         pid,uid,gid=struct.unpack("3i",channel.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
-        if (pid,uid)!=(parent,os.getuid()) or libc.prctl(38,1,0,0,0):raise SourceDenied("Unauthorized authority peer")
+        if (pid,uid)!=(parent,parent_uid) or libc.prctl(38,1,0,0,0) or libc.prctl(4,0,0,0,0):raise SourceDenied("Unauthorized authority peer")
         resource.setrlimit(resource.RLIMIT_CORE,(0,0))
         verify_fd(fd,record)
         while True:
@@ -67,22 +67,27 @@ class ProtectedWorker:
     before confirming release. Disappearance and denial invalidate all reads.
     """
     @classmethod
-    def open(cls,record,authorized,timeout=30):
+    def open(cls,record,authorized,timeout=30,*,worker_uid=None,worker_gid=None):
         if not _allowed(authorized,record):raise SourceDenied("Independent source and destination approval required")
         fd=read_only_open(record)
-        try:return cls(fd,record,authorized,timeout)
+        try:return cls(fd,record,authorized,timeout,worker_uid=worker_uid,worker_gid=worker_gid)
         finally:os.close(fd)
 
-    def __init__(self,fd,record,authorized,timeout=30):
+    def __init__(self,fd,record,authorized,timeout=30,*,worker_uid=None,worker_gid=None):
         self.record=record;self.authorized=authorized;self.timeout=timeout
         self.lock=threading.RLock();self.stop=threading.Event();self.release_event=threading.Event();self.process=None;self.channel=None
         if not record.eligible or not record.read_only or not _allowed(authorized,record):raise SourceDenied("Unqualified source or authorization")
         verify_fd(fd,record)
+        credentials={}
+        if worker_uid is not None or worker_gid is not None:
+            if type(worker_uid) is not int or type(worker_gid) is not int or min(worker_uid,worker_gid)<=0:
+                raise SourceDenied("Unprivileged worker credentials required")
+            credentials={"user":worker_uid,"group":worker_gid,"extra_groups":[]}
         parent,child=socket.socketpair(socket.AF_UNIX,socket.SOCK_STREAM)
         try:
-            self.process=subprocess.Popen([sys.executable,"-m","xel_importer.protected_worker",str(fd),str(child.fileno()),str(os.getpid()),
+            self.process=subprocess.Popen([sys.executable,"-m","xel_importer.protected_worker",str(fd),str(child.fileno()),str(os.getpid()),str(os.getuid()),
                 *map(str,(*record.dev,record.diskseq,record.size,record.sector))],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,pass_fds=(fd,child.fileno()),start_new_session=True)
+                stderr=subprocess.DEVNULL,pass_fds=(fd,child.fileno()),start_new_session=True,**credentials)
             self.channel=parent;self.channel.settimeout(timeout)
         except BaseException:parent.close();raise
         finally:child.close()
@@ -170,5 +175,5 @@ def _allowed(callback,record):
     except Exception:return False
 
 if __name__=="__main__":
-    if len(sys.argv)!=9:raise SystemExit(2)
+    if len(sys.argv)!=10:raise SystemExit(2)
     raise SystemExit(_child(sys.argv[1:]))

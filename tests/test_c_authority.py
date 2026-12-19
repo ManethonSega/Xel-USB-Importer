@@ -1,0 +1,211 @@
+"""Run 12 disposable policy, socket and worker-boundary tests.
+No host block device is used here. The separate CI loop lab tests the real ABI.
+"""
+from dataclasses import replace
+from pathlib import Path
+import base64
+import json
+import os
+import socket
+import tempfile
+import threading
+import time
+import unittest
+from unittest.mock import Mock, patch
+
+from xel_importer.c_authority import (Authority, AuthorityConfig, Destination, Ticket,
+                                      Server, probe, protect_record, _unmounted_everywhere)
+from xel_importer.c_source import BlockIdentity, GuestPolicy, LinuxInventory, SourceDenied, protect_fd, BLKROSET
+
+
+def record(**kwargs):
+    r=BlockIdentity("sda","/sys/devices/disposable",(8,0),12,1048576,512,"usb1/2","Fixture",
+                    "reader",(),True,True,"TARGET_QUALIFICATION_REQUIRED")
+    return replace(r,**kwargs)
+
+
+class FixtureWorker:
+    def __init__(self,r,authorized,**kwargs):
+        self.record=r;self.authorized=authorized;self.released=False;self.credentials=kwargs
+        if not authorized(r).allowed():raise SourceDenied("Denied")
+    def read(self,offset,length):
+        if self.released or not self.authorized(self.record).allowed():raise SourceDenied("Denied")
+        if type(offset) is not int or offset<0 or offset+length>self.record.size:raise SourceDenied("Bounds")
+        return b"x"*length
+    def close(self):self.released=True
+
+
+class CAuthorityTests(unittest.TestCase):
+    def setUp(self):
+        uid=os.getuid() or 65534
+        gid=os.getgid() or 65534
+        self.config=AuthorityConfig(uid,gid,uid+1,gid+1,(Destination("archive","/mnt/xel","//nas/archive",(1,)),))
+        self.inventory=Mock(); self.inventory.scan.return_value=[record()]
+        self.monitor=Mock(); self.monitor.changed.return_value=False
+        self.guard=Mock(return_value=True);self.policy=Mock(return_value=True)
+        self.destination=Mock(return_value=True);self.now=time.time()
+        self.ticket={}
+        self.protect=Mock()
+        self.authority=Authority(self.config,self.inventory,self.monitor,guard=self.guard,policy_current=self.policy,
+                            ticket=lambda:self.ticket,destination=self.destination,protect=self.protect,
+                            worker_factory=FixtureWorker,clock=lambda:self.now)
+        self.addCleanup(self.authority.stop)
+
+    def issue(self, **kw):
+        cid=self.authority.status()["sources"][0]["connection"]
+        self.ticket={"connection":cid,"job":"job1","operator":1,"destination":"archive","expires":self.now+300,**kw}
+        return cid
+
+    def acquire(self,cid):
+        return self.authority.acquire(cid,"job1",1,"archive")
+
+    def test_strict_root_config_and_ticket_shape(self):
+        data={"purpose":"disposable-guest-qualification","peer_uid":10001,"peer_gid":10001,"worker_uid":10002,"worker_gid":10002,
+              "destinations":[{"id":"archive","path":"/mnt/xel","source":"//nas/archive","operators":[1]}]}
+        self.assertEqual(AuthorityConfig.parse(data).destinations[0].id,"archive")
+        for change in ({"purpose":"production"},{"peer_uid":0},{"peer_gid":True},{"worker_uid":10001},{"worker_gid":10001},{"unknown":True}):
+            with self.assertRaises(ValueError):AuthorityConfig.parse({**data,**change})
+        for d in ("/dev/sda","/mnt/../etc","/mnt/xel/"):
+            with self.assertRaises(ValueError):Destination.parse({**data["destinations"][0],"path":d})
+        self.issue()
+        for change in ({"expires":self.now},{"expires":self.now+901},{"expires":float("nan")},
+                       {"connection":"/dev/sda"},{"operator":True},{"extra":1}):
+            with self.assertRaises(ValueError):Ticket.parse({**self.ticket,**change},self.now)
+
+    def test_writable_protection_attempt_once_and_no_restore_on_change(self):
+        writable=record(eligible=False,read_only=False,reason="BLOCK_READ_ONLY_REQUIRED")
+        self.inventory.scan.return_value=[writable]
+        self.protect.side_effect=lambda *a:setattr(self.inventory.scan,"return_value",[record()])
+        result=self.authority.status()
+        self.assertEqual(result["protected"],1)
+        self.assertEqual(self.protect.call_count,1)
+        self.inventory.scan.return_value=[writable]
+        self.assertEqual(self.authority.status()["protected"],0)
+        self.assertEqual(self.protect.call_count,1)
+        self.inventory.scan.return_value=[replace(writable,diskseq=13)]
+        self.authority.status()
+        self.assertEqual(self.protect.call_count,2)
+
+    def test_never_protect_mounted_unapproved_or_unverified_guest(self):
+        for reason in ("SOURCE_IN_USE","PORT_NOT_APPROVED"):
+            self.inventory.scan.return_value=[record(read_only=False,eligible=False,reason=reason)]
+            self.assertEqual(self.authority.status()["protected"],0)
+        self.inventory.scan.return_value=[record(read_only=False,eligible=False,reason="BLOCK_READ_ONLY_REQUIRED")]
+        self.guard.return_value=False
+        self.assertEqual(self.authority.status()["state"],"blocked")
+        self.protect.assert_not_called()
+
+    def test_protection_failure_not_retried_on_same_attachment(self):
+        self.inventory.scan.return_value=[record(read_only=False,eligible=False,reason="BLOCK_READ_ONLY_REQUIRED")]
+        self.protect.side_effect=SourceDenied("Kernel refusal")
+        for _ in range(3):self.assertEqual(self.authority.status()["protected"],0)
+        self.assertEqual(self.protect.call_count,1)
+
+    def test_all_independent_gates_and_exact_claim(self):
+        cid=self.issue()
+        for args in ((cid,"wrong",1,"archive"),(cid,"job1",2,"archive"),(cid,"job1",1,"other"),("/dev/sda","job1",1,"archive")):
+            with self.assertRaises(SourceDenied):self.authority.acquire(*args)
+        self.destination.return_value=False
+        with self.assertRaises(SourceDenied):self.acquire(cid)
+        self.destination.return_value=True
+        self.ticket["operator"]=2
+        with self.assertRaises(SourceDenied):self.authority.acquire(cid,"job1",2,"archive")
+        self.ticket["operator"]=1
+        self.ticket["expires"]=self.now-1
+        with self.assertRaises(SourceDenied):self.acquire(cid)
+
+    def test_exclusive_single_use_ticket_revoke_release(self):
+        cid=self.issue()
+        worker=self.acquire(cid)
+        self.assertEqual(worker.credentials["worker_uid"],self.config.worker_uid)
+        self.assertEqual(worker.read(1,4),b"xxxx")
+        with self.assertRaises(SourceDenied):self.acquire(cid)
+        self.ticket={}
+        with self.assertRaises(SourceDenied):worker.read(1,4)
+        self.authority.release(cid,worker)
+        self.assertTrue(worker.released)
+        self.assertEqual(self.authority.status()["busy"],0)
+
+    def test_same_ticket_cannot_reopen_after_release(self):
+        cid=self.issue()
+        worker=self.acquire(cid)
+        self.authority.release(cid,worker)
+        with self.assertRaises(SourceDenied):self.acquire(cid)
+
+    def test_event_generation_monitor_loss_and_policy_change(self):
+        cid=self.issue();worker=self.acquire(cid)
+        self.inventory.scan.return_value=[record(diskseq=13)]
+        with self.assertRaises(SourceDenied):worker.read(0,1)
+        self.authority.release(cid,worker)
+        nextid=self.issue();self.assertNotEqual(cid,nextid)
+        worker=self.acquire(nextid)
+        self.monitor.changed.side_effect=SourceDenied("Event loss")
+        with self.assertRaises(SourceDenied):worker.read(0,1)
+        self.monitor.changed.side_effect=None
+        self.assertEqual(self.authority.status()["state"],"blocked")
+        self.authority.release(nextid,worker)
+
+    def test_guard_and_destination_revocation_during_lease(self):
+        cid=self.issue();worker=self.acquire(cid)
+        self.destination.return_value=False
+        with self.assertRaises(SourceDenied):worker.read(0,1)
+        self.destination.return_value=True
+        self.policy.return_value=False
+        with self.assertRaises(SourceDenied):worker.read(0,1)
+        self.authority.release(cid,worker)
+
+    def test_socket_peer_status_bounded_read_and_disconnect(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"s"
+            try:server=Server(path,self.authority)
+            except PermissionError:
+                if os.environ.get("CI") or os.environ.get("XEL_REQUIRE_SOCKET_TEST"):
+                    raise
+                self.skipTest("Executor disallows AF_UNIX sockets; required in CI and bundled runtime")
+            thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+            try:
+                status=probe(path,expected_uid=os.getuid())
+                self.assertEqual(status["protected"],1);self.assertFalse(status["qualified"])
+                self.assertNotIn("sources",status)
+                self.assertEqual(probe(path,expected_uid=os.getuid()+1)["state"],"unavailable")
+                if os.getuid()==0:return # root may inspect status but cannot acquire
+                cid=self.issue()
+                with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
+                    conn.connect(str(path))
+                    with conn.makefile("rwb") as stream:
+                        def call(row):
+                            stream.write(json.dumps(row).encode()+b"\n");stream.flush()
+                            return json.loads(stream.readline())
+                        self.assertTrue(call({"op":"acquire","connection":cid,"job":"job1","operator":1,"destination":"archive"})["ok"])
+                        self.assertEqual(base64.b64decode(call({"op":"read","offset":0,"length":4})["data"]),b"xxxx")
+                        self.assertFalse(call({"op":"read","offset":0,"length":1048577})["ok"])
+                for _ in range(50):
+                    if not self.authority.leases:break
+                    time.sleep(.02)
+                self.assertFalse(self.authority.leases)
+                with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
+                    conn.connect(str(path));conn.sendall(b'{"op":"open","path":"/dev/sda"}\n')
+                    self.assertIn(b'"ok":false',conn.recv(1024))
+            finally:
+                server.shutdown();server.server_close();thread.join(2)
+
+    def test_actual_regular_file_rejected_before_kernel_operation(self):
+        r=record(eligible=False,read_only=False,reason="BLOCK_READ_ONLY_REQUIRED")
+        self.inventory.scan.return_value=[r]
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/r.name;path.write_bytes(b"fixture")
+            with patch("xel_importer.c_authority._unmounted_everywhere",return_value=True),patch("xel_importer.c_authority.protect_fd") as protect:
+                with self.assertRaises(SourceDenied):protect_record(r,self.inventory,Path(tmp))
+                protect.assert_not_called()
+            self.assertEqual(path.read_bytes(),b"fixture")
+
+    def test_one_way_kernel_flag_and_generation_checked(self):
+        with patch("xel_importer.c_source.verify_identity") as identity,patch("xel_importer.c_source.verify_fd") as verify,\
+             patch("xel_importer.c_source._ioctl_number",return_value=0),patch("xel_importer.c_source.fcntl.ioctl") as ioctl:
+            protect_fd(4,record())
+            identity.assert_called_once();verify.assert_called_once()
+            self.assertEqual(ioctl.call_args.args[1],BLKROSET)
+            self.assertEqual(list(ioctl.call_args.args[2]),[1])
+
+
+if __name__=="__main__":unittest.main()

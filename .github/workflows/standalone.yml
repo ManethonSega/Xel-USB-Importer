@@ -90,6 +90,7 @@ jobs:
         run: |
           docker compose -f deployment/demo/compose.example.yaml config -q
           docker compose -f deployment/c/compose.example.yaml config -q
+          docker compose -f deployment/c/compose.example.yaml -f deployment/c/authority-compose.override.example.yaml config -q
           docker compose -f deployment/dplus/compose.example.yaml config -q
       - name: Build exact runtime, execute all tools and test with no network
         env:

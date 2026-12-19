@@ -97,3 +97,19 @@ Six further runs are an engineering plan, not a calendar guarantee. If target ha
 ## Run 11 terminal checkpoint
 
 0.11.0 [audit](../docs/RUN_11_AUDIT.md), [test kit](../docs/RUN_11_TEST_KIT.md), [next action](../docs/NEXT_ACTION.md). 16 S / 25 P / 3 M, 28 open; all target checks not performed. Completed tree verification and idle source-worker release lab remediation; no actual target, physical acquisition or D+ helper. No production release. Proposed Run 12 requires explicit approval. [126 regression tests, 94 actual screenshots, all three CI jobs passed](../docs/evidence/run11/README.md). No hardware qualification.
+
+## Runs 12 to 18
+
+The 0.11.1 baseline remains 16 S, 25 P, 3 M (28 open). The following ownership maps each remaining requirement exactly once. Subsequent runs must carry incomplete acceptance conditions forward, recheck all already implemented functions, update the next run, exact standalone build/reload evidence and actual browser galleries. Target hardware acceptance is separate.
+
+| Run | Owner IDs | Exit target |
+| --- | --- | --- |
+| [12](../docs/RUN_12.md) | F05 F06 F07 F32 F34 F36 | Separate C source authority, automatic protection, controller/epoch eligibility and independent grants |
+| [13](../docs/NEXT_ACTION.md#run-12-delivery-and-run-13) | F33 | D+ restricted authority and exclusive device ownership, same safety tests |
+| 14 | F03 F04 F08 F09 F10 | App source/authority integration, real ACL, complete file import |
+| 15 | F14 F15 F22 F24 F25 F26 F29 | Physical imaging, interruption, release and resource limits |
+| 16 | F18 F19 F20 F21 F40 | General saved-image recovery and image-first chain |
+| 17 | F02 F31 F42 F44 | Standalone setup, diagnostics, stopped migration and portability |
+| 18 | All F01–F44 and H01–H12 | Actual Lenovo acceptance separately for C and D+ |
+
+The counts are goals. A separate disposable source qualification environment is required for hardware-specific integration, and the final operator trial must use known expendable media. No qualification is inferred from a local or CI fixture. New Disk Drill-inspired features beyond the original specification require their own acceptance matrix.

@@ -1,0 +1,42 @@
+# Optional, explicitly administered disposable Linux VM qualification only.
+# Do not install on the TrueNAS host. Never enable on original media.
+[Unit]
+Description=Xel Option C disposable guest source authority
+After=local-fs.target systemd-udevd.service
+ConditionPathExists=/etc/xel-importer/c-authority-policy.json
+ConditionPathExists=/etc/xel-importer/c-source-policy.json
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/opt/xel-c-authority
+ExecStart=/usr/bin/python3 -m xel_importer.c_authority serve
+Environment=PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/xel-c-authority
+UnsetEnvironment=PYTHONHOME PYTHONSTARTUP LD_PRELOAD LD_LIBRARY_PATH
+RuntimeDirectory=xel-importer-authority
+RuntimeDirectoryMode=0755
+UMask=0077
+NoNewPrivileges=true
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_SETUID CAP_SETGID CAP_DAC_READ_SEARCH CAP_CHOWN CAP_KILL
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+ProtectSystem=strict
+# Replace with exact reviewed disposable CIFS mount, if different.
+ReadWritePaths=-/mnt/xel-archive
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+LockPersonality=true
+LimitCORE=0
+TasksMax=64
+MemoryMax=512M
+CPUQuota=100%
+KillMode=control-group
+TimeoutStopSec=15
+# No automatic restart after lost device monitor. Review before restarting.
+Restart=no
+
+[Install]
+WantedBy=multi-user.target

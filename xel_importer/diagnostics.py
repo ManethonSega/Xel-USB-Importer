@@ -15,7 +15,7 @@ def activation(db,mode,adapter=None):
     with db.connect() as c:
         row=c.execute("SELECT activation_requested,generation FROM deployment WHERE id=1").fetchone()
     inventory=adapter.summary() if adapter is not None else None
-    adapter_detail=("Linux guest metadata inventory: "+inventory["state"]+". Acquisition is not qualified."
+    adapter_detail=("Linux guest inventory: "+inventory["state"]+". Guest authority: "+inventory["authority"]["state"]+". Acquisition is not qualified."
                     if inventory else "No hardware-qualified source adapter is installed")
     return {"requested":bool(row[0]),"effective":False,"mode":mode,
             "state":"pending qualification" if row[0] else "disabled",
@@ -91,7 +91,7 @@ TARGET_CHECKS=(
 def target_qualification():
     return {"decision":"NO-GO","source_authorized":False,
             "note":"No target-server acceptance evidence. Developer fixtures do not qualify physical access. Keep original media disconnected.",
-            "methods":{"C":"Metadata only; physical authority blocked","D+":"Unavailable; helper unqualified"},
+            "methods":{"C":"Guest authority candidate; production access blocked","D+":"Unavailable; helper unqualified"},
             "checks":[{"id":key,"title":title,"status":"Not performed"} for key,title in TARGET_CHECKS]}
 
 def report(db,uid,mode,secure,adapter=None):

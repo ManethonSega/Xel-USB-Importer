@@ -2,11 +2,11 @@
 
 An offline web application in development for **TrueNAS Community Edition 25.10**, intended to import USB files, create disk images and recover deleted files. The current development package runs managed imaging on disposable demo media and bounded recovery on authorized saved images; arbitrary physical USB devices are not supported. The server owns the queue so browser closure does not stop jobs.
 
-**Development build 0.11.1** · [Recovery guide and limits](docs/RECOVERY.md) · [Verification](docs/evidence/recovery-0.11.1/README.md)
+**Development build 0.12.0** · [Run 12 Option C authority](docs/RUN_12.md) · [Recovery guide and limits](docs/RECOVERY.md) · [Verification](docs/evidence/recovery-0.11.1/README.md)
 
-Choose a saved image in **Images & recovery**. Search for deleted names, browse existing files, or scan the image for seven file signatures. Review candidates by category, size, date or path, preview supported files, and recover a selection into a fresh authorized folder. The server saves signature-search progress. Keep original media disconnected. Physical acquisition and server acceptance remain blocked.
+Choose a saved image in **Images & recovery**. Search for deleted names, browse existing files, or scan the image for seven file signatures. Review candidates by category, size, date or path, preview supported files, and recover a selection into a fresh authorized folder. The server saves signature-search progress. Keep original media disconnected. The new optional guest authority is restricted to disposable qualification; web physical acquisition and server acceptance remain blocked.
 
-[Full specification](docs/Xel_USB_Importer_Functional_Specification.md) · [Five-run plan](docs/FIVE_RUNS.md) · [44 requirement checks](docs/REQUIREMENTS.md) · [Hardware acceptance](docs/ACCEPTANCE.md) · [Current open-ended audit](docs/OPEN_ENDED_AUDIT.md)
+[Full specification](docs/Xel_USB_Importer_Functional_Specification.md) · [Five-run plan](docs/FIVE_RUNS.md) · [44 requirement checks](docs/REQUIREMENTS.md) · [Hardware acceptance](docs/ACCEPTANCE.md) · [Current open-ended audit](docs/OPEN_ENDED_AUDIT.md) · [Run 12 checkpoint](docs/RUN_12.md) · [Remaining runs](tasks/plan.md#runs-12-to-18)
 
 ## Completion roadmap: Runs 6 to 11
 
@@ -34,7 +34,7 @@ Every run must test and package the standalone runtime, perform an open-ended au
 
 ## Screenshots
 
-The current gallery contains 102 real browser captures of development build 0.11.1 (51 desktop and 51 mobile). It uses disposable test data.
+The previous verified gallery contains 102 real browser captures of development build 0.11.1 (51 desktop and 51 mobile). It uses disposable test data.
 
 | Deleted file and text preview | Signature results in dark mode |
 | --- | --- |

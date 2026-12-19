@@ -131,3 +131,13 @@ All items are planned at publication, not evidence. Update after every checkpoin
 ## Run 11 terminal checkpoint
 
 0.11.0 [audit](../docs/RUN_11_AUDIT.md), [test kit](../docs/RUN_11_TEST_KIT.md), [next action](../docs/NEXT_ACTION.md). 16 S / 25 P / 3 M, 28 open; all target checks not performed. Completed tree verification and idle source-worker release lab remediation; no actual target, physical acquisition or D+ helper. No production release. Proposed Run 12 requires explicit approval. [126 regression tests, 94 actual screenshots, all three CI jobs passed](../docs/evidence/run11/README.md). No hardware qualification.
+
+## Run 12 checkpoint
+
+- [x] Independent C authority candidate, root policy, source protection and bounded IPC, registry revocation regression.
+- [x] Add standalone guest authority templates, local qualification client, unit and disposable-loop lab tests.
+- [ ] Verify CI, actual package and screenshot evidence for exact revision.
+- [ ] Qualify actual controller, physical devices, safe source acquisition and TrueNAS integration.
+- [x] Revise Run 13 and remaining ownership in [plan](plan.md#runs-12-to-18).
+
+[Run 12 checkpoint](../docs/RUN_12.md) · [Next action](../docs/NEXT_ACTION.md). Original-media testing remains blocked.

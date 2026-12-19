@@ -11,5 +11,6 @@ if __name__=="__main__":
     base=Path(sys.argv.pop(1))
     base.mkdir()
     fixture=SysfsFixture(base)
-    with patch("xel_importer.app.CAdapter.from_guest",side_effect=lambda db:CAdapter(db,fixture.inv)):
+    with patch("xel_importer.app.CAdapter.from_guest",side_effect=lambda db:CAdapter(db,fixture.inv)), \
+         patch("xel_importer.c_adapter.probe",return_value={"state":"disposable-qualification","candidates":1,"protected":1,"busy":0,"qualified":False}):
         main()

@@ -139,3 +139,7 @@ A queued registration or matching checksum verification prepares a chunk manifes
 ## 0.10.0 offline guest development installation
 
 See [versioned setup, trust, storage and maintenance guide](../../docs/INSTALL_0_10.md). The runtime is standalone inside an existing prepared compatible Linux guest. Actual guest OS/Docker preparation, controller assignment and D+ deployment are not bundled or qualified.
+
+## 0.12.0 guest authority
+
+The C configuration archive includes a separate standard-library-only disposable guest authority and opt-in service template. See [Run 12 qualification scope](../../docs/RUN_12.md). The web image stays unprivileged, default installer does not start the authority and no TrueNAS device access has been qualified. Both the build and offline reload run the included authority unit suite.

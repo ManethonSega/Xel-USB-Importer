@@ -80,6 +80,11 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(sum("/opt/xel-importer/qualify_c.py" in x for x in self.commands()),2)
         self.assertEqual(sum("/opt/xel-importer/qualify_native.py" in x for x in self.commands()),2)
         self.assertEqual(sum("test_recovery_scan" in x for x in self.commands()),2)
+        self.assertEqual(sum("test_c_authority" in x for x in self.commands()),2)
+        import tarfile
+        with tarfile.open(str(self.output)+".c-config.tar.gz") as archive:
+            self.assertIn("xel_importer/c_authority.py",archive.getnames())
+            self.assertIn("deployment/c/xel-c-authority.service.example",archive.getnames())
         self.assertEqual(sum("/opt/xel-importer/offline_smoke.py" in x for x in self.commands()),2)
         self.assertEqual(sum("/opt/xel-importer/qualify_resources.py" in x for x in self.commands()),2)
         self.assertNotEqual(self.invoke("verify_bundle.sh").returncode,0)

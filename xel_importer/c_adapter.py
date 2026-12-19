@@ -12,6 +12,7 @@ import time
 
 from .devices import Connection, DisabledAdapter, SourceDenied
 from .c_source import GuestPolicy, LinuxInventory, ConnectionTracker, KernelMonitor
+from .c_authority import probe
 
 
 class CAdapter(DisabledAdapter):
@@ -73,6 +74,7 @@ class CAdapter(DisabledAdapter):
                 for cid in removed:
                     conn.execute("UPDATE connections SET attached=0 WHERE id=?",(cid,))
                     conn.execute("DELETE FROM source_grants WHERE connection_id=?",(cid,))
+                    conn.execute("DELETE FROM c_grant_expiry WHERE connection_id=?",(cid,))
                     self._event(conn,cid,"disconnected","Physical observation invalidated")
                 nextactive={}
                 for cid,r in pairs:
@@ -81,13 +83,13 @@ class CAdapter(DisabledAdapter):
                     reader="c-reader-"+hashlib.sha256(r.reader_hint.encode()).hexdigest()[:32]
                     medium="c-medium-"+cid
                     source=Connection(cid,medium,r.model,r.port,r.size,True,r.read_only,False,
-                                      reader,r.model,None,"observation-"+cid,False)
+                                      reader,r.model,r.serial_hint,"observation-"+cid,False)
                     nextactive[cid]=(source,r)
                     if cid in self.active:continue
                     conn.execute("INSERT OR IGNORE INTO media VALUES(?,?,?)",(medium,r.model,source.fingerprint))
                     conn.execute("""INSERT INTO devices VALUES(?,?,?,?,?)
-                        ON CONFLICT(id) DO UPDATE SET last_port=excluded.last_port,model=excluded.model""",
-                        (reader,r.model,r.model,None,r.port))
+                        ON CONFLICT(id) DO UPDATE SET last_port=excluded.last_port,model=excluded.model,serial=excluded.serial""",
+                        (reader,r.model,r.model,r.serial_hint,r.port))
                     conn.execute("INSERT INTO connections VALUES(?,?,?,1)",(cid,medium,r.port))
                     conn.execute("INSERT INTO connection_details VALUES(?,?,?,?,?)",
                                  (cid,reader,source.fingerprint,0,json.dumps(self._volumes(r))))
@@ -114,9 +116,10 @@ class CAdapter(DisabledAdapter):
         if conn.execute("SELECT 1 FROM connection_blocks WHERE user_id=? AND connection_id=?",(user,cid)).fetchone():
             return "blocked"
         expiry=conn.execute("SELECT expires FROM c_grant_expiry WHERE user_id=? AND connection_id=?",(user,cid)).fetchone()
-        if expiry and expiry[0]>time.time():
+        if expiry and expiry[0]>time.time() and conn.execute("SELECT 1 FROM source_grants WHERE user_id=? AND connection_id=?",(user,cid)).fetchone():
             return "once"
         conn.execute("DELETE FROM source_grants WHERE user_id=? AND connection_id=?",(user,cid))
+        conn.execute("DELETE FROM c_grant_expiry WHERE user_id=? AND connection_id=?",(user,cid))
         return "ask"
 
     def describe(self,cid,user):
@@ -148,6 +151,7 @@ class CAdapter(DisabledAdapter):
                     conn.execute("INSERT OR REPLACE INTO c_grant_expiry VALUES(?,?,?)",(user,cid,time.time()+900))
                 elif decision in ("block","revoke","unblock"):
                     conn.execute("DELETE FROM source_grants WHERE user_id=? AND connection_id=?",(user,cid))
+                    conn.execute("DELETE FROM c_grant_expiry WHERE user_id=? AND connection_id=?",(user,cid))
                     if decision=="block":
                         conn.execute("INSERT OR IGNORE INTO connection_blocks VALUES(?,?)",(user,cid))
                     elif decision=="unblock":
@@ -188,7 +192,7 @@ class CAdapter(DisabledAdapter):
             if refresh:self._refresh()
             return {"adapter":"linux guest metadata","state":self.health,"candidates":len(self.active),
                     "configured_ports":len(self.inventory.policy.ports) if self.inventory else 0,
-                    "eligible_hints":sum(r.eligible for _,r in self.active.values())}
+                    "eligible_hints":sum(r.eligible for _,r in self.active.values()),"authority":probe()}
 
     def shutdown(self):
         self.stop.set()

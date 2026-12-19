@@ -1,0 +1,7 @@
+{
+  "connection": "00000000000000000000000000000000",
+  "job": "disposable-lab",
+  "operator": 1,
+  "destination": "replace-with-reviewed-root",
+  "expires": 0
+}

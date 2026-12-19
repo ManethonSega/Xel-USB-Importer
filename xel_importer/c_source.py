@@ -1,8 +1,8 @@
 """C guest source-only Linux primitives. Not an authorization to access live media.
 
-The web service uses metadata only. The block opener is for an isolated future
-worker after operator, port, destination and target qualification checks. No
-mounts, BLKROSET, filesystem probes, writable opens or arbitrary paths.
+The web service uses metadata only. The separate guest authority can protect
+a strictly eligible device in a disposable qualification environment. No
+mounts, filesystem probes, writable opens or arbitrary paths.
 """
 from dataclasses import dataclass
 import array
@@ -18,6 +18,7 @@ import uuid
 from .devices import SourceDenied
 
 # Linux UAPI asm-generic/ioctls on the supported linux/amd64 runtime.
+BLKROSET = 0x125d
 BLKROGET = 0x125e
 BLKSSZGET = 0x1268
 BLKGETSIZE64 = 0x80081272
@@ -87,6 +88,7 @@ class BlockIdentity:
     eligible: bool
     read_only: bool
     reason: str
+    serial_hint: str | None = None
 
 
 def _text(path, maximum=256):
@@ -206,14 +208,16 @@ class LinuxInventory:
                     raise ValueError("Invalid partition table metadata")
                 read_only=ro and all(p.read_only for p in parts)
                 permitted=port in self.policy.ports
-                reason=("PORT_NOT_APPROVED" if not permitted else "BLOCK_READ_ONLY_REQUIRED" if not read_only
-                        else "SOURCE_IN_USE" if mounted else "TARGET_QUALIFICATION_REQUIRED")
+                reason=("PORT_NOT_APPROVED" if not permitted else "SOURCE_IN_USE" if mounted
+                        else "BLOCK_READ_ONLY_REQUIRED" if not read_only else "TARGET_QUALIFICATION_REQUIRED")
                 try: model=_safe_text(_text(path/"device/model"))
                 except (OSError,ValueError): model="USB storage"
                 hint=port+"/"+_text(usb/"idVendor")+":"+_text(usb/"idProduct")
+                try: serial=_safe_text(_text(usb/"serial")) or None
+                except (OSError,ValueError,UnicodeError): serial=None
                 output.append(BlockIdentity(node.name,str(path),number,seq,size,sector,port,model or "USB storage",
                                            hint,tuple(sorted(parts,key=lambda p:p.number)),permitted and read_only and not mounted,
-                                           read_only,reason))
+                                           read_only,reason,serial))
             except (OSError,ValueError,RuntimeError,UnicodeError):
                 # Vanished/ambiguous/incomplete device: omit, invalidating any old lease.
                 continue
@@ -281,16 +285,34 @@ def _ioctl_number(fd, request, kind):
     return int(result[0])
 
 
-def verify_fd(fd, record):
-    """Check actual opened descriptor, not a sysfs hint alone."""
+def verify_identity(fd, record):
+    """Check actual opened descriptor and generation, independent of RO state."""
     st=os.fstat(fd)
     if not stat.S_ISBLK(st.st_mode) or (os.major(st.st_rdev),os.minor(st.st_rdev))!=record.dev:
         raise SourceDenied("Block node identity mismatch")
     if fcntl.fcntl(fd,fcntl.F_GETFL)&os.O_ACCMODE!=os.O_RDONLY:
         raise SourceDenied("Source descriptor is not read-only")
-    if (_ioctl_number(fd,BLKROGET,"i")!=1 or _ioctl_number(fd,BLKGETDISKSEQ,"Q")!=record.diskseq
+    if (_ioctl_number(fd,BLKGETDISKSEQ,"Q")!=record.diskseq
         or _ioctl_number(fd,BLKGETSIZE64,"Q")!=record.size or _ioctl_number(fd,BLKSSZGET,"i")!=record.sector):
-        raise SourceDenied("Kernel protection, generation or geometry changed")
+        raise SourceDenied("Kernel generation or geometry changed")
+
+
+def verify_fd(fd, record):
+    verify_identity(fd,record)
+    if _ioctl_number(fd,BLKROGET,"i")!=1:
+        raise SourceDenied("Kernel read-only protection changed")
+
+
+def protect_fd(fd, record):
+    """One-way kernel protection. Caller must hold a fresh exclusive eligible FD.
+
+    No on-disk write; never clear the flag. Recheck identity before and after.
+    The production gate stays closed until target qualification.
+    """
+    verify_identity(fd,record)
+    if _ioctl_number(fd,BLKROGET,"i")!=1:
+        fcntl.ioctl(fd,BLKROSET,array.array("i",[1]),True)
+    verify_fd(fd,record)
 
 
 def read_only_open(record, dev_root=Path("/dev")):

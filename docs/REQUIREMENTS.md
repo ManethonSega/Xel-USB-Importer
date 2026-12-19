@@ -1,6 +1,6 @@
 # Requirements and acceptance register
 
-**Current status** · [Recovery 0.11.1](RECOVERY.md) · [Run 11 baseline (0.11.0)](RUN_11.md), [ongoing open-ended audit](OPEN_ENDED_AUDIT.md). Historical results below remain revision-specific.
+**Current status** · [Run 12 (0.12.0) guest authority checkpoint](RUN_12.md) · [Recovery 0.11.1](RECOVERY.md) · [Run 11 baseline (0.11.0)](RUN_11.md), [ongoing open-ended audit](OPEN_ENDED_AUDIT.md). Historical results below remain revision-specific.
 
 [Home](../README.md) · [Plan](FIVE_RUNS.md) · [Hardware checklist](ACCEPTANCE.md) · [Original requirements](Xel_USB_Importer_Functional_Specification.md#2-functional-requirements)
 
@@ -93,6 +93,10 @@ Begin at **Planned**. Change to **In progress**, **Blocked** or **Software passe
 | [Run 4](#run-4) | 6 | 0 | 3 | 9 |
 | [Run 5](#run-5) | 3 | 1 | 0 | 4 |
 | **Total** | 32 | 9 | 3 | 44 |
+
+## Run 12 candidate work
+
+The [Option C authority checkpoint](RUN_12.md) records new independent protection and bounded-read candidates for F05, F06, F07, F32, F34 and F36. Actual web physical job integration and H01/H02 remain blocked. Until the new evidence is accepted, the prior 16 S, 25 P, 3 M register remains the baseline. The [updated successor](NEXT_ACTION.md) preserves D+ and all 44 requirements.
 
 ## Run 1
 

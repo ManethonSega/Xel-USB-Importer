@@ -43,6 +43,7 @@ COPY deployment/standalone/qualify_resources.py ./qualify_resources.py
 COPY deployment/standalone/qualify_run9.py ./qualify_run9.py
 COPY deployment/standalone/qualify_run11.py ./qualify_run11.py
 COPY tests/test_recovery_scan.py ./test_recovery_scan.py
+COPY tests/test_c_authority.py ./test_c_authority.py
 COPY deployment/standalone/qualify_c.py ./qualify_c.py
 COPY deployment/c/host_preflight.py deployment/c/source-policy.example.json ./c-preflight/
 COPY deployment/standalone/offline_smoke.py ./offline_smoke.py
@@ -52,7 +53,7 @@ RUN for tool in ddrescue mmls fls icat testdisk photorec openssl xel-fs-reader; 
     && (for tool in ddrescue mmls fls icat testdisk photorec openssl xel-fs-reader; do sha256sum "$(command -v "$tool")"; done) > /opt/xel-importer/tool-sha256.txt \
     && mkdir -p /var/lib/xel-importer && chown 10001:10001 /var/lib/xel-importer && chmod 0700 /var/lib/xel-importer
 USER 10001:10001
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/opt/xel-importer XEL_NATIVE_FIXTURE_RECOVERY=1 XEL_NATIVE_IMAGING=1
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/opt/xel-importer XEL_NATIVE_FIXTURE_RECOVERY=1 XEL_NATIVE_IMAGING=1 XEL_REQUIRE_SOCKET_TEST=1
 ENTRYPOINT ["python","-m","xel_importer","--state","/var/lib/xel-importer"]
 # No default credentials, device access or live configuration.
 CMD ["--help"]

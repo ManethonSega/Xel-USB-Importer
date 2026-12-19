@@ -1,0 +1,8 @@
+{
+  "purpose": "disposable-guest-qualification",
+  "peer_uid": 10001,
+  "peer_gid": 10001,
+  "worker_uid": 10002,
+  "worker_gid": 10002,
+  "destinations": []
+}
