@@ -35,19 +35,22 @@ Every run must test and package the standalone runtime, perform an open-ended au
 
 | Setup walkthrough | Diagnostic checks |
 | --- | --- |
-| [![Setup guide](docs/screenshots/run10/1280-45-setup-guide.png)](docs/screenshots/run10/1280-45-setup-guide.png) | [![Diagnostics](docs/screenshots/run10/1280-12-diagnostics.png)](docs/screenshots/run10/1280-12-diagnostics.png) |
+| [![Setup guide](docs/screenshots/run11/1280-45-setup-guide.png)](docs/screenshots/run11/1280-45-setup-guide.png) | [![Diagnostics](docs/screenshots/run11/1280-12-diagnostics.png)](docs/screenshots/run11/1280-12-diagnostics.png) |
 
-**[Explore all 92 Run 10 screenshots (46 desktop and 46 mobile)](docs/screenshots/run10/README.md)** · [Critique and corrections](docs/INTERFACE_REVIEW.md) · [Verification evidence](docs/evidence/run10/README.md)
+**[Explore all 94 Run 11 screenshots (47 desktop and 47 mobile)](docs/screenshots/run11/README.md)** · [Critique and corrections](docs/INTERFACE_REVIEW.md) · [Verification evidence](docs/evidence/run11/README.md)
 
 Start from Overview to import files, create a disk image or recover from a saved image. Browse authorized folders in two panes. Imaging guides you from the source drive to the destination and a final review. Recovery lets you browse by path or file type and inspect file details before choosing where to save. Jobs opens after submission.
 
 | Browse and compare folders | Review a disk image | Choose files to recover |
 | --- | --- | --- |
-| [![Split browser](docs/screenshots/run10/1280-41-split-browser.png)](docs/screenshots/run10/1280-41-split-browser.png) | [![Imaging review](docs/screenshots/run10/1280-13-image-preflight.png)](docs/screenshots/run10/1280-13-image-preflight.png) | [![Recovery results](docs/screenshots/run10/1280-44-recovery-file-types.png)](docs/screenshots/run10/1280-44-recovery-file-types.png) |
+| [![Split browser](docs/screenshots/run11/1280-41-split-browser.png)](docs/screenshots/run11/1280-41-split-browser.png) | [![Imaging review](docs/screenshots/run11/1280-13-image-preflight.png)](docs/screenshots/run11/1280-13-image-preflight.png) | [![Recovery results](docs/screenshots/run11/1280-44-recovery-file-types.png)](docs/screenshots/run11/1280-44-recovery-file-types.png) |
 
-[Pre-Run 10 gallery](docs/screenshots/pre-run10/README.md). [Previous Run 9 gallery](docs/screenshots/run9/README.md). [Run 8 gallery](docs/screenshots/run8/README.md). [Run 7 gallery](docs/screenshots/run7/README.md). [Run 6 gallery](docs/screenshots/run6/README.md). [Historical 0.5.1 gallery](docs/screenshots/README.md).
+[Run 10 gallery](docs/screenshots/run10/README.md). [Pre-Run 10 gallery](docs/screenshots/pre-run10/README.md). [Previous Run 9 gallery](docs/screenshots/run9/README.md). [Run 8 gallery](docs/screenshots/run8/README.md). [Run 7 gallery](docs/screenshots/run7/README.md). [Run 6 gallery](docs/screenshots/run6/README.md). [Historical 0.5.1 gallery](docs/screenshots/README.md).
 
-![USB archive dashboard in the actual 0.10.0 demo](docs/screenshots/run10/1280-02-dashboard.png)
+![USB archive dashboard in the actual 0.11.0 demo](docs/screenshots/run11/1280-02-dashboard.png)
+
+
+![Target qualification gate in the actual 0.11.0 demo](docs/screenshots/run11/1280-47-target-acceptance.png)
 
 | Audit status (44 requirements) | Count |
 | :-- | --: |
@@ -126,4 +129,4 @@ Keep images, recovered data, USB identifiers, real file lists, reports, password
 **Run 10 evidence:** [All three CI jobs passed](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50409630264), [exact evidence and verified development archive](docs/evidence/run10/README.md). 120 regression tests, 92 browser screenshots, true clean reload and offline Compose install with TLS, account, kernel limits, tool fingerprints, restart and uninstall retention. Registered-image/map copy validation and stopped restore tests passed. 16 S / 25 P / 3 M still; physical acquisition and general carving remain blocked. Not a complete TrueNAS VM appliance. [Next Run 11 remains gated](docs/RUN_11.md).
 
 
-**Run 11 checkpoint:** actual completed tree reconciliation, acceptance corpus and idle source-worker reaping improvements; target NO-GO remains. [All 44 and H01–H12 audit](docs/RUN_11_AUDIT.md). Current CI evidence pending; previous gallery remains version-specific.
+**Run 11 checkpoint:** actual completed tree reconciliation, acceptance corpus and idle source-worker reaping improvements; target NO-GO remains. [All 44 and H01–H12 audit](docs/RUN_11_AUDIT.md). [All three CI jobs passed](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50454592804); [126 tests, 94 captures, exact offline package and independent reload evidence](docs/evidence/run11/README.md). All twelve real hardware gates remain blocked.

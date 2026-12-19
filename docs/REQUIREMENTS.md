@@ -190,4 +190,4 @@ All other rows retain the Run 9 classification after [120 passing tests and exac
 
 ### Run 11 terminal status
 
-See [all 44 IDs and separate H01–H12 method decisions](RUN_11_AUDIT.md). 16 S / 25 P / 3 M, 28 open. New full-tree reconciliation and idle worker reaping do not prove physical implementation. No target access.
+See [all 44 IDs and separate H01–H12 method decisions](RUN_11_AUDIT.md). 16 S / 25 P / 3 M, 28 open. New full-tree reconciliation and idle worker reaping passed in the [exact software evidence](evidence/run11/README.md) but do not prove physical implementation. No target access.

@@ -96,4 +96,4 @@ Six further runs are an engineering plan, not a calendar guarantee. If target ha
 
 ## Run 11 terminal checkpoint
 
-0.11.0 [audit](../docs/RUN_11_AUDIT.md), [test kit](../docs/RUN_11_TEST_KIT.md), [next action](../docs/NEXT_ACTION.md). 16 S / 25 P / 3 M, 28 open; all target checks not performed. Completed tree verification and idle source-worker release lab remediation; no actual target, physical acquisition or D+ helper. No production release. Proposed Run 12 requires explicit approval. CI evidence pending.
+0.11.0 [audit](../docs/RUN_11_AUDIT.md), [test kit](../docs/RUN_11_TEST_KIT.md), [next action](../docs/NEXT_ACTION.md). 16 S / 25 P / 3 M, 28 open; all target checks not performed. Completed tree verification and idle source-worker release lab remediation; no actual target, physical acquisition or D+ helper. No production release. Proposed Run 12 requires explicit approval. [126 regression tests, 94 actual screenshots, all three CI jobs passed](../docs/evidence/run11/README.md). No hardware qualification.

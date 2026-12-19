@@ -107,7 +107,7 @@ All items are planned at publication, not evidence. Update after every checkpoin
 
 ## [Run 11: Real hardware qualification and final release decision](../docs/RUN_11.md)
 
-- [ ] Intake: verify current main, preceding evidence, revise task order if needed.
+- [x] Intake: verify current main, preceding evidence, revise task order if needed.
 - [ ] **11.1:** Review all 44 software evidence entries, verify exact artifact digests, hardware configuration, backup, access and trust, isolated test dataset, known test corpus and disposable media. Install offline on target using Run 10 guide.
 - [ ] **11.2:** H01–H04: C controller isolation, D+ restricted hotplug and helper loss, device identity, permission approval/revocation, safe release, actual authorized storage tree and full/selected file import from real USB.
 - [ ] Checkpoint after 11.2: confirm actual acceptance, safety, dependencies, update remaining work.
@@ -116,11 +116,11 @@ All items are planned at publication, not evidence. Update after every checkpoin
 - [ ] Checkpoint after 11.4: confirm actual acceptance, safety, dependencies, update remaining work.
 - [ ] **11.5:** H10–H12: offline LAN and mobile trusted HTTPS, diagnostics redaction, actual backup/restore and rollback, stopped migration C to D+ and back, retest ownership and permissions after migration. Validate independent backup sample and administrator-authorized ZFS scrub evidence separately from copy-path verification.
 - [ ] **11.6:** Independent open-ended audit of all requirements, code/package/repo, fix regressions with tests and new exact candidate when necessary; rerun affected H checks and full software tests. Refresh all screenshots and acceptance matrix; final report and release decision.
-- [ ] Full regression, actual browser screenshots, standalone offline build/reload/engine/lifecycle and applicable integration tests; record exact evidence.
-- [ ] Open-ended audit, correct defects, retest and update requirement statuses, reports, README, gallery and this checklist.
-- [ ] Edit ../docs/NEXT_ACTION.md with actual results and revised successor plan/decision; commit and verify GitHub.
+- [x] Full available software regression, actual browser screenshots, standalone offline build/reload/engine/lifecycle and applicable integration tests; record exact evidence. Target checks blocked.
+- [x] Open-ended software audit, correct defects, retest and update requirement statuses, reports, README, gallery and this checklist. Physical audit blocked.
+- [x] Edit ../docs/NEXT_ACTION.md with actual results and revised successor plan/decision; commit and verify GitHub.
 
-**Outcome/evidence:** Pending. **Blockers/owner/next action:** Pending.
+**Outcome/evidence:** [0.11.0 tested candidate, 126 tests and 94 captures](../docs/evidence/run11/README.md). All three CI software jobs passed. **Blockers/owner/next action:** 28 software gaps; all 12 target gates not performed. [Prioritized next action](../docs/NEXT_ACTION.md), requires approval. Physical tasks remain unchecked.
 
 
 ## Run 10 checkpoint
@@ -130,4 +130,4 @@ All items are planned at publication, not evidence. Update after every checkpoin
 
 ## Run 11 terminal checkpoint
 
-0.11.0 [audit](../docs/RUN_11_AUDIT.md), [test kit](../docs/RUN_11_TEST_KIT.md), [next action](../docs/NEXT_ACTION.md). 16 S / 25 P / 3 M, 28 open; all target checks not performed. Completed tree verification and idle source-worker release lab remediation; no actual target, physical acquisition or D+ helper. No production release. Proposed Run 12 requires explicit approval. CI evidence pending.
+0.11.0 [audit](../docs/RUN_11_AUDIT.md), [test kit](../docs/RUN_11_TEST_KIT.md), [next action](../docs/NEXT_ACTION.md). 16 S / 25 P / 3 M, 28 open; all target checks not performed. Completed tree verification and idle source-worker release lab remediation; no actual target, physical acquisition or D+ helper. No production release. Proposed Run 12 requires explicit approval. [126 regression tests, 94 actual screenshots, all three CI jobs passed](../docs/evidence/run11/README.md). No hardware qualification.

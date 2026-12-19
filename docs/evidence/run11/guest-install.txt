@@ -1,0 +1,17 @@
+ Container xel-run10-lab-web-1  Creating
+ Container xel-run10-lab-web-1  Created
+ Container xel-run10-lab-web-1  Starting
+ Container xel-run10-lab-web-1  Started
+ Container xel-run10-lab-web-1  Stopping
+ Container xel-run10-lab-web-1  Stopped
+ Container xel-run10-lab-web-1  Starting
+ Container xel-run10-lab-web-1  Started
+ Container xel-run10-lab-web-1  Stopping
+ Container xel-run10-lab-web-1  Stopped
+ Container xel-run10-lab-web-1  Stopping
+ Container xel-run10-lab-web-1  Stopped
+ Container xel-run10-lab-web-1  Removing
+ Container xel-run10-lab-web-1  Removed
+time="2026-12-19T06:34:37Z" level=warning msg="Warning: No resource found to remove for project \"xel-run10-lab\"."
+Prepared development guest installation. Physical acquisition remains blocked.
+PASS: verified offline Compose guest, trusted TLS, login, resource read-back, tool fingerprints, blocked source access, restart and uninstall retention

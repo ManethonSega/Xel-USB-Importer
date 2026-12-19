@@ -72,7 +72,7 @@ S means implemented inside the tested software scope, not physical acceptance. P
 | H11 | Not performed / blocked | Not performed / blocked | Clean target restore, rollback, protected independent archive backup |
 | H12 | Not performed / blocked | Not performed / blocked | Stopped handoff both directions, no simultaneous source holder |
 
-Run 11 has no target proof, not a failed hardware experiment. Exact software tests, CI and screenshots will be linked after the corrected candidate is verified. Developer work precedes any operator testing.
+Run 11 has no target proof, not a failed hardware experiment. [Exact software tests, CI and screenshots](evidence/run11/README.md) passed for the development candidate (126 tests; 94 actual screenshots; all three jobs). Developer work precedes any operator testing.
 
 ## Remaining engineering decision
 
