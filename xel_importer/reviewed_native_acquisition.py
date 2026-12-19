@@ -22,6 +22,9 @@ ENGINE="GNU ddrescue (reviewed disposable descriptor)"
 MAX_SIZE=128*1024**2
 DOMAIN=4*1024**2
 
+class ReleaseUnconfirmed(SourceDenied):
+    """A trusted review cannot attest that all source holders ended."""
+
 class CaptureLease:
     """Owns the exact transferred FD, not a path. Explicitly private lab only."""
     def __init__(self, fd, record, control, expected_digest, *, fixture=False):
@@ -65,9 +68,10 @@ class CaptureLease:
             os.close(fd)
         # Control release is separate from FD close. A native child whose
         # exit cannot be confirmed quarantines this connection for review.
-        confirmed=self.control.close() is True
+        try:confirmed=self.control.close() is True
+        except Exception as exc:raise ReleaseUnconfirmed("Worker source release could not be confirmed") from exc
         if self.tainted or not confirmed:
-            raise SourceDenied("Worker source release could not be confirmed")
+            raise ReleaseUnconfirmed("Worker source release could not be confirmed")
         return True
 
 def _checkpoint_rows(output,parsed,previous,sector,authorized):

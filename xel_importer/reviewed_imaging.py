@@ -107,9 +107,15 @@ class ReviewedImageAdapter:
             if i["inode"] is None and (self.attempt.image_hash is not None or self.attempt.receipt!=self.attempt.job):
                 raise SourceDenied("Initial capture requires matching reviewed job")
             self.used=True
-            lease=self.lease_factory(self.attempt,lambda:self._local() and destination() is True)
-            if type(lease) is not native.CaptureLease or lease.record!=self.record or lease.expected_digest!=self.expected_digest:
-                lease.close();raise SourceDenied("Unexpected reviewed lease")
+            try:
+                lease=self.lease_factory(self.attempt,lambda:self._local() and destination() is True)
+                if type(lease) is not native.CaptureLease or lease.record!=self.record or lease.expected_digest!=self.expected_digest:
+                    lease.close();raise SourceDenied("Unexpected reviewed lease")
+            except native.ReleaseUnconfirmed:
+                from .jobs import quarantine_source
+                self.quarantined=True
+                quarantine_source(self.db,self.connection.id,"Source release unconfirmed during admission")
+                raise
             self.lease=lease
             return self.attempt.receipt
 

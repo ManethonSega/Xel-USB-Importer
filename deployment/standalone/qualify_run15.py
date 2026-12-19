@@ -56,14 +56,15 @@ def record(n,payload):
                          "usb1/"+str(n+1),"Generated sealed fixture","lab",(),True,True,"DISPOSABLE_ONLY")
 
 def wait(db,ids,manager=None,timeout=120):
-    deadline=time.monotonic()+timeout;overlap=0;native_overlap=0;peak=0
+    deadline=time.monotonic()+timeout;overlap=0;native_overlap=0;peak=None
     while True:
         with db.connect() as c:
             states={j:c.execute("SELECT state FROM jobs WHERE id=?",(j,)).fetchone()[0] for j in ids}
         if manager:
             with manager.lock:overlap=max(overlap,len(manager.active))
             native_overlap=max(native_overlap,sum(bool(telemetry.snapshot(j)["active_native_processes"]) for j in ids))
-            peak=max(peak,performance.limits()["memory_used"] or 0)
+            sample=performance.limits()["memory_used"]
+            if sample is not None:peak=max(peak or 0,sample)
         if all(s not in ("queued","running") for s in states.values()):return states,overlap,native_overlap,peak
         if time.monotonic()>deadline:raise RuntimeError("Reviewed image queue timed out: "+str(states))
         time.sleep(.025)
@@ -106,6 +107,34 @@ def qualify():
             print(f"MEASURE: shared queue active {overlap}; observed native-child overlap {native_overlap}; sampled cgroup memory {peak}",flush=True)
         finally:manager.shutdown();imports.shutdown();[b.close() for b in brokers]
 
+        # Separate reviewed requests with the same stable physical-device
+        # key must serialize even when their connection IDs differ.
+        payload=data[0];r=record(2,payload);gate=threading.Event()
+        class Hold:
+            def wait(self,timeout):
+                if not gate.wait(timeout):raise RuntimeError("Same-device queue admission timed out")
+        pairs=[];adapters=[];brokers=[]
+        for n in range(2):
+            cid,job=uuid.uuid4().hex,uuid.uuid4().hex;name="same-device-"+str(n)
+            a,b=fixture_adapter(db,root,r,cid,name,CaptureAttempt(job,job),payload,barrier=Hold() if n==0 else None)
+            pairs.append((cid,job,name));adapters.append(a);brokers.append(b)
+        imports,archives,manager=setup(db,adapters)
+        try:
+            for cid,job,name in pairs:archives.prepare(1,cid,"root",[],name,reviewed_job=job)
+            archives.submit(pairs[0][1]);archives.submit(pairs[1][1])
+            deadline=time.monotonic()+15
+            while True:
+                with db.connect() as c:
+                    row=c.execute("SELECT queue_reason FROM job_controls WHERE job_id=?",(pairs[1][1],)).fetchone()
+                if row and row[0]=="Waiting for physical source":break
+                if time.monotonic()>deadline:raise RuntimeError("Same-device request not serialized")
+                time.sleep(.025)
+            gate.set()
+            states,*_=wait(db,[p[1] for p in pairs],manager)
+            assert set(states.values())=={"completed"},states
+            print("PASS: distinct reviewed connection IDs with the same device identity serialized in the shared queue")
+        finally:gate.set();manager.shutdown();imports.shutdown();[b.close() for b in brokers]
+
         # Pause after an actual committed domain. Retain the output, restart
         # only the app DB, and require fresh reviewed exact retained digests.
         payload=data[0];r=record(3,payload);cid,job=uuid.uuid4().hex,uuid.uuid4().hex
@@ -142,6 +171,33 @@ def qualify():
             assert states[job]=="completed",archives.report(1,job)
             assert image.read_bytes()==payload and archives.verify(1,job)["map_matches"] is True
             print("PASS: stopped native domain retained partial map, app restart, changed bytes refused, new reviewed resume completed")
+        finally:manager.shutdown();imports.shutdown();b.close()
+
+        # GNU ddrescue's own test-mode injects read errors without touching
+        # physical media. Neither the web API nor acquisition accepts this
+        # option; the qualification harness alone supplies its known map.
+        from unittest.mock import patch
+        cid,job=uuid.uuid4().hex,uuid.uuid4().hex;name="simulated-bad-sector"
+        a,b=fixture_adapter(db,root,record(8,payload),cid,name,CaptureAttempt(job,job),payload)
+        imports,archives,manager=setup(db,[a])
+        bad=base/"ddrescue-test-mode.map"
+        bad.write_text(f"0 ? 1\n0 512 +\n512 512 -\n1024 {len(payload)-1024} +\n")
+        original_argv=native.ddrescue_argv
+        def simulated_errors(*args,**kwargs):
+            argv=original_argv(*args,**kwargs)
+            return [argv[0],"--test-mode="+str(bad),*argv[1:]]
+        try:
+            archives.prepare(1,cid,"root",[],name,retries=1,reviewed_job=job)
+            with patch.object(native,"ddrescue_argv",side_effect=simulated_errors):
+                archives.submit(job);states,*_=wait(db,[job],manager)
+            report=archives.report(1,job);coverage=report["image"]["coverage"]
+            assert states[job]=="interrupted" and report["image"]["status"]=="partial",report
+            assert coverage["unreadable_bytes"]==512 and coverage["readable_bytes"]==len(payload)-512,report
+            assert archives.verify(1,job)["map_matches"] is True
+            try:archives.inspect(1,job)
+            except ImportDenied:pass
+            else:raise AssertionError("Incomplete image recovery allowed")
+            print("PASS: actual ddrescue test-mode bad sector and bounded retry, partial coverage and saved map, recovery blocked")
         finally:manager.shutdown();imports.shutdown();b.close()
 
         # Permission revoke and failed release remain distinguishable.
