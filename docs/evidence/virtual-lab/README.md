@@ -81,3 +81,12 @@ independent archive load/offline retest passed. All three jobs SUCCESS.
 Run 17C carries original 17B gates, then Run 18 only if accepted.
 
 **Subsequent exact correction outcome:** 50532130712 guest failed after real Debian boot and USB enumeration, two storage jobs passed again; standalone 50532130578 all three jobs passed. [New corrective gate and baseline evidence](../../RUN_17B1.md). Earlier pending lines above are historical.
+
+## Run 17B.1 exact qualification
+
+Code `bf6c8a7d4a4232d480ddc0040f2aed7236b61322`, [lab workflow](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50539404643),
+all three jobs passed. Guest artifact 17330726160, CIFS artifact 17329744313,
+ZFS artifact 17330685415. Permanent repository evidence:
+[guest](../run17b1/guest-ci.txt), [hashes](../run17b1/source-checksums.json),
+[storage](../run17b1/storage-ci.txt). See [full report](../../RUN_17B1.md).
+No physical qualification.

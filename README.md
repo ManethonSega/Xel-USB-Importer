@@ -10,7 +10,7 @@ Choose a saved image in **Images & recovery**. Search for deleted names, browse 
 
 ## Automated virtual laboratory (Run 17B)
 
-[Laboratory architecture and test contract](docs/VIRTUAL_LAB.md) · [Automation workflow](.github/workflows/virtual-laboratory.yml) · [Lab evidence](docs/evidence/virtual-lab/README.md) · [Run 17B.1 laboratory stabilization](docs/RUN_17B1.md) · [Revised safety closure Run 17C](docs/RUN_17C.md). Separate GitHub-hosted QEMU/Debian USB, real CIFS application and file-backed ZFS/SMB quota jobs run on every push/PR and can run manually. Results remain pending until the exact new workflow has passed; no physical USB/TrueNAS readiness implied.
+[Laboratory architecture and test contract](docs/VIRTUAL_LAB.md) · [Automation workflow](.github/workflows/virtual-laboratory.yml) · [Lab evidence](docs/evidence/virtual-lab/README.md) · [Run 17B.1 laboratory stabilization](docs/RUN_17B1.md) · [Revised safety closure Run 17C](docs/RUN_17C.md). Separate GitHub-hosted QEMU/Debian USB, real CIFS application and file-backed ZFS/SMB quota jobs run on every push/PR and can run manually. Run 17B.1 passed all six exact GitHub jobs (three laboratory and three standalone); [evidence](docs/RUN_17B1.md#final-result-pass-infrastructure-qualification-only). Run 17C is next. No physical USB/TrueNAS readiness implied.
 
 ## Active roadmap after Run 17A
 

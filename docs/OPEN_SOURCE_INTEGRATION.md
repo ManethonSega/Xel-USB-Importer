@@ -53,4 +53,4 @@ The [post-Run-15 scope review](POST_RUN_15_OPEN_ENDED_AUDIT.md#5-extra-recovery-
 
 A proposed intermediate run for an E item needs named prerequisite, exact scope and test evidence. A mandatory original requirement must not be postponed to hide an incomplete phase; a separately agreed scope extension does not alter the original 44 count. Release signoff covers both ledgers and any explicit decisions.
 
-**OSS06 candidate qualification:** [Run 17B.1](RUN_17B1.md) tests exact UDisks2 Block visibility and read-only FD exclusivity in the disposable guest. No production adoption, blanket polkit/host D-Bus or new packaged dependency. The independent sysfs/udev and kernel-protection path remains authoritative.
+**OSS06 candidate qualification:** [Run 17B.1](RUN_17B1.md) passed actual UDisks2 Block visibility and read-only FD exclusivity in the disposable guest (exact code bf6c8a7). No production adoption, blanket polkit/host D-Bus or new packaged dependency. The independent sysfs/udev and kernel-protection path remains authoritative.

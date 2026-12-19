@@ -77,6 +77,64 @@ isolate the target automount. No production exemptions.
   here; exact hosted standalone/offline qualification is still mandatory.
 - No UI change; prior screenshot gallery retained. No release or F/H closure.
 
-**Candidate status: pending exact GitHub Actions guest and standalone evidence.**
-17C remains blocked until complete. If unresolved, create a focused 17B.2
-rather than relax safety or call a candidate limitation a pass.
+**Candidate at first commit: pending exact GitHub Actions guest and standalone evidence.**
+See final exact result below. No safety criteria waived.
+
+## Exact candidate evidence
+
+Code commit [bf6c8a7](https://github.com/ManethonSega/Xel-USB-Importer/commit/bf6c8a7d4a4232d480ddc0040f2aed7236b61322),
+tree `f3bf73b3761fe7c16654e2d318f1f68c1802c5ab`.
+[Virtual laboratory 50539404643](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50539404643)
+passed all three jobs. [Guest serial extracts](evidence/run17b1/guest-ci.txt),
+[backing checksums](evidence/run17b1/source-checksums.json), [storage lab evidence](evidence/run17b1/storage-ci.txt).
+Final exact local full regression: [233 tests, 2 environment-specific skips](evidence/run17b1/regression-final.txt).
+
+- The actual old commands in the reproduced guard environment returned
+  both services masked (exit 1) and inactive (exit 3). The old automount
+  list contained active `proc-sys-fs-binfmt_misc.automount`: independently
+  sufficient to explain the earlier guard failure (historical exact
+  predicates were unavailable). After verifying its identity, stopping and
+  masking this one built-in unit in the disposable guest cleared the guard.
+  No general automount exemption. Both real negative tests denied as intended
+  and positive guard restored. No need to install autofs or treat missing
+  service as safe. No failed-state reset was necessary in this guest run.
+- UDisks2 exact Block registration, explicit direct method and independent
+  exclusive read-only FD/seek/bytes/EBADF/release trial passed. Historical
+  UnknownMethod's exact failing call remains unproven; the new tested sequence
+  works. OSS06 is a qualified **root-only emulated guest candidate**, not
+  selected for production discovery/authorization/protection. C remains the
+  independent sysfs/udev, kernel read-only, scoped authority mechanism.
+- Actual C protection of both initially writable virtual sources, FD access,
+  kernel hotplug, reconnect generation and stale handle refusal, unresolved
+  journal reopen/denial passed. Both backing SHA-256 values exactly matched.
+  Actual service crash/restart and integrated source grants still belong to
+  17C.3.
+- Separate CIFS application and ZFS/SMB jobs: real scoped ACLs, peer-checked
+  import, ddrescue parallel actual loop jobs, verification, saved image
+  recovery, grant loss and unmount fallback refusal; independent real
+  user/dataset quota denial while pool has free space. Integrated app under
+  real quota failure, concurrent writer contention and rename confinement
+  still belong to 17C.2.
+
+## Final result: PASS (infrastructure qualification only)
+
+[Standalone workflow 50539404563](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50539404563)
+passed all three jobs: regression (155943570712), build/offline runtime
+(155943570869), and independent clean archive reload (155945229698).
+Regression includes DFTT independent ground truth, native actual filesystem
+and mixed image jobs, CIFS, desktop/mobile browser and Linux loop read-only
+ABI. Exact development bundle artifact 17330815582. Build evidence 17329804533,
+regression evidence 17330264411, reload evidence 17331290138.
+[Standalone evidence extracts](evidence/run17b1/standalone-ci.txt).
+The clean reload verified archive identity, offline native/app tests,
+guest-shaped offline install/TLS/login/resource checks and D+ static loop
+only. Not a TrueNAS installation or physical USB pass.
+
+VL01–06 accepted in the tested virtual lab. 17B.1a–c complete. No 17B.2
+required. 17C is next, only on explicit user instruction. 17C.1 intake can
+reuse this exact accepted evidence; 17C.2–5 remain open. No original media,
+no production activation, no expanded privileges or dependencies. No UI
+change; existing screenshot gallery retained. 4 S / 40 P / 0 M unchanged;
+0/12 H per method. Neither laboratory nor development package qualifies
+actual TrueNAS/Lenovo controllers, drives or ACLs. Development remains
+NO-GO for production originals. Audit register and successor updated.

@@ -1,0 +1,59 @@
+Exact code bf6c8a7d4a4232d480ddc0040f2aed7236b61322
+Run 50539404563; regression 155943570712 SUCCESS incl DFTT and browser; build 155943570869 SUCCESS; reload 155945229698 SUCCESS
+Build artifact 17329804533:
+sha256:0988a10416013e84423bf1d9942cb1f55206384dd896769a19b289fdf1210ba4
+Development bundle created: dist/xel-dev-linux-amd64.tar (not hardware-qualified)
+PASS: non-root cap-free static device mapping refused writable open
+PASS: distinct Unix peer, actual exclusive mapped loop, byte match, idle destination revoke and release
+PASS: non-root cap-free static device mapping refused writable open
+PASS: forced helper teardown released FD; restart rejected stale ticket; injected monitor loss retired epoch
+PASS: exact static OCI read-only device boundary and unchanged backing hash (loop only; no USB or TrueNAS)
+Reload artifact 17331290138:
+PASS: cgroup aggregate 2 CPU / 4 GiB; three workers measured 1.98 CPU equivalents and 110874624 additional charged bytes
+PASS: packaged C guest metadata, epoch invalidation, writable denial and closed physical gate (generated sysfs only)
+PASS: actual multi-volume GPT FAT32/ext4 image, both trees verified
+PASS: queued registration and detached real GPT multi-volume extraction with immutable sealed snapshot
+PASS: non-digest-known sealed FAT deleted metadata and bytes recovered; saved image unchanged
+PASS: actual managed GNU ddrescue checkpoint, stop, retained map and resume; full image byte comparison
+PASS: native worker cannot open another file or write the sealed source
+PASS: actual fat16 parser, file bytes, verified import and immutable image
+PASS: actual fat32 parser, file bytes, verified import and immutable image
+PASS: actual ext4 parser, file bytes, verified import and immutable image
+PASS: actual ntfs parser, file bytes, verified import and immutable image
+PASS: actual exfat parser, empty volume, verified import and immutable image
+PASS: actual verified large-image chunk-stream FAT browse and detached deleted-file recovery; 134221824 bytes, unchanged SHA-256; one job 4.219s
+PASS: modified catalog chunk rejected before native parsing
+PASS: actual managed ddrescue and verified native extraction overlap; third same-image verify queued; root revoke interrupted only imaging and retained partial output
+PASS: actual packaged completed import/recovery tree, image/map validation, independent copied bytes, clean restored root review, no automatic rebind, rejected extra tree, deterministic acceptance corpus and target NO-GO
+PASS: C reviewed receipts, actual native parser and managed queue, exact file bytes and empty folder (generated transport)
+PASS: D+ reviewed receipts, actual native parser and managed queue, exact file bytes and empty folder (generated transport)
+PASS: two independent generated authority sessions and managed imports completed concurrently
+PASS: actual four-volume native GPT parser and managed copy, hidden, Unicode, deep and empty folders
+PASS: reviewed import queued failure stopped, no false completion or unsafe publication
+PASS: reviewed import running failure stopped, no false completion or unsafe publication
+PASS: reviewed import disconnect failure stopped, no false completion or unsafe publication
+PASS: reviewed import capacity failure stopped, no false completion or unsafe publication
+PASS: reviewed import restart failure stopped, no false completion or unsafe publication
+PASS: selected native import and unchanged immutable fixture
+PASS: actual GNU ddrescue on two sealed reviewed sources, one durable queue, exact images and maps
+PASS: distinct reviewed connection IDs with the same device identity serialized in the shared queue
+PASS: stopped native domain retained partial map, app restart, changed bytes refused, new reviewed resume completed
+PASS: actual ddrescue test-mode bad sector and bounded retry, partial coverage and saved map, recovery blocked
+PASS: reviewed imaging revoke refused completion; retained state
+PASS: reviewed imaging release refused completion; retained state
+PASS: reviewed imaging capacity refused completion; retained state
+PASS: alternate administrator envelope 1 CPU / 2 GiB observed by actual independent offline container
+PASS: packaged queue, two scheduled images, durable reports and resource settings
+PASS: packaged managed image indexing and SHA-256 verification
+PASS: packaged large sparse image indexing, 4Kn partition metadata and queued checksum; unsupported filesystem recovery blocked
+PASS: packaged runtime HTTPS, static UI, authorization, import, image, detached extraction, both recovery modes, digest and sign-out
+PASS: stopped backup, clean restore, reboot, root/source review, report and map continuity, local C to D+ to C switching, active-service exclusion and manual activation fail-closed
+PASS: actual ddrescue descriptor acquisition and map continuation
+PASS: independently loaded bundle and repeated offline qualification
+Prepared development guest installation. Physical acquisition remains blocked.
+PASS: verified offline Compose guest, trusted TLS, login, resource read-back, tool fingerprints, blocked source access, restart and uninstall retention
+PASS: non-root cap-free static device mapping refused writable open
+PASS: distinct Unix peer, actual exclusive mapped loop, byte match, idle destination revoke and release
+PASS: non-root cap-free static device mapping refused writable open
+PASS: forced helper teardown released FD; restart rejected stale ticket; injected monitor loss retired epoch
+PASS: exact static OCI read-only device boundary and unchanged backing hash (loop only; no USB or TrueNAS)

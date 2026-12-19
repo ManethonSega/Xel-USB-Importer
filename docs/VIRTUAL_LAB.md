@@ -79,3 +79,9 @@ UDisks2 remains a guest-only experiment, with explicit result separate from
 C; an API visibility or method limitation fails the 17B.1 gate even if C
 completes. Runtime `guest_guard` is read-only and fail-closed. No daemon
 unmasking, host access, deployment or new runtime dependency.
+
+Exact Run 17B.1 code `bf6c8a7`: all three [laboratory jobs](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50539404643)
+passed. See [actual guard, UDisks and C evidence](evidence/run17b1/guest-ci.txt),
+[unchanged source hashes](evidence/run17b1/source-checksums.json) and
+[storage results](evidence/run17b1/storage-ci.txt). This closes the hosted
+infrastructure gate only; 17C remains required.

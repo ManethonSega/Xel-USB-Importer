@@ -1,0 +1,38 @@
+Exact code bf6c8a7d4a4232d480ddc0040f2aed7236b61322
+Run 50539404643, job 155943570527, artifact 17330685415
+7.0.0-1020-azure
+zfs-2.2.2-0ubuntu9.5
+zfs-kmod-2.4.1-1ubuntu5.1
+PASS: distinct SMB credentials and sessions; sibling independently exists and denied to first account
+{"user_quota": 8388608, "user_used": 8659456, "first_client": {"bytes_written": 8388608, "errno": 28}, "dataset_quota": 33554432, "dataset_used": 33609728, "second_client": {"bytes_written": 24117248, "errno": 28}, "pool_free": 972771328}
+PASS: actual server-side user and dataset quota denies real CIFS allocating writes while pool has space
+acl	2.3.2-1build1.1
+cifs-utils	2:7.0-2ubuntu0.6
+samba	2:4.19.5+dfsg-4ubuntu9.12
+zfsutils-linux	2.2.2-0ubuntu9.5
+
+Run 50539404643, job 155943570873, artifact 17329744313
+cifs-utils	2:7.0-2ubuntu0.6
+gddrescue	1.27-1
+libseccomp-dev:amd64	2.5.5-1ubuntu3.1
+libtsk-dev:amd64	4.12.1+dfsg-1.1ubuntu2
+samba	2:4.19.5+dfsg-4ubuntu9.12
+sleuthkit	4.12.1+dfsg-1.1ubuntu2
+testdisk	7.1-5+nmu1build2
+PASS: scoped server export writable; same credential denied sibling export
+PASS: denied root is ungranted, unreadable subtree hidden, authorized root does not override server child ACL
+PASS: read-only server share denied during preflight
+PASS: actual CIFS verified native file copy and server-side bytes
+PASS: genuine server ACL loss after reservation prevented native import publication
+PASS: actual peer-checked C session, native parser, managed queue and CIFS verified writer
+PASS: exact read-only loop source unchanged and exclusive FD released after real CIFS import
+PASS: server-side bytes from independently reviewed actual loop/CIFS job
+PASS: actual GNU ddrescue, two distinct exclusive read-only loops, one managed queue and real CIFS verified output
+MEASURE: actual loop queue overlap 2; observed native-child overlap 2; sampled cgroup memory 1358766080
+PASS: both disposable backing hashes unchanged; exclusive kernel reopen confirmed after ddrescue release
+PASS: actual server-side bytes of both independently reviewed loop images
+PASS: actual CIFS registered saved image, detached verified extraction and queued verification revoke
+PASS: actual loopback CIFS registered-root access, server denied write to read-only share, app grant revoked
+PASS: app revoke survives state restart; explicit fresh grant restores exact existing CIFS access
+PASS: actual CIFS unmount refused local fallback and retained local sentinel
+LIMIT: server-side ACL errors exercised; independently enforced per-user/dataset quota not available in this lab
