@@ -19,3 +19,11 @@ excluded by .dockerignore. Fixed the narrow allowlist, added a red/green
 packaging context contract and build/reload invocation assertions.
 [Failure and correction](package-context.txt). Five local packaging tests pass.
 The corrected commit's own build/reload workflow is the required gate.
+
+The next [workflow 50523068944](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50523068944)
+exposed a second test design issue: packaged native acquisition did not call
+the synthetic reader fault injection. The correction injects on the selected
+engine's actual checkpoint and requires a positive assertion that injection
+occurred. Five local publication methods passed. Final local full suite
+after the context correction: 205 reported, 203 passed, two socket skips;
+the engine-aware test refinement was rerun focused. [Detailed record](package-context.txt).

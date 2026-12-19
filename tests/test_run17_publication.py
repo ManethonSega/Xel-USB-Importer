@@ -80,15 +80,32 @@ class PublicationTests(unittest.TestCase):
         for filename in ('disk.img', 'disk.map'):
             with self.subTest(filename=filename):
                 j = x.prepare(name=filename + '-capture')
-                original = x.adapter.read_raw
-                def move(c, lease, offset, length):
-                    if offset == 0:
-                        target = x.root / (filename + '-capture') / filename
-                        target.rename(x.state / ('escaped-' + filename))
-                        target.write_bytes(b'wrong')
-                    return original(c, lease, offset, length)
-                with patch.object(x.adapter, 'read_raw', side_effect=move):
+                injected = False
+                def move_target():
+                    nonlocal injected
+                    if injected:return
+                    target = x.root / (filename + '-capture') / filename
+                    target.rename(x.state / ('escaped-' + filename))
+                    target.write_bytes(b'wrong')
+                    injected=True
+                if imaging.native_acquisition.enabled():
+                    original = imaging.native_acquisition.capture
+                    def move_native(*args, **kwargs):
+                        # Native ddrescue has returned a real reconciled extent;
+                        # move the named destination before Xel commits it.
+                        for result in original(*args, **kwargs):
+                            move_target()
+                            yield result
+                    fault = patch.object(imaging.native_acquisition, 'capture', side_effect=move_native)
+                else:
+                    original = x.adapter.read_raw
+                    def move(c, lease, offset, length):
+                        if offset == 0:move_target()
+                        return original(c, lease, offset, length)
+                    fault = patch.object(x.adapter, 'read_raw', side_effect=move)
+                with fault:
                     x.engine.run_image(j)
+                self.assertTrue(injected,"Fault must execute on the selected acquisition engine")
                 report = x.engine.report(1, j)
                 self.assertNotEqual(report['state'], 'completed')
                 self.assertNotEqual(report['image']['status'], 'complete')

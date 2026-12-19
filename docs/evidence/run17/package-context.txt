@@ -8,3 +8,13 @@ Added precise file allowlist entries; added test verifying both build context
 and Dockerfile paths, and an assertion that build and independent reload call
 the new publication suite. Local packaging suite: 5 passed, 0 skipped.
 Actual re-run of build/reload still required; fake CLI is not native execution.
+
+Second exact workflow 50523068944 (16eaec217feb31d3a1ea1bdf88115d00b3816402)
+successfully built through COPY, then the actual installed runtime failed
+two replacement subtests in job 155892513470. Runtime defaults to native GNU
+ddrescue, so patching synthetic read_raw did not execute the fault. The
+test now detects the actual engine and injects at the real ddrescue extent
+checkpoint when native is active; synthetic mode injects during raw read.
+Both branches must prove the injected fault actually executed. No application
+safety criterion was relaxed. Five local publication fixture tests passed;
+native packaged evidence still must be retrieved for the corrected revision.
