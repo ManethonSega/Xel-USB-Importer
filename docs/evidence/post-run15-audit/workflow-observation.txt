@@ -1,0 +1,25 @@
+
+== recovery_output_mismatch ==
+state= completed detail= Selected fixture output verified; recovered files may lack original names or completeness
+actual= b'wrong'
+reported bytes= 19 reported SHA256= fa2b6ea8371b6a8277b3fab8f73e4c1e6cd9b73dfa74b867c5ff9ae1d3c2fab5
+
+== recovery_directory_escape ==
+state= completed detail= Selected fixture output verified; recovered files may lack original names or completeness
+expected file exists= False
+outside authorized archive root= b'Saved on fixture-a\n'
+
+== image_file_escape ==
+state= completed image status= complete detail= Full coverage and saved SHA-256 verified
+expected image contents= b'wrong'
+outside authorized archive root bytes= 4218880
+verify refused= ImportDenied Unexpected file identity or type
+
+== map_checkpoint_interruption ==
+state= interrupted coverage= {'readable_bytes': 65536, 'unreadable_bytes': 0, 'untried_bytes': 4153344, 'size': 4218880} map_matches= False
+resume refused= ImportDenied Map identity or content mismatch; retained for review
+
+== chain_restart ==
+before: recovery queued queued
+after: recovery queued interrupted
+continue refused= ImportDenied Chain requires a fully acquired image and no prior recovery run

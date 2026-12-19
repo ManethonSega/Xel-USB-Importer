@@ -1,5 +1,7 @@
 # Run 15 handoff and remaining engineering
 
+**Post-Run-15 audit correction:** [Independent audit and closure-first proposal](POST_RUN_15_OPEN_ENDED_AUDIT.md#6-closure-first-recommendation-proposal-not-implemented) finds 4 S / 40 P / 0 M under stricter software criteria, including confirmed output-integrity defects. The original handoff below is historical; do not execute the old Run 16 plan unchanged. Obtain an explicit closure-plan decision before proceeding; do not drop requirements or weaken source protection.
+
 **NO-GO.** [Current release audit](RUN_15_AUDIT.md), [test kit](RUN_11_TEST_KIT.md). 0.15.0, 16 S / 28 P / 0 M, 28 open; H01–H12 not performed on either method. Neither original-media testing nor deployment of a physical helper is authorized.
 
 ## Run 12 delivery and Run 13

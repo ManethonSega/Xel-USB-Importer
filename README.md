@@ -6,13 +6,13 @@ An offline web application in development for **TrueNAS Community Edition 25.10*
 
 Choose a saved image in **Images & recovery**. Search for deleted names, browse existing files, or scan the image for seven file signatures. Review candidates by category, size, date or path, preview supported files, and recover a selection into a fresh authorized folder. The server saves signature-search progress. Keep original media disconnected. Both optional source authority candidates are restricted to disposable qualification; web physical acquisition and server acceptance remain blocked.
 
-[Full specification](docs/Xel_USB_Importer_Functional_Specification.md) · [Five-run plan](docs/FIVE_RUNS.md) · [44 requirement checks](docs/REQUIREMENTS.md) · [Hardware acceptance](docs/ACCEPTANCE.md) · [Current open-ended audit](docs/RUN_15_AUDIT.md) · [Run 15 checkpoint](docs/RUN_15.md) · [Remaining runs](tasks/plan.md#runs-12-to-18)
+[Full specification](docs/Xel_USB_Importer_Functional_Specification.md) · [Five-run plan](docs/FIVE_RUNS.md) · [44 requirement checks](docs/REQUIREMENTS.md) · [Hardware acceptance](docs/ACCEPTANCE.md) · [Current independent open-ended audit](docs/POST_RUN_15_OPEN_ENDED_AUDIT.md) · [Historical Run 15 audit](docs/RUN_15_AUDIT.md) · [Run 15 checkpoint](docs/RUN_15.md) · [Remaining runs](tasks/plan.md#runs-12-to-18)
 
-## Completion roadmap: Runs 6 to 11
+## Historical completion roadmap: Runs 6 to 11
 
 [Detailed master plan](tasks/plan.md) · [Living checklist](tasks/todo.md)
 
-The original audit found 29 gaps (24 partial, 5 missing). The Run 11 audit left 28 open (25 partial, 3 missing). Run 12 advanced F06 and F32 from missing to partial. Run 13 advances F33 from missing to partial, leaving **28 open (28 partial, 0 missing)**. Run 14 adds a private independently reviewed native import path and advances F03/F04/F08/F09/F10 without fully closing their acceptance. Run 15 adds private reviewed disposable ddrescue, durable interruption review, source quarantine and shared-queue qualification without closing the remaining physical integration gates. The [Runs 12 to 18 plan](tasks/plan.md#runs-12-to-18) and current audit track every remaining gate.
+Historical fixture-scope baseline: the original audit found 29 gaps (24 partial, 5 missing). The Run 11 audit left 28 open (25 partial, 3 missing). Run 12 advanced F06 and F32 from missing to partial. Run 13 advances F33 from missing to partial, leaving **28 open (28 partial, 0 missing)**. Run 14 adds a private independently reviewed native import path and advances F03/F04/F08/F09/F10 without fully closing their acceptance. Run 15 adds private reviewed disposable ddrescue, durable interruption review, source quarantine and shared-queue qualification without closing the remaining physical integration gates. The [historical Runs 12 to 18 plan](tasks/plan.md#runs-12-to-18) must be reassessed against the [new audit and closure proposal](docs/POST_RUN_15_OPEN_ENDED_AUDIT.md).
 
 | Run | Scope | Remaining-gap owners |
 | :-- | :-- | --: |
@@ -62,11 +62,16 @@ The latest verified gallery contains 106 real browser captures of development bu
 
 ## Audit results
 
-| Audit status (44 requirements) | Count |
+**Post-Run-15 independent audit: NO-GO.** [New all-44 assessment, findings, and closure proposal](docs/POST_RUN_15_OPEN_ENDED_AUDIT.md) reopens twelve formerly green requirements. The earlier 16/28/0 counts are historical fixture-scope results, not current software readiness. Confirmed synthetic failure injections exposed false verified completion and output-location integrity defects. Do not use originals or trust current completion reports for irreplaceable data. No runtime changes in this audit.
+
+| Current strict software assessment (44 requirements) | Count |
 | :-- | --: |
-| Implemented in tested offline/fixture scope | 16 |
-| Partially implemented | 28 |
-| Central production implementation missing | 0 |
+| Implemented within tested software scope | 4 |
+| Partially implemented or unresolved software defect | 40 |
+| Central implementation missing | 0 |
+| Target H checks performed | 0 of 12 per method |
+
+[Current main CI](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50510241304) passed all three jobs (181 tests); [new audit evidence](docs/evidence/post-run15-audit/README.md) explains why green tests are insufficient. Preserve the original specification and both access methods. The closure-first recommendation is a proposal, not an implemented successor run.
 
 [Successful 0.5.1 CI](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50350476002): 74 regression tests, actual desktop/mobile browser smoke, offline bundled-tool build and independent clean-load/retest all passed. These checks do **not** qualify live USB or physical source protection.
 
