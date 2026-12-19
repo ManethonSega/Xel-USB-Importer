@@ -1,0 +1,33 @@
+test_resume_after_parent_fsync_interruption (test_run17d_import.ImportDurabilityTests.test_resume_after_parent_fsync_interruption) ... FAIL
+test_resume_after_stage_fsync_interruption (test_run17d_import.ImportDurabilityTests.test_resume_after_stage_fsync_interruption) ... FAIL
+
+======================================================================
+FAIL: test_resume_after_parent_fsync_interruption (test_run17d_import.ImportDurabilityTests.test_resume_after_parent_fsync_interruption)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run17d_import.py", line 108, in test_resume_after_parent_fsync_interruption
+    self.check_resume("parent")
+  File "/workspace/scratch/a83fddce6965/tests/test_run17d_import.py", line 91, in check_resume
+    self.assertEqual(report["state"],"interrupted",report["detail"])
+AssertionError: 'completed' != 'interrupted'
+- completed
++ interrupted
+ : Verified selected inventory and file contents
+
+======================================================================
+FAIL: test_resume_after_stage_fsync_interruption (test_run17d_import.ImportDurabilityTests.test_resume_after_stage_fsync_interruption)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run17d_import.py", line 105, in test_resume_after_stage_fsync_interruption
+    self.check_resume("stage")
+  File "/workspace/scratch/a83fddce6965/tests/test_run17d_import.py", line 91, in check_resume
+    self.assertEqual(report["state"],"interrupted",report["detail"])
+AssertionError: 'completed' != 'interrupted'
+- completed
++ interrupted
+ : Verified selected inventory and file contents
+
+----------------------------------------------------------------------
+Ran 2 tests in 2.766s
+
+FAILED (failures=2)

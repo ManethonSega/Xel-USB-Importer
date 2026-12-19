@@ -15,7 +15,7 @@
 | Run | Primary acceptance IDs | Count | Entry dependency | Core deliverable |
 | --- | --- | ---: | --- | --- |
 | 17 | F03 F04 F06 F07 F09 F12 F13 F26 F36 F43 | 10 | Run 16 + exact CI | Common authorization, source/write safety, verified final publication |
-| 18 | F05 F08 F10 F11 F32 F34 F35 F37 | 8 | 17A + 17B laboratory + 17C/17D safety contract accepted | C device discovery and ordinary complete/selected file import |
+| 18 | F05 F08 F10 F11 F32 F34 F35 F37 | 8 | 17A + 17B laboratory + 17C/17D safety contract accepted (exact CI) | C device discovery and ordinary complete/selected file import |
 | 19 | F14 F15 F16 F22 F24 F25 F29 | 7 | 17 writer + 18 source/import | ddrescue imaging, concurrent jobs, limits, reliable resumption |
 | 20 | F17 F18 F19 F20 F21 F40 | 6 | 17-19 trusted image/map and release | Integrated saved-image recovery, PhotoRec, TestDisk discovery, image-first chain |
 | 21 | F23 F27 F28 F39 | 4 | 20 catalog and recovery contracts | Operator UX, advanced format adapters/previews, saved sessions and reporting |
@@ -45,7 +45,7 @@ Total 40 partial F IDs each assigned exactly once. The four existing S IDs are r
 
 ## Run 18: USB discovery and complete file import (Option C)
 
-**Entry gate revised after Run 17B.1:** [Laboratory correction](RUN_17B1.md) passed exact qualification; Run 17C still must pass. [Virtual laboratory](VIRTUAL_LAB.md) qualification and [Run 17C](RUN_17C.md) must close the remaining safety gates. Exact Run 17A CI passed; inspect exact lab CI. No additional nominal runs without evidence. Preserve admin-only global settings, exact registered root approval, confirmed reachable output and source quarantine; use isolated qualified destination and source boundaries. Carry the UDisks2 guest test and independent event handling only after safety contract is accepted. **Components:** UDisks2/udev, Smartmontools, TSK/libtsk, Rsync comparative adapter, FileBrowser Quantum and Dolphin interaction references. A03/A05/A11/A18; F05 F08 F10 F11 F32 F34 F35 F37.
+**Entry gate revised after Run 17B.1:** [Laboratory correction](RUN_17B1.md) passed exact qualification; Run 17D exact corrective qualification still must pass. [Virtual laboratory](VIRTUAL_LAB.md) qualification and [Run 17C](RUN_17C.md) must close the remaining safety gates. Exact Run 17A CI passed; inspect exact lab CI. No additional nominal runs without evidence. Preserve admin-only global settings, exact registered root approval, confirmed reachable output and source quarantine; use isolated qualified destination and source boundaries. Carry the UDisks2 guest test and independent event handling only after safety contract is accepted. **Components:** UDisks2/udev, Smartmontools, TSK/libtsk, Rsync comparative adapter, FileBrowser Quantum and Dolphin interaction references. A03/A05/A11/A18; F05 F08 F10 F11 F32 F34 F35 F37.
 
 | Slice | Implement and verify |
 | --- | --- |
@@ -145,3 +145,5 @@ Run 17B.1 passed exact hosted laboratory and standalone qualification; Run 17C i
 **Run 17B.1:** [approved correction and evidence](RUN_17B1.md) addresses exact systemd and UDisks2 guest diagnosis, without changing production scope or reducing source protection. Exact code bf6c8a7 passed all six hosted jobs; 17C is next, no 17B.2 required.
 
 **Run 17C partial / NO-GO:** [candidate and evidence](RUN_17C.md). Actual emulated guest crash/restart passed; hosted CIFS image verification and new ZFS app lab failed. [Run 17D](RUN_17D.md) is the corrective successor, contingent on user authorization and exact CI. Run 18 blocked pending all shared safety gates.
+
+**Run 17D candidate:** [execution report](RUN_17D.md); local saved-image and importer safety regressions passed, actual new systemd/SMB/ZFS qualification pending. Run 18 blocked until actual full acceptance.

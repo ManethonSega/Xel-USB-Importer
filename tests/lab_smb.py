@@ -89,7 +89,12 @@ read only = yes
                 print("BLOCKED: isolated loopback Samba not reachable");return False
             if daemon.poll() is not None:
                 print("BLOCKED: isolated Samba exited");return False
-            options=f"credentials={creds},port={port},vers=3.0,uid={os.getuid()},gid={os.getgid()},nodev,nosuid,noexec"
+            # Qualify the stricter CIFS observation contract. Default attribute
+            # caching and deferred SMB3 close can expose pre-close timestamps
+            # after a writer has flushed; never ignore stamp changes.
+            # https://man7.org/linux/man-pages/man8/mount.cifs.8.html
+            options=f"credentials={creds},port={port},vers=3.0,cache=none,actimeo=0,closetimeo=0,uid={os.getuid()},gid={os.getgid()},nodev,nosuid,noexec"
+            print("CIFS qualification: cache=none,actimeo=0,closetimeo=0; full stamp comparison retained",flush=True)
             for name,path in [("archive",mnt),("denied",ro)]:
                 source="//127.0.0.1/"+name
                 result=sudo("mount","-t","cifs",source,path,"-o",options)

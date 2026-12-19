@@ -1,0 +1,6 @@
+test_final_timestamp_sync_errors_do_not_complete (test_run17d_import.ImportDurabilityTests.test_final_timestamp_sync_errors_do_not_complete) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 3.454s
+
+OK

@@ -1,3 +1,9 @@
+# Current Run 17D candidate
+User authorized 19 December 2026. [Run 17D report](../docs/RUN_17D.md): actual
+17C failures preserved, archive/import safety RED/GREEN, expanded independent
+hosted labs, pending exact qualification. Do not unlock Run 18.
+No original media, extra privileges or schema change.
+
 # Current Run 17C execution plan
 
 Accepted Run 17B.1 code bf6c8a7; read [Run 17C](../docs/RUN_17C.md).

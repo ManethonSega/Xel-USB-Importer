@@ -13,6 +13,7 @@ xel_importer/**/*.pyc
 !deployment/standalone/qualify_c.py
 !deployment/c/
 !deployment/c/host_preflight.py
+!deployment/c/udev_inventory.py
 !deployment/c/source-policy.example.json
 !deployment/standalone/license_inventory.py
 !deployment/standalone/lifecycle_smoke.py
@@ -48,3 +49,7 @@ tests/**
 !tests/test_run17_publication.py
 !tests/test_run17c_atomic.py
 !tests/test_run17c_confinement.py
+
+!tests/test_run17d_archive.py
+!tests/test_run17d_import.py
+!tests/test_importer.py

@@ -86,8 +86,8 @@ def wait_for(log, marker, vm, seconds):
 
 
 def verify_guest_outcomes(lines):
-    markers=[x for x in lines if x.startswith(("XEL:","UDISKS:","CRASH:","C:"))]
-    expected=["XEL:PROVISIONED","XEL:OFFLINE","UDISKS:PASS","XEL:UNPLUG","XEL:REATTACH","CRASH:PASS","C:PASS","XEL:PASS"]
+    markers=[x for x in lines if x.startswith(("XEL:","UDISKS:","CRASH:","SERVICE:","C:"))]
+    expected=["XEL:PROVISIONED","XEL:OFFLINE","UDISKS:PASS","XEL:UNPLUG","XEL:REATTACH","CRASH:PASS","SERVICE:PASS","C:PASS","XEL:PASS"]
     limited=expected.copy();limited[2]="UDISKS:LIMIT"
     if markers==limited:
         raise RuntimeError("Independent C source lifecycle passed, but UDisks2 candidate remains unqualified")
@@ -149,6 +149,7 @@ def prepare(work, evidence):
                 if item.is_file() and not item.is_symlink() and "__pycache__" not in item.parts:
                     tar.add(item,arcname=str(item.relative_to(ROOT)),recursive=False)
         tar.add(ROOT/"tests/virtual_lab/guest.py",arcname="guest.py")
+        tar.add(ROOT/"deployment/c/xel-c-authority.service.example",arcname="authority.service.example")
     script="""#!/bin/sh
 set -eu
 exec >/dev/ttyS0 2>&1
@@ -229,11 +230,11 @@ def main(evidence):
                         q.command("device_del",{"id":"stickb"});q.deleted("stickb")
                         wait_for(serial,"XEL:REATTACH",vm,90)
                         attach(q,"b")
-                        wait_for(serial,"XEL:PASS",vm,420)  # includes actual service crash/restart lifecycle
+                        wait_for(serial,"XEL:PASS",vm,700)  # separate process and systemd service crash/review lifecycles
                 if vm.wait(timeout=60)!=0:raise RuntimeError("QEMU exit failure")
                 lines=serial.read_text(errors="replace").splitlines()
                 for line in lines:
-                    if line.startswith(("GUARD:","UDISKS:","CRASH:","C:","PASS:","LIMIT:")):
+                    if line.startswith(("GUARD:","UDISKS:","CRASH:","SERVICE:","SYSTEMD:","C:","PASS:","LIMIT:")):
                         print(line,flush=True)
                 verify_guest_outcomes(lines)
             except Exception:

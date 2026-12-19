@@ -423,7 +423,7 @@ class ImportEngine:
 
     def _verify_existing(self,row,entry,lease):
         path=decode(entry["path"])
-        with self._dirs(row) as (out,_),self._tracked_dir(row,out,path[:-1]) as parent:
+        with self._dirs(row) as (out,stage),self._tracked_dir(row,out,path[:-1]) as parent:
             current=self._existing(parent,path[-1])
             if current is None:
                 if entry["status"]=="verified":raise ImportDenied("Previously verified file is missing")
@@ -433,11 +433,27 @@ class ImportEngine:
             fd=file_fd(parent,path[-1])
             try:
                 if identity(fd)!=(entry["device"],entry["inode"]):raise ImportDenied("Published file identity changed")
+                self._times(row,entry,fd)
+                stamp=publication_stamp(fd)
                 length,digest=self._hash_destination(fd,lambda:self._check(row,lease))
                 if (length,digest)!=(entry["bytes"],entry["expected_hash"]) or self._source_hash(row,lease,path,entry["bytes"])!=digest:
                     raise ImportDenied("Previously published file no longer matches source and manifest")
-                self._times(row,entry,fd)
+                if publication_stamp(fd)!=stamp:raise ImportDenied("Published file changed during verification")
             finally:os.close(fd)
+            self._check(row,lease)
+            # A prior rename may have succeeded before either directory sync.
+            # Reopen the reachable file and independently persist timestamps and
+            # both sides of that rename before advancing the durable manifest.
+            with self._dirs(row) as (fresh_out,fresh_stage),self._tracked_dir(row,fresh_out,path[:-1]) as fresh_parent:
+                if identity(fresh_parent)!=identity(parent) or identity(fresh_stage)!=identity(stage):
+                    raise ImportDenied("Destination moved during reconciliation")
+                fd=file_fd(fresh_parent,path[-1])
+                try:
+                    if publication_stamp(fd)!=stamp:raise ImportDenied("Published file changed during reconciliation")
+                    os.fsync(fd)
+                    os.fsync(fresh_stage);os.fsync(fresh_parent)
+                    if publication_stamp(fd)!=stamp:raise ImportDenied("Published file changed during reconciliation")
+                finally:os.close(fd)
             self._check(row,lease)
             self._verified(row,entry,digest)
             return True
@@ -550,18 +566,25 @@ class ImportEngine:
                             # Final recheck catches changes after publication, not a second source pass.
                             child=file_fd(fd,name)
                             try:
+                                if identity(child)!=(e["device"],e["inode"]):raise ImportDenied("Final destination file identity differs: "+encode(sub))
+                                # Finish metadata writes and sync before recording
+                                # the hash baseline; never recapture a new stamp
+                                # after a write following the verified read.
+                                self._times(row,e,child)
+                                os.fsync(child)
                                 before=publication_stamp(child)
                                 if before[:2]!=(e["device"],e["inode"]) or self._hash_destination(child,check)!=(e["bytes"],e["expected_hash"]) or publication_stamp(child)!=before:
                                     raise ImportDenied("Final destination checksum or identity mismatch: "+encode(sub))
-                                self._times(row,e,child)
-                                stamps[sub]=publication_stamp(child)
+                                stamps[sub]=before
                             finally:os.close(child)
                         else:raise ImportDenied("Destination entry type differs: "+encode(sub))
             if actual!=set(expected):
                 raise ImportDenied("Missing destination entries: "+json.dumps([list(p) for p in sorted(set(expected)-actual)],ensure_ascii=False))
             # Directory timestamps must be set after creating descendants.
             for path in sorted((p for p,e in expected.items() if e["kind"]=="dir"),key=len,reverse=True):
-                with self._tracked_dir(row,out,path) as child:self._times(row,expected[path],child)
+                with self._tracked_dir(row,out,path) as child:
+                    self._times(row,expected[path],child)
+                    os.fsync(child)
         # A later file read can overlap mutation of an earlier file. Reopen
         # all named directories and check the observed inventory/stamps again.
         children={p:set() for p,e in expected.items() if e["kind"]=="dir"};children[()]=set()
@@ -650,9 +673,13 @@ class ImportEngine:
             with self.db.connect() as conn:
                 conn.execute("BEGIN IMMEDIATE")
                 if state in ("completed","failed"):
-                    try:storage.require_grant_snapshot(conn,row["user_id"],row["root_id"],row["root_identity"])
-                    except storage.StorageDenied as exc:
-                        state="interrupted";detail=str(exc)
+                    control=conn.execute("SELECT request FROM job_controls WHERE job_id=?",(job,)).fetchone()
+                    if control and control[0]:
+                        state="interrupted";detail="Operator "+control[0]+" requested before terminal commit; retained output"
+                    else:
+                        try:storage.require_grant_snapshot(conn,row["user_id"],row["root_id"],row["root_identity"])
+                        except storage.StorageDenied as exc:
+                            state="interrupted";detail=str(exc)
                 from .jobs import finish_state
                 state,detail=finish_state(conn,job,state,detail)
                 conn.execute("DELETE FROM reservations WHERE job_id=?",(job,))

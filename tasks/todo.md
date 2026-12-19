@@ -316,3 +316,11 @@ Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 
 - [ ] 17C.5: full regression, exact hosted CI, reviewed evidence and successor; do not unlock Run 18 without all safety gates.
 
 17C interim result: actual guest termination/restart passed, local browser full pass (100 captures); first real CIFS and ZFS app jobs failed. [Evidence](../docs/RUN_17C.md#interim-qualification-result-partial--no-go). Remaining criteria unchecked; [17D](../docs/RUN_17D.md) corrective gate before Run 18.
+
+
+## Run 17D (user authorized)
+- [x] Intake exact 17C follow-up logs, identify concrete failures.
+- [ ] 17D.1 and 17D.2 exact new real SMB/ZFS qualification; local focused results documented.
+- [ ] 17D.3 actual hosted systemd, distinct nonroot writer and preserved crash journal; local tests pass.
+- [x] 17D.4 focused local archive/terminal and importer durability regressions.
+- [ ] 17D.5 full exact local/hosted native, browser and offline package evidence, review successor readiness.

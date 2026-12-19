@@ -1,3 +1,12 @@
+# Current handoff: Run 17D qualification candidate
+
+[Run 17D candidate](RUN_17D.md#execution-report-19-december-2026-candidate-not-release):
+user authorized safety remediation; exact 17C correction showed real guest
+and positive ZFS writes but remaining CIFS timestamp and rename failure.
+Local archive, importer, packaging and guest focused tests passed. Exact
+new laboratory and standalone qualification pending. Run 18 remains blocked;
+strict 4 S / 40 P / 0 M, 0/12 H per method. No original media/production activation.
+
 # Current handoff: Run 17C partial / NO-GO
 
 [Run 17C result](RUN_17C.md#interim-qualification-result-partial--no-go):

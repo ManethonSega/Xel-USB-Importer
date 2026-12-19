@@ -1,0 +1,17 @@
+test_catalog_same_inode_corruption_after_hash_refused (test_run17d_archive.SavedImageSafetyTests.test_catalog_same_inode_corruption_after_hash_refused) ... FAIL
+
+======================================================================
+FAIL: test_catalog_same_inode_corruption_after_hash_refused (test_run17d_archive.SavedImageSafetyTests.test_catalog_same_inode_corruption_after_hash_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run17d_archive.py", line 99, in test_catalog_same_inode_corruption_after_hash_refused
+    self.assertEqual(x.engine.report(1,job)["state"],"interrupted")
+AssertionError: 'completed' != 'interrupted'
+- completed
++ interrupted
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.268s
+
+FAILED (failures=1)

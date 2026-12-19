@@ -1,5 +1,7 @@
 # Requirements and acceptance register
 
+**Run 17D qualification candidate:** [evidence and remaining boundaries](RUN_17D.md). Strict 4 S / 40 P / 0 M, all physical H unperformed. No full requirement status changes until exact gate accepted.
+
 **Run 17C candidate:** [shared safety evidence](RUN_17C.md). Strict 4 S / 40 P / 0 M unchanged pending full acceptance; all physical H unperformed.
 
 **Run 17B.1 correction:** [report and exact evidence](RUN_17B1.md). Strict 4 S / 40 P / 0 M unchanged: F05/F06/F07/F32/F34/F36 remain partial, OSS06 UDisks2 root-only candidate qualified independently in the emulated guest, not adopted; both physical H01–H12 unperformed. Exact laboratory and standalone CI passed; Run 17C is next. Earlier 17B entry is historical.

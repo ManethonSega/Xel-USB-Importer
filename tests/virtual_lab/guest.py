@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import subprocess
 import stat
+import re
 import signal
 import socket
 import struct
@@ -298,13 +299,128 @@ def crash_rpc(sock,row):
             return json.loads(stream.readline(65537))
 
 
+def lab_service_unit(template,base):
+    """Derive a guest-only, non-enableable unit from the shipped template."""
+    if base.parent!=Path("/mnt") or not re.fullmatch(r"xel-crash-[a-z0-9_]+",base.name):
+        raise ValueError("Invalid disposable service root")
+    # Require the known safety envelope. New/changed directives are reviewed
+    # rather than silently relaxed to make the test pass.
+    required=("User=root","Group=root","Type=simple","UMask=0077","NoNewPrivileges=true",
+              "CapabilityBoundingSet=CAP_SYS_ADMIN CAP_SETUID CAP_SETGID CAP_DAC_READ_SEARCH CAP_CHOWN CAP_KILL",
+              "RestrictAddressFamilies=AF_UNIX AF_NETLINK","ProtectSystem=strict","ProtectHome=true",
+              "PrivateTmp=true","ProtectKernelTunables=true","ProtectKernelModules=true",
+              "ProtectControlGroups=true","LockPersonality=true","LimitCORE=0","TasksMax=64",
+              "MemoryMax=512M","CPUQuota=100%","KillMode=control-group","TimeoutStopSec=15",
+              "RuntimeDirectoryMode=0755","StateDirectoryMode=0700","Restart=no")
+    substitutions={
+        "Description=Xel Option C disposable guest source authority":"Description=Xel virtual lab-only authority",
+        "ConditionPathExists=/etc/xel-importer/c-authority-policy.json":f"ConditionPathExists={base}/service.json",
+        "ConditionPathExists=/etc/xel-importer/c-source-policy.json":f"ConditionPathExists={base}/observation.json",
+        "WorkingDirectory=/opt/xel-c-authority":"WorkingDirectory=/opt/xel-lab",
+        "ExecStart=/usr/bin/python3 -m xel_importer.c_authority serve":
+            f"ExecStart=/usr/bin/python3 /opt/xel-lab/guest.py --crash-authority {base} /run/{base.name}/control.sock",
+        "Environment=PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/xel-c-authority":
+            "Environment=PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/xel-lab",
+        "RuntimeDirectory=xel-importer-authority":f"RuntimeDirectory={base.name}",
+        "StateDirectory=xel-importer-authority":f"StateDirectory={base.name}",
+        "ReadWritePaths=-/mnt/xel-archive":f"ReadWritePaths={base}/writer",
+    }
+    # Strip commentary and the install stanza; never enable this unit.
+    lines=[line.strip() for line in template.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    allowed=set(required)|set(substitutions)|{"[Unit]","[Service]","[Install]","WantedBy=multi-user.target",
+        "After=local-fs.target systemd-udevd.service","UnsetEnvironment=PYTHONHOME PYTHONSTARTUP LD_PRELOAD LD_LIBRARY_PATH"}
+    if set(lines)!=allowed or len(lines)!=len(allowed):
+        raise ValueError("Authority template differs from reviewed disposable service envelope")
+    return "\n".join(substitutions.get(line,line) for line in lines if line not in ("[Install]","WantedBy=multi-user.target"))+"\n"
+
+
+class LabSystemdService:
+    def __init__(self,base):
+        self.base=base
+        self.unit=base.name+".service"
+        self.runtime=Path("/run")/base.name
+        self.state=Path("/var/lib")/base.name
+        self.file=Path("/run/systemd/system")/self.unit
+        self.pid=None
+        self.epochs=set()
+        self.installed=False
+
+    def install(self):
+        template=Path("/opt/xel-lab/authority.service.example").read_text()
+        text=lab_service_unit(template,self.base)
+        with self.file.open("x") as f:
+            self.installed=True
+            f.write(text)
+        run("systemctl","daemon-reload")
+
+    def snapshot(self):
+        return unit_properties(self.unit,("Id","ActiveState","SubState","MainPID","ExecMainCode","ExecMainStatus",
+            "Result","InvocationID","Restart","KillMode","RuntimeDirectory","RuntimeDirectoryMode","StateDirectory",
+            "StateDirectoryMode","ProtectSystem","NoNewPrivileges","PrivateTmp","ControlGroup"))
+
+    def start(self):
+        assert self.pid is None and not self.runtime.exists()
+        run("systemctl","start",self.unit)
+        s=self.snapshot()
+        assert s["Id"]==self.unit and s["ActiveState"]=="active" and s["SubState"]=="running"
+        assert s["Restart"]=="no" and s["KillMode"]=="control-group" and s["ProtectSystem"]=="strict"
+        assert s["NoNewPrivileges"]=="yes" and s["PrivateTmp"]=="yes"
+        assert s["RuntimeDirectory"]==self.base.name and s["StateDirectory"]==self.base.name
+        assert int(s["RuntimeDirectoryMode"],8)==0o755 and int(s["StateDirectoryMode"],8)==0o700
+        assert s["InvocationID"] and s["InvocationID"] not in self.epochs
+        self.epochs.add(s["InvocationID"])
+        self.pid=int(s["MainPID"]);assert self.pid>1
+        self.cgroup=s["ControlGroup"]
+        assert self.cgroup==f"/system.slice/{self.unit}"
+        for path,mode in ((self.runtime,0o755),(self.state,0o700)):
+            st=path.lstat();assert stat.S_ISDIR(st.st_mode) and st.st_uid==st.st_gid==0 and stat.S_IMODE(st.st_mode)==mode
+        print("SYSTEMD:"+json.dumps(s,sort_keys=True),flush=True)
+
+    def inactive(self):
+        s=self.snapshot()
+        if s["ActiveState"] not in ("inactive","failed") or s["MainPID"]!="0" or self.runtime.exists():return None
+        group=Path("/sys/fs/cgroup")/self.cgroup.lstrip("/")/"cgroup.procs"
+        if group.exists() and group.read_text().strip():return None
+        return s
+
+    def stop(self,*,crash=False):
+        if crash:
+            pidfd=os.pidfd_open(self.pid)
+            try:
+                assert int(self.snapshot()["MainPID"])==self.pid
+                signal.pidfd_send_signal(pidfd,signal.SIGKILL)
+            finally:os.close(pidfd)
+            s=wait(self.inactive,"systemd failed service, empty cgroup and removed runtime",45)
+            assert s["ActiveState"]=="failed" and s["Result"]=="signal" and s["ExecMainStatus"]=="9"
+            print("PASS: systemd observed SIGKILL, no automatic restart, empty service cgroup and removed runtime",flush=True)
+            run("systemctl","reset-failed",self.unit)
+        else:
+            run("systemctl","stop",self.unit)
+            s=wait(self.inactive,"systemd stop, empty cgroup and removed runtime",30)
+            assert s["ActiveState"]=="inactive" and s["ExecMainStatus"]=="0"
+        self.pid=None
+        print("SYSTEMD:"+json.dumps(s,sort_keys=True),flush=True)
+
+    def cleanup(self):
+        # Only the unique disposable unit. Preserve every journal directory in
+        # the generated guest until its overlay is discarded by the host.
+        if self.installed:
+            subprocess.run(["journalctl","-u",self.unit,"--no-pager","-n","40"],check=False,timeout=20)
+            run("systemctl","stop",self.unit)
+            self.file.unlink()
+            run("systemctl","daemon-reload")
+
+
 def crash_authority(base,sock_name):
     assert os.geteuid()==0 and network_down() and guest_guard()
     # Restrict the harness to its QEMU-staged path and fresh root-owned lab
     # state, with both already-protected observations pinned by the main test.
     assert Path(__file__).resolve()==Path("/opt/xel-lab/guest.py")
-    assert base.parent==Path("/var/tmp") and base.name.startswith("xel-crash-")
-    st=base.lstat();assert stat.S_ISDIR(st.st_mode) and st.st_uid==0 and stat.S_IMODE(st.st_mode)==0o711
+    systemd=base.parent==Path("/mnt")
+    assert base.parent in (Path("/var/tmp"),Path("/mnt")) and base.name.startswith("xel-crash-")
+    if systemd:assert Path(sock_name)==Path("/run")/base.name/"control.sock"
+    st=base.lstat();assert stat.S_ISDIR(st.st_mode) and st.st_uid==0
+    assert (st.st_gid,stat.S_IMODE(st.st_mode))==(PEER_GID,0o751) if systemd else stat.S_IMODE(st.st_mode)==0o711
     st=(base/"service.json").lstat();assert stat.S_ISREG(st.st_mode) and st.st_uid==0 and stat.S_IMODE(st.st_mode)==0o600
     params=json.loads((base/"service.json").read_text())
     inv=LinuxInventory(GuestPolicy(CONTROLLER,frozenset(params["ports"])),mountinfo=Path("/proc/1/mountinfo"))
@@ -313,13 +429,21 @@ def crash_authority(base,sock_name):
         return (network_down() and len(records)==2 and all(r.eligible and r.read_only for r in records)
                 and sorted(record_token(r) for r in records)==params["observations"])
     assert source_policy_current()
-    state=os.open(base/"state",os.O_DIRECTORY|os.O_NOFOLLOW|os.O_RDONLY)
+    statepath=Path("/var/lib")/base.name if systemd else base/"state"
+    state=os.open(statepath,os.O_DIRECTORY|os.O_NOFOLLOW|os.O_RDONLY)
     monitor=KernelMonitor()
     writer=base/"writer"
     def writer_current():
         st=writer.lstat()
-        return (stat.S_ISDIR(st.st_mode) and [st.st_dev,st.st_ino]==params["writer"]
-                and (st.st_uid,st.st_gid,stat.S_IMODE(st.st_mode))==(PEER_UID,PEER_GID,0o700))
+        exact=(stat.S_ISDIR(st.st_mode) and [st.st_dev,st.st_ino]==params["writer"]
+               and (st.st_uid,st.st_gid,stat.S_IMODE(st.st_mode))==(PEER_UID,PEER_GID,0o700))
+        if not exact or not systemd:return exact
+        # Recheck the actual scoped directory under the independent writer UID,
+        # not root's access(). Reuse the demo-root identity check; this is a
+        # local fixture, not a CIFS mount or server ACL qualification.
+        check="import os,sys; from xel_importer.import_grants import exact_writer_check; from types import SimpleNamespace; path=sys.argv[1]; ident=tuple(map(int,sys.argv[2:])); sys.exit(0 if exact_writer_check(SimpleNamespace(parts=()),{'kind':'demo','path':path,'device':ident[0],'inode':ident[1]},ident,ident) else 2)"
+        return subprocess.run([sys.executable,"-c",check,str(writer),*map(str,params["writer"])],
+            user=PEER_UID,group=PEER_GID,extra_groups=[],capture_output=True,timeout=10).returncode==0
     root=Destination("lab-root",str(writer),"local-disposable-writer",(PEER_UID,))
     config=AuthorityConfig(PEER_UID,PEER_GID,WORKER_UID,WORKER_GID,(root,))
     broker=None
@@ -355,13 +479,18 @@ def crash_authority(base,sock_name):
 
 def crash_peer(base,sock_name,mode,old_cid=""):
     assert os.geteuid()==PEER_UID and os.getegid()==PEER_GID
-    assert os.access(base/"writer",os.W_OK|os.X_OK) and not os.access(base/"state",os.X_OK)
+    statepath=Path("/var/lib")/base.name if base.parent==Path("/mnt") else base/"state"
+    assert os.access(base/"writer",os.W_OK|os.X_OK) and not os.access(statepath,os.X_OK)
     r=json.loads((base/"observation.json").read_text())
     r["dev"]=tuple(r["dev"])
     r["partitions"]=tuple(Partition(**{**p,"dev":tuple(p["dev"])}) for p in r["partitions"])
     record=BlockIdentity(**r)
-    if mode=="stale":
+    if mode in ("stale","writer-denied"):
         # Read actual server reply, not a local client preflight failure.
+        if mode=="writer-denied":
+            try:fd=os.open(base,os.O_DIRECTORY|os.O_RDONLY)
+            except PermissionError:pass
+            else:os.close(fd);raise AssertionError("Disallowed ancestor opened by writer")
         assert crash_rpc(base/sock_name,{"op":"acquire","connection":old_cid,"job":"approved-job",
             "operator":PEER_UID,"destination":"lab-root"})["ok"] is False
         return
@@ -373,7 +502,13 @@ def crash_peer(base,sock_name,mode,old_cid=""):
     try:
         payload=reader.read(0,512)
         assert payload==whole_disk("fixture-b")[:512]
-        if mode=="release":
+        if mode in ("release","release-after-review"):
+            if base.parent==Path("/mnt"):
+                # Actual reviewed source bytes and scoped writer UID together.
+                # O_EXCL and O_NOFOLLOW prevent overwrite or final symlink.
+                name="reviewed-sector" if mode=="release" else "reviewed-sector-after-review"
+                fd=os.open(base/"writer"/name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
+                with os.fdopen(fd,"wb") as out:out.write(payload);out.flush();os.fsync(out.fileno())
             assert reader.close() is True
         else:
             assert mode=="hold"
@@ -395,13 +530,16 @@ def process_stop(proc,*,crash=False):
     if crash:assert proc.returncode==-signal.SIGKILL,"Unexpected authority exit"
 
 
-def crash_trial(policy,inv,new_b):
+def crash_trial(policy,inv,new_b,*,systemd=False):
     # The fixture directory is private while the app peer can traverse only the
     # socket parent and read the synthetic observation. State cannot be edited
     # by the peer. Keep each service socket distinct across process epochs.
-    with tempfile.TemporaryDirectory(prefix="xel-crash-",dir="/var/tmp") as tmp:
-        base=Path(tmp);base.chmod(0o711)
-        state=base/"state";state.mkdir(mode=0o700)
+    with tempfile.TemporaryDirectory(prefix="xel-crash-",dir="/mnt" if systemd else "/var/tmp") as tmp:
+        base=Path(tmp)
+        if systemd:os.chown(base,0,PEER_GID);base.chmod(0o751)
+        else:base.chmod(0o711)
+        service_manager=LabSystemdService(base) if systemd else None
+        state=service_manager.state if systemd else base/"state";state.mkdir(mode=0o700)
         fd=os.open(state,os.O_DIRECTORY|os.O_RDONLY)
         try:AuthorityJournal.initialize(fd)
         finally:os.close(fd)
@@ -413,19 +551,26 @@ def crash_trial(policy,inv,new_b):
         obs=base/"observation.json";obs.write_text(json.dumps(asdict(new_b)));obs.chmod(0o644)
         journal_path=state/AuthorityJournal.DATA
         processes=[]
+        def socket_path(sock):
+            return service_manager.runtime/"control.sock" if systemd else base/sock
         def start(sock):
-            proc=subprocess.Popen([sys.executable,str(Path(__file__).resolve()),"--crash-authority",str(base),sock])
-            processes.append(proc)
+            if systemd:
+                service_manager.start()
+                proc=service_manager
+            else:
+                proc=subprocess.Popen([sys.executable,str(Path(__file__).resolve()),"--crash-authority",str(base),sock])
+                processes.append(proc)
             def ready():
-                assert proc.poll() is None,"Authority process exited during startup"
-                if not (base/sock).exists():return None
-                try:return crash_rpc(base/sock,{"op":"status"})
+                if systemd:assert service_manager.snapshot()["ActiveState"]=="active"
+                else:assert proc.poll() is None,"Authority process exited during startup"
+                if not socket_path(sock).exists():return None
+                try:return crash_rpc(socket_path(sock),{"op":"status"})
                 except OSError:return None
             status=wait(ready,"Unix authority startup",90)
             assert status["ok"] is True
             return proc,status
         def peer(sock,mode,*args,hold=False):
-            argv=[sys.executable,str(Path(__file__).resolve()),"--crash-peer",str(base),sock,mode,*args]
+            argv=[sys.executable,str(Path(__file__).resolve()),"--crash-peer",str(base),str(socket_path(sock)),mode,*args]
             proc=subprocess.Popen(argv,user=PEER_UID,group=PEER_GID,extra_groups=[],text=True,
                 stdin=subprocess.PIPE if hold else subprocess.DEVNULL,stdout=subprocess.PIPE if hold else None)
             processes.append(proc)
@@ -436,15 +581,37 @@ def crash_trial(policy,inv,new_b):
             match=[r for r in status["sources"] if r["port"]==new_b.port and r["read_only"]]
             assert len(match)==1
             return match[0]["connection"]
+        def stop(proc,crash=False):
+            if systemd:service_manager.stop(crash=crash)
+            else:
+                process_stop(proc,crash=crash)
+                if not crash:assert proc.returncode==0
+        def check_writer_output(name):
+            path=writer/name;st=path.lstat()
+            assert stat.S_ISREG(st.st_mode) and st.st_uid==PEER_UID and st.st_gid==PEER_GID
+            assert path.read_bytes()==whole_disk("fixture-b")[:512]
         try:
+            if systemd:service_manager.install()
             first,status=start("first.sock");first_cid=connection(status)
+            if systemd:
+                # The exact writer root still has its expected inode, owner
+                # and mode; remove ancestor read access only. Root can inspect
+                # it, but the actual nonroot descriptor traversal must deny.
+                base.chmod(0o711)
+                try:
+                    peer("first.sock","writer-denied",first_cid)
+                    assert json.loads(journal_path.read_bytes())["holders"]=={}
+                finally:base.chmod(0o751)
+                print("PASS: real writer UID ancestor access refused and matching source+writer lease denied before durable admission",flush=True)
             peer("first.sock","source-only")
             peer("first.sock","release")
             assert json.loads(journal_path.read_bytes())["holders"]=={}
             assert source_hash_checked(inv,new_b.port)==KNOWN["b"]["sha256"]
             print("PASS: actual peer-checked reviewed source + writer pair and explicit release cleared durable hold; missing writer review denied",flush=True)
-            process_stop(first)
-            assert first.returncode==0,"Released authority did not stop cleanly"
+            if systemd:
+                check_writer_output("reviewed-sector")
+                print("PASS: actual C peer read and scoped unprivileged writer wrote exact bytes; writer check revalidated under peer UID",flush=True)
+            stop(first)
             second,status=start("second.sock");second_cid=connection(status)
             assert first_cid!=second_cid
             peer("second.sock","stale",first_cid)
@@ -458,7 +625,7 @@ def crash_trial(policy,inv,new_b):
             try:duplicate=read_only_open(new_b)
             except SourceDenied as exc:assert isinstance(exc.__cause__,OSError) and exc.__cause__.errno==errno.EBUSY
             else:os.close(duplicate);raise AssertionError("Active worker failed kernel exclusivity")
-            process_stop(second,crash=True)
+            stop(second,crash=True)
             held.stdin.write("CHECK-AFTER-CRASH\n");held.stdin.flush()
             out,_=held.communicate(timeout=90)
             assert held.returncode==0 and out=="PEER:UNCONFIRMED\n",out
@@ -474,12 +641,43 @@ def crash_trial(policy,inv,new_b):
             assert status["state"]=="blocked" and status["busy"]==1 and not status["sources"]
             peer("third.sock","stale",second_cid)
             assert journal_path.read_bytes()==durable
-            process_stop(third)
-            assert third.returncode==0,"Quarantined authority did not stop cleanly"
+            stop(third)
             assert journal_path.read_bytes()==durable
             print("PASS: actual authority SIGKILL while live worker exclusive FD held, uncertain release, stale epochs denied, restart quarantined exact durable holder, kernel released, no auto-clear",flush=True)
+            if systemd:
+                # Model a deliberate independent administrator review of this
+                # generated, known source only. The unit is stopped, has no
+                # processes, and the original holder evidence is preserved,
+                # never edited or cleared by the service or client.
+                assert service_manager.inactive() is not None
+                assert source_hash_checked(inv,new_b.port)==KNOWN["b"]["sha256"]
+                fd=os.open(state,os.O_DIRECTORY|os.O_NOFOLLOW|os.O_RDONLY)
+                try:
+                    with AuthorityJournal(fd) as retained:
+                        assert retained.restart_blocked and retained.holders==holders and retained.healthy()
+                finally:os.close(fd)
+                archive=state.with_name(state.name+"-review-preserved")
+                assert not archive.exists()
+                os.rename(state,archive)
+                assert (archive/AuthorityJournal.DATA).read_bytes()==durable
+                # Brand-new empty directory only after stopped-service review;
+                # no auto-clear, no production reset endpoint or instructions.
+                state.mkdir(mode=0o700)
+                fd=os.open(state,os.O_DIRECTORY|os.O_RDONLY|os.O_NOFOLLOW)
+                try:AuthorityJournal.initialize(fd)
+                finally:os.close(fd)
+                fourth,status=start("fourth.sock")
+                assert connection(status) not in (first_cid,second_cid)
+                peer("fourth.sock","stale",second_cid)
+                peer("fourth.sock","release-after-review")
+                check_writer_output("reviewed-sector-after-review")
+                stop(fourth)
+                assert json.loads(journal_path.read_bytes())["holders"]=={}
+                assert (archive/AuthorityJournal.DATA).read_bytes()==durable
+                print("PASS: deliberate stopped-service lab review preserved original uncertain journal, freshly initialized separate state, fresh reviewed grant only; no production reset",flush=True)
         finally:
             for proc in reversed(processes):process_stop(proc)
+            if systemd:service_manager.cleanup()
 
 
 
@@ -590,6 +788,8 @@ def main():
         finally:os.close(state);monitor.close()
     crash_trial(policy,inv,new_b)
     print("CRASH:PASS",flush=True)
+    crash_trial(policy,inv,new_b,systemd=True)
+    print("SERVICE:PASS",flush=True)
     print("C:PASS",flush=True)
 
 

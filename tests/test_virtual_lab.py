@@ -43,7 +43,7 @@ class VirtualLabTests(unittest.TestCase):
                 guest.udisks_block({path:{block:bad}},path,rec)
 
     def test_independent_udisks_outcome_cannot_be_missing_or_failure(self):
-        good=["XEL:PROVISIONED","XEL:OFFLINE","UDISKS:PASS","XEL:UNPLUG","XEL:REATTACH","CRASH:PASS","C:PASS","XEL:PASS"]
+        good=["XEL:PROVISIONED","XEL:OFFLINE","UDISKS:PASS","XEL:UNPLUG","XEL:REATTACH","CRASH:PASS","SERVICE:PASS","C:PASS","XEL:PASS"]
         host.verify_guest_outcomes(good)
         for bad in (good[:2]+good[3:],good[:2]+["UDISKS:LIMIT"]+good[3:],good+["UDISKS:PASS"],good+["XEL:FAIL"]):
             with self.subTest(bad=bad),self.assertRaises(RuntimeError):host.verify_guest_outcomes(bad)

@@ -60,7 +60,7 @@ class PackagingTests(unittest.TestCase):
     def test_run17_publication_files_are_in_build_context(self):
         ignore=(ROOT/".dockerignore").read_text().splitlines()
         dockerfile=(ROOT/"deployment/standalone/Dockerfile").read_text()
-        for path in ("tests/test_imaging.py","tests/test_run17_publication.py","tests/test_run17c_atomic.py","tests/test_run17c_confinement.py"):
+        for path in ("tests/test_imaging.py","tests/test_run17_publication.py","tests/test_run17c_atomic.py","tests/test_run17c_confinement.py","tests/test_run17d_archive.py","tests/test_run17d_import.py","tests/test_importer.py","deployment/c/udev_inventory.py"):
             self.assertTrue((ROOT/path).is_file())
             self.assertIn("!"+path,ignore)
             self.assertIn(path,dockerfile)
@@ -94,6 +94,7 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(sum("test_run14" in x for x in self.commands()),2)
         self.assertEqual(sum("test_run17_publication" in x for x in self.commands()),2)
         self.assertEqual(sum("test_run17c_atomic" in x and "test_run17c_confinement" in x for x in self.commands()),2)
+        self.assertEqual(sum("test_run17d_archive" in x and "test_run17d_import" in x for x in self.commands()),2)
         self.assertEqual(sum("/opt/xel-importer/qualify_run14.py" in x for x in self.commands()),2)
         import tarfile
         with tarfile.open(str(self.output)+".c-config.tar.gz") as archive:

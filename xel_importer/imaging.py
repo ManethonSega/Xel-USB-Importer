@@ -298,6 +298,11 @@ class ArchiveEngine:
                     ((i["id"],o,i["sector"],r["attempts"]) for o in range(r["offset"],r["offset"]+r["bytes"],i["sector"])))
         self._sync_map(mp,i)
 
+    def _terminal_grant(self,conn,t):
+        storage.require_grant_snapshot(conn,t["user_id"],t["root_id"],t["root_identity"])
+        request=conn.execute("SELECT request FROM job_controls WHERE job_id=?",(t["id"],)).fetchone()
+        if request and request[0]:raise ImportDenied("Operator "+request[0]+" requested; stopped at a checkpoint")
+
     def _finish_transaction(self,conn,j,state,detail):
         from .jobs import finish_state
         state,detail=finish_state(conn,j,state,detail)
@@ -306,6 +311,7 @@ class ArchiveEngine:
         self._event(conn,j,state,detail)
         if state=="cancelled":
             conn.execute("UPDATE images SET status='cancelled' WHERE job_id=?",(j,))
+        conn.execute("UPDATE images SET chain_state=? WHERE chain_job=?",("recovery "+state,j))
         return state
 
     def _finish(self,j,state,detail):
@@ -427,8 +433,8 @@ class ArchiveEngine:
             with self.db.connect() as conn:
                 conn.execute("BEGIN IMMEDIATE")
                 if status in ("complete","partial"):
-                    try:storage.require_grant_snapshot(conn,t["user_id"],t["root_id"],t["root_identity"])
-                    except storage.StorageDenied as exc:
+                    try:self._terminal_grant(conn,t)
+                    except (ImportDenied,storage.StorageDenied) as exc:
                         state="interrupted";status="interrupted";protected=False;detail=str(exc)
                 # A bad map or replaced file is not accepted as a fresh baseline.
                 conn.execute("UPDATE images SET status=?,hash=CASE WHEN ? THEN ? ELSE COALESCE(?,hash) END,protected=?,chain_state=CASE WHEN chain IS NULL THEN NULL WHEN ?='complete' THEN 'ready' ELSE 'review required' END WHERE id=?",
@@ -492,18 +498,36 @@ class ArchiveEngine:
         return self._image_file(uid,i)
 
     @contextlib.contextmanager
-    def _image_file(self,uid,i):
-        with storage.directory(self.db,uid,i["root_id"],decode(i["parts"])) as (g,folder):
+    def _saved_folder(self,uid,i):
+        # A new independently authorized read may access the same physical
+        # saved archive after regrant. Never use this helper for active writers.
+        parts=decode(i["parts"])
+        if i["job_id"]:
+            t=self._task(i["job_id"])
+            with storage.directory(self.db,uid,i["root_id"],parts[:-1]) as (g,parent):
+                if not storage.same_archive_root(g,i["root_identity"]) or identity(parent)!=(t["parent_device"],t["parent_inode"]):
+                    raise ImportDenied("Saved image parent replaced")
+        with storage.directory(self.db,uid,i["root_id"],parts) as (g,folder):
             if not storage.same_archive_root(g,i["root_identity"]):raise ImportDenied("Image root authorization changed")
+            if i["job_id"] and identity(folder)!=(t["output_device"],t["output_inode"]):
+                raise ImportDenied("Image directory replaced")
+            yield folder
+
+    @contextlib.contextmanager
+    def _image_file(self,uid,i):
+        with self._saved_folder(uid,i) as folder:
             if not i["inode"]:raise ImportDenied("Image not initialized")
-            if i["job_id"]:
-                t=self._task(i["job_id"])
-                if identity(folder)!=(t["output_device"],t["output_inode"]):raise ImportDenied("Image directory replaced")
             fd=self._regular(folder,i["filename"],(i["device"],i["inode"]))
             try:
                 if os.fstat(fd).st_size!=i["size"]:raise ImportDenied("Image size changed")
                 yield fd
             finally:os.close(fd)
+
+    def _saved_map(self,uid,i):
+        with self._saved_folder(uid,i) as folder:
+            mp=self._regular(folder,MAP_NAME,(i["map_device"],i["map_inode"]))
+            try:self._check_map(mp,i)
+            finally:os.close(mp)
 
     def register(self,uid,root,parts,filename,label,tags,sector=512):
         if sector not in (512,4096):raise ImportDenied("Choose 512 or 4096 byte logical sectors")
@@ -520,6 +544,7 @@ class ArchiveEngine:
                     raise ImportDenied("Raw file must be stable, nonempty and sector-aligned")
                 with self.db.connect() as conn:
                     conn.execute("BEGIN IMMEDIATE")
+                    storage.require_grant_snapshot(conn,uid,root,json.dumps(g,sort_keys=True))
                     if conn.execute("SELECT 1 FROM images WHERE device=? AND inode=?",identity(fd)).fetchone():raise ImportDenied("Image already indexed")
                     # An existing image must not be a mutable output managed by another task.
                     self.imports._path_conflict(conn,g,parts,filename,identity(folder))
@@ -583,7 +608,7 @@ class ArchiveEngine:
         from .jobs import checkpoint,progress
         uid=t["user_id"];j=t["id"]
         with self._parent(t),self._file(uid,i) as fd:
-            start=os.fstat(fd);h=hashlib.sha256();chunks=bytearray()
+            start=publication_stamp(fd);h=hashlib.sha256();chunks=bytearray()
             manifest=native_reader.MAX_IMAGE<i["size"]<=verified_image.MAX_SIZE
             step=verified_image.CHUNK if manifest else 1048576
             for offset in range(0,i["size"],step):
@@ -598,10 +623,9 @@ class ArchiveEngine:
                     progress(conn,j,offset+len(block),"hashing saved image")
             checkpoint(self.db,j)
             with self._parent(t),self._file(uid,i):pass
-            end=os.fstat(fd)
-            if (start.st_mtime_ns,start.st_ctime_ns,start.st_size,start.st_nlink)!=(end.st_mtime_ns,end.st_ctime_ns,end.st_size,end.st_nlink):
-                raise ImportDenied("Image changed during hashing")
-            return h.hexdigest(),bytes(chunks) if manifest else None
+            end=publication_stamp(fd)
+            if start!=end:raise ImportDenied("Image changed during hashing")
+            return h.hexdigest(),bytes(chunks) if manifest else None,end
 
     def _save_chunks(self,conn,i,digest,chunks):
         if chunks is None:return
@@ -623,35 +647,39 @@ class ArchiveEngine:
         if not changed:return
         t=self._task(j);i=self.image(t["user_id"],t["image_id"])
         state="interrupted";detail="Catalog operation interrupted"
+        digest=chunks=None
         try:
             from .jobs import checkpoint
-            digest,chunks=self._catalog_hash(t,i)
+            digest,chunks,stamp=self._catalog_hash(t,i)
             checkpoint(self.db,j)
             if t["mode"]=="register":
-                with self.db.connect() as conn:
-                    if conn.execute("UPDATE images SET status='registered',hash=? WHERE id=? AND status='indexing'",(digest,i["id"])).rowcount!=1:
-                        raise ImportDenied("Registration state changed")
-                    self._save_chunks(conn,i,digest,chunks)
                 detail="Saved raw image indexed; original source coverage unknown";state="completed"
             else:
                 map_ok=True
                 if i["job_id"]:
-                    try:
-                        with self._output(self._task(i["job_id"])) as folder:
-                            mp=self._regular(folder,MAP_NAME,(i["map_device"],i["map_inode"]))
-                            try:self._check_map(mp,i)
-                            finally:os.close(mp)
+                    try:self._saved_map(t["user_id"],i)
                     except (ImportDenied,storage.StorageDenied,OSError):map_ok=False
                 state="completed" if digest==i["hash"] and map_ok else "failed"
                 detail=("Saved SHA-256 matches" if digest==i["hash"] else "Saved SHA-256 mismatch")+"; "+("map matches" if i["job_id"] and map_ok else "map mismatch" if i["job_id"] else "original coverage unknown")
-                with self.db.connect() as conn:
-                    if state=="completed":self._save_chunks(conn,i,digest,chunks)
-                    self._event(conn,j,"digest",digest)
-        except Exception as exc:detail=str(exc)
-        finally:
-            if t["mode"]=="register" and state!="completed":
-                with self.db.connect() as conn:conn.execute("UPDATE images SET status='index interrupted' WHERE id=? AND status='indexing'",(i["id"],))
-            self._finish(j,state,detail)
+            with self._parent(t),self._file(t["user_id"],i) as fd:
+                if publication_stamp(fd)!=stamp:raise ImportDenied("Saved image changed after hashing")
+        except Exception as exc:state="interrupted";detail=str(exc)
+        with self.db.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            if state in ("completed","failed"):
+                try:self._terminal_grant(conn,t)
+                except (ImportDenied,storage.StorageDenied) as exc:state="interrupted";detail=str(exc)
+            if t["mode"]=="register":
+                if state=="completed":
+                    if conn.execute("UPDATE images SET status='registered',hash=? WHERE id=? AND status='indexing'",(digest,i["id"])).rowcount!=1:
+                        state="interrupted";detail="Registration state changed"
+                    else:self._save_chunks(conn,i,digest,chunks)
+                if state!="completed":
+                    conn.execute("UPDATE images SET status='index interrupted' WHERE id=? AND status='indexing'",(i["id"],))
+            elif state in ("completed","failed"):
+                if state=="completed":self._save_chunks(conn,i,digest,chunks)
+                self._event(conn,j,"digest",digest)
+            self._finish_transaction(conn,j,state,detail)
 
     def tag(self,uid,i,tags):
         record=self.image(uid,i);storage.granted_root(self.db,uid,record["root_id"])
@@ -709,10 +737,7 @@ class ArchiveEngine:
         map_matches=None
         if i["job_id"]:
             try:
-                with self._output(self._task(i["job_id"])) as folder:
-                    mp=self._regular(folder,MAP_NAME,(i["map_device"],i["map_inode"]))
-                    try:self._check_map(mp,i)
-                    finally:os.close(mp)
+                self._saved_map(uid,i)
                 map_matches=True
             except (ImportDenied,storage.StorageDenied,OSError):map_matches=False
         return {"matches":n==i["size"] and digest==i["hash"],"sha256":digest,"coverage":self.summary(i)["coverage"],
@@ -741,11 +766,7 @@ class ArchiveEngine:
     def _check_saved(self,uid,i):
         if i["status"] not in ("complete","registered") or not i["hash"]:
             raise ImportDenied("Incomplete image requires coverage review; recovery disabled")
-        if i["job_id"]:
-            with self._output(self._task(i["job_id"])) as folder:
-                mp=self._regular(folder,MAP_NAME,(i["map_device"],i["map_inode"]))
-                try:self._check_map(mp,i)
-                finally:os.close(mp)
+        if i["job_id"]:self._saved_map(uid,i)
         with self._file(uid,i):
             pass
 
@@ -808,9 +829,11 @@ class ArchiveEngine:
         # Exact known fixture retains established recovery/selection semantics.
         if medium is not None:
             with self._file(uid,i) as fd:
-                n,sha=digest_fd(fd)
+                def checked():
+                    if not check():raise ImportDenied("Image inspection permission revoked")
+                n,sha=digest_fd(fd,checked)
                 if n!=i["size"] or sha!=i["hash"]:raise ImportDenied("Image checksum changed")
-                data=os.pread(fd,n,0)
+                checked();data=os.pread(fd,n,0);checked()
                 if fixture.sha(data)!=i["hash"]:raise ImportDenied("Image changed during inspection")
                 partitions=fixture.partitions(data,n);entries=fixture.fixture_entries(data)
                 for p in partitions:p["status"]="Known FAT16 fixture (native recovery when bundled)"
@@ -849,12 +872,17 @@ class ArchiveEngine:
 
     def _selection(self,uid,i,mode,selection,types,free_only,check=lambda:True):
         if mode=="carve":
-            return None,recovery_scan.selected(self,uid,i,selection)
+            if not check():raise ImportDenied("Recovery selection permission revoked")
+            found=recovery_scan.selected(self,uid,i,selection)
+            if not check():raise ImportDenied("Recovery selection permission revoked")
+            return None,found
         scan=self.inspect(uid,i["id"],check)
         if not scan["supported"] or mode not in scan["modes"]:raise ImportDenied(scan["note"])
         data=None
         if i["sector"]==fixture.SECTOR and fixture.known_medium(i["hash"]) is not None:
+            if not check():raise ImportDenied("Recovery selection permission revoked")
             with self._file(uid,i) as fd:data=os.pread(fd,i["size"],0)
+            if not check():raise ImportDenied("Recovery selection permission revoked")
             if fixture.sha(data)!=i["hash"]:raise ImportDenied("Image checksum changed")
         if mode=="deep":
             if not types or any(t not in ("pdf","png") for t in types):raise ImportDenied("Choose qualified fixture signature types")
@@ -872,7 +900,13 @@ class ArchiveEngine:
 
     def prepare_recovery(self,uid,j,root,parts,name,mode,selection=None,types=None,free_only=True,parent=None):
         i=self.image(uid,j);types=["pdf","png"] if types is None else types
-        _,entries=self._selection(uid,i,mode,selection,types,free_only)
+        source=storage.granted_root(self.db,uid,i["root_id"])
+        def source_current():
+            if storage.granted_root(self.db,uid,i["root_id"])!=source:
+                raise ImportDenied("Saved image grant lifetime changed; review required")
+            return True
+        _,entries=self._selection(uid,i,mode,selection,types,free_only,source_current)
+        source_current()
         k=uuid.uuid4().hex
         with storage.directory(self.db,uid,root,parts) as (g,fd):
             if g["kind"] not in ("demo","cifs"):raise ImportDenied("Recovery requires an approved development or CIFS root")
@@ -891,11 +925,13 @@ class ArchiveEngine:
             budget=sum(max(4096,((e["bytes"]+4095)//4096)*4096) for e in entries)+65536
             with self.db.connect() as conn:
                 conn.execute("BEGIN IMMEDIATE")
+                storage.require_grant_snapshot(conn,uid,root,json.dumps(g,sort_keys=True))
+                storage.require_grant_snapshot(conn,uid,i["root_id"],json.dumps(source,sort_keys=True))
                 self._destination(conn,g,fd,parts,name);self._capacity(conn,fd,budget)
                 if parent:
                     if conn.execute("SELECT chain_job FROM images WHERE id=?",(parent,)).fetchone()[0]:raise ImportDenied("Recovery chain already submitted")
                 self._record_task(conn,k,uid,None,g,fd,parts,name,"recovery",budget,j,mode,
-                                  {"ids":selection,"types":types,"free_only":free_only},parent)
+                                  {"ids":selection,"types":types,"free_only":free_only,"source_grant":source},parent)
                 conn.execute("UPDATE archive_tasks SET payload_bytes=? WHERE job_id=?",(sum(e["bytes"] for e in entries),k))
                 if parent:conn.execute("UPDATE images SET chain_job=?,chain_state='recovery queued' WHERE id=?",(k,parent))
         return k
@@ -967,11 +1003,16 @@ class ArchiveEngine:
             from .jobs import checkpoint,stage,progress
             checkpoint(self.db,j)
             i=self.image(t["user_id"],t["image_id"]);opt=json.loads(t["selection"])
+            source=opt.get("source_grant")
+            if not isinstance(source,dict):raise ImportDenied("Recovery source grant review required; prepare a new job")
             def authorized():
                 checkpoint(self.db,j)
+                if storage.granted_root(self.db,t["user_id"],i["root_id"])!=source:
+                    raise ImportDenied("Saved image grant lifetime changed; review required")
                 self._check_saved(t["user_id"],i)
                 with self._parent(t):pass
                 return True
+            authorized()
             data,entries=self._selection(t["user_id"],i,t["mode"],opt["ids"],opt["types"],opt["free_only"],authorized)
             reader=None
             if data is None:
@@ -997,7 +1038,7 @@ class ArchiveEngine:
                     checkpoint(self.db,j)
                     for name in e["path"]:portable_name(name,os.fpathconf(root,"PC_NAME_MAX"))
                     # Revalidate source and destination grants for each output.
-                    storage.granted_root(self.db,t["user_id"],i["root_id"])
+                    authorized()
                     with self._output(self._task(j)) as check:
                         with self.db.connect() as conn:self._capacity(conn,check,e["bytes"],j)
                     path=tuple(e["path"]);parents=path[:-1] if e["kind"]=="file" else path
@@ -1039,7 +1080,9 @@ class ArchiveEngine:
                             finally:os.close(fd)
                             with self._recovery_directory(j,parents,known_dirs) as reachable:
                                 check=self._regular(reachable,temp,ids);os.close(check)
+                                authorized()
                                 rename_exclusive(reachable,temp,reachable,path[-1])
+                                os.fsync(reachable)
                             self._recovery_file(j,path,known_dirs,ids,(e["bytes"],sha))
                             known_files[path]=(ids,(e["bytes"],sha))
                         os.fsync(opened)
@@ -1069,7 +1112,6 @@ class ArchiveEngine:
                     if verified_image.identity(os.fstat(fd))!=before or h.hexdigest()!=i["hash"]:
                         raise ImportDenied("Image changed during recovery")
             elif not self.verify(t["user_id"],i["id"])["matches"]:raise ImportDenied("Image changed during recovery")
-            self._recovery_inventory(j,known_dirs,known_files)
             authorized()
             state="completed";detail="Selected fixture output verified; recovered files may lack original names or completeness"
             if native_payloads is not None:detail+="; native TSK/PhotoRec worker bytes verified"
@@ -1081,9 +1123,23 @@ class ArchiveEngine:
             try:stack.close()
             except Exception:
                 state="interrupted";detail="Saved image reader release could not be confirmed; retained output"
-        state=self._finish(j,state,detail)
-        if t["parent_job"]:
-            with self.db.connect() as conn:conn.execute("UPDATE images SET chain_state=? WHERE id=?",("recovery "+state,t["parent_job"]))
+        if state=="completed":
+            try:
+                # The reader is now closed; recheck all published bytes and
+                # inventory, not merely the previously held descriptors.
+                self._recovery_inventory(j,known_dirs,known_files)
+                authorized()
+            except Exception as exc:
+                state="interrupted";detail=str(exc)+". Retained output; restart into a new folder."
+        with self.db.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            if state=="completed":
+                try:
+                    self._terminal_grant(conn,t)
+                    storage.require_grant_snapshot(conn,t["user_id"],i["root_id"],json.dumps(source,sort_keys=True))
+                except (ImportDenied,storage.StorageDenied) as exc:
+                    state="interrupted";detail=str(exc)+". Retained output; restart into a new folder."
+            self._finish_transaction(conn,j,state,detail)
 
     def continue_chain(self,uid,j):
         i=self.image(uid,j)
@@ -1094,6 +1150,5 @@ class ArchiveEngine:
         try:self.submit(k)
         except RuntimeError:
             self._finish(k,"interrupted","Service stopping; restart recovery into a new output")
-            with self.db.connect() as conn:conn.execute("UPDATE images SET chain_state='recovery interrupted' WHERE id=?",(j,))
             raise ImportDenied("Service stopped before recovery could start")
         return k

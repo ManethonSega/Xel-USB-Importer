@@ -1,0 +1,18 @@
+test_backing_verification_attempts_both_even_when_first_missing (test_virtual_lab.VirtualLabTests.test_backing_verification_attempts_both_even_when_first_missing) ... ok
+test_failed_spawn_keeps_generated_source_checksums (test_virtual_lab.VirtualLabTests.test_failed_spawn_keeps_generated_source_checksums) ... ok
+test_guest_exclusivity_requires_busy_from_actual_open (test_virtual_lab.VirtualLabTests.test_guest_exclusivity_requires_busy_from_actual_open) ... ok
+test_guest_provisions_only_required_packages (test_virtual_lab.VirtualLabTests.test_guest_provisions_only_required_packages) ... ok
+test_independent_udisks_outcome_cannot_be_missing_or_failure (test_virtual_lab.VirtualLabTests.test_independent_udisks_outcome_cannot_be_missing_or_failure) ... ok
+test_manifest_exact_unique_and_digest (test_virtual_lab.VirtualLabTests.test_manifest_exact_unique_and_digest) ... ok
+test_qmp_events_before_result_and_matching_id (test_virtual_lab.VirtualLabTests.test_qmp_events_before_result_and_matching_id) ... ok
+test_qmp_failure_and_mismatched_reply (test_virtual_lab.VirtualLabTests.test_qmp_failure_and_mismatched_reply) ... ok
+test_udisks_block_registration_matches_exact_device (test_virtual_lab.VirtualLabTests.test_udisks_block_registration_matches_exact_device) ... ok
+test_guest_requires_independent_crash_outcome (test_virtual_lab_crash.VirtualLabCrashTests.test_guest_requires_independent_crash_outcome) ... ok
+test_guest_requires_systemd_outcome_separate_from_process_crash (test_virtual_lab_crash.VirtualLabCrashTests.test_guest_requires_systemd_outcome_separate_from_process_crash) ... ok
+test_lab_service_preserves_hardening_and_exact_guest_paths (test_virtual_lab_crash.VirtualLabCrashTests.test_lab_service_preserves_hardening_and_exact_guest_paths) ... ok
+test_sigkill_leaves_durable_journal_on_real_process_exit (test_virtual_lab_crash.VirtualLabCrashTests.test_sigkill_leaves_durable_journal_on_real_process_exit) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.373s
+
+OK

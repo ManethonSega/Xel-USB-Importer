@@ -1,0 +1,30 @@
+Job 155954623228 candidate d3928e5bba9c3ea428cc50ab0d70f8ffa847d503
+2026-12-19T21:38:56.3040316Z PASS: distinct SMB credentials and sessions; sibling independently exists and denied to first account
+2026-12-19T21:38:56.7896147Z PASS: actual server-side user and dataset quota denies real CIFS allocating writes while pool has space
+2026-12-19T21:38:57.4098895Z PASS: positive native import on ZFS-backed CIFS
+2026-12-19T21:38:58.2051310Z PASS: positive real GNU ddrescue acquisition on ZFS-backed CIFS (sealed disposable descriptor)
+2026-12-19T21:38:58.7106148Z PASS: actual app import discarded incomplete verification; mode=import
+2026-12-19T21:38:59.1250443Z PASS: actual app imaging map write denied by server quota; no false complete image or covered bytes
+2026-12-19T21:38:59.5464884Z PASS: actual app import discarded incomplete verification; mode=rename
+2026-12-19T21:38:59.7421038Z Traceback (most recent call last):
+2026-12-19T21:38:59.7424005Z AssertionError
+2026-12-19T21:38:59.7424664Z Traceback (most recent call last):
+2026-12-19T21:38:59.7427442Z RuntimeError: Lab cleanup failed: pool backing does not match; not destroyed
+2026-12-19T21:38:59.7587872Z ##[error]Process completed with exit code 1.
+
+Job 155954623463 candidate d3928e5bba9c3ea428cc50ab0d70f8ffa847d503
+2026-12-19T21:38:42.9194093Z PASS: scoped server export writable; same credential denied sibling export
+2026-12-19T21:38:43.1736297Z PASS: denied root is ungranted, unreadable subtree hidden, authorized root does not override server child ACL
+2026-12-19T21:38:43.2007122Z PASS: read-only server share denied during preflight
+2026-12-19T21:38:43.6024677Z PASS: actual CIFS verified native file copy and server-side bytes
+2026-12-19T21:38:43.7720089Z PASS: genuine server ACL loss after reservation prevented native import publication
+2026-12-19T21:38:51.9699668Z PASS: actual peer-checked C session, native parser, managed queue and CIFS verified writer
+2026-12-19T21:38:51.9700707Z PASS: exact read-only loop source unchanged and exclusive FD released after real CIFS import
+2026-12-19T21:38:51.9702841Z PASS: server-side bytes from independently reviewed actual loop/CIFS job
+2026-12-19T21:38:55.6391466Z Traceback (most recent call last):
+2026-12-19T21:38:55.6406945Z RuntimeError: Traceback (most recent call last):
+2026-12-19T21:38:55.6411282Z RuntimeError: Traceback (most recent call last):
+2026-12-19T21:38:55.6432470Z AssertionError: [{'id': '5eddf266938b4ce7bd047c631ae8abda', 'state': 'completed', 'detail': 'Full coverage and saved SHA-256 verified; GNU ddrescue executed on reviewed disposable descriptor', 'operation': 'image', 'image': {'scan_updated': None, 'id': '5eddf266938b4ce7bd047c631ae8abda', 'job': '5eddf266938b4ce7bd047c631ae8abda', 'label': 'reviewed-image-0', 'medium': 'reviewed-a256ddfa7d2644b4abb79a882aa6c89b', 'orig [excerpt truncated]
+2026-12-19T21:38:55.6585440Z ##[error]Process completed with exit code 1.
+
+CIFS diagnostic field names: Reachable image or map changed during verification: image.mtime, image.ctime

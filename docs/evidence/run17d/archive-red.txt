@@ -1,0 +1,62 @@
+test_catalog_grant_renewal_at_final_hash_refuses_registration (test_run17d_archive.SavedImageSafetyTests.test_catalog_grant_renewal_at_final_hash_refuses_registration) ... FAIL
+test_catalog_terminal_event_failure_does_not_commit_registration (test_run17d_archive.SavedImageSafetyTests.test_catalog_terminal_event_failure_does_not_commit_registration) ... FAIL
+test_cross_root_queued_recovery_does_not_inherit_new_grant (test_run17d_archive.SavedImageSafetyTests.test_cross_root_queued_recovery_does_not_inherit_new_grant) ... FAIL
+test_grant_reauthorization_preserves_access_to_acquired_archive (test_run17d_archive.SavedImageSafetyTests.test_grant_reauthorization_preserves_access_to_acquired_archive) ... FAIL
+test_regrant_at_terminal_inventory_stops_active_recovery (test_run17d_archive.SavedImageSafetyTests.test_regrant_at_terminal_inventory_stops_active_recovery) ... FAIL
+
+======================================================================
+FAIL: test_catalog_grant_renewal_at_final_hash_refuses_registration (test_run17d_archive.SavedImageSafetyTests.test_catalog_grant_renewal_at_final_hash_refuses_registration)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run17d_archive.py", line 86, in test_catalog_grant_renewal_at_final_hash_refuses_registration
+    self.assertEqual(x.engine.report(1,job)["state"],"interrupted")
+AssertionError: 'completed' != 'interrupted'
+- completed
++ interrupted
+
+
+======================================================================
+FAIL: test_catalog_terminal_event_failure_does_not_commit_registration (test_run17d_archive.SavedImageSafetyTests.test_catalog_terminal_event_failure_does_not_commit_registration)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run17d_archive.py", line 75, in test_catalog_terminal_event_failure_does_not_commit_registration
+    self.assertEqual(x.engine.image(1,image)["status"],"index interrupted")
+AssertionError: 'registered' != 'index interrupted'
+- registered
++ index interrupted
+
+
+======================================================================
+FAIL: test_cross_root_queued_recovery_does_not_inherit_new_grant (test_run17d_archive.SavedImageSafetyTests.test_cross_root_queued_recovery_does_not_inherit_new_grant)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run17d_archive.py", line 36, in test_cross_root_queued_recovery_does_not_inherit_new_grant
+    self.assertEqual(x.engine.report(1,job)["state"],"interrupted")
+AssertionError: 'completed' != 'interrupted'
+- completed
++ interrupted
+
+
+======================================================================
+FAIL: test_grant_reauthorization_preserves_access_to_acquired_archive (test_run17d_archive.SavedImageSafetyTests.test_grant_reauthorization_preserves_access_to_acquired_archive)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run17d_archive.py", line 56, in test_grant_reauthorization_preserves_access_to_acquired_archive
+    self.assertTrue(x.engine.verify(1,image)["map_matches"])
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_regrant_at_terminal_inventory_stops_active_recovery (test_run17d_archive.SavedImageSafetyTests.test_regrant_at_terminal_inventory_stops_active_recovery)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_run17d_archive.py", line 51, in test_regrant_at_terminal_inventory_stops_active_recovery
+    self.assertEqual(x.engine.report(1,job)["state"],"interrupted")
+AssertionError: 'completed' != 'interrupted'
+- completed
++ interrupted
+
+
+----------------------------------------------------------------------
+Ran 5 tests in 3.241s
+
+FAILED (failures=5)

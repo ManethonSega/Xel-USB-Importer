@@ -1,0 +1,27 @@
+test_guest_requires_independent_crash_outcome (test_virtual_lab_crash.VirtualLabCrashTests.test_guest_requires_independent_crash_outcome) ... ok
+test_guest_requires_systemd_outcome_separate_from_process_crash (test_virtual_lab_crash.VirtualLabCrashTests.test_guest_requires_systemd_outcome_separate_from_process_crash) ... FAIL
+test_lab_service_preserves_hardening_and_exact_guest_paths (test_virtual_lab_crash.VirtualLabCrashTests.test_lab_service_preserves_hardening_and_exact_guest_paths) ... ERROR
+test_sigkill_leaves_durable_journal_on_real_process_exit (test_virtual_lab_crash.VirtualLabCrashTests.test_sigkill_leaves_durable_journal_on_real_process_exit) ... ok
+
+======================================================================
+ERROR: test_lab_service_preserves_hardening_and_exact_guest_paths (test_virtual_lab_crash.VirtualLabCrashTests.test_lab_service_preserves_hardening_and_exact_guest_paths)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_virtual_lab_crash.py", line 31, in test_lab_service_preserves_hardening_and_exact_guest_paths
+    text=guest.lab_service_unit(template,Path("/mnt/xel-crash-test"))
+         ^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'virtual_lab.guest' has no attribute 'lab_service_unit'
+
+======================================================================
+FAIL: test_guest_requires_systemd_outcome_separate_from_process_crash (test_virtual_lab_crash.VirtualLabCrashTests.test_guest_requires_systemd_outcome_separate_from_process_crash)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a83fddce6965/tests/test_virtual_lab_crash.py", line 24, in test_guest_requires_systemd_outcome_separate_from_process_crash
+    with self.assertRaises(RuntimeError):host.verify_guest_outcomes(old)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: RuntimeError not raised
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.205s
+
+FAILED (failures=1, errors=1)

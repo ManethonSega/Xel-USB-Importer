@@ -1,0 +1,38 @@
+test_final_timestamp_write_cannot_hide_payload_change (test_run17d_import.ImportDurabilityTests.test_final_timestamp_write_cannot_hide_payload_change) ... ok
+test_resume_after_parent_fsync_interruption (test_run17d_import.ImportDurabilityTests.test_resume_after_parent_fsync_interruption) ... ok
+test_resume_after_stage_fsync_interruption (test_run17d_import.ImportDurabilityTests.test_resume_after_stage_fsync_interruption) ... ok
+test_terminal_cancel_and_pause_are_not_discarded (test_run17d_import.ImportDurabilityTests.test_terminal_cancel_and_pause_are_not_discarded) ... ok
+test_actual_quota_error_preserves_staging (test_importer.ImportTests.test_actual_quota_error_preserves_staging) ... ok
+test_approval_scope_remember_block_and_ambiguity (test_importer.ImportTests.test_approval_scope_remember_block_and_ambiguity) ... ok
+test_checksum_mismatch_retains_partial_then_retries (test_importer.ImportTests.test_checksum_mismatch_retains_partial_then_retries) ... ok
+test_complete_multivolume_inventory_and_bytes (test_importer.ImportTests.test_complete_multivolume_inventory_and_bytes) ... ok
+test_crash_after_rename_reconciles_verified_identity (test_importer.ImportTests.test_crash_after_rename_reconciles_verified_identity) ... ok
+test_deep_paths_collisions_invalid_names_and_links (test_importer.ImportTests.test_deep_paths_collisions_invalid_names_and_links) ... ok
+test_disconnect_resume_wrong_media_then_correct_and_other_job (test_importer.ImportTests.test_disconnect_resume_wrong_media_then_correct_and_other_job) ... ok
+test_exclusive_publication_race_never_replaces (test_importer.ImportTests.test_exclusive_publication_race_never_replaces) ... ok
+test_filesystem_policy_and_partial_explicit_report (test_importer.ImportTests.test_filesystem_policy_and_partial_explicit_report) ... ok
+test_missing_empty_directory_detected (test_importer.ImportTests.test_missing_empty_directory_detected) ... ok
+test_preflight_reservation_conflicts_and_revoked_root (test_importer.ImportTests.test_preflight_reservation_conflicts_and_revoked_root) ... ok
+test_previous_file_tampering_blocks_resume (test_importer.ImportTests.test_previous_file_tampering_blocks_resume) ... ok
+test_quota_failure_and_destination_loss (test_importer.ImportTests.test_quota_failure_and_destination_loss) ... ok
+test_restart_recovers_queued_job_and_releases_reservation (test_importer.ImportTests.test_restart_recovers_queued_job_and_releases_reservation) ... ok
+test_revoke_cannot_erase_a_remembered_block (test_importer.ImportTests.test_revoke_cannot_erase_a_remembered_block) ... ok
+test_run17a_hardlinked_published_file_not_completed (test_importer.ImportTests.test_run17a_hardlinked_published_file_not_completed) ... ok
+test_run17a_post_release_corruption_not_completed (test_importer.ImportTests.test_run17a_post_release_corruption_not_completed) ... ok
+test_select_deep_subtree_and_single_file (test_importer.ImportTests.test_select_deep_subtree_and_single_file) ... ok
+test_source_revoke_mid_file_and_resume (test_importer.ImportTests.test_source_revoke_mid_file_and_resume) ... ok
+test_real_directory_reader_refuses_unqualified_and_never_follows_links (test_importer.ProbeTests.test_real_directory_reader_refuses_unqualified_and_never_follows_links) ... ok
+test_udev_startup_partition_and_swap (test_importer.ProbeTests.test_udev_startup_partition_and_swap) ... ok
+test_image_and_map_replacement_during_read_rejected (test_run17_publication.PublicationTests.test_image_and_map_replacement_during_read_rejected) ... ok
+test_image_metadata_change_still_fails_with_field_diagnostic (test_run17_publication.PublicationTests.test_image_metadata_change_still_fails_with_field_diagnostic) ... ok
+test_recovery_rechecks_earlier_file_after_source_verification (test_run17_publication.PublicationTests.test_recovery_rechecks_earlier_file_after_source_verification) ... ok
+test_recovery_rejects_moved_parent (test_run17_publication.PublicationTests.test_recovery_rejects_moved_parent) ... ok
+test_recovery_rejects_post_rename_corruption (test_run17_publication.PublicationTests.test_recovery_rejects_post_rename_corruption) ... ok
+test_run17a_import_rechecks_after_confirmed_source_release (test_run17_publication.PublicationTests.test_run17a_import_rechecks_after_confirmed_source_release) ... ok
+test_run17a_map_changed_during_final_image_read (test_run17_publication.PublicationTests.test_run17a_map_changed_during_final_image_read) ... ok
+test_unconfirmed_image_release_quarantines_even_after_restart (test_run17_publication.PublicationTests.test_unconfirmed_image_release_quarantines_even_after_restart) ... ok
+
+----------------------------------------------------------------------
+Ran 33 tests in 98.154s
+
+OK
