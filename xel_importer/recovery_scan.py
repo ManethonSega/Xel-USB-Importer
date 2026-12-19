@@ -160,6 +160,8 @@ class ScanService:
 
 def preview(engine, uid, key, mode, entry_id, offset):
     image = engine.image(uid, key)
+    if mode not in ("disk", "carve", "extract", "metadata"):
+        raise ImportDenied("Unsupported preview method")
     with engine._saved_reader(uid, image) as reader:
         if mode == "disk":
             length = min(512, image["size"]-offset)
@@ -170,24 +172,25 @@ def preview(engine, uid, key, mode, entry_id, offset):
         else:
             if mode == "carve":
                 entry, = selected(engine, uid, image, [entry_id])
-                data = None
             else:
-                if mode not in ("metadata", "extract"):
-                    raise ImportDenied("Unsupported preview method")
-                data, entries = engine._selection(uid, image, mode, [entry_id], [], False)
-                if len(entries) != 1 or entries[0]["kind"] != "file":
+                from . import raw_fixture
+                fixture = image["sector"] == 512 and raw_fixture.known_medium(image["hash"])
+                if fixture:
+                    inventory = raw_fixture.fixture_entries(raw_fixture.whole_disk(fixture))
+                else:
+                    _, inventory = engine._native_inventory(reader)
+                entries = [e for e in inventory if e["kind"] == "file" and e["id"] == entry_id
+                           and e["deleted"] == (mode == "metadata")]
+                if len(entries) != 1:
                     raise ImportDenied("Choose an individual file")
                 entry = entries[0]
             total = entry["bytes"]
             if offset < 0 or (offset and offset >= total):
                 raise ImportDenied("Offset outside file")
             length = min(PREVIEW if offset == 0 else 512, total-offset)
-            if mode == "carve" or data is not None:
+            if mode == "carve" or fixture:
                 payload = read(reader, entry["offset"]+offset, length)
             else:
-                _, inventory = engine._native_inventory(reader)
-                if entry not in inventory:
-                    raise ImportDenied("File inventory changed")
                 payload = reader.read(entry["volume"], entry.get("native_path", entry["path"][1:]),
                                       offset, length, deleted=entry["deleted"])
         if not reader.authorized():

@@ -510,10 +510,12 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
             raise HTTPException(400,"Unknown search action")
         return app.state.scans.request(operator(request),j,action)
 
+    preview_lock = threading.Lock()
+
     @app.post("/api/images/{j}/preview")
     def preview_file(j: str, payload: FilePreview, request: Request):
         uid=operator(request)
-        with image_preview_slot(uid,j):
+        with preview_lock, image_preview_slot(uid,j):
             return recovery_scan.preview(app.state.archives,uid,j,payload.mode,payload.entry,payload.offset)
 
     @app.get("/api/images/{j}/inspect")

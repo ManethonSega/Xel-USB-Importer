@@ -382,3 +382,41 @@ summary:hover{text-decoration:underline}
   .scan-choices{display:grid;grid-template-columns:1fr 1fr;gap:6px}
   .scan-choices button{padding:8px;font-size:.84rem}
 }
+#image-title{display:flex;align-items:center;gap:8px}
+#image-detail-panel:has(#recovery-controls:not([hidden])) #scan-guide{display:none}
+#image-detail-panel .source-heading{margin:8px 0}
+#image-detail-panel #scan-overview{padding:10px 14px;margin:12px 0}
+#image-detail-panel #scan-progress{margin-top:5px;height:7px}
+#image-detail-panel .review-head{margin:12px 0 10px}
+#found .result-tools{grid-template-columns:minmax(120px,1fr) minmax(110px,16%) minmax(118px,20%) auto auto;gap:8px;margin:10px 0 4px}
+#found .result-tools button{padding-inline:10px}
+.select-line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#found .select-line .toggle{margin-right:auto}
+#found .results{margin:5px 0}
+#recovery-entries.tiles{grid-template-columns:repeat(auto-fill,minmax(min(158px,100%),1fr))}
+#recovery-entries.tiles canvas{width:100%;height:84px;object-fit:contain}
+#preview-picture{max-height:144px}
+#found #file-details{display:grid;grid-template-columns:1fr;gap:0}
+#found #file-details dt{margin-top:6px}
+#found #file-details dd{margin-bottom:3px}
+#found #file-more{margin-top:8px}
+#file-more summary{font-size:.84rem}
+#inspector{max-height:30rem;overflow:auto}
+@media(min-width:1101px){#found .results{grid-template-columns:minmax(160px,20%) minmax(0,1fr) minmax(214px,26%)}}
+@media(max-width:1100px){
+  #found .result-tools{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #found #recovery-search-row{grid-column:1/-1}
+  #found #file-details{grid-template-columns:1fr 2fr;gap:6px}
+  #found #file-details dt{margin:0}
+  #inspector{max-height:none}
+}
+@media(max-width:640px){
+  #found .result-tools{grid-template-columns:1fr 1fr}
+  #found .select-line button{flex:1}
+  #found .select-line .toggle{width:100%}
+  #found .results{margin-top:12px}
+  #image-detail-panel .review-head label{font-size:.84rem}
+  #found #result-groups{display:flex;flex-wrap:nowrap;overflow-x:auto}
+  #found #result-groups button{flex-shrink:0;width:auto}
+  #found .tabs{margin:0}
+}
