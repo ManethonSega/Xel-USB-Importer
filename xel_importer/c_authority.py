@@ -24,7 +24,7 @@ import time
 import uuid
 
 from . import storage
-from .c_source import (GuestPolicy, LinuxInventory, ConnectionTracker, KernelMonitor,
+from .c_source import (GuestPolicy, LinuxInventory, ConnectionTracker, KernelMonitor, merge_events,
                        LeaseChecks, protect_fd, verify_identity, NODE)
 from .devices import SourceDenied
 from .protected_worker import ProtectedWorker, MAX_READ
@@ -446,6 +446,7 @@ class Authority:
                     raise SourceDenied("Authority prerequisites unavailable")
                 if self.journal is not None and (self.journal.restart_blocked or not self.journal.healthy()):
                     raise SourceDenied("Independent holder-state review required")
+                forced=set()
                 try: changed=self.monitor.changed()
                 except Exception:
                     self.failed_monitor=True
@@ -460,7 +461,7 @@ class Authority:
                         # Never restore protection behind an already issued lease.
                         if self._busy(r):continue
                         if not self.policy_current() or not self.guard():raise SourceDenied("Protection policy changed")
-                        changed=True
+                        forced.add(r.path)
                         # The protection primitive itself temporarily owns an
                         # exclusive source FD. A crash or uncertain close in
                         # that operation is held to the same restart policy.
@@ -473,14 +474,15 @@ class Authority:
                 records=self.inventory.scan()
                 if len(self.protection_attempts)>4096:raise SourceDenied("Protection history exceeds bound; review and restart")
                 try:
-                    if self.monitor.changed():
-                        changed=True
+                    more=self.monitor.changed()
+                    if more:
+                        changed=merge_events(changed,more)
                         records=self.inventory.scan()
                         if self.monitor.changed():raise SourceDenied("Inventory changed during scan")
                 except Exception:
                     self.failed_monitor=True
                     raise
-                pairs,_=self.tracker.reconcile(records,invalidate=changed)
+                pairs,_=self.tracker.reconcile(records,events=changed,forced=forced,sysfs=self.inventory.sysfs if changed and changed is not True else Path("/sys"))
                 self.current=dict(pairs)
                 self.consumed={key for key in self.consumed if key[0] in self.current}
                 if len(self.consumed)>4096:raise SourceDenied("Review history exceeds bound; restart")

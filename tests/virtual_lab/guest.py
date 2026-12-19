@@ -699,6 +699,8 @@ def main():
     inv,disks=wait(lambda:find_devices(ports,{"1":"a","2":"b"}),"two USB masses")
     a,b=disks["1"],disks["2"]
     assert a.port!=b.port and not a.read_only and not b.read_only
+    assert a.serial_hint==b.serial_hint=="XEL-DISPOSABLE-DUPLICATE"
+    assert a.diskseq!=b.diskseq and a.dev!=b.dev
     assert a.reason==b.reason=="BLOCK_READ_ONLY_REQUIRED"
     # Denied sibling on the same controller, internal virtio OS disk excluded.
     one=LinuxInventory(GuestPolicy(CONTROLLER,frozenset({a.port})))
@@ -760,7 +762,9 @@ def main():
                     marker("UNPLUG")
                     wait(lambda:len(inv.scan())==1 and inv.scan()[0].port==a.port,"B disappeared")
                     wait(event.changed,"kernel removal event")
-                    auth.status()
+                    status=auth.status()
+                    assert status["state"]=="disposable-qualification"
+                    assert auth.current.get(old_a_id)==old_a,"Unrelated A connection rotated during B removal"
                     assert old_b_id not in auth.current
                     assert source_hash_checked(inv,a.port)==KNOWN["a"]["sha256"]
                     marker("REATTACH")
@@ -768,12 +772,14 @@ def main():
                     wait(event.changed,"kernel add event")
                     records=wait(lambda:protected(auth),"reattached B protected")
                     new_b_id,new_b=records[b.port]
+                    assert records[a.port]==(old_a_id,old_a),"Unrelated A connection rotated during B reattachment"
+                    assert new_b.serial_hint==old_a.serial_hint
                     assert old_b.diskseq!=new_b.diskseq and old_b_id!=new_b_id
                     try:read_only_open(old_b)
                     except SourceDenied:pass
                     else:raise AssertionError("Old attachment descriptor accepted")
                     assert source_hash_checked(inv,b.port)==KNOWN["b"]["sha256"]
-                    print("PASS: QMP removal/reinsertion, kernel events, new diskseq and rejected stale source")
+                    print("PASS: QMP removal/reinsertion, duplicate serials, preserved A identity, new B diskseq and rejected stale source")
                 finally:event.close()
                 auth.stop()
                 # Persist an unresolved marker representing uncertain admission.

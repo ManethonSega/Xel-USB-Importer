@@ -146,6 +146,37 @@ class CAuthorityTests(unittest.TestCase):
         self.assertEqual(self.authority.status()["state"],"blocked")
         self.authority.release(nextid,worker)
 
+    def test_unrelated_block_removal_preserves_active_connection(self):
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
+        self.inventory.sysfs=Path(tmp.name)
+        a=record(path=str(self.inventory.sysfs/"devices/disposable/a"),serial_hint="duplicate")
+        b=record(name="sdb",path=str(self.inventory.sysfs/"devices/disposable/b"),dev=(8,16),
+                 diskseq=13,port="usb1/3",serial_hint="duplicate")
+        self.inventory.scan.return_value=[a,b]
+        cid=self.issue();worker=self.acquire(cid)
+        old_b=next(c for c,r in self.authority.current.items() if r==b)
+        self.inventory.scan.return_value=[a]
+        self.monitor.changed.side_effect=[frozenset({("/devices/disposable/b","disk")}),False]
+        self.authority.status()
+        self.monitor.changed.side_effect=None
+        self.assertNotIn(old_b,self.authority.current)
+        self.assertEqual(self.authority.current.get(cid),a)
+        self.assertEqual(worker.read(1,4),b"xxxx")
+        self.authority.release(cid,worker)
+
+    def test_ambiguous_event_with_visible_removal_revokes_other_connection(self):
+        a=record(path="/sys/devices/disposable/a")
+        b=record(name="sdb",path="/sys/devices/disposable/b",dev=(8,16),
+                 diskseq=13,port="usb1/3")
+        self.inventory.scan.return_value=[a,b]
+        cid=self.issue();worker=self.acquire(cid)
+        self.inventory.scan.return_value=[a]
+        self.monitor.changed.side_effect=[True,False]
+        self.authority.status()
+        self.monitor.changed.side_effect=None
+        with self.assertRaises(SourceDenied):worker.read(1,4)
+        self.authority.release(cid,worker)
+
     def test_guard_and_destination_revocation_during_lease(self):
         cid=self.issue();worker=self.acquire(cid)
         self.destination.return_value=False

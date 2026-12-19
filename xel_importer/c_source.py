@@ -226,17 +226,89 @@ class LinuxInventory:
         return output
 
 
+def merge_events(first, second):
+    """Global/uncertain invalidation dominates a batch of identified events."""
+    if first is True or second is True:
+        return True
+    if first is False: first=frozenset()
+    if second is False: second=frozenset()
+    if not isinstance(first,frozenset) or not isinstance(second,frozenset):
+        raise SourceDenied("Unknown kernel event scope")
+    return first|second
+
+
+def _event_path(path):
+    if not isinstance(path,str) or not path.startswith("/devices/") or len(path)>4096:
+        return False
+    return all(part not in ("",".","..") and part.isascii() and part.isprintable()
+               for part in path.split("/")[1:])
+
+
+def block_event(data):
+    """Return one identified block event, None for nonblock, True if uncertain."""
+    try:
+        if not data.endswith(b"\0"):return True
+        header,*fields=data[:-1].decode("ascii").split("\0")
+        props={}
+        for field in fields:
+            key,sep,value=field.partition("=")
+            if not sep or not key or key in props:return True
+            props[key]=value
+        action=props["ACTION"];path=props["DEVPATH"];subsystem=props["SUBSYSTEM"]
+        if header!=action+"@"+path or not re.fullmatch(r"[a-zA-Z0-9_.-]+",subsystem):return True
+        if subsystem!="block":return None
+        kind=props.get("DEVTYPE")
+        if action not in ("add","remove","change","bind","unbind") or kind not in ("disk","partition") or not _event_path(path):
+            return True
+        return path,kind
+    except (UnicodeError,KeyError,ValueError):
+        return True
+
+
 class ConnectionTracker:
     """Opaque per-observation ids; any state or epoch change invalidates approval."""
     def __init__(self):
         self.current={}
 
-    def reconcile(self, records, *, invalidate=False):
+    def reconcile(self, records, *, invalidate=False, events=False, sysfs=Path("/sys"), forced=()):
         old=self.current
+        records=list(records)
+        invalid_paths=set(forced)
+        known=[r for _,r in old.values()]+records
+        if events is True:
+            invalidate=True
+        elif events is not False and not isinstance(events,frozenset):
+            invalidate=True
+        elif events:
+            # Map only known old/new disk or direct partition paths. Never
+            # resolve a removed event path or assume an unknown holder unrelated.
+            try:root=Path(sysfs).resolve(strict=True)
+            except (OSError,ValueError,TypeError,RuntimeError):
+                invalidate=True
+                events=frozenset()
+            for event in events:
+                if not isinstance(event,tuple) or len(event)!=2:
+                    invalidate=True;break
+                path,kind=event
+                if not _event_path(path) or kind not in ("disk","partition"):
+                    invalidate=True;break
+                absolute=root/path.lstrip("/")
+                matches=set()
+                for r in known:
+                    disk=Path(r.path)
+                    if kind=="disk" and absolute==disk:
+                        matches.add(r.path)
+                    elif kind=="partition" and absolute.parent==disk and re.fullmatch(re.escape(r.name)+r"[1-9][0-9]*",absolute.name):
+                        matches.add(r.path)
+                if len(matches)!=1:
+                    invalidate=True;break
+                invalid_paths.update(matches)
+        # Different LUNs on the same physical port are not independent readers.
+        invalid_ports={r.port for r in known if r.path in invalid_paths}
         self.current={}
         for record in records:
             previous=old.get(record.path)
-            cid=previous[0] if not invalidate and previous and previous[1]==record else uuid.uuid4().hex
+            cid=previous[0] if not invalidate and record.port not in invalid_ports and previous and previous[1]==record else uuid.uuid4().hex
             self.current[record.path]=(cid,record)
         active=list(self.current.values())
         removed={cid for cid,_ in old.values()}-{cid for cid,_ in active}
@@ -265,13 +337,13 @@ class KernelMonitor:
                 return changed
             except OSError as exc:
                 raise SourceDenied("Kernel event monitor unavailable") from exc
-            if flags & socket.MSG_TRUNC:
+            if flags & (socket.MSG_TRUNC|socket.MSG_CTRUNC):
                 raise SourceDenied("Kernel event truncated")
             if addr[0]!=0:
                 continue
-            fields=data.split(b"\0")
-            if b"SUBSYSTEM=block" in fields and any(x in fields for x in (b"ACTION=add", b"ACTION=remove", b"ACTION=change", b"ACTION=move", b"ACTION=bind", b"ACTION=unbind")):
-                changed=True
+            event=block_event(data)
+            if event is not None:
+                changed=merge_events(changed,True if event is True else frozenset({event}))
         # An event flood is not a trusted observation epoch.
         raise SourceDenied("Kernel event budget exceeded")
 

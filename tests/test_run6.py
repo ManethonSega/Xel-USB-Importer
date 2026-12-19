@@ -3,9 +3,10 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import patch, Mock
+from dataclasses import replace
 
-from xel_importer.c_source import GuestPolicy, LinuxInventory, ConnectionTracker, LeaseChecks, SourceLease, read_only_open, SourceDenied
+from xel_importer.c_source import GuestPolicy, LinuxInventory, ConnectionTracker, LeaseChecks, SourceLease, read_only_open, SourceDenied, block_event, merge_events, KernelMonitor
 from deployment.c.host_preflight import inspect_controller
 from xel_importer.app import create_app
 from fastapi.testclient import TestClient
@@ -108,6 +109,84 @@ class SourceProviderTests(unittest.TestCase):
         self.assertNotEqual(b,c)
         tracker.reconcile([])
         self.assertNotEqual(c,tracker.reconcile(self.fx.inv.scan())[0][0])
+
+    def test_kernel_block_event_parser(self):
+        path="/devices/pci0000:00/block/sda/sda1"
+        def packet(action="remove",devpath=path,extra=""):
+            return (f"{action}@{devpath}\0ACTION={action}\0DEVPATH={devpath}\0SUBSYSTEM=block\0DEVTYPE=partition\0"+extra).encode()
+        self.assertEqual(block_event(packet()),(path,"partition"))
+        for bad in (packet("move"),packet(devpath="/devices/../bad"),packet(extra="DEVPATH=/devices/other\0"),
+                    packet()[:-1],packet().replace(b"remove@",b"add@",1),
+                    packet().replace(b"DEVTYPE=partition",b"DEVTYPE=unknown")):
+            with self.subTest(bad=bad):self.assertIs(block_event(bad),True)
+        self.assertIsNone(block_event(packet().replace(b"SUBSYSTEM=block",b"SUBSYSTEM=usb")))
+        scoped=frozenset({(path,"partition")})
+        self.assertEqual(merge_events(False,scoped),scoped)
+        self.assertIs(merge_events(scoped,True),True)
+        self.assertIs(merge_events(True,scoped),True)
+
+    def test_kernel_monitor_drains_scoped_events_and_fails_on_loss(self):
+        import socket
+        mon=KernelMonitor.__new__(KernelMonitor)
+        mon.sock=Mock()
+        def raw(path):
+            return (f"remove@{path}\0ACTION=remove\0DEVPATH={path}\0SUBSYSTEM=block\0DEVTYPE=disk\0").encode()
+        a="/devices/test/a";b="/devices/test/b"
+        mon.sock.recvmsg.side_effect=[(raw(a),[],0,(123,1)),(raw(b),[],0,(0,1)),BlockingIOError()]
+        self.assertEqual(mon.changed(),frozenset({(b,"disk")}))
+        mon.sock.recvmsg.side_effect=[(raw(a),[],0,(0,1)),(b"bad",[],0,(0,1)),BlockingIOError()]
+        self.assertIs(mon.changed(),True)
+        for side in ([(raw(a),[],socket.MSG_TRUNC,(0,1))],[OSError("loss")]):
+            mon.sock.recvmsg.side_effect=side
+            with self.assertRaises(SourceDenied):mon.changed()
+
+    def test_scoped_events_same_device_and_unknown_stay_fail_closed(self):
+        tracker=ConnectionTracker()
+        [a]=self.fx.inv.scan()
+        b=replace(a,name="sdb",path=str(self.fx.disk.parent/"sdb"),dev=(8,16),diskseq=13,port="usb1/3")
+        first=dict((r.path,c) for c,r in tracker.reconcile([a,b])[0])
+        b_path="/"+Path(b.path).relative_to(self.fx.sys).as_posix()
+        a_path="/"+Path(a.path).relative_to(self.fx.sys).as_posix()
+        second=dict((r.path,c) for c,r in tracker.reconcile([a],events=frozenset({(b_path,"disk")}),sysfs=self.fx.sys)[0])
+        self.assertEqual(first[a.path],second[a.path])
+        third=tracker.reconcile([a],events=frozenset({(a_path+"/sda1","partition")}),sysfs=self.fx.sys)[0][0][0]
+        self.assertNotEqual(second[a.path],third)
+        fourth=tracker.reconcile([a],events=frozenset({(b_path,"disk")}),sysfs=self.fx.sys)[0][0][0]
+        self.assertNotEqual(third,fourth)  # late unmapped event remains global
+        fifth=tracker.reconcile([a],events=frozenset({(a_path+"a","disk")}),sysfs=self.fx.sys)[0][0][0]
+        self.assertNotEqual(fourth,fifth)  # no prefix matching
+
+    def test_same_port_luns_are_not_independent(self):
+        tracker=ConnectionTracker()
+        [a]=self.fx.inv.scan()
+        b=replace(a,name="sdb",path=str(self.fx.disk.parent/"sdb"),dev=(8,16),diskseq=13)
+        first=dict((r.path,c) for c,r in tracker.reconcile([a,b])[0])
+        b_path="/"+Path(b.path).relative_to(self.fx.sys).as_posix()
+        second=dict((r.path,c) for c,r in tracker.reconcile([a],events=frozenset({(b_path,"disk")}),sysfs=self.fx.sys)[0])
+        self.assertNotEqual(first[a.path],second[a.path])
+
+    def test_adapter_preserves_unrelated_application_grant(self):
+        db=Database(self.base/"state")
+        with db.connect() as c:
+            c.execute("INSERT INTO users VALUES (1,'xel',?)",(password_hash("fixture-only-password"),))
+        [a]=self.fx.inv.scan()
+        b=replace(a,name="sdb",path=str(self.fx.disk.parent/"sdb"),dev=(8,16),diskseq=13,port="usb1/3",reader_hint="other")
+        inventory=Mock(sysfs=self.fx.sys,policy=GuestPolicy(self.fx.policy.controller,frozenset({a.port,b.port})))
+        inventory.scan.return_value=[a,b]
+        monitor=Mock();monitor.changed.return_value=False
+        adapter=CAdapter(db,inventory,monitor)
+        self.addCleanup(adapter.shutdown)
+        sources=adapter.discover()
+        ac=next(c for c in sources if c.port==a.port)
+        bc=next(c for c in sources if c.port==b.port)
+        adapter.decide(ac.id,1,"once");adapter.decide(bc.id,1,"once")
+        inventory.scan.return_value=[a]
+        b_path="/"+Path(b.path).relative_to(self.fx.sys).as_posix()
+        monitor.changed.side_effect=[frozenset({(b_path,"disk")}),False]
+        self.assertEqual([c.id for c in adapter.discover()],[ac.id])
+        monitor.changed.side_effect=None
+        self.assertEqual(adapter.describe(ac.id,1)["authorization"],"once")
+        with self.assertRaises(SourceDenied):adapter.describe(bc.id,1)
 
     def test_block_opener_denies_regular_file_before_read(self):
         (self.base / "sda").write_bytes(b"fixture only")

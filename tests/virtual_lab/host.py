@@ -184,9 +184,9 @@ def attach(q,label):
     # Explicit blockdev nodes are not auto-deleted on unplug. USB BOT is a
     # documented hotplug device; attach its SCSI LUN before exposing it.
     name="stick"+label
-    q.command("device_add",{"driver":"usb-bot","bus":"xhci.0","port":"1" if label=="a" else "2","id":name})
+    q.command("device_add",{"driver":"usb-bot","bus":"xhci.0","port":"1" if label=="a" else "2","id":name,"serial":"XEL-DISPOSABLE-DUPLICATE"})
     q.command("device_add",{"driver":"scsi-hd","bus":name+".0","lun":0,"drive":"src"+label,
-                            "id":"lun"+label,"serial":"XEL-DISPOSABLE-"+label})
+                            "id":"lun"+label,"serial":"XEL-DISPOSABLE-DUPLICATE"})
     q.command("qom-set",{"path":"/machine/peripheral/"+name,"property":"attached","value":True})
 
 

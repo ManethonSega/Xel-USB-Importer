@@ -11,11 +11,12 @@ from threading import RLock, Event, Thread
 import time
 
 from .devices import Connection, DisabledAdapter, SourceDenied
-from .c_source import GuestPolicy, LinuxInventory, ConnectionTracker, KernelMonitor
+from .c_source import GuestPolicy, LinuxInventory, ConnectionTracker, KernelMonitor, merge_events
 from .c_authority import probe
 from .c_client import QualificationReader
 from . import storage
 import os
+from pathlib import Path
 
 
 class CAdapter(DisabledAdapter):
@@ -61,18 +62,18 @@ class CAdapter(DisabledAdapter):
                     if self.monitor is not None:
                         invalid=self.monitor.changed()
                     records=self.inventory.scan()
-                    # Events during scan invalidate the entire observation.
-                    if self.monitor is not None and self.monitor.changed():
-                        invalid=True
+                    # Merge events during scan and repeat the inventory; uncertainty invalidates all.
+                    more=self.monitor.changed() if self.monitor is not None else False
+                    if more:
+                        invalid=merge_events(invalid,more)
                         records=self.inventory.scan()
                         if self.monitor.changed():
                             raise SourceDenied("Inventory changed during reconciliation")
                     self.health="METADATA_ONLY"
-            except (OSError,ValueError,SourceDenied,RuntimeError):
-                invalid=True
-                records=[]
+                pairs,removed=self.tracker.reconcile(records,events=invalid,sysfs=self.inventory.sysfs if invalid and invalid is not True else Path("/sys"))
+            except (OSError,ValueError,SourceDenied,RuntimeError,TypeError,AttributeError):
+                pairs,removed=self.tracker.reconcile([],invalidate=True)
                 self.health="INVENTORY_UNAVAILABLE"
-            pairs,removed=self.tracker.reconcile(records,invalidate=invalid)
             with self.db.connect() as conn:
                 for cid in removed:
                     conn.execute("UPDATE connections SET attached=0 WHERE id=?",(cid,))
