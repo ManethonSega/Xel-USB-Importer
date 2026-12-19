@@ -36,10 +36,11 @@ def main():
     restore=sub.add_parser("restore",help="Restore a trusted backup into an empty state directory")
     restore.add_argument("--from-backup",type=Path,required=True)
     restore.add_argument("--rollback-exact",action="store_true",help="Preserve backup schema for the matching older runtime")
-    manifest=sub.add_parser("archive-manifest",help="Stopped-service retained image and map verification, excluding imported file trees")
+    manifest=sub.add_parser("archive-manifest",help="Stopped-service image/map and optional completed tree verification")
     manifest.add_argument("--root",required=True)
     manifest.add_argument("--to",type=Path,required=True)
-    copy=sub.add_parser("verify-archive-copy",help="Verify copied image/map bytes without granting or rebinding them")
+    manifest.add_argument("--include-completed-trees",action="store_true",help="Include exact completed import/recovery inventories; exclude incomplete jobs explicitly")
+    copy=sub.add_parser("verify-archive-copy",help="Verify copied manifest-listed files and trees without granting or rebinding them")
     copy.add_argument("--manifest",type=Path,required=True)
     copy.add_argument("--copy-root",type=Path,required=True)
     switch=sub.add_parser("switch-mode",help="Stopped local mode transition, with a new backup")
@@ -68,12 +69,12 @@ def main():
         print("State restored without replacing existing state; review destinations and source approvals")
         return
     if args.command=="verify-archive-copy":
-        print(f"Verified {archive_portability.verify_copy(args.manifest,args.copy_root)} image/map files; no grants changed")
+        print(f"Verified {archive_portability.verify_copy(args.manifest,args.copy_root)} manifest-listed entries; no grants changed")
         return
     db=Database(args.state)
     if args.command=="archive-manifest":
-        result=archive_portability.write(db,args.root,args.to)
-        print(f"Verified {len(result['entries'])} image/map files; {len(result['not_initialized'])} uninitialized records; archive data not included")
+        result=archive_portability.write(db,args.root,args.to,args.include_completed_trees)
+        print(f"Verified {len(result['entries'])} image/map files; {len(result.get('trees',[]))} completed trees; {len(result.get('excluded_jobs',[]))} incomplete tree jobs excluded; {len(result['not_initialized'])} uninitialized images; archive data not included")
     elif args.command=="resource-envelope":
         with db.singleton():
             try:result=performance.resource_envelope(performance.settings(db),args.admin_cpu,args.admin_ram_gib)

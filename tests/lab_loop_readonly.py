@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import shutil
 import stat
+import signal
 import subprocess
 import tempfile
 
@@ -53,6 +54,13 @@ def main():
             assert stat.S_ISBLK(st.st_mode) and (os.major(st.st_rdev),os.minor(st.st_rdev))==(major,minor)
             fd=os.open(node,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
             verify_fd(fd,record)
+            # A second independent O_EXCL opener must not acquire the exact
+            # same disposable device while the first holder is active.
+            try:duplicate=os.open(node,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
+            except OSError as exc:assert exc.errno==errno.EBUSY
+            else:
+                os.close(duplicate)
+                raise AssertionError("Independent exclusive holder unexpectedly acquired")
             assert os.pread(fd,size,0)==payload
             try:os.write(fd,b"test")
             except OSError as exc:assert exc.errno==errno.EBADF
@@ -88,7 +96,25 @@ def main():
                 else:raise AssertionError("In-flight process returned bytes after revoked authority")
                 assert worker.released
             finally:worker.close()
+            gates=[True]*5
+            worker=ProtectedWorker(fd,record,lambda r:LeaseChecks(*gates))
+            try:
+                assert worker.read(0,512)==payload[:512]
+                gates[2]=False
+                assert worker.wait_released(5),"Idle revoke did not reap worker"
+                assert worker.released
+                try:worker.read(0,512)
+                except SourceDenied:pass
+                else:raise AssertionError("Idle-revoked lease returned bytes")
+            finally:worker.close()
+            worker=ProtectedWorker(fd,record,lambda r:LeaseChecks(True,True,True,True,True))
+            try:
+                worker.process.send_signal(signal.SIGKILL)
+                assert worker.wait_released(5),"Unexpected worker death not observed/reaped"
+                assert worker.released
+            finally:worker.close()
             print("PASS: actual disposable loop through supervised process; independent gates, destination revocation and child reaped")
+            print("PASS: duplicate exclusive open denied; idle grant revocation and unexpected worker death reaped; caller FD still separately owned")
             assert hashlib.sha256(file.read_bytes()).hexdigest()==original
         finally:
             if fd is not None:os.close(fd)

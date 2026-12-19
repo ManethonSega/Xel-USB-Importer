@@ -804,6 +804,12 @@ async function refreshDiagnostics(){
     ["Lowest usable destination capacity",fmtBytes(data.destinations.lowest_usable_bytes)],["Private state",data.state_storage.private?"Yes":"Review"],["State free space",fmtBytes(data.state_storage.free_bytes)],["CPU requested / kernel",(data.resources.requested_cpu+" / "+(data.resources.observed_cpu??"Unbounded"))],["RAM kernel ceiling",fmtBytes(data.resources.observed_memory_bytes)]]);
   q("diagnostics-tools").replaceChildren();
   for(const [tool,present] of Object.entries(data.dependencies))item(q("diagnostics-tools"),tool,present?((data.dependency_versions[tool]||"Version not recorded")+" · "+data.tool_integrity[tool]):"Unavailable");
+  const target=data.target_qualification;
+  q("target-decision").textContent=target.decision==="NO-GO"?"Not approved for original drives":target.decision;
+  q("target-note").textContent=target.note;
+  fields(q("target-methods"),Object.entries(target.methods));
+  q("target-checks").replaceChildren();
+  for(const check of target.checks)item(q("target-checks"),check.id+" · "+check.title,check.status);
   q("diagnostics-issues").replaceChildren();
   for(const issue of data.issues)item(q("diagnostics-issues"),issue.code+" · "+issue.remedy);
 }

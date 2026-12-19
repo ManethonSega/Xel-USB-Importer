@@ -2,7 +2,7 @@
 
 An offline web application in development for **TrueNAS Community Edition 25.10**, intended to import USB files, create disk images and recover deleted files. The current development package runs managed imaging on disposable demo media and bounded recovery on authorized saved images; arbitrary physical USB devices are not supported. The server owns the queue so browser closure does not stop jobs.
 
-> **Project status · Run 10 offline guest setup and portability development candidate (0.10.0)**
+> **Project status · Run 11 development remediation and NO-GO decision (0.11.0)**
 > The repository contains the specification, five-run plan, and a synthetic file-import, whole-disk imaging, image-library and recovery application with a concurrent queue, scheduling, reports, resource settings, private metadata backup/restore, diagnostics and manual activation request. Run 6 adds C guest USB metadata discovery and source lease primitives. Run 7 adds native read-only parsing and verified import of generated filesystem samples, independently reviewed destination grants, supervised RO loop worker and isolated CIFS lab checks. Run 8 adds actual managed GNU ddrescue demo imaging and map continuation, queued raw image registration and checksum verification, bounded detached multi-volume extraction and conservative deleted FAT metadata. Run 9 adds bounded catalog-verified large saved-image parsing and extraction, independent mixed native jobs, observed container resource ceilings and stage-specific progress. Images up to 4 TiB are a design limit, not a tested maximum. Generic signature carving, live physical USB and D+ remain blocked. Run 10 introduces a restrictive offline Linux guest installer, setup walkthrough, diagnostic tool and capacity checks, and retained image/map verification. No TrueNAS or physical installer is qualified; keep original media disconnected during development.
 
 [Full specification](docs/Xel_USB_Importer_Functional_Specification.md) · [Five-run plan](docs/FIVE_RUNS.md) · [44 requirement checks](docs/REQUIREMENTS.md) · [Hardware acceptance](docs/ACCEPTANCE.md) · [Current open-ended audit](docs/OPEN_ENDED_AUDIT.md)
@@ -11,7 +11,7 @@ An offline web application in development for **TrueNAS Community Edition 25.10*
 
 [Detailed master plan](tasks/plan.md) · [Living checklist](tasks/todo.md)
 
-The original audit found 29 gaps (24 partial, 5 missing). The Run 10 checkpoint leaves 28 open (25 partial, 3 missing). The continuation plan assigns the original gaps to individual runs and rechecks all 44 requirements in Run 11.
+The original audit found 29 gaps (24 partial, 5 missing). The Run 11 audit leaves 28 open (25 partial, 3 missing). The continuation plan assigns the original gaps to individual runs and rechecks all 44 requirements in Run 11.
 
 | Run | Scope | Remaining-gap owners |
 | :-- | :-- | --: |
@@ -28,6 +28,8 @@ Every run must test and package the standalone runtime, perform an open-ended au
 [Run 9 architecture](docs/RUN_9_ARCHITECTURE.md) · [Run 9 implementation checkpoint](docs/RUN_9.md) · [Run 8 native architecture](docs/RUN_8_ARCHITECTURE.md) · [Run 8 implementation checkpoint](docs/RUN_8.md) · [Run 7 architecture and threat model](docs/RUN_7_ARCHITECTURE.md) · [Run 7 implementation checkpoint](docs/RUN_7.md) · [Run 6 history](docs/RUN_6.md)
 
 [Run 10 installation guide](docs/INSTALL_0_10.md) · [Run 10 checkpoint](docs/RUN_10.md) · [Run 11 gated handoff](docs/RUN_11.md)
+
+[Run 11 terminal audit](docs/RUN_11_AUDIT.md) · [Test kit](docs/RUN_11_TEST_KIT.md) · [Proposed next engineering work](docs/NEXT_ACTION.md)
 
 ## Screenshots and audit results
 
@@ -122,3 +124,6 @@ Keep images, recovered data, USB identifiers, real file lists, reports, password
 
 
 **Run 10 evidence:** [All three CI jobs passed](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50409630264), [exact evidence and verified development archive](docs/evidence/run10/README.md). 120 regression tests, 92 browser screenshots, true clean reload and offline Compose install with TLS, account, kernel limits, tool fingerprints, restart and uninstall retention. Registered-image/map copy validation and stopped restore tests passed. 16 S / 25 P / 3 M still; physical acquisition and general carving remain blocked. Not a complete TrueNAS VM appliance. [Next Run 11 remains gated](docs/RUN_11.md).
+
+
+**Run 11 checkpoint:** actual completed tree reconciliation, acceptance corpus and idle source-worker reaping improvements; target NO-GO remains. [All 44 and H01–H12 audit](docs/RUN_11_AUDIT.md). Current CI evidence pending; previous gallery remains version-specific.

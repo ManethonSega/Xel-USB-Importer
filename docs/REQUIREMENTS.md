@@ -1,6 +1,6 @@
 # Requirements and acceptance register
 
-**Current status:** [Run 10 development candidate (0.10.0)](RUN_10.md), [ongoing open-ended audit](OPEN_ENDED_AUDIT.md). Historical results below remain revision-specific.
+**Current status:** [Run 11 development candidate (0.11.0)](RUN_11.md), [ongoing open-ended audit](OPEN_ENDED_AUDIT.md). Historical results below remain revision-specific.
 
 [Home](../README.md) · [Plan](FIVE_RUNS.md) · [Hardware checklist](ACCEPTANCE.md) · [Original requirements](Xel_USB_Importer_Functional_Specification.md#2-functional-requirements)
 
@@ -186,3 +186,8 @@ Begin at **Planned**. Change to **In progress**, **Blocked** or **Software passe
 | F44 | P | Pinned base, dependency inventory, component SBOM, offline image hash, TLS/config checks, backup and retained image/map validation; no fully supported physical install or complete archived tree migration. |
 
 All other rows retain the Run 9 classification after [120 passing tests and exact packaging evidence](evidence/run10/README.md); remaining production implementation is still absent. Counts 16 S / 25 P / 3 M; physical no-go.
+
+
+### Run 11 terminal status
+
+See [all 44 IDs and separate H01–H12 method decisions](RUN_11_AUDIT.md). 16 S / 25 P / 3 M, 28 open. New full-tree reconciliation and idle worker reaping do not prove physical implementation. No target access.

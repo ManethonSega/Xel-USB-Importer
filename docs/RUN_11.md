@@ -1,6 +1,6 @@
 # Run 11: Real hardware qualification and final release decision
 
-**Status:** Planned; no hardware acceptance evidence yet.
+**Status:** Development remediation checkpoint (0.11.0), target hardware unavailable. NO-GO for original devices.
 
 **Owns:** Final acceptance of all F01–F44 (including all 29 earlier audit gaps), H01–H12 on the actual intended server. No new gap counted twice.
 
@@ -58,3 +58,14 @@ If remediation cannot fit the next run, propose a separate engineering run rathe
 ## Mandatory terminal successor update
 
 Edit [NEXT_ACTION.md](NEXT_ACTION.md), the successor handoff for Run 11, and master plan/checklist/requirements register/README. Record final tested artifact/version, counts, per-method status, H01–H12 and residual risk. If all gates pass, hand over supported installation, safe first-use sequence and maintenance/rollback instructions. Otherwise produce a prioritized remedial plan with owners and exact retests (propose Run 12 if necessary, not automatically authorized). Verify remote commit and references. No new run merely to rename unresolved gaps.
+
+
+## Executed developer checkpoint
+
+| Task | Result |
+| --- | --- |
+| 11.1 | Read Run 10 exact evidence, versioned development bundle and known-byte acceptance corpus; no target access, no target install. |
+| 11.2–11.5 | Physical work blocked; continued independent remediation: completed tree validation, worker idle-revocation/death cleanup and duplicate-holder tests on disposable loop, redacted 12-check readiness display, corpus generator and packaged restore/reload regression. |
+| 11.6 | [All-44 audit and 12 hardware decisions](RUN_11_AUDIT.md), [test kit](RUN_11_TEST_KIT.md), [terminal handoff](NEXT_ACTION.md). Actual CI/evidence pending. |
+
+No original media or server storage was accessed. The actual target is unavailable, and 28 software gaps remain; no GO or complete release claim. This is not authorization for Run 12 or user testing.

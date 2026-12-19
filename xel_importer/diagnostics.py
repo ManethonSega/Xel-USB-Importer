@@ -71,6 +71,29 @@ def tool_integrity(present):
         except OSError:results[name]="unavailable"
     return results
 
+# Fixed target checklist; no user input, credentials or hardware identifiers.
+# A local lab pass or an activation request must never change these values.
+TARGET_CHECKS=(
+    ("H01","Exclusive controller/helper and automatic source protection"),
+    ("H02","Real USB detection, approval, revocation and release"),
+    ("H03","TrueNAS dataset authorization and scoped account"),
+    ("H04","Physical USB directory tree and checksum import"),
+    ("H05","Physical imaging and damaged-range map continuity"),
+    ("H06","Simultaneous physical jobs and correct-device resume"),
+    ("H07","Actual target CPU, RAM and throughput"),
+    ("H08","Target quota, disconnect and restart behavior"),
+    ("H09","Independent recovery from a saved physical image"),
+    ("H10","Offline LAN, mobile trust and reconnect on target"),
+    ("H11","Target backup, restore and rollback"),
+    ("H12","Stopped C/D+ migration and exclusive ownership"),
+)
+
+def target_qualification():
+    return {"decision":"NO-GO","source_authorized":False,
+            "note":"No target-server acceptance evidence. Developer fixtures do not qualify physical access. Keep original media disconnected.",
+            "methods":{"C":"Metadata only; physical authority blocked","D+":"Unavailable; helper unqualified"},
+            "checks":[{"id":key,"title":title,"status":"Not performed"} for key,title in TARGET_CHECKS]}
+
 def report(db,uid,mode,secure,adapter=None):
     with db.connect() as c:
         roots=[r[0] for r in c.execute("SELECT root_id FROM root_grants WHERE user_id=?",(uid,))]
@@ -131,7 +154,7 @@ def report(db,uid,mode,secure,adapter=None):
             "source_access":{"physical_approved_ports":0,"synthetic_approved_ports":2 if mode=="demo" else 0,
                              "physical_protection":"unverified","adapter":"synthetic" if mode=="demo" else "linux guest metadata" if inventory else "disabled",
                              "inventory":inventory},
-            "native_live_engines_enabled":False,"activation":activation(db,mode,adapter),
+            "native_live_engines_enabled":False,"activation":activation(db,mode,adapter),"target_qualification":target_qualification(),
             "destinations":{"authorized":len(roots),"available":available,"writable_hint":writable_hint,"pending_review":pending,"lowest_usable_bytes":min(usable) if usable else None},
             "source_approvals_pending_review":approvals,"job_counts":counts,"issues":issues,
             "retention":"No automatic deletion of originals, completed outputs, maps or partial work.",

@@ -1,11 +1,15 @@
-# Next action after Run 11
+# Terminal handoff after Run 11
 
-**Status: Run 11 target acceptance blocked by the Run 10 software audit. No production authorization.**
+**NO-GO.** [Current release audit](RUN_11_AUDIT.md), [test kit](RUN_11_TEST_KIT.md). 0.11.0 developer candidate; 16 S / 25 P / 3 M, 28 open; H01–H12 not performed on either method. Neither original-media testing nor deployment of a physical helper is authorized.
 
-Terminal handoff target for [Run 11](RUN_11.md), not a release result. [Run 10 evidence](evidence/run10/README.md) shows 120 passing tests and offline guest setup, but 28 requirements remain partial or missing. Developer remediation precedes disposable target acceptance.
+## Proposed next engineering run (Run 12, requires user approval)
 
-At Run 11 close, record actual tested release revision, hashes, 44-item status counts, C/D+ qualification, H01–H12 evidence, residual risk and decision.
+| Priority and owner | Exact engineering exit criteria |
+| --- | --- |
+| 1 Developer, isolated Linux guest lab | Independent C authority service with trusted controller and port ancestry, verified boot/pool exclusion, pre-mount RO protection, capability/FD ownership and bounded IPC. Negative tests: wrong disk, stale path, writable state, monitor loss, idle/in-flight revoke, reboot, duplicate holder and removal, parent death. Integrate with native parser and ddrescue only after actual checks pass. |
+| 2 Developer plus TrueNAS administrator | Establish supported D+ device permission mechanism under TrueNAS 25.10; demonstrate hotplug without broad privilege, independent deny/write protection and exclusive handoff. If platform cannot support it safely, obtain explicit user scope decision (C-only or different architecture), not silent removal. |
+| 3 Developer, saved-image work | Native recovery sandbox for arbitrary verified saved image, bounded PhotoRec output/cancellation and malformed input tests; full/selected import and physical imaging/retry, known bytes, multi-volume and concurrent resource tests. |
+| 4 Developer | Complete portable deployment and verified archive reference migration/partial-work reconciliation, actual offline VM installation prerequisites and full dependency audit. Preserve all originals and history; no automatic rebind of copies. |
+| 5 Administrator with developer support | Only after software requirements meet their full acceptance, prepare isolated TrueNAS test dataset and two disposable USB devices; confirm controller isolation and actual backups. Run canonical H01–H12 separately for each supported method, with signed-off exact candidate evidence. |
 
-- All gates pass: link offline installer and beginner guide, identify operator/admin steps, start with small replaceable batch, preserve originals; include backup/rollback precautions.
-- Any gate fails or lacks evidence: state NO-GO or restricted use, list exact failed/blocked requirements, evidence, safety impact, owner, remediation and retests. If more engineering is needed, propose the next run with revised detailed scope before starting.
-- No incomplete or blocked result authorizes ingest of irreplaceable originals or unverified access.
+If hardware is unavailable or a safety gate remains blocked, stop at developer verification and report why. Do not use Xel's irreplaceable 12 TB originals, RAIDZ2 members, or either SSD. [Original acceptance](ACCEPTANCE.md) remains unchanged. Exact new CI evidence is pending.

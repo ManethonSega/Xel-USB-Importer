@@ -75,7 +75,7 @@ class ProtectedWorker:
 
     def __init__(self,fd,record,authorized,timeout=30):
         self.record=record;self.authorized=authorized;self.timeout=timeout
-        self.lock=threading.RLock();self.stop=threading.Event();self.process=None;self.channel=None
+        self.lock=threading.RLock();self.stop=threading.Event();self.release_event=threading.Event();self.process=None;self.channel=None
         if not record.eligible or not record.read_only or not _allowed(authorized,record):raise SourceDenied("Unqualified source or authorization")
         verify_fd(fd,record)
         parent,child=socket.socketpair(socket.AF_UNIX,socket.SOCK_STREAM)
@@ -89,13 +89,34 @@ class ProtectedWorker:
         if not self._active():
             self.close()
             raise SourceDenied("Source grant changed while worker started")
+        # A revoked idle lease must not keep an exclusive block descriptor.
+        # Reads already revalidate before/after bounded IPC. The watcher takes
+        # the same lock so callbacks and channel ownership remain serialized.
+        self.watchdog=threading.Thread(target=self._watch,name="xel-source-lease-watch",daemon=True)
+        self.watchdog.start()
+
+    def _watch(self):
+        while not self.stop.wait(.1):
+            with self.lock:
+                if self.stop.is_set():return
+                if not self._active():
+                    try:self.close()
+                    except SourceDenied:
+                        # Release remains unconfirmed. Never report success
+                        # merely because stop was requested.
+                        pass
+                    return
+
+    def wait_released(self,timeout=5):
+        """Actual child exit and channel closure, not caller FD ownership."""
+        return self.release_event.wait(timeout)
 
     def _active(self):
         return not self.stop.is_set() and self.process is not None and self.process.poll() is None and _allowed(self.authorized,self.record)
 
     @property
     def released(self):
-        return self.process is None or self.process.poll() is not None
+        return self.release_event.is_set()
 
     def _receive(self,n,deadline):
         out=bytearray()
@@ -131,7 +152,8 @@ class ProtectedWorker:
         self.stop.set()
         with self.lock:
             p=self.process
-            if p is None:return
+            if p is None:
+                self.release_event.set();return
             if p.poll() is None:
                 try:os.killpg(p.pid,signal.SIGKILL)
                 except ProcessLookupError:pass
@@ -139,6 +161,7 @@ class ProtectedWorker:
                 except subprocess.TimeoutExpired as exc:raise SourceDenied("Worker release cannot be confirmed") from exc
             if self.channel is not None:self.channel.close();self.channel=None
             self.process=None
+            self.release_event.set()
 
 def _allowed(callback,record):
     try:

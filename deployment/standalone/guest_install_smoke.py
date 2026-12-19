@@ -51,6 +51,8 @@ r=urllib.request.urlopen(req,context=ctx,timeout=5)
 cookie=r.headers['Set-Cookie'].split(';')[0]
 d=json.load(urllib.request.urlopen(urllib.request.Request(url+'diagnostics',headers={'Cookie':cookie}),context=ctx,timeout=5))
 assert d['activation']['effective'] is False
+assert d['target_qualification']['decision']=='NO-GO'
+assert len(d['target_qualification']['checks'])==12
 assert d['resources']['match'],d['resources']
 assert all(v=='matches' for v in d['tool_integrity'].values()),d['tool_integrity']
 assert d['setup_steps'][0]['status']=='Blocked'

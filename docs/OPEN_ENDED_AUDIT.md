@@ -125,3 +125,8 @@ The [interface audit](INTERFACE_REVIEW.md) records navigation, destination selec
 ## Run 10 audit delta
 
 0.10.0 [implementation checkpoint](RUN_10.md), [installation guide](INSTALL_0_10.md), [gated Run 11](RUN_11.md). Guest installer, setup workflow, diagnostic fingerprints and archive image/map copy verification implemented within the limited development scope. C metadata-only and D+ disabled; no bootable guest image, full archive transfer/rebind, generic carving or actual physical source authority. Counts unchanged: **16 S / 25 P / 3 M**. [120 tests, 92 browser captures, all three CI jobs including actual offline guest install passed](evidence/run10/README.md); physical qualification remains blocked. No user testing of originals.
+
+
+## Run 11 terminal checkpoint
+
+0.11.0 [audit](RUN_11_AUDIT.md), [test kit](RUN_11_TEST_KIT.md), [next action](NEXT_ACTION.md). 16 S / 25 P / 3 M, 28 open; all target checks not performed. Completed tree verification and idle source-worker release lab remediation; no actual target, physical acquisition or D+ helper. No production release. Proposed Run 12 requires explicit approval. CI evidence pending.
