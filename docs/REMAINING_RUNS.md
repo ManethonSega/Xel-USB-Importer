@@ -49,6 +49,9 @@ Total 40 partial F IDs each assigned exactly once. The four existing S IDs are r
 
 ## Run 18: USB discovery and complete file import (Option C)
 
+**Run 18.4 packaging repair (20 December 2026):** [commit 2b9793b](https://github.com/ManethonSega/Xel-USB-Importer/commit/2b9793ba8234868d40757075123259f058b9def1) fixes exact prior OCI build failure (new test was omitted from Docker context allowlist). Five packaging and four mount tests passed locally, independent review passed. [Exact standalone](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50602740298) and [virtual lab](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50602740293) pending. Earlier candidate virtual lab three jobs passed, but no full gate claimed. Sega authorized completion of 18.4 and 18.5 in order; no Run 19 until separate authorization. [18.5 read-only entry plan](RUN_18.md#185-read-only-entry-plan-20-december-2026); implementation/qualification awaits 18.4. No new numbered run, F/H unchanged, no main merge or production.
+
+
 **Run 18.4 correction candidate (20 December 2026):** [actual diagnostic evidence and fresh mount identity optimization](RUN_18A.md#exact-diagnostic-results-and-minimal-fresh-mount-read-candidate-20-december-2026). Exact 1429469 timed out after all 33 file entries verified, source hash unchanged, final inventory still running; regression failed and independent reload skipped. Candidate ab18648 preserves all checks and corpus/deadline, four new + 57 existing focused local tests passed; exact hosted [standalone](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50602119394) and [virtual](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50602119331) pending. No new numbered run; 18.5 blocked, F/H unchanged, no main merge/production/Run 19.
 
 

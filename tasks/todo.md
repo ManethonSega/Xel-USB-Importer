@@ -358,3 +358,8 @@ Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 
 - [x] Retrieved exact 1429469 hosted diagnostic phases and unchanged source evidence; final inventory timed out after all 33 files marked verified. No terminal success.
 - [x] Minimal reviewed binary fresh fdinfo read implemented in ab18648; 4 new + 57 existing local focused tests passed; test added to independent offline package.
 - [ ] Exact candidate hosted four trials each, final inventory/release and full regression/browser/build/independent reload; if timeout persists, narrow measured correction inside 18A.
+
+- [x] Correct exact missing Docker context allowlist entry and add regression for both build/reload, 5 packaging + 4 mount tests green, independently reviewed; 2b9793b.
+- [ ] Exact corrected candidate 50602740298 / 50602740293 full hosted gate including all eight benchmark trials, package and independent reload.
+- [x] Prepare read-only 18.5 entry acceptance plan and independent gap review (ordinary browser not yet qualified; exact destination before actual inventory, distinct writer OS identity).
+- [ ] Execute 18.5-A/B/C/D after 18.4 passes; no Run 19 before separate authorization.
