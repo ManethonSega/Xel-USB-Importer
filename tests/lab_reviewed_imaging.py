@@ -19,6 +19,7 @@ import tempfile
 import threading
 import time
 import uuid
+from unittest.mock import patch
 
 from xel_importer import raw_fixture,storage
 from xel_importer.c_authority import Authority,AuthorityConfig,Destination,Server,record_token
@@ -27,7 +28,7 @@ from xel_importer.c_source import BlockIdentity,verify_fd
 from xel_importer.devices import SourceDenied
 from xel_importer.import_grants import GrantBroker,Review,exact_writer_check
 from xel_importer.reviewed_imaging import CaptureAttempt,ReviewedImageAdapter
-from xel_importer.reviewed_native_acquisition import CaptureLease
+from xel_importer import reviewed_native_acquisition as native
 
 class ControlWorker:
     """Only for this lab, root preopened and transferred actual FDs separately."""
@@ -51,28 +52,70 @@ def child(path):
             control=QualificationReader(r,a.receipt,1,"root",lambda _:allowed(),path=x["socket"],expected_uid=0)
             try:barrier.wait(30)
             except BaseException:control.close();raise
-            return CaptureLease(row["fd"],r,control,row["sha"])
+            return native.CaptureLease(row["fd"],r,control,row["sha"])
         a=ReviewedImageAdapter(db,record,row["cid"],1,"root",(),row["name"],
             CaptureAttempt(row["job"],row["job"]),row["sha"],source_current=lambda r:True,lease_factory=factory)
         with db.connect() as c:c.execute("INSERT INTO source_grants VALUES(1,?)",(row["cid"],))
         adapters.append(a)
     imports,archives,manager=setup(db,adapters)
+    argv=native.ddrescue_argv
+    data_admitted=threading.Event()
+    launches=threading.Barrier(2,action=data_admitted.set)
+    assigned=threading.local()
+    def paced_command(*args,**kwargs):
+        command=argv(*args,**kwargs)
+        if not getattr(assigned,"met",False):
+            launches.wait(25)
+            assigned.met=True
+        return [command[0],"--max-read-rate=1048576",*command[1:]]
+    revoked=False
+    acquisition_overlap=False
+    def observe(live):
+        nonlocal revoked,acquisition_overlap
+        if acquisition_overlap or not data_admitted.is_set() or not all(live.values()):return
+        for row in x["sources"]:
+            try:
+                with (root/row["name"]/"disk.img").open("rb") as image:
+                    if hashlib.sha256(image.read(512)).hexdigest()!=row["prefix_sha"]:return
+            except FileNotFoundError:
+                return
+        acquisition_overlap=True
+        if x["revoke_second"] and not revoked:
+            with db.connect() as conn:
+                conn.execute("DELETE FROM source_grants WHERE user_id=1 AND connection_id=?",(x["sources"][1]["cid"],))
+            revoked=True
     try:
         for row in x["sources"]:
             archives.prepare(1,row["cid"],"root",[],row["name"],reviewed_job=row["job"])
-        for row in x["sources"]:archives.submit(row["job"])
         ids=[r["job"] for r in x["sources"]]
-        states,overlap,native_overlap,peak=wait(db,ids,manager)
-        assert overlap==2 and set(states.values())=={"completed"},[archives.report(1,j) for j in ids]
-        for row in x["sources"]:
+        with patch.object(native,"ddrescue_argv",side_effect=paced_command):
+            for row in x["sources"]:archives.submit(row["job"])
+            states,overlap,native_overlap,peak=wait(db,ids,manager,on_poll=observe)
+        expected="interrupted" if x["revoke_second"] else "completed"
+        assert overlap==native_overlap==2 and acquisition_overlap and states=={ids[0]:"completed",ids[1]:expected},[archives.report(1,j) for j in ids]
+        completed=x["sources"][:1] if x["revoke_second"] else x["sources"]
+        if x["revoke_second"]:
+            interrupted=archives.report(1,ids[1])
+            assert revoked and interrupted["image"]["status"]=="interrupted",interrupted
+            assert interrupted["image"]["sha256"] is None and not interrupted["image"]["protected_mode"],interrupted
+            if "release could not be confirmed" in interrupted["detail"]:
+                with db.connect() as conn:
+                    assert conn.execute("SELECT 1 FROM source_quarantine WHERE device_id=?",(adapters[1].connection.device,)).fetchone()
+            else:
+                assert any(reason in interrupted["detail"] for reason in (
+                    "Reviewed source or destination unavailable","Independent review revoked",
+                    "authorization","no longer authorized","revoked","control denied")),interrupted
+        for row in completed:
             report=archives.report(1,row["job"])
             assert report["image"]["sha256"]==row["sha"] and report["image"]["coverage"]["readable_bytes"]==row["record"]["size"]
             assert archives.verify(1,row["job"])["map_matches"] is True
-        print("PASS: actual GNU ddrescue, two distinct exclusive read-only loops, one managed queue and real CIFS verified output",flush=True)
+        outcome=("independent interruption after source grant revoke and verified CIFS output for the other job"
+                 if revoked else "verified CIFS output for both jobs")
+        print("PASS: overlapping actual GNU ddrescue under exclusive read-only loops and a managed queue, with "+outcome,flush=True)
         print(f"MEASURE: actual loop queue overlap {overlap}; observed native-child overlap {native_overlap}; sampled cgroup memory {peak}",flush=True)
     finally:manager.shutdown();imports.shutdown()
 
-def main(root):
+def main(root,revoke_second=False):
     uid=int(os.environ["SUDO_UID"]);gid=int(os.environ["SUDO_GID"])
     if os.geteuid()!=0 or uid<=0 or gid<=0 or root.name!="mnt" or not root.parent.name.startswith("xel-smb-lab-") or root.parent.parent!=Path("/tmp"):
         raise RuntimeError("Run only within isolated loopback Samba lab")
@@ -117,7 +160,8 @@ def main(root):
                 os.chown(alias,uid,gid);alias.chmod(0o400)
                 fd=os.open(alias,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK);fds.append(fd);verify_fd(fd,r)
                 sources.append(dict(record=r,image=image,fd=fd,sha=hashlib.sha256(payload).hexdigest(),
-                                    job=uuid.uuid4().hex,name="reviewed-image-"+str(n)))
+                                    prefix_sha=hashlib.sha256(payload[:512]).hexdigest(),
+                                    job=uuid.uuid4().hex,name=("revoked-image-" if revoke_second else "reviewed-image-")+str(n)))
             class Inventory:
                 def scan(self):return [e["record"] for e in sources if current(e["record"])]
             class Monitor:
@@ -134,7 +178,7 @@ def main(root):
             sock=base/"authority.sock";server=Server(sock,authority);os.chown(sock,0,gid);sock.chmod(0o660)
             thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
             params=base/"parameters.json"
-            params.write_text(json.dumps(dict(root=str(root),state=str(state),socket=str(sock),
+            params.write_text(json.dumps(dict(root=str(root),state=str(state),socket=str(sock),revoke_second=revoke_second,
                 sources=[{**{k:v for k,v in e.items() if k not in ("image","record")},"record":asdict(e["record"])} for e in sources])))
             params.chmod(0o644)
             proc=subprocess.Popen([sys.executable,str(modules/"lab_reviewed_imaging.py"),"--child",str(params)],cwd=modules,env=env,
@@ -163,5 +207,6 @@ def main(root):
                 else:raise RuntimeError("Refuse to detach changed loop")
 if __name__=="__main__":
     if len(sys.argv)==3 and sys.argv[1]=="--child":child(sys.argv[2])
+    elif len(sys.argv)==3 and sys.argv[2]=="--revoke-second":main(Path(sys.argv[1]),revoke_second=True)
     elif len(sys.argv)==2:main(Path(sys.argv[1]))
     else:raise SystemExit(2)

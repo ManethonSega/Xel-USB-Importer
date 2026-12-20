@@ -55,6 +55,8 @@ class ArchiveTests(unittest.TestCase):
         r=self.engine.report(1,j)
         self.assertEqual(r["image"]["coverage"]["readable_bytes"],len(raw))
         self.assertEqual(r["image"]["sha256"],hashlib.sha256(raw).hexdigest())
+        self.assertEqual(r["output_allocated_bytes"],image.stat().st_blocks*512)
+        self.assertIsNone(r["native_retry_passes_reserved"])
         self.assertEqual(image.stat().st_mode&0o777,0o400)
         self.assertTrue(self.adapter.status(self.a.id)["safe_to_remove"])
         self.assertTrue(self.engine.verify(1,j)["matches"])
@@ -99,10 +101,20 @@ class ArchiveTests(unittest.TestCase):
         self.db.recover()
         self.engine.db=self.db
         self.assertFalse(self.engine._claim_native_retry(job))
+        self.assertEqual(self.engine.report(1,job)["native_retry_passes_reserved"],1)
         with self.db.connect() as conn:
             conn.execute("UPDATE jobs SET state='running' WHERE id=?",(job,))
         self.assertTrue(self.engine._claim_native_retry(job))
         self.assertFalse(self.engine._claim_native_retry(job))
+        self.assertEqual(self.engine.report(1,job)["native_retry_passes_reserved"],2)
+
+    def test_archive_report_does_not_read_allocation_from_replaced_image(self):
+        job=self.complete()
+        image=self.root/"image"/"disk.img"
+        moved=image.with_name("retained.img")
+        image.rename(moved)
+        image.write_bytes(moved.read_bytes())
+        self.assertIsNone(self.engine.report(1,job)["output_allocated_bytes"])
 
     def test_legacy_native_job_without_retry_history_fails_closed(self):
         with patch("xel_importer.native_acquisition.enabled",return_value=True):
@@ -116,6 +128,7 @@ class ArchiveTests(unittest.TestCase):
             with self.db.connect() as conn:
                 conn.execute("UPDATE jobs SET state='running' WHERE id=?",(job,))
         self.assertFalse(self.engine._claim_native_retry(job))
+        self.assertIsNone(self.engine.report(1,job)["native_retry_passes_reserved"])
 
     def test_stop_disconnect_wrong_source_then_resume(self):
         j=self.prepare()

@@ -202,6 +202,13 @@ read only = yes
                 for n,medium in enumerate(("fixture-a","fixture-b")):
                     assert (share/("reviewed-image-"+str(n))/"disk.img").read_bytes()==raw_fixture.whole_disk(medium)
                 print("PASS: actual server-side bytes of both independently reviewed loop images")
+                revoked=subprocess.run(["sudo","-n","env","PYTHONPATH="+str(Path.cwd()),"PYTHONDONTWRITEBYTECODE=1",
+                                    "/usr/bin/python3","-B","tests/lab_reviewed_imaging.py",str(mnt),"--revoke-second"],
+                                   capture_output=True,text=True,timeout=230)
+                print(revoked.stdout,end="")
+                if revoked.returncode:raise RuntimeError(revoked.stderr)
+                assert (share/"revoked-image-0"/"disk.img").read_bytes()==raw_fixture.whole_disk("fixture-a")
+                print("PASS: independently verified server bytes of the peer image after source grant revocation")
 
                 # Known FAT structure but not a built-in digest; register through
                 # mounted CIFS and compare detached recovery on the server side.

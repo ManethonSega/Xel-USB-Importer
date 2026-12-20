@@ -56,14 +56,16 @@ def record(n,payload):
     return BlockIdentity("sda","/sys/disposable/"+str(n),(8,n),30+n,len(payload),512,
                          "usb1/"+str(n+1),"Generated sealed fixture","lab",(),True,True,"DISPOSABLE_ONLY")
 
-def wait(db,ids,manager=None,timeout=120):
+def wait(db,ids,manager=None,timeout=120,on_poll=None):
     deadline=time.monotonic()+timeout;overlap=0;native_overlap=0;peak=None
     while True:
         with db.connect() as c:
             states={j:c.execute("SELECT state FROM jobs WHERE id=?",(j,)).fetchone()[0] for j in ids}
         if manager:
             with manager.lock:overlap=max(overlap,len(manager.active))
-            native_overlap=max(native_overlap,sum(bool(telemetry.snapshot(j)["active_native_processes"]) for j in ids))
+            live={j:telemetry.snapshot(j)["active_native_processes"] for j in ids}
+            native_overlap=max(native_overlap,sum(bool(count) for count in live.values()))
+            if on_poll:on_poll(live)
             sample=performance.limits()["memory_used"]
             if sample is not None:peak=max(peak or 0,sample)
         if all(s not in ("queued","running") for s in states.values()):return states,overlap,native_overlap,peak

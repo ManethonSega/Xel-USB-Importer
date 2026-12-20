@@ -165,7 +165,8 @@ class ArchiveEngine:
                 WHERE images.id=? AND images.engine IN (?,?) AND jobs.state='running'
                 AND images.stop=0 AND job_controls.request IS NULL""",(j,*NATIVE_ENGINES)).fetchone()
             initialized=conn.execute("SELECT 1 FROM events WHERE job_id=? AND kind='native-retry-budget'",(j,)).fetchone()
-            if not image or not initialized:return False
+            unknown=conn.execute("SELECT 1 FROM events WHERE job_id=? AND kind='native-retry-history-unknown'",(j,)).fetchone()
+            if not image or not initialized or unknown:return False
             used=conn.execute("SELECT COUNT(*) FROM events WHERE job_id=? AND kind='native-retry-reserved'",(j,)).fetchone()[0]
             if used>=image["retries"]:return False
             self._event(conn,j,"native-retry-reserved",f"Reserved native retry pass {used+1} of {image['retries']}")
@@ -511,13 +512,15 @@ class ArchiveEngine:
                 if not current or tuple(current)!=(t["state"],i["status"],i["retries"]):
                     raise ImportDenied("Job state changed")
                 self._lock_source(conn,c);self._capacity(conn,fd,t["byte_budget"])
-                conn.execute("INSERT INTO reservations VALUES(?,?,?)",(j,t["root_id"],t["byte_budget"]))
                 if i["engine"] in NATIVE_ENGINES and not conn.execute(
                         "SELECT 1 FROM events WHERE job_id=? AND kind='native-retry-budget'",(j,)).fetchone():
                     self._event(conn,j,"native-retry-budget","Legacy job adopted into lifetime native retry accounting")
                     if current["retries"]:
-                        for _ in range(MAX_RETRIES):
-                            self._event(conn,j,"native-retry-reserved","Legacy allowance charged because prior usage is unknown")
+                        self._event(conn,j,"native-retry-history-unknown","Prior native retry usage is unknown; further retry stages are disabled")
+                if i["engine"] in NATIVE_ENGINES and i["status"]=="partial" and conn.execute(
+                        "SELECT 1 FROM events WHERE job_id=? AND kind='native-retry-history-unknown'",(j,)).fetchone():
+                    raise ImportDenied("Prior native retry history is unknown; further retry stages are unavailable")
+                conn.execute("INSERT INTO reservations VALUES(?,?,?)",(j,t["root_id"],t["byte_budget"]))
                 conn.execute("UPDATE jobs SET state='queued',connection_id=?,detail='Resume requested' WHERE id=?",(connection,j))
                 conn.execute("UPDATE images SET status='queued',stop=0,retries=? WHERE id=?",(retries,j))
                 self._event(conn,j,"queued","Source, map and destination checked for resume")
@@ -752,10 +755,23 @@ class ArchiveEngine:
             entries=[dict(r) for r in conn.execute("SELECT * FROM recovery_entries WHERE job_id=? ORDER BY path",(j,))]
             events=[dict(r) for r in conn.execute("SELECT kind,detail,created FROM events WHERE job_id=? ORDER BY id",(j,))]
         for e in entries:e["path"]=list(decode(e["path"]))
+        allocated=None
+        native_retries=None
+        if t["operation"]=="image":
+            if i["status"] in ("complete","partial"):
+                try:
+                    with self._file(uid,i) as fd:allocated=os.fstat(fd).st_blocks*512
+                except (ImportDenied,storage.StorageDenied,OSError):
+                    pass
+            if i["engine"] in NATIVE_ENGINES:
+                kinds=[event["kind"] for event in events]
+                if "native-retry-budget" in kinds and "native-retry-history-unknown" not in kinds:
+                    native_retries=kinds.count("native-retry-reserved")
         return {"id":j,"state":t["state"],"detail":t["detail"],"operation":t["operation"],"image":self.summary(i),
                 "ranges":self._ranges(i["id"]) if t["operation"]=="image" else [],
                 "destination":[t["root_id"],*decode(t["parent_parts"]),t["name"]],"entries":entries,"events":events,
-                "bytes_done":t["bytes_done"],"byte_budget":t["byte_budget"]}
+                "bytes_done":t["bytes_done"],"byte_budget":t["byte_budget"],"output_allocated_bytes":allocated,
+                "native_retry_passes_reserved":native_retries}
 
     def verify(self,uid,j):
         i=self.image(uid,j)

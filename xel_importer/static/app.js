@@ -617,7 +617,7 @@ async function openImage(i){
   }
   if(!i.recovery_runs.length)item(q("image-linked-jobs"),"No related jobs");
   q("image-tags").value=i.tags.join(", ");q("image-partitions").replaceChildren();q("image-coverage").replaceChildren();
-  if(i.coverage){for(const [label,key] of [["Readable","readable_bytes"],["Unreadable","unreadable_bytes"],["Untried","untried_bytes"]])item(q("image-coverage"),label,fmtBytes(i.coverage[key]));}
+  if(i.coverage){for(const [label,key] of [["Readable","readable_bytes"],["Unreadable","unreadable_bytes"],["Unresolved","untried_bytes"]])item(q("image-coverage"),label,fmtBytes(i.coverage[key]));}
   else item(q("image-coverage"),"Registered file: original disk coverage unknown");
   q("image-inspect").disabled=!["complete","registered"].includes(i.status);
   q("image-verify").disabled=!i.sha256||["queued","running"].includes(i.status);
@@ -638,7 +638,10 @@ async function openImage(i){
   if(i.job){
     const r=await api("archive-jobs/"+encodeURIComponent(i.job));
     if(currentImage?.id!==i.id)return;
-    for(const range of r.ranges.filter(r=>r.status!=="+"&&r.status!=="?"))item(q("image-coverage"),"Unreadable offset "+range.offset+" · "+fmtBytes(range.bytes),range.attempts+" attempt(s)");
+    for(const range of r.ranges.filter(r=>r.status==="-")){
+      const attempts=i.engine.startsWith("GNU ddrescue")?"":range.attempts+" attempt(s)";
+      item(q("image-coverage"),"Unreadable offset "+range.offset+" · "+fmtBytes(range.bytes),attempts);
+    }
   }
 }
 async function refreshCurrent(){const result=await api("images");const i=result.images.find(x=>x.id===currentImage?.id);if(i)await openImage(i);await refreshLibrary();}
@@ -997,7 +1000,16 @@ async function openArchiveReport(j){
     receipt.append(title,where);
     if(r.state==="completed")receipt.append(actionButton("Open recovery folder",()=>{visitFolder(r.destination.slice(1),r.destination[0]);go("destinations");},"folder"));
   }
-  fields(q("archive-report"),[["State",r.state],["Operation",r.operation],["Details",r.detail],["Output",r.destination.join(" / ")],["Image",r.image.label],["Image checksum",r.image.sha256||"Not saved"],["Chain",r.image.chain_state||"None"]]);
+  const details=[["State",r.state],["Operation",r.operation],["Details",r.detail],["Output",r.destination.join(" / ")],["Image",r.image.label],["Image checksum",r.image.sha256||"Not saved"],["Chain",r.image.chain_state||"None"]];
+  if(r.operation==="image"&&r.image.coverage){
+    const coverage=r.image.coverage;
+    details.push(["Logical image size",fmtBytes(coverage.size)],
+      ["Allocated output space",Number.isInteger(r.output_allocated_bytes)?fmtBytes(r.output_allocated_bytes):"Unknown"],
+      ["Readable",fmtBytes(coverage.readable_bytes)],["Unreadable",fmtBytes(coverage.unreadable_bytes)],
+      ["Unresolved",fmtBytes(coverage.untried_bytes)]);
+    if(Number.isInteger(r.native_retry_passes_reserved))details.push(["GNU retry passes reserved",r.native_retry_passes_reserved+" / "+r.image.retry_passes]);
+  }
+  fields(q("archive-report"),details);
   q("archive-entries").replaceChildren();
   for(const e of r.entries)item(q("archive-entries"),e.path.join(" / ")+(e.note?" · "+e.note:""),e.sha256||e.kind);
   for(const range of r.ranges.filter(r=>r.status!=="+"&&r.status!=="?"))item(q("archive-entries"),"Unreadable offset "+range.offset,fmtBytes(range.bytes));
