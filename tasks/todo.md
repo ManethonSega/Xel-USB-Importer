@@ -365,7 +365,11 @@ Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 
 - [ ] Execute 18.5-A/B/C/D after 18.4 passes; no Run 19 before separate authorization.
 
 - [x] Prior runtime ab18648 all eight measured trials and regression passed including actual desktop/mobile; source unchanged. Its build failed context, reload skipped. Corrected 2b9793b actual build and all three virtual jobs passed; full local 301 tests (2 skipped).
-- [ ] Corrected exact regression and independent offline archive reload, finalize OSS05 disposition and 18.4 gate.
+- [x] Corrected exact regression and independent offline archive reload, finalize OSS05 disposition and 18.4 gate.
 
 - [x] Exact 18.4 corrected candidate 2b9793b: repeated eight trials exact manifests and unchanged image, all four managed queue times under 120 seconds, exact six hosted jobs PASS including independent reload. OSS05 retain verified writer, direct Rsync production adoption rejected. [Final evidence](../docs/RUN_18A.md#final-exact-184-qualification-20-december-2026).
 - [ ] 18.5 execute ordinary authorized isolated C and SMB workflow, full/selected import and negatives, browser and package qualification; Run 18 stays open. No Run 19 before separate authorization.
+
+- [x] 18.5-A initial private-only local intent lifetime and exact job lookup, 5 scope/5 packaging tests and independent review, full local 306 total (2 skipped).
+- [ ] 18.5-A remaining pre-grant metadata registration, external exact scope bind, actual actor/admin intent, atomic server job admission and strict factory activation; exact hosted qualification of first candidate pending.
+- [ ] 18.5-B/C/D genuine HTTPS C+SMB full and selected workflow, negative cases, independent readback/release, screenshot manifest and all ledgers, exact package/reload. No new numbered run.
