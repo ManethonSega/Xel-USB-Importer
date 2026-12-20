@@ -1,3 +1,5 @@
+**Run 18.4 PARTIAL (20 December 2026):** [actual evidence](RUN_18.md#run-184-actual-result-partial-xel-small-file-workload-timed-out-20-december-2026). Rsync 3.2.8 initial verified trial 159.902 MiB/s; Xel 120s timeout (17/33 verified). No comparable full metrics, no adoption. [18A focused correction](RUN_18A.md) on approval, preserve corpus and safeguards. 18.5 blocked; strict F/H unchanged; no production/main/Run 19.
+
 **Run 18.4 measurement candidate (20 December 2026):** [plan and evidence](RUN_18.md#run-184-candidate-measured-detached-rsync-comparison-20-december-2026). Test-only generated detached RO comparison and six focused safety tests; actual hosted measurements and OSS05 disposition pending. 18.5 waits for this gate. Strict F 4 S / 40 P / 0 M, H 0/12 per method. No production activation, main merge, new runtime dependency or Run 19.
 
 # Open-source component execution matrix

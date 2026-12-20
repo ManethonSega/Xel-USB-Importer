@@ -347,3 +347,7 @@ Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 
 - [x] Generated independent manifest, test-only kernel RO mount recipe, repeated measurement harness and six local safety tests.
 - [ ] Exact hosted actual Rsync versus Xel metrics, source unchanged, independent verification and disposition.
 - [ ] 18.5 ordinary isolated C/SMB operator workflow after actual 18.4 evidence.
+
+- [x] 18.4 first measured Rsync trial (exact independently verified output), exact Xel timed out; no full comparison or adoption.
+- [ ] 18A focused performance correction, on approval, same corpus/deadline and safety, actual repeat full comparison.
+- [ ] 18.5 remains blocked until 18.4 gate.
