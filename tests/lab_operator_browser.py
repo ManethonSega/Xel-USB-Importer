@@ -1,4 +1,5 @@
 """HTTPS desktop/mobile qualification over an owned disposable C source and real CIFS."""
+import hashlib
 import os
 from pathlib import Path
 import secrets
@@ -12,6 +13,7 @@ import uvicorn
 from playwright.sync_api import expect, sync_playwright
 
 from browser_smoke import capture_panel, navigate, openssl
+from lab_reviewed_loop import BROWSER_FILES
 from xel_importer import auth, storage
 from xel_importer.app import create_app
 from xel_importer.c_adapter import CAdapter
@@ -24,7 +26,9 @@ def browse(parameters, record):
     case = parameters["case"]
     name = "browser-" + case
     sysfs = Path(record.path)
-    password = secrets.token_urlsafe(24)
+    passwords = {actor:secrets.token_urlsafe(24) for actor in ("operator","administrator")}
+    read_waiting = threading.Event()
+    proceed = threading.Event()
     fd = storage.absolute_directory(root)
     try:
         info = os.fstat(fd)
@@ -54,19 +58,28 @@ def browse(parameters, record):
             socket_path=parameters["socket"], authority_uid=0, source_current=current,
             require_expiring_intent=True, parent_pin=parent_pin,
         )
+        if case in ("revoked","acl"):
+            read_file = reviewed.read_file
+            def wait_at_second_file(cid,lease,volume,path,offset,length):
+                if tuple(path)==("DOCS","études.txt") and offset==0:
+                    read_waiting.set()
+                    if not proceed.wait(40):
+                        raise RuntimeError("Qualification did not release the second-file checkpoint")
+                return read_file(cid,lease,volume,path,offset,length)
+            reviewed.read_file=wait_at_second_file
         return observer, reviewed
 
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         origin = "https://127.0.0.1:" + str(sock.getsockname()[1])
         app = create_app(state, "C", origin, reviewed_c_lab=compose)
-        stored = auth.password_hash(password)
         with app.state.db.connect() as conn:
             conn.executemany("INSERT INTO users VALUES(?,?,?)",
-                             [(1,"operator",stored),(2,"administrator",stored)])
+                             [(i,actor,auth.password_hash(password)) for i,(actor,password) in enumerate(passwords.items(),1)])
             conn.execute("INSERT INTO user_roles VALUES(2,'admin')")
             conn.execute("INSERT INTO roots VALUES('root','Scoped CIFS lab',?,'cifs',?,?,?)",
                          (str(root),"//127.0.0.1/archive",info.st_dev,info.st_ino))
+            conn.execute("UPDATE import_settings SET min_free_bytes=0 WHERE id=1")
         key, cert = state / "key.pem", state / "cert.pem"
         openssl("req","-x509","-newkey","rsa:2048","-nodes","-subj","/CN=127.0.0.1",
                 "-addext","subjectAltName=IP:127.0.0.1","-days","1","-keyout",str(key),"-out",str(cert))
@@ -79,16 +92,19 @@ def browse(parameters, record):
                 time.sleep(0.05)
             if not server.started:
                 raise RuntimeError("HTTPS browser qualification server failed to start")
-            return exercise_browser(origin, cert, root, name, password, parameters, app.state.reviewed_import.connection.id)
+            exercise_browser(origin, cert, root, name, passwords, parameters,
+                             app.state.reviewed_import.connection.id,read_waiting,proceed)
         finally:
+            proceed.set()
             server.should_exit = True
             thread.join(30)
             if thread.is_alive():
                 raise RuntimeError("HTTPS import service did not release its workers")
 
 
-def exercise_browser(origin, cert, root, name, password, parameters, cid):
-    size = {"width":1366,"height":920} if parameters["case"]=="full" else {"width":390,"height":844}
+def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_waiting, proceed):
+    case = parameters["case"]
+    size = {"width":390,"height":844} if case=="selected" else {"width":1366,"height":920}
     out = Path(parameters["evidence"])
     errors = []
     with sync_playwright() as pw:
@@ -100,7 +116,7 @@ def exercise_browser(origin, cert, root, name, password, parameters, cid):
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(origin)
             page.locator('#login [name="username"]').fill(username)
-            page.locator('#login [name="password"]').fill(password)
+            page.locator('#login [name="password"]').fill(passwords[username])
             page.locator('#login button').click()
             page.locator("#workspace").wait_for(state="visible")
 
@@ -111,6 +127,9 @@ def exercise_browser(origin, cert, root, name, password, parameters, cid):
         operator.locator("#once").click()
         expect(operator.locator("#device-info")).to_contain_text("once")
         assert operator.request.post(origin+"/api/imports/inventory",headers=headers,data=request).status==403
+        operator.get_by_text("Device controls",exact=True).click()
+        operator.locator("#revoke").click()
+        expect(operator.locator("#device-info")).to_contain_text("ask")
         navigate(operator,"destinations")
         operator.locator('#request [name="path"]').fill(str(root))
         operator.locator('#request button').click()
@@ -127,21 +146,56 @@ def exercise_browser(origin, cert, root, name, password, parameters, cid):
         operator.reload()
         navigate(operator,"import-panel")
         operator.locator("#import-name").fill(name)
+        assert operator.request.post(origin+"/api/imports/inventory",headers=headers,data=request).status==403
+        operator.locator("#once").click()
+        expect(operator.locator("#device-info")).to_contain_text("once")
         assert operator.request.post(origin+"/api/imports/inventory",headers=headers,data={**request,"name":"different"}).status==403
         operator.locator("#inventory").click()
         expect(operator.locator("#selection")).to_contain_text("études.txt", timeout=60000)
-        if parameters["case"]=="selected":
+        if case=="selected":
             operator.locator("#all-files").uncheck()
             operator.get_by_label("Folder · volume-01 / DOCS",exact=True).check()
         operator.locator("#preview").click()
         expect(operator.locator("#preflight")).to_contain_text("Ready to import", timeout=60000)
         capture_panel(operator,"#import-panel",out/(name+"-preflight.png"))
         operator.locator("#start").click()
-        row = operator.locator(f'#jobs [data-job-id="{parameters["job"]}"]')
-        expect(row).to_have_attribute("data-state","completed",timeout=120000)
+        interrupted = case in ("revoked","acl")
+        denied_directory = None
+        try:
+            if interrupted:
+                assert read_waiting.wait(35),"Copy did not reach the second native file"
+                if case=="revoked":
+                    navigate(operator,"import-panel")
+                    controls=operator.locator('#source-picker details')
+                    if controls.get_attribute("open") is None:controls.locator("summary").click()
+                    operator.locator("#revoke").click()
+                    expect(operator.locator("#device-info")).to_contain_text("ask")
+                    navigate(operator,"history-panel")
+                else:
+                    denied_directory=root.parent/"exports"/"authorized-subtree"/name/"volume-01"/"DOCS"
+                    denied_directory.chmod(0o500)
+            proceed.set()
+            row = operator.locator(f'#jobs [data-job-id="{parameters["job"]}"]')
+            terminal="interrupted" if interrupted else "completed"
+            expect(row).to_have_attribute("data-state",terminal,timeout=120000)
+        finally:
+            proceed.set()
+            if denied_directory is not None:denied_directory.chmod(0o700)
         row.get_by_role("button",name="View report").click()
-        expect(operator.locator("#report-summary")).to_contain_text("completed")
+        expect(operator.locator("#report-summary")).to_contain_text(terminal)
         expect(operator.locator("#report-entries")).to_contain_text("études.txt")
+        report=operator.request.get(origin+"/api/imports/"+parameters["job"]).json()
+        if interrupted:
+            assert report["state"]=="interrupted" and report["verified_files"]==1,report
+            assert report["issues"] and report["retained_staging"],report
+        else:
+            assert report["state"]=="completed" and report["verified_files"]==(1 if case=="selected" else 2),report
+            assert report["selection"]==([["volume-01","DOCS"]] if case=="selected" else None),report
+        expected_names = ({".hidden"} if interrupted else
+                          {"DOCS/études.txt"} if case=="selected" else set(BROWSER_FILES))
+        hashes = {"/".join(item["path"][1:]):item["expected_hash"] for item in report["entries"]
+                  if item["kind"]=="file" and item["status"]=="verified"}
+        assert hashes == {name:hashlib.sha256(BROWSER_FILES[name]).hexdigest() for name in expected_names},report
         capture_panel(operator,"#report-panel",out/(name+"-report.png"))
         with httpx.Client(verify=str(cert)) as client:
             assert client.get(origin+"/api/setup").status_code==401

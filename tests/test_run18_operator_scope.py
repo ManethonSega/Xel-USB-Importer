@@ -34,6 +34,7 @@ class OperatorScopeTests(unittest.TestCase):
             conn.execute("INSERT INTO users VALUES(2,'other','test-only')")
             conn.execute("INSERT INTO roots VALUES('root','Reviewed output',?,'demo',NULL,?,?)", (str(root), st.st_dev, st.st_ino))
             conn.execute("INSERT INTO root_grants VALUES(1,'root')")
+            conn.execute("UPDATE import_settings SET min_free_bytes=0 WHERE id=1")
         self.record = BlockIdentity("loop-test", "/sys/disposable", (7, 42), 42, 1048576, 512,
                                     "lab-only", "Disposable loop", "test", (), True, True, "LAB_ONLY")
         self.adapter = ReviewedImportAdapter(self.db, self.record, "a" * 32, 1, "root", (), "new-folder",
@@ -267,6 +268,7 @@ class OperatorHttpTests(unittest.TestCase):
             conn.execute("INSERT INTO user_roles VALUES(2,'admin')")
             conn.execute("INSERT INTO roots VALUES('root','Archive',?,'cifs',?,?,?)",
                          (str(output), "//127.0.0.1/archive", st.st_dev, st.st_ino))
+            conn.execute("UPDATE import_settings SET min_free_bytes=0 WHERE id=1")
         headers = {"origin": origin, "x-xel-request": "1"}
         # This API regression uses controlled source bytes and a simulated mount
         # classifier. The separate hosted browser lab must provide actual C/CIFS.

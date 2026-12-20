@@ -43,9 +43,13 @@ def browser_fixture(base,image):
 
 
 def browser_manifest(root,case):
+    assert {item.name for item in root.iterdir()}=={"volume-01"}
+    root=root/"volume-01"
     names={str(path.relative_to(root)) for path in root.rglob("*")}
-    files=BROWSER_FILES if case=="full" else {"DOCS/études.txt":BROWSER_FILES["DOCS/études.txt"]}
-    folders=BROWSER_DIRS if case=="full" else {"DOCS"}
+    files=BROWSER_FILES if case=="full" else (
+        {"DOCS/études.txt":BROWSER_FILES["DOCS/études.txt"]} if case=="selected" else {".hidden":BROWSER_FILES[".hidden"]}
+    )
+    folders={"DOCS"} if case=="selected" else BROWSER_DIRS
     assert names==set(files)|folders,names
     for path in folders:assert (root/path).is_dir() and not (root/path).is_symlink()
     for path,payload in files:
@@ -214,7 +218,7 @@ def main(root,browser=None):
                     print(result.stdout,end="")
                     if result.returncode:raise RuntimeError(result.stderr)
                     assert not authority.leases,"Reviewed source still held"
-                    if browser:assert job in authority.consumed or job in broker._issued,"Native browser job did not acquire the source"
+                    if browser:assert {(cid,preflight),(cid,job)}<=authority.consumed,"Native browser job did not acquire both source leases"
                     fd=os.open(node,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
                     try:verify_fd(fd,record)
                     finally:os.close(fd)
@@ -231,7 +235,7 @@ if __name__=="__main__":
     elif len(sys.argv)==4 and sys.argv[1]=="--writer":independent_writer(sys.argv[2],int(sys.argv[3]))
     elif len(sys.argv)==7 and sys.argv[2]=="--browser":
         root=Path(sys.argv[1]);browser=sys.argv[3:]
-        if browser[2] not in ("full","selected") or Path(browser[3])!=root.parent/"reviewed-browser":
+        if browser[2] not in ("full","selected","revoked","acl") or Path(browser[3])!=root.parent/"reviewed-browser":
             raise SystemExit("Require the isolated browser evidence directory and known case")
         main(root,browser)
     elif len(sys.argv)==2:main(Path(sys.argv[1]))
