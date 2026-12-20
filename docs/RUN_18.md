@@ -1,6 +1,6 @@
 # Run 18: USB discovery and complete file import (Option C)
 
-Status: IN PROGRESS, 19 December 2026. Authorized by Sega. No production activation; no original media, RAIDZ2 members, boot/app SSDs or physical controller access.
+Status: IN PROGRESS, 20 December 2026. 18.4 exact PASS; 18.5 authorized, not yet qualified. Authorized by Sega. No production activation; no original media, RAIDZ2 members, boot/app SSDs or physical controller access.
 
 ## Intake
 
@@ -156,3 +156,7 @@ Prefer reusing existing owned-loop and real CIFS harness and the existing HTTPS/
 
 
 [18.4 actual first complete measurements](RUN_18A.md#first-complete-measured-comparison-and-current-corrected-package-gate-20-december-2026): ab18648 four Xel and four Rsync trial outputs all exact, source unchanged, Xel below unchanged deadline; corrected package build and all three virtual jobs passed, exact regression and reload still pending. No 18.5 until complete exact gate.
+
+
+**Run 18.4 PASS (20 December 2026):** [Exact closure evidence](RUN_18A.md#final-exact-184-qualification-20-december-2026). Corrected candidate 2b9793b; all six exact hosted jobs passed including independent offline archive reload, all eight comparison trials matched the independent manifest, source image unchanged, 4/4 Xel managed queue runs below 120s. OSS05 retain verified writer, reject direct Rsync production adoption under the current unequal safety contract. 18.5 authorized to proceed; Run 18 remains open. F 4 S / 40 P / 0 M, H 0/12 per method. No production/main/Run 19.
+
