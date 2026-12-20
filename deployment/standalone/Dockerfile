@@ -49,7 +49,7 @@ COPY tests/test_run15.py ./test_run15.py
 COPY deployment/standalone/qualify_dftt.py ./deployment/standalone/qualify_dftt.py
 COPY tests/test_run16.py ./tests/test_run16.py
 COPY tests/test_imaging.py tests/test_run17_publication.py tests/test_run17c_atomic.py tests/test_run17c_confinement.py ./
-COPY tests/test_run17d_archive.py tests/test_run17d_import.py tests/test_importer.py ./
+COPY tests/test_run17d_archive.py tests/test_run17d_import.py tests/test_importer.py tests/test_mount_id_fresh.py ./
 COPY deployment/c/udev_inventory.py ./deployment/c/udev_inventory.py
 COPY tests/data/dftt ./tests/data/dftt
 COPY tests/test_recovery_scan.py ./test_recovery_scan.py

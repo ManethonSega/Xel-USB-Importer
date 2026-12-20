@@ -38,8 +38,12 @@ def absolute_directory(path):
         raise
 
 def mount_id(fd):
-    for line in Path(f"/proc/self/fdinfo/{fd}").read_text().splitlines():
-        if line.startswith("mnt_id:"):
+    # Fresh kernel snapshot on every call; never cache the fd or its mount ID.
+    # fdinfo's mount identifier is decimal ASCII, so avoid Path/text overhead.
+    with open(f"/proc/self/fdinfo/{fd}", "rb") as info:
+        lines = info.read().splitlines()
+    for line in lines:
+        if line.startswith(b"mnt_id:"):
             return int(line.split()[1])
     raise StorageDenied("Mount identity unavailable")
 
