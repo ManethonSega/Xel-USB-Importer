@@ -123,9 +123,8 @@ class ReviewedImportAdapter:
         with self.lock:
             if cid!=self.connection.id or self.lease!=lease:raise SourceDenied("Unknown reviewed import lease")
             reader=self.reader
-            self.reader=None
-            try:reader.close()
-            finally:self.lease=None
+            reader.close()
+            self.reader=None;self.lease=None
 
     def confidence(self,c):
         # A reviewed attachment is not a trusted long-term medium fingerprint.

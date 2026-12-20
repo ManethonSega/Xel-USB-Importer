@@ -64,7 +64,7 @@ static void slice_stat(TSK_IMG_INFO *image, FILE *out) { (void)image; (void)out;
 static void limit(int resource, rlim_t value) {
     struct rlimit r={value,value}; if(setrlimit(resource,&r)) fail();
 }
-static void isolate(int source,int broker) {
+static void isolate(int source,int broker,int stream) {
     /* Fail closed before parsing; allow only necessary process-local syscalls.
        No open, socket, mount, ioctl, fork, exec or writes to the source FD. */
     limit(RLIMIT_AS,512*1024*1024); limit(RLIMIT_CPU,30); limit(RLIMIT_CORE,0);
@@ -82,6 +82,7 @@ static void isolate(int source,int broker) {
         if(seccomp_rule_add(c,SCMP_ACT_ALLOW,SCMP_SYS(read),1,SCMP_A0(SCMP_CMP_EQ,source)) ||
            seccomp_rule_add(c,SCMP_ACT_ALLOW,SCMP_SYS(write),1,SCMP_A0(SCMP_CMP_EQ,source))) fail();
     } else if(seccomp_rule_add(c,SCMP_ACT_ALLOW,SCMP_SYS(pread64),1,SCMP_A0(SCMP_CMP_EQ,source))) fail();
+    if(stream && seccomp_rule_add(c,SCMP_ACT_ALLOW,SCMP_SYS(read),1,SCMP_A0(SCMP_CMP_EQ,0))) fail();
     for(int f=1;f<=2;f++)
         if(seccomp_rule_add(c,SCMP_ACT_ALLOW,SCMP_SYS(write),1,SCMP_A0(SCMP_CMP_EQ,f))) fail();
     if(seccomp_load(c)) fail();
@@ -164,7 +165,8 @@ int main(int argc, char **argv) {
     }
     Slice *s=calloc(1,sizeof(*s)); if(!s) fail();
     s->base.tag=TSK_IMG_INFO_TAG; s->fd=fd; s->start=start; s->length=length; s->broker=broker;
-    isolate(fd,broker);
+    int stream=argc==6 && !strcmp(argv[5],"stream");
+    isolate(fd,broker,stream);
     if(argc==6 && !strcmp(argv[5],"probe")) {
         if(broker) fail();
         errno=0;
@@ -191,7 +193,26 @@ int main(int argc, char **argv) {
         tsk_fs_file_close(volume);
     }
     int fat=fs->ftype==TSK_FS_TYPE_FAT16 || fs->ftype==TSK_FS_TYPE_FAT32;
-    if(argc==6 && (!strcmp(argv[5],"list") || (!strcmp(argv[5],"deleted") && fat))) {
+    if(stream) {
+        /* One bounded command at a time; no arbitrary paths or deleted entries.
+           The supervisor sends the exact listed inode and bounded byte range. */
+        for(unsigned request=0;request<128;request++) {
+            uint64_t fields[4];
+            if(full_io(0,fields,sizeof(fields),0)) fail();
+            uint64_t addr=fields[1],off=fields[2],len=fields[3];
+            if(fields[0]!=request+1 || off>INT64_MAX) fail();
+            if(len>MAX_READ || addr<fs->first_inum || addr>fs->last_inum) fail();
+            TSK_FS_FILE *f=tsk_fs_file_open_meta(fs,NULL,(TSK_INUM_T)addr);
+            if(!f || !f->meta || strcmp(kind(f),"file") || (f->meta->flags & TSK_FS_META_FLAG_UNALLOC) || f->meta->size<0 || off>(uint64_t)f->meta->size) fail();
+            if(len>(uint64_t)f->meta->size-off) len=(uint64_t)f->meta->size-off;
+            char *buf=malloc((size_t)len+1); if(!buf) fail();
+            if(len && tsk_fs_file_read(f,(TSK_OFF_T)off,buf,(size_t)len,TSK_FS_FILE_READ_FLAG_NONE)!=(ssize_t)len) fail();
+            tsk_fs_file_close(f);
+            uint64_t reply[5]={fields[0],addr,off,fields[3],len};
+            if(full_io(1,reply,sizeof(reply),1) || full_io(1,buf,(size_t)len,1)) fail();
+            free(buf);
+        }
+    } else if(argc==6 && (!strcmp(argv[5],"list") || (!strcmp(argv[5],"deleted") && fat))) {
         printf("XEL1\t%s\n",type);
         TSK_INUM_T ancestors[MAX_DEPTH];
         visit(fs,fs->root_inum,0,ancestors,0,!strcmp(argv[5],"deleted"));

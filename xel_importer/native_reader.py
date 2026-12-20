@@ -235,7 +235,7 @@ class ReadChannel:
         self.socket=sock;self.source=source;self.slice=slice_
         self.socket.setblocking(False)
         self.request=bytearray();self.response=memoryview(b"")
-    def ready(self,selector,events):
+    def ready(self,selector,events,reserve=None):
         if events&selectors.EVENT_READ:
             try:data=self.socket.recv(self.REQUEST.size-len(self.request))
             except BlockingIOError:return
@@ -247,6 +247,7 @@ class ReadChannel:
                 offset,n=self.REQUEST.unpack(self.request);self.request.clear()
                 if not 0<n<=1048576 or offset<self.slice.start or offset+n>self.slice.start+self.slice.length:
                     raise SourceDenied("Native parser requested bytes outside its partition")
+                if reserve is not None:reserve(n)
                 self.response=memoryview(self.source.read(offset,n))
                 if len(self.response)!=n:raise SourceDenied("Native verified byte response truncated")
                 selector.modify(self.socket,selectors.EVENT_WRITE,"broker")
@@ -305,6 +306,129 @@ def _run(fd,slice_,args,authorized,limit,timeout=35):
         if child_sock is not None:child_sock.close()
         if parent_sock is not None:parent_sock.close()
 
+
+class PersistentReadSession:
+    """One bounded private parser process, for a single authorized slice.
+
+    Source stays in the supervisor. No request may be retried after error.
+    Per-exchange deadline is checked around the broker's existing bounded
+    synchronous read, not claimed to interrupt kernel/SMB blocking calls.
+    """
+    REQUEST=struct.Struct("=QQQQ")
+    RESPONSE=struct.Struct("=QQQQQ")
+    BUDGET=64  # rotate before the child hard limit of 128 requests
+
+    def __init__(self,source,slice_,authorized):
+        self.source=source;self.slice=slice_;self.authorized=authorized
+        self.process=None;self.parent=None;self.channel=None;self.count=0
+        self.closed=False
+
+    def start(self):
+        if self.closed or self.process is not None or not self.authorized():
+            raise SourceDenied("Native stream authorization revoked or already started")
+        source=self.source;slice_=self.slice
+        child=None
+        try:
+            try:binary=checked_tool("xel-fs-reader")
+            except RuntimeError as exc:raise SourceDenied("Native filesystem reader executable is unavailable or unverified") from exc
+            env={"LC_ALL":"C","TZ":"UTC","PATH":"/usr/bin:/bin","XEL_PARENT_PID":str(os.getpid())}
+            if _stream(source):
+                self.parent,child=socket.socketpair(socket.AF_UNIX,socket.SOCK_STREAM)
+                self.channel=ReadChannel(self.parent,source,slice_)
+                child_fd=child.fileno();env["XEL_BROKER_SIZE"]=str(source.size)
+            else:child_fd=source
+            self.process=subprocess.Popen([binary,str(child_fd),str(slice_.start),str(slice_.length),
+                str(slice_.sector),"stream"],stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,pass_fds=(child_fd,),start_new_session=True,env=env)
+            if child is not None:child.close();child=None
+            os.set_blocking(self.process.stdin.fileno(),False)
+            os.set_blocking(self.process.stdout.fileno(),False)
+            telemetry.attach(self.process)
+        except BaseException:
+            self.close()
+            raise
+        finally:
+            if child is not None:child.close()
+
+    def _check(self,deadline,*,verify=False):
+        if self.closed or self.process is None or self.process.poll() is not None or not self.authorized():
+            raise SourceDenied("Native stream closed, exited or revoked")
+        if verify and _stream(self.source):self.source.check()
+        if time.monotonic()>deadline:raise SourceDenied("Native stream deadline exceeded")
+
+    def read(self,inode,offset,length,expected,timeout=35):
+        p=self.process;deadline=time.monotonic()+timeout
+        try:
+            if (self.count>=self.BUDGET or any(type(n) is not int for n in (inode,offset,length,expected))
+                or not 0<=inode<2**63 or not 0<=offset<2**63 or not 0<=expected<=length<=1048576):
+                raise SourceDenied("Invalid native stream request or exhausted rotation budget")
+            seq=self.count+1
+            pending=memoryview(self.REQUEST.pack(seq,inode,offset,length))
+            out=bytearray();goal=self.RESPONSE.size+expected
+            broker_bytes=broker_calls=0
+            def reserve(n):
+                nonlocal broker_bytes,broker_calls
+                if broker_calls>=4096 or n>64*1024*1024-broker_bytes:
+                    raise SourceDenied("Native stream broker budget exceeded")
+                broker_calls+=1;broker_bytes+=n
+                self._check(deadline)
+            self._check(deadline,verify=True)
+            with selectors.DefaultSelector() as sel:
+                sel.register(p.stdin,selectors.EVENT_WRITE,"input")
+                sel.register(p.stdout,selectors.EVENT_READ,"output")
+                if self.channel:sel.register(self.parent,selectors.EVENT_READ,"broker")
+                while len(out)<goal or pending:
+                    self._check(deadline)
+                    for key,events in sel.select(.05):
+                        if key.data=="input":
+                            try:n=os.write(p.stdin.fileno(),pending)
+                            except BlockingIOError:continue
+                            if n<=0:raise SourceDenied("Native request pipe closed")
+                            pending=pending[n:]
+                            if not pending:sel.unregister(p.stdin)
+                        elif key.data=="broker":
+                            self.channel.ready(sel,events,reserve)
+                            try:sel.get_key(self.parent)
+                            except KeyError as exc:raise SourceDenied("Native stream broker closed") from exc
+                            self._check(deadline)
+                        else:
+                            if pending:raise SourceDenied("Unsolicited native stream response")
+                            try:data=os.read(p.stdout.fileno(),min(65536,goal-len(out)+1))
+                            except BlockingIOError:continue
+                            if not data:raise SourceDenied("Native stream reply truncated")
+                            out.extend(data)
+                            if len(out)>goal:raise SourceDenied("Native stream reply exceeded frame")
+                            if len(out)>=self.RESPONSE.size and self.RESPONSE.unpack_from(out)!=(seq,inode,offset,length,expected):
+                                raise SourceDenied("Native stream reply identity or length mismatch")
+                if self.channel and (self.channel.request or self.channel.response):
+                    raise SourceDenied("Native stream reply with incomplete broker exchange")
+                if sel.select(0):raise SourceDenied("Unexpected pending native stream traffic")
+                self._check(deadline,verify=True)
+            self.count=seq
+            return bytes(out[self.RESPONSE.size:])
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self):
+        # No context-manager implicit unbounded wait. Failed reap stays visible
+        # and a caller must not release its source lease as confirmed.
+        was_closed=self.closed;self.closed=True
+        p=self.process
+        exited_unexpectedly=False
+        if p is not None:
+            exited_unexpectedly=not was_closed and p.poll() is not None
+            if p.poll() is None:
+                try:os.killpg(p.pid,signal.SIGKILL)
+                except ProcessLookupError:pass
+                try:p.wait(timeout=5)
+                except subprocess.TimeoutExpired as exc:raise SourceDenied("Native stream release unconfirmed") from exc
+            telemetry.detach(p)
+            p.stdin.close();p.stdout.close();self.process=None
+        if self.parent is not None:self.parent.close();self.parent=None
+        if exited_unexpectedly:raise SourceDenied("Native stream exited before deliberate close")
+
+
 def parse_listing(data):
     lines=data.split(b"\n")
     if len(lines)<3 or lines[-1]!=b"" or not lines[0].startswith(b"XEL1\t"):
@@ -341,15 +465,17 @@ def parse_listing(data):
 
 class ImageReader:
     """Exclusive bounded fixture session. Never accepts physical block devices."""
-    def __init__(self,data,authorized=lambda:True):
+    def __init__(self,data,authorized=lambda:True,*,persistent=False):
         self.fd=seal_image(data);self.authorized=authorized
         self.volumes=();self.deleted={};self.sector=512
+        self.persistent=persistent;self.session=None;self.stream_failed=False
     @classmethod
     def saved(cls,fd,size,digest,authorized,sector=512):
         if sector not in (512,4096) or size%sector:raise SourceDenied("Saved image sector geometry invalid")
         self=cls.__new__(cls)
         self.fd=seal_saved(fd,size,digest,authorized)
         self.authorized=authorized;self.volumes=();self.deleted={};self.sector=sector
+        self.persistent=False;self.session=None;self.stream_failed=False
         return self
     @classmethod
     def verified(cls,fd,size,digests,authorized,sector=512):
@@ -357,6 +483,7 @@ class ImageReader:
         self=cls.__new__(cls)
         self.fd=VerifiedImage(fd,size,digests,authorized)
         self.authorized=authorized;self.volumes=();self.deleted={};self.sector=sector
+        self.persistent=False;self.session=None;self.stream_failed=False
         return self
     @classmethod
     def authority(cls,reader,authorized):
@@ -365,16 +492,25 @@ class ImageReader:
         self=cls.__new__(cls)
         self.fd=AuthorityStream(reader)
         self.authorized=authorized;self.volumes=();self.deleted={};self.sector=reader.record.sector
+        self.persistent=True;self.session=None;self.stream_failed=False
         return self
 
+    def _close_session(self):
+        if self.session is not None:
+            self.session.close();self.session=None
+
     def close(self):
+        self._close_session()
         if self.fd is not None:
-            fd,self.fd=self.fd,None
+            fd=self.fd
             if isinstance(fd,AuthorityStream):fd.close()
             elif not _stream(fd):os.close(fd)
+            self.fd=None
     def __enter__(self):return self
     def __exit__(self,*args):self.close()
     def inventory(self):
+        self._close_session()
+        if self.stream_failed:raise SourceDenied("Native stream previously failed")
         if self.fd is None or not self.authorized():raise SourceDenied("Read handle closed or authorization revoked")
         result=[]
         for i,s in enumerate(partitions(self.fd,self.sector),1):
@@ -399,6 +535,7 @@ class ImageReader:
     def deleted_inventory(self):
         """Conservative FAT-only deleted regular entries; other types unavailable."""
         if isinstance(self.fd,AuthorityStream):raise SourceDenied("Live deleted-file recovery is not qualified")
+        self._close_session()
         self.deleted={}
         for v in self.volumes:
             if v.status=="readable" and v.filesystem in ("fat16","fat32"):
@@ -415,6 +552,21 @@ class ImageReader:
         entry=next((e for e in (self.deleted.get(v.id,()) if deleted else v.entries) if e.path==tuple(path)),None) if v else None
         if not entry or entry.kind!=("deleted" if deleted else "file") or offset>entry.size:raise SourceDenied("Unlisted or nonregular native entry")
         expected=min(length,entry.size-offset)
-        data=_run(self.fd,v.slice,["read-deleted" if deleted else "read",entry.inode,offset,length],self.authorized,expected)
-        if len(data)!=expected:raise SourceDenied("Native read returned unexpected byte count")
-        return data
+        if self.stream_failed:raise SourceDenied("Native stream previously failed")
+        try:
+            # EOF/growth check must be fresh, not from TSK's persistent metadata cache.
+            if self.persistent and not deleted and expected>0:
+                if self.session is not None and (self.session.slice!=v.slice or self.session.count>=self.session.BUDGET):
+                    self._close_session()
+                if self.session is None:
+                    self.session=PersistentReadSession(self.fd,v.slice,self.authorized)
+                    self.session.start()
+                data=self.session.read(entry.inode,offset,length,expected)
+            else:
+                self._close_session()
+                data=_run(self.fd,v.slice,["read-deleted" if deleted else "read",entry.inode,offset,length],self.authorized,expected)
+            if len(data)!=expected:raise SourceDenied("Native read returned unexpected byte count")
+            return data
+        except BaseException:
+            if self.persistent:self.stream_failed=True
+            raise
