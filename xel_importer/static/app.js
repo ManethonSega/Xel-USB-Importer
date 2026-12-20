@@ -168,12 +168,14 @@ function selectedDevice(){return deviceList.find(d=>d.id===q("import-source").va
 function renderDevice(){
   const d=selectedDevice();
   q("volumes").replaceChildren();
-  q("device-info").textContent=d?[d.model,d.port,d.native_sample?"Read-only sealed image":(d.serial||"No serial"),fmtBytes(d.size)+" in volumes",d.authorization,d.busy?"Worker active":"Safe to release sample"].join(" · "):"No connected samples";
+  q("device-info").textContent=d?[d.model,d.port,d.native_sample?"Read-only sealed image":(d.serial||"No serial"),fmtBytes(d.size)+" in volumes",d.authorization,d.reviewed_c_import?"Disposable reviewed source":d.busy?"Worker active":"Safe to release sample"].join(" · "):currentMode==="C"?"No reviewed source":"No connected samples";
   const allowed=d&&["once","remembered"].includes(d.authorization);
   const readReady=allowed&&!sourceDecisionPending;
-  q("once").hidden=q("remember").hidden=!!allowed||d?.authorization==="blocked";
+  q("once").hidden=!!allowed||d?.authorization==="blocked";
+  q("remember").hidden=q("once").hidden||currentMode==="C";
+  for(const id of ["release","reconnect-a","reconnect-b"])q(id).hidden=currentMode==="C";
   q("unblock").hidden=d?.authorization!=="blocked";
-  q("approval-hint").textContent=sourceDecisionPending?"Updating source permission…":!d?"Reconnect a sample under Device controls.":d.authorization==="blocked"?"Unblock this sample to request access.":d.native_sample&&pageId!=="import-panel"?"This sample supports file import only. Choose a whole-disk sample.":allowed?"Read access approved.":"Choose Allow once to read this sample for one job.";
+  q("approval-hint").textContent=sourceDecisionPending?"Updating source permission…":d?.reviewed_c_import?(allowed?"Choose the approved destination and enter a new folder name before loading files.":"Choose Allow once to record intent for this attachment."):!d?"Connect a source under Device controls.":d.authorization==="blocked"?"Unblock this sample to request access.":d.native_sample&&pageId!=="import-panel"?"This sample supports file import only. Choose a whole-disk sample.":allowed?"Read access approved.":"Choose Allow once to read this sample for one job.";
   for(const id of ["import-source","refresh-sources","reconnect-a","reconnect-b","native-source"])q(id).disabled=sourceDecisionPending;
   q("once").disabled=sourceDecisionPending||!d||d.authorization==="blocked";
   q("remember").disabled=sourceDecisionPending||!d||!d.recognition_reliable||d.authorization==="blocked";
@@ -224,13 +226,16 @@ function importScope(){
 }
 async function refreshSources(){
   const old=q("import-source").value,data=await api("sources");
-  deviceList=data.sources;
+  deviceList=importSources(data);
   options(q("source"),deviceList,"label","id");
   options(q("import-source"),deviceList,"label","id");
   if(deviceList.some(d=>d.id===old))q("import-source").value=old;
   else {inventoryRows=[];selectedPaths.clear();renderSelection();}
   renderDevice();invalidatePreview();homeDrives(deviceList);
   await refreshRegistry();
+}
+function importSources(data){
+  return data.candidate_only?data.sources.filter(source=>source.reviewed_c_import):data.sources;
 }
 const physicalReasons={
   PORT_NOT_APPROVED:"Port not approved. Ask the administrator to review guest port policy.",
@@ -317,7 +322,8 @@ q("import-source").onchange=()=>{inventoryRows=[];selectedPaths.clear();renderSe
 q("release").onclick=()=>run(async()=>{await api("sources/release",{connection:q("import-source").value});await refreshSources();status("Sample safely released");});
 for(const [id,fixture] of [["reconnect-a","fixture-a"],["reconnect-b","fixture-b"]])q(id).onclick=()=>run(async()=>{await api("demo/reconnect",{connection:fixture});await refreshSources();status("Sample reconnected");});
 q("inventory").onclick=()=>run(async()=>{
-  const data=await api("sources/"+encodeURIComponent(q("import-source").value)+"/inventory");
+  if(currentMode==="C")requireName("import-name");
+  const data=currentMode==="C"?await api("imports/inventory",requestBody()):await api("sources/"+encodeURIComponent(q("import-source").value)+"/inventory");
   const selectedSource=selectedDevice();
   if(!selectedSource||selectedSource.id!==data.connection||!["once","remembered"].includes(selectedSource.authorization))return;
   selectedSource.volumes=data.volumes;renderDevice();
@@ -340,7 +346,7 @@ q("save-floor").onclick=()=>run(async()=>{
 });
 function requestBody(){
   return {connection:q("import-source").value,root:selected,parts:[...parts],name:q("import-name").value,
-          selection:q("all-files").checked?null:[...selectedPaths.values()],...scheduled("import-schedule")};
+          selection:q("all-files").checked?null:[...selectedPaths.values()],...(currentMode==="C"?{}:scheduled("import-schedule"))};
 }
 q("preview").onclick=()=>run(async()=>{
   invalidatePreview();const epoch=importPreviewEpoch,body=requestBody();
@@ -376,7 +382,7 @@ async function openReport(job){
   q("report-entries").replaceChildren();for(const e of r.entries)item(q("report-entries"),e.path.join(" / ")+(e.expected_hash?" · SHA-256 "+e.expected_hash:""),e.status);
   const full=await api("jobs/"+encodeURIComponent(job)+"/report");
   for(const d of full.duplicates)item(q("report-issues"),"Exact duplicate, retained: "+d.path.join(" / ")+" = "+d.other_path.join(" / "),"warning");
-  q("resume").hidden=r.state!=="interrupted";go("report-panel");
+  q("resume").hidden=r.state!=="interrupted"||currentMode==="C";go("report-panel");
 }
 async function openSampleReport(job){
   const r=await api("jobs/"+encodeURIComponent(job)+"/report");
@@ -419,14 +425,18 @@ async function refreshJobsOnce(){
       add("View report",()=>j.operation==="import"?openReport(j.id):openArchiveReport(j.id));
       for(const type of ["json","csv","text"]){const a=document.createElement("a");a.href="/api/jobs/"+j.id+"/report?format="+type;a.download="xel-"+j.id+"."+type;a.textContent=type.toUpperCase()+" report";actions.append(a);}
       const action=async a=>{await api("jobs/"+j.id+"/action",{action:a});await refreshJobs();};
+      const disposableImport=currentMode==="C"&&j.operation==="import";
       if(j.state==="queued"){add("Move first",()=>action("first"));add("Move last",()=>action("last"));}
       if(["queued","running"].includes(j.state)){
-        if(!j.request){add("Pause",()=>action("pause"));add("Cancel",async()=>{if(confirm("Cancel this job? Partial output will be retained."))await action("cancel");});}
+        if(!j.request){
+          if(!disposableImport)add("Pause",()=>action("pause"));
+          add("Cancel",async()=>{if(confirm("Cancel this job? Partial output will be retained."))await action("cancel");});
+        }
       }
-      if(j.state==="interrupted"&&["image","import"].includes(j.operation)){
+      if(!disposableImport&&j.state==="interrupted"&&["image","import"].includes(j.operation)){
         add("Resume",async()=>{await api(j.operation==="image"?"images/"+j.id+"/resume":"imports/"+j.id+"/resume",{connection:q("import-source").value,...(j.operation==="image"?{retries:Number(q("image-retries").value)}:{})});await refreshJobs();});
       }
-      if(["interrupted","failed","cancelled"].includes(j.state)&&["image","import","recovery"].includes(j.operation)){
+      if(!disposableImport&&["interrupted","failed","cancelled"].includes(j.state)&&["image","import","recovery"].includes(j.operation)){
         add(j.operation==="recovery"?"Restart scan":"Retry in new folder",async()=>{const name=prompt("New destination folder (old output stays untouched)");if(!name)return;await api("jobs/"+j.id+"/retry",{name,connection:q("import-source").value||null});await refreshJobs();});
       }
       li.append(actions);
@@ -464,15 +474,17 @@ async function refreshJobsOnce(){
   filterJobs();
   const count=jobs.filter(j=>["running","queued"].includes(j.state)).length;
   q("job-count").textContent=String(count);q("job-count").hidden=!count;
-  const refreshed=await api("sources"),currentSources=refreshed.candidate_only?[]:refreshed.sources;
+  const refreshed=await api("sources"),currentSources=importSources(refreshed);
   if(refreshed.candidate_only){const sig=JSON.stringify(refreshed);if(sig!==physicalSignature){physicalSignature=sig;renderPhysical(refreshed);await refreshRegistry();}}
   const previous=selectedDevice(),actual=currentSources.find(d=>d.id===previous?.id);
   if(currentSources.map(d=>d.id).join()!==deviceList.map(d=>d.id).join()){await refreshSources();}
   else {
     deviceList=currentSources;
     if(actual){
-      q("device-info").textContent=[actual.model,actual.port,actual.serial||"No serial",fmtBytes(actual.size)+" in volumes",actual.authorization,actual.busy?"Worker active":"Safe to release"].join(" · ");
-      q("release").disabled=sourceDecisionPending||actual.busy;
+      if(!actual.reviewed_c_import){
+        q("device-info").textContent=[actual.model,actual.port,actual.serial||"No serial",fmtBytes(actual.size)+" in volumes",actual.authorization,actual.busy?"Worker active":"Safe to release"].join(" · ");
+        q("release").disabled=sourceDecisionPending||actual.busy;
+      }
       if(previous.authorization!==actual.authorization||previous.busy!==actual.busy){invalidatePreview();renderDevice();}
     }
   }
@@ -1075,13 +1087,16 @@ async function refresh(){
     renderSetup(setup);
     q("registry-panel").hidden=q("devices-nav").hidden=currentMode==="D+";
     q("physical-inventory").hidden=currentMode!=="C";
-    for(const id of ["import-nav","imaging-nav","import-panel","image-panel"])q(id).hidden=!setup.synthetic_test;
+    for(const id of ["imaging-nav","image-panel"])q(id).hidden=!setup.synthetic_test;
+    for(const id of ["import-nav","import-panel"])q(id).hidden=!(setup.synthetic_test||setup.reviewed_c_import);
+    q("import-schedule").closest("details").hidden=setup.reviewed_c_import;
     q("library-panel").hidden=false;
     q("native-source").hidden=!setup.native_sample;
-    if(setup.synthetic_test){
+    if(setup.synthetic_test||setup.reviewed_c_import){
       await refreshSources();
       q("floor").value=setup.minimum_free_bytes/2**30;
-    }else if(currentMode==="C")await refreshPhysical(true);
+    }
+    if(currentMode==="C")await refreshPhysical(true);
     await folders();
     await Promise.all([refreshAccess(),refreshJobs(),loadPerformance(),refreshDiagnostics()]);
     q("workspace").hidden=false;
@@ -1261,7 +1276,8 @@ function showSetupError(){
 }
 q("try-again").onclick=()=>location.reload();
 function enableWorkspace(setup){
-  q("home-import").hidden=q("home-image").hidden=!setup.synthetic_test;
+  q("home-image").hidden=!setup.synthetic_test;
+  q("home-import").hidden=!(setup.synthetic_test||setup.reviewed_c_import);
   q("home-devices").closest(".panel").hidden=setup.mode==="D+";
   q("drive-heading").textContent=setup.synthetic_test?"Sample drives":"Device access";
   q("dashboard-description").textContent=setup.synthetic_test?"Use a sample drive or open a saved image.":"Open an authorized saved image to browse or recover files.";

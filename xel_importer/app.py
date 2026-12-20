@@ -25,6 +25,7 @@ from .dplus_adapter import DplusAdapter
 from .native_demo import DemoAdapter
 from .c_adapter import CAdapter
 from .importer import ImportEngine, ImportDenied
+from .reviewed_import import ReviewedImportAdapter
 from .imaging import ArchiveEngine
 from . import performance, diagnostics, telemetry, recovery_scan
 from .jobs import JobManager, schedule_time, csv_report
@@ -146,9 +147,11 @@ def report_path(value,*,legacy_sample=False):
     if legacy_sample and isinstance(value,str):return value.split("/") if value else []
     return []
 
-def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
+def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, reviewed_c_lab=None):
     if mode not in ("demo","C","D+"):
         raise ValueError("Invalid mode")
+    if reviewed_c_lab is not None and mode!="C":
+        raise ValueError("Disposable reviewed import requires Option C")
     parsed = urlsplit(origin)
     if parsed.scheme not in ("http","https") or not parsed.hostname or parsed.path or parsed.username or parsed.query or parsed.fragment:
         raise ValueError("Origin must contain only scheme, host and optional port")
@@ -166,9 +169,20 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         with db.singleton():
             db.bind_mode(mode)
             db.recover()
-            app.state.adapter = DemoAdapter(db) if mode=="demo" else CAdapter.from_guest(db) if mode=="C" else DplusAdapter()
+            app.state.reviewed_import=None
+            if reviewed_c_lab is None:
+                app.state.adapter = DemoAdapter(db) if mode=="demo" else CAdapter.from_guest(db) if mode=="C" else DplusAdapter()
+            else:
+                # Trusted Python-only composition. CLI, settings and HTTP cannot enable it.
+                adapter,reviewed=reviewed_c_lab(db)
+                if (type(adapter) is not CAdapter or type(reviewed) is not ReviewedImportAdapter
+                        or adapter.db is not db or reviewed.db is not db or not reviewed.uses_registry_observation
+                        or reviewed.connection not in adapter.discover()):
+                    raise ValueError("Exact disposable C observation required")
+                app.state.adapter=adapter
+                app.state.reviewed_import=reviewed
             if mode=="C": app.state.adapter.start()
-            app.state.imports=ImportEngine(db,app.state.adapter)
+            app.state.imports=ImportEngine(db,app.state.reviewed_import or app.state.adapter)
             app.state.archives=ArchiveEngine(db,app.state.adapter,app.state.imports)
             app.state.jobs=JobManager(db,app.state.imports,app.state.archives)
             app.state.imports.manager=app.state.jobs
@@ -289,7 +303,9 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         return {"mode":mode,"live_usb":False,"reason":"Manual activation is available as a request in Settings. Physical USB access and production workers are not qualified.",
                 "roots":roots,"reserved_bytes":reserved,"minimum_free_bytes":floor,"tools":{tool:bool(shutil.which(tool)) for tool in TOOLS},
                 "schema":schema,"cpu_count":os.cpu_count(),"memory_bytes":os.sysconf("SC_PHYS_PAGES")*os.sysconf("SC_PAGE_SIZE"),
-                "synthetic_test":mode=="demo","native_sample":mode=="demo" and bool(shutil.which("xel-fs-reader")),"transport":"https" if secure else "loopback development"}
+                "synthetic_test":mode=="demo","native_sample":mode=="demo" and bool(shutil.which("xel-fs-reader")),
+                "reviewed_c_import":app.state.reviewed_import is not None and app.state.reviewed_import.operator==uid,
+                "transport":"https" if secure else "loopback development"}
 
     @app.get("/api/diagnostics")
     def diagnostic_report(request: Request,download: bool=False):
@@ -354,7 +370,12 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         uid=operator(request)
         adapter=app.state.adapter
         if mode=="C":
-            return {"sources":adapter.sources(uid),"live_usb":False,"candidate_only":True,"inventory":adapter.summary(refresh=False)}
+            observations=adapter.sources(uid)
+            reviewed=app.state.reviewed_import
+            if reviewed is not None and reviewed.operator==uid:
+                for source in observations:
+                    if source["id"]==reviewed.connection.id:source["reviewed_c_import"]=True
+            return {"sources":observations,"live_usb":False,"candidate_only":True,"inventory":adapter.summary(refresh=False)}
         return {"sources":[{**asdict(c),**adapter.describe(c.id,uid)} for c in adapter.discover()],"live_usb":False,"candidate_only":False}
     
     @app.post("/api/sources/decision")
@@ -450,7 +471,20 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
     @app.post("/api/imports/preflight")
     def import_preflight(payload: ImportRequest,request: Request):
         uid=operator(request)
+        reviewed=app.state.reviewed_import
+        if reviewed is not None:
+            if payload.local_time is not None or payload.timezone is not None:
+                raise ImportDenied("Disposable reviewed imports must start without scheduling")
+            reviewed.bind_preview_scope(payload.connection,uid,payload.root,payload.parts,payload.name)
         return app.state.imports.preview(uid,payload.connection,payload.root,payload.parts,payload.name,payload.selection)
+
+    @app.post("/api/imports/inventory")
+    def reviewed_inventory(payload: ImportRequest,request: Request):
+        uid=operator(request)
+        reviewed=app.state.reviewed_import
+        if reviewed is None:raise ImportDenied("Disposable reviewed import unavailable")
+        reviewed.bind_preview_scope(payload.connection,uid,payload.root,payload.parts,payload.name)
+        return app.state.imports.inventory(uid,payload.connection)
 
     def schedule(payload):
         return {"not_before":schedule_time(payload.local_time,payload.timezone),
@@ -460,7 +494,12 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
     def import_start(payload: ImportRequest,request: Request):
         uid=operator(request)
         opts=schedule(payload)
-        job=app.state.imports.prepare(uid,payload.connection,payload.root,payload.parts,payload.name,payload.selection)
+        reviewed=app.state.reviewed_import
+        job_id=None
+        if reviewed is not None:
+            if opts["not_before"] is not None:raise ImportDenied("Disposable reviewed imports must start without scheduling")
+            job_id=reviewed.reviewed_job_for(payload.connection,uid,payload.root,payload.parts,payload.name,payload.selection)
+        job=app.state.imports.prepare(uid,payload.connection,payload.root,payload.parts,payload.name,payload.selection,reviewed_job=job_id)
         app.state.imports.submit(job,**opts)
         return {"job":job}
 
@@ -471,6 +510,8 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
     @app.post("/api/imports/{job}/resume",status_code=202)
     def import_resume(job: str,payload: ResumeRequest,request: Request):
         uid=operator(request)
+        if app.state.reviewed_import is not None:
+            raise ImportDenied("Disposable reviewed imports require a fresh review after interruption")
         with app.state.jobs.lock:
             row=app.state.imports._owned(uid,job)
             if row["state"] in ("queued","running") and row["connection_id"]==payload.connection:return {"job":job}
@@ -689,6 +730,8 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         if row["state"] not in ("interrupted","failed","cancelled"):raise ImportDenied("Retry requires an unsuccessful terminal job")
         imports=app.state.imports;archives=app.state.archives
         if row["operation"]=="import":
+            if app.state.reviewed_import is not None:
+                raise ImportDenied("Disposable reviewed imports require a fresh review before retry")
             t=imports._owned(uid,j)
             c,_,_=app.state.adapter.inspect(payload.connection or t["connection_id"],uid)
             if (c.medium,c.fingerprint)!=(t["medium_id"],t["fingerprint"]):raise ImportDenied("Retry requires the original approved medium")

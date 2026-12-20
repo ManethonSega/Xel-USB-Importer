@@ -258,12 +258,15 @@ class ImportEngine:
                     self._path_conflict(conn,grant,parts,name,identity(fd))
                     if self._existing(fd,name):raise ImportDenied("Destination already exists; choose a new folder")
                 except ImportDenied as exc:conflict=str(exc)
+            can_start=required<=capacity["usable_bytes"] and not conflict and bool(entries)
+            if can_start and getattr(self.adapter,"require_expiring_intent",False):
+                self.adapter.record_preview(selection)
             return {"connection":c.id,"root":grant["label"],"destination":str(PurePosixPath(grant["path"],*parts,name)),
                     "selection":selection,"volumes":volumes,"files":sum(e["kind"]=="file" and e["status"]!="skipped" for e in entries),
                     "directories":sum(e["kind"]=="dir" and e["status"]!="skipped" for e in entries),
                     "bytes":sum(e["bytes"] for e in entries if e["status"]!="skipped"),
                     "estimated_allocation_bytes":required,"capacity":capacity,"conflict":conflict,
-                    "issues":issues,"previous_imports":[dict(r) for r in previous],"can_start":required<=capacity["usable_bytes"] and not conflict and bool(entries)}
+                    "issues":issues,"previous_imports":[dict(r) for r in previous],"can_start":can_start}
 
     def prepare(self,uid,connection,root,parts,name,selection,*,reviewed_job=None):
         validate=getattr(self.adapter,"validate_request",None)
@@ -283,7 +286,9 @@ class ImportEngine:
             bytes_total=sum(e["bytes"] for e in entries if e["status"]!="skipped")
             required=estimate(entries,os.fstatvfs(fd).f_frsize)
             parent_id=identity(fd)
-            with self.db.connect() as conn:
+            reviewed=getattr(self.adapter,"require_expiring_intent",False)
+            scope=self.adapter.lock if reviewed else contextlib.nullcontext()
+            with scope,self.db.connect() as conn:
                 conn.execute("BEGIN IMMEDIATE")
                 self._path_conflict(conn,grant,parts,name,parent_id)
                 if self._existing(fd,name) or self._existing(fd,stage):
@@ -295,6 +300,7 @@ class ImportEngine:
                 if not self.manager and conn.execute("""SELECT 1 FROM jobs JOIN connection_details cd ON jobs.connection_id=cd.connection_id
                                 WHERE state IN ('queued','running') AND cd.device_id=?""",(c.device,)).fetchone():
                     raise ImportDenied("Another job already owns this device")
+                if reviewed:self.adapter.authorize_admission(conn,selection)
                 conn.execute("INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?)",(job,uid,connection,root,encode((*parts,name)),
                              "import","queued",time.time(),"Awaiting worker"))
                 conn.execute("""INSERT INTO imports(job_id,medium_id,fingerprint,selection,destination_parts,destination_name,

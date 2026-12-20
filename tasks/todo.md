@@ -376,3 +376,6 @@ Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 
 
 - [x] Diagnose the first 18.5 hosted candidate benchmark failure. Separate Xel phase instrumentation from comparisons without changing the corpus or deadlines. Focused benchmark suite 11/11.
 - [ ] Verify all eight ordinary measured trials, hosted regression and independent offline reload on the corrected candidate.
+
+- [x] Connect the private reviewed import to an existing C observation, exact approved SMB destination, HTTPS operator review and one-use queue admission. Local API regression passed.
+- [ ] Qualify the exact desktop whole and mobile subtree workflow against the disposable C authority and independent Samba export, including screenshots and negative-path evidence. Confirm standalone and independent reload before closing Run 18.

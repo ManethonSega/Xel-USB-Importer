@@ -9,6 +9,7 @@ import secrets
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -170,6 +171,26 @@ read only = yes
                 assert (share/"authority-import"/"volume-01"/"DOCS"/"HELLO.TXT").read_bytes()==b"Saved on fixture-a\n"
                 assert (share/"authority-import"/"volume-01"/"MULTI.BIN").read_bytes()==bytes(range(256))*8192
                 print("PASS: server-side bytes from independently reviewed actual loop/CIFS job")
+                if os.environ.get("XEL_REVIEWED_BROWSER")=="1":
+                    from lab_reviewed_loop import browser_manifest
+                    screenshots=base/"reviewed-browser"
+                    screenshots.mkdir(mode=0o700)
+                    cache=os.environ.get("PLAYWRIGHT_BROWSERS_PATH",str(Path("~/.cache/ms-playwright").expanduser()))
+                    for case in ("full","selected"):
+                        result=subprocess.run(["sudo","-n","env","PYTHONPATH="+str(Path.cwd()),"PYTHONDONTWRITEBYTECODE=1",
+                                               "/usr/bin/python3","-B","tests/lab_reviewed_loop.py",str(mnt),"--browser",
+                                               sys.executable,cache,case,str(screenshots)],
+                                              capture_output=True,text=True,timeout=275)
+                        print(result.stdout,end="")
+                        if result.returncode:raise RuntimeError(result.stderr)
+                        browser_manifest(share/("browser-"+case)/"volume-01",case)
+                        print("PASS: verified exact independent Samba server manifest for browser "+case,flush=True)
+                    expected={f"browser-{case}-{state}.png" for case in ("full","selected") for state in ("preflight","report")}
+                    if {p.name for p in screenshots.iterdir()}!=expected:
+                        raise RuntimeError("Missing or unexpected reviewed browser screenshots")
+                    destination=Path(os.environ["XEL_SCREENSHOTS"])/"run18-c"
+                    destination.mkdir(parents=True,exist_ok=True)
+                    for path in screenshots.iterdir():shutil.copyfile(path,destination/path.name)
                 imaging=subprocess.run(["sudo","-n","env","PYTHONPATH="+str(Path.cwd()),"PYTHONDONTWRITEBYTECODE=1",
                                     "/usr/bin/python3","-B","tests/lab_reviewed_imaging.py",str(mnt)],
                                    capture_output=True,text=True,timeout=230)

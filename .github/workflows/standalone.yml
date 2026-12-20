@@ -89,7 +89,7 @@ jobs:
         run: |
           set -o pipefail
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends samba cifs-utils
-          PYTHONPATH=. python tests/lab_smb.py 2>&1 | tee evidence/cifs-lab.txt
+          XEL_REVIEWED_BROWSER=1 XEL_SCREENSHOTS=evidence/screenshots PYTHONPATH=. python tests/lab_smb.py 2>&1 | tee evidence/cifs-lab.txt
       - name: Actual desktop and mobile browser
         run: |
           set -o pipefail

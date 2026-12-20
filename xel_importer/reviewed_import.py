@@ -21,7 +21,7 @@ from .native_process import NativeReleaseUnconfirmed
 from .importer import decode, identity
 
 class ReviewedImportAdapter:
-    def __init__(self,db,record,connection,operator,root,parts,name,preflight_job,import_job,*,socket_path,authority_uid,source_current,require_expiring_intent=False):
+    def __init__(self,db,record,connection,operator,root,parts,name,preflight_job,import_job,*,socket_path,authority_uid,source_current,require_expiring_intent=False,parent_pin=None):
         if (not record.eligible or not record.read_only or preflight_job==import_job
                 or not TOKEN.fullmatch(preflight_job) or not TOKEN.fullmatch(import_job)):
             raise SourceDenied("Disposable reviewed source and distinct job IDs required")
@@ -34,10 +34,22 @@ class ReviewedImportAdapter:
         # Existing independently reviewed harnesses retain their exact prior path.
         if type(require_expiring_intent) is not bool:raise SourceDenied("Invalid operator intent policy")
         self.require_expiring_intent=require_expiring_intent;self._intent_stamp=None
+        self._preview_selection=None
+        self.uses_registry_observation=type(connection) is Connection
+        self.lock=threading.RLock();self.volumes=None;self.reader=None;self.lease=None;self.preflight_used=False
+        if self.uses_registry_observation:
+            if (not require_expiring_intent or parent_pin is None or record.reason!="LAB_ONLY"
+                    or connection.port!=record.port or connection.size!=record.size or not connection.read_only
+                    or connection.reliable or connection.protected_system_disk):
+                raise SourceDenied("Exact disposable observation and destination pin required")
+            self.connection=connection
+            self.parent,self.mount=parent_pin
+            self.grant=None
+            return
+        if parent_pin is not None:raise SourceDenied("Only an existing observation accepts a destination pin")
         self.connection=Connection(connection,"reviewed-"+connection,"Disposable authority source",record.port,
                                    record.size,True,True,False,"reviewed-"+str(record.dev),record.model,None,
                                    record_token(record),False)
-        self.lock=threading.RLock();self.volumes=None;self.reader=None;self.lease=None;self.preflight_used=False
         with storage.directory(db,operator,root,self.parts) as (grant,fd):
             self.grant=grant;self.parent=identity(fd);self.mount=storage.mount_id(fd)
         # Registry grant is separate from the independent source and writer receipts.
@@ -66,12 +78,28 @@ class ReviewedImportAdapter:
                     or (cid,uid,root,tuple(parts),name)!=(self.connection.id,self.operator,self.root,self.parts,self.name)):
                 raise SourceDenied("Exact unbound reviewed operator scope required")
             with self.db.connect() as conn:stamp=self._intent(conn)
-            if stamp is None or not self._local(intent_stamp=stamp):
+            if stamp is None:
                 raise SourceDenied("Current source intent and destination grant required")
+            grant=self.grant
+            if grant is None:
+                grant=storage.granted_root(self.db,self.operator,self.root)
+                if grant["kind"]!="cifs":raise SourceDenied("Reviewed SMB destination required")
+            if not self._local(intent_stamp=stamp,expected_grant=grant):
+                raise SourceDenied("Current source intent and destination grant required")
+            self.grant=grant
             self._intent_stamp=stamp
 
-    def _local(self,*,intent_stamp=None):
+    def bind_preview_scope(self,cid,uid,root,parts,name):
+        """Bind existing independent grants once at the exact operator preflight."""
+        with self.lock:
+            if self._intent_stamp is None:
+                self.bind_operator_intent(cid,uid,root,parts,name)
+            else:
+                self.validate_request(cid,uid,root,parts,name)
+
+    def _local(self,*,intent_stamp=None,expected_grant=None):
         try:
+            pinned=self.grant if expected_grant is None else expected_grant
             if self.source_current(self.record) is not True:return False
             with self.db.connect() as conn:
                 if not conn.execute("SELECT 1 FROM connections WHERE id=? AND attached=1",(self.connection.id,)).fetchone():return False
@@ -82,17 +110,19 @@ class ReviewedImportAdapter:
                 elif not conn.execute("SELECT 1 FROM source_grants WHERE user_id=? AND connection_id=?",(self.operator,self.connection.id)).fetchone():return False
                 if conn.execute("SELECT 1 FROM connection_blocks WHERE user_id=? AND connection_id=?",(self.operator,self.connection.id)).fetchone():return False
             with storage.directory(self.db,self.operator,self.root,self.parts) as (grant,fd):
-                allowed=(grant==self.grant and identity(fd)==self.parent and storage.mount_id(fd)==self.mount
+                allowed=(grant==pinned and identity(fd)==self.parent and storage.mount_id(fd)==self.mount
                          and os.access(f"/proc/self/fd/{fd}",os.W_OK|os.X_OK))
             if not self.require_expiring_intent or not allowed:return allowed
             # The mount/namespace check can block; recheck source intent before
             # authorizing any native operation. No adapter lock in this callback.
+            if self.source_current(self.record) is not True:return False
             with self.db.connect() as conn:
+                conn.execute("BEGIN")
                 return (self._intent(conn)==expected
                         and conn.execute("SELECT 1 FROM connections WHERE id=? AND attached=1",(self.connection.id,)).fetchone() is not None
                         and conn.execute("SELECT 1 FROM source_quarantine WHERE device_id=?",(self.connection.device,)).fetchone() is None
                         and conn.execute("SELECT 1 FROM connection_blocks WHERE user_id=? AND connection_id=?",(self.operator,self.connection.id)).fetchone() is None
-                        and self.source_current(self.record) is True)
+                        and storage.grant_snapshot(conn,self.operator,self.root)==pinned)
         except (OSError,ValueError,storage.StorageDenied,SourceDenied):
             return False
 
@@ -108,7 +138,20 @@ class ReviewedImportAdapter:
         if (root,tuple(parts),name)!=(self.root,self.parts,self.name):
             raise SourceDenied("Destination differs from independently reviewed job")
 
-    def reviewed_job_for(self,cid,uid,root,parts,name):
+    def record_preview(self,selection):
+        """Record a successful operator preview separately from source inventory."""
+        with self.lock:
+            if not self.preflight_used or self.volumes is None or self.lease is not None or not self._local():
+                raise SourceDenied("Current reviewed preflight required")
+            with self.db.connect() as conn:
+                self._require_unused_job(conn)
+            self._preview_selection=json.dumps(selection)
+
+    def _require_unused_job(self,conn):
+        if conn.execute("SELECT 1 FROM jobs WHERE id=?",(self.import_job,)).fetchone():
+            raise SourceDenied("Reviewed job already allocated; fresh review required")
+
+    def reviewed_job_for(self,cid,uid,root,parts,name,selection):
         """Resolve the supervisor-assigned job only after actual reviewed preflight.
 
         No caller-provided job identity, no replay, no new receipt. The queue
@@ -117,12 +160,24 @@ class ReviewedImportAdapter:
         with self.lock:
             if not self.require_expiring_intent:raise SourceDenied("Reviewed operator scope required")
             self.validate_request(cid,uid,root,parts,name)
-            if not self.preflight_used or self.volumes is None or self.lease is not None:
-                raise SourceDenied("Completed independent preflight required")
+            if self._preview_selection!=json.dumps(selection) or self.lease is not None:
+                raise SourceDenied("Complete preflight for this exact selection")
             with self.db.connect() as conn:
-                if conn.execute("SELECT 1 FROM jobs WHERE id=?",(self.import_job,)).fetchone():
-                    raise SourceDenied("Reviewed job already allocated; fresh review required")
+                self._require_unused_job(conn)
             return self.import_job
+
+    def authorize_admission(self,conn,selection):
+        """Recheck approval on the same database transaction that reserves the job."""
+        cid=self.connection.id
+        if (self._preview_selection!=json.dumps(selection) or self._intent_stamp is None
+                or self._intent(conn)!=self._intent_stamp
+                or not conn.execute("SELECT 1 FROM connections WHERE id=? AND attached=1",(cid,)).fetchone()
+                or conn.execute("SELECT 1 FROM connection_blocks WHERE user_id=? AND connection_id=?",(self.operator,cid)).fetchone()
+                or conn.execute("SELECT 1 FROM source_quarantine WHERE device_id=?",(self.connection.device,)).fetchone()):
+            raise SourceDenied("Reviewed source intent or selection changed before admission")
+        if storage.grant_snapshot(conn,self.operator,self.root)!=self.grant:
+            raise SourceDenied("Reviewed destination grant changed before admission")
+        self._require_unused_job(conn)
 
     def _open(self,job,allowed):
         client=QualificationReader(self.record,job,self.operator,self.root,lambda r:r==self.record and allowed(),
