@@ -1,15 +1,112 @@
 """Safety tests for the disposable benchmark, not a production copy API."""
+from contextlib import contextmanager, redirect_stdout
+import io
+import hashlib
+import subprocess
 import os
+import threading
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from qualify_run18_rsync import checked_image, manifest, new_destination, rsync_copy
+from qualify_run18_rsync import checked_image, manifest, new_destination, rsync_copy, PhaseTimings, profile_xel, compare
 from types import SimpleNamespace
 
 
 class RsyncLabTests(unittest.TestCase):
+    def test_phase_timing_preserves_return_failure_and_inflight_count(self):
+        phases = PhaseTimings()
+        entered = threading.Event()
+        resume = threading.Event()
+
+        def operation(value):
+            if value == "fail":
+                raise ValueError("private argument")
+            entered.set()
+            resume.wait(2)
+            return value
+
+        wrapped = phases.wrap("phase", operation)
+        result = []
+        thread = threading.Thread(target=lambda: result.append(wrapped("private payload")))
+        thread.start()
+        try:
+            self.assertTrue(entered.wait(2))
+            self.assertEqual(phases.snapshot()["phase"]["inflight"], 1)
+        finally:
+            resume.set()
+            thread.join(2)
+        self.assertEqual(result, ["private payload"])
+        with self.assertRaisesRegex(ValueError, "private argument"):
+            wrapped("fail")
+        stats = phases.snapshot()["phase"]
+        self.assertEqual((stats["calls"], stats["completed"], stats["errors"], stats["inflight"]),
+                         (2, 2, 1, 0))
+        self.assertGreaterEqual(stats["inclusive_seconds"], 0)
+        self.assertNotIn("private", str(phases.snapshot()))
+
+    def test_context_entry_preserves_cleanup_and_exception_suppression(self):
+        phases = PhaseTimings()
+        events = []
+
+        @contextmanager
+        def scoped(fail=False):
+            if fail:
+                raise ValueError("entry")
+            try:
+                yield "resource"
+            except KeyError:
+                events.append("suppressed")
+            finally:
+                events.append("closed")
+
+        wrapped = phases.context_entry("entry", scoped)
+        with wrapped() as value:
+            self.assertEqual(value, "resource")
+            raise KeyError("body")
+        self.assertEqual(events, ["suppressed", "closed"])
+        with self.assertRaisesRegex(ValueError, "entry"):
+            with wrapped(True):
+                self.fail("Entered denied context")
+        self.assertEqual(phases.snapshot()["entry"]["errors"], 1)
+
+    def test_profile_restores_patched_operations_and_emits_on_error(self):
+        import sqlite3
+        original = sqlite3.connect
+        output = io.StringIO()
+        with redirect_stdout(output):
+            with self.assertRaisesRegex(ValueError, "worker failure"):
+                with profile_xel(7):
+                    self.assertIsNot(sqlite3.connect, original)
+                    conn = sqlite3.connect(":memory:")
+                    conn.close()
+                    raise ValueError("worker failure")
+        self.assertIs(sqlite3.connect, original)
+        self.assertIn('"snapshot": "final"', output.getvalue())
+        self.assertIn('"sqlite_connect"', output.getvalue())
+        self.assertNotIn("worker failure", output.getvalue())
+
+    def test_compare_failure_remains_failure_and_rechecks_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            (base / "image.sha256").write_text(hashlib.sha256(b"image").hexdigest())
+            failure = subprocess.TimeoutExpired("private path", 180)
+            output = io.StringIO()
+            with (patch("qualify_run18_rsync.checked_lab", return_value={}),
+                  patch("qualify_run18_rsync.checked_image", return_value=b"image") as image,
+                  patch("qualify_run18_rsync.manifest", return_value={}) as source,
+                  patch("qualify_run18_rsync.subprocess.run", side_effect=[None, failure]),
+                  redirect_stdout(output)):
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    compare(base)
+            self.assertEqual(image.call_count, 2)
+            source.assert_called_once_with(base / "ro")
+            self.assertIn("RUN18_RSYNC_WORKER_FAILURE", output.getvalue())
+            self.assertIn("RUN18_RSYNC_SOURCE_UNCHANGED", output.getvalue())
+            self.assertNotIn("RUN18_RSYNC_PASS", output.getvalue())
+            self.assertNotIn("private path", output.getvalue())
+
     def test_links_specials_and_hardlinks_rejected(self):
         for kind in ("symlink", "fifo", "hardlink"):
             with self.subTest(kind=kind), tempfile.TemporaryDirectory() as tmp:

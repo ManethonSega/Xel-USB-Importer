@@ -4,6 +4,8 @@ The hosted workflow generates a regular ext4 image and mounts only that image
 read-only in a private namespace. Workers use the same local destination FS.
 No rsync production dependency or publication path is introduced.
 """
+from contextlib import ExitStack, contextmanager
+from functools import wraps
 import hashlib
 import json
 import os
@@ -14,6 +16,8 @@ import stat
 import subprocess
 import sys
 import time
+import threading
+from unittest.mock import patch
 
 CHUNK = 1024 * 1024
 
@@ -148,6 +152,102 @@ def checked_image(base, *, cold=False):
     return payload
 
 
+class PhaseTimings:
+    """Fixed-label, inclusive wall times for the disposable test process only."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.stats = {}
+
+    def wrap(self, label, operation):
+        @wraps(operation)
+        def timed(*args, **kwargs):
+            with self.lock:
+                stats = self.stats.setdefault(label, dict(calls=0, completed=0, errors=0,
+                                                           inflight=0, inclusive_seconds=0.0))
+                stats["calls"] += 1
+                stats["inflight"] += 1
+            start = time.monotonic()
+            failed = False
+            try:
+                return operation(*args, **kwargs)
+            except BaseException:
+                failed = True
+                raise
+            finally:
+                elapsed = time.monotonic() - start
+                with self.lock:
+                    stats["completed"] += 1
+                    stats["inflight"] -= 1
+                    stats["errors"] += int(failed)
+                    stats["inclusive_seconds"] += elapsed
+        return timed
+
+    def snapshot(self):
+        with self.lock:
+            return {key: {**value, "inclusive_seconds": round(value["inclusive_seconds"], 6)}
+                    for key, value in self.stats.items()}
+
+    def context_entry(self, label, operation):
+        @contextmanager
+        def timed(*args, **kwargs):
+            with ExitStack() as stack:
+                value = self.wrap(label, lambda: stack.enter_context(operation(*args, **kwargs)))()
+                yield value
+        return timed
+
+
+@contextmanager
+def profile_xel(index):
+    # Test-worker only; record counts and durations, never arguments or payloads.
+    # Categories overlap (e.g. authority checks nested inside native reads).
+    # In-flight operations are counted but not included in completed durations.
+    import sqlite3
+    from xel_importer import native_reader, importer
+    from xel_importer.reviewed_import import ReviewedImportAdapter
+    from xel_importer.c_client import QualificationReader
+    phases = PhaseTimings()
+    with ExitStack() as stack:
+        for obj, attr, label in (
+            (native_reader.ImageReader, "inventory", "native_inventory"),
+            (native_reader.ImageReader, "read", "native_file_read_including_eof"),
+            (native_reader, "_run", "native_oneshot"),
+            (native_reader.PersistentReadSession, "start", "native_stream_start"),
+            (native_reader.PersistentReadSession, "read", "native_stream_frame"),
+            (ReviewedImportAdapter, "_local", "local_permission"),
+            (QualificationReader, "check", "authority_recheck"),
+            (QualificationReader, "read", "authority_read"),
+            (importer.ImportEngine, "_check", "import_checkpoint"),
+            (importer.ImportEngine, "_hash_destination", "destination_readback"),
+            (sqlite3, "connect", "sqlite_connect"),
+            (os, "fsync", "fsync"),
+        ):
+            stack.enter_context(patch.object(obj, attr, phases.wrap(label, getattr(obj, attr))))
+        for obj, attr, label in (
+            (importer.ImportEngine, "_tracked_dir", "tracked_ancestor_entry"),
+            (importer.ImportEngine, "_dirs", "destination_scope_entry"),
+        ):
+            stack.enter_context(patch.object(obj, attr, phases.context_entry(label, getattr(obj, attr))))
+        def emit(status):
+            print("RUN18_XEL_PHASES " + json.dumps({"trial": index, "snapshot": status,
+                  "overlapping_inclusive_wall_times": True, "phases": phases.snapshot()},
+                  sort_keys=True), flush=True)
+
+        # One bounded early snapshot survives a later hung shutdown/parent kill.
+        done = threading.Event()
+        def partial():
+            if not done.wait(90):
+                emit("partial")
+        reporter = threading.Thread(target=partial, daemon=True)
+        reporter.start()
+        try:
+            yield
+        finally:
+            done.set()
+            reporter.join(1)
+            emit("final")
+
+
 def worker(base, route, index, cold):
     # Separate processes make peak RSS measurements independent of trial order.
     expected = checked_lab(base)
@@ -155,7 +255,8 @@ def worker(base, route, index, cold):
     start = time.monotonic()
     if route == "xel":
         from deployment.standalone.qualify_run14 import run_one
-        report, root = run_one(output, checked_image(base, cold=cold), "C")
+        with profile_xel(index):
+            report, root = run_one(output, checked_image(base, cold=cold), "C")
         assert report["state"] == "completed"
         assert report["verified_files"] == sum(x[0] == "file" for x in expected.values())
         assert {p.name for p in root.iterdir()} == {"volume-01"}
@@ -174,6 +275,7 @@ def worker(base, route, index, cold):
                      (resource.RUSAGE_SELF, resource.RUSAGE_CHILDREN))
     size = sum(x[1] for x in expected.values() if x[0] == "file")
     print("RUN18_RSYNC_METRIC " + json.dumps({
+        "phase_instrumented": route == "xel",
         "route": route, "trial": index, "cache": "eviction-advised" if cold else "pre-read",
         "payload_bytes": size,
         "files": sum(x[0] == "file" for x in expected.values()),
@@ -196,13 +298,21 @@ def compare(base):
     print("RUN18_RSYNC_CONTEXT two pre-read and two per-file cache-eviction-advised trials; alternating order;"
           " no cache flushing; Xel includes simulated authority, actual parser, writer,"
           " report and independent readback; Rsync starts after detached mount.", flush=True)
-    for i, order in enumerate((("rsync", "xel"), ("xel", "rsync"),
-                               ("rsync", "xel"), ("xel", "rsync")), 1):
-        for route in order:
-            subprocess.run([sys.executable, __file__, "worker", str(base), route, str(i), "cold" if i <= 2 else "warm"],
-                           check=True, timeout=180)
-    assert manifest(source) == expected
-    assert hashlib.sha256(checked_image(base)).hexdigest() == initial
+    try:
+        for i, order in enumerate((("rsync", "xel"), ("xel", "rsync"),
+                                   ("rsync", "xel"), ("xel", "rsync")), 1):
+            for route in order:
+                try:
+                    subprocess.run([sys.executable, __file__, "worker", str(base), route, str(i), "cold" if i <= 2 else "warm"],
+                                   check=True, timeout=180)
+                except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as error:
+                    print("RUN18_RSYNC_WORKER_FAILURE " + json.dumps({"route": route, "trial": i,
+                          "kind": type(error).__name__}, sort_keys=True), flush=True)
+                    raise
+    finally:
+        assert manifest(source) == expected
+        assert hashlib.sha256(checked_image(base)).hexdigest() == initial
+        print("RUN18_RSYNC_SOURCE_UNCHANGED " + initial, flush=True)
     print("RUN18_RSYNC_PASS unchanged image SHA256=" + initial, flush=True)
 
 

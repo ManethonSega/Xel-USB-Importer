@@ -351,3 +351,6 @@ Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 
 - [x] 18.4 first measured Rsync trial (exact independently verified output), exact Xel timed out; no full comparison or adoption.
 - [ ] 18A focused performance correction, on approval, same corpus/deadline and safety, actual repeat full comparison.
 - [ ] 18.5 remains blocked until 18.4 gate.
+
+- [x] 18.4 diagnostic harness (fixed labels, timeout snapshot, source recheck, ten focused tests; test-only).
+- [ ] Retrieve exact hosted diagnostic phases, locate measured bottleneck, implement minimal reviewed correction, repeat full same-corpus comparison.
