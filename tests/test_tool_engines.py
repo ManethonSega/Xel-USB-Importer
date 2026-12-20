@@ -13,6 +13,7 @@ class ToolContracts(unittest.TestCase):
         self.p=self.work/"fixture.img";self.p.write_bytes(fixture.whole_disk("fixture-a"))
         self.source=os.open(self.p,os.O_RDONLY)
         self.output=os.open(self.work/"image.img",os.O_RDWR|os.O_CREAT|os.O_EXCL,0o600)
+        os.ftruncate(self.output,fixture.SIZE)
         self.addCleanup(os.close,self.source);self.addCleanup(os.close,self.output)
         self.patch=patch("xel_importer.tool_engines.tool",side_effect=lambda t:"/fixture-bin/"+t)
         self.patch.start();self.addCleanup(self.patch.stop)
@@ -27,6 +28,17 @@ class ToolContracts(unittest.TestCase):
         try:
             with self.assertRaises(ValueError):ddrescue_argv(self.source,same,self.work/"map",512,fixture.SIZE)
         finally:os.close(same)
+
+    def test_ddrescue_argv_binds_exact_logical_size_and_output_offset(self):
+        with self.assertRaisesRegex(ValueError,"geometry"):
+            ddrescue_argv(self.source,self.output,self.work/"map",512,fixture.SIZE-512)
+        args=ddrescue_argv(self.source,self.output,self.work/"map",512,fixture.SIZE,offset=512,length=1024)
+        self.assertIn("--input-position=512",args)
+        self.assertIn("--output-position=512",args)
+        self.assertIn("--size=1024",args)
+        os.ftruncate(self.output,fixture.SIZE-512)
+        with self.assertRaisesRegex(ValueError,"geometry"):
+            ddrescue_argv(self.source,self.output,self.work/"map",512,fixture.SIZE)
 
     def test_map_coverage_independent_of_hash(self):
         result=parse_ddrescue_map("# header\n0x0 ? 1\n0x0 0x200 +\n0x200 0x200 -\n0x400 0x200 *\n",1536)

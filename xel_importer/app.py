@@ -29,10 +29,11 @@ from .reviewed_import import ReviewedImportAdapter
 from .imaging import ArchiveEngine
 from . import performance, diagnostics, telemetry, recovery_scan
 from .jobs import JobManager, schedule_time, csv_report
+from .tool_engines import TOOLS as NATIVE_TOOLS
 
 ASSETS = Path(__file__).parent / "static"
 COOKIE = "xel_session"
-TOOLS = ["ddrescue","mmls","fls","icat","testdisk","photorec","xel-fs-reader"]
+TOOLS = (*NATIVE_TOOLS,"xel-fs-reader")
 
 class Body(BaseModel):
     model_config = ConfigDict(extra="forbid")
