@@ -88,7 +88,9 @@ def drive_job(db,record,cid,root,name,preflight,job,socket_path,authority_uid,*,
         try:engine.preview(1,cid,"root",[],"wrong",selection)
         except SourceDenied:pass
         else:raise AssertionError("Wrong reviewed destination accepted")
+        start=time.monotonic()
         preview=engine.preview(1,cid,"root",[],name,selection)
+        preflight_seconds=time.monotonic()-start
         assert preview["can_start"],preview
         j=engine.prepare(1,cid,"root",[],name,selection,reviewed_job=job)
         if fault and fault(db,j,adapter,engine)=="restart":
@@ -96,12 +98,18 @@ def drive_job(db,record,cid,root,name,preflight,job,socket_path,authority_uid,*,
             Database(db.state).recover()
             return engine.report(1,j)
         engine.submit(j)
-        deadline=time.monotonic()+120
+        run_start=time.monotonic();deadline=run_start+120
         while True:
             with db.connect() as c:state=c.execute("SELECT state FROM jobs WHERE id=?",(j,)).fetchone()[0]
             if state not in ("queued","running"):break
-            if time.monotonic()>deadline:raise RuntimeError("Reviewed queue timed out")
+            if time.monotonic()>deadline:
+                with db.connect() as c:
+                    progress=c.execute("SELECT stage,progress_bytes,queue_reason FROM job_controls WHERE job_id=?",(j,)).fetchone()
+                    counts=[tuple(x) for x in c.execute("SELECT status,COUNT(*) FROM import_entries WHERE job_id=? GROUP BY status",(j,))]
+                print(f"MEASURE: reviewed timeout state={state}, preflight_seconds={preflight_seconds:.3f}, progress={tuple(progress) if progress else None}, entry_counts={counts}",flush=True)
+                raise RuntimeError("Reviewed queue timed out")
             time.sleep(.05)
+        print(f"MEASURE: reviewed preflight_seconds={preflight_seconds:.3f} run_seconds={time.monotonic()-run_start:.3f} state={state}",flush=True)
         # Report after revocation may be inaccessible by design.
         return engine.report(1,j)
     finally:

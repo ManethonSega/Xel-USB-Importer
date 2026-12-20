@@ -581,7 +581,14 @@ class ImageReader:
         if self.stream_failed:raise SourceDenied("Native stream previously failed")
         try:
             # EOF/growth check must be fresh, not from TSK's persistent metadata cache.
-            if self.persistent and not deleted and expected>0:
+            # The authority path uses 1 MiB importer requests. A whole
+            # single-chunk file cannot amortize a session startup plus drain;
+            # retain the validated one-shot path (and independent fresh EOF)
+            # rather than adding repeated receipt/database checks for it.
+            # Explicit sealed-image test sessions may exercise smaller reads.
+            use_stream=(self.persistent and not deleted and expected>0 and
+                        (not isinstance(self.fd,AuthorityStream) or entry.size>1048576))
+            if use_stream:
                 if self.session is not None and (self.session.slice!=v.slice or self.session.count>=self.session.BUDGET):
                     self._close_session()
                 if self.session is None:

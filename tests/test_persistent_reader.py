@@ -173,3 +173,59 @@ class PersistentReaderTests(unittest.TestCase):
             right.sendall(struct.pack("=QQ",0,512))
             def deny(n):raise SourceDenied("budget")
             with self.assertRaises(SourceDenied):channel.ready(sel,selectors.EVENT_READ,deny)
+
+class AuthorityDispatchTests(unittest.TestCase):
+    def setUp(self):
+        from xel_importer.native_reader import AuthorityStream, NativeEntry, NativeVolume
+        from unittest.mock import Mock
+        self.source=object.__new__(AuthorityStream)
+        self.source.reader=Mock();self.source.reader.close.return_value=True
+        self.source.size=4*1024*1024
+        self.reader=object.__new__(ImageReader)
+        self.reader.fd=self.source;self.reader.authorized=lambda:True
+        self.reader.persistent=True;self.reader.session=None;self.reader.stream_failed=False
+        self.reader.native_release_unconfirmed=False;self.reader.deleted={}
+        self.slice=Slice(0,self.source.size)
+        self.reader.volumes=(NativeVolume('v','v','ext4',(
+            NativeEntry(('small',),'file',7,None,None,5),
+            NativeEntry(('exact',),'file',1048576,None,None,6),
+            NativeEntry(('large',),'file',2097152,None,None,7)),self.slice,self.source.size),)
+        self.addCleanup(self.reader.close)
+
+    def test_single_chunk_authority_uses_bounded_one_shot_with_fresh_eof(self):
+        with patch('xel_importer.native_reader._run',side_effect=[b'payload',b'',b'x'*1048576,b'']) as run,patch('xel_importer.native_reader.PersistentReadSession') as persistent:
+            self.assertEqual(self.reader.read('v',('small',),0,1048576),b'payload')
+            self.assertEqual(self.reader.read('v',('small',),7,1),b'')
+            self.assertEqual(len(self.reader.read('v',('exact',),0,1048576)),1048576)
+            self.assertEqual(self.reader.read('v',('exact',),1048576,1),b'')
+            persistent.assert_not_called()
+            self.assertEqual([x.args[2] for x in run.call_args_list], [['read',5,0,1048576],['read',5,7,1],['read',6,0,1048576],['read',6,1048576,1]])
+
+    def test_multichunk_authority_reuses_stream_and_fresh_eof(self):
+        with patch('xel_importer.native_reader._run',return_value=b'') as run,patch('xel_importer.native_reader.PersistentReadSession') as persistent:
+            stream=persistent.return_value;stream.slice=self.slice;stream.count=1;stream.BUDGET=64
+            stream.read.return_value=b'x'*1048576
+            for offset in (0,1048576):
+                self.assertEqual(len(self.reader.read('v',('large',),offset,1048576)),1048576)
+            self.assertEqual(self.reader.read('v',('large',),2097152,1),b'')
+            persistent.assert_called_once_with(self.source,self.slice,self.reader.authorized)
+            stream.start.assert_called_once();stream.close.assert_called_once();self.assertEqual(stream.read.call_count,2)
+            run.assert_called_once_with(self.source,self.slice,['read',7,2097152,1],self.reader.authorized,0)
+
+    def test_stream_close_failure_prevents_fresh_eof_and_retry(self):
+        with patch('xel_importer.native_reader._run') as run,patch('xel_importer.native_reader.PersistentReadSession') as persistent:
+            stream=persistent.return_value;stream.slice=self.slice;stream.count=1;stream.BUDGET=64
+            stream.read.return_value=b'x'*1048576
+            self.reader.read('v',('large',),0,1048576)
+            stream.close.side_effect=SourceDenied('unconfirmed child closure')
+            with self.assertRaises(SourceDenied):self.reader.read('v',('large',),2097152,1)
+            with self.assertRaises(SourceDenied):self.reader.read('v',('large',),1048576,1048576)
+            self.assertTrue(self.reader.stream_failed);run.assert_not_called()
+            stream.close.side_effect=None # Controlled fake only; allow cleanup.
+
+    def test_single_chunk_fresh_eof_growth_denied_without_retry(self):
+        with patch('xel_importer.native_reader._run',side_effect=[b'payload',b'x']) as run:
+            self.reader.read('v',('small',),0,1048576)
+            with self.assertRaises(SourceDenied):self.reader.read('v',('small',),7,1)
+            with self.assertRaises(SourceDenied):self.reader.read('v',('small',),0,1048576)
+            self.assertEqual(run.call_count,2)

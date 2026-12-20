@@ -1,3 +1,7 @@
+# Latest handoff: Run 18.3 reviewed import timeout correction
+
+[Run 18](RUN_18.md). Exact fd9bda9 passed all virtual jobs and packaged build; hosted regression proved >4 GiB sparse logical payload and 80 deep components with matching independent hashes, but failed reviewed four-volume GPT import at existing 120s deadline. Independent reload skipped. Staged 147934df also failed the same deadline in build; preserve branch, do not move active branch backwards. Corrective transport dispatcher and diagnostics pending exact CI; proceed 18.4/18.5 only after 18.3 gates. Strict F/H unchanged; no production activation, main merge or Run 19.
+
 # Latest handoff: Run 18.3 candidate, 18.2 disposition passed
 
 [Run 18](RUN_18.md). Exact 4b6eb347 passed all six hosted jobs, including actual guest SMART:LIMIT and desktop/mobile unknown advisory, independent offline reload. No live SMART or privilege expansion. Bounded persistent TSK candidate awaiting actual native, large/deep, loop/CIFS and exact hosted gate. Resolve deficiencies inside 18.3; then measured 18.4 and actual operator 18.5. Run 19 not authorized. Strict 4 S / 40 P / 0 M and H 0/12 per method. No original media, main merge or production activation.
