@@ -363,3 +363,6 @@ Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 
 - [ ] Exact corrected candidate 50602740298 / 50602740293 full hosted gate including all eight benchmark trials, package and independent reload.
 - [x] Prepare read-only 18.5 entry acceptance plan and independent gap review (ordinary browser not yet qualified; exact destination before actual inventory, distinct writer OS identity).
 - [ ] Execute 18.5-A/B/C/D after 18.4 passes; no Run 19 before separate authorization.
+
+- [x] Prior runtime ab18648 all eight measured trials and regression passed including actual desktop/mobile; source unchanged. Its build failed context, reload skipped. Corrected 2b9793b actual build and all three virtual jobs passed; full local 301 tests (2 skipped).
+- [ ] Corrected exact regression and independent offline archive reload, finalize OSS05 disposition and 18.4 gate.
