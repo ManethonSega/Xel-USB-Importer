@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
-from xel_importer.tool_engines import ddrescue_argv,parse_ddrescue_map,tsk_argv,photorec_argv
+from xel_importer.tool_engines import ddrescue_argv,parse_ddrescue_map,tsk_argv,photorec_argv,validate_rescue_domain
 from xel_importer import raw_fixture as fixture
 
 class ToolContracts(unittest.TestCase):
@@ -70,6 +70,13 @@ class ToolContracts(unittest.TestCase):
                           ("0 ? 1\n0 513 +\n",513)):
             with self.subTest(data=data), self.assertRaisesRegex(ValueError,"geometry|extent"):
                 parse_ddrescue_map(data,size,sector=512)
+
+    def test_map_update_keeps_prior_statuses_outside_the_authorized_domain(self):
+        before=[(0,512,"?"),(512,512,"+"),(1024,1024,"?")]
+        validate_rescue_domain(before,[(0,512,"?"),(512,1024,"+"),(1536,512,"?")],1024,512)
+        for after in ([(0,1536,"+"),(1536,512,"?")],[(0,512,"?"),(512,1536,"+")]):
+            with self.subTest(after=after),self.assertRaisesRegex(ValueError,"outside"):
+                validate_rescue_domain(before,after,1024,512)
 
     def test_tsk_and_photorec_safe_arguments(self):
         self.assertIn("-d",tsk_argv("fls",self.source,offset=fixture.START,deleted=True))

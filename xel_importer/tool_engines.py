@@ -24,7 +24,7 @@ def regular_readonly(fd):
         raise ValueError("Qualification requires an open read-only regular fixture file")
     return f"/proc/self/fd/{fd}"
 
-def ddrescue_argv(source,output,progress,sector,size,retries=0,first=True,offset=0,length=None,*,reviewed_block=None):
+def ddrescue_argv(source,output,progress,sector,size,retries=0,first=True,offset=0,length=None,*,reviewed_block=None,reverse=False):
     if reviewed_block is None:
         src=regular_readonly(source);source_size=os.fstat(source).st_size
     else:
@@ -48,6 +48,7 @@ def ddrescue_argv(source,output,progress,sector,size,retries=0,first=True,offset
     if type(offset) is not int or type(length) is not int or offset<0 or length<=0 or offset%sector or length%sector or offset+length>size:
         raise ValueError("Invalid acquisition domain")
     opts=["--no-scrape"] if first else [f"--retry-passes={retries}"]
+    if reverse:opts.append("--reverse")
     # No --force, no raw output paths, no shell; reserved FD and private map.
     return [tool("ddrescue"),f"--sector-size={sector}",f"--size={length}",f"--input-position={offset}",
             f"--output-position={offset}",*opts,src,f"/proc/self/fd/{output}",str(progress)]
@@ -96,6 +97,29 @@ def parse_ddrescue_map(text, size, *, sector=1):
     return {"readable_bytes": totals["+"], "bad_bytes": totals["-"],
             "pending_bytes": totals["?"] + totals["*"] + totals["/"], "extents": rows,
             "phase": (position, phase, int(current_pass)), "status_bytes": totals}
+
+
+def validate_rescue_domain(before, after, offset, length):
+    """Allow GNU coalescing while requiring unchanged status outside the pass."""
+    def clipped(rows, lower, upper):
+        sections = []
+        if lower>=upper:return sections
+        for start, count, status in rows:
+            if start>=upper:break
+            left, right = max(lower,start), min(upper,start+count)
+            if left>=right:continue
+            if sections and sections[-1][1:]==(left,status):
+                sections[-1]=(sections[-1][0],right,status)
+            else:
+                sections.append((left,right,status))
+        return sections
+
+    end = offset+length
+    last_start,last_length,_ = before[-1]
+    for lower,upper in ((0,offset),(end,last_start+last_length)):
+        if clipped(before,lower,upper)!=clipped(after,lower,upper):
+            raise ValueError("Native map coverage changed outside the active acquisition domain")
+
 
 def tsk_argv(name,fd,sector=512,offset=0,inode=None,deleted=False):
     src=regular_readonly(fd)

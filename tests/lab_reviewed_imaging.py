@@ -104,7 +104,8 @@ def child(path):
             else:
                 assert any(reason in interrupted["detail"] for reason in (
                     "Reviewed source or destination unavailable","Independent review revoked",
-                    "authorization","no longer authorized","revoked","control denied")),interrupted
+                    "authorization","no longer authorized","revoked","control denied",
+                    "Source or writer receipt lost")),interrupted
         for row in completed:
             report=archives.report(1,row["job"])
             assert report["image"]["sha256"]==row["sha"] and report["image"]["coverage"]["readable_bytes"]==row["record"]["size"]

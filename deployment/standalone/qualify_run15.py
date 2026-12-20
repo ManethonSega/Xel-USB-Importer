@@ -182,18 +182,40 @@ def qualify():
         # option; the qualification harness alone supplies its known map.
         from unittest.mock import patch
         cid,job=uuid.uuid4().hex,uuid.uuid4().hex;name="simulated-bad-sector"
-        a,b=fixture_adapter(db,root,record(8,payload),cid,name,CaptureAttempt(job,job),payload)
+        damaged_record=record(8,payload)
+        a,b=fixture_adapter(db,root,damaged_record,cid,name,CaptureAttempt(job,job),payload)
         imports,archives,manager=setup(db,[a])
         bad=base/"ddrescue-test-mode.map"
         bad.write_text(f"0 ? 1\n0 512 +\n512 512 -\n1024 {len(payload)-1024} +\n")
         original_argv=native.ddrescue_argv
+        original_run=native.run
         retry_invocations=[]
         def simulated_errors(*args,**kwargs):
             argv=original_argv(*args,**kwargs)
-            retry_invocations.extend(option for option in argv[1:] if option.startswith("--retry-passes="))
+            retry_invocations.extend((option,"--reverse" in argv) for option in argv[1:] if option.startswith("--retry-passes="))
             return [argv[0],"--test-mode="+str(bad),*argv[1:]]
+        def interrupt_after_retry(argv,*args,**kwargs):
+            result=original_run(argv,*args,**kwargs)
+            if "--retry-passes=1" in argv:
+                raise SourceDenied("Injected interruption after GNU retry exited, before checkpoint")
+            return result
         try:
-            archives.prepare(1,cid,"root",[],name,retries=1,reviewed_job=job)
+            archives.prepare(1,cid,"root",[],name,retries=2,reviewed_job=job)
+            with patch.object(native,"ddrescue_argv",side_effect=simulated_errors), \
+                    patch.object(native,"run",side_effect=interrupt_after_retry):
+                archives.submit(job);states,*_=wait(db,[job],manager)
+            report=archives.report(1,job)
+            assert states[job]=="interrupted" and "Injected interruption" in report["detail"],report
+            assert retry_invocations==[("--retry-passes=1",False)] and report["native_retry_passes_reserved"]==1,report
+        finally:manager.shutdown();imports.shutdown();b.close()
+
+        db=Database(db.state);db.recover()
+        image=root/name/"disk.img";mp=root/name/"disk.map"
+        attempt=CaptureAttempt(job,uuid.uuid4().hex,sha(image.read_bytes()),sha(mp.read_bytes()))
+        a,b=fixture_adapter(db,root,damaged_record,cid,name,attempt,payload)
+        imports,archives,manager=setup(db,[a])
+        try:
+            archives.resume(1,job,cid,2,reviewed_attempt=attempt.receipt)
             with patch.object(native,"ddrescue_argv",side_effect=simulated_errors):
                 archives.submit(job);states,*_=wait(db,[job],manager)
             report=archives.report(1,job);coverage=report["image"]["coverage"]
@@ -201,13 +223,12 @@ def qualify():
             assert coverage["unreadable_bytes"]==512 and coverage["readable_bytes"]==len(payload)-512,report
             assert archives.verify(1,job)["map_matches"] is True
             run_cli([tool("ddrescuelog"),"--compare-mapfile="+str(bad),str(root/name/"disk.map")],[],base)
-            assert retry_invocations==["--retry-passes=1"],retry_invocations
-            with db.connect() as conn:
-                assert conn.execute("SELECT COUNT(*) FROM events WHERE job_id=? AND kind='native-retry-reserved'",(job,)).fetchone()[0]==1
+            assert retry_invocations==[("--retry-passes=1",False),("--retry-passes=1",True)],retry_invocations
+            assert report["native_retry_passes_reserved"]==2,report
             try:archives.inspect(1,job)
             except ImportDenied:pass
             else:raise AssertionError("Incomplete image recovery allowed")
-            print("PASS: actual ddrescue test-mode bad sector and bounded retry, partial coverage and saved map, recovery blocked")
+            print("PASS: actual GNU test-mode damage, two lifetime retry invocations across service restart, exact partial map, recovery blocked")
         finally:manager.shutdown();imports.shutdown();b.close()
 
         # Permission revoke and failed release remain distinguishable.

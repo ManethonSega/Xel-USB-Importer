@@ -17,7 +17,7 @@ from .c_source import verify_fd
 from .devices import SourceDenied
 from .native_acquisition import acquisition_passes
 from .native_process import run, NativeReleaseUnconfirmed
-from .tool_engines import ddrescue_argv, parse_ddrescue_map, tool
+from .tool_engines import ddrescue_argv, parse_ddrescue_map, tool, validate_rescue_domain
 
 ENGINE="GNU ddrescue (reviewed disposable descriptor)"
 MAX_SIZE=128*1024**2
@@ -118,19 +118,22 @@ def capture(lease,image,output,current_map,previous,authorized,claim_retry):
         try:
             version=run([tool("ddrescue"),"--version"],[],work,check,limit=8192).decode("ascii").splitlines()[0]
             if not version.startswith("GNU ddrescue "):raise SourceDenied("Unexpected acquisition executable")
+            prior_map=parse_ddrescue_map(current_map.decode("ascii"),image["size"],sector=image["sector"])
             damaged=False
-            for offset,length,retries in acquisition_passes(image["size"],DOMAIN,image["retries"],lambda:damaged and claim_retry()):
+            for offset,length,retry_pass in acquisition_passes(image["size"],DOMAIN,image["retries"],lambda:damaged and claim_retry()):
                 argv=ddrescue_argv(lease.fd,output,mp,image["sector"],image["size"],
-                    retries,retries==0,offset,length,
-                    reviewed_block=None if lease.fixture else lease.record)
+                    int(bool(retry_pass)),retry_pass==0,offset,length,
+                    reviewed_block=None if lease.fixture else lease.record,reverse=retry_pass==2)
                 run(argv,[lease.fd,output],work,check,graceful=True)
                 if not check() or mp.stat().st_size>8*1024**2:raise SourceDenied("Native map unavailable or oversized")
                 parsed=parse_ddrescue_map(mp.read_text(encoding="ascii"),image["size"],sector=image["sector"])
+                validate_rescue_domain(prior_map["extents"],parsed["extents"],offset,length)
                 damaged=any(parsed["status_bytes"][status] for status in "*/-")
                 os.fsync(output)
                 rows=_checkpoint_rows(output,parsed,previous,image["sector"],check)
                 yield rows,version
                 previous=rows
+                prior_map=parsed
         except NativeReleaseUnconfirmed:
             lease.tainted=True
             raise

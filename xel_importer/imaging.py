@@ -170,7 +170,7 @@ class ArchiveEngine:
             used=conn.execute("SELECT COUNT(*) FROM events WHERE job_id=? AND kind='native-retry-reserved'",(j,)).fetchone()[0]
             if used>=image["retries"]:return False
             self._event(conn,j,"native-retry-reserved",f"Reserved native retry pass {used+1} of {image['retries']}")
-        return True
+        return used+1
 
     def _lock_source(self,conn,c):
         from .jobs import require_source_clear
