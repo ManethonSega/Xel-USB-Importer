@@ -254,9 +254,10 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 - [x] Reproduce accepted malformed map headers, validate native geometry, and locally exercise durable retry-stage reservation and legacy retry denial.
 - [x] Exact `989ac3b` hosted GNU ddrescue and ddrescuelog evidence and independent offline reload passed (6/6 jobs); 321 regression tests.
 - [x] 19.3 actual build measured concurrent native data progress (exact `2d9b2bf`), 2 CPU/4 GiB, dual matching probes 16→33, sampled peak 90,128,384 bytes, 0 OOM; all three virtual jobs passed. I/O counters only, no enforcement claim.
-- [ ] Complete exact measurement regression and independent archive reload; verify all six jobs.
+- [x] Exact active measurement `2d9b2bf` all six hosted jobs passed including independent offline reload with matching dual progress and limits.
 - [x] Sega approved additive schema migration; local version 13 exact phase/five-state journal, pending/committed publication recovery, old archive backup/rollback, fresh and distinct-model reviews. See Run 19.
-- [ ] Exact staged migration build, regression, actual GNU interrupted-publication / independent fresh review and archive reload; fast-forward active branch by checked lease only after both gates pass.
+- [x] Exact staged `d467355` regression and virtual jobs passed; build failed legacy portability map serialization, offline reload skipped. Reproduced RED, corrected shared committed-map contract; local focused and full scratch pass, both reviews.
+- [ ] Exact corrected staged migration build, regression, actual GNU interrupted-publication / independent fresh review and archive reload; fast-forward active branch by checked lease only after corrected gate passes.
 - [ ] 19.1: Use real GNU ddrescue with fixed reviewed options, seekable RO FD, unique staged image and canonical map, exact physical geometry.
 - [ ] 19.2: Durable ddrescue map/DB checkpoints and cumulative retry policy across interruption, reboot and attachment review; bounded retries/skipped ranges and gentle first pass.
 - [ ] 19.3: Unified queue admission/resource budget across import, verify, imaging, recovery, preview/HTTP work; cgroup effective CPU/RAM, concurrency ceilings, I/O limits, truthful throughput/progress/ETA and unknown state.

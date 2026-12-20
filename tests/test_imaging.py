@@ -137,6 +137,23 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(report["native_map_checkpoint"]["publication"],"committed")
         self.assertEqual(report["native_map_checkpoint"]["status_bytes"]["+"],len(original))
         self.assertTrue(self.engine.verify(1,job)["map_matches"])
+        # The stopped archive portability path must certify the exact committed
+        # map, not regenerate the legacy three-state serialization.
+        from xel_importer import archive_portability
+        manifest=archive_portability.build(self.db,"root")
+        saved_map=self.root/"image"/"disk.map"
+        map_record=next(e for e in manifest["entries"] if e["kind"]=="map")
+        self.assertEqual(map_record["sha256"],hashlib.sha256(saved_map.read_bytes()).hexdigest())
+        self.assertEqual(map_record["bytes"],saved_map.stat().st_size)
+        # Pending publication is not a certified archive, even with exact bytes.
+        with self.db.connect() as conn:conn.execute("UPDATE native_checkpoints SET publish_state='pending' WHERE image_id=?",(job,))
+        with self.assertRaisesRegex(RuntimeError,"publication pending"):
+            archive_portability.build(self.db,"root")
+        with self.db.connect() as conn:conn.execute("UPDATE native_checkpoints SET publish_state='committed' WHERE image_id=?",(job,))
+        saved_map.chmod(0o600);data=saved_map.read_bytes()
+        saved_map.write_bytes(data[:-2]+b"-\n")
+        with self.assertRaisesRegex(RuntimeError,"Canonical map differs"):
+            archive_portability.build(self.db,"root")
 
     def test_native_checkpoint_upgrade_preserves_legacy_rows(self):
         import sqlite3
@@ -233,6 +250,11 @@ class ArchiveTests(unittest.TestCase):
                 self.engine._check_map(mp,i)
                 now=parse_ddrescue_map(os.pread(mp,os.fstat(mp).st_size,0).decode(),i['size'],sector=i['sector'])
                 self.assertEqual(now,parsed)
+                from xel_importer import archive_portability
+                manifest=archive_portability.build(self.db,"root")
+                map_record=next(e for e in manifest["entries"] if e["kind"]=="map")
+                self.assertEqual(map_record["sha256"],hashlib.sha256(os.pread(mp,os.fstat(mp).st_size,0)).hexdigest())
+                self.assertFalse(next(e for e in manifest["entries"] if e["kind"]=="image")["prior_digest_verified"])
                 with self.engine.db.connect() as conn:
                     self.assertEqual(conn.execute("SELECT publish_state FROM native_checkpoints WHERE image_id=?",(j,)).fetchone()[0],"committed")
                 # Changed bytes in an already committed readable range cannot be

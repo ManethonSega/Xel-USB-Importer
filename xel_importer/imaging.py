@@ -44,6 +44,13 @@ def map_text(image,rows):
     lines.extend(f"0x{r['offset']:X} 0x{r['bytes']:X} {r['status']}" for r in rows)
     return ("\n".join(lines)+"\n").encode()
 
+def committed_map_text(image,rows,record=None):
+    """One exact saved-map contract for imaging and stopped archive export."""
+    if record is None:return map_text(image,rows)
+    if image["engine"] not in NATIVE_ENGINES:raise ImportDenied("Native checkpoint attached to non-native image")
+    if record["publish_state"]!="committed":raise ImportDenied("Native map publication pending review")
+    return native_checkpoint.validate_record(image,rows,record)
+
 def coverage(rows,size):
     totals={"?":0,"+":0,"-":0};end=0
     for r in rows:
@@ -226,10 +233,7 @@ class ArchiveEngine:
     def _current_map(self,i,rows=None):
         rows=self._ranges(i["id"]) if rows is None else rows
         record=self._native_checkpoint(i)
-        if record:
-            if record["publish_state"]!="committed":raise ImportDenied("Native map publication pending review")
-            return native_checkpoint.validate_record(i,rows,record)
-        return map_text(i,rows)
+        return committed_map_text(i,rows,record)
 
     def _check_map(self,fd,i,*,allow_pending=False):
         record=self._native_checkpoint(i)
