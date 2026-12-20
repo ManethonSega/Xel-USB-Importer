@@ -789,6 +789,8 @@ def main():
                             page.get_by_role("button",name="Sign in").click()
                             navigate(page,"registry-panel")
                             expect(page.locator("#physical-candidates")).to_contain_text("Fixture disk")
+                            expect(page.locator("#physical-candidates")).to_contain_text("SMART health: unknown")
+                            expect(page.locator("#physical-candidates")).to_contain_text("prefer imaging first")
                             expect(page.locator("#physical-inventory-status")).to_contain_text("Guest authority: disposable qualification")
                             expect(page.locator("#physical-candidates")).to_contain_text("Target protection and acquisition remain unqualified")
                             page.get_by_role("button",name="Record approval intent").click()

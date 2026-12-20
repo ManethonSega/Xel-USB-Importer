@@ -11,6 +11,7 @@ from threading import RLock, Event, Thread
 import time
 
 from .devices import Connection, DisabledAdapter, SourceDenied
+from .smart_health import unavailable_health
 from .c_source import GuestPolicy, LinuxInventory, ConnectionTracker, KernelMonitor, merge_events
 from .c_authority import probe
 from .c_client import QualificationReader
@@ -160,7 +161,7 @@ class CAdapter(DisabledAdapter):
                         "busy":False,"volumes":self._volumes(r),"candidate_only":True,
                         "port_approved":r.port in self.inventory.policy.ports,
                         "source_eligible_hint":r.eligible,"reason_code":r.reason,
-                        "safe_to_remove":False,"physical_access":False}
+                        "safe_to_remove":False,"physical_access":False,"smart_health":unavailable_health()}
 
     def sources(self,user):
         with self.lock:

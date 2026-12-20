@@ -317,6 +317,7 @@ class SourceProviderTests(unittest.TestCase):
             self.assertTrue(result["candidate_only"])
             self.assertFalse(result["live_usb"])
             [source]=result["sources"];cid=source["id"]
+            self.assertEqual(source["smart_health"],{"status":"unknown","available":False,"image_first":True})
             self.assertNotIn(str(self.fx.disk),str(result))
             self.assertEqual(client.post("/api/device-label",json={"connection":cid,"label":"Card reader A"},headers=headers).status_code,200)
             self.assertEqual(client.get("/api/device-history").json()["connections"][0]["label"],"Card reader A")

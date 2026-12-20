@@ -261,7 +261,9 @@ function renderPhysical(data){
     details.textContent=d.port+" · "+(d.read_only?"Kernel read-only indicated":"Read-only not indicated")+" · "+(d.port_approved?"Configured port":"Unapproved port")+" · "+d.authorization;
     reason.textContent=physicalReasons[d.reason_code]||"Protection cannot be verified.";
     reason.className="source-reason";
-    li.append(title,details,reason);
+    const health=document.createElement("p");
+    health.textContent="SMART health: unknown. Safe live diagnostics are unavailable. For irreplaceable or potentially failing media, prefer imaging first after source protection is qualified.";
+    li.append(title,details,reason,health);
     if(d.volumes.length){const volumes=document.createElement("ul");volumes.className="checks";for(const v of d.volumes)item(volumes,v.label+" · "+fmtBytes(v.bytes),v.read_only?"Read-only indicated":"Blocked");li.append(volumes);}
     actions.className="actions";
     for(const [decision,label,disabled] of [["once","Record approval intent",!d.source_eligible_hint||d.authorization==="blocked"||d.authorization==="once"],["block","Block connection",d.authorization==="blocked"],["unblock","Unblock connection",d.authorization!=="blocked"],["revoke","Revoke intent",d.authorization!=="once"]]){

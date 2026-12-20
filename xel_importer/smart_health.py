@@ -59,3 +59,8 @@ def interpret_smart_json(data,returncode):
 def image_first(report,*,irreplaceable):
     """Advisory only; this function never starts an acquisition or retries."""
     return irreplaceable is not False or report!="reported-pass"
+
+
+def unavailable_health():
+    """No executable or device access is exposed by the metadata adapter."""
+    return {"status":"unknown","available":False,"image_first":image_first("unknown",irreplaceable=True)}
