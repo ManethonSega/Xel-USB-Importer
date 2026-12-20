@@ -573,12 +573,20 @@ class ImportEngine:
                             child=file_fd(fd,name)
                             try:
                                 if identity(child)!=(e["device"],e["inode"]):raise ImportDenied("Final destination file identity differs: "+encode(sub))
-                                # Finish metadata writes and sync before recording
-                                # the hash baseline; never recapture a new stamp
-                                # after a write following the verified read.
+                                # Finish metadata writes, sync and close before
+                                # establishing the hash baseline. A remote server
+                                # can finalize timestamp metadata on handle close.
                                 self._times(row,e,child)
                                 os.fsync(child)
+                                preclose=publication_stamp(child)
+                            finally:os.close(child)
+                            child=file_fd(fd,name)
+                            try:
                                 before=publication_stamp(child)
+                                # Only timestamp metadata may settle at close;
+                                # identity, size, mode and link count must not.
+                                if before[:3]+before[5:]!=preclose[:3]+preclose[5:]:
+                                    raise ImportDenied("Final destination file identity or attributes changed across metadata close: "+encode(sub))
                                 if before[:2]!=(e["device"],e["inode"]) or self._hash_destination(child,check)!=(e["bytes"],e["expected_hash"]) or publication_stamp(child)!=before:
                                     raise ImportDenied("Final destination checksum or identity mismatch: "+encode(sub))
                                 stamps[sub]=before
@@ -604,7 +612,11 @@ class ImportEngine:
                     if sub in stamps:
                         fd=file_fd(folder,name)
                         try:
-                            if publication_stamp(fd)!=stamps[sub]:raise ImportDenied("Final destination file changed: "+encode(sub))
+                            current=publication_stamp(fd)
+                            if current!=stamps[sub]:
+                                fields=("device","inode","size","mtime","ctime","mode","nlink")
+                                changed=", ".join(k for k,a,b in zip(fields,stamps[sub],current) if a!=b)
+                                raise ImportDenied("Final destination file changed: "+encode(sub)+" ("+changed+")")
                         finally:os.close(fd)
                     else:
                         with self._tracked_dir(row,fresh,sub):pass

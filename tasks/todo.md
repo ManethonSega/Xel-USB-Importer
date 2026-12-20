@@ -6,8 +6,8 @@
 - [x] 18.2: safe unknown/unavailable disposition explicitly authorized; guest-only negative qualification and ordinary metadata/UI advisory exact CI passed. Live SMART query remains unavailable, not accepted. No privilege expansion.
 - [x] 18.3 GPT timeout correction: exact six hosted jobs passed including independent offline reload, native large/deep proof and protected loop/CIFS two-frame hash and release (6701175).
 - [ ] 18.3 residual acceptance cross-check: inventory remains bounded by prior listing caps; document supported metadata/omissions, denial and explicit scale limits against original scope before full Run 18 closure.
-- [ ] 18.4: detached RO Rsync measurements and documented adoption/rejection, no safety bypass.
-- [ ] 18.5: actual C, authorized SMB, ordinary full/selected browser flow, negative tests, standalone/offline reload.
+- [x] 18.4: detached RO Rsync measurements and documented rejection of direct adoption; six exact jobs passed at 2b9793b, repeated eight trials at c840d134 with unchanged source. New candidate exact regression still required.
+- [ ] 18.5: actual C, authorized SMB, ordinary full/selected browser flow, negative tests, standalone/offline reload. c840d134 desktop interrupted after 49/49 bytes at final stamp; close-order candidate focused RED/GREEN, exact hosted gate pending.
 - [ ] Full F/E/OSS/H audit, review, exact commit and hosted gates, then Run 19 handoff only if PASS.
 
 Previous entries retained below; historical gate statuses superseded by final Run 17D decision.

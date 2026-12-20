@@ -1,6 +1,7 @@
 """Run 17D crash-durability regression on disposable synthetic media."""
 import errno
 import os
+import time
 import unittest
 from unittest.mock import patch
 
@@ -128,6 +129,51 @@ class ImportDurabilityTests(unittest.TestCase):
             fixture.engine.run(job)
         self.assertTrue(corrupted)
         self.assertEqual(fixture.engine.report(1,job)["state"],"interrupted")
+
+    def test_final_timestamp_close_precedes_verified_hash(self):
+        # Model a server that commits the client's timestamp update on close.
+        # This is not a real CIFS reproduction. Payload change at the same
+        # boundary must still be independently detected.
+        for mutation in ("timestamp","payload","mode"):
+            with self.subTest(mutation=mutation):
+                fixture=test_importer.ImportTests()
+                fixture.setUp()
+                self.addCleanup(fixture.doCleanups)
+                job=fixture.prepare()
+                final=fixture.root/"test/volume-01/.hidden.txt"
+                real_finish=fixture.engine._finish_inventory
+                real_times=fixture.engine._times
+                real_close=os.close
+                pending=set()
+                hit=[]
+                def finish(row,lease):
+                    def times(r,entry,fd):
+                        real_times(r,entry,fd)
+                        if importer.decode(entry["path"])==("volume-01",".hidden.txt"):
+                            pending.add(fd)
+                    def close(fd):
+                        real_close(fd)
+                        if fd in pending:
+                            pending.remove(fd)
+                            before=final.stat()
+                            if mutation=="payload":
+                                final.write_bytes(b"X"*before.st_size)
+                            elif mutation=="mode":
+                                final.chmod(before.st_mode ^ 0o020)
+                            time.sleep(.002)
+                            os.utime(final,ns=(before.st_atime_ns,before.st_mtime_ns))
+                            hit.append(final.stat().st_ctime_ns!=before.st_ctime_ns)
+                    with patch.object(fixture.engine,"_times",side_effect=times),patch.object(os,"close",side_effect=close):
+                        real_finish(row,lease)
+                with patch.object(fixture.engine,"_finish_inventory",side_effect=finish):
+                    fixture.engine.run(job)
+                self.assertEqual(hit,[True])
+                report=fixture.engine.report(1,job)
+                self.assertEqual(report["state"],"completed" if mutation=="timestamp" else "interrupted",report["detail"])
+                if mutation=="payload":
+                    self.assertIn("Final destination checksum or identity mismatch",report["detail"])
+                elif mutation=="mode":
+                    self.assertIn("attributes changed across metadata close",report["detail"])
 
     def test_terminal_cancel_and_pause_are_not_discarded(self):
         for request,state in (("cancel","cancelled"),("pause","interrupted")):
