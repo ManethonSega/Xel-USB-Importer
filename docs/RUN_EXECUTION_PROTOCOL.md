@@ -34,19 +34,21 @@ Actual native/browser/OCI execution requires tools; run current `.github/workflo
 
 ## 3. Exit decision and in-between run control
 
+After Run 18, keep the full planned scope and its verification in the parent run. Split a run only to correct a confirmed error introduced by that parent. Record the error, its evidence, and which original acceptance check it blocks. Complete the rest of the original scope under the parent run.
+
 | Status | Meaning | Required next action |
 | --- | --- | --- |
 | PASS (phase gate) | All required slice acceptance tests and safety/CI gates pass with exact evidence. Explicit predeclared future cross-mode/physical dependencies stay pending in ledger, not green | Update successor with commit, actual F closure IDs, remaining dependencies, tested interfaces, resources, component decisions, new regressions and tests. Recommend starting successor |
 | PENDING CI / evidence | Exact job still running or result not retrieved | Wait/retrieve evidence, no successor declared ready; failure triggers correction |
-| PARTIAL | One or more agreed slices or a required acceptance target fail/incomplete (not previously declared future dependency) | Suggest and write a corrective run before successor; carry exact incomplete criteria, prohibit dependent work |
-| FAIL | Regression, critical security/data-integrity defect, broken package or invalid evidence | Preserve last verified safe candidate, record incident, block unsafe path, create corrective run before successor |
-| BLOCKED | Platform/permissions/hardware, license, skill, external prerequisite or user decision prevents proof | Explain prerequisite and consequence, suggest focused corrective/feasibility run if executable; otherwise wait for user. No repeated invented tests, no scope waiver by agent |
+| PARTIAL | One or more agreed slices or a required acceptance target fail/incomplete (not previously declared future dependency) | Carry the exact incomplete criteria in the parent and block dependent work. A corrective run requires a confirmed parent-introduced error |
+| FAIL | Regression, critical security/data-integrity defect, broken package or invalid evidence | Preserve last verified safe candidate, record incident, block unsafe path, correct the error before the successor under the run-splitting rule |
+| BLOCKED | Platform/permissions/hardware, license, skill, external prerequisite or user decision prevents proof | Explain prerequisite and consequence, continue authorized work in the parent, and report any prerequisite that still blocks it. No repeated invented tests, no scope waiver by agent |
 
 The corrective run is named after its parent, e.g. **17A**, then 17B if necessary, not Run 18. It must state:
 - Parent and blocked successor, exact candidate commit, failed F/E/OSS/H IDs and A finding where applicable.
 - Root-cause evidence/repro or unresolved hypothesis, actual failed/omitted/skipped tests and their limits; specific expected result and safety/rollback constraints.
 - Focused corrective slices, relevant Agent Skills including debugging-and-error-recovery, prerequisites/approval, test datasets and exact commands, RED on parent candidate, GREEN on correction, independent relevant prior regression, exact offline package and CI verification.
-- Gate: close original failed criteria without scope reduction, new regressions or bypass; remaining planned external dependency named, ledger updated. If it passes, revise successor once more with actual contracts/evidence; if it fails, suggest next focused lettered run or block for real decision/resource. Never promote F to green for merely running more tests.
+- Gate: close original failed criteria without scope reduction, new regressions or bypass; remaining planned external dependency named, ledger updated. If it passes, revise successor once more with actual contracts/evidence; if it fails, continue the correction within the same scope or record the decision or resource needed. Never promote F to green for merely running more tests.
 - Do not auto-execute additional unrequested runs; publish concrete corrective plan and ask Sega to start it (or confirm necessary external input), not the dependent successor. Only explicitly agreed independent work may be resequenced after documenting dependency graph and blocked scope; no silent skip or move of acceptance.
 
 Example: Run 19 succeeds in healthy disk imaging but fails restart retry-budget reconciliation. Mark PARTIAL; in-between 19A repairs map/DB checkpoint and cumulative retry under known injected failures, repeats image coverage, source protection, release and concurrency tests. Update Run 20 entry to require 19A exact verified image/map/release contract; Run 20 cannot begin chain implementation until that gate passes.

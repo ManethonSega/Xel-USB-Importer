@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from qualify_run18_rsync import checked_image, manifest, new_destination, rsync_copy, PhaseTimings, profile_xel, compare
+from qualify_run18_rsync import checked_image, manifest, new_destination, rsync_copy, PhaseTimings, profile_xel, compare, worker
 from types import SimpleNamespace
 
 
@@ -86,6 +86,29 @@ class RsyncLabTests(unittest.TestCase):
         self.assertIn('"snapshot": "final"', output.getvalue())
         self.assertIn('"sqlite_connect"', output.getvalue())
         self.assertNotIn("worker failure", output.getvalue())
+
+    def test_measured_xel_worker_uses_normal_runtime_and_explicit_diagnostic_is_separate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root = base / "result"
+            (root / "volume-01").mkdir(parents=True)
+            (root / "volume-01" / "data").write_bytes(b"known")
+            expected = manifest(root / "volume-01")
+            report = {"state": "completed", "verified_files": 1}
+            with (patch("qualify_run18_rsync.checked_lab", return_value=expected),
+                  patch("qualify_run18_rsync.checked_image", return_value=b"image"),
+                  patch("qualify_run18_rsync.profile_xel", wraps=profile_xel) as profiler,
+                  patch("deployment.standalone.qualify_run14.run_one", return_value=(report, root)) as run,
+                  redirect_stdout(io.StringIO()) as output):
+                worker(base, "xel", 1, True)
+                profiler.assert_not_called()
+                run.assert_called_once_with(base / "xel-1", b"image", "C")
+                worker(base, "xel", 1, True, diagnostic=True)
+                profiler.assert_called_once_with(1)
+                self.assertEqual(run.call_args.args[0], base / "xel-diagnostic-1")
+            self.assertIn('RUN18_RSYNC_METRIC {"MiB_per_second"', output.getvalue())
+            self.assertIn('"phase_instrumented": false', output.getvalue())
+            self.assertIn('RUN18_RSYNC_DIAGNOSTIC {"MiB_per_second"', output.getvalue())
 
     def test_compare_failure_remains_failure_and_rechecks_source(self):
         with tempfile.TemporaryDirectory() as tmp:

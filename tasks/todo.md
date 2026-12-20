@@ -373,3 +373,6 @@ Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 
 - [x] 18.5-A initial private-only local intent lifetime and exact job lookup, 5 scope/5 packaging tests and independent review, full local 306 total (2 skipped).
 - [ ] 18.5-A remaining pre-grant metadata registration, external exact scope bind, actual actor/admin intent, atomic server job admission and strict factory activation; exact hosted qualification of first candidate pending.
 - [ ] 18.5-B/C/D genuine HTTPS C+SMB full and selected workflow, negative cases, independent readback/release, screenshot manifest and all ledgers, exact package/reload. No new numbered run.
+
+- [x] Diagnose the first 18.5 hosted candidate benchmark failure. Separate Xel phase instrumentation from comparisons without changing the corpus or deadlines. Focused benchmark suite 11/11.
+- [ ] Verify all eight ordinary measured trials, hosted regression and independent offline reload on the corrected candidate.

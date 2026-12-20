@@ -4,7 +4,7 @@ The hosted workflow generates a regular ext4 image and mounts only that image
 read-only in a private namespace. Workers use the same local destination FS.
 No rsync production dependency or publication path is introduced.
 """
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, nullcontext
 from functools import wraps
 import hashlib
 import json
@@ -248,14 +248,16 @@ def profile_xel(index):
             emit("final")
 
 
-def worker(base, route, index, cold):
+def worker(base, route, index, cold, *, diagnostic=False):
     # Separate processes make peak RSS measurements independent of trial order.
     expected = checked_lab(base)
-    output = base / f"{route}-{index}"
+    if diagnostic and route != "xel":
+        raise ValueError("Phase diagnostics are available only for Xel")
+    output = base / (f"{route}-diagnostic-{index}" if diagnostic else f"{route}-{index}")
     start = time.monotonic()
     if route == "xel":
         from deployment.standalone.qualify_run14 import run_one
-        with profile_xel(index):
+        with profile_xel(index) if diagnostic else nullcontext():
             report, root = run_one(output, checked_image(base, cold=cold), "C")
         assert report["state"] == "completed"
         assert report["verified_files"] == sum(x[0] == "file" for x in expected.values())
@@ -274,8 +276,9 @@ def worker(base, route, index, cold):
     own, children = (resource.getrusage(w) for w in
                      (resource.RUSAGE_SELF, resource.RUSAGE_CHILDREN))
     size = sum(x[1] for x in expected.values() if x[0] == "file")
-    print("RUN18_RSYNC_METRIC " + json.dumps({
-        "phase_instrumented": route == "xel",
+    result_label = "RUN18_RSYNC_DIAGNOSTIC" if diagnostic else "RUN18_RSYNC_METRIC"
+    print(result_label + " " + json.dumps({
+        "phase_instrumented": diagnostic,
         "route": route, "trial": index, "cache": "eviction-advised" if cold else "pre-read",
         "payload_bytes": size,
         "files": sum(x[0] == "file" for x in expected.values()),
@@ -296,7 +299,7 @@ def compare(base):
     assert hashlib.sha256(checked_image(base)).hexdigest() == initial
     subprocess.run(["rsync", "--version"], check=True, timeout=10)
     print("RUN18_RSYNC_CONTEXT two pre-read and two per-file cache-eviction-advised trials; alternating order;"
-          " no cache flushing; Xel includes simulated authority, actual parser, writer,"
+          " no cache flushing or phase instrumentation; Xel includes simulated authority, actual parser, writer,"
           " report and independent readback; Rsync starts after detached mount.", flush=True)
     try:
         for i, order in enumerate((("rsync", "xel"), ("xel", "rsync"),
@@ -323,7 +326,7 @@ if __name__ == "__main__":
         prepare(base)
     elif action == "compare":
         compare(base)
-    elif action == "worker":
-        worker(base, sys.argv[3], int(sys.argv[4]), sys.argv[5] == "cold")
+    elif action in ("worker", "diagnostic"):
+        worker(base, sys.argv[3], int(sys.argv[4]), sys.argv[5] == "cold", diagnostic=action == "diagnostic")
     else:
         raise ValueError("Unknown action")
