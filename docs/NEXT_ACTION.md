@@ -1,10 +1,10 @@
 # Current work in Run 19
 
-[Run 19](RUN_19.md) is authorized and in progress on `feature/run19-imaging`. The first imaging candidate validates native map geometry and reserves each GNU retry-stage pass durably. Complete native qualification and the remaining map, large-image, queue and browser acceptance in Run 19. Run 20 waits for full Run 19 verification.
+[Run 19](RUN_19.md) is authorized and in progress on `feature/run19-imaging`. Exact `989ac3b2a684793228adce1783ea7b197a697735` passed all six hosted jobs. The next test-only candidate requires two actual concurrent native workers to advance independent marker probes under the existing capped standalone container. Exact build, regression, virtual lab and independent offline reload are pending. 19.1 managed large/partial capture, 19.2 durable five-state map/DB checkpoints (schema migration requires approval), 19.3 unplug, cross-type exclusion and I/O enforcement, and 19.4 ordinary reviewed operator workflow remain open. No F/H promotions, main merge, production activation or Run 20.
 
 # Current handoff for Run 19
 
-**Run 18 software lab qualified on 20 December 2026.** [Exact evidence and scope](RUN_18.md#run-18-disposable-lab-closure). The Option C browser workflow passed all four cases on `54d1e8b`, alongside the virtual USB, storage, standalone and independent offline archive jobs. The strict register remains 4 S / 40 P / 0 M, with 0/12 target hardware checks executed per method. Run 19 awaits authorization.
+**Run 18 software lab qualified on 20 December 2026.** [Exact evidence and scope](RUN_18.md#run-18-disposable-lab-closure). The Option C browser workflow passed all four cases on `54d1e8b`, alongside the virtual USB, storage, standalone and independent offline archive jobs. The strict register remains 4 S / 40 P / 0 M, with 0/12 target hardware checks executed per method. Run 19 subsequently authorized; see current handoff above.
 
 Carry the independently authorized source and destination scopes, exact attachment ID and disk sequence, read-only exclusive lease, reviewed size and sector geometry, and confirmed release or durable quarantine into Run 19. Preserve the verified writer and the unknown SMART advisory. Regenerate independent media and test the actual image/map contract and requested 19.1–19.4 scope in the parent run. Use the detached-copy measurement for comparison context only. Split a future run only for a confirmed error introduced by that parent, linked to the blocked original check.
 

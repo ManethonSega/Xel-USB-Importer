@@ -3,12 +3,15 @@
 Generated sealed sources only. A separate CI lab uses actual kernel loops.
 """
 import hashlib
+import json
 import os
 from pathlib import Path
 import tempfile
 import threading
+import sys
 import time
 import uuid
+from unittest.mock import patch
 
 from qualify_run14 import make_db
 from xel_importer import native_reader,raw_fixture,performance,telemetry,reviewed_native_acquisition as native
@@ -79,12 +82,72 @@ def setup(db,adapters):
     with db.connect() as conn:conn.execute("UPDATE performance SET slots=2")
     return imports,archives,manager
 
-def qualify():
+def resource_measurement(before,after,elapsed,peak,require_envelope=False,sample_count=0):
+    """Use actual cgroup v2 counters; missing counters do not prove a cap.
+
+    See https://docs.kernel.org/6.1/admin-guide/cgroup-v2.html
+    I/O totals are accounting, not an assertion that I/O limits are enforced.
+    """
+    cpu_start,cpu_end=before["cpu_usage_usec"],after["cpu_usage_usec"]
+    cpu_delta=cpu_end-cpu_start if cpu_start is not None and cpu_end is not None else None
+    cpu=cpu_delta/1e6/elapsed if cpu_delta is not None and cpu_delta>=0 and elapsed>0 else None
+    oom={key:after["memory_events"][key]-before["memory_events"][key]
+         for key in ("oom","oom_kill") if key in before["memory_events"] and key in after["memory_events"]}
+    io_delta=None
+    if before["io_bytes"] is not None and after["io_bytes"] is not None:
+        io_delta={key:after["io_bytes"][key]-before["io_bytes"][key] for key in ("rbytes","wbytes")}
+        if any(value<0 for value in io_delta.values()):io_delta=None
+    if require_envelope:
+        assert before["cgroup_v2"] and after["cgroup_v2"], (before,after)
+        assert before["cpu"]==after["cpu"]==2 and before["memory_bytes"]==after["memory_bytes"]==4*2**30, (before,after)
+        assert min(before["affinity"],after["affinity"])>=2,(before,after)
+        assert cpu is not None and 0<cpu<=2.35,(cpu,elapsed)
+        assert peak is not None and 0<peak<=4*2**30,peak
+        assert oom=={"oom":0,"oom_kill":0},oom
+    return {"seconds":round(elapsed,3),"aggregate_cpu_equivalents":None if cpu is None else round(cpu,3),
+            "cpu_usage_delta_usec":cpu_delta if cpu is not None else None,
+            "sampled_memory_bytes":peak,"poll_count":sample_count,"nominal_poll_sleep_seconds":.025,
+            "kernel_cpu_cap":after["cpu"],"kernel_memory_cap":after["memory_bytes"],
+            "cpu_affinity_before":before["affinity"],"cpu_affinity_after":after["affinity"],
+            "memory_events_delta":oom,"cgroup_io_bytes_delta":io_delta,
+            "io_accounting":"unavailable or reset" if io_delta is None else "observed counters",
+            "require_envelope":require_envelope,"io_enforcement":"not qualified by counters",
+            "workload":"paced qualification; CPU phase average, not saturation test"}
+
+
+def native_identities(ids,executable):
+    """Test-only sample of our own launched ddrescue children, not host processes."""
+    with telemetry._lock:
+        children=[list(telemetry._children.get(job,{}).values()) for job in ids]
+    result=[]
+    for group in children:
+        if len(group)!=1:return None
+        process,start=group[0]
+        try:
+            if (process.poll() is not None or telemetry._start(process.pid)!=start or
+                    not os.path.samefile(f"/proc/{process.pid}/exe",executable)):
+                return None
+            result.append((process.pid,start))
+        except (OSError,ValueError,IndexError):return None
+    return tuple(result)
+
+
+def marker_payload(payload,number,offsets):
+    # Add distinctive nonzero markers to a separate disposable overlap corpus.
+    data=bytearray(payload)
+    for pos in offsets:
+        marker=hashlib.sha256(f"run19-overlap:{number}:{pos}".encode()).digest()*16
+        data[pos:pos+512]=marker
+    return bytes(data)
+
+def qualify(require_envelope=False):
     with tempfile.TemporaryDirectory(prefix="xel-run15-") as tmp:
         base=Path(tmp);root=base/"output";root.mkdir();db=make_db(base/"state",root)
         data=[raw_fixture.whole_disk("fixture-a"),raw_fixture.whole_disk("fixture-b")]
+        offsets=range(65536,min(native.DOMAIN,len(data[0])),65536)
+        overlap_data=[marker_payload(payload,n,offsets) for n,payload in enumerate(data)]
         barrier=threading.Barrier(2);pairs=[];adapters=[];brokers=[]
-        for n,payload in enumerate(data):
+        for n,payload in enumerate(overlap_data):
             cid,job=uuid.uuid4().hex,uuid.uuid4().hex;name="image-"+str(n)
             a,b=fixture_adapter(db,root,record(n,payload),cid,name,CaptureAttempt(job,job),payload,barrier=barrier)
             adapters.append(a);brokers.append(b);pairs.append((cid,job,name))
@@ -98,11 +161,48 @@ def qualify():
                 archives.prepare(1,cid,"root",[],name,reviewed_job=job)
             with db.connect() as c:
                 assert c.execute("SELECT COUNT(*) FROM reservations").fetchone()[0]==2
-            for cid,job,name in pairs:archives.submit(job)
-            states,overlap,native_overlap,peak=wait(db,[p[1] for p in pairs],manager)
-            assert overlap==2,states
+            # Test-only pacing and a first-command barrier make it possible to
+            # observe two real data reads, not merely two queued jobs or --version.
+            launch=threading.Barrier(2);assigned=threading.local();argv=native.ddrescue_argv
+            overlap_proof=None;observation=None;sample_count=0
+            ids=[p[1] for p in pairs];executable=tool("ddrescue")
+            def paced_command(*args,**kwargs):
+                command=argv(*args,**kwargs)
+                if not getattr(assigned,"met",False):
+                    launch.wait(25);assigned.met=True
+                return [command[0],"--max-read-rate=1048576",*command[1:]]
+            def observe(live):
+                nonlocal overlap_proof,observation,sample_count
+                sample_count+=1
+                if overlap_proof is not None:return
+                pair=native_identities(ids,executable) if all(live.values()) else None
+                if pair is None:observation=None;return
+                progress=[]
+                for (_,_,name),payload in zip(pairs,overlap_data):
+                    try:
+                        with (root/name/"disk.img").open("rb") as output:
+                            progress.append(sum(os.pread(output.fileno(),512,pos)==payload[pos:pos+512] for pos in offsets))
+                    except FileNotFoundError:observation=None;return
+                if native_identities(ids,executable)!=pair:observation=None;return
+                if observation is None or observation[0]!=pair:
+                    observation=(pair,progress,time.monotonic());return
+                # Both exact children stayed live across the common sampled
+                # interval, and both independently advanced their output probes.
+                if all(new>old for new,old in zip(progress,observation[1])):
+                    overlap_proof={"initial_matching_probes":observation[1],"final_matching_probes":progress,
+                                   "observation_interval_seconds":round(time.monotonic()-observation[2],3),
+                                   "probe_spacing_bytes":65536,"probe_length_bytes":512}
+            before=performance.limits();wall=time.monotonic()
+            with patch.object(native,"ddrescue_argv",side_effect=paced_command):
+                for cid,job,name in pairs:archives.submit(job)
+                states,overlap,native_overlap,peak=wait(db,[p[1] for p in pairs],manager,on_poll=observe)
+            elapsed=time.monotonic()-wall;after=performance.limits()
+            assert overlap==native_overlap==2 and overlap_proof is not None, (states,overlap,native_overlap,sample_count,observation is not None)
+            measured=resource_measurement(before,after,elapsed,peak,require_envelope,sample_count)
+            measured["overlap_proof"]=overlap_proof
+            print("MEASURE: concurrent native data progress "+json.dumps(measured,sort_keys=True),flush=True)
             assert set(states.values())=={"completed"},[archives.report(1,p[1]) for p in pairs]
-            for (_,job,name),payload in zip(pairs,data):
+            for (_,job,name),payload in zip(pairs,overlap_data):
                 assert (root/name/"disk.img").read_bytes()==payload
                 report=archives.report(1,job);assert report["image"]["coverage"]["readable_bytes"]==len(payload)
                 assert archives.verify(1,job)["map_matches"] is True
@@ -180,7 +280,6 @@ def qualify():
         # GNU ddrescue's own test-mode injects read errors without touching
         # physical media. Neither the web API nor acquisition accepts this
         # option; the qualification harness alone supplies its known map.
-        from unittest.mock import patch
         cid,job=uuid.uuid4().hex,uuid.uuid4().hex;name="simulated-bad-sector"
         damaged_record=record(8,payload)
         a,b=fixture_adapter(db,root,damaged_record,cid,name,CaptureAttempt(job,job),payload)
@@ -250,4 +349,4 @@ def qualify():
                 manager.shutdown();imports.shutdown();b.close()
                 with db.connect() as c:c.execute("UPDATE import_settings SET min_free_bytes=0")
 
-if __name__=="__main__":qualify()
+if __name__=="__main__":qualify(require_envelope="--require-envelope" in sys.argv)

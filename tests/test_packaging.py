@@ -98,6 +98,12 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(sum("test_mount_id_fresh" in x for x in self.commands()),2)
         self.assertEqual(sum("test_run18_operator_scope" in x for x in self.commands()),2)
         self.assertEqual(sum("/opt/xel-importer/qualify_run14.py" in x for x in self.commands()),2)
+        acquisitions=[x for x in self.commands() if "/opt/xel-importer/qualify_run15.py" in x]
+        self.assertEqual(len(acquisitions),2)
+        for command in acquisitions:
+            self.assertIn("--require-envelope",command)
+            self.assertEqual(command[command.index("--cpus")+1],"2")
+            self.assertEqual(command[command.index("--memory")+1],"4g")
         import tarfile
         with tarfile.open(str(self.output)+".c-config.tar.gz") as archive:
             self.assertIn("xel_importer/c_authority.py",archive.getnames())

@@ -252,7 +252,8 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 
 - [x] Verify Run 18 exact implementation and its six hosted jobs, record Run 19 scope and open acceptance in [Run 19](../docs/RUN_19.md).
 - [x] Reproduce accepted malformed map headers, validate native geometry, and locally exercise durable retry-stage reservation and legacy retry denial.
-- [ ] Run the exact hosted GNU ddrescue and ddrescuelog evidence and independent offline reload for the current candidate.
+- [x] Exact `989ac3b` hosted GNU ddrescue and ddrescuelog evidence and independent offline reload passed (6/6 jobs); 321 regression tests.
+- [ ] 19.3 focused: prove actual dual native data-read overlap under existing capped offline container; measure aggregate CPU, memory, OOM and I/O counters; repeat independent archive reload.
 - [ ] 19.1: Use real GNU ddrescue with fixed reviewed options, seekable RO FD, unique staged image and canonical map, exact physical geometry.
 - [ ] 19.2: Durable ddrescue map/DB checkpoints and cumulative retry policy across interruption, reboot and attachment review; bounded retries/skipped ranges and gentle first pass.
 - [ ] 19.3: Unified queue admission/resource budget across import, verify, imaging, recovery, preview/HTTP work; cgroup effective CPU/RAM, concurrency ceilings, I/O limits, truthful throughput/progress/ETA and unknown state.
