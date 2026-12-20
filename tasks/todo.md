@@ -4,7 +4,8 @@
 - [x] Reproduce unrelated-device connection invalidation (focused local RED, see [Run 18](../docs/RUN_18.md)).
 - [x] 18.1: reconcile both reviews; correct scoped event invalidation across authority and app; actual guest duplicate-serial, A/B isolation, stale epoch and internal disk proof; decide UDisks2 vs sysfs.
 - [x] 18.2: safe unknown/unavailable disposition explicitly authorized; guest-only negative qualification and ordinary metadata/UI advisory exact CI passed. Live SMART query remains unavailable, not accepted. No privilege expansion.
-- [ ] 18.3: bounded persistent candidate: exact native and large/deep sealed-image proof passed, reviewed GPT timeout correction with independent reviews pending CI, actual reviewed loop/CIFS and offline reload still required.
+- [x] 18.3 GPT timeout correction: exact six hosted jobs passed including independent offline reload, native large/deep proof and protected loop/CIFS two-frame hash and release (6701175).
+- [ ] 18.3 residual acceptance cross-check: inventory remains bounded by prior listing caps; document supported metadata/omissions, denial and explicit scale limits against original scope before full Run 18 closure.
 - [ ] 18.4: detached RO Rsync measurements and documented adoption/rejection, no safety bypass.
 - [ ] 18.5: actual C, authorized SMB, ordinary full/selected browser flow, negative tests, standalone/offline reload.
 - [ ] Full F/E/OSS/H audit, review, exact commit and hosted gates, then Run 19 handoff only if PASS.

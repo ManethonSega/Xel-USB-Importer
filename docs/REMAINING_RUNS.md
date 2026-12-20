@@ -45,6 +45,8 @@ Total 40 partial F IDs each assigned exactly once. The four existing S IDs are r
 
 ## Run 18: USB discovery and complete file import (Option C)
 
+**Latest 20 December 2026:** [evidence](RUN_18.md#183-corrective-qualification-20-december-2026). Exact 6701175 passed all six hosted jobs including independent offline reload; reviewed GPT ran 62.679/87.789/81.989 s under unchanged 120 s. Real protected loop/CIFS two-frame hash and release passed. Broader inventory bounds remain explicit; no F/H upgrade. 18.4 and 18.5 outstanding; Run 19 blocked.
+
 **Later 20 December 2026:** [exact 18.3 CI and correction](RUN_18.md): actual sealed sparse >4 GiB and 80-level tree, filesystem evidence passed; reviewed GPT managed import hit the existing 120s deadline in one of two active jobs, and earlier separate candidate also failed in a different environment. Keep 18.3 open for corrected exact CI and actual loop/CIFS evidence. No F/H upgrade.
 
 **20 December 2026 interim:** [Run 18 evidence](RUN_18.md). 18.1 qualified; 18.2 explicitly approved unavailable SMART disposition passed exact six jobs, no live diagnostic qualification. 18.3 persistent candidate and independent review corrections pending exact native/scale/CI evidence. 18.4 and 18.5 unchanged; Run 19 remains blocked. No F/H upgrade.

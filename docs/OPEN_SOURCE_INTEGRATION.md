@@ -2,7 +2,7 @@
 
 Active companion to [Runs 17-24](REMAINING_RUNS.md) and [Run 16's dependency/licensing register](RUN_16_COMPONENTS.md). This is an integration decision and test plan, not a claim that additional binaries have been installed. Each of the 16 requested projects has an owner; actual incorporation of code is conditional on source, safety and measured utility. Use public upstream source/API and preserve applicable licenses; no copying of proprietary interfaces or entire independent admin/desktop applications.
 
-**Run 18 interim decision:** OSS06 retains udev/sysfs, UDisks2 guest trial only. OSS07 live SMART rejected under current protection boundary; authorized unknown advisory, no production dependency or passthrough. OSS02 persistent candidate pending actual exact CI; OSS05 measurement remains outstanding. [Evidence](RUN_18.md).
+**Run 18 interim decision:** OSS06 retains udev/sysfs, UDisks2 guest trial only. OSS07 live SMART rejected under current protection boundary; authorized unknown advisory, no production dependency or passthrough. OSS02 bounded persistent reader and GPT dispatch correction passed exact six hosted jobs (6701175); inventory bounds and metadata/recovery limitations remain; OSS05 measurement remains outstanding. [Evidence](RUN_18.md).
 
 ## Mandatory components and evaluation outcomes
 

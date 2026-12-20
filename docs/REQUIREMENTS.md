@@ -1,5 +1,7 @@
 # Requirements and acceptance register
 
+**Latest 18.3 GPT correction:** [evidence](RUN_18.md#183-corrective-qualification-20-december-2026). Exact 6701175 passed all six hosted jobs including independent offline reload; reviewed GPT ran 62.679/87.789/81.989 s under unchanged 120 s. Real protected loop/CIFS two-frame hash and release passed. Broader inventory bounds remain explicit; no F/H upgrade. 18.4 and 18.5 outstanding; Run 19 blocked.
+
 **Run 18 in progress (20 December 2026):** [18.1 and 18.2 exact software disposition, 18.3 candidate](RUN_18.md). SMART live diagnostics deliberately unavailable; no F promotion. Strict 4 S / 40 P / 0 M, physical H 0/12 per method. Run 19 blocked pending all Run 18 slices.
 
 **Latest 17D evidence: PASS (shared lab development gate).** [Exact final result](RUN_17D.md#final-decision-pass-shared-disposable-lab-gate-run-18-next). All six hosted jobs passed for 3ccc1e8. Run 18 next on user instruction; no new whole F acceptance. 4 S / 40 P / 0 M, H 0/12 per method; all cross-mode/physical conditions retain their owners.
