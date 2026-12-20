@@ -108,6 +108,150 @@ class ArchiveTests(unittest.TestCase):
         self.assertFalse(self.engine._claim_native_retry(job))
         self.assertEqual(self.engine.report(1,job)["native_retry_passes_reserved"],2)
 
+    def test_late_stop_during_source_release_blocks_terminal_success(self):
+        job=self.prepare();close=self.adapter.close
+        def stop_during_close(*args):
+            self.engine.stop(1,job)
+            return close(*args)
+        with patch.object(self.adapter,"close",side_effect=stop_during_close):
+            self.engine.run_image(job)
+        report=self.engine.report(1,job)
+        self.assertEqual(report["state"],"interrupted",report)
+        self.assertNotEqual(report["image"]["status"],"complete",report)
+        self.assertIn("terminal publication withheld",report["detail"])
+
+    def test_native_checkpoint_full_engine_contract_with_simulated_native_result(self):
+        from xel_importer.tool_engines import parse_ddrescue_map
+        from xel_importer import reviewed_native_acquisition as native
+        with patch("xel_importer.native_acquisition.enabled",return_value=True):
+            job=self.prepare()
+        original=fixture.whole_disk(self.a.medium)
+        def result(i,image,current_map,authorized,claim_retry):
+            self.assertTrue(authorized());self.assertEqual(parse_ddrescue_map(current_map.decode(),i["size"])["readable_bytes"],0)
+            os.pwrite(image,original,0);os.fsync(image)
+            parsed=parse_ddrescue_map(f"{i['size']} + 1\n0 {i['size']} +\n",i["size"],sector=i["sector"])
+            yield native._checkpoint_rows(image,parsed,[],512,authorized),"GNU ddrescue simulated",parsed
+        with patch("xel_importer.native_acquisition.capture",side_effect=result):self.engine.run_image(job)
+        report=self.engine.report(1,job)
+        self.assertEqual(report["state"],"completed",report["detail"])
+        self.assertEqual(report["native_map_checkpoint"]["publication"],"committed")
+        self.assertEqual(report["native_map_checkpoint"]["status_bytes"]["+"],len(original))
+        self.assertTrue(self.engine.verify(1,job)["map_matches"])
+
+    def test_native_checkpoint_upgrade_preserves_legacy_rows(self):
+        import sqlite3
+        from xel_importer.db import MIGRATIONS
+        from xel_importer import maintenance
+        from xel_importer.imaging import write_all
+        separate=tempfile.TemporaryDirectory();self.addCleanup(separate.cleanup)
+        external=Path(separate.name);legacy=external/"legacy-state";root=external/"legacy-archive";root.mkdir()
+        # Construct the actual prior schema without removing any existing table.
+        with patch("xel_importer.db.MIGRATIONS",MIGRATIONS[:-1]):
+            previous_db=Database(legacy)
+        st=root.stat()
+        with previous_db.connect() as conn:
+            conn.execute("INSERT INTO users VALUES(1,'legacy-user','placeholder')")
+            conn.execute("INSERT INTO roots VALUES('root','Archive',?,'demo',NULL,?,?)",(str(root),st.st_dev,st.st_ino))
+            conn.execute("INSERT INTO root_grants VALUES(1,'root')")
+            conn.execute("UPDATE import_settings SET min_free_bytes=0")
+        adapter=SyntheticAdapter(previous_db);imports=ImportEngine(previous_db,adapter);self.addCleanup(imports.shutdown)
+        engine=ArchiveEngine(previous_db,adapter,imports)
+        source=adapter.discover()[0];adapter.approve(source.id,1)
+        with patch("xel_importer.native_acquisition.enabled",return_value=True):
+            job=engine.prepare(1,source.id,"root",[],"old-image")
+        # Generated legacy-format completed archive, not evidence that GNU ran.
+        t=engine._task(job);i=engine.image(1,job);data=fixture.whole_disk(source.medium)
+        with engine._output(t,create=True) as folder:
+            image,mp=engine._open_capture(folder,i)
+            try:
+                write_all(image,data);os.fsync(image)
+                original=engine._ranges(job)
+                with previous_db.connect() as conn:
+                    for row in original:
+                        pos,n=row["offset"],row["bytes"]
+                        conn.execute("UPDATE image_ranges SET status='+',attempts=1,hash=? WHERE image_id=? AND offset=?",
+                                     (hashlib.sha256(data[pos:pos+n]).hexdigest(),job,pos))
+                    conn.execute("UPDATE images SET status='complete',hash=? WHERE id=?",(hashlib.sha256(data).hexdigest(),job))
+                    conn.execute("UPDATE jobs SET state='completed' WHERE id=?",(job,))
+                engine._sync_map(mp,i)
+            finally:os.close(image);os.close(mp)
+        original=engine._ranges(job);saved_map=(root/"old-image"/"disk.map").read_bytes()
+        backup=external/"before-upgrade";maintenance.backup(legacy,backup)
+        destination=external/"migrated";maintenance.restore(destination,backup)
+        upgraded=Database(destination)
+        with upgraded.connect() as conn:
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0],len(MIGRATIONS))
+            self.assertEqual([dict(r) for r in conn.execute("SELECT * FROM image_ranges WHERE image_id=? ORDER BY offset",(job,))],original)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM native_checkpoints").fetchone()[0],0)
+        engine.db=upgraded;i=engine.image(1,job)
+        self.assertEqual(engine._current_map(i),saved_map)
+        with (root/"old-image"/"disk.map").open("rb") as mp:engine._check_map(mp.fileno(),i)
+        self.assertEqual((root/"old-image"/"disk.img").read_bytes(),data)
+        self.assertEqual((root/"old-image"/"disk.map").read_bytes(),saved_map)
+        rollback=external/"rollback";maintenance.restore(rollback,backup,rollback_exact=True)
+        with sqlite3.connect(rollback/"state.sqlite") as conn:
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0],len(MIGRATIONS)-1)
+
+    def test_native_checkpoint_exact_status_and_pending_map_recovery(self):
+        from xel_importer.tool_engines import parse_ddrescue_map
+        from xel_importer import reviewed_native_acquisition as native
+        with patch("xel_importer.native_acquisition.enabled",return_value=True):
+            j=self.prepare()
+        with self.db.connect() as conn:conn.execute("UPDATE jobs SET state='running' WHERE id=?",(j,))
+        t=self.engine._task(j);i=self.engine.image(1,j)
+        with self.engine._output(t,create=True) as folder:
+            image,mp=self.engine._open_capture(folder,i)
+            try:
+                i=self.engine.image(1,j)
+                prior=os.pread(mp,os.fstat(mp).st_size,0)
+                parsed=parse_ddrescue_map(f"0x400 / 2\n0 512 +\n512 512 *\n1024 512 /\n1536 512 -\n2048 {i['size']-2048} ?\n",i['size'],sector=i['sector'])
+                os.pwrite(image,b'x'*512,0);os.fsync(image)
+                rows=native._checkpoint_rows(image,parsed,[],512,lambda:True)
+                # Simulate interruption exactly after the database transaction,
+                # before the map file is written. Ordinary verification denies.
+                from xel_importer import native_checkpoint
+                with patch.object(native_checkpoint,"read_map",return_value=b"unexpected map"):
+                    with self.assertRaisesRegex(ImportDenied,"Prior native map differs"):
+                        self.engine._stage_native_checkpoint(i,image,mp,rows,parsed,"GNU ddrescue test",lambda:True)
+                self.assertIsNone(self.engine._native_checkpoint(i))
+                self.engine._stage_native_checkpoint(i,image,mp,rows,parsed,"GNU ddrescue test",lambda:True)
+                with self.assertRaises(ImportDenied):self.engine._check_map(mp,i)
+                self.assertEqual(self.engine.report(1,j)["native_map_checkpoint"]["publication"],"pending")
+                self.assertEqual(self.engine.report(1,j)["native_map_checkpoint"]["status_bytes"]["*"],512)
+                self.assertEqual(os.pread(mp,len(prior),0),prior)
+                self.engine.db=Database(self.state)
+                self.engine._check_map(mp,i,allow_pending=True)
+                os.pwrite(mp,b'changed',0);os.fsync(mp)
+                with self.assertRaises(ImportDenied):self.engine._check_map(mp,i,allow_pending=True)
+                os.pwrite(mp,prior,0);os.ftruncate(mp,len(prior));os.fsync(mp)
+                with self.assertRaises(ImportDenied):self.engine._publish_native_checkpoint(i,image,mp,lambda:False)
+                os.pwrite(image,b'z',0);os.fsync(image)
+                with self.assertRaisesRegex(ImportDenied,"readable bytes changed"):
+                    self.engine._publish_native_checkpoint(i,image,mp,lambda:True)
+                os.pwrite(image,b'x',0);os.fsync(image)
+                self.engine._publish_native_checkpoint(i,image,mp,lambda:True)
+                self.engine._check_map(mp,i)
+                now=parse_ddrescue_map(os.pread(mp,os.fstat(mp).st_size,0).decode(),i['size'],sector=i['sector'])
+                self.assertEqual(now,parsed)
+                with self.engine.db.connect() as conn:
+                    self.assertEqual(conn.execute("SELECT publish_state FROM native_checkpoints WHERE image_id=?",(j,)).fetchone()[0],"committed")
+                # Changed bytes in an already committed readable range cannot be
+                # adopted simply because a subsequent engine returned new hashes.
+                os.pwrite(image,b'y'*512,0);os.fsync(image)
+                changed=native._checkpoint_rows(image,parsed,[],512,lambda:True)
+                with self.assertRaisesRegex(ImportDenied,"Previously committed readable range"):
+                    self.engine._stage_native_checkpoint(i,image,mp,changed,parsed,"GNU ddrescue test",lambda:True)
+                os.pwrite(image,b'x'*512,0);os.fsync(image)
+                # Second crash window: new file fsynced, DB not marked committed.
+                changed_phase={**parsed,"phase":(2048,"?",3)}
+                self.engine._stage_native_checkpoint(i,image,mp,rows,changed_phase,"GNU ddrescue test",lambda:True)
+                journal=self.engine._native_checkpoint(i)
+                os.pwrite(mp,journal["map_data"],0);os.ftruncate(mp,len(journal["map_data"]));os.fsync(mp)
+                self.engine.db=Database(self.state)
+                self.engine._publish_native_checkpoint(i,image,mp,lambda:True)
+                self.engine._check_map(mp,i)
+            finally:os.close(image);os.close(mp)
+
     def test_archive_report_does_not_read_allocation_from_replaced_image(self):
         job=self.complete()
         image=self.root/"image"/"disk.img"

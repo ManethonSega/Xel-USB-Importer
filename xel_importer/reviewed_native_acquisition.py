@@ -131,7 +131,7 @@ def capture(lease,image,output,current_map,previous,authorized,claim_retry):
                 damaged=any(parsed["status_bytes"][status] for status in "*/-")
                 os.fsync(output)
                 rows=_checkpoint_rows(output,parsed,previous,image["sector"],check)
-                yield rows,version
+                yield rows,version,parsed
                 previous=rows
                 prior_map=parsed
         except NativeReleaseUnconfirmed:

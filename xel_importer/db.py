@@ -138,6 +138,18 @@ MIGRATIONS = (
         scope TEXT NOT NULL CHECK(scope IN ('space','performance','activation')),
         before TEXT NOT NULL, after TEXT NOT NULL, created REAL NOT NULL);
     """,
+    """
+    CREATE TABLE native_checkpoints(
+        image_id TEXT PRIMARY KEY REFERENCES images(id), generation INTEGER NOT NULL CHECK(generation>0),
+        publish_state TEXT NOT NULL CHECK(publish_state IN ('pending','committed')),
+        map_data BLOB NOT NULL CHECK(length(map_data)>0 AND length(map_data)<=8388608),
+        map_sha256 TEXT NOT NULL CHECK(length(map_sha256)=64), prior_map_sha256 TEXT NOT NULL CHECK(length(prior_map_sha256)=64),
+        range_sha256 TEXT NOT NULL CHECK(length(range_sha256)=64),
+        image_device INTEGER NOT NULL, image_inode INTEGER NOT NULL, map_device INTEGER NOT NULL, map_inode INTEGER NOT NULL,
+        root_identity TEXT NOT NULL, size INTEGER NOT NULL CHECK(size>0), sector INTEGER NOT NULL CHECK(sector IN (512,4096)),
+        phase_position INTEGER NOT NULL CHECK(phase_position>=0), phase_status TEXT NOT NULL CHECK(phase_status IN ('?','*','%','/','-','+')),
+        phase_pass INTEGER NOT NULL CHECK(phase_pass>0));
+    """,
 )
 
 def record_settings_change(conn,actor,scope,before,after):

@@ -246,8 +246,8 @@ def qualify(require_envelope=False):
         imports,archives,manager=setup(db,[a])
         original=a.capture_native
         def stop_after(*args):
-            for rows,version in original(*args):
-                yield rows,version
+            for rows,version,parsed in original(*args):
+                yield rows,version,parsed
                 archives.stop(1,job)
         a.capture_native=stop_after
         try:
@@ -275,6 +275,48 @@ def qualify(require_envelope=False):
             assert states[job]=="completed",archives.report(1,job)
             assert image.read_bytes()==payload and archives.verify(1,job)["map_matches"] is True
             print("PASS: stopped native domain retained partial map, app restart, changed bytes refused, new reviewed resume completed")
+        finally:manager.shutdown();imports.shutdown();b.close()
+
+        # Actual GNU invocation, followed by an injected exception precisely
+        # between the durable SQLite commit and map publication. No process
+        # kill or original device access; independent review must be renewed.
+        cid,job=uuid.uuid4().hex,uuid.uuid4().hex;name="journal-restart"
+        r=record(9,payload)
+        a,b=fixture_adapter(db,root,r,cid,name,CaptureAttempt(job,job),payload)
+        imports,archives,manager=setup(db,[a])
+        publish=archives._publish_native_checkpoint
+        def fail_pending(i,image,mp,authorized):
+            record=archives._native_checkpoint(i)
+            if record and record["publish_state"]=="pending":
+                raise SourceDenied("Injected interruption after native journal commit")
+            return publish(i,image,mp,authorized)
+        try:
+            archives.prepare(1,cid,"root",[],name,reviewed_job=job)
+            with patch.object(archives,"_publish_native_checkpoint",side_effect=fail_pending):
+                archives.submit(job);states,*_=wait(db,[job],manager)
+            assert states[job]=="interrupted",archives.report(1,job)
+            journal=archives._native_checkpoint(archives.image(1,job))
+            image=root/name/"disk.img";mp=root/name/"disk.map"
+            assert journal["publish_state"]=="pending" and sha(mp.read_bytes())==journal["prior_map_sha256"]
+            assert sha(journal["map_data"])==journal["map_sha256"]!=journal["prior_map_sha256"]
+            assert a.lease is None and not a.quarantined
+        finally:manager.shutdown();imports.shutdown();b.close()
+        db=Database(db.state);db.recover()
+        attempt=CaptureAttempt(job,uuid.uuid4().hex,sha(image.read_bytes()),sha(mp.read_bytes()))
+        a,b=fixture_adapter(db,root,r,cid,name,attempt,payload)
+        imports,archives,manager=setup(db,[a])
+        try:
+            try:archives.resume(1,job,cid,0)
+            except ImportDenied:pass
+            else:raise AssertionError("Pending journal accepted without independent attempt")
+            archives.resume(1,job,cid,0,reviewed_attempt=attempt.receipt);archives.submit(job)
+            states,*_=wait(db,[job],manager)
+            assert states[job]=="completed",archives.report(1,job)
+            journal=archives._native_checkpoint(archives.image(1,job))
+            assert journal["publish_state"]=="committed" and sha(mp.read_bytes())==journal["map_sha256"]
+            assert image.read_bytes()==payload and archives.verify(1,job)["map_matches"] is True
+            run_cli([tool("ddrescuelog"),"--done-status",str(mp)],[],base)
+            print("PASS: actual GNU native journal commit, interrupted publication, independent fresh reviewed restart and exact map/image")
         finally:manager.shutdown();imports.shutdown();b.close()
 
         # GNU ddrescue's own test-mode injects read errors without touching

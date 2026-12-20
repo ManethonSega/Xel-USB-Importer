@@ -116,8 +116,8 @@ def qualify(corpus):
                 j=archives.prepare(1,ordinary.id,"root",[],"native-stop-resume")
                 orig=native_acquisition.capture
                 def pause_after_domain(*args,**kwargs):
-                    for rows,version in orig(*args,**kwargs):
-                        yield rows,version
+                    for rows,version,parsed in orig(*args,**kwargs):
+                        yield rows,version,parsed
                         archives.stop(1,j)
                 with patch.object(native_acquisition,"capture",side_effect=pause_after_domain):
                     archives.run_image(j)

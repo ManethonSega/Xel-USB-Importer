@@ -65,6 +65,6 @@ def capture(i,output,current_map,authorized,claim_retry):
                             digest=hashlib.sha256(payload).hexdigest()
                         rows.append({"offset":pos,"bytes":n,"status":status if status in ("+","-") else "?","hash":digest,
                                      "attempts":0 if status not in ("+","-") else 1})
-                yield rows,version
+                yield rows,version,cv
                 previous=cv
     finally:os.close(source)

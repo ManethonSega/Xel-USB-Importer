@@ -13,7 +13,7 @@ import stat
 import time
 import uuid
 
-from . import recovery_scan
+from . import recovery_scan, native_checkpoint
 from . import raw_fixture as fixture, storage, native_fixture, native_acquisition, native_reader, verified_image
 import shutil
 from . import reviewed_native_acquisition as reviewed_native
@@ -217,10 +217,108 @@ class ArchiveEngine:
         data=map_text(i,self._ranges(i["id"]))
         write_all(fd,data);os.ftruncate(fd,len(data));os.fsync(fd)
 
-    def _check_map(self,fd,i):
-        expected=map_text(i,self._ranges(i["id"]))
+    def _native_checkpoint(self,i):
+        if i["engine"] not in NATIVE_ENGINES:return None
+        with self.db.connect() as conn:
+            record=conn.execute("SELECT * FROM native_checkpoints WHERE image_id=?",(i["id"],)).fetchone()
+        return dict(record) if record else None
+
+    def _current_map(self,i,rows=None):
+        rows=self._ranges(i["id"]) if rows is None else rows
+        record=self._native_checkpoint(i)
+        if record:
+            if record["publish_state"]!="committed":raise ImportDenied("Native map publication pending review")
+            return native_checkpoint.validate_record(i,rows,record)
+        return map_text(i,rows)
+
+    def _check_map(self,fd,i,*,allow_pending=False):
+        record=self._native_checkpoint(i)
+        if record and record["publish_state"]=="pending":
+            native_checkpoint.validate_record(i,self._ranges(i["id"]),record)
+            if not allow_pending:raise ImportDenied("Native map publication pending review")
+            # Never reconcile arbitrary or torn data, even if the inode matches.
+            if native_checkpoint.sha(native_checkpoint.read_map(fd)) not in (record["prior_map_sha256"],record["map_sha256"]):
+                raise ImportDenied("Pending native map differs from both journal digests; retained for review")
+            return
+        expected=self._current_map(i)
         if os.fstat(fd).st_size!=len(expected) or os.pread(fd,len(expected),0)!=expected:
             raise ImportDenied("Map identity or content mismatch; retained for review")
+
+    def _stage_native_checkpoint(self,i,image,mp,rows,parsed,version,authorized):
+        # The native worker has returned; no next command may launch until
+        # this checkpoint is published. Preserve the exact GNU phase/states.
+        from .tool_engines import parse_ddrescue_map
+        from .jobs import progress
+        if i["engine"] not in NATIVE_ENGINES:raise ImportDenied("Not a native image")
+        prior_rows=self._ranges(i["id"])
+        prior_map=self._current_map(i,prior_rows)
+        if native_checkpoint.read_map(mp)!=prior_map:raise ImportDenied("Prior native map differs from committed checkpoint")
+        prior=native_checkpoint.sha(prior_map)
+        old=self._native_checkpoint(i)
+        data=native_checkpoint.encode_map(i,parsed)
+        parsed=parse_ddrescue_map(data.decode("ascii"),i["size"],sector=i["sector"])
+        generation=1 if old is None else old["generation"]+1
+        record=dict(image_id=i["id"],generation=generation,publish_state="pending",map_data=data,
+                    map_sha256=native_checkpoint.sha(data),prior_map_sha256=prior,
+                    range_sha256=native_checkpoint.binding(i,rows,parsed),image_device=i["device"],image_inode=i["inode"],
+                    map_device=i["map_device"],map_inode=i["map_inode"],root_identity=i["root_identity"],size=i["size"],sector=i["sector"],
+                    phase_position=parsed["phase"][0],phase_status=parsed["phase"][1],phase_pass=parsed["phase"][2])
+        os.fsync(image)
+        native_checkpoint.validate_files(i,rows,record,image,mp,authorized)
+        native_checkpoint.validate_previous(prior_rows,rows,image,authorized)
+        if not authorized() or native_checkpoint.read_map(mp)!=prior_map:raise ImportDenied("Native checkpoint permission or prior map changed")
+        t=self._task(i["id"])
+        with self.db.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            actual=conn.execute("SELECT generation,publish_state,map_sha256 FROM native_checkpoints WHERE image_id=?",(i["id"],)).fetchone()
+            if (None if actual is None else tuple(actual))!=(None if old is None else (old["generation"],old["publish_state"],old["map_sha256"])):
+                raise ImportDenied("Native checkpoint changed before journaling")
+            self._native_checkpoint_grant(conn,t,i)
+            conn.execute("UPDATE images SET hash=NULL WHERE id=?",(i["id"],))
+            conn.execute("DELETE FROM image_ranges WHERE image_id=?",(i["id"],))
+            conn.executemany("INSERT INTO image_ranges VALUES(?,?,?,?,?,?)",
+                ((i["id"],r["offset"],r["bytes"],r["status"],r["attempts"],r["hash"]) for r in rows))
+            fields=tuple(record)
+            conn.execute("INSERT INTO native_checkpoints("+",".join(fields)+") VALUES("+",".join("?" for _ in fields)+") ON CONFLICT(image_id) DO UPDATE SET "+
+                         ",".join(f"{field}=excluded.{field}" for field in fields[1:]),tuple(record.values()))
+            n=sum(r["bytes"] for r in rows if r["status"]=="+")
+            conn.execute("UPDATE archive_tasks SET bytes_done=? WHERE job_id=?",(n,i["id"]))
+            progress(conn,i["id"],n,"native map checkpoint pending publication")
+            self._event(conn,i["id"],"native-checkpoint",version+"; "+str(n)+" rescued bytes; map publication pending")
+
+    def _native_checkpoint_grant(self,conn,t,i):
+        self._terminal_grant(conn,t)
+        running=conn.execute("""SELECT jobs.state,images.stop,connections.attached FROM jobs
+            JOIN images ON images.job_id=jobs.id JOIN connections ON connections.id=jobs.connection_id
+            WHERE jobs.id=?""",(i["id"],)).fetchone()
+        if not running or tuple(running)!=("running",0,1):raise ImportDenied("Native checkpoint job or source not active")
+        if conn.execute("SELECT 1 FROM connection_blocks WHERE user_id=? AND connection_id=?",(t["user_id"],t["connection_id"])).fetchone():
+            raise ImportDenied("Native source revoked")
+        if i["engine"]==reviewed_native.ENGINE and not conn.execute("SELECT 1 FROM source_grants WHERE user_id=? AND connection_id=?",(t["user_id"],t["connection_id"])).fetchone():
+            raise ImportDenied("Native reviewed source grant revoked")
+
+    def _publish_native_checkpoint(self,i,image,mp,authorized):
+        record=self._native_checkpoint(i)
+        if not record or record["publish_state"]!="pending":return
+        self._check_map(mp,i,allow_pending=True)
+        if not authorized():raise ImportDenied("Native checkpoint publication permission revoked")
+        native_checkpoint.validate_files(i,self._ranges(i["id"]),record,image,mp,authorized)
+        if not authorized():raise ImportDenied("Native checkpoint publication permission revoked")
+        current=native_checkpoint.sha(native_checkpoint.read_map(mp))
+        if current==record["prior_map_sha256"] and current!=record["map_sha256"]:
+            write_all(mp,record["map_data"]);os.ftruncate(mp,len(record["map_data"]))
+        elif current!=record["map_sha256"]:
+            raise ImportDenied("Pending native map changed before publication")
+        os.fsync(mp)
+        if native_checkpoint.read_map(mp)!=record["map_data"] or not authorized():raise ImportDenied("Native checkpoint publication not verified")
+        t=self._task(i["id"])
+        with self.db.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            self._native_checkpoint_grant(conn,t,i)
+            if conn.execute("UPDATE native_checkpoints SET publish_state='committed' WHERE image_id=? AND generation=? AND publish_state='pending' AND map_sha256=?",
+                            (i["id"],record["generation"],record["map_sha256"])).rowcount!=1:
+                raise ImportDenied("Native checkpoint changed before publication commit")
+            self._event(conn,i["id"],"native-map-published","Exact native map checkpoint published")
 
     def _check_source(self,t,i,lease,needed=0):
         from .jobs import checkpoint
@@ -250,6 +348,10 @@ class ArchiveEngine:
                             fresh=self._regular(reachable,name,identity(fd));os.close(fresh)
                 stamps=(publication_stamp(image),publication_stamp(mp))
                 self._check_map(mp,i)
+                record=self._native_checkpoint(i)
+                if record:
+                    def authorized():check();return True
+                    native_checkpoint.validate_files(i,self._ranges(i["id"]),record,image,mp,authorized)
                 if digest_fd(image,check)!=expected:raise ImportDenied("Reachable image checksum changed")
                 # Map can change while the image is being hashed.
                 self._check_map(mp,i)
@@ -277,7 +379,7 @@ class ArchiveEngine:
         try:
             mp=self._regular(folder,MAP_NAME,(i["map_device"],i["map_inode"]),write=True)
             try:
-                self._check_map(mp,i)
+                self._check_map(mp,i,allow_pending=True)
                 if os.fstat(image).st_size!=i["size"]:raise ImportDenied("Image size changed")
                 if i["hash"] and digest_fd(image)[1]!=i["hash"]:raise ImportDenied("Retained image checksum changed")
                 for r in self._ranges(i["id"]):
@@ -321,6 +423,8 @@ class ArchiveEngine:
         storage.require_grant_snapshot(conn,t["user_id"],t["root_id"],t["root_identity"])
         request=conn.execute("SELECT request FROM job_controls WHERE job_id=?",(t["id"],)).fetchone()
         if request and request[0]:raise ImportDenied("Operator "+request[0]+" requested; stopped at a checkpoint")
+        if t["operation"]=="image" and conn.execute("SELECT 1 FROM images WHERE job_id=? AND stop=1",(t["id"],)).fetchone():
+            raise ImportDenied("Operator stop requested; terminal publication withheld")
 
     def _finish_transaction(self,conn,j,state,detail):
         from .jobs import finish_state
@@ -376,22 +480,23 @@ class ArchiveEngine:
                             return True
                         def claim_retry():
                             return authorized() and self._claim_native_retry(j)
+                        # A pending publication may be reconciled only after
+                        # the retained files have passed fresh resume review.
+                        current=self.image(t["user_id"],j)
+                        self._publish_native_checkpoint(current,image,mp,authorized)
+                        # Any prior terminal whole-file hash was verified by
+                        # _open_capture. Clear it before a new native write,
+                        # retaining the per-range checkpoint hashes instead.
+                        with self.db.connect() as conn:
+                            conn.execute("UPDATE images SET hash=NULL WHERE id=? AND status='running'",(j,))
                         prior=self._ranges(j)
-                        capture=(self.adapter.capture_native(c.id,lease,i,image,map_text(i,prior),prior,authorized,claim_retry) if reviewed else
-                                 native_acquisition.capture(i,image,map_text(i,prior),authorized,claim_retry))
-                        for rows,version in capture:
-                            # Only reconciled native extents enter the durable checkpoint.
+                        current_map=self._current_map(current,prior)
+                        capture=(self.adapter.capture_native(c.id,lease,i,image,current_map,prior,authorized,claim_retry) if reviewed else
+                                 native_acquisition.capture(i,image,current_map,authorized,claim_retry))
+                        for rows,version,parsed in capture:
                             self._check_source(t,i,lease)
-                            with self.db.connect() as conn:
-                                conn.execute("DELETE FROM image_ranges WHERE image_id=?",(j,))
-                                conn.executemany("INSERT INTO image_ranges VALUES(?,?,?,?,?,?)",
-                                    ((j,r["offset"],r["bytes"],r["status"],r["attempts"],r["hash"]) for r in rows))
-                                n=sum(r["bytes"] for r in rows if r["status"]=="+")
-                                conn.execute("UPDATE archive_tasks SET bytes_done=? WHERE job_id=?",(n,j))
-                                from .jobs import progress
-                                progress(conn,j,n,"native map checkpoint")
-                                self._event(conn,j,"native-checkpoint",version+"; "+str(n)+" rescued bytes")
-                            self._sync_map(mp,i)
+                            self._stage_native_checkpoint(current,image,mp,rows,parsed,version,authorized)
+                            self._publish_native_checkpoint(current,image,mp,authorized)
                     else:
                         for r in self._ranges(j):
                             if r["status"]=="?":self._capture_range(t,i,image,mp,lease,r)
@@ -404,7 +509,7 @@ class ArchiveEngine:
                                 if r["status"]=="-" and r["attempts"]<=attempt:self._capture_range(t,i,image,mp,lease,r)
                     cv=coverage(self._ranges(j),i["size"])
                     self._check_source(t,i,lease)
-                    os.fsync(image);self._check_map(mp,i)
+                    os.fsync(image);self._check_map(mp,self.image(t["user_id"],j))
                     stage(self.db,j,"verifying saved image")
                     n,digest=digest_fd(image)
                     checkpoint(self.db,j)
@@ -752,11 +857,15 @@ class ArchiveEngine:
         i=self.image(uid,t["image_id"])
         storage.granted_root(self.db,uid,i["root_id"])
         with self.db.connect() as conn:
+            conn.execute("BEGIN")
+            i=dict(conn.execute("SELECT * FROM images WHERE id=? AND user_id=?",(i["id"],uid)).fetchone())
             entries=[dict(r) for r in conn.execute("SELECT * FROM recovery_entries WHERE job_id=? ORDER BY path",(j,))]
             events=[dict(r) for r in conn.execute("SELECT kind,detail,created FROM events WHERE job_id=? ORDER BY id",(j,))]
+            ranges=[dict(r) for r in conn.execute("SELECT * FROM image_ranges WHERE image_id=? ORDER BY offset",(i["id"],))] if t["operation"]=="image" else []
+            record=conn.execute("SELECT * FROM native_checkpoints WHERE image_id=?",(i["id"],)).fetchone() if t["operation"]=="image" and i["engine"] in NATIVE_ENGINES else None
         for e in entries:e["path"]=list(decode(e["path"]))
         allocated=None
-        native_retries=None
+        native_retries=None;native_map_checkpoint=None
         if t["operation"]=="image":
             if i["status"] in ("complete","partial"):
                 try:
@@ -767,11 +876,20 @@ class ArchiveEngine:
                 kinds=[event["kind"] for event in events]
                 if "native-retry-budget" in kinds and "native-retry-history-unknown" not in kinds:
                     native_retries=kinds.count("native-retry-reserved")
+                if record:
+                    try:
+                        from .tool_engines import parse_ddrescue_map
+                        data=native_checkpoint.validate_record(i,ranges,record)
+                        parsed=parse_ddrescue_map(data.decode("ascii"),i["size"],sector=i["sector"])
+                        native_map_checkpoint={"publication":record["publish_state"],"generation":record["generation"],
+                                               "phase":list(parsed["phase"]),"status_bytes":parsed["status_bytes"]}
+                    except ImportDenied:native_map_checkpoint={"publication":"invalid"}
+                else:native_map_checkpoint={"publication":"unknown"}
         return {"id":j,"state":t["state"],"detail":t["detail"],"operation":t["operation"],"image":self.summary(i),
-                "ranges":self._ranges(i["id"]) if t["operation"]=="image" else [],
+                "ranges":ranges,
                 "destination":[t["root_id"],*decode(t["parent_parts"]),t["name"]],"entries":entries,"events":events,
                 "bytes_done":t["bytes_done"],"byte_budget":t["byte_budget"],"output_allocated_bytes":allocated,
-                "native_retry_passes_reserved":native_retries}
+                "native_retry_passes_reserved":native_retries,"native_map_checkpoint":native_map_checkpoint}
 
     def verify(self,uid,j):
         i=self.image(uid,j)
