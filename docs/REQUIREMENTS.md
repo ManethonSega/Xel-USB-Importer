@@ -4,6 +4,9 @@
 
 # Requirements and acceptance register
 
+**Run 18 software lab qualified on 20 December 2026.** [Exact evidence and scope](RUN_18.md#run-18-disposable-lab-closure). The Option C browser workflow passed all four cases on `54d1e8b`, alongside the virtual USB, storage, standalone and independent offline archive jobs. The strict register remains 4 S / 40 P / 0 M, with 0/12 target hardware checks executed per method. Run 19 awaits authorization.
+[Evidence for the eight Run 18 F items and retained E/OSS/H gates](RUN_18.md#scope-audit-for-run-18).
+
 **Latest 18.3 GPT correction:** [evidence](RUN_18.md#183-corrective-qualification-20-december-2026). Exact 6701175 passed all six hosted jobs including independent offline reload; reviewed GPT ran 62.679/87.789/81.989 s under unchanged 120 s. Real protected loop/CIFS two-frame hash and release passed. Broader inventory bounds remain explicit; no F/H upgrade. 18.4 and 18.5 outstanding; Run 19 blocked.
 
 **Run 18 in progress (20 December 2026):** [18.1 and 18.2 exact software disposition, 18.3 candidate](RUN_18.md). SMART live diagnostics deliberately unavailable; no F promotion. Strict 4 S / 40 P / 0 M, physical H 0/12 per method. Run 19 blocked pending all Run 18 slices.

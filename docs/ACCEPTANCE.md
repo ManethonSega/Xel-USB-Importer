@@ -108,3 +108,7 @@ Start with a small, replaceable batch. Review the report before increasing concu
 ## Run 9 lab evidence (not H01–H12 target acceptance)
 
 [Final exact evidence](evidence/run9/README.md) records H06-related actual simultaneous disposable native imaging and verified large-image extraction, independent revoke and queued third; H07-related observed 2 CPU / 4 GiB and 1 CPU / 2 GiB container ceilings; H09-related 134,221,824-byte verified FAT image and altered chunk rejection; H10/H11-related standalone exact offline build/reload and desktop/mobile screenshots. H01/H02 actual controller, arbitrary USB and independently privileged authority remain blocked; no physical target USB, drive faults, hardware rates or RAIDZ2 tested. F33 D+ remains unavailable. No change to hardware acceptance.
+
+## Run 18 lab evidence
+
+[Exact scope and six hosted job results](RUN_18.md#run-18-disposable-lab-closure) cover the Option C virtual USB laboratory and separate browser-to-owned-loop/SMB read-only copy. Desktop whole import, mobile subtree import, source revoke and server ACL loss each passed their independent server manifest and source release checks. The standalone package passed independent offline reload. Actual Lenovo/TrueNAS H01–H12 results remain pending for both methods.

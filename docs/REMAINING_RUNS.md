@@ -53,6 +53,8 @@ Total 40 partial F IDs each assigned exactly once. The four existing S IDs are r
 
 ## Run 18: USB discovery and complete file import (Option C)
 
+**Run 18 software lab qualified on 20 December 2026.** [Exact evidence and scope](RUN_18.md#run-18-disposable-lab-closure). The Option C browser workflow passed all four cases on `54d1e8b`, alongside the virtual USB, storage, standalone and independent offline archive jobs. The strict register remains 4 S / 40 P / 0 M, with 0/12 target hardware checks executed per method. Run 19 awaits authorization.
+
 **Run 18.4 packaging repair (20 December 2026):** [commit 2b9793b](https://github.com/ManethonSega/Xel-USB-Importer/commit/2b9793ba8234868d40757075123259f058b9def1) fixes exact prior OCI build failure (new test was omitted from Docker context allowlist). Five packaging and four mount tests passed locally, independent review passed. [Exact standalone](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50602740298) and [virtual lab](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50602740293) pending. Earlier candidate virtual lab three jobs passed, but no full gate claimed. Sega authorized completion of 18.4 and 18.5 in order; no Run 19 until separate authorization. [18.5 read-only entry plan](RUN_18.md#185-read-only-entry-plan-20-december-2026); implementation/qualification awaits 18.4. No new numbered run, F/H unchanged, no main merge or production.
 
 
@@ -101,6 +103,8 @@ SMART, streaming TSK and measured Rsync decision.
 **Exit:** end-to-end operator flow on non-fixture disposable C lab data, known tree verified, actual large-file and long-tree evidence; component ledger records UDisks2, SMART and Rsync decisions. Update Run 19 with exact source/lease/geometry and storage throughput measurements, pending D+ obligations F33 etc. If gate fails propose **18A: device/import integration closure**, isolate source classification, stale events, reader scale, directory or ACL defect before imaging advances. Additional skills: source-driven-development, api-and-interface-design, performance-optimization, frontend-ui-engineering, browser-testing-with-devtools, observability-and-instrumentation.
 
 ## Run 19: Imaging, damage handling and parallel acquisition
+
+**Entry.** The [Run 18 lab qualification](RUN_18.md#run-18-disposable-lab-closure) is complete. Carry the independently authorized source and destination scopes, exact attachment ID and disk sequence, read-only exclusive lease, reviewed size and sector geometry, and confirmed release or durable quarantine into Run 19. Preserve the verified writer and the unknown SMART advisory. Regenerate independent media and test the actual image/map contract and requested 19.1–19.4 scope in the parent run. Use the detached-copy measurement for comparison context only. Split a future run only for a confirmed error introduced by that parent, linked to the blocked original check.
 
 **Components:** GNU ddrescue and ddrescuelog, Smartmontools, Guymager/Rescuezilla/ddrescueview workflow references, existing Xel queue/cgroups. A02/A03/A05/A06/A11/A12/A18; F14 F15 F16 F22 F24 F25 F29.
 

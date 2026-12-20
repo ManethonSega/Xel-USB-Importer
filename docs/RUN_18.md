@@ -1,6 +1,6 @@
 # Run 18: USB discovery and complete file import (Option C)
 
-Status: IN PROGRESS, 20 December 2026. 18.4 exact PASS; 18.5 in progress, not yet qualified. Authorized by Sega. No production activation; no original media, RAIDZ2 members, boot/app SSDs or physical controller access.
+Status: PASS for the authorized disposable software lab on 20 December 2026. [Exact closure evidence](#run-18-disposable-lab-closure). Physical qualification and production approval remain separate gates.
 
 ## Intake
 
@@ -18,7 +18,7 @@ Follow [remaining runs](REMAINING_RUNS.md#run-18-usb-discovery-and-complete-file
 | 18.2 | Read-only SMART JSON under exact approved lease; timeout/unsupported/unknown remains unknown, no self-tests/writes; safe image-first advisory. | PASS, explicitly authorized unknown disposition at 4b6eb347; live SMART unavailable |
 | 18.3 | Bounded persistent sandboxed TSK stream, FAT/NTFS/exFAT/ext4 actual allocated tree, damaged/locked/unsupported, >4 GiB files, deep hierarchy, exact independent hashes and metadata omissions. | GPT timeout correction and exact six hosted jobs PASS; inventory/catalog scope limits remain |
 | 18.4 | Actual measured Rsync comparison on qualified detached RO trees only; CPU/RAM, throughput, exact checksums/paths, special files, links, delete/overwrite denied. Adopt only if better, no new dependency without approval. | PASS at 2b9793b, all six exact hosted jobs |
-| 18.5 | Actual isolated C authority + authorized SMB writer + ordinary web full/selected import/review/verify/report, negatives, desktop/mobile, standalone build and independent offline reload; all F audit. | IN PROGRESS, private scope slice only, actual workflow not yet proven |
+| 18.5 | Actual isolated C authority + authorized SMB writer + ordinary web full/selected import/review/verify/report, negatives, desktop/mobile, standalone build and independent offline reload; all F audit. | PASS at 54d1e8b, four hosted browser cases, independent server manifests and offline reload |
 
 ### 18.1 initial RED and design review
 
@@ -203,3 +203,45 @@ Local focused GREEN on edited snapshot: 6 durability tests (close-boundary test 
 The actual 1366×920 whole-tree HTTPS browser import completed with the verified report. The lab confirmed unchanged backing bytes and exclusive source FD release. Independent server verification then raised `ValueError: too many values to unpack (expected 2)` at `tests/lab_reviewed_loop.py:55`: the loop unpacked dictionary keys instead of filename/payload pairs. The resulting failure stopped the mobile selection and both partial-failure browser cases, screenshot manifest collection, and independent archive reload. The successful desktop report and the incomplete independent server check are both recorded in the [exact regression job](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50634088335/job/156239276675).
 
 The test-only correction iterates over `files.items()`. The original error reproduced locally with the exact lab helper. All four expected trees passed after correction and all four rejected same-length payload damage and an extra file. Syntax passed. A distinct-model read-only review of the prior publication correction identified no new integrity defect and noted that the close-order unit test does not deterministically cover late timestamp-only changes. The final named-tree scan continues to depend on a scoped exclusive writer. Rerun exact hosted regression, all four server manifests, unchanged source and release assertions, and offline archive reload before deciding the run gate.
+
+## Run 18 disposable lab closure
+
+**Decision.** Run 18.5 and the Run 18 disposable software lab gate passed on 20 December 2026 at [`54d1e8ba74de45390572bd8180e3f1814b6b0c34`](https://github.com/ManethonSega/Xel-USB-Importer/commit/54d1e8ba74de45390572bd8180e3f1814b6b0c34), tree `e4f635f931d4ab3352b3e25d50dcf04111f4d3f0`. The [standalone workflow](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50635699253) and [virtual laboratory](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50635699279) passed all six jobs. This closes the isolated development gate. The approved use remains disposable lab media. The original requirement statuses, inventory limits and target acceptance gates are recorded below.
+
+| 18.5 browser case | Verified outcome |
+| --- | --- |
+| Desktop whole tree, 1366×920 | Completed. Two files, 49 bytes, hidden file, Unicode filename and empty directory. Exact independent server tree and hashes. |
+| Mobile selected subtree, 390×844 | Completed. Selected `volume-01/DOCS` only. One file, 26 bytes. Independent server check confirmed sibling exclusion and exact selected bytes. |
+| Source revoked after the first verified file | Interrupted. Retained the independently verified 23-byte file and staged work. The server checked that the second file was absent. |
+| Samba destination ACL removed during copying | Interrupted with EACCES. Retained the independently verified 23-byte file and staged work. The server checked that the second file was absent. |
+
+The browser exercised allow-once intent, independent administrator approval, denial with either grant missing and denial of a mismatched destination name. All four cases acquired the independent review and import leases, verified unchanged read-only source images and confirmed exclusive FD release. The source in this browser flow was a generated, owned read-only Linux loop behind the peer-checked C authority. A separate [virtual USB job](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50635699279/job/156244318671) covered USB attachment, source protection and reinsertion. Samba server manifests were checked on the server filesystem separately from browser reports. [Regression job](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50635699253/job/156244318562).
+
+The [regression artifact](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50635699253/artifacts/17370760905) contains 122 PNGs. The standard desktop/mobile set has 114 captures, and the 18.5 manifest contains two captures for each of the four cases. All eight manifest entries and PNG headers were checked. The completed and interrupted report images were visually spot-checked. The mobile report shows the selected path as JSON and displays “1 files”. Keep that presentation cleanup with the existing Run 21 reporting work.
+
+The regression ran 313 tests and repeated the independent native checks. The sealed sparse ext4 proof verified a 4,298,113,041-byte logical file with exact SHA-256 and 32,768 source bytes allocated, plus a separate test path with 80 nested components. The eight detached read-only comparison trials reproduced the same independent 67-entry manifest and unchanged source. Xel took 93.061–95.078 s including verification across four trials. Rsync took 0.280–0.332 s using a detached tree. CPU/RSS and cache conditions are in the [exact log](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50635699253/job/156244318562). The verified writer remains the authorized publication path. The [bundled runtime build](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50635699253/job/156244318734) and [independent offline archive reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50635699253/job/156249416211) both passed at the exact revision. [Offline reload evidence](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50635699253/artifacts/17369609865).
+
+The manifest correction changed the test harness and run records. The preceding runtime close-order correction preserves non-timestamp attributes across handle close and all stamp checks after the hash. Its fix was cross-checked by a distinct model. The isolated browser runs used the candidate with that correction and the original source and destination safeguards. The explicit lab CIFS profile used `cache=none,actimeo=0,closetimeo=0`. The review identified a remaining deterministic test gap for late timestamp-only changes. Scoped exclusive-writer ACLs remain part of the publication contract.
+
+### Scope audit for Run 18
+
+The [all-44 register](RUN_16_COMPONENTS.md) and [ownership ledger](REMAINING_RUNS.md#dependency-and-primary-ownership-ledger) retain 44 unique F IDs (4 S, 40 P, 0 M). This run contributes the following evidence to its eight owned requirements.
+
+| F | Evidence and remaining boundary |
+| --- | --- |
+| F05 | Virtual Linux USB discovery, fresh per-attachment identities, duplicate serials and unaffected-device checks from 18.1. Physical controller and card-swap acceptance remain open. |
+| F08 | Actual allocated FAT16/FAT32, NTFS, exFAT, ext4 and multi-volume GPT in 18.3. Unreadable/unsupported paths fail closed. Format breadth and real target remain bounded by the qualification corpus. |
+| F10 | Known tree, byte and hash evidence in 18.3 and 18.5. Import attempts access/modification times and reports precision failures. Ownership, ACLs, creation times, alternate streams and extended attributes are recorded as omissions. |
+| F11 | Independent 80-component proof and exact Unicode paths. The current reader limits one listing to 32 MiB/100,000 entries and uses a 512-level native cap. Fixed-cap removal and larger inventory qualification stay open under F11. |
+| F32 | Real emulated USB authority and a separate ordinary browser-to-owned-read-only-loop/CIFS flow. Physical passthrough on the Lenovo remains H01 work. |
+| F34 | 18.1 demonstrates separate identities, removal/reinsertion and unrelated-source continuity. Persistent registry and history acceptance remain open under F34. |
+| F35 | Ordinary allow-once intent, independent destination approval and in-flight denial evidence in 18.5. Broader remembered-approval and restart behavior stay in the F35 acceptance record. |
+| F37 | 18.5 compares an actual selected subtree to independent server bytes and excludes sibling entries. Physical target and equivalent D+ behavior stay open. |
+
+OSS02 uses the bounded persistent reader. OSS05 keeps the verified writer after the detached Rsync comparison. OSS06 retains udev/sysfs after the isolated UDisks2 trial. OSS07 reports live SMART as unavailable and retains image-first guidance. OSS15 and Dolphin provide tree/navigation references. [The component and extended capability register](OPEN_SOURCE_INTEGRATION.md) preserves all 16 OSS and 10 E entries. Run 18 advances the reviewed selection portion of E01, the unknown-health advisory of E04 and desktop/mobile interface evidence for E10. The remaining E01–E10 gates keep their recorded owners and criteria.
+
+The [H01–H12 target checklist](ACCEPTANCE.md) remains at 0/12 executed for each method. Option C virtual discovery and owned-loop browser results are separate lab evidence. D+ dynamic hotplug remains Run 22 work. Target acceptance remains Run 24 work.
+
+### Run 19 handoff
+
+Carry the independently authorized source and destination scopes, exact attachment ID and disk sequence, read-only exclusive lease, reviewed size and sector geometry, and confirmed release or durable quarantine into Run 19. Preserve the verified writer and the unknown SMART advisory. Regenerate independent media and test the actual image/map contract and requested 19.1–19.4 scope in the parent run. Use the detached-copy measurement for comparison context only. Split a future run only for a confirmed error introduced by that parent, linked to the blocked original check.

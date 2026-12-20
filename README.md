@@ -8,7 +8,9 @@ Choose a saved image in **Images & recovery**. Search for deleted names, browse 
 
 [Full specification](docs/Xel_USB_Importer_Functional_Specification.md) · [Five-run plan](docs/FIVE_RUNS.md) · [44 requirement checks](docs/REQUIREMENTS.md) · [Hardware acceptance](docs/ACCEPTANCE.md) · [Current independent open-ended audit](docs/POST_RUN_15_OPEN_ENDED_AUDIT.md) · [Historical Run 15 audit](docs/RUN_15_AUDIT.md) · [Run 15 checkpoint](docs/RUN_15.md) · [Remaining runs](docs/REMAINING_RUNS.md)
 
-**Latest 17D status: PASS (disposable-lab development gate).** [Exact final evidence and Run 18 handoff](docs/RUN_17D.md#final-decision-pass-shared-disposable-lab-gate-run-18-next).
+**Run 18 Option C lab qualified.** [Exact verification and current limits](docs/RUN_18.md#run-18-disposable-lab-closure). The disposable browser workflow passed whole and selected imports, independent server verification and safe interruption. Physical Lenovo/TrueNAS tests remain a separate milestone.
+
+**Previous 17D status: PASS (disposable-lab development gate).** [Exact final evidence and Run 18 handoff](docs/RUN_17D.md#final-decision-pass-shared-disposable-lab-gate-run-18-next).
 All six hosted jobs passed, including previously failed storage labs,
 virtual USB service, 256 hosted regression tests and independent offline
 archive reload. Run 18 is next on Sega's instruction; no Run 17E. No

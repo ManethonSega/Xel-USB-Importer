@@ -1,3 +1,9 @@
+# Current handoff for Run 19
+
+**Run 18 software lab qualified on 20 December 2026.** [Exact evidence and scope](RUN_18.md#run-18-disposable-lab-closure). The Option C browser workflow passed all four cases on `54d1e8b`, alongside the virtual USB, storage, standalone and independent offline archive jobs. The strict register remains 4 S / 40 P / 0 M, with 0/12 target hardware checks executed per method. Run 19 awaits authorization.
+
+Carry the independently authorized source and destination scopes, exact attachment ID and disk sequence, read-only exclusive lease, reviewed size and sector geometry, and confirmed release or durable quarantine into Run 19. Preserve the verified writer and the unknown SMART advisory. Regenerate independent media and test the actual image/map contract and requested 19.1–19.4 scope in the parent run. Use the detached-copy measurement for comparison context only. Split a future run only for a confirmed error introduced by that parent, linked to the blocked original check.
+
 # Current Run 18.5 handoff for independent server verification
 
 Exact 92207a3 completed the whole-tree desktop browser import and verified report, with unchanged source and exclusive FD release. The independent Samba manifest harness then crashed while unpacking a filename. Its test-only correction retains exact path, type and content checks, reproduced the original failure locally, and passed all four positive cases plus same-size corruption and extra-entry negatives. Mobile, interrupted cases and offline archive reload still require hosted verification. [Run 18.5 evidence](RUN_18.md#185-desktop-import-passed-and-server-manifest-harness-correction).

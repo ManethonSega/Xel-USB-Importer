@@ -1,14 +1,15 @@
-# Run 18 authorized, in progress
+# Run 18 disposable lab qualified
 
 - [x] Intake exact accepted main and six-job Run 17D evidence; preserve existing safety gates.
 - [x] Reproduce unrelated-device connection invalidation (focused local RED, see [Run 18](../docs/RUN_18.md)).
 - [x] 18.1: reconcile both reviews; correct scoped event invalidation across authority and app; actual guest duplicate-serial, A/B isolation, stale epoch and internal disk proof; decide UDisks2 vs sysfs.
 - [x] 18.2: safe unknown/unavailable disposition explicitly authorized; guest-only negative qualification and ordinary metadata/UI advisory exact CI passed. Live SMART query remains unavailable, not accepted. No privilege expansion.
 - [x] 18.3 GPT timeout correction: exact six hosted jobs passed including independent offline reload, native large/deep proof and protected loop/CIFS two-frame hash and release (6701175).
-- [ ] 18.3 residual acceptance cross-check: inventory remains bounded by prior listing caps; document supported metadata/omissions, denial and explicit scale limits against original scope before full Run 18 closure.
-- [x] 18.4: detached RO Rsync measurements and documented rejection of direct adoption; six exact jobs passed at 2b9793b, repeated eight trials at c840d134 with unchanged source. New candidate exact regression still required.
-- [ ] 18.5 actual C and scoped SMB browser workflow. At 92207a3 the whole-tree desktop import completed and source release passed. The independent Samba manifest harness crashed; its test-only fix passed focused checks. Rerun all four browser and server manifest cases plus standalone/offline reload.
-- [ ] Full F/E/OSS/H audit, review, exact commit and hosted gates, then Run 19 handoff only if PASS.
+- [x] 18.3 residual acceptance cross-check. Record the native depth/listing limits, metadata omissions, and remaining F11 scope in the [final audit](../docs/RUN_18.md#scope-audit-for-run-18).
+- [x] 18.4: detached RO Rsync measurements and documented rejection of direct adoption; six exact jobs passed at 2b9793b, repeated eight trials at c840d134 with unchanged source. Final exact candidate also passed all eight trials.
+- [x] 18.5 hosted whole-tree, selected subtree, source revocation and SMB ACL-loss cases. Independent server manifests, unchanged sources, confirmed release, standalone build and offline archive reload passed at 54d1e8b.
+- [x] Complete the F/E/OSS/H scope audit, close the six-job isolated lab gate and record the Run 19 handoff.
+- [ ] Start Run 19 on separate authorization.
 
 Previous entries retained below; historical gate statuses superseded by final Run 17D decision.
 
