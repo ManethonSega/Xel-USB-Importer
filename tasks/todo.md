@@ -354,3 +354,7 @@ Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 
 
 - [x] 18.4 diagnostic harness (fixed labels, timeout snapshot, source recheck, ten focused tests; test-only).
 - [ ] Retrieve exact hosted diagnostic phases, locate measured bottleneck, implement minimal reviewed correction, repeat full same-corpus comparison.
+
+- [x] Retrieved exact 1429469 hosted diagnostic phases and unchanged source evidence; final inventory timed out after all 33 files marked verified. No terminal success.
+- [x] Minimal reviewed binary fresh fdinfo read implemented in ab18648; 4 new + 57 existing local focused tests passed; test added to independent offline package.
+- [ ] Exact candidate hosted four trials each, final inventory/release and full regression/browser/build/independent reload; if timeout persists, narrow measured correction inside 18A.

@@ -49,6 +49,9 @@ Total 40 partial F IDs each assigned exactly once. The four existing S IDs are r
 
 ## Run 18: USB discovery and complete file import (Option C)
 
+**Run 18.4 correction candidate (20 December 2026):** [actual diagnostic evidence and fresh mount identity optimization](RUN_18A.md#exact-diagnostic-results-and-minimal-fresh-mount-read-candidate-20-december-2026). Exact 1429469 timed out after all 33 file entries verified, source hash unchanged, final inventory still running; regression failed and independent reload skipped. Candidate ab18648 preserves all checks and corpus/deadline, four new + 57 existing focused local tests passed; exact hosted [standalone](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50602119394) and [virtual](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50602119331) pending. No new numbered run; 18.5 blocked, F/H unchanged, no main merge/production/Run 19.
+
+
 **Latest 20 December 2026:** [evidence](RUN_18.md#183-corrective-qualification-20-december-2026). Exact 6701175 passed all six hosted jobs including independent offline reload; reviewed GPT ran 62.679/87.789/81.989 s under unchanged 120 s. Real protected loop/CIFS two-frame hash and release passed. Broader inventory bounds remain explicit; no F/H upgrade. 18.4 and 18.5 outstanding; Run 19 blocked.
 
 **Later 20 December 2026:** [exact 18.3 CI and correction](RUN_18.md): actual sealed sparse >4 GiB and 80-level tree, filesystem evidence passed; reviewed GPT managed import hit the existing 120s deadline in one of two active jobs, and earlier separate candidate also failed in a different environment. Keep 18.3 open for corrected exact CI and actual loop/CIFS evidence. No F/H upgrade.

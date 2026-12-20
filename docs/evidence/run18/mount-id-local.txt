@@ -1,0 +1,26 @@
+Candidate ab1864861bf305803b29436083ae15f09130331a
+RED: old Path.read_text binary-path tests fail with FileNotFoundError for mock fd (5 errors across three tests and subtests; real descriptor baseline passed). This is a path/performance-contract RED, not a safety vulnerability or hosted timeout reproduction.
+GREEN and prior safety tests:
+test_failed_proc_open_is_not_cached_or_accepted (test_mount_id_fresh.FreshMountIdTests.test_failed_proc_open_is_not_cached_or_accepted) ... ok
+test_missing_and_malformed_mount_identity_denied (test_mount_id_fresh.FreshMountIdTests.test_missing_and_malformed_mount_identity_denied) ... ok
+test_reads_fresh_binary_fdinfo_on_every_check (test_mount_id_fresh.FreshMountIdTests.test_reads_fresh_binary_fdinfo_on_every_check) ... ok
+test_real_descriptor_matches_kernel_text (test_mount_id_fresh.FreshMountIdTests.test_real_descriptor_matches_kernel_text) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.002s
+
+OK
+
+----------------------------------------------------------------------
+Ran 36 tests in 18.845s
+
+OK
+
+----------------------------------------------------------------------
+Ran 21 tests in 13.159s
+
+OK
+
+Microbenchmark 20000 calls per phase, same real dir FD, alternating order; every call equals kernel ID.
+Old 0.338225 0.337570 0.336388 s; new 0.148314 0.157347 0.157377 s.
+Independent reviewer reproduced approximately 2.2x on separate local trials. Exact CI required; no end-to-end claim.
