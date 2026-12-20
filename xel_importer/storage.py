@@ -109,9 +109,26 @@ def require_grant_snapshot(conn,user,root_id,saved):
 @contextlib.contextmanager
 def directory(db, user, root_id, parts):
     parts = tuple(parts)
-    root = granted_root(db, user, root_id)
+    grant_session = contextlib.ExitStack()
     root_fd = fd = None
     try:
+        db_stat = db.path.lstat()
+        if not stat.S_ISREG(db_stat.st_mode):
+            raise StorageDenied("Destination authorization database unavailable")
+        conn = grant_session.enter_context(db.connect())
+
+        def live_grant():
+            # Reuse the connection, but release each SQLite read snapshot
+            # before traversing the filesystem or checking the grant again.
+            with conn:
+                conn.execute("BEGIN")
+                grant = grant_snapshot(conn, user, root_id)
+            current_db = db.path.lstat()
+            if not os.path.samestat(db_stat, current_db):
+                raise StorageDenied("Destination authorization database changed")
+            return grant
+
+        root = live_grant()
         root_fd = absolute_directory(root["path"])
         validate_root(root_fd, root)
         fd = os.dup(root_fd)
@@ -123,7 +140,7 @@ def directory(db, user, root_id, parts):
             if mount_id(fd) != identity:
                 raise StorageDenied("Nested mount is outside this destination")
         # Recheck the grant and mount before any operation using the pinned directory.
-        if granted_root(db,user,root_id) != root:
+        if live_grant() != root:
             raise StorageDenied("Destination grant changed")
         validate_root(root_fd, root)
         # Rewalk the named path independently before handing a descriptor to
@@ -146,8 +163,9 @@ def directory(db, user, root_id, parts):
                 current = child
                 if mount_id(current)!=identity:
                     raise StorageDenied("Nested mount is outside this destination")
-            if not same(current,fd) or granted_root(db,user,root_id)!=root:
+            if not same(current,fd) or live_grant()!=root:
                 raise StorageDenied("Destination ancestry or authorization changed")
+            grant_session.close()
             yield root,current
         finally:
             if current is not None:os.close(current)
@@ -155,10 +173,13 @@ def directory(db, user, root_id, parts):
     except OSError as exc:
         raise StorageDenied("Destination unavailable or folder inaccessible ("+errno.errorcode.get(exc.errno,"I/O error")+")") from exc
     finally:
-        if fd is not None:
-            os.close(fd)
-        if root_fd is not None:
-            os.close(root_fd)
+        try:
+            grant_session.close()
+        finally:
+            if fd is not None:
+                os.close(fd)
+            if root_fd is not None:
+                os.close(root_fd)
 
 def list_folders(db, user, root_id, parts):
     with directory(db,user,root_id,parts) as (_, fd):

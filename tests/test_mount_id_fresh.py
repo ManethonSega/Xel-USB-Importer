@@ -1,10 +1,14 @@
 """Fresh Linux mount identity, without caching or text-decoding overhead."""
+from contextlib import contextmanager
 import io
 import os
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from xel_importer import storage
+from xel_importer.db import Database
 from xel_importer.storage import StorageDenied, mount_id
 
 
@@ -43,6 +47,63 @@ class FreshMountIdTests(unittest.TestCase):
             self.assertEqual(mount_id(fd), expected)
         finally:
             os.close(fd)
+
+
+class DirectoryGrantTests(unittest.TestCase):
+    def setUp(self):
+        area = tempfile.TemporaryDirectory()
+        self.addCleanup(area.cleanup)
+        base = Path(area.name)
+        root = base / "output"
+        root.mkdir()
+        self.db = Database(base / "state")
+        st = root.stat()
+        with self.db.connect() as conn:
+            conn.execute("INSERT INTO users VALUES(1,'operator','test')")
+            conn.execute("INSERT INTO roots VALUES('root','Output',?,'demo',NULL,?,?)",
+                         (str(root), st.st_dev, st.st_ino))
+            conn.execute("INSERT INTO root_grants VALUES(1,'root')")
+
+    def test_one_connection_and_three_fresh_transactions_close_before_yield(self):
+        connect = self.db.connect
+        entered = []
+        ended = []
+        commands = []
+
+        @contextmanager
+        def observe():
+            with connect() as conn:
+                entered.append(conn)
+                conn.set_trace_callback(commands.append)
+                yield conn
+            ended.append(True)
+
+        with patch.object(self.db, "connect", observe):
+            with storage.directory(self.db, 1, "root", ()) as (_, fd):
+                self.assertEqual(os.listdir(fd), [])
+                self.assertEqual(len(entered), 1)
+                self.assertEqual(ended, [True])
+        self.assertEqual(commands.count("BEGIN"), 3)
+        self.assertEqual(commands.count("COMMIT"), 3)
+
+    def test_second_connection_revoke_and_regrant_seen_at_last_checkpoint(self):
+        validate = storage.validate_root
+        count = 0
+
+        def change_grant(fd, grant):
+            nonlocal count
+            validate(fd, grant)
+            count += 1
+            if count == 3:
+                with self.db.connect() as conn:
+                    conn.execute("DELETE FROM root_grants WHERE user_id=1 AND root_id='root'")
+                    conn.execute("INSERT INTO destination_events(actor,user_id,root_id,kind,created) VALUES(1,1,'root','revoke',0)")
+                    conn.execute("INSERT INTO root_grants VALUES(1,'root')")
+
+        with patch.object(storage, "validate_root", change_grant):
+            with self.assertRaises(StorageDenied):
+                with storage.directory(self.db, 1, "root", ()):
+                    self.fail("Directory yielded after a new destination grant lifetime")
 
 
 if __name__ == "__main__":
