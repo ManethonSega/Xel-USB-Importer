@@ -1,3 +1,5 @@
+**Run 18.4 measurement candidate (20 December 2026):** [plan and evidence](RUN_18.md#run-184-candidate-measured-detached-rsync-comparison-20-december-2026). Test-only generated detached RO comparison and six focused safety tests; actual hosted measurements and OSS05 disposition pending. 18.5 waits for this gate. Strict F 4 S / 40 P / 0 M, H 0/12 per method. No production activation, main merge, new runtime dependency or Run 19.
+
 # Requirements and acceptance register
 
 **Latest 18.3 GPT correction:** [evidence](RUN_18.md#183-corrective-qualification-20-december-2026). Exact 6701175 passed all six hosted jobs including independent offline reload; reviewed GPT ran 62.679/87.789/81.989 s under unchanged 120 s. Real protected loop/CIFS two-frame hash and release passed. Broader inventory bounds remain explicit; no F/H upgrade. 18.4 and 18.5 outstanding; Run 19 blocked.

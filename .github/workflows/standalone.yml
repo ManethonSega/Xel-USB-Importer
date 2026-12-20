@@ -60,6 +60,19 @@ jobs:
         run: |
           set -o pipefail
           PYTHONPATH=. python tests/qualify_run18_scale.py 2>&1 | tee evidence/run18-scale.txt
+      - name: Run 18.4 measured Rsync vs Xel (disposable detached RO ext4 only)
+        run: |
+          set -o pipefail
+          sudo apt-get install -y --no-install-recommends rsync
+          lab="$(mktemp -d /tmp/xel-run18-rsync-XXXXXXXX)"
+          trap 'rm -rf -- "$lab"' EXIT
+          PYTHONPATH=. python tests/qualify_run18_rsync.py prepare "$lab"
+          # Only the freshly generated image, no original/source device path.
+          sudo unshare --mount --propagation private bash -euc '
+            mount -t ext4 -o loop,ro,noload,nodev,nosuid,noexec "$1/source.img" "$1/ro"
+            trap "umount -- \"$1/ro\"" EXIT
+            sudo -u "#$2" -- env PYTHONPATH="$3" "$4" "$3/tests/qualify_run18_rsync.py" compare "$1"
+          ' -- "$lab" "$(id -u)" "$PWD" "$(command -v python)" 2>&1 | tee evidence/run18-rsync.txt
       - name: Actual verified large-image and mixed native queue
         run: |
           set -o pipefail

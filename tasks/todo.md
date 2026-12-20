@@ -341,3 +341,9 @@ Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 
 
 - [x] 17D.5 exact native/browser regression and bundled runtime build (256 tests, 114 logged screenshots).
 - [x] 17D.5 independent offline reload passed; exact 3ccc1e8 six of six jobs completed. Run 18 next on user instruction, no 17E.
+
+## Run 18.4 measured Rsync candidate
+
+- [x] Generated independent manifest, test-only kernel RO mount recipe, repeated measurement harness and six local safety tests.
+- [ ] Exact hosted actual Rsync versus Xel metrics, source unchanged, independent verification and disposition.
+- [ ] 18.5 ordinary isolated C/SMB operator workflow after actual 18.4 evidence.

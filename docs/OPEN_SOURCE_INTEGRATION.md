@@ -1,3 +1,5 @@
+**Run 18.4 measurement candidate (20 December 2026):** [plan and evidence](RUN_18.md#run-184-candidate-measured-detached-rsync-comparison-20-december-2026). Test-only generated detached RO comparison and six focused safety tests; actual hosted measurements and OSS05 disposition pending. 18.5 waits for this gate. Strict F 4 S / 40 P / 0 M, H 0/12 per method. No production activation, main merge, new runtime dependency or Run 19.
+
 # Open-source component execution matrix
 
 Active companion to [Runs 17-24](REMAINING_RUNS.md) and [Run 16's dependency/licensing register](RUN_16_COMPONENTS.md). This is an integration decision and test plan, not a claim that additional binaries have been installed. Each of the 16 requested projects has an owner; actual incorporation of code is conditional on source, safety and measured utility. Use public upstream source/API and preserve applicable licenses; no copying of proprietary interfaces or entire independent admin/desktop applications.

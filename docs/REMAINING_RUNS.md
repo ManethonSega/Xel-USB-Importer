@@ -1,3 +1,5 @@
+**Run 18.4 measurement candidate (20 December 2026):** [plan and evidence](RUN_18.md#run-184-candidate-measured-detached-rsync-comparison-20-december-2026). Test-only generated detached RO comparison and six focused safety tests; actual hosted measurements and OSS05 disposition pending. 18.5 waits for this gate. Strict F 4 S / 40 P / 0 M, H 0/12 per method. No production activation, main merge, new runtime dependency or Run 19.
+
 # Remaining development runs: upstream integration and verified closure
 
 **Active roadmap, revision 4 (19 December 2026).** Supersedes the original [Run 16 successor proposal](RUN_16_NEXT_RUNS.md), retained as history. This is a plan, not completed functionality or a production release. The requested 16 projects all receive a concrete owner, integration or evaluation deliverable, and acceptance test. Read [component execution matrix](OPEN_SOURCE_INTEGRATION.md), [mandatory run protocol](RUN_EXECUTION_PROTOCOL.md), [original F01-F44 specification](Xel_USB_Importer_Functional_Specification.md), [strict audit A01-A20](POST_RUN_15_OPEN_ENDED_AUDIT.md), [component register](RUN_16_COMPONENTS.md) and [hardware checklist](ACCEPTANCE.md).
