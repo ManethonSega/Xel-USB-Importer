@@ -1,3 +1,7 @@
+# Current Run 18.5 handoff for independent server verification
+
+Exact 92207a3 completed the whole-tree desktop browser import and verified report, with unchanged source and exclusive FD release. The independent Samba manifest harness then crashed while unpacking a filename. Its test-only correction retains exact path, type and content checks, reproduced the original failure locally, and passed all four positive cases plus same-size corruption and extra-entry negatives. Mobile, interrupted cases and offline archive reload still require hosted verification. [Run 18.5 evidence](RUN_18.md#185-desktop-import-passed-and-server-manifest-harness-correction).
+
 # Current Run 18.5 handoff: final CIFS publication close-order candidate
 
 Exact c840d134: virtual lab 3/3 passed, bundled build passed, eight detached RO comparison trials matched the independent manifest, source image unchanged. Actual desktop C/CIFS browser import reached 49/49 verified bytes but safely interrupted on final destination stamp; mobile and negative browser cases, server manifest and offline reload did not run. Candidate syncs/closes metadata handle before fresh final hash and retains all non-timestamp fields across close, full stamp/hash and tree checks afterward; 43 focused local tests passed. Actual cause and correction still need exact hosted confirmation. [Evidence, exact jobs and next actions](RUN_18.md#185-exact-browser-publication-failure-and-close-order-candidate-20-december-2026). Strict F/H unchanged; no production/main/Run 19.

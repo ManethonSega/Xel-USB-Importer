@@ -52,7 +52,7 @@ def browser_manifest(root,case):
     folders={"DOCS"} if case=="selected" else BROWSER_DIRS
     assert names==set(files)|folders,names
     for path in folders:assert (root/path).is_dir() and not (root/path).is_symlink()
-    for path,payload in files:
+    for path,payload in files.items():
         item=root/path
         assert item.is_file() and not item.is_symlink()
         assert hashlib.sha256(item.read_bytes()).digest()==hashlib.sha256(payload).digest()
