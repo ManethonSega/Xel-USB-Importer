@@ -88,6 +88,35 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(self.engine.report(1,j)["image"]["status"],"complete")
         self.assertEqual((self.root/"image"/"disk.img").read_bytes(),fixture.whole_disk(self.a.medium))
 
+    def test_native_retry_charge_survives_interrupted_job_and_database_reopen(self):
+        with patch("xel_importer.native_acquisition.enabled",return_value=True):
+            job=self.prepare(retries=2)
+        with self.db.connect() as conn:
+            conn.execute("UPDATE jobs SET state='running' WHERE id=?",(job,))
+        self.assertTrue(self.engine._claim_native_retry(job))
+
+        self.db=Database(self.state)
+        self.db.recover()
+        self.engine.db=self.db
+        self.assertFalse(self.engine._claim_native_retry(job))
+        with self.db.connect() as conn:
+            conn.execute("UPDATE jobs SET state='running' WHERE id=?",(job,))
+        self.assertTrue(self.engine._claim_native_retry(job))
+        self.assertFalse(self.engine._claim_native_retry(job))
+
+    def test_legacy_native_job_without_retry_history_fails_closed(self):
+        with patch("xel_importer.native_acquisition.enabled",return_value=True):
+            job=self.prepare(retries=1)
+            with self.db.connect() as conn:
+                conn.execute("DELETE FROM events WHERE job_id=? AND kind='native-retry-budget'",(job,))
+                conn.execute("UPDATE jobs SET state='interrupted' WHERE id=?",(job,))
+                conn.execute("UPDATE images SET status='interrupted' WHERE id=?",(job,))
+                conn.execute("DELETE FROM reservations WHERE job_id=?",(job,))
+            self.engine.resume(1,job,self.a.id,2)
+            with self.db.connect() as conn:
+                conn.execute("UPDATE jobs SET state='running' WHERE id=?",(job,))
+        self.assertFalse(self.engine._claim_native_retry(job))
+
     def test_stop_disconnect_wrong_source_then_resume(self):
         j=self.prepare()
         orig=self.adapter.read_raw

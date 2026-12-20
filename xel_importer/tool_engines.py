@@ -13,7 +13,7 @@ import subprocess
 
 from .engine_identity import checked_tool
 
-TOOLS=("ddrescue","mmls","fls","icat","testdisk","photorec")
+TOOLS=("ddrescue","ddrescuelog","mmls","fls","icat","testdisk","photorec")
 
 def tool(name):
     if name not in TOOLS:raise ValueError("Unrecognized tool")
@@ -50,19 +50,50 @@ def ddrescue_argv(source,output,progress,sector,size,retries=0,first=True,offset
     # No --force, no raw output paths, no shell; reserved FD and private map.
     return [tool("ddrescue"),f"--sector-size={sector}",f"--size={length}",f"--input-position={offset}",*opts,src,f"/proc/self/fd/{output}",str(progress)]
 
-def parse_ddrescue_map(text,size):
-    """Parse documented map status and contiguous extent coverage, independently of digest."""
-    rows=[];cursor=0
-    data=[line.split() for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")]
-    if not data or len(data[0]) not in (2,3):raise ValueError("Missing or invalid map header")
-    for parts in data[1:]:
-        if len(parts)!=3:raise ValueError("Malformed map extent")
-        start,length=int(parts[0],0),int(parts[1],0)
-        if start!=cursor or length<=0 or parts[2] not in ("?","*","/","-","+"):raise ValueError("Invalid extent")
-        rows.append((start,length,parts[2]));cursor+=length
-    if cursor!=size:raise ValueError("Map does not cover logical source")
-    return {"readable_bytes":sum(l for _,l,s in rows if s=="+"),"bad_bytes":sum(l for _,l,s in rows if s=="-"),
-            "pending_bytes":sum(l for _,l,s in rows if s not in ("+","-")),"extents":rows}
+def _map_offset(value):
+    if re.fullmatch(r"0[xX][0-9a-fA-F]{1,16}", value):
+        return int(value, 16)
+    if re.fullmatch(r"0[0-7]{1,21}", value):
+        return int(value, 8)
+    if re.fullmatch(r"0|[1-9][0-9]{0,18}", value):
+        return int(value, 10)
+    raise ValueError("Invalid map offset or extent length")
+
+
+def parse_ddrescue_map(text, size, *, sector=1):
+    """Validate a GNU rescue map against the reviewed logical source geometry."""
+    if type(size) is not int or sector not in (1, 512, 4096) or not 0 < size < 2**63 or size % sector:
+        raise ValueError("Invalid source geometry for map")
+    lines = (re.split(r"(?:^|[ \t]+)#", line, maxsplit=1)[0].split() for line in text.split("\n"))
+    data = (parts for parts in lines if parts)
+    header = next(data, ())
+    if len(header) not in (2, 3):
+        raise ValueError("Missing or invalid map header")
+    position = _map_offset(header[0])
+    phase = header[1]
+    current_pass = header[2] if len(header) == 3 else "1"
+    if (position > size or phase not in ("?", "*", "%", "/", "-", "+")
+            or not re.fullmatch(r"[1-9][0-9]{0,9}", current_pass) or int(current_pass) > 2**31-1):
+        raise ValueError("Invalid rescue position, phase or pass")
+
+    rows = []
+    cursor = 0
+    totals = dict.fromkeys(("?", "*", "/", "-", "+"), 0)
+    for parts in data:
+        if len(parts) != 3:
+            raise ValueError("Malformed map extent")
+        start, length = _map_offset(parts[0]), _map_offset(parts[1])
+        status = parts[2]
+        if start != cursor or not 0 < length <= size-cursor or length % sector or status not in totals:
+            raise ValueError("Invalid map extent or sector geometry")
+        rows.append((start, length, status))
+        cursor += length
+        totals[status] += length
+    if cursor != size:
+        raise ValueError("Map does not cover logical source")
+    return {"readable_bytes": totals["+"], "bad_bytes": totals["-"],
+            "pending_bytes": totals["?"] + totals["*"] + totals["/"], "extents": rows,
+            "phase": (position, phase, int(current_pass)), "status_bytes": totals}
 
 def tsk_argv(name,fd,sector=512,offset=0,inode=None,deleted=False):
     src=regular_readonly(fd)

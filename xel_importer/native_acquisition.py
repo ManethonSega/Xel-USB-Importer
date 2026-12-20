@@ -19,7 +19,15 @@ ENGINE="GNU ddrescue (sealed demo medium)"
 def enabled():
     return os.environ.get("XEL_NATIVE_IMAGING")=="1"
 
-def capture(i,output,current_map,authorized):
+def acquisition_passes(size, domain, retry_budget, claim_retry):
+    for offset in range(0,size,domain):
+        yield offset,min(domain,size-offset),0
+    for _ in range(retry_budget):
+        if not claim_retry():break
+        yield 0,size,1
+
+
+def capture(i,output,current_map,authorized,claim_retry):
     if i["engine"]!=ENGINE or i["medium"] not in ("fixture-a","fixture-b"):
         raise SourceDenied("Native acquisition requires exact built-in demo medium")
     data=raw_fixture.whole_disk(i["medium"])
@@ -34,18 +42,17 @@ def capture(i,output,current_map,authorized):
             if not version.startswith("GNU ddrescue "):raise SourceDenied("Unexpected acquisition executable")
             # Scope each invocation; checkpoint before moving to the next range.
             # The map covers the full logical disk even for a restricted domain.
-            domains=[(offset,min(1048576,i["size"]-offset),True) for offset in range(0,i["size"],1048576)]
-            if i["retries"]:domains.append((0,i["size"],False))
-            for offset,length,first in domains:
-                run(ddrescue_argv(source,output,mp,i["sector"],i["size"],i["retries"] if not first else 0,
-                                  first,offset,length),[source,output],work,authorized,graceful=True)
+            damaged=False
+            for offset,length,retries in acquisition_passes(i["size"],1048576,i["retries"],lambda:damaged and claim_retry()):
+                run(ddrescue_argv(source,output,mp,i["sector"],i["size"],retries,
+                                  retries==0,offset,length),[source,output],work,authorized,graceful=True)
                 if not authorized():raise SourceDenied("Native acquisition permission revoked")
                 if mp.stat().st_size>8*1024**2:raise SourceDenied("Native map exceeds bound")
-                cv=parse_ddrescue_map(mp.read_text(encoding="ascii"),i["size"])
+                cv=parse_ddrescue_map(mp.read_text(encoding="ascii"),i["size"],sector=i["sector"])
+                damaged=any(cv["status_bytes"][status] for status in "*/-")
                 os.fsync(output)
                 rows=[]
                 for start,length,status in cv["extents"]:
-                    if start%i["sector"] or length%i["sector"]:raise SourceDenied("Native map geometry invalid")
                     for pos in range(start,start+length,raw_fixture.CHUNK):
                         n=min(raw_fixture.CHUNK,start+length-pos);digest=None
                         if not authorized():raise SourceDenied("Native checkpoint permission revoked")

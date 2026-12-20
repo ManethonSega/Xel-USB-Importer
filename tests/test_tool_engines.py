@@ -34,6 +34,31 @@ class ToolContracts(unittest.TestCase):
         for bad in ["0x0 ? 1\n0x200 0x200 +","0x0 ? 1\n0x0 0x200 X","0x0 ? 1\n0x0 0x0 +","0x0 ? 1\n0x0 0x200 +"]:
             with self.assertRaises(ValueError):parse_ddrescue_map(bad,1024)
 
+    def test_map_validates_status_line_before_counting_rescued_bytes(self):
+        for header in ("invalid ? 1", "-1 ? 1", "0 F 1", "0 G 1", "0 + 0",
+                       "0 + 0x1", "0 + 1_0", "0 + 2147483648", "513 + 1"):
+            with self.subTest(header=header), self.assertRaises(ValueError):
+                parse_ddrescue_map(header+"\n0 512 +\n",512)
+
+    def test_map_preserves_phase_and_distinguishes_untried_and_failed_sectors(self):
+        map_text=("0x800 % 2 # sweeping\n0 01000 +\n0x200 512 *\n"
+                  "0x400 512 /\n0x600 512 -\n0x800 512 ? # beyond current position\n")
+        result=parse_ddrescue_map(map_text,2560,sector=512)
+        self.assertEqual(result["phase"],(2048,"%",2))
+        self.assertEqual(result["status_bytes"],{s:512 for s in "?*/-+"})
+        self.assertEqual(result["pending_bytes"],1536)
+        self.assertEqual(parse_ddrescue_map("512 +\n0 512 +\n",512)["phase"],(512,"+",1))
+        self.assertEqual(parse_ddrescue_map("512 + 1\r\n0 512 ?\r\n",512)["readable_bytes"],0)
+        with self.assertRaises(ValueError):
+            parse_ddrescue_map("0 ? 1\v0 512 +",512)
+
+    def test_map_rejects_misaligned_extents_and_out_of_bounds_geometry(self):
+        for data,size in (("0 ? 1\n0 513 +\n513 511 ?\n",1024),
+                          ("0 ? 1\n0 1536 +\n",1024),
+                          ("0 ? 1\n0 513 +\n",513)):
+            with self.subTest(data=data), self.assertRaisesRegex(ValueError,"geometry|extent"):
+                parse_ddrescue_map(data,size,sector=512)
+
     def test_tsk_and_photorec_safe_arguments(self):
         self.assertIn("-d",tsk_argv("fls",self.source,offset=fixture.START,deleted=True))
         self.assertIn("-r",tsk_argv("icat",self.source,offset=fixture.START,inode="5",deleted=True))

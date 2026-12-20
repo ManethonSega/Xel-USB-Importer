@@ -23,6 +23,7 @@ from .importer import ImportDenied, identity, portable_name, encode, decode, des
 MAX_RETRIES=2
 MAP_NAME="disk.map"
 IMAGE_NAME="disk.img"
+NATIVE_ENGINES=(native_acquisition.ENGINE,reviewed_native.ENGINE)
 
 def write_all(fd,data,offset=0):
     while data:
@@ -151,7 +152,24 @@ class ArchiveEngine:
                 conn.executemany("INSERT INTO image_ranges(image_id,offset,bytes,status) VALUES(?,?,?,'?')",
                     ((j,o,min(fixture.CHUNK,size-o)) for o in range(0,size,fixture.CHUNK)))
                 conn.execute("INSERT INTO image_maps VALUES(?,?,?)",(j,encode((*parts,name,MAP_NAME)),info["fingerprint"]))
+                if info["engine"] in NATIVE_ENGINES:
+                    self._event(conn,j,"native-retry-budget","Lifetime native retry accounting initialized")
         return j
+
+    def _claim_native_retry(self,j):
+        # Reserve a pass before launch. A crash or failed launch leaves it charged.
+        with self.db.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            image=conn.execute("""SELECT images.retries FROM images JOIN jobs ON jobs.id=images.job_id
+                LEFT JOIN job_controls ON job_controls.job_id=jobs.id
+                WHERE images.id=? AND images.engine IN (?,?) AND jobs.state='running'
+                AND images.stop=0 AND job_controls.request IS NULL""",(j,*NATIVE_ENGINES)).fetchone()
+            initialized=conn.execute("SELECT 1 FROM events WHERE job_id=? AND kind='native-retry-budget'",(j,)).fetchone()
+            if not image or not initialized:return False
+            used=conn.execute("SELECT COUNT(*) FROM events WHERE job_id=? AND kind='native-retry-reserved'",(j,)).fetchone()[0]
+            if used>=image["retries"]:return False
+            self._event(conn,j,"native-retry-reserved",f"Reserved native retry pass {used+1} of {image['retries']}")
+        return True
 
     def _lock_source(self,conn,c):
         from .jobs import require_source_clear
@@ -348,16 +366,18 @@ class ArchiveEngine:
             with self._output(t,create=True) as folder:
                 image,mp=self._open_capture(folder,i)
                 try:
-                    if i["engine"] in (native_acquisition.ENGINE,reviewed_native.ENGINE):
+                    if i["engine"] in NATIVE_ENGINES:
                         reviewed=i["engine"]==reviewed_native.ENGINE
                         if reviewed and i["inode"] is not None:self.adapter.validate_resume(t,i,image,mp)
                         stage(self.db,j,"running GNU ddrescue on reviewed disposable descriptor" if reviewed else "running GNU ddrescue on sealed demo medium")
                         def authorized():
                             self._check_source(t,i,lease,min(i["size"],reviewed_native.DOMAIN) if reviewed else 0)
                             return True
+                        def claim_retry():
+                            return authorized() and self._claim_native_retry(j)
                         prior=self._ranges(j)
-                        capture=(self.adapter.capture_native(c.id,lease,i,image,map_text(i,prior),prior,authorized) if reviewed else
-                                 native_acquisition.capture(i,image,map_text(i,prior),authorized))
+                        capture=(self.adapter.capture_native(c.id,lease,i,image,map_text(i,prior),prior,authorized,claim_retry) if reviewed else
+                                 native_acquisition.capture(i,image,map_text(i,prior),authorized,claim_retry))
                         for rows,version in capture:
                             # Only reconciled native extents enter the durable checkpoint.
                             self._check_source(t,i,lease)
@@ -486,9 +506,18 @@ class ArchiveEngine:
         with self._parent(t) as fd:
             with self.db.connect() as conn:
                 conn.execute("BEGIN IMMEDIATE")
-                if conn.execute("SELECT state FROM jobs WHERE id=?",(j,)).fetchone()[0]!="interrupted":raise ImportDenied("Job state changed")
+                current=conn.execute("""SELECT jobs.state,images.status,images.retries FROM jobs
+                    JOIN images ON images.job_id=jobs.id WHERE jobs.id=?""",(j,)).fetchone()
+                if not current or tuple(current)!=(t["state"],i["status"],i["retries"]):
+                    raise ImportDenied("Job state changed")
                 self._lock_source(conn,c);self._capacity(conn,fd,t["byte_budget"])
                 conn.execute("INSERT INTO reservations VALUES(?,?,?)",(j,t["root_id"],t["byte_budget"]))
+                if i["engine"] in NATIVE_ENGINES and not conn.execute(
+                        "SELECT 1 FROM events WHERE job_id=? AND kind='native-retry-budget'",(j,)).fetchone():
+                    self._event(conn,j,"native-retry-budget","Legacy job adopted into lifetime native retry accounting")
+                    if current["retries"]:
+                        for _ in range(MAX_RETRIES):
+                            self._event(conn,j,"native-retry-reserved","Legacy allowance charged because prior usage is unknown")
                 conn.execute("UPDATE jobs SET state='queued',connection_id=?,detail='Resume requested' WHERE id=?",(connection,j))
                 conn.execute("UPDATE images SET status='queued',stop=0,retries=? WHERE id=?",(retries,j))
                 self._event(conn,j,"queued","Source, map and destination checked for resume")

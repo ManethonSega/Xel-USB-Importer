@@ -1,3 +1,7 @@
+# Current work in Run 19
+
+[Run 19](RUN_19.md) is authorized and in progress on `feature/run19-imaging`. The first imaging candidate validates native map geometry and reserves each GNU retry-stage pass durably. Complete native qualification and the remaining map, large-image, queue and browser acceptance in Run 19. Run 20 waits for full Run 19 verification.
+
 # Current handoff for Run 19
 
 **Run 18 software lab qualified on 20 December 2026.** [Exact evidence and scope](RUN_18.md#run-18-disposable-lab-closure). The Option C browser workflow passed all four cases on `54d1e8b`, alongside the virtual USB, storage, standalone and independent offline archive jobs. The strict register remains 4 S / 40 P / 0 M, with 0/12 target hardware checks executed per method. Run 19 awaits authorization.

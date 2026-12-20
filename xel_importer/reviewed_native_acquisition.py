@@ -15,6 +15,7 @@ import tempfile
 from .native_reader import F_GET_SEALS, SEALS
 from .c_source import verify_fd
 from .devices import SourceDenied
+from .native_acquisition import acquisition_passes
 from .native_process import run, NativeReleaseUnconfirmed
 from .tool_engines import ddrescue_argv, parse_ddrescue_map, tool
 
@@ -106,7 +107,7 @@ def _checkpoint_rows(output,parsed,previous,sector,authorized):
             raise SourceDenied("Previously verified range changed or regressed")
     return rows
 
-def capture(lease,image,output,current_map,previous,authorized):
+def capture(lease,image,output,current_map,previous,authorized,claim_retry):
     """Run actual GNU ddrescue in bounded domains; commit only clean invocations."""
     if image["engine"]!=ENGINE or image["size"]!=lease.record.size or image["sector"]!=lease.record.sector or image["fingerprint"]!=lease.expected_digest:
         raise SourceDenied("Reviewed imaging identity changed")
@@ -117,15 +118,15 @@ def capture(lease,image,output,current_map,previous,authorized):
         try:
             version=run([tool("ddrescue"),"--version"],[],work,check,limit=8192).decode("ascii").splitlines()[0]
             if not version.startswith("GNU ddrescue "):raise SourceDenied("Unexpected acquisition executable")
-            domains=[(o,min(DOMAIN,image["size"]-o),True) for o in range(0,image["size"],DOMAIN)]
-            if image["retries"]:domains.append((0,image["size"],False))
-            for offset,length,first in domains:
+            damaged=False
+            for offset,length,retries in acquisition_passes(image["size"],DOMAIN,image["retries"],lambda:damaged and claim_retry()):
                 argv=ddrescue_argv(lease.fd,output,mp,image["sector"],image["size"],
-                    image["retries"] if not first else 0,first,offset,length,
+                    retries,retries==0,offset,length,
                     reviewed_block=None if lease.fixture else lease.record)
                 run(argv,[lease.fd,output],work,check,graceful=True)
                 if not check() or mp.stat().st_size>8*1024**2:raise SourceDenied("Native map unavailable or oversized")
-                parsed=parse_ddrescue_map(mp.read_text(encoding="ascii"),image["size"])
+                parsed=parse_ddrescue_map(mp.read_text(encoding="ascii"),image["size"],sector=image["sector"])
+                damaged=any(parsed["status_bytes"][status] for status in "*/-")
                 os.fsync(output)
                 rows=_checkpoint_rows(output,parsed,previous,image["sector"],check)
                 yield rows,version

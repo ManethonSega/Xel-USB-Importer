@@ -38,7 +38,7 @@ def set_activation(db,mode,requested,adapter=None,*,actor=None):
 
 # Fixed package names only. Do not execute arbitrary binaries or expose paths.
 PACKAGE_INVENTORY=Path("/opt/xel-importer/licenses/inventory.json")
-TOOL_PACKAGE={"ddrescue":"gddrescue","mmls":"sleuthkit","fls":"sleuthkit","icat":"sleuthkit",
+TOOL_PACKAGE={"ddrescue":"gddrescue","ddrescuelog":"gddrescue","mmls":"sleuthkit","fls":"sleuthkit","icat":"sleuthkit",
               "testdisk":"testdisk","photorec":"testdisk","openssl":"openssl"}
 
 def tool_versions(present):

@@ -9,7 +9,7 @@
 - [x] 18.4: detached RO Rsync measurements and documented rejection of direct adoption; six exact jobs passed at 2b9793b, repeated eight trials at c840d134 with unchanged source. Final exact candidate also passed all eight trials.
 - [x] 18.5 hosted whole-tree, selected subtree, source revocation and SMB ACL-loss cases. Independent server manifests, unchanged sources, confirmed release, standalone build and offline archive reload passed at 54d1e8b.
 - [x] Complete the F/E/OSS/H scope audit, close the six-job isolated lab gate and record the Run 19 handoff.
-- [ ] Start Run 19 on separate authorization.
+- [x] Start Run 19 on separate authorization. See [Run 19](../docs/RUN_19.md).
 
 Previous entries retained below; historical gate statuses superseded by final Run 17D decision.
 
@@ -250,7 +250,9 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 
 ### Run 19: Imaging, damage handling and parallel acquisition
 
-- [ ] Intake exact previous accepted commit and CI, load and apply core and specific Agent Skills, record scope/prerequisites and outstanding IDs.
+- [x] Verify Run 18 exact implementation and its six hosted jobs, record Run 19 scope and open acceptance in [Run 19](../docs/RUN_19.md).
+- [x] Reproduce accepted malformed map headers, validate native geometry, and locally exercise durable retry-stage reservation and legacy retry denial.
+- [ ] Run the exact hosted GNU ddrescue and ddrescuelog evidence and independent offline reload for the current candidate.
 - [ ] 19.1: Use real GNU ddrescue with fixed reviewed options, seekable RO FD, unique staged image and canonical map, exact physical geometry.
 - [ ] 19.2: Durable ddrescue map/DB checkpoints and cumulative retry policy across interruption, reboot and attachment review; bounded retries/skipped ranges and gentle first pass.
 - [ ] 19.3: Unified queue admission/resource budget across import, verify, imaging, recovery, preview/HTTP work; cgroup effective CPU/RAM, concurrency ceilings, I/O limits, truthful throughput/progress/ETA and unknown state.

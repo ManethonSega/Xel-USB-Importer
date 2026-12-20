@@ -20,6 +20,7 @@ from xel_importer.importer import ImportEngine,ImportDenied
 from xel_importer.imaging import ArchiveEngine
 from xel_importer.jobs import JobManager
 from xel_importer.reviewed_imaging import CaptureAttempt,ReviewedImageAdapter,ReviewedImageRouter
+from xel_importer.tool_engines import run_cli,tool
 
 def sha(data):return hashlib.sha256(data).hexdigest()
 
@@ -103,6 +104,7 @@ def qualify():
                 assert (root/name/"disk.img").read_bytes()==payload
                 report=archives.report(1,job);assert report["image"]["coverage"]["readable_bytes"]==len(payload)
                 assert archives.verify(1,job)["map_matches"] is True
+                run_cli([tool("ddrescuelog"),"--done-status",str(root/name/"disk.map")],[],base)
             print("PASS: actual GNU ddrescue on two sealed reviewed sources, one durable queue, exact images and maps",flush=True)
             print(f"MEASURE: shared queue active {overlap}; observed native-child overlap {native_overlap}; sampled cgroup memory {peak}",flush=True)
         finally:manager.shutdown();imports.shutdown();[b.close() for b in brokers]
@@ -183,8 +185,10 @@ def qualify():
         bad=base/"ddrescue-test-mode.map"
         bad.write_text(f"0 ? 1\n0 512 +\n512 512 -\n1024 {len(payload)-1024} +\n")
         original_argv=native.ddrescue_argv
+        retry_invocations=[]
         def simulated_errors(*args,**kwargs):
             argv=original_argv(*args,**kwargs)
+            retry_invocations.extend(option for option in argv[1:] if option.startswith("--retry-passes="))
             return [argv[0],"--test-mode="+str(bad),*argv[1:]]
         try:
             archives.prepare(1,cid,"root",[],name,retries=1,reviewed_job=job)
@@ -194,6 +198,10 @@ def qualify():
             assert states[job]=="interrupted" and report["image"]["status"]=="partial",report
             assert coverage["unreadable_bytes"]==512 and coverage["readable_bytes"]==len(payload)-512,report
             assert archives.verify(1,job)["map_matches"] is True
+            run_cli([tool("ddrescuelog"),"--compare-mapfile="+str(bad),str(root/name/"disk.map")],[],base)
+            assert retry_invocations==["--retry-passes=1"],retry_invocations
+            with db.connect() as conn:
+                assert conn.execute("SELECT COUNT(*) FROM events WHERE job_id=? AND kind='native-retry-reserved'",(job,)).fetchone()[0]==1
             try:archives.inspect(1,job)
             except ImportDenied:pass
             else:raise AssertionError("Incomplete image recovery allowed")
