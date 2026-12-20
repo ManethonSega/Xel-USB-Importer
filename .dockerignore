@@ -53,3 +53,4 @@ tests/**
 !tests/test_run17d_archive.py
 !tests/test_run17d_import.py
 !tests/test_importer.py
+!tests/test_mount_id_fresh.py
