@@ -124,9 +124,9 @@ class ReviewedImageAdapter:
         if self.lease is None or lease!=self.attempt.receipt:raise SourceDenied("No reviewed capture lease")
         self.lease.check()
 
-    def capture_native(self,cid,lease,i,output,current_map,previous,authorized,claim_retry):
+    def capture_native(self,cid,lease,i,output,current_map,previous,authorized,claim_retry,claim_copy):
         self.assert_active(cid,lease)
-        yield from native.capture(self.lease,i,output,current_map,previous,authorized,claim_retry)
+        yield from native.capture(self.lease,i,output,current_map,previous,authorized,claim_retry,claim_copy)
 
     def close(self,cid,lease):
         if cid!=self.connection.id or lease!=self.attempt.receipt or self.lease is None:

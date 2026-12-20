@@ -107,7 +107,7 @@ def _checkpoint_rows(output,parsed,previous,sector,authorized):
             raise SourceDenied("Previously verified range changed or regressed")
     return rows
 
-def capture(lease,image,output,current_map,previous,authorized,claim_retry):
+def capture(lease,image,output,current_map,previous,authorized,claim_retry,claim_copy):
     """Run actual GNU ddrescue in bounded domains; commit only clean invocations."""
     if image["engine"]!=ENGINE or image["size"]!=lease.record.size or image["sector"]!=lease.record.sector or image["fingerprint"]!=lease.expected_digest:
         raise SourceDenied("Reviewed imaging identity changed")
@@ -119,8 +119,8 @@ def capture(lease,image,output,current_map,previous,authorized,claim_retry):
             version=run([tool("ddrescue"),"--version"],[],work,check,limit=8192).decode("ascii").splitlines()[0]
             if not version.startswith("GNU ddrescue "):raise SourceDenied("Unexpected acquisition executable")
             prior_map=parse_ddrescue_map(current_map.decode("ascii"),image["size"],sector=image["sector"])
-            damaged=False
-            for offset,length,retry_pass in acquisition_passes(image["size"],DOMAIN,image["retries"],lambda:damaged and claim_retry()):
+            unresolved=prior_map["readable_bytes"]!=image["size"]
+            for offset,length,retry_pass in acquisition_passes(image["size"],DOMAIN,image["retries"],lambda:unresolved and claim_retry(),claim_copy):
                 argv=ddrescue_argv(lease.fd,output,mp,image["sector"],image["size"],
                     int(bool(retry_pass)),retry_pass==0,offset,length,
                     reviewed_block=None if lease.fixture else lease.record,reverse=retry_pass==2)
@@ -128,7 +128,7 @@ def capture(lease,image,output,current_map,previous,authorized,claim_retry):
                 if not check() or mp.stat().st_size>8*1024**2:raise SourceDenied("Native map unavailable or oversized")
                 parsed=parse_ddrescue_map(mp.read_text(encoding="ascii"),image["size"],sector=image["sector"])
                 validate_rescue_domain(prior_map["extents"],parsed["extents"],offset,length)
-                damaged=any(parsed["status_bytes"][status] for status in "*/-")
+                unresolved=parsed["readable_bytes"]!=image["size"]
                 os.fsync(output)
                 rows=_checkpoint_rows(output,parsed,previous,image["sector"],check)
                 yield rows,version,parsed

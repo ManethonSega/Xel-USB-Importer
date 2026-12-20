@@ -2,7 +2,8 @@
 
 The authoritative retained map is a canonical GNU-style map derived from
 actual engine extents. A stopped/failed invocation may leave uncommitted bytes;
-they stay untried and are overwritten only by a later authorized resume.
+its durably reserved copy domain may be attempted again only through the
+explicitly authorized, lifetime-charged retry stage.
 """
 import hashlib
 import os
@@ -15,20 +16,22 @@ from .tool_engines import ddrescue_argv, parse_ddrescue_map, tool, validate_resc
 from .devices import SourceDenied
 
 ENGINE="GNU ddrescue (sealed demo medium)"
+DEMO_DOMAIN=1048576
 
 def enabled():
     return os.environ.get("XEL_NATIVE_IMAGING")=="1"
 
-def acquisition_passes(size, domain, retry_budget, claim_retry):
+def acquisition_passes(size, domain, retry_budget, claim_retry, claim_copy):
     for offset in range(0,size,domain):
-        yield offset,min(domain,size-offset),0
+        length=min(domain,size-offset)
+        if claim_copy(offset,length):yield offset,length,0
     for _ in range(retry_budget):
         reserved_pass=claim_retry()
         if not reserved_pass:break
         yield 0,size,reserved_pass
 
 
-def capture(i,output,current_map,authorized,claim_retry):
+def capture(i,output,current_map,authorized,claim_retry,claim_copy):
     if i["engine"]!=ENGINE or i["medium"] not in ("fixture-a","fixture-b"):
         raise SourceDenied("Native acquisition requires exact built-in demo medium")
     data=raw_fixture.whole_disk(i["medium"])
@@ -44,15 +47,15 @@ def capture(i,output,current_map,authorized,claim_retry):
             # Scope each invocation; checkpoint before moving to the next range.
             # The map covers the full logical disk even for a restricted domain.
             previous=parse_ddrescue_map(current_map.decode("ascii"),i["size"],sector=i["sector"])
-            damaged=False
-            for offset,length,retry_pass in acquisition_passes(i["size"],1048576,i["retries"],lambda:damaged and claim_retry()):
+            unresolved=previous["readable_bytes"]!=i["size"]
+            for offset,length,retry_pass in acquisition_passes(i["size"],DEMO_DOMAIN,i["retries"],lambda:unresolved and claim_retry(),claim_copy):
                 run(ddrescue_argv(source,output,mp,i["sector"],i["size"],int(bool(retry_pass)),
                                   retry_pass==0,offset,length,reverse=retry_pass==2),[source,output],work,authorized,graceful=True)
                 if not authorized():raise SourceDenied("Native acquisition permission revoked")
                 if mp.stat().st_size>8*1024**2:raise SourceDenied("Native map exceeds bound")
                 cv=parse_ddrescue_map(mp.read_text(encoding="ascii"),i["size"],sector=i["sector"])
                 validate_rescue_domain(previous["extents"],cv["extents"],offset,length)
-                damaged=any(cv["status_bytes"][status] for status in "*/-")
+                unresolved=cv["readable_bytes"]!=i["size"]
                 os.fsync(output)
                 rows=[]
                 for start,length,status in cv["extents"]:

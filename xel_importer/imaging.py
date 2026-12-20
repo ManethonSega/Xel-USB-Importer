@@ -44,6 +44,16 @@ def map_text(image,rows):
     lines.extend(f"0x{r['offset']:X} 0x{r['bytes']:X} {r['status']}" for r in rows)
     return ("\n".join(lines)+"\n").encode()
 
+def native_copy_domain(engine):
+    if engine==reviewed_native.ENGINE:return reviewed_native.DOMAIN
+    if engine==native_acquisition.ENGINE:return native_acquisition.DEMO_DOMAIN
+    raise ImportDenied("Invalid native copy engine")
+
+def native_copy_policy(engine):
+    # The geometry is part of the durable contract; later changes must not
+    # silently make earlier overlapping reservations appear unclaimed.
+    return f"copy-only-domain-v1:{native_copy_domain(engine)}"
+
 def committed_map_text(image,rows,record=None):
     """One exact saved-map contract for imaging and stopped archive export."""
     if record is None:return map_text(image,rows)
@@ -161,7 +171,31 @@ class ArchiveEngine:
                 conn.execute("INSERT INTO image_maps VALUES(?,?,?)",(j,encode((*parts,name,MAP_NAME)),info["fingerprint"]))
                 if info["engine"] in NATIVE_ENGINES:
                     self._event(conn,j,"native-retry-budget","Lifetime native retry accounting initialized")
+                    self._event(conn,j,"native-copy-policy",native_copy_policy(info["engine"]))
         return j
+
+    def _claim_native_copy(self,j,offset,length):
+        """Reserve each first-copy domain at most once for this image lifetime.
+
+        A crash before launch or map publication intentionally burns the free
+        attempt. Never infer untried source bytes from an interrupted map.
+        Pre-policy images have unknown read history and receive no free replay.
+        """
+        t=self._task(j);i=self.image(t["user_id"],j)
+        domain=native_copy_domain(i["engine"])
+        if (type(offset) is not int or type(length) is not int or offset<0 or offset>=i["size"] or
+                offset%domain or length!=min(domain,i["size"]-offset) or length%i["sector"]):
+            raise ImportDenied("Invalid native copy domain")
+        detail=f"{offset}:{length}"
+        with self.db.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            self._native_checkpoint_grant(conn,t,i)
+            if not conn.execute("SELECT 1 FROM events WHERE job_id=? AND kind='native-copy-policy' AND detail=?",(j,native_copy_policy(i["engine"]))).fetchone():
+                return False
+            if conn.execute("SELECT 1 FROM events WHERE job_id=? AND kind='native-copy-reserved' AND detail=?",(j,detail)).fetchone():
+                return False
+            self._event(conn,j,"native-copy-reserved",detail)
+        return True
 
     def _claim_native_retry(self,j):
         # Reserve a pass before launch. A crash or failed launch leaves it charged.
@@ -484,6 +518,8 @@ class ArchiveEngine:
                             return True
                         def claim_retry():
                             return authorized() and self._claim_native_retry(j)
+                        def claim_copy(offset,length):
+                            return authorized() and self._claim_native_copy(j,offset,length)
                         # A pending publication may be reconciled only after
                         # the retained files have passed fresh resume review.
                         current=self.image(t["user_id"],j)
@@ -495,8 +531,8 @@ class ArchiveEngine:
                             conn.execute("UPDATE images SET hash=NULL WHERE id=? AND status='running'",(j,))
                         prior=self._ranges(j)
                         current_map=self._current_map(current,prior)
-                        capture=(self.adapter.capture_native(c.id,lease,i,image,current_map,prior,authorized,claim_retry) if reviewed else
-                                 native_acquisition.capture(i,image,current_map,authorized,claim_retry))
+                        capture=(self.adapter.capture_native(c.id,lease,i,image,current_map,prior,authorized,claim_retry,claim_copy) if reviewed else
+                                 native_acquisition.capture(i,image,current_map,authorized,claim_retry,claim_copy))
                         for rows,version,parsed in capture:
                             self._check_source(t,i,lease)
                             self._stage_native_checkpoint(current,image,mp,rows,parsed,version,authorized)
@@ -869,7 +905,7 @@ class ArchiveEngine:
             record=conn.execute("SELECT * FROM native_checkpoints WHERE image_id=?",(i["id"],)).fetchone() if t["operation"]=="image" and i["engine"] in NATIVE_ENGINES else None
         for e in entries:e["path"]=list(decode(e["path"]))
         allocated=None
-        native_retries=None;native_map_checkpoint=None
+        native_retries=None;native_copy_domains=None;native_map_checkpoint=None
         if t["operation"]=="image":
             if i["status"] in ("complete","partial"):
                 try:
@@ -878,6 +914,8 @@ class ArchiveEngine:
                     pass
             if i["engine"] in NATIVE_ENGINES:
                 kinds=[event["kind"] for event in events]
+                if any(event["kind"]=="native-copy-policy" and event["detail"]==native_copy_policy(i["engine"]) for event in events):
+                    native_copy_domains=kinds.count("native-copy-reserved")
                 if "native-retry-budget" in kinds and "native-retry-history-unknown" not in kinds:
                     native_retries=kinds.count("native-retry-reserved")
                 if record:
@@ -893,7 +931,7 @@ class ArchiveEngine:
                 "ranges":ranges,
                 "destination":[t["root_id"],*decode(t["parent_parts"]),t["name"]],"entries":entries,"events":events,
                 "bytes_done":t["bytes_done"],"byte_budget":t["byte_budget"],"output_allocated_bytes":allocated,
-                "native_retry_passes_reserved":native_retries,"native_map_checkpoint":native_map_checkpoint}
+                "native_retry_passes_reserved":native_retries,"native_copy_domains_reserved":native_copy_domains,"native_map_checkpoint":native_map_checkpoint}
 
     def verify(self,uid,j):
         i=self.image(uid,j)

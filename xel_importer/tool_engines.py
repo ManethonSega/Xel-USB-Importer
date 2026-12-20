@@ -47,7 +47,7 @@ def ddrescue_argv(source,output,progress,sector,size,retries=0,first=True,offset
     length=size-offset if length is None else length
     if type(offset) is not int or type(length) is not int or offset<0 or length<=0 or offset%sector or length%sector or offset+length>size:
         raise ValueError("Invalid acquisition domain")
-    opts=["--no-scrape"] if first else [f"--retry-passes={retries}"]
+    opts=["--no-trim","--no-scrape"] if first else [f"--retry-passes={retries}"]
     if reverse:opts.append("--reverse")
     # No --force, no raw output paths, no shell; reserved FD and private map.
     return [tool("ddrescue"),f"--sector-size={sector}",f"--size={length}",f"--input-position={offset}",

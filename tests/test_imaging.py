@@ -120,13 +120,47 @@ class ArchiveTests(unittest.TestCase):
         self.assertNotEqual(report["image"]["status"],"complete",report)
         self.assertIn("terminal publication withheld",report["detail"])
 
+    def test_native_copy_domain_reservation_survives_reopen_and_never_replays_free(self):
+        from xel_importer.native_acquisition import DEMO_DOMAIN,acquisition_passes
+        with patch("xel_importer.native_acquisition.enabled",return_value=True):
+            job=self.prepare(retries=1)
+        with self.db.connect() as conn:conn.execute("UPDATE jobs SET state='running' WHERE id=?",(job,))
+        self.assertTrue(self.engine._claim_native_copy(job,0,DEMO_DOMAIN))
+        # Simulate interruption after charge, before any map checkpoint.
+        self.db=Database(self.state);self.engine.db=self.db
+        self.assertFalse(self.engine._claim_native_copy(job,0,DEMO_DOMAIN))
+        with self.assertRaises(ImportDenied):self.engine._claim_native_copy(job,512,DEMO_DOMAIN)
+        attempts=list(acquisition_passes(fixture.SIZE,DEMO_DOMAIN,1,lambda:self.engine._claim_native_retry(job),
+                                         lambda offset,length:self.engine._claim_native_copy(job,offset,length)))
+        self.assertNotIn((0,DEMO_DOMAIN,0),attempts)
+        self.assertEqual(attempts[-1],(0,fixture.SIZE,1))
+        self.assertEqual(self.engine.report(1,job)["native_retry_passes_reserved"],1)
+        self.assertEqual(self.engine.report(1,job)["native_copy_domains_reserved"],(fixture.SIZE+DEMO_DOMAIN-1)//DEMO_DOMAIN)
+        self.assertEqual(list(acquisition_passes(fixture.SIZE,DEMO_DOMAIN,1,lambda:self.engine._claim_native_retry(job),
+                                                lambda offset,length:self.engine._claim_native_copy(job,offset,length))),[])
+        # Independently prepared pre-policy image: an unreserved domain must
+        # still fail closed, not merely be blocked by the duplicate check.
+        self.approve(self.b)
+        with patch("xel_importer.native_acquisition.enabled",return_value=True):
+            legacy=self.engine.prepare(1,self.b.id,"root",[],"legacy-copy",0)
+        with self.db.connect() as conn:
+            conn.execute("UPDATE events SET kind='legacy-copy-policy' WHERE job_id=? AND kind='native-copy-policy'",(legacy,))
+            conn.execute("UPDATE jobs SET state='running' WHERE id=?",(legacy,))
+        self.assertFalse(self.engine._claim_native_copy(legacy,0,DEMO_DOMAIN))
+        self.assertIsNone(self.engine.report(1,legacy)["native_copy_domains_reserved"])
+        with self.db.connect() as conn:
+            conn.execute("UPDATE events SET kind='native-copy-policy',detail='copy-only-domain-v1:4096' WHERE job_id=? AND kind='legacy-copy-policy'",(legacy,))
+        self.assertFalse(self.engine._claim_native_copy(legacy,0,DEMO_DOMAIN))
+        self.assertIsNone(self.engine.report(1,legacy)["native_copy_domains_reserved"])
+
+
     def test_native_checkpoint_full_engine_contract_with_simulated_native_result(self):
         from xel_importer.tool_engines import parse_ddrescue_map
         from xel_importer import reviewed_native_acquisition as native
         with patch("xel_importer.native_acquisition.enabled",return_value=True):
             job=self.prepare()
         original=fixture.whole_disk(self.a.medium)
-        def result(i,image,current_map,authorized,claim_retry):
+        def result(i,image,current_map,authorized,claim_retry,claim_copy):
             self.assertTrue(authorized());self.assertEqual(parse_ddrescue_map(current_map.decode(),i["size"])["readable_bytes"],0)
             os.pwrite(image,original,0);os.fsync(image)
             parsed=parse_ddrescue_map(f"{i['size']} + 1\n0 {i['size']} +\n",i["size"],sector=i["sector"])

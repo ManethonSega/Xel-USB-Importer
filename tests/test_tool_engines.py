@@ -20,7 +20,7 @@ class ToolContracts(unittest.TestCase):
 
     def test_ddrescue_arguments_no_force_and_readonly(self):
         args=ddrescue_argv(self.source,self.output,self.work/"map",512,fixture.SIZE)
-        self.assertIn("--no-scrape",args);self.assertNotIn("--force",args)
+        self.assertIn("--no-scrape",args);self.assertIn("--no-trim",args);self.assertNotIn("--force",args)
         self.assertIn(f"/proc/self/fd/{self.source}",args)
         with self.assertRaises(ValueError):ddrescue_argv(self.output,self.source,self.work/"map",512,512)
         with self.assertRaises(ValueError):ddrescue_argv(self.source,self.output,self.work/"map",512,fixture.SIZE,9)

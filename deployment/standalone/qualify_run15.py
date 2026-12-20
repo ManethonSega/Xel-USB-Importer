@@ -319,6 +319,62 @@ def qualify(require_envelope=False):
             print("PASS: actual GNU native journal commit, interrupted publication, independent fresh reviewed restart and exact map/image")
         finally:manager.shutdown();imports.shutdown();b.close()
 
+        # Actual first-copy command returns, but its private native map is not
+        # committed. On reboot do not repeat that reserved domain for free;
+        # an independent review may permit a separately charged retry.
+        cid,job=uuid.uuid4().hex,uuid.uuid4().hex;name="copy-reservation-restart"
+        r=record(10,payload);a,b=fixture_adapter(db,root,r,cid,name,CaptureAttempt(job,job),payload)
+        imports,archives,manager=setup(db,[a]);original_run=native.run
+        invocations=[]
+        def log_domain(argv,*args,**kwargs):
+            if "--no-trim" in argv:
+                assert "--no-scrape" in argv
+                invocations.append(next(arg for arg in argv if arg.startswith("--input-position=")))
+            return original_run(argv,*args,**kwargs)
+        def stop_after_copy(argv,*args,**kwargs):
+            result=log_domain(argv,*args,**kwargs)
+            if "--no-trim" in argv:raise SourceDenied("Injected loss of first-copy checkpoint")
+            return result
+        try:
+            archives.prepare(1,cid,"root",[],name,reviewed_job=job)
+            with patch.object(native,"run",side_effect=stop_after_copy):
+                archives.submit(job);states,*_=wait(db,[job],manager)
+            report=archives.report(1,job)
+            assert states[job]=="interrupted" and "Injected loss" in report["detail"],report
+            assert report["native_copy_domains_reserved"]==1 and report["image"]["coverage"]["readable_bytes"]==0,report
+            assert invocations==["--input-position=0"],invocations
+        finally:manager.shutdown();imports.shutdown();b.close()
+        db=Database(db.state);db.recover()
+        image=root/name/"disk.img";mp=root/name/"disk.map"
+        attempt=CaptureAttempt(job,uuid.uuid4().hex,sha(image.read_bytes()),sha(mp.read_bytes()))
+        a,b=fixture_adapter(db,root,r,cid,name,attempt,payload)
+        imports,archives,manager=setup(db,[a])
+        try:
+            archives.resume(1,job,cid,0,reviewed_attempt=attempt.receipt)
+            with patch.object(native,"run",side_effect=log_domain):
+                archives.submit(job);states,*_=wait(db,[job],manager)
+            report=archives.report(1,job);coverage=report["image"]["coverage"]
+            assert states[job]=="interrupted" and report["image"]["status"]=="partial",report
+            assert coverage["readable_bytes"]==len(payload)-native.DOMAIN and report["native_retry_passes_reserved"]==0,report
+            assert invocations==["--input-position=0",f"--input-position={native.DOMAIN}"],invocations
+            assert report["native_copy_domains_reserved"]==2 and archives.verify(1,job)["map_matches"],report
+        finally:manager.shutdown();imports.shutdown();b.close()
+        db=Database(db.state);db.recover()
+        attempt=CaptureAttempt(job,uuid.uuid4().hex,sha(image.read_bytes()),sha(mp.read_bytes()))
+        a,b=fixture_adapter(db,root,r,cid,name,attempt,payload)
+        imports,archives,manager=setup(db,[a])
+        try:
+            archives.resume(1,job,cid,1,reviewed_attempt=attempt.receipt)
+            with patch.object(native,"run",side_effect=log_domain):
+                archives.submit(job);states,*_=wait(db,[job],manager)
+            report=archives.report(1,job)
+            assert states[job]=="completed" and report["native_retry_passes_reserved"]==1,report
+            assert invocations==["--input-position=0",f"--input-position={native.DOMAIN}"],invocations
+            assert image.read_bytes()==payload and archives.verify(1,job)["map_matches"] is True
+            run_cli([tool("ddrescuelog"),"--done-status",str(mp)],[],base)
+            print("PASS: actual interrupted copy-only domain never replayed free; independent reviewed restart, unresolved map, separately charged retry completed")
+        finally:manager.shutdown();imports.shutdown();b.close()
+
         # GNU ddrescue's own test-mode injects read errors without touching
         # physical media. Neither the web API nor acquisition accepts this
         # option; the qualification harness alone supplies its known map.
@@ -330,9 +386,10 @@ def qualify(require_envelope=False):
         bad.write_text(f"0 ? 1\n0 512 +\n512 512 -\n1024 {len(payload)-1024} +\n")
         original_argv=native.ddrescue_argv
         original_run=native.run
-        retry_invocations=[]
+        retry_invocations=[];copy_invocations=[]
         def simulated_errors(*args,**kwargs):
             argv=original_argv(*args,**kwargs)
+            if "--no-trim" in argv:copy_invocations.append(next(arg for arg in argv if arg.startswith("--input-position=")))
             retry_invocations.extend((option,"--reverse" in argv) for option in argv[1:] if option.startswith("--retry-passes="))
             return [argv[0],"--test-mode="+str(bad),*argv[1:]]
         def interrupt_after_retry(argv,*args,**kwargs):
@@ -348,6 +405,7 @@ def qualify(require_envelope=False):
             report=archives.report(1,job)
             assert states[job]=="interrupted" and "Injected interruption" in report["detail"],report
             assert retry_invocations==[("--retry-passes=1",False)] and report["native_retry_passes_reserved"]==1,report
+            assert len(copy_invocations)==2,copy_invocations
         finally:manager.shutdown();imports.shutdown();b.close()
 
         db=Database(db.state);db.recover()
@@ -365,7 +423,7 @@ def qualify(require_envelope=False):
             assert archives.verify(1,job)["map_matches"] is True
             run_cli([tool("ddrescuelog"),"--compare-mapfile="+str(bad),str(root/name/"disk.map")],[],base)
             assert retry_invocations==[("--retry-passes=1",False),("--retry-passes=1",True)],retry_invocations
-            assert report["native_retry_passes_reserved"]==2,report
+            assert report["native_retry_passes_reserved"]==2 and len(copy_invocations)==2,report
             try:archives.inspect(1,job)
             except ImportDenied:pass
             else:raise AssertionError("Incomplete image recovery allowed")
