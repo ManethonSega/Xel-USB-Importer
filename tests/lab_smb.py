@@ -168,6 +168,7 @@ read only = yes
                 print(lab.stdout,end="")
                 if lab.returncode:raise RuntimeError(lab.stderr)
                 assert (share/"authority-import"/"volume-01"/"DOCS"/"HELLO.TXT").read_bytes()==b"Saved on fixture-a\n"
+                assert (share/"authority-import"/"volume-01"/"MULTI.BIN").read_bytes()==bytes(range(256))*8192
                 print("PASS: server-side bytes from independently reviewed actual loop/CIFS job")
                 imaging=subprocess.run(["sudo","-n","env","PYTHONPATH="+str(Path.cwd()),"PYTHONDONTWRITEBYTECODE=1",
                                     "/usr/bin/python3","-B","tests/lab_reviewed_imaging.py",str(mnt)],

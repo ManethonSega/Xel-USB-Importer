@@ -1,3 +1,7 @@
+# Latest handoff: Run 18.3 candidate, 18.2 disposition passed
+
+[Run 18](RUN_18.md). Exact 4b6eb347 passed all six hosted jobs, including actual guest SMART:LIMIT and desktop/mobile unknown advisory, independent offline reload. No live SMART or privilege expansion. Bounded persistent TSK candidate awaiting actual native, large/deep, loop/CIFS and exact hosted gate. Resolve deficiencies inside 18.3; then measured 18.4 and actual operator 18.5. Run 19 not authorized. Strict 4 S / 40 P / 0 M and H 0/12 per method. No original media, main merge or production activation.
+
 # Latest handoff: Run 17D PASS, Run 18 next
 
 [Final gate decision](RUN_17D.md#final-decision-pass-shared-disposable-lab-gate-run-18-next).

@@ -16,6 +16,7 @@ from .c_authority import record_token, TOKEN
 from .c_client import QualificationReader
 from .devices import Connection, SourceDenied
 from .native_reader import ImageReader
+from .native_process import NativeReleaseUnconfirmed
 from .importer import decode, identity
 
 class ReviewedImportAdapter:
@@ -47,6 +48,7 @@ class ReviewedImportAdapter:
             if self.source_current(self.record) is not True:return False
             with self.db.connect() as conn:
                 if not conn.execute("SELECT 1 FROM connections WHERE id=? AND attached=1",(self.connection.id,)).fetchone():return False
+                if conn.execute("SELECT 1 FROM source_quarantine WHERE device_id=?",(self.connection.device,)).fetchone():return False
                 if not conn.execute("SELECT 1 FROM source_grants WHERE user_id=? AND connection_id=?",(self.operator,self.connection.id)).fetchone():return False
                 if conn.execute("SELECT 1 FROM connection_blocks WHERE user_id=? AND connection_id=?",(self.operator,self.connection.id)).fetchone():return False
             with storage.directory(self.db,self.operator,self.root,self.parts) as (grant,fd):
@@ -81,8 +83,13 @@ class ReviewedImportAdapter:
             if self.volumes is None:
                 if self.preflight_used:raise SourceDenied("Fresh independent preflight review required")
                 self.preflight_used=True
-                with self._open(self.preflight_job,self._local) as reader:
-                    inventory=reader.inventory()
+                try:
+                    with self._open(self.preflight_job,self._local) as reader:
+                        inventory=reader.inventory()
+                except NativeReleaseUnconfirmed:
+                    from .jobs import quarantine_source
+                    quarantine_source(self.db,cid,"Preflight native process release unconfirmed")
+                    raise
                 self.volumes=inventory
             info=[{"id":v.id,"label":v.label,"filesystem":v.filesystem,"bytes":v.size,
                    "status":v.status,"reason":v.reason,"read_only":True,
@@ -105,7 +112,11 @@ class ReviewedImportAdapter:
                 self.lease=self.import_job;self.reader=reader
                 return self.lease
             except BaseException:
-                reader.close()
+                try:reader.close()
+                except SourceDenied:
+                    from .jobs import quarantine_source
+                    quarantine_source(self.db,self.connection.id,"Reviewed import initialization release unconfirmed")
+                    raise
                 raise
 
     def assert_active(self,cid,lease):
@@ -123,9 +134,8 @@ class ReviewedImportAdapter:
         with self.lock:
             if cid!=self.connection.id or self.lease!=lease:raise SourceDenied("Unknown reviewed import lease")
             reader=self.reader
-            self.reader=None
-            try:reader.close()
-            finally:self.lease=None
+            reader.close()
+            self.reader=None;self.lease=None
 
     def confidence(self,c):
         # A reviewed attachment is not a trusted long-term medium fingerprint.

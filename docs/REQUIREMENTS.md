@@ -1,5 +1,7 @@
 # Requirements and acceptance register
 
+**Run 18 in progress (20 December 2026):** [18.1 and 18.2 exact software disposition, 18.3 candidate](RUN_18.md). SMART live diagnostics deliberately unavailable; no F promotion. Strict 4 S / 40 P / 0 M, physical H 0/12 per method. Run 19 blocked pending all Run 18 slices.
+
 **Latest 17D evidence: PASS (shared lab development gate).** [Exact final result](RUN_17D.md#final-decision-pass-shared-disposable-lab-gate-run-18-next). All six hosted jobs passed for 3ccc1e8. Run 18 next on user instruction; no new whole F acceptance. 4 S / 40 P / 0 M, H 0/12 per method; all cross-mode/physical conditions retain their owners.
 
 **Run 17D qualification candidate:** [evidence and remaining boundaries](RUN_17D.md). Strict 4 S / 40 P / 0 M, all physical H unperformed. No full requirement status changes until exact gate accepted.

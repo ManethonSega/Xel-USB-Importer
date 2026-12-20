@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import shutil
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
@@ -25,14 +26,43 @@ from xel_importer.devices import SourceDenied
 from xel_importer.import_grants import GrantBroker,Review,exact_writer_check
 from xel_importer.protected_worker import ProtectedWorker
 
+MULTI_PAYLOAD=bytes(range(256))*8192
+
+def multi_fixture():
+    """Generated disposable FAT16 copy with a 2 MiB allocated file."""
+    image=bytearray(raw_fixture.whole_disk("fixture-a"))
+    first=8;count=len(MULTI_PAYLOAD)//raw_fixture.SECTOR
+    for copy in range(2):
+        fat=(raw_fixture.START+1+copy*raw_fixture.FAT_SECTORS)*raw_fixture.SECTOR
+        for n in range(first,first+count):
+            struct.pack_into("<H",image,fat+n*2,n+1 if n<first+count-1 else 0xffff)
+    start=raw_fixture.cluster(first)
+    image[start:start+len(MULTI_PAYLOAD)]=MULTI_PAYLOAD
+    entry=raw_fixture.entry("MULTI.BIN",0x20,first,len(MULTI_PAYLOAD))
+    image[raw_fixture.ROOT+96:raw_fixture.ROOT+128]=entry
+    return bytes(image)
+
+
 def child(path):
     from qualify_run14 import drive_job,make_db
     x=json.loads(Path(path).read_text());r=x["record"];r["dev"]=tuple(r["dev"]);r["partitions"]=()
     record=BlockIdentity(**r);root=Path(x["root"]);db=make_db(Path(x["state"]),root,"cifs","//127.0.0.1/archive")
-    report=drive_job(db,record,x["cid"],root,"authority-import",x["preflight"],x["job"],x["socket"],0)
+    workers=[]
+    def observe(db,j,adapter,engine):
+        original=adapter.read_file
+        def read(cid,lease,volume,path,offset,length):
+            data=original(cid,lease,volume,path,offset,length)
+            if tuple(path)==("MULTI.BIN",) and offset<len(MULTI_PAYLOAD):
+                workers.append(adapter.reader.session)
+            return data
+        adapter.read_file=read
+    report=drive_job(db,record,x["cid"],root,"authority-import",x["preflight"],x["job"],x["socket"],0,fault=observe)
     assert report["state"]=="completed",report
     assert (root/"authority-import"/"volume-01"/"DOCS"/"HELLO.TXT").read_bytes()==b"Saved on fixture-a\n"
     assert (root/"authority-import"/"volume-01"/"EMPTY").is_dir()
+    assert hashlib.sha256((root/"authority-import"/"volume-01"/"MULTI.BIN").read_bytes()).digest()==hashlib.sha256(MULTI_PAYLOAD).digest()
+    assert len(workers)==2 and workers[0] is not None and workers[0] is workers[1] and workers[0].process is None,workers
+    print("PASS: actual authority stream reused one parser across two 1 MiB frames, exact independent CIFS hash and reaped worker",flush=True)
     print("PASS: actual peer-checked C session, native parser, managed queue and CIFS verified writer",flush=True)
 
 def main(root):
@@ -54,7 +84,7 @@ def main(root):
         os.environ["PYTHONPATH"]=str(modules)
         env={**os.environ,"PYTHONDONTWRITEBYTECODE":"1","PATH":"/usr/local/bin:/usr/bin:/bin"}
         state=base/"state";state.mkdir(mode=0o700);os.chown(state,uid,gid)
-        payload=raw_fixture.whole_disk("fixture-a");image=base/"fresh-source.img";image.write_bytes(payload);image.chmod(0o600)
+        payload=multi_fixture();image=base/"fresh-source.img";image.write_bytes(payload);image.chmod(0o600)
         digest=hashlib.sha256(payload).hexdigest()
         result=subprocess.run(["losetup","--find","--show","--read-only",str(image)],capture_output=True,text=True,timeout=10,check=True)
         node=Path(result.stdout.strip())

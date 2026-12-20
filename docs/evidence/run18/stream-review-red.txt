@@ -1,0 +1,32 @@
+test_broker_budget_denies_before_source_read (test_persistent_reader.PersistentReaderTests.test_broker_budget_denies_before_source_read) ... ok
+test_delayed_unsolicited_output_detected_at_close (test_persistent_reader.PersistentReaderTests.test_delayed_unsolicited_output_detected_at_close) ... FAIL
+test_multiple_reads_one_process (test_persistent_reader.PersistentReaderTests.test_multiple_reads_one_process) ... ok
+test_preplayed_response_rejected (test_persistent_reader.PersistentReaderTests.test_preplayed_response_rejected) ... FAIL
+test_revocation_reaps (test_persistent_reader.PersistentReaderTests.test_revocation_reaps) ... ok
+test_stale_token_rejected (test_persistent_reader.PersistentReaderTests.test_stale_token_rejected) ... ok
+test_timeout_reaps (test_persistent_reader.PersistentReaderTests.test_timeout_reaps) ... ok
+test_truncation_reaps (test_persistent_reader.PersistentReaderTests.test_truncation_reaps) ... ok
+test_wrong_count_reaps (test_persistent_reader.PersistentReaderTests.test_wrong_count_reaps) ... ok
+
+======================================================================
+FAIL: test_delayed_unsolicited_output_detected_at_close (test_persistent_reader.PersistentReaderTests.test_delayed_unsolicited_output_detected_at_close)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d69956f66d3c/repo/tests/test_persistent_reader.py", line 74, in test_delayed_unsolicited_output_detected_at_close
+    with self.assertRaises(SourceDenied):self.reader.close()
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: SourceDenied not raised
+
+======================================================================
+FAIL: test_preplayed_response_rejected (test_persistent_reader.PersistentReaderTests.test_preplayed_response_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d69956f66d3c/repo/tests/test_persistent_reader.py", line 83, in test_preplayed_response_rejected
+    with self.assertRaises(SourceDenied):self.reader.read(5,0,1,1)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: SourceDenied not raised
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.208s
+
+FAILED (failures=2)

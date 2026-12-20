@@ -45,6 +45,8 @@ Total 40 partial F IDs each assigned exactly once. The four existing S IDs are r
 
 ## Run 18: USB discovery and complete file import (Option C)
 
+**20 December 2026 interim:** [Run 18 evidence](RUN_18.md). 18.1 qualified; 18.2 explicitly approved unavailable SMART disposition passed exact six jobs, no live diagnostic qualification. 18.3 persistent candidate and independent review corrections pending exact native/scale/CI evidence. 18.4 and 18.5 unchanged; Run 19 remains blocked. No F/H upgrade.
+
 **Final entry decision (19 December 2026): READY on Sega's instruction.**
 [Run 17D exact final PASS](RUN_17D.md#final-decision-pass-shared-disposable-lab-gate-run-18-next):
 3ccc1e8, six of six hosted jobs including independent offline reload.

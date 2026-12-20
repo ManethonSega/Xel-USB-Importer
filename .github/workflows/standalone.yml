@@ -56,6 +56,10 @@ jobs:
         run: |
           set -o pipefail
           PYTHONPATH=. python deployment/standalone/qualify_native.py /tmp/xel-native-corpus 2>&1 | tee evidence/native-filesystems.txt
+      - name: Actual Run 18 large logical file and deep tree (generated regular image only)
+        run: |
+          set -o pipefail
+          PYTHONPATH=. python tests/qualify_run18_scale.py 2>&1 | tee evidence/run18-scale.txt
       - name: Actual verified large-image and mixed native queue
         run: |
           set -o pipefail
