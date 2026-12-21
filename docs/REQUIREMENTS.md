@@ -1,5 +1,7 @@
 # Requirements and acceptance register
 
+**Current (21 December 2026):** Exact d24beae packaged/three virtual jobs passed; regression genuine browser recovery passed before test manifest path defect; offline reload skipped. Corrected native clone server harness and actual NIST exFAT exact 4396 bytes, 11 earlier DFTT exact and three diagnostic mismatches rechecked. Actual hosted TestDisk/PhotoRec fixed diagnostics successful and Landlock ABI8 probe; new bounded confined helper staged for qualification, generic operator integration still open. [Evidence and next action](RUN_20.md#21-december-2026-hosted-second-milestone-exfat-and-confined-engine-candidate).
+
 **Current (21 December 2026):** First exact staged candidate failed two standalone jobs on independent FAT metadata; three virtual jobs passed. Corrected descendant actually recovers 11 independent FAT/NTFS cases (including ADS), three known fragmented mismatches, source hashes unchanged, 94 focused tests passed. Exact hosted native/browser/reload and generic TestDisk/PhotoRec sandbox and integration remain open; no qualification or promotion yet. See [current evidence and handoff](RUN_20.md#21-december-2026-corrected-native-metadata-milestone-actual-local-evidence).
 
 **Run 20 partial milestone:** [evidence and open gates](RUN_20.md). F17/F18/F19/F20/F21/F40 remain P; no strict-status or H changes. Historical statuses below preserved.

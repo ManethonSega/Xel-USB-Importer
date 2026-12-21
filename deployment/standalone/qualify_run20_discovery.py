@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 import tempfile
 
-from xel_importer import raw_fixture
+from xel_importer import raw_fixture, native_recovery
 from xel_importer.devices import SourceDenied
 from xel_importer.native_reader import seal_image
 from xel_importer.native_process import run
@@ -96,6 +96,23 @@ def qualify():
             result["source_unchanged"]=hashlib.sha256(os.pread(fd,len(data),0)).hexdigest()==digest
             result["lost_source_unchanged"]=hashlib.sha256(os.pread(lost_fd,len(lost),0)).hexdigest()==lost_digest
         finally:os.close(fd);os.close(lost_fd)
+    from collections import Counter
+    confined={}
+    for mode in ("probe","layout","free","whole"):
+        try:
+            if mode=="probe":confined[mode]=native_recovery.execute("probe",b"known","probe")
+            elif mode=="layout":
+                text=native_recovery.execute("testdisk",lost,"layout")
+                layout=fat16_layout(text,len(lost)//512)
+                confined[mode]={"layout":layout,"matches":layout["candidates"]==[[raw_fixture.START,raw_fixture.PART_SECTORS]]}
+            else:
+                outputs=native_recovery.execute("photorec",data,mode)
+                expected=[hashlib.sha256(data[e["offset"]:e["offset"]+e["bytes"]]).hexdigest()
+                          for e in raw_fixture.signatures(data,["pdf","png"],mode=="free")]
+                observed=[hashlib.sha256(payload).hexdigest() for _,payload in outputs]
+                confined[mode]={"matches":Counter(expected)==Counter(observed),"expected":expected,"observed":observed}
+        except (SourceDenied,RuntimeError,OSError,ValueError) as exc:confined[mode]={"state":"blocked or unsuccessful","detail":str(exc)}
+    result["confined_native_candidate"]=confined
     print(json.dumps(result,indent=2))
     # Diagnostic engine failure/unknown layout is NOT a qualification PASS.
     # This milestone gates source preservation only; the report retains the

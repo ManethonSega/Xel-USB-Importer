@@ -60,6 +60,14 @@ jobs:
         run: |
           set -o pipefail
           PYTHONPATH=. python deployment/standalone/qualify_run20_fat.py tests/data/dftt | tee evidence/run20-dftt-metadata-writer.json
+      - name: Independent NIST exFAT metadata writer
+        run: |
+          set -o pipefail
+          lab="$(mktemp -d /tmp/xel-run20-nist-XXXXXXXX)"
+          trap 'rm -rf -- "$lab"' EXIT
+          curl --fail --silent --show-error --location --max-time 60 --max-filesize 139919 \
+            --output "$lab/dfr-01-xfat.dd.bz2" 'https://cfreds-archive.nist.gov/dfr-images/dfr-01-xfat.dd.bz2'
+          PYTHONPATH=. python deployment/standalone/qualify_run20_nist.py xfat "$lab/dfr-01-xfat.dd.bz2" | tee evidence/run20-nist-exfat.json
       - name: Populate disposable exFAT corpus (not USB)
         run: |
           set -o pipefail
@@ -168,7 +176,9 @@ jobs:
           printf 'ARG BASE\nFROM ${BASE}\nCOPY 11-carve-fat.zip qualify_run20_carve.py /opt/xel-importer/\n' > "$lab/Dockerfile"
           docker build --pull=false --network none --build-arg BASE="$XEL_BASE" -t xel-run20-dftt11:lab "$lab"
           docker run --rm --pull never --network none --read-only --cpus 2 --memory 2g \
-            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m \
+            --tmpfs /run/xel-recovery:rw,noexec,nosuid,nodev,size=256m,nr_inodes=2048,mode=0700,uid=10001,gid=10001 \
+            --cap-drop ALL --security-opt no-new-privileges \
             --entrypoint python xel-run20-dftt11:lab /opt/xel-importer/qualify_run20_carve.py /opt/xel-importer/11-carve-fat.zip 2>&1 | tee evidence/run20-dftt11.txt
       - name: Actual restricted D+ static OCI loop mapping (not USB)
         run: |

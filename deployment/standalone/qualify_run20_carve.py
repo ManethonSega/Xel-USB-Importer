@@ -14,6 +14,7 @@ import tempfile
 import zipfile
 
 from xel_importer.devices import SourceDenied
+from xel_importer import native_recovery
 from xel_importer.native_reader import seal_image
 from xel_importer.native_process import run
 from xel_importer.tool_engines import tool, regular_readonly
@@ -84,6 +85,13 @@ def qualify(path):
                              for name,length,digest,valid in CASES]
             result["source_unchanged"]=hashlib.sha256(os.pread(fd,len(data),0)).hexdigest()==IMAGE_SHA
     finally:os.close(fd)
+    try:
+        payloads=native_recovery.execute("photorec",data,"whole")
+        hashes=[{"extension":ext,"bytes":len(payload),"md5":hashlib.md5(payload).hexdigest(),"sha256":hashlib.sha256(payload).hexdigest()} for ext,payload in payloads]
+        result["confined_native_candidate"]={"state":"executed","observed":hashes,"cases":[{"file":name,"valid_original":valid,
+            "exact_candidate_observed":any(p["bytes"]==length and p["md5"]==digest for p in hashes)} for name,length,digest,valid in CASES]}
+    except (SourceDenied,RuntimeError,OSError,ValueError) as exc:
+        result["confined_native_candidate"]={"state":"blocked or unsuccessful","detail":str(exc)}
     print(json.dumps(result,indent=2))
     # Source preservation gate only. No engine result is presented as
     # qualification while a general per-process sandbox is still missing.

@@ -273,6 +273,7 @@ int main(int argc, char **argv) {
         fs->ftype==TSK_FS_TYPE_FAT32?"fat32":fs->ftype==TSK_FS_TYPE_FAT16?"fat16":
         fs->ftype==TSK_FS_TYPE_EXT4?"ext4":NULL;
     int fat=fs->ftype==TSK_FS_TYPE_FAT16 || fs->ftype==TSK_FS_TYPE_FAT32;
+    int exfat=fs->ftype==TSK_FS_TYPE_EXFAT;
     int metadata=fat && ((argc==6 && !strcmp(argv[5],"deleted")) ||
                           (argc==9 && !strcmp(argv[5],"read-deleted")));
     if(!type || fs->block_size==0) fail();
@@ -332,17 +333,17 @@ int main(int argc, char **argv) {
             if(full_io(1,reply,sizeof(reply),1) || full_io(1,buf,(size_t)len,1)) fail();
             free(buf);
         }
-    } else if(argc==6 && (!strcmp(argv[5],"list") || (!strcmp(argv[5],"deleted") && fat))) {
+    } else if(argc==6 && (!strcmp(argv[5],"list") || (!strcmp(argv[5],"deleted") && fat) || (!strcmp(argv[5],"deleted-exfat") && exfat))) {
         printf("XEL1\t%s\n",type);
         TSK_INUM_T ancestors[MAX_DEPTH];
-        visit(fs,fs->root_inum,0,ancestors,0,!strcmp(argv[5],"deleted"),0);
+        visit(fs,fs->root_inum,0,ancestors,0,strcmp(argv[5],"list")!=0,0);
         printf("END\t%u\n",count);
-    } else if(argc==9 && (!strcmp(argv[5],"read") || (fat && !strcmp(argv[5],"read-deleted")))) {
+    } else if(argc==9 && (!strcmp(argv[5],"read") || (fat && !strcmp(argv[5],"read-deleted")) || (exfat && !strcmp(argv[5],"read-deleted-exfat")))) {
         uint64_t addr=number(argv[6]), off=number(argv[7]), len=number(argv[8]);
         if(len>MAX_READ || addr<fs->first_inum || addr>fs->last_inum) fail();
         TSK_FS_FILE *f=tsk_fs_file_open_meta(fs,NULL,(TSK_INUM_T)addr);
         if(!f || !f->meta || f->meta->size<0 || off>(uint64_t)f->meta->size) fail();
-        if(!strcmp(argv[5],"read-deleted")) {
+        if(strcmp(argv[5],"read")!=0) {
             if(f->meta->type!=TSK_FS_META_TYPE_REG || !(f->meta->flags & TSK_FS_META_FLAG_UNALLOC)
                 || (f->meta->flags & TSK_FS_META_FLAG_ALLOC)) fail();
         } else if(strcmp(kind(f),"file")) fail();

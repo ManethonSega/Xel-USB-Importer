@@ -1,0 +1,96 @@
+{
+  "case": "NIST DFR-01 xfat",
+  "archive_sha256": "4ce2864c1ab4353fb26fc3bd7d5a2ec8fb90cfccaa14e26aef646305efb1ddc5",
+  "image_sha256": "bb3755982959e189d7cfc7a4819553406e5c64e67a11d6b875ea1d4f23fa745b",
+  "image_size": 65536000,
+  "reference": "https://cfreds-archive.nist.gov/dfr-images/setup-july-10-2012.pdf",
+  "cases": [
+    {
+      "expected_volume": 1,
+      "name": "Betelgeuse.txt",
+      "published_size": 4396,
+      "published_sector": 2392,
+      "expected_sha256_from_documented_extent": "13b163c5ee9c2f9e02c78e91eef4ccaf5374b5c6cfeb7601c6c0e95f83263a0e",
+      "expected_prefix_hex": "0a4446520a46696c6520426574656c67657573652e747874207061746820726f",
+      "candidate_count": 1,
+      "state": "exact",
+      "preview_matches": true,
+      "metadata_address": 402,
+      "mtime_ns": 951862320000000000,
+      "job_state": "completed",
+      "detail": "Selected sealed saved-image tree and file bytes verified; unsupported metadata and entries not reproduced; deleted metadata candidates only, original content, paths and completeness may be unknown or overwritten",
+      "output_bytes": 4396,
+      "output_sha256": "13b163c5ee9c2f9e02c78e91eef4ccaf5374b5c6cfeb7601c6c0e95f83263a0e"
+    }
+  ],
+  "registration_seconds": 0.063,
+  "inspection_seconds": 0.456,
+  "partitions": [
+    {
+      "id": 1,
+      "start_sector": 2048,
+      "sectors": 124928,
+      "bytes": 63963136,
+      "status": "exfat \u00b7 readable \u00b7 Sealed image snapshot; userspace read-only parser"
+    }
+  ],
+  "modes": [
+    "extract",
+    "metadata"
+  ],
+  "allocated_paths": [
+    [
+      "volume-01"
+    ],
+    [
+      "volume-01",
+      "exFat (Volume Label Entry)"
+    ],
+    [
+      "volume-01",
+      "$ALLOC_BITMAP"
+    ],
+    [
+      "volume-01",
+      "$UPCASE_TABLE"
+    ],
+    [
+      "volume-01",
+      "._.Trashes"
+    ],
+    [
+      "volume-01",
+      ".Trashes"
+    ],
+    [
+      "volume-01",
+      "Alcor.TXT"
+    ],
+    [
+      "volume-01",
+      "Capella.txt"
+    ]
+  ],
+  "deleted_paths": [
+    [
+      "volume-01",
+      ".Trashes",
+      "._501"
+    ],
+    [
+      "volume-01",
+      ".fseventsd",
+      "fseventsd-uuid"
+    ],
+    [
+      "volume-01",
+      ".fseventsd",
+      "0000000000a871a0"
+    ],
+    [
+      "volume-01",
+      "Betelgeuse.txt"
+    ]
+  ],
+  "source_unchanged": true
+}

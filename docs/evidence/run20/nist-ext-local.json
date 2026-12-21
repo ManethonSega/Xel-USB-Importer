@@ -1,0 +1,86 @@
+{
+  "case": "NIST DFR-01 ext",
+  "archive_sha256": "1f98fc96dfc8fe8ae53f51be391f47fcb08065d9f94aafbaa9d6d479382b0cea",
+  "image_sha256": "855e7dfdc3a807beae3dadd519243f1c047d9a7bd2c08a4e70e7a8eda8f75901",
+  "image_size": 1073742336,
+  "reference": "https://cfreds-archive.nist.gov/dfr-images/setup-july-10-2012.pdf",
+  "cases": [
+    {
+      "expected_volume": 1,
+      "name": "Bellatrix.txt",
+      "published_size": 712,
+      "published_sector": 7231,
+      "expected_sha256_from_documented_extent": "6523600836b7e0fdce6713bb28c3d6d70c8f390fd885bac57d4894c3764ca527",
+      "expected_prefix_hex": "0a4446520a46696c652042656c6c61747269782e747874207061746820726f6f",
+      "candidate_count": 0,
+      "state": "unavailable"
+    },
+    {
+      "expected_volume": 2,
+      "name": "Bunda.txt",
+      "published_size": 712,
+      "published_sector": 658406,
+      "expected_sha256_from_documented_extent": "54c24d780c55daa07b6f2ca590df82a178b236186ee721aa6bfaabb0a68c6373",
+      "expected_prefix_hex": "0a4446520a46696c652042756e64612e747874207061746820726f6f740a002b",
+      "candidate_count": 0,
+      "state": "unavailable"
+    },
+    {
+      "expected_volume": 3,
+      "name": "Botein.txt",
+      "published_size": 712,
+      "published_sector": 1319378,
+      "expected_sha256_from_documented_extent": "ff736588517912e854040ac0616ffe966f6cb915fc1fce5247579ac3e6f7d2db",
+      "expected_prefix_hex": "0a4446520a46696c6520426f7465696e2e747874207061746820726f6f740a00",
+      "candidate_count": 0,
+      "state": "unavailable"
+    }
+  ],
+  "registration_seconds": 2.702,
+  "inspection_seconds": 1.076,
+  "partitions": [
+    {
+      "id": 1,
+      "start_sector": 61,
+      "sectors": 651175,
+      "bytes": 333401600,
+      "status": "unknown \u00b7 unreadable \u00b7 Native reader refused, damaged or unsupported filesystem"
+    },
+    {
+      "id": 2,
+      "start_sector": 651236,
+      "sectors": 651236,
+      "bytes": 333432832,
+      "status": "unknown \u00b7 unreadable \u00b7 Native reader refused, damaged or unsupported filesystem"
+    },
+    {
+      "id": 3,
+      "start_sector": 1302472,
+      "sectors": 651236,
+      "bytes": 333432832,
+      "status": "ext4 \u00b7 readable \u00b7 Catalog-verified chunk stream; userspace read-only parser"
+    }
+  ],
+  "modes": [
+    "extract"
+  ],
+  "allocated_paths": [
+    [
+      "volume-03"
+    ],
+    [
+      "volume-03",
+      "lost+found"
+    ],
+    [
+      "volume-03",
+      "Antares.txt"
+    ],
+    [
+      "volume-03",
+      "Chort.txt"
+    ]
+  ],
+  "deleted_paths": [],
+  "source_unchanged": true
+}

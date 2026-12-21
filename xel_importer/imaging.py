@@ -1229,7 +1229,8 @@ class ArchiveEngine:
                     # Preserve unknown FAT first characters as substitutions,
                     # and represent NTFS named streams as separate portable
                     # candidate files rather than attempting to restore ADS.
-                    if e.attribute_id is None:
+                    fs=reader.deleted_volumes[vid].filesystem
+                    if e.attribute_id is None and fs!="exfat":
                         path=[("_"+component[1:] if component.startswith("?") else component) for component in path]
                     extra={}
                     if e.attribute_id is not None:
@@ -1240,8 +1241,9 @@ class ArchiveEngine:
                         if e.path_uncertain:note+="; deleted parent generation, original path uncertain"
                         if e.stream_name is not None:note+="; named stream "+e.stream_name+" exported separately (not restored ADS)"
                     else:
-                        note="Deleted FAT metadata candidate; original path and recovered content may be incomplete or overwritten; reported path "+"/".join(original)
-                    key=["deleted",vid,*original]+([e.inode,e.sequence,e.attribute_id,e.stream_name] if e.attribute_id is not None else [])
+                        note=("Deleted exFAT" if fs=="exfat" else "Deleted FAT")+" metadata candidate; original path and recovered content may be incomplete or overwritten; reported path "+"/".join(original)
+                    if fs=="exfat":extra["metadata_address"]=e.inode
+                    key=["deleted",vid,*original]+([e.inode,e.sequence,e.attribute_id,e.stream_name] if e.attribute_id is not None else [e.inode] if fs=="exfat" else [])
                     ident=hashlib.sha256(json.dumps(key,ensure_ascii=False).encode()).hexdigest()
                     entries.append({"id":ident,"path":path,"kind":"file","deleted":True,"bytes":e.size,"mtime_ns":e.mtime_ns,
                                     "note":note,"volume":vid,"native_path":original,**extra})
@@ -1275,7 +1277,7 @@ class ArchiveEngine:
             if entries or not large:
                 return {"image":self.summary(i),"partitions":partitions,"entries":entries,
                          "supported":bool(entries),"modes":(["extract"] if any(not e["deleted"] for e in entries) else [])+(["metadata"] if any(e["deleted"] for e in entries) else []),
-                        "note":("Verified chunk-stream saved-image extraction; only catalog-matching bytes reach the parser. " if large else "Bounded sealed native saved-image extraction; ")+"Unsupported entries/metadata not reproduced. Conservative FAT and NTFS deleted metadata candidates when available; use signature search for reconstructed candidates."}
+                        "note":("Verified chunk-stream saved-image extraction; only catalog-matching bytes reach the parser. " if large else "Bounded sealed native saved-image extraction; ")+"Unsupported entries/metadata not reproduced. Conservative FAT, exFAT and NTFS deleted metadata candidates when available; use signature search for reconstructed candidates."}
         # Geometry-only metadata for large images: bounded MBR/GPT header
         # validation reads at most the two small partition tables, never runs
         # a filesystem parser and never claims the saved SHA was rechecked.

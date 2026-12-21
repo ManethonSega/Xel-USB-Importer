@@ -162,6 +162,49 @@ class SavedImageTests(unittest.TestCase):
         self.assertEqual(self.engine.image(1,j)["chain_job"],k2)
         self.assertEqual(self.engine.report(1,k)["state"],"interrupted")
 
+class ExfatMetadataScopeTests(unittest.TestCase):
+    def test_only_readable_exfat_uses_exfat_commands(self):
+        v=native_reader.NativeVolume("volume-01","ExFAT","exfat",(),native_reader.Slice(0,512),512)
+        listing=b"XEL1\texfat\n1\t0\t25\tdeleted\t3\t1\t1\t3f6e616d65\nEND\t1\n"
+        with native_reader.ImageReader(bytes(512)) as reader:
+            reader.volumes=(v,)
+            with patch.object(native_reader,"_run",side_effect=[listing,b"abc"]) as run:
+                e,=reader.deleted_inventory()["volume-01"]
+                self.assertEqual(e.path,("?name",))
+                self.assertEqual(reader.read(v.id,e.path,0,3,deleted=True),b"abc")
+                self.assertEqual(run.call_args_list[0].args[2],["deleted-exfat"])
+                self.assertEqual(run.call_args_list[1].args[2],["read-deleted-exfat",25,0,3])
+            # An unreadable volume may only attempt the narrow FAT fallback,
+            # never be promoted from an exFAT return or run an exFAT scan.
+            reader.volumes=(native_reader.NativeVolume(v.id,v.label,"unknown",(),v.slice,v.size,"unreadable"),)
+            with patch.object(native_reader,"_run",return_value=listing) as run:
+                with self.assertRaises(SourceDenied):reader.deleted_inventory()
+                self.assertEqual(run.call_args.args[2],["deleted"])
+            self.assertFalse(reader.deleted)
+
+class NativeStagingTests(unittest.TestCase):
+    def test_strict_stage_refused_without_dedicated_mount(self):
+        from pathlib import Path
+        import tempfile
+        from xel_importer import native_recovery
+        with tempfile.TemporaryDirectory() as tmp,patch.object(native_recovery,"STAGE",Path(tmp)):
+            with self.assertRaisesRegex(SourceDenied,"dedicated bounded private tmpfs"):
+                native_recovery.execute("probe",b"known","probe")
+
+    def test_native_candidate_only_regular_allowed_signature_and_bounds(self):
+        from pathlib import Path
+        import tempfile,os
+        from xel_importer import native_recovery
+        with tempfile.TemporaryDirectory() as tmp:
+            work=Path(tmp);out=work/"carved.1";out.mkdir()
+            candidate=out/"file.pdf";candidate.write_bytes(b"%PDF-1.0")
+            self.assertEqual(native_recovery._outputs(work,"whole"),[(".pdf",b"%PDF-1.0")])
+            candidate.write_bytes(b"not PDF")
+            with self.assertRaises(SourceDenied):native_recovery._outputs(work,"whole")
+            candidate.write_bytes(b"%PDF-1.0")
+            other=out/"linked.pdf";os.link(candidate,other)
+            with self.assertRaises(SourceDenied):native_recovery._outputs(work,"whole")
+
 class NtfsMetadataProtocolTests(unittest.TestCase):
     def test_stream_and_parent_generation_preserved(self):
         data=b"XELNTFS1\n1\t32\t2\t6\t1234\t1078084942\t1078084942\t1\t646972/66696c652e646174\t414453\nEND\t1\n"

@@ -1,0 +1,188 @@
+{
+  "commit": "d24beae66935e7a13a8255e858890075e5a61e39",
+  "workflow": 50788452826,
+  "build_job": 156732338041,
+  "build_conclusion": "success",
+  "regression_job": 156732337766,
+  "regression_conclusion": "failure",
+  "regression_failure": "actual reviewed browser acquisition and manual allocated/deleted recovery succeeded, then independent server manifest expected volume-01 for digest-known fixture; FileNotFoundError in tests/lab_smb.py line 208",
+  "independent_reload_job": 156736438624,
+  "independent_reload_conclusion": "skipped",
+  "virtual_workflow": 50788452812,
+  "virtual_jobs": [
+    156732337338,
+    156732337910,
+    156732338001
+  ],
+  "virtual_conclusion": "success",
+  "probe": {
+    "state": "filesystem capability observed",
+    "abi": 8,
+    "tests": {
+      "input_read": true,
+      "input_write_denied": true,
+      "input_truncate_denied": true,
+      "outside_read_denied": true,
+      "work_write": true
+    },
+    "note": "Not a qualified generic native parser sandbox",
+    "input_unchanged": true
+  },
+  "discovery": {
+    "scope": "generated disposable diagnostics only",
+    "expected_partition": {
+      "start_sector": 32,
+      "sectors": 8192,
+      "sector_bytes": 512
+    },
+    "sha256": "98bf70905eb327065e85e94ae12c59bda5342f6b1ff929d44f4ed927988ade35",
+    "lost_partition_sha256": "5b574bd0de2b1031af9c15484f6c23058b730f33d15c3e3b0ec7c79ddc39e92e",
+    "testdisk": {
+      "state": "executed; layout requires review",
+      "layout_diagnostic": {
+        "state": "one bounded candidate",
+        "candidates": [
+          [
+            32,
+            8192
+          ]
+        ]
+      },
+      "matches_generated_geometry": true
+    },
+    "photorec": [
+      {
+        "search": "free_only",
+        "state": "executed; generated corpus only",
+        "expected_sha256": [
+          "8d3418f2e28816a88ee5afeefdfcf61ac1404582cb5f5b68c6b43e573a0961a4",
+          "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640"
+        ],
+        "observed_sha256": [
+          "05cc8adc3e77dd41ee6e5329423d5425cdf19d80445687bc2ad4d721ba691cd5",
+          "8d3418f2e28816a88ee5afeefdfcf61ac1404582cb5f5b68c6b43e573a0961a4",
+          "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640"
+        ],
+        "fixture_candidates_match": true
+      },
+      {
+        "search": "whole_partition",
+        "state": "executed; generated corpus only",
+        "expected_sha256": [
+          "8d3418f2e28816a88ee5afeefdfcf61ac1404582cb5f5b68c6b43e573a0961a4",
+          "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640"
+        ],
+        "observed_sha256": [
+          "05cc8adc3e77dd41ee6e5329423d5425cdf19d80445687bc2ad4d721ba691cd5",
+          "8d3418f2e28816a88ee5afeefdfcf61ac1404582cb5f5b68c6b43e573a0961a4",
+          "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640"
+        ],
+        "fixture_candidates_match": true
+      }
+    ],
+    "source_unchanged": true,
+    "lost_source_unchanged": true
+  },
+  "carve": {
+    "scope": "DFTT #11 fixed independent whole-space diagnostic; no generic integration",
+    "image_sha256": "83585232e908529286f1ff04c43b4d858604875c733183a9e3b44a07ff818d26",
+    "archive_sha256": "0c5e850a29f5811a4861a8d75404f7c45ab1b4526981414c7f86d223d5a71b67",
+    "free_only": "not attempted: corrupted FAT boot sector, no trustworthy free-space map",
+    "state": "executed; compare outcomes individually",
+    "observed": [
+      {
+        "name": "t0020645.jpg",
+        "bytes": 2655,
+        "md5": "635ed8b379942f6cda5e6c809c52f8a1",
+        "sha256": "df429bde3695716ffdc00fdb1206a6796d54c820cf9537cb4109d69908f1b925"
+      },
+      {
+        "name": "f0020645.jpg",
+        "bytes": 99298,
+        "md5": "d83428b8742a075b57b0dc424cd297c4",
+        "sha256": "c9da990cfee14d916c126e22afdf099f7739896651fa1624342cd5ff97ee2ea7"
+      },
+      {
+        "name": "t0019777.jpg",
+        "bytes": 4102,
+        "md5": "81070c30e857bddcd269ac133929191f",
+        "sha256": "a0c689498ad46d9cad70c52a2c952977f8888f8fd8d7a2fbdb2d2294583c4efd"
+      },
+      {
+        "name": "f0019777.jpg",
+        "bytes": 444314,
+        "md5": "6c9859e5121ff54d5d6298f65f0bf3b3",
+        "sha256": "2a031efcb2dcd35544f45a4d27d2268adda7e403f1c5a84eadc4d82998e1558f"
+      },
+      {
+        "name": "f0019717.jpg",
+        "bytes": 29885,
+        "md5": "37a49f97ed279832cd4f7bd002c826a2",
+        "sha256": "040a2e0836d0e79778a7b3af4a7d7f11ef2bbe954db1180bca8327886bc842de"
+      },
+      {
+        "name": "f0019477.pdf",
+        "bytes": 122434,
+        "md5": "5b3e806e8c9c06a475cd45bf821af709",
+        "sha256": "13453bc331a3c6a98462997552acb04a63e5cb2c91345a5260c368d14c99972f"
+      },
+      {
+        "name": "f0016741_Prudent_Engineering_Practice_for_Cryptographic_Protocols.pdf",
+        "bytes": 1399508,
+        "md5": "e026ec863410725ba1f5765a1874800d",
+        "sha256": "3afa85f3e561c310f273fd614d9cded7f8d1e293fa43545be0ea0d6acf73f497"
+      },
+      {
+        "name": "report.xml",
+        "bytes": 2470,
+        "md5": "2d42323dc94396b97730a1e26b86c442",
+        "sha256": "61ef43b92d0ae89a93e2a655b4108f747c1022478729cf5a74ae705e86ba0891"
+      }
+    ],
+    "cases": [
+      {
+        "file": "lin_1.2.pdf",
+        "length": 1399508,
+        "expected_md5": "e026ec863410725ba1f5765a1874800d",
+        "valid_original": true,
+        "exact_candidate_observed": true
+      },
+      {
+        "file": "nlin_14.pdf",
+        "length": 122434,
+        "expected_md5": "5b3e806e8c9c06a475cd45bf821af709",
+        "valid_original": true,
+        "exact_candidate_observed": true
+      },
+      {
+        "file": "paul.jpg",
+        "length": 29885,
+        "expected_md5": "37a49f97ed279832cd4f7bd002c826a2",
+        "valid_original": true,
+        "exact_candidate_observed": true
+      },
+      {
+        "file": "pumpkin.jpg",
+        "length": 444314,
+        "expected_md5": "6c9859e5121ff54d5d6298f65f0bf3b3",
+        "valid_original": true,
+        "exact_candidate_observed": true
+      },
+      {
+        "file": "shark.jpg",
+        "length": 99298,
+        "expected_md5": "d83428b8742a075b57b0dc424cd297c4",
+        "valid_original": true,
+        "exact_candidate_observed": true
+      },
+      {
+        "file": "haxor2.jpg",
+        "length": 24367,
+        "expected_md5": "84e1dceac2eb127fef5bfdcb0eae324b",
+        "valid_original": false,
+        "exact_candidate_observed": false
+      }
+    ],
+    "source_unchanged": true
+  }
+}

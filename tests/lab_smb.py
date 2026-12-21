@@ -195,6 +195,7 @@ read only = yes
                         print(result.stdout,end="")
                         if result.returncode:raise RuntimeError(result.stderr)
                         payload=raw_fixture.whole_disk("fixture-a")
+                        if case=="full":payload=payload[:-1]+bytes([17])
                         expected_image=(bytes(512)+payload[512:1536]+bytes(len(payload)-1536)) if case=="selected" else payload
                         actual=(share/("browser-image-"+case)/"disk.img").read_bytes()
                         if case=="cancel":

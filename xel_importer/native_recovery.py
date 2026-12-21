@@ -1,0 +1,254 @@
+"""Constrained saved-image native engine candidate, Linux/amd64 only.
+
+No device descriptors, runtime network, host mounts or privilege changes.
+Requires an independently bounded dedicated private tmpfs and Landlock >=3.
+Native outputs are never archive paths; callers receive bounded regular bytes.
+No generic operator activation until isolated qualification is completed.
+"""
+import ctypes
+import errno
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import resource
+import shutil
+import socket
+import stat
+import sys
+import tempfile
+
+from .devices import SourceDenied
+from .native_process import run, NativeReleaseUnconfirmed
+from .tool_engines import tool
+
+MAX_INPUT=128*1024**2
+MAX_STAGE=256*1024**2
+MAX_OUTPUT=16*1024**2
+MAX_FILES=512
+MAX_NODES=1024
+MAX_INODES=2048
+STAGE=Path("/run/xel-recovery")
+READ=1<<2
+READ_DIR=1<<3
+EXEC=1
+WORK=sum(1<<n for n in (1,2,3,4,5,7,8,14))
+class Ruleset(ctypes.Structure):
+    _fields_=[("handled_access_fs",ctypes.c_uint64)]
+class PathRule(ctypes.Structure):
+    _pack_=1
+    _fields_=[("allowed_access",ctypes.c_uint64),("parent_fd",ctypes.c_int32)]
+class Compare(ctypes.Structure):
+    _fields_=[("arg",ctypes.c_uint),("op",ctypes.c_uint),("a",ctypes.c_uint64),("b",ctypes.c_uint64)]
+
+def _stage():
+    if platform.machine()!="x86_64" or not STAGE.is_dir() or STAGE.is_symlink() or not os.path.ismount(STAGE):
+        raise SourceDenied("Native recovery needs the dedicated bounded private tmpfs")
+    st=STAGE.stat();v=os.statvfs(STAGE)
+    # Require private ownership, restrictive mount flags and a direct tmpfs
+    # mount (not an arbitrary bind or a larger shared application filesystem).
+    mounts=Path("/proc/self/mountinfo").read_text().splitlines()
+    found=[(line.split(" - ",1)[0].split()[3],line.split(" - ",1)[1].split()[0]) for line in mounts if line.split(" - ",1)[0].split()[4]==str(STAGE)]
+    if (st.st_uid!=os.geteuid() or st.st_mode&0o077 or found!=[("/","tmpfs")] or
+            not 0<v.f_blocks*v.f_frsize<=MAX_STAGE or not 0<v.f_files<=MAX_INODES or v.f_flag&14!=14):
+        raise SourceDenied("Native recovery staging does not match the fixed private tmpfs contract")
+    return STAGE
+
+def _landlock(inp,work,exe):
+    if platform.machine()!="x86_64":raise SourceDenied("Unsupported native confinement architecture")
+    libc=ctypes.CDLL(None,use_errno=True);libc.syscall.restype=ctypes.c_long
+    abi=libc.syscall(444,None,0,1)
+    if abi<3:raise SourceDenied("Native filesystem confinement unavailable (Landlock ABI >=3 required)")
+    rules=Ruleset((1<<15)-1 | ((1<<15) if abi>=5 else 0))
+    fd=libc.syscall(444,ctypes.byref(rules),ctypes.sizeof(rules),0)
+    if fd<0:raise SourceDenied("Cannot establish native filesystem restrictions")
+    def add(path,access):
+        path=Path(path).resolve(strict=True)
+        parent=os.open(path,os.O_PATH|os.O_CLOEXEC)
+        try:
+            if libc.syscall(445,fd,1,ctypes.byref(PathRule(access,parent)),0)<0:
+                raise SourceDenied("Native filesystem rule refused")
+        finally:os.close(parent)
+    try:
+        add(inp,READ);add(work,WORK)
+        if exe:
+            add(exe,READ|EXEC)
+            for path in ("/usr/lib","/lib","/lib64","/usr/share/terminfo"):
+                if Path(path).exists():add(path,READ|READ_DIR)
+            loader=Path("/lib64/ld-linux-x86-64.so.2")
+            if loader.exists():add(loader,READ|EXEC)
+            if Path("/etc/ld.so.cache").exists():add("/etc/ld.so.cache",READ)
+        if libc.prctl(38,1,0,0,0) or libc.syscall(446,fd,0)<0:
+            raise SourceDenied("Native filesystem restriction could not be enforced")
+    finally:os.close(fd)
+
+def _seccomp(lib):
+    # No socket, fork/clone, ptrace, signal-other-process, mount, device
+    # management, namespace, io_uring, chmod/chown, link or arbitrary ioctl.
+    # Landlock confines path opens and filesystem mutation. Dynamic-loader
+    # read-only library paths are explicitly permitted, never application state.
+    lib.seccomp_init.argtypes=[ctypes.c_uint32];lib.seccomp_init.restype=ctypes.c_void_p
+    lib.seccomp_syscall_resolve_name.argtypes=[ctypes.c_char_p];lib.seccomp_syscall_resolve_name.restype=ctypes.c_int
+    lib.seccomp_rule_add.argtypes=[ctypes.c_void_p,ctypes.c_uint32,ctypes.c_int,ctypes.c_uint]
+    lib.seccomp_rule_add_array.argtypes=[ctypes.c_void_p,ctypes.c_uint32,ctypes.c_int,ctypes.c_uint,ctypes.POINTER(Compare)]
+    lib.seccomp_load.argtypes=[ctypes.c_void_p];lib.seccomp_release.argtypes=[ctypes.c_void_p]
+    allow=0x7fff0000;ctx=lib.seccomp_init(0x00050000|errno.EPERM)
+    if not ctx:raise SourceDenied("Cannot create native syscall filter")
+    names="""read write readv writev pread64 pwrite64 close lseek fstat newfstatat statx stat lstat access faccessat faccessat2
+    open openat getdents getdents64 readlink readlinkat getcwd chdir fchdir fadvise64 restart_syscall
+    mkdir mkdirat unlink unlinkat rmdir rename renameat renameat2 ftruncate fsync fdatasync statfs fstatfs
+    brk mmap mprotect munmap mremap madvise msync arch_prctl set_tid_address set_robust_list rseq futex
+    rt_sigaction rt_sigprocmask rt_sigreturn sigaltstack exit exit_group
+    getpid gettid getppid getuid geteuid getgid getegid getgroups getrandom clock_gettime clock_nanosleep nanosleep gettimeofday time
+    uname sysinfo sched_getaffinity getrlimit fcntl dup dup2 dup3 poll ppoll select pselect6 execve""".split()
+    try:
+        for name in names:
+            nr=lib.seccomp_syscall_resolve_name(name.encode())
+            if nr<0 or lib.seccomp_rule_add(ctx,allow,nr,0)<0:raise SourceDenied("Native syscall filter rule unavailable")
+        # Only own prlimit and harmless terminal attribute/window queries.
+        for name,arg,value in (("prlimit64",0,0),("ioctl",1,0x5401),("ioctl",1,0x5413)):
+            nr=lib.seccomp_syscall_resolve_name(name.encode());cmp=Compare(arg,4,value,0)
+            if nr<0 or lib.seccomp_rule_add_array(ctx,allow,nr,1,ctypes.byref(cmp))<0:
+                raise SourceDenied("Native syscall filter condition unavailable")
+        if lib.seccomp_load(ctx)<0:raise SourceDenied("Native syscall filter enforcement failed")
+    finally:lib.seccomp_release(ctx)
+
+def _child(kind,inp,work,mode):
+    root=_stage()
+    inp,work=Path(inp),Path(work)
+    if inp.parent.parent!=root or work.parent!=inp.parent or inp.name!="input.dd" or work.name!="out":
+        raise SourceDenied("Invalid private recovery stage")
+    if inp.is_symlink() or work.is_symlink() or not stat.S_ISREG(inp.stat().st_mode) or not work.is_dir():
+        raise SourceDenied("Invalid private recovery stage entry")
+    if kind not in ("photorec","testdisk","probe") or mode not in ("whole","free","layout","probe"):
+        raise SourceDenied("Invalid fixed native command")
+    exe=tool(kind) if kind!="probe" else None
+    lib=ctypes.CDLL("libseccomp.so.2")
+    resource.setrlimit(resource.RLIMIT_CPU,(60,60))
+    _landlock(inp,work,exe);_seccomp(lib)
+    if kind=="probe":
+        outside=inp.parent/"outside"
+        def denied(f):
+            try:f();return False
+            except OSError as exc:return exc.errno in (errno.EACCES,errno.EPERM)
+        def opening(path,flags):os.close(os.open(path,flags))
+        def fork_probe():
+            pid=os.fork()
+            if pid==0:os._exit(3)
+            os.waitpid(pid,0)
+        checks={"read_input":inp.read_bytes()==b"known",
+                "input_write_denied":denied(lambda:opening(inp,os.O_WRONLY)),
+                "input_truncate_denied":denied(lambda:opening(inp,os.O_WRONLY|os.O_TRUNC)),
+                "outside_read_denied":denied(lambda:opening(outside,os.O_RDONLY)),
+                "socket_denied":denied(lambda:socket.socket()),
+                "fork_denied":denied(fork_probe),
+                "other_exec_denied":denied(lambda:os.execv("/usr/bin/true",["true"])),
+                "outside_write_denied":denied(lambda:opening(outside,os.O_WRONLY))}
+        p=work/"candidate";p.write_bytes(b"candidate");checks["staging_write"]=p.read_bytes()==b"candidate"
+        print(json.dumps(checks),flush=True);return 0 if all(checks.values()) else 2
+    if kind=="testdisk" and mode=="layout":
+        args=[exe,"/debug","/log","/cmd",str(inp),"partition_i386,analyze,search"]
+    elif kind=="photorec" and mode in ("whole","free"):
+        options="options,keep_corrupted_file_no,fileopt,everything,disable,jpg,enable,pdf,enable,png,enable"
+        fixed=("partition_none,"+options+",wholespace,search" if mode=="whole" else
+               "partition_i386,"+options+",1,freespace,search")
+        args=[exe,"/log","/d",str(work/"carved"),"/cmd",str(inp),fixed]
+    else:raise SourceDenied("Invalid native command and mode")
+    os.execv(exe,args)
+
+def _outputs(work,mode):
+    nodes=0
+    for p in work.iterdir():
+        nodes+=1
+        st=p.lstat()
+        if stat.S_ISDIR(st.st_mode) and p.name.startswith("carved.") and mode!="layout":
+            for child in p.iterdir():
+                nodes+=1
+                c=child.lstat()
+                if not stat.S_ISREG(c.st_mode) or c.st_nlink!=1:raise SourceDenied("Unsafe nested native artifact")
+                if nodes>MAX_NODES:raise SourceDenied("Too many native staging entries")
+        elif not stat.S_ISREG(st.st_mode) or st.st_nlink!=1:
+            raise SourceDenied("Unsafe native staging entry")
+        if nodes>MAX_NODES:raise SourceDenied("Too many native staging entries")
+    if mode=="layout":
+        p=work/"testdisk.log"
+        if not p.exists():raise SourceDenied("No bounded TestDisk discovery log")
+        return _read_regular(p,2*1024**2).decode("utf-8","replace")
+    results=[];total=0
+    for folder in work.iterdir():
+        if not folder.name.startswith("carved."):continue
+        if folder.is_symlink() or not folder.is_dir():raise SourceDenied("Unsafe native staging folder")
+        for p in folder.iterdir():
+            # PhotoRec's own XML report is neither user data nor a candidate.
+            # Count its inode, never parse or publish it.
+            if p.name=="report.xml":continue
+            if len(results)>=MAX_FILES:raise SourceDenied("Native candidate count exceeded")
+            ext=p.suffix.lower()
+            if ext not in (".pdf",".png",".jpg",".jpeg"):raise SourceDenied("Unsupported staged native candidate type")
+            remaining=MAX_OUTPUT-total
+            data=_read_regular(p,remaining)
+            headers={".pdf":b"%PDF-",".png":b"\x89PNG\r\n\x1a\n",".jpg":b"\xff\xd8\xff",".jpeg":b"\xff\xd8\xff"}
+            if not data.startswith(headers[ext]):raise SourceDenied("Native candidate signature does not match the allowed extension")
+            total+=len(data);results.append((ext,data))
+    return results
+
+def _read_regular(path,limit):
+    fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK|os.O_CLOEXEC)
+    try:
+        st=os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1 or not 0<=st.st_size<=limit:
+            raise SourceDenied("Unsafe or excessive native candidate output")
+        chunks=bytearray()
+        while len(chunks)<=st.st_size:
+            b=os.read(fd,min(1048576,st.st_size+1-len(chunks)))
+            if not b:break
+            chunks.extend(b)
+        end=os.fstat(fd)
+        if len(chunks)!=st.st_size or (st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns,st.st_ctime_ns,st.st_nlink)!=(end.st_dev,end.st_ino,end.st_size,end.st_mtime_ns,end.st_ctime_ns,end.st_nlink):
+            raise SourceDenied("Native candidate changed during read")
+        return bytes(chunks)
+    finally:os.close(fd)
+
+def execute(kind,data,mode,authorized=lambda:True):
+    """Fixed bounded detached staging, return validated bytes, not paths."""
+    if type(data) is not bytes or not 0<len(data)<=MAX_INPUT or (kind!="probe" and len(data)%512):
+        raise SourceDenied("Native detached recovery input exceeds supported size or geometry")
+    if not authorized():raise SourceDenied("Saved image authorization changed")
+    root=_stage()
+    if kind!="probe":tool(kind)  # parent-side packaged executable check too
+    lock=os.open(root/"lock",os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW|os.O_CLOEXEC,0o600)
+    try:
+        st=os.fstat(lock)
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1:raise SourceDenied("Unsafe recovery stage lock")
+        try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError as exc:raise SourceDenied("Another confined native stage is active") from exc
+        if (root/"quarantine").exists() or any(p.name.startswith("job-") for p in root.iterdir()):
+            raise SourceDenied("Prior native staging is retained for isolated runtime review")
+        job=Path(tempfile.mkdtemp(prefix="job-",dir=root))
+        release_confirmed=True
+        try:
+            inp=job/"input.dd";work=job/"out";work.mkdir(mode=0o700)
+            inp.write_bytes(data);inp.chmod(0o400)
+            if kind=="probe":(job/"outside").write_bytes(b"outside")
+            try:
+                out=run([sys.executable,"-m","xel_importer.native_recovery","--child",kind,str(inp),str(work),mode],
+                        [],work,authorized,timeout=90,limit=2*1024**2,file_limit=MAX_OUTPUT)
+            except NativeReleaseUnconfirmed:
+                release_confirmed=False
+                # Retain this stage and refuse all later work until isolated
+                # runtime teardown/review; never recycle uncertain capacity.
+                (root/"quarantine").touch(exist_ok=True)
+                raise
+            if hashlib.sha256(_read_regular(inp,MAX_INPUT)).digest()!=hashlib.sha256(data).digest():
+                raise SourceDenied("Native input changed")
+            if not authorized():raise SourceDenied("Saved image authorization changed")
+            return json.loads(out) if kind=="probe" else _outputs(work,mode)
+        finally:
+            if release_confirmed:shutil.rmtree(job)
+    finally:os.close(lock)
+
+if __name__=="__main__":
+    if len(sys.argv)!=6 or sys.argv[1]!="--child":raise SystemExit(2)
+    raise SystemExit(_child(*sys.argv[2:]))

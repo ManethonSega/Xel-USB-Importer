@@ -183,7 +183,12 @@ def main(root,revoke_second=False,browser=None):
             return False
         try:
             for n,medium in enumerate(("fixture-a",) if browser else ("fixture-a","fixture-b")):
-                payload=raw_fixture.whole_disk(medium);image=base/("source-"+str(n)+".img");image.write_bytes(payload);image.chmod(0o600)
+                payload=raw_fixture.whole_disk(medium)
+                if browser and browser[2]=="full":
+                    # Generated clone only: one tail byte outside the FAT
+                    # partition bypasses the known-fixture digest shortcut.
+                    payload=payload[:-1]+bytes([17])
+                image=base/("source-"+str(n)+".img");image.write_bytes(payload);image.chmod(0o600)
                 node=Path(subprocess.run(["losetup","--find","--show","--read-only",str(image)],capture_output=True,text=True,timeout=10,check=True).stdout.strip())
                 if not re.fullmatch(r"/dev/loop[0-9]+",str(node)) or not owned(node,image):raise RuntimeError("Refuse to access unowned loop")
                 allocated.append((node,image))

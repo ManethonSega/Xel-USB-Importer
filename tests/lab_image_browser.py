@@ -220,7 +220,8 @@ def browse(x):
                         operator.get_by_role("combobox",name="Recovery method",exact=True).select_option(mode)
                         if mode=="metadata":
                             expect(operator.locator("#recovery-entries")).to_contain_text("OST.TXT",timeout=30000)
-                            operator.locator("#recover-all").check()
+                            operator.locator("#recover-all").uncheck()
+                            operator.locator("#recovery-entries input[type=checkbox]").first.check()
                         operator.get_by_label("New recovery folder").fill(name)
                         with operator.expect_response(lambda r:r.url==origin+"/api/images/"+image_id+"/recover" and r.request.method=="POST") as response:
                             operator.get_by_role("button",name="Start recovery",exact=True).click()

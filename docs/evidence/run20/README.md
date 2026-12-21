@@ -9,3 +9,7 @@
 ## Corrected second milestone
 
 Actual native build from exact verified-main artifact 17426968189 with matching TSK 4.11.1/seccomp 2.5.4 headers and existing GCC hardening; only test scratch, no host package installation. Local actual sealed native reader, DFTT FAT and NTFS registration/preview/writer: [raw JSON](dftt-metadata-writer-local.json). 11 exact, 3 known fragmented mismatches, unchanged source hashes. Actual focused command with isolated native executable on PATH: `PYTHONPATH=.:tests python -m unittest -q test_run20_recovery test_run16 test_imaging test_run8 test_run17d_archive test_recovery_scan test_persistent_reader`: 94 tests passed in 32.849s. Hosted corrected exact qualification pending. First candidate failures and limitations retained in RUN_20.md.
+
+## Hosted second milestone and exFAT
+
+[Actual d24beae hosted diagnostics and outcomes](hosted-d24beae.json) and actual independent NIST [exFAT](nist-exfat-local.json), [ext-family](nist-ext-local.json). The exact build passed while regression failed a server-side manifest expectation after the browser recovery actions succeeded; independent reload skipped. Corrected actual local native clone and NIST exFAT, 20 focused tests passed in 8.891s. No confined generic operator integration claimed.

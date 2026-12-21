@@ -598,7 +598,7 @@ class ImageReader:
         self.volumes=tuple(result)
         return self.volumes
     def deleted_inventory(self):
-        """Conservative FAT deleted metadata, including bounded short-tail candidates.
+        """Conservative FAT, NTFS and clean readable exFAT deleted metadata. Short-tail fallback is FAT16/32 only.
 
         A dirty/flagged volume is not retried. A failed allocated inventory
         is not promoted to readable because a candidate scan succeeds.
@@ -611,12 +611,14 @@ class ImageReader:
                 # Only the native reader's separate bounded FAT recovery
                 # mode may validate this failed tree, never guess a layout.
                 if flagged_volume(self.fd,v.slice):continue
-            elif v.status!="readable" or v.filesystem not in ("fat16","fat32","ntfs"):
+            elif v.status!="readable" or v.filesystem not in ("fat16","fat32","ntfs","exfat"):
                 continue
             try:
                 if v.status=="readable" and v.filesystem=="ntfs":
                     fs="ntfs";entries=parse_ntfs_deleted(_run(self.fd,v.slice,["deleted-ntfs"],self.authorized,MAX_LIST))
-                else:fs,entries=parse_listing(_run(self.fd,v.slice,["deleted"],self.authorized,MAX_LIST))
+                else:
+                    command="deleted-exfat" if v.status=="readable" and v.filesystem=="exfat" else "deleted"
+                    fs,entries=parse_listing(_run(self.fd,v.slice,[command],self.authorized,MAX_LIST))
             except SourceDenied as exc:
                 if isinstance(exc,NativeReleaseUnconfirmed):
                     self.native_release_unconfirmed=True
@@ -625,7 +627,7 @@ class ImageReader:
                 if _stream(self.fd):self.fd.check()
                 if not self.authorized() or v.status=="readable":raise
                 continue
-            if fs not in ("fat16","fat32","ntfs") or v.status=="readable" and fs!=v.filesystem:
+            if fs not in ("fat16","fat32","ntfs","exfat") or v.status=="readable" and fs!=v.filesystem or v.status!="readable" and fs not in ("fat16","fat32"):
                 raise SourceDenied("Deleted inventory filesystem changed")
             self.deleted[v.id]=tuple(e for e in entries if e.kind=="deleted")
             self.deleted_volumes[v.id]=v
@@ -661,7 +663,9 @@ class ImageReader:
                 self._close_session()
                 if deleted and entry.attribute_id is not None:
                     data=_run(self.fd,v.slice,["read-deleted-ntfs",entry.inode,entry.sequence,entry.attribute_id,offset,expected],self.authorized,expected)
-                else:data=_run(self.fd,v.slice,["read-deleted" if deleted else "read",entry.inode,offset,length],self.authorized,expected)
+                else:
+                    command=("read-deleted-exfat" if v.filesystem=="exfat" else "read-deleted") if deleted else "read"
+                    data=_run(self.fd,v.slice,[command,entry.inode,offset,length],self.authorized,expected)
             if len(data)!=expected:raise SourceDenied("Native read returned unexpected byte count")
             return data
         except BaseException as exc:

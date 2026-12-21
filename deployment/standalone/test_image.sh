@@ -6,6 +6,7 @@ image="${1:?Supply an existing local image tag or ID}"
 run() {
     docker run --rm --pull never --network none --read-only --cpus 2 --memory 4g \
         --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m \
+        --tmpfs /run/xel-recovery:rw,noexec,nosuid,nodev,size=256m,nr_inodes=2048,mode=0700,uid=10001,gid=10001 \
         --cap-drop ALL --security-opt no-new-privileges \
         --entrypoint python "$image" "$@"
 }
