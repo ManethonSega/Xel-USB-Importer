@@ -191,8 +191,9 @@ def preview(engine, uid, key, mode, entry_id, offset):
             if mode == "carve" or fixture:
                 payload = read(reader, entry["offset"]+offset, length)
             else:
+                options={"attribute_id":entry["attribute_id"]} if "attribute_id" in entry else {}
                 payload = reader.read(entry["volume"], entry.get("native_path", entry["path"][1:]),
-                                      offset, length, deleted=entry["deleted"])
+                                      offset, length, deleted=entry["deleted"], **options)
         if not reader.authorized():
             raise ImportDenied("Access changed")
         return {"bytes": total, "offset": offset, "data": base64.b64encode(payload).decode("ascii")}

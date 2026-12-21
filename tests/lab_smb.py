@@ -203,6 +203,14 @@ read only = yes
                         print("PASS: independent server-side bytes for reviewed browser imaging "+case,flush=True)
                     expected={f"browser-{case}-{state}.png" for case in browser_cases for state in ("preflight","report")}
                     expected.update(f"browser-image-{case}-{state}.png" for case in ("full","selected","pause-resume","cancel") for state in ("preflight","report"))
+                    expected.update(("browser-recovery-full-report.png","browser-recovery-deleted-report.png"))
+                    exported=share/"browser-recovery-full"/"volume-01"
+                    assert (exported/"DOCS"/"HELLO.TXT").read_bytes()==b"Saved on fixture-a\n"
+                    assert (exported/"EMPTY").is_dir() and sorted(str(p.relative_to(exported)) for p in exported.rglob("*"))==["DOCS","DOCS/HELLO.TXT","EMPTY"]
+                    deleted=[p for p in (share/"browser-recovery-deleted").rglob("*") if p.is_file()]
+                    assert len(deleted)==1 and deleted[0].read_bytes()==b"Deleted but still recoverable on fixture-a\n"
+                    assert not (share/"browser-forbidden-recovery").exists()
+                    print("PASS: server-side saved-image allocated/deleted recovery bytes, partial recovery refused",flush=True)
                     if {p.name for p in screenshots.iterdir()}!=expected:
                         raise RuntimeError("Missing or unexpected reviewed browser screenshots")
                     destination=Path(os.environ["XEL_SCREENSHOTS"])/"run18-c"

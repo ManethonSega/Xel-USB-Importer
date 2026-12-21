@@ -3,7 +3,8 @@ import unittest
 from unittest.mock import patch
 
 import test_imaging
-from xel_importer import raw_fixture, storage
+from xel_importer import raw_fixture, storage, native_reader
+from xel_importer.devices import SourceDenied
 from xel_importer.importer import ImportDenied
 
 class SavedImageTests(unittest.TestCase):
@@ -95,6 +96,27 @@ class SavedImageTests(unittest.TestCase):
         self.assertEqual(self.engine._task(k)["state"],"interrupted")
         self.assertFalse((self.root/"saved-output").exists())
 
+    def test_select_file_never_expands_nested_candidates_and_collision_refused(self):
+        j=self.complete()
+        entries=[{"id":"one","path":["old"],"kind":"file","deleted":True,"bytes":1},
+                 {"id":"two","path":["old","nested"],"kind":"file","deleted":True,"bytes":1}]
+        with patch.object(self.engine,"inspect",return_value={"supported":True,"modes":["metadata"],"entries":entries}):
+            _,selected=self.engine._selection(1,self.engine.image(1,j),"metadata",["one"],[],True)
+            self.assertEqual([e["id"] for e in selected],["one"])
+            with self.assertRaisesRegex(ImportDenied,"aliases another entry"):
+                self.engine.prepare_recovery(1,j,"root",[],"collision","metadata",["one","two"])
+        self.assertFalse((self.root/"collision").exists())
+
+    def test_manual_recovery_reports_saved_acquisition_and_release(self):
+        j=self.complete()
+        k=self.engine.prepare_recovery(1,j,"root",[],"manual","extract")
+        self.engine.run_recovery(k)
+        report=self.engine.report(1,k)
+        self.assertEqual(report["state"],"completed",report["detail"])
+        self.assertEqual(report["acquisition_job"],j)
+        self.assertIs(report["acquisition_release_recorded"],True)
+        self.assertIsNone(report["parent_job"])
+
     def test_chain_must_bind_exact_parent_and_release(self):
         j=self.complete()
         other=self.complete("other")
@@ -139,6 +161,29 @@ class SavedImageTests(unittest.TestCase):
         self.assertEqual((r["parent_job"],r["retry_of"]),(j,k))
         self.assertEqual(self.engine.image(1,j)["chain_job"],k2)
         self.assertEqual(self.engine.report(1,k)["state"],"interrupted")
+
+class NtfsMetadataProtocolTests(unittest.TestCase):
+    def test_stream_and_parent_generation_preserved(self):
+        data=b"XELNTFS1\n1\t32\t2\t6\t1234\t1078084942\t1078084942\t1\t646972/66696c652e646174\t414453\nEND\t1\n"
+        e,=native_reader.parse_ntfs_deleted(data)
+        self.assertEqual((e.inode,e.sequence,e.attribute_id,e.path,e.stream_name,e.path_uncertain),
+                         (32,2,6,("dir","file.dat"),"ADS",True))
+        self.assertEqual(e.size,1234)
+
+    def test_reject_ambiguous_path_and_attribute(self):
+        row=b"1\t32\t2\t6\t1234\t1\t1\t0\t66696c652e646174\t414453"
+        with self.assertRaises(SourceDenied):
+            native_reader.parse_ntfs_deleted(b"XELNTFS1\n"+row+b"\n2"+row[1:]+b"\nEND\t2\n")
+
+    def test_refuse_competing_mft_records_even_with_distinct_streams(self):
+        rows=b"1\t32\t2\t6\t1234\t1\t1\t0\t66696c652e646174\t414453\n2\t33\t3\t6\t1234\t1\t1\t0\t66696c652e646174\t41445332\n"
+        with self.assertRaises(SourceDenied):
+            native_reader.parse_ntfs_deleted(b"XELNTFS1\n"+rows+b"END\t2\n")
+
+    def test_reject_invalid_path_and_missing_completion(self):
+        row=b"1\t32\t2\t6\t1234\t1\t1\t0\t2e2e\t414453"
+        for data in (b"XELNTFS1\n"+row+b"\nEND\t1\n",b"XELNTFS1\n"+row+b"\n"):
+            with self.assertRaises(SourceDenied):native_reader.parse_ntfs_deleted(data)
 
 if __name__=="__main__":
     unittest.main()

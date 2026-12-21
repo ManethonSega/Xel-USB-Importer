@@ -56,10 +56,10 @@ jobs:
         run: |
           set -o pipefail
           PYTHONPATH=. python deployment/standalone/qualify_dftt.py tests/data/dftt | tee evidence/dftt-recovery.json
-      - name: Run 20 partial DFTT FAT metadata through the saved-image writer
+      - name: Run 20 DFTT FAT and NTFS metadata through the saved-image writer
         run: |
           set -o pipefail
-          PYTHONPATH=. python deployment/standalone/qualify_run20_fat.py tests/data/dftt | tee evidence/run20-dftt-fat-writer.json
+          PYTHONPATH=. python deployment/standalone/qualify_run20_fat.py tests/data/dftt | tee evidence/run20-dftt-metadata-writer.json
       - name: Populate disposable exFAT corpus (not USB)
         run: |
           set -o pipefail
@@ -150,6 +150,26 @@ jobs:
           mkdir -p evidence
           set -o pipefail
           sh deployment/standalone/build_bundle.sh dist/xel-dev-linux-amd64.tar 2>&1 | tee evidence/build.txt
+      - name: Test-only independent DFTT 11 PhotoRec diagnostic, detached container
+        env:
+          XEL_BASE: xel-usb-importer:ci-${{ github.sha }}
+        run: |
+          set -o pipefail
+          lab="$(mktemp -d /tmp/xel-run20-dftt11-XXXXXXXX)"
+          trap 'rm -rf -- "$lab"' EXIT
+          # GPL independent corpus, fixed SHA and size; build-time test only.
+          # Do not add the archive, network access or a mount to the product image.
+          if ! curl --fail --silent --show-error --location --max-time 120 --output "$lab/11-carve-fat.zip" 'https://downloads.sourceforge.net/project/dftt/Test%20Images/11_%20Basic%20Data%20Carving%20%231/11-carve-fat.zip'; then
+            echo 'BLOCKED: independent DFTT #11 archive download unavailable; no candidate scan' | tee evidence/run20-dftt11.txt
+            exit 0
+          fi
+          (cd "$lab" && echo '0c5e850a29f5811a4861a8d75404f7c45ab1b4526981414c7f86d223d5a71b67  11-carve-fat.zip' | sha256sum -c -)
+          cp deployment/standalone/qualify_run20_carve.py "$lab/"
+          printf 'ARG BASE\nFROM ${BASE}\nCOPY 11-carve-fat.zip qualify_run20_carve.py /opt/xel-importer/\n' > "$lab/Dockerfile"
+          docker build --pull=false --network none --build-arg BASE="$XEL_BASE" -t xel-run20-dftt11:lab "$lab"
+          docker run --rm --pull never --network none --read-only --cpus 2 --memory 2g \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m --cap-drop ALL --security-opt no-new-privileges \
+            --entrypoint python xel-run20-dftt11:lab /opt/xel-importer/qualify_run20_carve.py /opt/xel-importer/11-carve-fat.zip 2>&1 | tee evidence/run20-dftt11.txt
       - name: Actual restricted D+ static OCI loop mapping (not USB)
         run: |
           set -o pipefail

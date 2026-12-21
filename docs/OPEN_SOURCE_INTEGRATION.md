@@ -1,6 +1,8 @@
 # Open-source component execution matrix
 
-**Run 20 candidate:** [partial scope and remaining evidence](RUN_20.md). OSS02 expanded FAT deleted-path candidate only; hosted evidence pending. OSS03 and OSS04 fixed diagnostic experiments only, no generic adapter or qualification, no new runtime packages. All original acceptance remain.
+**Current (21 December 2026):** First exact staged candidate failed two standalone jobs on independent FAT metadata; three virtual jobs passed. Corrected descendant actually recovers 11 independent FAT/NTFS cases (including ADS), three known fragmented mismatches, source hashes unchanged, 94 focused tests passed. Exact hosted native/browser/reload and generic TestDisk/PhotoRec sandbox and integration remain open; no qualification or promotion yet. See [current evidence and handoff](RUN_20.md#21-december-2026-corrected-native-metadata-milestone-actual-local-evidence).
+
+**Run 20 candidate:** [partial scope and remaining evidence](RUN_20.md). OSS02 expanded bounded FAT and NTFS deleted metadata, actual 11-case local writer evidence; hosted confirmation pending. OSS03 and OSS04 fixed diagnostic experiments only, no generic adapter or qualification, no new runtime packages. All original acceptance remain.
 
 **Run 19 isolated lab decisions.** [Exact GNU, queue, browser and independent reload evidence](RUN_19.md#run-19-disposable-lab-exit-and-remaining-safety-constraints). Retain GNU ddrescue from the existing package and read-only GNU ddrescuelog for generated qualification; canonical maps/checkpoints govern coverage. Retain the unknown SMART conservative fallback, verified destination writer and existing queue/cgroup implementation with actual measured guest block-device I/O cap, not global USB or CIFS enforcement. No new production dependency, permission expansion or full E/OSS qualification. Historical Run 18 decisions follow.
 

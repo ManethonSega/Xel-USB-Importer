@@ -50,6 +50,10 @@ class NativeEntry:
     atime_ns:int|None
     inode:int
     note:str=""
+    attribute_id:int|None=None
+    sequence:int|None=None
+    stream_name:str|None=None
+    path_uncertain:bool=False
 
 @dataclass(frozen=True)
 class NativeVolume:
@@ -485,18 +489,52 @@ def parse_listing(data):
     except (ValueError,UnicodeError,OverflowError) as exc:raise SourceDenied("Native inventory is malformed or ambiguous; no silent path substitution") from exc
     return fs,tuple(result)
 
+def parse_ntfs_deleted(data):
+    """Separate strict protocol for candidate MFT paths and DATA streams."""
+    lines=data.split(b"\n")
+    if len(lines)<3 or lines[-1]!=b"" or lines[0]!=b"XELNTFS1" or len(lines)-3>MAX_ENTRIES:
+        raise SourceDenied("Incomplete deleted NTFS metadata inventory")
+    entries=[];paths=set();addresses=set();records_by_path={}
+    try:
+        if lines[-2]!=f"END\t{len(lines)-3}".encode():raise ValueError("Missing completion marker")
+        def component(encoded):
+            name=binascii.unhexlify(encoded).decode("utf-8","strict")
+            if not name or name in (".","..") or any(c in name for c in ("/","\0",":")):
+                raise ValueError("Invalid metadata path component")
+            return name
+        def timestamp(raw):
+            value=int(raw)*10**9
+            return value if 0<value<2**63 else None
+        for n,line in enumerate(lines[1:-2],1):
+            ident,addr,seq,attr,size,mtime,atime,uncertain,path,stream=line.split(b"\t")
+            addr,seq,attr,size=int(addr),int(seq),int(attr),int(size)
+            if int(ident)!=n or not 16<=addr<2**63 or not 0<seq<2**32 or not 0<attr<2**16 or not 0<=size<2**63 or uncertain not in (b"0",b"1"):
+                raise ValueError("Invalid deleted NTFS address or geometry")
+            components=tuple(component(x) for x in path.split(b"/"))
+            stream_name=component(stream) if stream else None
+            if len(components)>64 or (components,stream_name) in paths or (addr,seq,attr) in addresses:
+                raise ValueError("Ambiguous deleted NTFS metadata or attribute")
+            if records_by_path.setdefault(components,(addr,seq))!=(addr,seq):
+                raise ValueError("Multiple deleted records claim the same original path")
+            paths.add((components,stream_name));addresses.add((addr,seq,attr))
+            entries.append(NativeEntry(components,"deleted",size,timestamp(mtime),timestamp(atime),addr,
+                                       "Deleted MFT candidate; original integrity unknown",attr,seq,stream_name,uncertain==b"1"))
+    except (ValueError,UnicodeError,OverflowError) as exc:
+        raise SourceDenied("Malformed or ambiguous deleted NTFS metadata") from exc
+    return tuple(entries)
+
 class ImageReader:
     """Exclusive bounded fixture session. Never accepts physical block devices."""
     def __init__(self,data,authorized=lambda:True,*,persistent=False):
         self.fd=seal_image(data);self.authorized=authorized
-        self.volumes=();self.deleted={};self.sector=512
+        self.volumes=();self.deleted={};self.deleted_volumes={};self.sector=512
         self.persistent=persistent;self.session=None;self.stream_failed=False;self.native_release_unconfirmed=False
     @classmethod
     def saved(cls,fd,size,digest,authorized,sector=512):
         if sector not in (512,4096) or size%sector:raise SourceDenied("Saved image sector geometry invalid")
         self=cls.__new__(cls)
         self.fd=seal_saved(fd,size,digest,authorized)
-        self.authorized=authorized;self.volumes=();self.deleted={};self.sector=sector
+        self.authorized=authorized;self.volumes=();self.deleted={};self.deleted_volumes={};self.sector=sector
         self.persistent=False;self.session=None;self.stream_failed=False;self.native_release_unconfirmed=False
         return self
     @classmethod
@@ -504,7 +542,7 @@ class ImageReader:
         if sector not in (512,4096) or size%sector:raise SourceDenied("Saved image sector geometry invalid")
         self=cls.__new__(cls)
         self.fd=VerifiedImage(fd,size,digests,authorized)
-        self.authorized=authorized;self.volumes=();self.deleted={};self.sector=sector
+        self.authorized=authorized;self.volumes=();self.deleted={};self.deleted_volumes={};self.sector=sector
         self.persistent=False;self.session=None;self.stream_failed=False;self.native_release_unconfirmed=False
         return self
     @classmethod
@@ -513,7 +551,7 @@ class ImageReader:
             raise SourceDenied("Authority source sector geometry invalid")
         self=cls.__new__(cls)
         self.fd=AuthorityStream(reader)
-        self.authorized=authorized;self.volumes=();self.deleted={};self.sector=reader.record.sector
+        self.authorized=authorized;self.volumes=();self.deleted={};self.deleted_volumes={};self.sector=reader.record.sector
         self.persistent=True;self.session=None;self.stream_failed=False;self.native_release_unconfirmed=False
         return self
 
@@ -533,6 +571,7 @@ class ImageReader:
     def __exit__(self,*args):self.close()
     def inventory(self):
         self._close_session()
+        self.deleted={};self.deleted_volumes={}
         if self.stream_failed:raise SourceDenied("Native stream previously failed")
         if self.fd is None or not self.authorized():raise SourceDenied("Read handle closed or authorization revoked")
         result=[]
@@ -559,23 +598,46 @@ class ImageReader:
         self.volumes=tuple(result)
         return self.volumes
     def deleted_inventory(self):
-        """Conservative FAT-only deleted regular entries; other types unavailable."""
+        """Conservative FAT deleted metadata, including bounded short-tail candidates.
+
+        A dirty/flagged volume is not retried. A failed allocated inventory
+        is not promoted to readable because a candidate scan succeeds.
+        """
         if isinstance(self.fd,AuthorityStream):raise SourceDenied("Live deleted-file recovery is not qualified")
         self._close_session()
-        self.deleted={}
+        self.deleted={};self.deleted_volumes={}
         for v in self.volumes:
-            if v.status=="readable" and v.filesystem in ("fat16","fat32"):
-                fs,entries=parse_listing(_run(self.fd,v.slice,["deleted"],self.authorized,MAX_LIST))
-                if fs!=v.filesystem:raise SourceDenied("Deleted inventory filesystem changed")
-                self.deleted[v.id]=tuple(e for e in entries if e.kind=="deleted")
+            if v.status=="unreadable":
+                # Only the native reader's separate bounded FAT recovery
+                # mode may validate this failed tree, never guess a layout.
+                if flagged_volume(self.fd,v.slice):continue
+            elif v.status!="readable" or v.filesystem not in ("fat16","fat32","ntfs"):
+                continue
+            try:
+                if v.status=="readable" and v.filesystem=="ntfs":
+                    fs="ntfs";entries=parse_ntfs_deleted(_run(self.fd,v.slice,["deleted-ntfs"],self.authorized,MAX_LIST))
+                else:fs,entries=parse_listing(_run(self.fd,v.slice,["deleted"],self.authorized,MAX_LIST))
+            except SourceDenied as exc:
+                if isinstance(exc,NativeReleaseUnconfirmed):
+                    self.native_release_unconfirmed=True
+                    raise
+                if isinstance(exc,IntegrityDenied):raise
+                if _stream(self.fd):self.fd.check()
+                if not self.authorized() or v.status=="readable":raise
+                continue
+            if fs not in ("fat16","fat32","ntfs") or v.status=="readable" and fs!=v.filesystem:
+                raise SourceDenied("Deleted inventory filesystem changed")
+            self.deleted[v.id]=tuple(e for e in entries if e.kind=="deleted")
+            self.deleted_volumes[v.id]=v
         return self.deleted
 
-    def read(self,volume,path,offset,length,deleted=False):
+    def read(self,volume,path,offset,length,deleted=False,attribute_id=None):
         if deleted and isinstance(self.fd,AuthorityStream):raise SourceDenied("Live deleted-file recovery is not qualified")
         if self.fd is None or type(offset) is not int or type(length) is not int or offset<0 or not 0<=length<=1048576:
             raise SourceDenied("Invalid native file read")
-        v=next((v for v in self.volumes if v.id==volume and v.status=="readable"),None)
-        entry=next((e for e in (self.deleted.get(v.id,()) if deleted else v.entries) if e.path==tuple(path)),None) if v else None
+        v=self.deleted_volumes.get(volume) if deleted else next((v for v in self.volumes if v.id==volume and v.status=="readable"),None)
+        entry=next((e for e in (self.deleted.get(v.id,()) if deleted else v.entries)
+                    if e.path==tuple(path) and e.attribute_id==attribute_id),None) if v else None
         if not entry or entry.kind!=("deleted" if deleted else "file") or offset>entry.size:raise SourceDenied("Unlisted or nonregular native entry")
         expected=min(length,entry.size-offset)
         if self.stream_failed:raise SourceDenied("Native stream previously failed")
@@ -597,7 +659,9 @@ class ImageReader:
                 data=self.session.read(entry.inode,offset,length,expected)
             else:
                 self._close_session()
-                data=_run(self.fd,v.slice,["read-deleted" if deleted else "read",entry.inode,offset,length],self.authorized,expected)
+                if deleted and entry.attribute_id is not None:
+                    data=_run(self.fd,v.slice,["read-deleted-ntfs",entry.inode,entry.sequence,entry.attribute_id,offset,expected],self.authorized,expected)
+                else:data=_run(self.fd,v.slice,["read-deleted" if deleted else "read",entry.inode,offset,length],self.authorized,expected)
             if len(data)!=expected:raise SourceDenied("Native read returned unexpected byte count")
             return data
         except BaseException as exc:

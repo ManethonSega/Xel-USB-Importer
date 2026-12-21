@@ -715,8 +715,8 @@ async function inspectImage(deleted){
     const files=imageEntries.filter(e=>e.kind==="file"),lost=files.filter(e=>e.deleted).length;
     q("scan-stats").textContent=lost+" deleted · "+(files.length-lost)+" existing · "+fmtBytes(files.reduce((a,e)=>a+e.bytes,0))+
       (!lost?" · No deleted names returned. Try a signature search for files without directory records.":"");
-    q("recovery-mode").value=deleted&&lost?"metadata":"extract";
-    q("recover-all").checked=!deleted;
+    q("recovery-mode").value=(deleted&&lost||!r.modes.includes("extract"))&&r.modes.includes("metadata")?"metadata":"extract";
+    q("recover-all").checked=q("recovery-mode").value==="extract";
     q("recovery-controls").hidden=false;renderRecovery();q("found-heading").focus({preventScroll:true});
     if(narrow.matches)q("found-heading").scrollIntoView();
   }catch(error){
@@ -1028,7 +1028,8 @@ async function openArchiveReport(j){
   const details=[["State",r.state],["Operation",r.operation],["Details",r.detail],["Output",r.destination.join(" / ")],["Image",r.image.label],["Historical image checksum",r.image.sha256||"Not saved"],["Current saved image",r.image.availability?.state||"Not checked"],["Chain",r.image.chain_state||"None"]];
   if(r.operation==="recovery"){
     details.push(["Recovery provenance",r.recovery_provenance||"Historical job; unknown"]);
-    if(r.parent_job)details.push(["Acquisition parent",r.parent_job]);
+    if(r.acquisition_job)details.push(["Saved image acquisition",r.acquisition_job],["Source release receipt",r.acquisition_release_recorded?"Recorded":"Historical receipt unavailable"]);
+    if(r.parent_job)details.push(["Automatic chain parent",r.parent_job]);
     if(r.retry_of)details.push(["Retry of",r.retry_of]);
   }
   if(r.operation==="image"&&r.image.coverage){

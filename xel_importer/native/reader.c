@@ -142,8 +142,92 @@ static void visit(TSK_FS_INFO *fs, TSK_INUM_T inode, unsigned parent, TSK_INUM_T
     }
     tsk_fs_dir_close(dir);
 }
+/* Saved NTFS deleted metadata: enumerate MFT records, not recovered
+ * directory index names. Preserve DATA attribute IDs and independent parent
+ * generations. An unallocated parent exactly one sequence later is only a
+ * candidate relationship (as in DFTT #7), never an intact-path guarantee.
+ * No orphan guesses, reused allocated parent, links, compressed/encrypted
+ * streams or arbitrary attribute types. The same seccomp/read slice applies.
+ */
+#define NTFS_META_LIMIT 1000000
+#define NTFS_PATH_DEPTH 64
+
+static int ntfs_deleted_record(TSK_FS_FILE *f) {
+    return f && f->meta && (f->meta->flags & TSK_FS_META_FLAG_UNALLOC) &&
+           !(f->meta->flags & TSK_FS_META_FLAG_ALLOC) &&
+           (f->meta->flags & TSK_FS_META_FLAG_USED) && f->meta->seq!=0;
+}
+static int ntfs_data(const TSK_FS_ATTR *a) {
+    return a && a->type==TSK_FS_ATTR_TYPE_NTFS_DATA && a->id!=0 && a->size>=0 &&
+           (a->flags & TSK_FS_ATTR_INUSE) &&
+           !(a->flags & (TSK_FS_ATTR_ENC|TSK_FS_ATTR_COMP|TSK_FS_ATTR_SPARSE));
+}
+static int component_safe(const char *s,size_t bound) {
+    size_t n=strnlen(s,bound);
+    return n && n<bound && strcmp(s,".") && strcmp(s,"..") && !strchr(s,'/') && !strchr(s,':');
+}
+static void hex_name(const char *s) {
+    for(size_t j=0;s[j];j++)printf("%02x",(unsigned char)s[j]);
+}
+typedef struct {
+    char parts[NTFS_PATH_DEPTH][TSK_FS_META_NAME_LIST_NSIZE];
+    TSK_INUM_T ancestors[NTFS_PATH_DEPTH];
+    unsigned n;
+    int uncertain;
+} NtfsPath;
+static int ntfs_path(TSK_FS_INFO *fs,TSK_FS_FILE *f,NtfsPath *path) {
+    if(!f || !f->meta || path->n>=NTFS_PATH_DEPTH) return 0;
+    for(unsigned i=0;i<path->n;i++) if(path->ancestors[i]==f->meta->addr)return 0;
+    TSK_FS_META_NAME_LIST *name=f->meta->name2;
+    /* Multiple metadata names (hard links/DOS aliases) are ambiguous in
+       this bounded candidate; do not silently select one. */
+    if(!name || name->next || !component_safe(name->name,sizeof(name->name)) || !name->par_seq ||
+       name->par_inode<fs->first_inum || name->par_inode>fs->last_inum ||
+       (name->par_inode<16 && name->par_inode!=fs->root_inum)) return 0;
+    path->ancestors[path->n]=f->meta->addr;
+    strcpy(path->parts[path->n++],name->name);
+    TSK_FS_FILE *parent=tsk_fs_file_open_meta(fs,NULL,name->par_inode);
+    int ok=0;
+    if(parent && parent->meta && parent->meta->type==TSK_FS_META_TYPE_DIR && parent->meta->addr==name->par_inode) {
+        uint32_t seq=parent->meta->seq;
+        int allocated=(parent->meta->flags & TSK_FS_META_FLAG_ALLOC)!=0;
+        int lost=ntfs_deleted_record(parent);
+        int exact=seq==name->par_seq;
+        int previous=lost && name->par_seq<65535 && seq==name->par_seq+1;
+        if((allocated && exact) || (lost && (exact||previous))) {
+            if(lost)path->uncertain=1;
+            if(name->par_inode==fs->root_inum)ok=allocated && exact;
+            else ok=ntfs_path(fs,parent,path);
+        }
+    }
+    if(parent)tsk_fs_file_close(parent);
+    return ok;
+}
+static TSK_WALK_RET_ENUM ntfs_candidate(TSK_FS_FILE *f,void *unused) {
+    (void)unused;
+    if(!ntfs_deleted_record(f) || f->meta->addr<16 || f->meta->type!=TSK_FS_META_TYPE_REG)return TSK_WALK_CONT;
+    NtfsPath path={0};
+    if(!ntfs_path(f->fs_info,f,&path))return TSK_WALK_CONT;
+    int attrs=tsk_fs_file_attr_getsize(f);
+    if(attrs<0 || attrs>1024)fail();
+    for(int i=0;i<attrs;i++) {
+        const TSK_FS_ATTR *a=tsk_fs_file_attr_get_idx(f,i);
+        if(!ntfs_data(a))continue;
+        if(a->name && (!a->name_size || a->name_size>4097 || !component_safe(a->name,a->name_size)))continue;
+        if(++count>MAX_ENTRIES)fail();
+        printf("%u\t%" PRIu64 "\t%u\t%u\t%" PRIu64 "\t%" PRId64 "\t%" PRId64 "\t%d\t",
+               count,(uint64_t)f->meta->addr,f->meta->seq,a->id,(uint64_t)a->size,
+               (int64_t)f->meta->mtime,(int64_t)f->meta->atime,path.uncertain);
+        for(unsigned j=path.n;j>0;j--) {
+            if(j!=path.n)putchar('/');
+            hex_name(path.parts[j-1]);
+        }
+        putchar('\t');if(a->name)hex_name(a->name);putchar('\n');
+    }
+    return TSK_WALK_CONT;
+}
 int main(int argc, char **argv) {
-    if(argc!=6 && argc!=9) fail();
+    if(argc!=6 && argc!=9 && argc!=11) fail();
     const char *parent=getenv("XEL_PARENT_PID");
     if(!parent || prctl(PR_SET_PDEATHSIG,SIGKILL,0,0,0) || (uint64_t)getppid()!=number(parent)) fail();
     uint64_t rawfd=number(argv[1]), start=number(argv[2]), length=number(argv[3]), sector=number(argv[4]);
@@ -188,7 +272,16 @@ int main(int argc, char **argv) {
     const char *type=fs->ftype==TSK_FS_TYPE_NTFS?"ntfs":fs->ftype==TSK_FS_TYPE_EXFAT?"exfat":
         fs->ftype==TSK_FS_TYPE_FAT32?"fat32":fs->ftype==TSK_FS_TYPE_FAT16?"fat16":
         fs->ftype==TSK_FS_TYPE_EXT4?"ext4":NULL;
-    if(!type || fs->block_size==0 || fs->block_count>length/fs->block_size) fail();
+    int fat=fs->ftype==TSK_FS_TYPE_FAT16 || fs->ftype==TSK_FS_TYPE_FAT32;
+    int metadata=fat && ((argc==6 && !strcmp(argv[5],"deleted")) ||
+                          (argc==9 && !strcmp(argv[5],"read-deleted")));
+    if(!type || fs->block_size==0) fail();
+    uint64_t supplied=length/fs->block_size;
+    /* A saved FAT volume may declare exactly one missing tail block (DFTT
+       #6). Never offer allocated extraction for this geometry. Only bounded
+       deleted metadata candidates may be considered; slice_read still
+       refuses every byte beyond the supplied verified image. */
+    if(fs->block_count>supplied && (!metadata || length%fs->block_size || fs->block_count-supplied!=1)) fail();
     if(fs->ftype==TSK_FS_TYPE_NTFS) {
         TSK_FS_FILE *volume=tsk_fs_file_open_meta(fs,NULL,3);
         if(!volume) fail();
@@ -197,8 +290,26 @@ int main(int argc, char **argv) {
         if(!attr || tsk_fs_attr_read(attr,0,(char*)info,sizeof(info),TSK_FS_FILE_READ_FLAG_NONE)!=(ssize_t)sizeof(info) || (info[10]&1)) fail();
         tsk_fs_file_close(volume);
     }
-    int fat=fs->ftype==TSK_FS_TYPE_FAT16 || fs->ftype==TSK_FS_TYPE_FAT32;
-    if(stream) {
+    if(argc==6 && !strcmp(argv[5],"deleted-ntfs") && fs->ftype==TSK_FS_TYPE_NTFS) {
+        if(fs->last_inum<fs->first_inum || fs->last_inum-fs->first_inum>=NTFS_META_LIMIT)fail();
+        puts("XELNTFS1");
+        if(tsk_fs_meta_walk(fs,fs->first_inum,fs->last_inum,
+                            TSK_FS_META_FLAG_UNALLOC|TSK_FS_META_FLAG_USED,ntfs_candidate,NULL))fail();
+        printf("END\t%u\n",count);
+    } else if(argc==11 && !strcmp(argv[5],"read-deleted-ntfs") && fs->ftype==TSK_FS_TYPE_NTFS) {
+        uint64_t addr=number(argv[6]),seq=number(argv[7]),attrid=number(argv[8]),
+                 off=number(argv[9]),len=number(argv[10]);
+        if(addr<16 || addr<fs->first_inum || addr>fs->last_inum || !seq || seq>UINT32_MAX ||
+           !attrid || attrid>UINT16_MAX || len>MAX_READ)fail();
+        TSK_FS_FILE *f=tsk_fs_file_open_meta(fs,NULL,(TSK_INUM_T)addr);
+        if(!ntfs_deleted_record(f) || f->meta->addr!=addr || f->meta->seq!=seq || f->meta->type!=TSK_FS_META_TYPE_REG)fail();
+        const TSK_FS_ATTR *a=tsk_fs_file_attr_get_type(f,TSK_FS_ATTR_TYPE_NTFS_DATA,(uint16_t)attrid,1);
+        if(!ntfs_data(a) || a->id!=attrid || off>(uint64_t)a->size || len>(uint64_t)a->size-off)fail();
+        char *buf=malloc((size_t)len+1);if(!buf)fail();
+        if(len && tsk_fs_attr_read(a,(TSK_OFF_T)off,buf,(size_t)len,TSK_FS_FILE_READ_FLAG_NONE)!=(ssize_t)len)fail();
+        if(fwrite(buf,1,(size_t)len,stdout)!=(size_t)len)fail();
+        free(buf);tsk_fs_file_close(f);
+    } else if(stream) {
         /* One bounded command at a time; no arbitrary paths or deleted entries.
            The supervisor sends the exact listed inode and bounded byte range. */
         for(unsigned request=0;request<128;request++) {

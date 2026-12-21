@@ -1036,6 +1036,7 @@ class ArchiveEngine:
             events=[dict(r) for r in conn.execute("SELECT kind,detail,created FROM events WHERE job_id=? ORDER BY id",(j,))]
             ranges=[dict(r) for r in conn.execute("SELECT * FROM image_ranges WHERE image_id=? ORDER BY offset",(i["id"],))] if t["operation"]=="image" else []
             record=conn.execute("SELECT * FROM native_checkpoints WHERE image_id=?",(i["id"],)).fetchone() if t["operation"]=="image" and i["engine"] in NATIVE_ENGINES else None
+            acquisition_release=(bool(conn.execute("SELECT 1 FROM events WHERE job_id=? AND kind='image-source-released'",(i["job_id"],)).fetchone()) if i["job_id"] else None)
         for e in entries:e["path"]=list(decode(e["path"]))
         allocated=None
         native_retries=None;native_copy_domains=None;native_map_checkpoint=None;capture_domain=None
@@ -1085,6 +1086,8 @@ class ArchiveEngine:
         return {"id":j,"state":t["state"],"detail":t["detail"],"operation":t["operation"],"image":image_summary,
                 "ranges":ranges,
                 "parent_job":t["parent_job"],
+                "acquisition_job":i["job_id"],
+                "acquisition_release_recorded":acquisition_release,
                 "retry_of":json.loads(t["selection"]).get("retry_of") if t["operation"]=="recovery" else None,
                 "recovery_provenance":({"extract":"allocated tree","metadata":"deleted metadata candidate","deep":"reconstructed signature candidate","carve":"reconstructed signature candidate"}.get(t["mode"]) if t["operation"]=="recovery" else None),
                 "destination":[t["root_id"],*decode(t["parent_parts"]),t["name"]],"entries":entries,"events":events,
@@ -1218,17 +1221,32 @@ class ArchiveEngine:
         # never silently claim metadata recovery available on that volume.
         try:
             for vid,deleted in reader.deleted_inventory().items():
+                if any(v.id==vid and v.status!="readable" for v in reader.volumes):
+                    partitions.append({"id":vid+" metadata","bytes":0,
+                                       "status":"Deleted metadata candidates only; allocated tree unavailable and filesystem geometry may be incomplete"})
                 for e in deleted:
                     path=[vid,*e.path];original=list(e.path)
-                    # If TSK exposes the missing first short-name character as
-                    # '?', use the conventional '_' and report the substitution.
-                    path=[("_"+component[1:] if component.startswith("?") else component) for component in path]
-                    ident=hashlib.sha256(json.dumps(["deleted",vid,*original],ensure_ascii=False).encode()).hexdigest()
+                    # Preserve unknown FAT first characters as substitutions,
+                    # and represent NTFS named streams as separate portable
+                    # candidate files rather than attempting to restore ADS.
+                    if e.attribute_id is None:
+                        path=[("_"+component[1:] if component.startswith("?") else component) for component in path]
+                    extra={}
+                    if e.attribute_id is not None:
+                        if e.stream_name is not None:path[-1]+=".__xel_stream__."+e.stream_name
+                        extra={"attribute_id":e.attribute_id,"sequence":e.sequence,"metadata_address":e.inode,
+                               "stream_name":e.stream_name,"path_uncertain":e.path_uncertain}
+                        note=f"Deleted NTFS MFT {e.inode} sequence {e.sequence} DATA attribute {e.attribute_id} candidate; original integrity unknown; reported path "+"/".join(original)
+                        if e.path_uncertain:note+="; deleted parent generation, original path uncertain"
+                        if e.stream_name is not None:note+="; named stream "+e.stream_name+" exported separately (not restored ADS)"
+                    else:
+                        note="Deleted FAT metadata candidate; original path and recovered content may be incomplete or overwritten; reported path "+"/".join(original)
+                    key=["deleted",vid,*original]+([e.inode,e.sequence,e.attribute_id,e.stream_name] if e.attribute_id is not None else [])
+                    ident=hashlib.sha256(json.dumps(key,ensure_ascii=False).encode()).hexdigest()
                     entries.append({"id":ident,"path":path,"kind":"file","deleted":True,"bytes":e.size,"mtime_ns":e.mtime_ns,
-                                    "note":"Deleted FAT metadata candidate; original path and recovered content may be incomplete or overwritten; reported path "+"/".join(original),
-                                    "volume":vid,"native_path":original})
+                                    "note":note,"volume":vid,"native_path":original,**extra})
         except (native_reader.SourceDenied,ValueError) as exc:
-            if isinstance(exc,verified_image.IntegrityDenied) or not reader.authorized():raise
+            if isinstance(exc,(verified_image.IntegrityDenied,native_reader.NativeReleaseUnconfirmed)) or not reader.authorized():raise
             partitions.append({"id":"deleted scan","bytes":0,"status":"Deleted metadata unavailable: "+str(exc)})
         return partitions,entries
 
@@ -1256,8 +1274,8 @@ class ArchiveEngine:
                 partitions,entries=self._native_inventory(reader)
             if entries or not large:
                 return {"image":self.summary(i),"partitions":partitions,"entries":entries,
-                        "supported":bool(entries),"modes":(["extract"]+(["metadata"] if any(e["deleted"] for e in entries) else [])) if entries else [],
-                        "note":("Verified chunk-stream saved-image extraction; only catalog-matching bytes reach the parser. " if large else "Bounded sealed native saved-image extraction; ")+"Unsupported entries/metadata not reproduced. Conservative FAT deleted metadata when available; use signature search for reconstructed candidates."}
+                         "supported":bool(entries),"modes":(["extract"] if any(not e["deleted"] for e in entries) else [])+(["metadata"] if any(e["deleted"] for e in entries) else []),
+                        "note":("Verified chunk-stream saved-image extraction; only catalog-matching bytes reach the parser. " if large else "Bounded sealed native saved-image extraction; ")+"Unsupported entries/metadata not reproduced. Conservative FAT and NTFS deleted metadata candidates when available; use signature search for reconstructed candidates."}
         # Geometry-only metadata for large images: bounded MBR/GPT header
         # validation reads at most the two small partition tables, never runs
         # a filesystem parser and never claims the saved SHA was rechecked.
@@ -1301,9 +1319,12 @@ class ArchiveEngine:
             entries=[e for e in scan["entries"] if e["deleted"]==(mode=="metadata")]
             if selection is not None:
                 ids={e["id"]:e for e in entries}
-                if not selection or any(x not in ids for x in selection):raise ImportDenied("Unknown or empty entry selection")
-                prefixes=[ids[x]["path"] for x in selection]
-                entries=[e for e in entries if any(e["path"][:len(p)]==p for p in prefixes)]
+                if len(ids)!=len(entries):raise ImportDenied("Recovery entry identity is ambiguous")
+                if not selection or len(set(selection))!=len(selection) or any(x not in ids for x in selection):
+                    raise ImportDenied("Unknown, duplicate or empty entry selection")
+                selected=set(selection)
+                prefixes=[ids[x]["path"] for x in selection if ids[x]["kind"]=="dir"]
+                entries=[e for e in entries if e["id"] in selected or any(e["path"][:len(p)]==p for p in prefixes)]
         else:raise ImportDenied("Unknown recovery method")
         if not entries:raise ImportDenied("No matching recoverable entries")
         return data,entries
@@ -1362,11 +1383,13 @@ class ArchiveEngine:
             # Refuse path aliases/collisions before writing any file; never
             # silently flatten or overwrite on a case-insensitive SMB share.
             from .importer import path_key
-            seen={}
+            seen={};file_paths={tuple(e["path"]) for e in entries if e["kind"]=="file"}
             for e in entries:
                 for component in e["path"]:portable_name(component,os.fpathconf(fd,"PC_NAME_MAX"))
                 for depth in range(1,len(e["path"])+1):
                     prefix=tuple(e["path"][:depth]);key=tuple(path_key(x) for x in prefix)
+                    if depth<len(e["path"]) and prefix in file_paths:
+                        raise ImportDenied("Recovery file aliases another entry's parent")
                     if key in seen and seen[key]!=prefix:raise ImportDenied("Recovery path has a case or normalization collision")
                     seen[key]=prefix
             if len({tuple(e["path"]) for e in entries})!=len(entries):raise ImportDenied("Recovery output names are ambiguous")
@@ -1530,7 +1553,9 @@ class ArchiveEngine:
                                     n=min(1048576,e["bytes"]-offset)
                                     if t["mode"]=="carve":
                                         payload=recovery_scan.read(reader,e["offset"]+offset,n)
-                                    elif reader:payload=reader.read(e["volume"],e.get("native_path",path[1:]),offset,n,deleted=e["deleted"])
+                                    elif reader:
+                                        opts={"attribute_id":e["attribute_id"]} if "attribute_id" in e else {}
+                                        payload=reader.read(e["volume"],e.get("native_path",path[1:]),offset,n,deleted=e["deleted"],**opts)
                                     elif native_payloads is not None:payload=native_payloads[e["id"]][offset:offset+n]
                                     else:payload=data[e["offset"]+offset:e["offset"]+offset+n]
                                     if len(payload)!=n:raise ImportDenied("Image entry truncated")

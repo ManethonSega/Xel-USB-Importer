@@ -60,3 +60,4 @@ tests/**
 !tests/test_run20_recovery.py
 !deployment/standalone/qualify_run20_fat.py
 !deployment/standalone/qualify_run20_discovery.py
+!deployment/standalone/qualify_run20_isolation.py

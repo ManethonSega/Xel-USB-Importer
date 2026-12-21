@@ -204,6 +204,48 @@ def browse(x):
                 else:
                     assert report["image"]["sha256"] is None and not report["image"]["protected_mode"],report
                 capture_panel(operator,"#archive-report-panel",out/(row["name"]+"-report.png"))
+                if case=="full":
+                    # Manual operator action on the saved image, after the
+                    # reviewed acquisition adapter has confirmed release.
+                    # Never create a new live-source lease for recovery.
+                    assert app.state.reviewed_image.lease is None and not fd_available
+                    assert report["acquisition_release_recorded"] is True,report
+                    operator.locator("#archive-report-close").click()
+                    navigate(operator,"library-panel")
+                    operator.get_by_role("button",name="Refresh library").click()
+                    operator.locator("#image-library button").filter(has_text=report["image"]["label"]).click()
+                    operator.get_by_role("button",name="Browse image").click()
+                    expect(operator.locator("#recovery-entries")).to_contain_text("HELLO.TXT",timeout=30000)
+                    for mode,name in (("extract","browser-recovery-full"),("metadata","browser-recovery-deleted")):
+                        operator.get_by_role("combobox",name="Recovery method",exact=True).select_option(mode)
+                        if mode=="metadata":
+                            expect(operator.locator("#recovery-entries")).to_contain_text("OST.TXT",timeout=30000)
+                            operator.locator("#recover-all").check()
+                        operator.get_by_label("New recovery folder").fill(name)
+                        with operator.expect_response(lambda r:r.url==origin+"/api/images/"+image_id+"/recover" and r.request.method=="POST") as response:
+                            operator.get_by_role("button",name="Start recovery",exact=True).click()
+                        result=response.value;assert result.status==202,result.text()
+                        kid=result.json()["job"]
+                        done=operator.locator(f'#jobs [data-job-id="{kid}"]')
+                        expect(done).to_have_attribute("data-state","completed",timeout=60000)
+                        done.get_by_role("button",name="View report").click()
+                        child=operator.request.get(origin+"/api/archive-jobs/"+kid).json()
+                        assert child["acquisition_job"]==row["job"] and child["acquisition_release_recorded"] is True,child
+                        assert child["state"]=="completed" and not child["parent_job"],child
+                        capture_panel(operator,"#archive-report-panel",out/(name+"-report.png"))
+                        operator.locator("#archive-report-close").click()
+                        if mode=="extract":
+                            operator.locator("#return-image").click()
+                            operator.get_by_role("button",name="Browse image").click()
+                            expect(operator.locator("#recovery-controls")).to_be_visible(timeout=30000)
+                    assert app.state.reviewed_image.lease is None and not fd_available
+                    print("PASS: reviewed HTTPS saved image, explicit allocated and deleted recovery, durable acquisition/release linkage")
+                if case=="selected":
+                    assert not report["image"]["availability"]["eligible"],report
+                    denied=operator.request.post(origin+"/api/images/"+image_id+"/recover",headers=headers,
+                        data={"root":"root","parts":[],"name":"browser-forbidden-recovery","mode":"extract"})
+                    assert denied.status in (403,409),denied.text()
+                    assert not (root/"browser-forbidden-recovery").exists()
                 assert not errors,errors
                 browser.close()
         finally:

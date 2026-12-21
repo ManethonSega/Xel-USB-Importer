@@ -1,5 +1,7 @@
 # Run 20 authorized execution plan (21 December 2026)
 
+**Current (21 December 2026):** First exact staged candidate failed two standalone jobs on independent FAT metadata; three virtual jobs passed. Corrected descendant actually recovers 11 independent FAT/NTFS cases (including ADS), three known fragmented mismatches, source hashes unchanged, 94 focused tests passed. Exact hosted native/browser/reload and generic TestDisk/PhotoRec sandbox and integration remain open; no qualification or promotion yet. See [current evidence and handoff](../docs/RUN_20.md#21-december-2026-corrected-native-metadata-milestone-actual-local-evidence).
+
 From exact consolidated main `556837e7b59668acaf3ee01e4cc6d76f976719c0`. Preserve all original scope and previous work; no timer, Run 21, host-device or production access. Five subruns unchanged: 20.1 history/current identity and saved volume tree; 20.2 real metadata writer and DFTT; 20.3 strictly nonwriting discovery; 20.4 bounded generic signature engine and independent corpus; 20.5 complete verified acquisition and confirmed release, durable exact recovery linkage. First partial milestone focused negatives, isolated package diagnostics, one integrated CI candidate. No full qualification or promotion before actual evidence. [Detailed acceptance and handoff](../docs/RUN_20.md).
 
 # Run 18 execution initiated (19 December 2026)

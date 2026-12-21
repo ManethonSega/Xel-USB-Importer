@@ -1,8 +1,10 @@
 # Run 20 (authorized; in progress)
 
+**Current (21 December 2026):** First exact staged candidate failed two standalone jobs on independent FAT metadata; three virtual jobs passed. Corrected descendant actually recovers 11 independent FAT/NTFS cases (including ADS), three known fragmented mismatches, source hashes unchanged, 94 focused tests passed. Exact hosted native/browser/reload and generic TestDisk/PhotoRec sandbox and integration remain open; no qualification or promotion yet. See [current evidence and handoff](../docs/RUN_20.md#21-december-2026-corrected-native-metadata-milestone-actual-local-evidence).
+
 - [x] Exact consolidated main intake, exact six prior jobs, isolated branch, new verification cadence, no timer.
 - [ ] 20.1 saved image eligibility, real sealed/chunk multi-volume and lost partition; local negatives implemented, hosted checks pending.
-- [ ] 20.2 DFTT FAT writer and NTFS/ADS and additional independent corpora, minimum eleven exact and three diagnostic, no concealed misses.
+- [ ] 20.2 DFTT FAT/NTFS writer 11 exact + 3 known fragmented mismatches actually passed locally; exact hosted confirmation and extra independent filesystem cases remain.
 - [ ] 20.3 restricted TestDisk actual nonwriting lost-partition comparison; test-only diagnostic prepared.
 - [ ] 20.4 generic sandboxed PhotoRec and independent signature cases, safe publication; test-only diagnostic prepared.
 - [ ] 20.5 source-release, durable parent/job/retry, actual installed browser and shared limits; local safety groundwork tested, full gate pending.

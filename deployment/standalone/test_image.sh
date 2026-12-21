@@ -15,6 +15,7 @@ run /opt/xel-importer/deployment/standalone/qualify_dftt.py /opt/xel-importer/te
 run /opt/xel-importer/deployment/standalone/qualify_run20_fat.py /opt/xel-importer/tests/data/dftt
 run -m unittest --verbose test_run20_recovery
 # Candidate diagnostics only; never generic engine or recovered-partition qualification.
+run /opt/xel-importer/deployment/standalone/qualify_run20_isolation.py
 run /opt/xel-importer/deployment/standalone/qualify_run20_discovery.py
 run -m unittest discover -s /opt/xel-importer/tests -p test_run16.py --verbose
 run -m unittest --verbose test_run17_publication
