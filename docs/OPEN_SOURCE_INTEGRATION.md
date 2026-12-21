@@ -87,3 +87,14 @@ A proposed intermediate run for an E item needs named prerequisite, exact scope 
 ## Additional approved engine research: Unearth
 
 **Unearth extension evaluated, conditional adoption blocked (21 December 2026).** Sega approved evaluation alongside TSK. [Exact experimental report](https://github.com/ManethonSega/Xel-USB-Importer/blob/1cda9e73447e843ba073be5b0b026a5a31571319/docs/UNEARTH_EVALUATION.md) and [test-only branch](https://github.com/ManethonSega/Xel-USB-Importer/tree/1cda9e73447e843ba073be5b0b026a5a31571319). Upstream 0.4.1 `8b307669b1292b6abdbbfadc22e7eed81b67e686`: [actual job 50819705461](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50819705461), one of three exact deleted files, wrong content flagged recovered for the overwritten file. Corrected experimental directory alignment and empty extent recognition: [actual job 50820286260](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50820286260), eight focused Rust tests pass, two of three exact files, independent NIST name found but missing historical map, overwritten file still falsely appears recovered as original. All input hashes unchanged. Direct runtime adoption remains unqualified. Keep TSK and PhotoRec; future gated work must qualify actual journal-bearing independent recovery, bounds and generation/transaction/allocation matching, explicit unverified-original provenance, verified writer and offline package integration. No runtime, source grants, F/E/H status, main or Run 21 change.
+
+
+### Repaired Unearth candidate (21 December 2026)
+
+User-authorized pinned fork
+[30b77a4](https://github.com/ManethonSega/Unearth/commit/30b77a4d00c79aa38f3468b94f081f510745172c),
+MIT, experimental extension beside OSS02, not a substitute for TSK or PhotoRec.
+See [candidate contract and exact evidence](REPAIRED_UNEARTH_INTEGRATION.md).
+Independent NIST absence and unverified overwritten free blocks remain recorded;
+no F/E/H promotion, no unconditional adoption, no runtime dependency in standard
+bundle pending qualified evidence.

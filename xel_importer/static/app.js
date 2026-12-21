@@ -630,6 +630,7 @@ async function renderImage(i,openEpoch){
   q("signature-search").textContent=i.scan_updated?"Review saved search":"Search by signature";
   const eligible=i.availability?.eligible===true;
   for(const id of ["photorec-whole","photorec-free","find-partition"]){q(id).hidden=!i.native_recovery_available;q(id).disabled=!eligible;}
+  q("unearth-search").hidden=!i.unearth_candidate_available;q("unearth-search").disabled=!eligible;
   q("search-lost").disabled=q("disk-hex").disabled=q("signature-search").disabled=!eligible;
   q("image-coverage").closest("details").open=!["complete","registered"].includes(i.status);
   inspectEpoch++;
@@ -671,7 +672,7 @@ async function renderImage(i,openEpoch){
     if(currentImage?.id!==i.id||openEpoch!==imageOpenEpoch)return;
     q("image-coverage").replaceChildren();
     if(!r.image.coverage){
-      q("image-inspect").disabled=q("search-lost").disabled=q("disk-hex").disabled=q("signature-search").disabled=q("photorec-whole").disabled=q("photorec-free").disabled=q("find-partition").disabled=true;
+      q("image-inspect").disabled=q("search-lost").disabled=q("disk-hex").disabled=q("signature-search").disabled=q("photorec-whole").disabled=q("photorec-free").disabled=q("unearth-search").disabled=q("find-partition").disabled=true;
     }
     if(r.image.coverage){for(const [label,key] of [["Readable","readable_bytes"],["Unreadable","unreadable_bytes"],["Unresolved","untried_bytes"]])item(q("image-coverage"),label,fmtBytes(r.image.coverage[key]));}
     else item(q("image-coverage"),"Coverage unknown or awaiting map validation");
@@ -699,6 +700,7 @@ q("chain-continue").onclick=()=>run(async()=>{await api("images/"+currentImage.i
 q("tags-save").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/tags",{tags:tags("image-tags")});await refreshCurrent();});
 let scanTimer,scanEpoch=0,scanSnapshot=null,previewEpoch=0;
 function resetScan(){
+  q("recovery-mode").querySelector('option[value="carve"]').textContent="Reconstructed files";
   clearTimeout(scanTimer);scanEpoch++;previewEpoch++;scanSnapshot=null;
   q("scan-overview").hidden=true;q("recovery-layout").open=false;clearPreview();
   q("extra-filter-panel").hidden=true;q("extra-filters").setAttribute("aria-expanded","false");
@@ -758,11 +760,12 @@ async function scanAction(action){
   scanSnapshot=s;imageEntries=s.entries;
   const done=s.offset>=s.size,rate=s.elapsed?s.offset/s.elapsed:0;
   q("scan-overview").hidden=false;
-  const native=s.backend==="photorec";
-  q("scan-state").textContent=s.error|| (s.limited?"Result limit reached · incomplete search":done?(native?"PhotoRec candidate search complete":"Signature search complete"):s.running?(native?"PhotoRec scanning…":"Searching for signatures…"):(native?"PhotoRec stopped; restart required":"Search paused"));
+  const unearth=s.backend==="tsk+unearth",native=s.backend==="photorec"||unearth;
+  q("recovery-mode").querySelector('option[value="carve"]').textContent=unearth?"Unverified ext4 named candidates":"Reconstructed files";
+  q("scan-state").textContent=s.error|| (s.limited?"Result limit reached · incomplete search":done?(native?(unearth?"Unearth candidate search complete":"PhotoRec candidate search complete"):"Signature search complete"):s.running?(native?(unearth?"TSK + Unearth scanning…":"PhotoRec scanning…"):"Searching for signatures…"):(native?(unearth?"Unearth stopped; restart required":"PhotoRec stopped; restart required"):"Search paused"));
   q("scan-progress").max=s.size;
   if(native&&s.running)q("scan-progress").removeAttribute("value");else q("scan-progress").value=s.offset;
-  q("scan-stats").textContent=(native?(s.native_mode==="free"?"FAT free-space scan":"Whole-image scan")+" · "+(s.running?"No reliable percentage available · ":""):
+  q("scan-stats").textContent=(native?(unearth?"TSK-selected ext4 volume · original integrity unverified":s.native_mode==="free"?"FAT free-space scan":"Whole-image scan")+" · "+(s.running?"No reliable percentage available · ":""):
     Math.floor(s.offset/s.size*100)+"% · "+Math.floor(s.offset/s.sector).toLocaleString()+" of "+(s.size/s.sector).toLocaleString()+" sectors · ")+s.entries.length+" candidates · "+fmtBytes(s.entries.reduce((n,e)=>n+e.bytes,0))+" · "+Math.round(s.elapsed)+" s scanning"+(!native&&s.running&&rate?" · about "+Math.ceil((s.size-s.offset)/rate)+" s left":"");
   q("scan-switch").hidden=done||s.limited;q("scan-switch").textContent=s.running?(native?"Stop search":"Pause search"):(native?"Restart search":"Resume search");
   currentImage.scan_updated=true;q("signature-search").textContent="Review saved search";
@@ -779,7 +782,8 @@ q("find-partition").onclick=()=>run(async()=>{
 });
 q("photorec-whole").onclick=()=>run(()=>scanAction("start-native-whole"));
 q("photorec-free").onclick=()=>run(()=>scanAction("start-native-free"));
-q("scan-switch").onclick=()=>run(()=>scanAction(scanSnapshot.running?"pause":scanSnapshot.backend==="photorec"?"start-native-"+scanSnapshot.native_mode:"start"));
+q("unearth-search").onclick=()=>run(()=>scanAction("start-unearth"));
+q("scan-switch").onclick=()=>run(()=>scanAction(scanSnapshot.running?"pause":scanSnapshot.backend==="tsk+unearth"?"start-unearth":scanSnapshot.backend==="photorec"?"start-native-"+scanSnapshot.native_mode:"start"));
 const categories=["Pictures","Video","Audio","Documents","Archives","Other files"];
 const categoryArt=["photo","film","music","file","package","copy"];
 function drawFacets(entries){
@@ -803,7 +807,7 @@ function criteria(e){
   return true;
 }
 function candidatesFor(mode){
-  return imageEntries.filter(e=>mode==="carve"?e.reconstructed:e.deleted===(mode==="metadata"));
+  return imageEntries.filter(e=>mode==="carve"?(e.reconstructed||e.candidate_engine==="tsk+unearth"):e.deleted===(mode==="metadata"));
 }
 for(const id of ["size-filter","date-filter","file-view"])q(id).onchange=()=>{
   if(id==="file-view"&&q(id).value.startsWith("folder")){resultView="path";resultType="";}
@@ -956,8 +960,8 @@ function renderRecovery(){
   if(order==="size")matches.sort((a,b)=>b.bytes-a.bytes);
   else if(order==="name")matches.sort((a,b)=>a.path.at(-1).localeCompare(b.path.at(-1)));
   else matches.sort((a,b)=>a.path.join("/").localeCompare(b.path.join("/")));
-  q("result-title").textContent=resultType||resultFolder.join(" / ")||(mode==="carve"?"Reconstructed":mode==="metadata"?"Deleted entries":"Existing entries");
-  if(!matches.length)item(list,mode==="carve"&&scanSnapshot?.running?"Searching for complete signatures…":"No matching paths. Reset filters or change the recovery method.");
+  q("result-title").textContent=resultType||resultFolder.join(" / ")||(mode==="carve"?(scanSnapshot?.backend==="tsk+unearth"?"Unverified ext4 candidates":"Reconstructed"):mode==="metadata"?"Deleted entries":"Existing entries");
+  if(!matches.length)item(list,mode==="carve"&&scanSnapshot?.running?"Searching for candidates…":"No matching paths. Reset filters or change the recovery method.");
   const pages=Math.max(1,Math.ceil(matches.length/100));
   recoveryPage=Math.min(recoveryPage,pages-1);
   q("recovery-page").hidden=pages===1;
@@ -1051,7 +1055,8 @@ async function openArchiveReport(j){
   const details=[["State",r.state],["Operation",r.operation],["Details",r.detail],["Output",r.destination.join(" / ")],["Image",r.image.label],["Historical image checksum",r.image.sha256||"Not saved"],["Current saved image",r.image.availability?.state||"Not checked"],["Chain",r.image.chain_state||"None"]];
   if(r.operation==="recovery"){
     details.push(["Recovery provenance",r.recovery_provenance||"Historical job; unknown"]);
-    if(r.recovery_engine)details.push(["Recovery engine",r.recovery_engine],["Search domain",r.recovery_domain==="free"?"Clean mirrored FAT16 free space":"Whole saved image"]);
+    if(r.recovery_source_revision)details.push(["Unearth source revision",r.recovery_source_revision]);
+    if(r.recovery_engine)details.push(["Recovery engine",r.recovery_engine],["Search domain",r.recovery_domain==="ext4"?"TSK-selected ext4 volume":r.recovery_domain==="free"?"Clean mirrored FAT16 free space":"Whole saved image"]);
     if(r.acquisition_job)details.push(["Saved image acquisition",r.acquisition_job],["Source release receipt",r.acquisition_release_recorded?"Recorded":"Historical receipt unavailable"]);
     if(r.parent_job)details.push(["Automatic chain parent",r.parent_job]);
     if(r.retry_of)details.push(["Retry of",r.retry_of]);

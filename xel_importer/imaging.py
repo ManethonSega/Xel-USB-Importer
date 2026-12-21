@@ -13,7 +13,7 @@ import stat
 import time
 import uuid
 
-from . import recovery_scan, native_checkpoint, native_recovery
+from . import recovery_scan, native_checkpoint, native_recovery, unearth_recovery
 from . import raw_fixture as fixture, storage, native_fixture, native_acquisition, native_reader, verified_image
 import shutil
 from . import reviewed_native_acquisition as reviewed_native
@@ -965,6 +965,7 @@ class ArchiveEngine:
             summary=self.summary(i)
             summary["availability"]=self._availability(i)
             summary["native_recovery_available"]=confined and i["size"]<=native_recovery.MAX_INPUT and i["sector"]==512
+            summary["unearth_candidate_available"]=summary["native_recovery_available"] and unearth_recovery.available()
             if i["chain"] and not i["chain_job"]:
                 with self.db.connect() as conn:
                     summary["chain_release_confirmed"]=bool(conn.execute(
@@ -1093,7 +1094,8 @@ class ArchiveEngine:
                 "retry_of":json.loads(t["selection"]).get("retry_of") if t["operation"]=="recovery" else None,
                 "recovery_engine":(json.loads(t["selection"]).get("scan_provenance") or {}).get("engine") if t["operation"]=="recovery" else None,
                 "recovery_domain":(json.loads(t["selection"]).get("scan_provenance") or {}).get("domain") if t["operation"]=="recovery" else None,
-                "recovery_provenance":({"extract":"allocated tree","metadata":"deleted metadata candidate","deep":"reconstructed signature candidate","carve":"reconstructed signature candidate"}.get(t["mode"]) if t["operation"]=="recovery" else None),
+                "recovery_source_revision":(json.loads(t["selection"]).get("scan_provenance") or {}).get("revision") if t["operation"]=="recovery" else None,
+                "recovery_provenance":({"extract":"allocated tree","metadata":"deleted metadata candidate","deep":"reconstructed signature candidate","carve":("unverified ext4 named candidate" if (json.loads(t["selection"]).get("scan_provenance") or {}).get("domain")=="ext4" else "reconstructed signature candidate")}.get(t["mode"]) if t["operation"]=="recovery" else None),
                 "destination":[t["root_id"],*decode(t["parent_parts"]),t["name"]],"entries":entries,"events":events,
                 "bytes_done":bytes_done,"byte_budget":t["byte_budget"],"output_allocated_bytes":allocated,
                 "capture_domain":capture_domain,"native_retry_passes_reserved":native_retries,"native_copy_domains_reserved":native_copy_domains,"native_map_checkpoint":native_map_checkpoint}
@@ -1384,7 +1386,9 @@ class ArchiveEngine:
         _,entries=self._selection(uid,i,mode,selection,types,free_only,source_current)
         source_current()
         entry_binding=self._entries_binding(entries)
-        scan_provenance=({"engine":"photorec","domain":entries[0]["native_mode"]} if entries and all(e.get("native_carved") for e in entries) else None)
+        scan_provenance=({"engine":recovery_scan.native_backend(entries[0]["native_mode"]),"domain":entries[0]["native_mode"]} if entries and all(e.get("native_carved") for e in entries) else None)
+        if scan_provenance and scan_provenance["domain"]=="ext4":
+            scan_provenance["revision"]=unearth_recovery.REVISION
         if prior is not None and options.get("entries_binding")!=entry_binding:
             raise ImportDenied("Recovery retry inventory differs from the original job; prepare a new job")
         self._check_saved(uid,i)
@@ -1631,7 +1635,7 @@ class ArchiveEngine:
             if t["mode"]=="deep":
                 detail+="; reconstructed candidates only, original names and file integrity remain unknown"
             if t["mode"]=="carve":
-                detail="Signature candidate bytes verified on copy and read-back; original names and file integrity remain unknown."
+                detail=("Unearth ext4 candidate bytes verified on copy and read-back; original paths and integrity remain unverified." if (opt.get("scan_provenance") or {}).get("domain")=="ext4" else "Signature candidate bytes verified on copy and read-back; original names and file integrity remain unknown.")
 
         except Exception as exc:detail=str(exc)+". Retained output; restart into a new folder."
         finally:

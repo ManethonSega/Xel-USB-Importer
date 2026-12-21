@@ -1,3 +1,13 @@
+# Run 20 repaired Unearth integration candidate (21 December 2026)
+
+Sega authorized TSK + repaired [ManethonSega/Unearth](https://github.com/ManethonSega/Unearth).
+Exact pin 30b77a4d00c79aa38f3468b94f081f510745172c. Experimental candidate derived
+from 51e57b0, separate from qualified runtime. [Scope and current evidence](REPAIRED_UNEARTH_INTEGRATION.md).
+TSK required independent byte cases passed locally, new focused candidate tests passed.
+Actual native combined workflow, package/browser and independent recovery acceptance
+remain pending; original NIST and overwritten-byte limitations retained. Do not
+advance qualified active/main or Run 21 until accepted.
+
 # Unearth extension decision
 
 **Unearth extension evaluated, conditional adoption blocked (21 December 2026).** Sega approved evaluation alongside TSK. [Exact experimental report](https://github.com/ManethonSega/Xel-USB-Importer/blob/1cda9e73447e843ba073be5b0b026a5a31571319/docs/UNEARTH_EVALUATION.md) and [test-only branch](https://github.com/ManethonSega/Xel-USB-Importer/tree/1cda9e73447e843ba073be5b0b026a5a31571319). Upstream 0.4.1 `8b307669b1292b6abdbbfadc22e7eed81b67e686`: [actual job 50819705461](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50819705461), one of three exact deleted files, wrong content flagged recovered for the overwritten file. Corrected experimental directory alignment and empty extent recognition: [actual job 50820286260](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50820286260), eight focused Rust tests pass, two of three exact files, independent NIST name found but missing historical map, overwritten file still falsely appears recovered as original. All input hashes unchanged. Direct runtime adoption remains unqualified. Keep TSK and PhotoRec; future gated work must qualify actual journal-bearing independent recovery, bounds and generation/transaction/allocation matching, explicit unverified-original provenance, verified writer and offline package integration. No runtime, source grants, F/E/H status, main or Run 21 change.

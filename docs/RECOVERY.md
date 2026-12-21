@@ -67,3 +67,12 @@ A verified output means Xel read back the bytes it wrote. A corrupt file can sti
 The [scan integration tests](../tests/test_recovery_scan.py) exercise a non-demo raw image, split signatures, saved checkpoints, a recovered byte comparison, malformed selections, changes to the saved source, authorization loss, hex boundaries and the results cap. The [browser test](../tests/browser_smoke.py) exercises desktop and mobile flows. The [standalone package test](../deployment/standalone/test_image.sh) repeats the scan integration tests inside the offline container. Back up application metadata before upgrading. The new SQLite migration adds the search table. Use a matching pre-upgrade backup if rolling back the database.
 
 [Recovery gallery](screenshots/recovery-0.11.1/README.md) · [Test evidence](evidence/recovery-0.11.1/README.md) · [Hardware checklist](ACCEPTANCE.md)
+
+
+## Experimental repaired Unearth extension (Run 20)
+
+See [contract and qualification](REPAIRED_UNEARTH_INTEGRATION.md). TSK's current
+recovery remains independent; a gated candidate adds named ext4 exports from the
+exact repaired fork only for bounded, TSK-validated saved-image volumes. Candidate
+copy/read-back SHA-256 does not prove original bytes. No standard runtime
+availability or activation until the independent and installed gates pass.

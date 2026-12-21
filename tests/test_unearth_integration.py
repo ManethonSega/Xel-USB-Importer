@@ -1,0 +1,133 @@
+"""Repaired fork adapter regression, no original media or runtime dependency."""
+import hashlib
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from xel_importer import native_recovery, native_reader, unearth_recovery
+from xel_importer.devices import SourceDenied
+
+
+class ReportTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.work = Path(self.temp.name)
+        self.out = self.work / "named"
+        self.out.mkdir()
+        self.payload = b"known test bytes"
+        self.file = self.out / "old.txt"
+        self.file.write_bytes(self.payload)
+        self.row = dict(filesystem="ext4", volume_offset=0, path="old.txt",
+                        size=len(self.payload), recovered=False, status="unverified",
+                        sha256=hashlib.sha256(self.payload).hexdigest())
+
+    def parse(self, rows):
+        (self.work / "report.json").write_text(json.dumps(rows))
+        return unearth_recovery.outputs(self.work)
+
+    def test_exact_export_and_skipped_name(self):
+        skipped = dict(self.row, path="missing.txt", status="skipped", sha256="", size=0)
+        self.assertEqual(self.parse([self.row, skipped]), [(("old.txt",), self.payload)])
+
+    def test_fail_closed_bad_report(self):
+        for changes in (dict(recovered=True), dict(status="recovered"),
+                        dict(path="../old.txt"), dict(path="/old.txt"),
+                        dict(volume_offset=512), dict(filesystem="ntfs"),
+                        dict(size=1), dict(sha256="0"*64)):
+            with self.subTest(changes=changes), self.assertRaises(SourceDenied):
+                self.parse([dict(self.row, **changes)])
+
+    def test_extra_and_duplicate_and_link_denied(self):
+        with self.assertRaises(SourceDenied):
+            self.parse([self.row, self.row])
+        extra = self.out / "extra"
+        extra.write_bytes(b"extra")
+        with self.assertRaises(SourceDenied):
+            self.parse([self.row])
+        extra.unlink()
+        self.file.unlink()
+        self.file.symlink_to("/etc/passwd")
+        with self.assertRaises(SourceDenied):
+            self.parse([self.row])
+
+    def test_tsk_geometry_and_conflict(self):
+        s = native_reader.Slice(512, 1024)
+        live = native_reader.NativeEntry(("allocated.txt",), "file", 1, None, None, 2)
+        v = native_reader.NativeVolume("volume-01", "v", "ext4", (live,), s, s.length)
+        with native_reader.ImageReader(bytes(2048)) as reader:
+            with patch.object(reader,"inventory",return_value=(v,)), patch.object(
+                    native_recovery,"execute",return_value=[(("old.txt",),self.payload)]) as run:
+                self.assertEqual(unearth_recovery.combined(reader),
+                                 [("volume-01",("old.txt",),self.payload)])
+                self.assertEqual(run.call_args.args[:3],("unearth",bytes(1024),"ext4"))
+            with patch.object(reader,"inventory",return_value=(v,)), patch.object(
+                    native_recovery,"execute",return_value=[(("allocated.txt",),self.payload)]):
+                with self.assertRaises(SourceDenied):
+                    unearth_recovery.combined(reader)
+            with patch.object(reader,"inventory",return_value=()):
+                with self.assertRaises(SourceDenied):
+                    unearth_recovery.combined(reader)
+
+
+class CatalogTests(unittest.TestCase):
+    def setUp(self):
+        from test_recovery_scan import RecoveryScan
+        RecoveryScan.setUp(self)
+
+    def test_explicit_gate_and_combined_output_writer(self):
+        from xel_importer import recovery_scan
+        from xel_importer.importer import ImportDenied
+        with patch.object(unearth_recovery, "available", return_value=False):
+            with self.assertRaises(ImportDenied):
+                self.service.request(1,self.key,"start-unearth")
+        original=self.path.read_bytes()
+        data=b"candidate only, not original integrity"
+        with patch.object(unearth_recovery,"available",return_value=True), patch.object(
+                native_recovery,"available",return_value=True),patch.object(
+                unearth_recovery,"combined",return_value=[("volume-01",("old.txt",),data)]):
+            self.service.request(1,self.key,"start-unearth")
+            self.service.thread.join(10)
+            state=self.service.request(1,self.key,"status")
+            self.assertFalse(state["running"])
+            self.assertFalse(state["error"],state["error"])
+            self.assertNotIn("native_payloads",state)
+            e,=state["entries"]
+            self.assertEqual(e["candidate_engine"],unearth_recovery.BACKEND)
+            self.assertFalse(e["reconstructed"])
+            self.assertEqual(e["source_revision"],unearth_recovery.REVISION)
+            self.assertEqual(recovery_scan.native_payloads(self.engine,1,self.engine.image(1,self.key),[e])[e["id"]],data)
+            job=self.engine.prepare_recovery(1,self.key,"root",[],"Unearth-output","carve",[e["id"]])
+            self.engine.run_recovery(job)
+            report=self.engine.report(1,job)
+            self.assertEqual(report["state"],"completed",report["detail"])
+            self.assertEqual(report["recovery_engine"],unearth_recovery.BACKEND)
+            self.assertEqual(report["recovery_provenance"],"unverified ext4 named candidate")
+            self.assertEqual(self.root.joinpath("Unearth-output",*e["path"]).read_bytes(),data)
+            self.assertEqual(self.path.read_bytes(),original)
+            with self.assertRaises(ImportDenied):
+                self.service.request(1,self.key,"start-native-whole")
+
+    def test_strict_pin_and_duplicate_keys(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            pin=root/"pin"
+            manifest=root/"manifest"
+            executable=root/"unearth"
+            executable.write_bytes(b"fixture")
+            digest=hashlib.sha256(b"fixture").hexdigest()
+            manifest.write_text(digest+"  "+str(executable)+"\n")
+            pin.write_text(json.dumps(dict(repository=unearth_recovery.FORK,
+                                           revision=unearth_recovery.REVISION,binary_sha256=digest)))
+            with patch.object(unearth_recovery,"PIN",pin),patch.object(
+                unearth_recovery.engine_identity,"TOOL_HASHES",manifest),patch.object(
+                unearth_recovery.shutil,"which",return_value=str(executable)):
+                self.assertEqual(unearth_recovery.pinned_tool(),str(executable))
+                pin.write_text("{}")
+                with self.assertRaises(SourceDenied):
+                    unearth_recovery.pinned_tool()
+        with self.assertRaises(ValueError):
+            json.loads('{"recovered":true,"recovered":false}',object_pairs_hook=unearth_recovery._strict_object)

@@ -457,3 +457,9 @@ Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 
 
 - [x] Connect the private reviewed import to an existing C observation, exact approved SMB destination, HTTPS operator review and one-use queue admission. Local API regression passed.
 - [ ] Qualify the exact desktop whole and mobile subtree workflow against the disposable C authority and independent Samba export, including screenshots and negative-path evidence. Confirm standalone and independent reload before closing Run 18.
+
+## Run 20 repaired Unearth extension (separate candidate, not Run 21)
+- [x] Strict detached ext4 artifact validation, pin and fail-closed eligibility (focused local tests).
+- [x] TSK-selected volume + Unearth unverified candidate catalog and existing writer (local mock; actual native gate pending).
+- [ ] Independent actual engines and combined kernel-journal fixture, negative controls.
+- [ ] Exact hosted qualification, ordinary browser, packaging/offline and outstanding independent recovery gate; no promotion until accepted.

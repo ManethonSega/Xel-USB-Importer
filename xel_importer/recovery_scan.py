@@ -10,7 +10,7 @@ import re
 import threading
 import time
 
-from . import native_reader, native_recovery, storage
+from . import native_reader, native_recovery, storage, unearth_recovery
 from .importer import ImportDenied
 from .devices import SourceDenied
 
@@ -95,7 +95,10 @@ def load(engine, image):
 
 def selected(engine, uid, image, ids):
     engine._check_saved(uid, image)
-    entries = load(engine, image)["entries"]
+    state=load(engine,image)
+    if state.get("backend")==unearth_recovery.BACKEND and not unearth_recovery.available():
+        raise ImportDenied("Experimental pinned Unearth worker is unavailable")
+    entries = state["entries"]
     wanted = set(ids or [])
     result = [e for e in entries if e["id"] in wanted]
     if not result or len(result) != len(wanted):
@@ -104,7 +107,10 @@ def selected(engine, uid, image, ids):
 
 
 NATIVE_CACHE_LIMIT=64*1024**2
-NATIVE_ACTIONS={"start-native-whole":"whole","start-native-free":"free"}
+NATIVE_ACTIONS={"start-native-whole":"whole","start-native-free":"free","start-unearth":"ext4"}
+
+def native_backend(mode):
+    return unearth_recovery.BACKEND if mode=="ext4" else "photorec"
 
 def native_scan_state(outputs,mode,elapsed,size):
     entries=[];payloads={};total=0
@@ -123,17 +129,41 @@ def native_scan_state(outputs,mode,elapsed,size):
     return dict(offset=size,entries=entries,pending={},limited=False,elapsed=elapsed,backend="photorec",
                 native_mode=mode,native_payloads=payloads)
 
+def unearth_scan_state(outputs,elapsed,size):
+    entries=[];payloads={};total=0
+    for volume,path,data in outputs:
+        if type(data) is not bytes or not data:
+            raise ImportDenied("Invalid detached Unearth candidate")
+        digest=hashlib.sha256(data).hexdigest()
+        key="unearth-"+hashlib.sha256(json.dumps([volume,*path,digest],ensure_ascii=True).encode()).hexdigest()
+        total+=len(data)
+        if key in payloads or len(entries)>=native_recovery.MAX_FILES or total>native_recovery.MAX_OUTPUT:
+            raise ImportDenied("Unearth candidate storage or identity limit exceeded")
+        entries.append({"id":key,"path":[volume,"unearth-unverified",*path],"kind":"file",
+                        "bytes":len(data),"reconstructed":False,"deleted":True,"mtime_ns":None,
+                        "native_carved":True,"native_mode":"ext4","sha256":digest,
+                        "candidate_engine":unearth_recovery.BACKEND,"source_revision":unearth_recovery.REVISION,
+                        "note":"Unearth ext4 named candidate from a TSK-readable saved volume; original path, contents and integrity unverified. SHA-256 binds exported bytes only."})
+        payloads[key]=base64.b64encode(data).decode("ascii")
+    return dict(offset=size,entries=entries,pending={},limited=False,elapsed=elapsed,
+                backend=unearth_recovery.BACKEND,native_mode="ext4",native_payloads=payloads)
+
+
 def native_payloads(engine,uid,image,entries):
     """Private, exact byte binding. Never return this mapping via scan API."""
     engine._check_saved(uid,image)
     state=load(engine,image);result={}
-    if state.get("backend")!="photorec" or state["offset"]!=image["size"]:
+    if state.get("backend") not in ("photorec",unearth_recovery.BACKEND) or state["offset"]!=image["size"]:
+        raise ImportDenied("Native candidate search is not complete")
+    if state["backend"]!=native_backend(state.get("native_mode")):
         raise ImportDenied("Native candidate search is not complete")
     known={e["id"]:e for e in state["entries"]}
     total=0
     for entry in entries:
         if known.get(entry["id"])!=entry or not entry.get("native_carved") or entry.get("native_mode")!=state.get("native_mode"):
             raise ImportDenied("Native candidate selection changed")
+        if state["backend"]==unearth_recovery.BACKEND and (entry.get("candidate_engine")!=unearth_recovery.BACKEND or entry.get("source_revision")!=unearth_recovery.REVISION):
+            raise ImportDenied("Unearth candidate revision changed; retained history is not eligible")
         try:data=base64.b64decode(state["native_payloads"][entry["id"]],validate=True)
         except (KeyError,ValueError,TypeError) as exc:raise ImportDenied("Native candidate payload unavailable") from exc
         total+=len(data)
@@ -293,7 +323,7 @@ class ScanService:
             state = load(self.engine, image)
             native=NATIVE_ACTIONS.get(action)
             if action=="start" or native:
-                previous=state.get("native_mode") if state.get("backend")=="photorec" else None
+                previous=state.get("native_mode") if state.get("backend") in ("photorec",unearth_recovery.BACKEND) else None
                 if self.active==key and self.native_attempts.get(key)!=native:
                     raise ImportDenied("Conflicting active signature search")
                 if (state["offset"] or state["entries"] or state["limited"]) and previous!=native:
@@ -301,9 +331,11 @@ class ScanService:
             if (action=="start" or native) and state["offset"]<image["size"] and not state["limited"]:
                 if self.active and self.active!=key:raise ImportDenied("Another signature search is active. Stop it first.")
                 if native and (state["offset"] or state["entries"]):
-                    raise ImportDenied("Existing saved signature results are retained; cannot overwrite with PhotoRec")
+                    raise ImportDenied("Existing saved signature results are retained; cannot overwrite with another engine")
+                if native=="ext4" and not unearth_recovery.available():
+                    raise ImportDenied("Experimental pinned Unearth worker is unavailable")
                 if native and (image["size"]>native_recovery.MAX_INPUT or image["sector"]!=512 or not native_recovery.available()):
-                    raise ImportDenied("Confined PhotoRec needs a bounded 512-byte-sector saved image and qualified private staging")
+                    raise ImportDenied("Confined native recovery needs a bounded 512-byte-sector saved image and qualified private staging")
                 if not self.active:
                     self.errors.pop(key,None)
                     self.stop.clear()
@@ -318,7 +350,7 @@ class ScanService:
             state.pop("pending")
             state.pop("native_payloads",None)
             if key in self.native_attempts and not state.get("backend"):
-                state.update(backend="photorec",native_mode=self.native_attempts[key])
+                state.update(backend=native_backend(self.native_attempts[key]),native_mode=self.native_attempts[key])
             return dict(state, running=self.active == key, error=self.errors.get(key),
                         size=image["size"], sector=image["sector"])
 
@@ -328,13 +360,17 @@ class ScanService:
             def live():
                 return not self.stop.is_set() and json.dumps(storage.granted_root(self.engine.db,uid,image["root_id"]),sort_keys=True)==grant
             with self.jobs.large_preview(key,scanning=True),self.engine._saved_reader(uid,image,live) as reader:
-                geometry=_free_domain(reader,image["size"]) if mode=="free" else None
-                data=read(reader,0,image["size"])
-                inputs=_masked_free(data,geometry) if geometry else data
-                outputs=native_recovery.execute("photorec",inputs,mode,reader.authorized)
-                if geometry:outputs=_free_candidates(data,geometry,outputs,reader.authorized)
+                if mode=="ext4":
+                    outputs=unearth_recovery.combined(reader)
+                    value=unearth_scan_state(outputs,time.monotonic()-started,image["size"])
+                else:
+                    geometry=_free_domain(reader,image["size"]) if mode=="free" else None
+                    data=read(reader,0,image["size"])
+                    inputs=_masked_free(data,geometry) if geometry else data
+                    outputs=native_recovery.execute("photorec",inputs,mode,reader.authorized)
+                    if geometry:outputs=_free_candidates(data,geometry,outputs,reader.authorized)
+                    value=native_scan_state(outputs,mode,time.monotonic()-started,image["size"])
                 if not reader.authorized():raise ImportDenied("Native scan stopped or saved-image permission changed")
-                value=native_scan_state(outputs,mode,time.monotonic()-started,image["size"])
                 encoded=json.dumps(value,separators=(",",":"))
                 with self.engine.db.connect() as conn:
                     conn.execute("BEGIN IMMEDIATE")

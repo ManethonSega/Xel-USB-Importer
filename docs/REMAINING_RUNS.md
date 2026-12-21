@@ -236,3 +236,12 @@ Historical excerpt from the pre-consolidation roadmap.
 
 
 </details>
+
+
+### Run 20 repaired Unearth candidate extension
+
+[Candidate integration and evidence](REPAIRED_UNEARTH_INTEGRATION.md). Authorized
+after earlier unmodified/experimental upstream evaluation. Preserve qualified
+Run 20 base; independent TSK and repaired fork, combined saved-image/writer,
+then independent corpus, installed offline and browser verification. No change
+to F/E/H criteria or Run 21 entry until completion.

@@ -130,9 +130,12 @@ def _child(kind,inp,work,mode):
         raise SourceDenied("Invalid private recovery stage")
     if inp.is_symlink() or work.is_symlink() or not stat.S_ISREG(inp.stat().st_mode) or not work.is_dir():
         raise SourceDenied("Invalid private recovery stage entry")
-    if kind not in ("photorec","testdisk","probe") or mode not in ("whole","free","layout","probe"):
+    if kind not in ("photorec","testdisk","probe","unearth") or mode not in ("whole","free","layout","probe","ext4"):
         raise SourceDenied("Invalid fixed native command")
-    exe=tool(kind) if kind!="probe" else None
+    if kind=="unearth":
+        from .unearth_recovery import pinned_tool
+        exe=pinned_tool()
+    else:exe=tool(kind) if kind!="probe" else None
     lib=ctypes.CDLL("libseccomp.so.2")
     resource.setrlimit(resource.RLIMIT_CPU,(60,60))
     _landlock(inp,work,exe);_seccomp(lib)
@@ -163,6 +166,9 @@ def _child(kind,inp,work,mode):
         fixed=("partition_none,"+options+",wholespace,search" if mode=="whole" else
                "partition_i386,"+options+",1,freespace,search")
         args=[exe,"/log","/d",str(work/"carved"),"/cmd",str(inp),fixed]
+    elif kind=="unearth" and mode=="ext4":
+        args=[exe,"undelete",str(inp),"--offset","0","--output",str(work/"named"),
+              "--max-size",str(MAX_OUTPUT),"--report",str(work/"report.json")]
     else:raise SourceDenied("Invalid native command and mode")
     os.execv(exe,args)
 
@@ -245,8 +251,12 @@ def execute(kind,data,mode,authorized=lambda:True):
     if type(data) is not bytes or not 0<len(data)<=MAX_INPUT or (kind!="probe" and len(data)%512):
         raise SourceDenied("Native detached recovery input exceeds supported size or geometry")
     if not authorized():raise SourceDenied("Saved image authorization changed")
+    if kind=="unearth":
+        from . import unearth_recovery
+        if mode!="ext4" or not unearth_recovery.available():
+            raise SourceDenied("Experimental pinned Unearth worker is unavailable")
     root=_stage()
-    if kind!="probe":tool(kind)  # parent-side packaged executable check too
+    if kind not in ("probe","unearth"):tool(kind)  # parent-side packaged executable check too
     lock=os.open(root/"lock",os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW|os.O_CLOEXEC,0o600)
     try:
         st=os.fstat(lock)
@@ -273,6 +283,9 @@ def execute(kind,data,mode,authorized=lambda:True):
             if hashlib.sha256(_read_regular(inp,MAX_INPUT)).digest()!=hashlib.sha256(data).digest():
                 raise SourceDenied("Native input changed")
             if not authorized():raise SourceDenied("Saved image authorization changed")
+            if kind=="unearth":
+                from . import unearth_recovery
+                return unearth_recovery.outputs(work)
             return json.loads(out) if kind=="probe" else _outputs(work,mode)
         finally:
             if release_confirmed:shutil.rmtree(job)

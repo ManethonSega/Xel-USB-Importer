@@ -623,7 +623,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
 
     @app.post("/api/images/{j}/search/{action}")
     def search(j: str, action: str, request: Request):
-        if action not in ("start","pause","status","start-native-whole","start-native-free"):
+        if action not in ("start","pause","status","start-native-whole","start-native-free","start-unearth"):
             raise HTTPException(400,"Unknown search action")
         return app.state.scans.request(operator(request),j,action)
 

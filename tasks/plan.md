@@ -211,3 +211,18 @@ See [contract](../docs/VIRTUAL_LAB.md). VL01–03: guest and actual USB
 emulation; VL04–05: real CIFS and file-backed ZFS; VL06: workflow evidence,
 review, and handoff. Run 17C closes original 17B safety criteria only after
 lab prerequisites are established. Both access methods and all 44 remain.
+
+## Run 20 repaired Unearth extension (user-authorized)
+
+Baseline 51e57b061392100d84ff3454a7f50440cc564a5c; fork
+30b77a4d00c79aa38f3468b94f081f510745172c, version 0.4.1.
+Candidate branch only: no production/package or qualified active promotion until
+the remaining independent and installed qualification gates are satisfied.
+1. Extend existing bounded Landlock/seccomp detached worker, parse strict ext4
+   report and independently verify each staged file; refuse any ambiguous
+   path/status/hash/size. Use exact TSK-readable extent of one ext4 volume.
+2. Connect candidate-only explicit saved-image search and existing verified
+   scoped publication, preserve candidate provenance and no overwrite.
+3. Exercise standalone TSK, standalone repaired Unearth, and combined
+   job/read-back on a kernel-created deleted-file image with overwritten
+   control, revoke and path negatives; retain all benchmark limitations.

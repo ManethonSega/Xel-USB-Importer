@@ -1,0 +1,77 @@
+name: Repaired Unearth and TSK integration qualification
+on:
+  push:
+    branches: ['feature/run20-unearth-integration-work']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ManethonSega/Unearth
+          ref: 30b77a4d00c79aa38f3468b94f081f510745172c
+          path: repaired-unearth
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build exact locked repaired fork and independent TSK reader
+        run: |
+          set -eu
+          mkdir -p evidence
+          test "$(git -C repaired-unearth rev-parse HEAD)" = '30b77a4d00c79aa38f3468b94f081f510745172c'
+          cargo test --manifest-path repaired-unearth/Cargo.toml --locked --lib ext4::tests
+          cargo test --manifest-path repaired-unearth/Cargo.toml --locked --test ext4_test
+          cargo build --manifest-path repaired-unearth/Cargo.toml --locked --release --bin unearth
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libtsk-dev libseccomp-dev sleuthkit e2fsprogs
+          gcc -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wl,-z,relro,-z,now -o /tmp/xel-fs-reader xel_importer/native/reader.c -ltsk -lseccomp
+          sudo install -m 0755 /tmp/xel-fs-reader /usr/bin/xel-fs-reader
+          sudo install -m 0755 repaired-unearth/target/release/unearth /usr/bin/unearth
+          sudo mkdir -p /opt/xel-importer
+          (for binary in unearth xel-fs-reader mmls fls icat; do sha256sum "$(command -v "$binary")"; done) | sudo tee /opt/xel-importer/tool-sha256.txt
+          printf '{"repository":"https://github.com/ManethonSega/Unearth","revision":"30b77a4d00c79aa38f3468b94f081f510745172c","binary_sha256":"%s"}\n' "$(sha256sum /usr/bin/unearth | cut -d " " -f1)" | sudo tee /opt/xel-importer/unearth-provenance.json
+          sha256sum repaired-unearth/Cargo.lock repaired-unearth/LICENSE /usr/bin/unearth | tee evidence/provenance.txt
+          unearth --version | tee -a evidence/provenance.txt
+          python -m pip install -r requirements.lock
+          python -m pip check
+      - name: Independent TSK metadata and adapter regression
+        run: |
+          set -o pipefail
+          PYTHONPATH=. python deployment/standalone/qualify_run20_fat.py tests/data/dftt | tee evidence/tsk.json
+          python -m unittest discover -s tests -p test_unearth_integration.py -v
+      - name: Independently run repaired fork kernel-journal controls
+        run: |
+          set -o pipefail
+          python repaired-unearth/tests/xel/qualify_journal_recovery.py /usr/bin/unearth | tee evidence/unearth-journal.jsonl
+      - name: Actual confined standalone and combined recovery with verified writer
+        run: |
+          set -eu
+          sudo mkdir /run/xel-recovery
+          sudo mount -t tmpfs -o "size=256m,nr_inodes=2048,mode=0700,uid=$(id -u),gid=$(id -g),nosuid,nodev,noexec" tmpfs /run/xel-recovery
+          trap 'sudo umount /run/xel-recovery' EXIT
+          set -o pipefail
+          XEL_EXPERIMENTAL_UNEARTH=1 XEL_REQUIRE_TOOL_MANIFEST=1 PYTHONPATH=. python tests/qualify_combined_unearth.py repaired-unearth | tee evidence/combined.jsonl
+      - name: Retain the independent NIST and overwrite benchmark
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          curl --fail --silent --show-error --location --max-time 60 --max-filesize 2277386 \
+            --output "$RUNNER_TEMP/dfr-01-ext.dd.bz2" https://cfreds-archive.nist.gov/dfr-images/dfr-01-ext.dd.bz2
+          result=0
+          python repaired-unearth/tests/xel/qualify_unearth_candidate.py /usr/bin/unearth "$RUNNER_TEMP/dfr-01-ext.dd.bz2" | tee evidence/unearth-benchmark.jsonl || result=$?
+          if [ "$result" != 0 ] && [ "$result" != 2 ]; then exit "$result"; fi
+          python repaired-unearth/tests/xel/check_benchmark_report.py evidence/unearth-benchmark.jsonl
+          printf 'Original recovery gate exit: %s (2 = negative benchmark; not adoption clearance)\n' "$result" | tee evidence/benchmark-gate.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: repaired-unearth-integration-evidence
+          path: evidence/

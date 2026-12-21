@@ -1,0 +1,89 @@
+# Run 20: repaired Unearth + TSK candidate
+
+Date: 21 December 2026. Authorized by Sega, independent of Run 21.
+Xel qualified recovery baseline [51e57b0](https://github.com/ManethonSega/Xel-USB-Importer/commit/51e57b061392100d84ff3454a7f50440cc564a5c).
+Unearth source: [ManethonSega/Unearth exact repaired main 30b77a4](https://github.com/ManethonSega/Unearth/commit/30b77a4d00c79aa38f3468b94f081f510745172c), MIT 0.4.1.
+Build only from this checked-out revision with Cargo.lock, not upstream release,
+crates.io executable or dynamic main. The fork itself is unchanged.
+
+## Candidate contract
+
+- TSK/libtsk remains the allocated-tree, geometry and FAT/NTFS/exFAT deleted
+  recovery engine. PhotoRec and previous recovery paths stay unchanged.
+- For an explicitly opted-in experimental extension, require an exact build-generated
+  fork revision and binary hash record plus the existing executable manifest.
+  The confined child checks it again. The standard standalone runtime does not
+  include or require Unearth. No runtime network downloads or raw devices.
+- Reuse the saved-image grant/identity/complete-coverage gate and sealed regular
+  snapshot, require 512-byte sectors and <=128 MiB image, exactly one readable
+  ext4 volume identified by TSK. Copy only its bounded slice into the
+  existing private tmpfs/Landlock/seccomp worker. Fixed undelete arguments,
+  16 MiB aggregate accepted output, 512 candidates, bounded report/tree,
+  no path/symlink/hardlink/special-file escape. No permission expansion.
+- Treat the fork's report as untrusted. Only explicit ext4 offset-zero rows
+  with recovered=false and unverified status, matching actual file size and
+  SHA, are exportable. Skips are not exports. No live path aliases or ambiguous
+  report keys, output paths or extra files. Index candidate bytes privately,
+  bind selection to exact saved-image and engine revision, use the existing
+  exclusive verified destination writer. Display named candidates separately
+  from reconstructed signatures; report original integrity unknown regardless
+  of candidate copy/read-back success. No guarantee of historical path or bytes.
+- Existing search history is retained; no overwrite by an engine switch.
+  No automatic recovery chain or real media use for this candidate.
+
+Sources: [fork's actual report implementation](https://github.com/ManethonSega/Unearth/blob/30b77a4d00c79aa38f3468b94f081f510745172c/src/main.rs),
+[fork ext4 implementation](https://github.com/ManethonSega/Unearth/blob/30b77a4d00c79aa38f3468b94f081f510745172c/src/ext4.rs),
+[fork status](https://github.com/ManethonSega/Unearth/blob/30b77a4d00c79aa38f3468b94f081f510745172c/FORK_STATUS.md).
+Fork's prior nine kernel journal controls passed; original NIST Botein.txt
+remains absent, overwritten free blocks may be exported but are unverified.
+This limitation blocks unconditional runtime adoption and release.
+
+## Evidence at candidate assembly
+
+- RED: new focused tests initially failed because adapter module did not exist.
+  During GREEN, CPython lacked F_GET_SEALS; reused existing Linux constant.
+  Six local focused tests passed, including mocked combined results through
+  actual catalog, grant, selection, verified writer and byte read-back; strict
+  report/path/digest negatives and required pin. Mocks are not actual Rust evidence.
+- Actual independent DFTT FAT/NTFS TSK writer, pinned archives: 11/11
+  required known outputs exact, 3 documented fragmented FAT diagnostic
+  mismatches, both source hashes unchanged. Command:
+  `PYTHONPATH=. python deployment/standalone/qualify_run20_fat.py tests/data/dftt`
+  with existing locally extracted native reader and libraries.
+- Full first local regression: 375 tests, 370 passed, four skipped, one failed
+  (Insufficient unreserved capacity or free-space floor). Baseline exact
+  runtime reproduces same failure on /tmp (701 MiB available).
+  Rerun on workspace-backed TMPDIR without changing the product safety floor.
+- Independent code review identified generic manifest attribution, optional
+  dependency diagnostics, receipt search domain and stale/ambiguous provenance
+  problems. Dedicated pin plus child enforcement, optional tool only,
+  receipt revision + extent scope, strict duplicate-key parser and cached pin
+  checks added. No broadening of the original source or destination contract.
+- Syntax and focused browser state JS contract passed. No actual browser UI,
+  installed offline artifact, clean reload or physical hardware qualified here.
+
+## Focused hosted qualification
+
+The candidate workflow builds exact fork from source and native TSK. It tests
+TSK independently using DFTT, fork tests and original benchmark plus kernel
+journal fixtures independently; then actual confined Unearth and TSK allocated
+extraction and combined registered saved-image service/writer against the same
+kernel-generated image and overwritten-free-block counterpart. It verifies
+source SHA unchanged and original integrity explicitly unknown. It also checks
+the existing confinement probe. Actual native execution and workflow results
+are pending at publication, not evidence of success.
+
+No F/E/H status promotion. No changes to qualified active or main. The candidate
+must pass actual combined confinement, independent corpus and adverse cases;
+full standalone bundle/SBOM, ordinary browser, independent offline reload and
+remaining safety/hardware gates before activation.
+
+Skills: Agent Skills using-agent-skills/context-engineering/planning-and-task-breakdown
+for exact branch and contract; spec/constraint-driven development for bounded
+candidate; source-driven development against exact fork source; incremental and
+test-driven development for RED/GREEN adapter and catalog; security-and-hardening
+and doubt-driven development for report, isolation, provenance and independent review;
+code-review-and-quality and code-simplification for review/fixes; Git workflow for
+isolated exact-base candidate; CI/CD and documentation/ADRs for focused native gate
+and preserved acceptance; verification-before-completion for distinguishing
+local, hosted, package and physical evidence. No recurring timer.
