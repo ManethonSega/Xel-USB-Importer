@@ -29,6 +29,12 @@ run /opt/xel-importer/qualify_run15.py --require-envelope --skip-large-selected
 docker run --rm --pull never --network none --read-only --cpus 2 --memory 4g \
     --tmpfs /tmp:rw,noexec,nosuid,nodev,size=6g --cap-drop ALL --security-opt no-new-privileges \
     --entrypoint python "$image" /opt/xel-importer/qualify_run15.py --require-envelope --large-selected-only
+# Full byte-for-byte output is dense (no GNU sparse option). A dedicated
+# 6 GiB test-only memory cap accommodates the >4 GiB disposable tmpfs output;
+# the earlier concurrency and selected gates retain their 4 GiB hard caps.
+docker run --rm --pull never --network none --read-only --cpus 2 --memory 6g \
+    --tmpfs /tmp:rw,noexec,nosuid,nodev,size=6g --cap-drop ALL --security-opt no-new-privileges \
+    --entrypoint python "$image" /opt/xel-importer/qualify_run15.py --require-envelope --large-whole-only
 run -m unittest --verbose test_run15
 run -m unittest --verbose test_recovery_scan
 run -m unittest --verbose test_c_authority

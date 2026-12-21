@@ -263,9 +263,12 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 - [x] Exact copy-only 9d202f9 gate: first benchmark timeout, unchanged attempt 2 and all three virtual jobs PASS including actual no-free-replay and independent reload 156404975476; checked promotion.
 - [x] 19.1 selected domain RED/GREEN implementation, two reviews; exact domain, policy and retry scope, sparse high-offset package test prepared, local 329 tests incl. 2 environment skips.
 - [x] Actual managed selected >4 GiB GNU bundled stage, exact 16,384 selected bytes; 5/6 hosted jobs pass.
-- [ ] Selected candidate independent archive reload 156468137107; non-forced promotion only after all six.
+- [x] Selected exact 6/6 including independent archive reload 156468137107, non-forced expected-head promotion af64faf.
 - [x] 19.3 source-preview admission RED/GREEN, release uncertainty/restart quarantine, shutdown drain, spare-slot exclusion and two reviews.
-- [ ] Exact preview admission candidate CI including actual managed import preflight, live GNU spare slot, package and independent reload. Do not promote before the selected parent. Preserve true cross-type source-key/unplug/I/O scope and full large acquisition.
+- [x] Preview admission 07198f8 actual packaged import preflight and native spare-slot exclusion, all three virtual jobs PASS.
+- [x] Preview admission exact 6/6 PASS, independent reload 156474510617, active advanced to 07198f8 by non-forced expected-head fast-forward.
+- [x] Full >4 GiB candidate RED/GREEN reserved separately versioned 1 GiB whole-domain geometry; selected old policy preserved, live admission/retained checks, positive retry grant correction, reviewed actual full and selected damaged resume test prepared; both reviews.
+- [ ] Exact full acquisition child CI actual dense full >4 GiB, independent reload, selected damage/fresh retry; gate after preview candidate. Preserve true cross-type/unplug/I/O and browser conditions.
 - [ ] 19.1: Use real GNU ddrescue with fixed reviewed options, seekable RO FD, unique staged image and canonical map, exact physical geometry.
 - [ ] 19.2: Durable ddrescue map/DB checkpoints and cumulative retry policy across interruption, reboot and attachment review; bounded retries/skipped ranges and gentle first pass.
 - [ ] 19.3: Unified queue admission/resource budget across import, verify, imaging, recovery, preview/HTTP work; cgroup effective CPU/RAM, concurrency ceilings, I/O limits, truthful throughput/progress/ETA and unknown state.

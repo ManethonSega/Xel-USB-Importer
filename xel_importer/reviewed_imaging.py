@@ -10,11 +10,12 @@ import os
 from dataclasses import dataclass
 import re
 import threading
+import time
 from .c_client import AuthorityReleaseUnconfirmed
 from . import storage, reviewed_native_acquisition as native
 from .c_authority import TOKEN, record_token
 from .devices import Connection, SourceDenied
-from .importer import identity, decode
+from .importer import identity, decode, publication_stamp
 
 @dataclass(frozen=True)
 class CaptureAttempt:
@@ -96,18 +97,33 @@ class ReviewedImageAdapter:
         if stored!=(list(self.attempt.domain) if self.attempt.domain is not None else None):
             raise SourceDenied("Retained acquisition domain differs from independent review")
 
-    def validate_resume(self,t,i,image,mp):
+    def validate_resume(self,t,i,image,mp,check=lambda:None):
         self._validate_domain(t)
         self.validate_image_request(t["connection_id"],t["user_id"],t["root_id"],decode(t["parent_parts"]),t["name"],t["id"])
         if (self.used and self.lease is None) or self.attempt.receipt==self.attempt.job or self.attempt.image_hash is None:
             raise SourceDenied("Fresh exact resume review required")
         def digest(fd):
             h=hashlib.sha256();size=os.fstat(fd).st_size
+            last_check=0.0
+            def check_scope():
+                check()
+                self.validate_image_request(t["connection_id"],t["user_id"],t["root_id"],decode(t["parent_parts"]),t["name"],t["id"])
+                if self.lease is not None:self.lease.check()
             for off in range(0,size,1048576):
-                h.update(os.pread(fd,min(1048576,size-off),off))
+                now=time.monotonic()
+                if now-last_check>=.05:
+                    check_scope();last_check=now
+                length=min(1048576,size-off);block=os.pread(fd,length,off)
+                if len(block)!=length:raise SourceDenied("Retained reviewed file truncated")
+                h.update(block)
+            check_scope()
+            if os.fstat(fd).st_size!=size:raise SourceDenied("Retained reviewed file changed length")
             return h.hexdigest()
+        stamps=(publication_stamp(image),publication_stamp(mp))
         if (digest(image),digest(mp))!=(self.attempt.image_hash,self.attempt.map_hash):
             raise SourceDenied("Retained image/map differ from independent resume review")
+        if (publication_stamp(image),publication_stamp(mp))!=stamps:
+            raise SourceDenied("Retained reviewed image/map changed during review")
 
     def open_reviewed_image(self,t,i,destination):
         self._validate_domain(t)
@@ -120,10 +136,16 @@ class ReviewedImageAdapter:
             if i["inode"] is None and (self.attempt.image_hash is not None or self.attempt.receipt!=self.attempt.job):
                 raise SourceDenied("Initial capture requires matching reviewed job")
             self.used=True
+            def allowed():return self._local() and destination() is True
             try:
-                lease=self.lease_factory(self.attempt,lambda:self._local() and destination() is True)
-                if type(lease) is not native.CaptureLease or lease.record!=self.record or lease.expected_digest!=self.expected_digest or lease.domain!=self.attempt.domain:
-                    lease.close();raise SourceDenied("Unexpected reviewed lease")
+                lease=self.lease_factory(self.attempt,allowed)
+                try:
+                    if type(lease) is not native.CaptureLease or lease.record!=self.record or lease.expected_digest!=self.expected_digest or lease.domain!=self.attempt.domain:
+                        raise SourceDenied("Unexpected reviewed lease")
+                    if not allowed():raise SourceDenied("Reviewed capture admission revoked")
+                except BaseException:
+                    lease.close()
+                    raise
             except (native.ReleaseUnconfirmed,AuthorityReleaseUnconfirmed):
                 from .jobs import quarantine_source
                 self.quarantined=True
@@ -162,7 +184,7 @@ class ReviewedImageRouter:
     def raw_info(self,cid,uid):return self.for_connection(cid).raw_info(cid,uid)
     def validate_image_request(self,cid,*args):return self.for_connection(cid).validate_image_request(cid,*args)
     def open_reviewed_image(self,t,i,destination):return self.for_connection(t["connection_id"]).open_reviewed_image(t,i,destination)
-    def validate_resume(self,t,i,image,mp):return self.for_connection(t["connection_id"]).validate_resume(t,i,image,mp)
+    def validate_resume(self,t,i,image,mp,**kwargs):return self.for_connection(t["connection_id"]).validate_resume(t,i,image,mp,**kwargs)
     def assert_active(self,cid,lease):return self.for_connection(cid).assert_active(cid,lease)
     def capture_native(self,cid,*args):yield from self.for_connection(cid).capture_native(cid,*args)
     def close(self,cid,lease):return self.for_connection(cid).close(cid,lease)

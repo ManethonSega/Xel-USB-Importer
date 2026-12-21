@@ -44,15 +44,18 @@ def map_text(image,rows):
     lines.extend(f"0x{r['offset']:X} 0x{r['bytes']:X} {r['status']}" for r in rows)
     return ("\n".join(lines)+"\n").encode()
 
-def native_copy_domain(engine):
-    if engine==reviewed_native.ENGINE:return reviewed_native.DOMAIN
+def native_copy_domain(engine,size=0,selection=None):
+    if engine==reviewed_native.ENGINE:return reviewed_native.first_copy_domain(size,selection)
     if engine==native_acquisition.ENGINE:return native_acquisition.DEMO_DOMAIN
     raise ImportDenied("Invalid native copy engine")
 
-def native_copy_policy(engine,selection=None):
+def native_copy_policy(engine,selection=None,size=0):
     # The geometry is part of the durable contract; later changes must not
     # silently make earlier overlapping reservations appear unclaimed.
-    policy=f"copy-only-domain-v1:{native_copy_domain(engine)}"
+    domain=native_copy_domain(engine,size,selection)
+    if engine==reviewed_native.ENGINE and domain==reviewed_native.LARGE_WHOLE_DOMAIN:
+        return f"copy-only-domain-v2:{domain}:whole:{size}"
+    policy=f"copy-only-domain-v1:{domain}"
     return policy if selection is None else policy+f":selected:{selection[0]}:{selection[1]}"
 
 def committed_map_text(image,rows,record=None):
@@ -170,11 +173,11 @@ class ArchiveEngine:
                     (j,uid,j,root,encode((*parts,name)),IMAGE_NAME,name,c.medium,info["fingerprint"],c.fingerprint,size,sector,
                      info["engine"],"queued",time.time(),json.dumps(grant,sort_keys=True),retries,chain,"acquisition" if chain else None))
                 conn.executemany("INSERT INTO image_ranges(image_id,offset,bytes,status) VALUES(?,?,?,'?')",
-                    ((j,0,size),) if selection is not None else ((j,o,min(fixture.CHUNK,size-o)) for o in range(0,size,fixture.CHUNK)))
+                    ((j,0,size),) if selection is not None or (reviewed and size>reviewed_native.MAX_SIZE) else ((j,o,min(fixture.CHUNK,size-o)) for o in range(0,size,fixture.CHUNK)))
                 conn.execute("INSERT INTO image_maps VALUES(?,?,?)",(j,encode((*parts,name,MAP_NAME)),info["fingerprint"]))
                 if info["engine"] in NATIVE_ENGINES:
                     self._event(conn,j,"native-retry-budget","Lifetime native retry accounting initialized")
-                    self._event(conn,j,"native-copy-policy",native_copy_policy(info["engine"],selection))
+                    self._event(conn,j,"native-copy-policy",native_copy_policy(info["engine"],selection,size))
         return j
 
     def _require_selected_policy(self,conn,t,i):
@@ -187,10 +190,15 @@ class ArchiveEngine:
         if selection is None:
             if any(":selected:" in marker for marker in markers):
                 raise ImportDenied("Original selected acquisition domain missing")
+            large=i["engine"]==reviewed_native.ENGINE and i["size"]>reviewed_native.MAX_SIZE
+            if large:
+                reviewed_native.capture_scope(i["size"],i["sector"],None)
+            if (large or any(marker.startswith("copy-only-domain-v2:") for marker in markers)) and markers!=[native_copy_policy(i["engine"],None,i["size"])]:
+                raise ImportDenied("Whole acquisition lifetime policy changed")
             return
         if i["engine"]!=reviewed_native.ENGINE:raise ImportDenied("Selected capture not independently reviewed")
         reviewed_native.capture_scope(i["size"],i["sector"],selection)
-        if markers!=[native_copy_policy(i["engine"],selection)]:raise ImportDenied("Selected acquisition lifetime policy changed")
+        if markers!=[native_copy_policy(i["engine"],selection,i["size"])]:raise ImportDenied("Selected acquisition lifetime policy changed")
 
     def _claim_native_copy(self,j,offset,length):
         """Reserve each first-copy domain at most once for this image lifetime.
@@ -200,7 +208,7 @@ class ArchiveEngine:
         Pre-policy images have unknown read history and receive no free replay.
         """
         t=self._task(j);i=self.image(t["user_id"],j)
-        domain=native_copy_domain(i["engine"]);selection=json.loads(t["selection"] or "null")
+        selection=json.loads(t["selection"] or "null");domain=native_copy_domain(i["engine"],i["size"],selection)
         start,total=reviewed_native.capture_scope(i["size"],i["sector"],selection) if i["engine"]==reviewed_native.ENGINE else (0,i["size"])
         end=start+total
         if (type(offset) is not int or type(length) is not int or offset<start or offset>=end or
@@ -211,7 +219,7 @@ class ArchiveEngine:
             conn.execute("BEGIN IMMEDIATE")
             self._native_checkpoint_grant(conn,t,i)
             self._require_selected_policy(conn,t,i)
-            if not conn.execute("SELECT 1 FROM events WHERE job_id=? AND kind='native-copy-policy' AND detail=?",(j,native_copy_policy(i["engine"],selection))).fetchone():
+            if not conn.execute("SELECT 1 FROM events WHERE job_id=? AND kind='native-copy-policy' AND detail=?",(j,native_copy_policy(i["engine"],selection,i["size"]))).fetchone():
                 return False
             if conn.execute("SELECT 1 FROM events WHERE job_id=? AND kind='native-copy-reserved' AND detail=?",(j,detail)).fetchone():
                 return False
@@ -222,7 +230,7 @@ class ArchiveEngine:
         # Reserve a pass before launch. A crash or failed launch leaves it charged.
         with self.db.connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
-            image=conn.execute("""SELECT images.*, archive_tasks.selection, jobs.connection_id FROM images JOIN jobs ON jobs.id=images.job_id
+            image=conn.execute("""SELECT images.*, archive_tasks.selection, jobs.connection_id, jobs.operation FROM images JOIN jobs ON jobs.id=images.job_id
                 JOIN archive_tasks ON archive_tasks.job_id=jobs.id LEFT JOIN job_controls ON job_controls.job_id=jobs.id
                 WHERE images.id=? AND images.engine IN (?,?) AND jobs.state='running'
                 AND images.stop=0 AND job_controls.request IS NULL""",(j,*NATIVE_ENGINES)).fetchone()
@@ -230,7 +238,7 @@ class ArchiveEngine:
             unknown=conn.execute("SELECT 1 FROM events WHERE job_id=? AND kind='native-retry-history-unknown'",(j,)).fetchone()
             if not image or not initialized or unknown:return False
             self._require_selected_policy(conn,image,image)
-            if json.loads(image["selection"] or "null") is not None:self._native_checkpoint_grant(conn,image,image)
+            if json.loads(image["selection"] or "null") is not None or (image["engine"]==reviewed_native.ENGINE and image["size"]>reviewed_native.MAX_SIZE):self._native_checkpoint_grant(conn,image,image)
             used=conn.execute("SELECT COUNT(*) FROM events WHERE job_id=? AND kind='native-retry-reserved'",(j,)).fetchone()[0]
             if used>=image["retries"]:return False
             self._event(conn,j,"native-retry-reserved",f"Reserved native retry pass {used+1} of {image['retries']}")
@@ -424,7 +432,7 @@ class ArchiveEngine:
                              for field,a,b in zip(fields,before,after) if a!=b]
                     raise ImportDenied("Reachable image or map changed during verification: "+", ".join(changed))
 
-    def _open_capture(self,folder,i):
+    def _open_capture(self,folder,i,check=lambda:None):
         if i["inode"] is None:
             image=self._regular(folder,IMAGE_NAME,write=True,new=True)
             try:mp=self._regular(folder,MAP_NAME,write=True,new=True)
@@ -442,10 +450,19 @@ class ArchiveEngine:
             try:
                 self._check_map(mp,i,allow_pending=True)
                 if os.fstat(image).st_size!=i["size"]:raise ImportDenied("Image size changed")
-                if i["hash"] and digest_fd(image)[1]!=i["hash"]:raise ImportDenied("Retained image checksum changed")
+                last_check=0.0
+                def check_hash():
+                    nonlocal last_check
+                    now=time.monotonic()
+                    if now-last_check>=.05:check();last_check=now
+                check()
+                if i["hash"] and digest_fd(image,check_hash)[1]!=i["hash"]:raise ImportDenied("Retained image checksum changed")
                 for r in self._ranges(i["id"]):
-                    if r["status"]=="+" and hashlib.sha256(os.pread(image,r["bytes"],r["offset"])).hexdigest()!=r["hash"]:
-                        raise ImportDenied("Retained readable range checksum changed")
+                    if r["status"]=="+":
+                        check_hash()
+                        if hashlib.sha256(os.pread(image,r["bytes"],r["offset"])).hexdigest()!=r["hash"]:
+                            raise ImportDenied("Retained readable range checksum changed")
+                check()
                 return image,mp
             except BaseException:os.close(mp);raise
         except BaseException:os.close(image);raise
@@ -527,6 +544,7 @@ class ArchiveEngine:
             if i["engine"]==reviewed_native.ENGINE:
                 def destination():
                     checkpoint(self.db,j)
+                    if self.image(t["user_id"],j)["stop"]:raise ImportDenied("Stopped before acquiring source")
                     with self._parent(t) as fd:
                         with self.db.connect() as conn:self._capacity(conn,fd,min(i["size"],reviewed_native.DOMAIN),j)
                     return True
@@ -534,11 +552,12 @@ class ArchiveEngine:
             else:lease=self.adapter.open_readonly(c.id,t["user_id"])
             stage(self.db,j,"acquiring sectors")
             with self._output(t,create=True) as folder:
-                image,mp=self._open_capture(folder,i)
+                resume_check=(lambda:self._check_source(t,i,lease)) if i["engine"]==reviewed_native.ENGINE else lambda:None
+                image,mp=self._open_capture(folder,i,resume_check)
                 try:
                     if i["engine"] in NATIVE_ENGINES:
                         reviewed=i["engine"]==reviewed_native.ENGINE
-                        if reviewed and i["inode"] is not None:self.adapter.validate_resume(t,i,image,mp)
+                        if reviewed and i["inode"] is not None:self.adapter.validate_resume(t,i,image,mp,check=resume_check)
                         stage(self.db,j,"running GNU ddrescue on reviewed disposable descriptor" if reviewed else "running GNU ddrescue on sealed demo medium")
                         def authorized():
                             self._check_source(t,i,lease,min(i["size"],reviewed_native.DOMAIN) if reviewed else 0)
@@ -578,7 +597,7 @@ class ArchiveEngine:
                     self._check_source(t,i,lease)
                     os.fsync(image);self._check_map(mp,self.image(t["user_id"],j))
                     stage(self.db,j,"verifying saved image")
-                    if i["engine"]==reviewed_native.ENGINE and selection is not None:
+                    if i["engine"]==reviewed_native.ENGINE and (selection is not None or i["size"]>reviewed_native.MAX_SIZE):
                         # Keep the independent source and target authorization
                         # live during a possibly multi-GiB logical hash.
                         last_check=0.0
@@ -692,9 +711,13 @@ class ArchiveEngine:
         # Validate retained map and bytes before accepting a resumed job.
         if i["inode"] is not None:
             with self._output(t) as fd:
-                image,mp=self._open_capture(fd,i)
+                def check():
+                    if i["engine"]==reviewed_native.ENGINE:
+                        self.adapter.validate_image_request(connection,uid,t["root_id"],decode(t["parent_parts"]),t["name"],j)
+                        with self._output(self._task(j)) as reachable:self._capture_paths(reachable,i)
+                image,mp=self._open_capture(fd,i,check)
                 try:
-                    if i["engine"]==reviewed_native.ENGINE:self.adapter.validate_resume(t,i,image,mp)
+                    if i["engine"]==reviewed_native.ENGINE:self.adapter.validate_resume(t,i,image,mp,check=check)
                 finally:os.close(image);os.close(mp)
         with self._parent(t) as fd:
             with self.db.connect() as conn:
@@ -967,7 +990,7 @@ class ArchiveEngine:
                     pass
             if i["engine"] in NATIVE_ENGINES:
                 kinds=[event["kind"] for event in events]
-                if any(event["kind"]=="native-copy-policy" and event["detail"]==native_copy_policy(i["engine"],selection) for event in events):
+                if any(event["kind"]=="native-copy-policy" and event["detail"]==native_copy_policy(i["engine"],selection,i["size"]) for event in events):
                     native_copy_domains=kinds.count("native-copy-reserved")
                 if "native-retry-budget" in kinds and "native-retry-history-unknown" not in kinds:
                     native_retries=kinds.count("native-retry-reserved")

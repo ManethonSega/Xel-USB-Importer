@@ -115,7 +115,7 @@ def image_case(db,root,state,mode):
     broker=GrantBroker([review],[review],lambda r:True,lambda r:exact_writer_check(r,grant,ident,ident))
     def factory(a,allowed):
         assert allowed()
-        return native.CaptureLease(native_reader.seal_image(payload),rec,Control(broker,review),digest,fixture=True)
+        return native.CaptureLease(native_reader.seal_image(payload),rec,Control(broker,review),digest,fixture=True,admission_check=allowed)
     adapter=ReviewedImageAdapter(db,rec,cid,1,"root",(),name,CaptureAttempt(job,job),digest,
         source_current=lambda r:r==rec,lease_factory=factory)
     with db.connect() as c:c.execute("INSERT INTO source_grants VALUES(1,?)",(cid,))

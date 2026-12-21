@@ -52,7 +52,7 @@ def child(path):
             control=QualificationReader(r,a.receipt,1,"root",lambda _:allowed(),path=x["socket"],expected_uid=0)
             try:barrier.wait(30)
             except BaseException:control.close();raise
-            return native.CaptureLease(row["fd"],r,control,row["sha"])
+            return native.CaptureLease(row["fd"],r,control,row["sha"],admission_check=allowed)
         a=ReviewedImageAdapter(db,record,row["cid"],1,"root",(),row["name"],
             CaptureAttempt(row["job"],row["job"]),row["sha"],source_current=lambda r:True,lease_factory=factory)
         with db.connect() as c:c.execute("INSERT INTO source_grants VALUES(1,?)",(row["cid"],))

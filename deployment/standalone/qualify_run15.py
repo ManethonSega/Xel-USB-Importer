@@ -50,7 +50,7 @@ def fixture_adapter(db,root,record,cid,name,attempt,payload,*,barrier=None,relea
         control=Control(broker,review)
         if not release:control.close=lambda:False
         if barrier:barrier.wait(30)
-        return native.CaptureLease(native_reader.seal_image(payload),record,control,sha(payload),fixture=True)
+        return native.CaptureLease(native_reader.seal_image(payload),record,control,sha(payload),fixture=True,domain=a.domain,admission_check=allowed)
     adapter=ReviewedImageAdapter(db,record,cid,1,"root",(),name,attempt,sha(payload),
                                  source_current=lambda r:r==record,lease_factory=factory)
     with db.connect() as c:c.execute("INSERT OR IGNORE INTO source_grants VALUES(1,?)",(cid,))
@@ -174,7 +174,7 @@ def qualify_large_selected(base,root,db,require_envelope=False):
         def factory(a,allowed):
             if a!=attempt or not allowed():raise SourceDenied("Independent selected scope denied")
             control=Control(broker,review);controls.append(control)
-            return native.CaptureLease(os.dup(ro),r,control,expected,fixture=True,domain=a.domain)
+            return native.CaptureLease(os.dup(ro),r,control,expected,fixture=True,domain=a.domain,admission_check=allowed)
         adapter=ReviewedImageAdapter(db,r,cid,1,"root",(),name,attempt,expected,source_current=lambda record:record==r,lease_factory=factory)
         with db.connect() as c:c.execute("INSERT INTO source_grants VALUES(1,?)",(cid,))
         imports,archives,manager=setup(db,[adapter])
@@ -222,6 +222,85 @@ def qualify_large_selected(base,root,db,require_envelope=False):
         else:raise AssertionError("Partial selected capture admitted to recovery")
         print("PASS: actual managed >4 GiB selected GNU acquisition, exact bytes and map, independent sealed source unchanged and worker release confirmed")
         print("RUN19_LARGE_SELECTED "+json.dumps(dict(size=size,offset=offset,rescued=len(payload),allocated=report["output_allocated_bytes"],source_sha256=expected,image_sha256=image_digest,sampled_memory_bytes=peak,kernel_memory_cap=after["memory_bytes"],kernel_cpu_cap=after["cpu"],seconds=round(time.monotonic()-started,3))),flush=True)
+    finally:
+        if manager:manager.shutdown()
+        if imports:imports.shutdown()
+        if broker:broker.close()
+        if source is not None:os.close(source)
+        if ro is not None:os.close(ro)
+
+
+def qualify_large_whole(base,root,db,require_envelope=False):
+    """Actual full GNU copy, including all holes of a >4 GiB sealed input."""
+    size=4*1024**3+4096
+    marker_offsets=list(range(0,size,4*1024**2))
+    markers={pos:hashlib.sha256(f"run19-full:{pos}".encode()).digest()*16 for pos in marker_offsets}
+    source=os.memfd_create("run19-generated-full",os.MFD_ALLOW_SEALING|os.MFD_CLOEXEC)
+    ro=None;manager=imports=broker=None;controls=[]
+    def digest(fd):
+        h=hashlib.sha256()
+        for pos in range(0,size,4*1024**2):
+            length=min(4*1024**2,size-pos);data=os.pread(fd,length,pos)
+            assert len(data)==length
+            h.update(data)
+        return h.hexdigest()
+    try:
+        os.ftruncate(source,size)
+        for pos,marker in markers.items():assert os.pwrite(source,marker,pos)==len(marker)
+        fcntl.fcntl(source,native_reader.F_ADD_SEALS,native_reader.SEALS)
+        ro=os.open(f"/proc/self/fd/{source}",os.O_RDONLY|os.O_CLOEXEC)
+        os.close(source);source=None
+        expected=digest(ro);source_allocated=os.fstat(ro).st_blocks*512
+        assert 0<source_allocated<size
+        r=BlockIdentity("sda","/sys/disposable/whole",(8,22),52,size,512,
+                        "usb1/23","Generated full sealed fixture","lab",(),True,True,"DISPOSABLE_ONLY")
+        cid,job=uuid.uuid4().hex,uuid.uuid4().hex;name="large-whole"
+        attempt=CaptureAttempt(job,job)
+        review=Review(cid,job,1,"root",(),name,os.getuid(),time.time()+600)
+        st=root.stat();ident=(st.st_dev,st.st_ino)
+        grant=dict(kind="demo",path=str(root),device=st.st_dev,inode=st.st_ino)
+        broker=GrantBroker([review],[review],lambda review:True,lambda review:exact_writer_check(review,grant,ident,ident))
+        def factory(a,allowed):
+            if a!=attempt or not allowed():raise SourceDenied("Independent whole scope denied")
+            control=Control(broker,review);controls.append(control)
+            return native.CaptureLease(os.dup(ro),r,control,expected,fixture=True,admission_check=allowed)
+        adapter=ReviewedImageAdapter(db,r,cid,1,"root",(),name,attempt,expected,source_current=lambda record:record==r,lease_factory=factory)
+        with db.connect() as c:c.execute("INSERT INTO source_grants VALUES(1,?)",(cid,))
+        imports,archives,manager=setup(db,[adapter])
+        preview=archives.preview(1,cid,"root",[],name,reviewed_job=job)
+        assert preview["capture_domain"] is None and preview["size"]==size and preview["required_bytes"]>size
+        archives.prepare(1,cid,"root",[],name,2,reviewed_job=job)
+        with db.connect() as c:
+            assert c.execute("SELECT bytes FROM reservations WHERE job_id=?",(job,)).fetchone()[0]==preview["required_bytes"]
+        before=performance.limits();started=time.monotonic()
+        archives.submit(job);states,_,_,peak=wait(db,[job],manager,timeout=420)
+        after=performance.limits()
+        if require_envelope:
+            assert before["cpu"]==after["cpu"]==2 and before["memory_bytes"]==after["memory_bytes"]==6*2**30
+            assert peak is not None and 0<peak<=6*2**30
+            assert all(after["memory_events"][key]==before["memory_events"][key] for key in ("oom","oom_kill"))
+        report=archives.report(1,job);assert states[job]=="completed",report["detail"]
+        cv=report["image"]["coverage"]
+        assert report["image"]["status"]=="complete" and cv["readable_bytes"]==size,report
+        assert cv["unreadable_bytes"]==cv["untried_bytes"]==0 and report["capture_domain"] is None
+        assert report["native_retry_passes_reserved"]==0
+        assert report["native_copy_domains_reserved"]==(size+native.LARGE_WHOLE_DOMAIN-1)//native.LARGE_WHOLE_DOMAIN
+        assert report["native_map_checkpoint"]["publication"]=="committed"
+        image=root/name/"disk.img";mp=root/name/"disk.map"
+        with image.open("rb") as f:
+            assert os.fstat(f.fileno()).st_size==size
+            for pos,marker in markers.items():assert os.pread(f.fileno(),len(marker),pos)==marker
+            image_digest=digest(f.fileno())
+        assert image_digest==report["image"]["sha256"]==expected
+        assert report["output_allocated_bytes"]==image.stat().st_blocks*512>=size
+        assert not image.stat().st_mode&0o222 and not mp.stat().st_mode&0o222
+        parsed=parse_ddrescue_map(mp.read_text(encoding="ascii"),size,sector=512)
+        assert parsed["extents"]==[(0,size,"+")]
+        run_cli([tool("ddrescuelog"),"--done-status",str(mp)],[],base)
+        assert len(controls)==1 and controls[0].closed and adapter.lease is None
+        assert digest(ro)==expected
+        print("PASS: actual managed full >4 GiB GNU acquisition, all bytes/digest/map verified and independent holder released")
+        print("RUN19_LARGE_WHOLE "+json.dumps(dict(size=size,rescued=cv["readable_bytes"],source_allocated=source_allocated,allocated=report["output_allocated_bytes"],source_sha256=expected,image_sha256=image_digest,sampled_memory_bytes=peak,kernel_memory_cap=after["memory_bytes"],kernel_cpu_cap=after["cpu"],seconds=round(time.monotonic()-started,3))),flush=True)
     finally:
         if manager:manager.shutdown()
         if imports:imports.shutdown()
@@ -541,6 +620,64 @@ def qualify(require_envelope=False,include_large=True):
             print("PASS: actual GNU test-mode damage, two lifetime retry invocations across service restart, exact partial map, recovery blocked")
         finally:manager.shutdown();imports.shutdown();b.close()
 
+        # Selected damage after a committed gentle copy, then a fresh
+        # retained-file review and exactly one charged selected-only retry.
+        cid,job=uuid.uuid4().hex,uuid.uuid4().hex;name="selected-damage"
+        scope=(1024,4096);bad_pos=1536
+        selected_payload=marker_payload(payload,11,range(scope[0]-512,scope[0]+scope[1]+512,512))
+        selected_record=record(11,selected_payload)
+        selected_bad=base/"ddrescue-selected-test-mode.map"
+        selected_bad.write_text(f"0 ? 1\n0 {bad_pos} +\n{bad_pos} 512 -\n{bad_pos+512} {len(selected_payload)-bad_pos-512} +\n")
+        commands=[]
+        def selected_errors(*args,**kwargs):
+            command=original_argv(*args,**kwargs)
+            assert f"--input-position={scope[0]}" in command and f"--output-position={scope[0]}" in command and f"--size={scope[1]}" in command
+            commands.append("copy" if "--no-trim" in command else "retry")
+            return [command[0],"--test-mode="+str(selected_bad),*command[1:]]
+        a,b=fixture_adapter(db,root,selected_record,cid,name,CaptureAttempt(job,job,domain=scope),selected_payload)
+        imports,archives,manager=setup(db,[a])
+        original_capture=a.capture_native
+        def stop_selected(*args):
+            for result in original_capture(*args):
+                yield result
+                archives.stop(1,job)
+        a.capture_native=stop_selected
+        try:
+            archives.prepare(1,cid,"root",[],name,1,reviewed_job=job)
+            with patch.object(native,"ddrescue_argv",side_effect=selected_errors):
+                archives.submit(job);states,*_=wait(db,[job],manager)
+            report=archives.report(1,job)
+            assert states[job]=="interrupted" and commands==["copy"],report
+            assert report["native_retry_passes_reserved"]==0 and report["native_map_checkpoint"]["publication"]=="committed"
+            assert a.lease is None and not a.quarantined
+        finally:manager.shutdown();imports.shutdown();b.close()
+        db=Database(db.state);db.recover()
+        image=root/name/"disk.img";mp=root/name/"disk.map"
+        attempt=CaptureAttempt(job,uuid.uuid4().hex,sha(image.read_bytes()),sha(mp.read_bytes()),domain=scope)
+        a,b=fixture_adapter(db,root,selected_record,cid,name,attempt,selected_payload)
+        imports,archives,manager=setup(db,[a])
+        try:
+            archives.resume(1,job,cid,1,reviewed_attempt=attempt.receipt)
+            with patch.object(native,"ddrescue_argv",side_effect=selected_errors):
+                archives.submit(job);states,*_=wait(db,[job],manager)
+            report=archives.report(1,job)
+            assert states[job]=="interrupted" and report["image"]["status"]=="partial",report
+            assert commands==["copy","retry"] and report["native_retry_passes_reserved"]==1
+            assert report["native_copy_domains_reserved"]==1
+            assert report["capture_domain"]["readable_bytes"]==scope[1]-512
+            assert report["image"]["coverage"]["unreadable_bytes"]==512
+            assert report["image"]["coverage"]["untried_bytes"]==len(payload)-scope[1]
+            parsed=parse_ddrescue_map(mp.read_text(encoding="ascii"),len(payload),sector=512)
+            assert parsed["extents"]==[(0,scope[0],"?"),(scope[0],bad_pos-scope[0],"+"),(bad_pos,512,"-"),
+                (bad_pos+512,scope[0]+scope[1]-bad_pos-512,"+"),(scope[0]+scope[1],len(payload)-scope[0]-scope[1],"?")]
+            assert archives.verify(1,job)["map_matches"] and a.lease is None and not a.quarantined
+            saved=image.read_bytes()
+            assert saved[scope[0]:bad_pos]==selected_payload[scope[0]:bad_pos] and saved[bad_pos+512:scope[0]+scope[1]]==selected_payload[bad_pos+512:scope[0]+scope[1]]
+            assert saved[bad_pos:bad_pos+512]==bytes(512)!=selected_payload[bad_pos:bad_pos+512]
+            assert saved[:scope[0]]==bytes(scope[0]) and saved[scope[0]+scope[1]:]==bytes(len(payload)-scope[0]-scope[1])
+            print("PASS: actual GNU selected damage, committed gentle copy then fresh review, one charged bounded retry, exact partial map")
+        finally:manager.shutdown();imports.shutdown();b.close()
+
         # Permission revoke and failed release remain distinguishable.
         for n,fault in enumerate(("revoke","release","capacity"),4):
             cid,job=uuid.uuid4().hex,uuid.uuid4().hex;name=fault
@@ -564,7 +701,11 @@ def qualify(require_envelope=False,include_large=True):
 
 if __name__=="__main__":
     require_envelope="--require-envelope" in sys.argv
-    if "--large-selected-only" in sys.argv:
+    if "--large-whole-only" in sys.argv:
+        with tempfile.TemporaryDirectory(prefix="xel-run19-whole-") as tmp:
+            base=Path(tmp);root=base/"output";root.mkdir()
+            qualify_large_whole(base,root,make_db(base/"state",root),require_envelope)
+    elif "--large-selected-only" in sys.argv:
         with tempfile.TemporaryDirectory(prefix="xel-run19-large-") as tmp:
             base=Path(tmp);root=base/"output";root.mkdir()
             qualify_large_selected(base,root,make_db(base/"state",root),require_envelope)
