@@ -612,8 +612,19 @@ function updateResume(){
   q("image-resume").disabled=q("image-compare").disabled||!q("resume-retries").value;
 }
 q("resume-retries").onchange=updateResume;
-let inspectEpoch=0;
+let inspectEpoch=0,imageOpenEpoch=0;
 async function openImage(i){
+  // Library buttons capture their historic list row. Registration/acquisition
+  // can finish between render and click. Always re-fetch the exact saved ID
+  // before making any eligibility decision; never substitute a stale row.
+  const epoch=++imageOpenEpoch,from=pageId;
+  const result=await api("images");
+  if(epoch!==imageOpenEpoch||pageId!==from)return;
+  const fresh=result.images.find(x=>x.id===i.id);
+  if(!fresh)throw new Error("Saved image is no longer available to this account.");
+  await renderImage(fresh,epoch);
+}
+async function renderImage(i,openEpoch){
   resetScan();clearPreview();
   q("disk-tools").open=!["complete","registered"].includes(i.status);
   q("signature-search").textContent=i.scan_updated?"Review saved search":"Search by signature";
@@ -657,7 +668,7 @@ async function openImage(i){
   q("chain-continue").hidden=!eligible||!i.chain||!i.chain_release_confirmed||i.status!=="complete"||Boolean(i.chain_job);
   if(i.job){
     const r=await api("archive-jobs/"+encodeURIComponent(i.job));
-    if(currentImage?.id!==i.id)return;
+    if(currentImage?.id!==i.id||openEpoch!==imageOpenEpoch)return;
     q("image-coverage").replaceChildren();
     if(!r.image.coverage){
       q("image-inspect").disabled=q("search-lost").disabled=q("disk-hex").disabled=q("signature-search").disabled=q("photorec-whole").disabled=q("photorec-free").disabled=q("find-partition").disabled=true;
@@ -671,7 +682,7 @@ async function openImage(i){
   }
 }
 async function refreshCurrent(){const result=await api("images");const i=result.images.find(x=>x.id===currentImage?.id);if(i)await openImage(i);await refreshLibrary();}
-q("image-close").onclick=()=>{resetScan();inspectEpoch++;q("image-detail-panel").hidden=true;currentImage=null;go("library-panel",true);};
+q("image-close").onclick=()=>{resetScan();inspectEpoch++;imageOpenEpoch++;q("image-detail-panel").hidden=true;currentImage=null;go("library-panel",true);};
 q("image-stop").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/stop",{});status("Stop requested");await refreshCurrent();});
 q("image-resume").onclick=()=>run(async()=>{
   const retries=Number(q("resume-retries").value);

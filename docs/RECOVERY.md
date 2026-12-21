@@ -1,5 +1,7 @@
 # Find and recover files from an image
 
+**Current:** Exact 0104c4f actual installed native recovery, independent DFTT writer, C/SMB saved-image browser recovery, NIST exFAT, large/multi-volume and full virtual lab passed. Later mobile browser failed stale availability on large 4Kn registration; independent reload skipped. Corrected click-time authorization refresh with focused deterministic test; exact next candidate pending. [Evidence](RUN_20.md#actual-integrated-native-recovery-and-library-race).
+
 **Current:** Exact 800a977 failed regression/build because the locally tested native helper update was omitted from its commit. Direct descendant restores the exact helper blob, all materialized source hashes audited. [Exact evidence and correction](RUN_20.md#corrected-commit-assembly). No qualification/promotion yet.
 
 **Current (21 December 2026):** Exact 9d4dbb1 confined worker and actual independent DFTT #11 diagnostics passed, all three virtual jobs and standalone build passed. Standalone browser regression failed at disabled saved-image Browse button; independent reload skipped. The new isolated descendant integrates bounded TestDisk/PhotoRec into saved-image admission, selected verified writing and installed HTTPS tests. Exact hosted qualification pending; no active promotion. [Evidence and next action](RUN_20.md#confined-worker-actual-results-and-final-integration-candidate).

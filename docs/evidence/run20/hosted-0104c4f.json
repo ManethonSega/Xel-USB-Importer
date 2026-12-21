@@ -1,0 +1,565 @@
+{
+  "commit": "0104c4f9e77167032373b444581001118c520ab1",
+  "standalone": 50795563851,
+  "virtual": 50795563891,
+  "jobs": [
+    {
+      "id": 156756444949,
+      "name": "Python and browser regression",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Install locked developer dependencies and test browser",
+          "conclusion": "success"
+        },
+        {
+          "name": "Build native reader and generate disposable filesystem corpus",
+          "conclusion": "success"
+        },
+        {
+          "name": "Unit, API, packaging contracts and syntax",
+          "conclusion": "success"
+        },
+        {
+          "name": "Isolated loopback CIFS authorization and copy lab",
+          "conclusion": "success"
+        },
+        {
+          "name": "Independent DFTT ground-truth TSK comparison (sealed images only)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run 20 DFTT FAT and NTFS metadata through the saved-image writer",
+          "conclusion": "success"
+        },
+        {
+          "name": "Independent NIST exFAT metadata writer",
+          "conclusion": "success"
+        },
+        {
+          "name": "Populate disposable exFAT corpus (not USB)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Actual native filesystems and verified importer",
+          "conclusion": "success"
+        },
+        {
+          "name": "Actual Run 18 large logical file and deep tree (generated regular image only)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run 18.4 measured Rsync vs Xel (disposable detached RO ext4 only)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Actual verified large-image and mixed native queue",
+          "conclusion": "success"
+        },
+        {
+          "name": "Reviewed native import and independent grant transport lab",
+          "conclusion": "success"
+        },
+        {
+          "name": "Reviewed native ddrescue, concurrent queue and resume lab",
+          "conclusion": "success"
+        },
+        {
+          "name": "Actual desktop and mobile browser",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Disposable Linux loop kernel read-only ABI check (not USB)",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Upload regression evidence",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-python@v5",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 156756450626,
+      "name": "Build and test bundled runtime",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Validate C guest and D+ deployment configurations (not deployed)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Build exact runtime, execute all tools and test with no network",
+          "conclusion": "success"
+        },
+        {
+          "name": "Test-only independent DFTT 11 PhotoRec diagnostic, detached container",
+          "conclusion": "success"
+        },
+        {
+          "name": "Actual restricted D+ static OCI loop mapping (not USB)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Upload build evidence",
+          "conclusion": "success"
+        },
+        {
+          "name": "Transfer archive for independent offline reload",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 156764797510,
+      "name": "Independent archive load and offline retest",
+      "conclusion": "skipped"
+    }
+  ],
+  "virtual_jobs": [
+    {
+      "id": 156756445175,
+      "name": "Debian guest / actual virtual USB",
+      "conclusion": "success"
+    },
+    {
+      "id": 156756445625,
+      "name": "File-backed ZFS / authenticated SMB quotas",
+      "conclusion": "success"
+    },
+    {
+      "id": 156756445682,
+      "name": "Independent real CIFS application laboratory",
+      "conclusion": "success"
+    }
+  ],
+  "records": [
+    {
+      "scope": "generated disposable diagnostics only",
+      "expected_partition": {
+        "start_sector": 32,
+        "sectors": 8192,
+        "sector_bytes": 512
+      },
+      "sha256": "98bf70905eb327065e85e94ae12c59bda5342f6b1ff929d44f4ed927988ade35",
+      "lost_partition_sha256": "5b574bd0de2b1031af9c15484f6c23058b730f33d15c3e3b0ec7c79ddc39e92e",
+      "testdisk": {
+        "state": "executed; layout requires review",
+        "output": "TestDisk 7.1, Data Recovery Utility, July 2019\nChristophe GRENIER <grenier@cgsecurity.org>\nhttps://www.cgsecurity.org\n\u001b[?1049h\u001b[22;0;0t\u001b[1;24r\u001b(B\u001b[m\u001b[4l\u001b[?7h\u001b[39;49m\u001b[?25l\u001b[?1h\u001b=\u001b[39;49m\u001b(B\u001b[m\u001b[39;49m\u001b[37m\u001b[40m\u001b[H\u001b[2JTestDisk 7.1, Data Recovery Utility, July 2019\r\u001b[2dChristophe GRENIER <grenier@cgsecurity.org>\r\u001b[3dhttps://www.cgsecurity.org\r\u001b[6dPlease wait...\r\u001b[7dDisk /proc/self/fd/5 - 4218 KB / 4120 KiB - CHS 1 255 63\r\u001b[8d\u001b[?1h\u001b=\u001b[39;49m\u001b[37m\u001b[40m\u001b[H\u001b[2JTestDisk 7.1, Data Recovery Utility, July 2019\r\u001b[2dChristophe GRENIER <grenier@cgsecurity.org>\r\u001b[3dhttps://www.cgsecurity.org\r\u001b[5dDisk /proc/self/fd/5 - 4218 KB / 4120 KiB - CHS 1 255 63\r\u001b[6dChecking current partition structure\u001b[?1h\u001b=\u001b[39;49m\u001b[37m\u001b[40m\u001b[H\u001b[2JTestDisk 7.1, Data Recovery Utility, July 2019\r\u001b[2dChristophe GRENIER <grenier@cgsecurity.org>\r\u001b[3dhttps://www.cgsecurity.org\r\u001b[5dDisk /proc/self/fd/5 - 4218 KB / 4120 KiB - CHS 1 255 63\r\u001b[9dWarning: number of heads/cylinder mismatches 64 (FAT) != 255 (HD)\r\u001b[10dWarning: number of sectors per track mismatches 32 (FAT) != 63 (HD)\u001b[11;3HFAT16 <32M\u001b[11;28H0   0 33     0 130 34\u001b[56G8192 [XEL FIXTURE]\r\u001b[23d\u001b(B\u001b[0;7m\u001b[39;49m\u001b[37m\u001b[40m  Stop  \r\u001b[12d\u001b(B\u001b[m\u001b[39;49m\u001b[37m\u001b[40m\u001b[?1h\u001b=\u001b[?1h\u001b=\u001b[39;49m\u001b[37m\u001b[40m\u001b[H\u001b[2JTestDisk 7.1, Data Recovery Utility, July 2019\r\u001b[2dChristophe GRENIER <grenier@cgsecurity.org>\r\u001b[3dhttps://www.cgsecurity.org\r\u001b[5dDisk /proc/self/fd/5 - 4218 KB / 4120 KiB - CHS 1 255 63\r\u001b[9dWarning: number of heads/cylinder mismatches 64 (FAT) != 255 (HD)\r\u001b[10dWarning: number of sectors per track mismatches 32 (FAT) != 63 (HD)\u001b[11;3HFAT16 <32M\u001b[11;28H0   0 33     0 130 34\u001b[56G8192 [XEL FIXTURE]\r\u001b[23d\u001b(B\u001b[0;7m\u001b[39;49m\u001b[37m\u001b[40m  Stop  \r\u001b[12d\u001b(B\u001b[m\u001b[39;49m\u001b[37m\u001b[40m\u001b[?1h\u001b=\u001b[39;49m\u001b[37m\u001b[40m\u001b[H\u001b[2J\u001b[39;49m\u001b[24d\u001b[K\u001b[24;1H\u001b[?12l\u001b[?25h\u001b[?1049l\u001b[23;0;0t\r\u001b[?1l\u001b>",
+        "log_tail": "Using locale 'C'.\n\n\nMon Dec 21 12:01:00 2026\nCommand line: TestDisk /debug /log /cmd /proc/self/fd/5 partition_i386,analyze,search\n\nTestDisk 7.1, Data Recovery Utility, July 2019\nChristophe GRENIER <grenier@cgsecurity.org>\nhttps://www.cgsecurity.org\nOS: Linux, kernel 7.0.0-1020-azure (#21~24.04.2-Ubuntu SMP PREEMPT Tue Nov 10 01:36:36 UTC 2026) x86_64\nCompiler: GCC 12.2\next2fs lib: 1.47.0, ntfs lib: libntfs-3g, reiserfs lib: none, ewf lib: none, curses lib: ncurses 6.3\nUser is not root!\nHard disk list\nDisk /proc/self/fd/5 - 4218 KB / 4120 KiB - CHS 1 255 63, sector size=512\n\nPartition table type defaults to Intel\nDisk /proc/self/fd/5 - 4218 KB / 4120 KiB\nPartition table type: Intel\n\nAnalyse Disk /proc/self/fd/5 - 4218 KB / 4120 KiB - CHS 1 255 63\nCurrent partition structure:\nNo partition is bootable\n\nsearch_part()\nDisk /proc/self/fd/5 - 4218 KB / 4120 KiB - CHS 1 255 63\nFAT16 at 0/0/33\nFAT1 : 1-32\nFAT2 : 33-64\nstart_rootdir : 65\nData : 69-8191\nsectors : 8192\ncluster_size : 1\nno_of_cluster : 8123 (2 - 8124)\nfat_length 32 calculated 32\nheads/cylinder 64 (FAT) != 255 (HD)\nsect/track 32 (FAT) != 63 (HD)\n\nFAT16 at 0/0/33\n     FAT16 <32M               0   0 33     0 130 34       8192 [XEL FIXTURE]\n     FAT16, blocksize=512, 4194 KB / 4096 KiB\n\nResults\n   * FAT16 <32M               0   0 33     0 130 34       8192 [XEL FIXTURE]\n     FAT16, blocksize=512, 4194 KB / 4096 KiB\n\nHint for advanced users: dmsetup may be used if you prefer to avoid rewriting the partition table for the moment:\necho \"0 8192 linear /proc/self/fd/5 32\" | dmsetup create test0\n\ninterface_write()\n 1 * FAT16 <32M               0   0 33     0 130 34       8192 [XEL FIXTURE]\n\nsearch_part()\nDisk /proc/self/fd/5 - 4218 KB / 4120 KiB - CHS 1 255 63\nFAT16 at 0/0/33\nFAT1 : 1-32\nFAT2 : 33-64\nstart_rootdir : 65\nData : 69-8191\nsectors : 8192\ncluster_size : 1\nno_of_cluster : 8123 (2 - 8124)\nfat_length 32 calculated 32\nheads/cylinder 64 (FAT) != 255 (HD)\nsect/track 32 (FAT) != 63 (HD)\n\nFAT16 at 0/0/33\n     FAT16 <32M               0   0 33     0 130 34       8192 [XEL FIXTURE]\n     FAT16, blocksize=512, 4194 KB / 4096 KiB\n\nResults\n   * FAT16 <32M               0   0 33     0 130 34       8192 [XEL FIXTURE]\n     FAT16, blocksize=512, 4194 KB / 4096 KiB\n\nHint for advanced users: dmsetup may be used if you prefer to avoid rewriting the partition table for the moment:\necho \"0 8192 linear /proc/self/fd/5 32\" | dmsetup create test0\n\ninterface_write()\n 1 * FAT16 <32M               0   0 33     0 130 34       8192 [XEL FIXTURE]\n\nTestDisk exited normally.\n",
+        "layout_diagnostic": {
+          "state": "one bounded candidate",
+          "candidates": [
+            [
+              32,
+              8192
+            ]
+          ]
+        },
+        "matches_generated_geometry": true
+      },
+      "photorec": [
+        {
+          "search": "free_only",
+          "state": "executed; generated corpus only",
+          "expected_sha256": [
+            "8d3418f2e28816a88ee5afeefdfcf61ac1404582cb5f5b68c6b43e573a0961a4",
+            "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640"
+          ],
+          "observed_sha256": [
+            "8d3418f2e28816a88ee5afeefdfcf61ac1404582cb5f5b68c6b43e573a0961a4",
+            "a1b11d4484abe99fce9ea448517850fb35ba6cebc1875990df56355750118b6f",
+            "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640"
+          ],
+          "fixture_candidates_match": true
+        },
+        {
+          "search": "whole_partition",
+          "state": "executed; generated corpus only",
+          "expected_sha256": [
+            "8d3418f2e28816a88ee5afeefdfcf61ac1404582cb5f5b68c6b43e573a0961a4",
+            "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640"
+          ],
+          "observed_sha256": [
+            "8d3418f2e28816a88ee5afeefdfcf61ac1404582cb5f5b68c6b43e573a0961a4",
+            "a1b11d4484abe99fce9ea448517850fb35ba6cebc1875990df56355750118b6f",
+            "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640"
+          ],
+          "fixture_candidates_match": true
+        }
+      ],
+      "source_unchanged": true,
+      "lost_source_unchanged": true,
+      "confined_native_candidate": {
+        "probe": {
+          "read_input": true,
+          "input_write_denied": true,
+          "input_truncate_denied": true,
+          "outside_read_denied": true,
+          "socket_denied": true,
+          "fork_denied": true,
+          "other_exec_denied": true,
+          "outside_write_denied": true,
+          "staging_write": true
+        },
+        "layout": {
+          "layout": {
+            "state": "one bounded candidate",
+            "candidates": [
+              [
+                32,
+                8192
+              ]
+            ]
+          },
+          "matches": true
+        },
+        "free": {
+          "matches": true,
+          "expected": [
+            "8d3418f2e28816a88ee5afeefdfcf61ac1404582cb5f5b68c6b43e573a0961a4",
+            "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640"
+          ],
+          "observed": [
+            "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640",
+            "8d3418f2e28816a88ee5afeefdfcf61ac1404582cb5f5b68c6b43e573a0961a4"
+          ]
+        },
+        "whole": {
+          "matches": true,
+          "expected": [
+            "8d3418f2e28816a88ee5afeefdfcf61ac1404582cb5f5b68c6b43e573a0961a4",
+            "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640"
+          ],
+          "observed": [
+            "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640",
+            "8d3418f2e28816a88ee5afeefdfcf61ac1404582cb5f5b68c6b43e573a0961a4"
+          ]
+        }
+      }
+    },
+    {
+      "scope": "DFTT #11 independent whole-space diagnostic and generic saved-image writer",
+      "image_sha256": "83585232e908529286f1ff04c43b4d858604875c733183a9e3b44a07ff818d26",
+      "archive_sha256": "0c5e850a29f5811a4861a8d75404f7c45ab1b4526981414c7f86d223d5a71b67",
+      "free_only": "not attempted: corrupted FAT boot sector, no trustworthy free-space map",
+      "state": "executed; compare outcomes individually",
+      "observed": [
+        {
+          "name": "t0020645.jpg",
+          "bytes": 2655,
+          "md5": "635ed8b379942f6cda5e6c809c52f8a1",
+          "sha256": "df429bde3695716ffdc00fdb1206a6796d54c820cf9537cb4109d69908f1b925"
+        },
+        {
+          "name": "f0020645.jpg",
+          "bytes": 99298,
+          "md5": "d83428b8742a075b57b0dc424cd297c4",
+          "sha256": "c9da990cfee14d916c126e22afdf099f7739896651fa1624342cd5ff97ee2ea7"
+        },
+        {
+          "name": "t0019777.jpg",
+          "bytes": 4102,
+          "md5": "81070c30e857bddcd269ac133929191f",
+          "sha256": "a0c689498ad46d9cad70c52a2c952977f8888f8fd8d7a2fbdb2d2294583c4efd"
+        },
+        {
+          "name": "f0019777.jpg",
+          "bytes": 444314,
+          "md5": "6c9859e5121ff54d5d6298f65f0bf3b3",
+          "sha256": "2a031efcb2dcd35544f45a4d27d2268adda7e403f1c5a84eadc4d82998e1558f"
+        },
+        {
+          "name": "f0019717.jpg",
+          "bytes": 29885,
+          "md5": "37a49f97ed279832cd4f7bd002c826a2",
+          "sha256": "040a2e0836d0e79778a7b3af4a7d7f11ef2bbe954db1180bca8327886bc842de"
+        },
+        {
+          "name": "f0019477.pdf",
+          "bytes": 122434,
+          "md5": "5b3e806e8c9c06a475cd45bf821af709",
+          "sha256": "13453bc331a3c6a98462997552acb04a63e5cb2c91345a5260c368d14c99972f"
+        },
+        {
+          "name": "f0016741_Prudent_Engineering_Practice_for_Cryptographic_Protocols.pdf",
+          "bytes": 1399508,
+          "md5": "e026ec863410725ba1f5765a1874800d",
+          "sha256": "3afa85f3e561c310f273fd614d9cded7f8d1e293fa43545be0ea0d6acf73f497"
+        },
+        {
+          "name": "report.xml",
+          "bytes": 2472,
+          "md5": "262345207daf0c1705718f6bdf5ab276",
+          "sha256": "daa228e4f2a94161d5a81200546b90e63b4866491b8857128e1f1fad53ff98c2"
+        }
+      ],
+      "cases": [
+        {
+          "file": "lin_1.2.pdf",
+          "length": 1399508,
+          "expected_md5": "e026ec863410725ba1f5765a1874800d",
+          "valid_original": true,
+          "exact_candidate_observed": true
+        },
+        {
+          "file": "nlin_14.pdf",
+          "length": 122434,
+          "expected_md5": "5b3e806e8c9c06a475cd45bf821af709",
+          "valid_original": true,
+          "exact_candidate_observed": true
+        },
+        {
+          "file": "paul.jpg",
+          "length": 29885,
+          "expected_md5": "37a49f97ed279832cd4f7bd002c826a2",
+          "valid_original": true,
+          "exact_candidate_observed": true
+        },
+        {
+          "file": "pumpkin.jpg",
+          "length": 444314,
+          "expected_md5": "6c9859e5121ff54d5d6298f65f0bf3b3",
+          "valid_original": true,
+          "exact_candidate_observed": true
+        },
+        {
+          "file": "shark.jpg",
+          "length": 99298,
+          "expected_md5": "d83428b8742a075b57b0dc424cd297c4",
+          "valid_original": true,
+          "exact_candidate_observed": true
+        },
+        {
+          "file": "haxor2.jpg",
+          "length": 24367,
+          "expected_md5": "84e1dceac2eb127fef5bfdcb0eae324b",
+          "valid_original": false,
+          "exact_candidate_observed": false
+        }
+      ],
+      "source_unchanged": true,
+      "confined_native_candidate": {
+        "state": "executed",
+        "observed": [
+          {
+            "extension": ".jpg",
+            "bytes": 2655,
+            "md5": "635ed8b379942f6cda5e6c809c52f8a1",
+            "sha256": "df429bde3695716ffdc00fdb1206a6796d54c820cf9537cb4109d69908f1b925"
+          },
+          {
+            "extension": ".jpg",
+            "bytes": 99298,
+            "md5": "d83428b8742a075b57b0dc424cd297c4",
+            "sha256": "c9da990cfee14d916c126e22afdf099f7739896651fa1624342cd5ff97ee2ea7"
+          },
+          {
+            "extension": ".jpg",
+            "bytes": 4102,
+            "md5": "81070c30e857bddcd269ac133929191f",
+            "sha256": "a0c689498ad46d9cad70c52a2c952977f8888f8fd8d7a2fbdb2d2294583c4efd"
+          },
+          {
+            "extension": ".jpg",
+            "bytes": 444314,
+            "md5": "6c9859e5121ff54d5d6298f65f0bf3b3",
+            "sha256": "2a031efcb2dcd35544f45a4d27d2268adda7e403f1c5a84eadc4d82998e1558f"
+          },
+          {
+            "extension": ".jpg",
+            "bytes": 29885,
+            "md5": "37a49f97ed279832cd4f7bd002c826a2",
+            "sha256": "040a2e0836d0e79778a7b3af4a7d7f11ef2bbe954db1180bca8327886bc842de"
+          },
+          {
+            "extension": ".pdf",
+            "bytes": 122434,
+            "md5": "5b3e806e8c9c06a475cd45bf821af709",
+            "sha256": "13453bc331a3c6a98462997552acb04a63e5cb2c91345a5260c368d14c99972f"
+          },
+          {
+            "extension": ".pdf",
+            "bytes": 1399508,
+            "md5": "e026ec863410725ba1f5765a1874800d",
+            "sha256": "3afa85f3e561c310f273fd614d9cded7f8d1e293fa43545be0ea0d6acf73f497"
+          }
+        ],
+        "cases": [
+          {
+            "file": "lin_1.2.pdf",
+            "valid_original": true,
+            "exact_candidate_observed": true
+          },
+          {
+            "file": "nlin_14.pdf",
+            "valid_original": true,
+            "exact_candidate_observed": true
+          },
+          {
+            "file": "paul.jpg",
+            "valid_original": true,
+            "exact_candidate_observed": true
+          },
+          {
+            "file": "pumpkin.jpg",
+            "valid_original": true,
+            "exact_candidate_observed": true
+          },
+          {
+            "file": "shark.jpg",
+            "valid_original": true,
+            "exact_candidate_observed": true
+          },
+          {
+            "file": "haxor2.jpg",
+            "valid_original": false,
+            "exact_candidate_observed": false
+          }
+        ]
+      },
+      "generic_saved_image_writer": {
+        "state": "passed",
+        "cases": [
+          {
+            "file": "lin_1.2.pdf",
+            "valid_original": true,
+            "exact_candidate_observed": true
+          },
+          {
+            "file": "nlin_14.pdf",
+            "valid_original": true,
+            "exact_candidate_observed": true
+          },
+          {
+            "file": "paul.jpg",
+            "valid_original": true,
+            "exact_candidate_observed": true
+          },
+          {
+            "file": "pumpkin.jpg",
+            "valid_original": true,
+            "exact_candidate_observed": true
+          },
+          {
+            "file": "shark.jpg",
+            "valid_original": true,
+            "exact_candidate_observed": true
+          },
+          {
+            "file": "haxor2.jpg",
+            "valid_original": false,
+            "exact_candidate_observed": false
+          }
+        ],
+        "observed": [
+          {
+            "id": "native-df429bde3695716ffdc00fdb1206a6796d54c820cf9537cb4109d69908f1b925.jpg",
+            "bytes": 2655,
+            "md5": "635ed8b379942f6cda5e6c809c52f8a1",
+            "sha256": "df429bde3695716ffdc00fdb1206a6796d54c820cf9537cb4109d69908f1b925"
+          },
+          {
+            "id": "native-c9da990cfee14d916c126e22afdf099f7739896651fa1624342cd5ff97ee2ea7.jpg",
+            "bytes": 99298,
+            "md5": "d83428b8742a075b57b0dc424cd297c4",
+            "sha256": "c9da990cfee14d916c126e22afdf099f7739896651fa1624342cd5ff97ee2ea7"
+          },
+          {
+            "id": "native-a0c689498ad46d9cad70c52a2c952977f8888f8fd8d7a2fbdb2d2294583c4efd.jpg",
+            "bytes": 4102,
+            "md5": "81070c30e857bddcd269ac133929191f",
+            "sha256": "a0c689498ad46d9cad70c52a2c952977f8888f8fd8d7a2fbdb2d2294583c4efd"
+          },
+          {
+            "id": "native-2a031efcb2dcd35544f45a4d27d2268adda7e403f1c5a84eadc4d82998e1558f.jpg",
+            "bytes": 444314,
+            "md5": "6c9859e5121ff54d5d6298f65f0bf3b3",
+            "sha256": "2a031efcb2dcd35544f45a4d27d2268adda7e403f1c5a84eadc4d82998e1558f"
+          },
+          {
+            "id": "native-040a2e0836d0e79778a7b3af4a7d7f11ef2bbe954db1180bca8327886bc842de.jpg",
+            "bytes": 29885,
+            "md5": "37a49f97ed279832cd4f7bd002c826a2",
+            "sha256": "040a2e0836d0e79778a7b3af4a7d7f11ef2bbe954db1180bca8327886bc842de"
+          },
+          {
+            "id": "native-13453bc331a3c6a98462997552acb04a63e5cb2c91345a5260c368d14c99972f.pdf",
+            "bytes": 122434,
+            "md5": "5b3e806e8c9c06a475cd45bf821af709",
+            "sha256": "13453bc331a3c6a98462997552acb04a63e5cb2c91345a5260c368d14c99972f"
+          },
+          {
+            "id": "native-3afa85f3e561c310f273fd614d9cded7f8d1e293fa43545be0ea0d6acf73f497.pdf",
+            "bytes": 1399508,
+            "md5": "e026ec863410725ba1f5765a1874800d",
+            "sha256": "3afa85f3e561c310f273fd614d9cded7f8d1e293fa43545be0ea0d6acf73f497"
+          }
+        ],
+        "selected_count": 5,
+        "source_unchanged": true
+      }
+    }
+  ],
+  "actual_build_log": [
+    "2026-12-21T12:02:18.6964266Z PASS: actual multi-volume GPT FAT32/ext4 image, both trees verified",
+    "2026-12-21T12:02:22.3672778Z PASS: queued registration and detached real GPT multi-volume extraction with immutable sealed snapshot",
+    "2026-12-21T12:08:09.8719321Z PASS: installed confined PhotoRec whole, selected HTTPS preview and managed verified writer",
+    "2026-12-21T12:08:10.7302292Z PASS: installed confined PhotoRec free, selected HTTPS preview and managed verified writer",
+    "2026-12-21T12:08:11.8696265Z PASS: installed confined TestDisk missing partition, independent TSK slice and managed verified writer",
+    "2026-12-21T12:08:12.8538601Z PASS: packaged large sparse image indexing, 4Kn partition metadata and queued checksum; unsupported filesystem recovery blocked"
+  ],
+  "actual_regression_log": [
+    "2026-12-21T12:03:20.1424412Z PASS: reviewed HTTPS saved image, explicit allocated and deleted recovery, durable acquisition/release linkage",
+    "2026-12-21T12:03:48.3139862Z PASS: server-side saved-image allocated/deleted recovery bytes, partial recovery refused",
+    "2026-12-21T12:04:02.4913954Z PASS: actual CIFS registered saved image, detached verified extraction and queued verification revoke",
+    "2026-12-21T12:09:27.9545093Z PASS: actual verified large-image chunk-stream FAT browse and detached deleted-file recovery; 134221824 bytes, unchanged SHA-256; one job 2.870s",
+    "2026-12-21T12:13:07.5613560Z PASS: registered, queued verification, native detached FAT tree and deleted recovery at 1280x900",
+    "2026-12-21T12:13:07.5639457Z PASS: registered, queued verification, native detached FAT tree and deleted recovery at 390x844"
+  ],
+  "final_browser_failure": "Mobile 390x844 geometry-only registration Browse image disabled, timeout at tests/browser_smoke.py line 666. Independent reload skipped.",
+  "artifacts": {
+    "build": 17434903911,
+    "regression": 17437195276,
+    "bundle": 17434509589
+  }
+}

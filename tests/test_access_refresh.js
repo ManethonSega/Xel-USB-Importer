@@ -40,4 +40,22 @@ function approve(){return card().children[2].children[0];}
   deliverNew(value([],[]));await newer;deliverOld(value());await old;
   assert.equal(card(),"No requests from other operators.");
   console.log("PASS: unchanged destination review retains explicit choice; changed or stale data cannot revive a request.");
+  // The actual saved-image click handler must obtain the current exact
+  // identity rather than treating stale indexing availability as final.
+  const a=code.indexOf("let inspectEpoch=0,imageOpenEpoch=0;"),b=code.indexOf("async function renderImage(",a);
+  assert(a>=0&&b>a);
+  const responses=[],rendered=[];
+  const imageContext=vm.createContext({pageId:"library-panel",api:()=>new Promise(resolve=>responses.push(resolve)),
+    renderImage:(i,epoch)=>rendered.push({i,epoch})});
+  vm.runInContext(code.slice(a,b),imageContext);
+  const open=id=>vm.runInContext("openImage({id:"+JSON.stringify(id)+",status:'indexing',availability:{eligible:false}})",imageContext);
+  let click=open("registered");responses.shift()({images:[{id:"registered",status:"registered",availability:{eligible:true}}]});await click;
+  assert.equal(rendered[0].i.availability.eligible,true);
+  const slow=open("old"),fast=open("new");const oldReply=responses.shift(),newReply=responses.shift();
+  newReply({images:[{id:"new",availability:{eligible:false}}]});await fast;
+  oldReply({images:[{id:"old",availability:{eligible:true}}]});await slow;
+  assert.equal(rendered.length,2);assert.equal(rendered[1].i.id,"new");assert.equal(rendered[1].i.availability.eligible,false);
+  click=open("missing");responses.shift()({images:[]});await assert.rejects(click,/no longer available/);
+  assert.equal(rendered.length,2);
+  console.log("PASS: saved-image click refreshes exact identity, refuses missing records and ignores stale responses.");
 })().catch(err=>{console.error(err);process.exitCode=1;});

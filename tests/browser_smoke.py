@@ -661,8 +661,27 @@ def main():
                         page.get_by_label("Logical sector size").select_option("4096")
                         large_job,done=submit("Register image","/api/images/register-job")
                         navigate(page,"library-panel")
-                        page.get_by_role("button",name="Refresh library").click()
-                        page.locator("#image-library button").filter(has_text=f"Large geometry {width}").click()
+                        # Deterministically reproduce the real stale list race:
+                        # registration finished, but a delayed library response
+                        # still reports indexing. The exact click-time request
+                        # must remain the genuine, unmodified server response.
+                        import re
+                        stale_url=re.compile(re.escape(origin)+r"/api/images\?.*")
+                        def stale_geometry(route):
+                            response=route.fetch();data=response.json()
+                            for row in data["images"]:
+                                if row["label"]==f"Large geometry {width}":
+                                    row.update(status="indexing",availability={"eligible":False,"state":"incomplete or unindexed"})
+                            route.fulfill(response=response,json=data)
+                        page.route(stale_url,stale_geometry)
+                        try:
+                            page.get_by_role("button",name="Refresh library").click()
+                            item=page.locator("#image-library button").filter(has_text=f"Large geometry {width}")
+                            expect(item).to_contain_text("incomplete or unindexed")
+                            item.click()
+                            expect(page.locator("#image-title")).to_contain_text(f"Large geometry {width}")
+                            expect(page.get_by_role("button",name="Browse image")).to_be_enabled()
+                        finally:page.unroute(stale_url,stale_geometry)
                         page.get_by_role("button",name="Browse image").click()
                         expect(page.locator("#image-partitions")).to_contain_text("Geometry preview only")
                         expect(page.locator("#image-partitions")).to_contain_text("Partition geometry only")
