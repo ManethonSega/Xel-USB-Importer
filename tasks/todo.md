@@ -1,3 +1,16 @@
+# Run 19 isolated software/laboratory exit
+
+- [x] Exact Run 18 intake and new verification policy, no automation timer.
+- [x] 19.1 actual full and selected >4 GiB GNU images, verified map, independent bytes and source unchanged/released.
+- [x] 19.2 additive SQLite durable phase/domain/map journal and lifetime retries; actual native and worker death, fresh reviewed restart, quarantine, stopped backup/restore/reboot.
+- [x] 19.3 actual dual scoped GNU jobs and shared source exclusion, measured guest I/O, CPU/RAM envelope, separate actual USB descriptor A/B continuity and stale B refusal.
+- [x] 19.4 actual reviewed C/SMB HTTPS full, mobile selected, pause/resume and cancel, independent saved bytes/reports and fail-closed unknown SMART comparison.
+- [x] Six exact hosted jobs including independent offline archive reload on `fc6d03e28fdf2bd3f903d221a7646baf35eef45e`; lease-checked non-forced active promotion; independent reviews plus second-model critical safety review.
+- [x] [Final evidence and scope audit](../docs/RUN_19.md#run-19-disposable-lab-exit-and-remaining-safety-constraints); preserve all F/E/OSS/H and original requirements; no timer, production, main merge or Run 20.
+- [ ] Combined managed raw USB acquisition during disconnect/reconnect and whole OS reboot under the existing loop-only contract (not exercised; requires separate safe authorization). Physical Lenovo/TrueNAS H01–H12 0/12 per method; live SMART healthy comparison unqualified.
+
+Historical entries below.
+
 # Run 18 disposable lab qualified
 
 - [x] Intake exact accepted main and six-job Run 17D evidence; preserve existing safety gates.

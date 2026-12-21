@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Five runs](FIVE_RUNS.md) · [Requirements](REQUIREMENTS.md) · [Original release tests](Xel_USB_Importer_Functional_Specification.md#7-build-order-and-release-tests)
 
-**Current status** · No tests have been run on the server. Run 15 (0.15.0) remains NO-GO; both physical methods are unqualified. Do not begin operator testing of original media; manual activation requests are fail-closed. See [Run 15 audit](RUN_15_AUDIT.md) and [test kit](RUN_11_TEST_KIT.md).
+**Current status** · No tests have been run on the Lenovo/TrueNAS target server. [Run 19 disposable software/laboratory qualification](RUN_19.md#run-19-disposable-lab-exit-and-remaining-safety-constraints) passed all six hosted jobs; both physical methods remain NO-GO and H01–H12 unperformed (0/12 each). Actual managed raw USB replug/reboot during acquisition and live healthy SMART comparison remain unqualified. Do not begin operator testing of original media; manual activation requests are fail-closed. See [Run 15 audit](RUN_15_AUDIT.md) and [test kit](RUN_11_TEST_KIT.md).
 
 ## Before the first session
 
