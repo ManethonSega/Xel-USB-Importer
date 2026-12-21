@@ -1,10 +1,8 @@
 # Current follow-up: missing-map NIST and large Unearth images
 
-The repaired fork candidate f2616b8f606c6bfba9c1479b0724850cf38877fe adds explicit generic text
+The repaired fork candidate 42531215e68450bb10534649e7713d43fcafa2f8 adds explicit generic text
 correlation and a supervised socket byte broker. [Evidence and constraints](REPAIRED_UNEARTH_INTEGRATION.md#user-authorized-fixes-nist-missing-map-and-large-saved-image-streaming).
-Local NIST candidate exact, duplicate/allocated/erased refusal and verified
-1 GiB local direct worker test pass; exact combined hosted and full regression
-pending. No main/active promotion.
+Local exact candidate and adverse controls pass; local full regression 374 pass/4 skip. Initial hosted small-image combined and independent tests passed; large-image test hash typo corrected and local catalog timeout fixed with a 64 KiB verified page. Exact cached hosted requalification pending. No main/active promotion.
 
 # Run 20 repaired Unearth integration candidate (21 December 2026)
 

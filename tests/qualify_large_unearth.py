@@ -13,7 +13,7 @@ from xel_importer.imaging import ArchiveEngine
 from xel_importer.importer import ImportEngine
 from xel_importer.jobs import JobManager
 
-ARCHIVE_SHA="1f98fc96dfc8fe8ae3f51be391f47fcb08065d9f94aafbaa9d6d479382b0cea"
+ARCHIVE_SHA="1f98fc96dfc8fe8ae53f51be391f47fcb08065d9f94aafbaa9d6d479382b0cea"
 IMAGE_SHA="855e7dfdc3a807beae3dadd519243f1c047d9a7bd2c08a4e70e7a8eda8f75901"
 EXPECTED_SHA="ff736588517912e854040ac0616ffe966f6cb915fc1fce5247579ac3e6f7d2db"
 

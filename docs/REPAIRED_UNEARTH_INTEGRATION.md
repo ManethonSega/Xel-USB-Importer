@@ -220,3 +220,41 @@ debugging and test-driven RED on missing mode and 129 MiB verified stream;
 incremental implementation, security and doubt-driven independent reviews,
 code simplification, git workflow, documentation/ADR, focused CI and
 verification-before-completion. No new dependencies or permissions.
+
+ 
+### Corrective follow-up on the same candidate
+
+Initial fork f2616b8: actual independent NIST and journal job 50882822435
+passed; general CI 50882822429 failed Clippy's manual-is-multiple-of warning.
+MSRV 1.89 and local Clippy passed after the same validation was written using
+is_multiple_of, commit e7e8044. The first Xel hosted workflow 50883106379
+passed TSK, nine independent journal and both actual combined small-image
+controls, and independent NIST correlation and duplicate/allocated/erased
+controls. Its large-image test refused the archive before performing recovery
+because of a one-digit typo in the pinned test hash. Corrected to independently
+verified 1f98fc96dfc8fe8ae53f51be391f47fcb08065d9f94aafbaa9d6d479382b0cea.
+Local full Xel regression: 378 executed, 374 passed, four environment-dependent
+skips, zero failures. Initial full local Rust regression 555 passed, zero
+failed/ignored. Local actual catalog/TSK/broker/writer path then reached the
+90-second broker deadline during uncached journal access (no candidates
+published); sequential 1 KiB reads incurred repeated DB checks.
+
+Final pinned fork [42531215e68450bb10534649e7713d43fcafa2f8](https://github.com/ManethonSega/Unearth/commit/42531215e68450bb10534649e7713d43fcafa2f8)
+adds a single 64 KiB verified relative page with exact tail and cross-page
+handling, failure invalidation, >=64 KiB direct bypass and unchanged worker
+deadline. Independent second-model safety review of the cache: charge actual
+bytes, independently monitor authorization, check final source, never treat
+50ms selector interval as a guaranteed revocation deadline. Unit test passed.
+Local actual cached flow and exact hosted combined requalification required.
+No default activation or strict original metadata gate promotion.
+
+Local cached retest: actual queued catalog, pinned-data TSK extent, actual Rust
+byte broker and scoped writer completed for the full NIST 1,073,742,336-byte
+image; source SHA-256 855e7dfdc3a807beae3dadd519243f1c047d9a7bd2c08a4e70e7a8eda8f75901
+unchanged; candidate exact 712 bytes and content-correlated method/deletion
+unknown in receipt. Broker 3,808 requests, 322,058,240 transferred bytes,
+37.394 seconds, same bounds. Local lab replaced only the installed confinement/
+manifest check with a test harness using real Rust and TSK; its Python module
+had the previous revision constant loaded at launch, so this is not exact
+pinned installed evidence. Final hosted test must verify exact pin and
+confinement. Local final cache unit, Rust 1.89 all-target check and Clippy pass.

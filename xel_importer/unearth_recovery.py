@@ -19,7 +19,7 @@ from .importer import portable_name, path_key
 from .storage import StorageDenied
 
 FORK = "https://github.com/ManethonSega/Unearth"
-REVISION = "f2616b8f606c6bfba9c1479b0724850cf38877fe"
+REVISION = "42531215e68450bb10534649e7713d43fcafa2f8"
 BACKEND = "tsk+unearth"
 METHODS = ("metadata", "content-correlated")
 
