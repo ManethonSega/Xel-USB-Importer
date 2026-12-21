@@ -1,5 +1,7 @@
 # Find and recover files from an image
 
+**Run 19 disposable-lab gate:** [actual saved-image and map proof](RUN_19.md#run-19-disposable-lab-exit-and-remaining-safety-constraints). Completed acquisition of a selected region is not a complete disk image. Genuine complete coverage, independently released source, immutable saved-image identity and verified map/content digests are the input contract; incomplete/changed/uncommitted or uncertain-release images cannot be promoted to verified recovery inputs. A report is historical, not proof of present integrity. No physical raw USB activation or Run 20 implementation.
+
 Xel USB Importer 0.11.1 adds a recovery workspace to the offline browser app. Keep the original device disconnected. The current build works on saved ordinary raw images and cannot acquire a physical USB drive on the target server.
 
 ## Choose a source

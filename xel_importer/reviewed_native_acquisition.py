@@ -15,32 +15,69 @@ import tempfile
 from .native_reader import F_GET_SEALS, SEALS
 from .c_source import verify_fd
 from .devices import SourceDenied
+from .native_acquisition import acquisition_passes, scope_readable
 from .native_process import run, NativeReleaseUnconfirmed
-from .tool_engines import ddrescue_argv, parse_ddrescue_map, tool
+from .tool_engines import ddrescue_argv, parse_ddrescue_map, tool, validate_rescue_domain
 
 ENGINE="GNU ddrescue (reviewed disposable descriptor)"
 MAX_SIZE=128*1024**2
 DOMAIN=4*1024**2
+MAX_SELECTED_DISK=8*1024**3
+LARGE_WHOLE_DOMAIN=1024**3
+LARGE_CHECKPOINT_CHUNK=16*1024**2
+
+def capture_scope(size,sector,selection):
+    """Fixed whole-disk or independently reviewed bounded logical byte scope."""
+    if type(size) is not int or sector not in (512,4096) or size<=0 or size%sector:
+        raise SourceDenied("Invalid reviewed source geometry")
+    if selection is None:
+        if size>MAX_SELECTED_DISK:raise SourceDenied("Full disposable acquisition exceeds qualified bound")
+        return (0,size)
+    if (type(selection) not in (tuple,list) or len(selection)!=2 or
+            any(type(n) is not int for n in selection)):
+        raise SourceDenied("Invalid selected capture domain")
+    start,length=selection
+    if (size>MAX_SELECTED_DISK or start<0 or length<=0 or length>MAX_SIZE or
+            start%sector or length%sector or start+length>size):
+        raise SourceDenied("Selected capture domain outside qualification")
+    return (start,length)
+
+def first_copy_domain(size,selection):
+    # The original whole <=128 MiB and selected policies retain exact v1
+    # geometry. New large whole captures use separately versioned windows.
+    return LARGE_WHOLE_DOMAIN if selection is None and size>MAX_SIZE else DOMAIN
 
 class ReleaseUnconfirmed(SourceDenied):
     """A trusted review cannot attest that all source holders ended."""
 
 class CaptureLease:
     """Owns the exact transferred FD, not a path. Explicitly private lab only."""
-    def __init__(self, fd, record, control, expected_digest, *, fixture=False):
+    def __init__(self, fd, record, control, expected_digest, *, fixture=False, domain=None, admission_check=None):
         self.fd=fd;self.record=record;self.control=control
-        self.expected_digest=expected_digest;self.fixture=fixture;self.tainted=False
+        self.expected_digest=expected_digest;self.fixture=fixture;self.tainted=False;self.domain=domain
         try:
-            if not record.eligible or not record.read_only or record.sector not in (512,4096) or not 0<record.size<=MAX_SIZE or record.size%record.sector:
+            if not record.eligible or not record.read_only:
                 raise SourceDenied("Disposable acquisition geometry outside qualification")
+            capture_scope(record.size,record.sector,domain)
+            if domain is not None and type(domain) is not tuple:raise SourceDenied("Immutable capture domain required")
             if not isinstance(expected_digest,str) or not re.fullmatch(r"[a-f0-9]{64}",expected_digest):
                 raise SourceDenied("Trusted disposable source digest required")
-            self.check()
+            if (record.size>MAX_SIZE and not callable(admission_check)) or (admission_check is not None and not callable(admission_check)):
+                raise SourceDenied("Large reviewed capture requires live admission check")
+            def check_admission():
+                self.check()
+                if admission_check is not None and admission_check() is not True:
+                    raise SourceDenied("Reviewed capture admission revoked")
+            check_admission()
             if fixture:
                 h=hashlib.sha256()
                 for off in range(0,record.size,DOMAIN):
-                    h.update(os.pread(fd,min(DOMAIN,record.size-off),off))
+                    check_admission()
+                    n=min(DOMAIN,record.size-off);chunk=os.pread(fd,n,off)
+                    if len(chunk)!=n:raise SourceDenied("Sealed fixture read incomplete")
+                    h.update(chunk)
                 if h.hexdigest()!=expected_digest:raise SourceDenied("Sealed fixture fingerprint changed")
+            check_admission()
         except BaseException:
             self.close()
             raise
@@ -74,15 +111,16 @@ class CaptureLease:
             raise ReleaseUnconfirmed("Worker source release could not be confirmed")
         return True
 
-def _checkpoint_rows(output,parsed,previous,sector,authorized):
+def _checkpoint_rows(output,parsed,previous,sector,authorized,chunk=1048576):
     # Revalidate previously committed bytes before trusting a fresh map.
     # No reread of the original. Full-known-source digest is checked by ArchiveEngine.
     old={r["offset"]:r for r in previous if r["status"]=="+"}
     rows=[]
     for start,length,status in parsed["extents"]:
         if start%sector or length%sector:raise SourceDenied("Native map geometry invalid")
-        for pos in range(start,start+length,1048576):
-            n=min(1048576,start+length-pos);digest=None
+        step=chunk if status=="+" else length
+        for pos in range(start,start+length,step):
+            n=min(step,start+length-pos);digest=None
             if not authorized():raise SourceDenied("Capture checkpoint revoked")
             if status=="+":
                 payload=os.pread(output,n,pos)
@@ -102,11 +140,12 @@ def _checkpoint_rows(output,parsed,previous,sector,authorized):
             cursor=rescued[k][1]
             if cursor>=end:break
             k+=1
+        if not authorized():raise SourceDenied("Capture checkpoint revoked")
         if cursor<end or hashlib.sha256(os.pread(output,r["bytes"],pos)).hexdigest()!=r["hash"]:
             raise SourceDenied("Previously verified range changed or regressed")
     return rows
 
-def capture(lease,image,output,current_map,previous,authorized):
+def capture(lease,image,output,current_map,previous,authorized,claim_retry,claim_copy):
     """Run actual GNU ddrescue in bounded domains; commit only clean invocations."""
     if image["engine"]!=ENGINE or image["size"]!=lease.record.size or image["sector"]!=lease.record.sector or image["fingerprint"]!=lease.expected_digest:
         raise SourceDenied("Reviewed imaging identity changed")
@@ -117,19 +156,27 @@ def capture(lease,image,output,current_map,previous,authorized):
         try:
             version=run([tool("ddrescue"),"--version"],[],work,check,limit=8192).decode("ascii").splitlines()[0]
             if not version.startswith("GNU ddrescue "):raise SourceDenied("Unexpected acquisition executable")
-            domains=[(o,min(DOMAIN,image["size"]-o),True) for o in range(0,image["size"],DOMAIN)]
-            if image["retries"]:domains.append((0,image["size"],False))
-            for offset,length,first in domains:
+            prior_map=parse_ddrescue_map(current_map.decode("ascii"),image["size"],sector=image["sector"])
+            scope=capture_scope(image["size"],image["sector"],lease.domain)
+            validate_rescue_domain([(0,image["size"],"?")],prior_map["extents"],*scope)
+            unresolved=scope_readable(prior_map["extents"],scope)!=scope[1]
+            for offset,length,retry_pass in acquisition_passes(image["size"],first_copy_domain(image["size"],lease.domain),image["retries"],lambda:unresolved and claim_retry(),claim_copy,selection=scope):
                 argv=ddrescue_argv(lease.fd,output,mp,image["sector"],image["size"],
-                    image["retries"] if not first else 0,first,offset,length,
-                    reviewed_block=None if lease.fixture else lease.record)
-                run(argv,[lease.fd,output],work,check,graceful=True)
+                    int(bool(retry_pass)),retry_pass==0,offset,length,
+                    reviewed_block=None if lease.fixture else lease.record,reverse=retry_pass==2)
+                # Only this reviewed positional write gets a larger child file
+                # size ceiling; other tools retain their existing bound.
+                run(argv,[lease.fd,output],work,check,graceful=True,file_limit=max(256*1024**2,offset+length))
                 if not check() or mp.stat().st_size>8*1024**2:raise SourceDenied("Native map unavailable or oversized")
-                parsed=parse_ddrescue_map(mp.read_text(encoding="ascii"),image["size"])
+                parsed=parse_ddrescue_map(mp.read_text(encoding="ascii"),image["size"],sector=image["sector"])
+                validate_rescue_domain(prior_map["extents"],parsed["extents"],offset,length)
+                unresolved=scope_readable(parsed["extents"],scope)!=scope[1]
                 os.fsync(output)
-                rows=_checkpoint_rows(output,parsed,previous,image["sector"],check)
-                yield rows,version
+                rows=_checkpoint_rows(output,parsed,previous,image["sector"],check,
+                    LARGE_CHECKPOINT_CHUNK if first_copy_domain(image["size"],lease.domain)==LARGE_WHOLE_DOMAIN else 1048576)
+                yield rows,version,parsed
                 previous=rows
+                prior_map=parsed
         except NativeReleaseUnconfirmed:
             lease.tainted=True
             raise

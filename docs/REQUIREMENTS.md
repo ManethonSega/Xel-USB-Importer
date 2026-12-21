@@ -1,5 +1,23 @@
 # Requirements and acceptance register
 
+**Run 19 disposable software/laboratory gate: PASS, 21 December 2026.** [Exact evidence and remaining safety constraints](RUN_19.md#run-19-disposable-lab-exit-and-remaining-safety-constraints). All six hosted jobs passed on `fc6d03e28fdf2bd3f903d221a7646baf35eef45e`; the isolated branch was advanced non-forced from policy-only `6244c61` to that exact implementation. Actual full/selected imaging, durable interrupted damage handling, concurrent acquisitions and measured guest I/O, and four ordinary reviewed C/SMB browser scenarios passed. Managed raw USB replug and an OS reboot during active raw acquisition remain unqualified within the existing loop-only scope. At Run 19 closure, no original media, target hardware, production activation, main merge, timer, or Run 20. The verified development tree is now consolidated into main without new F/H acceptance. See [repository integration record](REPOSITORY_STATUS.md). F14/F15/F16/F22/F24/F25/F29 remain partial. E04 remains partial. Strict count 4 S / 40 P / 0 M. H01–H12 unperformed for each target method. Earlier entries below are historical.
+
+<details>
+<summary>Historical Run 18 interim status records</summary>
+
+**Run 18.4 PARTIAL (20 December 2026):** [actual evidence](RUN_18.md#run-184-actual-result-partial-xel-small-file-workload-timed-out-20-december-2026). Rsync 3.2.8 initial verified trial 159.902 MiB/s; Xel 120s timeout (17/33 verified). No comparable full metrics, no adoption. [18A focused correction](RUN_18A.md) on approval, preserve corpus and safeguards. 18.5 blocked; strict F/H unchanged; no production/main/Run 19.
+
+**Run 18.4 measurement candidate (20 December 2026):** [plan and evidence](RUN_18.md#run-184-candidate-measured-detached-rsync-comparison-20-december-2026). Test-only generated detached RO comparison and six focused safety tests; actual hosted measurements and OSS05 disposition pending. 18.5 waits for this gate. Strict F 4 S / 40 P / 0 M, H 0/12 per method. No production activation, main merge, new runtime dependency or Run 19.
+
+</details>
+
+**Historical Run 18 software lab qualified on 20 December 2026.** [Exact evidence and scope](RUN_18.md#run-18-disposable-lab-closure). The Option C browser workflow passed all four cases on `54d1e8b`, alongside the virtual USB, storage, standalone and independent offline archive jobs. The strict register remains 4 S / 40 P / 0 M, with 0/12 target hardware checks executed per method. Run 19 subsequently passed the isolated lab qualification.
+[Evidence for the eight Run 18 F items and retained E/OSS/H gates](RUN_18.md#scope-audit-for-run-18).
+
+**Latest 18.3 GPT correction:** [evidence](RUN_18.md#183-corrective-qualification-20-december-2026). Exact 6701175 passed all six hosted jobs including independent offline reload; reviewed GPT ran 62.679/87.789/81.989 s under unchanged 120 s. Real protected loop/CIFS two-frame hash and release passed. Broader inventory bounds remain explicit; no F/H upgrade. 18.4 and 18.5 outstanding; Run 19 blocked.
+
+**Run 18 in progress (20 December 2026):** [18.1 and 18.2 exact software disposition, 18.3 candidate](RUN_18.md). SMART live diagnostics deliberately unavailable; no F promotion. Strict 4 S / 40 P / 0 M, physical H 0/12 per method. Run 19 blocked pending all Run 18 slices.
+
 **Latest 17D evidence: PASS (shared lab development gate).** [Exact final result](RUN_17D.md#final-decision-pass-shared-disposable-lab-gate-run-18-next). All six hosted jobs passed for 3ccc1e8. Run 18 next on user instruction; no new whole F acceptance. 4 S / 40 P / 0 M, H 0/12 per method; all cross-mode/physical conditions retain their owners.
 
 **Run 17D qualification candidate:** [evidence and remaining boundaries](RUN_17D.md). Strict 4 S / 40 P / 0 M, all physical H unperformed. No full requirement status changes until exact gate accepted.

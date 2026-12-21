@@ -6,6 +6,7 @@ CI tests exercise the real kernel descriptor and distinct peer UID.
 """
 from dataclasses import replace
 import gzip
+import faulthandler
 import hashlib
 import os
 from pathlib import Path
@@ -24,7 +25,7 @@ from xel_importer.db import Database
 from xel_importer.devices import SourceDenied
 from xel_importer.dplus_authority import DplusAuthority,DplusPolicy
 from xel_importer.import_grants import GrantBroker,Review,exact_writer_check
-from xel_importer.importer import ImportEngine
+from xel_importer.importer import ImportEngine, ImportDenied
 from xel_importer.imaging import ArchiveEngine
 from xel_importer.jobs import JobManager
 from xel_importer.reviewed_import import ReviewedImportAdapter
@@ -88,7 +89,27 @@ def drive_job(db,record,cid,root,name,preflight,job,socket_path,authority_uid,*,
         try:engine.preview(1,cid,"root",[],"wrong",selection)
         except SourceDenied:pass
         else:raise AssertionError("Wrong reviewed destination accepted")
+        actual_open=adapter._open
+        observed_preflights=[]
+        def checked_open(exact_job,allowed):
+            if exact_job==preflight:
+                with manager.lock:
+                    assert manager.preview_source==adapter.connection.device
+                    assert not any(a[0]==adapter.connection.device for a in manager.active.values())
+                observed_preflights.append(exact_job)
+            return actual_open(exact_job,allowed)
+        adapter._open=checked_open
+        with manager.source_preview(adapter.connection.device):
+            try:engine.preview(1,cid,"root",[],name,selection)
+            except ImportDenied:pass
+            else:raise AssertionError("Native preflight bypassed its physical source lock")
+            assert not observed_preflights and not adapter.preflight_used
+        start=time.monotonic()
         preview=engine.preview(1,cid,"root",[],name,selection)
+        assert observed_preflights==[preflight] and manager.preview_source is None
+        with db.connect() as c:
+            assert [r[0] for r in c.execute("SELECT kind FROM source_events WHERE connection_id=? AND detail=? ORDER BY id",(cid,preflight))]==["reviewed-preflight-start","reviewed-preflight-released"]
+        preflight_seconds=time.monotonic()-start
         assert preview["can_start"],preview
         j=engine.prepare(1,cid,"root",[],name,selection,reviewed_job=job)
         if fault and fault(db,j,adapter,engine)=="restart":
@@ -96,12 +117,19 @@ def drive_job(db,record,cid,root,name,preflight,job,socket_path,authority_uid,*,
             Database(db.state).recover()
             return engine.report(1,j)
         engine.submit(j)
-        deadline=time.monotonic()+120
+        run_start=time.monotonic();deadline=run_start+120
         while True:
             with db.connect() as c:state=c.execute("SELECT state FROM jobs WHERE id=?",(j,)).fetchone()[0]
             if state not in ("queued","running"):break
-            if time.monotonic()>deadline:raise RuntimeError("Reviewed queue timed out")
+            if time.monotonic()>deadline:
+                with db.connect() as c:
+                    progress=c.execute("SELECT stage,progress_bytes,queue_reason FROM job_controls WHERE job_id=?",(j,)).fetchone()
+                    counts=[tuple(x) for x in c.execute("SELECT status,COUNT(*) FROM import_entries WHERE job_id=? GROUP BY status",(j,))]
+                print(f"MEASURE: reviewed timeout state={state}, preflight_seconds={preflight_seconds:.3f}, progress={tuple(progress) if progress else None}, entry_counts={counts}",flush=True)
+                faulthandler.dump_traceback()
+                raise RuntimeError("Reviewed queue timed out")
             time.sleep(.05)
+        print(f"MEASURE: reviewed preflight_seconds={preflight_seconds:.3f} run_seconds={time.monotonic()-run_start:.3f} state={state}",flush=True)
         # Report after revocation may be inaccessible by design.
         return engine.report(1,j)
     finally:

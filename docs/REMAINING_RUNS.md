@@ -1,6 +1,12 @@
 # Remaining development runs: upstream integration and verified closure
 
+**Current baseline (21 December 2026):** Run 19's exact implementation passed 6/6 hosted jobs and is consolidated into main as development-only. [Evidence and residual limitations](RUN_19.md#run-19-disposable-lab-exit-and-remaining-safety-constraints) · [History and consolidation](REPOSITORY_STATUS.md). Run 20 not started; keep physical activation disabled and await separate authorization.
+
 **Active roadmap, revision 4 (19 December 2026).** Supersedes the original [Run 16 successor proposal](RUN_16_NEXT_RUNS.md), retained as history. This is a plan, not completed functionality or a production release. The requested 16 projects all receive a concrete owner, integration or evaluation deliverable, and acceptance test. Read [component execution matrix](OPEN_SOURCE_INTEGRATION.md), [mandatory run protocol](RUN_EXECUTION_PROTOCOL.md), [original F01-F44 specification](Xel_USB_Importer_Functional_Specification.md), [strict audit A01-A20](POST_RUN_15_OPEN_ENDED_AUDIT.md), [component register](RUN_16_COMPONENTS.md) and [hardware checklist](ACCEPTANCE.md).
+
+## Run 19 and later verification policy
+
+Apply the [verification cadence](RUN_EXECUTION_PROTOCOL.md#verification-cadence-from-run-19-onward) to every remaining run and correction. Test the changed behavior during routine development. Review each numbered sub-run once at completion, adding a second model only for critical data-protection changes. Batch full CI at meaningful milestones and reuse the exact candidate results on promotion. No Run 19 timer. Future scheduled continuation requires authorization and stops at completion or a genuine blocker. All acceptance and hardware obligations remain intact.
 
 ## Starting facts and assumptions
 
@@ -39,11 +45,25 @@ Total 40 partial F IDs each assigned exactly once. The four existing S IDs are r
 
 **Exit:** A01/A02 false-verification and file-escape reproductions, wrong medium, conflicting locks, quarantine, role/grant, and denied-write readiness defects demonstrably fail safely. Shared output/source contracts usable by Run 18, no physical unlock. Update Run 18 with exact API, test failures fixed, remaining F and per-method dependencies. If gate fails propose **17A: targeted safety closure**, e.g. publication race regression, independent authority or permission remediation; block Run 18 until relevant safety gates pass. Additional skills: api-and-interface-design, security-and-hardening, doubt-driven-development, deprecation-and-migration if schema changes, browser-testing-with-devtools, debugging-and-error-recovery if needed.
 
-### Run 17 handoff (0.17.0)
+### Historical Run 17 handoff (0.17.0; superseded by Run 17D)
 
 **PARTIAL, Run 18 blocked.** [Implemented corrections](RUN_17.md), [evidence](evidence/run17/README.md), [required Run 17A](RUN_17A.md). All 10 primary requirements remain P: positive/negative fixture evidence improves, but common publication confinement, durable scoped CIFS and authority-level restart/exclusion cannot yet meet the gate. No production activation. Run 17A must validate the exact commit and finish these contracts before the discovery workflow proceeds.
 
 ## Run 18: USB discovery and complete file import (Option C)
+
+**Run 18 software lab qualified on 20 December 2026.** [Exact evidence and scope](RUN_18.md#run-18-disposable-lab-closure). The Option C browser workflow passed all four cases on `54d1e8b`, alongside the virtual USB, storage, standalone and independent offline archive jobs. The strict register remains 4 S / 40 P / 0 M, with 0/12 target hardware checks executed per method. Run 19 subsequently passed its isolated lab gate.
+
+**Run 18.4 packaging repair (20 December 2026):** [commit 2b9793b](https://github.com/ManethonSega/Xel-USB-Importer/commit/2b9793ba8234868d40757075123259f058b9def1) fixes exact prior OCI build failure (new test was omitted from Docker context allowlist). Five packaging and four mount tests passed locally, independent review passed. [Exact standalone](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50602740298) and [virtual lab](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50602740293) pending. Earlier candidate virtual lab three jobs passed, but no full gate claimed. Sega authorized completion of 18.4 and 18.5 in order; no Run 19 until separate authorization. [18.5 read-only entry plan](RUN_18.md#185-read-only-entry-plan-20-december-2026); implementation/qualification awaits 18.4. No new numbered run, F/H unchanged, no main merge or production.
+
+
+**Run 18.4 correction candidate (20 December 2026):** [actual diagnostic evidence and fresh mount identity optimization](RUN_18A.md#exact-diagnostic-results-and-minimal-fresh-mount-read-candidate-20-december-2026). Exact 1429469 timed out after all 33 file entries verified, source hash unchanged, final inventory still running; regression failed and independent reload skipped. Candidate ab18648 preserves all checks and corpus/deadline, four new + 57 existing focused local tests passed; exact hosted [standalone](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50602119394) and [virtual](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50602119331) pending. No new numbered run; 18.5 blocked, F/H unchanged, no main merge/production/Run 19.
+
+
+**Latest 20 December 2026:** [evidence](RUN_18.md#183-corrective-qualification-20-december-2026). Exact 6701175 passed all six hosted jobs including independent offline reload; reviewed GPT ran 62.679/87.789/81.989 s under unchanged 120 s. Real protected loop/CIFS two-frame hash and release passed. Broader inventory bounds remain explicit; no F/H upgrade. 18.4 and 18.5 outstanding; Run 19 blocked.
+
+**Later 20 December 2026:** [exact 18.3 CI and correction](RUN_18.md): actual sealed sparse >4 GiB and 80-level tree, filesystem evidence passed; reviewed GPT managed import hit the existing 120s deadline in one of two active jobs, and earlier separate candidate also failed in a different environment. Keep 18.3 open for corrected exact CI and actual loop/CIFS evidence. No F/H upgrade.
+
+**20 December 2026 interim:** [Run 18 evidence](RUN_18.md). 18.1 qualified; 18.2 explicitly approved unavailable SMART disposition passed exact six jobs, no live diagnostic qualification. 18.3 persistent candidate and independent review corrections pending exact native/scale/CI evidence. 18.4 and 18.5 unchanged; Run 19 remains blocked. No F/H upgrade.
 
 **Final entry decision (19 December 2026): READY on Sega's instruction.**
 [Run 17D exact final PASS](RUN_17D.md#final-decision-pass-shared-disposable-lab-gate-run-18-next):
@@ -81,6 +101,10 @@ SMART, streaming TSK and measured Rsync decision.
 **Exit:** end-to-end operator flow on non-fixture disposable C lab data, known tree verified, actual large-file and long-tree evidence; component ledger records UDisks2, SMART and Rsync decisions. Update Run 19 with exact source/lease/geometry and storage throughput measurements, pending D+ obligations F33 etc. If gate fails propose **18A: device/import integration closure**, isolate source classification, stale events, reader scale, directory or ACL defect before imaging advances. Additional skills: source-driven-development, api-and-interface-design, performance-optimization, frontend-ui-engineering, browser-testing-with-devtools, observability-and-instrumentation.
 
 ## Run 19: Imaging, damage handling and parallel acquisition
+
+**Current:** PASS for the authorized disposable software/laboratory gate, all six exact hosted jobs on `fc6d03e28fdf2bd3f903d221a7646baf35eef45e`. [Final outcomes, measured evidence and residual boundaries](RUN_19.md#run-19-disposable-lab-exit-and-remaining-safety-constraints). 19.1–19.4 actual isolated tests passed; the combined managed raw USB acquisition/replug and whole-OS-reboot acceptance remains unperformed, no source permission expansion. F/E/OSS/H unchanged, target NO-GO. Stop at Run 19, no timer or Run 20 without separate authorization.
+
+**Entry.** The [Run 18 lab qualification](RUN_18.md#run-18-disposable-lab-closure) is complete. Carry the independently authorized source and destination scopes, exact attachment ID and disk sequence, read-only exclusive lease, reviewed size and sector geometry, and confirmed release or durable quarantine into Run 19. Preserve the verified writer and the unknown SMART advisory. Regenerate independent media and test the actual image/map contract and requested 19.1–19.4 scope in the parent run. Use the detached-copy measurement for comparison context only. Split a future run only for a confirmed error introduced by that parent, linked to the blocked original check.
 
 **Components:** GNU ddrescue and ddrescuelog, Smartmontools, Guymager/Rescuezilla/ddrescueview workflow references, existing Xel queue/cgroups. A02/A03/A05/A06/A11/A12/A18; F14 F15 F16 F22 F24 F25 F29.
 
@@ -160,6 +184,13 @@ Additional skills: shipping-and-launch, security-and-hardening, debugging-and-er
 
 ## Where to start
 
+Start any separately authorized successor from consolidated main and its exact verified Run 19 runtime. Read [NEXT_ACTION](NEXT_ACTION.md), [Run 19 final report](RUN_19.md#run-19-disposable-lab-exit-and-remaining-safety-constraints), [mandatory run protocol](RUN_EXECUTION_PROTOCOL.md), [component execution matrix](OPEN_SOURCE_INTEGRATION.md), and [living task checklist](../tasks/todo.md). Before coding, confirm the dependency and safety gates. Run 20 remains not started; neither physical method is qualified. Apply the revised verification cadence. Historical interim statuses below are superseded by the recorded exact lab exits.
+
+<details>
+<summary>Historical Run 17 and Run 18 interim handoffs</summary>
+
+### Previous where-to-start instruction (historical)
+
 Run 17B.1 passed exact hosted laboratory and standalone qualification; Run 17C is next on user instruction. Run 18 stays blocked. First read [mandatory run execution protocol](RUN_EXECUTION_PROTOCOL.md), [all-component execution matrix](OPEN_SOURCE_INTEGRATION.md), [Run 16 evidence](evidence/run16/README.md) and [living task checklist](../tasks/todo.md). Before coding, read current repo, confirm exact prerequisites, activate selected Agent Skills, subdivide slices to focused 1-5-file changes with RED/GREEN proof, and obtain decisions for conflicts. Each run updates this plan and the next run's tasks with actual evidence; if it fails, insert the named corrective run **before** its successor. Preserve completed history and never relabel pending evidence as success.
 
 
@@ -170,3 +201,19 @@ Run 17B.1 passed exact hosted laboratory and standalone qualification; Run 17C i
 **Run 17C partial / NO-GO:** [candidate and evidence](RUN_17C.md). Actual emulated guest crash/restart passed; hosted CIFS image verification and new ZFS app lab failed. [Run 17D](RUN_17D.md) is the corrective successor, contingent on user authorization and exact CI. Run 18 blocked pending all shared safety gates.
 
 **Run 17D candidate:** [execution report](RUN_17D.md); local saved-image and importer safety regressions passed, actual new systemd/SMB/ZFS qualification pending. Run 18 blocked until actual full acceptance.
+
+
+**Run 19 disposable software/laboratory gate: PASS, 21 December 2026.** [Exact evidence and remaining safety constraints](RUN_19.md#run-19-disposable-lab-exit-and-remaining-safety-constraints). All six hosted jobs passed on `fc6d03e28fdf2bd3f903d221a7646baf35eef45e`; the isolated branch was advanced non-forced from policy-only `6244c61` to that exact implementation. Actual full/selected imaging, durable interrupted damage handling, concurrent acquisitions and measured guest I/O, and four ordinary reviewed C/SMB browser scenarios passed. Managed raw USB replug and an OS reboot during active raw acquisition remain unqualified within the existing loop-only scope. No original media, target hardware, production activation, main merge, timer, or Run 20.
+
+Historical excerpt from the pre-consolidation roadmap.
+
+**Run 18.5 started (20 December 2026), first private scope slice locally verified, not workflow-qualified.** [Current scope evidence](RUN_18.md#185-private-operator-intent-and-exact-job-scope-20-december-2026). 18.4 stays passed on exact 2b9793b; new candidate hosted qualification pending. 5 new scope and 5 packaging tests pass; independent review and 306 total local tests (304 passed, 2 environment-specific skips, 0 failures). No private composition activation/HTTP/UI change, no actual operator flow or physical USB qualification. Run 18 remains open; F/H unchanged; no production/main/Run 19.
+
+**Run 18.4 PASS (20 December 2026):** [Exact closure evidence](RUN_18A.md#final-exact-184-qualification-20-december-2026). Corrected candidate 2b9793b; all six exact hosted jobs passed including independent offline archive reload, all eight comparison trials matched the independent manifest, source image unchanged, 4/4 Xel managed queue runs below 120s. OSS05 retain verified writer, reject direct Rsync production adoption under the current unequal safety contract. 18.5 authorized to proceed; Run 18 remains open. F 4 S / 40 P / 0 M, H 0/12 per method. No production/main/Run 19.
+
+**Run 18.4 PARTIAL (20 December 2026):** [actual evidence](RUN_18.md#run-184-actual-result-partial-xel-small-file-workload-timed-out-20-december-2026). Rsync 3.2.8 initial verified trial 159.902 MiB/s; Xel 120s timeout (17/33 verified). No comparable full metrics, no adoption. [18A focused correction](RUN_18A.md) on approval, preserve corpus and safeguards. 18.5 blocked; strict F/H unchanged; no production/main/Run 19.
+
+**Run 18.4 measurement candidate (20 December 2026):** [plan and evidence](RUN_18.md#run-184-candidate-measured-detached-rsync-comparison-20-december-2026). Test-only generated detached RO comparison and six focused safety tests; actual hosted measurements and OSS05 disposition pending. 18.5 waits for this gate. Strict F 4 S / 40 P / 0 M, H 0/12 per method. No production activation, main merge, new runtime dependency or Run 19.
+
+
+</details>

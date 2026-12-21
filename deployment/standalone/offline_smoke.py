@@ -19,8 +19,7 @@ import urllib.error
 import urllib.request
 
 from xel_importer import raw_fixture
-
-TOOLS=("ddrescue","mmls","fls","icat","testdisk","photorec")
+from xel_importer.tool_engines import TOOLS
 
 def require(condition,reason):
     if not condition:raise RuntimeError(reason)

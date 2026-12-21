@@ -15,6 +15,9 @@ from .devices import SourceDenied
 from .protected_worker import MAX_READ
 
 
+class AuthorityReleaseUnconfirmed(SourceDenied):
+    """An acquisition claim may still have an independently owned holder."""
+
 class QualificationReader:
     def __init__(self, record, job, operator, destination, authorized, *, path=SOCKET, expected_uid=0):
         self.record=record
@@ -23,6 +26,7 @@ class QualificationReader:
         self.sock=None
         self.stream=None
         self.released=False
+        acquire_attempted=False
         try:
             self._check()
             self.sock=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
@@ -37,10 +41,15 @@ class QualificationReader:
             matches=[r for r in status["sources"] if r.get("observation")==record_token(record) and r.get("read_only") is True]
             if len(matches)!=1:raise SourceDenied("No unique independently observed source")
             self._check()
+            acquire_attempted=True
             self._request({"op":"acquire","connection":matches[0]["connection"],"job":job,
                            "operator":operator,"destination":destination})
             self._check()
         except (OSError,ValueError,TypeError,KeyError,AttributeError,SourceDenied) as exc:
+            # After sending an acquisition claim, a lost response or revocation
+            # cannot establish that the authority never opened a holder.
+            if acquire_attempted and not self.close():
+                raise AuthorityReleaseUnconfirmed("Authority acquisition release unconfirmed") from exc
             self._disconnect()
             raise SourceDenied("Disposable acquisition denied; check independent grants") from exc
 

@@ -11,8 +11,8 @@ import stat
 import re
 
 from . import storage, verified_image
-from .imaging import MAP_NAME, coverage, map_text
-from .importer import descend
+from .imaging import MAP_NAME, coverage, committed_map_text
+from .importer import ImportDenied, descend
 
 def regular(folder, name, identity=None):
     fd=os.open(storage.component(name),os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK|os.O_CLOEXEC,dir_fd=folder)
@@ -202,7 +202,9 @@ def build(db, root, include_trees=False):
                                 "prior_digest_verified":bool(i["hash"])})
                 if i["job_id"]:
                     coverage(rows,i["size"])
-                    expected=map_text(i,rows)
+                    checkpoint=c.execute("SELECT * FROM native_checkpoints WHERE image_id=?",(i["id"],)).fetchone()
+                    try:expected=committed_map_text(i,rows,checkpoint)
+                    except ImportDenied as exc:raise RuntimeError(str(exc)) from exc
                     mp=regular(folder,MAP_NAME,(i["map_device"],i["map_inode"]))
                     try:record=fingerprint(mp,len(expected))
                     finally:os.close(mp)

@@ -1,3 +1,31 @@
+# Run 19 isolated software/laboratory exit
+
+- [x] Exact Run 18 intake and new verification policy, no automation timer.
+- [x] 19.1 actual full and selected >4 GiB GNU images, verified map, independent bytes and source unchanged/released.
+- [x] 19.2 additive SQLite durable phase/domain/map journal and lifetime retries; actual native and worker death, fresh reviewed restart, quarantine, stopped backup/restore/reboot.
+- [x] 19.3 actual dual scoped GNU jobs and shared source exclusion, measured guest I/O, CPU/RAM envelope, separate actual USB descriptor A/B continuity and stale B refusal.
+- [x] 19.4 actual reviewed C/SMB HTTPS full, mobile selected, pause/resume and cancel, independent saved bytes/reports and fail-closed unknown SMART comparison.
+- [x] Six exact hosted jobs including independent offline archive reload on `fc6d03e28fdf2bd3f903d221a7646baf35eef45e`; lease-checked non-forced active promotion; independent reviews plus second-model critical safety review.
+- [x] [Final evidence and scope audit](../docs/RUN_19.md#run-19-disposable-lab-exit-and-remaining-safety-constraints); preserve all F/E/OSS/H and original requirements; no timer, production, main merge or Run 20.
+- [ ] Combined managed raw USB acquisition during disconnect/reconnect and whole OS reboot under the existing loop-only contract (not exercised; requires separate safe authorization). Physical Lenovo/TrueNAS H01–H12 0/12 per method; live SMART healthy comparison unqualified.
+
+Historical entries below.
+
+# Run 18 disposable lab qualified
+
+- [x] Intake exact accepted main and six-job Run 17D evidence; preserve existing safety gates.
+- [x] Reproduce unrelated-device connection invalidation (focused local RED, see [Run 18](../docs/RUN_18.md)).
+- [x] 18.1: reconcile both reviews; correct scoped event invalidation across authority and app; actual guest duplicate-serial, A/B isolation, stale epoch and internal disk proof; decide UDisks2 vs sysfs.
+- [x] 18.2: safe unknown/unavailable disposition explicitly authorized; guest-only negative qualification and ordinary metadata/UI advisory exact CI passed. Live SMART query remains unavailable, not accepted. No privilege expansion.
+- [x] 18.3 GPT timeout correction: exact six hosted jobs passed including independent offline reload, native large/deep proof and protected loop/CIFS two-frame hash and release (6701175).
+- [x] 18.3 residual acceptance cross-check. Record the native depth/listing limits, metadata omissions, and remaining F11 scope in the [final audit](../docs/RUN_18.md#scope-audit-for-run-18).
+- [x] 18.4: detached RO Rsync measurements and documented rejection of direct adoption; six exact jobs passed at 2b9793b, repeated eight trials at c840d134 with unchanged source. Final exact candidate also passed all eight trials.
+- [x] 18.5 hosted whole-tree, selected subtree, source revocation and SMB ACL-loss cases. Independent server manifests, unchanged sources, confirmed release, standalone build and offline archive reload passed at 54d1e8b.
+- [x] Complete the F/E/OSS/H scope audit, close the six-job isolated lab gate and record the Run 19 handoff.
+- [x] Start Run 19 on separate authorization. See [Run 19](../docs/RUN_19.md).
+
+Previous entries retained below; historical gate statuses superseded by final Run 17D decision.
+
 # Run 17A execution
 
 - [x] Read exact Run 17 CI and reproduce false completion cases.
@@ -235,7 +263,39 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 
 ### Run 19: Imaging, damage handling and parallel acquisition
 
-- [ ] Intake exact previous accepted commit and CI, load and apply core and specific Agent Skills, record scope/prerequisites and outstanding IDs.
+- [x] Verify Run 18 exact implementation and its six hosted jobs, record Run 19 scope and open acceptance in [Run 19](../docs/RUN_19.md).
+- [x] Reproduce accepted malformed map headers, validate native geometry, and locally exercise durable retry-stage reservation and legacy retry denial.
+- [x] Exact `989ac3b` hosted GNU ddrescue and ddrescuelog evidence and independent offline reload passed (6/6 jobs); 321 regression tests.
+- [x] 19.3 actual build measured concurrent native data progress (exact `2d9b2bf`), 2 CPU/4 GiB, dual matching probes 16→33, sampled peak 90,128,384 bytes, 0 OOM; all three virtual jobs passed. I/O counters only, no enforcement claim.
+- [x] Exact active measurement `2d9b2bf` all six hosted jobs passed including independent offline reload with matching dual progress and limits.
+- [x] Sega approved additive schema migration; local version 13 exact phase/five-state journal, pending/committed publication recovery, old archive backup/rollback, fresh and distinct-model reviews. See Run 19.
+- [x] Exact staged `d467355` regression and virtual jobs passed; build failed legacy portability map serialization, offline reload skipped. Reproduced RED, corrected shared committed-map contract; local focused and full scratch pass, both reviews.
+- [x] Corrected `bb460a0` actual packaged GNU journal/reviewed restart and archive portability/copy/restore qualified (build job 156380260484). Regression/independent reload still pending.
+- [x] Corrected migration exact 6/6 PASS, independent reload 156386171878, checked non-forced promotion.
+- [x] Next 19.2 copy-only/domain reservation local candidate: --no-trim --no-scrape, versioned geometry, no free domain re-entry after crash, conservative legacy/incompatible history, explicit lifetime-charged retry for unresolved bytes. RED/GREEN with both independent reviews.
+- [x] Exact copy-only 9d202f9 gate: first benchmark timeout, unchanged attempt 2 and all three virtual jobs PASS including actual no-free-replay and independent reload 156404975476; checked promotion.
+- [x] 19.1 selected domain RED/GREEN implementation, two reviews; exact domain, policy and retry scope, sparse high-offset package test prepared, local 329 tests incl. 2 environment skips.
+- [x] Actual managed selected >4 GiB GNU bundled stage, exact 16,384 selected bytes; 5/6 hosted jobs pass.
+- [x] Selected exact 6/6 including independent archive reload 156468137107, non-forced expected-head promotion af64faf.
+- [x] 19.3 source-preview admission RED/GREEN, release uncertainty/restart quarantine, shutdown drain, spare-slot exclusion and two reviews.
+- [x] Preview admission 07198f8 actual packaged import preflight and native spare-slot exclusion, all three virtual jobs PASS.
+- [x] Preview admission exact 6/6 PASS, independent reload 156474510617, active advanced to 07198f8 by non-forced expected-head fast-forward.
+- [x] Full >4 GiB candidate RED/GREEN reserved separately versioned 1 GiB whole-domain geometry; selected old policy preserved, live admission/retained checks, positive retry grant correction, reviewed actual full and selected damaged resume test prepared; both reviews.
+- [x] Exact full acquisition 25899f3 CI actual dense full >4 GiB, independent reload, selected damage/fresh retry; all six exact jobs passed.
+- [x] Actual in-flight copy and charged retry SIGKILL qualification harness, pidfd guard local proof and both reviews.
+- [x] Actual in-flight death a31a930 packaged GNU proof and virtual three jobs PASS; actual full 25899f3 build/regression/virtual PASS.
+- [x] Exact full independent reload and child exact benchmark retry/reload; both staged commits six jobs passed. Combined policy/candidate promotion pending.
+- [x] Registry shared observation key, exact scoped API and independent descriptor pin RED/GREEN; local 342 tests incl. 2 environment skips; both reviews.
+- [x] Exact registry API child hosted gate, all six jobs passed.
+- [x] Recorded exact combined reporting 12ca8f8 build and virtual PASS, regression FAIL at unchanged 120-second final inventory, independent reload skipped; no promotion.
+- [x] Focused RED/GREEN ancestor lookup reduction with fresh per-ancestor snapshots, paired 32-level microbenchmark; critical independent second-model review of renewed image scope and private FD handoff.
+- [x] Exact 53c6a2a build PASS; four unchanged benchmark Xel trials ~68.8s; existing four reviewed import-browser cases PASS. New imaging admin refresh and capped guest I/O failed; reload skipped. Evidence recorded.
+- [x] Focused cgroup IO-only lookup RED/GREEN and browser stale-request refresh correction; actual parent-death wrapper mechanism local proof and managed abrupt application-worker test prepared; focused 49 pass.
+- [x] Actual 3ae88cc bundled app worker SIGKILL/automatic native exit and durable restart quarantine PASS; all virtual jobs PASS including measured guest 2 MiB/s cap and A same RO FD across B unplug/reinsert. Prior benchmark passed all trials. Browser approval race FAIL, reload skipped.
+- [x] New focused Node test exact failing parent RED and corrected snapshot rendering GREEN; same hosted C/CIFS/browser gate prioritized before expensive prior benchmark, no checks removed.
+- [x] Actual 4af0c6e existing four C browser imports plus reviewed full and selected ordinary HTTPS imaging and independent server-side bytes/report passed; pause/resume failed before acquisition due lab supervisor missing socket import; virtual passed.
+- [x] Corrected private lab-only renewal socket and real generated regular RO FD focused packet/receipt/duplicate-FD test passed.
+- [ ] Corrected exact integrated milestone: actual pause/fresh reviewed resume/cancel, mixed same-key refusal, full regression and independent offline archive reload; managed raw unplug/reattachment/OS reboot limits retained.
 - [ ] 19.1: Use real GNU ddrescue with fixed reviewed options, seekable RO FD, unique staged image and canonical map, exact physical geometry.
 - [ ] 19.2: Durable ddrescue map/DB checkpoints and cumulative retry policy across interruption, reboot and attachment review; bounded retries/skipped ranges and gentle first pass.
 - [ ] 19.3: Unified queue admission/resource budget across import, verify, imaging, recovery, preview/HTTP work; cgroup effective CPU/RAM, concurrency ceilings, I/O limits, truthful throughput/progress/ETA and unknown state.
@@ -327,3 +387,41 @@ Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 
 
 - [x] 17D.5 exact native/browser regression and bundled runtime build (256 tests, 114 logged screenshots).
 - [x] 17D.5 independent offline reload passed; exact 3ccc1e8 six of six jobs completed. Run 18 next on user instruction, no 17E.
+
+## Run 18.4 measured Rsync candidate
+
+- [x] Generated independent manifest, test-only kernel RO mount recipe, repeated measurement harness and six local safety tests.
+- [ ] Exact hosted actual Rsync versus Xel metrics, source unchanged, independent verification and disposition.
+- [ ] 18.5 ordinary isolated C/SMB operator workflow after actual 18.4 evidence.
+
+- [x] 18.4 first measured Rsync trial (exact independently verified output), exact Xel timed out; no full comparison or adoption.
+- [ ] 18A focused performance correction, on approval, same corpus/deadline and safety, actual repeat full comparison.
+- [ ] 18.5 remains blocked until 18.4 gate.
+
+- [x] 18.4 diagnostic harness (fixed labels, timeout snapshot, source recheck, ten focused tests; test-only).
+- [ ] Retrieve exact hosted diagnostic phases, locate measured bottleneck, implement minimal reviewed correction, repeat full same-corpus comparison.
+
+- [x] Retrieved exact 1429469 hosted diagnostic phases and unchanged source evidence; final inventory timed out after all 33 files marked verified. No terminal success.
+- [x] Minimal reviewed binary fresh fdinfo read implemented in ab18648; 4 new + 57 existing local focused tests passed; test added to independent offline package.
+- [ ] Exact candidate hosted four trials each, final inventory/release and full regression/browser/build/independent reload; if timeout persists, narrow measured correction inside 18A.
+
+- [x] Correct exact missing Docker context allowlist entry and add regression for both build/reload, 5 packaging + 4 mount tests green, independently reviewed; 2b9793b.
+- [ ] Exact corrected candidate 50602740298 / 50602740293 full hosted gate including all eight benchmark trials, package and independent reload.
+- [x] Prepare read-only 18.5 entry acceptance plan and independent gap review (ordinary browser not yet qualified; exact destination before actual inventory, distinct writer OS identity).
+- [ ] Execute 18.5-A/B/C/D after 18.4 passes; no Run 19 before separate authorization.
+
+- [x] Prior runtime ab18648 all eight measured trials and regression passed including actual desktop/mobile; source unchanged. Its build failed context, reload skipped. Corrected 2b9793b actual build and all three virtual jobs passed; full local 301 tests (2 skipped).
+- [x] Corrected exact regression and independent offline archive reload, finalize OSS05 disposition and 18.4 gate.
+
+- [x] Exact 18.4 corrected candidate 2b9793b: repeated eight trials exact manifests and unchanged image, all four managed queue times under 120 seconds, exact six hosted jobs PASS including independent reload. OSS05 retain verified writer, direct Rsync production adoption rejected. [Final evidence](../docs/RUN_18A.md#final-exact-184-qualification-20-december-2026).
+- [ ] 18.5 execute ordinary authorized isolated C and SMB workflow, full/selected import and negatives, browser and package qualification; Run 18 stays open. No Run 19 before separate authorization.
+
+- [x] 18.5-A initial private-only local intent lifetime and exact job lookup, 5 scope/5 packaging tests and independent review, full local 306 total (2 skipped).
+- [ ] 18.5-A remaining pre-grant metadata registration, external exact scope bind, actual actor/admin intent, atomic server job admission and strict factory activation; exact hosted qualification of first candidate pending.
+- [ ] 18.5-B/C/D genuine HTTPS C+SMB full and selected workflow, negative cases, independent readback/release, screenshot manifest and all ledgers, exact package/reload. No new numbered run.
+
+- [x] Diagnose the first 18.5 hosted candidate benchmark failure. Separate Xel phase instrumentation from comparisons without changing the corpus or deadlines. Focused benchmark suite 11/11.
+- [ ] Verify all eight ordinary measured trials, hosted regression and independent offline reload on the corrected candidate.
+
+- [x] Connect the private reviewed import to an existing C observation, exact approved SMB destination, HTTPS operator review and one-use queue admission. Local API regression passed.
+- [ ] Qualify the exact desktop whole and mobile subtree workflow against the disposable C authority and independent Samba export, including screenshots and negative-path evidence. Confirm standalone and independent reload before closing Run 18.

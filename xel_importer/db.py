@@ -138,6 +138,18 @@ MIGRATIONS = (
         scope TEXT NOT NULL CHECK(scope IN ('space','performance','activation')),
         before TEXT NOT NULL, after TEXT NOT NULL, created REAL NOT NULL);
     """,
+    """
+    CREATE TABLE native_checkpoints(
+        image_id TEXT PRIMARY KEY REFERENCES images(id), generation INTEGER NOT NULL CHECK(generation>0),
+        publish_state TEXT NOT NULL CHECK(publish_state IN ('pending','committed')),
+        map_data BLOB NOT NULL CHECK(length(map_data)>0 AND length(map_data)<=8388608),
+        map_sha256 TEXT NOT NULL CHECK(length(map_sha256)=64), prior_map_sha256 TEXT NOT NULL CHECK(length(prior_map_sha256)=64),
+        range_sha256 TEXT NOT NULL CHECK(length(range_sha256)=64),
+        image_device INTEGER NOT NULL, image_inode INTEGER NOT NULL, map_device INTEGER NOT NULL, map_inode INTEGER NOT NULL,
+        root_identity TEXT NOT NULL, size INTEGER NOT NULL CHECK(size>0), sector INTEGER NOT NULL CHECK(sector IN (512,4096)),
+        phase_position INTEGER NOT NULL CHECK(phase_position>=0), phase_status TEXT NOT NULL CHECK(phase_status IN ('?','*','%','/','-','+')),
+        phase_pass INTEGER NOT NULL CHECK(phase_pass>0));
+    """,
 )
 
 def record_settings_change(conn,actor,scope,before,after):
@@ -228,6 +240,13 @@ class Database:
                        FROM jobs JOIN connection_details cd ON cd.connection_id=jobs.connection_id
                        WHERE jobs.state='running' AND jobs.operation='import'
                        AND (cd.device_id LIKE 'reviewed-%' OR cd.device_id LIKE 'c-reader-%')""",(time.time(),))
+            db.execute("""INSERT OR IGNORE INTO source_quarantine(device_id,reason,created)
+                       SELECT cd.device_id,'Reviewed preflight restart; verify prior holder release',?
+                       FROM source_events e JOIN connection_details cd ON cd.connection_id=e.connection_id
+                       WHERE e.kind='reviewed-preflight-start' AND NOT EXISTS (
+                           SELECT 1 FROM source_events closed WHERE closed.connection_id=e.connection_id
+                           AND closed.user_id=e.user_id AND closed.detail=e.detail AND closed.id>e.id
+                           AND closed.kind='reviewed-preflight-released')""",(time.time(),))
             db.execute("""INSERT INTO events(job_id,kind,detail,created)
                        SELECT id,'interrupted','Service restarted',? FROM jobs WHERE state IN ('running','queued')""", (time.time(),))
             db.execute("UPDATE jobs SET state='interrupted',detail='Service restarted; check before resuming' WHERE state IN ('running','queued')")

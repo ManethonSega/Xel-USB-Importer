@@ -37,6 +37,18 @@ def qualify(corpus):
                              ("ntfs",{("sample.txt",):PAYLOAD}),("exfat",{("Nested","sample.txt"):PAYLOAD} if (corpus/"exfat-populated").exists() else {})):
                 with gzip.open(corpus/(fs+".img.gz"),"rb") as f:data=f.read(128*1024*1024+1)
                 datasets.append((fs,data,paths))
+            # Real native persistent protocol on immutable sealed FAT, including
+            # deliberate bounded rotation and independent fresh EOF check.
+            with ImageReader(datasets[0][1],persistent=True) as reader:
+                volume=reader.inventory()[0];path=("DOCS","HELLO.TXT")
+                payload=b"Saved on fixture-a\n"
+                for index in range(65):
+                    require(reader.read(volume.id,path,0,len(payload))==payload,"Persistent TSK payload mismatch")
+                    if index==0:worker=reader.session
+                    if index<64:require(reader.session is worker,"Unexpected read-process restart")
+                require(reader.session is not worker and worker.process is None,"Bounded stream rotation/reap failed")
+                require(reader.read(volume.id,path,len(payload),1)==b"" and reader.session is None,"Fresh independent EOF check failed")
+            print("PASS: real TSK persistent frame exchange, bounded rotation, reaping and fresh EOF")
             # Real GPT with FAT32 and ext4 volumes. Both GPT copies/CRCs generated;
             # actual filesystem slices verified and copied below.
             imgs=[datasets[1][1],datasets[2][1]]
@@ -104,8 +116,8 @@ def qualify(corpus):
                 j=archives.prepare(1,ordinary.id,"root",[],"native-stop-resume")
                 orig=native_acquisition.capture
                 def pause_after_domain(*args,**kwargs):
-                    for rows,version in orig(*args,**kwargs):
-                        yield rows,version
+                    for rows,version,parsed in orig(*args,**kwargs):
+                        yield rows,version,parsed
                         archives.stop(1,j)
                 with patch.object(native_acquisition,"capture",side_effect=pause_after_domain):
                     archives.run_image(j)

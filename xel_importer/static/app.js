@@ -168,12 +168,14 @@ function selectedDevice(){return deviceList.find(d=>d.id===q("import-source").va
 function renderDevice(){
   const d=selectedDevice();
   q("volumes").replaceChildren();
-  q("device-info").textContent=d?[d.model,d.port,d.native_sample?"Read-only sealed image":(d.serial||"No serial"),fmtBytes(d.size)+" in volumes",d.authorization,d.busy?"Worker active":"Safe to release sample"].join(" · "):"No connected samples";
+  q("device-info").textContent=d?[d.model,d.port,d.native_sample?"Read-only sealed image":(d.serial||"No serial"),fmtBytes(d.size)+" in volumes",d.authorization,(d.reviewed_c_import||d.reviewed_c_imaging)?"Disposable reviewed source":d.busy?"Worker active":"Safe to release sample"].join(" · "):currentMode==="C"?"No reviewed source":"No connected samples";
   const allowed=d&&["once","remembered"].includes(d.authorization);
   const readReady=allowed&&!sourceDecisionPending;
-  q("once").hidden=q("remember").hidden=!!allowed||d?.authorization==="blocked";
+  q("once").hidden=!!allowed||d?.authorization==="blocked";
+  q("remember").hidden=q("once").hidden||currentMode==="C";
+  for(const id of ["release","reconnect-a","reconnect-b"])q(id).hidden=currentMode==="C";
   q("unblock").hidden=d?.authorization!=="blocked";
-  q("approval-hint").textContent=sourceDecisionPending?"Updating source permission…":!d?"Reconnect a sample under Device controls.":d.authorization==="blocked"?"Unblock this sample to request access.":d.native_sample&&pageId!=="import-panel"?"This sample supports file import only. Choose a whole-disk sample.":allowed?"Read access approved.":"Choose Allow once to read this sample for one job.";
+  q("approval-hint").textContent=sourceDecisionPending?"Updating source permission…":d?.reviewed_c_import?(allowed?"Choose the approved destination and enter a new folder name before loading files.":"Choose Allow once to record intent for this attachment."):!d?"Connect a source under Device controls.":d.authorization==="blocked"?"Unblock this sample to request access.":d.native_sample&&pageId!=="import-panel"?"This sample supports file import only. Choose a whole-disk sample.":allowed?"Read access approved.":"Choose Allow once to read this sample for one job.";
   for(const id of ["import-source","refresh-sources","reconnect-a","reconnect-b","native-source"])q(id).disabled=sourceDecisionPending;
   q("once").disabled=sourceDecisionPending||!d||d.authorization==="blocked";
   q("remember").disabled=sourceDecisionPending||!d||!d.recognition_reliable||d.authorization==="blocked";
@@ -181,9 +183,13 @@ function renderDevice(){
   q("unblock").disabled=sourceDecisionPending||!d||d.authorization!=="blocked";
   q("revoke").disabled=sourceDecisionPending||!d;
   q("release").disabled=sourceDecisionPending||!d||d.busy;
-  q("inventory").disabled=!readReady;
-  q("preview").disabled=!readReady;
-  q("image-preview").disabled=!readReady||!!d?.native_sample;diskInventory(d);
+  q("inventory").disabled=q("preview").disabled=!readReady||(currentMode==="C"&&!d?.reviewed_c_import);
+  q("image-preview").disabled=!readReady||!!d?.native_sample||(currentMode==="C"&&!d?.reviewed_c_imaging);
+  const review=currentMode==="C"&&d?.reviewed_c_imaging;
+  q("image-retries").disabled=!!review;
+  if(review)q("image-retries").value=String(d.reviewed_retry_budget??0);
+  for(const id of ["image-chain","image-schedule"]){q(id).disabled=!!review;if(review)q(id).value="";}
+  diskInventory(d);
   q("image-compare").disabled=!readReady||!!d?.native_sample||d?.busy;
   updateResume();
   invalidateImage();
@@ -224,13 +230,16 @@ function importScope(){
 }
 async function refreshSources(){
   const old=q("import-source").value,data=await api("sources");
-  deviceList=data.sources;
+  deviceList=importSources(data);
   options(q("source"),deviceList,"label","id");
   options(q("import-source"),deviceList,"label","id");
   if(deviceList.some(d=>d.id===old))q("import-source").value=old;
   else {inventoryRows=[];selectedPaths.clear();renderSelection();}
   renderDevice();invalidatePreview();homeDrives(deviceList);
   await refreshRegistry();
+}
+function importSources(data){
+  return data.candidate_only?data.sources.filter(source=>source.reviewed_c_import||source.reviewed_c_imaging):data.sources;
 }
 const physicalReasons={
   PORT_NOT_APPROVED:"Port not approved. Ask the administrator to review guest port policy.",
@@ -261,7 +270,9 @@ function renderPhysical(data){
     details.textContent=d.port+" · "+(d.read_only?"Kernel read-only indicated":"Read-only not indicated")+" · "+(d.port_approved?"Configured port":"Unapproved port")+" · "+d.authorization;
     reason.textContent=physicalReasons[d.reason_code]||"Protection cannot be verified.";
     reason.className="source-reason";
-    li.append(title,details,reason);
+    const health=document.createElement("p");
+    health.textContent="SMART health: unknown. Safe live diagnostics are unavailable. For irreplaceable or potentially failing media, prefer imaging first after source protection is qualified.";
+    li.append(title,details,reason,health);
     if(d.volumes.length){const volumes=document.createElement("ul");volumes.className="checks";for(const v of d.volumes)item(volumes,v.label+" · "+fmtBytes(v.bytes),v.read_only?"Read-only indicated":"Blocked");li.append(volumes);}
     actions.className="actions";
     for(const [decision,label,disabled] of [["once","Record approval intent",!d.source_eligible_hint||d.authorization==="blocked"||d.authorization==="once"],["block","Block connection",d.authorization==="blocked"],["unblock","Unblock connection",d.authorization!=="blocked"],["revoke","Revoke intent",d.authorization!=="once"]]){
@@ -315,7 +326,8 @@ q("import-source").onchange=()=>{inventoryRows=[];selectedPaths.clear();renderSe
 q("release").onclick=()=>run(async()=>{await api("sources/release",{connection:q("import-source").value});await refreshSources();status("Sample safely released");});
 for(const [id,fixture] of [["reconnect-a","fixture-a"],["reconnect-b","fixture-b"]])q(id).onclick=()=>run(async()=>{await api("demo/reconnect",{connection:fixture});await refreshSources();status("Sample reconnected");});
 q("inventory").onclick=()=>run(async()=>{
-  const data=await api("sources/"+encodeURIComponent(q("import-source").value)+"/inventory");
+  if(currentMode==="C")requireName("import-name");
+  const data=currentMode==="C"?await api("imports/inventory",requestBody()):await api("sources/"+encodeURIComponent(q("import-source").value)+"/inventory");
   const selectedSource=selectedDevice();
   if(!selectedSource||selectedSource.id!==data.connection||!["once","remembered"].includes(selectedSource.authorization))return;
   selectedSource.volumes=data.volumes;renderDevice();
@@ -338,7 +350,7 @@ q("save-floor").onclick=()=>run(async()=>{
 });
 function requestBody(){
   return {connection:q("import-source").value,root:selected,parts:[...parts],name:q("import-name").value,
-          selection:q("all-files").checked?null:[...selectedPaths.values()],...scheduled("import-schedule")};
+          selection:q("all-files").checked?null:[...selectedPaths.values()],...(currentMode==="C"?{}:scheduled("import-schedule"))};
 }
 q("preview").onclick=()=>run(async()=>{
   invalidatePreview();const epoch=importPreviewEpoch,body=requestBody();
@@ -374,7 +386,7 @@ async function openReport(job){
   q("report-entries").replaceChildren();for(const e of r.entries)item(q("report-entries"),e.path.join(" / ")+(e.expected_hash?" · SHA-256 "+e.expected_hash:""),e.status);
   const full=await api("jobs/"+encodeURIComponent(job)+"/report");
   for(const d of full.duplicates)item(q("report-issues"),"Exact duplicate, retained: "+d.path.join(" / ")+" = "+d.other_path.join(" / "),"warning");
-  q("resume").hidden=r.state!=="interrupted";go("report-panel");
+  q("resume").hidden=r.state!=="interrupted"||currentMode==="C";go("report-panel");
 }
 async function openSampleReport(job){
   const r=await api("jobs/"+encodeURIComponent(job)+"/report");
@@ -406,7 +418,7 @@ async function refreshJobsOnce(){
     if(["import","image","recovery","register","verify"].includes(j.operation)){
       const target=document.createElement("p");target.textContent=(j.source_label||"Saved image")+" → "+[j.root_id,...j.destination].join(" / ");
       li.append(target);
-      const progress=document.createElement("progress");if(j.estimated_bytes!==null){progress.max=Math.max(1,j.estimated_bytes);progress.value=j.work_bytes||0;}else if(j.state!=="running"){progress.max=1;progress.value=j.state==="completed"?1:0;}
+      const progress=document.createElement("progress");if(j.estimated_bytes!==null&&j.work_bytes!=null){progress.max=Math.max(1,j.estimated_bytes);progress.value=j.work_bytes;}else if(j.work_bytes==null&&j.operation==="image"){progress.removeAttribute("value");}else if(j.state!=="running"){progress.max=1;progress.value=j.state==="completed"?1:0;}
       progress.setAttribute("aria-label",j.work_label+" bytes");
       li.append(progress,document.createTextNode(fmtBytes(j.work_bytes)+" "+j.work_label+(j.estimated_bytes===null?"":" / "+fmtBytes(j.estimated_bytes))));
       const live=j.state==="running";
@@ -417,14 +429,20 @@ async function refreshJobsOnce(){
       add("View report",()=>j.operation==="import"?openReport(j.id):openArchiveReport(j.id));
       for(const type of ["json","csv","text"]){const a=document.createElement("a");a.href="/api/jobs/"+j.id+"/report?format="+type;a.download="xel-"+j.id+"."+type;a.textContent=type.toUpperCase()+" report";actions.append(a);}
       const action=async a=>{await api("jobs/"+j.id+"/action",{action:a});await refreshJobs();};
+      const disposableImport=currentMode==="C"&&j.operation==="import";
+      const reviewedImage=currentMode==="C"&&j.operation==="image";
+      const resumeSource=deviceList.find(d=>d.reviewed_resume_job===j.id&&d.authorization==="once");
       if(j.state==="queued"){add("Move first",()=>action("first"));add("Move last",()=>action("last"));}
       if(["queued","running"].includes(j.state)){
-        if(!j.request){add("Pause",()=>action("pause"));add("Cancel",async()=>{if(confirm("Cancel this job? Partial output will be retained."))await action("cancel");});}
+        if(!j.request){
+          if(!disposableImport)add("Pause",()=>action("pause"));
+          add("Cancel",async()=>{if(confirm("Cancel this job? Partial output will be retained."))await action("cancel");});
+        }
       }
-      if(j.state==="interrupted"&&["image","import"].includes(j.operation)){
-        add("Resume",async()=>{await api(j.operation==="image"?"images/"+j.id+"/resume":"imports/"+j.id+"/resume",{connection:q("import-source").value,...(j.operation==="image"?{retries:Number(q("image-retries").value)}:{})});await refreshJobs();});
+      if(!disposableImport&&(!reviewedImage||resumeSource)&&j.state==="interrupted"&&["image","import"].includes(j.operation)){
+        add("Resume",async()=>{await api(j.operation==="image"?"images/"+j.id+"/resume":"imports/"+j.id+"/resume",{connection:resumeSource?.id||q("import-source").value,...(j.operation==="image"?{retries:resumeSource?.reviewed_retry_budget??Number(q("image-retries").value)}:{})});await refreshJobs();});
       }
-      if(["interrupted","failed","cancelled"].includes(j.state)&&["image","import","recovery"].includes(j.operation)){
+      if(!disposableImport&&!reviewedImage&&["interrupted","failed","cancelled"].includes(j.state)&&["image","import","recovery"].includes(j.operation)){
         add(j.operation==="recovery"?"Restart scan":"Retry in new folder",async()=>{const name=prompt("New destination folder (old output stays untouched)");if(!name)return;await api("jobs/"+j.id+"/retry",{name,connection:q("import-source").value||null});await refreshJobs();});
       }
       li.append(actions);
@@ -462,15 +480,17 @@ async function refreshJobsOnce(){
   filterJobs();
   const count=jobs.filter(j=>["running","queued"].includes(j.state)).length;
   q("job-count").textContent=String(count);q("job-count").hidden=!count;
-  const refreshed=await api("sources"),currentSources=refreshed.candidate_only?[]:refreshed.sources;
+  const refreshed=await api("sources"),currentSources=importSources(refreshed);
   if(refreshed.candidate_only){const sig=JSON.stringify(refreshed);if(sig!==physicalSignature){physicalSignature=sig;renderPhysical(refreshed);await refreshRegistry();}}
   const previous=selectedDevice(),actual=currentSources.find(d=>d.id===previous?.id);
   if(currentSources.map(d=>d.id).join()!==deviceList.map(d=>d.id).join()){await refreshSources();}
   else {
     deviceList=currentSources;
     if(actual){
-      q("device-info").textContent=[actual.model,actual.port,actual.serial||"No serial",fmtBytes(actual.size)+" in volumes",actual.authorization,actual.busy?"Worker active":"Safe to release"].join(" · ");
-      q("release").disabled=sourceDecisionPending||actual.busy;
+      if(!actual.reviewed_c_import&&!actual.reviewed_c_imaging){
+        q("device-info").textContent=[actual.model,actual.port,actual.serial||"No serial",fmtBytes(actual.size)+" in volumes",actual.authorization,actual.busy?"Worker active":"Safe to release"].join(" · ");
+        q("release").disabled=sourceDecisionPending||actual.busy;
+      }
       if(previous.authorization!==actual.authorization||previous.busy!==actual.busy){invalidatePreview();renderDevice();}
     }
   }
@@ -522,6 +542,14 @@ function diskInventory(d){
   if(!d){diskPage(0,false);return;}
   const title=document.createElement("strong");
   title.textContent=d.label+" · Volumes on this source";
+  if(d.reviewed_c_imaging){
+    const scope=document.createElement("p"),domain=d.reviewed_capture_domain;
+    scope.textContent=domain?"Independently reviewed range: "+domain[0]+" + "+domain[1]+" bytes. Other sectors remain excluded.":"Independently reviewed whole disk.";
+    q("disk-map").append(scope);
+    const health=document.createElement("p");health.className="hint";
+    health.textContent="SMART health unavailable. Start with the reviewed gentle first pass; avoid unnecessary retries on unstable media.";
+    q("disk-map").append(health);
+  }
   const list=document.createElement("ul");list.className="checks";
   for(const v of d.volumes)item(list,v.label+" · "+v.filesystem,fmtBytes(v.bytes));
   q("disk-map").append(title,list);
@@ -530,7 +558,10 @@ function diskInventory(d){
 q("image-next").onclick=()=>diskPage(1);
 q("image-back").onclick=()=>diskPage(0);
 q("image-edit").onclick=()=>{invalidateImage();diskPage(1);};
-function imageBody(){return {connection:q("import-source").value,root:selected,parts:[...parts],name:q("image-name").value,retries:Number(q("image-retries").value),chain:q("image-chain").value||null,...scheduled("image-schedule")};}
+function imageBody(){
+  const source=selectedDevice(),review=source?.reviewed_c_imaging;
+  return {connection:q("import-source").value,root:selected,parts:[...parts],name:q("image-name").value,retries:Number(q("image-retries").value),chain:q("image-chain").value||null,...(review?{capture_domain:source.reviewed_capture_domain??null}:scheduled("image-schedule"))};
+}
 function invalidateImage(){
   imagePreviewEpoch++;
   if(diskStep===2)diskPage(1,false);
@@ -544,9 +575,10 @@ q("image-preview").onclick=()=>run(async()=>{
   try{d=await api("images/preflight",body);}
   catch(error){if(epoch!==imagePreviewEpoch)return;throw error;}
   if(epoch!==imagePreviewEpoch||JSON.stringify(body)!==JSON.stringify(imageBody()))return;
-  q("image-preflight").textContent=fmtBytes(d.size)+" whole disk · "+fmtBytes(d.required_bytes)+" reserved · "+d.sector+" byte sectors · "+d.engine;
+  const domain=d.capture_domain;
+  q("image-preflight").textContent=fmtBytes(d.size)+" logical disk · "+fmtBytes(domain?domain[1]:d.size)+" selected work · "+fmtBytes(d.required_bytes)+" reserved · "+d.sector+" byte sectors · "+d.engine;
   reviewTarget("image-preflight",body);imagePreviewPayload=JSON.stringify(body);q("image-start").disabled=false;
-  fields(q("image-choices"),[["Scope","Entire disk, including unallocated sectors"],["Destination",destinationName()+" / "+body.name],["Retry passes",String(body.retries)],["After imaging",q("image-chain").selectedOptions[0].textContent],["Timing",startTime("image-schedule").slice(3)]]);
+  fields(q("image-choices"),[["Scope",domain?"Reviewed byte range: "+domain[0]+" + "+domain[1]+" bytes; all other bytes excluded":"Entire disk, including unallocated sectors"],["Destination",destinationName()+" / "+body.name],["Retry passes",String(body.retries)],["After imaging",q("image-chain").selectedOptions[0].textContent],["Timing",startTime("image-schedule").slice(3)]]);
   diskPage(2);
 });
 q("image-start").onclick=()=>run(async()=>{
@@ -603,8 +635,8 @@ async function openImage(i){
   }
   if(!i.recovery_runs.length)item(q("image-linked-jobs"),"No related jobs");
   q("image-tags").value=i.tags.join(", ");q("image-partitions").replaceChildren();q("image-coverage").replaceChildren();
-  if(i.coverage){for(const [label,key] of [["Readable","readable_bytes"],["Unreadable","unreadable_bytes"],["Untried","untried_bytes"]])item(q("image-coverage"),label,fmtBytes(i.coverage[key]));}
-  else item(q("image-coverage"),"Registered file: original disk coverage unknown");
+  if(i.coverage){for(const [label,key] of [["Readable","readable_bytes"],["Unreadable","unreadable_bytes"],["Unresolved","untried_bytes"]])item(q("image-coverage"),label,fmtBytes(i.coverage[key]));}
+  else item(q("image-coverage"),"Original disk coverage unknown or awaiting map validation");
   q("image-inspect").disabled=!["complete","registered"].includes(i.status);
   q("image-verify").disabled=!i.sha256||["queued","running"].includes(i.status);
   q("image-stop").hidden=!["queued","running"].includes(i.status);
@@ -624,7 +656,16 @@ async function openImage(i){
   if(i.job){
     const r=await api("archive-jobs/"+encodeURIComponent(i.job));
     if(currentImage?.id!==i.id)return;
-    for(const range of r.ranges.filter(r=>r.status!=="+"&&r.status!=="?"))item(q("image-coverage"),"Unreadable offset "+range.offset+" · "+fmtBytes(range.bytes),range.attempts+" attempt(s)");
+    q("image-coverage").replaceChildren();
+    if(!r.image.coverage){
+      q("image-inspect").disabled=q("search-lost").disabled=q("disk-hex").disabled=q("signature-search").disabled=true;
+    }
+    if(r.image.coverage){for(const [label,key] of [["Readable","readable_bytes"],["Unreadable","unreadable_bytes"],["Unresolved","untried_bytes"]])item(q("image-coverage"),label,fmtBytes(r.image.coverage[key]));}
+    else item(q("image-coverage"),"Coverage unknown or awaiting map validation");
+    for(const range of r.ranges.filter(r=>r.status==="-")){
+      const attempts=i.engine.startsWith("GNU ddrescue")?"":range.attempts+" attempt(s)";
+      item(q("image-coverage"),"Unreadable offset "+range.offset+" · "+fmtBytes(range.bytes),attempts);
+    }
   }
 }
 async function refreshCurrent(){const result=await api("images");const i=result.images.find(x=>x.id===currentImage?.id);if(i)await openImage(i);await refreshLibrary();}
@@ -983,7 +1024,27 @@ async function openArchiveReport(j){
     receipt.append(title,where);
     if(r.state==="completed")receipt.append(actionButton("Open recovery folder",()=>{visitFolder(r.destination.slice(1),r.destination[0]);go("destinations");},"folder"));
   }
-  fields(q("archive-report"),[["State",r.state],["Operation",r.operation],["Details",r.detail],["Output",r.destination.join(" / ")],["Image",r.image.label],["Image checksum",r.image.sha256||"Not saved"],["Chain",r.image.chain_state||"None"]]);
+  const details=[["State",r.state],["Operation",r.operation],["Details",r.detail],["Output",r.destination.join(" / ")],["Image",r.image.label],["Image checksum",r.image.sha256||"Not saved"],["Chain",r.image.chain_state||"None"]];
+  if(r.operation==="image"&&r.image.coverage){
+    const coverage=r.image.coverage;
+    details.push(["Logical image size",fmtBytes(coverage.size)],
+      ["Allocated output space",Number.isInteger(r.output_allocated_bytes)?fmtBytes(r.output_allocated_bytes):"Unknown"],
+      ["Readable",fmtBytes(coverage.readable_bytes)],["Unreadable",fmtBytes(coverage.unreadable_bytes)],
+      ["Unresolved",fmtBytes(coverage.untried_bytes)]);
+    if(Number.isInteger(r.native_retry_passes_reserved))details.push(["GNU retry passes reserved",r.native_retry_passes_reserved+" / "+r.image.retry_passes]);
+  }
+  if(r.operation==="image"){
+    if(!r.image.coverage)details.push(["Coverage","Unknown; review required"]);
+    if(r.capture_domain)details.push(["Selected bytes",fmtBytes(r.capture_domain.bytes)],["Selected readable",fmtBytes(r.capture_domain.readable_bytes)],["Excluded bytes",fmtBytes(r.capture_domain.excluded_bytes)]);
+    if(r.native_map_checkpoint){
+      const map=r.native_map_checkpoint;
+      details.push(["Map publication",map.publication]);
+      if(map.publication==="committed"&&map.map_file_matches&&map.status_bytes){
+        for(const [label,key] of [["Finished (+)","+"],["Bad sectors (-)","-"],["Non-tried (?)","?"],["Non-trimmed (*)","*"],["Non-scraped (/)","/"]])details.push([label,fmtBytes(map.status_bytes[key])]);
+      }
+    }
+  }
+  fields(q("archive-report"),details);
   q("archive-entries").replaceChildren();
   for(const e of r.entries)item(q("archive-entries"),e.path.join(" / ")+(e.note?" · "+e.note:""),e.sha256||e.kind);
   for(const range of r.ranges.filter(r=>r.status!=="+"&&r.status!=="?"))item(q("archive-entries"),"Unreadable offset "+range.offset,fmtBytes(range.bytes));
@@ -1003,7 +1064,8 @@ function renderEffective(s){
   const last=profileStatus;profileStatus=s;
   const cpuDelta=last&&s.kernel.cpu_usage_usec!=null&&last.kernel.cpu_usage_usec!=null&&last.sampleAt?Math.max(0,(s.kernel.cpu_usage_usec-last.kernel.cpu_usage_usec)/((Date.now()-last.sampleAt)*1000)):null;
   s.sampleAt=Date.now();
-  fields(q("effective-limits"),[["Requested",s.requested.cpu+" CPU / "+s.requested.ram_gib+" GiB"],["Observed hard CPU cap",s.kernel.cpu??"Unavailable"],["Observed hard RAM cap",fmtBytes(s.kernel.memory_bytes)],["Aggregate CPU usage",cpuDelta==null?"Unknown":cpuDelta.toFixed(2)+" CPU equivalents"],["Aggregate RAM usage",fmtBytes(s.kernel.memory_used)],["Kernel storage I/O totals",s.kernel.io_bytes?fmtBytes(s.kernel.io_bytes.rbytes)+" read / "+fmtBytes(s.kernel.io_bytes.wbytes)+" written":"Unavailable"],["Memory pressure events",s.kernel.memory_events?.oom==null?"Unknown":String(s.kernel.memory_events.oom)+" OOM events"],["Admission slots",s.effective_slots+(s.slot_change_pending?" (draining active jobs)":"")],["Copy rate",s.requested.rate_mib==null?"Unlimited":s.requested.rate_mib+" MiB/s"]]);
+  const ioCaps=s.kernel.io_limits==null?"Unknown":Object.entries(s.kernel.io_limits).map(([device,caps])=>device+" "+Object.entries(caps).map(([key,value])=>key+" "+(key.endsWith("bps")?fmtBytes(value)+"/s":value+"/s")).join(", ")).join(" · ")||"No finite cap visible";
+  fields(q("effective-limits"),[["Requested",s.requested.cpu+" CPU / "+s.requested.ram_gib+" GiB"],["Observed hard CPU cap",s.kernel.cpu??"Unavailable"],["Observed hard RAM cap",fmtBytes(s.kernel.memory_bytes)],["Aggregate CPU usage",cpuDelta==null?"Unknown":cpuDelta.toFixed(2)+" CPU equivalents"],["Aggregate RAM usage",fmtBytes(s.kernel.memory_used)],["Kernel storage I/O totals",s.kernel.io_bytes?fmtBytes(s.kernel.io_bytes.rbytes)+" read / "+fmtBytes(s.kernel.io_bytes.wbytes)+" written":"Unavailable"],["Observed device I/O caps",ioCaps],["Memory pressure events",s.kernel.memory_events?.oom==null?"Unknown":String(s.kernel.memory_events.oom)+" OOM events"],["Admission slots",s.effective_slots+(s.slot_change_pending?" (draining active jobs and previews)":"")],["Copy rate",s.requested.rate_mib==null?"Unlimited":s.requested.rate_mib+" MiB/s"]]);
   q("limit-note").textContent=s.note+" "+s.rate_scope;
 }
 async function loadPerformance(){
@@ -1073,13 +1135,16 @@ async function refresh(){
     renderSetup(setup);
     q("registry-panel").hidden=q("devices-nav").hidden=currentMode==="D+";
     q("physical-inventory").hidden=currentMode!=="C";
-    for(const id of ["import-nav","imaging-nav","import-panel","image-panel"])q(id).hidden=!setup.synthetic_test;
+    for(const id of ["imaging-nav","image-panel"])q(id).hidden=!(setup.synthetic_test||setup.reviewed_c_imaging);
+    for(const id of ["import-nav","import-panel"])q(id).hidden=!(setup.synthetic_test||setup.reviewed_c_import);
+    q("import-schedule").closest("details").hidden=setup.reviewed_c_import;
     q("library-panel").hidden=false;
     q("native-source").hidden=!setup.native_sample;
-    if(setup.synthetic_test){
+    if(setup.synthetic_test||setup.reviewed_c_import||setup.reviewed_c_imaging){
       await refreshSources();
       q("floor").value=setup.minimum_free_bytes/2**30;
-    }else if(currentMode==="C")await refreshPhysical(true);
+    }
+    if(currentMode==="C")await refreshPhysical(true);
     await folders();
     await Promise.all([refreshAccess(),refreshJobs(),loadPerformance(),refreshDiagnostics()]);
     q("workspace").hidden=false;
@@ -1091,8 +1156,11 @@ async function refresh(){
   }
 }
 
+let accessRefreshGeneration=0, pendingAccessSignature=null;
 async function refreshAccess(){
+  const generation=++accessRefreshGeneration;
   const data=await api("destination-access");
+  if(generation!==accessRefreshGeneration)return;
   q("access-role").textContent=data.role==="administrator"?"Local administrator · registered roots only":"Operator · requests require independent administrator review";
   q("access-requests").replaceChildren();
   for(const entry of data.requests)item(q("access-requests"),entry.requested+(entry.root?" → "+entry.root:""),entry.status);
@@ -1102,22 +1170,29 @@ async function refreshAccess(){
   for(const id of ["floor","save-floor","activation-request","activation-save"])q(id).disabled=!isAdmin;
   for(const field of q("performance-form").querySelectorAll("input,select,button"))field.disabled=!isAdmin;
   q("settings-role-note").hidden=isAdmin;
-  q("access-pending").replaceChildren();q("access-grants").replaceChildren();
-  for(const entry of data.pending){
-    const li=document.createElement("li"),title=document.createElement("p");li.className="access-review-card";title.textContent=entry.username+": "+entry.requested;li.append(title);
-    const label=document.createElement("label");label.textContent="Approve exact registered root";
-    const matches=data.registered_roots.filter(root=>root.path===entry.requested);
-    const select=document.createElement("select"),blank=document.createElement("option");blank.value="";blank.textContent=matches.length?"Select a root":"No exact registered root";select.append(blank);select.disabled=!matches.length;
-    for(const root of matches){const option=document.createElement("option");option.value=root.id;option.textContent=root.label+" · "+root.path;select.append(option);}
-    label.append(select);li.append(label);
-    const actions=document.createElement("div");actions.className="actions";
-    const approve=document.createElement("button"),deny=document.createElement("button");approve.className="secondary";deny.className="secondary";approve.textContent="Approve";deny.textContent="Deny";approve.disabled=true;
-    select.onchange=()=>{approve.disabled=!select.value;};
-    approve.onclick=()=>run(async()=>{await api("destination-access/review",{request_id:entry.id,decision:"approve",root:select.value});await refreshAccess();status("Registered destination granted");});
-    deny.onclick=()=>run(async()=>{await api("destination-access/review",{request_id:entry.id,decision:"deny"});await refreshAccess();status("Request denied");});
-    actions.append(approve,deny);li.append(actions);q("access-pending").append(li);
+  // An unchanged authoritative review snapshot must not detach a selected
+  // request card while the administrator is explicitly choosing its root.
+  const pendingSignature=JSON.stringify([data.role,data.pending,data.registered_roots]);
+  if(pendingSignature!==pendingAccessSignature){
+    pendingAccessSignature=pendingSignature;
+    q("access-pending").replaceChildren();
+    for(const entry of data.pending){
+      const li=document.createElement("li"),title=document.createElement("p");li.className="access-review-card";title.textContent=entry.username+": "+entry.requested;li.append(title);
+      const label=document.createElement("label");label.textContent="Approve exact registered root";
+      const matches=data.registered_roots.filter(root=>root.path===entry.requested);
+      const select=document.createElement("select"),blank=document.createElement("option");blank.value="";blank.textContent=matches.length?"Select a root":"No exact registered root";select.append(blank);select.disabled=!matches.length;
+      for(const root of matches){const option=document.createElement("option");option.value=root.id;option.textContent=root.label+" · "+root.path;select.append(option);}
+      label.append(select);li.append(label);
+      const actions=document.createElement("div");actions.className="actions";
+      const approve=document.createElement("button"),deny=document.createElement("button");approve.className="secondary";deny.className="secondary";approve.textContent="Approve";deny.textContent="Deny";approve.disabled=true;
+      select.onchange=()=>{approve.disabled=!select.value;};
+      approve.onclick=()=>run(async()=>{await api("destination-access/review",{request_id:entry.id,decision:"approve",root:select.value});await refreshAccess();status("Registered destination granted");});
+      deny.onclick=()=>run(async()=>{await api("destination-access/review",{request_id:entry.id,decision:"deny"});await refreshAccess();status("Request denied");});
+      actions.append(approve,deny);li.append(actions);q("access-pending").append(li);
+    }
+    if(!data.pending.length)item(q("access-pending"),"No requests from other operators.");
   }
-  if(!data.pending.length)item(q("access-pending"),"No requests from other operators.");
+  q("access-grants").replaceChildren();
   for(const grant of data.grants){
     const li=document.createElement("li"),span=document.createElement("span"),button=document.createElement("button");
     span.textContent=grant.username+" · "+grant.label;button.textContent="Revoke grant";button.className="secondary";
@@ -1200,6 +1275,7 @@ function showPage(id,focus=true){
     renderDevice();
   }
   if(id==="library-panel")run(refreshLibrary);
+  if(id==="destinations")run(refreshAccess);
   if(id==="setup-panel")run(refreshDiagnostics);
   if(id!=="destinations")returnTo=null;
   q("return-folder").hidden=!returnTo;
@@ -1247,9 +1323,10 @@ function homeDrives(list){
     const permission=document.createElement("span");
     permission.textContent=d.busy?"In use":({once:"Allowed once",remembered:"Approved",blocked:"Blocked"})[d.authorization]||"Needs approval";
     permission.className="permission";li.append(permission);
-    const b=document.createElement("button");b.className="secondary";b.textContent="Import files";
-    b.setAttribute("aria-label","Import files from "+d.label);
-    b.onclick=()=>{q("import-source").value=d.id;q("import-source").onchange();go("import-panel");};
+    const b=document.createElement("button"),imaging=currentMode==="C"&&!d.reviewed_c_import&&d.reviewed_c_imaging;
+    b.className="secondary";b.textContent=imaging?"Create disk image":"Import files";
+    b.setAttribute("aria-label",b.textContent+" from "+d.label);
+    b.onclick=()=>{q("import-source").value=d.id;q("import-source").onchange();go(imaging?"image-panel":"import-panel");};
     li.append(b);container.append(li);
   }
 }
@@ -1259,7 +1336,8 @@ function showSetupError(){
 }
 q("try-again").onclick=()=>location.reload();
 function enableWorkspace(setup){
-  q("home-import").hidden=q("home-image").hidden=!setup.synthetic_test;
+  q("home-image").hidden=!(setup.synthetic_test||setup.reviewed_c_imaging);
+  q("home-import").hidden=!(setup.synthetic_test||setup.reviewed_c_import);
   q("home-devices").closest(".panel").hidden=setup.mode==="D+";
   q("drive-heading").textContent=setup.synthetic_test?"Sample drives":"Device access";
   q("dashboard-description").textContent=setup.synthetic_test?"Use a sample drive or open a saved image.":"Open an authorized saved image to browse or recover files.";

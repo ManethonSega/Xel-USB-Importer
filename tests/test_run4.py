@@ -1,4 +1,5 @@
 """Run 4 workflows against real worker code and durable fixture storage."""
+import os
 from datetime import datetime, timedelta, timezone
 import csv
 import io
@@ -146,6 +147,39 @@ class Run4Tests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/jobs/"+j+"/report").status_code,409)
         self.assertEqual(self.client.get("/api/jobs").json(),[])
 
+    def test_effective_io_limits_are_per_device_and_hierarchical(self):
+        with tempfile.TemporaryDirectory() as root:
+            top=Path(root);parent=top/"parent";child=parent/"child"
+            child.mkdir(parents=True)
+            (parent/"io.max").write_text("8:0 rbps=1048576 wbps=max riops=120 wiops=max\n")
+            (child/"io.max").write_text("8:0 rbps=2097152 wbps=524288 riops=max wiops=40\n8:1 rbps=max wbps=123 riops=max wiops=max\n")
+            self.assertEqual(performance.io_limits([child,parent,top]),{
+                "8:0":{"rbps":1048576,"wbps":524288,"riops":120,"wiops":40},
+                "8:1":{"wbps":123}})
+            (child/"io.max").write_text("bad cap")
+            self.assertIsNone(performance.io_limits([child,parent,top]))
+            (child/"io.max").unlink()
+            self.assertIsNone(performance.io_limits([child,parent,top]))
+
+    def test_io_only_cgroup_uses_actual_membership_without_cpu_controller(self):
+        with tempfile.TemporaryDirectory() as root:
+            top=Path(root);child=top/"system.slice"/"xel-io.service";child.mkdir(parents=True)
+            (top/"cgroup.controllers").write_text("cpu memory io")
+            (child/"cgroup.procs").write_text(str(os.getpid()))
+            (child.parent/"io.max").write_text("")
+            (child/"io.max").write_text("252:0 rbps=2097152 wbps=max riops=max wiops=max")
+            (child/"io.stat").write_text("252:0 rbytes=4096 wbytes=512")
+            (top/"io.stat").write_text("252:0 rbytes=99999 wbytes=99999")
+            real_read=performance._read
+            def read(path):
+                return "0::/system.slice/xel-io.service" if path==Path("/proc/self/cgroup") else real_read(path)
+            with patch.object(performance,"_read",side_effect=read):
+                observed=performance.limits(top)
+            self.assertTrue(observed["cgroup_v2"])
+            self.assertIsNone(observed["cpu"])
+            self.assertEqual(observed["io_limits"],{"252:0":{"rbps":2097152}})
+            self.assertEqual(observed["io_bytes"],{"rbytes":4096,"wbytes":512})
+
     def test_settings_validate_and_persist(self):
         observed={"cpu":2,"memory_bytes":4*2**30,"memory_used":1,"cpu_usage_usec":1,"affinity":8,"cgroup_v2":True}
         with patch("xel_importer.performance.limits",return_value=observed):
@@ -237,3 +271,60 @@ class Run4Tests(unittest.TestCase):
         self.assertEqual(rows[1][-1],"'=1+1")
         self.assertEqual(rows[2][1],"'=HYPERLINK(1)")
         self.assertEqual(rows[2][-1],"'  @SUM(1)")
+
+    def test_source_preview_reserves_physical_key_and_shared_slot(self):
+        manager=self.app.state.jobs
+        with manager.source_preview(self.a.device):
+            same=self.image('source-wait',self.a)
+            other=self.image('independent-preview-peer',self.b)
+            self.wait(lambda:self.jobs()[same]['queue_reason']=='Waiting for physical source')
+            self.terminal(other,'completed')
+            with self.assertRaises(ImportDenied):
+                with manager.source_preview(self.b.device):pass
+            with self.assertRaises(ImportDenied):
+                with manager.large_preview('unrelated'):pass
+            self.assertEqual(self.jobs()[same]['state'],'queued')
+        self.terminal(same,'completed')
+        with manager.source_preview(self.a.device):pass
+
+    def test_source_preview_quarantine_pressure_and_exception_release(self):
+        manager=self.app.state.jobs
+        with self.db.connect() as c:
+            c.execute("INSERT INTO source_quarantine VALUES(?,?,?)",(self.a.device,"Test unconfirmed release",time.time()))
+        with self.assertRaisesRegex(ImportDenied,"release unconfirmed"):
+            with manager.source_preview(self.a.device):pass
+        with patch("xel_importer.performance.limits",return_value={"memory_bytes":100,"memory_used":90}):
+            with self.assertRaisesRegex(ImportDenied,"source preview"):
+                with manager.source_preview(self.b.device):pass
+        with self.assertRaisesRegex(RuntimeError,"preflight interrupted"):
+            with manager.source_preview(self.b.device):
+                raise RuntimeError("preflight interrupted")
+        with manager.source_preview(self.b.device):pass
+
+    def test_shutdown_drains_source_preview(self):
+        manager=self.app.state.jobs
+        finished=threading.Event()
+        with manager.source_preview(self.a.device):
+            t=threading.Thread(target=lambda:(manager.shutdown(),finished.set()))
+            t.start()
+            self.wait(lambda:manager.stopping)
+            self.assertFalse(finished.wait(.2))
+        t.join(3)
+        self.assertTrue(finished.is_set())
+
+    def test_active_source_blocks_preview_even_with_spare_slot(self):
+        manager=self.app.state.jobs
+        entered=threading.Event();release=threading.Event();self.addCleanup(release.set)
+        original=self.adapter.read_raw
+        def gate(cid,lease,offset,length):
+            entered.set()
+            if not release.wait(5):raise RuntimeError("Gate timeout")
+            return original(cid,lease,offset,length)
+        with patch.object(self.adapter,"read_raw",side_effect=gate):
+            j=self.image("only-active-source")
+            self.assertTrue(entered.wait(4))
+            with self.assertRaisesRegex(ImportDenied,"source preview"):
+                with manager.source_preview(self.a.device):pass
+            with manager.source_preview(self.b.device):pass
+            release.set()
+            self.terminal(j,"completed")

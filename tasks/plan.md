@@ -1,3 +1,9 @@
+# Run 18 execution initiated (19 December 2026)
+
+[Run 18 report](../docs/RUN_18.md) | [Active roadmap](../docs/REMAINING_RUNS.md#run-18-usb-discovery-and-complete-file-import-option-c). Sega authorized execution. Development branch `feature/run18-option-c` from exact qualified main 7e77f9b07004aa10c6646d9c2679f671dd4755ac. No Run 17E. Start with 18.1: local RED demonstrates global invalidation stops unrelated A on B removal; review proposed path-scope semantics before code. Next 18.2 SMART, 18.3 streaming TSK, 18.4 measured Rsync, 18.5 complete authorized app/SMB and standalone flow. See living checklist for dependencies and tests. Main remains qualified baseline; strict criteria unchanged. No release, original media or production activation.
+
+Historical plans follow unchanged.
+
 # Run 17D completed: Run 18 next
 Exact 3ccc1e8 all six hosted jobs passed. [Final gate evidence](../docs/RUN_17D.md#final-decision-pass-shared-disposable-lab-gate-run-18-next).
 No 17E; request user instruction for Run 18. Preserve all original Run 18

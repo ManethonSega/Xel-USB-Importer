@@ -1,0 +1,21 @@
+test_run18_rsync (unittest.loader._FailedTest.test_run18_rsync) ... ERROR
+
+======================================================================
+ERROR: test_run18_rsync (unittest.loader._FailedTest.test_run18_rsync)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_run18_rsync
+Traceback (most recent call last):
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/unittest/loader.py", line 396, in _find_test_path
+    module = self._get_module_from_name(name)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/unittest/loader.py", line 339, in _get_module_from_name
+    __import__(name)
+  File "/workspace/scratch/d69956f66d3c/repo/tests/test_run18_rsync.py", line 9, in <module>
+    from qualify_run18_rsync import checked_image, manifest, new_destination, rsync_copy, PhaseTimings
+ImportError: cannot import name 'PhaseTimings' from 'qualify_run18_rsync' (/workspace/scratch/d69956f66d3c/repo/tests/qualify_run18_rsync.py)
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (errors=1)

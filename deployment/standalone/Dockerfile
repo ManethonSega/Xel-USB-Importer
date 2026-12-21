@@ -49,7 +49,7 @@ COPY tests/test_run15.py ./test_run15.py
 COPY deployment/standalone/qualify_dftt.py ./deployment/standalone/qualify_dftt.py
 COPY tests/test_run16.py ./tests/test_run16.py
 COPY tests/test_imaging.py tests/test_run17_publication.py tests/test_run17c_atomic.py tests/test_run17c_confinement.py ./
-COPY tests/test_run17d_archive.py tests/test_run17d_import.py tests/test_importer.py ./
+COPY tests/test_run17d_archive.py tests/test_run17d_import.py tests/test_importer.py tests/test_mount_id_fresh.py tests/test_run18_operator_scope.py ./
 COPY deployment/c/udev_inventory.py ./deployment/c/udev_inventory.py
 COPY tests/data/dftt ./tests/data/dftt
 COPY tests/test_recovery_scan.py ./test_recovery_scan.py
@@ -60,8 +60,8 @@ COPY deployment/c/host_preflight.py deployment/c/source-policy.example.json ./c-
 COPY deployment/standalone/offline_smoke.py ./offline_smoke.py
 COPY deployment/standalone/lifecycle_smoke.py ./lifecycle_smoke.py
 COPY deployment/dplus/fd_probe.py deployment/dplus/ddrescue_probe.py ./probes/
-RUN for tool in ddrescue mmls fls icat testdisk photorec openssl xel-fs-reader; do command -v "$tool" || exit 1; done \
-    && (for tool in ddrescue mmls fls icat testdisk photorec openssl xel-fs-reader; do sha256sum "$(command -v "$tool")"; done) > /opt/xel-importer/tool-sha256.txt \
+RUN for tool in ddrescue ddrescuelog mmls fls icat testdisk photorec openssl xel-fs-reader; do command -v "$tool" || exit 1; done \
+    && (for tool in ddrescue ddrescuelog mmls fls icat testdisk photorec openssl xel-fs-reader; do sha256sum "$(command -v "$tool")"; done) > /opt/xel-importer/tool-sha256.txt \
     && mkdir -p /var/lib/xel-importer && chown 10001:10001 /var/lib/xel-importer && chmod 0700 /var/lib/xel-importer
 USER 10001:10001
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/opt/xel-importer XEL_NATIVE_FIXTURE_RECOVERY=1 XEL_NATIVE_IMAGING=1 XEL_REQUIRE_SOCKET_TEST=1 XEL_REQUIRE_TOOL_MANIFEST=1

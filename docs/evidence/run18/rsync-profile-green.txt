@@ -1,0 +1,15 @@
+test_compare_failure_remains_failure_and_rechecks_source (test_run18_rsync.RsyncLabTests.test_compare_failure_remains_failure_and_rechecks_source) ... ok
+test_context_entry_preserves_cleanup_and_exception_suppression (test_run18_rsync.RsyncLabTests.test_context_entry_preserves_cleanup_and_exception_suppression) ... ok
+test_existing_destination_rejected_unchanged (test_run18_rsync.RsyncLabTests.test_existing_destination_rejected_unchanged) ... ok
+test_links_specials_and_hardlinks_rejected (test_run18_rsync.RsyncLabTests.test_links_specials_and_hardlinks_rejected) ... ok
+test_manifest_tracks_empty_hidden_unicode_and_bytes (test_run18_rsync.RsyncLabTests.test_manifest_tracks_empty_hidden_unicode_and_bytes) ... ok
+test_phase_timing_preserves_return_failure_and_inflight_count (test_run18_rsync.RsyncLabTests.test_phase_timing_preserves_return_failure_and_inflight_count) ... ok
+test_profile_restores_patched_operations_and_emits_on_error (test_run18_rsync.RsyncLabTests.test_profile_restores_patched_operations_and_emits_on_error) ... ok
+test_readonly_unsafe_source_and_existing_destination_never_launch (test_run18_rsync.RsyncLabTests.test_readonly_unsafe_source_and_existing_destination_never_launch) ... ok
+test_untrusted_image_paths_are_refused (test_run18_rsync.RsyncLabTests.test_untrusted_image_paths_are_refused) ... ok
+test_writable_source_denied_before_binary (test_run18_rsync.RsyncLabTests.test_writable_source_denied_before_binary) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.038s
+
+OK

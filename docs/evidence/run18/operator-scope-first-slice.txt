@@ -1,0 +1,10 @@
+20 December 2026: 18.5-A private first slice, not complete operator workflow.
+Baseline 18.4 exact 2b9793ba8234868d40757075123259f058b9def1, documentation parent 43300bb897f7f5f1ab5bfb3ddab7d0424b8a1408. No original media, permissions, production/HTTP activation, new dependency or schema.
+RED: three test_run18_operator_scope cases errored before require_expiring_intent existed; missing once event later failed explicit denial (AssertionError: SourceDenied not raised); same timestamp reissue exposed incomplete expiry-only pinning. Packaging tests initially 2/5 fail (missing allowlist and 0 vs expected 2 actual build/reload invocations).
+GREEN: 5/5 scope tests (0.099s), 5/5 packaging tests (8.625s), 12/12 previous Run14 tests (0.006s). Independent reviewer repeated 5/5 scope (0.390s), five packaging + one prior quarantine regression (6/6 in 9.201s), confirmed private opt-in only, exact latest source event ID plus finite <=900s expiry, same-stamp reissue rejection, post-directory checks, no default adapter path or startup/CLI change. Reviewer requires strict trusted factory and atomic job admission before HTTP; no actual OCI or browser proof.
+Local full test command: PYTHONPATH=. python -m unittest discover -s tests -p 'test_*.py'
+Ran 306 tests in 107.077s
+OK (skipped=2)
+304 passed, 0 failures; Linux unprivileged user 1000, local export not full git checkout, actual Docker unavailable. compile checks, shell syntax, pip check PASS.
+Agent Skills applied: incremental and TDD via focused private-only slice and failing/passing tests; security/constraint and review by exact source/destination lifetime pin, production default retained and independent reviewer; CI packaging explicitly includes test in build and independent reload; docs/Git exact candidate lease; verification retains local vs actual hosted distinctions.
+No actual ordinary browser copy, scope approval composition, source I/O, real SMB, or target acceptance claimed. Exact hosted candidate pending. Run 18.5 and Run 18 remain open, no Run 19.

@@ -86,9 +86,9 @@ def wait_for(log, marker, vm, seconds):
 
 
 def verify_guest_outcomes(lines):
-    markers=[x for x in lines if x.startswith(("XEL:","UDISKS:","CRASH:","SERVICE:","C:"))]
-    expected=["XEL:PROVISIONED","XEL:OFFLINE","UDISKS:PASS","XEL:UNPLUG","XEL:REATTACH","CRASH:PASS","SERVICE:PASS","C:PASS","XEL:PASS"]
-    limited=expected.copy();limited[2]="UDISKS:LIMIT"
+    markers=[x for x in lines if x.startswith(("XEL:","UDISKS:","SMART:","CRASH:","SERVICE:","IO:","USBREAD:","C:"))]
+    expected=["XEL:PROVISIONED","SMART:LIMIT","XEL:OFFLINE","UDISKS:PASS","XEL:UNPLUG","XEL:REATTACH","USBREAD:PASS","CRASH:PASS","SERVICE:PASS","IO:PASS","C:PASS","XEL:PASS"]
+    limited=expected.copy();limited[3]="UDISKS:LIMIT"
     if markers==limited:
         raise RuntimeError("Independent C source lifecycle passed, but UDisks2 candidate remains unqualified")
     if markers!=expected:
@@ -155,6 +155,28 @@ set -eu
 exec >/dev/ttyS0 2>&1
 trap 'rc=$?; if [ "$rc" -ne 0 ]; then echo XEL:FAIL; fi; poweroff' EXIT
 cloud-init status --wait
+# Smartmontools is authorized only in this disposable VM. No source attached
+# yet. Block both systemd and legacy package-triggered smartd startup.
+systemd-detect-virt --vm --quiet
+test ! -e /usr/sbin/policy-rc.d
+test ! -L /usr/sbin/policy-rc.d
+cat >/usr/sbin/policy-rc.d <<'POLICY'
+#!/bin/sh
+exit 101
+POLICY
+chmod 0755 /usr/sbin/policy-rc.d
+systemctl mask smartmontools.service smartd.service
+for unit in smartmontools.service smartd.service; do
+    test "$(readlink /etc/systemd/system/$unit)" = /dev/null
+    test "$(systemctl show -p LoadState --value "$unit")" = masked
+    test "$(systemctl show -p ActiveState --value "$unit")" = inactive
+done
+DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends smartmontools
+for unit in smartmontools.service smartd.service; do
+    test "$(readlink /etc/systemd/system/$unit)" = /dev/null
+    test "$(systemctl show -p LoadState --value "$unit")" = masked
+    test "$(systemctl show -p ActiveState --value "$unit")" = inactive
+done
 echo XEL:PROVISIONED
 # Do not extract or execute checkout code until host disconnected virtual NIC.
 for n in $(seq 1 90); do
@@ -184,9 +206,9 @@ def attach(q,label):
     # Explicit blockdev nodes are not auto-deleted on unplug. USB BOT is a
     # documented hotplug device; attach its SCSI LUN before exposing it.
     name="stick"+label
-    q.command("device_add",{"driver":"usb-bot","bus":"xhci.0","port":"1" if label=="a" else "2","id":name})
+    q.command("device_add",{"driver":"usb-bot","bus":"xhci.0","port":"1" if label=="a" else "2","id":name,"serial":"XEL-DISPOSABLE-DUPLICATE"})
     q.command("device_add",{"driver":"scsi-hd","bus":name+".0","lun":0,"drive":"src"+label,
-                            "id":"lun"+label,"serial":"XEL-DISPOSABLE-"+label})
+                            "id":"lun"+label,"serial":"XEL-DISPOSABLE-DUPLICATE"})
     q.command("qom-set",{"path":"/machine/peripheral/"+name,"property":"attached","value":True})
 
 
@@ -234,7 +256,7 @@ def main(evidence):
                 if vm.wait(timeout=60)!=0:raise RuntimeError("QEMU exit failure")
                 lines=serial.read_text(errors="replace").splitlines()
                 for line in lines:
-                    if line.startswith(("GUARD:","UDISKS:","CRASH:","SERVICE:","SYSTEMD:","C:","PASS:","LIMIT:")):
+                    if line.startswith(("GUARD:","UDISKS:","SMART:","SMART package:","CRASH:","SERVICE:","SYSTEMD:","IO:","USBREAD:","MEASURE:","C:","PASS:","LIMIT:")):
                         print(line,flush=True)
                 verify_guest_outcomes(lines)
             except Exception:

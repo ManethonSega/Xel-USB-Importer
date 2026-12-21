@@ -15,7 +15,7 @@ run /opt/xel-importer/deployment/standalone/qualify_dftt.py /opt/xel-importer/te
 run -m unittest discover -s /opt/xel-importer/tests -p test_run16.py --verbose
 run -m unittest --verbose test_run17_publication
 run -m unittest --verbose test_run17c_atomic test_run17c_confinement
-run -m unittest --verbose test_run17d_archive test_run17d_import
+run -m unittest --verbose test_run17d_archive test_run17d_import test_mount_id_fresh test_run18_operator_scope
 run /opt/xel-importer/qualify_resources.py
 run /opt/xel-importer/qualify_c.py
 run /opt/xel-importer/qualify_native.py /opt/xel-importer/native-corpus
@@ -23,7 +23,18 @@ run /opt/xel-importer/qualify_run9.py
 run /opt/xel-importer/qualify_run11.py
 run /opt/xel-importer/qualify_run14.py /opt/xel-importer/native-corpus
 run -m unittest --verbose test_run14
-run /opt/xel-importer/qualify_run15.py
+run /opt/xel-importer/qualify_run15.py --require-envelope --skip-large-selected
+# The separate sparse >4 GiB selected acquisition reserves full logical
+# capacity. No host paths or capability changes; retain the same 2 CPU / 4g cap.
+docker run --rm --pull never --network none --read-only --cpus 2 --memory 4g \
+    --tmpfs /tmp:rw,noexec,nosuid,nodev,size=6g --cap-drop ALL --security-opt no-new-privileges \
+    --entrypoint python "$image" /opt/xel-importer/qualify_run15.py --require-envelope --large-selected-only
+# Full byte-for-byte output is dense (no GNU sparse option). A dedicated
+# 6 GiB test-only memory cap accommodates the >4 GiB disposable tmpfs output;
+# the earlier concurrency and selected gates retain their 4 GiB hard caps.
+docker run --rm --pull never --network none --read-only --cpus 2 --memory 6g \
+    --tmpfs /tmp:rw,noexec,nosuid,nodev,size=6g --cap-drop ALL --security-opt no-new-privileges \
+    --entrypoint python "$image" /opt/xel-importer/qualify_run15.py --require-envelope --large-whole-only
 run -m unittest --verbose test_run15
 run -m unittest --verbose test_recovery_scan
 run -m unittest --verbose test_c_authority

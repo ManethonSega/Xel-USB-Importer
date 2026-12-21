@@ -1,0 +1,65 @@
+Exact hosted excerpts, 20 December 2026 UTC. Source: GitHub Actions job logs, no generated results.
+
+Staged 147934df1ebaf3dae12f81f5971da11a4acd1b2c, job 156097185911:
+2026-12-20T06:00:03.0262500Z PASS: actual packaged completed import/recovery tree, image/map validation, independent copied bytes, clean restored root review, no automatic rebind, rejected extra tree, deterministic acceptance corpus and target NO-GO
+2026-12-20T06:00:08.6228642Z PASS: C reviewed receipts, actual native parser and managed queue, exact file bytes and empty folder (generated transport)
+2026-12-20T06:00:13.8616730Z PASS: D+ reviewed receipts, actual native parser and managed queue, exact file bytes and empty folder (generated transport)
+2026-12-20T06:00:22.5574238Z PASS: two independent generated authority sessions and managed imports completed concurrently
+2026-12-20T06:02:36.5462293Z Traceback (most recent call last):
+2026-12-20T06:02:36.5462894Z   File "/opt/xel-importer/qualify_run14.py", line 203, in <module>
+2026-12-20T06:02:36.5463504Z     qualify(Path(sys.argv[1]))
+2026-12-20T06:02:36.5470325Z   File "/opt/xel-importer/qualify_run14.py", line 183, in qualify
+2026-12-20T06:02:36.5471150Z     report,root=run_one(base/"gpt",disk,"C")
+2026-12-20T06:02:36.5471616Z                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-20T06:02:36.5472188Z   File "/opt/xel-importer/qualify_run14.py", line 151, in run_one
+2026-12-20T06:02:36.5473232Z     report=drive_job(db,record,cid,root,"recovered",preflight,job,sock,uid,fault=wrapped if fault else None,selection=selection)
+2026-12-20T06:02:36.5474334Z            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-20T06:02:36.5475062Z   File "/opt/xel-importer/qualify_run14.py", line 103, in drive_job
+2026-12-20T06:02:36.5475835Z     if time.monotonic()>deadline:raise RuntimeError("Reviewed queue timed out")
+2026-12-20T06:02:36.5476498Z                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-20T06:02:36.5477014Z RuntimeError: Reviewed queue timed out
+2026-12-20T06:02:36.6223871Z ##[error]Process completed with exit code 1.
+
+Active fd9bda978567d9c36367af8de88a6753a6b4c336, regression job 156099064913:
+2026-12-20T06:07:56.8026205Z PASS: real TSK persistent frame exchange, bounded rotation, reaping and fresh EOF
+2026-12-20T06:07:56.8027421Z PASS: actual multi-volume GPT FAT32/ext4 image, both trees verified
+2026-12-20T06:07:56.8028973Z PASS: queued registration and detached real GPT multi-volume extraction with immutable sealed snapshot
+2026-12-20T06:07:56.8030388Z PASS: non-digest-known sealed FAT deleted metadata and bytes recovered; saved image unchanged
+2026-12-20T06:07:56.8031371Z PASS: actual managed GNU ddrescue checkpoint, stop, retained map and resume; full image byte comparison
+2026-12-20T06:07:56.8032243Z PASS: native worker cannot open another file or write the sealed source
+2026-12-20T06:07:56.8033253Z PASS: actual fat16 parser, file bytes, verified import and immutable image
+2026-12-20T06:07:56.8033944Z PASS: actual fat32 parser, file bytes, verified import and immutable image
+2026-12-20T06:07:56.8034561Z PASS: actual ext4 parser, file bytes, verified import and immutable image
+2026-12-20T06:07:56.8035173Z PASS: actual ntfs parser, file bytes, verified import and immutable image
+2026-12-20T06:07:56.8035779Z PASS: actual exfat parser, file bytes, verified import and immutable image
+2026-12-20T06:08:11.7466680Z {"copied_sha256": "e035b473ff1400edfd7b354bf5a47c3d31b1d2280492dc3894db80bc3f403c27", "deep_components": 80, "logical_payload_bytes": 4298113041, "scope": "sealed disposable ext4 parser and full output, not C/SMB or dense throughput", "source_allocated_bytes": 32768, "source_sha256": "e035b473ff1400edfd7b354bf5a47c3d31b1d2280492dc3894db80bc3f403c27", "status": "PASS", "unchanged_image_sha256": "441d1d20bb09fea711c386245634777dbe064141532c181d668787335914d4e7", "wall_seconds_including_readback": 11.238}
+2026-12-20T06:08:30.3892646Z ##[endgroup]
+2026-12-20T06:11:02.7195870Z PASS: C reviewed receipts, actual native parser and managed queue, exact file bytes and empty folder (generated transport)
+2026-12-20T06:11:02.7197520Z PASS: D+ reviewed receipts, actual native parser and managed queue, exact file bytes and empty folder (generated transport)
+2026-12-20T06:11:02.7199246Z PASS: two independent generated authority sessions and managed imports completed concurrently
+2026-12-20T06:11:02.7200329Z Traceback (most recent call last):
+2026-12-20T06:11:02.7209201Z   File "/home/runner/work/Xel-USB-Importer/Xel-USB-Importer/deployment/standalone/qualify_run14.py", line 203, in <module>
+2026-12-20T06:11:02.7210151Z     qualify(Path(sys.argv[1]))
+2026-12-20T06:11:02.7211034Z   File "/home/runner/work/Xel-USB-Importer/Xel-USB-Importer/deployment/standalone/qualify_run14.py", line 183, in qualify
+2026-12-20T06:11:02.7211968Z     report,root=run_one(base/"gpt",disk,"C")
+2026-12-20T06:11:02.7212394Z                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-20T06:11:02.7213327Z   File "/home/runner/work/Xel-USB-Importer/Xel-USB-Importer/deployment/standalone/qualify_run14.py", line 151, in run_one
+2026-12-20T06:11:02.7214645Z     report=drive_job(db,record,cid,root,"recovered",preflight,job,sock,uid,fault=wrapped if fault else None,selection=selection)
+2026-12-20T06:11:02.7215699Z            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-20T06:11:02.7216722Z   File "/home/runner/work/Xel-USB-Importer/Xel-USB-Importer/deployment/standalone/qualify_run14.py", line 103, in drive_job
+2026-12-20T06:11:02.7217977Z     if time.monotonic()>deadline:raise RuntimeError("Reviewed queue timed out")
+2026-12-20T06:11:02.7218642Z                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-20T06:11:02.7219135Z RuntimeError: Reviewed queue timed out
+2026-12-20T06:11:02.7561800Z ##[error]Process completed with exit code 1.
+
+Active candidate packaged build 156099065122:
+2026-12-20T06:06:35.1692130Z PASS: C reviewed receipts, actual native parser and managed queue, exact file bytes and empty folder (generated transport)
+2026-12-20T06:06:38.6413636Z PASS: D+ reviewed receipts, actual native parser and managed queue, exact file bytes and empty folder (generated transport)
+2026-12-20T06:06:44.4231484Z PASS: two independent generated authority sessions and managed imports completed concurrently
+2026-12-20T06:08:13.2780078Z PASS: actual four-volume native GPT parser and managed copy, hidden, Unicode, deep and empty folders
+2026-12-20T06:08:14.2276298Z PASS: reviewed import queued failure stopped, no false completion or unsafe publication
+2026-12-20T06:08:16.6716298Z PASS: reviewed import running failure stopped, no false completion or unsafe publication
+2026-12-20T06:08:19.1322410Z PASS: reviewed import disconnect failure stopped, no false completion or unsafe publication
+2026-12-20T06:08:19.7135625Z PASS: reviewed import capacity failure stopped, no false completion or unsafe publication
+2026-12-20T06:08:20.2961101Z PASS: reviewed import restart failure stopped, no false completion or unsafe publication
+2026-12-20T06:08:23.7593139Z PASS: selected native import and unchanged immutable fixture

@@ -1,5 +1,7 @@
 """Executed as root only inside the disposable QEMU guest from host.py."""
 import errno
+import ctypes
+import resource
 import fcntl
 import hashlib
 import json
@@ -26,6 +28,7 @@ from xel_importer.devices import SourceDenied
 from xel_importer.c_client import QualificationReader
 from xel_importer.import_grants import GrantBroker,Review
 from xel_importer.raw_fixture import whole_disk
+from xel_importer.smart_health import interpret_smart_json, MAX_REPORT
 
 CONTROLLER="0000:00:06.0"
 KNOWN={}
@@ -681,6 +684,129 @@ def crash_trial(policy,inv,new_b,*,systemd=False):
 
 
 
+def smart_daemon_guard():
+    """Package never becomes a background source monitor in this VM."""
+    for unit in ("smartmontools.service","smartd.service"):
+        assert os.readlink("/etc/systemd/system/"+unit)=="/dev/null"
+        status=subprocess.check_output(["systemctl","show","-p","LoadState","-p","ActiveState",unit],
+                                       timeout=5,text=True)
+        assert set(status.splitlines())=={"LoadState=masked","ActiveState=inactive"}
+    for proc in Path("/proc").iterdir():
+        if not proc.name.isdecimal():continue
+        try:name=(proc/"comm").read_text().strip()
+        except (FileNotFoundError,ProcessLookupError):continue
+        assert name!="smartd","Unexpected SMART daemon"
+
+
+def smart_trial():
+    """No USB attached, no block FD, no device path. Real tool negative only."""
+    assert network_down()
+    assert not LinuxInventory(GuestPolicy(CONTROLLER,frozenset({"usb1/1"}))).scan()
+    smart_daemon_guard()
+    run("dpkg-query","-W","smartmontools")
+    def restrict():
+        if ctypes.CDLL(None,use_errno=True).prctl(38,1,0,0,0):os._exit(127)
+        resource.setrlimit(resource.RLIMIT_CORE,(0,0))
+        resource.setrlimit(resource.RLIMIT_FSIZE,(MAX_REPORT,MAX_REPORT))
+    def command(args):
+        with tempfile.TemporaryFile() as output,tempfile.TemporaryFile() as errors:
+            result=subprocess.run(["/usr/sbin/smartctl",*args],stdin=subprocess.DEVNULL,
+                  stdout=output,stderr=errors,timeout=10,close_fds=True,
+                  user=WORKER_UID,group=WORKER_GID,extra_groups=[],start_new_session=True,
+                  env={"PATH":"/usr/bin:/bin","LC_ALL":"C"},preexec_fn=restrict)
+            output.seek(0)
+            return result.returncode,output.read(MAX_REPORT+1)
+    code,version=command(["--version"])
+    assert code==0 and version.startswith(b"smartctl ")
+    print("SMART package: "+version.splitlines()[0].decode("ascii"),flush=True)
+    with tempfile.TemporaryDirectory(prefix="xel-smart-negative-") as folder:
+        os.chmod(folder,0o755)
+        sample=Path(folder)/"not-a-device"
+        sample.write_bytes(b"synthetic regular file, no media")
+        os.chmod(sample,0o444)
+        assert stat.S_ISREG(sample.lstat().st_mode)
+        code,report=command(["--json","--health","-d","scsi",str(sample)])
+        parsed=json.loads(report)
+        assert type(parsed["smartctl"]["exit_status"]) is int and parsed["smartctl"]["exit_status"]==code
+        assert code!=0 and interpret_smart_json(report,code)=="unknown"
+        assert sample.read_bytes()==b"synthetic regular file, no media"
+    smart_daemon_guard()
+    print("LIMIT: actual smartctl JSON failure on regular file; live block commands not authorized or attempted; health unknown",flush=True)
+    print("SMART:LIMIT",flush=True)
+
+
+def io_budget_worker(folder,expected_rate):
+    """Only direct reads of two generated regular files in an offline guest."""
+    from xel_importer.performance import limits
+    assert folder.parent==Path("/var/tmp") and folder.name.startswith("xel-io-budget-")
+    paths=[folder/"a.bin",folder/"b.bin"]
+    sizes=[p.stat().st_size for p in paths]
+    assert all(stat.S_ISREG(p.lstat().st_mode) and not p.is_symlink() and size==8*1024**2 for p,size in zip(paths,sizes))
+    before=limits()
+    if expected_rate:
+        caps=before["io_limits"] or {}
+        assert any(item.get("rbps")==expected_rate for item in caps.values()),before
+    start=time.monotonic()
+    workers=[]
+    try:
+        for path in paths:
+            workers.append(subprocess.Popen(["dd","if="+str(path),"of=/dev/null","iflag=direct",
+                "bs=1048576","count=8","status=none"],stdout=subprocess.DEVNULL,stderr=subprocess.PIPE))
+        for worker in workers:
+            _,err=worker.communicate(timeout=30)
+            assert worker.returncode==0,err.decode()
+        assert len(workers)==2
+    finally:
+        for worker in workers:
+            if worker.poll() is None:worker.kill();worker.wait(timeout=5)
+    elapsed=time.monotonic()-start
+    after=limits()
+    assert before["io_bytes"] is not None and after["io_bytes"] is not None
+    actual=after["io_bytes"]["rbytes"]-before["io_bytes"]["rbytes"]
+    assert actual>=sum(sizes),(before,after)
+    print(json.dumps({"bytes":sum(sizes),"direct_read_bytes":actual,"seconds":elapsed,
+                      "rate":sum(sizes)/elapsed,"kernel_caps":after["io_limits"]}),flush=True)
+
+
+def io_budget_trial():
+    """systemd provisions the transient guest-only service; app only observes.
+    No source disk access and no modification of existing service limits.
+    """
+    run("systemd-detect-virt","--vm","--quiet")
+    assert network_down() and guest_guard()
+    with tempfile.TemporaryDirectory(prefix="xel-io-budget-",dir="/var/tmp") as tmp:
+        folder=Path(tmp)
+        payload=bytes(range(256))*4096
+        hashes={}
+        for name in ("a.bin","b.bin"):
+            path=folder/name
+            with path.open("xb") as file:
+                for _ in range(8):file.write(payload)
+                file.flush();os.fsync(file.fileno())
+            hashes[name]=hashlib.sha256(path.read_bytes()).hexdigest()
+        def measure(rate):
+            unit="xel-io-"+uuid.uuid4().hex
+            command=["systemd-run","--quiet","--wait","--pipe","--collect","--unit",unit,
+                "--property=IOAccounting=yes","--working-directory=/opt/xel-lab",
+                "--setenv=PYTHONPATH=/opt/xel-lab"]
+            if rate:command.append(f"--property=IOReadBandwidthMax={folder/'a.bin'} {rate}")
+            command.extend(["/usr/bin/python3","-B","/opt/xel-lab/guest.py","--io-budget",str(folder),str(rate)])
+            result=subprocess.run(command,capture_output=True,text=True,timeout=45)
+            if result.returncode:
+                print("IO diagnostic:",result.stdout[-3000:],result.stderr[-3000:],flush=True)
+                result.check_returncode()
+            data=json.loads(result.stdout)
+            print("MEASURE: "+json.dumps(data,sort_keys=True),flush=True)
+            return data
+        baseline=measure(0);rate=2*1024**2;limited=measure(rate)
+        # A finite limit, actual direct I/O, a slower controlled sample, plus
+        # generous temporary-burst tolerance. No physical bandwidth claim.
+        assert limited["seconds"]>=6 and limited["rate"]<=rate*1.35,limited
+        assert baseline["rate"]>limited["rate"]*1.5,(baseline,limited)
+        assert hashes=={name:hashlib.sha256((folder/name).read_bytes()).hexdigest() for name in hashes}
+    print("IO:PASS",flush=True)
+
+
 def main():
     global KNOWN
     assert os.geteuid()==0
@@ -692,6 +818,7 @@ def main():
     for p in Path("/sys/class/net").iterdir():
         if p.name!="lo":run("ip","link","set","dev",p.name,"down")
     assert network_down()
+    smart_trial()
     run("systemctl","start","udisks2.service")
     marker("OFFLINE")
     # Both root hubs can have the same port number, but controller is fixed.
@@ -699,6 +826,8 @@ def main():
     inv,disks=wait(lambda:find_devices(ports,{"1":"a","2":"b"}),"two USB masses")
     a,b=disks["1"],disks["2"]
     assert a.port!=b.port and not a.read_only and not b.read_only
+    assert a.serial_hint==b.serial_hint=="XEL-DISPOSABLE-DUPLICATE"
+    assert a.diskseq!=b.diskseq and a.dev!=b.dev
     assert a.reason==b.reason=="BLOCK_READ_ONLY_REQUIRED"
     # Denied sibling on the same controller, internal virtio OS disk excluded.
     one=LinuxInventory(GuestPolicy(CONTROLLER,frozenset({a.port})))
@@ -754,27 +883,52 @@ def main():
                 finally:
                     if bf is not None:os.close(bf)
                     os.close(af)
-                # Independent event observation, not generated sysfs fixture.
+                # Keep the actual independent RO descriptors across QMP
+                # removal. A's hash advances across the event on the SAME FD;
+                # no reopening A can hide an unintended release/rotation.
                 event=KernelMonitor()
+                af=read_only_open(old_a);bf=None
                 try:
+                    bf=read_only_open(old_b)
+                    verify_fd(af,old_a);verify_fd(bf,old_b)
+                    split=(old_a.size//2//old_a.sector)*old_a.sector
+                    assert 0<split<old_a.size
+                    start=os.pread(af,split,0);assert len(start)==split
+                    before_b=os.pread(bf,old_b.sector,0);assert len(before_b)==old_b.sector
+                    hash_a=hashlib.sha256(start)
                     marker("UNPLUG")
                     wait(lambda:len(inv.scan())==1 and inv.scan()[0].port==a.port,"B disappeared")
                     wait(event.changed,"kernel removal event")
-                    auth.status()
+                    status=auth.status()
+                    assert status["state"]=="disposable-qualification"
+                    assert auth.current.get(old_a_id)==old_a,"Unrelated A connection rotated during B removal"
                     assert old_b_id not in auth.current
-                    assert source_hash_checked(inv,a.port)==KNOWN["a"]["sha256"]
+                    # Do not read a stale B descriptor, even if an old ioctl
+                    # still returns cached geometry after physical removal.
+                    os.close(bf);bf=None
+                    verify_fd(af,old_a)
+                    remaining=os.pread(af,old_a.size-split,split)
+                    assert len(remaining)==old_a.size-split
+                    hash_a.update(remaining);assert hash_a.hexdigest()==KNOWN["a"]["sha256"]
                     marker("REATTACH")
                     wait(lambda:len(inv.scan())==2,"B reappeared")
                     wait(event.changed,"kernel add event")
                     records=wait(lambda:protected(auth),"reattached B protected")
                     new_b_id,new_b=records[b.port]
+                    assert records[a.port]==(old_a_id,old_a),"Unrelated A connection rotated during B reattachment"
+                    assert new_b.serial_hint==old_a.serial_hint
                     assert old_b.diskseq!=new_b.diskseq and old_b_id!=new_b_id
                     try:read_only_open(old_b)
                     except SourceDenied:pass
                     else:raise AssertionError("Old attachment descriptor accepted")
+                    verify_fd(af,old_a)
+                    assert source_hash(af,old_a.size)==KNOWN["a"]["sha256"]
                     assert source_hash_checked(inv,b.port)==KNOWN["b"]["sha256"]
-                    print("PASS: QMP removal/reinsertion, kernel events, new diskseq and rejected stale source")
-                finally:event.close()
+                    print("USBREAD:PASS",flush=True)
+                    print("PASS: actual independent exclusive A/B read handles; A continued on same RO FD across B removal/reinsertion, exact bytes and stale B rejected")
+                finally:
+                    if bf is not None:os.close(bf)
+                    os.close(af);event.close()
                 auth.stop()
                 # Persist an unresolved marker representing uncertain admission.
                 # This is an injected interruption, NOT an actual crash of service.
@@ -790,6 +944,8 @@ def main():
     print("CRASH:PASS",flush=True)
     crash_trial(policy,inv,new_b,systemd=True)
     print("SERVICE:PASS",flush=True)
+    smart_daemon_guard()
+    io_budget_trial()
     print("C:PASS",flush=True)
 
 
@@ -801,7 +957,8 @@ def source_hash_checked(inv,port):
 
 
 if __name__=="__main__":
-    if len(sys.argv)==4 and sys.argv[1]=="--crash-authority":crash_authority(Path(sys.argv[2]),sys.argv[3])
+    if len(sys.argv)==4 and sys.argv[1]=="--io-budget":io_budget_worker(Path(sys.argv[2]),int(sys.argv[3]))
+    elif len(sys.argv)==4 and sys.argv[1]=="--crash-authority":crash_authority(Path(sys.argv[2]),sys.argv[3])
     elif len(sys.argv) in (5,6) and sys.argv[1]=="--crash-peer":crash_peer(Path(sys.argv[2]),*sys.argv[3:])
     elif len(sys.argv)==1:main()
     else:raise SystemExit("Internal disposable guest invocation only")

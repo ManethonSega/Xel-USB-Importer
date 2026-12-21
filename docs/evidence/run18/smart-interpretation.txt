@@ -1,0 +1,75 @@
+Run 18.2 synthetic interpretation tests, before module
+test_smart_health (unittest.loader._FailedTest.test_smart_health) ... ERROR
+
+======================================================================
+ERROR: test_smart_health (unittest.loader._FailedTest.test_smart_health)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_smart_health
+Traceback (most recent call last):
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/unittest/loader.py", line 396, in _find_test_path
+    module = self._get_module_from_name(name)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/unittest/loader.py", line 339, in _get_module_from_name
+    __import__(name)
+  File "/workspace/scratch/d69956f66d3c/repo/tests/test_smart_health.py", line 4, in <module>
+    from xel_importer.smart_health import interpret_smart_json, image_first
+ModuleNotFoundError: No module named 'xel_importer.smart_health'
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (errors=1)
+
+Independent implementation review RED
+test_explicit_reported_pass_not_safety_guarantee (test_smart_health.SmartHealthTests.test_explicit_reported_pass_not_safety_guarantee) ... ok
+test_failing_and_historical_warnings (test_smart_health.SmartHealthTests.test_failing_and_historical_warnings) ... ok
+test_malformed_support_and_error_messages_are_unknown (test_smart_health.SmartHealthTests.test_malformed_support_and_error_messages_are_unknown) ... FAIL
+test_unknown_is_not_pass (test_smart_health.SmartHealthTests.test_unknown_is_not_pass) ... ok
+test_unsupported_timeout_and_missing_status (test_smart_health.SmartHealthTests.test_unsupported_timeout_and_missing_status) ... ok
+
+======================================================================
+FAIL: test_malformed_support_and_error_messages_are_unknown (test_smart_health.SmartHealthTests.test_malformed_support_and_error_messages_are_unknown)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d69956f66d3c/repo/tests/test_smart_health.py", line 38, in test_malformed_support_and_error_messages_are_unknown
+    self.assertEqual(interpret_smart_json(json.dumps(row).encode(),0),"unknown")
+AssertionError: 'reported-pass' != 'unknown'
+- reported-pass
++ unknown
+
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.003s
+
+FAILED (failures=1)
+
+Final focused candidate GREEN
+test_explicit_reported_pass_not_safety_guarantee (test_smart_health.SmartHealthTests.test_explicit_reported_pass_not_safety_guarantee) ... ok
+test_failing_and_historical_warnings (test_smart_health.SmartHealthTests.test_failing_and_historical_warnings) ... ok
+test_malformed_support_and_error_messages_are_unknown (test_smart_health.SmartHealthTests.test_malformed_support_and_error_messages_are_unknown) ... ok
+test_unknown_is_not_pass (test_smart_health.SmartHealthTests.test_unknown_is_not_pass) ... ok
+test_unsupported_timeout_and_missing_status (test_smart_health.SmartHealthTests.test_unsupported_timeout_and_missing_status) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.003s
+
+OK
+test_backing_verification_attempts_both_even_when_first_missing (test_virtual_lab.VirtualLabTests.test_backing_verification_attempts_both_even_when_first_missing) ... ok
+test_failed_spawn_keeps_generated_source_checksums (test_virtual_lab.VirtualLabTests.test_failed_spawn_keeps_generated_source_checksums) ... ok
+test_guest_exclusivity_requires_busy_from_actual_open (test_virtual_lab.VirtualLabTests.test_guest_exclusivity_requires_busy_from_actual_open) ... ok
+test_guest_provisions_only_required_packages (test_virtual_lab.VirtualLabTests.test_guest_provisions_only_required_packages) ... ok
+test_independent_udisks_outcome_cannot_be_missing_or_failure (test_virtual_lab.VirtualLabTests.test_independent_udisks_outcome_cannot_be_missing_or_failure) ... ok
+test_manifest_exact_unique_and_digest (test_virtual_lab.VirtualLabTests.test_manifest_exact_unique_and_digest) ... ok
+test_qmp_events_before_result_and_matching_id (test_virtual_lab.VirtualLabTests.test_qmp_events_before_result_and_matching_id) ... ok
+test_qmp_failure_and_mismatched_reply (test_virtual_lab.VirtualLabTests.test_qmp_failure_and_mismatched_reply) ... ok
+test_udisks_block_registration_matches_exact_device (test_virtual_lab.VirtualLabTests.test_udisks_block_registration_matches_exact_device) ... ok
+test_guest_requires_independent_crash_outcome (test_virtual_lab_crash.VirtualLabCrashTests.test_guest_requires_independent_crash_outcome) ... ok
+test_guest_requires_systemd_outcome_separate_from_process_crash (test_virtual_lab_crash.VirtualLabCrashTests.test_guest_requires_systemd_outcome_separate_from_process_crash) ... ok
+test_lab_service_preserves_hardening_and_exact_guest_paths (test_virtual_lab_crash.VirtualLabCrashTests.test_lab_service_preserves_hardening_and_exact_guest_paths) ... ok
+test_sigkill_leaves_durable_journal_on_real_process_exit (test_virtual_lab_crash.VirtualLabCrashTests.test_sigkill_leaves_durable_journal_on_real_process_exit) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.280s
+
+OK

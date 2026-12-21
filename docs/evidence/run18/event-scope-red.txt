@@ -1,0 +1,50 @@
+Focused local baseline and RED, exact main 7e77f9b. Fixture only, no physical access. Insert reproduced test into CAuthorityTests; run python -m unittest discover -s tests -p test_c_authority.py -v. Output and test follow.
+
+test_actual_regular_file_rejected_before_kernel_operation (test_c_authority.CAuthorityTests.test_actual_regular_file_rejected_before_kernel_operation) ... ok
+test_all_independent_gates_and_exact_claim (test_c_authority.CAuthorityTests.test_all_independent_gates_and_exact_claim) ... ok
+test_event_generation_monitor_loss_and_policy_change (test_c_authority.CAuthorityTests.test_event_generation_monitor_loss_and_policy_change) ... ok
+test_exclusive_single_use_ticket_revoke_release (test_c_authority.CAuthorityTests.test_exclusive_single_use_ticket_revoke_release) ... ok
+test_guard_and_destination_revocation_during_lease (test_c_authority.CAuthorityTests.test_guard_and_destination_revocation_during_lease) ... ok
+test_interrupted_protection_also_retains_source_holder_marker (test_c_authority.CAuthorityTests.test_interrupted_protection_also_retains_source_holder_marker) ... ok
+test_journal_before_open_and_confirmed_release (test_c_authority.CAuthorityTests.test_journal_before_open_and_confirmed_release) ... ok
+test_journal_write_failure_prevents_open (test_c_authority.CAuthorityTests.test_journal_write_failure_prevents_open) ... ok
+test_missing_corrupt_or_concurrently_owned_journal_cannot_start (test_c_authority.CAuthorityTests.test_missing_corrupt_or_concurrently_owned_journal_cannot_start) ... ok
+test_never_protect_mounted_unapproved_or_unverified_guest (test_c_authority.CAuthorityTests.test_never_protect_mounted_unapproved_or_unverified_guest) ... ok
+test_one_way_kernel_flag_and_generation_checked (test_c_authority.CAuthorityTests.test_one_way_kernel_flag_and_generation_checked) ... ok
+test_protection_failure_not_retried_on_same_attachment (test_c_authority.CAuthorityTests.test_protection_failure_not_retried_on_same_attachment) ... ok
+test_same_ticket_cannot_reopen_after_release (test_c_authority.CAuthorityTests.test_same_ticket_cannot_reopen_after_release) ... ok
+test_socket_peer_status_bounded_read_and_disconnect (test_c_authority.CAuthorityTests.test_socket_peer_status_bounded_read_and_disconnect) ... skipped 'Executor disallows AF_UNIX sockets; required in CI and bundled runtime'
+test_strict_root_config_and_ticket_shape (test_c_authority.CAuthorityTests.test_strict_root_config_and_ticket_shape) ... ok
+test_uncertain_start_is_durable_and_restart_blocks_even_changed_device (test_c_authority.CAuthorityTests.test_uncertain_start_is_durable_and_restart_blocks_even_changed_device) ... ok
+test_unrelated_block_removal_preserves_active_connection (test_c_authority.CAuthorityTests.test_unrelated_block_removal_preserves_active_connection) ... FAIL
+test_worker_start_exception_reaps_created_child (test_c_authority.CAuthorityTests.test_worker_start_exception_reaps_created_child) ... ok
+test_writable_protection_attempt_once_and_no_restore_on_change (test_c_authority.CAuthorityTests.test_writable_protection_attempt_once_and_no_restore_on_change) ... ok
+
+======================================================================
+FAIL: test_unrelated_block_removal_preserves_active_connection (test_c_authority.CAuthorityTests.test_unrelated_block_removal_preserves_active_connection)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tests/test_c_authority.py", line 161, in test_unrelated_block_removal_preserves_active_connection
+    self.assertEqual(self.authority.current.get(cid),a)
+AssertionError: None != BlockIdentity(name='sda', path='/sys/devi[228 chars]ate')
+
+----------------------------------------------------------------------
+Ran 19 tests in 0.058s
+
+FAILED (failures=1, skipped=1)
+    def test_unrelated_block_removal_preserves_active_connection(self):
+        a=record(path="/sys/devices/disposable/a",serial_hint="duplicate")
+        b=record(name="sdb",path="/sys/devices/disposable/b",dev=(8,16),
+                 diskseq=13,port="usb1/3",serial_hint="duplicate")
+        self.inventory.scan.return_value=[a,b]
+        cid=self.issue();worker=self.acquire(cid)
+        old_b=next(c for c,r in self.authority.current.items() if r==b)
+        self.inventory.scan.return_value=[a]
+        self.monitor.changed.side_effect=[True,False]
+        self.authority.status()
+        self.monitor.changed.side_effect=None
+        self.assertNotIn(old_b,self.authority.current)
+        self.assertEqual(self.authority.current.get(cid),a)
+        self.assertEqual(worker.read(1,4),b"xxxx")
+        self.authority.release(cid,worker)
+

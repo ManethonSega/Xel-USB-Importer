@@ -129,7 +129,20 @@ class ImportEngine:
     def shutdown(self):
         self.executor.shutdown(wait=True,cancel_futures=False)
 
+    def _source_preview(self,uid,connection):
+        from .reviewed_import import ReviewedImportAdapter
+        if not isinstance(self.adapter,ReviewedImportAdapter):
+            return contextlib.nullcontext()
+        if (connection,uid)!=(self.adapter.connection.id,self.adapter.operator):
+            raise SourceDenied("Exact reviewed source required")
+        if self.manager is None:raise ImportDenied("Managed preview required")
+        return self.manager.source_preview(self.adapter.connection.device)
+
     def _plan(self,uid,connection,selection,name_limit):
+        with self._source_preview(uid,connection):
+            return self._plan_entries(uid,connection,selection,name_limit)
+
+    def _plan_entries(self,uid,connection,selection,name_limit):
         c,volumes,readable=self.adapter.inspect(connection,uid)
         by_volume={v.id:v for v in readable}
         info={v["id"]:v for v in volumes}
@@ -192,6 +205,10 @@ class ImportEngine:
         return c,volumes,entries,issues
 
     def inventory(self,uid,connection):
+        with self._source_preview(uid,connection):
+            return self._inventory(uid,connection)
+
+    def _inventory(self,uid,connection):
         c,volumes,readable=self.adapter.inspect(connection,uid)
         result=[]
         for v in readable:
@@ -258,12 +275,15 @@ class ImportEngine:
                     self._path_conflict(conn,grant,parts,name,identity(fd))
                     if self._existing(fd,name):raise ImportDenied("Destination already exists; choose a new folder")
                 except ImportDenied as exc:conflict=str(exc)
+            can_start=required<=capacity["usable_bytes"] and not conflict and bool(entries)
+            if can_start and getattr(self.adapter,"require_expiring_intent",False):
+                self.adapter.record_preview(selection)
             return {"connection":c.id,"root":grant["label"],"destination":str(PurePosixPath(grant["path"],*parts,name)),
                     "selection":selection,"volumes":volumes,"files":sum(e["kind"]=="file" and e["status"]!="skipped" for e in entries),
                     "directories":sum(e["kind"]=="dir" and e["status"]!="skipped" for e in entries),
                     "bytes":sum(e["bytes"] for e in entries if e["status"]!="skipped"),
                     "estimated_allocation_bytes":required,"capacity":capacity,"conflict":conflict,
-                    "issues":issues,"previous_imports":[dict(r) for r in previous],"can_start":required<=capacity["usable_bytes"] and not conflict and bool(entries)}
+                    "issues":issues,"previous_imports":[dict(r) for r in previous],"can_start":can_start}
 
     def prepare(self,uid,connection,root,parts,name,selection,*,reviewed_job=None):
         validate=getattr(self.adapter,"validate_request",None)
@@ -283,7 +303,9 @@ class ImportEngine:
             bytes_total=sum(e["bytes"] for e in entries if e["status"]!="skipped")
             required=estimate(entries,os.fstatvfs(fd).f_frsize)
             parent_id=identity(fd)
-            with self.db.connect() as conn:
+            reviewed=getattr(self.adapter,"require_expiring_intent",False)
+            scope=self.adapter.lock if reviewed else contextlib.nullcontext()
+            with scope,self.db.connect() as conn:
                 conn.execute("BEGIN IMMEDIATE")
                 self._path_conflict(conn,grant,parts,name,parent_id)
                 if self._existing(fd,name) or self._existing(fd,stage):
@@ -295,6 +317,7 @@ class ImportEngine:
                 if not self.manager and conn.execute("""SELECT 1 FROM jobs JOIN connection_details cd ON jobs.connection_id=cd.connection_id
                                 WHERE state IN ('queued','running') AND cd.device_id=?""",(c.device,)).fetchone():
                     raise ImportDenied("Another job already owns this device")
+                if reviewed:self.adapter.authorize_admission(conn,selection)
                 conn.execute("INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?)",(job,uid,connection,root,encode((*parts,name)),
                              "import","queued",time.time(),"Awaiting worker"))
                 conn.execute("""INSERT INTO imports(job_id,medium_id,fingerprint,selection,destination_parts,destination_name,
@@ -373,14 +396,24 @@ class ImportEngine:
     def _tracked_dir(self,row,output,path):
         with contextlib.ExitStack() as stack:
             fd=output
-            for n,name in enumerate(path,1):
-                child=os.open(name,storage.DIR_FLAGS,dir_fd=fd)
-                stack.callback(os.close,child)
+            if path:
+                db_stat=self.db.path.lstat()
+                if not stat.S_ISREG(db_stat.st_mode):raise ImportDenied("Destination state database unavailable")
+                # One connection for this traversal, not one per ancestor.
+                # Each lookup sees a fresh read snapshot; no cached identity
+                # or long-lived read transaction across filesystem operations.
                 with self.db.connect() as conn:
-                    entry=conn.execute("SELECT kind,device,inode FROM import_entries WHERE job_id=? AND path=?",(row["id"],encode(path[:n]))).fetchone()
-                if not entry or entry["kind"]!="dir" or identity(child)!=(entry["device"],entry["inode"]) or storage.mount_id(child)!=storage.mount_id(output):
-                    raise ImportDenied("Tracked directory changed: "+encode(path[:n]))
-                fd=child
+                    for n,name in enumerate(path,1):
+                        child=os.open(name,storage.DIR_FLAGS,dir_fd=fd)
+                        stack.callback(os.close,child)
+                        with conn:
+                            conn.execute("BEGIN")
+                            entry=conn.execute("SELECT kind,device,inode FROM import_entries WHERE job_id=? AND path=?",(row["id"],encode(path[:n]))).fetchone()
+                        if not os.path.samestat(db_stat,self.db.path.lstat()):
+                            raise ImportDenied("Destination state database changed")
+                        if not entry or entry["kind"]!="dir" or identity(child)!=(entry["device"],entry["inode"]) or storage.mount_id(child)!=storage.mount_id(output):
+                            raise ImportDenied("Tracked directory changed: "+encode(path[:n]))
+                        fd=child
             yield fd
 
     def _check(self,row,lease,needed=0):
@@ -567,12 +600,20 @@ class ImportEngine:
                             child=file_fd(fd,name)
                             try:
                                 if identity(child)!=(e["device"],e["inode"]):raise ImportDenied("Final destination file identity differs: "+encode(sub))
-                                # Finish metadata writes and sync before recording
-                                # the hash baseline; never recapture a new stamp
-                                # after a write following the verified read.
+                                # Finish metadata writes, sync and close before
+                                # establishing the hash baseline. A remote server
+                                # can finalize timestamp metadata on handle close.
                                 self._times(row,e,child)
                                 os.fsync(child)
+                                preclose=publication_stamp(child)
+                            finally:os.close(child)
+                            child=file_fd(fd,name)
+                            try:
                                 before=publication_stamp(child)
+                                # Only timestamp metadata may settle at close;
+                                # identity, size, mode and link count must not.
+                                if before[:3]+before[5:]!=preclose[:3]+preclose[5:]:
+                                    raise ImportDenied("Final destination file identity or attributes changed across metadata close: "+encode(sub))
                                 if before[:2]!=(e["device"],e["inode"]) or self._hash_destination(child,check)!=(e["bytes"],e["expected_hash"]) or publication_stamp(child)!=before:
                                     raise ImportDenied("Final destination checksum or identity mismatch: "+encode(sub))
                                 stamps[sub]=before
@@ -598,7 +639,11 @@ class ImportEngine:
                     if sub in stamps:
                         fd=file_fd(folder,name)
                         try:
-                            if publication_stamp(fd)!=stamps[sub]:raise ImportDenied("Final destination file changed: "+encode(sub))
+                            current=publication_stamp(fd)
+                            if current!=stamps[sub]:
+                                fields=("device","inode","size","mtime","ctime","mode","nlink")
+                                changed=", ".join(k for k,a,b in zip(fields,stamps[sub],current) if a!=b)
+                                raise ImportDenied("Final destination file changed: "+encode(sub)+" ("+changed+")")
                         finally:os.close(fd)
                     else:
                         with self._tracked_dir(row,fresh,sub):pass
@@ -694,7 +739,8 @@ class ImportEngine:
     def resume(self,uid,job,connection):
         row=self._owned(uid,job)
         if row["state"]!="interrupted":raise ImportDenied("Only interrupted imports can resume")
-        c,_,_=self.adapter.inspect(connection,uid)
+        with self._source_preview(uid,connection):
+            c,_,_=self.adapter.inspect(connection,uid)
         if not self.adapter.confidence(c) or (c.medium,c.fingerprint)!=(row["medium_id"],row["fingerprint"]):
             raise ImportDenied("Source identity is ambiguous or content has changed")
         with storage.directory(self.db,uid,row["root_id"],decode(row["destination_parts"])) as (grant,fd):

@@ -2,6 +2,12 @@ name: Standalone package and regression qualification
 
 on:
   push:
+    # Qualify the exact candidate once. Only fast-forward active to a tested SHA.
+    branches-ignore:
+      - 'feature/run19-imaging'
+      - 'feature/run*-work'
+      - 'feature/run*-active'
+    tags: ['**']
   pull_request:
   workflow_dispatch:
 
@@ -39,7 +45,13 @@ jobs:
           python -m unittest discover -s tests -v 2>&1 | tee evidence/regression.txt
           python -m compileall -q xel_importer deployment tests
           node --check xel_importer/static/app.js
+          node tests/test_access_refresh.js
           for script in deployment/standalone/*.sh; do sh -n "$script"; done
+      - name: Isolated loopback CIFS authorization and copy lab
+        run: |
+          set -o pipefail
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends samba cifs-utils
+          XEL_REVIEWED_BROWSER=1 XEL_SCREENSHOTS=evidence/screenshots PYTHONPATH=. python tests/lab_smb.py 2>&1 | tee evidence/cifs-lab.txt
       - name: Independent DFTT ground-truth TSK comparison (sealed images only)
         run: |
           set -o pipefail
@@ -56,6 +68,23 @@ jobs:
         run: |
           set -o pipefail
           PYTHONPATH=. python deployment/standalone/qualify_native.py /tmp/xel-native-corpus 2>&1 | tee evidence/native-filesystems.txt
+      - name: Actual Run 18 large logical file and deep tree (generated regular image only)
+        run: |
+          set -o pipefail
+          PYTHONPATH=. python tests/qualify_run18_scale.py 2>&1 | tee evidence/run18-scale.txt
+      - name: Run 18.4 measured Rsync vs Xel (disposable detached RO ext4 only)
+        run: |
+          set -o pipefail
+          sudo apt-get install -y --no-install-recommends rsync
+          lab="$(mktemp -d /tmp/xel-run18-rsync-XXXXXXXX)"
+          trap 'rm -rf -- "$lab"' EXIT
+          PYTHONPATH=. python tests/qualify_run18_rsync.py prepare "$lab"
+          # Only the freshly generated image, no original/source device path.
+          sudo unshare --mount --propagation private bash -euc '
+            mount -t ext4 -o loop,ro,noload,nodev,nosuid,noexec "$1/source.img" "$1/ro"
+            trap "umount -- \"$1/ro\"" EXIT
+            sudo -u "#$2" -- env PYTHONPATH="$3" "$4" "$3/tests/qualify_run18_rsync.py" compare "$1"
+          ' -- "$lab" "$(id -u)" "$PWD" "$(command -v python)" 2>&1 | tee evidence/run18-rsync.txt
       - name: Actual verified large-image and mixed native queue
         run: |
           set -o pipefail
@@ -68,11 +97,6 @@ jobs:
         run: |
           set -o pipefail
           PYTHONPATH=. python deployment/standalone/qualify_run15.py 2>&1 | tee evidence/reviewed-imaging.txt
-      - name: Isolated loopback CIFS authorization and copy lab
-        run: |
-          set -o pipefail
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends samba cifs-utils
-          PYTHONPATH=. python tests/lab_smb.py 2>&1 | tee evidence/cifs-lab.txt
       - name: Actual desktop and mobile browser
         run: |
           set -o pipefail

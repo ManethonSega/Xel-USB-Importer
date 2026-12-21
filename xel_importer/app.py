@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, StrictInt
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import auth, storage, destination_access
@@ -25,13 +25,16 @@ from .dplus_adapter import DplusAdapter
 from .native_demo import DemoAdapter
 from .c_adapter import CAdapter
 from .importer import ImportEngine, ImportDenied
-from .imaging import ArchiveEngine
+from .reviewed_import import ReviewedImportAdapter
+from .reviewed_imaging import ReviewedImageAdapter, renew_reviewed_image
+from .imaging import ArchiveEngine, NATIVE_ENGINES
 from . import performance, diagnostics, telemetry, recovery_scan
 from .jobs import JobManager, schedule_time, csv_report
+from .tool_engines import TOOLS as NATIVE_TOOLS
 
 ASSETS = Path(__file__).parent / "static"
 COOKIE = "xel_session"
-TOOLS = ["ddrescue","mmls","fls","icat","testdisk","photorec","xel-fs-reader"]
+TOOLS = (*NATIVE_TOOLS,"xel-fs-reader")
 
 class Body(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -83,11 +86,12 @@ class ImageRequest(Scheduled):
     root: str = Field(max_length=128)
     parts: list[str] = Field(default_factory=list,max_length=512)
     name: str = Field(min_length=1,max_length=200)
-    retries: int = Field(default=0,ge=0,le=2)
+    retries: StrictInt = Field(default=0,ge=0,le=2)
     chain: str | None = None
+    capture_domain: tuple[StrictInt,StrictInt] | None = None
 
 class ImageResume(ResumeRequest):
-    retries: int = Field(default=0,ge=0,le=2)
+    retries: StrictInt = Field(default=0,ge=0,le=2)
 
 class CompareImage(ResumeRequest):
     confirmed: bool = False
@@ -146,9 +150,11 @@ def report_path(value,*,legacy_sample=False):
     if legacy_sample and isinstance(value,str):return value.split("/") if value else []
     return []
 
-def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
+def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, reviewed_c_lab=None):
     if mode not in ("demo","C","D+"):
         raise ValueError("Invalid mode")
+    if reviewed_c_lab is not None and mode!="C":
+        raise ValueError("Disposable reviewed source requires Option C")
     parsed = urlsplit(origin)
     if parsed.scheme not in ("http","https") or not parsed.hostname or parsed.path or parsed.username or parsed.query or parsed.fragment:
         raise ValueError("Origin must contain only scheme, host and optional port")
@@ -166,12 +172,45 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         with db.singleton():
             db.bind_mode(mode)
             db.recover()
-            app.state.adapter = DemoAdapter(db) if mode=="demo" else CAdapter.from_guest(db) if mode=="C" else DplusAdapter()
+            app.state.reviewed_import=None
+            app.state.reviewed_image=None
+            if reviewed_c_lab is None:
+                app.state.adapter = DemoAdapter(db) if mode=="demo" else CAdapter.from_guest(db) if mode=="C" else DplusAdapter()
+            else:
+                # Trusted Python-only composition. CLI, settings and HTTP cannot enable it.
+                composition=reviewed_c_lab(db)
+                if type(composition) is not tuple or len(composition) not in (2,3):
+                    raise ValueError("Invalid trusted C lab composition")
+                adapter,reviewed=composition[:2]
+                image_review=composition[2] if len(composition)==3 else None
+                if type(adapter) is not CAdapter or adapter.db is not db or (reviewed is None and image_review is None):
+                    raise ValueError("Exact disposable C observation required")
+                with adapter.lock:
+                    observed=adapter.discover()
+                    if reviewed is not None and (type(reviewed) is not ReviewedImportAdapter or reviewed.db is not db
+                            or not reviewed.uses_registry_observation or reviewed.connection not in observed
+                            or adapter.active.get(reviewed.connection.id)!=(reviewed.connection,reviewed.record)):
+                        raise ValueError("Exact disposable C import observation required")
+                    if image_review is not None and (type(image_review) is not ReviewedImageAdapter or image_review.db is not db
+                            or image_review.registry is not adapter or image_review.connection not in observed
+                            or adapter.active.get(image_review.connection.id)!=(image_review.connection,image_review.record)):
+                        raise ValueError("Exact disposable C imaging observation required")
+                app.state.adapter=adapter
+                app.state.reviewed_import=reviewed
+                app.state.reviewed_image=image_review
             if mode=="C": app.state.adapter.start()
-            app.state.imports=ImportEngine(db,app.state.adapter)
-            app.state.archives=ArchiveEngine(db,app.state.adapter,app.state.imports)
+            app.state.imports=ImportEngine(db,app.state.reviewed_import or app.state.adapter)
+            app.state.archives=ArchiveEngine(db,app.state.reviewed_image or app.state.adapter,app.state.imports)
             app.state.jobs=JobManager(db,app.state.imports,app.state.archives)
             app.state.imports.manager=app.state.jobs
+            # Private trusted lab composition: no settings, CLI or HTTP
+            # route can install an independent review.
+            app.state.renew_reviewed_image=None
+            if app.state.reviewed_image is not None:
+                def renew(fresh):
+                    with app.state.jobs.lock:
+                        app.state.reviewed_image=renew_reviewed_image(app.state.jobs,app.state.reviewed_image,fresh)
+                app.state.renew_reviewed_image=renew
             app.state.scans=recovery_scan.ScanService(app.state.archives,app.state.jobs)
             try:
                 yield
@@ -289,7 +328,10 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         return {"mode":mode,"live_usb":False,"reason":"Manual activation is available as a request in Settings. Physical USB access and production workers are not qualified.",
                 "roots":roots,"reserved_bytes":reserved,"minimum_free_bytes":floor,"tools":{tool:bool(shutil.which(tool)) for tool in TOOLS},
                 "schema":schema,"cpu_count":os.cpu_count(),"memory_bytes":os.sysconf("SC_PHYS_PAGES")*os.sysconf("SC_PAGE_SIZE"),
-                "synthetic_test":mode=="demo","native_sample":mode=="demo" and bool(shutil.which("xel-fs-reader")),"transport":"https" if secure else "loopback development"}
+                "synthetic_test":mode=="demo","native_sample":mode=="demo" and bool(shutil.which("xel-fs-reader")),
+                "reviewed_c_import":app.state.reviewed_import is not None and app.state.reviewed_import.operator==uid,
+                "reviewed_c_imaging":app.state.reviewed_image is not None and app.state.reviewed_image.operator==uid,
+                "transport":"https" if secure else "loopback development"}
 
     @app.get("/api/diagnostics")
     def diagnostic_report(request: Request,download: bool=False):
@@ -354,7 +396,20 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         uid=operator(request)
         adapter=app.state.adapter
         if mode=="C":
-            return {"sources":adapter.sources(uid),"live_usb":False,"candidate_only":True,"inventory":adapter.summary(refresh=False)}
+            observations=adapter.sources(uid)
+            reviewed=app.state.reviewed_import
+            if reviewed is not None and reviewed.operator==uid:
+                for source in observations:
+                    if source["id"]==reviewed.connection.id:source["reviewed_c_import"]=True
+            image=app.state.reviewed_image
+            if image is not None and image.operator==uid:
+                for source in observations:
+                    if source["id"]==image.connection.id:
+                        source["reviewed_c_imaging"]=True
+                        source["reviewed_capture_domain"]=image.attempt.domain
+                        source["reviewed_retry_budget"]=image.reviewed_retries
+                        source["reviewed_resume_job"]=image.attempt.job if image.attempt.receipt!=image.attempt.job else None
+            return {"sources":observations,"live_usb":False,"candidate_only":True,"inventory":adapter.summary(refresh=False)}
         return {"sources":[{**asdict(c),**adapter.describe(c.id,uid)} for c in adapter.discover()],"live_usb":False,"candidate_only":False}
     
     @app.post("/api/sources/decision")
@@ -450,7 +505,20 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
     @app.post("/api/imports/preflight")
     def import_preflight(payload: ImportRequest,request: Request):
         uid=operator(request)
+        reviewed=app.state.reviewed_import
+        if reviewed is not None:
+            if payload.local_time is not None or payload.timezone is not None:
+                raise ImportDenied("Disposable reviewed imports must start without scheduling")
+            reviewed.bind_preview_scope(payload.connection,uid,payload.root,payload.parts,payload.name)
         return app.state.imports.preview(uid,payload.connection,payload.root,payload.parts,payload.name,payload.selection)
+
+    @app.post("/api/imports/inventory")
+    def reviewed_inventory(payload: ImportRequest,request: Request):
+        uid=operator(request)
+        reviewed=app.state.reviewed_import
+        if reviewed is None:raise ImportDenied("Disposable reviewed import unavailable")
+        reviewed.bind_preview_scope(payload.connection,uid,payload.root,payload.parts,payload.name)
+        return app.state.imports.inventory(uid,payload.connection)
 
     def schedule(payload):
         return {"not_before":schedule_time(payload.local_time,payload.timezone),
@@ -460,7 +528,12 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
     def import_start(payload: ImportRequest,request: Request):
         uid=operator(request)
         opts=schedule(payload)
-        job=app.state.imports.prepare(uid,payload.connection,payload.root,payload.parts,payload.name,payload.selection)
+        reviewed=app.state.reviewed_import
+        job_id=None
+        if reviewed is not None:
+            if opts["not_before"] is not None:raise ImportDenied("Disposable reviewed imports must start without scheduling")
+            job_id=reviewed.reviewed_job_for(payload.connection,uid,payload.root,payload.parts,payload.name,payload.selection)
+        job=app.state.imports.prepare(uid,payload.connection,payload.root,payload.parts,payload.name,payload.selection,reviewed_job=job_id)
         app.state.imports.submit(job,**opts)
         return {"job":job}
 
@@ -471,6 +544,8 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
     @app.post("/api/imports/{job}/resume",status_code=202)
     def import_resume(job: str,payload: ResumeRequest,request: Request):
         uid=operator(request)
+        if app.state.reviewed_import is not None:
+            raise ImportDenied("Disposable reviewed imports require a fresh review after interruption")
         with app.state.jobs.lock:
             row=app.state.imports._owned(uid,job)
             if row["state"] in ("queued","running") and row["connection_id"]==payload.connection:return {"job":job}
@@ -480,15 +555,32 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         return {"job":job}
 
 
+    def image_review_scope(payload,uid):
+        reviewed=app.state.reviewed_image
+        if reviewed is None:
+            if payload.capture_domain is not None:raise ImportDenied("Selected acquisition requires independent review")
+            return None
+        if payload.local_time is not None or payload.timezone is not None or payload.chain is not None:
+            raise ImportDenied("Disposable reviewed imaging cannot schedule or chain recovery")
+        reviewed.bind_preview_scope(payload.connection,uid,payload.root,payload.parts,payload.name,
+                                    payload.retries,payload.capture_domain)
+        return reviewed
+
     @app.post("/api/images/preflight")
     def image_preview(payload: ImageRequest,request: Request):
-        return app.state.archives.preview(operator(request),payload.connection,payload.root,payload.parts,payload.name)
+        uid=operator(request)
+        reviewed=image_review_scope(payload,uid)
+        result=app.state.archives.preview(uid,payload.connection,payload.root,payload.parts,payload.name,
+                                         reviewed_job=reviewed.attempt.job if reviewed else None)
+        if reviewed is not None:reviewed.record_preview(payload.retries,payload.capture_domain)
+        return result
 
     @app.post("/api/images",status_code=202)
     def image_start(payload: ImageRequest,request: Request):
-        engine=app.state.archives
-        opts=schedule(payload)
-        j=engine.prepare(operator(request),payload.connection,payload.root,payload.parts,payload.name,payload.retries,payload.chain)
+        engine=app.state.archives;uid=operator(request)
+        reviewed=image_review_scope(payload,uid);opts=schedule(payload)
+        j=engine.prepare(uid,payload.connection,payload.root,payload.parts,payload.name,payload.retries,payload.chain,
+                         reviewed_job=reviewed.attempt.job if reviewed else None)
         engine.submit(j,**opts)
         return {"job":j,"image":j}
 
@@ -571,7 +663,14 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
             row=engine.image(uid,j);task=engine._task(j)
             if task["state"] in ("queued","running") and task["connection_id"]==payload.connection and row["retries"]==payload.retries:return {"job":j}
             if j in app.state.jobs.active:raise ImportDenied("Worker is still releasing its source; retry shortly")
-            engine.resume(uid,j,payload.connection,payload.retries)
+            reviewed=app.state.reviewed_image
+            if reviewed is not None:
+                if reviewed.attempt.job!=j or reviewed.attempt.receipt==j:
+                    raise ImportDenied("Fresh independent retained image review required")
+                reviewed.bind_preview_scope(payload.connection,uid,task["root_id"],json.loads(task["parent_parts"]),
+                                            task["name"],payload.retries,reviewed.attempt.domain)
+            engine.resume(uid,j,payload.connection,payload.retries,
+                          reviewed_attempt=reviewed.attempt.receipt if reviewed else None)
             engine.submit(j)
         return {"job":j}
 
@@ -602,7 +701,8 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         with app.state.jobs.lock:
             data["active_jobs"]=len(app.state.jobs.active)
             data["active_large_previews"]=int(app.state.jobs.preview_image is not None)
-        data["slot_change_pending"]=data["active_jobs"]+data["active_large_previews"]>data["effective_slots"]
+            data["active_source_previews"]=int(app.state.jobs.preview_source is not None)
+        data["slot_change_pending"]=data["active_jobs"]+data["active_large_previews"]+data["active_source_previews"]>data["effective_slots"]
         return data
 
     @app.post("/api/performance")
@@ -622,7 +722,8 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         with app.state.jobs.lock:
             result["active_jobs"]=len(app.state.jobs.active)
             result["active_large_previews"]=int(app.state.jobs.preview_image is not None)
-        result["slot_change_pending"]=result["active_jobs"]+result["active_large_previews"]>result["effective_slots"]
+            result["active_source_previews"]=int(app.state.jobs.preview_source is not None)
+        result["slot_change_pending"]=result["active_jobs"]+result["active_large_previews"]+result["active_source_previews"]>result["effective_slots"]
         return result
 
     @app.get("/api/jobs")
@@ -632,17 +733,20 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         with db.connect() as conn:
             rows=conn.execute("""SELECT jobs.id,jobs.operation,jobs.state,jobs.detail,jobs.created,jobs.connection_id,
                 jobs.root_id,jobs.relative_path,COALESCE(media.label,saved.label) AS source_label,
-                CASE WHEN jobs.operation='recovery' THEN archive_tasks.payload_bytes
+                CASE WHEN jobs.operation='image' AND archive_tasks.selection IS NOT NULL AND archive_tasks.selection<>'null' THEN json_extract(archive_tasks.selection,'$[1]')
+                     WHEN jobs.operation='recovery' THEN archive_tasks.payload_bytes
                      ELSE COALESCE(imports.estimated_bytes,images.size,saved.size) END AS estimated_bytes,
                 COALESCE(imports.bytes_verified,archive_tasks.bytes_done) AS bytes_verified,
                 job_controls.started,job_controls.finished,job_controls.request,job_controls.not_before,
                 job_controls.local_time,job_controls.timezone,job_controls.queue_reason,job_controls.stage,
                 job_controls.progress_at,job_controls.speed,job_controls.progress_bytes,archive_tasks.mode,
+                images.engine AS image_engine,native_checkpoints.publish_state AS map_publication,
                 (SELECT COUNT(*) FROM import_issues WHERE import_issues.job_id=jobs.id AND severity='error')+
                 (SELECT COUNT(*) FROM image_ranges WHERE image_id=jobs.id AND status='-') AS errors
                 FROM jobs LEFT JOIN imports ON jobs.id=imports.job_id LEFT JOIN archive_tasks ON jobs.id=archive_tasks.job_id
                 LEFT JOIN images ON jobs.id=images.job_id LEFT JOIN images saved ON saved.id=archive_tasks.image_id LEFT JOIN job_controls ON jobs.id=job_controls.job_id
                 LEFT JOIN connections ON jobs.connection_id=connections.id LEFT JOIN media ON connections.medium_id=media.id
+                LEFT JOIN native_checkpoints ON native_checkpoints.image_id=images.id
                 WHERE jobs.user_id=? AND jobs.root_id IN(SELECT root_id FROM root_grants WHERE user_id=?)
                 AND jobs.root_id NOT IN(SELECT root_id FROM root_review)
                 AND (saved.id IS NULL OR (saved.root_id IN(SELECT root_id FROM root_grants WHERE user_id=jobs.user_id)
@@ -657,6 +761,15 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
                 if d["state"]!="running" or not d["progress_at"] or now-d["progress_at"]>5:d["speed"]=None
                 # Work units are not interchangeable with physical device I/O.
                 d["work_label"]={"image":"rescued","register":"hashed","verify":"hashed","import":"verified","recovery":"verified output"}.get(d["operation"],"processed")
+                if d["operation"]=="image" and d["image_engine"] in NATIVE_ENGINES:
+                    # Cheap queue snapshot; detailed report validates the actual map.
+                    d["work_label"]="journaled readable"
+                    if d["map_publication"]!="committed" and d["bytes_verified"]:
+                        d["bytes_verified"]=None;d["errors"]=None
+                    if d["map_publication"]=="pending":
+                        d["bytes_verified"]=None;d["errors"]=None
+                    # Checkpoint rate is not a continuous source throughput measurement.
+                    d["speed"]=None
                 d["work_bytes"]=d["bytes_verified"]
                 d["eta_seconds"]=None
                 if (d["state"]=="running" and d["operation"] in ("register","verify") and d["stage"]=="hashing saved image"
@@ -664,7 +777,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
                     # Only an estimated remaining hash phase, never end-to-end.
                     d["eta_seconds"]=max(0,d["estimated_bytes"]-d["work_bytes"])/d["speed"]
                 d["native_io"]=telemetry.snapshot(d["id"])
-                d["alert"]=("Verified completion" if d["state"]=="completed" else
+                d["alert"]=(("Reviewed scope complete" if d["operation"]=="image" else "Verified completion") if d["state"]=="completed" else
                     "Partial or failed: review report" if d["state"]=="failed" else
                     "Review required: "+d["detail"] if d["state"]=="interrupted" else
                     "Cancelled; retained output" if d["state"]=="cancelled" else d["queue_reason"])
@@ -689,11 +802,15 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765"):
         if row["state"] not in ("interrupted","failed","cancelled"):raise ImportDenied("Retry requires an unsuccessful terminal job")
         imports=app.state.imports;archives=app.state.archives
         if row["operation"]=="import":
+            if app.state.reviewed_import is not None:
+                raise ImportDenied("Disposable reviewed imports require a fresh review before retry")
             t=imports._owned(uid,j)
             c,_,_=app.state.adapter.inspect(payload.connection or t["connection_id"],uid)
             if (c.medium,c.fingerprint)!=(t["medium_id"],t["fingerprint"]):raise ImportDenied("Retry requires the original approved medium")
             k=imports.prepare(uid,payload.connection or t["connection_id"],t["root_id"],json.loads(t["destination_parts"]),payload.name,json.loads(t["selection"]))
         elif row["operation"]=="image":
+            if app.state.reviewed_image is not None:
+                raise ImportDenied("Disposable reviewed imaging requires a fresh independent review before retry")
             t=archives._task(j);i=archives.image(uid,j)
             c,info=archives._source(uid,payload.connection or t["connection_id"])
             if (c.medium,c.fingerprint,info["fingerprint"])!=(i["medium"],i["source_fingerprint"],i["fingerprint"]):raise ImportDenied("Retry requires the original approved medium")

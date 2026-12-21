@@ -11,7 +11,7 @@ from xel_importer import storage
 from xel_importer.devices import SyntheticAdapter, SourceDenied
 from xel_importer.fixtures import Entry, Volume, STAMP, built_in, fingerprint
 from xel_importer.filesystems import access_decision, POLICIES
-from xel_importer.importer import ImportEngine, ImportDenied, CHUNK, rename_exclusive, descend
+from xel_importer.importer import ImportEngine, ImportDenied, CHUNK, rename_exclusive, descend, encode
 from xel_importer.source_tree import DirectoryReader
 from deployment.c.udev_inventory import records, Inventory
 
@@ -76,6 +76,29 @@ class ImportTests(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0],0)
         self.assertNotIn(".xel",str(list(root.iterdir())))
     
+    def test_tracked_ancestor_reuses_connection_without_stale_snapshot(self):
+        job,report=self.complete()
+        self.assertEqual(report["state"],"completed",report["detail"])
+        row=self.engine._record(job)
+        path=("volume-01","Documents","Nested")
+        fd=storage.absolute_directory(self.root/"test")
+        try:
+            with patch.object(self.db,"connect",wraps=self.db.connect) as connections:
+                with self.engine._tracked_dir(row,fd,path) as child:
+                    self.assertEqual(os.fstat(child).st_ino,(self.root/"test"/Path(*path)).stat().st_ino)
+                self.assertEqual(connections.call_count,1)
+            real_open=os.open
+            def change_entry(name,*args,**kwargs):
+                if name=="Nested":
+                    with self.db.connect() as conn:
+                        conn.execute("UPDATE import_entries SET inode=inode+1 WHERE job_id=? AND path=?",
+                                     (job,encode(path)))
+                return real_open(name,*args,**kwargs)
+            with patch("xel_importer.importer.os.open",side_effect=change_entry):
+                with self.assertRaisesRegex(ImportDenied,"Tracked directory changed"):
+                    with self.engine._tracked_dir(row,fd,path):pass
+        finally:os.close(fd)
+
     def test_run17a_post_release_corruption_not_completed(self):
         job=self.prepare()
         close=self.adapter.close

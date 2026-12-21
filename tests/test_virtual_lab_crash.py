@@ -13,16 +13,16 @@ from xel_importer.c_authority import AuthorityJournal
 
 class VirtualLabCrashTests(unittest.TestCase):
     def test_guest_requires_independent_crash_outcome(self):
-        old=["XEL:PROVISIONED","XEL:OFFLINE","UDISKS:PASS","XEL:UNPLUG","XEL:REATTACH","C:PASS","XEL:PASS"]
+        old=["XEL:PROVISIONED","SMART:LIMIT","XEL:OFFLINE","UDISKS:PASS","XEL:UNPLUG","XEL:REATTACH","USBREAD:PASS","IO:PASS","C:PASS","XEL:PASS"]
         with self.assertRaises(RuntimeError):host.verify_guest_outcomes(old)
-        good=old[:5]+["CRASH:PASS","SERVICE:PASS"]+old[5:]
+        good=old[:7]+["CRASH:PASS","SERVICE:PASS"]+old[7:]
         host.verify_guest_outcomes(good)
         with self.assertRaises(RuntimeError):host.verify_guest_outcomes(good+["CRASH:PASS"])
 
     def test_guest_requires_systemd_outcome_separate_from_process_crash(self):
-        old=["XEL:PROVISIONED","XEL:OFFLINE","UDISKS:PASS","XEL:UNPLUG","XEL:REATTACH","CRASH:PASS","C:PASS","XEL:PASS"]
+        old=["XEL:PROVISIONED","SMART:LIMIT","XEL:OFFLINE","UDISKS:PASS","XEL:UNPLUG","XEL:REATTACH","USBREAD:PASS","CRASH:PASS","IO:PASS","C:PASS","XEL:PASS"]
         with self.assertRaises(RuntimeError):host.verify_guest_outcomes(old)
-        good=old[:6]+["SERVICE:PASS"]+old[6:]
+        good=old[:8]+["SERVICE:PASS"]+old[8:]
         host.verify_guest_outcomes(good)
         with self.assertRaises(RuntimeError):host.verify_guest_outcomes(good+["SERVICE:PASS"])
 

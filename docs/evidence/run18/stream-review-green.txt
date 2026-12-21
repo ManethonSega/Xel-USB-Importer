@@ -1,0 +1,20 @@
+test_actual_socket_outside_slice_denied (test_persistent_reader.PersistentReaderTests.test_actual_socket_outside_slice_denied) ... ok
+test_actual_socket_truncated_frame_denied (test_persistent_reader.PersistentReaderTests.test_actual_socket_truncated_frame_denied) ... ok
+test_actual_verified_socket_broker_split_request (test_persistent_reader.PersistentReaderTests.test_actual_verified_socket_broker_split_request) ... ok
+test_broker_budget_denies_before_source_read (test_persistent_reader.PersistentReaderTests.test_broker_budget_denies_before_source_read) ... ok
+test_delayed_unsolicited_output_detected_at_close (test_persistent_reader.PersistentReaderTests.test_delayed_unsolicited_output_detected_at_close) ... ok
+test_failed_preflight_reap_quarantines_exact_reviewed_source (test_persistent_reader.PersistentReaderTests.test_failed_preflight_reap_quarantines_exact_reviewed_source) ... ok
+test_multiple_reads_one_process (test_persistent_reader.PersistentReaderTests.test_multiple_reads_one_process) ... ok
+test_one_shot_failed_reap_is_not_a_context_manager_wait (test_persistent_reader.PersistentReaderTests.test_one_shot_failed_reap_is_not_a_context_manager_wait) ... ok
+test_preplayed_response_rejected (test_persistent_reader.PersistentReaderTests.test_preplayed_response_rejected) ... ok
+test_revocation_reaps (test_persistent_reader.PersistentReaderTests.test_revocation_reaps) ... ok
+test_stale_token_rejected (test_persistent_reader.PersistentReaderTests.test_stale_token_rejected) ... ok
+test_timeout_reaps (test_persistent_reader.PersistentReaderTests.test_timeout_reaps) ... ok
+test_truncation_reaps (test_persistent_reader.PersistentReaderTests.test_truncation_reaps) ... ok
+test_unconfirmed_one_shot_release_is_latched (test_persistent_reader.PersistentReaderTests.test_unconfirmed_one_shot_release_is_latched) ... ok
+test_wrong_count_reaps (test_persistent_reader.PersistentReaderTests.test_wrong_count_reaps) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 0.602s
+
+OK

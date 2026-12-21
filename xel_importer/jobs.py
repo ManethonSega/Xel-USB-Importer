@@ -32,8 +32,16 @@ def quarantine_source(db,cid,reason):
         conn.execute("""INSERT OR IGNORE INTO source_quarantine(device_id,reason,created)
             SELECT device_id,?,? FROM connection_details WHERE connection_id=?""",(reason,time.time(),cid))
 
+def source_release_unconfirmed(conn,device):
+    return conn.execute("""SELECT 1 FROM source_quarantine WHERE device_id=?
+        UNION ALL SELECT 1 FROM source_events e JOIN connection_details cd ON cd.connection_id=e.connection_id
+        WHERE cd.device_id=? AND e.kind='reviewed-preflight-start' AND NOT EXISTS (
+            SELECT 1 FROM source_events closed WHERE closed.connection_id=e.connection_id
+            AND closed.user_id=e.user_id AND closed.detail=e.detail AND closed.id>e.id
+            AND closed.kind='reviewed-preflight-released') LIMIT 1""",(device,device)).fetchone() is not None
+
 def require_source_clear(conn,device):
-    if conn.execute("SELECT 1 FROM source_quarantine WHERE device_id=?",(device,)).fetchone():
+    if source_release_unconfirmed(conn,device):
         raise ImportDenied("Source release unconfirmed; independent review required")
 
 def checkpoint(db,j):
@@ -69,8 +77,8 @@ def stage(db,j,value):
 class JobManager:
     def __init__(self,db,imports,archives):
         self.db=db;self.imports=imports;self.archives=archives
-        self.lock=threading.RLock();self.wake=threading.Event();self.stopping=False
-        self.active={};self.preview_image=None;self.scanning=False;self.pool=ThreadPoolExecutor(max_workers=performance.MAX_SLOTS,thread_name_prefix="xel-job")
+        self.lock=threading.RLock();self.preview_drained=threading.Condition(self.lock);self.wake=threading.Event();self.stopping=False
+        self.active={};self.preview_image=None;self.preview_source=None;self.scanning=False;self.pool=ThreadPoolExecutor(max_workers=performance.MAX_SLOTS,thread_name_prefix="xel-job")
         self.thread=threading.Thread(target=self._loop,name="xel-dispatch",daemon=True)
         self.thread.start()
 
@@ -127,11 +135,11 @@ class JobManager:
                     device=row["device_id"];deep=row["mode"]=="deep";saved=row["saved_id"]
                     reason=None
                     if row["not_before"] is not None and row["not_before"]>time.time():reason="Scheduled start"
-                    elif device and conn.execute("SELECT 1 FROM source_quarantine WHERE device_id=?",(device,)).fetchone():reason="Source release unconfirmed; independent review required"
-                    elif device and any(a[0]==device for a in self.active.values()):reason="Waiting for physical source"
+                    elif device and (device==self.preview_source or any(a[0]==device for a in self.active.values())):reason="Waiting for physical source"
+                    elif device and source_release_unconfirmed(conn,device):reason="Source release unconfirmed; independent review required"
                     elif deep and int(self.scanning)+sum(a[1] for a in self.active.values())>=prefs["deep_slots"]:reason="Waiting for deep-scan slot"
                     elif saved and (saved==self.preview_image or any(a[2]==saved for a in self.active.values())):reason="Waiting for saved image"
-                    elif len(self.active)+int(self.preview_image is not None)>=prefs["slots"]:reason="Waiting for job slot"
+                    elif len(self.active)+int(self.preview_active)>=prefs["slots"]:reason="Waiting for job slot"
                     elif pressure:reason="Waiting: aggregate memory pressure"
                     if reason:
                         conn.execute("UPDATE job_controls SET queue_reason=? WHERE job_id=?",(reason,j));continue
@@ -146,6 +154,29 @@ class JobManager:
                     conn.commit()
                     self.pool.submit(self._run,j,row["operation"])
 
+    @property
+    def preview_active(self):
+        return self.preview_image is not None or self.preview_source is not None
+
+    @contextlib.contextmanager
+    def source_preview(self,device):
+        # A reviewed native source inventory owns the same physical key and
+        # shared admission slot as an asynchronous import/image job.
+        with self.lock:
+            prefs=performance.settings(self.db);kernel=performance.limits()
+            if (not device or self.stopping or self.preview_active or len(self.active)>=prefs["slots"] or
+                any(a[0]==device for a in self.active.values()) or
+                kernel["memory_bytes"] and kernel["memory_used"] is not None and
+                kernel["memory_used"]>=.9*kernel["memory_bytes"]):
+                raise ImportDenied("Wait for a free source preview slot and source release")
+            with self.db.connect() as conn:require_source_clear(conn,device)
+            self.preview_source=device
+        try:yield
+        finally:
+            with self.preview_drained:
+                self.preview_source=None;self.preview_drained.notify_all()
+            self.wake.set()
+
     @contextlib.contextmanager
     def large_preview(self,image,scanning=False):
         # A large synchronous layout/preflight read must share admission with
@@ -153,7 +184,7 @@ class JobManager:
         # thread while an HTTP request waits. An operator can retry if busy.
         with self.lock:
             prefs=performance.settings(self.db);kernel=performance.limits()
-            if (self.stopping or (scanning and any(a[1] for a in self.active.values())) or self.preview_image is not None or len(self.active)>=prefs["slots"] or
+            if (self.stopping or (scanning and any(a[1] for a in self.active.values())) or self.preview_active or len(self.active)>=prefs["slots"] or
                 any(a[2]==image for a in self.active.values()) or
                 kernel["memory_bytes"] and kernel["memory_used"] is not None and
                 kernel["memory_used"]>=.9*kernel["memory_bytes"]):
@@ -161,7 +192,8 @@ class JobManager:
             self.preview_image=image;self.scanning=scanning
         try:yield
         finally:
-            with self.lock:self.preview_image=None;self.scanning=False
+            with self.preview_drained:
+                self.preview_image=None;self.scanning=False;self.preview_drained.notify_all()
             self.wake.set()
 
     def _run(self,j,operation):
@@ -223,6 +255,8 @@ class JobManager:
             conn.execute("UPDATE job_controls SET request=COALESCE(request,'pause') WHERE job_id IN (SELECT id FROM jobs WHERE state='running')")
             for j in tuple(self.active):conn.execute("UPDATE job_controls SET request=COALESCE(request,'pause') WHERE job_id=?",(j,))
         self.pool.shutdown(wait=True)
+        with self.preview_drained:
+            self.preview_drained.wait_for(lambda:not self.preview_active)
 
 def csv_report(report):
     """Fixed schema; every potentially formula-like text cell is escaped."""
