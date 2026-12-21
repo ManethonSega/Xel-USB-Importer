@@ -1,4 +1,5 @@
 """Run 4 workflows against real worker code and durable fixture storage."""
+import os
 from datetime import datetime, timedelta, timezone
 import csv
 import io
@@ -159,6 +160,25 @@ class Run4Tests(unittest.TestCase):
             self.assertIsNone(performance.io_limits([child,parent,top]))
             (child/"io.max").unlink()
             self.assertIsNone(performance.io_limits([child,parent,top]))
+
+    def test_io_only_cgroup_uses_actual_membership_without_cpu_controller(self):
+        with tempfile.TemporaryDirectory() as root:
+            top=Path(root);child=top/"system.slice"/"xel-io.service";child.mkdir(parents=True)
+            (top/"cgroup.controllers").write_text("cpu memory io")
+            (child/"cgroup.procs").write_text(str(os.getpid()))
+            (child.parent/"io.max").write_text("")
+            (child/"io.max").write_text("252:0 rbps=2097152 wbps=max riops=max wiops=max")
+            (child/"io.stat").write_text("252:0 rbytes=4096 wbytes=512")
+            (top/"io.stat").write_text("252:0 rbytes=99999 wbytes=99999")
+            real_read=performance._read
+            def read(path):
+                return "0::/system.slice/xel-io.service" if path==Path("/proc/self/cgroup") else real_read(path)
+            with patch.object(performance,"_read",side_effect=read):
+                observed=performance.limits(top)
+            self.assertTrue(observed["cgroup_v2"])
+            self.assertIsNone(observed["cpu"])
+            self.assertEqual(observed["io_limits"],{"252:0":{"rbps":2097152}})
+            self.assertEqual(observed["io_bytes"],{"rbytes":4096,"wbytes":512})
 
     def test_settings_validate_and_persist(self):
         observed={"cpu":2,"memory_bytes":4*2**30,"memory_used":1,"cpu_usage_usec":1,"affinity":8,"cgroup_v2":True}

@@ -49,10 +49,14 @@ def limits(root=Path("/sys/fs/cgroup")):
     membership = _read(Path("/proc/self/cgroup")) or ""
     rel = next((line[3:].lstrip("/") for line in membership.splitlines() if line.startswith("0::")), "")
     group = root / rel
-    if not (group / "cpu.max").exists():
-        group = root
-    nodes = [group]
-    while nodes[-1] != root and root in nodes[-1].parents:
+    # CPU can be disabled while the IO controller is active. Identify the
+    # cgroup by its membership interface, never the presence of cpu.max.
+    # A namespace-relative root fallback needs corroborating self membership.
+    known=(group/"cgroup.procs").exists()
+    if not known and str(os.getpid()) in (_read(root/"cgroup.procs") or "").split():
+        group=root;known=True
+    nodes = [group] if known else []
+    while nodes and nodes[-1] != root and root in nodes[-1].parents:
         nodes.append(nodes[-1].parent)
     cpu, mem = [], []
     for node in nodes:
@@ -80,7 +84,7 @@ def limits(root=Path("/sys/fs/cgroup")):
     return {"cpu": cpus, "memory_bytes": ram, "memory_used": int(usage) if usage else None,
             "io_bytes":io_totals,"io_limits":io_limits(nodes),"memory_events":mem_events,
             "cpu_usage_usec": int(times["usage_usec"]) if "usage_usec" in times else None,
-            "affinity": len(os.sched_getaffinity(0)), "cgroup_v2": (group / "cpu.max").exists()}
+            "affinity": len(os.sched_getaffinity(0)), "cgroup_v2": known and (root/"cgroup.controllers").exists()}
 
 def settings(db):
     with db.connect() as conn:

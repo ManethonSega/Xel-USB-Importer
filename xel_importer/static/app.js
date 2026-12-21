@@ -1156,8 +1156,11 @@ async function refresh(){
   }
 }
 
+let accessRefreshGeneration=0;
 async function refreshAccess(){
+  const generation=++accessRefreshGeneration;
   const data=await api("destination-access");
+  if(generation!==accessRefreshGeneration)return;
   q("access-role").textContent=data.role==="administrator"?"Local administrator · registered roots only":"Operator · requests require independent administrator review";
   q("access-requests").replaceChildren();
   for(const entry of data.requests)item(q("access-requests"),entry.requested+(entry.root?" → "+entry.root:""),entry.status);
@@ -1265,6 +1268,7 @@ function showPage(id,focus=true){
     renderDevice();
   }
   if(id==="library-panel")run(refreshLibrary);
+  if(id==="destinations")run(refreshAccess);
   if(id==="setup-panel")run(refreshDiagnostics);
   if(id!=="destinations")returnTo=null;
   q("return-folder").hidden=!returnTo;

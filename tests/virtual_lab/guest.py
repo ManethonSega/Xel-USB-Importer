@@ -791,7 +791,10 @@ def io_budget_trial():
                 "--setenv=PYTHONPATH=/opt/xel-lab"]
             if rate:command.append(f"--property=IOReadBandwidthMax={folder/'a.bin'} {rate}")
             command.extend(["/usr/bin/python3","-B","/opt/xel-lab/guest.py","--io-budget",str(folder),str(rate)])
-            result=subprocess.run(command,check=True,capture_output=True,text=True,timeout=45)
+            result=subprocess.run(command,capture_output=True,text=True,timeout=45)
+            if result.returncode:
+                print("IO diagnostic:",result.stdout[-3000:],result.stderr[-3000:],flush=True)
+                result.check_returncode()
             data=json.loads(result.stdout)
             print("MEASURE: "+json.dumps(data,sort_keys=True),flush=True)
             return data

@@ -7,6 +7,8 @@ import fcntl
 import json
 import os
 import signal
+import select
+import subprocess
 from pathlib import Path
 import tempfile
 import threading
@@ -255,6 +257,131 @@ def qualify_inflight_death(base,root,db):
         db=Database(db.state);db.recover()
     assert len(killed)==2
     print("PASS: actual GNU SIGKILL during copy and charged retry, fresh retained review, no free replay or excess retry, uncommitted bytes not recovered, final reviewed domain exact",flush=True)
+
+
+def abrupt_fixture():
+    scope=(0,native.DOMAIN)
+    probes=(512*1024,scope[1]-512)
+    data=marker_payload(raw_fixture.whole_disk("fixture-a"),19,(*probes,scope[1]))
+    return scope,probes,data
+
+def abrupt_worker(base,cid,job):
+    """Own disposable native job; parent verifies the actual live child."""
+    assert os.getuid()>0 and base.name.startswith("xel-run19-abrupt-")
+    root=base/"output";db=Database(base/"state")
+    scope,probes,payload=abrupt_fixture();name="abrupt-worker"
+    a,b=fixture_adapter(db,root,record(19,payload),cid,name,CaptureAttempt(job,job,domain=scope),payload)
+    imports,archives,manager=setup(db,[a])
+    argv=native.ddrescue_argv
+    def paced(*args,**kwargs):
+        command=argv(*args,**kwargs)
+        assert "--no-trim" in command and "--no-scrape" in command
+        return [command[0],"--max-read-rate=262144",*command[1:]]
+    emitted=False
+    def observe(live):
+        nonlocal emitted
+        if emitted or not live[job]:return
+        child=native_identities([job],tool("ddrescue"))
+        if child is None:return
+        try:
+            with (root/name/"disk.img").open("rb") as f:
+                if os.pread(f.fileno(),512,probes[0])!=payload[probes[0]:probes[0]+512] or os.pread(f.fileno(),512,probes[1])!=bytes(512):return
+        except FileNotFoundError:return
+        emitted=True
+        print("RUN19-ABRUPT-READY "+json.dumps({"job":job,"child":child[0],"source_sha256":sha(payload)}),flush=True)
+    try:
+        archives.prepare(1,cid,"root",[],name,0,reviewed_job=job)
+        with patch.object(native,"ddrescue_argv",side_effect=paced):
+            archives.submit(job)
+            wait(db,[job],manager,timeout=40,on_poll=observe)
+        raise RuntimeError("Supervisor did not kill a live reviewed worker")
+    finally:manager.shutdown();imports.shutdown();b.close()
+
+def qualify_abrupt_worker():
+    """Actual process death, native kernel PDEATHSIG and durable quarantine.
+
+    Only own generated sealed fixture, no Docker mount or new capability.
+    Success requires the actual native child to die without supervisor signal.
+    This proves application-process restart, not OS reboot or raw USB replug.
+    """
+    assert os.getuid()>0
+    scope,probes,payload=abrupt_fixture()
+    cid,job=uuid.uuid4().hex,uuid.uuid4().hex;name="abrupt-worker"
+    with tempfile.TemporaryDirectory(prefix="xel-run19-abrupt-") as tmp:
+        base=Path(tmp);root=base/"output";root.mkdir();db=make_db(base/"state",root)
+        proc=subprocess.Popen([sys.executable,str(Path(__file__).resolve()),"--abrupt-worker",str(base),cid,job],
+                              stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+        worker_fd=native_fd=None
+        def exact_child(pid,start):
+            fields=Path(f"/proc/{pid}/stat").read_text().rsplit(")",1)[1].split()
+            return int(fields[1])==proc.pid and fields[19]==start and os.path.samefile(f"/proc/{pid}/exe",tool("ddrescue"))
+        try:
+            worker_fd=os.pidfd_open(proc.pid)
+            readable,_,_=select.select([proc.stdout],[],[],25)
+            assert readable,"No real native acquisition observed"
+            line=proc.stdout.readline().strip()
+            assert line.startswith("RUN19-ABRUPT-READY "),line
+            ready=json.loads(line.split(" ",1)[1])
+            assert ready["job"]==job and ready["source_sha256"]==sha(payload)
+            pid,start=ready["child"]
+            assert type(pid) is int and pid>1 and exact_child(pid,start)
+            native_fd=os.pidfd_open(pid)
+            assert exact_child(pid,start) and proc.poll() is None
+            watcher=select.poll();watcher.register(native_fd,select.POLLIN)
+            assert not watcher.poll(0),"Native child exited before crash injection"
+            with db.connect() as c:
+                assert c.execute("SELECT state FROM jobs WHERE id=?",(job,)).fetchone()[0]=="running"
+            # Signal only the exact pinned worker, NEVER the native child on a
+            # successful test. Prove the existing PR_SET_PDEATHSIG.
+            signal.pidfd_send_signal(worker_fd,signal.SIGKILL)
+            assert proc.wait(timeout=5)==-9
+            assert watcher.poll(5000),"Native child did not die with worker"
+            image=root/name/"disk.img";mp=root/name/"disk.map"
+            actual=image.read_bytes()
+            assert actual[probes[0]:probes[0]+512]==payload[probes[0]:probes[0]+512]
+            assert actual[probes[1]:probes[1]+512]==bytes(512)
+            parsed=parse_ddrescue_map(mp.read_text(encoding="ascii"),len(payload),sector=512)
+            assert parsed["readable_bytes"]==0 and parsed["status_bytes"]["?"]==len(payload)
+            retained=(sha(actual),sha(mp.read_bytes()))
+        finally:
+            # Failed gate may clean up only the two exact pinned own processes.
+            if worker_fd is not None:
+                if proc.poll() is None:signal.pidfd_send_signal(worker_fd,signal.SIGKILL);proc.wait(timeout=5)
+                os.close(worker_fd)
+            elif proc.poll() is None:proc.wait(timeout=60)  # fail closed; no numeric signal fallback
+            if native_fd is not None:
+                watcher=select.poll();watcher.register(native_fd,select.POLLIN)
+                if not watcher.poll(0):
+                    signal.pidfd_send_signal(native_fd,signal.SIGKILL)
+                    assert watcher.poll(5000),"Unconfirmed native cleanup"
+                os.close(native_fd)
+            proc.stdout.close()
+        db=Database(base/"state");db.recover()
+        from xel_importer.jobs import require_source_clear
+        r=record(19,payload)
+        with db.connect() as c:
+            assert c.execute("SELECT state FROM jobs WHERE id=?",(job,)).fetchone()[0]=="interrupted"
+            assert c.execute("SELECT COUNT(*) FROM source_grants WHERE connection_id=?",(cid,)).fetchone()[0]==0
+            key=c.execute("SELECT device_id FROM connection_details WHERE connection_id=?",(cid,)).fetchone()[0]
+            assert c.execute("SELECT reason FROM source_quarantine WHERE device_id=?",(key,)).fetchone()
+            try:require_source_clear(c,key)
+            except ImportDenied as exc:assert "release unconfirmed" in str(exc)
+            else:raise AssertionError("Restart cleared uncertain holder")
+        attempt=CaptureAttempt(job,uuid.uuid4().hex,*retained,domain=scope)
+        a,b=fixture_adapter(db,root,r,cid,name,attempt,payload)
+        imports,archives,manager=setup(db,[a])
+        try:
+            report=archives.report(1,job)
+            assert report["state"]=="interrupted" and report["image"]["sha256"] is None
+            assert report["native_copy_domains_reserved"]==1 and report["native_retry_passes_reserved"]==0
+            assert not report["image"]["coverage"] or report["image"]["coverage"]["readable_bytes"]==0
+            try:archives.resume(1,job,cid,1,reviewed_attempt=attempt.receipt)
+            except (SourceDenied,ImportDenied) as exc:assert "release unconfirmed" in str(exc) or "Reviewed source or destination unavailable" in str(exc)
+            else:raise AssertionError("Fresh review alone cleared crash quarantine")
+            assert not a.used and a.lease is None
+            assert (sha(image.read_bytes()),sha(mp.read_bytes()))==retained
+        finally:manager.shutdown();imports.shutdown();b.close()
+    print("PASS: actual application worker SIGKILL during GNU acquisition; exact native child exited via parent-death control; durable retained map, copy reservation and quarantine after fresh application restart",flush=True)
 
 
 def qualify_large_selected(base,root,db,require_envelope=False):
@@ -814,11 +941,14 @@ def qualify(require_envelope=False,include_large=True):
                 with db.connect() as c:c.execute("UPDATE import_settings SET min_free_bytes=0")
 
         qualify_inflight_death(base,root,db)
+        qualify_abrupt_worker()
         if include_large:qualify_large_selected(base,root,db,require_envelope)
 
 if __name__=="__main__":
     require_envelope="--require-envelope" in sys.argv
-    if "--large-whole-only" in sys.argv:
+    if len(sys.argv)==5 and sys.argv[1]=="--abrupt-worker":
+        abrupt_worker(Path(sys.argv[2]),sys.argv[3],sys.argv[4])
+    elif "--large-whole-only" in sys.argv:
         with tempfile.TemporaryDirectory(prefix="xel-run19-whole-") as tmp:
             base=Path(tmp);root=base/"output";root.mkdir()
             qualify_large_whole(base,root,make_db(base/"state",root),require_envelope)

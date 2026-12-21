@@ -276,7 +276,9 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 - [x] Exact registry API child hosted gate, all six jobs passed.
 - [x] Recorded exact combined reporting 12ca8f8 build and virtual PASS, regression FAIL at unchanged 120-second final inventory, independent reload skipped; no promotion.
 - [x] Focused RED/GREEN ancestor lookup reduction with fresh per-ancestor snapshots, paired 32-level microbenchmark; critical independent second-model review of renewed image scope and private FD handoff.
-- [ ] Integrated exact hosted milestone: regression, independent reload, four reviewed browser cases, mixed same-key refusal, guest direct I/O budget and virtual USB descriptor isolation. Preserve actual managed reboot/unplug limitations and no timer.
+- [x] Exact 53c6a2a build PASS; four unchanged benchmark Xel trials ~68.8s; existing four reviewed import-browser cases PASS. New imaging admin refresh and capped guest I/O failed; reload skipped. Evidence recorded.
+- [x] Focused cgroup IO-only lookup RED/GREEN and browser stale-request refresh correction; actual parent-death wrapper mechanism local proof and managed abrupt application-worker test prepared; focused 49 pass.
+- [ ] Corrected integrated exact hosted milestone: all six jobs, four reviewed imaging browser cases, mixed same-key refusal, guest direct I/O budget and virtual USB descriptor isolation, actual application worker death/restart quarantine; preserve managed USB/replug/OS reboot limits.
 - [ ] 19.1: Use real GNU ddrescue with fixed reviewed options, seekable RO FD, unique staged image and canonical map, exact physical geometry.
 - [ ] 19.2: Durable ddrescue map/DB checkpoints and cumulative retry policy across interruption, reboot and attachment review; bounded retries/skipped ranges and gentle first pass.
 - [ ] 19.3: Unified queue admission/resource budget across import, verify, imaging, recovery, preview/HTTP work; cgroup effective CPU/RAM, concurrency ceilings, I/O limits, truthful throughput/progress/ETA and unknown state.
