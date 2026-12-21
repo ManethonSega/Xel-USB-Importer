@@ -467,4 +467,5 @@ Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 
 
 - [x] Diagnose missing NIST extent map and test explicit unverified content correlation on original plus duplicate/allocated/erased controls.
 - [x] Implement catalog-verified streaming for large Unearth saved images, independent reviews and local 1 GiB direct worker check.
-- [ ] Exact hosted confined combined 1 GiB NIST catalog/writer, original metadata benchmark, fork and Xel full regressions; preserve all release gates.
+- [x] Exact hosted confined combined 1 GiB NIST catalog/writer, independent TSK, original metadata benchmark (negative exit 2 retained), fork full CI and focused integrated Xel qualification. [Evidence](../docs/REPAIRED_UNEARTH_INTEGRATION.md#exact-hosted-qualification-21-december-2026).
+- [ ] Full final installed package/offline/browser and physical qualification, strict metadata-only original gate and multi-TiB performance. Do not promote experimental runtime on focused qualification alone.

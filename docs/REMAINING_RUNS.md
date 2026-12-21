@@ -247,3 +247,5 @@ actual focused hosted qualification passed on a73a1a8 with independent TSK,
 repaired Unearth and combined controls. The strict original NIST gate, installed
 offline and browser verification remain open. No change to F/E/H criteria or
 Run 21 entry until completion.
+
+**Follow-up exact focused PASS:** Xel 8936a61 and repaired fork 4253121 passed actual independent and combined qualification, including complete 1.074 GB NIST image and exact unverified Botein.txt export. [Evidence and remaining limits](REPAIRED_UNEARTH_INTEGRATION.md#exact-hosted-qualification-21-december-2026). The new catalog-driven 4 TiB architectural ceiling is not multi-TiB qualification. Strict metadata-only gate remains negative, installed/offline/browser/hardware acceptance open; no promotion or Run 21.

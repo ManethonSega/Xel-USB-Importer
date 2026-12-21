@@ -2,7 +2,7 @@
 
 The repaired fork candidate 42531215e68450bb10534649e7713d43fcafa2f8 adds explicit generic text
 correlation and a supervised socket byte broker. [Evidence and constraints](REPAIRED_UNEARTH_INTEGRATION.md#user-authorized-fixes-nist-missing-map-and-large-saved-image-streaming).
-Local exact candidate and adverse controls pass; local full regression 374 pass/4 skip. Initial hosted small-image combined and independent tests passed; large-image test hash typo corrected and local catalog timeout fixed with a 64 KiB verified page. Exact cached hosted requalification pending. No main/active promotion.
+Local exact candidate and adverse controls pass; local full regression 374 pass/4 skip. Initial hosted small-image combined and independent tests passed; large-image test hash typo corrected and local catalog timeout fixed with a 64 KiB verified page. Exact cached hosted requalification **PASS** on Xel 8936a61; [actual hosted workflow](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50884358198) all steps passed, full 1.074 GB NIST input and exact 712-byte unverified candidate exported, source unchanged. Both exact fork jobs passed. [Final evidence and limits](REPAIRED_UNEARTH_INTEGRATION.md#exact-hosted-qualification-21-december-2026). Strict metadata-only benchmark exits 2; 4 TiB is a design ceiling, not qualified at that size. Installed/offline/browser and physical acceptance remain open. No main/active promotion.
 
 # Run 20 repaired Unearth integration candidate (21 December 2026)
 

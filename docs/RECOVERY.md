@@ -76,3 +76,5 @@ recovery remains independent; a gated candidate adds named ext4 exports from the
 exact repaired fork only for bounded, TSK-validated saved-image volumes. Candidate
 copy/read-back SHA-256 does not prove original bytes. No standard runtime
 availability or activation until the independent and installed gates pass.
+
+The experimental Unearth path now streams catalog-verified ranges for saved images up to the existing 4 TiB design ceiling rather than snapshotting the entire image. Actual confined qualification covers a complete 1.074 GB image; per-worker read/time/output quotas still apply and may stop searches. A narrow opt-in ext4 text-content correlation fallback yields explicit unverified candidates (original name, size and integrity inferred/unknown; deletion unknown). Botein.txt matched the independent original exactly in the benchmark, but the strict metadata-only benchmark remains negative. PhotoRec/TestDisk 128 MiB limits above are unchanged. [Exact tests and limitations](REPAIRED_UNEARTH_INTEGRATION.md#exact-hosted-qualification-21-december-2026).
