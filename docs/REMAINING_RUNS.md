@@ -104,6 +104,8 @@ SMART, streaming TSK and measured Rsync decision.
 
 ## Run 19: Imaging, damage handling and parallel acquisition
 
+**Current:** exact active copy-only policy 9d202f9 passed all six hosted jobs after the corrected migration; selected managed high-offset candidate staged, not passed. [Evidence and remaining work](RUN_19.md#21-december-exact-192-gate-and-selected-191-candidate). All original 19.1–19.4 exit conditions remain, including full multi-GiB acquisition, abrupt death/release, unplug, cross-type lock, I/O enforcement and ordinary reviewed browser. Run 20 remains gated.
+
 **Entry.** The [Run 18 lab qualification](RUN_18.md#run-18-disposable-lab-closure) is complete. Carry the independently authorized source and destination scopes, exact attachment ID and disk sequence, read-only exclusive lease, reviewed size and sector geometry, and confirmed release or durable quarantine into Run 19. Preserve the verified writer and the unknown SMART advisory. Regenerate independent media and test the actual image/map contract and requested 19.1–19.4 scope in the parent run. Use the detached-copy measurement for comparison context only. Split a future run only for a confirmed error introduced by that parent, linked to the blocked original check.
 
 **Components:** GNU ddrescue and ddrescuelog, Smartmontools, Guymager/Rescuezilla/ddrescueview workflow references, existing Xel queue/cgroups. A02/A03/A05/A06/A11/A12/A18; F14 F15 F16 F22 F24 F25 F29.

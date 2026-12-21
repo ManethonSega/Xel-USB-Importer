@@ -3,6 +3,7 @@
 Generated sealed sources only. A separate CI lab uses actual kernel loops.
 """
 import hashlib
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -23,7 +24,7 @@ from xel_importer.importer import ImportEngine,ImportDenied
 from xel_importer.imaging import ArchiveEngine
 from xel_importer.jobs import JobManager
 from xel_importer.reviewed_imaging import CaptureAttempt,ReviewedImageAdapter,ReviewedImageRouter
-from xel_importer.tool_engines import run_cli,tool
+from xel_importer.tool_engines import run_cli,tool,parse_ddrescue_map
 
 def sha(data):return hashlib.sha256(data).hexdigest()
 
@@ -140,7 +141,96 @@ def marker_payload(payload,number,offsets):
         data[pos:pos+512]=marker
     return bytes(data)
 
-def qualify(require_envelope=False):
+def qualify_large_selected(base,root,db,require_envelope=False):
+    """Actual managed acquisition above 4 GiB, only a small reviewed domain."""
+    offset=4*1024**3+4096;payload=bytes(range(256))*64
+    selection=(offset,len(payload));size=offset+len(payload)+8192
+    source=os.memfd_create("run19-generated-sparse",os.MFD_ALLOW_SEALING|os.MFD_CLOEXEC)
+    ro=None;manager=imports=broker=None;controls=[]
+    def digest(fd):
+        h=hashlib.sha256()
+        for pos in range(0,size,4*1024**2):
+            length=min(4*1024**2,size-pos);data=os.pread(fd,length,pos)
+            assert len(data)==length
+            h.update(data)
+        return h.hexdigest()
+    try:
+        os.ftruncate(source,size)
+        for pos,marker in ((0,b"A"*512),(offset-512,b"B"*512),(offset+len(payload),b"C"*512),(size-512,b"D"*512)):
+            assert os.pwrite(source,marker,pos)==len(marker)
+        assert os.pwrite(source,payload,offset)==len(payload)
+        fcntl.fcntl(source,native_reader.F_ADD_SEALS,native_reader.SEALS)
+        ro=os.open(f"/proc/self/fd/{source}",os.O_RDONLY|os.O_CLOEXEC)
+        os.close(source);source=None
+        expected=digest(ro)
+        r=BlockIdentity("sda","/sys/disposable/sparse",(8,21),51,size,512,
+                        "usb1/22","Generated sparse sealed fixture","lab",(),True,True,"DISPOSABLE_ONLY")
+        cid,job=uuid.uuid4().hex,uuid.uuid4().hex;name="large-selected"
+        attempt=CaptureAttempt(job,job,domain=selection)
+        review=Review(cid,job,1,"root",(),name,os.getuid(),time.time()+300)
+        st=root.stat();ident=(st.st_dev,st.st_ino)
+        grant=dict(kind="demo",path=str(root),device=st.st_dev,inode=st.st_ino)
+        broker=GrantBroker([review],[review],lambda review:True,lambda review:exact_writer_check(review,grant,ident,ident))
+        def factory(a,allowed):
+            if a!=attempt or not allowed():raise SourceDenied("Independent selected scope denied")
+            control=Control(broker,review);controls.append(control)
+            return native.CaptureLease(os.dup(ro),r,control,expected,fixture=True,domain=a.domain)
+        adapter=ReviewedImageAdapter(db,r,cid,1,"root",(),name,attempt,expected,source_current=lambda record:record==r,lease_factory=factory)
+        with db.connect() as c:c.execute("INSERT INTO source_grants VALUES(1,?)",(cid,))
+        imports,archives,manager=setup(db,[adapter])
+        with db.connect() as c:c.execute("UPDATE import_settings SET min_free_bytes=9223372036854775807")
+        try:archives.preview(1,cid,"root",[],name,reviewed_job=job)
+        except ImportDenied:pass
+        else:raise AssertionError("Insufficient selected-capture capacity admitted")
+        finally:
+            with db.connect() as c:c.execute("UPDATE import_settings SET min_free_bytes=0")
+        preview=archives.preview(1,cid,"root",[],name,reviewed_job=job)
+        assert preview["capture_domain"]==list(selection) and preview["size"]==size and preview["required_bytes"]>size
+        # A higher retry allowance must not launch work outside or reread a healthy selection.
+        archives.prepare(1,cid,"root",[],name,2,reviewed_job=job)
+        before=performance.limits();started=time.monotonic()
+        archives.submit(job);states,_,_,peak=wait(db,[job],manager)
+        after=performance.limits()
+        if require_envelope:
+            assert before["cpu"]==after["cpu"]==2 and before["memory_bytes"]==after["memory_bytes"]==4*2**30
+            assert peak is not None and 0<peak<=4*2**30
+            assert all(after["memory_events"][key]==before["memory_events"][key] for key in ("oom","oom_kill"))
+        report=archives.report(1,job);assert states[job]=="completed",report["detail"]
+        cv=report["image"]["coverage"]
+        assert report["image"]["status"]=="partial" and cv["readable_bytes"]==len(payload) and cv["untried_bytes"]==size-len(payload),report
+        assert report["capture_domain"]==dict(offset=offset,bytes=len(payload),readable_bytes=len(payload),excluded_bytes=size-len(payload))
+        assert report["native_retry_passes_reserved"]==0 and report["native_copy_domains_reserved"]==1
+        assert report["native_map_checkpoint"]["publication"]=="committed"
+        image=root/name/"disk.img";mp=root/name/"disk.map"
+        with image.open("rb") as f:
+            assert os.fstat(f.fileno()).st_size==size
+            assert os.pread(f.fileno(),len(payload),offset)==payload
+            for pos in (0,offset-512,offset+len(payload),size-512):
+                assert os.pread(f.fileno(),512,pos)==bytes(512)
+            image_digest=digest(f.fileno())
+        assert image_digest==report["image"]["sha256"] and image_digest!=expected
+        assert report["output_allocated_bytes"]==image.stat().st_blocks*512
+        assert len(payload)<=report["output_allocated_bytes"]<size
+        parsed=parse_ddrescue_map(mp.read_text(encoding="ascii"),size,sector=512)
+        assert parsed["extents"]==[(0,offset,"?"),(offset,len(payload),"+"),(offset+len(payload),size-offset-len(payload),"?")]
+        output=run_cli([tool("ddrescuelog"),"--block-size=512","--list-blocks=+",str(mp)],[],base)
+        assert [int(n) for n in output.stdout.split()]==list(range(offset//512,(offset+len(payload))//512))
+        assert len(controls)==1 and controls[0].closed and adapter.lease is None
+        assert digest(ro)==expected
+        try:archives.inspect(1,job)
+        except ImportDenied:pass
+        else:raise AssertionError("Partial selected capture admitted to recovery")
+        print("PASS: actual managed >4 GiB selected GNU acquisition, exact bytes and map, independent sealed source unchanged and worker release confirmed")
+        print("RUN19_LARGE_SELECTED "+json.dumps(dict(size=size,offset=offset,rescued=len(payload),allocated=report["output_allocated_bytes"],source_sha256=expected,image_sha256=image_digest,sampled_memory_bytes=peak,kernel_memory_cap=after["memory_bytes"],kernel_cpu_cap=after["cpu"],seconds=round(time.monotonic()-started,3))),flush=True)
+    finally:
+        if manager:manager.shutdown()
+        if imports:imports.shutdown()
+        if broker:broker.close()
+        if source is not None:os.close(source)
+        if ro is not None:os.close(ro)
+
+
+def qualify(require_envelope=False,include_large=True):
     with tempfile.TemporaryDirectory(prefix="xel-run15-") as tmp:
         base=Path(tmp);root=base/"output";root.mkdir();db=make_db(base/"state",root)
         data=[raw_fixture.whole_disk("fixture-a"),raw_fixture.whole_disk("fixture-b")]
@@ -449,4 +539,12 @@ def qualify(require_envelope=False):
                 manager.shutdown();imports.shutdown();b.close()
                 with db.connect() as c:c.execute("UPDATE import_settings SET min_free_bytes=0")
 
-if __name__=="__main__":qualify(require_envelope="--require-envelope" in sys.argv)
+        if include_large:qualify_large_selected(base,root,db,require_envelope)
+
+if __name__=="__main__":
+    require_envelope="--require-envelope" in sys.argv
+    if "--large-selected-only" in sys.argv:
+        with tempfile.TemporaryDirectory(prefix="xel-run19-large-") as tmp:
+            base=Path(tmp);root=base/"output";root.mkdir()
+            qualify_large_selected(base,root,make_db(base/"state",root),require_envelope)
+    else:qualify(require_envelope,include_large="--skip-large-selected" not in sys.argv)

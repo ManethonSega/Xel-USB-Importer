@@ -5,6 +5,7 @@ require a distinct receipt and explicit retained-file digest review. Connection
 epochs are attachment identities, not portable media fingerprints.
 """
 import hashlib
+import json
 import os
 from dataclasses import dataclass
 import re
@@ -20,6 +21,7 @@ class CaptureAttempt:
     receipt: str
     image_hash: str | None=None
     map_hash: str | None=None
+    domain: tuple[int,int] | None=None
 
     def __post_init__(self):
         if not TOKEN.fullmatch(self.job) or not TOKEN.fullmatch(self.receipt):
@@ -27,13 +29,16 @@ class CaptureAttempt:
         if (self.image_hash is None)!=(self.map_hash is None) or any(
                 not re.fullmatch(r"[a-f0-9]{64}",v) for v in (self.image_hash,self.map_hash) if v is not None):
             raise ValueError("Both retained digests required")
+        if self.domain is not None and (type(self.domain) is not tuple or len(self.domain)!=2 or
+                any(type(n) is not int for n in self.domain)):
+            raise ValueError("Immutable selected byte domain required")
 
 class ReviewedImageAdapter:
     def __init__(self,db,record,cid,operator,root,parts,name,attempt,expected_digest,*,source_current,lease_factory):
-        if (not record.eligible or not record.read_only or record.sector not in (512,4096)
-                or not 0<record.size<=native.MAX_SIZE or record.size%record.sector or
+        if (not record.eligible or not record.read_only or
                 not re.fullmatch(r"[a-f0-9]{64}",expected_digest)):
             raise SourceDenied("Invalid reviewed disposable source")
+        native.capture_scope(record.size,record.sector,attempt.domain)
         self.db=db;self.record=record;self.operator=operator;self.root=root
         self.parts=tuple(parts);self.name=storage.component(name);self.attempt=attempt
         self.expected_digest=expected_digest;self.source_current=source_current;self.lease_factory=lease_factory
@@ -78,14 +83,20 @@ class ReviewedImageAdapter:
     def raw_info(self,cid,uid):
         self._scope(cid,uid)
         return self.connection,dict(unmounted=True,size=self.record.size,sector=self.record.sector,
-                         fingerprint=self.expected_digest,engine=native.ENGINE)
+                         fingerprint=self.expected_digest,engine=native.ENGINE,capture_domain=self.attempt.domain)
 
     def validate_image_request(self,cid,uid,root,parts,name,job):
         self._scope(cid,uid)
         if (root,tuple(parts),name,job)!=(self.root,self.parts,self.name,self.attempt.job):
             raise SourceDenied("Imaging job differs from reviewed destination or job")
 
+    def _validate_domain(self,t):
+        stored=json.loads(t["selection"] or "null")
+        if stored!=(list(self.attempt.domain) if self.attempt.domain is not None else None):
+            raise SourceDenied("Retained acquisition domain differs from independent review")
+
     def validate_resume(self,t,i,image,mp):
+        self._validate_domain(t)
         self.validate_image_request(t["connection_id"],t["user_id"],t["root_id"],decode(t["parent_parts"]),t["name"],t["id"])
         if (self.used and self.lease is None) or self.attempt.receipt==self.attempt.job or self.attempt.image_hash is None:
             raise SourceDenied("Fresh exact resume review required")
@@ -98,6 +109,7 @@ class ReviewedImageAdapter:
             raise SourceDenied("Retained image/map differ from independent resume review")
 
     def open_reviewed_image(self,t,i,destination):
+        self._validate_domain(t)
         self.validate_image_request(t["connection_id"],t["user_id"],t["root_id"],decode(t["parent_parts"]),t["name"],t["id"])
         with self.lock:
             if self.used or self.lease is not None or not destination():
@@ -109,7 +121,7 @@ class ReviewedImageAdapter:
             self.used=True
             try:
                 lease=self.lease_factory(self.attempt,lambda:self._local() and destination() is True)
-                if type(lease) is not native.CaptureLease or lease.record!=self.record or lease.expected_digest!=self.expected_digest:
+                if type(lease) is not native.CaptureLease or lease.record!=self.record or lease.expected_digest!=self.expected_digest or lease.domain!=self.attempt.domain:
                     lease.close();raise SourceDenied("Unexpected reviewed lease")
             except native.ReleaseUnconfirmed:
                 from .jobs import quarantine_source
@@ -121,7 +133,7 @@ class ReviewedImageAdapter:
 
     def assert_active(self,cid,lease):
         self._scope(cid,self.operator)
-        if self.lease is None or lease!=self.attempt.receipt:raise SourceDenied("No reviewed capture lease")
+        if self.lease is None or lease!=self.attempt.receipt or self.lease.domain!=self.attempt.domain:raise SourceDenied("No exact reviewed capture lease")
         self.lease.check()
 
     def capture_native(self,cid,lease,i,output,current_map,previous,authorized,claim_retry,claim_copy):

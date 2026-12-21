@@ -99,9 +99,16 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(sum("test_run18_operator_scope" in x for x in self.commands()),2)
         self.assertEqual(sum("/opt/xel-importer/qualify_run14.py" in x for x in self.commands()),2)
         acquisitions=[x for x in self.commands() if "/opt/xel-importer/qualify_run15.py" in x]
-        self.assertEqual(len(acquisitions),2)
+        self.assertEqual(len(acquisitions),4)
+        self.assertEqual(sum("--large-selected-only" in x for x in acquisitions),2)
+        self.assertEqual(sum("--skip-large-selected" in x for x in acquisitions),2)
         for command in acquisitions:
             self.assertIn("--require-envelope",command)
+            size="6g" if "--large-selected-only" in command else "256m"
+            self.assertEqual(command[command.index("--tmpfs")+1],"/tmp:rw,noexec,nosuid,nodev,size="+size)
+            self.assertEqual(command[command.index("--network")+1],"none")
+            self.assertIn("--read-only",command)
+            self.assertEqual(command[command.index("--cap-drop")+1],"ALL")
             self.assertEqual(command[command.index("--cpus")+1],"2")
             self.assertEqual(command[command.index("--memory")+1],"4g")
         import tarfile

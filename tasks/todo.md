@@ -258,9 +258,11 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 - [x] Sega approved additive schema migration; local version 13 exact phase/five-state journal, pending/committed publication recovery, old archive backup/rollback, fresh and distinct-model reviews. See Run 19.
 - [x] Exact staged `d467355` regression and virtual jobs passed; build failed legacy portability map serialization, offline reload skipped. Reproduced RED, corrected shared committed-map contract; local focused and full scratch pass, both reviews.
 - [x] Corrected `bb460a0` actual packaged GNU journal/reviewed restart and archive portability/copy/restore qualified (build job 156380260484). Regression/independent reload still pending.
-- [ ] Finish exact corrected migration gate and only then fast-forward active branch by checked lease.
+- [x] Corrected migration exact 6/6 PASS, independent reload 156386171878, checked non-forced promotion.
 - [x] Next 19.2 copy-only/domain reservation local candidate: --no-trim --no-scrape, versioned geometry, no free domain re-entry after crash, conservative legacy/incompatible history, explicit lifetime-charged retry for unresolved bytes. RED/GREEN with both independent reviews.
-- [ ] Exact copy-only interrupted-command/restart/partial/separately charged retry actual GNU, all six CI jobs, checked promotion after preceding gate.
+- [x] Exact copy-only 9d202f9 gate: first benchmark timeout, unchanged attempt 2 and all three virtual jobs PASS including actual no-free-replay and independent reload 156404975476; checked promotion.
+- [x] 19.1 selected domain RED/GREEN implementation, two reviews; exact domain, policy and retry scope, sparse high-offset package test prepared, local 329 tests incl. 2 environment skips.
+- [ ] Selected managed >4 GiB actual GNU, exact CI including independent reload; keep active at qualified parent until all six jobs pass. Full large acquisition is separately open within 19.1.
 - [ ] 19.1: Use real GNU ddrescue with fixed reviewed options, seekable RO FD, unique staged image and canonical map, exact physical geometry.
 - [ ] 19.2: Durable ddrescue map/DB checkpoints and cumulative retry policy across interruption, reboot and attachment review; bounded retries/skipped ranges and gentle first pass.
 - [ ] 19.3: Unified queue admission/resource budget across import, verify, imaging, recovery, preview/HTTP work; cgroup effective CPU/RAM, concurrency ceilings, I/O limits, truthful throughput/progress/ETA and unknown state.

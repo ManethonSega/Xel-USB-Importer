@@ -118,3 +118,88 @@ class Tests(unittest.TestCase):
                 with (Path(directory)/"out").open("w+b") as out:
                     with self.assertRaises(ValueError):ddrescue_argv(fd,out.fileno(),Path(directory)/"map",512,4096,reviewed_block=self.record)
         finally:os.close(fd)
+
+    def test_selected_copy_windows_and_retry_stay_inside_exact_scope(self):
+        from xel_importer.native_acquisition import acquisition_passes, scope_readable
+        domain=4*1024**2;size=3*domain;selection=(domain-512,domain+1024)
+        claims=[]
+        def claim(offset,length):claims.append((offset,length));return True
+        passes=list(acquisition_passes(size,domain,1,lambda:1,claim,selection=selection))
+        self.assertEqual(passes,[(domain-512,512,0),(domain,domain,0),(2*domain,512,0),(*selection,1)])
+        self.assertEqual(claims,[p[:2] for p in passes[:-1]])
+        self.assertEqual(scope_readable([(0,domain,'+'),(domain,domain,'?'),(2*domain,domain,'+')],selection),1024)
+
+    def test_selected_geometry_is_immutable_and_bounded(self):
+        from xel_importer.reviewed_native_acquisition import capture_scope
+        size=4*1024**3+4096;selection=(size-2048,1024)
+        self.assertEqual(capture_scope(size,512,selection),selection)
+        for invalid in [(True,512),(512,0),(-512,512),(1,512),(size,512),(0,size),[512,513]]:
+            with self.subTest(invalid=invalid),self.assertRaises(SourceDenied):capture_scope(size,512,invalid)
+        with self.assertRaises(SourceDenied):capture_scope(size,512,None)
+        with self.assertRaises(ValueError):CaptureAttempt('job','job',domain=[512,1024])
+        self.assertEqual(CaptureAttempt('job','job',domain=selection).domain,selection)
+
+    def test_selected_archive_scope_policy_and_report(self):
+        from xel_importer.reviewed_imaging import ReviewedImageAdapter
+        from xel_importer.imaging import ArchiveEngine
+        from xel_importer.importer import ImportEngine
+        from xel_importer import native_process
+        with tempfile.TemporaryDirectory() as d:
+            base=Path(d);db=Database(base/"state");root=base/"root";root.mkdir();st=root.stat()
+            with db.connect() as c:
+                c.execute("INSERT INTO users VALUES(1,'lab','placeholder')")
+                c.execute("INSERT INTO roots VALUES('root','Archive',?,'demo',NULL,?,?)",(str(root),st.st_dev,st.st_ino))
+                c.execute("INSERT INTO root_grants VALUES(1,'root')")
+                c.execute("UPDATE import_settings SET min_free_bytes=0")
+            cid,job=uuid.uuid4().hex,uuid.uuid4().hex;domain=(512,1024);control=Control()
+            attempt=CaptureAttempt(job,job,domain=domain)
+            adapter=ReviewedImageAdapter(db,self.record,cid,1,"root",(),"selected",attempt,self.sha,
+                source_current=lambda r:r==self.record,
+                lease_factory=lambda a,allowed:native.CaptureLease(native_reader.seal_image(self.payload),self.record,control,self.sha,fixture=True,domain=a.domain))
+            with db.connect() as c:c.execute("INSERT INTO source_grants VALUES(1,?)",(cid,))
+            imports=ImportEngine(db,adapter);archives=ArchiveEngine(db,adapter,imports)
+            commands=[]
+            def builder(src,dst,map_path,sector,size,retries,first,offset,length,**kwargs):
+                commands.append((offset,length,retries));return ["fake",str(map_path)]
+            def worker(argv,fds,work,authorized,**kwargs):
+                self.assertTrue(authorized())
+                if "--version" in argv:return b"GNU ddrescue test\n"
+                self.assertEqual(os.pwrite(fds[1],os.pread(fds[0],domain[1],domain[0]),domain[0]),domain[1])
+                Path(argv[1]).write_text("0 + 1\n0 512 ?\n512 1024 +\n1536 2560 ?\n")
+                return b""
+            try:
+                self.assertEqual(archives.preview(1,cid,"root",[],"selected",reviewed_job=job)["capture_domain"],list(domain))
+                archives.prepare(1,cid,"root",[],"selected",2,reviewed_job=job)
+                with patch.object(native,"tool",return_value="fake"),patch.object(native,"ddrescue_argv",side_effect=builder),patch.object(native,"run",side_effect=worker):
+                    archives.run_image(job)
+                report=archives.report(1,job)
+                self.assertEqual(report["state"],"completed",report["detail"])
+                self.assertEqual(report["image"]["status"],"partial")
+                self.assertEqual(report["capture_domain"],{"offset":512,"bytes":1024,"readable_bytes":1024,"excluded_bytes":3072})
+                self.assertEqual(report["native_retry_passes_reserved"],0)
+                self.assertEqual(report["native_copy_domains_reserved"],1)
+                self.assertEqual(commands,[(512,1024,0)])
+                self.assertTrue(control.closed)
+                self.assertTrue(archives.verify(1,job)["map_matches"])
+                self.assertEqual((root/"selected"/"disk.img").read_bytes(),bytes(512)+self.payload[512:1536]+bytes(2560))
+                with self.assertRaises(ImportDenied):archives.resume(1,job,cid,2,reviewed_attempt=job)
+                with self.assertRaises(ImportDenied):archives.inspect(1,job)
+                with db.connect() as c:
+                    c.execute("UPDATE native_checkpoints SET publish_state='pending' WHERE image_id=?",(job,))
+                self.assertIsNone(archives.report(1,job)["capture_domain"]["readable_bytes"])
+                with db.connect() as c:
+                    c.execute("UPDATE native_checkpoints SET publish_state='committed' WHERE image_id=?",(job,))
+                    c.execute("UPDATE archive_tasks SET selection='[0,512]' WHERE job_id=?",(job,))
+                with self.assertRaises(ImportDenied):archives.report(1,job)
+                with db.connect() as c,self.assertRaises(ImportDenied):
+                    archives._require_selected_policy(c,archives._task(job),archives.image(1,job))
+                # Even a new whole-disk review must not be able to erase
+                # this job's original selected policy to spend a full retry.
+                with db.connect() as c:
+                    c.execute("UPDATE archive_tasks SET selection=NULL WHERE job_id=?",(job,))
+                    c.execute("UPDATE jobs SET state='running' WHERE id=?",(job,))
+                with self.assertRaisesRegex(ImportDenied,"Original selected"):
+                    archives._claim_native_retry(job)
+                with self.assertRaises(SourceDenied):
+                    native_process.run(["/not-ddrescue"],[],base,lambda:True,file_limit=4*1024**3)
+            finally:imports.shutdown()

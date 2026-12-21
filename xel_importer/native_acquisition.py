@@ -21,14 +21,22 @@ DEMO_DOMAIN=1048576
 def enabled():
     return os.environ.get("XEL_NATIVE_IMAGING")=="1"
 
-def acquisition_passes(size, domain, retry_budget, claim_retry, claim_copy):
-    for offset in range(0,size,domain):
-        length=min(domain,size-offset)
+def scope_readable(extents,selection):
+    start,length=selection;end=start+length
+    return sum(max(0,min(pos+n,end)-max(pos,start)) for pos,n,status in extents if status=="+")
+
+
+def acquisition_passes(size, domain, retry_budget, claim_retry, claim_copy, *, selection=None):
+    start,total=(0,size) if selection is None else selection
+    end=start+total;offset=start
+    while offset<end:
+        length=min(domain-offset%domain,end-offset)
         if claim_copy(offset,length):yield offset,length,0
+        offset+=length
     for _ in range(retry_budget):
         reserved_pass=claim_retry()
         if not reserved_pass:break
-        yield 0,size,reserved_pass
+        yield start,total,reserved_pass
 
 
 def capture(i,output,current_map,authorized,claim_retry,claim_copy):

@@ -23,7 +23,12 @@ run /opt/xel-importer/qualify_run9.py
 run /opt/xel-importer/qualify_run11.py
 run /opt/xel-importer/qualify_run14.py /opt/xel-importer/native-corpus
 run -m unittest --verbose test_run14
-run /opt/xel-importer/qualify_run15.py --require-envelope
+run /opt/xel-importer/qualify_run15.py --require-envelope --skip-large-selected
+# The separate sparse >4 GiB selected acquisition reserves full logical
+# capacity. No host paths or capability changes; retain the same 2 CPU / 4g cap.
+docker run --rm --pull never --network none --read-only --cpus 2 --memory 4g \
+    --tmpfs /tmp:rw,noexec,nosuid,nodev,size=6g --cap-drop ALL --security-opt no-new-privileges \
+    --entrypoint python "$image" /opt/xel-importer/qualify_run15.py --require-envelope --large-selected-only
 run -m unittest --verbose test_run15
 run -m unittest --verbose test_recovery_scan
 run -m unittest --verbose test_c_authority
