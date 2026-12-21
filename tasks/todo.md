@@ -268,7 +268,9 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 - [x] Preview admission 07198f8 actual packaged import preflight and native spare-slot exclusion, all three virtual jobs PASS.
 - [x] Preview admission exact 6/6 PASS, independent reload 156474510617, active advanced to 07198f8 by non-forced expected-head fast-forward.
 - [x] Full >4 GiB candidate RED/GREEN reserved separately versioned 1 GiB whole-domain geometry; selected old policy preserved, live admission/retained checks, positive retry grant correction, reviewed actual full and selected damaged resume test prepared; both reviews.
-- [ ] Exact full acquisition child CI actual dense full >4 GiB, independent reload, selected damage/fresh retry; gate after preview candidate. Preserve true cross-type/unplug/I/O and browser conditions.
+- [ ] Exact full acquisition 25899f3 CI actual dense full >4 GiB, independent reload, selected damage/fresh retry; gate after preview candidate. Preserve true cross-type/unplug/I/O and browser conditions.
+- [x] Actual in-flight copy and charged retry SIGKILL qualification harness, pidfd guard local proof and both reviews.
+- [ ] Exact in-flight death child build and clean archive reload, no-free/exhausted retry across restart.
 - [ ] 19.1: Use real GNU ddrescue with fixed reviewed options, seekable RO FD, unique staged image and canonical map, exact physical geometry.
 - [ ] 19.2: Durable ddrescue map/DB checkpoints and cumulative retry policy across interruption, reboot and attachment review; bounded retries/skipped ranges and gentle first pass.
 - [ ] 19.3: Unified queue admission/resource budget across import, verify, imaging, recovery, preview/HTTP work; cgroup effective CPU/RAM, concurrency ceilings, I/O limits, truthful throughput/progress/ETA and unknown state.

@@ -6,6 +6,7 @@ import hashlib
 import fcntl
 import json
 import os
+import signal
 from pathlib import Path
 import tempfile
 import threading
@@ -133,6 +134,25 @@ def native_identities(ids,executable):
     return tuple(result)
 
 
+def kill_managed_child(job,executable,expected):
+    """Test-only exact child signal via Linux pidfd; no numeric PID signal."""
+    if len(expected)!=1 or native_identities([job],executable)!=expected:return None
+    pid,start=expected[0]
+    with telemetry._lock:
+        process,tracked_start=telemetry._children.get(job,{}).get(pid,(None,None))
+    if process is None or start!=tracked_start:return None
+    try:fd=os.pidfd_open(pid)
+    except ProcessLookupError:return None
+    try:
+        # Validate again after pinning the process. A denied pidfd syscall is
+        # a qualification failure, never a request to weaken container policy.
+        if native_identities([job],executable)!=expected:return None
+        signal.pidfd_send_signal(fd,signal.SIGKILL)
+        return process
+    except ProcessLookupError:return None
+    finally:os.close(fd)
+
+
 def marker_payload(payload,number,offsets):
     # Add distinctive nonzero markers to a separate disposable overlap corpus.
     data=bytearray(payload)
@@ -140,6 +160,102 @@ def marker_payload(payload,number,offsets):
         marker=hashlib.sha256(f"run19-overlap:{number}:{pos}".encode()).digest()*16
         data[pos:pos+512]=marker
     return bytes(data)
+
+def qualify_inflight_death(base,root,db):
+    """Kill only our exact active GNU capture after observable data progress.
+
+    A test-only pace creates a reproducible window. The independent DB/map
+    oracle must not credit bytes from the killed command.
+    """
+    cid,job=uuid.uuid4().hex,uuid.uuid4().hex
+    name="inflight-death";scope=(0,native.DOMAIN)
+    probes=(512*1024,2*1024**2,scope[1]-512)
+    payload=marker_payload(raw_fixture.whole_disk("fixture-a"),12,(*probes,scope[1]))
+    r=record(12,payload);image=root/name/"disk.img";mp=root/name/"disk.map"
+    argv=native.ddrescue_argv;executable=tool("ddrescue")
+    commands=[];killed=[]
+    def paced(*args,**kwargs):
+        command=argv(*args,**kwargs)
+        assert f"--size={scope[1]}" in command and "--input-position=0" in command
+        assert f"--output-position={scope[0]}" in command
+        if "--no-trim" in command:
+            assert "--no-scrape" in command and not any(opt.startswith("--retry-passes=") for opt in command)
+            commands.append("copy")
+        else:
+            assert "--retry-passes=1" in command and ("--reverse" in command)==("retry" in commands)
+            commands.append("retry")
+        return [command[0],"--max-read-rate=524288",*command[1:]]
+    def probe(pos):
+        try:
+            with image.open("rb") as f:return os.pread(f.fileno(),512,pos)
+        except FileNotFoundError:return None
+    def observer(pos):
+        def observe(live):
+            if not live[job] or killed and killed[-1][0]==pos:return
+            own=native_identities([job],executable)
+            if own is None or probe(pos)!=payload[pos:pos+512] or probe(probes[-1])!=bytes(512):return
+            # A pidfd pins the exact tracked child; never signal a numeric PID.
+            process=kill_managed_child(job,executable,own)
+            if process is not None:killed.append((pos,process))
+        return observe
+    for stage,budget,kill_pos in (("initial",0,probes[0]),("no-free-replay",0,None),
+                                 ("charged",1,probes[1]),("exhausted",1,None),("final",2,None)):
+        attempt=CaptureAttempt(job,job,domain=scope) if stage=="initial" else CaptureAttempt(
+            job,uuid.uuid4().hex,sha(image.read_bytes()),sha(mp.read_bytes()),domain=scope)
+        a,b=fixture_adapter(db,root,r,cid,name,attempt,payload)
+        issued=[];factory=a.lease_factory
+        def observed_factory(*args):
+            lease=factory(*args);issued.append(lease);return lease
+        a.lease_factory=observed_factory
+        imports,archives,manager=setup(db,[a])
+        try:
+            if stage=="initial":archives.prepare(1,cid,"root",[],name,0,reviewed_job=job)
+            else:archives.resume(1,job,cid,budget,reviewed_attempt=attempt.receipt)
+            if kill_pos is not None:
+                # The probe to be observed must not already be present before
+                # this invocation, including the later probe on the retry.
+                if stage!="initial":assert probe(kill_pos)==bytes(512)
+            with patch.object(native,"ddrescue_argv",side_effect=paced):
+                archives.submit(job)
+                states,*_=wait(db,[job],manager,timeout=60,on_poll=observer(kill_pos) if kill_pos is not None else None)
+            report=archives.report(1,job)
+            assert a.lease is None and not a.quarantined,report
+            assert len(issued)==1 and issued[0].fd is None and issued[0].control.closed
+            with db.connect() as conn:
+                assert conn.execute("SELECT 1 FROM source_quarantine WHERE device_id=?",(a.connection.device,)).fetchone() is None
+            assert telemetry.snapshot(job)["active_native_processes"]==0
+            assert report["native_copy_domains_reserved"]==1,report
+            if kill_pos is not None:
+                assert report["image"]["sha256"] is None,report
+                try:archives.verify(1,job)
+                except ImportDenied:pass
+                else:raise AssertionError("Interrupted invocation accepted as saved digest")
+            else:
+                verified=archives.verify(1,job)
+                assert verified["matches"] and verified["map_matches"],verified
+            expected_retry={"initial":0,"no-free-replay":0,"charged":1,"exhausted":1,"final":2}[stage]
+            assert report["native_retry_passes_reserved"]==expected_retry,report
+            if stage=="final":
+                assert states[job]=="completed" and report["capture_domain"]["readable_bytes"]==scope[1],report
+                assert image.read_bytes()==payload[:scope[1]]+bytes(len(payload)-scope[1])
+                assert report["native_map_checkpoint"]["publication"]=="committed"
+                parsed=parse_ddrescue_map(mp.read_text(encoding="ascii"),len(payload),sector=512)
+                assert parsed["status_bytes"]["+"]==scope[1] and parsed["status_bytes"]["?"]==len(payload)-scope[1],parsed
+            else:
+                assert states[job]=="interrupted" and report["capture_domain"]["readable_bytes"]==0,report
+                assert report["image"]["coverage"]["readable_bytes"]==0 and report["image"]["coverage"]["untried_bytes"]==len(payload),report
+                # Physical bytes from an uncommitted command are not rescued.
+                if kill_pos is not None:
+                    assert killed and killed[-1][0]==kill_pos and killed[-1][1].returncode==-9,(stage,killed,report)
+                    assert probe(kill_pos)==payload[kill_pos:kill_pos+512] and probe(probes[-1])==bytes(512)
+                parsed=parse_ddrescue_map(mp.read_text(encoding="ascii"),len(payload),sector=512)
+                assert parsed["status_bytes"]["?"]==len(payload) and parsed["readable_bytes"]==0,parsed
+            assert commands==["copy"]+["retry"]*expected_retry,(stage,commands)
+        finally:manager.shutdown();imports.shutdown();b.close()
+        db=Database(db.state);db.recover()
+    assert len(killed)==2
+    print("PASS: actual GNU SIGKILL during copy and charged retry, fresh retained review, no free replay or excess retry, uncommitted bytes not recovered, final reviewed domain exact",flush=True)
+
 
 def qualify_large_selected(base,root,db,require_envelope=False):
     """Actual managed acquisition above 4 GiB, only a small reviewed domain."""
@@ -697,6 +813,7 @@ def qualify(require_envelope=False,include_large=True):
                 manager.shutdown();imports.shutdown();b.close()
                 with db.connect() as c:c.execute("UPDATE import_settings SET min_free_bytes=0")
 
+        qualify_inflight_death(base,root,db)
         if include_large:qualify_large_selected(base,root,db,require_envelope)
 
 if __name__=="__main__":
