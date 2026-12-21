@@ -3,9 +3,9 @@
 Sega authorized TSK + repaired [ManethonSega/Unearth](https://github.com/ManethonSega/Unearth).
 Exact pin 30b77a4d00c79aa38f3468b94f081f510745172c. Experimental candidate derived
 from 51e57b0, separate from qualified runtime. [Scope and current evidence](REPAIRED_UNEARTH_INTEGRATION.md).
-TSK required independent byte cases passed locally, new focused candidate tests passed.
-Actual native combined workflow, package/browser and independent recovery acceptance
-remain pending; original NIST and overwritten-byte limitations retained. Do not
+Exact candidate a73a1a8 passed the [actual independent and combined workflow](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50879283199); full local regression 372 passed, four skipped, zero failures.
+Package/browser and strict independent original-recovery acceptance remain pending;
+original NIST and overwritten-byte limitations retained. Do not
 advance qualified active/main or Run 21 until accepted.
 
 # Unearth extension decision

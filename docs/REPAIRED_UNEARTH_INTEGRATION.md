@@ -73,8 +73,7 @@ journal fixtures independently; then actual confined Unearth and TSK allocated
 extraction and combined registered saved-image service/writer against the same
 kernel-generated image and overwritten-free-block counterpart. It verifies
 source SHA unchanged and original integrity explicitly unknown. It also checks
-the existing confinement probe. Actual native execution and workflow results
-are pending at publication, not evidence of success.
+the existing confinement probe. Actual native execution and final workflow results are recorded below.
 
 No F/E/H status promotion. No changes to qualified active or main. The candidate
 must pass actual combined confinement, independent corpus and adverse cases;
@@ -120,5 +119,46 @@ and non-directory ancestor aliases, reject skipped/exported duplicate report
 paths; observed six focused tests passed, 24 existing Run 20 tests (22 passed,
 2 skipped), five scanner tests passed. Add actual grant revocation and no-output-
 overwrite checks to combined qualification, and exact receipt source revision
-assertion. Final descendant must retest actual native workflow. No package,
+assertion. Final descendant retested the actual native workflow (see below). No package,
 ordinary browser, hardware or strict NIST recovery gate promotion.
+
+
+## Final exact candidate verification (21 December 2026)
+
+Runtime commit [a73a1a85ee0819352931ffc7c81ff2289f9891b8](https://github.com/ManethonSega/Xel-USB-Importer/commit/a73a1a85ee0819352931ffc7c81ff2289f9891b8).
+[Hosted run 50879283199](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50879283199),
+[job 157046351867](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50879283199/job/157046351867):
+**success, all steps passed**. [Evidence artifact 17471498883](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50879283199/artifacts/17471498883);
+archive SHA-256 `77eb0895679e3d735ea05dac2910b27b65b4658857d3df7c29c270cccd1ee348`.
+Actual independent TSK DFTT required cases 11/11 exact, three known fragmented
+diagnostics; independent repaired Unearth kernel-journal qualification passed
+nine cases. Actual combined worker and writer results:
+
+| Control | Journal deletion | Overwritten free blocks |
+| --- | --- | --- |
+| TSK allocated anchor matches known original | Yes | Yes |
+| Standalone Unearth output equals combined output | Yes | Yes |
+| Output equals known deleted original (8,192 B) | Yes | No |
+| Report class | Unverified ext4 named candidate | Unverified ext4 named candidate |
+| Source SHA-256 unchanged | Yes | Yes |
+| Existing destination overwrite refused | Yes | Yes |
+| Revoked grant refused | Yes | Yes |
+
+Journal image SHA-256 `3d0b333c5fb4a8e17506eb4ed0cd8b79bed242ef87ca17eae63757592049037a`;
+overwritten control image SHA-256 `bf539579090b422e03c975037e2cf0b6ae81e9e944bed32ed9e7ef6020f82ea6`.
+Output digests remain the same as the first successful result above.
+Combined test also checks the receipt's exact source revision.
+Original independent NIST and overwrite benchmark still exits 2, its deliberately
+negative recovery classification was retained and verified; the NIST Botein.txt
+file was not recovered. A green workflow must not be interpreted as a green
+strict original-recovery gate.
+
+Final full local regression on workspace-backed TMPDIR: 376 tests completed,
+372 passed, four skipped, zero failures, exit 0. Two skipped Unix socket tests
+were executor restricted; two skipped native TSK tests lacked the actual reader
+in that particular full local regression (actual native focused hosted results
+are separate evidence). No ordinary installed browser or independent offline
+archive reload, full bundle/SBOM, physical media or strict NIST recovery
+qualification in this work. The optional experimental candidate remains off by
+default, limited to supported saved-image cases. Qualified active and main
+are unchanged. No F/E/H status promotion or Run 21 advancement.

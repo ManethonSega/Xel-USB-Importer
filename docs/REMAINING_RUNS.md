@@ -243,5 +243,7 @@ Historical excerpt from the pre-consolidation roadmap.
 [Candidate integration and evidence](REPAIRED_UNEARTH_INTEGRATION.md). Authorized
 after earlier unmodified/experimental upstream evaluation. Preserve qualified
 Run 20 base; independent TSK and repaired fork, combined saved-image/writer,
-then independent corpus, installed offline and browser verification. No change
-to F/E/H criteria or Run 21 entry until completion.
+actual focused hosted qualification passed on a73a1a8 with independent TSK,
+repaired Unearth and combined controls. The strict original NIST gate, installed
+offline and browser verification remain open. No change to F/E/H criteria or
+Run 21 entry until completion.
