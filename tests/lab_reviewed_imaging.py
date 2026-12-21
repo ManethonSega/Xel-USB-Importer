@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import socket
 import stat
 import subprocess
 import sys
@@ -30,6 +31,35 @@ from xel_importer.devices import SourceDenied
 from xel_importer.import_grants import GrantBroker,Review,exact_writer_check
 from xel_importer.reviewed_imaging import CaptureAttempt,ReviewedImageAdapter
 from xel_importer import reviewed_native_acquisition as native
+
+def renewal_socketpair():
+    """Private, message-bounded lab-only supervisor channel."""
+    return socket.socketpair(type=socket.SOCK_SEQPACKET)
+
+def send_renewal(channel,receipt,fd):
+    payload=json.dumps(receipt).encode()
+    sent=channel.sendmsg([payload],[(socket.SOL_SOCKET,socket.SCM_RIGHTS,array.array("i",[fd]))])
+    if sent!=len(payload):raise RuntimeError("Incomplete renewal packet")
+
+def receive_renewal(channel):
+    data,ancillary,flags,_=channel.recvmsg(1024,socket.CMSG_SPACE(array.array("i").itemsize),socket.MSG_CMSG_CLOEXEC)
+    received=[]
+    for level,kind,payload in ancillary:
+        if level==socket.SOL_SOCKET and kind==socket.SCM_RIGHTS:
+            fds=array.array("i");fds.frombytes(payload[:len(payload)//fds.itemsize*fds.itemsize]);received.extend(fds)
+    try:
+        if flags&(socket.MSG_CTRUNC|socket.MSG_TRUNC) or len(received)!=1:
+            raise RuntimeError("Exact reviewed renewal FD required")
+        receipt=json.loads(data)
+        if (type(receipt) is not dict or set(receipt)!={"receipt","image_hash","map_hash"}
+                or not all(type(v) is str for v in receipt.values())
+                or not re.fullmatch(r"[a-f0-9]{32}",receipt["receipt"])
+                or any(not re.fullmatch(r"[a-f0-9]{64}",receipt[k]) for k in ("image_hash","map_hash"))):
+            raise RuntimeError("Invalid reviewed renewal receipt")
+        return receipt,received.pop()
+    finally:
+        for fd in received:os.close(fd)
+
 
 class ControlWorker:
     """Only for this lab, root preopened and transferred actual FDs separately."""
@@ -207,7 +237,7 @@ def main(root,revoke_second=False,browser=None):
                 # One predeclared lab-only renewal, over a private socketpair.
                 # Root independently confirms release and retained server bytes
                 # before passing precisely the freshly reopened owned loop FD.
-                renew_pair=socket.socketpair(type=socket.SOCK_SEQPACKET);parent,peer=renew_pair
+                renew_pair=renewal_socketpair();parent,peer=renew_pair
                 info["renew_fd"]=peer.fileno();pass_fds+= (peer.fileno(),)
                 def review_retained():
                     reopened=None
@@ -238,9 +268,9 @@ def main(root,revoke_second=False,browser=None):
                         assert len(data)==r.size and hashlib.sha256(source).hexdigest()==entry["sha"]
                         for start,length,status in parsed["extents"]:
                             if status=="+":assert data[start:start+length]==source[start:start+length]
-                        receipt=json.dumps({"receipt":entry["renew_receipt"],"image_hash":hashlib.sha256(data).hexdigest(),
-                                            "map_hash":hashlib.sha256(map_data).hexdigest()}).encode()
-                        parent.sendmsg([receipt],[(socket.SOL_SOCKET,socket.SCM_RIGHTS,array.array("i",[reopened]))])
+                        receipt={"receipt":entry["renew_receipt"],"image_hash":hashlib.sha256(data).hexdigest(),
+                                 "map_hash":hashlib.sha256(map_data).hexdigest()}
+                        send_renewal(parent,receipt,reopened)
                     except BaseException as exc:renew_errors.append(str(exc))
                     finally:
                         if reopened is not None:os.close(reopened)

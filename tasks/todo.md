@@ -280,7 +280,9 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 - [x] Focused cgroup IO-only lookup RED/GREEN and browser stale-request refresh correction; actual parent-death wrapper mechanism local proof and managed abrupt application-worker test prepared; focused 49 pass.
 - [x] Actual 3ae88cc bundled app worker SIGKILL/automatic native exit and durable restart quarantine PASS; all virtual jobs PASS including measured guest 2 MiB/s cap and A same RO FD across B unplug/reinsert. Prior benchmark passed all trials. Browser approval race FAIL, reload skipped.
 - [x] New focused Node test exact failing parent RED and corrected snapshot rendering GREEN; same hosted C/CIFS/browser gate prioritized before expensive prior benchmark, no checks removed.
-- [ ] Corrected exact integrated milestone: full regression, actual reviewed image four browser cases, mixed same-key refusal and independent offline archive reload; managed raw unplug/reattachment/OS reboot limits retained.
+- [x] Actual 4af0c6e existing four C browser imports plus reviewed full and selected ordinary HTTPS imaging and independent server-side bytes/report passed; pause/resume failed before acquisition due lab supervisor missing socket import; virtual passed.
+- [x] Corrected private lab-only renewal socket and real generated regular RO FD focused packet/receipt/duplicate-FD test passed.
+- [ ] Corrected exact integrated milestone: actual pause/fresh reviewed resume/cancel, mixed same-key refusal, full regression and independent offline archive reload; managed raw unplug/reattachment/OS reboot limits retained.
 - [ ] 19.1: Use real GNU ddrescue with fixed reviewed options, seekable RO FD, unique staged image and canonical map, exact physical geometry.
 - [ ] 19.2: Durable ddrescue map/DB checkpoints and cumulative retry policy across interruption, reboot and attachment review; bounded retries/skipped ranges and gentle first pass.
 - [ ] 19.3: Unified queue admission/resource budget across import, verify, imaging, recovery, preview/HTTP work; cgroup effective CPU/RAM, concurrency ceilings, I/O limits, truthful throughput/progress/ETA and unknown state.

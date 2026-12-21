@@ -1,9 +1,7 @@
 """Actual ordinary HTTPS reviewed image flow on a supervisor-owned RO loop and CIFS.
 Only called by the existing isolated lab supervisor; no raw path or FD from HTTP.
 """
-import array
 import hashlib
-import json
 import os
 from pathlib import Path
 import secrets
@@ -15,6 +13,7 @@ from types import SimpleNamespace
 import uvicorn
 from playwright.sync_api import expect, sync_playwright
 from browser_smoke import capture_panel, navigate, openssl
+from lab_reviewed_imaging import receive_renewal
 from xel_importer import auth, storage
 from xel_importer.app import create_app
 from xel_importer.c_adapter import CAdapter
@@ -161,16 +160,9 @@ def browse(x):
                         operator.locator("#once").click();expect(operator.locator("#device-info")).to_contain_text("once")
                         with socket.socket(fileno=x["renew_fd"]) as channel:
                             channel.settimeout(20);channel.sendall(b"renew")
-                            data,ancillary,flags,_=channel.recvmsg(1024,socket.CMSG_SPACE(array.array("i").itemsize),socket.MSG_CMSG_CLOEXEC)
-                        received=[]
-                        for level,kind,payload in ancillary:
-                            if level==socket.SOL_SOCKET and kind==socket.SCM_RIGHTS:
-                                fds=array.array("i");fds.frombytes(payload[:len(payload)//fds.itemsize*fds.itemsize]);received.extend(fds)
-                        if flags&(socket.MSG_CTRUNC|socket.MSG_TRUNC) or len(received)!=1:
-                            for fd in received:os.close(fd)
-                            raise RuntimeError("Exact reviewed renewal FD required")
-                        fd_available.extend(received)
-                        receipt=json.loads(data);assert receipt["receipt"]==row["renew_receipt"]
+                            receipt,received=receive_renewal(channel)
+                        fd_available.append(received)
+                        assert receipt["receipt"]==row["renew_receipt"]
                         def resume_factory(attempt,allowed):
                             control=QualificationReader(record,attempt.receipt,1,"root",lambda _:allowed(),path=x["socket"],expected_uid=0)
                             try:owned_fd=fd_available.pop()
