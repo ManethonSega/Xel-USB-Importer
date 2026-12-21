@@ -20,7 +20,7 @@ class ReportTests(unittest.TestCase):
         self.payload = b"known test bytes"
         self.file = self.out / "old.txt"
         self.file.write_bytes(self.payload)
-        self.row = dict(filesystem="ext4", volume_offset=0, path="old.txt",
+        self.row = dict(filesystem="ext2/3/4", volume_offset=0, path="old.txt",
                         size=len(self.payload), recovered=False, status="unverified",
                         sha256=hashlib.sha256(self.payload).hexdigest())
 
@@ -35,7 +35,7 @@ class ReportTests(unittest.TestCase):
     def test_fail_closed_bad_report(self):
         for changes in (dict(recovered=True), dict(status="recovered"),
                         dict(path="../old.txt"), dict(path="/old.txt"),
-                        dict(volume_offset=512), dict(filesystem="ntfs"),
+                        dict(volume_offset=512), dict(filesystem="ntfs"), dict(filesystem="ext4"),
                         dict(size=1), dict(sha256="0"*64)):
             with self.subTest(changes=changes), self.assertRaises(SourceDenied):
                 self.parse([dict(self.row, **changes)])

@@ -20,7 +20,7 @@ crates.io executable or dynamic main. The fork itself is unchanged.
   existing private tmpfs/Landlock/seccomp worker. Fixed undelete arguments,
   16 MiB aggregate accepted output, 512 candidates, bounded report/tree,
   no path/symlink/hardlink/special-file escape. No permission expansion.
-- Treat the fork's report as untrusted. Only explicit ext4 offset-zero rows
+- Treat the fork's report as untrusted. Only explicit fork ext-family (literal ext2/3/4) offset-zero rows on a TSK-validated ext4 volume
   with recovered=false and unverified status, matching actual file size and
   SHA, are exportable. Skips are not exports. No live path aliases or ambiguous
   report keys, output paths or extra files. Index candidate bytes privately,
@@ -53,7 +53,9 @@ This limitation blocks unconditional runtime adoption and release.
 - Full first local regression: 375 tests, 370 passed, four skipped, one failed
   (Insufficient unreserved capacity or free-space floor). Baseline exact
   runtime reproduces same failure on /tmp (701 MiB available).
-  Rerun on workspace-backed TMPDIR without changing the product safety floor.
+  Rerun on workspace-backed TMPDIR without changing the product safety floor: 376 tests, 372 passed, 4 skipped, zero failures.
+- Exact fork main CI 50870296840, job 157015076541: 553 passed, zero failed/ignored across logged suites, formatting/Clippy succeeded.
+- Source review of the pinned fork's recover.rs revealed that the CLI reports the literal ext2/3/4, not ext4. Corrected the parser to require the actual token and keep independent TSK ext4 admission; focused negative tests include the former incorrect token. This is a concrete adapter compatibility correction, not a weakening of filesystem admission.
 - Independent code review identified generic manifest attribution, optional
   dependency diagnostics, receipt search domain and stale/ambiguous provenance
   problems. Dedicated pin plus child enforcement, optional tool only,

@@ -91,7 +91,9 @@ def outputs(work):
     expected = {}
     aliases = set()
     for row in rows:
-        if (not isinstance(row, dict) or row.get("filesystem") != "ext4"
+        # Exact fork recover.rs Volume::fs_label uses this generic token;
+        # ext4 admission comes independently from TSK, not this label.
+        if (not isinstance(row, dict) or row.get("filesystem") != "ext2/3/4"
                 or type(row.get("volume_offset")) is not int or row["volume_offset"] != 0
                 or row.get("recovered") is not False
                 or type(row.get("size")) is not int or row["size"] < 0):
