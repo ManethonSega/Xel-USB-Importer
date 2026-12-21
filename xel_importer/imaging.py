@@ -965,7 +965,9 @@ class ArchiveEngine:
             summary=self.summary(i)
             summary["availability"]=self._availability(i)
             summary["native_recovery_available"]=confined and i["size"]<=native_recovery.MAX_INPUT and i["sector"]==512
-            summary["unearth_candidate_available"]=summary["native_recovery_available"] and unearth_recovery.available()
+            summary["unearth_candidate_available"]=(confined and i["sector"]==512 and i["size"]<=verified_image.MAX_SIZE
+                and (i["size"]<=native_reader.MAX_IMAGE or self._chunks(i,load=False) is not None)
+                and unearth_recovery.available())
             if i["chain"] and not i["chain_job"]:
                 with self.db.connect() as conn:
                     summary["chain_release_confirmed"]=bool(conn.execute(
@@ -1095,7 +1097,8 @@ class ArchiveEngine:
                 "recovery_engine":(json.loads(t["selection"]).get("scan_provenance") or {}).get("engine") if t["operation"]=="recovery" else None,
                 "recovery_domain":(json.loads(t["selection"]).get("scan_provenance") or {}).get("domain") if t["operation"]=="recovery" else None,
                 "recovery_source_revision":(json.loads(t["selection"]).get("scan_provenance") or {}).get("revision") if t["operation"]=="recovery" else None,
-                "recovery_provenance":({"extract":"allocated tree","metadata":"deleted metadata candidate","deep":"reconstructed signature candidate","carve":("unverified ext4 named candidate" if (json.loads(t["selection"]).get("scan_provenance") or {}).get("domain")=="ext4" else "reconstructed signature candidate")}.get(t["mode"]) if t["operation"]=="recovery" else None),
+                "recovery_candidate_methods":(json.loads(t["selection"]).get("scan_provenance") or {}).get("methods") if t["operation"]=="recovery" else None,
+                "recovery_provenance":({"extract":"allocated tree","metadata":"deleted metadata candidate","deep":"reconstructed signature candidate","carve":(("unverified ext4 content-correlated candidate" if "content-correlated" in (json.loads(t["selection"]).get("scan_provenance") or {}).get("methods",[]) else "unverified ext4 named candidate") if (json.loads(t["selection"]).get("scan_provenance") or {}).get("domain")=="ext4" else "reconstructed signature candidate")}.get(t["mode"]) if t["operation"]=="recovery" else None),
                 "destination":[t["root_id"],*decode(t["parent_parts"]),t["name"]],"entries":entries,"events":events,
                 "bytes_done":bytes_done,"byte_budget":t["byte_budget"],"output_allocated_bytes":allocated,
                 "capture_domain":capture_domain,"native_retry_passes_reserved":native_retries,"native_copy_domains_reserved":native_copy_domains,"native_map_checkpoint":native_map_checkpoint}
@@ -1389,6 +1392,7 @@ class ArchiveEngine:
         scan_provenance=({"engine":recovery_scan.native_backend(entries[0]["native_mode"]),"domain":entries[0]["native_mode"]} if entries and all(e.get("native_carved") for e in entries) else None)
         if scan_provenance and scan_provenance["domain"]=="ext4":
             scan_provenance["revision"]=unearth_recovery.REVISION
+            scan_provenance["methods"]=sorted({e["candidate_method"] for e in entries})
         if prior is not None and options.get("entries_binding")!=entry_binding:
             raise ImportDenied("Recovery retry inventory differs from the original job; prepare a new job")
         self._check_saved(uid,i)

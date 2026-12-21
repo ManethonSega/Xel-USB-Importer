@@ -162,3 +162,61 @@ archive reload, full bundle/SBOM, physical media or strict NIST recovery
 qualification in this work. The optional experimental candidate remains off by
 default, limited to supported saved-image cases. Qualified active and main
 are unchanged. No F/E/H status promotion or Run 21 advancement.
+
+ 
+## User-authorized fixes: NIST missing map and large saved-image streaming
+
+Previous exact runtime a73a1a8 kept two known limitations. Follow-up candidate
+uses pinned fork [f2616b8f606c6bfba9c1479b0724850cf38877fe](https://github.com/ManethonSega/Unearth/commit/f2616b8f606c6bfba9c1479b0724850cf38877fe),
+on its isolated xel/missing-map-broker branch, not main. The previous assumptions
+and caps above are historical for a73a1a8.
+
+- Independent exact NIST image diagnostic: live directory slack includes
+  Botein.txt at inode 13; live and only descriptor-referenced journal inode
+  have generation 406633874, zero size and empty extent map. No metadata-backed
+  historical recovery is possible from those records. The actual free block
+  contains the basename more than once. Added explicit generic content
+  correlation for missing-map text names on clean non-bigalloc ext4 volumes
+  <=512 MiB, up to 16 missing names. A unique padded text free block provides
+  a candidate whose name and length are inferred, not proof of original data.
+  No corpus-specific strings, offsets or hashes in recovery code.
+- Local actual fork standalone NIST candidate exact 712 bytes, digest
+  ff736588517912e854040ac0616ffe966f6cb915fc1fce5247579ac3e6f7d2db;
+  source unchanged; duplicate, allocated and erased controls refused. Original
+  metadata-only benchmark is retained, not redefined; overwrite-negative
+  strict original gate remains separate.
+- Remove whole-image 128 MiB restriction for Unearth only: use existing
+  VerifiedImage manifest and independent TSK slice on larger images up to
+  the existing 4 TiB catalog ceiling. No original file/device FD or path reaches
+  Unearth. Pass a private socket on stdin, safe Rust AsFd duplication, relative
+  <=1 MiB requests, parent verifies each catalog chunk and checks authorization.
+  Aggregate 1 GiB read, 1 million request, 90s wall, 60s CPU, 768 MiB address
+  space and existing 16 MiB output/512 file/256 MiB private tmpfs bounds remain.
+  PhotoRec and TestDisk retain their original bounds. Correlation is limited
+  to small volumes independently of the metadata streaming range.
+- Actual local Rust supervised broker from the complete 1,073,742,336 byte
+  NIST image, partition 333,432,832 bytes, returned the same exact candidate;
+  source SHA unchanged. This direct local worker test did not use the installed
+  Landlock stage. Eight focused tests passed including real private socket
+  requests, cross-boundary/oversize/short request refusal, candidate method,
+  existing writer and large preflight. Final full local and actual hosted
+  confined qualification pending.
+- Independent review: fixed ambiguity before filters, including size and name,
+  optimized common checks and replaced unsafe FD adoption with safe stdin
+  clone, preserving fork unsafe-free policy. Second-model critical protection
+  review: preserve reaping on post-launch close/attach failures, separate
+  inferred candidate method, deletion unknown, receipt/UI method; actual
+  supervised socket exact/truncation/bounds/revocation controls passed.
+- New qualification runs original NIST independent benchmark and separate
+  actual content-correlation positives/negatives plus the full 1 GiB NIST
+  image through queued catalog, actual TSK-selected extent, confined broker,
+  verified candidate writer and source SHA. No production, hardware, standalone
+  offline/browser, full strict original recovery or 4 TiB physical claims.
+  Experimental opt-in remains required. No numbered run or timer.
+
+Skills applied: using-agent-skills, context/planning, constraint/spec definition
+and source-driven inspection of exact fork and existing VerifiedImage; systematic
+debugging and test-driven RED on missing mode and 129 MiB verified stream;
+incremental implementation, security and doubt-driven independent reviews,
+code simplification, git workflow, documentation/ADR, focused CI and
+verification-before-completion. No new dependencies or permissions.

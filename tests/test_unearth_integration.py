@@ -21,7 +21,7 @@ class ReportTests(unittest.TestCase):
         self.file = self.out / "old.txt"
         self.file.write_bytes(self.payload)
         self.row = dict(filesystem="ext2/3/4", volume_offset=0, path="old.txt",
-                        size=len(self.payload), recovered=False, status="unverified",
+                        size=len(self.payload), recovered=False, status="unverified", method="metadata",
                         sha256=hashlib.sha256(self.payload).hexdigest())
 
     def parse(self, rows):
@@ -30,7 +30,7 @@ class ReportTests(unittest.TestCase):
 
     def test_exact_export_and_skipped_name(self):
         skipped = dict(self.row, path="missing.txt", status="skipped", sha256="", size=0)
-        self.assertEqual(self.parse([self.row, skipped]), [(("old.txt",), self.payload)])
+        self.assertEqual(self.parse([self.row, skipped]), [(("old.txt",), self.payload,"metadata")])
 
     def test_fail_closed_bad_report(self):
         for changes in (dict(recovered=True), dict(status="recovered"),
@@ -62,18 +62,62 @@ class ReportTests(unittest.TestCase):
         v = native_reader.NativeVolume("volume-01", "v", "ext4", (live,directory), s, s.length)
         with native_reader.ImageReader(bytes(2048)) as reader:
             with patch.object(reader,"inventory",return_value=(v,)), patch.object(
-                    native_recovery,"execute",return_value=[(("old.txt",),self.payload)]) as run:
+                    native_recovery,"execute",return_value=[(("old.txt",),self.payload,"metadata")]) as run:
                 self.assertEqual(unearth_recovery.combined(reader),
-                                 [("volume-01",("old.txt",),self.payload)])
+                                 [("volume-01",("old.txt",),self.payload,"metadata")])
                 self.assertEqual(run.call_args.args[:3],("unearth",bytes(1024),"ext4"))
             for candidate in (("allocated.txt",),("allocated.txt","child"),("allocated-dir",)):
                 with patch.object(reader,"inventory",return_value=(v,)), patch.object(
-                        native_recovery,"execute",return_value=[(candidate,self.payload)]):
+                        native_recovery,"execute",return_value=[(candidate,self.payload,"metadata")]):
                     with self.assertRaises(SourceDenied):
                         unearth_recovery.combined(reader)
             with patch.object(reader,"inventory",return_value=()):
                 with self.assertRaises(SourceDenied):
                     unearth_recovery.combined(reader)
+
+    def test_large_verified_image_routes_only_partition_to_broker(self):
+        import os
+        from xel_importer import verified_image
+        size=129*1024**2
+        image=self.work/"large.dd"
+        with image.open("xb") as f:f.truncate(size)
+        block=hashlib.sha256(bytes(verified_image.CHUNK)).digest()
+        tail=hashlib.sha256(bytes(size%verified_image.CHUNK)).digest()
+        digests=block*(size//verified_image.CHUNK)+tail
+        fd=os.open(image,os.O_RDONLY)
+        try:
+            s=native_reader.Slice(512,size-512)
+            v=native_reader.NativeVolume("volume-01","v","ext4",(),s,s.length)
+            with native_reader.ImageReader.verified(fd,size,digests,lambda:True) as reader:
+                with patch.object(reader,"inventory",return_value=(v,)), patch.object(
+                    native_recovery,"execute_unearth_stream",return_value=[(("old.txt",),self.payload,"metadata")],create=True) as run:
+                    self.assertEqual(unearth_recovery.combined(reader),[("volume-01",("old.txt",),self.payload,"metadata")])
+                    self.assertIs(run.call_args.args[0],reader.fd)
+                    self.assertEqual(run.call_args.args[1],s)
+        finally:os.close(fd)
+
+class BrokerTests(unittest.TestCase):
+    def test_real_supervised_socketpair_roundtrip_and_refusals(self):
+        import socket, sys
+        from xel_importer import native_process
+        class Source:
+            def read(self,offset,length):return b"Q"*length
+        with tempfile.TemporaryDirectory() as work:
+            for offset,length,short,expected in ((512,8,False,True),(511,8,False,False),
+                    (512,1048577,False,False),(512,8,True,False)):
+                a,b=socket.socketpair()
+                try:
+                    channel=native_reader.ReadChannel(a,Source(),native_reader.Slice(512,1024))
+                    code=("import os,struct; h=struct.pack('=QQ',"+str(offset)+","+str(length)+");"
+                          "os.write(0,h[:8]);"+("os._exit(0)" if short else
+                          "os.write(0,h[8:]); d=os.read(0,1048576); print(d.decode())"))
+                    args=[sys.executable,"-c",code]
+                    if expected:
+                        self.assertEqual(native_process.run(args,[],work,lambda:True,broker=channel,broker_child=b),b"QQQQQQQQ\n")
+                    else:
+                        with self.assertRaises(SourceDenied):
+                            native_process.run(args,[],work,lambda:True,broker=channel,broker_child=b)
+                finally:a.close();b.close()
 
 
 class CatalogTests(unittest.TestCase):
@@ -91,7 +135,7 @@ class CatalogTests(unittest.TestCase):
         data=b"candidate only, not original integrity"
         with patch.object(unearth_recovery,"available",return_value=True), patch.object(
                 native_recovery,"available",return_value=True),patch.object(
-                unearth_recovery,"combined",return_value=[("volume-01",("old.txt",),data)]):
+                unearth_recovery,"combined",return_value=[("volume-01",("old.txt",),data,"metadata")]):
             self.service.request(1,self.key,"start-unearth")
             self.service.thread.join(10)
             state=self.service.request(1,self.key,"status")

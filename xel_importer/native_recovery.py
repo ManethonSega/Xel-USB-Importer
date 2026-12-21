@@ -123,7 +123,7 @@ def _seccomp(lib):
         if lib.seccomp_load(ctx)<0:raise SourceDenied("Native syscall filter enforcement failed")
     finally:lib.seccomp_release(ctx)
 
-def _child(kind,inp,work,mode):
+def _child(kind,inp,work,mode,*broker_args):
     root=_stage()
     inp,work=Path(inp),Path(work)
     if inp.parent.parent!=root or work.parent!=inp.parent or inp.name!="input.dd" or work.name!="out":
@@ -132,6 +132,9 @@ def _child(kind,inp,work,mode):
         raise SourceDenied("Invalid private recovery stage entry")
     if kind not in ("photorec","testdisk","probe","unearth") or mode not in ("whole","free","layout","probe","ext4"):
         raise SourceDenied("Invalid fixed native command")
+    if broker_args and (kind!="unearth" or mode!="ext4" or len(broker_args)!=1
+            or not all(a.isdecimal() for a in broker_args)):
+        raise SourceDenied("Invalid fixed recovery broker arguments")
     if kind=="unearth":
         from .unearth_recovery import pinned_tool
         exe=pinned_tool()
@@ -167,8 +170,9 @@ def _child(kind,inp,work,mode):
                "partition_i386,"+options+",1,freespace,search")
         args=[exe,"/log","/d",str(work/"carved"),"/cmd",str(inp),fixed]
     elif kind=="unearth" and mode=="ext4":
-        args=[exe,"undelete",str(inp),"--offset","0","--output",str(work/"named"),
-              "--max-size",str(MAX_OUTPUT),"--report",str(work/"report.json")]
+        args=[exe,"undelete","broker" if broker_args else str(inp),"--offset","0","--output",str(work/"named"),
+              "--max-size",str(MAX_OUTPUT),"--report",str(work/"report.json"),"--correlate-missing-text"]
+        if broker_args:args.extend(["--broker-size",broker_args[0]])
     else:raise SourceDenied("Invalid native command and mode")
     os.execv(exe,args)
 
@@ -250,6 +254,31 @@ def execute(kind,data,mode,authorized=lambda:True):
     """Fixed bounded detached staging, return validated bytes, not paths."""
     if type(data) is not bytes or not 0<len(data)<=MAX_INPUT or (kind!="probe" and len(data)%512):
         raise SourceDenied("Native detached recovery input exceeds supported size or geometry")
+    return _execute(kind,data,mode,authorized)
+
+
+def execute_unearth_stream(source,slice_,authorized):
+    """Only a catalog-verified saved regular image; never pass its descriptor."""
+    from . import native_reader, verified_image
+    if (type(source) is not verified_image.VerifiedImage or type(slice_) is not native_reader.Slice
+            or slice_.sector!=512 or slice_.start<0 or slice_.start%512
+            or slice_.length<=0 or slice_.length%512 or slice_.start+slice_.length>source.size):
+        raise SourceDenied("Unearth broker requires an exact verified saved-image slice")
+    source.check()
+    class RelativeSource:
+        def read(self,offset,length):
+            return source.read(slice_.start+offset,length)
+    parent,child=socket.socketpair(socket.AF_UNIX,socket.SOCK_STREAM)
+    try:
+        channel=native_reader.ReadChannel(parent,RelativeSource(),native_reader.Slice(0,slice_.length,512))
+        result=_execute("unearth",b"known","ext4",authorized,(channel,child,slice_.length))
+        source.check()
+        return result
+    finally:
+        parent.close();child.close()
+
+
+def _execute(kind,data,mode,authorized,broker=None):
     if not authorized():raise SourceDenied("Saved image authorization changed")
     if kind=="unearth":
         from . import unearth_recovery
@@ -272,8 +301,14 @@ def execute(kind,data,mode,authorized=lambda:True):
             inp.write_bytes(data);inp.chmod(0o400)
             if kind=="probe":(job/"outside").write_bytes(b"outside")
             try:
-                out=run([sys.executable,"-m","xel_importer.native_recovery","--child",kind,str(inp),str(work),mode],
-                        [],work,authorized,timeout=90,limit=2*1024**2,file_limit=MAX_OUTPUT)
+                argv=[sys.executable,"-m","xel_importer.native_recovery","--child",kind,str(inp),str(work),mode]
+                if broker:
+                    channel,child,size=broker
+                    argv.append(str(size))
+                    out=run(argv,[],work,authorized,timeout=90,limit=2*1024**2,
+                            file_limit=MAX_OUTPUT,broker=channel,broker_child=child)
+                else:
+                    out=run(argv,[],work,authorized,timeout=90,limit=2*1024**2,file_limit=MAX_OUTPUT)
             except NativeReleaseUnconfirmed:
                 release_confirmed=False
                 # Retain this stage and refuse all later work until isolated
@@ -292,5 +327,5 @@ def execute(kind,data,mode,authorized=lambda:True):
     finally:os.close(lock)
 
 if __name__=="__main__":
-    if len(sys.argv)!=6 or sys.argv[1]!="--child":raise SystemExit(2)
+    if len(sys.argv) not in (6,7) or sys.argv[1]!="--child":raise SystemExit(2)
     raise SystemExit(_child(*sys.argv[2:]))

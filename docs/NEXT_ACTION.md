@@ -1,3 +1,11 @@
+# Current follow-up: missing-map NIST and large Unearth images
+
+The repaired fork candidate f2616b8f606c6bfba9c1479b0724850cf38877fe adds explicit generic text
+correlation and a supervised socket byte broker. [Evidence and constraints](REPAIRED_UNEARTH_INTEGRATION.md#user-authorized-fixes-nist-missing-map-and-large-saved-image-streaming).
+Local NIST candidate exact, duplicate/allocated/erased refusal and verified
+1 GiB local direct worker test pass; exact combined hosted and full regression
+pending. No main/active promotion.
+
 # Run 20 repaired Unearth integration candidate (21 December 2026)
 
 Sega authorized TSK + repaired [ManethonSega/Unearth](https://github.com/ManethonSega/Unearth).

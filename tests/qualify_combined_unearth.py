@@ -28,7 +28,7 @@ def qualify(base, fixture, original, expected, label):
     before=sha(path.read_bytes())
     # Independent engine on the exact same regular-file bytes, under confinement.
     standalone=native_recovery.execute("unearth",path.read_bytes(),"ext4")
-    assert standalone==[(("journal.txt",),expected)], (label,[(x,sha(y)) for x,y in standalone])
+    assert standalone==[(("journal.txt",),expected,"metadata")], (label,[(x,sha(y),m) for x,y,m in standalone])
     db=Database(base/"state")
     st=root.stat()
     with db.connect() as c:
@@ -57,7 +57,7 @@ def qualify(base, fixture, original, expected, label):
         assert not state["running"] and not state["error"],state
         e,=state["entries"]
         assert e["path"][-1]=="journal.txt" and e["sha256"]==sha(expected)
-        assert e["source_revision"]==unearth_recovery.REVISION
+        assert e["source_revision"]==unearth_recovery.REVISION and e["candidate_method"]=="metadata"
         assert e["candidate_engine"]==unearth_recovery.BACKEND and not e["reconstructed"]
         assert "unverified" in e["note"] and "native_payloads" not in state
         j=archives.prepare_recovery(1,key,"root",[],"combined-output","carve",[e["id"]])

@@ -101,7 +101,7 @@ def selected(engine, uid, image, ids):
             raise ImportDenied("Experimental pinned Unearth worker is unavailable")
         if state.get("native_mode")!="ext4" or state.get("offset")!=image["size"] or any(
                 e.get("source_revision")!=unearth_recovery.REVISION
-                or e.get("candidate_engine")!=unearth_recovery.BACKEND for e in state["entries"]):
+                or e.get("candidate_engine")!=unearth_recovery.BACKEND or e.get("candidate_method") not in unearth_recovery.METHODS for e in state["entries"]):
             raise ImportDenied("Unearth candidate revision or scan state changed; retained history is not eligible")
     entries = state["entries"]
     wanted = set(ids or [])
@@ -136,19 +136,22 @@ def native_scan_state(outputs,mode,elapsed,size):
 
 def unearth_scan_state(outputs,elapsed,size):
     entries=[];payloads={};total=0
-    for volume,path,data in outputs:
-        if type(data) is not bytes or not data:
+    for volume,path,data,method in outputs:
+        if type(data) is not bytes or not data or method not in unearth_recovery.METHODS:
             raise ImportDenied("Invalid detached Unearth candidate")
         digest=hashlib.sha256(data).hexdigest()
-        key="unearth-"+hashlib.sha256(json.dumps([volume,*path,digest],ensure_ascii=True).encode()).hexdigest()
+        key="unearth-"+hashlib.sha256(json.dumps([volume,method,*path,digest],ensure_ascii=True).encode()).hexdigest()
         total+=len(data)
         if key in payloads or len(entries)>=native_recovery.MAX_FILES or total>native_recovery.MAX_OUTPUT:
             raise ImportDenied("Unearth candidate storage or identity limit exceeded")
-        entries.append({"id":key,"path":[volume,"unearth-unverified",*path],"kind":"file",
-                        "bytes":len(data),"reconstructed":False,"deleted":True,"mtime_ns":None,
+        entries.append({"id":key,"path":[volume,"unearth-content-correlated" if method=="content-correlated" else "unearth-unverified",*path],"kind":"file",
+                        "bytes":len(data),"reconstructed":method=="content-correlated","deleted":None if method=="content-correlated" else True,"mtime_ns":None,
                         "native_carved":True,"native_mode":"ext4","sha256":digest,
                         "candidate_engine":unearth_recovery.BACKEND,"source_revision":unearth_recovery.REVISION,
-                        "note":"Unearth ext4 named candidate from a TSK-readable saved volume; original path, contents and integrity unverified. SHA-256 binds exported bytes only."})
+                        "candidate_method":method,
+                        "note":("Content-correlated unverified candidate; original name, length and integrity inferred/unknown. SHA-256 binds exported bytes only."
+                                if method=="content-correlated" else
+                                "Unearth ext4 named candidate from a TSK-readable saved volume; original path, contents and integrity unverified. SHA-256 binds exported bytes only.")})
         payloads[key]=base64.b64encode(data).decode("ascii")
     return dict(offset=size,entries=entries,pending={},limited=False,elapsed=elapsed,
                 backend=unearth_recovery.BACKEND,native_mode="ext4",native_payloads=payloads)
@@ -167,7 +170,7 @@ def native_payloads(engine,uid,image,entries):
     for entry in entries:
         if known.get(entry["id"])!=entry or not entry.get("native_carved") or entry.get("native_mode")!=state.get("native_mode"):
             raise ImportDenied("Native candidate selection changed")
-        if state["backend"]==unearth_recovery.BACKEND and (entry.get("candidate_engine")!=unearth_recovery.BACKEND or entry.get("source_revision")!=unearth_recovery.REVISION):
+        if state["backend"]==unearth_recovery.BACKEND and (entry.get("candidate_engine")!=unearth_recovery.BACKEND or entry.get("source_revision")!=unearth_recovery.REVISION or entry.get("candidate_method") not in unearth_recovery.METHODS):
             raise ImportDenied("Unearth candidate revision changed; retained history is not eligible")
         try:data=base64.b64decode(state["native_payloads"][entry["id"]],validate=True)
         except (KeyError,ValueError,TypeError) as exc:raise ImportDenied("Native candidate payload unavailable") from exc
@@ -339,7 +342,12 @@ class ScanService:
                     raise ImportDenied("Existing saved signature results are retained; cannot overwrite with another engine")
                 if native=="ext4" and not unearth_recovery.available():
                     raise ImportDenied("Experimental pinned Unearth worker is unavailable")
-                if native and (image["size"]>native_recovery.MAX_INPUT or image["sector"]!=512 or not native_recovery.available()):
+                if native=="ext4":
+                    from . import verified_image
+                    if (image["sector"]!=512 or image["size"]>verified_image.MAX_SIZE
+                            or (image["size"]>native_reader.MAX_IMAGE and self.engine._chunks(image,load=False) is None)):
+                        raise ImportDenied("Unearth requires a verified saved image; queue verification to create the chunk manifest")
+                elif native and (image["size"]>native_recovery.MAX_INPUT or image["sector"]!=512 or not native_recovery.available()):
                     raise ImportDenied("Confined native recovery needs a bounded 512-byte-sector saved image and qualified private staging")
                 if not self.active:
                     self.errors.pop(key,None)

@@ -13,14 +13,15 @@ import re
 import shutil
 import stat
 
-from . import native_reader, native_recovery, engine_identity
+from . import native_reader, native_recovery, engine_identity, verified_image
 from .devices import SourceDenied
 from .importer import portable_name, path_key
 from .storage import StorageDenied
 
 FORK = "https://github.com/ManethonSega/Unearth"
-REVISION = "30b77a4d00c79aa38f3468b94f081f510745172c"
+REVISION = "f2616b8f606c6bfba9c1479b0724850cf38877fe"
 BACKEND = "tsk+unearth"
+METHODS = ("metadata", "content-correlated")
 
 
 PIN=Path("/opt/xel-importer/unearth-provenance.json")
@@ -97,6 +98,7 @@ def outputs(work):
         # ext4 admission comes independently from TSK, not this label.
         if (not isinstance(row, dict) or row.get("filesystem") != "ext2/3/4"
                 or type(row.get("volume_offset")) is not int or row["volume_offset"] != 0
+                or row.get("method") not in METHODS
                 or row.get("recovered") is not False
                 or type(row.get("size")) is not int or row["size"] < 0):
             raise SourceDenied("Unexpected Unearth report provenance")
@@ -138,39 +140,49 @@ def outputs(work):
             data = native_recovery._read_regular(p, row["size"])
             if len(data) != row["size"] or hashlib.sha256(data).hexdigest() != row["sha256"]:
                 raise SourceDenied("Unearth candidate bytes do not match report")
-            found[parts] = data
+            found[parts] = (data,row["method"])
     if set(found) != set(expected):
         raise SourceDenied("Unearth report references missing exports")
-    return sorted(found.items())
+    return [(parts,data,method) for parts,(data,method) in sorted(found.items())]
 
 
 def combined(reader):
     """Use TSK volume geometry and allocated paths; run Unearth only there."""
     fd = reader.fd
-    if (type(fd) is not int or reader.sector != 512 or
-            not stat.S_ISREG(os.fstat(fd).st_mode) or
-            fcntl.fcntl(fd, native_reader.F_GET_SEALS) & native_reader.SEALS != native_reader.SEALS
-            or os.fstat(fd).st_size > native_recovery.MAX_INPUT or not reader.authorized()):
-        raise SourceDenied("Unearth requires a bounded sealed saved image")
+    streamed=type(fd) is verified_image.VerifiedImage
+    if not reader.authorized() or reader.sector!=512:
+        raise SourceDenied("Unearth requires an authorized 512-byte-sector saved image")
+    if streamed:
+        fd.check()
+        size=fd.size
+    elif (type(fd) is int and stat.S_ISREG(os.fstat(fd).st_mode)
+            and fcntl.fcntl(fd,native_reader.F_GET_SEALS)&native_reader.SEALS==native_reader.SEALS
+            and 0<os.fstat(fd).st_size<=native_recovery.MAX_INPUT):
+        size=os.fstat(fd).st_size
+    else:
+        raise SourceDenied("Unearth requires a sealed or catalog-verified saved image")
     volumes = [v for v in reader.inventory() if v.filesystem == "ext4" and v.status == "readable"]
     if len(volumes) != 1:
         raise SourceDenied("Unearth requires exactly one TSK-readable ext4 volume")
     v = volumes[0]
     start, length = v.slice.start, v.slice.length
-    if start < 0 or length <= 0 or start % 512 or length % 512 or start+length > os.fstat(fd).st_size:
+    if start < 0 or length <= 0 or start % 512 or length % 512 or start+length > size:
         raise SourceDenied("Unearth extent outside sealed image")
-    data = native_reader._pread(fd, length, start)
-    if len(data) != length or not reader.authorized():
-        raise SourceDenied("Unearth volume snapshot interrupted")
-    rows = native_recovery.execute("unearth", data, "ext4", reader.authorized)
+    if streamed:
+        rows=native_recovery.execute_unearth_stream(fd,v.slice,reader.authorized)
+    else:
+        data = native_reader._pread(fd, length, start)
+        if len(data) != length or not reader.authorized():
+            raise SourceDenied("Unearth volume snapshot interrupted")
+        rows = native_recovery.execute("unearth", data, "ext4", reader.authorized)
     allocated = {tuple(path_key(p) for p in e.path) for e in v.entries}
     allocated_files = {tuple(path_key(p) for p in e.path) for e in v.entries if e.kind != "dir"}
     result = []
-    for path, payload in rows:
+    for path, payload, method in rows:
         key=tuple(path_key(p) for p in path)
         if key in allocated or any(key[:n] in allocated_files for n in range(1,len(key))):
             raise SourceDenied("Unearth candidate aliases a TSK allocated path")
-        result.append((v.id, path, payload))
+        result.append((v.id, path, payload, method))
     if not reader.authorized():
         raise SourceDenied("Saved image authorization changed")
     return result

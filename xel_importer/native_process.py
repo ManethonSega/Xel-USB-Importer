@@ -31,7 +31,7 @@ def _launch():
     resource.setrlimit(resource.RLIMIT_FSIZE,(file_limit,)*2)
     os.execv(sys.argv[3],sys.argv[3:])
 
-def run(argv,fds,work,authorized,timeout=90,limit=32*1024**2,graceful=False,file_limit=256*1024**2):
+def run(argv,fds,work,authorized,timeout=90,limit=32*1024**2,graceful=False,file_limit=256*1024**2,*,broker=None,broker_child=None):
     """Stop when permission or deadline fails, return only after child exit.
     SIGINT for ddrescue offers a bounded opportunity to write its map.
     """
@@ -51,18 +51,26 @@ def run(argv,fds,work,authorized,timeout=90,limit=32*1024**2,graceful=False,file
     cmd=[sys.executable,"-m","xel_importer.native_process",str(os.getpid()),str(file_limit),*argv]
     # The module must be available from private work directories as well.
     env["PYTHONPATH"]=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    p=subprocess.Popen(cmd,cwd=work,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,
+    p=subprocess.Popen(cmd,cwd=work,env=env,stdin=broker_child if broker_child is not None else subprocess.DEVNULL,stdout=subprocess.PIPE,
                        stderr=subprocess.PIPE,pass_fds=tuple(fds),start_new_session=True)
-    telemetry.attach(p)
     data={1:bytearray(),2:bytearray()}
     deadline=time.monotonic()+timeout
     def stop(sig):
         try:os.killpg(p.pid,sig)
         except ProcessLookupError:pass
     try:
+        if broker_child is not None:broker_child.close()
+        telemetry.attach(p)
         with selectors.DefaultSelector() as sel:
             sel.register(p.stdout,selectors.EVENT_READ,1)
             sel.register(p.stderr,selectors.EVENT_READ,2)
+            if broker is not None:sel.register(broker.socket,selectors.EVENT_READ,"broker")
+            read_calls=read_bytes=0
+            def reserve(n):
+                nonlocal read_calls,read_bytes
+                read_calls+=1;read_bytes+=n
+                if read_calls>1_000_000 or read_bytes>1024**3:
+                    raise SourceDenied("Native broker read budget exceeded")
             while sel.get_map() or p.poll() is None:
                 if not authorized() or time.monotonic()>deadline:
                     raise SourceDenied("Native process interrupted by authorization, checkpoint or deadline")
@@ -70,7 +78,9 @@ def run(argv,fds,work,authorized,timeout=90,limit=32*1024**2,graceful=False,file
                     map_stat=os.stat(large_map,follow_symlinks=False)
                     if not stat.S_ISREG(map_stat.st_mode) or map_stat.st_size>8*1024**2:
                         raise SourceDenied("Native map exceeds bound")
-                for key,_ in sel.select(.05):
+                for key,events in sel.select(.05):
+                    if key.data=="broker":
+                        broker.ready(sel,events,reserve);continue
                     chunk=os.read(key.fd,65536)
                     if not chunk:sel.unregister(key.fileobj);continue
                     data[key.data].extend(chunk)

@@ -1,0 +1,79 @@
+"""Actual registered 1 GiB NIST image, TSK geometry + verified broker + writer."""
+import bz2
+import hashlib
+import json
+from pathlib import Path
+import tempfile
+import sys
+
+from xel_importer import native_recovery, unearth_recovery, recovery_scan
+from xel_importer.db import Database
+from xel_importer.devices import SyntheticAdapter
+from xel_importer.imaging import ArchiveEngine
+from xel_importer.importer import ImportEngine
+from xel_importer.jobs import JobManager
+
+ARCHIVE_SHA="1f98fc96dfc8fe8ae3f51be391f47fcb08065d9f94aafbaa9d6d479382b0cea"
+IMAGE_SHA="855e7dfdc3a807beae3dadd519243f1c047d9a7bd2c08a4e70e7a8eda8f75901"
+EXPECTED_SHA="ff736588517912e854040ac0616ffe966f6cb915fc1fce5247579ac3e6f7d2db"
+
+def sha(p):
+    with p.open("rb") as f:return hashlib.file_digest(f,"sha256").hexdigest()
+
+def main(archive):
+    archive=Path(archive)
+    assert sha(archive)==ARCHIVE_SHA
+    assert unearth_recovery.available()
+    with tempfile.TemporaryDirectory(prefix="xel-large-unearth-") as tmp:
+        base=Path(tmp);root=base/"archive";root.mkdir()
+        image=root/"nist.dd";size=0;h=hashlib.sha256()
+        with bz2.open(archive,"rb") as src,image.open("xb") as dst:
+            for data in iter(lambda:src.read(4*1024**2),b""):
+                size+=len(data);assert size<=1073742336
+                h.update(data)
+                if data.count(0)!=len(data):dst.write(data)
+                else:dst.seek(len(data),1)
+            dst.truncate(size)
+        assert size==1073742336 and h.hexdigest()==IMAGE_SHA and sha(image)==IMAGE_SHA
+        image.chmod(0o400)
+        db=Database(base/"state")
+        st=root.stat()
+        with db.connect() as c:
+            c.execute("INSERT INTO users VALUES(1,'lab','fixture')")
+            c.execute("INSERT INTO roots VALUES('root','Demo',?,'demo',NULL,?,?)",(str(root),st.st_dev,st.st_ino))
+            c.execute("INSERT INTO root_grants VALUES(1,'root')")
+            c.execute("UPDATE import_settings SET min_free_bytes=0")
+        adapter=SyntheticAdapter(db);imports=ImportEngine(db,adapter)
+        engine=ArchiveEngine(db,adapter,imports);jobs=JobManager(db,imports,engine)
+        scans=recovery_scan.ScanService(engine,jobs)
+        try:
+            job,key=engine.queue_register(1,"root",[],image.name,"NIST DFR-01",[])
+            engine.run_catalog(job)
+            record=engine.image(1,key)
+            assert record["hash"]==IMAGE_SHA and engine._chunks(record) is not None
+            summary=next(i for i in engine.library(1) if i["id"]==key)
+            assert summary["unearth_candidate_available"] and not summary["native_recovery_available"]
+            view=engine.inspect(1,key)
+            assert any(e["path"][-1]=="Antares.txt" for e in view["entries"])
+            scans.request(1,key,"start-unearth")
+            scans.thread.join(120)
+            state=scans.request(1,key,"status")
+            assert not state["running"] and not state["error"],state
+            e,=[e for e in state["entries"] if e["path"][-1]=="Botein.txt"]
+            assert e["candidate_method"]=="content-correlated" and e["deleted"] is None
+            assert e["reconstructed"] and e["sha256"]==EXPECTED_SHA and e["bytes"]==712
+            assert "unearth-content-correlated" in e["path"]
+            j=engine.prepare_recovery(1,key,"root",[],"output","carve",[e["id"]])
+            engine.run_recovery(j)
+            report=engine.report(1,j)
+            assert report["state"]=="completed",report["detail"]
+            assert report["recovery_candidate_methods"]==["content-correlated"]
+            assert report["recovery_provenance"]=="unverified ext4 content-correlated candidate"
+            assert sha(root.joinpath("output",*e["path"]))==EXPECTED_SHA
+            assert sha(image)==IMAGE_SHA
+            print("LARGE_NIST_COMBINED "+json.dumps(dict(image_bytes=size,volume="volume-03",candidate=e,
+                  source_unchanged=True,source_sha256=IMAGE_SHA,output_exact=True,report_provenance=report["recovery_provenance"])),flush=True)
+        finally:
+            scans.shutdown();jobs.shutdown();imports.shutdown()
+
+if __name__=="__main__":main(sys.argv[1])

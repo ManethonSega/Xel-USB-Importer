@@ -915,7 +915,7 @@ function inspectEntry(entry){
   q("file-more").hidden=true;q("file-more").open=false;
   if(!entry)return;
   const props=[["Name",entry.path.at(-1)],["Location",entry.path.slice(0,-1).join(" / ")||"Image root"],
-    ["Type",fileGroup(entry)],["Status",entry.reconstructed?"Signature only · unverified":entry.deleted?"Deleted · may be overwritten":"Existing entry"]];
+    ["Type",fileGroup(entry)],["Status",entry.candidate_method==="content-correlated"?"Content-correlated · name, length and deletion unverified":entry.reconstructed?"Signature only · unverified":entry.deleted?"Deleted · may be overwritten":"Existing entry"]];
   if(entry.kind!=="dir")props.push(["Size",fmtBytes(entry.bytes)]);
   if(entry.mtime_ns)props.push(["Modified",new Date(entry.mtime_ns/1e6).toLocaleString()]);
   q("file-more").hidden=!entry.note;
@@ -1056,6 +1056,7 @@ async function openArchiveReport(j){
   if(r.operation==="recovery"){
     details.push(["Recovery provenance",r.recovery_provenance||"Historical job; unknown"]);
     if(r.recovery_source_revision)details.push(["Unearth source revision",r.recovery_source_revision]);
+    if(r.recovery_candidate_methods?.length)details.push(["Candidate methods",r.recovery_candidate_methods.join(", ")]);
     if(r.recovery_engine)details.push(["Recovery engine",r.recovery_engine],["Search domain",r.recovery_domain==="ext4"?"TSK-selected ext4 volume":r.recovery_domain==="free"?"Clean mirrored FAT16 free space":"Whole saved image"]);
     if(r.acquisition_job)details.push(["Saved image acquisition",r.acquisition_job],["Source release receipt",r.acquisition_release_recorded?"Recorded":"Historical receipt unavailable"]);
     if(r.parent_job)details.push(["Automatic chain parent",r.parent_job]);
