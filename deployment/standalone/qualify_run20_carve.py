@@ -63,9 +63,65 @@ def artifacts(work):
                             "sha256":hashlib.sha256(data).hexdigest()})
     return results
 
+def product_writer(data):
+    """Actual generic saved-image queue, candidate preview and verified writer."""
+    import base64,time
+    from xel_importer.db import Database
+    from xel_importer.devices import SyntheticAdapter
+    from xel_importer.importer import ImportEngine
+    from xel_importer.imaging import ArchiveEngine
+    from xel_importer.jobs import JobManager
+    from xel_importer import recovery_scan
+    with tempfile.TemporaryDirectory(prefix="xel-dftt11-product-") as tmp:
+        state=Path(tmp);root=state/"archive";root.mkdir();st=root.stat()
+        db=Database(state)
+        with db.connect() as c:
+            c.execute("INSERT INTO users VALUES(1,'xel','placeholder')")
+            c.execute("INSERT INTO roots VALUES('root','Archive',?,'demo',NULL,?,?)",(str(root),st.st_dev,st.st_ino))
+            c.execute("INSERT INTO root_grants VALUES(1,'root')")
+            c.execute("UPDATE import_settings SET min_free_bytes=0")
+        adapter=SyntheticAdapter(db);imports=ImportEngine(db,adapter);archives=ArchiveEngine(db,adapter,imports)
+        jobs=JobManager(db,imports,archives);scans=recovery_scan.ScanService(archives,jobs)
+        try:
+            src=root/"independent.img";src.write_bytes(data)
+            iid=archives.register(1,"root",[],src.name,"DFTT 11",[])
+            scans.request(1,iid,"start-native-whole")
+            deadline=time.monotonic()+120
+            while True:
+                scan=scans.request(1,iid,"status")
+                if not scan["running"]:break
+                if time.monotonic()>deadline:raise RuntimeError("Native scan deadline")
+                time.sleep(.1)
+            if scan["error"] or scan["offset"]!=len(data) or "native_payloads" in scan:raise RuntimeError(str(scan["error"]))
+            entries=scan["entries"];payloads=recovery_scan.native_payloads(archives,1,archives.image(1,iid),entries)
+            observed=[{"id":e["id"],"bytes":e["bytes"],"md5":hashlib.md5(payloads[e["id"]]).hexdigest(),"sha256":e["sha256"]} for e in entries]
+            selected=[];cases=[]
+            for name,length,digest,valid in CASES:
+                exact=[p for p in observed if p["bytes"]==length and p["md5"]==digest]
+                if bool(exact)!=valid:raise RuntimeError("Independent candidate ground truth mismatch: "+name)
+                if valid:selected.extend(p["id"] for p in exact)
+                cases.append({"file":name,"valid_original":valid,"exact_candidate_observed":bool(exact)})
+            for key in selected:
+                preview=recovery_scan.preview(archives,1,iid,"carve",key,0)
+                if base64.b64decode(preview["data"])!=payloads[key][:recovery_scan.PREVIEW]:raise RuntimeError("Preview mismatch")
+            job=archives.prepare_recovery(1,iid,"root",[],"selected","carve",selected);jobs.submit(job)
+            deadline=time.monotonic()+120
+            while True:
+                report=archives.report(1,job)
+                if report["state"] not in ("queued","running"):break
+                if time.monotonic()>deadline:raise RuntimeError("Writer deadline")
+                time.sleep(.1)
+            if report["state"]!="completed" or report["recovery_engine"]!="photorec" or report["recovery_domain"]!="whole":raise RuntimeError(report["detail"])
+            for entry in entries:
+                if entry["id"] in selected and (root/"selected"/Path(*entry["path"])).read_bytes()!=payloads[entry["id"]]:
+                    raise RuntimeError("Verified selected writer mismatch")
+            if hashlib.sha256(src.read_bytes()).hexdigest()!=IMAGE_SHA:raise RuntimeError("Saved source changed")
+            return {"state":"passed","cases":cases,"observed":observed,"selected_count":len(selected),"source_unchanged":True}
+        finally:scans.shutdown();jobs.shutdown();imports.shutdown()
+
 def qualify(path):
     data=load(path);fd=seal_image(data)
-    result={"scope":"DFTT #11 fixed independent whole-space diagnostic; no generic integration",
+    result={"scope":"DFTT #11 independent whole-space diagnostic and generic saved-image writer",
             "image_sha256":IMAGE_SHA,"archive_sha256":ARCHIVE_SHA,
             "free_only":"not attempted: corrupted FAT boot sector, no trustworthy free-space map"}
     try:
@@ -92,10 +148,10 @@ def qualify(path):
             "exact_candidate_observed":any(p["bytes"]==length and p["md5"]==digest for p in hashes)} for name,length,digest,valid in CASES]}
     except (SourceDenied,RuntimeError,OSError,ValueError) as exc:
         result["confined_native_candidate"]={"state":"blocked or unsuccessful","detail":str(exc)}
+    try:result["generic_saved_image_writer"]=product_writer(data)
+    except Exception as exc:result["generic_saved_image_writer"]={"state":"failed or blocked","detail":str(exc)}
     print(json.dumps(result,indent=2))
-    # Source preservation gate only. No engine result is presented as
-    # qualification while a general per-process sandbox is still missing.
-    return 0 if result["source_unchanged"] else 2
+    return 0 if result["source_unchanged"] and result["generic_saved_image_writer"]["state"]=="passed" else 2
 
 if __name__=="__main__":
     raise SystemExit(qualify(Path(sys.argv[1])))

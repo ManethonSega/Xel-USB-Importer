@@ -212,8 +212,18 @@ def browse(x):
                     assert report["acquisition_release_recorded"] is True,report
                     operator.locator("#archive-report-close").click()
                     navigate(operator,"library-panel")
-                    operator.get_by_role("button",name="Refresh library").click()
-                    operator.locator("#image-library button").filter(has_text=report["image"]["label"]).click()
+                    assert report["image"]["coverage"]["readable_bytes"]==record.size,report
+                    # Diagnose the authoritative saved-image gate separately, not
+                    # by bypassing an unavailable browser control.
+                    app.state.archives._check_saved(1,app.state.archives.image(1,image_id))
+                    with operator.expect_response(lambda r:r.url.startswith(origin+"/api/images?") and r.request.method=="GET") as refreshed:
+                        operator.get_by_role("button",name="Refresh library").click()
+                    fresh=next(i for i in refreshed.value.json()["images"] if i["id"]==image_id)
+                    assert fresh["availability"]["eligible"],fresh["availability"]
+                    item=operator.locator("#image-library button").filter(has_text=report["image"]["label"])
+                    expect(item).to_contain_text("identity and map checked")
+                    item.click()
+                    expect(operator.get_by_role("button",name="Browse image")).to_be_enabled()
                     operator.get_by_role("button",name="Browse image").click()
                     expect(operator.locator("#recovery-entries")).to_contain_text("HELLO.TXT",timeout=30000)
                     for mode,name in (("extract","browser-recovery-full"),("metadata","browser-recovery-deleted")):

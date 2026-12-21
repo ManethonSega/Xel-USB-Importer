@@ -132,6 +132,58 @@ def main():
                 wait("/api/archive-jobs/"+verify["job"])
                 require(test_file.read_bytes()==raw_fixture.whole_disk("fixture-b"),"Catalog changed source")
                 print("PASS: packaged managed image indexing and SHA-256 verification")
+                # Actual installed HTTPS API and managed writer with confined
+                # native recovery. Dedicated test tmpfs, no host devices.
+                if "--allow-missing-tools" not in sys.argv:
+                    import base64,hashlib
+                    for mode,tail in (("whole",17),("free",18)):
+                        clone=bytearray(raw_fixture.whole_disk("fixture-b"));clone[-1]=tail
+                        allocated=b"%PDF-1.4\n% allocated negative sample\n%%EOF\n"
+                        pos=raw_fixture.cluster(2)+64;clone[pos:pos+32]=raw_fixture.entry("ALLOC.PDF",0x20,3,len(allocated))
+                        pos=raw_fixture.cluster(3);clone[pos:pos+512]=allocated.ljust(512,b"\0")
+                        clone=bytes(clone)
+                        src=root/f"generic-{mode}.img";src.write_bytes(clone)
+                        r=request("/api/images/register-job",{"root":"demo","filename":src.name,"label":"Native "+mode},expected=202)
+                        wait("/api/archive-jobs/"+r["job"]);iid=r["image"]
+                        items=request("/api/images")["images"]
+                        require(next(i for i in items if i["id"]==iid)["native_recovery_available"],"Confined runtime unavailable")
+                        scan=request("/api/images/"+iid+"/search/start-native-"+mode,{})
+                        for _ in range(600):
+                            scan=request("/api/images/"+iid+"/search/status",{})
+                            if not scan["running"]:break
+                            time.sleep(.05)
+                        require(not scan["running"] and not scan["error"] and scan["offset"]==len(clone),"Native scan failed: "+str(scan.get("error")))
+                        require(scan["backend"]=="photorec" and "native_payloads" not in scan,"Private candidate cache exposed")
+                        expected={hashlib.sha256(clone[e["offset"]:e["offset"]+e["bytes"]]).hexdigest():clone[e["offset"]:e["offset"]+e["bytes"]]
+                                  for e in raw_fixture.signatures(raw_fixture.whole_disk("fixture-b"),["pdf","png"],mode=="free")}
+                        allocated_hash=hashlib.sha256(allocated).hexdigest()
+                        if mode=="whole":expected[allocated_hash]=allocated
+                        else:require(not any(e["sha256"]==allocated_hash for e in scan["entries"]),"Free-only scan returned known allocated file")
+                        # The independent fixture bytes, not native output names, are authoritative.
+                        entries=[e for e in scan["entries"] if e["sha256"] in expected]
+                        require({e["sha256"] for e in entries}==set(expected),"Native scan missed a known candidate")
+                        for entry in entries:
+                            pv=request("/api/images/"+iid+"/preview",{"mode":"carve","entry":entry["id"],"offset":0})
+                            require(base64.b64decode(pv["data"])==expected[entry["sha256"]],"Native preview bytes differ")
+                        child=request("/api/images/"+iid+"/recover",{"root":"demo","name":"Native recovered "+mode,"mode":"carve","selection":[e["id"] for e in entries]},expected=202)
+                        report=wait("/api/archive-jobs/"+child["job"])
+                        require(report["recovery_provenance"]=="reconstructed signature candidate" and report["recovery_engine"]=="photorec" and report["recovery_domain"]==mode,"Candidate provenance missing")
+                        require(all((root/("Native recovered "+mode)/Path(*e["path"])).read_bytes()==expected[e["sha256"]] for e in entries),"Native selected output differs")
+                        require(src.read_bytes()==clone,"Native scan changed saved image")
+                        print("PASS: installed confined PhotoRec "+mode+", selected HTTPS preview and managed verified writer")
+                    lost=bytearray(raw_fixture.whole_disk("fixture-a"));lost[446:510]=bytes(64)
+                    src=root/"lost-partition.img";src.write_bytes(lost)
+                    r=request("/api/images/register-job",{"root":"demo","filename":src.name,"label":"Missing partition"},expected=202)
+                    wait("/api/archive-jobs/"+r["job"]);iid=r["image"]
+                    layout=request("/api/images/"+iid+"/discover",{})
+                    require((layout["start_sector"],layout["sectors"])==(32,8192),"Lost partition layout differs")
+                    view=request("/api/images/"+iid+"/inspect")
+                    require(view["supported"] and "Recovered FAT16 candidate" in view["partitions"][0]["status"],"Recovered partition not readable")
+                    child=request("/api/images/"+iid+"/recover",{"root":"demo","name":"Recovered partition","mode":"extract"},expected=202)
+                    wait("/api/archive-jobs/"+child["job"])
+                    require((root/"Recovered partition"/"volume-01"/"DOCS"/"HELLO.TXT").read_bytes()==b"Saved on fixture-a\n","Recovered partition file bytes differ")
+                    require(src.read_bytes()==lost,"Lost partition input changed")
+                    print("PASS: installed confined TestDisk missing partition, independent TSK slice and managed verified writer")
                 # A larger sparse raw image is catalogued with 4Kn geometry
                 # while actual filesystem parsing remains explicitly gated.
                 import struct

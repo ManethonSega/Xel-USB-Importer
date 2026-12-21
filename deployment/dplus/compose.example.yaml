@@ -22,7 +22,7 @@ services:
     read_only: true
     cpus: 2.0
     mem_limit: 4g
-    tmpfs: ["/tmp"]
+    tmpfs: ["/tmp", "/run/xel-recovery:rw,noexec,nosuid,nodev,size=256m,nr_inodes=2048,mode=0700,uid=10001,gid=10001"]
     ports: ["8443:8443"]
     volumes:
       - /replace-with-private-state:/var/lib/xel-importer:rw

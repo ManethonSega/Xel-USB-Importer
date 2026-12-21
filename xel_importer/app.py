@@ -623,7 +623,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
 
     @app.post("/api/images/{j}/search/{action}")
     def search(j: str, action: str, request: Request):
-        if action not in ("start","pause","status"):
+        if action not in ("start","pause","status","start-native-whole","start-native-free"):
             raise HTTPException(400,"Unknown search action")
         return app.state.scans.request(operator(request),j,action)
 
@@ -634,6 +634,11 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         uid=operator(request)
         with preview_lock, image_preview_slot(uid,j):
             return recovery_scan.preview(app.state.archives,uid,j,payload.mode,payload.entry,payload.offset)
+
+    @app.post("/api/images/{j}/discover")
+    def image_discover(j: str,request: Request):
+        uid=operator(request)
+        return recovery_scan.discover_layout(app.state.archives,app.state.jobs,uid,app.state.archives.image(uid,j))
 
     @app.get("/api/images/{j}/inspect")
     def image_inspect(j: str,request: Request):

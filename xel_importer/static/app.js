@@ -618,6 +618,7 @@ async function openImage(i){
   q("disk-tools").open=!["complete","registered"].includes(i.status);
   q("signature-search").textContent=i.scan_updated?"Review saved search":"Search by signature";
   const eligible=i.availability?.eligible===true;
+  for(const id of ["photorec-whole","photorec-free","find-partition"]){q(id).hidden=!i.native_recovery_available;q(id).disabled=!eligible;}
   q("search-lost").disabled=q("disk-hex").disabled=q("signature-search").disabled=!eligible;
   q("image-coverage").closest("details").open=!["complete","registered"].includes(i.status);
   inspectEpoch++;
@@ -659,7 +660,7 @@ async function openImage(i){
     if(currentImage?.id!==i.id)return;
     q("image-coverage").replaceChildren();
     if(!r.image.coverage){
-      q("image-inspect").disabled=q("search-lost").disabled=q("disk-hex").disabled=q("signature-search").disabled=true;
+      q("image-inspect").disabled=q("search-lost").disabled=q("disk-hex").disabled=q("signature-search").disabled=q("photorec-whole").disabled=q("photorec-free").disabled=q("find-partition").disabled=true;
     }
     if(r.image.coverage){for(const [label,key] of [["Readable","readable_bytes"],["Unreadable","unreadable_bytes"],["Unresolved","untried_bytes"]])item(q("image-coverage"),label,fmtBytes(r.image.coverage[key]));}
     else item(q("image-coverage"),"Coverage unknown or awaiting map validation");
@@ -746,17 +747,28 @@ async function scanAction(action){
   scanSnapshot=s;imageEntries=s.entries;
   const done=s.offset>=s.size,rate=s.elapsed?s.offset/s.elapsed:0;
   q("scan-overview").hidden=false;
-  q("scan-state").textContent=s.error|| (s.limited?"Result limit reached · incomplete search":done?"Signature search complete":s.running?"Searching for signatures…":"Search paused");
-  q("scan-progress").max=s.size;q("scan-progress").value=s.offset;
-  q("scan-stats").textContent=Math.floor(s.offset/s.size*100)+"% · "+Math.floor(s.offset/s.sector).toLocaleString()+" of "+(s.size/s.sector).toLocaleString()+" sectors · "+s.entries.length+" candidates · "+fmtBytes(s.entries.reduce((n,e)=>n+e.bytes,0))+" · "+Math.round(s.elapsed)+" s scanning"+(s.running&&rate?" · about "+Math.ceil((s.size-s.offset)/rate)+" s left":"");
-  q("scan-switch").hidden=done||s.limited;q("scan-switch").textContent=s.running?"Pause search":"Resume search";
+  const native=s.backend==="photorec";
+  q("scan-state").textContent=s.error|| (s.limited?"Result limit reached · incomplete search":done?(native?"PhotoRec candidate search complete":"Signature search complete"):s.running?(native?"PhotoRec scanning…":"Searching for signatures…"):(native?"PhotoRec stopped; restart required":"Search paused"));
+  q("scan-progress").max=s.size;
+  if(native&&s.running)q("scan-progress").removeAttribute("value");else q("scan-progress").value=s.offset;
+  q("scan-stats").textContent=(native?(s.native_mode==="free"?"FAT free-space scan":"Whole-image scan")+" · "+(s.running?"No reliable percentage available · ":""):
+    Math.floor(s.offset/s.size*100)+"% · "+Math.floor(s.offset/s.sector).toLocaleString()+" of "+(s.size/s.sector).toLocaleString()+" sectors · ")+s.entries.length+" candidates · "+fmtBytes(s.entries.reduce((n,e)=>n+e.bytes,0))+" · "+Math.round(s.elapsed)+" s scanning"+(!native&&s.running&&rate?" · about "+Math.ceil((s.size-s.offset)/rate)+" s left":"");
+  q("scan-switch").hidden=done||s.limited;q("scan-switch").textContent=s.running?(native?"Stop search":"Pause search"):(native?"Restart search":"Resume search");
   currentImage.scan_updated=true;q("signature-search").textContent="Review saved search";
   q("recovery-controls").hidden=false;
   if(changed)renderRecovery();else scopeSummary();
   if(s.running)scanTimer=setTimeout(()=>run(()=>scanAction("status")),1100);
 }
 q("signature-search").onclick=()=>run(()=>scanAction(currentImage.scan_updated||scanSnapshot?"status":"start"));
-q("scan-switch").onclick=()=>run(()=>scanAction(scanSnapshot.running?"pause":"start"));
+q("find-partition").onclick=()=>run(async()=>{
+  const id=currentImage.id;
+  const r=await api("images/"+id+"/discover",{});
+  if(currentImage?.id!==id)return;
+  status(r.note);await inspectImage(false);
+});
+q("photorec-whole").onclick=()=>run(()=>scanAction("start-native-whole"));
+q("photorec-free").onclick=()=>run(()=>scanAction("start-native-free"));
+q("scan-switch").onclick=()=>run(()=>scanAction(scanSnapshot.running?"pause":scanSnapshot.backend==="photorec"?"start-native-"+scanSnapshot.native_mode:"start"));
 const categories=["Pictures","Video","Audio","Documents","Archives","Other files"];
 const categoryArt=["photo","film","music","file","package","copy"];
 function drawFacets(entries){
@@ -1028,6 +1040,7 @@ async function openArchiveReport(j){
   const details=[["State",r.state],["Operation",r.operation],["Details",r.detail],["Output",r.destination.join(" / ")],["Image",r.image.label],["Historical image checksum",r.image.sha256||"Not saved"],["Current saved image",r.image.availability?.state||"Not checked"],["Chain",r.image.chain_state||"None"]];
   if(r.operation==="recovery"){
     details.push(["Recovery provenance",r.recovery_provenance||"Historical job; unknown"]);
+    if(r.recovery_engine)details.push(["Recovery engine",r.recovery_engine],["Search domain",r.recovery_domain==="free"?"Clean mirrored FAT16 free space":"Whole saved image"]);
     if(r.acquisition_job)details.push(["Saved image acquisition",r.acquisition_job],["Source release receipt",r.acquisition_release_recorded?"Recorded":"Historical receipt unavailable"]);
     if(r.parent_job)details.push(["Automatic chain parent",r.parent_job]);
     if(r.retry_of)details.push(["Retry of",r.retry_of]);

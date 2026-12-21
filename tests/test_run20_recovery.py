@@ -182,6 +182,125 @@ class ExfatMetadataScopeTests(unittest.TestCase):
                 self.assertEqual(run.call_args.args[2],["deleted"])
             self.assertFalse(reader.deleted)
 
+class LostPartitionCandidateTests(unittest.TestCase):
+    setUp=test_imaging.ArchiveTests.setUp
+    def test_explicit_layout_then_native_writer_and_ambiguous_refusal(self):
+        import contextlib,shutil
+        from types import SimpleNamespace
+        from xel_importer import native_recovery,recovery_scan
+        if not shutil.which("xel-fs-reader"):self.skipTest("Actual TSK reader not available")
+        lost=bytearray(raw_fixture.whole_disk("fixture-a"));lost[446:510]=bytes(64)
+        p=self.root/"lost-clone.img";p.write_bytes(lost)
+        i=self.engine.register(1,"root",[],p.name,"Lost clone",[])
+        self.assertFalse(self.engine.inspect(1,i)["supported"])
+        log="Disk /fixture - CHS 1 255 63\n * FAT16 <32M 0 0 33 0 130 34 8192 [XEL FIXTURE]"
+        jobs=SimpleNamespace(large_preview=lambda *a,**k:contextlib.nullcontext())
+        with self.assertRaises(SourceDenied):
+            native_recovery.fat16_layout(log+"\n * FAT16 <32M 0 0 34 0 130 35 8192 [OTHER]",len(lost)//512)
+        with patch.object(native_recovery,"available",return_value=True),patch.object(native_recovery,"execute",return_value=log):
+            layout=recovery_scan.discover_layout(self.engine,jobs,1,self.engine.image(1,i))
+        self.assertEqual((layout["start_sector"],layout["sectors"]),(32,8192))
+        view=self.engine.inspect(1,i)
+        self.assertIn("Recovered FAT16 candidate",view["partitions"][0]["status"])
+        j=self.engine.prepare_recovery(1,i,"root",[],"layout-tree","extract")
+        self.engine.run_recovery(j);r=self.engine.report(1,j)
+        self.assertEqual(r["state"],"completed",r["detail"])
+        self.assertEqual((self.root/"layout-tree"/"volume-01"/"DOCS"/"HELLO.TXT").read_bytes(),b"Saved on fixture-a\n")
+        k=self.engine.prepare_recovery(1,i,"root",[],"layout-changed","extract")
+        import json
+        with self.db.connect() as conn:
+            old=json.loads(conn.execute("SELECT payload FROM recovery_scans WHERE image_id=?",(i,)).fetchone()[0])
+            old["layout"]["note"]="changed after approval"
+            conn.execute("UPDATE recovery_scans SET payload=? WHERE image_id=?",(json.dumps(old),i))
+        self.engine.run_recovery(k)
+        self.assertEqual(self.engine.report(1,k)["state"],"interrupted")
+        self.assertFalse((self.root/"layout-changed").exists())
+        self.assertEqual(p.read_bytes(),lost)
+
+class GenericCandidateBindingTests(unittest.TestCase):
+    setUp=test_imaging.ArchiveTests.setUp
+    def test_native_candidate_storage_preview_selected_writer_and_tamper(self):
+        import contextlib,json,base64,hashlib
+        from types import SimpleNamespace
+        from xel_importer import recovery_scan,native_recovery
+        p=self.root/"native-clone.img"
+        p.write_bytes(raw_fixture.whole_disk("fixture-a")[:-1]+bytes([17]))
+        i=self.engine.register(1,"root",[],p.name,"Clone",[])
+        original=p.read_bytes()
+        service=recovery_scan.ScanService(self.engine,SimpleNamespace(large_preview=lambda *a,**k:contextlib.nullcontext()))
+        expected=b"%PDF-1.0\nknown candidate\n"
+        with patch.object(native_recovery,"execute",return_value=[(".pdf",expected)]):
+            grant=json.dumps(storage.granted_root(self.db,1,"root"),sort_keys=True)
+            service.native_worker(1,self.engine.image(1,i),"whole",grant)
+        state=service.request(1,i,"status")
+        self.assertNotIn("native_payloads",state)
+        entry,=state["entries"]
+        self.assertTrue(entry["native_carved"])
+        self.assertEqual(entry["native_mode"],"whole")
+        with self.assertRaises(ImportDenied):service.request(1,i,"start-native-free")
+        with self.assertRaises(ImportDenied):service.request(1,i,"start")
+        self.assertEqual(entry["sha256"],hashlib.sha256(expected).hexdigest())
+        preview=recovery_scan.preview(self.engine,1,i,"carve",entry["id"],0)
+        self.assertEqual(base64.b64decode(preview["data"]),expected)
+        j=self.engine.prepare_recovery(1,i,"root",[],"native-recovery","carve",[entry["id"]])
+        self.engine.run_recovery(j)
+        report=self.engine.report(1,j)
+        self.assertEqual(report["state"],"completed",report["detail"])
+        self.assertEqual((self.root/"native-recovery"/entry["path"][0]).read_bytes(),expected)
+        k=self.engine.prepare_recovery(1,i,"root",[],"tampered","carve",[entry["id"]])
+        with self.db.connect() as conn:
+            old=json.loads(conn.execute("SELECT payload FROM recovery_scans WHERE image_id=?",(i,)).fetchone()[0])
+            old["native_payloads"][entry["id"]]=base64.b64encode(b"tampered").decode()
+            conn.execute("UPDATE recovery_scans SET payload=? WHERE image_id=?",(json.dumps(old),i))
+        self.engine.run_recovery(k)
+        self.assertEqual(self.engine.report(1,k)["state"],"interrupted")
+        self.assertFalse((self.root/"tampered").exists())
+        self.assertEqual(p.read_bytes(),original)
+
+class NativeFreeDomainTests(unittest.TestCase):
+    setUp=test_imaging.ArchiveTests.setUp
+    def test_mask_and_independent_free_extent_and_mirror_refusal(self):
+        import shutil
+        from xel_importer import recovery_scan
+        if not shutil.which("xel-fs-reader"):self.skipTest("Actual TSK reader not available")
+        raw=bytearray(raw_fixture.whole_disk("fixture-a"))
+        allocated=b"%PDF-1.4\nallocated only\n%%EOF\n"
+        pos=raw_fixture.cluster(3);raw[pos:pos+len(allocated)]=allocated
+        p=self.root/"free-clone.img";p.write_bytes(raw)
+        i=self.engine.register(1,"root",[],p.name,"FAT clone",[])
+        with self.engine._saved_reader(1,self.engine.image(1,i)) as reader:
+            geo=recovery_scan._free_domain(reader,len(raw))
+            masked=recovery_scan._masked_free(bytes(raw),geo)
+            self.assertNotIn(allocated,masked)
+            self.assertIn(raw_fixture.PDF,masked)
+            self.assertEqual(recovery_scan._free_candidates(bytes(raw),geo,[(".pdf",allocated),(".pdf",raw_fixture.PDF)]),[(".pdf",raw_fixture.PDF)])
+        raw[(raw_fixture.START+1+raw_fixture.FAT_SECTORS)*512+12]=1
+        p=self.root/"mirror-corrupt.img";p.write_bytes(raw)
+        j=self.engine.register(1,"root",[],p.name,"Disagreeing FAT",[])
+        with self.engine._saved_reader(1,self.engine.image(1,j)) as reader:
+            with self.assertRaises((ImportDenied,SourceDenied)):recovery_scan._free_domain(reader,len(raw))
+
+    def test_stale_grant_refuses_both_worker_paths(self):
+        import contextlib,json
+        from types import SimpleNamespace
+        from xel_importer import recovery_scan,native_recovery
+        p=self.root/"scan-grant.img";p.write_bytes(raw_fixture.whole_disk("fixture-a"))
+        i=self.engine.register(1,"root",[],p.name,"Grant",[])
+        image=self.engine.image(1,i)
+        grant=json.dumps(storage.granted_root(self.db,1,"root"),sort_keys=True)
+        with self.db.connect() as c:
+            c.execute("DELETE FROM root_grants WHERE user_id=1 AND root_id='root'")
+            c.execute("INSERT INTO root_grants VALUES(1,'root')")
+            c.execute("INSERT INTO destination_events(actor,user_id,root_id,kind,created) VALUES(1,1,'root','revoke',0)")
+            c.execute("INSERT INTO destination_events(actor,user_id,root_id,kind,created) VALUES(1,1,'root','grant',1)")
+        service=recovery_scan.ScanService(self.engine,SimpleNamespace(large_preview=lambda *a,**k:contextlib.nullcontext()))
+        with patch.object(native_recovery,"execute") as execute:
+            service.native_worker(1,image,"whole",grant)
+            execute.assert_not_called()
+        service.worker(1,image,grant)
+        self.assertTrue(service.errors[i])
+        self.assertEqual(recovery_scan.load(self.engine,image)["offset"],0)
+
 class NativeStagingTests(unittest.TestCase):
     def test_strict_stage_refused_without_dedicated_mount(self):
         from pathlib import Path

@@ -13,7 +13,7 @@ import stat
 import time
 import uuid
 
-from . import recovery_scan, native_checkpoint
+from . import recovery_scan, native_checkpoint, native_recovery
 from . import raw_fixture as fixture, storage, native_fixture, native_acquisition, native_reader, verified_image
 import shutil
 from . import reviewed_native_acquisition as reviewed_native
@@ -958,11 +958,13 @@ class ArchiveEngine:
     def library(self,uid,query=""):
         with self.db.connect() as conn:rows=[dict(r) for r in conn.execute("SELECT * FROM images WHERE user_id=? ORDER BY created DESC",(uid,))]
         result=[]
+        confined=native_recovery.available()
         for i in rows:
             try:storage.granted_root(self.db,uid,i["root_id"])
             except storage.StorageDenied:continue
             summary=self.summary(i)
             summary["availability"]=self._availability(i)
+            summary["native_recovery_available"]=confined and i["size"]<=native_recovery.MAX_INPUT and i["sector"]==512
             if i["chain"] and not i["chain_job"]:
                 with self.db.connect() as conn:
                     summary["chain_release_confirmed"]=bool(conn.execute(
@@ -1089,6 +1091,8 @@ class ArchiveEngine:
                 "acquisition_job":i["job_id"],
                 "acquisition_release_recorded":acquisition_release,
                 "retry_of":json.loads(t["selection"]).get("retry_of") if t["operation"]=="recovery" else None,
+                "recovery_engine":(json.loads(t["selection"]).get("scan_provenance") or {}).get("engine") if t["operation"]=="recovery" else None,
+                "recovery_domain":(json.loads(t["selection"]).get("scan_provenance") or {}).get("domain") if t["operation"]=="recovery" else None,
                 "recovery_provenance":({"extract":"allocated tree","metadata":"deleted metadata candidate","deep":"reconstructed signature candidate","carve":"reconstructed signature candidate"}.get(t["mode"]) if t["operation"]=="recovery" else None),
                 "destination":[t["root_id"],*decode(t["parent_parts"]),t["name"]],"entries":entries,"events":events,
                 "bytes_done":bytes_done,"byte_budget":t["byte_budget"],"output_allocated_bytes":allocated,
@@ -1198,7 +1202,13 @@ class ArchiveEngine:
                 chunks=self._chunks(i)
                 if chunks is None:raise ImportDenied("Queue checksum verification to build the verified read manifest")
                 reader=native_reader.ImageReader.verified(fd,i["size"],chunks,authorized,i["sector"])
-            with reader:yield reader
+            with reader:
+                layout=recovery_scan.saved_layout(self,i)
+                if layout:
+                    if layout.get("filesystem")!="fat16" or layout.get("sector_bytes")!=512:
+                        raise ImportDenied("Unsupported retained recovered layout")
+                    reader.use_recovered_slice(layout["start_sector"],layout["sectors"])
+                yield reader
 
     def _native_inventory(self,reader):
         partitions=[];entries=[]
@@ -1348,6 +1358,7 @@ class ArchiveEngine:
     def prepare_recovery(self,uid,j,root,parts,name,mode,selection=None,types=None,free_only=True,parent=None,*,retry_of=None,automatic_grant=None):
         i=self.image(uid,j);types=["pdf","png"] if types is None else types
         self._check_saved(uid,i)
+        layout_binding=recovery_scan.saved_layout(self,i)
         prior=None
         if retry_of is not None:
             prior=self._task(retry_of)
@@ -1356,7 +1367,7 @@ class ArchiveEngine:
             if prior["state"] not in ("interrupted","failed","cancelled") or prior["parent_job"]!=parent:
                 raise ImportDenied("Recovery retry requires the exact unsuccessful prior job")
             options=json.loads(prior["selection"])
-            if options.get("image_binding")!=self._saved_binding(i):
+            if options.get("image_binding")!=self._saved_binding(i) or options.get("layout_binding")!=layout_binding:
                 raise ImportDenied("Recovery retry requires the original saved image binding; prepare a new job")
             if (options["ids"],options["types"],options["free_only"])!=(selection,types,free_only):
                 raise ImportDenied("Recovery retry selection differs from the original job")
@@ -1373,6 +1384,7 @@ class ArchiveEngine:
         _,entries=self._selection(uid,i,mode,selection,types,free_only,source_current)
         source_current()
         entry_binding=self._entries_binding(entries)
+        scan_provenance=({"engine":"photorec","domain":entries[0]["native_mode"]} if entries and all(e.get("native_carved") for e in entries) else None)
         if prior is not None and options.get("entries_binding")!=entry_binding:
             raise ImportDenied("Recovery retry inventory differs from the original job; prepare a new job")
         self._check_saved(uid,i)
@@ -1402,7 +1414,7 @@ class ArchiveEngine:
                 storage.require_grant_snapshot(conn,uid,i["root_id"],json.dumps(source,sort_keys=True))
                 self._destination(conn,g,fd,parts,name);self._capacity(conn,fd,budget)
                 current=dict(conn.execute("SELECT * FROM images WHERE id=? AND user_id=?",(j,uid)).fetchone())
-                if self._saved_binding(current)!=self._saved_binding(i):
+                if self._saved_binding(current)!=self._saved_binding(i) or recovery_scan.saved_layout(self,i,conn)!=layout_binding:
                     raise ImportDenied("Saved image record changed; review required")
                 if prior is not None:
                     previous=conn.execute("SELECT state FROM jobs WHERE id=? AND user_id=?",(retry_of,uid)).fetchone()
@@ -1415,7 +1427,7 @@ class ArchiveEngine:
                 if parent:self._chain_parent(conn,uid,current,mode,parent,retry_of)
                 self._record_task(conn,k,uid,None,g,fd,parts,name,"recovery",budget,j,mode,
                                   {"ids":selection,"types":types,"free_only":free_only,"source_grant":source,
-                                   "image_binding":self._saved_binding(i),"entries_binding":entry_binding,"retry_of":retry_of},parent)
+                                   "image_binding":self._saved_binding(i),"entries_binding":entry_binding,"layout_binding":layout_binding,"scan_provenance":scan_provenance,"retry_of":retry_of},parent)
                 conn.execute("UPDATE archive_tasks SET payload_bytes=? WHERE job_id=?",(sum(e["bytes"] for e in entries),k))
                 if parent:conn.execute("UPDATE images SET chain_job=?,chain_state='recovery queued' WHERE id=?",(k,parent))
         return k
@@ -1497,6 +1509,8 @@ class ArchiveEngine:
                 checkpoint(self.db,j)
                 if storage.granted_root(self.db,t["user_id"],i["root_id"])!=source:
                     raise ImportDenied("Saved image grant lifetime changed; review required")
+                if recovery_scan.saved_layout(self,i)!=opt.get("layout_binding"):
+                    raise ImportDenied("Recovered layout changed; prepare a new job")
                 self._check_saved(t["user_id"],i)
                 with self._parent(t):pass
                 return True
@@ -1517,6 +1531,9 @@ class ArchiveEngine:
             with self._parent(t) as fd:
                 with self.db.connect() as conn:self._capacity(conn,fd,t["byte_budget"],j)
             native_payloads=None
+            if t["mode"]=="carve" and any(e.get("native_carved") for e in entries):
+                if not all(e.get("native_carved") for e in entries):raise ImportDenied("Mixed native and range candidate selection")
+                native_payloads=recovery_scan.native_payloads(self,t["user_id"],i,entries)
             if data is not None and native_fixture.enabled():
                 stage(self.db,j,"running native recovery on known saved fixture")
                 native_payloads=native_fixture.recover(data,entries,t["mode"],opt["types"],opt["free_only"],authorized)
@@ -1554,7 +1571,8 @@ class ArchiveEngine:
                                     authorized()
                                     n=min(1048576,e["bytes"]-offset)
                                     if t["mode"]=="carve":
-                                        payload=recovery_scan.read(reader,e["offset"]+offset,n)
+                                        payload=(native_payloads[e["id"]][offset:offset+n] if e.get("native_carved") else
+                                                 recovery_scan.read(reader,e["offset"]+offset,n))
                                     elif reader:
                                         opts={"attribute_id":e["attribute_id"]} if "attribute_id" in e else {}
                                         payload=reader.read(e["volume"],e.get("native_path",path[1:]),offset,n,deleted=e["deleted"],**opts)
@@ -1634,6 +1652,7 @@ class ArchiveEngine:
                 try:
                     self._terminal_grant(conn,t)
                     storage.require_grant_snapshot(conn,t["user_id"],i["root_id"],json.dumps(source,sort_keys=True))
+                    if recovery_scan.saved_layout(self,i,conn)!=opt.get("layout_binding"):raise ImportDenied("Recovered layout changed")
                 except (ImportDenied,storage.StorageDenied) as exc:
                     state="interrupted";detail=str(exc)+". Retained output; restart into a new folder."
             self._finish_transaction(conn,j,state,detail)

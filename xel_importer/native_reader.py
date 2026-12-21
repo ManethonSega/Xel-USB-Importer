@@ -569,13 +569,30 @@ class ImageReader:
         if self.native_release_unconfirmed:raise NativeReleaseUnconfirmed("Earlier one-shot TSK release unconfirmed")
     def __enter__(self):return self
     def __exit__(self,*args):self.close()
+    def use_recovered_slice(self,start,sectors):
+        """One reviewed saved FAT16 partition candidate, never a live device."""
+        if (self.fd is None or _stream(self.fd) or self.sector!=512 or
+                type(start) is not int or type(sectors) is not int or start<=0 or sectors<=0):
+            raise SourceDenied("Unsupported recovered partition input")
+        size=os.fstat(self.fd).st_size
+        if (size>MAX_IMAGE or fcntl.fcntl(self.fd,F_GET_SEALS)&SEALS!=SEALS or
+                (start+sectors)*512>size or partitions(self.fd,512)!=(Slice(0,size,512),)):
+            raise SourceDenied("Recovered partition overlaps a known layout or exceeds the verified image")
+        header=_pread(self.fd,512,start*512)
+        if len(header)!=512 or header[510:512]!=b"\x55\xaa" or header[54:62]!=b"FAT16   ":
+            raise SourceDenied("Recovered candidate is not a recognizable FAT16 boot sector")
+        bps=struct.unpack_from("<H",header,11)[0]
+        direct=struct.unpack_from("<H",header,19)[0] or struct.unpack_from("<I",header,32)[0]
+        if bps!=512 or direct!=sectors:raise SourceDenied("Recovered FAT16 geometry does not agree with candidate")
+        self.recovered_slice=Slice(start*512,sectors*512,512)
     def inventory(self):
         self._close_session()
         self.deleted={};self.deleted_volumes={}
         if self.stream_failed:raise SourceDenied("Native stream previously failed")
         if self.fd is None or not self.authorized():raise SourceDenied("Read handle closed or authorization revoked")
         result=[]
-        for i,s in enumerate(partitions(self.fd,self.sector),1):
+        recovered=getattr(self,"recovered_slice",None)
+        for i,s in enumerate((recovered,) if recovered else partitions(self.fd,self.sector),1):
             if not self.authorized():raise SourceDenied("Authorization revoked during inventory")
             vid=f"volume-{i:02d}"
             flag=flagged_volume(self.fd,s)
@@ -583,7 +600,9 @@ class ImageReader:
                 result.append(NativeVolume(vid,vid,"unknown",(),s,s.length,*flag));continue
             try:
                 fs,entries=parse_listing(_run(self.fd,s,["list"],self.authorized,MAX_LIST))
+                if recovered and fs!="fat16":raise SourceDenied("Recovered candidate filesystem differs")
                 result.append(NativeVolume(vid,vid,fs,entries,s,s.length,reason=(
+                    "Recovered FAT16 candidate; original partition table unknown; sealed read-only parser" if recovered else
                     "Independent disposable authority; userspace read-only parser" if isinstance(self.fd,AuthorityStream)
                     else "Catalog-verified chunk stream; userspace read-only parser" if _stream(self.fd)
                     else "Sealed image snapshot; userspace read-only parser")))
