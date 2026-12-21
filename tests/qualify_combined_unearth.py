@@ -8,9 +8,10 @@ import tempfile
 
 from xel_importer import native_recovery, unearth_recovery, recovery_scan
 from xel_importer.db import Database
-from xel_importer.devices import SyntheticAdapter
+from xel_importer.devices import SyntheticAdapter, SourceDenied
 from xel_importer.imaging import ArchiveEngine
-from xel_importer.importer import ImportEngine
+from xel_importer.importer import ImportEngine, ImportDenied
+from xel_importer.storage import StorageDenied
 from xel_importer.jobs import JobManager
 
 
@@ -65,10 +66,28 @@ def qualify(base, fixture, original, expected, label):
         assert report["state"]=="completed",report["detail"]
         assert report["recovery_engine"]==unearth_recovery.BACKEND
         assert report["recovery_provenance"]=="unverified ext4 named candidate"
-        actual=root.joinpath("combined-output",*e["path"]).read_bytes()
+        assert report["recovery_source_revision"]==unearth_recovery.REVISION
+        output_path=root.joinpath("combined-output",*e["path"])
+        actual=output_path.read_bytes()
         assert actual==expected and sha(path.read_bytes())==before
+        try:
+            archives.prepare_recovery(1,key,"root",[],"combined-output","carve",[e["id"]])
+        except (ImportDenied,StorageDenied,SourceDenied):
+            pass
+        else:
+            raise AssertionError("Existing output was not refused")
+        assert output_path.read_bytes()==actual
+        with db.connect() as c:
+            c.execute("DELETE FROM root_grants WHERE user_id=1 AND root_id='root'")
+        try:
+            scans.request(1,key,"status")
+        except (ImportDenied,StorageDenied,SourceDenied):
+            pass
+        else:
+            raise AssertionError("Revoked grant did not deny candidate access")
+        assert sha(path.read_bytes())==before
         print("COMBINED_RESULT "+json.dumps(dict(case=label,source_sha256=before,
-              source_unchanged=True,tsk_anchor_sha256=sha(original),
+              source_unchanged=True,existing_output_refused=True,revoked_grant_refused=True,tsk_anchor_sha256=sha(original),
               standalone_unearth_sha256=sha(standalone[0][1]),combined_sha256=sha(actual),
               matches_known_original=actual==original,provenance=report["recovery_provenance"])),flush=True)
     finally:

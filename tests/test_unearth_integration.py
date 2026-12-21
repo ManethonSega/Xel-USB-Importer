@@ -43,6 +43,8 @@ class ReportTests(unittest.TestCase):
     def test_extra_and_duplicate_and_link_denied(self):
         with self.assertRaises(SourceDenied):
             self.parse([self.row, self.row])
+        with self.assertRaises(SourceDenied):
+            self.parse([self.row, dict(self.row,status="skipped",sha256="")])
         extra = self.out / "extra"
         extra.write_bytes(b"extra")
         with self.assertRaises(SourceDenied):
@@ -56,17 +58,19 @@ class ReportTests(unittest.TestCase):
     def test_tsk_geometry_and_conflict(self):
         s = native_reader.Slice(512, 1024)
         live = native_reader.NativeEntry(("allocated.txt",), "file", 1, None, None, 2)
-        v = native_reader.NativeVolume("volume-01", "v", "ext4", (live,), s, s.length)
+        directory = native_reader.NativeEntry(("allocated-dir",), "dir", 0, None, None, 3)
+        v = native_reader.NativeVolume("volume-01", "v", "ext4", (live,directory), s, s.length)
         with native_reader.ImageReader(bytes(2048)) as reader:
             with patch.object(reader,"inventory",return_value=(v,)), patch.object(
                     native_recovery,"execute",return_value=[(("old.txt",),self.payload)]) as run:
                 self.assertEqual(unearth_recovery.combined(reader),
                                  [("volume-01",("old.txt",),self.payload)])
                 self.assertEqual(run.call_args.args[:3],("unearth",bytes(1024),"ext4"))
-            with patch.object(reader,"inventory",return_value=(v,)), patch.object(
-                    native_recovery,"execute",return_value=[(("allocated.txt",),self.payload)]):
-                with self.assertRaises(SourceDenied):
-                    unearth_recovery.combined(reader)
+            for candidate in (("allocated.txt",),("allocated.txt","child"),("allocated-dir",)):
+                with patch.object(reader,"inventory",return_value=(v,)), patch.object(
+                        native_recovery,"execute",return_value=[(candidate,self.payload)]):
+                    with self.assertRaises(SourceDenied):
+                        unearth_recovery.combined(reader)
             with patch.object(reader,"inventory",return_value=()):
                 with self.assertRaises(SourceDenied):
                     unearth_recovery.combined(reader)
@@ -109,6 +113,14 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(self.path.read_bytes(),original)
             with self.assertRaises(ImportDenied):
                 self.service.request(1,self.key,"start-native-whole")
+            # A historical cache must be refused at preflight, not just at write.
+            with self.db.connect() as c:
+                row=c.execute("SELECT payload FROM recovery_scans WHERE image_id=?",(self.key,)).fetchone()
+                saved=json.loads(row[0]);saved["entries"][0]["source_revision"]="old"
+                c.execute("UPDATE recovery_scans SET payload=? WHERE image_id=?",(json.dumps(saved),self.key))
+            with self.assertRaises(ImportDenied):
+                self.engine.prepare_recovery(1,self.key,"root",[],"Stale","carve",[e["id"]])
+            self.assertFalse((self.root/"Stale").exists())
 
     def test_strict_pin_and_duplicate_keys(self):
         from unittest.mock import patch
@@ -126,8 +138,9 @@ class CatalogTests(unittest.TestCase):
                 unearth_recovery.engine_identity,"TOOL_HASHES",manifest),patch.object(
                 unearth_recovery.shutil,"which",return_value=str(executable)):
                 self.assertEqual(unearth_recovery.pinned_tool(),str(executable))
-                pin.write_text("{}")
-                with self.assertRaises(SourceDenied):
-                    unearth_recovery.pinned_tool()
+                for bad in ("{}", '{"repository":"a","repository":"b"}', " "*4097):
+                    pin.write_text(bad)
+                    with self.assertRaises(SourceDenied):
+                        unearth_recovery.pinned_tool()
         with self.assertRaises(ValueError):
             json.loads('{"recovered":true,"recovered":false}',object_pairs_hook=unearth_recovery._strict_object)

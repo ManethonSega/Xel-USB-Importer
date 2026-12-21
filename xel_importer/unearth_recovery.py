@@ -31,7 +31,9 @@ def pinned_tool():
     try:
         # The root-owned build manifest is generated from a verified git checkout.
         with PIN.open("rb") as f:
-            record=json.loads(f.read(4097))
+            raw=f.read(4097)
+        if len(raw)>4096:raise SourceDenied("Unearth provenance exceeds bound")
+        record=json.loads(raw,object_pairs_hook=_strict_object)
         if (not binary or engine_identity.status("unearth",binary)!="matches"
                 or record!={"repository":FORK,"revision":REVISION,
                             "binary_sha256":engine_identity._entries(engine_identity.TOOL_HASHES)["unearth"][0]}):
@@ -99,16 +101,18 @@ def outputs(work):
                 or type(row.get("size")) is not int or row["size"] < 0):
             raise SourceDenied("Unexpected Unearth report provenance")
         parts = _path(row.get("path"))
+        alias = tuple(path_key(p) for p in parts)
+        if alias in aliases:
+            raise SourceDenied("Ambiguous Unearth candidate path")
+        aliases.add(alias)
         if row.get("status") == "skipped" and row.get("sha256") == "":
             continue
         if (row.get("status") != "unverified" or not 0 < row["size"] <= native_recovery.MAX_OUTPUT
                 or not isinstance(row.get("sha256"), str)
                 or not re.fullmatch(r"[a-f0-9]{64}", row["sha256"])):
             raise SourceDenied("Unearth export is not a bounded unverified candidate")
-        alias = tuple(path_key(p) for p in parts)
-        if alias in aliases or len(expected) >= native_recovery.MAX_FILES:
-            raise SourceDenied("Ambiguous Unearth candidate path or excessive count")
-        aliases.add(alias)
+        if len(expected) >= native_recovery.MAX_FILES:
+            raise SourceDenied("Excessive Unearth candidate count")
         expected[parts] = row
     if sum(row["size"] for row in expected.values()) > native_recovery.MAX_OUTPUT:
         raise SourceDenied("Unearth output exceeds aggregate bound")
@@ -159,10 +163,12 @@ def combined(reader):
     if len(data) != length or not reader.authorized():
         raise SourceDenied("Unearth volume snapshot interrupted")
     rows = native_recovery.execute("unearth", data, "ext4", reader.authorized)
-    allocated = {tuple(path_key(p) for p in e.path) for e in v.entries if e.kind != "dir"}
+    allocated = {tuple(path_key(p) for p in e.path) for e in v.entries}
+    allocated_files = {tuple(path_key(p) for p in e.path) for e in v.entries if e.kind != "dir"}
     result = []
     for path, payload in rows:
-        if tuple(path_key(p) for p in path) in allocated:
+        key=tuple(path_key(p) for p in path)
+        if key in allocated or any(key[:n] in allocated_files for n in range(1,len(key))):
             raise SourceDenied("Unearth candidate aliases a TSK allocated path")
         result.append((v.id, path, payload))
     if not reader.authorized():

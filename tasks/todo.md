@@ -461,5 +461,5 @@ Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 
 ## Run 20 repaired Unearth extension (separate candidate, not Run 21)
 - [x] Strict detached ext4 artifact validation, pin and fail-closed eligibility (focused local tests).
 - [x] TSK-selected volume + Unearth unverified candidate catalog and existing writer (local mock; actual native gate pending).
-- [ ] Independent actual engines and combined kernel-journal fixture, negative controls.
+- [x] Independent actual engines and combined kernel-journal fixture and overwritten-byte controls on exact 55c7377; post-review descendant exact gate pending.
 - [ ] Exact hosted qualification, ordinary browser, packaging/offline and outstanding independent recovery gate; no promotion until accepted.

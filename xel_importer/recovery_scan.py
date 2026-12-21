@@ -96,8 +96,13 @@ def load(engine, image):
 def selected(engine, uid, image, ids):
     engine._check_saved(uid, image)
     state=load(engine,image)
-    if state.get("backend")==unearth_recovery.BACKEND and not unearth_recovery.available():
-        raise ImportDenied("Experimental pinned Unearth worker is unavailable")
+    if state.get("backend")==unearth_recovery.BACKEND:
+        if not unearth_recovery.available():
+            raise ImportDenied("Experimental pinned Unearth worker is unavailable")
+        if state.get("native_mode")!="ext4" or state.get("offset")!=image["size"] or any(
+                e.get("source_revision")!=unearth_recovery.REVISION
+                or e.get("candidate_engine")!=unearth_recovery.BACKEND for e in state["entries"]):
+            raise ImportDenied("Unearth candidate revision or scan state changed; retained history is not eligible")
     entries = state["entries"]
     wanted = set(ids or [])
     result = [e for e in entries if e["id"] in wanted]

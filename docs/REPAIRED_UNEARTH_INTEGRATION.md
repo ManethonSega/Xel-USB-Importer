@@ -55,7 +55,8 @@ This limitation blocks unconditional runtime adoption and release.
   runtime reproduces same failure on /tmp (701 MiB available).
   Rerun on workspace-backed TMPDIR without changing the product safety floor: 376 tests, 372 passed, 4 skipped, zero failures.
 - Exact fork main CI 50870296840, job 157015076541: 553 passed, zero failed/ignored across logged suites, formatting/Clippy succeeded.
-- Source review of the pinned fork's recover.rs revealed that the CLI reports the literal ext2/3/4, not ext4. Corrected the parser to require the actual token and keep independent TSK ext4 admission; focused negative tests include the former incorrect token. This is a concrete adapter compatibility correction, not a weakening of filesystem admission.
+- Source review of the pinned fork's recover.rs revealed that the CLI reports the literal ext2/3/4, not ext4. Corrected the parser to require the actual token and keep independent TSK ext4 admission; focused negative tests include the former incorrect token. This is a concrete adapter compatibility correction, not a weakening of filesystem admission. The first actual hosted candidate d0bd8e5 [run 50878293073](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50878293073) reproduced the failure at report parsing after actual confined Rust exit. Independent TSK, nine fork journal controls and original benchmark classification passed; benchmark strict recovery gate exit 2.
+- Second-model critical protection review (GPT-6.3 Astra) found allocated-directory/file-ancestor aliases, skipped/exported duplicate path, stale cache accepted before job admission, and ambiguous or oversized pin parsing. All addressed with targeted local regression; no source write or destination overwrite path observed by reviewer. No safety permission changes.
 - Independent code review identified generic manifest attribution, optional
   dependency diagnostics, receipt search domain and stale/ambiguous provenance
   problems. Dedicated pin plus child enforcement, optional tool only,
@@ -89,3 +90,35 @@ code-review-and-quality and code-simplification for review/fixes; Git workflow f
 isolated exact-base candidate; CI/CD and documentation/ADRs for focused native gate
 and preserved acceptance; verification-before-completion for distinguishing
 local, hosted, package and physical evidence. No recurring timer.
+
+## Actual first successful combined qualification
+
+Exact runtime `55c73778e2c3bdf32ff9cd6f2168dc4624bde1f5`:
+[hosted run 50878623055](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50878623055),
+[job 157044052021](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50878623055/job/157044052021),
+[artifact 17469854592](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50878623055/artifacts/17469854592).
+All job steps passed. The strict original benchmark recovery exit remains 2;
+the reporting classification gate passed (not recovery clearance).
+
+| Case | TSK allocated anchor | Standalone Unearth | Combined writer | Original integrity |
+| --- | --- | --- | --- | --- |
+| Kernel-journal deletion, 8,192 B | Exact | Exact | Exact | Test ground truth matches |
+| Overwritten free blocks, 8,192 B | Exact | Changed candidate | Same changed candidate | Test ground truth differs |
+
+Both source SHA-256 values unchanged. Combined original fixture digest
+`7d7e3abe2ccfb063d8354f5a25bc436f81735308a6594c9484e3199c65bbffd2`,
+overwritten export
+`18ba527153c894aabc9468f7780f50e9e88421be6d3bd69b56f2fa740ed21c34`.
+Both reports explicitly unverified ext4 named candidates. Nine independent fork
+journal cases again passed, three known exact modern/synthetic/overwritten
+classification checks retained, original NIST Botein.txt absent. Both independent
+TSK DFTT source hashes unchanged; 11 required and three documented diagnostic cases.
+
+Second-model corrective follow-up (same parent Run 20, no new run number):
+tighten pin parsing, reject stale cache at preflight, reject exact live directory
+and non-directory ancestor aliases, reject skipped/exported duplicate report
+paths; observed six focused tests passed, 24 existing Run 20 tests (22 passed,
+2 skipped), five scanner tests passed. Add actual grant revocation and no-output-
+overwrite checks to combined qualification, and exact receipt source revision
+assertion. Final descendant must retest actual native workflow. No package,
+ordinary browser, hardware or strict NIST recovery gate promotion.
