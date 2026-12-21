@@ -1,0 +1,52 @@
+name: Unearth isolated ext4 candidate evaluation
+on:
+  push:
+    branches: ['feature/run20-unearth-active']
+    paths:
+      - '.github/workflows/unearth-evaluation.yml'
+      - 'tests/qualify_unearth_candidate.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: MarcelRoozekrans/unearth
+          ref: 8b307669b1292b6abdbbfadc22e7eed81b67e686
+          path: candidate-source
+          persist-credentials: false
+      - name: Build exact MIT candidate (evaluation only, no runtime dependency)
+        run: |
+          set -eu
+          test "$(git -C candidate-source rev-parse HEAD)" = '8b307669b1292b6abdbbfadc22e7eed81b67e686'
+          rustc --version
+          cargo --version
+          cargo build --manifest-path candidate-source/Cargo.toml --release --locked --bin unearth
+          candidate-source/target/release/unearth --version
+          sha256sum candidate-source/Cargo.lock candidate-source/LICENSE candidate-source/target/release/unearth
+      - name: Prepare disposable regular-file fixtures
+        run: |
+          set -eu
+          command -v mkfs.ext4
+          command -v debugfs
+          mkdir -p evaluation-evidence
+          curl --fail --silent --show-error --location --max-time 60 --max-filesize 2277386 \
+            --output "$RUNNER_TEMP/dfr-01-ext.dd.bz2" 'https://cfreds-archive.nist.gov/dfr-images/dfr-01-ext.dd.bz2'
+          docker pull ubuntu:24.04
+      - name: Evaluate known deleted and overwritten data in a confined container
+        run: |
+          set -o pipefail
+          python3 tests/qualify_unearth_candidate.py "$PWD/candidate-source/target/release/unearth" "$RUNNER_TEMP/dfr-01-ext.dd.bz2" | tee evaluation-evidence/unearthed.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unearth-evaluation-evidence
+          path: evaluation-evidence/
+          if-no-files-found: warn
