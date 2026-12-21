@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, StrictInt
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import auth, storage, destination_access
@@ -26,6 +26,7 @@ from .native_demo import DemoAdapter
 from .c_adapter import CAdapter
 from .importer import ImportEngine, ImportDenied
 from .reviewed_import import ReviewedImportAdapter
+from .reviewed_imaging import ReviewedImageAdapter
 from .imaging import ArchiveEngine
 from . import performance, diagnostics, telemetry, recovery_scan
 from .jobs import JobManager, schedule_time, csv_report
@@ -85,11 +86,12 @@ class ImageRequest(Scheduled):
     root: str = Field(max_length=128)
     parts: list[str] = Field(default_factory=list,max_length=512)
     name: str = Field(min_length=1,max_length=200)
-    retries: int = Field(default=0,ge=0,le=2)
+    retries: StrictInt = Field(default=0,ge=0,le=2)
     chain: str | None = None
+    capture_domain: tuple[StrictInt,StrictInt] | None = None
 
 class ImageResume(ResumeRequest):
-    retries: int = Field(default=0,ge=0,le=2)
+    retries: StrictInt = Field(default=0,ge=0,le=2)
 
 class CompareImage(ResumeRequest):
     confirmed: bool = False
@@ -152,7 +154,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     if mode not in ("demo","C","D+"):
         raise ValueError("Invalid mode")
     if reviewed_c_lab is not None and mode!="C":
-        raise ValueError("Disposable reviewed import requires Option C")
+        raise ValueError("Disposable reviewed source requires Option C")
     parsed = urlsplit(origin)
     if parsed.scheme not in ("http","https") or not parsed.hostname or parsed.path or parsed.username or parsed.query or parsed.fragment:
         raise ValueError("Origin must contain only scheme, host and optional port")
@@ -171,20 +173,34 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             db.bind_mode(mode)
             db.recover()
             app.state.reviewed_import=None
+            app.state.reviewed_image=None
             if reviewed_c_lab is None:
                 app.state.adapter = DemoAdapter(db) if mode=="demo" else CAdapter.from_guest(db) if mode=="C" else DplusAdapter()
             else:
                 # Trusted Python-only composition. CLI, settings and HTTP cannot enable it.
-                adapter,reviewed=reviewed_c_lab(db)
-                if (type(adapter) is not CAdapter or type(reviewed) is not ReviewedImportAdapter
-                        or adapter.db is not db or reviewed.db is not db or not reviewed.uses_registry_observation
-                        or reviewed.connection not in adapter.discover()):
+                composition=reviewed_c_lab(db)
+                if type(composition) is not tuple or len(composition) not in (2,3):
+                    raise ValueError("Invalid trusted C lab composition")
+                adapter,reviewed=composition[:2]
+                image_review=composition[2] if len(composition)==3 else None
+                if type(adapter) is not CAdapter or adapter.db is not db or (reviewed is None and image_review is None):
                     raise ValueError("Exact disposable C observation required")
+                with adapter.lock:
+                    observed=adapter.discover()
+                    if reviewed is not None and (type(reviewed) is not ReviewedImportAdapter or reviewed.db is not db
+                            or not reviewed.uses_registry_observation or reviewed.connection not in observed
+                            or adapter.active.get(reviewed.connection.id)!=(reviewed.connection,reviewed.record)):
+                        raise ValueError("Exact disposable C import observation required")
+                    if image_review is not None and (type(image_review) is not ReviewedImageAdapter or image_review.db is not db
+                            or image_review.registry is not adapter or image_review.connection not in observed
+                            or adapter.active.get(image_review.connection.id)!=(image_review.connection,image_review.record)):
+                        raise ValueError("Exact disposable C imaging observation required")
                 app.state.adapter=adapter
                 app.state.reviewed_import=reviewed
+                app.state.reviewed_image=image_review
             if mode=="C": app.state.adapter.start()
             app.state.imports=ImportEngine(db,app.state.reviewed_import or app.state.adapter)
-            app.state.archives=ArchiveEngine(db,app.state.adapter,app.state.imports)
+            app.state.archives=ArchiveEngine(db,app.state.reviewed_image or app.state.adapter,app.state.imports)
             app.state.jobs=JobManager(db,app.state.imports,app.state.archives)
             app.state.imports.manager=app.state.jobs
             app.state.scans=recovery_scan.ScanService(app.state.archives,app.state.jobs)
@@ -306,6 +322,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                 "schema":schema,"cpu_count":os.cpu_count(),"memory_bytes":os.sysconf("SC_PHYS_PAGES")*os.sysconf("SC_PAGE_SIZE"),
                 "synthetic_test":mode=="demo","native_sample":mode=="demo" and bool(shutil.which("xel-fs-reader")),
                 "reviewed_c_import":app.state.reviewed_import is not None and app.state.reviewed_import.operator==uid,
+                "reviewed_c_imaging":app.state.reviewed_image is not None and app.state.reviewed_image.operator==uid,
                 "transport":"https" if secure else "loopback development"}
 
     @app.get("/api/diagnostics")
@@ -376,6 +393,13 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             if reviewed is not None and reviewed.operator==uid:
                 for source in observations:
                     if source["id"]==reviewed.connection.id:source["reviewed_c_import"]=True
+            image=app.state.reviewed_image
+            if image is not None and image.operator==uid:
+                for source in observations:
+                    if source["id"]==image.connection.id:
+                        source["reviewed_c_imaging"]=True
+                        source["reviewed_capture_domain"]=image.attempt.domain
+                        source["reviewed_retry_budget"]=image.reviewed_retries
             return {"sources":observations,"live_usb":False,"candidate_only":True,"inventory":adapter.summary(refresh=False)}
         return {"sources":[{**asdict(c),**adapter.describe(c.id,uid)} for c in adapter.discover()],"live_usb":False,"candidate_only":False}
     
@@ -522,15 +546,32 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         return {"job":job}
 
 
+    def image_review_scope(payload,uid):
+        reviewed=app.state.reviewed_image
+        if reviewed is None:
+            if payload.capture_domain is not None:raise ImportDenied("Selected acquisition requires independent review")
+            return None
+        if payload.local_time is not None or payload.timezone is not None or payload.chain is not None:
+            raise ImportDenied("Disposable reviewed imaging cannot schedule or chain recovery")
+        reviewed.bind_preview_scope(payload.connection,uid,payload.root,payload.parts,payload.name,
+                                    payload.retries,payload.capture_domain)
+        return reviewed
+
     @app.post("/api/images/preflight")
     def image_preview(payload: ImageRequest,request: Request):
-        return app.state.archives.preview(operator(request),payload.connection,payload.root,payload.parts,payload.name)
+        uid=operator(request)
+        reviewed=image_review_scope(payload,uid)
+        result=app.state.archives.preview(uid,payload.connection,payload.root,payload.parts,payload.name,
+                                         reviewed_job=reviewed.attempt.job if reviewed else None)
+        if reviewed is not None:reviewed.record_preview(payload.retries,payload.capture_domain)
+        return result
 
     @app.post("/api/images",status_code=202)
     def image_start(payload: ImageRequest,request: Request):
-        engine=app.state.archives
-        opts=schedule(payload)
-        j=engine.prepare(operator(request),payload.connection,payload.root,payload.parts,payload.name,payload.retries,payload.chain)
+        engine=app.state.archives;uid=operator(request)
+        reviewed=image_review_scope(payload,uid);opts=schedule(payload)
+        j=engine.prepare(uid,payload.connection,payload.root,payload.parts,payload.name,payload.retries,payload.chain,
+                         reviewed_job=reviewed.attempt.job if reviewed else None)
         engine.submit(j,**opts)
         return {"job":j,"image":j}
 
@@ -613,7 +654,14 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             row=engine.image(uid,j);task=engine._task(j)
             if task["state"] in ("queued","running") and task["connection_id"]==payload.connection and row["retries"]==payload.retries:return {"job":j}
             if j in app.state.jobs.active:raise ImportDenied("Worker is still releasing its source; retry shortly")
-            engine.resume(uid,j,payload.connection,payload.retries)
+            reviewed=app.state.reviewed_image
+            if reviewed is not None:
+                if reviewed.attempt.job!=j or reviewed.attempt.receipt==j:
+                    raise ImportDenied("Fresh independent retained image review required")
+                reviewed.bind_preview_scope(payload.connection,uid,task["root_id"],json.loads(task["parent_parts"]),
+                                            task["name"],payload.retries,reviewed.attempt.domain)
+            engine.resume(uid,j,payload.connection,payload.retries,
+                          reviewed_attempt=reviewed.attempt.receipt if reviewed else None)
             engine.submit(j)
         return {"job":j}
 
@@ -740,6 +788,8 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             if (c.medium,c.fingerprint)!=(t["medium_id"],t["fingerprint"]):raise ImportDenied("Retry requires the original approved medium")
             k=imports.prepare(uid,payload.connection or t["connection_id"],t["root_id"],json.loads(t["destination_parts"]),payload.name,json.loads(t["selection"]))
         elif row["operation"]=="image":
+            if app.state.reviewed_image is not None:
+                raise ImportDenied("Disposable reviewed imaging requires a fresh independent review before retry")
             t=archives._task(j);i=archives.image(uid,j)
             c,info=archives._source(uid,payload.connection or t["connection_id"])
             if (c.medium,c.fingerprint,info["fingerprint"])!=(i["medium"],i["source_fingerprint"],i["fingerprint"]):raise ImportDenied("Retry requires the original approved medium")

@@ -20,6 +20,18 @@ from .native_reader import ImageReader
 from .native_process import NativeReleaseUnconfirmed
 from .importer import decode, identity
 
+def current_operator_intent(conn,operator,cid):
+    row=conn.execute("""SELECT e.expires,a.id FROM c_grant_expiry e JOIN source_grants g
+                     ON e.user_id=g.user_id AND e.connection_id=g.connection_id
+                     JOIN source_events a ON a.id=(SELECT MAX(id) FROM source_events
+                         WHERE user_id=g.user_id AND connection_id=g.connection_id
+                         AND kind IN ('once','revoke','block','unblock'))
+                     WHERE g.user_id=? AND g.connection_id=? AND a.kind='once'""",(operator,cid)).fetchone()
+    stamp=row[0] if row else None
+    now=time.time()
+    return (stamp,row[1]) if isinstance(stamp,(int,float)) and math.isfinite(stamp) and now<stamp<=now+900 else None
+
+
 class ReviewedImportAdapter:
     def __init__(self,db,record,connection,operator,root,parts,name,preflight_job,import_job,*,socket_path,authority_uid,source_current,require_expiring_intent=False,parent_pin=None):
         if (not record.eligible or not record.read_only or preflight_job==import_job
@@ -61,15 +73,7 @@ class ReviewedImportAdapter:
             conn.execute("INSERT INTO connection_details VALUES(?,?,?,?,?)",(c.id,c.device,c.fingerprint,0,"[]"))
 
     def _intent(self,conn):
-        row=conn.execute("""SELECT e.expires,a.id FROM c_grant_expiry e JOIN source_grants g
-                         ON e.user_id=g.user_id AND e.connection_id=g.connection_id
-                         JOIN source_events a ON a.id=(SELECT MAX(id) FROM source_events
-                             WHERE user_id=g.user_id AND connection_id=g.connection_id
-                             AND kind IN ('once','revoke','block','unblock'))
-                         WHERE g.user_id=? AND g.connection_id=? AND a.kind='once'""",(self.operator,self.connection.id)).fetchone()
-        stamp=row[0] if row else None
-        now=time.time()
-        return (stamp,row[1]) if isinstance(stamp,(int,float)) and math.isfinite(stamp) and now<stamp<=now+900 else None
+        return current_operator_intent(conn,self.operator,self.connection.id)
 
     def bind_operator_intent(self,cid,uid,root,parts,name):
         """One-time private binding; cannot recreate an expired/revoked review."""

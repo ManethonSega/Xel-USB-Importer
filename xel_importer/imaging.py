@@ -18,6 +18,7 @@ from . import raw_fixture as fixture, storage, native_fixture, native_acquisitio
 import shutil
 from . import reviewed_native_acquisition as reviewed_native
 from .reviewed_imaging import ReviewedImageAdapter, ReviewedImageRouter
+from .devices import SourceDenied
 from .importer import ImportDenied, identity, portable_name, encode, decode, descend, file_fd, hash_fd, free_bytes, rename_exclusive, publication_stamp
 
 MAX_RETRIES=2
@@ -129,6 +130,9 @@ class ArchiveEngine:
         if native_acquisition.enabled():info={**info,"engine":native_acquisition.ENGINE}
         return c,info
 
+    def _reviewed_adapter(self,connection):
+        return self.adapter.for_connection(connection) if isinstance(self.adapter,ReviewedImageRouter) else self.adapter
+
     def _reviewed(self,info,uid,connection,root,parts,name,job):
         if info["engine"]==reviewed_native.ENGINE:
             self.adapter.validate_image_request(connection,uid,root,parts,name,job)
@@ -142,6 +146,7 @@ class ArchiveEngine:
         selection=info.get("capture_domain") if reviewed else None
         with storage.directory(self.db,uid,root,parts) as (grant,fd):
             if grant["kind"]!="demo" and not (reviewed and grant["kind"]=="cifs"):raise ImportDenied("Acquisition requires an approved development or reviewed CIFS root")
+            if reviewed:self._reviewed_adapter(connection).validate_destination_fd(grant,fd)
             storage.probe_write(fd)
             required=self._budget(info["size"],info["sector"])
             with self.db.connect() as conn:
@@ -161,11 +166,16 @@ class ArchiveEngine:
         j=reviewed_job or uuid.uuid4().hex;size=info["size"];sector=info["sector"];budget=self._budget(size,sector)
         with storage.directory(self.db,uid,root,parts) as (grant,fd):
             if grant["kind"]!="demo" and not (reviewed and grant["kind"]=="cifs"):raise ImportDenied("Acquisition requires an approved development or reviewed CIFS root")
+            if reviewed:self._reviewed_adapter(connection).validate_destination_fd(grant,fd)
             storage.probe_write(fd)
             with self.db.connect() as conn:
                 conn.execute("BEGIN IMMEDIATE")
                 self._destination(conn,grant,fd,parts,name);self._capacity(conn,fd,budget)
                 self._lock_source(conn,c)
+                if reviewed:
+                    reviewed_adapter=self._reviewed_adapter(connection)
+                    reviewed_adapter.validate_destination_fd(grant,fd)
+                    reviewed_adapter.authorize_admission(conn,retries,selection)
                 self._record_task(conn,j,uid,c.id,grant,fd,parts,name,"image",budget,j,"image",selection=selection)
                 conn.execute("""INSERT INTO images(id,user_id,job_id,root_id,parts,filename,label,medium,fingerprint,
                     source_fingerprint,size,sector,engine,status,created,root_identity,retries,chain,chain_state)
@@ -238,7 +248,7 @@ class ArchiveEngine:
             unknown=conn.execute("SELECT 1 FROM events WHERE job_id=? AND kind='native-retry-history-unknown'",(j,)).fetchone()
             if not image or not initialized or unknown:return False
             self._require_selected_policy(conn,image,image)
-            if json.loads(image["selection"] or "null") is not None or (image["engine"]==reviewed_native.ENGINE and image["size"]>reviewed_native.MAX_SIZE):self._native_checkpoint_grant(conn,image,image)
+            if image["engine"]==reviewed_native.ENGINE:self._native_checkpoint_grant(conn,image,image)
             used=conn.execute("SELECT COUNT(*) FROM events WHERE job_id=? AND kind='native-retry-reserved'",(j,)).fetchone()[0]
             if used>=image["retries"]:return False
             self._event(conn,j,"native-retry-reserved",f"Reserved native retry pass {used+1} of {image['retries']}")
@@ -256,6 +266,8 @@ class ArchiveEngine:
         with storage.directory(self.db,t["user_id"],t["root_id"],decode(t["parent_parts"])) as (g,fd):
             if json.dumps(g,sort_keys=True)!=t["root_identity"] or identity(fd)!=(t["parent_device"],t["parent_inode"]):
                 raise ImportDenied("Destination identity or authorization changed")
+            if t["operation"]=="image" and isinstance(self.adapter,(ReviewedImageAdapter,ReviewedImageRouter)):
+                self._reviewed_adapter(t["connection_id"]).validate_destination_fd(g,fd)
             yield fd
 
     @contextlib.contextmanager
@@ -503,6 +515,8 @@ class ArchiveEngine:
         if request and request[0]:raise ImportDenied("Operator "+request[0]+" requested; stopped at a checkpoint")
         if t["operation"]=="image" and conn.execute("SELECT 1 FROM images WHERE job_id=? AND stop=1",(t["id"],)).fetchone():
             raise ImportDenied("Operator stop requested; terminal publication withheld")
+        if t["operation"]=="image" and isinstance(self.adapter,(ReviewedImageAdapter,ReviewedImageRouter)):
+            self._reviewed_adapter(t["connection_id"]).authorize_checkpoint(conn)
 
     def _finish_transaction(self,conn,j,state,detail):
         from .jobs import finish_state
@@ -663,9 +677,11 @@ class ArchiveEngine:
                 conn.execute("BEGIN IMMEDIATE")
                 if status in ("complete","partial"):
                     try:self._terminal_grant(conn,t)
-                    except (ImportDenied,storage.StorageDenied) as exc:
+                    except (ImportDenied,storage.StorageDenied,SourceDenied) as exc:
                         state="interrupted";status="interrupted";protected=False;detail=str(exc)
-                # A bad map or replaced file is not accepted as a fresh baseline.
+                # A bad map, unconfirmed release, revoked final approval or
+                # replaced file is not accepted as a fresh baseline.
+                if i["engine"]==reviewed_native.ENGINE and status not in ("complete","partial"):digest=None
                 conn.execute("UPDATE images SET status=?,hash=CASE WHEN ? THEN ? ELSE COALESCE(?,hash) END,protected=?,chain_state=CASE WHEN chain IS NULL THEN NULL WHEN ?='complete' THEN 'ready' ELSE 'review required' END WHERE id=?",
                     (status,int(i["engine"]==reviewed_native.ENGINE),digest,digest,int(protected),status,j))
                 # Image and job completion must commit together. A process
@@ -727,6 +743,10 @@ class ArchiveEngine:
                 if not current or tuple(current)!=(t["state"],i["status"],i["retries"]):
                     raise ImportDenied("Job state changed")
                 self._lock_source(conn,c);self._capacity(conn,fd,t["byte_budget"])
+                if i["engine"]==reviewed_native.ENGINE:
+                    reviewed_adapter=self._reviewed_adapter(connection)
+                    reviewed_adapter.validate_destination_fd(json.loads(t["root_identity"]),fd)
+                    reviewed_adapter.authorize_admission(conn,retries,info.get("capture_domain"),resume=True)
                 if i["engine"] in NATIVE_ENGINES and not conn.execute(
                         "SELECT 1 FROM events WHERE job_id=? AND kind='native-retry-budget'",(j,)).fetchone():
                     self._event(conn,j,"native-retry-budget","Legacy job adopted into lifetime native retry accounting")
