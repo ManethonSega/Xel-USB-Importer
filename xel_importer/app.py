@@ -26,7 +26,7 @@ from .native_demo import DemoAdapter
 from .c_adapter import CAdapter
 from .importer import ImportEngine, ImportDenied
 from .reviewed_import import ReviewedImportAdapter
-from .reviewed_imaging import ReviewedImageAdapter
+from .reviewed_imaging import ReviewedImageAdapter, renew_reviewed_image
 from .imaging import ArchiveEngine, NATIVE_ENGINES
 from . import performance, diagnostics, telemetry, recovery_scan
 from .jobs import JobManager, schedule_time, csv_report
@@ -203,6 +203,14 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             app.state.archives=ArchiveEngine(db,app.state.reviewed_image or app.state.adapter,app.state.imports)
             app.state.jobs=JobManager(db,app.state.imports,app.state.archives)
             app.state.imports.manager=app.state.jobs
+            # Private trusted lab composition: no settings, CLI or HTTP
+            # route can install an independent review.
+            app.state.renew_reviewed_image=None
+            if app.state.reviewed_image is not None:
+                def renew(fresh):
+                    with app.state.jobs.lock:
+                        app.state.reviewed_image=renew_reviewed_image(app.state.jobs,app.state.reviewed_image,fresh)
+                app.state.renew_reviewed_image=renew
             app.state.scans=recovery_scan.ScanService(app.state.archives,app.state.jobs)
             try:
                 yield

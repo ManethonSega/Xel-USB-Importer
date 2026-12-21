@@ -6,6 +6,7 @@ CI tests exercise the real kernel descriptor and distinct peer UID.
 """
 from dataclasses import replace
 import gzip
+import faulthandler
 import hashlib
 import os
 from pathlib import Path
@@ -125,6 +126,7 @@ def drive_job(db,record,cid,root,name,preflight,job,socket_path,authority_uid,*,
                     progress=c.execute("SELECT stage,progress_bytes,queue_reason FROM job_controls WHERE job_id=?",(j,)).fetchone()
                     counts=[tuple(x) for x in c.execute("SELECT status,COUNT(*) FROM import_entries WHERE job_id=? GROUP BY status",(j,))]
                 print(f"MEASURE: reviewed timeout state={state}, preflight_seconds={preflight_seconds:.3f}, progress={tuple(progress) if progress else None}, entry_counts={counts}",flush=True)
+                faulthandler.dump_traceback()
                 raise RuntimeError("Reviewed queue timed out")
             time.sleep(.05)
         print(f"MEASURE: reviewed preflight_seconds={preflight_seconds:.3f} run_seconds={time.monotonic()-run_start:.3f} state={state}",flush=True)

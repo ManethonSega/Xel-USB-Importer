@@ -735,6 +735,75 @@ def smart_trial():
     print("SMART:LIMIT",flush=True)
 
 
+def io_budget_worker(folder,expected_rate):
+    """Only direct reads of two generated regular files in an offline guest."""
+    from xel_importer.performance import limits
+    assert folder.parent==Path("/var/tmp") and folder.name.startswith("xel-io-budget-")
+    paths=[folder/"a.bin",folder/"b.bin"]
+    sizes=[p.stat().st_size for p in paths]
+    assert all(stat.S_ISREG(p.lstat().st_mode) and not p.is_symlink() and size==8*1024**2 for p,size in zip(paths,sizes))
+    before=limits()
+    if expected_rate:
+        caps=before["io_limits"] or {}
+        assert any(item.get("rbps")==expected_rate for item in caps.values()),before
+    start=time.monotonic()
+    workers=[]
+    try:
+        for path in paths:
+            workers.append(subprocess.Popen(["dd","if="+str(path),"of=/dev/null","iflag=direct",
+                "bs=1048576","count=8","status=none"],stdout=subprocess.DEVNULL,stderr=subprocess.PIPE))
+        for worker in workers:
+            _,err=worker.communicate(timeout=30)
+            assert worker.returncode==0,err.decode()
+        assert len(workers)==2
+    finally:
+        for worker in workers:
+            if worker.poll() is None:worker.kill();worker.wait(timeout=5)
+    elapsed=time.monotonic()-start
+    after=limits()
+    assert before["io_bytes"] is not None and after["io_bytes"] is not None
+    actual=after["io_bytes"]["rbytes"]-before["io_bytes"]["rbytes"]
+    assert actual>=sum(sizes),(before,after)
+    print(json.dumps({"bytes":sum(sizes),"direct_read_bytes":actual,"seconds":elapsed,
+                      "rate":sum(sizes)/elapsed,"kernel_caps":after["io_limits"]}),flush=True)
+
+
+def io_budget_trial():
+    """systemd provisions the transient guest-only service; app only observes.
+    No source disk access and no modification of existing service limits.
+    """
+    run("systemd-detect-virt","--vm","--quiet")
+    assert network_down() and guest_guard()
+    with tempfile.TemporaryDirectory(prefix="xel-io-budget-",dir="/var/tmp") as tmp:
+        folder=Path(tmp)
+        payload=bytes(range(256))*4096
+        hashes={}
+        for name in ("a.bin","b.bin"):
+            path=folder/name
+            with path.open("xb") as file:
+                for _ in range(8):file.write(payload)
+                file.flush();os.fsync(file.fileno())
+            hashes[name]=hashlib.sha256(path.read_bytes()).hexdigest()
+        def measure(rate):
+            unit="xel-io-"+uuid.uuid4().hex
+            command=["systemd-run","--quiet","--wait","--pipe","--collect","--unit",unit,
+                "--property=IOAccounting=yes","--working-directory=/opt/xel-lab",
+                "--setenv=PYTHONPATH=/opt/xel-lab"]
+            if rate:command.append(f"--property=IOReadBandwidthMax={folder/'a.bin'} {rate}")
+            command.extend(["/usr/bin/python3","-B","/opt/xel-lab/guest.py","--io-budget",str(folder),str(rate)])
+            result=subprocess.run(command,check=True,capture_output=True,text=True,timeout=45)
+            data=json.loads(result.stdout)
+            print("MEASURE: "+json.dumps(data,sort_keys=True),flush=True)
+            return data
+        baseline=measure(0);rate=2*1024**2;limited=measure(rate)
+        # A finite limit, actual direct I/O, a slower controlled sample, plus
+        # generous temporary-burst tolerance. No physical bandwidth claim.
+        assert limited["seconds"]>=6 and limited["rate"]<=rate*1.35,limited
+        assert baseline["rate"]>limited["rate"]*1.5,(baseline,limited)
+        assert hashes=={name:hashlib.sha256((folder/name).read_bytes()).hexdigest() for name in hashes}
+    print("IO:PASS",flush=True)
+
+
 def main():
     global KNOWN
     assert os.geteuid()==0
@@ -811,9 +880,19 @@ def main():
                 finally:
                     if bf is not None:os.close(bf)
                     os.close(af)
-                # Independent event observation, not generated sysfs fixture.
+                # Keep the actual independent RO descriptors across QMP
+                # removal. A's hash advances across the event on the SAME FD;
+                # no reopening A can hide an unintended release/rotation.
                 event=KernelMonitor()
+                af=read_only_open(old_a);bf=None
                 try:
+                    bf=read_only_open(old_b)
+                    verify_fd(af,old_a);verify_fd(bf,old_b)
+                    split=(old_a.size//2//old_a.sector)*old_a.sector
+                    assert 0<split<old_a.size
+                    start=os.pread(af,split,0);assert len(start)==split
+                    before_b=os.pread(bf,old_b.sector,0);assert len(before_b)==old_b.sector
+                    hash_a=hashlib.sha256(start)
                     marker("UNPLUG")
                     wait(lambda:len(inv.scan())==1 and inv.scan()[0].port==a.port,"B disappeared")
                     wait(event.changed,"kernel removal event")
@@ -821,7 +900,13 @@ def main():
                     assert status["state"]=="disposable-qualification"
                     assert auth.current.get(old_a_id)==old_a,"Unrelated A connection rotated during B removal"
                     assert old_b_id not in auth.current
-                    assert source_hash_checked(inv,a.port)==KNOWN["a"]["sha256"]
+                    # Do not read a stale B descriptor, even if an old ioctl
+                    # still returns cached geometry after physical removal.
+                    os.close(bf);bf=None
+                    verify_fd(af,old_a)
+                    remaining=os.pread(af,old_a.size-split,split)
+                    assert len(remaining)==old_a.size-split
+                    hash_a.update(remaining);assert hash_a.hexdigest()==KNOWN["a"]["sha256"]
                     marker("REATTACH")
                     wait(lambda:len(inv.scan())==2,"B reappeared")
                     wait(event.changed,"kernel add event")
@@ -833,9 +918,14 @@ def main():
                     try:read_only_open(old_b)
                     except SourceDenied:pass
                     else:raise AssertionError("Old attachment descriptor accepted")
+                    verify_fd(af,old_a)
+                    assert source_hash(af,old_a.size)==KNOWN["a"]["sha256"]
                     assert source_hash_checked(inv,b.port)==KNOWN["b"]["sha256"]
-                    print("PASS: QMP removal/reinsertion, duplicate serials, preserved A identity, new B diskseq and rejected stale source")
-                finally:event.close()
+                    print("USBREAD:PASS",flush=True)
+                    print("PASS: actual independent exclusive A/B read handles; A continued on same RO FD across B removal/reinsertion, exact bytes and stale B rejected")
+                finally:
+                    if bf is not None:os.close(bf)
+                    os.close(af);event.close()
                 auth.stop()
                 # Persist an unresolved marker representing uncertain admission.
                 # This is an injected interruption, NOT an actual crash of service.
@@ -852,6 +942,7 @@ def main():
     crash_trial(policy,inv,new_b,systemd=True)
     print("SERVICE:PASS",flush=True)
     smart_daemon_guard()
+    io_budget_trial()
     print("C:PASS",flush=True)
 
 
@@ -863,7 +954,8 @@ def source_hash_checked(inv,port):
 
 
 if __name__=="__main__":
-    if len(sys.argv)==4 and sys.argv[1]=="--crash-authority":crash_authority(Path(sys.argv[2]),sys.argv[3])
+    if len(sys.argv)==4 and sys.argv[1]=="--io-budget":io_budget_worker(Path(sys.argv[2]),int(sys.argv[3]))
+    elif len(sys.argv)==4 and sys.argv[1]=="--crash-authority":crash_authority(Path(sys.argv[2]),sys.argv[3])
     elif len(sys.argv) in (5,6) and sys.argv[1]=="--crash-peer":crash_peer(Path(sys.argv[2]),*sys.argv[3:])
     elif len(sys.argv)==1:main()
     else:raise SystemExit("Internal disposable guest invocation only")

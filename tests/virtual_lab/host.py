@@ -86,8 +86,8 @@ def wait_for(log, marker, vm, seconds):
 
 
 def verify_guest_outcomes(lines):
-    markers=[x for x in lines if x.startswith(("XEL:","UDISKS:","SMART:","CRASH:","SERVICE:","C:"))]
-    expected=["XEL:PROVISIONED","SMART:LIMIT","XEL:OFFLINE","UDISKS:PASS","XEL:UNPLUG","XEL:REATTACH","CRASH:PASS","SERVICE:PASS","C:PASS","XEL:PASS"]
+    markers=[x for x in lines if x.startswith(("XEL:","UDISKS:","SMART:","CRASH:","SERVICE:","IO:","USBREAD:","C:"))]
+    expected=["XEL:PROVISIONED","SMART:LIMIT","XEL:OFFLINE","UDISKS:PASS","XEL:UNPLUG","XEL:REATTACH","USBREAD:PASS","CRASH:PASS","SERVICE:PASS","IO:PASS","C:PASS","XEL:PASS"]
     limited=expected.copy();limited[3]="UDISKS:LIMIT"
     if markers==limited:
         raise RuntimeError("Independent C source lifecycle passed, but UDisks2 candidate remains unqualified")
@@ -256,7 +256,7 @@ def main(evidence):
                 if vm.wait(timeout=60)!=0:raise RuntimeError("QEMU exit failure")
                 lines=serial.read_text(errors="replace").splitlines()
                 for line in lines:
-                    if line.startswith(("GUARD:","UDISKS:","SMART:","SMART package:","CRASH:","SERVICE:","SYSTEMD:","C:","PASS:","LIMIT:")):
+                    if line.startswith(("GUARD:","UDISKS:","SMART:","SMART package:","CRASH:","SERVICE:","SYSTEMD:","IO:","USBREAD:","MEASURE:","C:","PASS:","LIMIT:")):
                         print(line,flush=True)
                 verify_guest_outcomes(lines)
             except Exception:

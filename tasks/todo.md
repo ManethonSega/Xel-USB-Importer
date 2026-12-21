@@ -268,13 +268,15 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 - [x] Preview admission 07198f8 actual packaged import preflight and native spare-slot exclusion, all three virtual jobs PASS.
 - [x] Preview admission exact 6/6 PASS, independent reload 156474510617, active advanced to 07198f8 by non-forced expected-head fast-forward.
 - [x] Full >4 GiB candidate RED/GREEN reserved separately versioned 1 GiB whole-domain geometry; selected old policy preserved, live admission/retained checks, positive retry grant correction, reviewed actual full and selected damaged resume test prepared; both reviews.
-- [ ] Exact full acquisition 25899f3 CI actual dense full >4 GiB, independent reload, selected damage/fresh retry; gate after preview candidate. Preserve true cross-type/unplug/I/O and browser conditions.
+- [x] Exact full acquisition 25899f3 CI actual dense full >4 GiB, independent reload, selected damage/fresh retry; all six exact jobs passed.
 - [x] Actual in-flight copy and charged retry SIGKILL qualification harness, pidfd guard local proof and both reviews.
 - [x] Actual in-flight death a31a930 packaged GNU proof and virtual three jobs PASS; actual full 25899f3 build/regression/virtual PASS.
 - [x] Exact full independent reload and child exact benchmark retry/reload; both staged commits six jobs passed. Combined policy/candidate promotion pending.
 - [x] Registry shared observation key, exact scoped API and independent descriptor pin RED/GREEN; local 342 tests incl. 2 environment skips; both reviews.
 - [x] Exact registry API child hosted gate, all six jobs passed.
-- [ ] Combined report, selected progress and full/selected ordinary browser milestone hosted qualification; actual mixed acquisition, unplug, I/O enforcement and independently reviewed resume still open.
+- [x] Recorded exact combined reporting 12ca8f8 build and virtual PASS, regression FAIL at unchanged 120-second final inventory, independent reload skipped; no promotion.
+- [x] Focused RED/GREEN ancestor lookup reduction with fresh per-ancestor snapshots, paired 32-level microbenchmark; critical independent second-model review of renewed image scope and private FD handoff.
+- [ ] Integrated exact hosted milestone: regression, independent reload, four reviewed browser cases, mixed same-key refusal, guest direct I/O budget and virtual USB descriptor isolation. Preserve actual managed reboot/unplug limitations and no timer.
 - [ ] 19.1: Use real GNU ddrescue with fixed reviewed options, seekable RO FD, unique staged image and canonical map, exact physical geometry.
 - [ ] 19.2: Durable ddrescue map/DB checkpoints and cumulative retry policy across interruption, reboot and attachment review; bounded retries/skipped ranges and gentle first pass.
 - [ ] 19.3: Unified queue admission/resource budget across import, verify, imaging, recovery, preview/HTTP work; cgroup effective CPU/RAM, concurrency ceilings, I/O limits, truthful throughput/progress/ETA and unknown state.

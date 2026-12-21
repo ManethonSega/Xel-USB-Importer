@@ -6,6 +6,7 @@ Only its unprivileged private child receives the two FDs; the authority socket
 supplies independently rechecked control receipts, never raw bytes or FDs.
 """
 from dataclasses import asdict
+import array
 import hashlib
 import json
 import os
@@ -141,7 +142,7 @@ def main(root,revoke_second=False,browser=None):
         os.chdir(modules);os.environ["PYTHONPATH"]=str(modules)
         env={**os.environ,"PYTHONDONTWRITEBYTECODE":"1","PATH":"/usr/local/bin:/usr/bin:/bin"}
         state=base/"state";state.mkdir(mode=0o700);os.chown(state,uid,gid)
-        sources=[];fds=[];aliases=[];allocated=[];proc=None;server=None;broker=None;authority=None;thread=None
+        sources=[];fds=[];aliases=[];allocated=[];proc=None;server=None;broker=None;authority=None;thread=None;renew_pair=None;renew_thread=None;renew_errors=[]
         def owned(node,image):
             return (Path("/sys/class/block")/node.name/"loop/backing_file").read_text().strip()==str(image)
         def current(r):
@@ -167,7 +168,7 @@ def main(root,revoke_second=False,browser=None):
                 os.mknod(alias,stat.S_IFBLK|0o400,os.makedev(*dev));aliases.append(alias)
                 os.chown(alias,uid,gid);alias.chmod(0o400)
                 fd=os.open(alias,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK);fds.append(fd);verify_fd(fd,r)
-                sources.append(dict(record=r,image=image,fd=fd,sha=hashlib.sha256(payload).hexdigest(),
+                sources.append(dict(record=r,image=image,fd=fd,alias=alias,sha=hashlib.sha256(payload).hexdigest(),
                                     prefix_sha=hashlib.sha256(payload[:512]).hexdigest(),
                                     job=uuid.uuid4().hex,name=("browser-image-"+browser[2] if browser else ("revoked-image-" if revoke_second else "reviewed-image-")+str(n))))
             class Inventory:
@@ -180,6 +181,14 @@ def main(root,revoke_second=False,browser=None):
             observed={v["observation"]:v["connection"] for v in authority.status()["sources"]}
             for entry in sources:entry["cid"]=observed[record_token(entry["record"])]
             reviews=[Review(e["cid"],e["job"],1,"root",(),e["name"],uid,time.time()+300) for e in sources]
+            if browser and browser[2]=="pause-resume":
+                entry,=sources
+                entry["renew_receipt"]=uuid.uuid4().hex;entry["conflict_preflight"]=uuid.uuid4().hex
+                entry["conflict_job"]=uuid.uuid4().hex
+                reviews.extend([
+                    Review(entry["cid"],entry["renew_receipt"],1,"root",(),entry["name"],uid,time.time()+300),
+                    Review(entry["cid"],entry["conflict_preflight"],1,"root",(),"browser-conflict",uid,time.time()+300),
+                ])
             broker=GrantBroker(reviews,list(reviews),lambda review:any(e["cid"]==review.connection and current(e["record"]) for e in sources),
                 lambda review:exact_writer_check(review,grant,ident,ident))
             authority.grant_broker=broker
@@ -187,20 +196,71 @@ def main(root,revoke_second=False,browser=None):
             thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
             params=base/"parameters.json"
             info=dict(root=str(root),state=str(state),socket=str(sock),revoke_second=revoke_second,
-                sources=[{**{k:v for k,v in e.items() if k!="record"},"image":str(e["image"]),"record":asdict(e["record"])} for e in sources])
+                sources=[{**{k:v for k,v in e.items() if k not in ("record","alias")},"image":str(e["image"]),"record":asdict(e["record"])} for e in sources])
             python=sys.executable
             if browser:
                 python,cache,case,evidence=browser
                 env["PLAYWRIGHT_BROWSERS_PATH"]=cache
                 info["browser"]={"case":case,"evidence":evidence}
+            pass_fds=tuple(fds)
+            if browser and browser[2]=="pause-resume":
+                # One predeclared lab-only renewal, over a private socketpair.
+                # Root independently confirms release and retained server bytes
+                # before passing precisely the freshly reopened owned loop FD.
+                renew_pair=socket.socketpair(type=socket.SOCK_SEQPACKET);parent,peer=renew_pair
+                info["renew_fd"]=peer.fileno();pass_fds+= (peer.fileno(),)
+                def review_retained():
+                    reopened=None
+                    try:
+                        parent.settimeout(100)
+                        if parent.recv(16)!=b"renew":raise RuntimeError("Invalid renewal request")
+                        entry,=sources;r=entry["record"]
+                        if authority.leases or not current(r):raise RuntimeError("Prior holder or observation not cleared")
+                        reopened=os.open(entry["alias"],os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
+                        verify_fd(reopened,r)
+                        archive=root.parent/"exports"/"authorized-subtree"/entry["name"]
+                        folder=storage.absolute_directory(archive)
+                        try:
+                            def bounded(name,limit):
+                                fd=os.open(name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK|os.O_CLOEXEC,dir_fd=folder)
+                                try:
+                                    st=os.fstat(fd)
+                                    assert stat.S_ISREG(st.st_mode) and st.st_nlink==1 and 0<st.st_size<=limit
+                                    data=os.pread(fd,st.st_size,0);after=os.fstat(fd)
+                                    assert len(data)==st.st_size and (st.st_size,st.st_mtime_ns,st.st_ctime_ns)==(after.st_size,after.st_mtime_ns,after.st_ctime_ns)
+                                    return data
+                                finally:os.close(fd)
+                            data=bounded("disk.img",r.size);map_data=bounded("disk.map",8*1024**2)
+                        finally:os.close(folder)
+                        from xel_importer.tool_engines import parse_ddrescue_map
+                        parsed=parse_ddrescue_map(map_data.decode("ascii"),r.size,sector=r.sector)
+                        source=entry["image"].read_bytes()
+                        assert len(data)==r.size and hashlib.sha256(source).hexdigest()==entry["sha"]
+                        for start,length,status in parsed["extents"]:
+                            if status=="+":assert data[start:start+length]==source[start:start+length]
+                        receipt=json.dumps({"receipt":entry["renew_receipt"],"image_hash":hashlib.sha256(data).hexdigest(),
+                                            "map_hash":hashlib.sha256(map_data).hexdigest()}).encode()
+                        parent.sendmsg([receipt],[(socket.SOL_SOCKET,socket.SCM_RIGHTS,array.array("i",[reopened]))])
+                    except BaseException as exc:renew_errors.append(str(exc))
+                    finally:
+                        if reopened is not None:os.close(reopened)
+                        parent.close()
+                renew_thread=threading.Thread(target=review_retained,daemon=True);renew_thread.start()
             params.write_text(json.dumps(info))
             params.chmod(0o644)
             proc=subprocess.Popen([python,str(modules/"lab_reviewed_imaging.py"),"--child",str(params)],cwd=modules,env=env,
-                user=uid,group=gid,extra_groups=[],pass_fds=tuple(fds),stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+                user=uid,group=gid,extra_groups=[],pass_fds=pass_fds,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+            if renew_pair:renew_pair[1].close()
             for fd in fds:os.close(fd)
             fds.clear()
             out,err=proc.communicate(timeout=180);print(out,end="")
             if proc.returncode:raise RuntimeError(err)
+            if renew_thread:
+                renew_thread.join(3);assert not renew_thread.is_alive() and not renew_errors,renew_errors
+                entry,=sources
+                assert (entry["cid"],entry["renew_receipt"]) in authority.consumed
+                assert (entry["cid"],entry["conflict_preflight"]) not in authority.consumed
+            assert all((e["cid"],e["job"]) in authority.consumed for e in sources)
             assert not authority.leases,"Reviewed control still held"
             for e in sources:
                 r=e["record"];assert current(r)
@@ -211,6 +271,9 @@ def main(root,revoke_second=False,browser=None):
             print("PASS: disposable backing hashes unchanged; exclusive kernel reopen confirmed after ddrescue release")
         finally:
             if proc and proc.poll() is None:proc.kill();proc.wait(timeout=10)
+            if renew_pair:
+                for peer in renew_pair:peer.close()
+            if renew_thread:renew_thread.join(2)
             for fd in fds:os.close(fd)
             if broker:broker.close()
             if authority:authority.stop()
@@ -224,7 +287,7 @@ if __name__=="__main__":
     elif len(sys.argv)==3 and sys.argv[2]=="--revoke-second":main(Path(sys.argv[1]),revoke_second=True)
     elif len(sys.argv)==7 and sys.argv[2]=="--browser":
         root=Path(sys.argv[1]);browser=sys.argv[3:]
-        if browser[2] not in ("full","selected") or Path(browser[3])!=root.parent/"reviewed-browser":
+        if browser[2] not in ("full","selected","pause-resume","cancel") or Path(browser[3])!=root.parent/"reviewed-browser":
             raise SystemExit("Require the isolated browser evidence directory and known case")
         main(root,browser=browser)
     elif len(sys.argv)==2:main(Path(sys.argv[1]))

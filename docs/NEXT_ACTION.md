@@ -1,3 +1,9 @@
+# Run 19 integrated milestone (no timer)
+
+The tested registry, dense >4 GiB full acquisition and in-flight child death predecessors each passed all six exact hosted jobs. The combined reporting commit 12ca8f8 nevertheless failed the unchanged 120-second final inventory regression; its build and virtual laboratory passed, independent reload skipped. The new direct staged descendant addresses a reproduced deep-traversal connection setup inefficiency without relaxing checks or timeouts; includes reviewed operator pause/resume/cancel, mixed same-key exclusion, cgroup direct-I/O test, actual virtual USB descriptor continuation and independently verified saved map/image. See [Run 19](RUN_19.md#21-december-integrated-review-resource-and-interruption-milestone). Exact hosted evidence remains mandatory. Active policy-only head 6244c618fcb356d99fe4ebf3d94fd124591c6e16 stays unchanged unless tested staged descendant can fast-forward by expected-head lease. This is not a full Run 19 qualification: actual managed imaging on unplugged USB and managed service/replug continuity are not licensed by the existing loop-only acquisition scope. Preserve restrictions, retain evidence, no automatic quarantine clear, no timer or Run 20.
+
+Historical handoffs follow.
+
 # Run 19 resumed on Sega's instruction
 
 All three staged descendants of the pre-policy baseline passed their exact six hosted jobs:

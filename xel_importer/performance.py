@@ -2,6 +2,7 @@
 import json
 import math
 import os
+import re
 from pathlib import Path
 import threading
 import time
@@ -16,6 +17,32 @@ def _read(path):
         return path.read_text().strip()
     except OSError:
         return None
+
+def io_limits(nodes):
+    """Finite per-device io.max limits visible in the cgroup ancestry.
+    A missing non-root controller or invalid read is unknown. A readable
+    empty root hierarchy is not proof of unlimited I/O outside the namespace.
+    """
+    bounds={};seen=False
+    for index,node in enumerate(nodes):
+        raw=_read(node/"io.max")
+        if raw is None:
+            if index!=len(nodes)-1:return None
+            continue
+        seen=True
+        for line in raw.splitlines():
+            fields=line.split()
+            if len(fields)<2 or not re.fullmatch(r"[0-9]+:[0-9]+",fields[0]):return None
+            device=fields[0];keys=set()
+            for field in fields[1:]:
+                key,sep,value=field.partition("=")
+                if not sep or key not in ("rbps","wbps","riops","wiops") or key in keys:return None
+                keys.add(key)
+                if value=="max":continue
+                if not re.fullmatch(r"[0-9]+",value) or not 0<int(value)<2**64:return None
+                limits=bounds.setdefault(device,{})
+                limits[key]=min(limits.get(key,int(value)),int(value))
+    return bounds if seen else None
 
 def limits(root=Path("/sys/fs/cgroup")):
     # Only the actual cgroup v2 hierarchy, never host-visible RAM as an asserted cap.
@@ -51,7 +78,7 @@ def limits(root=Path("/sys/fs/cgroup")):
     events=_read(group/"memory.events") or ""
     mem_events={key:int(value) for key,value in (line.split() for line in events.splitlines() if len(line.split())==2)}
     return {"cpu": cpus, "memory_bytes": ram, "memory_used": int(usage) if usage else None,
-            "io_bytes":io_totals,"memory_events":mem_events,
+            "io_bytes":io_totals,"io_limits":io_limits(nodes),"memory_events":mem_events,
             "cpu_usage_usec": int(times["usage_usec"]) if "usage_usec" in times else None,
             "affinity": len(os.sched_getaffinity(0)), "cgroup_v2": (group / "cpu.max").exists()}
 
@@ -124,7 +151,7 @@ def describe(db, observed=None):
                          for name,(c,m,j) in PROFILES.items()},
             "maximum": {"cpu":max_cpu,"ram_gib":max_mem,"slots":MAX_SLOTS,"deep_slots":1},
             "effective_slots": prefs["slots"], "effective_deep_slots": prefs["deep_slots"],
-            "rate_scope":"Aggregate managed file-copy payload only; image and recovery engines not rate-limited."}
+            "rate_scope":"The application rate applies to aggregate managed file-copy payload. Visible kernel io.max limits apply to named block devices across the cgroup; they do not prove a USB or SMB bandwidth cap. No application-enforced imaging/recovery rate."}
 
 class CopyPacer:
     """Shared payload limiter for all copy workers. Bounded waiting and cancellation."""

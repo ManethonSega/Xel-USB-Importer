@@ -146,6 +146,20 @@ class Run4Tests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/jobs/"+j+"/report").status_code,409)
         self.assertEqual(self.client.get("/api/jobs").json(),[])
 
+    def test_effective_io_limits_are_per_device_and_hierarchical(self):
+        with tempfile.TemporaryDirectory() as root:
+            top=Path(root);parent=top/"parent";child=parent/"child"
+            child.mkdir(parents=True)
+            (parent/"io.max").write_text("8:0 rbps=1048576 wbps=max riops=120 wiops=max\n")
+            (child/"io.max").write_text("8:0 rbps=2097152 wbps=524288 riops=max wiops=40\n8:1 rbps=max wbps=123 riops=max wiops=max\n")
+            self.assertEqual(performance.io_limits([child,parent,top]),{
+                "8:0":{"rbps":1048576,"wbps":524288,"riops":120,"wiops":40},
+                "8:1":{"wbps":123}})
+            (child/"io.max").write_text("bad cap")
+            self.assertIsNone(performance.io_limits([child,parent,top]))
+            (child/"io.max").unlink()
+            self.assertIsNone(performance.io_limits([child,parent,top]))
+
     def test_settings_validate_and_persist(self):
         observed={"cpu":2,"memory_bytes":4*2**30,"memory_used":1,"cpu_usage_usec":1,"affinity":8,"cgroup_v2":True}
         with patch("xel_importer.performance.limits",return_value=observed):

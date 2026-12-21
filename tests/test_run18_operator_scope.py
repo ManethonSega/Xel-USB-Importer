@@ -276,6 +276,41 @@ class OperatorScopeTests(unittest.TestCase):
             with self.db.connect() as conn,self.assertRaises(SourceDenied):
                 fresh.authorize_checkpoint(conn)
 
+            # Private in-process renewal boundary. Only generated retained
+            # files, no native or raw holder in this unit exercise.
+            import threading
+            from xel_importer.reviewed_imaging import renew_reviewed_image
+            observer.decide(source.id,1,"once")
+            previous=ReviewedImageAdapter(self.db,r,source,1,"root",(),"image",attempt,fresh.expected_digest,
+                source_current=lambda value:value==r,lease_factory=factory,registry=observer,
+                parent_pin=(fresh.parent,fresh.mount),reviewed_retries=1)
+            previous.bind_preview_scope(source.id,1,"root",(),"image",1,(512,512))
+            engine.adapter=previous
+            with engine._output(engine._task(attempt.job),create=True) as folder:
+                disk,mp=engine._open_capture(folder,engine.image(1,attempt.job))
+                try:
+                    digests=[hashlib.sha256(os.pread(fd,os.fstat(fd).st_size,0)).hexdigest() for fd in (disk,mp)]
+                finally:os.close(disk);os.close(mp)
+            previous.used=True
+            with self.db.connect() as conn:
+                conn.execute("UPDATE images SET status='interrupted' WHERE id=?",(attempt.job,))
+                engine._finish_transaction(conn,attempt.job,"interrupted","Unit test stopped retained output")
+            manager=SimpleNamespace(lock=threading.RLock(),archives=engine,db=self.db,stopping=False,preview_source=None,active={})
+            def next_review(receipt="new-receipt",domain=(512,512)):
+                return ReviewedImageAdapter(self.db,r,source,1,"root",(),"image",CaptureAttempt(attempt.job,receipt,*digests,domain),
+                    fresh.expected_digest,source_current=lambda value:value==r,lease_factory=factory,registry=observer,
+                    parent_pin=(fresh.parent,fresh.mount),reviewed_retries=2)
+            with self.assertRaises(SourceDenied):renew_reviewed_image(manager,previous,next_review())
+            observer.decide(source.id,1,"revoke");observer.decide(source.id,1,"once")
+            with self.assertRaises(SourceDenied):renew_reviewed_image(manager,previous,next_review(domain=(0,512)))
+            with self.assertRaises(SourceDenied):renew_reviewed_image(manager,previous,next_review(receipt=attempt.job))
+            manager.active["other"]=(source.device,False,None)
+            with self.assertRaises(SourceDenied):renew_reviewed_image(manager,previous,next_review())
+            manager.active.clear()
+            renewed=renew_reviewed_image(manager,previous,next_review())
+            self.assertIs(engine.adapter,renewed)
+            self.assertEqual(engine.resume(1,attempt.job,source.id,2,reviewed_attempt=renewed.attempt.receipt),attempt.job)
+
 
 
     def test_reviewed_image_does_not_probe_replaced_parent(self):

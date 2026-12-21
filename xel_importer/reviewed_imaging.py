@@ -252,6 +252,49 @@ class ReviewedImageAdapter:
             raise
         finally:self.lease=None
 
+def renew_reviewed_image(manager,previous,fresh):
+    """Trusted in-process lab review only; never called by an HTTP handler.
+
+    Keep the same registry observation and pinned output. The new review must
+    be supplied independently with both retained digests and a fresh receipt,
+    and separately approved by a fresh operator intent before installation.
+    The actual resume path revalidates the files before admitting a worker.
+    """
+    from .jobs import require_source_clear
+    if type(previous) is not ReviewedImageAdapter or type(fresh) is not ReviewedImageAdapter:
+        raise SourceDenied("Exact disposable reviewed adapters required")
+    with manager.lock,previous.lock,fresh.lock:
+        if (manager.stopping or manager.archives.adapter is not previous or fresh is previous
+                or previous.registry is None or fresh.registry is not previous.registry
+                or fresh.db is not previous.db or manager.db is not previous.db
+                or (fresh.connection,fresh.record,fresh.operator,fresh.root,fresh.parts,fresh.name,
+                    fresh.parent,fresh.mount,fresh.expected_digest,fresh.attempt.job,fresh.attempt.domain)!=
+                   (previous.connection,previous.record,previous.operator,previous.root,previous.parts,previous.name,
+                    previous.parent,previous.mount,previous.expected_digest,previous.attempt.job,previous.attempt.domain)
+                or fresh.attempt.receipt in (previous.attempt.job,previous.attempt.receipt)
+                or fresh.attempt.image_hash is None or fresh.attempt.map_hash is None
+                or not previous.used or previous.lease is not None or previous.quarantined
+                or fresh.used or fresh.lease is not None or fresh.quarantined
+                or manager.preview_source==previous.connection.device
+                or any(state[0]==previous.connection.device for state in manager.active.values())):
+            raise SourceDenied("Fresh exact independent retained image review required")
+        with previous.db.connect() as conn:
+            require_source_clear(conn,previous.connection.device)
+            row=conn.execute("""SELECT jobs.state,images.status,images.inode,images.retries,jobs.connection_id
+                    FROM jobs JOIN images ON images.job_id=jobs.id WHERE jobs.id=? AND jobs.user_id=?""",
+                    (previous.attempt.job,previous.operator)).fetchone()
+        if (row is None or row["state"]!="interrupted" or row["status"] not in ("interrupted","partial")
+                or row["inode"] is None or row["connection_id"]!=previous.connection.id
+                or fresh.reviewed_retries<row["retries"] or row["status"]=="partial" and fresh.reviewed_retries<=row["retries"]):
+            raise SourceDenied("Retained stopped job and bounded cumulative retry review required")
+        fresh.bind_preview_scope(fresh.connection.id,fresh.operator,fresh.root,fresh.parts,fresh.name,
+                                 fresh.reviewed_retries,fresh.attempt.domain)
+        if fresh._intent_stamp==previous._intent_stamp or fresh.grant!=previous.grant:
+            raise SourceDenied("New operator intent for unchanged destination required")
+        manager.archives.adapter=fresh
+        return fresh
+
+
 class ReviewedImageRouter:
     """One archive engine may address several independently reviewed sources."""
     def __init__(self,adapters):

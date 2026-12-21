@@ -396,14 +396,24 @@ class ImportEngine:
     def _tracked_dir(self,row,output,path):
         with contextlib.ExitStack() as stack:
             fd=output
-            for n,name in enumerate(path,1):
-                child=os.open(name,storage.DIR_FLAGS,dir_fd=fd)
-                stack.callback(os.close,child)
+            if path:
+                db_stat=self.db.path.lstat()
+                if not stat.S_ISREG(db_stat.st_mode):raise ImportDenied("Destination state database unavailable")
+                # One connection for this traversal, not one per ancestor.
+                # Each lookup sees a fresh read snapshot; no cached identity
+                # or long-lived read transaction across filesystem operations.
                 with self.db.connect() as conn:
-                    entry=conn.execute("SELECT kind,device,inode FROM import_entries WHERE job_id=? AND path=?",(row["id"],encode(path[:n]))).fetchone()
-                if not entry or entry["kind"]!="dir" or identity(child)!=(entry["device"],entry["inode"]) or storage.mount_id(child)!=storage.mount_id(output):
-                    raise ImportDenied("Tracked directory changed: "+encode(path[:n]))
-                fd=child
+                    for n,name in enumerate(path,1):
+                        child=os.open(name,storage.DIR_FLAGS,dir_fd=fd)
+                        stack.callback(os.close,child)
+                        with conn:
+                            conn.execute("BEGIN")
+                            entry=conn.execute("SELECT kind,device,inode FROM import_entries WHERE job_id=? AND path=?",(row["id"],encode(path[:n]))).fetchone()
+                        if not os.path.samestat(db_stat,self.db.path.lstat()):
+                            raise ImportDenied("Destination state database changed")
+                        if not entry or entry["kind"]!="dir" or identity(child)!=(entry["device"],entry["inode"]) or storage.mount_id(child)!=storage.mount_id(output):
+                            raise ImportDenied("Tracked directory changed: "+encode(path[:n]))
+                        fd=child
             yield fd
 
     def _check(self,row,lease,needed=0):
