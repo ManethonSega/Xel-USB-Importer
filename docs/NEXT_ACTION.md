@@ -1,4 +1,6 @@
-# Current handoff: Run 20 partial recovery milestone
+# Current handoff: Run 20 qualified isolated development baseline
+
+**Run 20 disposable software/lab gate: PASS, 21 December 2026.** [Exact closure and limitations](RUN_20.md#run-20-disposable-software-and-laboratory-closure). Exact implementation `d02cef363b14b6aa04c634908b1ba74904db4bc6` passed 370 tests and all six hosted jobs after one unchanged benchmark failed-job rerun; active qualified implementation promoted by lease. Strict F/H register unchanged. Main remains consolidated Run 19; no physical activation, timer or Run 21. Earlier staged statuses below are historical.
 
 **Current:** Exact 0104c4f actual installed native recovery, independent DFTT writer, C/SMB saved-image browser recovery, NIST exFAT, large/multi-volume and full virtual lab passed. Later mobile browser failed stale availability on large 4Kn registration; independent reload skipped. Corrected click-time authorization refresh with focused deterministic test; exact next candidate pending. [Evidence](RUN_20.md#actual-integrated-native-recovery-and-library-race).
 

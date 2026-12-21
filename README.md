@@ -2,9 +2,9 @@
 
 Offline USB file import, disk imaging and data recovery manager for **TrueNAS Community Edition 25.10**. Designed to preserve original media, keep work inside the server and let the local browser supervise independently authorized jobs.
 
-> **Development only: NO-GO for original media or production.** Run 19 passed the disposable software and laboratory gate. Both physical access methods remain unqualified. Do not connect original data or activate physical acquisition.
+> **Development only: NO-GO for original media or production.** Run 20 passed the bounded disposable software and laboratory gate. Both physical access methods remain unqualified. Do not connect original data or activate physical acquisition.
 
-**Current milestone:** Run 19, 21 December 2026 · Runtime version: `0.17.1` development candidate · [Exact evidence](docs/RUN_19.md#run-19-disposable-lab-exit-and-remaining-safety-constraints) · [Repository integration record](docs/REPOSITORY_STATUS.md)
+**Current milestone:** Run 20, 21 December 2026 · Runtime version: `0.17.1` development candidate · [Exact evidence](docs/RUN_20.md#run-20-disposable-software-and-laboratory-closure) · [Repository integration record](docs/REPOSITORY_STATUS.md)
 
 ## Current capabilities and evidence
 
@@ -13,19 +13,19 @@ Offline USB file import, disk imaging and data recovery manager for **TrueNAS Co
 | USB discovery and file import | Run 18: scoped Option C authority, native TSK allocated-file import, full/selected trees, independent server manifests and safe interruption on disposable C/SMB lab sources. SMART may be unknown. |
 | Disk imaging | Run 19: GNU ddrescue, exact full/selected images beyond 4 GiB, validated map coverage, retained partial output, durable checkpoints and bounded lifetime retries. |
 | Jobs and resource controls | Independent source leases, shared queue and concurrency, tested CPU/RAM envelopes and measured guest block-device I/O cap; no global USB/SMB bandwidth claim. |
-| Recovery | Existing bounded saved-image browse, deleted FAT metadata and signature recovery, previews and separately authorized output. Further real independent corpus and coverage/identity chain qualification remain Run 20 work. |
+| Recovery | Run 20: actual sealed/chunk-verified multi-volume browse and extraction; bounded FAT, NTFS (ADS), exFAT deleted metadata; confined PhotoRec whole and FAT16 free-space and non-writing TestDisk FAT16 discovery on bounded saved images; selected verified output and explicit provenance. |
 | Offline package | Bundled native tools, Python server and local assets, independent clean-runner load and offline retest. No runtime network downloads. |
 
-Latest exact implementation: [`fc6d03e`](https://github.com/ManethonSega/Xel-USB-Importer/commit/fc6d03e28fdf2bd3f903d221a7646baf35eef45e), **346 Python tests and 6/6 hosted jobs passed** on the disposable candidate. Main incorporates the identical runtime, tests, packaging and workflows, with documentation cleanup and all branch histories preserved. This evidence qualifies that exact implementation, not target hardware or a production release.
+Latest exact implementation: [`d02cef3`](https://github.com/ManethonSega/Xel-USB-Importer/commit/d02cef363b14b6aa04c634908b1ba74904db4bc6), **370 Python tests and 6/6 hosted jobs passed**, including independent offline reload. Qualified isolated development branch `feature/run20-recovery-active`; main remains the consolidated Run 19 baseline. No physical qualification or release.
 
-- [Standalone build, regression and independent offline reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50765981057)
-- [Virtual USB, ZFS/SMB and CIFS laboratory](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50765981008)
-- [Run 19 actual browser screenshots and logs](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50765981057/artifacts/17423806473)
-- [Development runtime archive](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50765981057/artifacts/17422612241) (artifact availability may expire; not a production installer)
+- [Standalone build, regression and independent offline reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50798983244)
+- [Virtual USB, ZFS/SMB and CIFS laboratory](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50798983245)
+- [Actual desktop/mobile browser screenshots and logs](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50798983244/artifacts/17438502125)
+- [Development runtime archive](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50798983244/artifacts/17436014066) (artifact availability may expire; not a production installer)
 
 ## Screenshots
 
-Historical development build 0.15.0 gallery, using generated media only. See the latest Run 19 artifact above for current tested browser cases.
+Historical development build 0.15.0 gallery, using generated media only. See the latest Run 20 artifact above for current tested browser cases.
 
 | Imaging review | Recovery results |
 | --- | --- |
@@ -41,8 +41,8 @@ Historical development build 0.15.0 gallery, using generated media only. See the
 | 17 | [17D common-safety laboratory exit](docs/RUN_17D.md#final-decision-pass-shared-disposable-lab-gate-run-18-next) |
 | 18 | [Option C import laboratory exit](docs/RUN_18.md#run-18-disposable-lab-closure) |
 | 19 | [Imaging and parallel acquisition laboratory exit](docs/RUN_19.md#run-19-disposable-lab-exit-and-remaining-safety-constraints) |
-| 20 | Core recovery and validated saved-image chain; not started |
-| 21 | Recovery explorer, advanced formats, previews and operator workflow |
+| 20 | [Bounded core recovery and validated saved-image chain laboratory exit](docs/RUN_20.md#run-20-disposable-software-and-laboratory-closure) |
+| 21 | Recovery explorer, advanced formats, previews and operator workflow; not started |
 | 22 | Independent D+ hotplug and parity |
 | 23 | Standalone installation, dependency qualification and migration |
 | 24 | Physical Lenovo/TrueNAS qualification |
@@ -58,7 +58,7 @@ Historical development build 0.15.0 gallery, using generated media only. See the
 | Central implementation missing | 0 / 44 |
 | Physical hardware checks performed | 0 / 12 per method |
 
-The Run 19 lab used isolated generated read-only sources. Actual managed raw USB disconnect/replug and whole-OS reboot during active raw acquisition are unqualified. A complete selected region is not a complete disk image; incomplete, replaced, uncommitted and uncertain-release input cannot become a verified recovery source. Neither C nor D+ is approved for original media. No production activation is implied by consolidation to main.
+The Run 19 lab used isolated generated read-only sources. Actual managed raw USB disconnect/replug and whole-OS reboot during active raw acquisition are unqualified. A complete selected region is not a complete disk image; incomplete, replaced, uncommitted and uncertain-release input cannot become a verified recovery source. Neither C nor D+ is approved for original media. Run 20 is isolated; no production activation or main merge is implied.
 
 - [Original F01-F44 functional specification](docs/Xel_USB_Importer_Functional_Specification.md)
 - [Strict requirements register](docs/REQUIREMENTS.md) and [hardware H01-H12 acceptance](docs/ACCEPTANCE.md)

@@ -1,5 +1,7 @@
 # Remaining development runs: upstream integration and verified closure
 
+**Run 20 disposable software/lab gate: PASS, 21 December 2026.** [Exact closure and limitations](RUN_20.md#run-20-disposable-software-and-laboratory-closure). Exact implementation `d02cef363b14b6aa04c634908b1ba74904db4bc6` passed 370 tests and all six hosted jobs after one unchanged benchmark failed-job rerun; active qualified implementation promoted by lease. Strict F/H register unchanged. Main remains consolidated Run 19; no physical activation, timer or Run 21. Earlier staged statuses below are historical.
+
 **Current:** Exact 0104c4f actual installed native recovery, independent DFTT writer, C/SMB saved-image browser recovery, NIST exFAT, large/multi-volume and full virtual lab passed. Later mobile browser failed stale availability on large 4Kn registration; independent reload skipped. Corrected click-time authorization refresh with focused deterministic test; exact next candidate pending. [Evidence](RUN_20.md#actual-integrated-native-recovery-and-library-race).
 
 **Current:** Exact 800a977 failed regression/build because the locally tested native helper update was omitted from its commit. Direct descendant restores the exact helper blob, all materialized source hashes audited. [Exact evidence and correction](RUN_20.md#corrected-commit-assembly). No qualification/promotion yet.
@@ -129,6 +131,8 @@ SMART, streaming TSK and measured Rsync decision.
 
 ## Run 20: Core recovery and image-first chain
 
+**Bounded disposable software/laboratory gate PASS.** [Exact closure](RUN_20.md#run-20-disposable-software-and-laboratory-closure). All five slices verified within the supported constraints described there. Strict F IDs remain P, hardware separate.
+
 **Components:** TSK/libtsk/fls/icat, PhotoRec, restricted TestDisk lost-partition discovery, Autopsy forensic provenance. A01/A02/A11/A15/A16; F17 F18 F19 F20 F21 F40.
 
 | Slice | Implement and verify |
@@ -142,6 +146,8 @@ SMART, streaming TSK and measured Rsync decision.
 **Exit:** installed web app demonstrates actual metadata and signature recovery on independent saved-image corpus, original tree where known, exact known outputs verified, no false recovered/verified status, no source modification. Update Run 21 with supported filesystem/signature matrix, unsupported cases, catalog schema and resource/security contracts; carry advanced format research separately. If gate fails propose **20A: native recovery integrity and dataset correction**, reproduce missed/corrupt cases and unsafe extraction or broken chain, do not lower reference checksums or hide failures. Additional skills: source-driven-development, api-and-interface-design, security-and-hardening, deprecation-and-migration, test-driven-development, doubt-driven-development, frontend-ui-engineering, browser-testing-with-devtools.
 
 ## Run 21: Recovery explorer, advanced formats, previews and operator workflow
+
+**Not started.** Entry dependency: qualified Run 20 implementation `d02cef363b14b6aa04c634908b1ba74904db4bc6` and documentation-only closure on `feature/run20-recovery-active`; no original media, timer or production activation. Retain the exact source authorization, sealed/chunk-verified read, bounded native candidate/domain, durable layout/retry and verified output contracts.
 
 **Components:** SQLite FTS5, libguestfs/QEMU format access candidate, libyal (per-library), LibRaw, FFmpeg/ffprobe, Autopsy, FileBrowser Quantum, Rescuezilla, Guymager. A15/A16/A18/A19/A20; F23 F27 F28 F39. Extended capabilities E01-E10 in [component execution matrix](OPEN_SOURCE_INTEGRATION.md#extended-recovery-scope-not-in-the-original-count) remain tracked, not counted as green Fs.
 

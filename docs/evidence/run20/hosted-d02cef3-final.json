@@ -1,0 +1,1271 @@
+{
+  "baseline": "556837e7b59668acaf3ee01e4cc6d76f976719c0",
+  "qualified_commit": "d02cef363b14b6aa04c634908b1ba74904db4bc6",
+  "gate": "PASS bounded disposable software/lab only",
+  "workflow_runs": [
+    {
+      "id": 50798983245,
+      "name": "Automated virtual laboratory",
+      "status": "completed",
+      "conclusion": "success",
+      "run_number": 64,
+      "jobs_url": "https://api.github.com/repos/ManethonSega/Xel-USB-Importer/actions/runs/50798983245/jobs",
+      "logs_url": "https://api.github.com/repos/ManethonSega/Xel-USB-Importer/actions/runs/50798983245/logs",
+      "workflow_id": 460700766
+    },
+    {
+      "id": 50798983244,
+      "name": "Standalone package and regression qualification",
+      "status": "completed",
+      "conclusion": "success",
+      "run_number": 127,
+      "jobs_url": "https://api.github.com/repos/ManethonSega/Xel-USB-Importer/actions/runs/50798983244/jobs",
+      "logs_url": "https://api.github.com/repos/ManethonSega/Xel-USB-Importer/actions/runs/50798983244/logs",
+      "workflow_id": 459400060
+    }
+  ],
+  "standalone_attempt1": {
+    "regression": 156767939034,
+    "conclusion": "failure",
+    "failure": "Unchanged Run 18.4 cold trial 2 reviewed queue timeout; first trial 120.850034s; source unchanged. No code change; rerun failed jobs only.",
+    "build": 156767939595,
+    "build_conclusion": "success",
+    "reload": 156775490619,
+    "reload_conclusion": "skipped",
+    "regression_artifact": 17437634012
+  },
+  "standalone_latest_attempt": [
+    {
+      "id": 156777614646,
+      "name": "Python and browser regression",
+      "status": "completed",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Install locked developer dependencies and test browser",
+          "conclusion": "success"
+        },
+        {
+          "name": "Build native reader and generate disposable filesystem corpus",
+          "conclusion": "success"
+        },
+        {
+          "name": "Unit, API, packaging contracts and syntax",
+          "conclusion": "success"
+        },
+        {
+          "name": "Isolated loopback CIFS authorization and copy lab",
+          "conclusion": "success"
+        },
+        {
+          "name": "Independent DFTT ground-truth TSK comparison (sealed images only)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run 20 DFTT FAT and NTFS metadata through the saved-image writer",
+          "conclusion": "success"
+        },
+        {
+          "name": "Independent NIST exFAT metadata writer",
+          "conclusion": "success"
+        },
+        {
+          "name": "Populate disposable exFAT corpus (not USB)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Actual native filesystems and verified importer",
+          "conclusion": "success"
+        },
+        {
+          "name": "Actual Run 18 large logical file and deep tree (generated regular image only)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run 18.4 measured Rsync vs Xel (disposable detached RO ext4 only)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Actual verified large-image and mixed native queue",
+          "conclusion": "success"
+        },
+        {
+          "name": "Reviewed native import and independent grant transport lab",
+          "conclusion": "success"
+        },
+        {
+          "name": "Reviewed native ddrescue, concurrent queue and resume lab",
+          "conclusion": "success"
+        },
+        {
+          "name": "Actual desktop and mobile browser",
+          "conclusion": "success"
+        },
+        {
+          "name": "Disposable Linux loop kernel read-only ABI check (not USB)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Upload regression evidence",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 156777618724,
+      "name": "Build and test bundled runtime",
+      "status": "completed",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Validate C guest and D+ deployment configurations (not deployed)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Build exact runtime, execute all tools and test with no network",
+          "conclusion": "success"
+        },
+        {
+          "name": "Test-only independent DFTT 11 PhotoRec diagnostic, detached container",
+          "conclusion": "success"
+        },
+        {
+          "name": "Actual restricted D+ static OCI loop mapping (not USB)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Upload build evidence",
+          "conclusion": "success"
+        },
+        {
+          "name": "Transfer archive for independent offline reload",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 156785806111,
+      "name": "Independent archive load and offline retest",
+      "status": "completed",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Confirm checksum, load on clean runner, rerun native and app checks",
+          "conclusion": "success"
+        },
+        {
+          "name": "Install verified runtime in isolated offline Linux guest-shaped lab",
+          "conclusion": "success"
+        },
+        {
+          "name": "Independently reloaded D+ static OCI loop mapping (not USB)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Upload reload evidence",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ],
+  "virtual_jobs": [
+    {
+      "id": 156767939054,
+      "name": "Debian guest / actual virtual USB",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 156767939480,
+      "name": "Independent real CIFS application laboratory",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 156767939624,
+      "name": "File-backed ZFS / authenticated SMB quotas",
+      "status": "completed",
+      "conclusion": "success"
+    }
+  ],
+  "python_tests": 370,
+  "screen_log_entries": {
+    "desktop": 58,
+    "mobile": 58,
+    "actual_reviewed_C_SMB_capture_manifest": "passed; additional reviewed capture evidence in artifact"
+  },
+  "artifacts": {
+    "build": {
+      "id": 17436557768,
+      "zip_sha256": "645eac7d0758dfa16d51df0dc2706fa14867f30382f52cd1a83fe79b4383976e"
+    },
+    "regression": {
+      "id": 17438502125,
+      "zip_sha256": "64108a7f7f9b2742210de9f5031ba9798508eee786d5fc96a785d59a84765cf0"
+    },
+    "bundle": {
+      "id": 17436014066,
+      "zip_sha256": "43bed288a87d1cc523d05f8ee83d23c6ffc504dc5fd4641302c7a32dcddeb3bb",
+      "container_image_id": "sha256:c4fc8e8e249c89c08bfb19bd609c1ddf3e8e81121211a6eac6984316439a9020"
+    },
+    "reload": {
+      "id": 17438867618,
+      "zip_sha256": "9d48d48ad7a88f0a86b47c1dc76898922029b900b841427e6b717b3f792d8eb2"
+    }
+  },
+  "build_actual_records": [
+    {
+      "scope": "generated disposable diagnostics only",
+      "expected_partition": {
+        "start_sector": 32,
+        "sectors": 8192,
+        "sector_bytes": 512
+      },
+      "sha256": "98bf70905eb327065e85e94ae12c59bda5342f6b1ff929d44f4ed927988ade35",
+      "lost_partition_sha256": "5b574bd0de2b1031af9c15484f6c23058b730f33d15c3e3b0ec7c79ddc39e92e",
+      "testdisk": {
+        "state": "executed; layout requires review",
+        "output": "TestDisk 7.1, Data Recovery Utility, July 2019\nChristophe GRENIER <grenier@cgsecurity.org>\nhttps://www.cgsecurity.org\n\u001b[?1049h\u001b[22;0;0t\u001b[1;24r\u001b(B\u001b[m\u001b[4l\u001b[?7h\u001b[39;49m\u001b[?25l\u001b[?1h\u001b=\u001b[39;49m\u001b(B\u001b[m\u001b[39;49m\u001b[37m\u001b[40m\u001b[H\u001b[2JTestDisk 7.1, Data Recovery Utility, July 2019\r\u001b[2dChristophe GRENIER <grenier@cgsecurity.org>\r\u001b[3dhttps://www.cgsecurity.org\r\u001b[6dPlease wait...\r\u001b[7dDisk /proc/self/fd/5 - 4218 KB / 4120 KiB - CHS 1 255 63\r\u001b[8d\u001b[?1h\u001b=\u001b[39;49m\u001b[37m\u001b[40m\u001b[H\u001b[2JTestDisk 7.1, Data Recovery Utility, July 2019\r\u001b[2dChristophe GRENIER <grenier@cgsecurity.org>\r\u001b[3dhttps://www.cgsecurity.org\r\u001b[5dDisk /proc/self/fd/5 - 4218 KB / 4120 KiB - CHS 1 255 63\r\u001b[6dChecking current partition structure\u001b[?1h\u001b=\u001b[39;49m\u001b[37m\u001b[40m\u001b[H\u001b[2JTestDisk 7.1, Data Recovery Utility, July 2019\r\u001b[2dChristophe GRENIER <grenier@cgsecurity.org>\r\u001b[3dhttps://www.cgsecurity.org\r\u001b[5dDisk /proc/self/fd/5 - 4218 KB / 4120 KiB - CHS 1 255 63\r\u001b[9dWarning: number of heads/cylinder mismatches 64 (FAT) != 255 (HD)\r\u001b[10dWarning: number of sectors per track mismatches 32 (FAT) != 63 (HD)\u001b[11;3HFAT16 <32M\u001b[11;28H0   0 33     0 130 34\u001b[56G8192 [XEL FIXTURE]\r\u001b[23d\u001b(B\u001b[0;7m\u001b[39;49m\u001b[37m\u001b[40m  Stop  \r\u001b[12d\u001b(B\u001b[m\u001b[39;49m\u001b[37m\u001b[40m\u001b[?1h\u001b=\u001b[?1h\u001b=\u001b[39;49m\u001b[37m\u001b[40m\u001b[H\u001b[2JTestDisk 7.1, Data Recovery Utility, July 2019\r\u001b[2dChristophe GRENIER <grenier@cgsecurity.org>\r\u001b[3dhttps://www.cgsecurity.org\r\u001b[5dDisk /proc/self/fd/5 - 4218 KB / 4120 KiB - CHS 1 255 63\r\u001b[9dWarning: number of heads/cylinder mismatches 64 (FAT) != 255 (HD)\r\u001b[10dWarning: number of sectors per track mismatches 32 (FAT) != 63 (HD)\u001b[11;3HFAT16 <32M\u001b[11;28H0   0 33     0 130 34\u001b[56G8192 [XEL FIXTURE]\r\u001b[23d\u001b(B\u001b[0;7m\u001b[39;49m\u001b[37m\u001b[40m  Stop  \r\u001b[12d\u001b(B\u001b[m\u001b[39;49m\u001b[37m\u001b[40m\u001b[?1h\u001b=\u001b[39;49m\u001b[37m\u001b[40m\u001b[H\u001b[2J\u001b[39;49m\u001b[24d\u001b[K\u001b[24;1H\u001b[?12l\u001b[?25h\u001b[?1049l\u001b[23;0;0t\r\u001b[?1l\u001b>",
+        "log_tail": "Using locale 'C'.\n\n\nMon Dec 21 12:20:11 2026\nCommand line: TestDisk /debug /log /cmd /proc/self/fd/5 partition_i386,analyze,search\n\nTestDisk 7.1, Data Recovery Utility, July 2019\nChristophe GRENIER <grenier@cgsecurity.org>\nhttps://www.cgsecurity.org\nOS: Linux, kernel 7.0.0-1018-aws (#19~24.04.1-Ubuntu SMP PREEMPT Thu Nov 12 17:17:32 UTC 2026) x86_64\nCompiler: GCC 12.2\next2fs lib: 1.47.0, ntfs lib: libntfs-3g, reiserfs lib: none, ewf lib: none, curses lib: ncurses 6.3\nUser is not root!\nHard disk list\nDisk /proc/self/fd/5 - 4218 KB / 4120 KiB - CHS 1 255 63, sector size=512\n\nPartition table type defaults to Intel\nDisk /proc/self/fd/5 - 4218 KB / 4120 KiB\nPartition table type: Intel\n\nAnalyse Disk /proc/self/fd/5 - 4218 KB / 4120 KiB - CHS 1 255 63\nCurrent partition structure:\nNo partition is bootable\n\nsearch_part()\nDisk /proc/self/fd/5 - 4218 KB / 4120 KiB - CHS 1 255 63\nFAT16 at 0/0/33\nFAT1 : 1-32\nFAT2 : 33-64\nstart_rootdir : 65\nData : 69-8191\nsectors : 8192\ncluster_size : 1\nno_of_cluster : 8123 (2 - 8124)\nfat_length 32 calculated 32\nheads/cylinder 64 (FAT) != 255 (HD)\nsect/track 32 (FAT) != 63 (HD)\n\nFAT16 at 0/0/33\n     FAT16 <32M               0   0 33     0 130 34       8192 [XEL FIXTURE]\n     FAT16, blocksize=512, 4194 KB / 4096 KiB\n\nResults\n   * FAT16 <32M               0   0 33     0 130 34       8192 [XEL FIXTURE]\n     FAT16, blocksize=512, 4194 KB / 4096 KiB\n\nHint for advanced users: dmsetup may be used if you prefer to avoid rewriting the partition table for the moment:\necho \"0 8192 linear /proc/self/fd/5 32\" | dmsetup create test0\n\ninterface_write()\n 1 * FAT16 <32M               0   0 33     0 130 34       8192 [XEL FIXTURE]\n\nsearch_part()\nDisk /proc/self/fd/5 - 4218 KB / 4120 KiB - CHS 1 255 63\nFAT16 at 0/0/33\nFAT1 : 1-32\nFAT2 : 33-64\nstart_rootdir : 65\nData : 69-8191\nsectors : 8192\ncluster_size : 1\nno_of_cluster : 8123 (2 - 8124)\nfat_length 32 calculated 32\nheads/cylinder 64 (FAT) != 255 (HD)\nsect/track 32 (FAT) != 63 (HD)\n\nFAT16 at 0/0/33\n     FAT16 <32M               0   0 33     0 130 34       8192 [XEL FIXTURE]\n     FAT16, blocksize=512, 4194 KB / 4096 KiB\n\nResults\n   * FAT16 <32M               0   0 33     0 130 34       8192 [XEL FIXTURE]\n     FAT16, blocksize=512, 4194 KB / 4096 KiB\n\nHint for advanced users: dmsetup may be used if you prefer to avoid rewriting the partition table for the moment:\necho \"0 8192 linear /proc/self/fd/5 32\" | dmsetup create test0\n\ninterface_write()\n 1 * FAT16 <32M               0   0 33     0 130 34       8192 [XEL FIXTURE]\n\nTestDisk exited normally.\n",
+        "layout_diagnostic": {
+          "state": "one bounded candidate",
+          "candidates": [
+            [
+              32,
+              8192
+            ]
+          ]
+        },
+        "matches_generated_geometry": true
+      },
+      "photorec": [
+        {
+          "search": "free_only",
+          "state": "executed; generated corpus only",
+          "expected_sha256": [
+            "8d3418f2e28816a88ee5afeefdfcf61ac1404582cb5f5b68c6b43e573a0961a4",
+            "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640"
+          ],
+          "observed_sha256": [
+            "7885741fc16290c56056894690460d43a553eb701e8012c0c2b96fbebd2cc9ce",
+            "8d3418f2e28816a88ee5afeefdfcf61ac1404582cb5f5b68c6b43e573a0961a4",
+            "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640"
+          ],
+          "fixture_candidates_match": true
+        },
+        {
+          "search": "whole_partition",
+          "state": "executed; generated corpus only",
+          "expected_sha256": [
+            "8d3418f2e28816a88ee5afeefdfcf61ac1404582cb5f5b68c6b43e573a0961a4",
+            "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640"
+          ],
+          "observed_sha256": [
+            "7885741fc16290c56056894690460d43a553eb701e8012c0c2b96fbebd2cc9ce",
+            "8d3418f2e28816a88ee5afeefdfcf61ac1404582cb5f5b68c6b43e573a0961a4",
+            "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640"
+          ],
+          "fixture_candidates_match": true
+        }
+      ],
+      "source_unchanged": true,
+      "lost_source_unchanged": true,
+      "confined_native_candidate": {
+        "probe": {
+          "read_input": true,
+          "input_write_denied": true,
+          "input_truncate_denied": true,
+          "outside_read_denied": true,
+          "socket_denied": true,
+          "fork_denied": true,
+          "other_exec_denied": true,
+          "outside_write_denied": true,
+          "staging_write": true
+        },
+        "layout": {
+          "layout": {
+            "state": "one bounded candidate",
+            "candidates": [
+              [
+                32,
+                8192
+              ]
+            ]
+          },
+          "matches": true
+        },
+        "free": {
+          "matches": true,
+          "expected": [
+            "8d3418f2e28816a88ee5afeefdfcf61ac1404582cb5f5b68c6b43e573a0961a4",
+            "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640"
+          ],
+          "observed": [
+            "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640",
+            "8d3418f2e28816a88ee5afeefdfcf61ac1404582cb5f5b68c6b43e573a0961a4"
+          ]
+        },
+        "whole": {
+          "matches": true,
+          "expected": [
+            "8d3418f2e28816a88ee5afeefdfcf61ac1404582cb5f5b68c6b43e573a0961a4",
+            "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640"
+          ],
+          "observed": [
+            "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640",
+            "8d3418f2e28816a88ee5afeefdfcf61ac1404582cb5f5b68c6b43e573a0961a4"
+          ]
+        }
+      }
+    },
+    {
+      "scope": "DFTT #11 independent whole-space diagnostic and generic saved-image writer",
+      "image_sha256": "83585232e908529286f1ff04c43b4d858604875c733183a9e3b44a07ff818d26",
+      "archive_sha256": "0c5e850a29f5811a4861a8d75404f7c45ab1b4526981414c7f86d223d5a71b67",
+      "free_only": "not attempted: corrupted FAT boot sector, no trustworthy free-space map",
+      "state": "executed; compare outcomes individually",
+      "observed": [
+        {
+          "name": "t0020645.jpg",
+          "bytes": 2655,
+          "md5": "635ed8b379942f6cda5e6c809c52f8a1",
+          "sha256": "df429bde3695716ffdc00fdb1206a6796d54c820cf9537cb4109d69908f1b925"
+        },
+        {
+          "name": "f0020645.jpg",
+          "bytes": 99298,
+          "md5": "d83428b8742a075b57b0dc424cd297c4",
+          "sha256": "c9da990cfee14d916c126e22afdf099f7739896651fa1624342cd5ff97ee2ea7"
+        },
+        {
+          "name": "t0019777.jpg",
+          "bytes": 4102,
+          "md5": "81070c30e857bddcd269ac133929191f",
+          "sha256": "a0c689498ad46d9cad70c52a2c952977f8888f8fd8d7a2fbdb2d2294583c4efd"
+        },
+        {
+          "name": "f0019777.jpg",
+          "bytes": 444314,
+          "md5": "6c9859e5121ff54d5d6298f65f0bf3b3",
+          "sha256": "2a031efcb2dcd35544f45a4d27d2268adda7e403f1c5a84eadc4d82998e1558f"
+        },
+        {
+          "name": "f0019717.jpg",
+          "bytes": 29885,
+          "md5": "37a49f97ed279832cd4f7bd002c826a2",
+          "sha256": "040a2e0836d0e79778a7b3af4a7d7f11ef2bbe954db1180bca8327886bc842de"
+        },
+        {
+          "name": "f0019477.pdf",
+          "bytes": 122434,
+          "md5": "5b3e806e8c9c06a475cd45bf821af709",
+          "sha256": "13453bc331a3c6a98462997552acb04a63e5cb2c91345a5260c368d14c99972f"
+        },
+        {
+          "name": "f0016741_Prudent_Engineering_Practice_for_Cryptographic_Protocols.pdf",
+          "bytes": 1399508,
+          "md5": "e026ec863410725ba1f5765a1874800d",
+          "sha256": "3afa85f3e561c310f273fd614d9cded7f8d1e293fa43545be0ea0d6acf73f497"
+        },
+        {
+          "name": "report.xml",
+          "bytes": 2470,
+          "md5": "d2c09ac136ceed93d0b19d6b66d9449f",
+          "sha256": "20b6fc928d793a4da44952e90dac4cb960f4f5fac114c828b1a2f30924655730"
+        }
+      ],
+      "cases": [
+        {
+          "file": "lin_1.2.pdf",
+          "length": 1399508,
+          "expected_md5": "e026ec863410725ba1f5765a1874800d",
+          "valid_original": true,
+          "exact_candidate_observed": true
+        },
+        {
+          "file": "nlin_14.pdf",
+          "length": 122434,
+          "expected_md5": "5b3e806e8c9c06a475cd45bf821af709",
+          "valid_original": true,
+          "exact_candidate_observed": true
+        },
+        {
+          "file": "paul.jpg",
+          "length": 29885,
+          "expected_md5": "37a49f97ed279832cd4f7bd002c826a2",
+          "valid_original": true,
+          "exact_candidate_observed": true
+        },
+        {
+          "file": "pumpkin.jpg",
+          "length": 444314,
+          "expected_md5": "6c9859e5121ff54d5d6298f65f0bf3b3",
+          "valid_original": true,
+          "exact_candidate_observed": true
+        },
+        {
+          "file": "shark.jpg",
+          "length": 99298,
+          "expected_md5": "d83428b8742a075b57b0dc424cd297c4",
+          "valid_original": true,
+          "exact_candidate_observed": true
+        },
+        {
+          "file": "haxor2.jpg",
+          "length": 24367,
+          "expected_md5": "84e1dceac2eb127fef5bfdcb0eae324b",
+          "valid_original": false,
+          "exact_candidate_observed": false
+        }
+      ],
+      "source_unchanged": true,
+      "confined_native_candidate": {
+        "state": "executed",
+        "observed": [
+          {
+            "extension": ".jpg",
+            "bytes": 2655,
+            "md5": "635ed8b379942f6cda5e6c809c52f8a1",
+            "sha256": "df429bde3695716ffdc00fdb1206a6796d54c820cf9537cb4109d69908f1b925"
+          },
+          {
+            "extension": ".jpg",
+            "bytes": 99298,
+            "md5": "d83428b8742a075b57b0dc424cd297c4",
+            "sha256": "c9da990cfee14d916c126e22afdf099f7739896651fa1624342cd5ff97ee2ea7"
+          },
+          {
+            "extension": ".jpg",
+            "bytes": 4102,
+            "md5": "81070c30e857bddcd269ac133929191f",
+            "sha256": "a0c689498ad46d9cad70c52a2c952977f8888f8fd8d7a2fbdb2d2294583c4efd"
+          },
+          {
+            "extension": ".jpg",
+            "bytes": 444314,
+            "md5": "6c9859e5121ff54d5d6298f65f0bf3b3",
+            "sha256": "2a031efcb2dcd35544f45a4d27d2268adda7e403f1c5a84eadc4d82998e1558f"
+          },
+          {
+            "extension": ".jpg",
+            "bytes": 29885,
+            "md5": "37a49f97ed279832cd4f7bd002c826a2",
+            "sha256": "040a2e0836d0e79778a7b3af4a7d7f11ef2bbe954db1180bca8327886bc842de"
+          },
+          {
+            "extension": ".pdf",
+            "bytes": 122434,
+            "md5": "5b3e806e8c9c06a475cd45bf821af709",
+            "sha256": "13453bc331a3c6a98462997552acb04a63e5cb2c91345a5260c368d14c99972f"
+          },
+          {
+            "extension": ".pdf",
+            "bytes": 1399508,
+            "md5": "e026ec863410725ba1f5765a1874800d",
+            "sha256": "3afa85f3e561c310f273fd614d9cded7f8d1e293fa43545be0ea0d6acf73f497"
+          }
+        ],
+        "cases": [
+          {
+            "file": "lin_1.2.pdf",
+            "valid_original": true,
+            "exact_candidate_observed": true
+          },
+          {
+            "file": "nlin_14.pdf",
+            "valid_original": true,
+            "exact_candidate_observed": true
+          },
+          {
+            "file": "paul.jpg",
+            "valid_original": true,
+            "exact_candidate_observed": true
+          },
+          {
+            "file": "pumpkin.jpg",
+            "valid_original": true,
+            "exact_candidate_observed": true
+          },
+          {
+            "file": "shark.jpg",
+            "valid_original": true,
+            "exact_candidate_observed": true
+          },
+          {
+            "file": "haxor2.jpg",
+            "valid_original": false,
+            "exact_candidate_observed": false
+          }
+        ]
+      },
+      "generic_saved_image_writer": {
+        "state": "passed",
+        "cases": [
+          {
+            "file": "lin_1.2.pdf",
+            "valid_original": true,
+            "exact_candidate_observed": true
+          },
+          {
+            "file": "nlin_14.pdf",
+            "valid_original": true,
+            "exact_candidate_observed": true
+          },
+          {
+            "file": "paul.jpg",
+            "valid_original": true,
+            "exact_candidate_observed": true
+          },
+          {
+            "file": "pumpkin.jpg",
+            "valid_original": true,
+            "exact_candidate_observed": true
+          },
+          {
+            "file": "shark.jpg",
+            "valid_original": true,
+            "exact_candidate_observed": true
+          },
+          {
+            "file": "haxor2.jpg",
+            "valid_original": false,
+            "exact_candidate_observed": false
+          }
+        ],
+        "observed": [
+          {
+            "id": "native-df429bde3695716ffdc00fdb1206a6796d54c820cf9537cb4109d69908f1b925.jpg",
+            "bytes": 2655,
+            "md5": "635ed8b379942f6cda5e6c809c52f8a1",
+            "sha256": "df429bde3695716ffdc00fdb1206a6796d54c820cf9537cb4109d69908f1b925"
+          },
+          {
+            "id": "native-c9da990cfee14d916c126e22afdf099f7739896651fa1624342cd5ff97ee2ea7.jpg",
+            "bytes": 99298,
+            "md5": "d83428b8742a075b57b0dc424cd297c4",
+            "sha256": "c9da990cfee14d916c126e22afdf099f7739896651fa1624342cd5ff97ee2ea7"
+          },
+          {
+            "id": "native-a0c689498ad46d9cad70c52a2c952977f8888f8fd8d7a2fbdb2d2294583c4efd.jpg",
+            "bytes": 4102,
+            "md5": "81070c30e857bddcd269ac133929191f",
+            "sha256": "a0c689498ad46d9cad70c52a2c952977f8888f8fd8d7a2fbdb2d2294583c4efd"
+          },
+          {
+            "id": "native-2a031efcb2dcd35544f45a4d27d2268adda7e403f1c5a84eadc4d82998e1558f.jpg",
+            "bytes": 444314,
+            "md5": "6c9859e5121ff54d5d6298f65f0bf3b3",
+            "sha256": "2a031efcb2dcd35544f45a4d27d2268adda7e403f1c5a84eadc4d82998e1558f"
+          },
+          {
+            "id": "native-040a2e0836d0e79778a7b3af4a7d7f11ef2bbe954db1180bca8327886bc842de.jpg",
+            "bytes": 29885,
+            "md5": "37a49f97ed279832cd4f7bd002c826a2",
+            "sha256": "040a2e0836d0e79778a7b3af4a7d7f11ef2bbe954db1180bca8327886bc842de"
+          },
+          {
+            "id": "native-13453bc331a3c6a98462997552acb04a63e5cb2c91345a5260c368d14c99972f.pdf",
+            "bytes": 122434,
+            "md5": "5b3e806e8c9c06a475cd45bf821af709",
+            "sha256": "13453bc331a3c6a98462997552acb04a63e5cb2c91345a5260c368d14c99972f"
+          },
+          {
+            "id": "native-3afa85f3e561c310f273fd614d9cded7f8d1e293fa43545be0ea0d6acf73f497.pdf",
+            "bytes": 1399508,
+            "md5": "e026ec863410725ba1f5765a1874800d",
+            "sha256": "3afa85f3e561c310f273fd614d9cded7f8d1e293fa43545be0ea0d6acf73f497"
+          }
+        ],
+        "selected_count": 5,
+        "source_unchanged": true
+      }
+    }
+  ],
+  "regression_independent_metadata": [
+    {
+      "gate": "DFTT FAT and NTFS metadata writer only",
+      "cases": [
+        {
+          "case": "DFTT-6-FAT",
+          "image_sha256": "e6f1f3bc53d426ae6f81b2d7b75598bc95f7447853e38b8f9ca1d1b65f7b3512",
+          "source_unchanged": true,
+          "partitions": [
+            {
+              "id": 1,
+              "start_sector": 0,
+              "sectors": 12032,
+              "bytes": 6160384,
+              "status": "unknown · unreadable · Native reader refused, damaged or unsupported filesystem"
+            },
+            {
+              "id": "volume-01 metadata",
+              "bytes": 0,
+              "status": "Deleted metadata candidates only; allocated tree unavailable and filesystem geometry may be incomplete"
+            }
+          ],
+          "modes": [
+            "metadata"
+          ],
+          "stale_orphan_refused": true,
+          "results": [
+            {
+              "file": "sing.dat",
+              "expected_bytes": 780,
+              "expected_md5": "59b20779f69ff9f0ac5fcd2c38835a79",
+              "required_baseline": true,
+              "candidate_count": 1,
+              "path": [
+                "volume-01",
+                "_ing.dat"
+              ],
+              "native_path": [
+                "_ing.dat"
+              ],
+              "mtime_ns": 1076763126000000000,
+              "metadata_note": "Deleted FAT metadata candidate; original path and recovered content may be incomplete or overwritten; reported path _ing.dat",
+              "preview_matches_expected": true,
+              "preview_sha256": "799f8870dbb8b31511e1cd8102a43c94bd8ba76b987d338d4ba05ee32269490f",
+              "job": "e5cb32e817604ad4a348bd8d0bed2280",
+              "job_state": "completed",
+              "detail": "Selected sealed saved-image tree and file bytes verified; unsupported metadata and entries not reproduced; deleted metadata candidates only, original content, paths and completeness may be unknown or overwritten",
+              "provenance": "deleted metadata candidate",
+              "status": "exact",
+              "bytes": 780,
+              "md5": "59b20779f69ff9f0ac5fcd2c38835a79",
+              "sha256": "799f8870dbb8b31511e1cd8102a43c94bd8ba76b987d338d4ba05ee32269490f"
+            },
+            {
+              "file": "mult1.dat",
+              "expected_bytes": 3801,
+              "expected_md5": "ffd27bd782bdce67750b6b9ee069d2ef",
+              "required_baseline": true,
+              "candidate_count": 1,
+              "path": [
+                "volume-01",
+                "_ult1.dat"
+              ],
+              "native_path": [
+                "_ult1.dat"
+              ],
+              "mtime_ns": 1076793644000000000,
+              "metadata_note": "Deleted FAT metadata candidate; original path and recovered content may be incomplete or overwritten; reported path _ult1.dat",
+              "preview_matches_expected": true,
+              "preview_sha256": "aada10bcb73925a71b330eaceef5cd9f8484d733b45da70ea39cdb22cddf78c0",
+              "job": "3504d242608a4f579fc250697f8933fd",
+              "job_state": "completed",
+              "detail": "Selected sealed saved-image tree and file bytes verified; unsupported metadata and entries not reproduced; deleted metadata candidates only, original content, paths and completeness may be unknown or overwritten",
+              "provenance": "deleted metadata candidate",
+              "status": "exact",
+              "bytes": 3801,
+              "md5": "ffd27bd782bdce67750b6b9ee069d2ef",
+              "sha256": "aada10bcb73925a71b330eaceef5cd9f8484d733b45da70ea39cdb22cddf78c0"
+            },
+            {
+              "file": "frag1.dat",
+              "expected_bytes": 1584,
+              "expected_md5": "7a3bc5b763bef201202108f4ba128149",
+              "required_baseline": false,
+              "candidate_count": 1,
+              "path": [
+                "volume-01",
+                "_rag1.dat"
+              ],
+              "native_path": [
+                "_rag1.dat"
+              ],
+              "mtime_ns": 1076763076000000000,
+              "metadata_note": "Deleted FAT metadata candidate; original path and recovered content may be incomplete or overwritten; reported path _rag1.dat",
+              "preview_matches_expected": false,
+              "preview_sha256": "6c8861e9ebd459ef7e845318dcbc78b97cf9007f20f8ac02686fd473ab465357",
+              "job": "0a69761707a14a1fa549797a5902697a",
+              "job_state": "completed",
+              "detail": "Selected sealed saved-image tree and file bytes verified; unsupported metadata and entries not reproduced; deleted metadata candidates only, original content, paths and completeness may be unknown or overwritten",
+              "provenance": "deleted metadata candidate",
+              "status": "different",
+              "bytes": 1584,
+              "md5": "c4f3b9a0f17d464f4fc61b94ecf6cc21",
+              "sha256": "6c8861e9ebd459ef7e845318dcbc78b97cf9007f20f8ac02686fd473ab465357"
+            },
+            {
+              "file": "frag2.dat",
+              "expected_bytes": 3873,
+              "expected_md5": "0e80ab84ef0087e60dfc67b88a1cf13e",
+              "required_baseline": false,
+              "candidate_count": 1,
+              "path": [
+                "volume-01",
+                "_rag2.dat"
+              ],
+              "native_path": [
+                "_rag2.dat"
+              ],
+              "mtime_ns": 1076763174000000000,
+              "metadata_note": "Deleted FAT metadata candidate; original path and recovered content may be incomplete or overwritten; reported path _rag2.dat",
+              "preview_matches_expected": false,
+              "preview_sha256": "d5a526d4d7811b1a844109b4e5cc3580862fe9def8e5790413b14a806278a543",
+              "job": "b2cd885f13944e06bb1cd30b4eac764a",
+              "job_state": "completed",
+              "detail": "Selected sealed saved-image tree and file bytes verified; unsupported metadata and entries not reproduced; deleted metadata candidates only, original content, paths and completeness may be unknown or overwritten",
+              "provenance": "deleted metadata candidate",
+              "status": "different",
+              "bytes": 3873,
+              "md5": "965370acfa85aa7e26ab04bbd45cdcae",
+              "sha256": "d5a526d4d7811b1a844109b4e5cc3580862fe9def8e5790413b14a806278a543"
+            },
+            {
+              "file": "dir1/mult2.dat",
+              "expected_bytes": 1715,
+              "expected_md5": "59cf0e9cd107bc1e75afb7374f6e05bb",
+              "required_baseline": true,
+              "candidate_count": 1,
+              "path": [
+                "volume-01",
+                "_ir1",
+                "mult2.dat"
+              ],
+              "native_path": [
+                "_ir1",
+                "mult2.dat"
+              ],
+              "mtime_ns": 1076763262000000000,
+              "metadata_note": "Deleted FAT metadata candidate; original path and recovered content may be incomplete or overwritten; reported path _ir1/mult2.dat",
+              "preview_matches_expected": true,
+              "preview_sha256": "8553e78eb8f13c9639f96c61cfba799bbb094376c5f86ec54cbc0afb8635e138",
+              "job": "ae0654c78816457ba90295c2678da71d",
+              "job_state": "completed",
+              "detail": "Selected sealed saved-image tree and file bytes verified; unsupported metadata and entries not reproduced; deleted metadata candidates only, original content, paths and completeness may be unknown or overwritten",
+              "provenance": "deleted metadata candidate",
+              "status": "exact",
+              "bytes": 1715,
+              "md5": "59cf0e9cd107bc1e75afb7374f6e05bb",
+              "sha256": "8553e78eb8f13c9639f96c61cfba799bbb094376c5f86ec54cbc0afb8635e138"
+            },
+            {
+              "file": "dir1/dir2/frag3.dat",
+              "expected_bytes": 2027,
+              "expected_md5": "21121699487f3fbbdb9a4b3391b6d3e0",
+              "required_baseline": false,
+              "candidate_count": 1,
+              "path": [
+                "volume-01",
+                "_ir1",
+                "dir2",
+                "frag3.dat"
+              ],
+              "native_path": [
+                "_ir1",
+                "dir2",
+                "frag3.dat"
+              ],
+              "mtime_ns": 1076763268000000000,
+              "metadata_note": "Deleted FAT metadata candidate; original path and recovered content may be incomplete or overwritten; reported path _ir1/dir2/frag3.dat",
+              "preview_matches_expected": false,
+              "preview_sha256": "9ac31171d3fd6f509720a2b82516aa7d085279fd57c3ec381834b0576072c60d",
+              "job": "9fa465ed096c4c01bfe8f9df46c32000",
+              "job_state": "completed",
+              "detail": "Selected sealed saved-image tree and file bytes verified; unsupported metadata and entries not reproduced; deleted metadata candidates only, original content, paths and completeness may be unknown or overwritten",
+              "provenance": "deleted metadata candidate",
+              "status": "different",
+              "bytes": 2027,
+              "md5": "a7a14ac62f79fdea4056ed5e8bcf97ef",
+              "sha256": "9ac31171d3fd6f509720a2b82516aa7d085279fd57c3ec381834b0576072c60d"
+            }
+          ]
+        },
+        {
+          "case": "DFTT-7-NTFS",
+          "image_sha256": "4138cc42148e3381e3c66eb50090f4a30416ae8c20247c2b9bad27cf8c764d88",
+          "source_unchanged": true,
+          "partitions": [
+            {
+              "id": 1,
+              "start_sector": 0,
+              "sectors": 12032,
+              "bytes": 6160384,
+              "status": "ntfs · readable · Sealed image snapshot; userspace read-only parser"
+            }
+          ],
+          "modes": [
+            "extract",
+            "metadata"
+          ],
+          "stale_orphan_refused": true,
+          "results": [
+            {
+              "file": "res1.dat",
+              "expected_bytes": 101,
+              "expected_md5": "9036637712b491904cd0bfbdbe648453",
+              "required_baseline": true,
+              "candidate_count": 1,
+              "path": [
+                "volume-01",
+                "res1.dat"
+              ],
+              "native_path": [
+                "res1.dat"
+              ],
+              "mtime_ns": 1078085137000000000,
+              "metadata_note": "Deleted NTFS MFT 37 sequence 3 DATA attribute 1 candidate; original integrity unknown; reported path res1.dat",
+              "expected_metadata_address": "37",
+              "metadata_address": 37,
+              "attribute_id": 1,
+              "stream_name": null,
+              "sequence": 3,
+              "path_uncertain": false,
+              "preview_matches_expected": true,
+              "preview_sha256": "edf171b5da0fba963e0954c31aa691b4fde032b8fd1dea2dec9923bb1bbf567f",
+              "job": "f63674ad1ece462db382d5c01652805e",
+              "job_state": "completed",
+              "detail": "Selected sealed saved-image tree and file bytes verified; unsupported metadata and entries not reproduced; deleted metadata candidates only, original content, paths and completeness may be unknown or overwritten",
+              "provenance": "deleted metadata candidate",
+              "status": "exact",
+              "bytes": 101,
+              "md5": "9036637712b491904cd0bfbdbe648453",
+              "sha256": "edf171b5da0fba963e0954c31aa691b4fde032b8fd1dea2dec9923bb1bbf567f"
+            },
+            {
+              "file": "sing1.dat",
+              "expected_bytes": 780,
+              "expected_md5": "59b20779f69ff9f0ac5fcd2c38835a79",
+              "required_baseline": true,
+              "candidate_count": 1,
+              "path": [
+                "volume-01",
+                "sing1.dat"
+              ],
+              "native_path": [
+                "sing1.dat"
+              ],
+              "mtime_ns": 1078084884000000000,
+              "metadata_note": "Deleted NTFS MFT 31 sequence 2 DATA attribute 3 candidate; original integrity unknown; reported path sing1.dat",
+              "expected_metadata_address": "31",
+              "metadata_address": 31,
+              "attribute_id": 3,
+              "stream_name": null,
+              "sequence": 2,
+              "path_uncertain": false,
+              "preview_matches_expected": true,
+              "preview_sha256": "799f8870dbb8b31511e1cd8102a43c94bd8ba76b987d338d4ba05ee32269490f",
+              "job": "c8a5a32fc9c540cface7c0282480e31c",
+              "job_state": "completed",
+              "detail": "Selected sealed saved-image tree and file bytes verified; unsupported metadata and entries not reproduced; deleted metadata candidates only, original content, paths and completeness may be unknown or overwritten",
+              "provenance": "deleted metadata candidate",
+              "status": "exact",
+              "bytes": 780,
+              "md5": "59b20779f69ff9f0ac5fcd2c38835a79",
+              "sha256": "799f8870dbb8b31511e1cd8102a43c94bd8ba76b987d338d4ba05ee32269490f"
+            },
+            {
+              "file": "mult1.dat",
+              "expected_bytes": 3801,
+              "expected_md5": "ffd27bd782bdce67750b6b9ee069d2ef",
+              "required_baseline": true,
+              "candidate_count": 1,
+              "path": [
+                "volume-01",
+                "mult1.dat"
+              ],
+              "native_path": [
+                "mult1.dat"
+              ],
+              "mtime_ns": 1078084942000000000,
+              "metadata_note": "Deleted NTFS MFT 32 sequence 2 DATA attribute 3 candidate; original integrity unknown; reported path mult1.dat",
+              "expected_metadata_address": "32-128-3",
+              "metadata_address": 32,
+              "attribute_id": 3,
+              "stream_name": null,
+              "sequence": 2,
+              "path_uncertain": false,
+              "preview_matches_expected": true,
+              "preview_sha256": "aada10bcb73925a71b330eaceef5cd9f8484d733b45da70ea39cdb22cddf78c0",
+              "job": "2eb6aad9f2624838bd64ceffb70412c2",
+              "job_state": "completed",
+              "detail": "Selected sealed saved-image tree and file bytes verified; unsupported metadata and entries not reproduced; deleted metadata candidates only, original content, paths and completeness may be unknown or overwritten",
+              "provenance": "deleted metadata candidate",
+              "status": "exact",
+              "bytes": 3801,
+              "md5": "ffd27bd782bdce67750b6b9ee069d2ef",
+              "sha256": "aada10bcb73925a71b330eaceef5cd9f8484d733b45da70ea39cdb22cddf78c0"
+            },
+            {
+              "file": "mult1.dat:ADS",
+              "expected_bytes": 1234,
+              "expected_md5": "ba1b9eedb1c091ddca253d35dde8f616",
+              "required_baseline": true,
+              "candidate_count": 1,
+              "path": [
+                "volume-01",
+                "mult1.dat.__xel_stream__.ADS"
+              ],
+              "native_path": [
+                "mult1.dat"
+              ],
+              "mtime_ns": 1078084942000000000,
+              "metadata_note": "Deleted NTFS MFT 32 sequence 2 DATA attribute 6 candidate; original integrity unknown; reported path mult1.dat; named stream ADS exported separately (not restored ADS)",
+              "expected_metadata_address": "32-128-6",
+              "metadata_address": 32,
+              "attribute_id": 6,
+              "stream_name": "ADS",
+              "sequence": 2,
+              "path_uncertain": false,
+              "preview_matches_expected": true,
+              "preview_sha256": "46ec753170adcc8fdbc4cf2d10ae042d5dbcf484c09146f0ba29ab621f246f0d",
+              "job": "a45f31ad37ca440d8f9da13ba9e898f9",
+              "job_state": "completed",
+              "detail": "Selected sealed saved-image tree and file bytes verified; unsupported metadata and entries not reproduced; deleted metadata candidates only, original content, paths and completeness may be unknown or overwritten",
+              "provenance": "deleted metadata candidate",
+              "status": "exact",
+              "bytes": 1234,
+              "md5": "ba1b9eedb1c091ddca253d35dde8f616",
+              "sha256": "46ec753170adcc8fdbc4cf2d10ae042d5dbcf484c09146f0ba29ab621f246f0d"
+            },
+            {
+              "file": "frag1.dat",
+              "expected_bytes": 1584,
+              "expected_md5": "7a3bc5b763bef201202108f4ba128149",
+              "required_baseline": true,
+              "candidate_count": 1,
+              "path": [
+                "volume-01",
+                "frag1.dat"
+              ],
+              "native_path": [
+                "frag1.dat"
+              ],
+              "mtime_ns": 1078084840000000000,
+              "metadata_note": "Deleted NTFS MFT 29 sequence 2 DATA attribute 3 candidate; original integrity unknown; reported path frag1.dat",
+              "expected_metadata_address": "29",
+              "metadata_address": 29,
+              "attribute_id": 3,
+              "stream_name": null,
+              "sequence": 2,
+              "path_uncertain": false,
+              "preview_matches_expected": true,
+              "preview_sha256": "bd859916c83cdc3b1c17eee34f7f88270f5ad763a44f79997a6fda68b85e7760",
+              "job": "fc72a3c8aa4e4de4b761220660444eba",
+              "job_state": "completed",
+              "detail": "Selected sealed saved-image tree and file bytes verified; unsupported metadata and entries not reproduced; deleted metadata candidates only, original content, paths and completeness may be unknown or overwritten",
+              "provenance": "deleted metadata candidate",
+              "status": "exact",
+              "bytes": 1584,
+              "md5": "7a3bc5b763bef201202108f4ba128149",
+              "sha256": "bd859916c83cdc3b1c17eee34f7f88270f5ad763a44f79997a6fda68b85e7760"
+            },
+            {
+              "file": "frag2.dat",
+              "expected_bytes": 3873,
+              "expected_md5": "0e80ab84ef0087e60dfc67b88a1cf13e",
+              "required_baseline": true,
+              "candidate_count": 1,
+              "path": [
+                "volume-01",
+                "frag2.dat"
+              ],
+              "native_path": [
+                "frag2.dat"
+              ],
+              "mtime_ns": 1078084974000000000,
+              "metadata_note": "Deleted NTFS MFT 30 sequence 2 DATA attribute 3 candidate; original integrity unknown; reported path frag2.dat",
+              "expected_metadata_address": "30",
+              "metadata_address": 30,
+              "attribute_id": 3,
+              "stream_name": null,
+              "sequence": 2,
+              "path_uncertain": false,
+              "preview_matches_expected": true,
+              "preview_sha256": "f9196f6c1deb7c9272526b3d308a993e903df7ae39973864af9558db9f1471df",
+              "job": "a0c1739a73bb4e839268a7e6ed54d7ec",
+              "job_state": "completed",
+              "detail": "Selected sealed saved-image tree and file bytes verified; unsupported metadata and entries not reproduced; deleted metadata candidates only, original content, paths and completeness may be unknown or overwritten",
+              "provenance": "deleted metadata candidate",
+              "status": "exact",
+              "bytes": 3873,
+              "md5": "0e80ab84ef0087e60dfc67b88a1cf13e",
+              "sha256": "f9196f6c1deb7c9272526b3d308a993e903df7ae39973864af9558db9f1471df"
+            },
+            {
+              "file": "dir1/mult2.dat",
+              "expected_bytes": 1715,
+              "expected_md5": "59cf0e9cd107bc1e75afb7374f6e05bb",
+              "required_baseline": true,
+              "candidate_count": 1,
+              "path": [
+                "volume-01",
+                "dir1",
+                "mult2.dat"
+              ],
+              "native_path": [
+                "dir1",
+                "mult2.dat"
+              ],
+              "mtime_ns": 1078085018000000000,
+              "metadata_note": "Deleted NTFS MFT 36 sequence 2 DATA attribute 3 candidate; original integrity unknown; reported path dir1/mult2.dat; deleted parent generation, original path uncertain",
+              "expected_metadata_address": "36",
+              "metadata_address": 36,
+              "attribute_id": 3,
+              "stream_name": null,
+              "sequence": 2,
+              "path_uncertain": true,
+              "preview_matches_expected": true,
+              "preview_sha256": "8553e78eb8f13c9639f96c61cfba799bbb094376c5f86ec54cbc0afb8635e138",
+              "job": "b85b425d978749f4a594eb57ebbf0e22",
+              "job_state": "completed",
+              "detail": "Selected sealed saved-image tree and file bytes verified; unsupported metadata and entries not reproduced; deleted metadata candidates only, original content, paths and completeness may be unknown or overwritten",
+              "provenance": "deleted metadata candidate",
+              "status": "exact",
+              "bytes": 1715,
+              "md5": "59cf0e9cd107bc1e75afb7374f6e05bb",
+              "sha256": "8553e78eb8f13c9639f96c61cfba799bbb094376c5f86ec54cbc0afb8635e138"
+            },
+            {
+              "file": "dir1/dir2/frag3.dat",
+              "expected_bytes": 2027,
+              "expected_md5": "21121699487f3fbbdb9a4b3391b6d3e0",
+              "required_baseline": true,
+              "candidate_count": 1,
+              "path": [
+                "volume-01",
+                "dir1",
+                "dir2",
+                "frag3.dat"
+              ],
+              "native_path": [
+                "dir1",
+                "dir2",
+                "frag3.dat"
+              ],
+              "mtime_ns": 1078085029000000000,
+              "metadata_note": "Deleted NTFS MFT 35 sequence 2 DATA attribute 3 candidate; original integrity unknown; reported path dir1/dir2/frag3.dat; deleted parent generation, original path uncertain",
+              "expected_metadata_address": "35",
+              "metadata_address": 35,
+              "attribute_id": 3,
+              "stream_name": null,
+              "sequence": 2,
+              "path_uncertain": true,
+              "preview_matches_expected": true,
+              "preview_sha256": "01331adeaac1d7e93b138e28ed69fd1063319f32d79ed9958303de496ec08fe8",
+              "job": "db0eb23d2d894e44aad351ca0cc92073",
+              "job_state": "completed",
+              "detail": "Selected sealed saved-image tree and file bytes verified; unsupported metadata and entries not reproduced; deleted metadata candidates only, original content, paths and completeness may be unknown or overwritten",
+              "provenance": "deleted metadata candidate",
+              "status": "exact",
+              "bytes": 2027,
+              "md5": "21121699487f3fbbdb9a4b3391b6d3e0",
+              "sha256": "01331adeaac1d7e93b138e28ed69fd1063319f32d79ed9958303de496ec08fe8"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case": "NIST DFR-01 xfat",
+      "archive_sha256": "4ce2864c1ab4353fb26fc3bd7d5a2ec8fb90cfccaa14e26aef646305efb1ddc5",
+      "image_sha256": "bb3755982959e189d7cfc7a4819553406e5c64e67a11d6b875ea1d4f23fa745b",
+      "image_size": 65536000,
+      "reference": "https://cfreds-archive.nist.gov/dfr-images/setup-july-10-2012.pdf",
+      "cases": [
+        {
+          "expected_volume": 1,
+          "name": "Betelgeuse.txt",
+          "published_size": 4396,
+          "published_sector": 2392,
+          "expected_sha256_from_documented_extent": "13b163c5ee9c2f9e02c78e91eef4ccaf5374b5c6cfeb7601c6c0e95f83263a0e",
+          "expected_prefix_hex": "0a4446520a46696c6520426574656c67657573652e747874207061746820726f",
+          "candidate_count": 1,
+          "state": "exact",
+          "preview_matches": true,
+          "metadata_address": 402,
+          "mtime_ns": 951862320000000000,
+          "job_state": "completed",
+          "detail": "Selected sealed saved-image tree and file bytes verified; unsupported metadata and entries not reproduced; deleted metadata candidates only, original content, paths and completeness may be unknown or overwritten",
+          "output_bytes": 4396,
+          "output_sha256": "13b163c5ee9c2f9e02c78e91eef4ccaf5374b5c6cfeb7601c6c0e95f83263a0e"
+        }
+      ],
+      "registration_seconds": 0.044,
+      "inspection_seconds": 0.161,
+      "partitions": [
+        {
+          "id": 1,
+          "start_sector": 2048,
+          "sectors": 124928,
+          "bytes": 63963136,
+          "status": "exfat · readable · Sealed image snapshot; userspace read-only parser"
+        }
+      ],
+      "modes": [
+        "extract",
+        "metadata"
+      ],
+      "allocated_paths": [
+        [
+          "volume-01"
+        ],
+        [
+          "volume-01",
+          "exFat (Volume Label Entry)"
+        ],
+        [
+          "volume-01",
+          "$ALLOC_BITMAP"
+        ],
+        [
+          "volume-01",
+          "$UPCASE_TABLE"
+        ],
+        [
+          "volume-01",
+          "._.Trashes"
+        ],
+        [
+          "volume-01",
+          ".Trashes"
+        ],
+        [
+          "volume-01",
+          "Alcor.TXT"
+        ],
+        [
+          "volume-01",
+          "Capella.txt"
+        ]
+      ],
+      "deleted_paths": [
+        [
+          "volume-01",
+          ".Trashes",
+          "._501"
+        ],
+        [
+          "volume-01",
+          ".fseventsd",
+          "fseventsd-uuid"
+        ],
+        [
+          "volume-01",
+          ".fseventsd",
+          "0000000000a871a0"
+        ],
+        [
+          "volume-01",
+          "Betelgeuse.txt"
+        ]
+      ],
+      "source_unchanged": true
+    }
+  ],
+  "build_log_selected": [
+    "2026-12-21T12:20:58.5607522Z PASS: actual multi-volume GPT FAT32/ext4 image, both trees verified",
+    "2026-12-21T12:21:00.7772509Z PASS: queued registration and detached real GPT multi-volume extraction with immutable sealed snapshot",
+    "2026-12-21T12:21:11.6328094Z PASS: actual verified large-image chunk-stream FAT browse and detached deleted-file recovery; 134221824 bytes, unchanged SHA-256; one job 3.037s",
+    "2026-12-21T12:25:03.5949894Z PASS: installed confined PhotoRec whole, selected HTTPS preview and managed verified writer",
+    "2026-12-21T12:25:04.1584117Z PASS: installed confined PhotoRec free, selected HTTPS preview and managed verified writer",
+    "2026-12-21T12:25:04.9145546Z PASS: installed confined TestDisk missing partition, independent TSK slice and managed verified writer"
+  ],
+  "regression_log_selected": [
+    "2026-12-21T12:37:21.6746709Z Ran 370 tests in 73.721s",
+    "2026-12-21T12:37:23.5384573Z PASS: saved-image click refreshes exact identity, refuses missing records and ignores stale responses.",
+    "2026-12-21T12:39:41.6494293Z PASS: reviewed HTTPS saved image, explicit allocated and deleted recovery, durable acquisition/release linkage",
+    "2026-12-21T12:39:41.6495932Z PASS: independent server-side bytes for reviewed browser imaging full",
+    "2026-12-21T12:39:50.0844526Z PASS: independent server-side bytes for reviewed browser imaging selected",
+    "2026-12-21T12:40:01.8474012Z PASS: independent server-side bytes for reviewed browser imaging pause-resume",
+    "2026-12-21T12:40:10.8730377Z PASS: independent server-side bytes for reviewed browser imaging cancel",
+    "2026-12-21T12:40:10.8731513Z PASS: server-side saved-image allocated/deleted recovery bytes, partial recovery refused",
+    "2026-12-21T12:40:41.9246715Z PASS: actual multi-volume GPT FAT32/ext4 image, both trees verified",
+    "2026-12-21T12:40:41.9247102Z PASS: queued registration and detached real GPT multi-volume extraction with immutable sealed snapshot",
+    "2026-12-21T12:41:01.9492170Z RUN18_RSYNC_METRIC {\"MiB_per_second\": 181.478, \"cache\": \"eviction-advised\", \"cpu_seconds_self_and_waited_children\": 0.198073, \"entries\": 67, \"files\": 33, \"manifest_sha256\": \"f87170e0e01f0a3d6c7187019d2517f652a68f23aa6ed1c6eb4c74b755a03adf\", \"payload_bytes\": 33579034, \"peak_rss_largest_waited_child_KiB\": 27148, \"peak_rss_worker_KiB\": 90736, \"phase_instrumented\": false, \"route\": \"rsync\", \"seconds_including_verification\": 0.176459, \"trial\": 1}",
+    "2026-12-21T12:42:09.8941020Z RUN18_RSYNC_METRIC {\"MiB_per_second\": 0.472, \"cache\": \"eviction-advised\", \"cpu_seconds_self_and_waited_children\": 69.373448, \"entries\": 67, \"files\": 33, \"manifest_sha256\": \"f87170e0e01f0a3d6c7187019d2517f652a68f23aa6ed1c6eb4c74b755a03adf\", \"payload_bytes\": 33579034, \"peak_rss_largest_waited_child_KiB\": 129456, \"peak_rss_worker_KiB\": 129456, \"phase_instrumented\": false, \"route\": \"xel\", \"seconds_including_verification\": 67.809388, \"trial\": 1}",
+    "2026-12-21T12:43:17.3231172Z RUN18_RSYNC_METRIC {\"MiB_per_second\": 0.476, \"cache\": \"eviction-advised\", \"cpu_seconds_self_and_waited_children\": 68.970872, \"entries\": 67, \"files\": 33, \"manifest_sha256\": \"f87170e0e01f0a3d6c7187019d2517f652a68f23aa6ed1c6eb4c74b755a03adf\", \"payload_bytes\": 33579034, \"peak_rss_largest_waited_child_KiB\": 129428, \"peak_rss_worker_KiB\": 129428, \"phase_instrumented\": false, \"route\": \"xel\", \"seconds_including_verification\": 67.304866, \"trial\": 2}",
+    "2026-12-21T12:43:17.6242320Z RUN18_RSYNC_METRIC {\"MiB_per_second\": 182.715, \"cache\": \"eviction-advised\", \"cpu_seconds_self_and_waited_children\": 0.196288, \"entries\": 67, \"files\": 33, \"manifest_sha256\": \"f87170e0e01f0a3d6c7187019d2517f652a68f23aa6ed1c6eb4c74b755a03adf\", \"payload_bytes\": 33579034, \"peak_rss_largest_waited_child_KiB\": 27148, \"peak_rss_worker_KiB\": 90736, \"phase_instrumented\": false, \"route\": \"rsync\", \"seconds_including_verification\": 0.175265, \"trial\": 2}",
+    "2026-12-21T12:43:17.9394344Z RUN18_RSYNC_METRIC {\"MiB_per_second\": 183.321, \"cache\": \"pre-read\", \"cpu_seconds_self_and_waited_children\": 0.191568, \"entries\": 67, \"files\": 33, \"manifest_sha256\": \"f87170e0e01f0a3d6c7187019d2517f652a68f23aa6ed1c6eb4c74b755a03adf\", \"payload_bytes\": 33579034, \"peak_rss_largest_waited_child_KiB\": 26980, \"peak_rss_worker_KiB\": 90736, \"phase_instrumented\": false, \"route\": \"rsync\", \"seconds_including_verification\": 0.174686, \"trial\": 3}",
+    "2026-12-21T12:44:25.8804397Z RUN18_RSYNC_METRIC {\"MiB_per_second\": 0.472, \"cache\": \"pre-read\", \"cpu_seconds_self_and_waited_children\": 69.563303, \"entries\": 67, \"files\": 33, \"manifest_sha256\": \"f87170e0e01f0a3d6c7187019d2517f652a68f23aa6ed1c6eb4c74b755a03adf\", \"payload_bytes\": 33579034, \"peak_rss_largest_waited_child_KiB\": 129320, \"peak_rss_worker_KiB\": 129320, \"phase_instrumented\": false, \"route\": \"xel\", \"seconds_including_verification\": 67.802353, \"trial\": 3}",
+    "2026-12-21T12:45:33.8161347Z RUN18_RSYNC_METRIC {\"MiB_per_second\": 0.472, \"cache\": \"pre-read\", \"cpu_seconds_self_and_waited_children\": 69.35818, \"entries\": 67, \"files\": 33, \"manifest_sha256\": \"f87170e0e01f0a3d6c7187019d2517f652a68f23aa6ed1c6eb4c74b755a03adf\", \"payload_bytes\": 33579034, \"peak_rss_largest_waited_child_KiB\": 129300, \"peak_rss_worker_KiB\": 129300, \"phase_instrumented\": false, \"route\": \"xel\", \"seconds_including_verification\": 67.80293, \"trial\": 4}",
+    "2026-12-21T12:45:34.1247133Z RUN18_RSYNC_METRIC {\"MiB_per_second\": 182.827, \"cache\": \"pre-read\", \"cpu_seconds_self_and_waited_children\": 0.190381, \"entries\": 67, \"files\": 33, \"manifest_sha256\": \"f87170e0e01f0a3d6c7187019d2517f652a68f23aa6ed1c6eb4c74b755a03adf\", \"payload_bytes\": 33579034, \"peak_rss_largest_waited_child_KiB\": 27144, \"peak_rss_worker_KiB\": 90736, \"phase_instrumented\": false, \"route\": \"rsync\", \"seconds_including_verification\": 0.175157, \"trial\": 4}",
+    "2026-12-21T12:45:34.3152865Z RUN18_RSYNC_SOURCE_UNCHANGED a6ad910e74fd76a14320cbf71e3c651832453cd0801cc2abc8ae15d00bcd14d2",
+    "2026-12-21T12:45:42.7880642Z PASS: actual verified large-image chunk-stream FAT browse and detached deleted-file recovery; 134221824 bytes, unchanged SHA-256; one job 2.836s",
+    "2026-12-21T12:49:07.6462665Z PASS: 1280x900, sign-in, folder, sample, exact-job import, reconnect, resource settings, image, recovery, schedule/cancel, sign-out; no external requests",
+    "2026-12-21T12:49:07.6476714Z PASS: 390x844, sign-in, folder, sample, exact-job import, reconnect, resource settings, image, recovery, schedule/cancel, sign-out; no external requests"
+  ],
+  "reload_log_selected": [
+    "2026-12-21T12:51:33.4006939Z PASS: actual multi-volume GPT FAT32/ext4 image, both trees verified",
+    "2026-12-21T12:51:35.6144617Z PASS: queued registration and detached real GPT multi-volume extraction with immutable sealed snapshot",
+    "2026-12-21T12:51:46.5545480Z PASS: actual verified large-image chunk-stream FAT browse and detached deleted-file recovery; 134221824 bytes, unchanged SHA-256; one job 3.047s",
+    "2026-12-21T12:55:40.4427168Z PASS: installed confined PhotoRec whole, selected HTTPS preview and managed verified writer",
+    "2026-12-21T12:55:41.0767928Z PASS: installed confined PhotoRec free, selected HTTPS preview and managed verified writer",
+    "2026-12-21T12:55:41.8606047Z PASS: installed confined TestDisk missing partition, independent TSK slice and managed verified writer",
+    "2026-12-21T12:55:59.9632520Z PASS: independently loaded bundle and repeated offline qualification",
+    "2026-12-21T12:56:06.3900970Z PASS: verified offline Compose guest, trusted TLS, login, resource read-back, tool fingerprints, blocked source access, restart and uninstall retention"
+  ],
+  "acceptance": {
+    "strict": {
+      "S": 4,
+      "P": 40,
+      "M": 0
+    },
+    "H_per_method": "0/12 performed",
+    "original_media": false,
+    "production": false,
+    "run21_started": false,
+    "timer": false
+  }
+}

@@ -1,5 +1,7 @@
 # Find and recover files from an image
 
+**Run 20 disposable software/lab gate: PASS, 21 December 2026.** [Exact closure and limitations](RUN_20.md#run-20-disposable-software-and-laboratory-closure). Exact implementation `d02cef363b14b6aa04c634908b1ba74904db4bc6` passed 370 tests and all six hosted jobs after one unchanged benchmark failed-job rerun; active qualified implementation promoted by lease. Strict F/H register unchanged. Main remains consolidated Run 19; no physical activation, timer or Run 21. Earlier staged statuses below are historical.
+
 **Current:** Exact 0104c4f actual installed native recovery, independent DFTT writer, C/SMB saved-image browser recovery, NIST exFAT, large/multi-volume and full virtual lab passed. Later mobile browser failed stale availability on large 4Kn registration; independent reload skipped. Corrected click-time authorization refresh with focused deterministic test; exact next candidate pending. [Evidence](RUN_20.md#actual-integrated-native-recovery-and-library-race).
 
 **Current:** Exact 800a977 failed regression/build because the locally tested native helper update was omitted from its commit. Direct descendant restores the exact helper blob, all materialized source hashes audited. [Exact evidence and correction](RUN_20.md#corrected-commit-assembly). No qualification/promotion yet.
@@ -10,11 +12,11 @@
 
 **Current (21 December 2026):** First exact staged candidate failed two standalone jobs on independent FAT metadata; three virtual jobs passed. Corrected descendant actually recovers 11 independent FAT/NTFS cases (including ADS), three known fragmented mismatches, source hashes unchanged, 94 focused tests passed. Exact hosted native/browser/reload and generic TestDisk/PhotoRec sandbox and integration remain open; no qualification or promotion yet. See [current evidence and handoff](RUN_20.md#21-december-2026-corrected-native-metadata-milestone-actual-local-evidence).
 
-**Run 20 partial candidate:** [status and limitations](RUN_20.md). Library historical completion is distinct from current eligibility; identity/map checks are not a current full hash. Deleted and reconstructed output bytes can match the copied candidate without proving its original integrity. Bounded FAT and NTFS deleted metadata (including separately exported ADS) have actual independent measured local evidence. Generic PhotoRec and TestDisk and reviewed acquisition automatic chaining remain gated.
+**Historical Run 20 partial candidate:** [status and limitations](RUN_20.md). Library historical completion is distinct from current eligibility; identity/map checks are not a current full hash. Deleted and reconstructed output bytes can match the copied candidate without proving its original integrity. Bounded FAT and NTFS deleted metadata (including separately exported ADS) have actual independent measured local evidence. Generic PhotoRec and TestDisk and reviewed acquisition automatic chaining remain gated.
 
 **Run 19 disposable-lab gate:** [actual saved-image and map proof](RUN_19.md#run-19-disposable-lab-exit-and-remaining-safety-constraints). Completed acquisition of a selected region is not a complete disk image. Genuine complete coverage, independently released source, immutable saved-image identity and verified map/content digests are the input contract; incomplete/changed/uncommitted or uncertain-release images cannot be promoted to verified recovery inputs. A report is historical, not proof of present integrity. No physical raw USB activation or Run 20 implementation.
 
-Xel USB Importer 0.11.1 adds a recovery workspace to the offline browser app. Keep the original device disconnected. The current build works on saved ordinary raw images and cannot acquire a physical USB drive on the target server.
+Xel USB Importer includes a recovery workspace in the offline browser app. Keep the original device disconnected. The current build works on saved ordinary raw images and cannot acquire a physical USB drive on the target server.
 
 ## Choose a source
 
@@ -23,6 +25,8 @@ Open **Images & recovery**. Choose a completed saved image, or expand **Register
 If a source has incomplete coverage, review its image report before proceeding. This build blocks recovery from incomplete images. A registered file may have been incomplete before registration. A matching checksum only confirms agreement with the bytes originally registered.
 
 ## Search
+
+Run 20 adds **PhotoRec: whole image**, **PhotoRec: FAT16 free space** and **Find lost FAT16 partition** when private confined staging is available. These actions work only on eligible bounded saved raw images (128 MiB, 512-byte sectors, compatible Linux amd64 isolation); not a live drive. PhotoRec returns candidates, not proof of intact original files, and native searches restart from the beginning when stopped. FAT16 free-only rejects inconsistent maps and validates contiguous free extents; no broader free-space guarantee. TestDisk does not write or repair the partition table, and only an independently readable unambiguous bounded FAT16 slice is retained. Select candidates and publish through the authorized verified writer. No arbitrary engine output folder is exposed.
 
 | Action | When to use it | What you get |
 | --- | --- | --- |

@@ -1,4 +1,6 @@
-# Run 20 (authorized; in progress)
+# Run 20 (bounded disposable software/lab gate passed)
+
+**Run 20 disposable software/lab gate: PASS, 21 December 2026.** [Exact closure and limitations](../docs/RUN_20.md#run-20-disposable-software-and-laboratory-closure). Exact implementation `d02cef363b14b6aa04c634908b1ba74904db4bc6` passed 370 tests and all six hosted jobs after one unchanged benchmark failed-job rerun; active qualified implementation promoted by lease. Strict F/H register unchanged. Main remains consolidated Run 19; no physical activation, timer or Run 21. Earlier staged statuses below are historical.
 
 **Current:** Exact 0104c4f actual installed native recovery, independent DFTT writer, C/SMB saved-image browser recovery, NIST exFAT, large/multi-volume and full virtual lab passed. Later mobile browser failed stale availability on large 4Kn registration; independent reload skipped. Corrected click-time authorization refresh with focused deterministic test; exact next candidate pending. [Evidence](../docs/RUN_20.md#actual-integrated-native-recovery-and-library-race).
 
@@ -11,11 +13,11 @@
 **Current (21 December 2026):** First exact staged candidate failed two standalone jobs on independent FAT metadata; three virtual jobs passed. Corrected descendant actually recovers 11 independent FAT/NTFS cases (including ADS), three known fragmented mismatches, source hashes unchanged, 94 focused tests passed. Exact hosted native/browser/reload and generic TestDisk/PhotoRec sandbox and integration remain open; no qualification or promotion yet. See [current evidence and handoff](../docs/RUN_20.md#21-december-2026-corrected-native-metadata-milestone-actual-local-evidence).
 
 - [x] Exact consolidated main intake, exact six prior jobs, isolated branch, new verification cadence, no timer.
-- [ ] 20.1 saved image eligibility, real sealed/chunk multi-volume and lost partition; local negatives implemented, hosted checks pending.
-- [ ] 20.2 DFTT FAT/NTFS writer 11 exact + 3 known fragmented mismatches actually passed locally; exact hosted confirmation and extra independent filesystem cases remain.
-- [ ] 20.3 restricted TestDisk actual nonwriting lost-partition comparison; test-only diagnostic prepared.
-- [ ] 20.4 generic sandboxed PhotoRec and independent signature cases, safe publication; test-only diagnostic prepared.
-- [ ] 20.5 source-release, durable parent/job/retry, actual installed browser and shared limits; local safety groundwork tested, full gate pending.
+- [x] 20.1 exact eligibility, multi-volume and chunk-verified browse, retained recovered slice.
+- [x] 20.2 independent FAT/NTFS 11 exact, three known mismatches, exFAT exact and ext-family limits recorded.
+- [x] 20.3 actual confined TestDisk non-writing bounded discovery and TSK writer.
+- [x] 20.4 actual confined PhotoRec whole/free, independent DFTT writer and provenance; bounded supported scope.
+- [x] 20.5 reviewed saved-image acquisition/release, durable selection/retry and actual C/SMB recovery.
 - [ ] Exact candidate CI, reviews and final installed gate; update all F/E/OSS/H and Run 21 interface; stop before Run 21.
 
 [Partial report](../docs/RUN_20.md)
@@ -328,11 +330,11 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 ### Run 20: Core recovery and image-first chain
 
 - [ ] Intake exact previous accepted commit and CI, load and apply core and specific Agent Skills, record scope/prerequisites and outstanding IDs.
-- [ ] 20.1: Safe library/history state versus current verified identity; browse actual registered sealed or chunk-verified images, multi-volume tree and valid recovered partitions.
-- [ ] 20.2: Expand TSK metadata recovery beyond fixture-only FAT, integration through actual job/UI/authorized writer.
-- [ ] 20.3: Integrate TestDisk non-writing discovery only on isolated saved images with fixed commands, no repair/partition write, no unlocked raw host device.
-- [ ] 20.4: Real bounded PhotoRec on generic approved image under sandbox with constrained private staging, file types and explicitly supported free-only vs whole scans, quota/time/cancellation, progress and honest resume capability.
-- [ ] 20.5: Link complete image and confirmed independent release to authorized recovery stage; prevent on incomplete/replaced input, parent/child durable linkage and exact job/retry association after restart.
+- [x] 20.1 exact eligibility, multi-volume and chunk-verified browse, retained recovered slice.
+- [x] 20.2 independent FAT/NTFS 11 exact, three known mismatches, exFAT exact and ext-family limits recorded.
+- [x] 20.3 actual confined TestDisk non-writing bounded discovery and TSK writer.
+- [x] 20.4 actual confined PhotoRec whole/free, independent DFTT writer and provenance; bounded supported scope.
+- [x] 20.5 reviewed saved-image acquisition/release, durable selection/retry and actual C/SMB recovery.
 - [ ] Verify phase exit, prior regression, exact package/CI and applicable target evidence, strict full F/E/OSS/H ledger.
 - [ ] Update successor/run plan with actual results; if unsuccessful propose 20A with corrective tasks and blocking gate before next dependent run.
 
