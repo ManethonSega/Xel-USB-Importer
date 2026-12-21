@@ -132,13 +132,25 @@ def _child(kind,inp,work,mode,*broker_args):
         raise SourceDenied("Invalid private recovery stage entry")
     if kind not in ("photorec","testdisk","probe","unearth") or mode not in ("whole","free","layout","probe","ext4"):
         raise SourceDenied("Invalid fixed native command")
-    if broker_args and (kind!="unearth" or mode!="ext4" or len(broker_args)!=1
-            or not all(a.isdecimal() for a in broker_args)):
-        raise SourceDenied("Invalid fixed recovery broker arguments")
+    refs=();inspection=False;broker_size=None
     if kind=="unearth":
-        from .unearth_recovery import pinned_tool
+        from .unearth_recovery import pinned_tool, options
+        if mode!="ext4" or len(broker_args) not in (1,2):
+            raise SourceDenied("Invalid fixed Unearth worker arguments")
+        if len(broker_args[0])>65536:
+            raise SourceDenied("Unearth options exceed bound")
+        raw=json.loads(broker_args[0])
+        if type(raw) is not list or len(raw)!=2:
+            raise SourceDenied("Invalid Unearth options")
+        refs,inspection=options(*raw)
+        if len(broker_args)==2:
+            broker_size=broker_args[1]
+            if not broker_size.isascii() or not broker_size.isdecimal():
+                raise SourceDenied("Invalid fixed recovery broker size")
         exe=pinned_tool()
-    else:exe=tool(kind) if kind!="probe" else None
+    else:
+        if broker_args:raise SourceDenied("Unexpected native worker arguments")
+        exe=tool(kind) if kind!="probe" else None
     lib=ctypes.CDLL("libseccomp.so.2")
     resource.setrlimit(resource.RLIMIT_CPU,(60,60))
     _landlock(inp,work,exe);_seccomp(lib)
@@ -170,9 +182,13 @@ def _child(kind,inp,work,mode,*broker_args):
                "partition_i386,"+options+",1,freespace,search")
         args=[exe,"/log","/d",str(work/"carved"),"/cmd",str(inp),fixed]
     elif kind=="unearth" and mode=="ext4":
-        args=[exe,"undelete","broker" if broker_args else str(inp),"--offset","0","--output",str(work/"named"),
-              "--max-size",str(MAX_OUTPUT),"--report",str(work/"report.json"),"--correlate-missing-text"]
-        if broker_args:args.extend(["--broker-size",broker_args[0]])
+        args=[exe,"undelete","broker" if broker_size else str(inp),"--offset","0","--output",str(work/"named"),
+              "--max-size",str(MAX_OUTPUT),"--report",str(work/"report.json")]
+        if refs:
+            args.append("--correlate-missing-text")
+            args.extend("--correlation-reference="+ref for ref in refs)
+        if inspection:args.append("--export-unverified-ext4")
+        if broker_size:args.extend(["--broker-size",broker_size])
     else:raise SourceDenied("Invalid native command and mode")
     os.execv(exe,args)
 
@@ -250,14 +266,14 @@ def _read_regular(path,limit):
         return bytes(chunks)
     finally:os.close(fd)
 
-def execute(kind,data,mode,authorized=lambda:True):
+def execute(kind,data,mode,authorized=lambda:True,*,references=(),inspection=False):
     """Fixed bounded detached staging, return validated bytes, not paths."""
     if type(data) is not bytes or not 0<len(data)<=MAX_INPUT or (kind!="probe" and len(data)%512):
         raise SourceDenied("Native detached recovery input exceeds supported size or geometry")
-    return _execute(kind,data,mode,authorized)
+    return _execute(kind,data,mode,authorized,references=references,inspection=inspection)
 
 
-def execute_unearth_stream(source,slice_,authorized):
+def execute_unearth_stream(source,slice_,authorized,*,references=(),inspection=False):
     """Only a catalog-verified saved regular image; never pass its descriptor."""
     from . import native_reader, verified_image
     if (type(source) is not verified_image.VerifiedImage or type(slice_) is not native_reader.Slice
@@ -271,19 +287,22 @@ def execute_unearth_stream(source,slice_,authorized):
     parent,child=socket.socketpair(socket.AF_UNIX,socket.SOCK_STREAM)
     try:
         channel=native_reader.ReadChannel(parent,RelativeSource(),native_reader.Slice(0,slice_.length,512))
-        result=_execute("unearth",b"known","ext4",authorized,(channel,child,slice_.length))
+        result=_execute("unearth",b"known","ext4",authorized,(channel,child,slice_.length),references=references,inspection=inspection)
         source.check()
         return result
     finally:
         parent.close();child.close()
 
 
-def _execute(kind,data,mode,authorized,broker=None):
+def _execute(kind,data,mode,authorized,broker=None,*,references=(),inspection=False):
     if not authorized():raise SourceDenied("Saved image authorization changed")
     if kind=="unearth":
         from . import unearth_recovery
         if mode!="ext4" or not unearth_recovery.available():
             raise SourceDenied("Experimental pinned Unearth worker is unavailable")
+        references,inspection=unearth_recovery.options(references,inspection)
+    elif references or inspection is not False:
+        raise SourceDenied("Unearth options only apply to Unearth")
     root=_stage()
     if kind not in ("probe","unearth"):tool(kind)  # parent-side packaged executable check too
     lock=os.open(root/"lock",os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW|os.O_CLOEXEC,0o600)
@@ -302,6 +321,7 @@ def _execute(kind,data,mode,authorized,broker=None):
             if kind=="probe":(job/"outside").write_bytes(b"outside")
             try:
                 argv=[sys.executable,"-m","xel_importer.native_recovery","--child",kind,str(inp),str(work),mode]
+                if kind=="unearth":argv.append(json.dumps([references,inspection],ensure_ascii=False))
                 if broker:
                     channel,child,size=broker
                     argv.append(str(size))
@@ -320,12 +340,12 @@ def _execute(kind,data,mode,authorized,broker=None):
             if not authorized():raise SourceDenied("Saved image authorization changed")
             if kind=="unearth":
                 from . import unearth_recovery
-                return unearth_recovery.outputs(work)
+                return unearth_recovery.outputs(work,references=references,inspection=inspection)
             return json.loads(out) if kind=="probe" else _outputs(work,mode)
         finally:
             if release_confirmed:shutil.rmtree(job)
     finally:os.close(lock)
 
 if __name__=="__main__":
-    if len(sys.argv) not in (6,7) or sys.argv[1]!="--child":raise SystemExit(2)
+    if len(sys.argv) not in (6,7,8) or sys.argv[1]!="--child":raise SystemExit(2)
     raise SystemExit(_child(*sys.argv[2:]))

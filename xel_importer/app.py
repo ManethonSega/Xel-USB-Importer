@@ -106,6 +106,10 @@ class RegisterImage(Tags):
     label: str = Field(min_length=1,max_length=200)
     sector: int = 512
 
+class SearchOptions(Body):
+    references: list[str] = Field(default_factory=list,max_length=16)
+    inspection: bool = Field(default=False,strict=True)
+
 class FilePreview(Body):
     mode: str = Field(max_length=16)
     entry: str = Field(default="",max_length=128)
@@ -622,10 +626,10 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         return app.state.jobs.large_preview(j) if record["size"]>MAX_IMAGE else contextlib.nullcontext()
 
     @app.post("/api/images/{j}/search/{action}")
-    def search(j: str, action: str, request: Request):
+    def search(j: str, action: str, request: Request, payload: SearchOptions | None = None):
         if action not in ("start","pause","status","start-native-whole","start-native-free","start-unearth"):
             raise HTTPException(400,"Unknown search action")
-        return app.state.scans.request(operator(request),j,action)
+        return app.state.scans.request(operator(request),j,action,**(payload.model_dump() if payload else {}))
 
     preview_lock = threading.Lock()
 

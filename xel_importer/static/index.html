@@ -114,8 +114,12 @@
 <button id="find-partition" class="secondary" hidden>Find lost FAT16 partition</button>
 <button id="photorec-whole" class="secondary" hidden>PhotoRec: whole image</button>
 <button id="photorec-free" class="secondary" hidden>PhotoRec: FAT16 free space</button>
-<button id="unearth-search" class="secondary" hidden>TSK + Unearth: ext4 candidates (experimental)</button>
+<button id="unearth-search" class="secondary" hidden>TSK + Unearth: ext4 search (experimental)</button>
 <button id="disk-hex" class="secondary">Hex viewer</button></div>
+<details id="unearth-options" hidden><summary>Optional Unearth recovery settings</summary>
+<label>Independent references (one relative PATH:SIZE:SHA256 per line)<textarea id="unearth-references" rows="3" maxlength="65536" placeholder="Known original path, byte length and SHA-256"></textarea></label>
+<label class="toggle"><input id="unearth-inspection" type="checkbox"> Include unverified metadata inspection bytes (may contain overwritten data)</label>
+<p class="hint">By default, ordinary metadata candidates are reported without export. References must come from an independent record; correlation is limited to eligible ext4 text files. Set options before starting; completed search history is retained.</p></details>
 <p class="hint" id="scan-guide">Try deleted names first. Signature search can find unnamed files and duplicates.</p>
 <div id="scan-overview" hidden><div class="intro"><strong id="scan-state" role="status"></strong><button class="secondary" id="scan-switch">Pause search</button></div><progress id="scan-progress" aria-label="Image search"></progress><p id="scan-stats"></p></div>
 <div id="recovery-controls" hidden>

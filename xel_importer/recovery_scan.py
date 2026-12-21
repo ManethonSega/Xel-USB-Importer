@@ -101,7 +101,9 @@ def selected(engine, uid, image, ids):
             raise ImportDenied("Experimental pinned Unearth worker is unavailable")
         if state.get("native_mode")!="ext4" or state.get("offset")!=image["size"] or any(
                 e.get("source_revision")!=unearth_recovery.REVISION
-                or e.get("candidate_engine")!=unearth_recovery.BACKEND or e.get("candidate_method") not in unearth_recovery.METHODS for e in state["entries"]):
+                or e.get("candidate_engine")!=unearth_recovery.BACKEND or e.get("candidate_method") not in unearth_recovery.METHODS
+                or e.get("candidate_policy")!=state.get("unearth_policy") or not e.get("candidate_policy")
+                or type(e.get("candidate_inspection")) is not bool or e.get("candidate_inspection") is not state.get("unearth_inspection") for e in state["entries"]):
             raise ImportDenied("Unearth candidate revision or scan state changed; retained history is not eligible")
     entries = state["entries"]
     wanted = set(ids or [])
@@ -134,13 +136,20 @@ def native_scan_state(outputs,mode,elapsed,size):
     return dict(offset=size,entries=entries,pending={},limited=False,elapsed=elapsed,backend="photorec",
                 native_mode=mode,native_payloads=payloads)
 
-def unearth_scan_state(outputs,elapsed,size):
+def unearth_scan_state(outputs,elapsed,size,references=(),inspection=False):
     entries=[];payloads={};total=0
+    references,inspection=unearth_recovery.options(references,inspection)
+    config=unearth_recovery.policy(references,inspection)
+    known={tuple(path.split("/")):(int(size),digest) for path,size,digest in (r.rsplit(":",2) for r in references)}
     for volume,path,data,method in outputs:
         if type(data) is not bytes or not data or method not in unearth_recovery.METHODS:
             raise ImportDenied("Invalid detached Unearth candidate")
         digest=hashlib.sha256(data).hexdigest()
-        key="unearth-"+hashlib.sha256(json.dumps([volume,method,*path,digest],ensure_ascii=True).encode()).hexdigest()
+        if method=="metadata" and not inspection and any(data):
+            raise ImportDenied("Nonzero metadata inspection bytes require explicit opt-in")
+        if method=="content-correlated" and known.get(tuple(path))!=(len(data),digest):
+            raise ImportDenied("Unearth candidate does not match an independent reference")
+        key="unearth-"+hashlib.sha256(json.dumps([config,volume,method,*path,digest],ensure_ascii=True).encode()).hexdigest()
         total+=len(data)
         if key in payloads or len(entries)>=native_recovery.MAX_FILES or total>native_recovery.MAX_OUTPUT:
             raise ImportDenied("Unearth candidate storage or identity limit exceeded")
@@ -148,13 +157,17 @@ def unearth_scan_state(outputs,elapsed,size):
                         "bytes":len(data),"reconstructed":method=="content-correlated","deleted":None if method=="content-correlated" else True,"mtime_ns":None,
                         "native_carved":True,"native_mode":"ext4","sha256":digest,
                         "candidate_engine":unearth_recovery.BACKEND,"source_revision":unearth_recovery.REVISION,
-                        "candidate_method":method,
-                        "note":("Content-correlated unverified candidate; original name, length and integrity inferred/unknown. SHA-256 binds exported bytes only."
+                        "candidate_method":method,"candidate_policy":config,"candidate_inspection":inspection,
+                        "note":("Content-correlated unverified candidate; bytes match the supplied path, length and digest reference. Deletion history and reference authenticity remain unknown."
                                 if method=="content-correlated" else
-                                "Unearth ext4 named candidate from a TSK-readable saved volume; original path, contents and integrity unverified. SHA-256 binds exported bytes only.")})
+                                ("Explicit unverified metadata inspection bytes; may be overwritten. " if inspection else "Unverified metadata candidate containing only zero bytes. ")+
+                                "Original path and integrity unverified. SHA-256 binds exported bytes only.")})
         payloads[key]=base64.b64encode(data).decode("ascii")
     return dict(offset=size,entries=entries,pending={},limited=False,elapsed=elapsed,
-                backend=unearth_recovery.BACKEND,native_mode="ext4",native_payloads=payloads)
+                backend=unearth_recovery.BACKEND,native_mode="ext4",native_payloads=payloads,
+                unearth_policy=config,
+                unearth_inspection=inspection,unearth_reference_count=len(references),
+                unearth_report_only=getattr(outputs,"report_only",0))
 
 
 def native_payloads(engine,uid,image,entries):
@@ -170,10 +183,14 @@ def native_payloads(engine,uid,image,entries):
     for entry in entries:
         if known.get(entry["id"])!=entry or not entry.get("native_carved") or entry.get("native_mode")!=state.get("native_mode"):
             raise ImportDenied("Native candidate selection changed")
-        if state["backend"]==unearth_recovery.BACKEND and (entry.get("candidate_engine")!=unearth_recovery.BACKEND or entry.get("source_revision")!=unearth_recovery.REVISION or entry.get("candidate_method") not in unearth_recovery.METHODS):
+        if state["backend"]==unearth_recovery.BACKEND and (entry.get("candidate_engine")!=unearth_recovery.BACKEND or entry.get("source_revision")!=unearth_recovery.REVISION or entry.get("candidate_method") not in unearth_recovery.METHODS
+                or not entry.get("candidate_policy") or entry.get("candidate_policy")!=state.get("unearth_policy")
+                or entry.get("candidate_inspection") is not state.get("unearth_inspection")):
             raise ImportDenied("Unearth candidate revision changed; retained history is not eligible")
         try:data=base64.b64decode(state["native_payloads"][entry["id"]],validate=True)
         except (KeyError,ValueError,TypeError) as exc:raise ImportDenied("Native candidate payload unavailable") from exc
+        if state["backend"]==unearth_recovery.BACKEND and entry["candidate_method"]=="metadata" and entry.get("candidate_inspection") is not True and any(data):
+            raise ImportDenied("Nonzero metadata inspection bytes require explicit opt-in")
         total+=len(data)
         if (total>native_recovery.MAX_OUTPUT or len(data)!=entry["bytes"] or
                 hashlib.sha256(data).hexdigest()!=entry["sha256"]):
@@ -317,19 +334,31 @@ class ScanService:
         self.stop = threading.Event()
         self.errors = {}
         self.native_attempts = {}
+        self.unearth_attempts = {}
 
     def shutdown(self):
         self.stop.set()
         if self.thread:
             self.thread.join()
 
-    def request(self, uid, key, action):
+    def request(self, uid, key, action, *, references=(), inspection=False):
+        if action=="start-unearth":
+            references,inspection=unearth_recovery.options(references,inspection)
+            policy=unearth_recovery.policy(references,inspection)
+        elif references or inspection is not False:
+            raise ImportDenied("Unearth options only apply to starting Unearth")
+        else:policy=None
         image = self.engine.image(uid, key)
         grant=json.dumps(storage.granted_root(self.engine.db,uid,image["root_id"]),sort_keys=True)
         self.engine._check_saved(uid, image)
         with self.lock:
             state = load(self.engine, image)
             native=NATIVE_ACTIONS.get(action)
+            if policy is not None:
+                if self.active==key and self.unearth_attempts.get(key)!=policy:
+                    raise ImportDenied("Conflicting active Unearth options")
+                if state.get("backend")==unearth_recovery.BACKEND and state.get("unearth_policy")!=policy:
+                    raise ImportDenied("Existing Unearth results are retained; options or revision cannot change")
             if action=="start" or native:
                 previous=state.get("native_mode") if state.get("backend") in ("photorec",unearth_recovery.BACKEND) else None
                 if self.active==key and self.native_attempts.get(key)!=native:
@@ -353,10 +382,11 @@ class ScanService:
                     self.errors.pop(key,None)
                     self.stop.clear()
                     self.active=key
+                    if policy is not None:self.unearth_attempts[key]=policy
                     if native:self.native_attempts[key]=native
                     else:self.native_attempts.pop(key,None)
                     self.thread=threading.Thread(target=self.native_worker if native else self.worker,
-                                                 args=(uid,image,native,grant) if native else (uid,image,grant),daemon=True)
+                                                 args=(uid,image,native,grant,references,inspection) if native else (uid,image,grant),daemon=True)
                     self.thread.start()
             elif action == "pause" and self.active == key:
                 self.stop.set()
@@ -367,15 +397,15 @@ class ScanService:
             return dict(state, running=self.active == key, error=self.errors.get(key),
                         size=image["size"], sector=image["sector"])
 
-    def native_worker(self,uid,image,mode,grant):
+    def native_worker(self,uid,image,mode,grant,references=(),inspection=False):
         key=image["id"];started=time.monotonic()
         try:
             def live():
                 return not self.stop.is_set() and json.dumps(storage.granted_root(self.engine.db,uid,image["root_id"]),sort_keys=True)==grant
             with self.jobs.large_preview(key,scanning=True),self.engine._saved_reader(uid,image,live) as reader:
                 if mode=="ext4":
-                    outputs=unearth_recovery.combined(reader)
-                    value=unearth_scan_state(outputs,time.monotonic()-started,image["size"])
+                    outputs=unearth_recovery.combined(reader,references=references,inspection=inspection)
+                    value=unearth_scan_state(outputs,time.monotonic()-started,image["size"],references,inspection)
                 else:
                     geometry=_free_domain(reader,image["size"]) if mode=="free" else None
                     data=read(reader,0,image["size"])

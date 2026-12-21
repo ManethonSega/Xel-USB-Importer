@@ -26,11 +26,36 @@ class ReportTests(unittest.TestCase):
 
     def parse(self, rows):
         (self.work / "report.json").write_text(json.dumps(rows))
-        return unearth_recovery.outputs(self.work)
+        return unearth_recovery.outputs(self.work, inspection=True)
 
     def test_exact_export_and_skipped_name(self):
         skipped = dict(self.row, path="missing.txt", status="skipped", sha256="", size=0)
         self.assertEqual(self.parse([self.row, skipped]), [(("old.txt",), self.payload,"metadata")])
+
+    def test_report_only_default_and_no_unrequested_payload(self):
+        self.file.unlink()
+        report_only = dict(self.row, sha256="")
+        (self.work / "report.json").write_text(json.dumps([report_only]))
+        self.assertEqual(unearth_recovery.outputs(self.work), [])
+        self.file.write_bytes(self.payload)
+        with self.assertRaises(SourceDenied):
+            unearth_recovery.outputs(self.work)
+        (self.work / "report.json").write_text(json.dumps([self.row]))
+        with self.assertRaises(SourceDenied):
+            unearth_recovery.outputs(self.work)
+
+    def test_reference_exact_binding_and_validation(self):
+        ref = f"old.txt:{len(self.payload)}:{self.row['sha256']}"
+        row = dict(self.row, method="content-correlated")
+        (self.work / "report.json").write_text(json.dumps([row]))
+        self.assertEqual(unearth_recovery.outputs(self.work, references=(ref,)),
+                         [(("old.txt",), self.payload, "content-correlated")])
+        for refs in ((), ("old.txt:1:"+"0"*64,), ("other.txt:"+ref.split(":",1)[1],)):
+            with self.assertRaises(SourceDenied):
+                unearth_recovery.outputs(self.work, references=refs)
+        for refs in (("--help",), ("../"+ref,), (ref,ref), (ref.replace("old.txt","/old.txt"),)):
+            with self.assertRaises(SourceDenied):
+                unearth_recovery.reference_options(refs)
 
     def test_fail_closed_bad_report(self):
         for changes in (dict(recovered=True), dict(status="recovered"),
@@ -136,7 +161,7 @@ class CatalogTests(unittest.TestCase):
         with patch.object(unearth_recovery,"available",return_value=True), patch.object(
                 native_recovery,"available",return_value=True),patch.object(
                 unearth_recovery,"combined",return_value=[("volume-01",("old.txt",),data,"metadata")]):
-            self.service.request(1,self.key,"start-unearth")
+            self.service.request(1,self.key,"start-unearth",inspection=True)
             self.service.thread.join(10)
             state=self.service.request(1,self.key,"status")
             self.assertFalse(state["running"])
@@ -146,6 +171,11 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(e["candidate_engine"],unearth_recovery.BACKEND)
             self.assertFalse(e["reconstructed"])
             self.assertEqual(e["source_revision"],unearth_recovery.REVISION)
+            self.assertTrue(e["candidate_inspection"])
+            with self.assertRaises(ImportDenied):
+                self.service.request(1,self.key,"start-unearth")
+            with self.assertRaises(ImportDenied):
+                self.service.request(1,self.key,"start-unearth",inspection=True,references=("old.txt:1:"+"0"*64,))
             self.assertEqual(recovery_scan.native_payloads(self.engine,1,self.engine.image(1,self.key),[e])[e["id"]],data)
             job=self.engine.prepare_recovery(1,self.key,"root",[],"Unearth-output","carve",[e["id"]])
             self.engine.run_recovery(job)
@@ -153,6 +183,7 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(report["state"],"completed",report["detail"])
             self.assertEqual(report["recovery_engine"],unearth_recovery.BACKEND)
             self.assertEqual(report["recovery_provenance"],"unverified ext4 named candidate")
+            self.assertTrue(report["recovery_inspection_opt_in"])
             self.assertEqual(self.root.joinpath("Unearth-output",*e["path"]).read_bytes(),data)
             self.assertEqual(self.path.read_bytes(),original)
             with self.assertRaises(ImportDenied):
@@ -165,6 +196,17 @@ class CatalogTests(unittest.TestCase):
             with self.assertRaises(ImportDenied):
                 self.engine.prepare_recovery(1,self.key,"root",[],"Stale","carve",[e["id"]])
             self.assertFalse((self.root/"Stale").exists())
+
+    def test_default_catalog_refuses_nonzero_metadata_and_unreferenced_bytes(self):
+        from xel_importer import recovery_scan
+        from xel_importer.importer import ImportDenied
+        data=b"not zero"
+        for method in ("metadata","content-correlated"):
+            with self.assertRaises(ImportDenied):
+                recovery_scan.unearth_scan_state([("volume-01",("old.txt",),data,method)],0,512)
+        zeros=bytes(1024)
+        value=recovery_scan.unearth_scan_state([("volume-01",("old.txt",),zeros,"metadata")],0,512)
+        self.assertFalse(value["entries"][0]["candidate_inspection"])
 
     def test_strict_pin_and_duplicate_keys(self):
         from unittest.mock import patch

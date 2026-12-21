@@ -55,12 +55,13 @@ def main(archive):
             assert summary["unearth_candidate_available"] and not summary["native_recovery_available"]
             view=engine.inspect(1,key)
             assert any(e["path"][-1]=="Antares.txt" for e in view["entries"])
-            scans.request(1,key,"start-unearth")
+            scans.request(1,key,"start-unearth",references=(f"Botein.txt:712:{EXPECTED_SHA}",))
             scans.thread.join(120)
             state=scans.request(1,key,"status")
             assert not state["running"] and not state["error"],state
             e,=[e for e in state["entries"] if e["path"][-1]=="Botein.txt"]
             assert e["candidate_method"]=="content-correlated" and e["deleted"] is None
+            assert state["unearth_reference_count"]==1 and not state["unearth_inspection"]
             assert e["reconstructed"] and e["sha256"]==EXPECTED_SHA and e["bytes"]==712
             assert "unearth-content-correlated" in e["path"]
             j=engine.prepare_recovery(1,key,"root",[],"output","carve",[e["id"]])
@@ -68,6 +69,7 @@ def main(archive):
             report=engine.report(1,j)
             assert report["state"]=="completed",report["detail"]
             assert report["recovery_candidate_methods"]==["content-correlated"]
+            assert report["recovery_inspection_opt_in"] is False and report["recovery_candidate_policy"]==e["candidate_policy"]
             assert report["recovery_provenance"]=="unverified ext4 content-correlated candidate"
             assert sha(root.joinpath("output",*e["path"]))==EXPECTED_SHA
             assert sha(image)==IMAGE_SHA

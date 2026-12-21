@@ -469,3 +469,6 @@ Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 
 - [x] Implement catalog-verified streaming for large Unearth saved images, independent reviews and local 1 GiB direct worker check.
 - [x] Exact hosted confined combined 1 GiB NIST catalog/writer, independent TSK, original metadata benchmark (negative exit 2 retained), fork full CI and focused integrated Xel qualification. [Evidence](../docs/REPAIRED_UNEARTH_INTEGRATION.md#exact-hosted-qualification-21-december-2026).
 - [ ] Full final installed package/offline/browser and physical qualification, strict metadata-only original gate and multi-TiB performance. Do not promote experimental runtime on focused qualification alone.
+
+- [x] Pin latest qualified Unearth main runtime; preserve safe default, explicit inspection and independent-reference binding; focused adapter tests and independent safety review.
+- [ ] Exact independent and combined retests of new pin, including default report-only intact/overwritten, explicit inspection, reference-backed full NIST plus negative controls. Preserve production gates.

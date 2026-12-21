@@ -19,7 +19,7 @@ from .importer import portable_name, path_key
 from .storage import StorageDenied
 
 FORK = "https://github.com/ManethonSega/Unearth"
-REVISION = "42531215e68450bb10534649e7713d43fcafa2f8"
+REVISION = "a8e08581c069f35e4e2e3456d4f5be590b5c37df"
 BACKEND = "tsk+unearth"
 METHODS = ("metadata", "content-correlated")
 
@@ -77,8 +77,52 @@ def _strict_object(pairs):
     return result
 
 
-def outputs(work):
+def reference_options(references):
+    """Bound and canonicalize independently supplied references, not source paths."""
+    if type(references) not in (tuple,list) or len(references)>16:
+        raise SourceDenied("At most 16 independent Unearth references")
+    result=[];seen=set()
+    for ref in references:
+        if type(ref) is not str or len(ref)>4096:
+            raise SourceDenied("Invalid Unearth reference")
+        fields=ref.rsplit(":",2)
+        if len(fields)!=3:
+            raise SourceDenied("Use relative PATH:SIZE:SHA256 for Unearth references")
+        path,size,digest=fields
+        parts=_path(path)
+        key=tuple(path_key(x) for x in parts)
+        if (key in seen or not re.fullmatch(r"[a-zA-Z0-9._-]{1,124}\.txt",parts[-1])
+                or not re.fullmatch(r"[1-9][0-9]{0,4}",size) or int(size)>65536
+                or not re.fullmatch(r"[a-fA-F0-9]{64}",digest)):
+            raise SourceDenied("Invalid or duplicate Unearth reference")
+        seen.add(key);result.append(f"{path}:{size}:{digest.lower()}")
+    if sum(len(r.encode("utf-8")) for r in result)>32768:
+        raise SourceDenied("Unearth reference arguments exceed aggregate bound")
+    return tuple(sorted(result))
+
+
+def options(references=(), inspection=False):
+    if type(inspection) is not bool:
+        raise SourceDenied("Unearth inspection must be explicitly true or false")
+    return reference_options(references),inspection
+
+
+def policy(references=(), inspection=False):
+    refs,inspection=options(references,inspection)
+    return hashlib.sha256(json.dumps([REVISION,refs,inspection],ensure_ascii=True).encode()).hexdigest()
+
+
+class Candidates(list):
+    """Exportable bytes plus a non-selectable count from the fork report."""
+    def __init__(self, iterable=(), *, report_only=0):
+        super().__init__(iterable)
+        self.report_only=report_only
+
+
+def outputs(work, *, references=(), inspection=False):
     """Match all emitted files to unique, bounded, explicitly unverified rows."""
+    references,inspection=options(references,inspection)
+    known={tuple(path.split("/")):(int(size),digest) for path,size,digest in (r.rsplit(":",2) for r in references)}
     work = Path(work)
     if {p.name for p in work.iterdir()} != {"named", "report.json"}:
         raise SourceDenied("Unexpected Unearth staging artifacts")
@@ -92,6 +136,7 @@ def outputs(work):
     if not isinstance(rows, list) or len(rows) > native_recovery.MAX_NODES:
         raise SourceDenied("Unearth report count exceeds bound")
     expected = {}
+    report_only=0
     aliases = set()
     for row in rows:
         # Exact fork recover.rs Volume::fs_label uses this generic token;
@@ -107,12 +152,16 @@ def outputs(work):
         if alias in aliases:
             raise SourceDenied("Ambiguous Unearth candidate path")
         aliases.add(alias)
-        if row.get("status") == "skipped" and row.get("sha256") == "":
+        if row.get("sha256")=="" and row.get("method")=="metadata" and row.get("status") in ("skipped","unverified"):
+            # Report-only metadata never becomes a selectable byte payload.
+            report_only+=row["status"]=="unverified"
             continue
         if (row.get("status") != "unverified" or not 0 < row["size"] <= native_recovery.MAX_OUTPUT
                 or not isinstance(row.get("sha256"), str)
                 or not re.fullmatch(r"[a-f0-9]{64}", row["sha256"])):
             raise SourceDenied("Unearth export is not a bounded unverified candidate")
+        if row["method"]=="content-correlated" and known.get(parts)!=(row["size"],row["sha256"]):
+            raise SourceDenied("Unearth correlated candidate has no matching independent reference")
         if len(expected) >= native_recovery.MAX_FILES:
             raise SourceDenied("Excessive Unearth candidate count")
         expected[parts] = row
@@ -140,14 +189,17 @@ def outputs(work):
             data = native_recovery._read_regular(p, row["size"])
             if len(data) != row["size"] or hashlib.sha256(data).hexdigest() != row["sha256"]:
                 raise SourceDenied("Unearth candidate bytes do not match report")
+            if row["method"]=="metadata" and not inspection and any(data):
+                raise SourceDenied("Nonzero metadata inspection bytes require explicit opt-in")
             found[parts] = (data,row["method"])
     if set(found) != set(expected):
         raise SourceDenied("Unearth report references missing exports")
-    return [(parts,data,method) for parts,(data,method) in sorted(found.items())]
+    return Candidates(((parts,data,method) for parts,(data,method) in sorted(found.items())),report_only=report_only)
 
 
-def combined(reader):
+def combined(reader, *, references=(), inspection=False):
     """Use TSK volume geometry and allocated paths; run Unearth only there."""
+    references,inspection=options(references,inspection)
     fd = reader.fd
     streamed=type(fd) is verified_image.VerifiedImage
     if not reader.authorized() or reader.sector!=512:
@@ -169,15 +221,15 @@ def combined(reader):
     if start < 0 or length <= 0 or start % 512 or length % 512 or start+length > size:
         raise SourceDenied("Unearth extent outside sealed image")
     if streamed:
-        rows=native_recovery.execute_unearth_stream(fd,v.slice,reader.authorized)
+        rows=native_recovery.execute_unearth_stream(fd,v.slice,reader.authorized,references=references,inspection=inspection)
     else:
         data = native_reader._pread(fd, length, start)
         if len(data) != length or not reader.authorized():
             raise SourceDenied("Unearth volume snapshot interrupted")
-        rows = native_recovery.execute("unearth", data, "ext4", reader.authorized)
+        rows = native_recovery.execute("unearth", data, "ext4", reader.authorized,references=references,inspection=inspection)
     allocated = {tuple(path_key(p) for p in e.path) for e in v.entries}
     allocated_files = {tuple(path_key(p) for p in e.path) for e in v.entries if e.kind != "dir"}
-    result = []
+    result = Candidates(report_only=getattr(rows,"report_only",0))
     for path, payload, method in rows:
         key=tuple(path_key(p) for p in path)
         if key in allocated or any(key[:n] in allocated_files for n in range(1,len(key))):

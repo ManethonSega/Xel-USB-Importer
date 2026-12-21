@@ -631,6 +631,9 @@ async function renderImage(i,openEpoch){
   const eligible=i.availability?.eligible===true;
   for(const id of ["photorec-whole","photorec-free","find-partition"]){q(id).hidden=!i.native_recovery_available;q(id).disabled=!eligible;}
   q("unearth-search").hidden=!i.unearth_candidate_available;q("unearth-search").disabled=!eligible;
+  q("unearth-options").hidden=!i.unearth_candidate_available;
+  q("unearth-options").open=false;q("unearth-references").value="";q("unearth-inspection").checked=false;
+  q("unearth-references").disabled=q("unearth-inspection").disabled=!eligible;
   q("search-lost").disabled=q("disk-hex").disabled=q("signature-search").disabled=!eligible;
   q("image-coverage").closest("details").open=!["complete","registered"].includes(i.status);
   inspectEpoch++;
@@ -748,7 +751,11 @@ q("recovery-theme").onclick=()=>{
 async function scanAction(action){
   const id=currentImage.id,epoch=++scanEpoch;
   clearTimeout(scanTimer);inspectEpoch++;
-  const s=await api("images/"+id+"/search/"+action,{});
+  const options=action==="start-unearth"?{
+    references:q("unearth-references").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),
+    inspection:q("unearth-inspection").checked
+  }:{};
+  const s=await api("images/"+id+"/search/"+action,options);
   if(epoch!==scanEpoch||currentImage?.id!==id)return;
   const first=!scanSnapshot;
   if(first){
@@ -767,6 +774,8 @@ async function scanAction(action){
   if(native&&s.running)q("scan-progress").removeAttribute("value");else q("scan-progress").value=s.offset;
   q("scan-stats").textContent=(native?(unearth?"TSK-selected ext4 volume · original integrity unverified":s.native_mode==="free"?"FAT free-space scan":"Whole-image scan")+" · "+(s.running?"No reliable percentage available · ":""):
     Math.floor(s.offset/s.size*100)+"% · "+Math.floor(s.offset/s.sector).toLocaleString()+" of "+(s.size/s.sector).toLocaleString()+" sectors · ")+s.entries.length+" candidates · "+fmtBytes(s.entries.reduce((n,e)=>n+e.bytes,0))+" · "+Math.round(s.elapsed)+" s scanning"+(!native&&s.running&&rate?" · about "+Math.ceil((s.size-s.offset)/rate)+" s left":"");
+  if(unearth&&done)q("scan-stats").textContent+=" · "+(s.unearth_report_only||0)+" report-only metadata candidates (not exportable) · "+
+    (s.unearth_inspection===true?"Explicit unverified inspection":"No inspection opt-in")+" · "+(s.unearth_reference_count||0)+" references";
   q("scan-switch").hidden=done||s.limited;q("scan-switch").textContent=s.running?(native?"Stop search":"Pause search"):(native?"Restart search":"Resume search");
   currentImage.scan_updated=true;q("signature-search").textContent="Review saved search";
   q("recovery-controls").hidden=false;
@@ -807,7 +816,7 @@ function criteria(e){
   return true;
 }
 function candidatesFor(mode){
-  return imageEntries.filter(e=>mode==="carve"?(e.reconstructed||e.candidate_engine==="tsk+unearth"):e.deleted===(mode==="metadata"));
+  return imageEntries.filter(e=>mode==="carve"?(e.reconstructed||e.candidate_engine==="tsk+unearth"):!e.native_carved&&!e.reconstructed&&e.deleted===(mode==="metadata"));
 }
 for(const id of ["size-filter","date-filter","file-view"])q(id).onchange=()=>{
   if(id==="file-view"&&q(id).value.startsWith("folder")){resultView="path";resultType="";}
@@ -1056,6 +1065,7 @@ async function openArchiveReport(j){
   if(r.operation==="recovery"){
     details.push(["Recovery provenance",r.recovery_provenance||"Historical job; unknown"]);
     if(r.recovery_source_revision)details.push(["Unearth source revision",r.recovery_source_revision]);
+    if(typeof r.recovery_inspection_opt_in==="boolean")details.push(["Unearth inspection opt-in",r.recovery_inspection_opt_in?"Yes (unverified bytes)":"No"]);
     if(r.recovery_candidate_methods?.length)details.push(["Candidate methods",r.recovery_candidate_methods.join(", ")]);
     if(r.recovery_engine)details.push(["Recovery engine",r.recovery_engine],["Search domain",r.recovery_domain==="ext4"?"TSK-selected ext4 volume":r.recovery_domain==="free"?"Clean mirrored FAT16 free space":"Whole saved image"]);
     if(r.acquisition_job)details.push(["Saved image acquisition",r.acquisition_job],["Source release receipt",r.acquisition_release_recorded?"Recorded":"Historical receipt unavailable"]);

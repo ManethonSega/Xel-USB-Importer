@@ -1097,6 +1097,8 @@ class ArchiveEngine:
                 "recovery_engine":(json.loads(t["selection"]).get("scan_provenance") or {}).get("engine") if t["operation"]=="recovery" else None,
                 "recovery_domain":(json.loads(t["selection"]).get("scan_provenance") or {}).get("domain") if t["operation"]=="recovery" else None,
                 "recovery_source_revision":(json.loads(t["selection"]).get("scan_provenance") or {}).get("revision") if t["operation"]=="recovery" else None,
+                "recovery_candidate_policy":(json.loads(t["selection"]).get("scan_provenance") or {}).get("policy") if t["operation"]=="recovery" else None,
+                "recovery_inspection_opt_in":(json.loads(t["selection"]).get("scan_provenance") or {}).get("inspection") if t["operation"]=="recovery" else None,
                 "recovery_candidate_methods":(json.loads(t["selection"]).get("scan_provenance") or {}).get("methods") if t["operation"]=="recovery" else None,
                 "recovery_provenance":({"extract":"allocated tree","metadata":"deleted metadata candidate","deep":"reconstructed signature candidate","carve":(("unverified ext4 content-correlated candidate" if "content-correlated" in (json.loads(t["selection"]).get("scan_provenance") or {}).get("methods",[]) else "unverified ext4 named candidate") if (json.loads(t["selection"]).get("scan_provenance") or {}).get("domain")=="ext4" else "reconstructed signature candidate")}.get(t["mode"]) if t["operation"]=="recovery" else None),
                 "destination":[t["root_id"],*decode(t["parent_parts"]),t["name"]],"entries":entries,"events":events,
@@ -1393,7 +1395,11 @@ class ArchiveEngine:
         if scan_provenance and scan_provenance["domain"]=="ext4":
             scan_provenance["revision"]=unearth_recovery.REVISION
             scan_provenance["methods"]=sorted({e["candidate_method"] for e in entries})
-        if prior is not None and options.get("entries_binding")!=entry_binding:
+            scan_provenance["policy"]=entries[0]["candidate_policy"]
+            scan_provenance["inspection"]=entries[0]["candidate_inspection"]
+            if any(e.get("candidate_policy")!=scan_provenance["policy"] or e.get("candidate_inspection") is not scan_provenance["inspection"] for e in entries):
+                raise ImportDenied("Conflicting Unearth candidate authorization policy")
+        if prior is not None and (options.get("entries_binding")!=entry_binding or options.get("scan_provenance")!=scan_provenance):
             raise ImportDenied("Recovery retry inventory differs from the original job; prepare a new job")
         self._check_saved(uid,i)
         k=uuid.uuid4().hex

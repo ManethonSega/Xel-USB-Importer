@@ -1,3 +1,7 @@
+# Current follow-up: latest qualified Unearth main contract
+
+Candidate pin a8e08581c069f35e4e2e3456d4f5be590b5c37df (PR #6); main head 4c41f10 docs only. Default metadata report-only, explicit inspection and independent reference options, verified payload binding and existing single immutable scan history. [Contract and qualification](REPAIRED_UNEARTH_INTEGRATION.md#latest-qualified-main-contract-update-21-december-2026). Local focused tests passed; exact hosted qualification pending. No main/active promotion, timer or Run 21.
+
 # Current follow-up: missing-map NIST and large Unearth images
 
 The repaired fork candidate 42531215e68450bb10534649e7713d43fcafa2f8 adds explicit generic text
