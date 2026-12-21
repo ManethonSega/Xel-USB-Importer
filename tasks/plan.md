@@ -1,3 +1,7 @@
+# Run 20 authorized execution plan (21 December 2026)
+
+From exact consolidated main `556837e7b59668acaf3ee01e4cc6d76f976719c0`. Preserve all original scope and previous work; no timer, Run 21, host-device or production access. Five subruns unchanged: 20.1 history/current identity and saved volume tree; 20.2 real metadata writer and DFTT; 20.3 strictly nonwriting discovery; 20.4 bounded generic signature engine and independent corpus; 20.5 complete verified acquisition and confirmed release, durable exact recovery linkage. First partial milestone focused negatives, isolated package diagnostics, one integrated CI candidate. No full qualification or promotion before actual evidence. [Detailed acceptance and handoff](../docs/RUN_20.md).
+
 # Run 18 execution initiated (19 December 2026)
 
 [Run 18 report](../docs/RUN_18.md) | [Active roadmap](../docs/REMAINING_RUNS.md#run-18-usb-discovery-and-complete-file-import-option-c). Sega authorized execution. Development branch `feature/run18-option-c` from exact qualified main 7e77f9b07004aa10c6646d9c2679f671dd4755ac. No Run 17E. Start with 18.1: local RED demonstrates global invalidation stops unrelated A on B removal; review proposed path-scope semantics before code. Next 18.2 SMART, 18.3 streaming TSK, 18.4 measured Rsync, 18.5 complete authorized app/SMB and standalone flow. See living checklist for dependencies and tests. Main remains qualified baseline; strict criteria unchanged. No release, original media or production activation.

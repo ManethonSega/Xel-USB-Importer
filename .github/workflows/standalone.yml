@@ -56,6 +56,10 @@ jobs:
         run: |
           set -o pipefail
           PYTHONPATH=. python deployment/standalone/qualify_dftt.py tests/data/dftt | tee evidence/dftt-recovery.json
+      - name: Run 20 partial DFTT FAT metadata through the saved-image writer
+        run: |
+          set -o pipefail
+          PYTHONPATH=. python deployment/standalone/qualify_run20_fat.py tests/data/dftt | tee evidence/run20-dftt-fat-writer.json
       - name: Populate disposable exFAT corpus (not USB)
         run: |
           set -o pipefail

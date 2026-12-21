@@ -1,5 +1,7 @@
 # Open-source component execution matrix
 
+**Run 20 candidate:** [partial scope and remaining evidence](RUN_20.md). OSS02 expanded FAT deleted-path candidate only; hosted evidence pending. OSS03 and OSS04 fixed diagnostic experiments only, no generic adapter or qualification, no new runtime packages. All original acceptance remain.
+
 **Run 19 isolated lab decisions.** [Exact GNU, queue, browser and independent reload evidence](RUN_19.md#run-19-disposable-lab-exit-and-remaining-safety-constraints). Retain GNU ddrescue from the existing package and read-only GNU ddrescuelog for generated qualification; canonical maps/checkpoints govern coverage. Retain the unknown SMART conservative fallback, verified destination writer and existing queue/cgroup implementation with actual measured guest block-device I/O cap, not global USB or CIFS enforcement. No new production dependency, permission expansion or full E/OSS qualification. Historical Run 18 decisions follow.
 
 **Run 18 final lab decisions.** [Exact qualification](RUN_18.md#run-18-disposable-lab-closure). OSS02 uses the bounded persistent reader for supported multi-chunk reads. OSS05 keeps the verified writer after the measured detached comparison. OSS06 retains udev/sysfs following the isolated UDisks2 candidate trial. OSS07 displays unknown health and the image-first advisory. The component and E01–E10 gates below remain in scope.

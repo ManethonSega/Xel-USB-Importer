@@ -539,7 +539,7 @@ class ArchiveEngine:
             if changed:conn.execute("UPDATE images SET status='running' WHERE id=?",(j,))
         if not changed:return
         t=self._task(j);i=self.image(t["user_id"],j)
-        lease=None;state="interrupted";status="interrupted";detail="Acquisition interrupted";digest=None;protected=False
+        lease=None;state="interrupted";status="interrupted";detail="Acquisition interrupted";digest=None;protected=False;released=False
         try:
             from .jobs import checkpoint,stage
             checkpoint(self.db,j)
@@ -660,7 +660,9 @@ class ArchiveEngine:
             detail=str(exc)
         finally:
             try:
-                if lease is not None:self.adapter.close(t["connection_id"],lease)
+                if lease is not None:
+                    self.adapter.close(t["connection_id"],lease)
+                    released=True
             except Exception:
                 state="interrupted";status="interrupted";protected=False;detail="Worker source release could not be confirmed"
                 from .jobs import quarantine_source
@@ -684,14 +686,15 @@ class ArchiveEngine:
                 if i["engine"]==reviewed_native.ENGINE and status not in ("complete","partial"):digest=None
                 conn.execute("UPDATE images SET status=?,hash=CASE WHEN ? THEN ? ELSE COALESCE(?,hash) END,protected=?,chain_state=CASE WHEN chain IS NULL THEN NULL WHEN ?='complete' THEN 'ready' ELSE 'review required' END WHERE id=?",
                     (status,int(i["engine"]==reviewed_native.ENGINE),digest,digest,int(protected),status,j))
+                if released:self._event(conn,j,"image-source-released","Acquisition adapter confirmed source lease release")
                 # Image and job completion must commit together. A process
                 # interruption rolls both back, allowing restart reconciliation.
                 self._finish_transaction(conn,j,state,detail)
         if status=="complete" and i["chain"]:
-            try:self.continue_chain(i["user_id"],j)
+            try:self.continue_chain(i["user_id"],j,automatic=True)
             except (ImportDenied,storage.StorageDenied) as exc:
                 with self.db.connect() as conn:
-                    conn.execute("UPDATE images SET chain_state=? WHERE id=?",("review required: "+str(exc),j))
+                    conn.execute("UPDATE images SET chain_state=? WHERE id=? AND chain_job IS NULL",("review required: "+str(exc),j))
 
     def submit(self,j,**options):
         if self.imports.manager:return self.imports.manager.submit(j,**options)
@@ -959,6 +962,11 @@ class ArchiveEngine:
             try:storage.granted_root(self.db,uid,i["root_id"])
             except storage.StorageDenied:continue
             summary=self.summary(i)
+            summary["availability"]=self._availability(i)
+            if i["chain"] and not i["chain_job"]:
+                with self.db.connect() as conn:
+                    summary["chain_release_confirmed"]=bool(conn.execute(
+                        "SELECT 1 FROM events WHERE job_id=? AND kind='image-source-released'",(i["job_id"],)).fetchone())
             haystack=" ".join(str(summary[k]) for k in ("label","medium","original_device","status","tags","location","root_label","created","date"))
             if query.casefold() in haystack.casefold():result.append(summary)
         return result
@@ -972,7 +980,8 @@ class ArchiveEngine:
                 if record["publish_state"]!="committed":return None
                 try:native_checkpoint.validate_record(i,rows,record)
                 except ImportDenied:return None
-        return coverage(rows,i["size"])
+        try:return coverage(rows,i["size"])
+        except ImportDenied:return None
 
     def _reported_map_matches(self,uid,i,data):
         """Read only the already authorized, pinned saved map."""
@@ -1071,8 +1080,13 @@ class ArchiveEngine:
                     bytes_done=cv["readable_bytes"]
                     if capture_domain is not None:bytes_done=capture_domain["readable_bytes"]
                     report_view=(cv,i["hash"])
-        return {"id":j,"state":t["state"],"detail":t["detail"],"operation":t["operation"],"image":self.summary(i,report_view=report_view),
+        image_summary=self.summary(i,report_view=report_view)
+        image_summary["availability"]=self._availability(i)
+        return {"id":j,"state":t["state"],"detail":t["detail"],"operation":t["operation"],"image":image_summary,
                 "ranges":ranges,
+                "parent_job":t["parent_job"],
+                "retry_of":json.loads(t["selection"]).get("retry_of") if t["operation"]=="recovery" else None,
+                "recovery_provenance":({"extract":"allocated tree","metadata":"deleted metadata candidate","deep":"reconstructed signature candidate","carve":"reconstructed signature candidate"}.get(t["mode"]) if t["operation"]=="recovery" else None),
                 "destination":[t["root_id"],*decode(t["parent_parts"]),t["name"]],"entries":entries,"events":events,
                 "bytes_done":bytes_done,"byte_budget":t["byte_budget"],"output_allocated_bytes":allocated,
                 "capture_domain":capture_domain,"native_retry_passes_reserved":native_retries,"native_copy_domains_reserved":native_copy_domains,"native_map_checkpoint":native_map_checkpoint}
@@ -1112,12 +1126,59 @@ class ArchiveEngine:
             return {"matches":h.hexdigest()==i["hash"],"source_sha256":h.hexdigest(),"explicit_second_pass":True}
         finally:self.adapter.close(c.id,lease)
 
+    @staticmethod
+    def _saved_binding(i):
+        # Pin the acquisition/registration record, not mutable labels or tags.
+        return {key:i[key] for key in ("id","user_id","job_id","root_id","root_identity",
+                "parts","filename","device","inode","size","sector","engine","status",
+                "hash","fingerprint","map_device","map_inode","protected")}
+
     def _check_saved(self,uid,i):
-        if i["status"] not in ("complete","registered") or not i["hash"]:
-            raise ImportDenied("Incomplete image requires coverage review; recovery disabled")
-        if i["job_id"]:self._saved_map(uid,i)
+        # Take a consistent read-only journal snapshot and validate one
+        # canonical map. Avoid rereading the range table for each check.
+        with self.db.connect() as conn:
+            conn.execute("BEGIN")
+            row=conn.execute("SELECT * FROM images WHERE id=? AND user_id=?",(i["id"],uid)).fetchone()
+            if row is None or self._saved_binding(dict(row))!=self._saved_binding(i):
+                raise ImportDenied("Saved image record changed; review required")
+            if i["status"] not in ("complete","registered") or not i["hash"]:
+                raise ImportDenied("Incomplete image requires coverage review; recovery disabled")
+            expected=None
+            if i["job_id"]:
+                t=conn.execute("SELECT user_id,image_id,operation,state FROM jobs JOIN archive_tasks ON id=job_id WHERE id=?",(i["job_id"],)).fetchone()
+                if not t or tuple(t)!=(uid,i["id"],"image","completed"):
+                    raise ImportDenied("Acquisition has not completed; recovery disabled")
+                if i["status"]!="complete" or not i["protected"] or i["hash"]!=i["fingerprint"]:
+                    raise ImportDenied("Acquisition finalization is not verified")
+                rows=[dict(r) for r in conn.execute("SELECT * FROM image_ranges WHERE image_id=? ORDER BY offset",(i["id"],))]
+                if coverage(rows,i["size"])["readable_bytes"]!=i["size"]:
+                    raise ImportDenied("Acquisition contains unread or unresolved regions")
+                record=conn.execute("SELECT * FROM native_checkpoints WHERE image_id=?",(i["id"],)).fetchone()
+                if i["engine"] in NATIVE_ENGINES and (not record or record["publish_state"]!="committed"):
+                    raise ImportDenied("Native acquisition requires a committed map checkpoint")
+                expected=committed_map_text(i,rows,dict(record) if record is not None else None)
+            elif i["status"]!="registered":
+                raise ImportDenied("Saved image has no valid acquisition or registration record")
+        if expected is not None:
+            with self._saved_folder(uid,i) as folder:
+                mp=self._regular(folder,MAP_NAME,(i["map_device"],i["map_inode"]))
+                try:
+                    if os.fstat(mp).st_size!=len(expected) or os.pread(mp,len(expected),0)!=expected:
+                        raise ImportDenied("Map identity or content mismatch; retained for review")
+                finally:os.close(mp)
         with self._file(uid,i):
             pass
+
+    def _availability(self,i):
+        # History and current reachability are different facts. A cheap
+        # library check is never presented as a whole-file verification.
+        if i["status"] not in ("complete","registered") or not i["hash"]:
+            return {"eligible":False,"state":"incomplete or unindexed"}
+        try:self._check_saved(i["user_id"],i)
+        except (ImportDenied,storage.StorageDenied,SourceDenied,OSError):
+            return {"eligible":False,"state":"missing, changed or requires review"}
+        return {"eligible":True,"state":"identity and map checked; content not rehashed" if i["job_id"] else
+                "identity checked; content not rehashed; original coverage unknown"}
 
     @contextlib.contextmanager
     def _saved_reader(self,uid,i,check=lambda:True):
@@ -1161,10 +1222,10 @@ class ArchiveEngine:
                     path=[vid,*e.path];original=list(e.path)
                     # If TSK exposes the missing first short-name character as
                     # '?', use the conventional '_' and report the substitution.
-                    if path[-1].startswith("?"):path[-1]="_"+path[-1][1:]
+                    path=[("_"+component[1:] if component.startswith("?") else component) for component in path]
                     ident=hashlib.sha256(json.dumps(["deleted",vid,*original],ensure_ascii=False).encode()).hexdigest()
                     entries.append({"id":ident,"path":path,"kind":"file","deleted":True,"bytes":e.size,"mtime_ns":e.mtime_ns,
-                                    "note":"Deleted FAT metadata; original name and recovered content may be incomplete or overwritten; reported name "+original[-1],
+                                    "note":"Deleted FAT metadata candidate; original path and recovered content may be incomplete or overwritten; reported path "+"/".join(original),
                                     "volume":vid,"native_path":original})
         except (native_reader.SourceDenied,ValueError) as exc:
             if isinstance(exc,verified_image.IntegrityDenied) or not reader.authorized():raise
@@ -1247,18 +1308,56 @@ class ArchiveEngine:
         if not entries:raise ImportDenied("No matching recoverable entries")
         return data,entries
 
-    def prepare_recovery(self,uid,j,root,parts,name,mode,selection=None,types=None,free_only=True,parent=None):
+    @staticmethod
+    def _entries_binding(entries):
+        return hashlib.sha256(json.dumps(entries,sort_keys=True,ensure_ascii=True,separators=(",",":")).encode()).hexdigest()
+
+    def _chain_parent(self,conn,uid,i,mode,parent,retry_of=None):
+        if parent!=i["id"] or i["job_id"]!=parent or i["status"]!="complete" or i["chain"]!=mode:
+            raise ImportDenied("Recovery chain must use the exact completed parent image and approved mode")
+        row=conn.execute("SELECT state FROM jobs WHERE id=? AND user_id=? AND operation='image'",(parent,uid)).fetchone()
+        if not row or row[0]!="completed" or not conn.execute(
+                "SELECT 1 FROM events WHERE job_id=? AND kind='image-source-released'",(parent,)).fetchone():
+            raise ImportDenied("Recovery chain requires confirmed acquisition source release")
+        if i["chain_job"]!=retry_of:
+            raise ImportDenied("Recovery chain already submitted or retry association changed")
+
+    def prepare_recovery(self,uid,j,root,parts,name,mode,selection=None,types=None,free_only=True,parent=None,*,retry_of=None,automatic_grant=None):
         i=self.image(uid,j);types=["pdf","png"] if types is None else types
+        self._check_saved(uid,i)
+        prior=None
+        if retry_of is not None:
+            prior=self._task(retry_of)
+            if (prior["user_id"],prior["image_id"],prior["operation"],prior["mode"],prior["root_id"],decode(prior["parent_parts"]))!=(uid,j,"recovery",mode,root,tuple(parts)):
+                raise ImportDenied("Recovery retry does not match the previous job")
+            if prior["state"] not in ("interrupted","failed","cancelled") or prior["parent_job"]!=parent:
+                raise ImportDenied("Recovery retry requires the exact unsuccessful prior job")
+            options=json.loads(prior["selection"])
+            if options.get("image_binding")!=self._saved_binding(i):
+                raise ImportDenied("Recovery retry requires the original saved image binding; prepare a new job")
+            if (options["ids"],options["types"],options["free_only"])!=(selection,types,free_only):
+                raise ImportDenied("Recovery retry selection differs from the original job")
+        if parent is not None:
+            with self.db.connect() as conn:self._chain_parent(conn,uid,i,mode,parent,retry_of)
+
         source=storage.granted_root(self.db,uid,i["root_id"])
+        if automatic_grant is not None and (parent!=j or root!=i["root_id"] or source!=automatic_grant):
+            raise ImportDenied("Automatic recovery requires the original acquisition grant; explicit review required")
         def source_current():
             if storage.granted_root(self.db,uid,i["root_id"])!=source:
                 raise ImportDenied("Saved image grant lifetime changed; review required")
             return True
         _,entries=self._selection(uid,i,mode,selection,types,free_only,source_current)
         source_current()
+        entry_binding=self._entries_binding(entries)
+        if prior is not None and options.get("entries_binding")!=entry_binding:
+            raise ImportDenied("Recovery retry inventory differs from the original job; prepare a new job")
+        self._check_saved(uid,i)
         k=uuid.uuid4().hex
         with storage.directory(self.db,uid,root,parts) as (g,fd):
             if g["kind"] not in ("demo","cifs"):raise ImportDenied("Recovery requires an approved development or CIFS root")
+            if automatic_grant is not None and g!=automatic_grant:
+                raise ImportDenied("Automatic recovery destination grant changed; explicit review required")
             storage.probe_write(fd)
             # Refuse path aliases/collisions before writing any file; never
             # silently flatten or overwrite on a case-insensitive SMB share.
@@ -1277,10 +1376,21 @@ class ArchiveEngine:
                 storage.require_grant_snapshot(conn,uid,root,json.dumps(g,sort_keys=True))
                 storage.require_grant_snapshot(conn,uid,i["root_id"],json.dumps(source,sort_keys=True))
                 self._destination(conn,g,fd,parts,name);self._capacity(conn,fd,budget)
-                if parent:
-                    if conn.execute("SELECT chain_job FROM images WHERE id=?",(parent,)).fetchone()[0]:raise ImportDenied("Recovery chain already submitted")
+                current=dict(conn.execute("SELECT * FROM images WHERE id=? AND user_id=?",(j,uid)).fetchone())
+                if self._saved_binding(current)!=self._saved_binding(i):
+                    raise ImportDenied("Saved image record changed; review required")
+                if prior is not None:
+                    previous=conn.execute("SELECT state FROM jobs WHERE id=? AND user_id=?",(retry_of,uid)).fetchone()
+                    if not previous or previous[0] not in ("interrupted","failed","cancelled"):
+                        raise ImportDenied("Recovery retry state changed")
+                    # An interrupted retry still has a durable ancestry. Do not
+                    # submit another child of the same unsuccessful attempt.
+                    if conn.execute("SELECT 1 FROM archive_tasks JOIN jobs ON jobs.id=job_id WHERE jobs.operation='recovery' AND json_extract(selection,'$.retry_of')=?",(retry_of,)).fetchone():
+                        raise ImportDenied("Recovery retry already submitted")
+                if parent:self._chain_parent(conn,uid,current,mode,parent,retry_of)
                 self._record_task(conn,k,uid,None,g,fd,parts,name,"recovery",budget,j,mode,
-                                  {"ids":selection,"types":types,"free_only":free_only,"source_grant":source},parent)
+                                  {"ids":selection,"types":types,"free_only":free_only,"source_grant":source,
+                                   "image_binding":self._saved_binding(i),"entries_binding":entry_binding,"retry_of":retry_of},parent)
                 conn.execute("UPDATE archive_tasks SET payload_bytes=? WHERE job_id=?",(sum(e["bytes"] for e in entries),k))
                 if parent:conn.execute("UPDATE images SET chain_job=?,chain_state='recovery queued' WHERE id=?",(k,parent))
         return k
@@ -1353,6 +1463,10 @@ class ArchiveEngine:
             checkpoint(self.db,j)
             i=self.image(t["user_id"],t["image_id"]);opt=json.loads(t["selection"])
             source=opt.get("source_grant")
+            if opt.get("image_binding")!=self._saved_binding(i):
+                raise ImportDenied("Recovery source image binding missing or changed; prepare a new job")
+            if t["parent_job"]:
+                with self.db.connect() as conn:self._chain_parent(conn,t["user_id"],i,t["mode"],t["parent_job"],j)
             if not isinstance(source,dict):raise ImportDenied("Recovery source grant review required; prepare a new job")
             def authorized():
                 checkpoint(self.db,j)
@@ -1363,6 +1477,8 @@ class ArchiveEngine:
                 return True
             authorized()
             data,entries=self._selection(t["user_id"],i,t["mode"],opt["ids"],opt["types"],opt["free_only"],authorized)
+            if opt.get("entries_binding")!=self._entries_binding(entries):
+                raise ImportDenied("Recovery inventory changed since approval; prepare a new job")
             reader=None
             if data is None:
                 reader=stack.enter_context(self._saved_reader(t["user_id"],i,authorized))
@@ -1465,8 +1581,13 @@ class ArchiveEngine:
             state="completed";detail="Selected fixture output verified; recovered files may lack original names or completeness"
             if native_payloads is not None:detail+="; native TSK/PhotoRec worker bytes verified"
             if reader:detail=("Selected verified chunk-stream saved-image" if i["size"]>native_reader.MAX_IMAGE else "Selected sealed saved-image")+" tree and file bytes verified; unsupported metadata and entries not reproduced"
+            if t["mode"]=="metadata":
+                detail+="; deleted metadata candidates only, original content, paths and completeness may be unknown or overwritten"
+            if t["mode"]=="deep":
+                detail+="; reconstructed candidates only, original names and file integrity remain unknown"
             if t["mode"]=="carve":
-                detail="Signature candidate bytes verified. Original names and file integrity remain unknown."
+                detail="Signature candidate bytes verified on copy and read-back; original names and file integrity remain unknown."
+
         except Exception as exc:detail=str(exc)+". Retained output; restart into a new folder."
         finally:
             try:stack.close()
@@ -1490,12 +1611,13 @@ class ArchiveEngine:
                     state="interrupted";detail=str(exc)+". Retained output; restart into a new folder."
             self._finish_transaction(conn,j,state,detail)
 
-    def continue_chain(self,uid,j):
+    def continue_chain(self,uid,j,*,automatic=False):
         i=self.image(uid,j)
         if not i["chain"] or i["status"]!="complete" or i["chain_job"]:raise ImportDenied("Chain requires a fully acquired image and no prior recovery run")
         t=self._task(j)
         name=t["name"]+"-recovered-"+j[:8]
-        k=self.prepare_recovery(uid,j,t["root_id"],decode(t["parent_parts"]),name,i["chain"],parent=j)
+        k=self.prepare_recovery(uid,j,t["root_id"],decode(t["parent_parts"]),name,i["chain"],parent=j,
+                                automatic_grant=json.loads(t["root_identity"]) if automatic else None)
         try:self.submit(k)
         except RuntimeError:
             self._finish(k,"interrupted","Service stopping; restart recovery into a new output")

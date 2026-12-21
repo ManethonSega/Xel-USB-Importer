@@ -95,7 +95,7 @@ static const char *kind(TSK_FS_FILE *file) {
     if(file->meta->type==TSK_FS_META_TYPE_LNK) return "link";
     return "special";
 }
-static void visit(TSK_FS_INFO *fs, TSK_INUM_T inode, unsigned parent, TSK_INUM_T *anc, unsigned depth, int deleted) {
+static void visit(TSK_FS_INFO *fs, TSK_INUM_T inode, unsigned parent, TSK_INUM_T *anc, unsigned depth, int deleted, int deleted_ancestor) {
     if(depth>=MAX_DEPTH) fail();
     for(unsigned i=0;i<depth;i++) if(anc[i]==inode) fail();
     anc[depth]=inode;
@@ -110,19 +110,24 @@ static void visit(TSK_FS_INFO *fs, TSK_INUM_T inode, unsigned parent, TSK_INUM_T
            || f->name->type==TSK_FS_NAME_TYPE_VIRT || f->name->type==TSK_FS_NAME_TYPE_VIRT_DIR || f->name->meta_addr==fs->last_inum || (TSK_FS_TYPE_ISNTFS(fs->ftype) && f->name->meta_addr<16)) {
             tsk_fs_file_close(f); continue; /* deleted, synthetic orphan dir, NTFS system metadata */
         }
-        /* Only FAT deleted file names whose metadata is still unallocated.
-           Never follow deleted directories or recover an allocated inode
-           under a stale deleted name. Allocated directory paths are retained. */
+        /* FAT deleted paths are candidates only. A deleted directory may
+           be visited when both name and metadata remain unallocated. Never
+           follow an allocated name/inode beneath a deleted ancestor, or
+           interpret reused metadata as a deleted file. Existing bounded
+           depth/entry/ancestor checks also apply to these directory walks. */
         int allocated=(f->name->flags & TSK_FS_NAME_FLAG_ALLOC)!=0;
-        int lost=(!allocated && f->meta && (f->meta->flags & TSK_FS_META_FLAG_UNALLOC)
-                  && !(f->meta->flags & TSK_FS_META_FLAG_ALLOC) && f->meta->type==TSK_FS_META_TYPE_REG);
-        if((!deleted && !allocated) || (deleted && !lost && (!allocated || strcmp(kind(f),"dir")))) {
+        int unallocated=(!allocated && f->meta && (f->meta->flags & TSK_FS_META_FLAG_UNALLOC)
+                         && !(f->meta->flags & TSK_FS_META_FLAG_ALLOC));
+        int lost=unallocated && f->meta->type==TSK_FS_META_TYPE_REG;
+        int lost_dir=unallocated && f->meta->type==TSK_FS_META_TYPE_DIR;
+        if((!deleted && !allocated) ||
+           (deleted && !lost && !lost_dir && (deleted_ancestor || !allocated || strcmp(kind(f),"dir")))) {
             tsk_fs_file_close(f);continue;
         }
         size_t len=strnlen(name,4097);
         if(!len || len>4096 || ++count>MAX_ENTRIES) fail();
         unsigned id=count;
-        const char *type=lost?"deleted":kind(f);
+        const char *type=lost?"deleted":lost_dir?"dir":kind(f);
         TSK_INUM_T address=f->name->meta_addr;
         if((!strcmp(type,"file") || !strcmp(type,"deleted")) && (f->meta->size<0)) fail();
         uint64_t bytes=(!strcmp(type,"file") || !strcmp(type,"deleted"))?(uint64_t)f->meta->size:0;
@@ -133,7 +138,7 @@ static void visit(TSK_FS_INFO *fs, TSK_INUM_T inode, unsigned parent, TSK_INUM_T
         for(size_t j=0;j<len;j++) printf("%02x",(unsigned char)name[j]);
         putchar('\n');
         tsk_fs_file_close(f);
-        if(!strcmp(type,"dir")) visit(fs,address,id,anc,depth+1,deleted);
+        if(!strcmp(type,"dir")) visit(fs,address,id,anc,depth+1,deleted,deleted_ancestor || lost_dir);
     }
     tsk_fs_dir_close(dir);
 }
@@ -219,7 +224,7 @@ int main(int argc, char **argv) {
     } else if(argc==6 && (!strcmp(argv[5],"list") || (!strcmp(argv[5],"deleted") && fat))) {
         printf("XEL1\t%s\n",type);
         TSK_INUM_T ancestors[MAX_DEPTH];
-        visit(fs,fs->root_inum,0,ancestors,0,!strcmp(argv[5],"deleted"));
+        visit(fs,fs->root_inum,0,ancestors,0,!strcmp(argv[5],"deleted"),0);
         printf("END\t%u\n",count);
     } else if(argc==9 && (!strcmp(argv[5],"read") || (fat && !strcmp(argv[5],"read-deleted")))) {
         uint64_t addr=number(argv[6]), off=number(argv[7]), len=number(argv[8]);

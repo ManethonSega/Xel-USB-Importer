@@ -1,5 +1,7 @@
 # Requirements and acceptance register
 
+**Run 20 partial milestone:** [evidence and open gates](RUN_20.md). F17/F18/F19/F20/F21/F40 remain P; no strict-status or H changes. Historical statuses below preserved.
+
 **Run 19 disposable software/laboratory gate: PASS, 21 December 2026.** [Exact evidence and remaining safety constraints](RUN_19.md#run-19-disposable-lab-exit-and-remaining-safety-constraints). All six hosted jobs passed on `fc6d03e28fdf2bd3f903d221a7646baf35eef45e`; the isolated branch was advanced non-forced from policy-only `6244c61` to that exact implementation. Actual full/selected imaging, durable interrupted damage handling, concurrent acquisitions and measured guest I/O, and four ordinary reviewed C/SMB browser scenarios passed. Managed raw USB replug and an OS reboot during active raw acquisition remain unqualified within the existing loop-only scope. At Run 19 closure, no original media, target hardware, production activation, main merge, timer, or Run 20. The verified development tree is now consolidated into main without new F/H acceptance. See [repository integration record](REPOSITORY_STATUS.md). F14/F15/F16/F22/F24/F25/F29 remain partial. E04 remains partial. Strict count 4 S / 40 P / 0 M. H01–H12 unperformed for each target method. Earlier entries below are historical.
 
 <details>

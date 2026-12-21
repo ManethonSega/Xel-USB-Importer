@@ -1,0 +1,144 @@
+"""Run 20 saved-image provenance and read-side negative gates."""
+import unittest
+from unittest.mock import patch
+
+import test_imaging
+from xel_importer import raw_fixture, storage
+from xel_importer.importer import ImportDenied
+
+class SavedImageTests(unittest.TestCase):
+    setUp=test_imaging.ArchiveTests.setUp
+    approve=test_imaging.ArchiveTests.approve
+    prepare=test_imaging.ArchiveTests.prepare
+    complete=test_imaging.ArchiveTests.complete
+
+    def test_registered_history_is_not_current_integrity(self):
+        p=self.root/"saved.img"
+        p.write_bytes(raw_fixture.whole_disk("fixture-b"))
+        i=self.engine.register(1,"root",[],p.name,"Saved",[])
+        row=self.engine.library(1)[0]
+        self.assertEqual(row["status"],"registered")
+        self.assertTrue(row["availability"]["eligible"])
+        self.assertIn("content not rehashed",row["availability"]["state"])
+        self.assertIsNone(row["coverage"])
+        p.rename(self.root/"original.img")
+        p.write_bytes((self.root/"original.img").read_bytes())
+        row=self.engine.library(1)[0]
+        self.assertEqual(row["status"],"registered")
+        self.assertFalse(row["availability"]["eligible"])
+        with self.assertRaises((ImportDenied,storage.StorageDenied,OSError)):
+            self.engine.inspect(1,i)
+
+    def test_missing_image_preserves_completed_history(self):
+        j=self.complete()
+        p=self.root/"image"/"disk.img"
+        p.rename(p.with_name("retained.img"))
+        row=self.engine.library(1)[0]
+        self.assertEqual(row["status"],"complete")
+        self.assertFalse(row["availability"]["eligible"])
+        with self.assertRaises((ImportDenied,storage.StorageDenied,OSError)):
+            self.engine.inspect(1,j)
+
+    def test_unread_regions_are_refused_even_when_status_complete(self):
+        j=self.complete()
+        with self.db.connect() as c:
+            c.execute("UPDATE image_ranges SET status='?' WHERE image_id=?",(j,))
+        with self.assertRaisesRegex(ImportDenied,"unread or unresolved"):
+            self.engine.inspect(1,j)
+        self.assertFalse(self.engine.library(1)[0]["availability"]["eligible"])
+
+    def test_invalid_coverage_keeps_history_visible(self):
+        j=self.complete()
+        with self.db.connect() as c:
+            c.execute("UPDATE image_ranges SET bytes=bytes-512 WHERE image_id=? AND offset=0",(j,))
+        row=self.engine.library(1)[0]
+        self.assertEqual(row["status"],"complete")
+        self.assertIsNone(row["coverage"])
+        self.assertFalse(row["availability"]["eligible"])
+
+    def test_nonterminal_acquisition_is_not_a_saved_image(self):
+        j=self.complete()
+        with self.db.connect() as c:
+            c.execute("UPDATE jobs SET state='interrupted' WHERE id=?",(j,))
+        with self.assertRaisesRegex(ImportDenied,"not completed"):
+            self.engine.inspect(1,j)
+
+    def test_changed_record_cannot_use_an_old_reader_binding(self):
+        j=self.complete()
+        i=self.engine.image(1,j)
+        with self.db.connect() as c:
+            c.execute("UPDATE images SET hash=? WHERE id=?",("0"*64,j))
+        with self.assertRaisesRegex(ImportDenied,"record changed"):
+            self.engine._check_saved(1,i)
+
+    def test_queued_recovery_refuses_changed_digest_record_before_output(self):
+        j=self.complete()
+        k=self.engine.prepare_recovery(1,j,"root",[],"saved-output","extract")
+        with self.db.connect() as c:
+            c.execute("UPDATE images SET hash=? WHERE id=?",("0"*64,j))
+        self.engine.run_recovery(k)
+        self.assertEqual(self.engine._task(k)["state"],"interrupted")
+        self.assertIn("binding",self.engine._task(k)["detail"])
+        self.assertFalse((self.root/"saved-output").exists())
+
+    def test_queued_recovery_refuses_changed_inventory_before_output(self):
+        j=self.complete()
+        k=self.engine.prepare_recovery(1,j,"root",[],"saved-output","extract")
+        original=self.engine._selection
+        def drift(*a,**kw):
+            data,entries=original(*a,**kw)
+            entries=[dict(e) for e in entries]
+            entries[0]["note"]="Changed inventory"
+            return data,entries
+        with patch.object(self.engine,"_selection",side_effect=drift):
+            self.engine.run_recovery(k)
+        self.assertEqual(self.engine._task(k)["state"],"interrupted")
+        self.assertFalse((self.root/"saved-output").exists())
+
+    def test_chain_must_bind_exact_parent_and_release(self):
+        j=self.complete()
+        other=self.complete("other")
+        with self.db.connect() as c:
+            c.execute("UPDATE images SET chain='metadata',chain_state='ready' WHERE id=?",(j,))
+            c.execute("UPDATE events SET kind='legacy-release-unknown' WHERE job_id=? AND kind='image-source-released'",(j,))
+        with self.assertRaisesRegex(ImportDenied,"source release"):
+            self.engine.continue_chain(1,j)
+        with self.assertRaisesRegex(ImportDenied,"exact completed parent"):
+            self.engine.prepare_recovery(1,j,"root",[],"wrong-parent","metadata",parent=other)
+        self.assertIsNone(self.engine.image(1,j)["chain_job"])
+
+    def test_automatic_chain_cannot_cross_acquisition_grant_lifetime(self):
+        j=self.complete()
+        with self.db.connect() as c:
+            c.execute("UPDATE images SET chain='extract',chain_state='ready' WHERE id=?",(j,))
+            c.execute("INSERT INTO destination_events(actor,user_id,root_id,kind,created) VALUES(1,1,'root','revoke',0)")
+            c.execute("INSERT INTO destination_events(actor,user_id,root_id,kind,created) VALUES(1,1,'root','grant',1)")
+        with self.assertRaisesRegex(ImportDenied,"original acquisition grant"):
+            self.engine.continue_chain(1,j,automatic=True)
+        self.assertIsNone(self.engine.image(1,j)["chain_job"])
+        # A fresh explicit operator action may review the same saved image.
+        with patch.object(self.engine,"submit"):
+            k=self.engine.continue_chain(1,j)
+        self.engine.run_recovery(k)
+        self.assertEqual(self.engine.report(1,k)["state"],"completed")
+
+    def test_chain_retry_durable_after_restart_and_no_duplicate(self):
+        j=self.complete()
+        with self.db.connect() as c:
+            c.execute("UPDATE images SET chain='extract',chain_state='ready' WHERE id=?",(j,))
+        k=self.engine.prepare_recovery(1,j,"root",[],"first-output","extract",parent=j)
+        # Simulate restart after enqueue, retaining prior job and relationship.
+        self.db.recover()
+        self.assertEqual(self.engine.image(1,j)["chain_state"],"recovery interrupted")
+        k2=self.engine.prepare_recovery(1,j,"root",[],"retry-output","extract",parent=j,retry_of=k)
+        with self.assertRaises(ImportDenied):
+            self.engine.prepare_recovery(1,j,"root",[],"duplicate","extract",parent=j,retry_of=k)
+        self.engine.run_recovery(k2)
+        r=self.engine.report(1,k2)
+        self.assertEqual(r["state"],"completed",r["detail"])
+        self.assertEqual((r["parent_job"],r["retry_of"]),(j,k))
+        self.assertEqual(self.engine.image(1,j)["chain_job"],k2)
+        self.assertEqual(self.engine.report(1,k)["state"],"interrupted")
+
+if __name__=="__main__":
+    unittest.main()

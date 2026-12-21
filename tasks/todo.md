@@ -1,3 +1,15 @@
+# Run 20 (authorized; in progress)
+
+- [x] Exact consolidated main intake, exact six prior jobs, isolated branch, new verification cadence, no timer.
+- [ ] 20.1 saved image eligibility, real sealed/chunk multi-volume and lost partition; local negatives implemented, hosted checks pending.
+- [ ] 20.2 DFTT FAT writer and NTFS/ADS and additional independent corpora, minimum eleven exact and three diagnostic, no concealed misses.
+- [ ] 20.3 restricted TestDisk actual nonwriting lost-partition comparison; test-only diagnostic prepared.
+- [ ] 20.4 generic sandboxed PhotoRec and independent signature cases, safe publication; test-only diagnostic prepared.
+- [ ] 20.5 source-release, durable parent/job/retry, actual installed browser and shared limits; local safety groundwork tested, full gate pending.
+- [ ] Exact candidate CI, reviews and final installed gate; update all F/E/OSS/H and Run 21 interface; stop before Run 21.
+
+[Partial report](../docs/RUN_20.md)
+
 # Run 19 isolated software/laboratory exit
 
 - [x] Exact Run 18 intake and new verification policy, no automation timer.

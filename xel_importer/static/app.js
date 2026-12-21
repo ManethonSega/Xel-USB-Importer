@@ -595,7 +595,7 @@ async function refreshLibrary(){
   for(const image of visible){
     const li=document.createElement("li"),btn=document.createElement("button");
     const name=document.createElement("strong"),detail=document.createElement("span");
-    name.textContent=image.label;detail.textContent=image.status+" · "+fmtBytes(image.size)+(image.scan_updated?" · Search saved "+new Date(image.scan_updated*1000).toLocaleDateString():"");btn.append(icon("disk"),name,detail);btn.className="secondary";btn.onclick=()=>run(()=>openImage(image));
+    name.textContent=image.label;detail.textContent=image.status+" · "+(image.availability?.state||"Current identity not checked")+" · "+fmtBytes(image.size)+(image.scan_updated?" · Search saved "+new Date(image.scan_updated*1000).toLocaleDateString():"");btn.append(icon("disk"),name,detail);btn.className="secondary";btn.onclick=()=>run(()=>openImage(image));
     li.append(btn);q("image-library").append(li);
   }
   if(!visible.length)item(q("image-library"),q("saved-only").checked?"No saved searches match.":q("library-query").value?
@@ -617,7 +617,8 @@ async function openImage(i){
   resetScan();clearPreview();
   q("disk-tools").open=!["complete","registered"].includes(i.status);
   q("signature-search").textContent=i.scan_updated?"Review saved search":"Search by signature";
-  q("search-lost").disabled=q("disk-hex").disabled=q("signature-search").disabled=!["complete","registered"].includes(i.status);
+  const eligible=i.availability?.eligible===true;
+  q("search-lost").disabled=q("disk-hex").disabled=q("signature-search").disabled=!eligible;
   q("image-coverage").closest("details").open=!["complete","registered"].includes(i.status);
   inspectEpoch++;
   if(currentImage?.id!==i.id){
@@ -626,7 +627,7 @@ async function openImage(i){
     for(const id of ["sig-pdf","sig-png","free-only"])q(id).checked=true;
   }
   currentImage=i;q("image-detail-panel").hidden=false;q("recovery-controls").hidden=true;imageEntries=[];selectedRecovery.clear();q("recovery-search").value="";q("recovery-mode").value="extract";q("image-title").replaceChildren(icon("disk"),i.label+" · "+fmtBytes(i.size)+" · "+i.status);go("image-detail-panel");
-  fields(q("image-detail"),[["Name",i.label],["Status",i.status],["Original device",i.original_device||"Unknown"],["Location",[i.root_label,...i.location.slice(1)].join(" / ")],["Engine",i.engine],["Logical size",fmtBytes(i.size)],["Logical sector",i.sector+" bytes"],["SHA-256",i.sha256||"Not saved"],["Protection",i.protection_note],["Chain",i.chain_state||"None"]]);
+  fields(q("image-detail"),[["Name",i.label],["Historical status",i.status],["Current saved image",i.availability?.state||"Not checked"],["Original device",i.original_device||"Unknown"],["Location",[i.root_label,...i.location.slice(1)].join(" / ")],["Engine",i.engine],["Logical size",fmtBytes(i.size)],["Logical sector",i.sector+" bytes"],["SHA-256",i.sha256||"Not saved"],["Protection",i.protection_note],["Chain",i.chain&&!i.chain_job&&i.status==="complete"&&!i.chain_release_confirmed?"Review required: source release proof unavailable":i.chain_state||"None"]]);
   q("image-linked-jobs").replaceChildren();
   for(const job of i.recovery_runs){
     const li=document.createElement("li"),b=document.createElement("button");
@@ -637,7 +638,7 @@ async function openImage(i){
   q("image-tags").value=i.tags.join(", ");q("image-partitions").replaceChildren();q("image-coverage").replaceChildren();
   if(i.coverage){for(const [label,key] of [["Readable","readable_bytes"],["Unreadable","unreadable_bytes"],["Unresolved","untried_bytes"]])item(q("image-coverage"),label,fmtBytes(i.coverage[key]));}
   else item(q("image-coverage"),"Original disk coverage unknown or awaiting map validation");
-  q("image-inspect").disabled=!["complete","registered"].includes(i.status);
+  q("image-inspect").disabled=!eligible;
   q("image-verify").disabled=!i.sha256||["queued","running"].includes(i.status);
   q("image-stop").hidden=!["queued","running"].includes(i.status);
   q("image-resume").hidden=!i.job||!["interrupted","partial"].includes(i.status);
@@ -652,7 +653,7 @@ async function openImage(i){
   q("resume-retries").value=resume&&i.status==="interrupted"?String(i.retry_passes):"";
   if(resume&&minimum>2)q("original-guide").textContent="Retry limit reached. The image is incomplete. Check the coverage report.";
   updateResume();
-  q("chain-continue").hidden=!i.chain||i.status!=="complete"||Boolean(i.chain_job);
+  q("chain-continue").hidden=!eligible||!i.chain||!i.chain_release_confirmed||i.status!=="complete"||Boolean(i.chain_job);
   if(i.job){
     const r=await api("archive-jobs/"+encodeURIComponent(i.job));
     if(currentImage?.id!==i.id)return;
@@ -1019,12 +1020,17 @@ async function openArchiveReport(j){
   const receipt=q("recovery-receipt");receipt.replaceChildren();receipt.hidden=r.operation!=="recovery";
   if(!receipt.hidden){
     const files=r.entries.filter(e=>e.kind==="file"),title=document.createElement("h3");
-    title.textContent=(r.state==="completed"?"Recovery complete":"Recovery "+r.state)+" · "+files.length+(files.length===1?" file · ":" files · ")+fmtBytes(files.reduce((n,e)=>n+e.bytes,0));
+    title.textContent=(r.state==="completed"?"Recovery complete"+(r.recovery_provenance?.includes("candidate")?" (candidate export only)":""):"Recovery "+r.state)+" · "+files.length+(files.length===1?" file · ":" files · ")+fmtBytes(files.reduce((n,e)=>n+e.bytes,0));
     const where=document.createElement("p");where.textContent=r.image.label+" → "+r.destination.join(" / ");
     receipt.append(title,where);
     if(r.state==="completed")receipt.append(actionButton("Open recovery folder",()=>{visitFolder(r.destination.slice(1),r.destination[0]);go("destinations");},"folder"));
   }
-  const details=[["State",r.state],["Operation",r.operation],["Details",r.detail],["Output",r.destination.join(" / ")],["Image",r.image.label],["Image checksum",r.image.sha256||"Not saved"],["Chain",r.image.chain_state||"None"]];
+  const details=[["State",r.state],["Operation",r.operation],["Details",r.detail],["Output",r.destination.join(" / ")],["Image",r.image.label],["Historical image checksum",r.image.sha256||"Not saved"],["Current saved image",r.image.availability?.state||"Not checked"],["Chain",r.image.chain_state||"None"]];
+  if(r.operation==="recovery"){
+    details.push(["Recovery provenance",r.recovery_provenance||"Historical job; unknown"]);
+    if(r.parent_job)details.push(["Acquisition parent",r.parent_job]);
+    if(r.retry_of)details.push(["Retry of",r.retry_of]);
+  }
   if(r.operation==="image"&&r.image.coverage){
     const coverage=r.image.coverage;
     details.push(["Logical image size",fmtBytes(coverage.size)],

@@ -1,3 +1,11 @@
+# Current handoff: Run 20 partial recovery milestone
+
+**Run 20 in progress (21 December 2026):** Sega authorized continuation from consolidated `main` at `556837e7b59668acaf3ee01e4cc6d76f976719c0` (both exact workflows 50776801108 and 50776801118 passed, six jobs). The [partial milestone and handoff](RUN_20.md) records saved-image eligibility and recovery/chain binding changes, the FAT writer candidate and remaining native gates. No Run 20 qualification, no Run 21, no timer or production activation.
+
+Read [exact continuation and existing limitations](RUN_20.md#exact-continuation). The active reference initially remains at main; candidate exact GitHub checks must be verified before promotion. 20.1 and 20.5 safety groundwork and 20.2 FAT candidate, all five subruns open. No Run 21.
+
+Historical handoffs follow, including the consolidated Run 19 baseline.
+
 # Current handoff: Run 19 consolidated development baseline
 
 **Current baseline (21 December 2026):** Run 19's exact implementation passed 6/6 hosted jobs and is consolidated into main as development-only. [Evidence and residual limitations](RUN_19.md#run-19-disposable-lab-exit-and-remaining-safety-constraints) · [History and consolidation](REPOSITORY_STATUS.md). Run 20 not started; keep physical activation disabled and await separate authorization.

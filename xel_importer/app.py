@@ -818,7 +818,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         elif row["operation"]=="recovery":
             t=archives._task(j);opt=json.loads(t["selection"])
             with image_preview_slot(uid,t["image_id"]):
-                k=archives.prepare_recovery(uid,t["image_id"],t["root_id"],json.loads(t["parent_parts"]),payload.name,t["mode"],opt["ids"],opt["types"],opt["free_only"])
+                k=archives.prepare_recovery(uid,t["image_id"],t["root_id"],json.loads(t["parent_parts"]),payload.name,t["mode"],opt["ids"],opt["types"],opt["free_only"],parent=t["parent_job"],retry_of=j)
         else:raise ImportDenied("Unsupported retry operation")
         app.state.jobs.submit(k,retry_of=j)
         return {"job":k}
