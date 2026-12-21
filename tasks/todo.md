@@ -471,4 +471,4 @@ Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 
 - [ ] Full final installed package/offline/browser and physical qualification, strict metadata-only original gate and multi-TiB performance. Do not promote experimental runtime on focused qualification alone.
 
 - [x] Pin latest qualified Unearth main runtime; preserve safe default, explicit inspection and independent-reference binding; focused adapter tests and independent safety review.
-- [ ] Exact independent and combined retests of new pin, including default report-only intact/overwritten, explicit inspection, reference-backed full NIST plus negative controls. Preserve production gates.
+- [x] Exact independent and combined retests of new pin, including default report-only intact/overwritten, explicit inspection, reference-backed full NIST plus negative controls. [Exact hosted PASS](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50899741021). Preserve production gates, including original positive metadata-only failure, multi-TiB and installed/offline/browser qualification.

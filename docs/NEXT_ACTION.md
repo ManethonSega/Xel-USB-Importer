@@ -1,6 +1,6 @@
 # Current follow-up: latest qualified Unearth main contract
 
-Candidate pin a8e08581c069f35e4e2e3456d4f5be590b5c37df (PR #6); main head 4c41f10 docs only. Default metadata report-only, explicit inspection and independent reference options, verified payload binding and existing single immutable scan history. [Contract and qualification](REPAIRED_UNEARTH_INTEGRATION.md#latest-qualified-main-contract-update-21-december-2026). Local focused tests passed; exact hosted qualification pending. No main/active promotion, timer or Run 21.
+Candidate pin a8e08581c069f35e4e2e3456d4f5be590b5c37df (PR #6); main head 4c41f10 docs only. Default metadata report-only, explicit inspection and independent reference options, verified payload binding and existing single immutable scan history. [Contract and qualification](REPAIRED_UNEARTH_INTEGRATION.md#latest-qualified-main-contract-update-21-december-2026). Local 377 passed, four skipped, zero failures; exact [hosted qualification PASS](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50899741021) on 256b4a7. Default overwritten bytes withheld, explicit inspection unverified, full independent-reference NIST output exact; original positive metadata-only gate remains negative. Installed/offline/browser and multi-TiB/physical gates remain. No main/active promotion, timer or Run 21.
 
 # Current follow-up: missing-map NIST and large Unearth images
 
