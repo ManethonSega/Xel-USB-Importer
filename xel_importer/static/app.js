@@ -1156,7 +1156,7 @@ async function refresh(){
   }
 }
 
-let accessRefreshGeneration=0;
+let accessRefreshGeneration=0, pendingAccessSignature=null;
 async function refreshAccess(){
   const generation=++accessRefreshGeneration;
   const data=await api("destination-access");
@@ -1170,22 +1170,29 @@ async function refreshAccess(){
   for(const id of ["floor","save-floor","activation-request","activation-save"])q(id).disabled=!isAdmin;
   for(const field of q("performance-form").querySelectorAll("input,select,button"))field.disabled=!isAdmin;
   q("settings-role-note").hidden=isAdmin;
-  q("access-pending").replaceChildren();q("access-grants").replaceChildren();
-  for(const entry of data.pending){
-    const li=document.createElement("li"),title=document.createElement("p");li.className="access-review-card";title.textContent=entry.username+": "+entry.requested;li.append(title);
-    const label=document.createElement("label");label.textContent="Approve exact registered root";
-    const matches=data.registered_roots.filter(root=>root.path===entry.requested);
-    const select=document.createElement("select"),blank=document.createElement("option");blank.value="";blank.textContent=matches.length?"Select a root":"No exact registered root";select.append(blank);select.disabled=!matches.length;
-    for(const root of matches){const option=document.createElement("option");option.value=root.id;option.textContent=root.label+" · "+root.path;select.append(option);}
-    label.append(select);li.append(label);
-    const actions=document.createElement("div");actions.className="actions";
-    const approve=document.createElement("button"),deny=document.createElement("button");approve.className="secondary";deny.className="secondary";approve.textContent="Approve";deny.textContent="Deny";approve.disabled=true;
-    select.onchange=()=>{approve.disabled=!select.value;};
-    approve.onclick=()=>run(async()=>{await api("destination-access/review",{request_id:entry.id,decision:"approve",root:select.value});await refreshAccess();status("Registered destination granted");});
-    deny.onclick=()=>run(async()=>{await api("destination-access/review",{request_id:entry.id,decision:"deny"});await refreshAccess();status("Request denied");});
-    actions.append(approve,deny);li.append(actions);q("access-pending").append(li);
+  // An unchanged authoritative review snapshot must not detach a selected
+  // request card while the administrator is explicitly choosing its root.
+  const pendingSignature=JSON.stringify([data.role,data.pending,data.registered_roots]);
+  if(pendingSignature!==pendingAccessSignature){
+    pendingAccessSignature=pendingSignature;
+    q("access-pending").replaceChildren();
+    for(const entry of data.pending){
+      const li=document.createElement("li"),title=document.createElement("p");li.className="access-review-card";title.textContent=entry.username+": "+entry.requested;li.append(title);
+      const label=document.createElement("label");label.textContent="Approve exact registered root";
+      const matches=data.registered_roots.filter(root=>root.path===entry.requested);
+      const select=document.createElement("select"),blank=document.createElement("option");blank.value="";blank.textContent=matches.length?"Select a root":"No exact registered root";select.append(blank);select.disabled=!matches.length;
+      for(const root of matches){const option=document.createElement("option");option.value=root.id;option.textContent=root.label+" · "+root.path;select.append(option);}
+      label.append(select);li.append(label);
+      const actions=document.createElement("div");actions.className="actions";
+      const approve=document.createElement("button"),deny=document.createElement("button");approve.className="secondary";deny.className="secondary";approve.textContent="Approve";deny.textContent="Deny";approve.disabled=true;
+      select.onchange=()=>{approve.disabled=!select.value;};
+      approve.onclick=()=>run(async()=>{await api("destination-access/review",{request_id:entry.id,decision:"approve",root:select.value});await refreshAccess();status("Registered destination granted");});
+      deny.onclick=()=>run(async()=>{await api("destination-access/review",{request_id:entry.id,decision:"deny"});await refreshAccess();status("Request denied");});
+      actions.append(approve,deny);li.append(actions);q("access-pending").append(li);
+    }
+    if(!data.pending.length)item(q("access-pending"),"No requests from other operators.");
   }
-  if(!data.pending.length)item(q("access-pending"),"No requests from other operators.");
+  q("access-grants").replaceChildren();
   for(const grant of data.grants){
     const li=document.createElement("li"),span=document.createElement("span"),button=document.createElement("button");
     span.textContent=grant.username+" · "+grant.label;button.textContent="Revoke grant";button.className="secondary";

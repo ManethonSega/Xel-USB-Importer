@@ -45,7 +45,13 @@ jobs:
           python -m unittest discover -s tests -v 2>&1 | tee evidence/regression.txt
           python -m compileall -q xel_importer deployment tests
           node --check xel_importer/static/app.js
+          node tests/test_access_refresh.js
           for script in deployment/standalone/*.sh; do sh -n "$script"; done
+      - name: Isolated loopback CIFS authorization and copy lab
+        run: |
+          set -o pipefail
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends samba cifs-utils
+          XEL_REVIEWED_BROWSER=1 XEL_SCREENSHOTS=evidence/screenshots PYTHONPATH=. python tests/lab_smb.py 2>&1 | tee evidence/cifs-lab.txt
       - name: Independent DFTT ground-truth TSK comparison (sealed images only)
         run: |
           set -o pipefail
@@ -91,11 +97,6 @@ jobs:
         run: |
           set -o pipefail
           PYTHONPATH=. python deployment/standalone/qualify_run15.py 2>&1 | tee evidence/reviewed-imaging.txt
-      - name: Isolated loopback CIFS authorization and copy lab
-        run: |
-          set -o pipefail
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends samba cifs-utils
-          XEL_REVIEWED_BROWSER=1 XEL_SCREENSHOTS=evidence/screenshots PYTHONPATH=. python tests/lab_smb.py 2>&1 | tee evidence/cifs-lab.txt
       - name: Actual desktop and mobile browser
         run: |
           set -o pipefail
