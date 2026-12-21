@@ -963,8 +963,40 @@ class ArchiveEngine:
             if query.casefold() in haystack.casefold():result.append(summary)
         return result
 
-    def summary(self,i):
-        cv=coverage(self._ranges(i["id"]),i["size"]) if i["job_id"] else None
+    def _reported_coverage(self,i,rows,record):
+        """Only published journal data can describe native readable coverage."""
+        if i["engine"] in NATIVE_ENGINES:
+            if record is None:
+                if any(r["status"]!="?" for r in rows):return None
+            else:
+                if record["publish_state"]!="committed":return None
+                try:native_checkpoint.validate_record(i,rows,record)
+                except ImportDenied:return None
+        return coverage(rows,i["size"])
+
+    def _reported_map_matches(self,uid,i,data):
+        """Read only the already authorized, pinned saved map."""
+        try:
+            with self._saved_folder(uid,i) as folder:
+                mp=self._regular(folder,MAP_NAME,(i["map_device"],i["map_inode"]))
+                try:return native_checkpoint.read_map(mp)==data
+                finally:os.close(mp)
+        except (ImportDenied,storage.StorageDenied,OSError):return False
+
+    def summary(self,i,*,report_view=None):
+        if report_view is not None:
+            cv,public_hash=report_view
+        elif i["job_id"]:
+            with self.db.connect() as conn:
+                conn.execute("BEGIN")
+                i=dict(conn.execute("SELECT * FROM images WHERE id=? AND user_id=?",(i["id"],i["user_id"])).fetchone())
+                rows=[dict(r) for r in conn.execute("SELECT * FROM image_ranges WHERE image_id=? ORDER BY offset",(i["id"],))]
+                record=conn.execute("SELECT * FROM native_checkpoints WHERE image_id=?",(i["id"],)).fetchone()
+                cv=self._reported_coverage(i,rows,record)
+            if cv is not None and record is not None and not self._reported_map_matches(i["user_id"],i,record["map_data"]):
+                cv=None
+            public_hash=i["hash"] if cv is not None else None
+        else:cv,public_hash=None,i["hash"]
         with self.db.connect() as conn:
             linked=[dict(r) for r in conn.execute("""SELECT jobs.id,operation,state,detail FROM jobs JOIN archive_tasks ON id=job_id
                 WHERE image_id=? AND id<>? AND jobs.user_id=?
@@ -975,7 +1007,7 @@ class ArchiveEngine:
             root=conn.execute("SELECT label FROM roots WHERE id=?",(i["root_id"],)).fetchone()
             session=conn.execute("SELECT updated FROM recovery_scans WHERE image_id=? AND digest=?",(i["id"],i["hash"])).fetchone()
         return {"scan_updated":session[0] if session else None,"id":i["id"],"job":i["job_id"],"label":i["label"],"medium":i["medium"],"original_device":device[0] if device else None,"root_label":root[0] if root else i["root_id"],"status":i["status"],"size":i["size"],"sector":i["sector"],"created":i["created"],
-                "date":time.strftime("%Y-%m-%d",time.gmtime(i["created"])),"tags":json.loads(i["tags"]),"sha256":i["hash"],"engine":i["engine"],
+                "date":time.strftime("%Y-%m-%d",time.gmtime(i["created"])),"tags":json.loads(i["tags"]),"sha256":public_hash,"engine":i["engine"],
                 "location":[i["root_id"],*decode(i["parts"]),i["filename"]],"coverage":cv,"protected_mode":bool(i["protected"]),
                 "protection_note":"Read-only mode set at finalization; not a verified immutable snapshot or hold" if i["protected"] else "Not immutable",
                 "retry_passes":i["retries"],"chain":i["chain"],"chain_state":i["chain_state"],"chain_job":i["chain_job"],"recovery_runs":linked}
@@ -988,6 +1020,7 @@ class ArchiveEngine:
         storage.granted_root(self.db,uid,i["root_id"])
         with self.db.connect() as conn:
             conn.execute("BEGIN")
+            t=dict(conn.execute("SELECT jobs.*,archive_tasks.* FROM jobs JOIN archive_tasks ON id=job_id WHERE id=? AND user_id=?",(j,uid)).fetchone())
             i=dict(conn.execute("SELECT * FROM images WHERE id=? AND user_id=?",(i["id"],uid)).fetchone())
             if t["operation"]=="image":self._require_selected_policy(conn,t,i)
             entries=[dict(r) for r in conn.execute("SELECT * FROM recovery_entries WHERE job_id=? ORDER BY path",(j,))]
@@ -997,6 +1030,7 @@ class ArchiveEngine:
         for e in entries:e["path"]=list(decode(e["path"]))
         allocated=None
         native_retries=None;native_copy_domains=None;native_map_checkpoint=None;capture_domain=None
+        report_view=None;bytes_done=t["bytes_done"]
         if t["operation"]=="image":
             selection=json.loads(t["selection"] or "null")
             if selection is not None:
@@ -1023,12 +1057,24 @@ class ArchiveEngine:
                                                "phase":list(parsed["phase"]),"status_bytes":parsed["status_bytes"]}
                     except ImportDenied:native_map_checkpoint={"publication":"invalid"}
                 else:native_map_checkpoint={"publication":"unknown"}
-                if capture_domain is not None and native_map_checkpoint["publication"] in ("pending","invalid"):
-                    capture_domain["readable_bytes"]=None
-        return {"id":j,"state":t["state"],"detail":t["detail"],"operation":t["operation"],"image":self.summary(i),
+                # Check the on-disk map against the same journal snapshot.
+                # A concurrent publication may temporarily fail this check;
+                # withhold coverage rather than promote unverified bytes.
+                if native_map_checkpoint["publication"]=="committed":
+                    if self._reported_map_matches(uid,i,data):native_map_checkpoint["map_file_matches"]=True
+                    else:native_map_checkpoint={"publication":"invalid"}
+                cv=self._reported_coverage(i,ranges,record)
+                if native_map_checkpoint["publication"] in ("pending","invalid") or cv is None:
+                    if capture_domain is not None:capture_domain["readable_bytes"]=None
+                    ranges=[];bytes_done=None;report_view=(None,None)
+                else:
+                    bytes_done=cv["readable_bytes"]
+                    if capture_domain is not None:bytes_done=capture_domain["readable_bytes"]
+                    report_view=(cv,i["hash"])
+        return {"id":j,"state":t["state"],"detail":t["detail"],"operation":t["operation"],"image":self.summary(i,report_view=report_view),
                 "ranges":ranges,
                 "destination":[t["root_id"],*decode(t["parent_parts"]),t["name"]],"entries":entries,"events":events,
-                "bytes_done":t["bytes_done"],"byte_budget":t["byte_budget"],"output_allocated_bytes":allocated,
+                "bytes_done":bytes_done,"byte_budget":t["byte_budget"],"output_allocated_bytes":allocated,
                 "capture_domain":capture_domain,"native_retry_passes_reserved":native_retries,"native_copy_domains_reserved":native_copy_domains,"native_map_checkpoint":native_map_checkpoint}
 
     def verify(self,uid,j):

@@ -43,7 +43,11 @@ class ControlWorker:
 def child(path):
     from qualify_run14 import make_db
     from qualify_run15 import setup,wait
-    x=json.loads(Path(path).read_text());root=Path(x["root"]);db=make_db(Path(x["state"]),root,"cifs","//127.0.0.1/archive")
+    x=json.loads(Path(path).read_text());root=Path(x["root"])
+    if x.get("browser"):
+        from lab_image_browser import browse
+        return browse(x)
+    db=make_db(Path(x["state"]),root,"cifs","//127.0.0.1/archive")
     adapters=[];barrier=threading.Barrier(2)
     for row in x["sources"]:
         r=row["record"];r["dev"]=tuple(r["dev"]);r["partitions"]=();record=BlockIdentity(**r)
@@ -116,7 +120,7 @@ def child(path):
         print(f"MEASURE: actual loop queue overlap {overlap}; observed native-child overlap {native_overlap}; sampled cgroup memory {peak}",flush=True)
     finally:manager.shutdown();imports.shutdown()
 
-def main(root,revoke_second=False):
+def main(root,revoke_second=False,browser=None):
     uid=int(os.environ["SUDO_UID"]);gid=int(os.environ["SUDO_GID"])
     if os.geteuid()!=0 or uid<=0 or gid<=0 or root.name!="mnt" or not root.parent.name.startswith("xel-smb-lab-") or root.parent.parent!=Path("/tmp"):
         raise RuntimeError("Run only within isolated loopback Samba lab")
@@ -131,6 +135,9 @@ def main(root,revoke_second=False):
         for f in ("qualify_run14.py","qualify_run15.py"):
             shutil.copyfile(repo/"deployment/standalone"/f,modules/f)
         shutil.copyfile(__file__,modules/"lab_reviewed_imaging.py")
+        if browser:
+            for name in ("browser_smoke.py","lab_image_browser.py"):
+                shutil.copyfile(repo/"tests"/name,modules/name)
         os.chdir(modules);os.environ["PYTHONPATH"]=str(modules)
         env={**os.environ,"PYTHONDONTWRITEBYTECODE":"1","PATH":"/usr/local/bin:/usr/bin:/bin"}
         state=base/"state";state.mkdir(mode=0o700);os.chown(state,uid,gid)
@@ -144,7 +151,7 @@ def main(root,revoke_second=False):
                     return owned(Path("/dev")/r.name,entry["image"]) and int((sysfs/"diskseq").read_text())==r.diskseq and (sysfs/"ro").read_text().strip()=="1"
             return False
         try:
-            for n,medium in enumerate(("fixture-a","fixture-b")):
+            for n,medium in enumerate(("fixture-a",) if browser else ("fixture-a","fixture-b")):
                 payload=raw_fixture.whole_disk(medium);image=base/("source-"+str(n)+".img");image.write_bytes(payload);image.chmod(0o600)
                 node=Path(subprocess.run(["losetup","--find","--show","--read-only",str(image)],capture_output=True,text=True,timeout=10,check=True).stdout.strip())
                 if not re.fullmatch(r"/dev/loop[0-9]+",str(node)) or not owned(node,image):raise RuntimeError("Refuse to access unowned loop")
@@ -162,7 +169,7 @@ def main(root,revoke_second=False):
                 fd=os.open(alias,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK);fds.append(fd);verify_fd(fd,r)
                 sources.append(dict(record=r,image=image,fd=fd,sha=hashlib.sha256(payload).hexdigest(),
                                     prefix_sha=hashlib.sha256(payload[:512]).hexdigest(),
-                                    job=uuid.uuid4().hex,name=("revoked-image-" if revoke_second else "reviewed-image-")+str(n)))
+                                    job=uuid.uuid4().hex,name=("browser-image-"+browser[2] if browser else ("revoked-image-" if revoke_second else "reviewed-image-")+str(n))))
             class Inventory:
                 def scan(self):return [e["record"] for e in sources if current(e["record"])]
             class Monitor:
@@ -179,10 +186,16 @@ def main(root,revoke_second=False):
             sock=base/"authority.sock";server=Server(sock,authority);os.chown(sock,0,gid);sock.chmod(0o660)
             thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
             params=base/"parameters.json"
-            params.write_text(json.dumps(dict(root=str(root),state=str(state),socket=str(sock),revoke_second=revoke_second,
-                sources=[{**{k:v for k,v in e.items() if k not in ("image","record")},"record":asdict(e["record"])} for e in sources])))
+            info=dict(root=str(root),state=str(state),socket=str(sock),revoke_second=revoke_second,
+                sources=[{**{k:v for k,v in e.items() if k!="record"},"image":str(e["image"]),"record":asdict(e["record"])} for e in sources])
+            python=sys.executable
+            if browser:
+                python,cache,case,evidence=browser
+                env["PLAYWRIGHT_BROWSERS_PATH"]=cache
+                info["browser"]={"case":case,"evidence":evidence}
+            params.write_text(json.dumps(info))
             params.chmod(0o644)
-            proc=subprocess.Popen([sys.executable,str(modules/"lab_reviewed_imaging.py"),"--child",str(params)],cwd=modules,env=env,
+            proc=subprocess.Popen([python,str(modules/"lab_reviewed_imaging.py"),"--child",str(params)],cwd=modules,env=env,
                 user=uid,group=gid,extra_groups=[],pass_fds=tuple(fds),stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
             for fd in fds:os.close(fd)
             fds.clear()
@@ -195,7 +208,7 @@ def main(root,revoke_second=False):
                 try:verify_fd(fd,r)
                 finally:os.close(fd)
                 assert hashlib.sha256(e["image"].read_bytes()).hexdigest()==e["sha"]
-            print("PASS: both disposable backing hashes unchanged; exclusive kernel reopen confirmed after ddrescue release")
+            print("PASS: disposable backing hashes unchanged; exclusive kernel reopen confirmed after ddrescue release")
         finally:
             if proc and proc.poll() is None:proc.kill();proc.wait(timeout=10)
             for fd in fds:os.close(fd)
@@ -209,5 +222,10 @@ def main(root,revoke_second=False):
 if __name__=="__main__":
     if len(sys.argv)==3 and sys.argv[1]=="--child":child(sys.argv[2])
     elif len(sys.argv)==3 and sys.argv[2]=="--revoke-second":main(Path(sys.argv[1]),revoke_second=True)
+    elif len(sys.argv)==7 and sys.argv[2]=="--browser":
+        root=Path(sys.argv[1]);browser=sys.argv[3:]
+        if browser[2] not in ("full","selected") or Path(browser[3])!=root.parent/"reviewed-browser":
+            raise SystemExit("Require the isolated browser evidence directory and known case")
+        main(root,browser=browser)
     elif len(sys.argv)==2:main(Path(sys.argv[1]))
     else:raise SystemExit(2)

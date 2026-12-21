@@ -1,3 +1,14 @@
+# Run 19 resumed on Sega's instruction
+
+All three staged descendants of the pre-policy baseline passed their exact six hosted jobs:
+- Full domain 25899f339a48652683b1a04d5464b05e3a8db511: 50747193307 / 50747193447, including independent reload 156603114633.
+- Actual in-flight death a31a9305f5caee6c7e07e8641139b5127f712a99: 50748319146 (unchanged benchmark rerun, all three latest-attempt jobs successful) / 50748319172.
+- Registry scope f57f784db59fb187efa16f127bc7dc06f33480b6: 50750178898 / 50750178943, including independent reload 156611556535.
+
+New candidate combines the approved cadence commit 6244c618fcb356d99fe4ebf3d94fd124591c6e16 with the staged registry descendant and focused reporting/UI changes. No timer. Candidate qualification required before active promotion. Report actual pending/invalid map coverage as unknown, distinguish selected logical work from full disk, expose only independently reviewed C image wizard, test existing RO loop and independent scoped CIFS full/selected browser flow. Exact full CI and screenshots pending. Remain in Run 19 until actual mixed-mode locking, unplug/revoke, abrupt service/authority release/restart, aggregate I/O limits, independently reviewed resume and ordinary pause/cancel and report gates are qualified. No Run 20. Source permission and production activation unchanged.
+
+Historical handoffs follow.
+
 # Run 19 in progress: full acquisition, actual child death, registry review gates
 
 Active qualified 07198f8 at check. Exact 25899f3 actual >4 GiB full bundled + regression + virtual gates passed; independent offline reload 156603114633 pending. Exact a31a930 in-flight GNU copy/retry SIGKILL build and virtual PASS; unchanged legacy 120s final inventory benchmark failed attempt 1, exact failed-job rerun attempt 2 of 50748319146 pending. New separately staged child `feature/run19-registry-imaging-candidate` adds exact private C registry key, scoped once intent, descriptor pin and ordinary HTTPS reviewed image API; two reviews and 342 local tests incl. two skips. [Evidence, limitations and remaining work](RUN_19.md#193194-registry-identity-and-operator-intent-groundwork). Check parent/child exact gates and active with expected-head promotion only after all six. Actual browser, independently reviewed resume renewal, cross-type queue/unplug, aggregate I/O limits, truthful pending/torn map reports remain open. No Run 20.

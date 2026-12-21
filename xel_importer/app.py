@@ -27,7 +27,7 @@ from .c_adapter import CAdapter
 from .importer import ImportEngine, ImportDenied
 from .reviewed_import import ReviewedImportAdapter
 from .reviewed_imaging import ReviewedImageAdapter
-from .imaging import ArchiveEngine
+from .imaging import ArchiveEngine, NATIVE_ENGINES
 from . import performance, diagnostics, telemetry, recovery_scan
 from .jobs import JobManager, schedule_time, csv_report
 from .tool_engines import TOOLS as NATIVE_TOOLS
@@ -400,6 +400,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                         source["reviewed_c_imaging"]=True
                         source["reviewed_capture_domain"]=image.attempt.domain
                         source["reviewed_retry_budget"]=image.reviewed_retries
+                        source["reviewed_resume_job"]=image.attempt.job if image.attempt.receipt!=image.attempt.job else None
             return {"sources":observations,"live_usb":False,"candidate_only":True,"inventory":adapter.summary(refresh=False)}
         return {"sources":[{**asdict(c),**adapter.describe(c.id,uid)} for c in adapter.discover()],"live_usb":False,"candidate_only":False}
     
@@ -724,17 +725,20 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         with db.connect() as conn:
             rows=conn.execute("""SELECT jobs.id,jobs.operation,jobs.state,jobs.detail,jobs.created,jobs.connection_id,
                 jobs.root_id,jobs.relative_path,COALESCE(media.label,saved.label) AS source_label,
-                CASE WHEN jobs.operation='recovery' THEN archive_tasks.payload_bytes
+                CASE WHEN jobs.operation='image' AND archive_tasks.selection IS NOT NULL AND archive_tasks.selection<>'null' THEN json_extract(archive_tasks.selection,'$[1]')
+                     WHEN jobs.operation='recovery' THEN archive_tasks.payload_bytes
                      ELSE COALESCE(imports.estimated_bytes,images.size,saved.size) END AS estimated_bytes,
                 COALESCE(imports.bytes_verified,archive_tasks.bytes_done) AS bytes_verified,
                 job_controls.started,job_controls.finished,job_controls.request,job_controls.not_before,
                 job_controls.local_time,job_controls.timezone,job_controls.queue_reason,job_controls.stage,
                 job_controls.progress_at,job_controls.speed,job_controls.progress_bytes,archive_tasks.mode,
+                images.engine AS image_engine,native_checkpoints.publish_state AS map_publication,
                 (SELECT COUNT(*) FROM import_issues WHERE import_issues.job_id=jobs.id AND severity='error')+
                 (SELECT COUNT(*) FROM image_ranges WHERE image_id=jobs.id AND status='-') AS errors
                 FROM jobs LEFT JOIN imports ON jobs.id=imports.job_id LEFT JOIN archive_tasks ON jobs.id=archive_tasks.job_id
                 LEFT JOIN images ON jobs.id=images.job_id LEFT JOIN images saved ON saved.id=archive_tasks.image_id LEFT JOIN job_controls ON jobs.id=job_controls.job_id
                 LEFT JOIN connections ON jobs.connection_id=connections.id LEFT JOIN media ON connections.medium_id=media.id
+                LEFT JOIN native_checkpoints ON native_checkpoints.image_id=images.id
                 WHERE jobs.user_id=? AND jobs.root_id IN(SELECT root_id FROM root_grants WHERE user_id=?)
                 AND jobs.root_id NOT IN(SELECT root_id FROM root_review)
                 AND (saved.id IS NULL OR (saved.root_id IN(SELECT root_id FROM root_grants WHERE user_id=jobs.user_id)
@@ -749,6 +753,15 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                 if d["state"]!="running" or not d["progress_at"] or now-d["progress_at"]>5:d["speed"]=None
                 # Work units are not interchangeable with physical device I/O.
                 d["work_label"]={"image":"rescued","register":"hashed","verify":"hashed","import":"verified","recovery":"verified output"}.get(d["operation"],"processed")
+                if d["operation"]=="image" and d["image_engine"] in NATIVE_ENGINES:
+                    # Cheap queue snapshot; detailed report validates the actual map.
+                    d["work_label"]="journaled readable"
+                    if d["map_publication"]!="committed" and d["bytes_verified"]:
+                        d["bytes_verified"]=None;d["errors"]=None
+                    if d["map_publication"]=="pending":
+                        d["bytes_verified"]=None;d["errors"]=None
+                    # Checkpoint rate is not a continuous source throughput measurement.
+                    d["speed"]=None
                 d["work_bytes"]=d["bytes_verified"]
                 d["eta_seconds"]=None
                 if (d["state"]=="running" and d["operation"] in ("register","verify") and d["stage"]=="hashing saved image"
@@ -756,7 +769,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                     # Only an estimated remaining hash phase, never end-to-end.
                     d["eta_seconds"]=max(0,d["estimated_bytes"]-d["work_bytes"])/d["speed"]
                 d["native_io"]=telemetry.snapshot(d["id"])
-                d["alert"]=("Verified completion" if d["state"]=="completed" else
+                d["alert"]=(("Reviewed scope complete" if d["operation"]=="image" else "Verified completion") if d["state"]=="completed" else
                     "Partial or failed: review report" if d["state"]=="failed" else
                     "Review required: "+d["detail"] if d["state"]=="interrupted" else
                     "Cancelled; retained output" if d["state"]=="cancelled" else d["queue_reason"])

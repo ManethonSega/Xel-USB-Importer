@@ -390,6 +390,11 @@ class OperatorHttpTests(unittest.TestCase):
                 time.sleep(.025)
             self.assertEqual(report.json()["state"],"interrupted",report.text)
             self.assertEqual(attempts,["image-job"])
+            listed,=client.get("/api/jobs").json()
+            self.assertEqual(listed["estimated_bytes"],512)
+            self.assertEqual(listed["work_bytes"],0)
+            self.assertEqual(listed["work_label"],"journaled readable")
+            self.assertIsNone(listed["speed"])
             self.assertIsNone(report.json()["image"]["sha256"])
             self.assertFalse((output/"image").exists())
 

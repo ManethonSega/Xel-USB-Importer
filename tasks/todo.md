@@ -271,9 +271,10 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 - [ ] Exact full acquisition 25899f3 CI actual dense full >4 GiB, independent reload, selected damage/fresh retry; gate after preview candidate. Preserve true cross-type/unplug/I/O and browser conditions.
 - [x] Actual in-flight copy and charged retry SIGKILL qualification harness, pidfd guard local proof and both reviews.
 - [x] Actual in-flight death a31a930 packaged GNU proof and virtual three jobs PASS; actual full 25899f3 build/regression/virtual PASS.
-- [ ] Exact full independent reload and child exact benchmark retry/reload, parent/child promotion.
+- [x] Exact full independent reload and child exact benchmark retry/reload; both staged commits six jobs passed. Combined policy/candidate promotion pending.
 - [x] Registry shared observation key, exact scoped API and independent descriptor pin RED/GREEN; local 342 tests incl. 2 environment skips; both reviews.
-- [ ] Exact registry API child hosted gate; actual mixed acquisition, ordinary browser, resume renewal and validated coverage/report still open.
+- [x] Exact registry API child hosted gate, all six jobs passed.
+- [ ] Combined report, selected progress and full/selected ordinary browser milestone hosted qualification; actual mixed acquisition, unplug, I/O enforcement and independently reviewed resume still open.
 - [ ] 19.1: Use real GNU ddrescue with fixed reviewed options, seekable RO FD, unique staged image and canonical map, exact physical geometry.
 - [ ] 19.2: Durable ddrescue map/DB checkpoints and cumulative retry policy across interruption, reboot and attachment review; bounded retries/skipped ranges and gentle first pass.
 - [ ] 19.3: Unified queue admission/resource budget across import, verify, imaging, recovery, preview/HTTP work; cgroup effective CPU/RAM, concurrency ceilings, I/O limits, truthful throughput/progress/ETA and unknown state.

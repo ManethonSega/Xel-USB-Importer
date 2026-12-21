@@ -187,7 +187,19 @@ read only = yes
                         if result.returncode:raise RuntimeError(result.stderr)
                         browser_manifest(share/("browser-"+case),case)
                         print("PASS: verified exact independent Samba server manifest for browser "+case,flush=True)
+                    for case in ("full","selected"):
+                        result=subprocess.run(["sudo","-n","env","PYTHONPATH="+str(Path.cwd()),"PYTHONDONTWRITEBYTECODE=1",
+                                               "/usr/bin/python3","-B","tests/lab_reviewed_imaging.py",str(mnt),"--browser",
+                                               sys.executable,cache,case,str(screenshots)],
+                                              capture_output=True,text=True,timeout=230)
+                        print(result.stdout,end="")
+                        if result.returncode:raise RuntimeError(result.stderr)
+                        payload=raw_fixture.whole_disk("fixture-a")
+                        expected_image=(bytes(512)+payload[512:1536]+bytes(len(payload)-1536)) if case=="selected" else payload
+                        assert (share/("browser-image-"+case)/"disk.img").read_bytes()==expected_image
+                        print("PASS: independent server-side bytes for reviewed browser imaging "+case,flush=True)
                     expected={f"browser-{case}-{state}.png" for case in browser_cases for state in ("preflight","report")}
+                    expected.update(f"browser-image-{case}-{state}.png" for case in ("full","selected") for state in ("preflight","report"))
                     if {p.name for p in screenshots.iterdir()}!=expected:
                         raise RuntimeError("Missing or unexpected reviewed browser screenshots")
                     destination=Path(os.environ["XEL_SCREENSHOTS"])/"run18-c"
