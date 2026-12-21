@@ -644,7 +644,8 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         with app.state.jobs.lock:
             data["active_jobs"]=len(app.state.jobs.active)
             data["active_large_previews"]=int(app.state.jobs.preview_image is not None)
-        data["slot_change_pending"]=data["active_jobs"]+data["active_large_previews"]>data["effective_slots"]
+            data["active_source_previews"]=int(app.state.jobs.preview_source is not None)
+        data["slot_change_pending"]=data["active_jobs"]+data["active_large_previews"]+data["active_source_previews"]>data["effective_slots"]
         return data
 
     @app.post("/api/performance")
@@ -664,7 +665,8 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         with app.state.jobs.lock:
             result["active_jobs"]=len(app.state.jobs.active)
             result["active_large_previews"]=int(app.state.jobs.preview_image is not None)
-        result["slot_change_pending"]=result["active_jobs"]+result["active_large_previews"]>result["effective_slots"]
+            result["active_source_previews"]=int(app.state.jobs.preview_source is not None)
+        result["slot_change_pending"]=result["active_jobs"]+result["active_large_previews"]+result["active_source_previews"]>result["effective_slots"]
         return result
 
     @app.get("/api/jobs")

@@ -14,7 +14,7 @@ import time
 
 from . import storage
 from .c_authority import record_token, TOKEN
-from .c_client import QualificationReader
+from .c_client import QualificationReader, AuthorityReleaseUnconfirmed
 from .devices import Connection, SourceDenied
 from .native_reader import ImageReader
 from .native_process import NativeReleaseUnconfirmed
@@ -180,12 +180,21 @@ class ReviewedImportAdapter:
         self._require_unused_job(conn)
 
     def _open(self,job,allowed):
-        client=QualificationReader(self.record,job,self.operator,self.root,lambda r:r==self.record and allowed(),
-                                   path=self.socket_path,expected_uid=self.authority_uid)
+        try:
+            client=QualificationReader(self.record,job,self.operator,self.root,lambda r:r==self.record and allowed(),
+                                       path=self.socket_path,expected_uid=self.authority_uid)
+        except AuthorityReleaseUnconfirmed as exc:
+            raise NativeReleaseUnconfirmed("Authority acquisition release unconfirmed") from exc
         try:return ImageReader.authority(client,allowed)
         except BaseException:
-            client.close()
+            if not client.close():
+                raise NativeReleaseUnconfirmed("Authority reader initialization release unconfirmed")
             raise
+
+    def _preflight_event(self,kind):
+        with self.db.connect() as conn:
+            conn.execute("INSERT INTO source_events(connection_id,user_id,kind,detail,created) VALUES(?,?,?,?,?)",
+                         (self.connection.id,self.operator,kind,self.preflight_job,time.time()))
 
     def inspect(self,cid,uid):
         with self.lock:
@@ -193,13 +202,28 @@ class ReviewedImportAdapter:
             if self.volumes is None:
                 if self.preflight_used:raise SourceDenied("Fresh independent preflight review required")
                 self.preflight_used=True
+                self._preflight_event("reviewed-preflight-start")
                 try:
-                    with self._open(self.preflight_job,self._local) as reader:
-                        inventory=reader.inventory()
+                    reader=self._open(self.preflight_job,self._local)
+                    try:inventory=reader.inventory()
+                    finally:
+                        try:reader.close()
+                        except BaseException as exc:
+                            raise NativeReleaseUnconfirmed("Preflight source release unconfirmed") from exc
                 except NativeReleaseUnconfirmed:
                     from .jobs import quarantine_source
-                    quarantine_source(self.db,cid,"Preflight native process release unconfirmed")
+                    quarantine_source(self.db,cid,"Preflight native or authority release unconfirmed")
                     raise
+                except SourceDenied:
+                    # Known denial before acquiring, or an inventory failure after
+                    # confirmed reader close. Never clear a quarantine.
+                    self._preflight_event("reviewed-preflight-released")
+                    raise
+                except BaseException:
+                    from .jobs import quarantine_source
+                    quarantine_source(self.db,cid,"Preflight exited unexpectedly; release requires review")
+                    raise
+                self._preflight_event("reviewed-preflight-released")
                 self.volumes=inventory
             info=[{"id":v.id,"label":v.label,"filesystem":v.filesystem,"bytes":v.size,
                    "status":v.status,"reason":v.reason,"read_only":True,
@@ -216,17 +240,24 @@ class ReviewedImportAdapter:
             self.validate_import_job(row)
             if self.lease is not None or self.volumes is None:raise SourceDenied("Busy or missing reviewed preflight")
             def allowed():return self._local() and destination() is True
-            reader=self._open(self.import_job,allowed)
+            try:reader=self._open(self.import_job,allowed)
+            except NativeReleaseUnconfirmed:
+                from .jobs import quarantine_source
+                quarantine_source(self.db,self.connection.id,"Reviewed import acquisition release unconfirmed")
+                raise
             try:
                 if reader.inventory()!=self.volumes:raise SourceDenied("Native inventory changed since preflight")
                 self.lease=self.import_job;self.reader=reader
                 return self.lease
-            except BaseException:
+            except BaseException as exc:
                 try:reader.close()
-                except SourceDenied:
+                except BaseException as close_exc:
                     from .jobs import quarantine_source
                     quarantine_source(self.db,self.connection.id,"Reviewed import initialization release unconfirmed")
-                    raise
+                    raise NativeReleaseUnconfirmed("Reviewed import initialization release unconfirmed") from close_exc
+                if isinstance(exc,NativeReleaseUnconfirmed):
+                    from .jobs import quarantine_source
+                    quarantine_source(self.db,self.connection.id,"Reviewed import initialization release unconfirmed")
                 raise
 
     def assert_active(self,cid,lease):

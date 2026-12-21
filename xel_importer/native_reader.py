@@ -129,7 +129,7 @@ class AuthorityStream:
         except SourceDenied as exc:raise IntegrityDenied("Authority source range unavailable") from exc
 
     def close(self):
-        if not self.reader.close():raise SourceDenied("Authority release unconfirmed")
+        if not self.reader.close():raise NativeReleaseUnconfirmed("Authority release unconfirmed")
 
 def _stream(fd):
     return isinstance(fd,(VerifiedImage,AuthorityStream))

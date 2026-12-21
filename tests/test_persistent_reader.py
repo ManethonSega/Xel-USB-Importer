@@ -162,7 +162,57 @@ class PersistentReaderTests(unittest.TestCase):
             with self.assertRaises(NativeReleaseUnconfirmed):adapter.inspect(cid,1)
         with db.connect() as c:
             self.assertEqual(c.execute("SELECT device_id FROM source_quarantine").fetchone()[0],adapter.connection.device)
+            self.assertEqual([r[0] for r in c.execute("SELECT kind FROM source_events WHERE kind LIKE 'reviewed-preflight-%'")],["reviewed-preflight-start"])
         self.assertFalse(adapter._local())
+
+    def test_unconfirmed_authority_close_is_distinct(self):
+        from xel_importer.native_reader import AuthorityStream
+        from unittest.mock import Mock
+        stream=object.__new__(AuthorityStream)
+        stream.reader=Mock()
+        stream.reader.close.return_value=False
+        with self.assertRaises(NativeReleaseUnconfirmed):stream.close()
+
+    def test_acquire_response_lost_requires_release_acknowledgment(self):
+        from xel_importer.c_client import QualificationReader,AuthorityReleaseUnconfirmed
+        from xel_importer.c_authority import record_token
+        from unittest.mock import Mock
+        record=BlockIdentity("sda","/sys/disposable",(8,0),12,4096,512,"usb1/2","Fixture","test",(),True,True,"LAB")
+        status={"state":"disposable-qualification","qualified":False,
+                "sources":[{"observation":record_token(record),"read_only":True,"connection":"fixture"}]}
+        for acknowledged in (False,True):
+            sock=Mock();sock.getsockopt.return_value=struct.pack("3i",1,1000,1000)
+            release={"released":True} if acknowledged else {"released":False}
+            with patch("xel_importer.c_client.socket.socket",return_value=sock),patch.object(QualificationReader,"_request",side_effect=[status,SourceDenied("Lost acquire response"),release]):
+                with self.assertRaises(SourceDenied if acknowledged else AuthorityReleaseUnconfirmed) as raised:
+                    QualificationReader(record,"test-job",1,"root",lambda r:True,expected_uid=1000)
+                self.assertEqual(isinstance(raised.exception,AuthorityReleaseUnconfirmed),not acknowledged)
+                sock.close.assert_called_once()
+
+    def test_interrupted_preflight_restart_quarantines_only_unreleased_source(self):
+        base=Path(self.temp.name);root=base/"restart-output";root.mkdir();st=root.stat()
+        db=Database(base/"restart-state")
+        with db.connect() as c:
+            c.execute("INSERT INTO users VALUES(1,'fixture',?)",(password_hash("test-only-password"),))
+            c.execute("INSERT INTO roots VALUES('root','Lab',?,'demo',NULL,?,?)",(str(root),st.st_dev,st.st_ino))
+            c.execute("INSERT INTO root_grants VALUES(1,'root')")
+        adapters=[]
+        for n in range(2):
+            record=BlockIdentity("sda","/sys/disposable/"+str(n),(8,n),12,4096,512,"usb1/2","Fixture","test",(),True,True,"LAB")
+            cid=str(n)*32
+            adapter=ReviewedImportAdapter(db,record,cid,1,"root",(),"output","preflight-"+str(n),"import-"+str(n),socket_path=base/"unused",authority_uid=1000,source_current=lambda r:True)
+            adapters.append(adapter)
+            with db.connect() as c:
+                c.execute("INSERT INTO source_grants VALUES(1,?)",(cid,))
+                c.execute("INSERT INTO source_events(connection_id,user_id,kind,detail,created) VALUES(?,1,'reviewed-preflight-start',?,0)",(cid,adapter.preflight_job))
+                if n:c.execute("INSERT INTO source_events(connection_id,user_id,kind,detail,created) VALUES(?,1,'reviewed-preflight-released',?,1)",(cid,adapter.preflight_job))
+        from xel_importer.jobs import source_release_unconfirmed
+        with db.connect() as c:
+            self.assertTrue(source_release_unconfirmed(c,adapters[0].connection.device))
+            self.assertFalse(source_release_unconfirmed(c,adapters[1].connection.device))
+        db.recover()
+        with db.connect() as c:
+            self.assertEqual([r[0] for r in c.execute("SELECT device_id FROM source_quarantine")],[adapters[0].connection.device])
 
     def test_broker_budget_denies_before_source_read(self):
         class Source:

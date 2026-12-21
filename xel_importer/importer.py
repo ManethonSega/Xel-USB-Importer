@@ -129,7 +129,20 @@ class ImportEngine:
     def shutdown(self):
         self.executor.shutdown(wait=True,cancel_futures=False)
 
+    def _source_preview(self,uid,connection):
+        from .reviewed_import import ReviewedImportAdapter
+        if not isinstance(self.adapter,ReviewedImportAdapter):
+            return contextlib.nullcontext()
+        if (connection,uid)!=(self.adapter.connection.id,self.adapter.operator):
+            raise SourceDenied("Exact reviewed source required")
+        if self.manager is None:raise ImportDenied("Managed preview required")
+        return self.manager.source_preview(self.adapter.connection.device)
+
     def _plan(self,uid,connection,selection,name_limit):
+        with self._source_preview(uid,connection):
+            return self._plan_entries(uid,connection,selection,name_limit)
+
+    def _plan_entries(self,uid,connection,selection,name_limit):
         c,volumes,readable=self.adapter.inspect(connection,uid)
         by_volume={v.id:v for v in readable}
         info={v["id"]:v for v in volumes}
@@ -192,6 +205,10 @@ class ImportEngine:
         return c,volumes,entries,issues
 
     def inventory(self,uid,connection):
+        with self._source_preview(uid,connection):
+            return self._inventory(uid,connection)
+
+    def _inventory(self,uid,connection):
         c,volumes,readable=self.adapter.inspect(connection,uid)
         result=[]
         for v in readable:
@@ -712,7 +729,8 @@ class ImportEngine:
     def resume(self,uid,job,connection):
         row=self._owned(uid,job)
         if row["state"]!="interrupted":raise ImportDenied("Only interrupted imports can resume")
-        c,_,_=self.adapter.inspect(connection,uid)
+        with self._source_preview(uid,connection):
+            c,_,_=self.adapter.inspect(connection,uid)
         if not self.adapter.confidence(c) or (c.medium,c.fingerprint)!=(row["medium_id"],row["fingerprint"]):
             raise ImportDenied("Source identity is ambiguous or content has changed")
         with storage.directory(self.db,uid,row["root_id"],decode(row["destination_parts"])) as (grant,fd):

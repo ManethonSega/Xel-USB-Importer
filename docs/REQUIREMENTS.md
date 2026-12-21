@@ -4,7 +4,7 @@
 
 # Requirements and acceptance register
 
-**Run 19 in progress.** [Current acceptance and evidence](RUN_19.md). Exact qualified active 9d202f9 adds the five-state journal, corrected stopped-portability, copy-only durable domain reservation and lifetime charged retries. The selected >4 GiB managed qualification candidate is still staged and pending; full multi-GiB, true release, aggregate I/O and browser conditions remain open. F14/F15/F16/F22/F24/F25/F29 remain partial. Strict count 4 S / 40 P / 0 M. H01–H12 unperformed for each target method.
+**Run 19 in progress.** [Current acceptance and evidence](RUN_19.md). Exact qualified active 9d202f9 adds the five-state journal, corrected stopped-portability, copy-only durable domain reservation and lifetime charged retries. The selected >4 GiB managed GNU candidate passed actual bundled acquisition and five of six hosted jobs; independent reload pending. Reviewed source-preview admission and durable release candidate staged separately; full multi-GiB, true release, aggregate I/O and browser conditions remain open. F14/F15/F16/F22/F24/F25/F29 remain partial. Strict count 4 S / 40 P / 0 M. H01–H12 unperformed for each target method.
 
 **Run 18 software lab qualified on 20 December 2026.** [Exact evidence and scope](RUN_18.md#run-18-disposable-lab-closure). The Option C browser workflow passed all four cases on `54d1e8b`, alongside the virtual USB, storage, standalone and independent offline archive jobs. The strict register remains 4 S / 40 P / 0 M, with 0/12 target hardware checks executed per method. Run 19 awaits authorization.
 [Evidence for the eight Run 18 F items and retained E/OSS/H gates](RUN_18.md#scope-audit-for-run-18).

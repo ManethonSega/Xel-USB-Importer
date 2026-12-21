@@ -300,6 +300,14 @@ class OperatorHttpTests(unittest.TestCase):
             wrong = {**request, "name":"unreviewed"}
             self.assertEqual(client.post("/api/imports/inventory", json=wrong).status_code, 403)
             opened.assert_not_called()
+            manager=app.state.jobs
+            with manager.source_preview(app.state.reviewed_import.connection.device):
+                response=client.post("/api/imports/inventory", json=request)
+                self.assertEqual(response.status_code,409,response.text)
+                self.assertIn("source preview",response.json()["detail"])
+                self.assertEqual(client.get("/api/performance").json()["active_source_previews"],1)
+                opened.assert_not_called()
+            self.assertEqual(client.get("/api/performance").json()["active_source_previews"],0)
             self.assertEqual(client.post("/api/imports/inventory", json=request).status_code, 200)
             self.assertEqual(client.post("/api/imports", json=request).status_code, 403)
             self.assertTrue(client.post("/api/imports/preflight", json=request).json()["can_start"])

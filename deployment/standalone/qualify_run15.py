@@ -323,9 +323,30 @@ def qualify(require_envelope=False,include_large=True):
                 if row and row[0]=="Waiting for physical source":break
                 if time.monotonic()>deadline:raise RuntimeError("Same-device request not serialized")
                 time.sleep(.025)
-            gate.set()
-            states,*_=wait(db,[p[1] for p in pairs],manager)
-            assert set(states.values())=={"completed"},states
+            # Exactly one active GNU capture and an unused shared slot.
+            # A different previously registered physical key is the positive control.
+            preview_proved=False;first=pairs[0][1]
+            def check_preview(live):
+                nonlocal preview_proved
+                child=native_identities([first],executable) if live[first] else None
+                if preview_proved or child is None:return
+                with manager.lock:
+                    if set(manager.active)!={first}:return
+                    assert performance.settings(db)["slots"]==2
+                    try:
+                        with manager.source_preview(adapters[0].connection.device):pass
+                    except ImportDenied:pass
+                    else:raise AssertionError("Same physical source admitted beside active GNU reader")
+                    with manager.source_preview("reviewed-"+str(record(0,payload).dev)):pass
+                    preview_proved=native_identities([first],executable)==child
+            def single_paced(*args,**kwargs):
+                command=argv(*args,**kwargs)
+                return [command[0],"--max-read-rate=1048576",*command[1:]]
+            with patch.object(native,"ddrescue_argv",side_effect=single_paced):
+                gate.set()
+                states,*_=wait(db,[p[1] for p in pairs],manager,on_poll=check_preview)
+            assert set(states.values())=={"completed"} and preview_proved,states
+            print("PASS: actual GNU source exclusion with spare slot and independent preview key")
             print("PASS: distinct reviewed connection IDs with the same device identity serialized in the shared queue")
         finally:gate.set();manager.shutdown();imports.shutdown();[b.close() for b in brokers]
 

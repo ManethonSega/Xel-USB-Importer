@@ -262,7 +262,10 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 - [x] Next 19.2 copy-only/domain reservation local candidate: --no-trim --no-scrape, versioned geometry, no free domain re-entry after crash, conservative legacy/incompatible history, explicit lifetime-charged retry for unresolved bytes. RED/GREEN with both independent reviews.
 - [x] Exact copy-only 9d202f9 gate: first benchmark timeout, unchanged attempt 2 and all three virtual jobs PASS including actual no-free-replay and independent reload 156404975476; checked promotion.
 - [x] 19.1 selected domain RED/GREEN implementation, two reviews; exact domain, policy and retry scope, sparse high-offset package test prepared, local 329 tests incl. 2 environment skips.
-- [ ] Selected managed >4 GiB actual GNU, exact CI including independent reload; keep active at qualified parent until all six jobs pass. Full large acquisition is separately open within 19.1.
+- [x] Actual managed selected >4 GiB GNU bundled stage, exact 16,384 selected bytes; 5/6 hosted jobs pass.
+- [ ] Selected candidate independent archive reload 156468137107; non-forced promotion only after all six.
+- [x] 19.3 source-preview admission RED/GREEN, release uncertainty/restart quarantine, shutdown drain, spare-slot exclusion and two reviews.
+- [ ] Exact preview admission candidate CI including actual managed import preflight, live GNU spare slot, package and independent reload. Do not promote before the selected parent. Preserve true cross-type source-key/unplug/I/O scope and full large acquisition.
 - [ ] 19.1: Use real GNU ddrescue with fixed reviewed options, seekable RO FD, unique staged image and canonical map, exact physical geometry.
 - [ ] 19.2: Durable ddrescue map/DB checkpoints and cumulative retry policy across interruption, reboot and attachment review; bounded retries/skipped ranges and gentle first pass.
 - [ ] 19.3: Unified queue admission/resource budget across import, verify, imaging, recovery, preview/HTTP work; cgroup effective CPU/RAM, concurrency ceilings, I/O limits, truthful throughput/progress/ETA and unknown state.

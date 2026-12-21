@@ -10,6 +10,7 @@ import os
 from dataclasses import dataclass
 import re
 import threading
+from .c_client import AuthorityReleaseUnconfirmed
 from . import storage, reviewed_native_acquisition as native
 from .c_authority import TOKEN, record_token
 from .devices import Connection, SourceDenied
@@ -123,7 +124,7 @@ class ReviewedImageAdapter:
                 lease=self.lease_factory(self.attempt,lambda:self._local() and destination() is True)
                 if type(lease) is not native.CaptureLease or lease.record!=self.record or lease.expected_digest!=self.expected_digest or lease.domain!=self.attempt.domain:
                     lease.close();raise SourceDenied("Unexpected reviewed lease")
-            except native.ReleaseUnconfirmed:
+            except (native.ReleaseUnconfirmed,AuthorityReleaseUnconfirmed):
                 from .jobs import quarantine_source
                 self.quarantined=True
                 quarantine_source(self.db,self.connection.id,"Source release unconfirmed during admission")

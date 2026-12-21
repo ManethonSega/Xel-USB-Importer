@@ -237,3 +237,60 @@ class Run4Tests(unittest.TestCase):
         self.assertEqual(rows[1][-1],"'=1+1")
         self.assertEqual(rows[2][1],"'=HYPERLINK(1)")
         self.assertEqual(rows[2][-1],"'  @SUM(1)")
+
+    def test_source_preview_reserves_physical_key_and_shared_slot(self):
+        manager=self.app.state.jobs
+        with manager.source_preview(self.a.device):
+            same=self.image('source-wait',self.a)
+            other=self.image('independent-preview-peer',self.b)
+            self.wait(lambda:self.jobs()[same]['queue_reason']=='Waiting for physical source')
+            self.terminal(other,'completed')
+            with self.assertRaises(ImportDenied):
+                with manager.source_preview(self.b.device):pass
+            with self.assertRaises(ImportDenied):
+                with manager.large_preview('unrelated'):pass
+            self.assertEqual(self.jobs()[same]['state'],'queued')
+        self.terminal(same,'completed')
+        with manager.source_preview(self.a.device):pass
+
+    def test_source_preview_quarantine_pressure_and_exception_release(self):
+        manager=self.app.state.jobs
+        with self.db.connect() as c:
+            c.execute("INSERT INTO source_quarantine VALUES(?,?,?)",(self.a.device,"Test unconfirmed release",time.time()))
+        with self.assertRaisesRegex(ImportDenied,"release unconfirmed"):
+            with manager.source_preview(self.a.device):pass
+        with patch("xel_importer.performance.limits",return_value={"memory_bytes":100,"memory_used":90}):
+            with self.assertRaisesRegex(ImportDenied,"source preview"):
+                with manager.source_preview(self.b.device):pass
+        with self.assertRaisesRegex(RuntimeError,"preflight interrupted"):
+            with manager.source_preview(self.b.device):
+                raise RuntimeError("preflight interrupted")
+        with manager.source_preview(self.b.device):pass
+
+    def test_shutdown_drains_source_preview(self):
+        manager=self.app.state.jobs
+        finished=threading.Event()
+        with manager.source_preview(self.a.device):
+            t=threading.Thread(target=lambda:(manager.shutdown(),finished.set()))
+            t.start()
+            self.wait(lambda:manager.stopping)
+            self.assertFalse(finished.wait(.2))
+        t.join(3)
+        self.assertTrue(finished.is_set())
+
+    def test_active_source_blocks_preview_even_with_spare_slot(self):
+        manager=self.app.state.jobs
+        entered=threading.Event();release=threading.Event();self.addCleanup(release.set)
+        original=self.adapter.read_raw
+        def gate(cid,lease,offset,length):
+            entered.set()
+            if not release.wait(5):raise RuntimeError("Gate timeout")
+            return original(cid,lease,offset,length)
+        with patch.object(self.adapter,"read_raw",side_effect=gate):
+            j=self.image("only-active-source")
+            self.assertTrue(entered.wait(4))
+            with self.assertRaisesRegex(ImportDenied,"source preview"):
+                with manager.source_preview(self.a.device):pass
+            with manager.source_preview(self.b.device):pass
+            release.set()
+            self.terminal(j,"completed")
