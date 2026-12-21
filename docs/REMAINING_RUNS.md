@@ -10,6 +10,10 @@
 
 **Active roadmap, revision 4 (19 December 2026).** Supersedes the original [Run 16 successor proposal](RUN_16_NEXT_RUNS.md), retained as history. This is a plan, not completed functionality or a production release. The requested 16 projects all receive a concrete owner, integration or evaluation deliverable, and acceptance test. Read [component execution matrix](OPEN_SOURCE_INTEGRATION.md), [mandatory run protocol](RUN_EXECUTION_PROTOCOL.md), [original F01-F44 specification](Xel_USB_Importer_Functional_Specification.md), [strict audit A01-A20](POST_RUN_15_OPEN_ENDED_AUDIT.md), [component register](RUN_16_COMPONENTS.md) and [hardware checklist](ACCEPTANCE.md).
 
+## Run 19 and later verification policy
+
+Apply the [verification cadence](RUN_EXECUTION_PROTOCOL.md#verification-cadence-from-run-19-onward) to every remaining run and correction. Test the changed behavior during routine development. Review each numbered sub-run once at completion, adding a second model only for critical data-protection changes. Batch full CI at meaningful milestones and reuse the exact candidate results on promotion. No Run 19 timer. Future scheduled continuation requires authorization and stops at completion or a genuine blocker. All acceptance and hardware obligations remain intact.
+
 ## Starting facts and assumptions
 
 - Exact Run 16 source [76c0cde](https://github.com/ManethonSega/Xel-USB-Importer/commit/76c0cde8cb94766a45dd9698fc33a3dcb2c2bd48), development version 0.16.0. [CI 50516882354](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50516882354) completed: regression 192 passed, bundled runtime and independent offline archive reload passed; DFTT baseline 11 exact, three known incorrect fragmented FAT outputs, both images unchanged in all three jobs. 94 screenshot log entries (47 desktop, 47 mobile); artifact available at the time of review, not locally downloaded or visually audited here. Compare screenshot coverage against the historical 106-capture gallery in Run 17. See [verified evidence](evidence/run16/README.md).

@@ -1,3 +1,11 @@
+# Run 19 paused by Sega on 21 December 2026
+
+No scheduled checks or automatic restart. Wait for explicit instruction before resuming development. Follow the [Run 19 and later verification cadence](RUN_EXECUTION_PROTOCOL.md#verification-cadence-from-run-19-onward). This changes the development process only. No new imaging qualification or promotion.
+
+When authorized, inspect the current refs first. The policy update is based on active implementation `07198f8c596a1bb581e12ef67ea97771c4b054ad`. Separately staged descendants of that implementation were `25899f339a48652683b1a04d5464b05e3a8db511`, `a31a9305f5caee6c7e07e8641139b5127f712a99`, then `f57f784db59fb187efa16f127bc7dc06f33480b6` on `feature/run19-registry-imaging-candidate`. Preserve the staged history and this policy together on an isolated candidate before the next implementation milestone. Confirm the exact combined SHA in CI before any active promotion. Never force a ref or reset to an older branch. Run 20 remains gated.
+
+Earlier notes describe their original checks.
+
 # Current work in Run 19, selected acquisition and preflight admission
 
 Selected `af64fafbc38e2a8a1c45033de01352086e8a2bce` actual bundled managed GNU high-offset test passed, regression and three virtual jobs also passed (5/6); independent reload 156468137107 pending at check. Active `9d202f9` until exact six-job gate. New substantive descendant on `feature/run19-preview-admission-candidate` adds source-preview shared admission, durable receipt uncertainty/restart quarantine and ordinary shutdown drain without schema or privilege changes. [Actual selected evidence, review and staged next steps](RUN_19.md#21-december-selected-build-evidence-and-reviewed-native-preflight-gate). Check exact heads and both staged gates in parent/child order; advance only non-forced expected-head fast-forward. Full managed multi-GiB, actual mixed source-key lock/unplug/I/O enforcement, true in-flight release, exact ordinary reviewed imaging UI all remain open. Do not equate selected logical size with full copied data, or test-model release failure with physical hardware. No Run 20.

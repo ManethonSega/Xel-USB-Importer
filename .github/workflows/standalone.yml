@@ -2,6 +2,12 @@ name: Standalone package and regression qualification
 
 on:
   push:
+    # Qualify the exact candidate once. Only fast-forward active to a tested SHA.
+    branches-ignore:
+      - 'feature/run19-imaging'
+      - 'feature/run*-work'
+      - 'feature/run*-active'
+    tags: ['**']
   pull_request:
   workflow_dispatch:
 
