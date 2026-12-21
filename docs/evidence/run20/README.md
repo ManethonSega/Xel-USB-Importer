@@ -14,3 +14,4 @@ Actual native build from exact verified-main artifact 17426968189 with matching 
 ## Hosted second milestone and exFAT
 
 [Actual d24beae hosted diagnostics and outcomes](hosted-d24beae.json) and actual independent NIST [exFAT](nist-exfat-local.json), [ext-family](nist-ext-local.json). The exact build passed while regression failed a server-side manifest expectation after the browser recovery actions succeeded; independent reload skipped. Corrected actual local native clone and NIST exFAT, 20 focused tests passed in 8.891s. No confined generic operator integration claimed.
+- Exact 800a977 regression job 156753471748 and build 156753472197 failed on missing native helper methods; reload skipped. Corrected exact local helper blob, verified source snapshot. Regression artifact 17435475830 SHA256 828b7ce7ab275909beeda8bbc76fc2df24cb056f4a36b58f54b9596e4225ad73; build artifact 17435226162 SHA256 9f8c3007e01723c459cf745c9d5f0a775bd12de57dfc8a3c546d477da8152c1c.

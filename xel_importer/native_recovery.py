@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import platform
 import resource
+import re
 import shutil
 import socket
 import stat
@@ -55,6 +56,13 @@ def _stage():
             not 0<v.f_blocks*v.f_frsize<=MAX_STAGE or not 0<v.f_files<=MAX_INODES or v.f_flag&14!=14):
         raise SourceDenied("Native recovery staging does not match the fixed private tmpfs contract")
     return STAGE
+
+def available():
+    try:
+        _stage()
+        libc=ctypes.CDLL(None,use_errno=True);libc.syscall.restype=ctypes.c_long
+        return libc.syscall(444,None,0,1)>=3
+    except (OSError,ValueError,SourceDenied):return False
 
 def _landlock(inp,work,exe):
     if platform.machine()!="x86_64":raise SourceDenied("Unsupported native confinement architecture")
@@ -157,6 +165,27 @@ def _child(kind,inp,work,mode):
         args=[exe,"/log","/d",str(work/"carved"),"/cmd",str(inp),fixed]
     else:raise SourceDenied("Invalid native command and mode")
     os.execv(exe,args)
+
+def fat16_layout(text,total):
+    """Fixed TestDisk Intel/missing-table FAT16 candidate, no guessed CHS."""
+    geometry={(int(h),int(s)) for h,s in re.findall(r"\bCHS\s+\d+\s+(\d+)\s+(\d+)",text)}
+    if len(geometry)!=1:raise SourceDenied("TestDisk geometry unavailable or ambiguous")
+    heads,sectors=next(iter(geometry))
+    if not 1<=heads<=255 or not 1<=sectors<=63:raise SourceDenied("Invalid TestDisk geometry")
+    candidates=set()
+    for line in text.splitlines():
+        m=re.fullmatch(r"\s*[>*PDL E-]*(?:\d+\s+[PDL E*]\s+)?FAT16(?:\s+(?:[<>]32M|LBA))?\s+([0-9 ]+)(?:\s*\[.*\])?\s*",line)
+        if not m:continue
+        fields=list(map(int,m[1].split()))
+        if len(fields)==3 and (heads,sectors)==(1,1):start,end,count=fields
+        elif len(fields)==7:
+            c,h,s,c2,h2,s2,count=fields
+            if h>=heads or h2>=heads or not 1<=s<=sectors or not 1<=s2<=sectors:continue
+            start=(c*heads+h)*sectors+s-1;end=(c2*heads+h2)*sectors+s2-1
+        else:continue
+        if start>0 and count>0 and end-start+1==count and end<total:candidates.add((start,count))
+    if len(candidates)!=1:raise SourceDenied("TestDisk FAT16 layout absent or ambiguous")
+    return next(iter(candidates))
 
 def _outputs(work,mode):
     nodes=0
