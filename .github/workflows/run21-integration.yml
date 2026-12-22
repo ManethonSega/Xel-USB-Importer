@@ -1,0 +1,54 @@
+name: Run 21 integration qualification
+on:
+  pull_request:
+  push:
+    branches: [main, feature/run21-recovery-work, feature/run21-recovery-candidate]
+permissions:
+  contents: read
+jobs:
+  format-and-preview-candidates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      XEL_RUN21_SYNTHETIC_FORMAT_LAB: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install named Run 21 candidates
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-utils libguestfs-tools ewf-tools libfsapfs-utils libfsntfs-utils libbde-utils ffmpeg libraw-bin libseccomp2
+      - name: Unit and actual FFmpeg, LibRaw and QEMU checks
+        run: |
+          python -m unittest tests.test_run21_catalog tests.test_run21_media tests.test_run21_formats -v
+          python deployment/standalone/make_run21_dng.py /tmp/xel-synthetic.dng
+          raw-identify -u /tmp/xel-synthetic.dng | tee /tmp/libraw-identify.txt
+          dcraw_emu -h -W -q 0 -o 1 -Z - /tmp/xel-synthetic.dng > /tmp/libraw-thumbnail.bin
+          test -s /tmp/libraw-thumbnail.bin
+          PYTHONPATH=. python deployment/standalone/qualify_run21.py
+      - name: Isolated read-only guestfish evaluation
+        env:
+          LIBGUESTFS_BACKEND: direct
+        run: |
+          truncate -s 64M /tmp/xel-guest.raw
+          guestfish --format=raw -a /tmp/xel-guest.raw <<'EOF'
+          run
+          part-init /dev/sda mbr
+          part-add /dev/sda p 2048 -2048
+          mkfs ext4 /dev/sda1
+          mount /dev/sda1 /
+          write /hello.txt "synthetic Run 21"
+          EOF
+          guestfish --ro --format=raw -a /tmp/xel-guest.raw -m /dev/sda1:/ cat /hello.txt | grep -Fx 'synthetic Run 21'
+          test -z "$(findmnt -rn -S /tmp/xel-guest.raw || true)"
+          qemu-img convert -f raw -O vhdx /tmp/xel-guest.raw /tmp/xel-guest.vhdx
+          qemu-img info --output=json /tmp/xel-guest.vhdx | grep -F '"format": "vhdx"'
+      - name: Libyal executable and malformed-input boundaries
+        run: |
+          truncate -s 4096 /tmp/xel-malformed.bin
+          for tool in ewfinfo fsapfsinfo fsntfsinfo bdeinfo; do
+            command -v "$tool"
+            if "$tool" /tmp/xel-malformed.bin >/tmp/"$tool".out 2>&1; then
+              echo "$tool accepted a malformed candidate" >&2
+              exit 1
+            fi
+          done

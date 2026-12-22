@@ -150,6 +150,37 @@ MIGRATIONS = (
         phase_position INTEGER NOT NULL CHECK(phase_position>=0), phase_status TEXT NOT NULL CHECK(phase_status IN ('?','*','%','/','-','+')),
         phase_pass INTEGER NOT NULL CHECK(phase_pass>0));
     """,
+    """
+    CREATE TABLE recovery_catalog(
+        user_id INTEGER NOT NULL REFERENCES users(id), image_id TEXT NOT NULL REFERENCES images(id),
+        digest TEXT NOT NULL, entry_id TEXT NOT NULL, path TEXT NOT NULL, name TEXT NOT NULL,
+        extension TEXT NOT NULL, kind TEXT NOT NULL, bytes INTEGER NOT NULL CHECK(bytes>=0),
+        mtime_ns INTEGER, deleted INTEGER CHECK(deleted IN (0,1) OR deleted IS NULL),
+        reconstructed INTEGER NOT NULL CHECK(reconstructed IN (0,1)), note TEXT NOT NULL,
+        PRIMARY KEY(user_id,image_id,entry_id));
+    CREATE VIRTUAL TABLE recovery_catalog_fts USING fts5(
+        user_id UNINDEXED,image_id UNINDEXED,entry_id UNINDEXED,path,name,note,
+        tokenize='unicode61 remove_diacritics 2');
+    CREATE TABLE recovery_sessions(
+        id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), image_id TEXT NOT NULL REFERENCES images(id),
+        name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 100), query TEXT NOT NULL,
+        created REAL NOT NULL, updated REAL NOT NULL, UNIQUE(user_id,image_id,name));
+    CREATE TABLE recovery_catalog_refresh(
+        user_id INTEGER NOT NULL REFERENCES users(id), image_id TEXT NOT NULL REFERENCES images(id),
+        source_key TEXT NOT NULL, updated REAL NOT NULL, PRIMARY KEY(user_id,image_id));
+    CREATE TABLE notifications(
+        id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), job_id TEXT NOT NULL REFERENCES jobs(id),
+        kind TEXT NOT NULL, detail TEXT NOT NULL, created REAL NOT NULL, read INTEGER NOT NULL DEFAULT 0 CHECK(read IN (0,1)));
+    CREATE TRIGGER notify_job_event AFTER INSERT ON events
+      WHEN NEW.kind IN ('completed','failed','interrupted','cancelled','partial','approval-required','low-space')
+      BEGIN
+        INSERT INTO notifications(user_id,job_id,kind,detail,created)
+        SELECT user_id,NEW.job_id,NEW.kind,NEW.detail,NEW.created FROM jobs WHERE id=NEW.job_id;
+      END;
+    CREATE INDEX recovery_catalog_scope ON recovery_catalog(user_id,image_id,extension,deleted,bytes);
+    CREATE INDEX recovery_sessions_scope ON recovery_sessions(user_id,image_id,updated DESC);
+    CREATE INDEX notifications_scope ON notifications(user_id,read,created DESC);
+    """,
 )
 
 def record_settings_change(conn,actor,scope,before,after):
@@ -179,6 +210,49 @@ def state_lock(state):
         except BlockingIOError as exc:raise RuntimeError("Another instance owns this state directory; stop the service first") from exc
         yield
     finally:os.close(fd)
+
+
+def restore_migration_backup(path:Path,version:int,destination:Path):
+    """Copy an exact pre-migration database into a clean, separately locked state."""
+    if type(version) is not int or not 1<=version<=len(MIGRATIONS):raise ValueError("Invalid migration version")
+    state=prepare_state(Path(path));backup=state/"migration-backups"/f"state-v{version}.sqlite"
+    destination=prepare_state(Path(destination));target=destination/"state.sqlite"
+    with state_lock(destination):
+        if any(item.name!="service.lock" for item in destination.iterdir()):
+            raise RuntimeError("Migration restore requires a clean destination state")
+        info=backup.stat(follow_symlinks=False)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.getuid() or info.st_mode&0o077 or info.st_nlink!=1:
+            raise RuntimeError("Invalid migration backup")
+        source=sqlite3.connect(f"file:{backup}?mode=ro",uri=True)
+        temporary=destination/f".migration-restore-{os.getpid()}.sqlite"
+        fd=os.open(temporary,os.O_CREAT|os.O_EXCL|os.O_RDWR|os.O_NOFOLLOW|os.O_CLOEXEC,0o600);os.close(fd)
+        try:
+            if source.execute("PRAGMA integrity_check").fetchone()[0]!="ok" or source.execute("PRAGMA user_version").fetchone()[0]!=version:
+                raise RuntimeError("Migration backup integrity or version mismatch")
+            restored=sqlite3.connect(temporary)
+            try:
+                source.backup(restored)
+                if version>=6:
+                    from .maintenance import _invalidate
+                    _invalidate(restored,"Migration rollback restore: review roots and source approvals")
+                else:
+                    restored.execute("DELETE FROM sessions");restored.execute("DELETE FROM source_grants")
+                    if version>=3:restored.execute("DELETE FROM medium_rules WHERE decision='allow'")
+                    restored.execute("UPDATE jobs SET state='interrupted',detail='Migration rollback restore: review before resuming' WHERE state IN ('queued','running')")
+                    restored.execute("UPDATE connections SET attached=0");restored.execute("DELETE FROM reservations")
+                    if version>=4:restored.execute("UPDATE images SET status='interrupted' WHERE status IN ('queued','running')")
+                restored.execute("PRAGMA journal_mode=DELETE");restored.commit()
+                if restored.execute("PRAGMA integrity_check").fetchone()[0]!="ok":raise RuntimeError("Restored database integrity failed")
+            finally:restored.close()
+            os.chmod(temporary,0o600)
+            with open(temporary,"rb") as handle:os.fsync(handle.fileno())
+            os.link(temporary,target)
+            directory=os.open(destination,os.O_RDONLY|os.O_DIRECTORY)
+            try:os.fsync(directory)
+            finally:os.close(directory)
+        finally:
+            source.close()
+            if temporary.exists():temporary.unlink()
 
 class Database:
     def __init__(self, path: Path):
@@ -217,8 +291,40 @@ class Database:
             conn.execute("PRAGMA journal_mode=WAL")
             current=conn.execute("PRAGMA user_version").fetchone()[0]
             if current>len(MIGRATIONS):raise RuntimeError("Database is newer than this app")
+            if current:self._migration_backup(current)
             for version in range(current,len(MIGRATIONS)):
                 conn.executescript("BEGIN IMMEDIATE;\n"+MIGRATIONS[version]+f"\nPRAGMA user_version={version+1}; COMMIT;")
+
+    def _migration_backup(self,current):
+        """Create and verify one private, durable backup before changing schema."""
+        folder=self.state/"migration-backups"
+        folder.mkdir(mode=0o700,exist_ok=True)
+        if folder.is_symlink() or folder.stat().st_uid!=os.getuid() or folder.stat().st_mode&0o077:
+            raise RuntimeError("Migration backup directory must be private")
+        target=folder/f"state-v{current}.sqlite"
+        if target.exists() and (target.is_symlink() or target.stat().st_uid!=os.getuid() or target.stat().st_mode&0o077 or target.stat().st_nlink!=1):
+            raise RuntimeError("Invalid migration backup")
+        temporary=folder/f".state-v{current}-{os.getpid()}.sqlite"
+        fd=os.open(temporary,os.O_CREAT|os.O_EXCL|os.O_RDWR|os.O_NOFOLLOW|os.O_CLOEXEC,0o600)
+        os.close(fd)
+        try:
+            source=sqlite3.connect(self.path)
+            destination=sqlite3.connect(temporary)
+            try:source.backup(destination)
+            finally:destination.close();source.close()
+            os.chmod(temporary,0o600)
+            with temporary.open("rb") as saved:os.fsync(saved.fileno())
+            os.replace(temporary,target)
+            directory=os.open(folder,os.O_RDONLY|os.O_DIRECTORY|os.O_CLOEXEC)
+            try:os.fsync(directory)
+            finally:os.close(directory)
+        finally:
+            if temporary.exists():temporary.unlink()
+        check=sqlite3.connect(target)
+        try:
+            if check.execute("PRAGMA integrity_check").fetchone()[0]!="ok" or check.execute("PRAGMA user_version").fetchone()[0]!=current:
+                raise RuntimeError("Migration backup verification failed")
+        finally:check.close()
 
     def bind_mode(self,mode):
         with self.connect() as conn:

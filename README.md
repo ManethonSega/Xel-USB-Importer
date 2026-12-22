@@ -2,11 +2,11 @@
 
 Offline USB file import, disk imaging and data recovery manager for **TrueNAS Community Edition 25.10**. Designed to preserve original media, keep work inside the server and let the local browser supervise independently authorized jobs.
 
-> **Development only: NO-GO for original media or production.** Run 20 passed the bounded disposable software and laboratory gate. Both physical access methods remain unqualified. Do not connect original data or activate physical acquisition.
+> **Development only: NO-GO for original media or production.** Run 21 is under exact qualification. Both physical access methods remain unqualified. Do not connect original data or activate physical acquisition.
 
-**Run 20 complete for disposable software and lab testing · 22 December 2026 · Development build 0.17.1**
+**Run 21 recovery explorer candidate · 22 December 2026 · Development build 0.21.0**
 
-The [integration record](docs/RUN_20_ACCEPTANCE.md) covers the Pause/Resume correction, The Sleuth Kit (TSK), the repaired Unearth fork and the offline package. Use `main` for the consolidated development version.
+The [Run 21 record](docs/RUN_21.md) covers persistent catalog search, saved sessions, durable notifications, bounded FFmpeg and LibRaw previews, and explicit decisions for every planned advanced-format/reference application. Run 20's Pause/Resume correction, TSK and repaired Unearth integration remain intact.
 
 **Pausing a disk image** stops new reads. Xel waits for the imaging process to stop and the source to be released. Resume requires fresh permission and an independent check of the saved image and its progress map. If release cannot be confirmed, keep the partial files and investigate the source status. Repeated clicks cannot clear quarantine.
 
@@ -31,6 +31,7 @@ The [integration record](docs/RUN_20_ACCEPTANCE.md) covers the Pause/Resume corr
 | Jobs and resource controls | Independent source leases, shared queue and concurrency, tested CPU/RAM envelopes and measured guest block-device I/O cap; no global USB/SMB bandwidth claim. |
 | Recovery | Run 20: actual sealed/chunk-verified multi-volume browse and extraction; bounded FAT, NTFS (ADS), exFAT deleted metadata; confined PhotoRec whole and FAT16 free-space and non-writing TestDisk FAT16 discovery on bounded saved images; selected verified output and explicit provenance. |
 | Offline package | Bundled native tools, Python server and local assets, independent clean-runner load and offline retest. No runtime network downloads. |
+| Run 21 explorer | Authorization-scoped FTS5 catalog and history, saved searches, durable notifications, bounded media/RAW derivatives and explicit unsupported-format decisions. |
 
 ### Verification
 
@@ -67,7 +68,7 @@ Historical development build 0.15.0 gallery, using generated media only. See the
 | 18 | [Option C import laboratory exit](docs/RUN_18.md#run-18-disposable-lab-closure) |
 | 19 | [Imaging and parallel acquisition laboratory exit](docs/RUN_19.md#run-19-disposable-lab-exit-and-remaining-safety-constraints) |
 | 20 | Complete for the [documented lab scope](docs/RUN_20_ACCEPTANCE.md), including the optional Unearth extension and Pause/Resume fix |
-| 21 | Recovery explorer, advanced formats, previews and operator workflow; not started |
+| 21 | [Recovery explorer, previews and advanced-format decisions](docs/RUN_21.md); candidate qualification in progress |
 | 22 | Independent D+ hotplug and parity |
 | 23 | Standalone installation, dependency qualification and migration |
 | 24 | Physical Lenovo/TrueNAS qualification |

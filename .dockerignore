@@ -37,6 +37,8 @@ tests/**
 !tests/test_run14.py
 
 !deployment/standalone/qualify_run15.py
+!deployment/standalone/make_run21_dng.py
+!deployment/standalone/qualify_run21.py
 !tests/test_run15.py
 
 !deployment/standalone/qualify_dftt.py
@@ -58,6 +60,8 @@ tests/**
 !tests/test_run18_operator_scope.py
 
 !tests/test_run20_recovery.py
+!tests/test_run21_catalog.py
+!tests/test_run21_media.py
 !deployment/standalone/qualify_run20_fat.py
 !deployment/standalone/qualify_run20_discovery.py
 !deployment/standalone/qualify_run20_isolation.py

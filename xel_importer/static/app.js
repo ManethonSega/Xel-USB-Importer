@@ -478,6 +478,7 @@ async function refreshJobsOnce(){
   for(const node of oldRows.values())node.remove();
   if(!jobs.length)item(q("jobs"),"No jobs yet. Submitted work will appear here.");
   filterJobs();
+  await refreshNotifications();
   const count=jobs.filter(j=>["running","queued"].includes(j.state)).length;
   q("job-count").textContent=String(count);q("job-count").hidden=!count;
   const refreshed=await api("sources"),currentSources=importSources(refreshed);
@@ -643,6 +644,8 @@ async function renderImage(i,openEpoch){
     for(const id of ["sig-pdf","sig-png","free-only"])q(id).checked=true;
   }
   currentImage=i;q("image-detail-panel").hidden=false;q("recovery-controls").hidden=true;imageEntries=[];selectedRecovery.clear();q("recovery-search").value="";q("recovery-mode").value="extract";q("image-title").replaceChildren(icon("disk"),i.label+" · "+fmtBytes(i.size)+" · "+i.status);go("image-detail-panel");
+  await refreshCatalogSessions();
+  if(currentImage?.id!==i.id||openEpoch!==imageOpenEpoch)return;
   fields(q("image-detail"),[["Name",i.label],["Historical status",i.status],["Current saved image",i.availability?.state||"Not checked"],["Original device",i.original_device||"Unknown"],["Location",[i.root_label,...i.location.slice(1)].join(" / ")],["Engine",i.engine],["Logical size",fmtBytes(i.size)],["Logical sector",i.sector+" bytes"],["SHA-256",i.sha256||"Not saved"],["Protection",i.protection_note],["Chain",i.chain&&!i.chain_job&&i.status==="complete"&&!i.chain_release_confirmed?"Review required: source release proof unavailable":i.chain_state||"None"]]);
   q("image-linked-jobs").replaceChildren();
   for(const job of i.recovery_runs){
@@ -846,6 +849,20 @@ function pictureBounds(data){
 q("preview-file").onclick=()=>run(async()=>{
   clearPreview();const epoch=previewEpoch;
   q("file-guide").textContent="Checking file bytes…";
+  const extension=inspected.path.at(-1).split(".").at(-1).toLowerCase();
+  if("cr2 cr3 nef arw dng raf orf rw2 mov avi mp4 mkv webm mpeg mpg m4v wmv mts m2ts mp3 wav aac flac m4a ogg".split(" ").includes(extension)){
+    try{
+      const media=await api("images/"+currentImage.id+"/media-preview",{mode:q("recovery-mode").value,entry:inspected.id});
+      if(epoch!==previewEpoch)return;
+      if(media.data){
+        const bytes=Uint8Array.from(atob(media.data),c=>c.charCodeAt(0)),bitmap=await createImageBitmap(new Blob([bytes],{type:media.media_type}));
+        if(epoch!==previewEpoch){bitmap.close();return;}
+        const canvas=q("preview-picture"),scale=Math.min(1,640/Math.max(bitmap.width,bitmap.height));
+        canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);canvas.hidden=false;bitmap.close();
+      }else{q("preview-text").textContent=JSON.stringify(media.metadata,null,2);q("preview-text").hidden=false;}
+      q("file-guide").textContent=media.engine+" · bounded derivative from the saved file";return;
+    }catch{if(epoch!==previewEpoch)return;q("file-guide").textContent="No bounded media derivative. Checking ordinary preview…";}
+  }
   const {bytes,total}=await bytesFor(q("recovery-mode").value,inspected.id);
   if(epoch!==previewEpoch)return;
   const dims=pictureBounds(bytes);
@@ -1043,6 +1060,26 @@ q("recovery-next").onclick=()=>{recoveryPage++;renderRecovery();};
 q("recover-all").onchange=()=>{selectedRecovery.clear();renderRecovery();};
 q("recovery-search").oninput=()=>{recoveryPage=0;renderRecovery();};
 q("recovery-mode").onchange=()=>{clearPreview();selectedRecovery.clear();resetResults();renderRecovery();};
+
+let catalogSessions=[];
+async function refreshCatalogSessions(){
+  q("catalog-sessions").replaceChildren(new Option("None saved",""));catalogSessions=[];
+  if(!currentImage)return;
+  const image=currentImage.id,epoch=imageOpenEpoch;
+  let result;
+  try{result=await api("images/"+image+"/catalog/sessions");}
+  catch(error){if(currentImage?.id===image&&epoch===imageOpenEpoch){q("catalog-sessions").replaceChildren(new Option("Unavailable",""));for(const id of ["catalog-session-save","catalog-session-load","catalog-session-delete"])q(id).disabled=true;}return;}
+  if(currentImage?.id!==image||epoch!==imageOpenEpoch)return;
+  for(const id of ["catalog-session-save","catalog-session-load","catalog-session-delete"])q(id).disabled=false;
+  catalogSessions=result.sessions;
+  for(const session of catalogSessions)q("catalog-sessions").append(new Option(session.name,session.id));
+}
+q("catalog-session-save").onclick=()=>run(async()=>{
+  const name=q("catalog-session-name").value.trim();if(!name)throw new Error("Enter a saved search name.");
+  await api("images/"+currentImage.id+"/catalog/sessions",{name,query:{query:q("recovery-search").value.trim()}});await refreshCatalogSessions();status("Recovery search saved");
+});
+q("catalog-session-load").onclick=()=>{const session=catalogSessions.find(x=>x.id===q("catalog-sessions").value);if(!session)return;q("recovery-search").value=session.query.query||"";recoveryPage=0;renderRecovery();};
+q("catalog-session-delete").onclick=()=>run(async()=>{const session=q("catalog-sessions").value;if(!session)return;await api("images/"+currentImage.id+"/catalog/sessions/delete",{session});await refreshCatalogSessions();});
 q("recover-start").onclick=()=>run(async()=>{
   const mode=q("recovery-mode").value;const types=["pdf","png"].filter(x=>q("sig-"+x).checked);
   requireName("recovery-name");
@@ -1401,12 +1438,22 @@ function filterJobs(){
   let visible=0;
   for(const row of q("jobs").children){
     const s=row.dataset.state;
-    row.hidden=filter!=="all"&&!(filter==="active"?["running","queued"].includes(s):filter==="attention"?["interrupted","failed"].includes(s):filter===s);
+    const stateHidden=filter!=="all"&&!(filter==="active"?["running","queued"].includes(s):filter==="attention"?["interrupted","failed"].includes(s):filter===s);
+    row.hidden=stateHidden||(historyMatches!==null&&!historyMatches.has(row.dataset.jobId));
     if(!row.hidden)visible++;
   }
   q("empty-filter").hidden=visible>0;
 }
 q("job-filter").onchange=filterJobs;
+let historyMatches=null,shownNotifications=[];
+q("history-search-form").onsubmit=e=>run(async()=>{e.preventDefault();const term=q("history-search").value.trim();if(!term){historyMatches=null;filterJobs();return;}historyMatches=new Set();let offset=0,total=1;while(offset<total){const result=await api("history/search?"+new URLSearchParams({q:term,limit:"100",offset:String(offset)}));for(const job of result.jobs)historyMatches.add(job.id);total=result.total;offset+=result.jobs.length;if(!result.jobs.length)break;}filterJobs();});
+q("history-search-clear").onclick=()=>{q("history-search").value="";historyMatches=null;filterJobs();};
+async function refreshNotifications(){
+  const result=await api("notifications?unread=true");shownNotifications=result.notifications.map(x=>x.id);q("notifications").replaceChildren();
+  for(const notice of result.notifications)item(q("notifications"),notice.kind+" · "+notice.detail,new Date(notice.created*1000).toLocaleString());
+  if(!result.notifications.length)item(q("notifications"),"No unread job notifications");
+}
+q("notifications-read").onclick=()=>run(async()=>{if(shownNotifications.length)await api("notifications/ack",{notifications:shownNotifications});await refreshNotifications();});
 q("return-image").onclick=()=>go("image-detail-panel");
 function scopeSummary(){
   const mode=q("recovery-mode").value,all=q("recover-all").checked;

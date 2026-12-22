@@ -2,6 +2,7 @@
 import contextlib
 from contextlib import asynccontextmanager
 from dataclasses import asdict
+import base64
 import hashlib
 import json
 import os
@@ -28,7 +29,7 @@ from .importer import ImportEngine, ImportDenied
 from .reviewed_import import ReviewedImportAdapter
 from .reviewed_imaging import ReviewedImageAdapter, renew_reviewed_image
 from .imaging import ArchiveEngine, NATIVE_ENGINES
-from . import performance, diagnostics, telemetry, recovery_scan
+from . import performance, diagnostics, telemetry, recovery_scan, recovery_catalog, media_preview
 from .jobs import JobManager, schedule_time, csv_report
 from .tool_engines import TOOLS as NATIVE_TOOLS
 
@@ -115,6 +116,10 @@ class FilePreview(Body):
     entry: str = Field(default="",max_length=128)
     offset: int = Field(default=0,ge=0,le=2**42)
 
+class MediaPreview(Body):
+    mode: str = Field(max_length=16)
+    entry: str = Field(min_length=1,max_length=128)
+
 class RecoverImage(Scheduled):
     root: str = Field(max_length=128)
     parts: list[str] = Field(default_factory=list,max_length=512)
@@ -123,6 +128,16 @@ class RecoverImage(Scheduled):
     selection: list[str] | None = None
     types: list[str] = Field(default_factory=lambda:["pdf","png"],max_length=16)
     free_only: bool = True
+
+class CatalogSession(Body):
+    name: str = Field(min_length=1,max_length=100)
+    query: dict = Field(default_factory=dict)
+
+class CatalogSessionDelete(Body):
+    session: str = Field(min_length=32,max_length=32,pattern=r"^[a-f0-9]{32}$")
+
+class NotificationAck(Body):
+    notifications: list[int] = Field(default_factory=list,max_length=100)
 
 class PerformanceSetting(Body):
     profile: str = Field(max_length=32)
@@ -263,6 +278,14 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     @app.exception_handler(ImportDenied)
     async def import_denied(request,exc):
         return JSONResponse({"detail":str(exc)},status_code=409)
+
+    @app.exception_handler(PermissionError)
+    async def permission_denied(request,exc):
+        return JSONResponse({"detail":str(exc)},status_code=403)
+
+    @app.exception_handler(ValueError)
+    async def invalid_value(request,exc):
+        return JSONResponse({"detail":str(exc)},status_code=400)
 
     @app.get("/")
     def index():
@@ -639,6 +662,64 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         with preview_lock, image_preview_slot(uid,j):
             return recovery_scan.preview(app.state.archives,uid,j,payload.mode,payload.entry,payload.offset)
 
+    @app.post("/api/images/{j}/media-preview")
+    def preview_media(j: str,payload:MediaPreview,request:Request):
+        uid=operator(request)
+        with preview_lock,image_preview_slot(uid,j):
+            refresh_catalog(uid,j,slot=False)
+            record=recovery_catalog.entry(db,uid,j,payload.entry)
+            image=app.state.archives.image(uid,j);grant=json.dumps(storage.granted_root(db,uid,image["root_id"]),sort_keys=True)
+            binding=(image["hash"],image["root_id"])
+            result=recovery_scan.preview(app.state.archives,uid,j,payload.mode,payload.entry,0)
+            data=base64.b64decode(result["data"],validate=True)
+            if result["bytes"]!=len(data):raise ImportDenied("Bounded media preview requires the complete saved file")
+            def authorized():
+                try:
+                    current=app.state.archives.image(uid,j)
+                    with db.connect() as conn:storage.require_grant_snapshot(conn,uid,current["root_id"],grant)
+                    return (current["hash"],current["root_id"])==binding
+                except Exception:return False
+            output=media_preview.generate(data,record["name"],authorized)
+            if not authorized():raise ImportDenied("Saved image access changed during media preview")
+            return output
+
+    def refresh_catalog(uid,j,*,slot=True):
+        image=app.state.archives.image(uid,j)
+        with db.connect() as conn:
+            scan=conn.execute("SELECT updated FROM recovery_scans WHERE image_id=? AND digest=?",(j,image["hash"])).fetchone()
+        source_key=hashlib.sha256(json.dumps([image["hash"],scan[0] if scan else None],separators=(",",":")).encode()).hexdigest()
+        if recovery_catalog.fresh(db,uid,j,source_key):return
+        with (image_preview_slot(uid,j) if slot else contextlib.nullcontext()):
+            inspected=app.state.archives.inspect(uid,j)
+        signature=recovery_scan.load(app.state.archives,image).get("entries",[])
+        entries={entry["id"]:entry for entry in inspected.get("entries",[])}
+        entries.update({entry["id"]:entry for entry in signature})
+        ordered=[entries[key] for key in sorted(entries)]
+        revision=hashlib.sha256(json.dumps(ordered,sort_keys=True,separators=(",",":"),ensure_ascii=True).encode()).hexdigest()
+        recovery_catalog.replace(db,uid,j,revision,{"entries":ordered},source_key)
+
+    @app.get("/api/images/{j}/catalog")
+    def catalog_search(j:str,request:Request,q:str="",types:str="",deleted:bool|None=None,
+                       reconstructed:bool|None=None,min_bytes:int|None=None,max_bytes:int|None=None,
+                       modified_after:int|None=None,path:str="",limit:int=50,offset:int=0):
+        uid=operator(request);refresh_catalog(uid,j)
+        return recovery_catalog.search(db,uid,j,query=q,types=[x for x in types.split(",") if x],deleted=deleted,
+            reconstructed=reconstructed,min_bytes=min_bytes,max_bytes=max_bytes,modified_after=modified_after,
+            path=path,limit=limit,offset=offset)
+
+    @app.get("/api/images/{j}/catalog/sessions")
+    def catalog_sessions(j:str,request:Request):
+        return {"sessions":recovery_catalog.sessions(db,operator(request),j)}
+
+    @app.post("/api/images/{j}/catalog/sessions",status_code=201)
+    def catalog_session_save(j:str,payload:CatalogSession,request:Request):
+        return {"session":recovery_catalog.save_session(db,operator(request),j,payload.name,payload.query)}
+
+    @app.post("/api/images/{j}/catalog/sessions/delete")
+    def catalog_session_delete(j:str,payload:CatalogSessionDelete,request:Request):
+        uid=operator(request);recovery_catalog.delete_session(db,uid,j,payload.session)
+        return {"deleted":True}
+
     @app.post("/api/images/{j}/discover")
     def image_discover(j: str,request: Request):
         uid=operator(request)
@@ -702,6 +783,19 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     @app.get("/api/archive-jobs/{j}")
     def image_report(j: str,request: Request):
         return app.state.archives.report(operator(request),j)
+
+    @app.get("/api/history/search")
+    def history_search(request:Request,q:str="",states:str="",operations:str="",limit:int=50,offset:int=0):
+        return recovery_catalog.history(db,operator(request),query=q,states=[x for x in states.split(",") if x],
+                                        operations=[x for x in operations.split(",") if x],limit=limit,offset=offset)
+
+    @app.get("/api/notifications")
+    def notification_list(request:Request,unread:bool=True):
+        return {"notifications":recovery_catalog.notifications(db,operator(request),unread=unread)}
+
+    @app.post("/api/notifications/ack")
+    def notification_ack(payload:NotificationAck,request:Request):
+        recovery_catalog.acknowledge(db,operator(request),payload.notifications);return {"saved":True}
 
     @app.get("/api/performance")
     def performance_status(request: Request):

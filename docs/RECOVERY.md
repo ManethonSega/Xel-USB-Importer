@@ -89,3 +89,12 @@ These earlier results describe past revisions. The current operating instruction
 **Historical Run 20 partial candidate:** [status and limitations](RUN_20.md). Library historical completion is distinct from current eligibility; identity/map checks are not a current full hash. Deleted and reconstructed output bytes can match the copied candidate without proving its original integrity. Bounded FAT and NTFS deleted metadata (including separately exported ADS) have actual independent measured local evidence. Generic PhotoRec and TestDisk and reviewed acquisition automatic chaining remain gated.
 
 **Run 19 disposable-lab gate:** [actual saved-image and map proof](RUN_19.md#run-19-disposable-lab-exit-and-remaining-safety-constraints). Completed acquisition of a selected region is not a complete disk image. Genuine complete coverage, independently released source, immutable saved-image identity and verified map/content digests are the input contract; incomplete/changed/uncommitted or uncertain-release images cannot be promoted to verified recovery inputs. A report is historical, not proof of present integrity. No physical raw USB activation or Run 20 implementation.
+## Run 21 catalog, saved search and bounded preview
+
+Open **Images & recovery**, choose a current eligible saved image, then browse or search. Xel stores a scoped FTS5 catalog for that user and image. A saved search stores filter state, not recovered file contents and not a proprietary recovery session. Revoking the destination/image grant makes the catalog and its sessions unavailable.
+
+The preview button handles bounded text, PNG/JPEG and hex locally. Complete media or RAW candidates up to 512 KiB may use the installed FFmpeg/ffprobe or LibRaw worker. The worker receives a private copy of already authorized saved-file bytes under Landlock and seccomp restrictions. It has fixed arguments, no HTTP protocol, no arbitrary codec option and does not repair or modify the image. If confinement is unavailable, the preview is refused. A preview failure means unsupported or unsafe-to-preview, not that recovery failed.
+
+VHD/VHDX/DMG, EWF, APFS and BitLocker are not ordinary Xel recovery formats in this build. Run 21 tested their candidate metadata tools but did not adopt them as readers. Do not rename a file or bypass the allowlist to force a parser.
+
+[Run 21 evidence and engine decisions](RUN_21.md)

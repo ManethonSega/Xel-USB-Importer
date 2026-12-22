@@ -40,7 +40,7 @@ LABEL org.opencontainers.image.title="Xel USB Importer" \
       org.opencontainers.image.base.name="${BASE_IMAGE}" \
       org.xel.qualification="development-only"
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    gddrescue sleuthkit testdisk ca-certificates openssl tzdata libseccomp2 \
+    gddrescue sleuthkit testdisk ffmpeg libraw-bin ca-certificates openssl tzdata libseccomp2 \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /opt/xel-importer
 COPY requirements.lock ./
@@ -69,10 +69,12 @@ COPY deployment/standalone/qualify_run11.py ./qualify_run11.py
 COPY deployment/standalone/qualify_run14.py ./qualify_run14.py
 COPY tests/test_run14.py ./test_run14.py
 COPY deployment/standalone/qualify_run15.py ./qualify_run15.py
+COPY deployment/standalone/make_run21_dng.py deployment/standalone/qualify_run21.py ./
 COPY tests/test_run15.py ./test_run15.py
 COPY deployment/standalone/qualify_dftt.py ./deployment/standalone/qualify_dftt.py
 COPY deployment/standalone/qualify_run20_fat.py deployment/standalone/qualify_run20_discovery.py deployment/standalone/qualify_run20_isolation.py ./deployment/standalone/
 COPY tests/test_run20_recovery.py ./
+COPY tests/test_run21_catalog.py tests/test_run21_media.py ./
 COPY tests/test_run16.py ./tests/test_run16.py
 COPY tests/test_imaging.py tests/test_run17_publication.py tests/test_run17c_atomic.py tests/test_run17c_confinement.py ./
 COPY tests/test_run17d_archive.py tests/test_run17d_import.py tests/test_importer.py tests/test_mount_id_fresh.py tests/test_run18_operator_scope.py ./
@@ -86,8 +88,8 @@ COPY deployment/c/host_preflight.py deployment/c/source-policy.example.json ./c-
 COPY deployment/standalone/offline_smoke.py ./offline_smoke.py
 COPY deployment/standalone/lifecycle_smoke.py ./lifecycle_smoke.py
 COPY deployment/dplus/fd_probe.py deployment/dplus/ddrescue_probe.py ./probes/
-RUN for tool in ddrescue ddrescuelog mmls fls icat testdisk photorec openssl xel-fs-reader unearth; do command -v "$tool" || exit 1; done \
-    && (for tool in ddrescue ddrescuelog mmls fls icat testdisk photorec openssl xel-fs-reader unearth; do sha256sum "$(command -v "$tool")"; done) > /opt/xel-importer/tool-sha256.txt \
+RUN for tool in ddrescue ddrescuelog mmls fls icat testdisk photorec ffmpeg ffprobe raw-identify dcraw_emu openssl xel-fs-reader unearth; do command -v "$tool" || exit 1; done \
+    && (for tool in ddrescue ddrescuelog mmls fls icat testdisk photorec ffmpeg ffprobe raw-identify dcraw_emu openssl xel-fs-reader unearth; do sha256sum "$(command -v "$tool")"; done) > /opt/xel-importer/tool-sha256.txt \
     && unearth --version \
     && python -c 'import hashlib,json; p="/usr/bin/unearth"; print(json.dumps(dict(repository="https://github.com/ManethonSega/Unearth",revision="eaf4ab743142a1eaf8ec89fc6771d4b51aae9210",binary_sha256=hashlib.file_digest(open(p,"rb"),"sha256").hexdigest())))' > /opt/xel-importer/unearth-provenance.json \
     && mkdir -p /var/lib/xel-importer && chown 10001:10001 /var/lib/xel-importer && chmod 0700 /var/lib/xel-importer

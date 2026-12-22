@@ -13,7 +13,8 @@ import subprocess
 
 from .engine_identity import checked_tool
 
-TOOLS=("ddrescue","ddrescuelog","mmls","fls","icat","testdisk","photorec")
+TOOLS=("ddrescue","ddrescuelog","mmls","fls","icat","testdisk","photorec",
+       "ffmpeg","ffprobe","raw-identify","dcraw_emu")
 
 def tool(name):
     if name not in TOOLS:raise ValueError("Unrecognized tool")

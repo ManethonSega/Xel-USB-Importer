@@ -28,6 +28,10 @@ The repaired fork candidate 42531215e68450bb10534649e7713d43fcafa2f8 adds explic
 correlation and a supervised socket byte broker. [Evidence and constraints](REPAIRED_UNEARTH_INTEGRATION.md#user-authorized-fixes-nist-missing-map-and-large-saved-image-streaming).
 Local exact candidate and adverse controls pass; local full regression 374 pass/4 skip. Initial hosted small-image combined and independent tests passed; large-image test hash typo corrected and local catalog timeout fixed with a 64 KiB verified page. Exact cached hosted requalification **PASS** on Xel 8936a61; [actual hosted workflow](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50884358198) all steps passed, full 1.074 GB NIST input and exact 712-byte unverified candidate exported, source unchanged. Both exact fork jobs passed. [Final evidence and limits](REPAIRED_UNEARTH_INTEGRATION.md#exact-hosted-qualification-21-december-2026). Strict metadata-only benchmark exits 2; 4 TiB is a design ceiling, not qualified at that size. Installed/offline/browser and physical acceptance remain open. No main/active promotion.
 
+# Current handoff: Run 21 exact qualification
+
+Run 21 is implemented on `feature/run21-recovery-work`. [Scope, decisions and limits](RUN_21.md). Finish the exact full regression, dedicated QEMU/guestfish/libyal/LibRaw/FFmpeg job, standalone offline build/reload, browser desktop/mobile and virtual laboratories. Correct any concrete failure on the same run. After an independent exact-diff review, fast-forward or merge non-forced into `main` only if all required checks pass. Do not activate physical media or claim E07 to E09 support. No timer.
+
 # Run 20 repaired Unearth integration candidate (21 December 2026)
 
 Sega authorized TSK + repaired [ManethonSega/Unearth](https://github.com/ManethonSega/Unearth).

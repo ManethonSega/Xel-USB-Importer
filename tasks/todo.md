@@ -1,3 +1,15 @@
+# Run 21 recovery explorer candidate
+
+- [x] 21.1 scoped FTS5 catalog/history, Unicode paging, saved searches, notifications, measured large catalog and verified migration backup/restore.
+- [x] 21.2 fixed read-only QEMU/libyal candidate contracts and explicit adopt/reject decisions. No unsafe host mount or false deleted-recovery claim.
+- [x] 21.3 bounded FFmpeg/ffprobe and LibRaw derivative paths, fixed arguments, offline package inputs and malformed/resource tests.
+- [x] 21.4 distinct Xel explorer controls, server history, saved sessions and durable notifications.
+- [x] 21.5 E01 to E10 decision table, including proposed Run 21E for materially different RAID/SSH/mobile/Time Machine authority.
+- [ ] Exact hosted integration, full regression, browser/screenshots, offline build/reload and virtual laboratory all pass on the final candidate.
+- [ ] Independent exact-diff review, non-forced consolidation into `main`, and post-merge checks.
+
+[Run 21 implementation and decisions](../docs/RUN_21.md)
+
 # Run 20 integration status
 
 - [x] Complete Run 20.1 through 20.5 on disposable images.
