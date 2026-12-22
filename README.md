@@ -35,7 +35,7 @@ The [Run 21 record](docs/RUN_21.md) covers persistent catalog search, saved sess
 
 ### Verification
 
-Run 21 implementation `da15b02` passed the [actual application and format qualification](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51183333994), [virtual USB, ZFS/SMB and CIFS laboratory](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51183346788), and [full regression/browser, offline build and independent reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51183346793). The local corrected suite ran 397 tests: 391 passed and six environment-specific tests skipped.
+Run 21 implementation `da15b02` passed the [actual application and format qualification](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51183333994), [virtual USB, ZFS/SMB and CIFS laboratory](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51183346788), and [full regression/browser, offline build and independent reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51183346793). The local corrected suite ran 397 tests: 391 passed and six environment-specific tests skipped. Merge commit [`378e3bc`](https://github.com/ManethonSega/Xel-USB-Importer/commit/378e3bcb56d2ca24e511ced9d682026d715ee732) then passed the [post-merge application gate](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51196756493), [all virtual laboratories](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51196756366), and [standalone regression, offline build and independent reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51196756512).
 
 **7/7 hosted jobs passed**, including 384 Python tests and 576 Rust tests. The [correction `c9fc252`](https://github.com/ManethonSega/Xel-USB-Importer/commit/c9fc2520f6d950cad3997efdfcb6e7009aa80e0b) is covered by the [standalone regression, build and offline reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51082445446), [virtual USB, ZFS and CIFS lab](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51082445467) and [independent and combined recovery checks](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51082445481). See the [earlier Run 20 baseline](docs/RUN_20.md#run-20-disposable-software-and-laboratory-closure) for previous results.
 
@@ -70,7 +70,7 @@ Historical development build 0.15.0 gallery, using generated media only. See the
 | 18 | [Option C import laboratory exit](docs/RUN_18.md#run-18-disposable-lab-closure) |
 | 19 | [Imaging and parallel acquisition laboratory exit](docs/RUN_19.md#run-19-disposable-lab-exit-and-remaining-safety-constraints) |
 | 20 | Complete for the [documented lab scope](docs/RUN_20_ACCEPTANCE.md), including the optional Unearth extension and Pause/Resume fix |
-| 21 | [Recovery explorer, previews and advanced-format decisions](docs/RUN_21.md); candidate qualification in progress |
+| 21 | Complete for the [documented software and disposable-lab scope](docs/RUN_21.md) |
 | 22 | Independent D+ hotplug and parity |
 | 23 | Standalone installation, dependency qualification and migration |
 | 24 | Physical Lenovo/TrueNAS qualification |
@@ -104,4 +104,4 @@ Target: Lenovo x3650 M5, 64 GB ECC, TrueNAS 25.10, RAIDZ2 storage; the planned f
 - [Virtual lab architecture](docs/VIRTUAL_LAB.md)
 - [Development instructions](AGENTS.md)
 
-Keep actual media, personal files, generated recovery output, real USB identifiers, credentials, private keys and server-specific configuration outside Git. Use only disposable generated fixtures until the applicable safety gates pass. Run 21 has not started. See the [handoff](docs/NEXT_ACTION.md) for its scope.
+Keep actual media, personal files, generated recovery output, real USB identifiers, credentials, private keys and server-specific configuration outside Git. Use only disposable generated fixtures until the applicable safety gates pass. Run 21 is complete for its documented software and disposable-lab scope. Run 22 requires separate authorization. See the [handoff](docs/NEXT_ACTION.md).

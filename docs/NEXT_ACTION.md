@@ -1,6 +1,6 @@
 # Next action after Run 21
 
-**Run 21 is complete for the documented software and disposable-lab scope.** Start future work from `main` after the reviewed non-forced merge and post-merge check. [Exact scope, decisions and limits](RUN_21.md).
+**Run 21 is complete for the documented software and disposable-lab scope.** The reviewed non-forced merge and post-merge checks passed on `main` at [`378e3bc`](https://github.com/ManethonSega/Xel-USB-Importer/commit/378e3bcb56d2ca24e511ced9d682026d715ee732). Start future work from `main`. [Exact scope, decisions and limits](RUN_21.md).
 
 The next planned work is [Run 22](REMAINING_RUNS.md#run-22-d-independent-hotplug-and-parity), but it must not start without separate authorization. It owns D+ hotplug parity, not the rejected Run 21 advanced-format candidates.
 
@@ -30,7 +30,7 @@ Local exact candidate and adverse controls pass; local full regression 374 pass/
 
 # Run 21 exact qualification closure
 
-Run 21 implementation `da15b02` passed the dedicated QEMU/guestfish/libyal/LibRaw/FFmpeg job, full regression, standalone offline build/reload, desktop/mobile browser and all three virtual laboratories. [Scope, evidence and retained limits](RUN_21.md). Merge non-forced into `main` only after the closure-document commit passes. Do not activate physical media or claim E07 to E09 product support. No timer or scheduled automation was created.
+Run 21 implementation `da15b02` passed the dedicated QEMU/guestfish/libyal/LibRaw/FFmpeg job, full regression, standalone offline build/reload, desktop/mobile browser and all three virtual laboratories. The reviewed non-forced merge produced `378e3bc`; its application, virtual-lab and standalone post-merge workflows all passed. [Scope, evidence and retained limits](RUN_21.md). Do not activate physical media or claim E07 to E09 product support. No timer or scheduled automation was created.
 
 # Run 20 repaired Unearth integration candidate (21 December 2026)
 

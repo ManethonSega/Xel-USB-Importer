@@ -6,7 +6,7 @@
 - [x] 21.4 distinct Xel explorer controls, server history, saved sessions and durable notifications.
 - [x] 21.5 E01 to E10 decision table, including proposed Run 21E for materially different RAID/SSH/mobile/Time Machine authority.
 - [x] Exact hosted integration, full regression, browser/screenshots, offline build/reload and virtual laboratory all pass on implementation `da15b02`.
-- [ ] Independent exact-diff review completed; non-forced consolidation into `main` and post-merge checks remain.
+- [x] Independent exact-diff review, non-forced consolidation into `main`, and post-merge application, virtual-lab, standalone and offline-reload checks completed at `378e3bc`.
 
 [Run 21 implementation and decisions](../docs/RUN_21.md)
 
@@ -370,7 +370,7 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 ### Run 21: Recovery explorer, advanced formats, previews and operator workflow
 
 - [x] Intake exact previous accepted commit and CI, load and apply core and specific Agent Skills, record scope/prerequisites and outstanding IDs.
-- [x] 21.1: Introduce parameterized, authorization-scoped SQLite paging/FTS5 for large catalog/history with verified pre-migration backup and restore, search/filter/type/date/path, persistent saved sessions.
+- [x] 21.1: Introduce parameterized, authorization-scoped SQLite paging, FTS5 catalog search and paged SQL history search with verified pre-migration backup and restore, search/filter/type/date/path, persistent saved sessions.
 - [x] 21.2: Evaluate libguestfs/QEMU isolated read-only saved-image access and libyal per-format candidates; adopt or reject each without a false recovery claim.
 - [x] 21.3: Qualify bounded LibRaw and FFmpeg/ffprobe derivatives with generated RAW/video, malformed media, confinement and resource limits.
 - [x] 21.4: Deliver and test the distinct Xel recovery explorer, saved searches, durable notifications, history and desktop/mobile workflow.
