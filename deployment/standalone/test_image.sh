@@ -15,6 +15,8 @@ run /opt/xel-importer/qualify.py
 run /opt/xel-importer/deployment/standalone/qualify_dftt.py /opt/xel-importer/tests/data/dftt
 run /opt/xel-importer/deployment/standalone/qualify_run20_fat.py /opt/xel-importer/tests/data/dftt
 run -m unittest --verbose test_run20_recovery test_unearth_integration
+run -m unittest --verbose test_run21_catalog test_run21_media
+run /opt/xel-importer/qualify_run21.py
 # Actual repaired fork + TSK, offline, using the exact installed binary and pin.
 docker run --rm --pull never --network none --read-only --cpus 2 --memory 4g \
     --tmpfs /tmp:rw,noexec,nosuid,nodev,size=1536m \

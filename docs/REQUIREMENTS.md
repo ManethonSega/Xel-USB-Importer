@@ -1,6 +1,6 @@
 # Requirements and acceptance register
 
-**22 December 2026** · [Run 20 integration decision and test evidence](RUN_20_ACCEPTANCE.md). This software update preserves the 44 requirement classifications and both physical test registers. Earlier dated checkpoints retain their original scope.
+**22 December 2026** · [Run 21 implementation and decision record](RUN_21.md). F23/F27/F28/F39 have new ordinary saved-image software paths, but strict F and physical H classifications do not change before exact hosted acceptance and later C/D+ and target qualification. E01 to E10 now have explicit partial/blocked/proposed dispositions. Earlier dated checkpoints retain their original scope.
 
 **Run 20 disposable software/lab gate: PASS, 21 December 2026.** [Exact closure and limitations](RUN_20.md#run-20-disposable-software-and-laboratory-closure). Exact implementation `d02cef363b14b6aa04c634908b1ba74904db4bc6` passed 370 tests and all six hosted jobs after one unchanged benchmark failed-job rerun; active qualified implementation promoted by lease. Strict F/H register unchanged. At this checkpoint main still contained Run 19. Run 20 has since been consolidated. Earlier staged statuses below are historical.
 

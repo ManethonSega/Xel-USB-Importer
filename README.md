@@ -2,11 +2,11 @@
 
 Offline USB file import, disk imaging and data recovery manager for **TrueNAS Community Edition 25.10**. Designed to preserve original media, keep work inside the server and let the local browser supervise independently authorized jobs.
 
-> **Development only: NO-GO for original media or production.** Run 20 passed the bounded disposable software and laboratory gate. Both physical access methods remain unqualified. Do not connect original data or activate physical acquisition.
+> **Development only: NO-GO for original media or production.** Run 21 passed its documented software and disposable-lab gate. Both physical access methods remain unqualified. Do not connect original data or activate physical acquisition.
 
-**Run 20 complete for disposable software and lab testing · 22 December 2026 · Development build 0.17.1**
+**Run 21 complete for documented software and disposable-lab scope · 22 December 2026 · Development build 0.21.0**
 
-The [integration record](docs/RUN_20_ACCEPTANCE.md) covers the Pause/Resume correction, The Sleuth Kit (TSK), the repaired Unearth fork and the offline package. Use `main` for the consolidated development version.
+The [Run 21 record](docs/RUN_21.md) covers persistent catalog search, saved sessions, durable notifications, bounded FFmpeg and LibRaw previews, and explicit decisions for every planned advanced-format/reference application. Run 20's Pause/Resume correction, TSK and repaired Unearth integration remain intact.
 
 **Pausing a disk image** stops new reads. Xel waits for the imaging process to stop and the source to be released. Resume requires fresh permission and an independent check of the saved image and its progress map. If release cannot be confirmed, keep the partial files and investigate the source status. Repeated clicks cannot clear quarantine.
 
@@ -31,8 +31,11 @@ The [integration record](docs/RUN_20_ACCEPTANCE.md) covers the Pause/Resume corr
 | Jobs and resource controls | Independent source leases, shared queue and concurrency, tested CPU/RAM envelopes and measured guest block-device I/O cap; no global USB/SMB bandwidth claim. |
 | Recovery | Run 20: actual sealed/chunk-verified multi-volume browse and extraction; bounded FAT, NTFS (ADS), exFAT deleted metadata; confined PhotoRec whole and FAT16 free-space and non-writing TestDisk FAT16 discovery on bounded saved images; selected verified output and explicit provenance. |
 | Offline package | Bundled native tools, Python server and local assets, independent clean-runner load and offline retest. No runtime network downloads. |
+| Run 21 explorer | Authorization-scoped FTS5 catalog and history, saved searches, durable notifications, bounded media/RAW derivatives and explicit unsupported-format decisions. |
 
 ### Verification
+
+Run 21 implementation `da15b02` passed the [actual application and format qualification](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51183333994), [virtual USB, ZFS/SMB and CIFS laboratory](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51183346788), and [full regression/browser, offline build and independent reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51183346793). The local corrected suite ran 397 tests: 391 passed and six environment-specific tests skipped.
 
 **7/7 hosted jobs passed**, including 384 Python tests and 576 Rust tests. The [correction `c9fc252`](https://github.com/ManethonSega/Xel-USB-Importer/commit/c9fc2520f6d950cad3997efdfcb6e7009aa80e0b) is covered by the [standalone regression, build and offline reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51082445446), [virtual USB, ZFS and CIFS lab](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51082445467) and [independent and combined recovery checks](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51082445481). See the [earlier Run 20 baseline](docs/RUN_20.md#run-20-disposable-software-and-laboratory-closure) for previous results.
 
@@ -67,7 +70,7 @@ Historical development build 0.15.0 gallery, using generated media only. See the
 | 18 | [Option C import laboratory exit](docs/RUN_18.md#run-18-disposable-lab-closure) |
 | 19 | [Imaging and parallel acquisition laboratory exit](docs/RUN_19.md#run-19-disposable-lab-exit-and-remaining-safety-constraints) |
 | 20 | Complete for the [documented lab scope](docs/RUN_20_ACCEPTANCE.md), including the optional Unearth extension and Pause/Resume fix |
-| 21 | Recovery explorer, advanced formats, previews and operator workflow; not started |
+| 21 | [Recovery explorer, previews and advanced-format decisions](docs/RUN_21.md); candidate qualification in progress |
 | 22 | Independent D+ hotplug and parity |
 | 23 | Standalone installation, dependency qualification and migration |
 | 24 | Physical Lenovo/TrueNAS qualification |

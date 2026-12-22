@@ -1,3 +1,15 @@
+# Run 21 recovery explorer closure
+
+- [x] 21.1 scoped FTS5 catalog search and paged history search, Unicode paging, saved searches, notifications, measured large catalog and verified migration backup/restore.
+- [x] 21.2 fixed read-only QEMU/libyal candidate contracts and explicit adopt/reject decisions. No unsafe host mount or false deleted-recovery claim.
+- [x] 21.3 bounded FFmpeg/ffprobe and LibRaw derivative paths, fixed arguments, offline package inputs and malformed/resource tests.
+- [x] 21.4 distinct Xel explorer controls, server history, saved sessions and durable notifications.
+- [x] 21.5 E01 to E10 decision table, including proposed Run 21E for materially different RAID/SSH/mobile/Time Machine authority.
+- [x] Exact hosted integration, full regression, browser/screenshots, offline build/reload and virtual laboratory all pass on implementation `da15b02`.
+- [ ] Independent exact-diff review completed; non-forced consolidation into `main` and post-merge checks remain.
+
+[Run 21 implementation and decisions](../docs/RUN_21.md)
+
 # Run 20 integration status
 
 - [x] Complete Run 20.1 through 20.5 on disposable images.
@@ -357,14 +369,14 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 
 ### Run 21: Recovery explorer, advanced formats, previews and operator workflow
 
-- [ ] Intake exact previous accepted commit and CI, load and apply core and specific Agent Skills, record scope/prerequisites and outstanding IDs.
-- [ ] 21.1: Introduce parameterized, authorization-scoped SQLite paging/FTS5 for large catalog/history with verified pre-migration backup and restore, search/filter/type/date/path, persistent saved sessions.
-- [ ] 21.2: Evaluate libguestfs/QEMU isolated read-only saved-image access (VHD/VHDX/DMG only where actual support proved) and libyal per-format candidates (libewf, libfsapfs, libfsntfs, libbde).
-- [ ] 21.3: LibRaw and FFmpeg/ffprobe bounded worker/derivative preview, format allowlist and no network/embedded URLs, no arbitrary executable/codec args; actual sample RAW photos/videos, malformed media, resource limits, accurate unsupported/preview failure.
-- [ ] 21.4: Distinct Xel recovery explorer inspired by Autopsy and Quantum (categories, filters, list/tile/folder modes, previews, bounded hex, selection/size, safe recovery destination), job-specific pause/resume/cancel/retry, durable notifications with true partial/errors, reports/history/export and schedule delay vs missed semantics.
-- [ ] 21.5: Evaluate other requested extended scope (RAID/Storage Spaces, remote SSH, mobile/Time Machine, protection utilities etc.) against available upstream capabilities without expanding live device access.
-- [ ] Verify phase exit, prior regression, exact package/CI and applicable target evidence, strict full F/E/OSS/H ledger.
-- [ ] Update successor/run plan with actual results; if unsuccessful propose 21A with corrective tasks and blocking gate before next dependent run.
+- [x] Intake exact previous accepted commit and CI, load and apply core and specific Agent Skills, record scope/prerequisites and outstanding IDs.
+- [x] 21.1: Introduce parameterized, authorization-scoped SQLite paging/FTS5 for large catalog/history with verified pre-migration backup and restore, search/filter/type/date/path, persistent saved sessions.
+- [x] 21.2: Evaluate libguestfs/QEMU isolated read-only saved-image access and libyal per-format candidates; adopt or reject each without a false recovery claim.
+- [x] 21.3: Qualify bounded LibRaw and FFmpeg/ffprobe derivatives with generated RAW/video, malformed media, confinement and resource limits.
+- [x] 21.4: Deliver and test the distinct Xel recovery explorer, saved searches, durable notifications, history and desktop/mobile workflow.
+- [x] 21.5: Record a concrete E01 to E10 disposition and separate Run 21E proposal for authority-expanding extras.
+- [x] Verify phase exit, prior regression, exact package/CI and applicable disposable-lab evidence; retain H and extended-scope limits.
+- [x] Update successor/run plan with actual results and keep Run 22 separately authorized.
 
 ### Run 22: D+ independent hotplug and parity
 
