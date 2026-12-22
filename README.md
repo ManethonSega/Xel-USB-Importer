@@ -4,11 +4,23 @@ Offline USB file import, disk imaging and data recovery manager for **TrueNAS Co
 
 > **Development only: NO-GO for original media or production.** Run 20 passed the bounded disposable software and laboratory gate. Both physical access methods remain unqualified. Do not connect original data or activate physical acquisition.
 
-**Run 20 · 22 December 2026 · Development build 0.17.1**
+**Run 20 complete for disposable software and lab testing · 22 December 2026 · Development build 0.17.1**
 
 The [integration record](docs/RUN_20_ACCEPTANCE.md) covers the Pause/Resume correction, The Sleuth Kit (TSK), the repaired Unearth fork and the offline package. Use `main` for the consolidated development version.
 
 **Pausing a disk image** stops new reads. Xel waits for the imaging process to stop and the source to be released. Resume requires fresh permission and an independent check of the saved image and its progress map. If release cannot be confirmed, keep the partial files and investigate the source status. Repeated clicks cannot clear quarantine.
+
+## What Run 20 delivered
+
+| Stage | What you can do | Tested limits |
+| --- | --- | --- |
+| 20.1 | Register a saved image, inspect volumes and check whether it is still usable. | Changed, incomplete or missing images are blocked. |
+| 20.2 | Search deleted FAT, NTFS and exFAT records with TSK and the supported metadata readers. | Eleven FAT/NTFS outputs matched exactly. Three fragmented FAT files differed. The exFAT reference matched all 4,396 bytes. |
+| 20.3 | Find a lost FAT16 partition with TestDisk and browse its files. | Discovery is read-only. Xel does not rewrite the partition table. |
+| 20.4 | Search by file signature with PhotoRec and export selected results. | Free-space scanning is limited to supported FAT16 layouts. Interrupted native scans restart from the beginning. |
+| 20.5 | Pause and resume imaging, then recover from the saved copy after source release. | A partial image or uncertain source release blocks verified recovery. |
+
+[Full test record](docs/RUN_20.md) · [Saved-image recovery guide](docs/RECOVERY.md) · [Branch history](docs/REPOSITORY_STATUS.md#run-20-branch-consolidation)
 
 ## Current capabilities and evidence
 
@@ -24,9 +36,9 @@ The [integration record](docs/RUN_20_ACCEPTANCE.md) covers the Pause/Resume corr
 
 **7/7 hosted jobs passed**, including 384 Python tests and 576 Rust tests. The [correction `c9fc252`](https://github.com/ManethonSega/Xel-USB-Importer/commit/c9fc2520f6d950cad3997efdfcb6e7009aa80e0b) is covered by the [standalone regression, build and offline reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51082445446), [virtual USB, ZFS and CIFS lab](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51082445467) and [independent and combined recovery checks](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51082445481). See the [earlier Run 20 baseline](docs/RUN_20.md#run-20-disposable-software-and-laboratory-closure) for previous results.
 
-## TSK + repaired Unearth (experimental saved-image adoption)
+## TSK and the repaired Unearth fork
 
-The offline package pins [Unearth main, `eaf4ab7`](https://github.com/ManethonSega/Unearth/commit/eaf4ab743142a1eaf8ec89fc6771d4b51aae9210), including the PR #16 qualified implementation and PR #17 documentation. The Sleuth Kit remains the primary filesystem and volume parser; Unearth adds narrowly scoped ext4 named candidates, not a replacement for TSK or PhotoRec.
+The [original upstream evaluation](docs/UNEARTH_EVALUATION.md) is preserved for comparison. Its patch and test harness stay outside the runtime. The offline package pins [Unearth main, `eaf4ab7`](https://github.com/ManethonSega/Unearth/commit/eaf4ab743142a1eaf8ec89fc6771d4b51aae9210), including the PR #16 qualified implementation and PR #17 documentation. The Sleuth Kit remains the primary filesystem and volume parser; Unearth adds narrowly scoped ext4 named candidates, not a replacement for TSK or PhotoRec.
 
 - The fork includes V3 crash-resume, guarded Linux/Windows imaging, Windows carving checkpoint and Unicode fixes. Xel only invokes the confined saved-image undelete interface; Xel imaging stays on GNU ddrescue. The fork's [post-merge qualification](https://github.com/ManethonSega/Unearth/blob/eaf4ab743142a1eaf8ec89fc6771d4b51aae9210/FORK_STATUS.md#verification-on-main) is distinct from Xel integration evidence.
 - Build-time acquisition, locked Rust dependencies, license inventory, executable hash and exact revision checks are retained. The former revision is no longer accepted by the new runtime. Explicit experimental enablement and the existing saved-image, TSK geometry, read-only broker and verified export safeguards remain unchanged.
@@ -54,7 +66,7 @@ Historical development build 0.15.0 gallery, using generated media only. See the
 | 17 | [17D common-safety laboratory exit](docs/RUN_17D.md#final-decision-pass-shared-disposable-lab-gate-run-18-next) |
 | 18 | [Option C import laboratory exit](docs/RUN_18.md#run-18-disposable-lab-closure) |
 | 19 | [Imaging and parallel acquisition laboratory exit](docs/RUN_19.md#run-19-disposable-lab-exit-and-remaining-safety-constraints) |
-| 20 | [Bounded core recovery and validated saved-image chain laboratory exit](docs/RUN_20.md#run-20-disposable-software-and-laboratory-closure) |
+| 20 | Complete for the [documented lab scope](docs/RUN_20_ACCEPTANCE.md), including the optional Unearth extension and Pause/Resume fix |
 | 21 | Recovery explorer, advanced formats, previews and operator workflow; not started |
 | 22 | Independent D+ hotplug and parity |
 | 23 | Standalone installation, dependency qualification and migration |
@@ -89,4 +101,4 @@ Target: Lenovo x3650 M5, 64 GB ECC, TrueNAS 25.10, RAIDZ2 storage; the planned f
 - [Virtual lab architecture](docs/VIRTUAL_LAB.md)
 - [Development instructions](AGENTS.md)
 
-Keep actual media, personal files, generated recovery output, real USB identifiers, credentials, private keys and server-specific configuration outside Git. Use only disposable generated fixtures until the applicable safety gates pass. Run 20 requires separate authorization.
+Keep actual media, personal files, generated recovery output, real USB identifiers, credentials, private keys and server-specific configuration outside Git. Use only disposable generated fixtures until the applicable safety gates pass. Run 21 has not started. See the [handoff](docs/NEXT_ACTION.md) for its scope.

@@ -4,6 +4,20 @@ Use `main` as the development baseline. The integration work and adoption candid
 
 [Decision, exact tests and limitations](RUN_20_ACCEPTANCE.md) · [Operator procedure](RECOVERY.md#experimental-repaired-unearth-extension-run-20)
 
+## Run 20 branch consolidation
+
+The merge joins the Git history of `main` at `188693f` with the original Unearth evaluation at `1cda9e7`. All five feature branch tips are included. The named branches remain available as historical references. Use `main` for current code.
+
+| Branch at consolidation | Tip | Contribution |
+| --- | --- | --- |
+| `feature/run20-recovery-active` | [`51e57b0`](https://github.com/ManethonSega/Xel-USB-Importer/commit/51e57b061392100d84ff3454a7f50440cc564a5c) | Recovery closure and documentation, already included |
+| `feature/run20-recovery-candidate` | [`d02cef3`](https://github.com/ManethonSega/Xel-USB-Importer/commit/d02cef363b14b6aa04c634908b1ba74904db4bc6) | Core recovery implementation, already included |
+| `feature/run20-unearth-active` | [`1cda9e7`](https://github.com/ManethonSega/Xel-USB-Importer/commit/1cda9e73447e843ba073be5b0b026a5a31571319) | Three original evaluation commits incorporated by this merge |
+| `feature/run20-unearth-adoption-candidate` | [`188693f`](https://github.com/ManethonSega/Xel-USB-Importer/commit/188693f0a94997365b21237221fe921c0440aec5) | Tested fork integration and acceptance record, identical to the previous main tip |
+| `feature/run20-unearth-integration-work` | [`188693f`](https://github.com/ManethonSega/Xel-USB-Importer/commit/188693f0a94997365b21237221fe921c0440aec5) | Same implementation and documentation as the adoption candidate |
+
+The divergent branch added six files without conflicting with current code. Its [evaluation](UNEARTH_EVALUATION.md), [unmodified results](evidence/unearth/unmodified-02a99a1.json), [patched results](evidence/unearth/patched-cbdc529.json), [comparison script](../tests/qualify_unearth_candidate.py), [test patch](../tests/unearth_ext4_alignment.patch) and [isolated workflow](../.github/workflows/unearth-evaluation.yml) reproduce the early upstream experiment. The [accepted fork](RUN_20_ACCEPTANCE.md) remains pinned to `eaf4ab7`. The comparison workflow uses the older upstream revision in isolation.
+
 ### Historical checkpoints
 
 Earlier branch and pending statuses below describe their original revisions. The initial standalone failure on `0fa54cd` passed on the [unchanged retry](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51070257210/attempts/2). [`c9fc252`](https://github.com/ManethonSega/Xel-USB-Importer/commit/c9fc2520f6d950cad3997efdfcb6e7009aa80e0b) addresses the reproducible pause race.
@@ -13,7 +27,7 @@ Earlier branch and pending statuses below describe their original revisions. The
 
 The isolated repaired Unearth + TSK adoption is in [feature/run20-unearth-integration-work](https://github.com/ManethonSega/Xel-USB-Importer/tree/feature/run20-unearth-integration-work), with a separate [exact package candidate](https://github.com/ManethonSega/Xel-USB-Importer/tree/feature/run20-unearth-adoption-candidate). [Evidence and procedure](REPAIRED_UNEARTH_INTEGRATION.md#verified-adoption-candidate-evidence-22-december-2026): exact independent/combined and desktop/mobile search PASS, actual standalone package/no-network recovery PASS, virtual lab 3/3 PASS. Broader regression retry and independent reload pending; strict original metadata-only positive benchmark remains negative. Main and qualified active runtime unchanged. No original media, release, hardware qualification or successor run. Historical consolidation record follows.
 
-# Consolidated repository baseline
+# Historical Run 19 consolidation
 
 21 December 2026. Sega authorized merging the development history after Run 19 so later runs build on all earlier accepted features, corrections and integrations. The canonical development branch is main; the software remains NO-GO for original media and production. No Run 20 started, no release, permission expansion or activation.
 

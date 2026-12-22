@@ -2,6 +2,17 @@
 
 **22 December 2026** · [Run 20 integration decision and test evidence](RUN_20_ACCEPTANCE.md). This software update preserves the 44 requirement classifications and both physical test registers. Earlier dated checkpoints retain their original scope.
 
+## Final Run 20 status
+
+All five stages below passed within their stated limits. The following updates complete the software and lab record.
+
+1. The [original evaluation](UNEARTH_EVALUATION.md) found alignment and empty-extent defects. The test patch improved results, but overwritten bytes could still appear authentic.
+2. The [repaired fork integration](REPAIRED_UNEARTH_INTEGRATION.md) added opt-in ext4 candidate search, independent references and explicit inspection. Large saved images use verified ranges. Export revalidates the complete current image before creating the destination.
+3. [Pause and Resume](RUN_20_ACCEPTANCE.md#pause-and-resume) now preserve the release channel after local permission loss while blocking further reads. Tests cover failed confirmation and late replies.
+4. The [final implementation checks](RUN_20_ACCEPTANCE.md#verification) passed all seven jobs on `c9fc252`. The [consolidation](REPOSITORY_STATUS.md#run-20-branch-consolidation) preserves both the original evaluation and the later acceptance decision.
+
+The six-job results below document the core implementation before the fork and pause correction. Run 21 remains unstarted.
+
 ## Run 20 disposable software and laboratory closure
 
 **PASS (bounded disposable software/lab gate), 21 December 2026. Target hardware and production remain NO-GO.** Exact implementation `d02cef363b14b6aa04c634908b1ba74904db4bc6`, direct descendant of consolidated main `556837e7b59668acaf3ee01e4cc6d76f976719c0`. [Standalone workflow 50798983244](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50798983244) and [virtual laboratory 50798983245](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50798983245) are both completed, successful. All six latest jobs: regression 156777614646, build 156777618724 (retains passed exact attempt-one build 156767939595), independent offline reload 156785806111; virtual 156767939054, 156767939480, 156767939624. Actual regression **370 tests passed, none skipped**, responsive desktop and mobile browsers, 116 screenshot log entries (58 each; additional actual C/SMB capture manifest passed); these are log/manifest counts, not a claim that every screenshot was visually inspected. Actual [regression artifact 17438502125](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50798983244/artifacts/17438502125), [build 17436557768](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50798983244/artifacts/17436557768), [bundle 17436014066](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50798983244/artifacts/17436014066), [independent reload 17438867618](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50798983244/artifacts/17438867618). Bundle ZIP SHA256 `43bed288a87d1cc523d05f8ee83d23c6ffc504dc5fd4641302c7a32dcddeb3bb`, downloaded and matched on clean runner; runtime image ID `sha256:c4fc8e8e249c89c08bfb19bd609c1ddf3e8e81121211a6eac6984316439a9020`. Reload actually repeated installed HTTPS whole/free PhotoRec, TestDisk and TSK managed writer, native checks and offline Compose lifecycle. [Machine-readable exact final evidence](evidence/run20/hosted-d02cef3-final.json).

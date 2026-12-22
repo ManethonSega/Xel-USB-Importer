@@ -10,6 +10,10 @@ The Sleuth Kit validates the volume and handles allocated files. The packaged Un
 
 The work branch at `683734e` contained candidate `0fa54cd` plus two documentation commits. The correction descends from both. The promotion path uses fast-forward updates from the Run 19 main baseline `556837e`, preserving all commits. The work and candidate names are retained for history and the branch-specific integration workflow. Use `main` for subsequent development.
 
+## Consolidated history
+
+[All five branch tips](REPOSITORY_STATUS.md#run-20-branch-consolidation) are included in `main`. The original [upstream experiment](UNEARTH_EVALUATION.md) remains test-only. Its negative findings explain the distinction between identifying a candidate and verifying original bytes. No runtime or packaging code changed during consolidation.
+
 ## Pause and Resume
 
 [The original failure](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51070257210/job/157688726800) followed 382 passing Python tests. The browser attempted to renew an interrupted image. The combined renewal guard rejected it. [The same revision passed on retry](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51070257210/attempts/2). The old log does not identify which predicate failed.

@@ -1,6 +1,6 @@
 # Unearth and The Sleuth Kit in Run 20
 
-The [integration decision](RUN_20_ACCEPTANCE.md) and [current operator procedure](RECOVERY.md#experimental-repaired-unearth-extension-run-20) supersede earlier candidate instructions. The shipped fork revision is `eaf4ab743142a1eaf8ec89fc6771d4b51aae9210`. The chronology below preserves earlier pins, failed benchmarks and corrective work for audit.
+The [original upstream comparison](UNEARTH_EVALUATION.md) is archived alongside this fork history. The [integration decision](RUN_20_ACCEPTANCE.md) and [current operator procedure](RECOVERY.md#experimental-repaired-unearth-extension-run-20) supersede earlier candidate instructions. The shipped fork revision is `eaf4ab743142a1eaf8ec89fc6771d4b51aae9210`. The chronology below preserves earlier pins, failed benchmarks and corrective work for audit.
 
 # Run 20: repaired Unearth + TSK candidate
 

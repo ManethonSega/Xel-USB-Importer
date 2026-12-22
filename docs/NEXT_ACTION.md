@@ -1,10 +1,16 @@
-## Run 20 integration · 22 December 2026
+# Next action after Run 20
+
+**Run 20 is complete for the documented software and lab scope.** Start future work from `main`. All five feature branches are covered by the [consolidation record](REPOSITORY_STATUS.md#run-20-branch-consolidation).
+
+The next planned work is [Run 21](REMAINING_RUNS.md#run-21-recovery-explorer-advanced-formats-previews-and-operator-workflow). Begin with authorization-scoped catalog and history search, backup and migration verification. Preserve the existing source, grant, image and output checks.
 
 Run 21 remains unstarted. Its recovery explorer must preserve the separate report, unverified inspection and verified export states. Carry forward the metadata-only NIST failure, full-image revalidation and worker limits. Keep physical access disabled.
 
 [Decision, exact tests and limitations](RUN_20_ACCEPTANCE.md) · [Operator procedure](RECOVERY.md#experimental-repaired-unearth-extension-run-20)
 
-### Historical checkpoints
+## Historical checkpoints
+
+The dated instructions below are retained for audit. The current handoff above supersedes earlier branch names, pending jobs and proposed next actions.
 
 Earlier branch and pending statuses below describe their original revisions. The initial standalone failure on `0fa54cd` passed on the [unchanged retry](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51070257210/attempts/2). [`c9fc252`](https://github.com/ManethonSega/Xel-USB-Importer/commit/c9fc2520f6d950cad3997efdfcb6e7009aa80e0b) addresses the reproducible pause race.
 
@@ -34,15 +40,15 @@ advance qualified active/main or Run 21 until accepted.
 
 # Unearth extension decision
 
-**Unearth extension evaluated, conditional adoption blocked (21 December 2026).** Sega approved evaluation alongside TSK. [Exact experimental report](https://github.com/ManethonSega/Xel-USB-Importer/blob/1cda9e73447e843ba073be5b0b026a5a31571319/docs/UNEARTH_EVALUATION.md) and [test-only branch](https://github.com/ManethonSega/Xel-USB-Importer/tree/1cda9e73447e843ba073be5b0b026a5a31571319). Upstream 0.4.1 `8b307669b1292b6abdbbfadc22e7eed81b67e686`: [actual job 50819705461](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50819705461), one of three exact deleted files, wrong content flagged recovered for the overwritten file. Corrected experimental directory alignment and empty extent recognition: [actual job 50820286260](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50820286260), eight focused Rust tests pass, two of three exact files, independent NIST name found but missing historical map, overwritten file still falsely appears recovered as original. All input hashes unchanged. Direct runtime adoption remains unqualified. Keep TSK and PhotoRec; future gated work must qualify actual journal-bearing independent recovery, bounds and generation/transaction/allocation matching, explicit unverified-original provenance, verified writer and offline package integration. No runtime, source grants, F/E/H status, main or Run 21 change.
+**Historical evaluation of the original upstream build (21 December 2026).** Sega approved evaluation alongside TSK. [Exact experimental report](https://github.com/ManethonSega/Xel-USB-Importer/blob/1cda9e73447e843ba073be5b0b026a5a31571319/docs/UNEARTH_EVALUATION.md) and [test-only branch](https://github.com/ManethonSega/Xel-USB-Importer/tree/1cda9e73447e843ba073be5b0b026a5a31571319). Upstream 0.4.1 `8b307669b1292b6abdbbfadc22e7eed81b67e686`: [actual job 50819705461](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50819705461), one of three exact deleted files, wrong content flagged recovered for the overwritten file. Corrected experimental directory alignment and empty extent recognition: [actual job 50820286260](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50820286260), eight focused Rust tests pass, two of three exact files, independent NIST name found but missing historical map, overwritten file still falsely appears recovered as original. All input hashes unchanged. Direct runtime adoption remains unqualified. Keep TSK and PhotoRec; future gated work must qualify actual journal-bearing independent recovery, bounds and generation/transaction/allocation matching, explicit unverified-original provenance, verified writer and offline package integration. No runtime, source grants, F/E/H status, main or Run 21 change.
 
 # Current handoff: Run 20 qualified isolated development baseline
 
-**Run 20 disposable software/lab gate: PASS, 21 December 2026.** [Exact closure and limitations](RUN_20.md#run-20-disposable-software-and-laboratory-closure). Exact implementation `d02cef363b14b6aa04c634908b1ba74904db4bc6` passed 370 tests and all six hosted jobs after one unchanged benchmark failed-job rerun; active qualified implementation promoted by lease. Strict F/H register unchanged. Main remains consolidated Run 19; no physical activation, timer or Run 21. Earlier staged statuses below are historical.
+**Run 20 disposable software/lab gate: PASS, 21 December 2026.** [Exact closure and limitations](RUN_20.md#run-20-disposable-software-and-laboratory-closure). Exact implementation `d02cef363b14b6aa04c634908b1ba74904db4bc6` passed 370 tests and all six hosted jobs after one unchanged benchmark failed-job rerun; active qualified implementation promoted by lease. Strict F/H register unchanged. At this checkpoint main still contained Run 19. Run 20 has since been consolidated. Earlier staged statuses below are historical.
 
-**Current:** Exact 0104c4f actual installed native recovery, independent DFTT writer, C/SMB saved-image browser recovery, NIST exFAT, large/multi-volume and full virtual lab passed. Later mobile browser failed stale availability on large 4Kn registration; independent reload skipped. Corrected click-time authorization refresh with focused deterministic test; exact next candidate pending. [Evidence](RUN_20.md#actual-integrated-native-recovery-and-library-race).
+**Historical checkpoint:** Exact 0104c4f actual installed native recovery, independent DFTT writer, C/SMB saved-image browser recovery, NIST exFAT, large/multi-volume and full virtual lab passed. Later mobile browser failed stale availability on large 4Kn registration; independent reload skipped. Corrected click-time authorization refresh with focused deterministic test; exact next candidate pending. [Evidence](RUN_20.md#actual-integrated-native-recovery-and-library-race).
 
-**Current:** Exact 800a977 failed regression/build because the locally tested native helper update was omitted from its commit. Direct descendant restores the exact helper blob, all materialized source hashes audited. [Exact evidence and correction](RUN_20.md#corrected-commit-assembly). No qualification/promotion yet.
+**Historical checkpoint:** Exact 800a977 failed regression/build because the locally tested native helper update was omitted from its commit. Direct descendant restores the exact helper blob, all materialized source hashes audited. [Exact evidence and correction](RUN_20.md#corrected-commit-assembly). No qualification/promotion yet.
 
 **Current (21 December 2026):** Exact 9d4dbb1 confined worker and actual independent DFTT #11 diagnostics passed, all three virtual jobs and standalone build passed. Standalone browser regression failed at disabled saved-image Browse button; independent reload skipped. The new isolated descendant integrates bounded TestDisk/PhotoRec into saved-image admission, selected verified writing and installed HTTPS tests. Exact hosted qualification pending; no active promotion. [Evidence and next action](RUN_20.md#confined-worker-actual-results-and-final-integration-candidate).
 

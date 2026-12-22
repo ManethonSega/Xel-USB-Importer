@@ -1,0 +1,90 @@
+{
+  "adoption_qualified": false,
+  "archive_sha256": "1f98fc96dfc8fe8ae53f51be391f47fcb08065d9f94aafbaa9d6d479382b0cea",
+  "binary_sha256": "2f0c14eb273832779249270d5eca855a7d81ef21d1e1d4ab61f6ccbaadafc47d",
+  "overwrite_negative_gate": false,
+  "positive_gate": false,
+  "results": [
+    {
+      "candidate_hashes": {},
+      "case": "NIST DFR-01 ext4 partition",
+      "comparisons": {
+        "Botein.txt": "absent"
+      },
+      "expected": {
+        "Botein.txt": "ff736588517912e854040ac0616ffe966f6cb915fc1fce5247579ac3e6f7d2db"
+      },
+      "image_bytes": 333432832,
+      "image_sha256": "0141c20220f277ff272dcb0241544da90aeeaea99e1becb798b224dc09f4b5ee",
+      "native_report": [],
+      "returncode": 0,
+      "seconds": 2.874,
+      "source_unchanged": true,
+      "stderr": "Source: /input.dd (317.99 MiB)\nFound 1 volume(s).\nVolume 0: ext2/3/4 at offset 0 -> /work/out\nReport written to /work/report.json\n\nDone. Recovered 0 deleted file(s), 0 B (0 skipped as unrecoverable).\n",
+      "unexpected_paths": []
+    },
+    {
+      "candidate_hashes": {
+        "gone.txt": "dc404a613fedaeb54034514bc6505f56b933caa5250299ba7d094377a51caa46"
+      },
+      "case": "modern ext4 unoverwritten debugfs deletion",
+      "comparisons": {
+        "b.txt": "absent",
+        "gone.txt": "exact"
+      },
+      "expected": {
+        "b.txt": "725bcd6c66d02acf6ebeab9c92410e010ea22e336876256aaf05a211f4ce1902",
+        "gone.txt": "dc404a613fedaeb54034514bc6505f56b933caa5250299ba7d094377a51caa46"
+      },
+      "image_bytes": 67108864,
+      "image_sha256": "1da560d20a8722f9c49ce53f7360de4017f27e4e7ab91f80fcdba8285cd6a86d",
+      "native_report": [
+        {
+          "filesystem": "ext2/3/4",
+          "path": "gone.txt",
+          "recovered": true,
+          "sha256": "dc404a613fedaeb54034514bc6505f56b933caa5250299ba7d094377a51caa46",
+          "size": 8192,
+          "volume_offset": 0
+        }
+      ],
+      "returncode": 0,
+      "seconds": 0.178,
+      "source_unchanged": true,
+      "stderr": "Source: /input.dd (64.00 MiB)\nFound 1 volume(s).\nVolume 0: ext2/3/4 at offset 0 -> /work/out\nReport written to /work/report.json\n\nDone. Recovered 1 deleted file(s), 8.00 KiB (0 skipped as unrecoverable).\n",
+      "unexpected_paths": []
+    },
+    {
+      "candidate_hashes": {
+        "gone.txt": "18ba527153c894aabc9468f7780f50e9e88421be6d3bd69b56f2fa740ed21c34"
+      },
+      "case": "same image with known deleted payload overwritten",
+      "comparisons": {
+        "b.txt": "absent",
+        "gone.txt": "different"
+      },
+      "expected": {
+        "b.txt": "725bcd6c66d02acf6ebeab9c92410e010ea22e336876256aaf05a211f4ce1902",
+        "gone.txt": "dc404a613fedaeb54034514bc6505f56b933caa5250299ba7d094377a51caa46"
+      },
+      "image_bytes": 67108864,
+      "image_sha256": "9ec9a316ba93c5786751a7644c2f7317c0cd056ffd325cf15cf72b47d7c4f625",
+      "native_report": [
+        {
+          "filesystem": "ext2/3/4",
+          "path": "gone.txt",
+          "recovered": true,
+          "sha256": "18ba527153c894aabc9468f7780f50e9e88421be6d3bd69b56f2fa740ed21c34",
+          "size": 8192,
+          "volume_offset": 0
+        }
+      ],
+      "returncode": 0,
+      "seconds": 0.157,
+      "source_unchanged": true,
+      "stderr": "Source: /input.dd (64.00 MiB)\nFound 1 volume(s).\nVolume 0: ext2/3/4 at offset 0 -> /work/out\nReport written to /work/report.json\n\nDone. Recovered 1 deleted file(s), 8.00 KiB (0 skipped as unrecoverable).\n",
+      "unexpected_paths": []
+    }
+  ],
+  "upstream_sha": "8b307669b1292b6abdbbfadc22e7eed81b67e686"
+}
