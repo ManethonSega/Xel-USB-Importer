@@ -483,6 +483,7 @@ Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 
 
 - [x] Re-pin Xel adapter, OCI build and integration CI to exact Unearth main `eaf4ab743142a1eaf8ec89fc6771d4b51aae9210`; locked Rust 1.89 local build and 12 adapter tests passed (including old provenance refusal).
 - [x] Exact new candidate independent/combined TSK/Unearth including actual desktop/mobile and full 1.074 GB NIST: [workflow PASS](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51070257082).
-- [ ] Verify exact new package/offline reload and virtual lab; preserve original metadata-only and physical/multi-TiB acceptance gates.
+- [x] Exact virtual laboratory 3/3 jobs passed: [workflow](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51070257036).
+- [ ] Verify exact new package/offline reload; preserve original metadata-only and physical/multi-TiB acceptance gates.
 
 - [x] Record exact candidate standalone regression failure after 382 Python tests passed; the independently verified Unearth integration passed separately. [Regression job](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51070257210/job/157688726800).
