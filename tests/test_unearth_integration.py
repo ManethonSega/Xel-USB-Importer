@@ -251,7 +251,10 @@ class CatalogTests(unittest.TestCase):
                 unearth_recovery.engine_identity,"TOOL_HASHES",manifest),patch.object(
                 unearth_recovery.shutil,"which",return_value=str(executable)):
                 self.assertEqual(unearth_recovery.pinned_tool(),str(executable))
-                for bad in ("{}", '{"repository":"a","repository":"b"}', " "*4097):
+                # An authentic previous build must not satisfy the new exact pin.
+                stale=json.dumps(dict(repository=unearth_recovery.FORK,
+                    revision="a8e08581c069f35e4e2e3456d4f5be590b5c37df",binary_sha256=digest))
+                for bad in (stale, "{}", '{"repository":"a","repository":"b"}', " "*4097):
                     pin.write_text(bad)
                     with self.assertRaises(SourceDenied):
                         unearth_recovery.pinned_tool()

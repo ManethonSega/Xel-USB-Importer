@@ -480,3 +480,6 @@ Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 
 - [x] Actual installed standalone build and no-network pinned Unearth recovery plus source mutation refusal, runtime `603cc80`; [build workflow](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50993626484).
 - [x] Exact independent/combined and host-wired HTTPS desktop/mobile Unearth workflow PASS, `86a2077` (runtime-identical test/docs descendant). [Workflow](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50994225419); virtual lab 3/3 PASS.
 - [ ] Unchanged broader regression retry after reviewed imaging renewal failure; independent archive load/retest, strict original metadata-only positive and actual physical/multi-TiB qualification remain open.
+
+- [x] Re-pin Xel adapter, OCI build and integration CI to exact Unearth main `eaf4ab743142a1eaf8ec89fc6771d4b51aae9210`; locked Rust 1.89 local build and 12 adapter tests passed (including old provenance refusal).
+- [ ] Verify exact new candidate independent/combined TSK/Unearth, package/browser/offline reload and virtual lab; preserve original metadata-only and physical/multi-TiB acceptance gates.

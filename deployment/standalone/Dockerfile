@@ -7,9 +7,9 @@ ARG RUST_IMAGE
 RUN apt-get update && apt-get install -y --no-install-recommends git python3 && rm -rf /var/lib/apt/lists/*
 WORKDIR /build/unearth
 RUN git init && git remote add origin https://github.com/ManethonSega/Unearth.git \
-    && git fetch --depth 1 origin a8e08581c069f35e4e2e3456d4f5be590b5c37df \
+    && git fetch --depth 1 origin eaf4ab743142a1eaf8ec89fc6771d4b51aae9210 \
     && git checkout --detach FETCH_HEAD \
-    && test "$(git rev-parse HEAD)" = a8e08581c069f35e4e2e3456d4f5be590b5c37df \
+    && test "$(git rev-parse HEAD)" = eaf4ab743142a1eaf8ec89fc6771d4b51aae9210 \
     && cargo fetch --locked
 COPY deployment/standalone/unearth_license.py /build/unearth_license.py
 RUN --network=none cargo build --locked --offline --release --bin unearth \
@@ -89,7 +89,7 @@ COPY deployment/dplus/fd_probe.py deployment/dplus/ddrescue_probe.py ./probes/
 RUN for tool in ddrescue ddrescuelog mmls fls icat testdisk photorec openssl xel-fs-reader unearth; do command -v "$tool" || exit 1; done \
     && (for tool in ddrescue ddrescuelog mmls fls icat testdisk photorec openssl xel-fs-reader unearth; do sha256sum "$(command -v "$tool")"; done) > /opt/xel-importer/tool-sha256.txt \
     && unearth --version \
-    && python -c 'import hashlib,json; p="/usr/bin/unearth"; print(json.dumps(dict(repository="https://github.com/ManethonSega/Unearth",revision="a8e08581c069f35e4e2e3456d4f5be590b5c37df",binary_sha256=hashlib.file_digest(open(p,"rb"),"sha256").hexdigest())))' > /opt/xel-importer/unearth-provenance.json \
+    && python -c 'import hashlib,json; p="/usr/bin/unearth"; print(json.dumps(dict(repository="https://github.com/ManethonSega/Unearth",revision="eaf4ab743142a1eaf8ec89fc6771d4b51aae9210",binary_sha256=hashlib.file_digest(open(p,"rb"),"sha256").hexdigest())))' > /opt/xel-importer/unearth-provenance.json \
     && mkdir -p /var/lib/xel-importer && chown 10001:10001 /var/lib/xel-importer && chmod 0700 /var/lib/xel-importer
 USER 10001:10001
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/opt/xel-importer XEL_NATIVE_FIXTURE_RECOVERY=1 XEL_NATIVE_IMAGING=1 XEL_REQUIRE_SOCKET_TEST=1 XEL_REQUIRE_TOOL_MANIFEST=1
