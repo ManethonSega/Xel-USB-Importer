@@ -476,3 +476,7 @@ Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 
 - [x] Implement exact locked fork packaging, provenance, Rust inventory and bounded guest stage; keep explicit experimental opt-in.
 - [x] Implement complete current-image pre-publication digest for large cached export, descriptor identity check and cached preview refusal; retain final verification.
 - [ ] Verify new exact candidate, independent offline package reload, regression/browser and virtual lab; retain actual negative strict original benchmark and hardware/multi-TiB gates. No production activation.
+
+- [x] Actual installed standalone build and no-network pinned Unearth recovery plus source mutation refusal, runtime `603cc80`; [build workflow](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50993626484).
+- [x] Exact independent/combined and host-wired HTTPS desktop/mobile Unearth workflow PASS, `86a2077` (runtime-identical test/docs descendant). [Workflow](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50994225419); virtual lab 3/3 PASS.
+- [ ] Unchanged broader regression retry after reviewed imaging renewal failure; independent archive load/retest, strict original metadata-only positive and actual physical/multi-TiB qualification remain open.

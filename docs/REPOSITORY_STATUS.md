@@ -1,3 +1,7 @@
+## Current Run 20 extension, 22 December 2026
+
+The isolated repaired Unearth + TSK adoption is in [feature/run20-unearth-integration-work](https://github.com/ManethonSega/Xel-USB-Importer/tree/feature/run20-unearth-integration-work), with a separate [exact package candidate](https://github.com/ManethonSega/Xel-USB-Importer/tree/feature/run20-unearth-adoption-candidate). [Evidence and procedure](REPAIRED_UNEARTH_INTEGRATION.md#verified-adoption-candidate-evidence-22-december-2026): exact independent/combined and desktop/mobile search PASS, actual standalone package/no-network recovery PASS, virtual lab 3/3 PASS. Broader regression retry and independent reload pending; strict original metadata-only positive benchmark remains negative. Main and qualified active runtime unchanged. No original media, release, hardware qualification or successor run. Historical consolidation record follows.
+
 # Consolidated repository baseline
 
 21 December 2026. Sega authorized merging the development history after Run 19 so later runs build on all earlier accepted features, corrections and integrations. The canonical development branch is main; the software remains NO-GO for original media and production. No Run 20 started, no release, permission expansion or activation.
