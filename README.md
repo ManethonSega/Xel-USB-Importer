@@ -4,7 +4,11 @@ Offline USB file import, disk imaging and data recovery manager for **TrueNAS Co
 
 > **Development only: NO-GO for original media or production.** Run 20 passed the bounded disposable software and laboratory gate. Both physical access methods remain unqualified. Do not connect original data or activate physical acquisition.
 
-**Current milestone:** Run 20, 21 December 2026 · Runtime version: `0.17.1` development candidate · [Exact evidence](docs/RUN_20.md#run-20-disposable-software-and-laboratory-closure) · [Repository integration record](docs/REPOSITORY_STATUS.md)
+**Run 20 · 22 December 2026 · Development build 0.17.1**
+
+The [integration record](docs/RUN_20_ACCEPTANCE.md) covers the Pause/Resume correction, The Sleuth Kit (TSK), the repaired Unearth fork and the offline package. Use `main` for the consolidated development version.
+
+**Pausing a disk image** stops new reads. Xel waits for the imaging process to stop and the source to be released. Resume requires fresh permission and an independent check of the saved image and its progress map. If release cannot be confirmed, keep the partial files and investigate the source status. Repeated clicks cannot clear quarantine.
 
 ## Current capabilities and evidence
 
@@ -16,29 +20,25 @@ Offline USB file import, disk imaging and data recovery manager for **TrueNAS Co
 | Recovery | Run 20: actual sealed/chunk-verified multi-volume browse and extraction; bounded FAT, NTFS (ADS), exFAT deleted metadata; confined PhotoRec whole and FAT16 free-space and non-writing TestDisk FAT16 discovery on bounded saved images; selected verified output and explicit provenance. |
 | Offline package | Bundled native tools, Python server and local assets, independent clean-runner load and offline retest. No runtime network downloads. |
 
-Latest exact implementation: [`d02cef3`](https://github.com/ManethonSega/Xel-USB-Importer/commit/d02cef363b14b6aa04c634908b1ba74904db4bc6), **370 Python tests and 6/6 hosted jobs passed**, including independent offline reload. Qualified isolated development branch `feature/run20-recovery-active`; main remains the consolidated Run 19 baseline. No physical qualification or release.
+### Verification
 
-- [Standalone build, regression and independent offline reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50798983244)
-- [Virtual USB, ZFS/SMB and CIFS laboratory](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50798983245)
-- [Actual desktop/mobile browser screenshots and logs](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50798983244/artifacts/17438502125)
-- [Development runtime archive](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50798983244/artifacts/17436014066) (artifact availability may expire; not a production installer)
+**7/7 hosted jobs passed**, including 384 Python tests and 576 Rust tests. The [correction `c9fc252`](https://github.com/ManethonSega/Xel-USB-Importer/commit/c9fc2520f6d950cad3997efdfcb6e7009aa80e0b) is covered by the [standalone regression, build and offline reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51082445446), [virtual USB, ZFS and CIFS lab](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51082445467) and [independent and combined recovery checks](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51082445481). See the [earlier Run 20 baseline](docs/RUN_20.md#run-20-disposable-software-and-laboratory-closure) for previous results.
 
 ## TSK + repaired Unearth (experimental saved-image adoption)
 
-The separate [integration branch](https://github.com/ManethonSega/Xel-USB-Importer/tree/feature/run20-unearth-integration-work) now pins [Unearth main, `eaf4ab7`](https://github.com/ManethonSega/Unearth/commit/eaf4ab743142a1eaf8ec89fc6771d4b51aae9210), including the PR #16 qualified implementation and PR #17 documentation. The Sleuth Kit remains the primary filesystem and volume parser; Unearth adds narrowly scoped ext4 named candidates, not a replacement for TSK or PhotoRec.
+The offline package pins [Unearth main, `eaf4ab7`](https://github.com/ManethonSega/Unearth/commit/eaf4ab743142a1eaf8ec89fc6771d4b51aae9210), including the PR #16 qualified implementation and PR #17 documentation. The Sleuth Kit remains the primary filesystem and volume parser; Unearth adds narrowly scoped ext4 named candidates, not a replacement for TSK or PhotoRec.
 
 - The fork includes V3 crash-resume, guarded Linux/Windows imaging, Windows carving checkpoint and Unicode fixes. Xel only invokes the confined saved-image undelete interface; Xel imaging stays on GNU ddrescue. The fork's [post-merge qualification](https://github.com/ManethonSega/Unearth/blob/eaf4ab743142a1eaf8ec89fc6771d4b51aae9210/FORK_STATUS.md#verification-on-main) is distinct from Xel integration evidence.
 - Build-time acquisition, locked Rust dependencies, license inventory, executable hash and exact revision checks are retained. The former revision is no longer accepted by the new runtime. Explicit experimental enablement and the existing saved-image, TSK geometry, read-only broker and verified export safeguards remain unchanged.
-- The [exact independent/combined hosted qualification](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51070257082) passed on Xel `0fa54cd`: 576 Rust tests (zero failed/ignored), 12 adapter tests, 11 kernel-journal cases, 10 correlation cases, four confined combined cases, full 1.074 GB NIST source and actual desktop/mobile UI. The 712-byte reference-backed `Botein.txt` matched SHA-256; source integrity, existing-output refusal, revoked grant and changed-image refusal passed. Strict metadata-only positive gate remains negative, overwrite protection passes. Standalone package and virtual qualification are separate checks.
-- [Broader standalone regression](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51070257210/job/157688726800): all 382 Python tests passed, then the existing reviewed-imaging renewal check failed closed in the loopback CIFS lab (`Fresh exact independent retained image review required`). The previous package candidate ultimately passed its regression/build/reload on retry ([50993626484](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50993626484)); the renewal code and harness are unchanged by this repin. New candidate package build still running; independent reload cannot proceed unless both prerequisites pass. [Virtual lab](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51070257036): 3/3 jobs passed (actual guest virtual USB, ZFS/SMB, CIFS).
-- Prior integration evidence: [workflow 50994225419](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50994225419) passed on the former pin, including a 1,073,742,336-byte NIST image and exact 712-byte `Botein.txt` with an independent path, length and SHA-256 reference. Default metadata-only recovery still fails that positive benchmark; unverified overwritten bytes are withheld by default. Previous results are not evidence of the new Xel pin.
+- Use TSK to browse allocated files. For an eligible ext4 saved image, the optional Unearth search lists named candidates. Metadata alone yields a report. An independently supplied path, byte count and SHA-256 can verify a match. Inspection may expose overwritten bytes and labels them unverified.
+- The 712-byte NIST `Botein.txt` matched the independent reference. Metadata alone still cannot recover it reliably. [How to run the search](docs/RECOVERY.md#experimental-repaired-unearth-extension-run-20).
 - 4 TiB saved images are a design ceiling, not a tested scale guarantee. The 512 MiB selected-volume content-correlation scope and worker limits remain. Large cached exports require complete current-image revalidation; large cached preview remains refused. Physical and actual multi-TiB qualification remain open.
 
-[Recovery guide](docs/RECOVERY.md#experimental-repaired-unearth-extension-run-20) · [Latest integration qualification](docs/REPAIRED_UNEARTH_INTEGRATION.md#latest-qualified-unearth-main-repin-22-december-2026). No original media, active/main promotion or production activation.
+[Recovery guide](docs/RECOVERY.md#experimental-repaired-unearth-extension-run-20) · [Latest integration qualification](docs/RUN_20_ACCEPTANCE.md). Use only disposable test images.
 
 ## Screenshots
 
-Historical development build 0.15.0 gallery, using generated media only. See the latest Run 20 artifact above for current tested browser cases.
+Historical development build 0.15.0 gallery, using generated media only. See the [integration evidence](docs/RUN_20_ACCEPTANCE.md#verification) for the current browser tests.
 
 | Imaging review | Recovery results |
 | --- | --- |
@@ -71,7 +71,7 @@ Historical development build 0.15.0 gallery, using generated media only. See the
 | Central implementation missing | 0 / 44 |
 | Physical hardware checks performed | 0 / 12 per method |
 
-The Run 19 lab used isolated generated read-only sources. Actual managed raw USB disconnect/replug and whole-OS reboot during active raw acquisition are unqualified. A complete selected region is not a complete disk image; incomplete, replaced, uncommitted and uncertain-release input cannot become a verified recovery source. Neither C nor D+ is approved for original media. Run 20 is isolated; no production activation or main merge is implied.
+The Run 19 lab used isolated generated read-only sources. Actual managed raw USB disconnect/replug and whole-OS reboot during active raw acquisition are unqualified. A complete selected region is not a complete disk image; incomplete, replaced, uncommitted and uncertain-release input cannot become a verified recovery source. Neither C nor D+ is approved for original media. Physical qualification remains scheduled for Run 24.
 
 - [Original F01-F44 functional specification](docs/Xel_USB_Importer_Functional_Specification.md)
 - [Strict requirements register](docs/REQUIREMENTS.md) and [hardware H01-H12 acceptance](docs/ACCEPTANCE.md)

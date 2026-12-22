@@ -1,6 +1,13 @@
-## 22 December 2026: latest qualified Unearth main re-pin
+## Run 20 integration · 22 December 2026
 
-Run 20 integration candidate now pins [eaf4ab7](https://github.com/ManethonSega/Unearth/commit/eaf4ab743142a1eaf8ec89fc6771d4b51aae9210), which differs from the independently qualified PR #16 merge only in documentation. Locked Rust 1.89 local build and 12 focused Xel adapter tests passed, including stale provenance refusal. [Exact hosted independent/combined and browser qualification](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51070257082) PASS on `0fa54cd`: 576 Rust tests, 11 kernel-journal and 10 correlation cases, four combined cases, and exact reference-backed full NIST output. [Broader standalone regression](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51070257210/job/157688726800): all 382 Python tests passed, then the existing reviewed-imaging renewal check failed closed in the loopback CIFS lab (`Fresh exact independent retained image review required`). The previous package candidate ultimately passed its regression/build/reload on retry ([50993626484](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50993626484)); the renewal code and harness are unchanged by this repin. New candidate package build still running; independent reload cannot proceed unless both prerequisites pass. [Virtual lab](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51070257036): 3/3 jobs passed (actual guest virtual USB, ZFS/SMB, CIFS). [Evidence and scope](REPAIRED_UNEARTH_INTEGRATION.md#latest-qualified-unearth-main-repin-22-december-2026). The previous results below are historical. The metadata-only positive gate, physical/multi-TiB gates and production restrictions remain unchanged. No promotion or Run 21.
+TSK remains the primary parser. Xel packages the MIT-licensed Unearth fork at `eaf4ab743142a1eaf8ec89fc6771d4b51aae9210` for optional, confined ext4 searches on validated saved images. GNU ddrescue retains imaging responsibility. No new runtime downloads or permissions.
+
+[Decision, exact tests and limitations](RUN_20_ACCEPTANCE.md) · [Operator procedure](RECOVERY.md#experimental-repaired-unearth-extension-run-20)
+
+### Historical checkpoints
+
+Earlier branch and pending statuses below describe their original revisions. The initial standalone failure on `0fa54cd` passed on the [unchanged retry](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51070257210/attempts/2). [`c9fc252`](https://github.com/ManethonSega/Xel-USB-Importer/commit/c9fc2520f6d950cad3997efdfcb6e7009aa80e0b) addresses the reproducible pause race.
+
 
 ## 22 December 2026: repaired Unearth standalone adoption candidate
 
