@@ -46,8 +46,8 @@ def _run(argv,fds,work,authorized,source,limit=MAX_DERIVATIVE):
 def _png(source,work,authorized):
     fd=os.open(source,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC)
     try:
-        return _run([checked_tool("ffmpeg"),"-v","error","-nostdin","-protocol_whitelist","cache,pipe",
-            "-i",f"cache:pipe:{fd}","-frames:v","1","-vf","scale=640:-2:force_original_aspect_ratio=decrease",
+        return _run([checked_tool("ffmpeg"),"-v","error","-nostdin","-protocol_whitelist","pipe",
+            "-i",f"pipe:{fd}","-frames:v","1","-vf","scale=640:-2:force_original_aspect_ratio=decrease",
             "-f","image2pipe","-vcodec","png","pipe:1"],[fd],work,authorized,source)
     finally:os.close(fd)
 
@@ -84,9 +84,9 @@ def generate(data,name,authorized):
                     "media_type":"image/png","data":base64.b64encode(png).decode("ascii")}
         source_fd=os.open(source,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC)
         try:
-            raw=_run([checked_tool("ffprobe"),"-v","error","-protocol_whitelist","cache,pipe",
+            raw=_run([checked_tool("ffprobe"),"-v","error","-protocol_whitelist","pipe",
                 "-show_entries","format=format_name,duration:stream=index,codec_type,codec_name,width,height,sample_rate,channels",
-                "-of","json",f"cache:pipe:{source_fd}"],[source_fd],work,authorized,source,1024*1024)
+                "-of","json",f"pipe:{source_fd}"],[source_fd],work,authorized,source,1024*1024)
         finally:os.close(source_fd)
         try:report=json.loads(raw)
         except (json.JSONDecodeError,UnicodeDecodeError) as exc:raise ImportDenied("FFprobe returned invalid metadata") from exc

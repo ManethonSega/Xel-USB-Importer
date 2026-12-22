@@ -46,7 +46,7 @@ class Run21MediaTests(unittest.TestCase):
             result=media_preview.generate(b"raw","sample.nef",lambda:True)
         self.assertEqual(result["engine"],"LibRaw + FFmpeg")
         self.assertIn("-h",calls[1]);self.assertIn("-W",calls[1]);self.assertEqual(calls[1][-3:-1],["-Z","-"]);self.assertNotIn("-c",calls[1])
-        self.assertIn("cache,pipe",calls[2]);self.assertFalse(any("http" in part for call in calls for part in call))
+        self.assertIn("pipe",calls[2]);self.assertNotIn("cache,pipe",calls[2]);self.assertFalse(any("http" in part for call in calls for part in call))
 
     def test_malformed_and_oversized_results_fail_closed(self):
         with patch.object(media_preview,"confinement_available",return_value=True),patch.object(media_preview,"checked_tool",return_value="/usr/bin/ffprobe"),patch.object(media_preview.native_process,"run",return_value=b"not-json"):

@@ -11,7 +11,7 @@ The software candidate implements 21.1, the adopted part of 21.3, and the ordina
 - Authorization-scoped SQLite FTS5 catalog with Unicode tokenization, parameterized filters, paging, type/date/size/path criteria and no cross-user rows.
 - Persistent per-image saved searches, 5,000-entry measured catalog, 250-entry history measurement, durable job notifications and server-side history search.
 - Pre-migration private SQLite backup, integrity/version verification, and offline locked restore.
-- Bounded FFprobe metadata and FFmpeg PNG frame derivative for complete saved media files up to 512 KiB, matching the saved-file preview contract. Input is an inherited pipe with only `cache,pipe` protocols, fixed arguments, Landlock filesystem confinement, a seccomp network/host-control denylist, 30 second deadline, 1 GiB address-space ceiling and 8 MiB output ceiling. Preview is unavailable unless Landlock ABI 3 and libseccomp are present.
+- Bounded FFprobe metadata and FFmpeg PNG frame derivative for complete saved media files up to 512 KiB, matching the saved-file preview contract. Input is an inherited sequential descriptor with only the `pipe` protocol, fixed arguments, Landlock filesystem confinement, a seccomp network/host-control denylist, 30 second deadline, 1 GiB address-space ceiling and 8 MiB output ceiling. Preview is unavailable unless Landlock ABI 3 and libseccomp are present. Seek-dependent containers fail explicitly rather than gaining broader filesystem access.
 - Bounded half-size LibRaw decode, followed by the same FFmpeg PNG derivative. No decode or derivative touches the source image.
 - Saved-search controls, four existing explorer views, categories, size/date/path filters, bounded hex/text/image/RAW/media preview, selection, safe destination, retained reports, history search and durable notifications.
 - Offline runtime packages and fingerprints FFmpeg, FFprobe, `raw-identify` and `dcraw_emu`.
@@ -55,7 +55,7 @@ Run 21E is a scoped proposal, not hidden completion. It requires Sega's architec
 
 ## Verification
 
-Focused local result before publication: 12 Run 21 tests ran, with the actual confined-media and QEMU cases skipped because this executor lacks the required Landlock ABI and `qemu-img`. The complete corrected candidate regression passed 396 tests with six environment-specific skips in 117.615 seconds. The hosted integration workflow installs and exercises QEMU and the confined media path. The complete pre-change baseline was 384 passed and four skipped. Final exact commit and hosted results are recorded here only after checks finish.
+Focused local result before publication: 12 Run 21 tests ran, with the actual confined-media and QEMU cases skipped because this executor lacks the required Landlock ABI and `qemu-img`. After replacing the unnecessary cache wrapper with a stricter sequential inherited descriptor, the complete corrected candidate regression passed 396 tests with six environment-specific skips in 105.940 seconds. The hosted integration workflow installs and exercises QEMU and the confined media path. The complete pre-change baseline was 384 passed and four skipped. Final exact commit and hosted results are recorded here only after checks finish.
 
 Required final gates:
 
