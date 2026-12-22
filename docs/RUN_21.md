@@ -55,7 +55,7 @@ Run 21E is a scoped proposal, not hidden completion. It requires Sega's architec
 
 ## Verification
 
-Focused local result before publication: 12 Run 21 tests ran, with the actual confined-media and QEMU cases skipped because this executor lacks the required Landlock ABI and `qemu-img`. After replacing the unnecessary cache wrapper with a stricter sequential inherited descriptor, the complete corrected candidate regression passed 396 tests with six environment-specific skips in 105.940 seconds. The hosted integration workflow installs and exercises QEMU and the confined media path. The complete pre-change baseline was 384 passed and four skipped. Final exact commit and hosted results are recorded here only after checks finish.
+Focused local result before publication: 12 Run 21 tests ran, with the actual confined-media and QEMU cases skipped because this executor lacks the required Landlock ABI and `qemu-img`. After replacing the unnecessary cache wrapper with a stricter sequential inherited descriptor and correcting the packaged-tool qualifier, the complete corrected candidate regression passed 397 tests with six environment-specific skips in 111.662 seconds. The hosted integration workflow installs and exercises QEMU and the confined media path. The complete pre-change baseline was 384 passed and four skipped. Final exact commit and hosted results are recorded here only after checks finish.
 
 Required final gates:
 

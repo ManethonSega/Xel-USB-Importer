@@ -29,6 +29,10 @@ jobs:
         env:
           LIBGUESTFS_BACKEND: direct
         run: |
+          # Ubuntu ships its host kernel unreadable to the unprivileged supermin
+          # appliance builder. This is a disposable-runner prerequisite only.
+          sudo chmod 0644 "/boot/vmlinuz-$(uname -r)"
+          test -r "/boot/vmlinuz-$(uname -r)"
           truncate -s 64M /tmp/xel-guest.raw
           guestfish --format=raw -a /tmp/xel-guest.raw <<'EOF'
           run

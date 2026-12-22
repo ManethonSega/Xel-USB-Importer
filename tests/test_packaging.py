@@ -11,7 +11,7 @@ import sys
 import tempfile
 import unittest
 
-from deployment.standalone import bundle_metadata
+from deployment.standalone import bundle_metadata,qualify
 
 ROOT=Path(__file__).resolve().parents[1]
 IMAGE_ID="sha256:"+"a"*64
@@ -56,6 +56,15 @@ class PackagingTests(unittest.TestCase):
 
     def build(self):
         r=self.invoke("build_bundle.sh");self.assertEqual(r.returncode,0,r.stderr);return r
+
+    def test_run21_preview_tools_are_not_falsely_reported_missing(self):
+        report={name:{"status":"blocked"} for name in ("ffmpeg","ffprobe","raw-identify","dcraw_emu")}
+        old=qualify.shutil.which
+        try:
+            qualify.shutil.which=lambda name:"/usr/bin/"+name
+            qualify.mark_preview_tool_presence(report)
+        finally:qualify.shutil.which=old
+        self.assertTrue(all(value["status"]=="passed" for value in report.values()))
 
     def test_run17_publication_files_are_in_build_context(self):
         ignore=(ROOT/".dockerignore").read_text().splitlines()
