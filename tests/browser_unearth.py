@@ -78,6 +78,8 @@ def main(archive, evidence):
                             page.get_by_role("button",name="Sign in").click()
                             page.get_by_role("heading",name="USB archive dashboard").wait_for()
                             navigate(page,"library-panel")
+                            page.locator("#register-box summary").click()
+                            expect(page.get_by_label("Image filename")).to_be_visible()
                             page.get_by_label("Image filename").fill(f"nist-{width}.dd")
                             page.get_by_label("Image label").fill(f"NIST Unearth {width}")
                             with page.expect_response(lambda r:r.url==origin+"/api/images/register-job" and r.request.method=="POST") as response:
