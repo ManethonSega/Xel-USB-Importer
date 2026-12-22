@@ -2,9 +2,9 @@
 
 Offline USB file import, disk imaging and data recovery manager for **TrueNAS Community Edition 25.10**. Designed to preserve original media, keep work inside the server and let the local browser supervise independently authorized jobs.
 
-> **Development only: NO-GO for original media or production.** Run 21 is under exact qualification. Both physical access methods remain unqualified. Do not connect original data or activate physical acquisition.
+> **Development only: NO-GO for original media or production.** Run 21 passed its documented software and disposable-lab gate. Both physical access methods remain unqualified. Do not connect original data or activate physical acquisition.
 
-**Run 21 recovery explorer candidate · 22 December 2026 · Development build 0.21.0**
+**Run 21 complete for documented software and disposable-lab scope · 22 December 2026 · Development build 0.21.0**
 
 The [Run 21 record](docs/RUN_21.md) covers persistent catalog search, saved sessions, durable notifications, bounded FFmpeg and LibRaw previews, and explicit decisions for every planned advanced-format/reference application. Run 20's Pause/Resume correction, TSK and repaired Unearth integration remain intact.
 
@@ -34,6 +34,8 @@ The [Run 21 record](docs/RUN_21.md) covers persistent catalog search, saved sess
 | Run 21 explorer | Authorization-scoped FTS5 catalog and history, saved searches, durable notifications, bounded media/RAW derivatives and explicit unsupported-format decisions. |
 
 ### Verification
+
+Run 21 implementation `da15b02` passed the [actual application and format qualification](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51183333994), [virtual USB, ZFS/SMB and CIFS laboratory](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51183346788), and [full regression/browser, offline build and independent reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51183346793). The local corrected suite ran 397 tests: 391 passed and six environment-specific tests skipped.
 
 **7/7 hosted jobs passed**, including 384 Python tests and 576 Rust tests. The [correction `c9fc252`](https://github.com/ManethonSega/Xel-USB-Importer/commit/c9fc2520f6d950cad3997efdfcb6e7009aa80e0b) is covered by the [standalone regression, build and offline reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51082445446), [virtual USB, ZFS and CIFS lab](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51082445467) and [independent and combined recovery checks](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51082445481). See the [earlier Run 20 baseline](docs/RUN_20.md#run-20-disposable-software-and-laboratory-closure) for previous results.
 

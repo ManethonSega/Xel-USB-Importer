@@ -1,12 +1,12 @@
-# Next action after Run 20
+# Next action after Run 21
 
-**Run 20 is complete for the documented software and lab scope.** Start future work from `main`. All five feature branches are covered by the [consolidation record](REPOSITORY_STATUS.md#run-20-branch-consolidation).
+**Run 21 is complete for the documented software and disposable-lab scope.** Start future work from `main` after the reviewed non-forced merge and post-merge check. [Exact scope, decisions and limits](RUN_21.md).
 
-The next planned work is [Run 21](REMAINING_RUNS.md#run-21-recovery-explorer-advanced-formats-previews-and-operator-workflow). Begin with authorization-scoped catalog and history search, backup and migration verification. Preserve the existing source, grant, image and output checks.
+The next planned work is [Run 22](REMAINING_RUNS.md#run-22-d-independent-hotplug-and-parity), but it must not start without separate authorization. It owns D+ hotplug parity, not the rejected Run 21 advanced-format candidates.
 
-Run 21 remains unstarted. Its recovery explorer must preserve the separate report, unverified inspection and verified export states. Carry forward the metadata-only NIST failure, full-image revalidation and worker limits. Keep physical access disabled.
+Keep physical access disabled. Run 21 did not qualify original media, the Lenovo server, multi-TiB behavior, RAID reconstruction, remote SSH sources, BitLocker, APFS deleted recovery, Time Machine or mobile archives. Run 21E remains a proposal requiring an architecture decision.
 
-[Decision, exact tests and limitations](RUN_20_ACCEPTANCE.md) · [Operator procedure](RECOVERY.md#experimental-repaired-unearth-extension-run-20)
+[Decision, exact tests and limitations](RUN_21.md) · [Operator procedure](RECOVERY.md)
 
 ## Historical checkpoints
 
@@ -28,9 +28,9 @@ The repaired fork candidate 42531215e68450bb10534649e7713d43fcafa2f8 adds explic
 correlation and a supervised socket byte broker. [Evidence and constraints](REPAIRED_UNEARTH_INTEGRATION.md#user-authorized-fixes-nist-missing-map-and-large-saved-image-streaming).
 Local exact candidate and adverse controls pass; local full regression 374 pass/4 skip. Initial hosted small-image combined and independent tests passed; large-image test hash typo corrected and local catalog timeout fixed with a 64 KiB verified page. Exact cached hosted requalification **PASS** on Xel 8936a61; [actual hosted workflow](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50884358198) all steps passed, full 1.074 GB NIST input and exact 712-byte unverified candidate exported, source unchanged. Both exact fork jobs passed. [Final evidence and limits](REPAIRED_UNEARTH_INTEGRATION.md#exact-hosted-qualification-21-december-2026). Strict metadata-only benchmark exits 2; 4 TiB is a design ceiling, not qualified at that size. Installed/offline/browser and physical acceptance remain open. No main/active promotion.
 
-# Current handoff: Run 21 exact qualification
+# Run 21 exact qualification closure
 
-Run 21 is implemented on `feature/run21-recovery-work`. [Scope, decisions and limits](RUN_21.md). Finish the exact full regression, dedicated QEMU/guestfish/libyal/LibRaw/FFmpeg job, standalone offline build/reload, browser desktop/mobile and virtual laboratories. Correct any concrete failure on the same run. After an independent exact-diff review, fast-forward or merge non-forced into `main` only if all required checks pass. Do not activate physical media or claim E07 to E09 support. No timer.
+Run 21 implementation `da15b02` passed the dedicated QEMU/guestfish/libyal/LibRaw/FFmpeg job, full regression, standalone offline build/reload, desktop/mobile browser and all three virtual laboratories. [Scope, evidence and retained limits](RUN_21.md). Merge non-forced into `main` only after the closure-document commit passes. Do not activate physical media or claim E07 to E09 product support. No timer or scheduled automation was created.
 
 # Run 20 repaired Unearth integration candidate (21 December 2026)
 

@@ -46,7 +46,7 @@ The key correction is conceptual: reading allocated bytes from a VHDX or APFS co
 | E04 | Partial inherited imaging and retry evidence. Physical SMART and target media remain open. |
 | E05 | Partial. FAT/exFAT/NTFS/ext-family documented paths exist. APFS, HFS+, ReFS and universal formatted recovery are not supported. |
 | E06 | Partial. Bounded RAW/media preview and basic parse validation only. Fragmented camera video reconstruction and repair are not supported. |
-| E07 | Blocked for product use. VHDX read-only metadata and isolated guestfish allocated read passed only the candidate lab. BitLocker, DMG and deleted recovery are not integrated. |
+| E07 | Blocked for product use. VHDX read-only metadata and isolated guestfish allocated read passed only the synthetic candidate lab. BitLocker, DMG and deleted recovery are not integrated. |
 | E08 | Proposed separate `Run 21E: extended source architecture`. RAID reconstruction, Storage Spaces and SSH require new multi-source/network authority and cannot be smuggled into a saved-file preview. |
 | E09 | Proposed in Run 21E. Mobile archives and Time Machine need rights-cleared fixtures and archive-specific readers. Mac installation/protection utilities are outside the TrueNAS web application architecture. |
 | E10 | Partial. Offline responsive browser and Xel JSON saved-search state are tested. Proprietary session compatibility is not claimed. |
@@ -55,7 +55,9 @@ Run 21E is a scoped proposal, not hidden completion. It requires Sega's architec
 
 ## Verification
 
-Focused local result before publication: 12 Run 21 tests ran, with the actual confined-media and QEMU cases skipped because this executor lacks the required Landlock ABI and `qemu-img`. After replacing the unnecessary cache wrapper with a stricter sequential inherited descriptor and correcting the packaged-tool qualifier, the complete corrected candidate regression passed 397 tests with six environment-specific skips in 111.662 seconds. The hosted integration workflow installs and exercises QEMU and the confined media path. The complete pre-change baseline was 384 passed and four skipped. Final exact commit and hosted results are recorded here only after checks finish.
+Focused local result: 12 Run 21 tests ran, 10 passed and the actual confined-media and QEMU cases were skipped because this executor lacks the required Landlock ABI and `qemu-img`. After replacing the unnecessary cache wrapper with a stricter sequential inherited descriptor and correcting the packaged-tool qualifier, the complete corrected candidate ran 397 tests: 391 passed and six environment-specific tests skipped in 111.662 seconds. The complete pre-change baseline ran 384 tests with four skipped.
+
+Implementation `da15b02` passed the [actual QEMU, guestfish, libyal, LibRaw and FFmpeg qualification](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51183333994), [virtual USB, ZFS/SMB and CIFS laboratory](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51183346788), and [full regression/browser, offline build and independent archive reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51183346793). Both independent reviewers approved the corrected security and release boundaries before closure.
 
 Required final gates:
 
