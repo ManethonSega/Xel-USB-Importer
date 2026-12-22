@@ -1,6 +1,20 @@
 # syntax=docker/dockerfile:1
 # Build-time acquisition only. build_bundle.sh resolves BASE_IMAGE to a digest.
 ARG BASE_IMAGE=python:3.12-slim-bookworm
+ARG RUST_IMAGE=rust:1.89.0-bookworm
+FROM ${RUST_IMAGE} AS unearth-build
+ARG RUST_IMAGE
+RUN apt-get update && apt-get install -y --no-install-recommends git python3 && rm -rf /var/lib/apt/lists/*
+WORKDIR /build/unearth
+RUN git init && git remote add origin https://github.com/ManethonSega/Unearth.git \
+    && git fetch --depth 1 origin a8e08581c069f35e4e2e3456d4f5be590b5c37df \
+    && git checkout --detach FETCH_HEAD \
+    && test "$(git rev-parse HEAD)" = a8e08581c069f35e4e2e3456d4f5be590b5c37df \
+    && cargo fetch --locked
+COPY deployment/standalone/unearth_license.py /build/unearth_license.py
+RUN --network=none cargo build --locked --offline --release --bin unearth \
+    && python3 /build/unearth_license.py /build/unearth /build/rust-evidence "${RUST_IMAGE}"
+
 FROM ${BASE_IMAGE} AS wheels
 WORKDIR /build
 COPY requirements.lock ./
@@ -12,6 +26,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev l
 COPY xel_importer/native/reader.c /build/reader.c
 COPY deployment/standalone/make_native_corpus.py /build/make_native_corpus.py
 RUN gcc -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wl,-z,relro,-z,now -o /build/xel-fs-reader /build/reader.c -ltsk -lseccomp && python /build/make_native_corpus.py /build/corpus
+
+# Public independent corpus used only by the offline qualification gate.
+RUN python -c 'import urllib.request,hashlib; u="https://cfreds-archive.nist.gov/dfr-images/dfr-01-ext.dd.bz2"; d=urllib.request.urlopen(u,timeout=60).read(2277387); assert len(d)<=2277386 and hashlib.sha256(d).hexdigest()=="1f98fc96dfc8fe8ae53f51be391f47fcb08065d9f94aafbaa9d6d479382b0cea"; open("/build/dfr-01-ext.dd.bz2","xb").write(d)'
 
 FROM ${BASE_IMAGE} AS runtime
 ARG SOURCE_REVISION=unknown
@@ -36,6 +53,11 @@ COPY xel_importer ./xel_importer
 COPY --from=native-build /build/xel-fs-reader /usr/local/bin/xel-fs-reader
 COPY --from=native-build /build/corpus ./native-corpus
 COPY deployment/standalone/qualify_native.py ./qualify_native.py
+COPY --from=unearth-build /build/unearth/target/release/unearth /usr/bin/unearth
+COPY --from=unearth-build /build/rust-evidence ./rust-evidence
+COPY --from=native-build /build/dfr-01-ext.dd.bz2 ./native-corpus/dfr-01-ext.dd.bz2
+COPY tests/qualify_large_unearth.py ./qualify_large_unearth.py
+COPY tests/test_unearth_integration.py ./test_unearth_integration.py
 COPY deployment/standalone/license_inventory.py ./license_inventory.py
 RUN python /opt/xel-importer/license_inventory.py /opt/xel-importer/licenses
 COPY deployment/standalone/qualify.py ./qualify.py
@@ -62,8 +84,10 @@ COPY deployment/c/host_preflight.py deployment/c/source-policy.example.json ./c-
 COPY deployment/standalone/offline_smoke.py ./offline_smoke.py
 COPY deployment/standalone/lifecycle_smoke.py ./lifecycle_smoke.py
 COPY deployment/dplus/fd_probe.py deployment/dplus/ddrescue_probe.py ./probes/
-RUN for tool in ddrescue ddrescuelog mmls fls icat testdisk photorec openssl xel-fs-reader; do command -v "$tool" || exit 1; done \
-    && (for tool in ddrescue ddrescuelog mmls fls icat testdisk photorec openssl xel-fs-reader; do sha256sum "$(command -v "$tool")"; done) > /opt/xel-importer/tool-sha256.txt \
+RUN for tool in ddrescue ddrescuelog mmls fls icat testdisk photorec openssl xel-fs-reader unearth; do command -v "$tool" || exit 1; done \
+    && (for tool in ddrescue ddrescuelog mmls fls icat testdisk photorec openssl xel-fs-reader unearth; do sha256sum "$(command -v "$tool")"; done) > /opt/xel-importer/tool-sha256.txt \
+    && unearth --version \
+    && python -c 'import hashlib,json; p="/usr/bin/unearth"; print(json.dumps(dict(repository="https://github.com/ManethonSega/Unearth",revision="a8e08581c069f35e4e2e3456d4f5be590b5c37df",binary_sha256=hashlib.file_digest(open(p,"rb"),"sha256").hexdigest())))' > /opt/xel-importer/unearth-provenance.json \
     && mkdir -p /var/lib/xel-importer && chown 10001:10001 /var/lib/xel-importer && chmod 0700 /var/lib/xel-importer
 USER 10001:10001
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/opt/xel-importer XEL_NATIVE_FIXTURE_RECOVERY=1 XEL_NATIVE_IMAGING=1 XEL_REQUIRE_SOCKET_TEST=1 XEL_REQUIRE_TOOL_MANIFEST=1

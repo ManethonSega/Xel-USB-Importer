@@ -61,3 +61,7 @@ tests/**
 !deployment/standalone/qualify_run20_fat.py
 !deployment/standalone/qualify_run20_discovery.py
 !deployment/standalone/qualify_run20_isolation.py
+
+!deployment/standalone/unearth_license.py
+!tests/test_unearth_integration.py
+!tests/qualify_large_unearth.py

@@ -41,6 +41,20 @@ class VerifiedImage:
         if not self.authorized() or identity(os.fstat(self.fd))!=self.identity:
             self.cached=None
             raise IntegrityDenied("Saved-image identity or authorization changed")
+    def verify_digest(self,expected):
+        """Revalidate all current bytes before publishing detached cached output."""
+        self.check()
+        digest=hashlib.sha256()
+        for start in range(0,self.size,CHUNK):
+            self.check()
+            length=min(CHUNK,self.size-start)
+            data=os.pread(self.fd,length,start)
+            if len(data)!=length or hashlib.sha256(data).digest()!=self.digests[(start//CHUNK)*32:(start//CHUNK+1)*32]:
+                raise IntegrityDenied("Saved-image chunk differs from catalog before export")
+            digest.update(data)
+        self.check()
+        if digest.hexdigest()!=expected:
+            raise IntegrityDenied("Saved-image digest differs from catalog before export")
     def read(self,offset,length):
         if (type(offset) is not int or type(length) is not int or
             not 0<=offset<=self.size or not 0<=length<=MAX_READ or length>self.size-offset):

@@ -168,3 +168,10 @@ regressions run in the locked development CI. See [Run 17](../../docs/RUN_17.md)
 and [required 17A](../../docs/RUN_17A.md). Do not use originals. Global settings
 now require an admin; existing old installations without one should use
 the existing local stopped-service `set-admin` command.
+
+
+## Experimental repaired Unearth package (Run 20 adoption candidate)
+
+The development build now acquires the exact `ManethonSega/Unearth` runtime at `a8e08581c069f35e4e2e3456d4f5be590b5c37df` using the digest-resolved Rust 1.89 Bookworm builder and locked Cargo dependencies. Offline compile, root-owned tool hash/revision manifest, Cargo.lock and available notices are included. No runtime download is allowed. The strict gate and independent reload run against the installed package with a checksum-pinned NIST archive and no network or elevated permissions.
+
+The experimental feature remains disabled by default; only in an authorized disposable private guest set `XEL_EXPERIMENTAL_UNEARTH=1` and use the exact bounded recovery tmpfs from the generated guest or C/D+ template. Do not use shared PID namespaces, original USB media, or a production installation. Reference command-line arguments can be visible to guest-host administrators. The reference-backed positive result is distinct from the still-failing independent metadata-only benchmark. See [the full recovery procedure and remaining gates](../../docs/REPAIRED_UNEARTH_INTEGRATION.md#standalone-adoption-candidate-22-december-2026).

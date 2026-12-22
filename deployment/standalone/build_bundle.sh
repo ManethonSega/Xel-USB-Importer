@@ -16,8 +16,12 @@ done
 docker pull --platform linux/amd64 "$base"
 resolved="$(docker image inspect --format '{{index .RepoDigests 0}}' "$base")"
 case "$resolved" in *@sha256:*) ;; *) echo "No pinned base digest" >&2; exit 1;; esac
+rust_base="rust:1.89.0-bookworm"
+docker pull --platform linux/amd64 "$rust_base"
+rust_resolved="$(docker image inspect --format '{{index .RepoDigests 0}}' "$rust_base")"
+case "$rust_resolved" in *@sha256:*) ;; *) echo "No pinned Rust base digest" >&2; exit 1;; esac
 DOCKER_BUILDKIT=1 docker build --platform linux/amd64 --file deployment/standalone/Dockerfile \
-    --build-arg "BASE_IMAGE=$resolved" --build-arg "SOURCE_REVISION=$revision" --tag "$image" .
+    --build-arg "BASE_IMAGE=$resolved" --build-arg "RUST_IMAGE=$rust_resolved" --build-arg "SOURCE_REVISION=$revision" --tag "$image" .
 sh deployment/standalone/test_image.sh "$image"
 id="$(docker image inspect --format '{{.Id}}' "$image")"
 mkdir -p "$(dirname "$output")"
@@ -27,7 +31,7 @@ stage="$(mktemp -d "$(dirname "$output")/.xel-bundle.XXXXXX")"
 archive="$stage/$(basename "$output")"
 trap 'rm -rf -- "$stage"' EXIT HUP INT TERM
 docker run --rm --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sh "$image" -c \
-    'set -eu; printf "%s\n" "=== OS packages (all installed) ==="; dpkg-query -W -f="\${Package}\t\${Version}\t\${Architecture}\n"; printf "%s\n" "=== Python packages ==="; python -m pip freeze --all; printf "%s\n" "=== Wheel hashes ==="; cat /opt/xel-importer/wheel-sha256.txt; printf "%s\n" "=== Executable hashes ==="; cat /opt/xel-importer/tool-sha256.txt; printf "%s\n" "=== Independent DFTT corpus hashes ==="; sha256sum /opt/xel-importer/tests/data/dftt/*.zip; printf "%s\n" "=== CycloneDX SBOM ==="; cat /opt/xel-importer/licenses/sbom.cdx.json' > "$archive.inventory.txt"
+    'set -eu; printf "%s\n" "=== OS packages (all installed) ==="; dpkg-query -W -f="\${Package}\t\${Version}\t\${Architecture}\n"; printf "%s\n" "=== Python packages ==="; python -m pip freeze --all; printf "%s\n" "=== Wheel hashes ==="; cat /opt/xel-importer/wheel-sha256.txt; printf "%s\n" "=== Executable hashes ==="; cat /opt/xel-importer/tool-sha256.txt; printf "%s\n" "=== Independent DFTT corpus hashes ==="; sha256sum /opt/xel-importer/tests/data/dftt/*.zip; printf "%s\n" "=== Unearth source and binary provenance ==="; cat /opt/xel-importer/unearth-provenance.json /opt/xel-importer/licenses/rust/inventory.json; printf "%s\n" "NIST CFReDS test-only corpus: https://cfreds-archive.nist.gov/dfr-test-images.html" "NIST copyright/disclaimer: https://www.nist.gov/copyrights-disclaimers"; sha256sum /opt/xel-importer/native-corpus/dfr-01-ext.dd.bz2; printf "%s\n" "=== CycloneDX SBOM ==="; cat /opt/xel-importer/licenses/sbom.cdx.json' > "$archive.inventory.txt"
 docker image save "$image" > "$archive"
 # This companion includes only source-controlled, non-secret installation templates.
 tar -czf "$archive.config.tar.gz" deployment/c/compose.example.yaml deployment/c/xel-importer.service.example deployment/c/host_preflight.py deployment/c/source-policy.example.json \

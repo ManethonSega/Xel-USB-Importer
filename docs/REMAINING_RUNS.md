@@ -1,3 +1,7 @@
+## 22 December 2026: repaired Unearth standalone adoption candidate
+
+Exact qualified fork runtime `a8e08581c069f35e4e2e3456d4f5be590b5c37df` retained; package builds locked Rust dependencies, ships pin/license evidence and adds actual installed offline NIST test and pre-publication full current-image revalidation for large cached exports. Explicit experimental enablement only. [Procedure and qualification gates](REPAIRED_UNEARTH_INTEGRATION.md#standalone-adoption-candidate-22-december-2026). Prior focused evidence remains valid for the prior commit; new exact candidate package, reload and browser evidence must be verified. Strict original metadata-only positive gate, feature-specific browser, multi-TiB and physical qualification remain open. No active/main promotion or Run 21.
+
 # Remaining development runs: upstream integration and verified closure
 
 **Run 20 disposable software/lab gate: PASS, 21 December 2026.** [Exact closure and limitations](RUN_20.md#run-20-disposable-software-and-laboratory-closure). Exact implementation `d02cef363b14b6aa04c634908b1ba74904db4bc6` passed 370 tests and all six hosted jobs after one unchanged benchmark failed-job rerun; active qualified implementation promoted by lease. Strict F/H register unchanged. Main remains consolidated Run 19; no physical activation, timer or Run 21. Earlier staged statuses below are historical.

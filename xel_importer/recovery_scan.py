@@ -499,6 +499,8 @@ def preview(engine, uid, key, mode, entry_id, offset):
                 raise ImportDenied("Offset outside file")
             length = min(PREVIEW if offset == 0 else 512, total-offset)
             if mode=="carve" and entry.get("native_carved"):
+                if image["size"]>native_reader.MAX_IMAGE:
+                    raise ImportDenied("Large cached candidate preview requires full current-image verification; use verified export instead")
                 payload=native_payloads(engine,uid,image,[entry])[entry["id"]][offset:offset+length]
             elif mode == "carve" or fixture:
                 payload = read(reader, entry["offset"]+offset, length)

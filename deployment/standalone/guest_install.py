@@ -75,7 +75,7 @@ def configuration(image, state, tls, origin, cpu, ram, archive=None, lab=False, 
     service={"image":image,"pull_policy":"never","user":"10001:10001","read_only":True,
              "cap_drop":["ALL"],"security_opt":["no-new-privileges:true"],"init":True,
              "cpus":cpu,"mem_limit":int(ram*2**30),"pids_limit":256,
-             "tmpfs":["/tmp:rw,noexec,nosuid,nodev,size=256m"],
+             "tmpfs":["/tmp:rw,noexec,nosuid,nodev,size=256m","/run/xel-recovery:rw,noexec,nosuid,nodev,size=256m,nr_inodes=2048,mode=0700,uid=10001,gid=10001"],
              "volumes":[bind(state,"/var/lib/xel-importer"),bind(tls,"/tls",True)],
              "environment":{"XEL_ADMIN_CPU_MAX":str(cpu),"XEL_ADMIN_RAM_MAX_GIB":str(ram)},
              "command":["serve","--mode","C","--origin",origin,"--bind","127.0.0.1" if lab else "0.0.0.0","--cert","/tls/server.pem","--key","/tls/server.key"]}

@@ -34,8 +34,10 @@ def main():
                     shutil.copyfile(source,dest)
         python.append({"name":name,"version":version,"license":dist.metadata.get("License-Expression") or dist.metadata.get("License"),
                        "evidence":[str(p.relative_to(out)) for p in sorted(folder.iterdir())]})
+    shutil.copytree(Path("/opt/xel-importer/rust-evidence"),out/"rust")
+    rust=json.loads((out/"rust"/"inventory.json").read_text())
     data={"format":1,"scope":"installed dependency inventory and available licensing evidence; not a legal review or signed SBOM",
-          "os":packages,"python":python}
+          "os":packages,"python":python,"rust_lock_resolved":rust}
     (out/"inventory.json").write_text(json.dumps(data,indent=2)+"\n")
     # CycloneDX inventory of installed components, not signed or vulnerability-scanned.
     from urllib.parse import quote
@@ -47,6 +49,11 @@ def main():
     for item in python:
         purl="pkg:pypi/"+quote(item["name"].lower().replace("_","-"),safe="")+"@"+quote(item["version"],safe="")
         components.append({"type":"library","name":item["name"],"version":item["version"],"purl":purl,"bom-ref":purl})
+    for index,item in enumerate(rust["packages"]):
+        purl="pkg:cargo/"+quote(item["name"],safe="")+"@"+quote(item["version"],safe="")
+        components.append({"type":"library" if item["name"]!="unearth" else "application","name":item["name"],"version":item["version"],
+                           "purl":purl,"bom-ref":"rust-lock-"+str(index),
+                           "properties":[{"name":"xel:inventory-scope","value":"lock-resolved (not necessarily installed)"}]})
     components.append({"type":"application","name":"xel-fs-reader","version":__version__,"bom-ref":"xel-fs-reader"})
     sbom={"bomFormat":"CycloneDX","specVersion":"1.5","version":1,"metadata":{"component":{"type":"application","name":"Xel USB Importer","version":__version__}},"components":components}
     (out/"sbom.cdx.json").write_text(json.dumps(sbom,indent=2)+"\n")

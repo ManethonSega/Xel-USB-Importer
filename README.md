@@ -23,6 +23,16 @@ Latest exact implementation: [`d02cef3`](https://github.com/ManethonSega/Xel-USB
 - [Actual desktop/mobile browser screenshots and logs](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50798983244/artifacts/17438502125)
 - [Development runtime archive](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50798983244/artifacts/17436014066) (artifact availability may expire; not a production installer)
 
+## TSK + repaired Unearth (experimental saved-image adoption)
+
+The separate [integration branch](https://github.com/ManethonSega/Xel-USB-Importer/tree/feature/run20-unearth-integration-work) uses [our repaired Unearth fork](https://github.com/ManethonSega/Unearth) at qualified runtime revision [a8e0858](https://github.com/ManethonSega/Unearth/commit/a8e08581c069f35e4e2e3456d4f5be590b5c37df). Later main documentation does not change the pinned runtime. The Sleuth Kit remains the primary filesystem and volume parser; Unearth adds narrowly scoped ext4 named candidates, not a replacement for TSK or PhotoRec.
+
+- Independent and combined testing of the repair passed in [exact integration workflow 50899741021](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50899741021). The 1,073,742,336-byte NIST image yielded the exact 712-byte `Botein.txt` only with an independent path, length and SHA-256 reference. Default metadata-only recovery still fails that positive benchmark; unsafe overwritten bytes are withheld by default.
+- The standalone adoption candidate builds and packages the exact locked Rust binary and licensing evidence at build time, verifies its executable hash and fork revision, and requires explicit laboratory opt-in. Strict no-network package and reload tests are required before promotion.
+- Saved images up to 4 TiB are a design ceiling, not a tested scale guarantee. The 512 MiB selected-volume content-correlation scope and worker limits remain. Large cached exports must first revalidate the complete image; large cached file preview is refused pending a nonblocking verified preview path.
+
+[How to use and interpret recovery](docs/RECOVERY.md#experimental-repaired-unearth-extension-run-20) · [Adoption procedure, qualification and open gates](docs/REPAIRED_UNEARTH_INTEGRATION.md#standalone-adoption-candidate-22-december-2026). No original media, active/main promotion or production activation.
+
 ## Screenshots
 
 Historical development build 0.15.0 gallery, using generated media only. See the latest Run 20 artifact above for current tested browser cases.

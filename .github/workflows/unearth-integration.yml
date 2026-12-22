@@ -41,6 +41,8 @@ jobs:
           unearth --version | tee -a evidence/provenance.txt
           python -m pip install -r requirements.lock
           python -m pip check
+          python -m pip install -r requirements-browser.lock
+          python -m playwright install --with-deps chromium
       - name: Independent TSK metadata and adapter regression
         run: |
           set -o pipefail
@@ -63,6 +65,7 @@ jobs:
           set -o pipefail
           XEL_EXPERIMENTAL_UNEARTH=1 XEL_REQUIRE_TOOL_MANIFEST=1 PYTHONPATH=. python tests/qualify_combined_unearth.py repaired-unearth | tee evidence/combined.jsonl
           XEL_EXPERIMENTAL_UNEARTH=1 XEL_REQUIRE_TOOL_MANIFEST=1 PYTHONPATH=. python tests/qualify_large_unearth.py "$RUNNER_TEMP/dfr-01-ext.dd.bz2" | tee evidence/large-nist-combined.jsonl
+          XEL_EXPERIMENTAL_UNEARTH=1 XEL_REQUIRE_TOOL_MANIFEST=1 PYTHONPATH=. python tests/browser_unearth.py "$RUNNER_TEMP/dfr-01-ext.dd.bz2" evidence/browser | tee evidence/browser-unearth.txt
       - name: Retain the independent NIST and overwrite benchmark
         if: ${{ !cancelled() }}
         run: |

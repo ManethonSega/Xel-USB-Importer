@@ -14,7 +14,13 @@ run -m pip check
 run /opt/xel-importer/qualify.py
 run /opt/xel-importer/deployment/standalone/qualify_dftt.py /opt/xel-importer/tests/data/dftt
 run /opt/xel-importer/deployment/standalone/qualify_run20_fat.py /opt/xel-importer/tests/data/dftt
-run -m unittest --verbose test_run20_recovery
+run -m unittest --verbose test_run20_recovery test_unearth_integration
+# Actual repaired fork + TSK, offline, using the exact installed binary and pin.
+docker run --rm --pull never --network none --read-only --cpus 2 --memory 4g \
+    --tmpfs /tmp:rw,noexec,nosuid,nodev,size=1536m \
+    --tmpfs /run/xel-recovery:rw,noexec,nosuid,nodev,size=256m,nr_inodes=2048,mode=0700,uid=10001,gid=10001 \
+    --cap-drop ALL --security-opt no-new-privileges -e XEL_EXPERIMENTAL_UNEARTH=1 \
+    --entrypoint python "$image" /opt/xel-importer/qualify_large_unearth.py /opt/xel-importer/native-corpus/dfr-01-ext.dd.bz2
 # Candidate diagnostics only; never generic engine or recovered-partition qualification.
 run /opt/xel-importer/deployment/standalone/qualify_run20_isolation.py
 run /opt/xel-importer/deployment/standalone/qualify_run20_discovery.py

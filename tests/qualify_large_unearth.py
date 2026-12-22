@@ -10,7 +10,7 @@ from xel_importer import native_recovery, unearth_recovery, recovery_scan
 from xel_importer.db import Database
 from xel_importer.devices import SyntheticAdapter
 from xel_importer.imaging import ArchiveEngine
-from xel_importer.importer import ImportEngine
+from xel_importer.importer import ImportEngine, ImportDenied
 from xel_importer.jobs import JobManager
 
 ARCHIVE_SHA="1f98fc96dfc8fe8ae53f51be391f47fcb08065d9f94aafbaa9d6d479382b0cea"
@@ -73,6 +73,27 @@ def main(archive):
             assert report["recovery_provenance"]=="unverified ext4 content-correlated candidate"
             assert sha(root.joinpath("output",*e["path"]))==EXPECTED_SHA
             assert sha(image)==IMAGE_SHA
+            try:recovery_scan.preview(engine,1,key,"carve",e["id"],0)
+            except ImportDenied as exc:assert "Large cached candidate preview" in str(exc)
+            else:raise AssertionError("Large cached preview bypassed current-image verification")
+            refused=engine.prepare_recovery(1,key,"root",[],"changed-output","carve",[e["id"]])
+            # Change an unrelated byte near the end, preserving inode and size.
+            image.chmod(0o600)
+            with image.open("r+b") as f:
+                offset=size-1
+                f.seek(offset);old=f.read(1);f.seek(offset)
+                f.write(bytes([old[0]^1]))
+            image.chmod(0o400)
+            engine.run_recovery(refused)
+            changed=engine.report(1,refused)
+            assert changed["state"]!="completed" and not (root/"changed-output").exists(),changed
+            assert "before export" in changed["detail"],changed
+            assert sha(root.joinpath("output",*e["path"]))==EXPECTED_SHA
+            image.chmod(0o600)
+            with image.open("r+b") as f:f.seek(offset);f.write(old)
+            image.chmod(0o400)
+            assert sha(image)==IMAGE_SHA
+            print("LARGE_CACHE_MUTATION_REFUSED before destination creation",flush=True)
             print("LARGE_NIST_COMBINED "+json.dumps(dict(image_bytes=size,volume="volume-03",candidate=e,
                   source_unchanged=True,source_sha256=IMAGE_SHA,output_exact=True,report_provenance=report["recovery_provenance"])),flush=True)
         finally:

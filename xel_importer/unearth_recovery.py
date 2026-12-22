@@ -2,7 +2,7 @@
 
 Only the existing saved-image worker may supply a detached TSK-approved slice.
 The fork's report is untrusted; hashes attest exported bytes, not original data.
-No activation in the standard standalone package.
+Packaged availability requires explicit experimental opt-in and verified staging.
 """
 import fcntl
 import hashlib

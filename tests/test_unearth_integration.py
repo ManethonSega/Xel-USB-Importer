@@ -121,6 +121,33 @@ class ReportTests(unittest.TestCase):
                     self.assertEqual(run.call_args.args[1],s)
         finally:os.close(fd)
 
+class CurrentImageTests(unittest.TestCase):
+    def test_full_revalidation_refuses_change_outside_previously_read_range(self):
+        import os
+        from xel_importer import verified_image
+        chunk=verified_image.CHUNK
+        with tempfile.TemporaryDirectory() as work:
+            path=Path(work)/"saved.dd"
+            with path.open("xb") as f:f.truncate(2*chunk)
+            blank=bytes(chunk)
+            expected=hashlib.sha256(blank+blank).hexdigest()
+            manifest=hashlib.sha256(blank).digest()*2
+            fd=os.open(path,os.O_RDONLY)
+            try:
+                view=verified_image.VerifiedImage(fd,2*chunk,manifest,lambda:True)
+                self.assertEqual(view.read(0,512),bytes(512))
+                view.verify_digest(expected)
+                with path.open("r+b") as f:f.seek(chunk+10);f.write(b"x")
+                with self.assertRaises(verified_image.IntegrityDenied):view.check()
+                # A freshly opened view has the new stat identity. It still
+                # must reject changed bytes outside the earlier read range.
+                fresh=verified_image.VerifiedImage(fd,2*chunk,manifest,lambda:True)
+                self.assertEqual(fresh.read(0,512),bytes(512))
+                with self.assertRaisesRegex(verified_image.IntegrityDenied,"before export"):
+                    fresh.verify_digest(expected)
+            finally:os.close(fd)
+
+
 class BrokerTests(unittest.TestCase):
     def test_real_supervised_socketpair_roundtrip_and_refusals(self):
         import socket, sys

@@ -959,6 +959,7 @@ class ArchiveEngine:
         with self.db.connect() as conn:rows=[dict(r) for r in conn.execute("SELECT * FROM images WHERE user_id=? ORDER BY created DESC",(uid,))]
         result=[]
         confined=native_recovery.available()
+        unearth_available=confined and unearth_recovery.available()
         for i in rows:
             try:storage.granted_root(self.db,uid,i["root_id"])
             except storage.StorageDenied:continue
@@ -967,7 +968,7 @@ class ArchiveEngine:
             summary["native_recovery_available"]=confined and i["size"]<=native_recovery.MAX_INPUT and i["sector"]==512
             summary["unearth_candidate_available"]=(confined and i["sector"]==512 and i["size"]<=verified_image.MAX_SIZE
                 and (i["size"]<=native_reader.MAX_IMAGE or self._chunks(i,load=False) is not None)
-                and unearth_recovery.available())
+                and unearth_available)
             if i["chain"] and not i["chain_job"]:
                 with self.db.connect() as conn:
                     summary["chain_release_confirmed"]=bool(conn.execute(
@@ -1548,11 +1549,15 @@ class ArchiveEngine:
             if t["mode"]=="carve" and any(e.get("native_carved") for e in entries):
                 if not all(e.get("native_carved") for e in entries):raise ImportDenied("Mixed native and range candidate selection")
                 native_payloads=recovery_scan.native_payloads(self,t["user_id"],i,entries)
+            if native_payloads is not None and reader is not None and isinstance(reader.fd,verified_image.VerifiedImage):
+                stage(self.db,j,"revalidating complete saved image before cached recovery")
+                reader.fd.verify_digest(i["hash"])
             if data is not None and native_fixture.enabled():
                 stage(self.db,j,"running native recovery on known saved fixture")
                 native_payloads=native_fixture.recover(data,entries,t["mode"],opt["types"],opt["free_only"],authorized)
                 checkpoint(self.db,j)
             stage(self.db,j,"extracting sealed saved image" if reader else "extracting or scanning saved image")
+            if reader is not None and isinstance(reader.fd,verified_image.VerifiedImage):reader.fd.check()
             with self._output(t,create=True) as root:
                 known_dirs={():identity(root)};known_files={}
                 for e in entries:
@@ -1560,6 +1565,7 @@ class ArchiveEngine:
                     for name in e["path"]:portable_name(name,os.fpathconf(root,"PC_NAME_MAX"))
                     # Revalidate source and destination grants for each output.
                     authorized()
+                    if reader is not None and isinstance(reader.fd,verified_image.VerifiedImage):reader.fd.check()
                     with self._output(self._task(j)) as check:
                         with self.db.connect() as conn:self._capacity(conn,check,e["bytes"],j)
                     path=tuple(e["path"]);parents=path[:-1] if e["kind"]=="file" else path
@@ -1605,6 +1611,7 @@ class ArchiveEngine:
                             with self._recovery_directory(j,parents,known_dirs) as reachable:
                                 check=self._regular(reachable,temp,ids);os.close(check)
                                 authorized()
+                                if reader is not None and isinstance(reader.fd,verified_image.VerifiedImage):reader.fd.check()
                                 rename_exclusive(reachable,temp,reachable,path[-1])
                                 os.fsync(reachable)
                             self._recovery_file(j,path,known_dirs,ids,(e["bytes"],sha))
@@ -1627,6 +1634,9 @@ class ArchiveEngine:
                 h=hashlib.sha256()
                 with self._file(t["user_id"],i) as fd:
                     before=verified_image.identity(os.fstat(fd))
+                    if reader is not None and isinstance(reader.fd,verified_image.VerifiedImage):
+                        reader.fd.check()
+                        if before!=reader.fd.identity:raise ImportDenied("Saved image changed before final verification")
                     for off in range(0,i["size"],verified_image.CHUNK):
                         authorized();n=min(verified_image.CHUNK,i["size"]-off)
                         payload=os.pread(fd,n,off)
@@ -1637,6 +1647,7 @@ class ArchiveEngine:
                         raise ImportDenied("Image changed during recovery")
             elif not self.verify(t["user_id"],i["id"])["matches"]:raise ImportDenied("Image changed during recovery")
             authorized()
+            if reader is not None and isinstance(reader.fd,verified_image.VerifiedImage):reader.fd.check()
             state="completed";detail="Selected fixture output verified; recovered files may lack original names or completeness"
             if native_payloads is not None:detail+="; native TSK/PhotoRec worker bytes verified"
             if reader:detail=("Selected verified chunk-stream saved-image" if i["size"]>native_reader.MAX_IMAGE else "Selected sealed saved-image")+" tree and file bytes verified; unsupported metadata and entries not reproduced"
