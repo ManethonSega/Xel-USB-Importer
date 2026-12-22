@@ -22,13 +22,15 @@ RUN python -m pip download --only-binary=:all: --dest /wheelhouse -r requirement
     && (cd /wheelhouse && sha256sum *.whl > SHA256SUMS)
 
 FROM ${BASE_IMAGE} AS native-build
-RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev libtsk-dev libseccomp-dev dosfstools mtools e2fsprogs ntfs-3g exfatprogs && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev libtsk-dev libseccomp-dev dosfstools mtools e2fsprogs ntfs-3g exfatprogs ca-certificates curl && rm -rf /var/lib/apt/lists/*
 COPY xel_importer/native/reader.c /build/reader.c
 COPY deployment/standalone/make_native_corpus.py /build/make_native_corpus.py
 RUN gcc -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wl,-z,relro,-z,now -o /build/xel-fs-reader /build/reader.c -ltsk -lseccomp && python /build/make_native_corpus.py /build/corpus
 
 # Public independent corpus used only by the offline qualification gate.
-RUN python -c 'import urllib.request,hashlib; u="https://cfreds-archive.nist.gov/dfr-images/dfr-01-ext.dd.bz2"; d=urllib.request.urlopen(u,timeout=60).read(2277387); assert len(d)<=2277386 and hashlib.sha256(d).hexdigest()=="1f98fc96dfc8fe8ae53f51be391f47fcb08065d9f94aafbaa9d6d479382b0cea"; open("/build/dfr-01-ext.dd.bz2","xb").write(d)'
+RUN curl --fail --silent --show-error --location --max-time 60 --max-filesize 2277386 \
+    --output /build/dfr-01-ext.dd.bz2 https://cfreds-archive.nist.gov/dfr-images/dfr-01-ext.dd.bz2 \
+    && echo '1f98fc96dfc8fe8ae53f51be391f47fcb08065d9f94aafbaa9d6d479382b0cea  /build/dfr-01-ext.dd.bz2' | sha256sum --check
 
 FROM ${BASE_IMAGE} AS runtime
 ARG SOURCE_REVISION=unknown
