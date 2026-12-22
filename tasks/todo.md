@@ -1,6 +1,6 @@
 # Run 21 recovery explorer closure
 
-- [x] 21.1 scoped FTS5 catalog/history, Unicode paging, saved searches, notifications, measured large catalog and verified migration backup/restore.
+- [x] 21.1 scoped FTS5 catalog search and paged history search, Unicode paging, saved searches, notifications, measured large catalog and verified migration backup/restore.
 - [x] 21.2 fixed read-only QEMU/libyal candidate contracts and explicit adopt/reject decisions. No unsafe host mount or false deleted-recovery claim.
 - [x] 21.3 bounded FFmpeg/ffprobe and LibRaw derivative paths, fixed arguments, offline package inputs and malformed/resource tests.
 - [x] 21.4 distinct Xel explorer controls, server history, saved sessions and durable notifications.
