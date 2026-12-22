@@ -26,6 +26,7 @@ class QualificationReader:
         self.sock=None
         self.stream=None
         self.released=False
+        self._release_only=False
         acquire_attempted=False
         try:
             self._check()
@@ -68,18 +69,32 @@ class QualificationReader:
         if not isinstance(result,dict) or result.get("ok") is not True:raise SourceDenied("Authority denied or interrupted")
         return result
 
+    def _check_between_requests(self):
+        # Local denial leaves a synchronized channel. Stop all further use,
+        # but let the owner stop the child and close its FD before release.
+        try:
+            self._check()
+        except SourceDenied:
+            self._release_only=True
+            raise
+
     def check(self):
         with self.lock:
+            if self._release_only:raise SourceDenied("Source awaiting release")
+            self._check_between_requests()
             try:
-                self._check();self._request({"op":"check"});self._check()
+                self._request({"op":"check"})
             except (OSError,ValueError,TypeError,KeyError,SourceDenied) as exc:
+                # A late reply must never be treated as a release receipt.
                 self._disconnect()
                 raise SourceDenied("Source or writer receipt lost") from exc
+            self._check_between_requests()
 
     def read(self,offset,length):
         if type(offset) is not int or type(length) is not int or offset<0 or not 0<length<=MAX_READ or offset+length>self.record.size:
             raise SourceDenied("Invalid source range")
         with self.lock:
+            if self._release_only:raise SourceDenied("Source awaiting release")
             try:
                 self._check()
                 result=self._request({"op":"read","offset":offset,"length":length})

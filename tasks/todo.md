@@ -487,3 +487,9 @@ Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 
 - [ ] Verify exact new package/offline reload; preserve original metadata-only and physical/multi-TiB acceptance gates.
 
 - [x] Record exact candidate standalone regression failure after 382 Python tests passed; the independently verified Unearth integration passed separately. [Regression job](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51070257210/job/157688726800).
+
+## Run 20 integration acceptance plan, 22 December 2026
+
+- Reproduce pause during both local checks and distinguish lost replies.
+- Require explicit release confirmation, fresh independent review and unchanged read-only controls.
+- Review the correction, run all three workflows and consolidate only the tested revision.

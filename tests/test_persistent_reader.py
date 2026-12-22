@@ -279,3 +279,72 @@ class AuthorityDispatchTests(unittest.TestCase):
             with self.assertRaises(SourceDenied):self.reader.read('v',('small',),7,1)
             with self.assertRaises(SourceDenied):self.reader.read('v',('small',),0,1048576)
             self.assertEqual(run.call_count,2)
+
+
+class PauseReleaseTests(unittest.TestCase):
+    """Drive the real reader and lease close path at both pause boundaries."""
+
+    def make_reader(self, grants, replies):
+        from threading import RLock
+        from unittest.mock import Mock
+        from xel_importer.c_client import QualificationReader
+        reader = object.__new__(QualificationReader)
+        reader.lock = RLock()
+        reader.record = Mock(size=512)
+        reader._release_only = False
+        reader.sock = Mock()
+        reader.stream = stream = Mock()
+        stream.readline.side_effect = replies
+        reader.authorized = Mock(side_effect=grants)
+        reader.released = False
+        return reader, stream
+
+    def test_pause_requires_explicit_release_before_renewal(self):
+        from types import SimpleNamespace
+        from xel_importer.reviewed_imaging import ReviewedImageAdapter
+        from xel_importer.reviewed_native_acquisition import CaptureLease, ReleaseUnconfirmed
+        for after in (False, True):
+            for reply in (b'{"ok":true,"released":true}\n', b'{"ok":true,"released":false}\n',
+                          b'', OSError("lost release"), b'{"ok":true}\n'):
+                with self.subTest(after=after, reply=reply):
+                    confirmed = reply == b'{"ok":true,"released":true}\n'
+                    reader, stream = self.make_reader(
+                        ([True] if after else []) + [RuntimeError("paused")],
+                        ([b'{"ok":true}\n'] if after else []) + [reply])
+                    lease = object.__new__(CaptureLease)
+                    lease.fd, lease.control, lease.tainted = None, reader, False
+                    adapter = object.__new__(ReviewedImageAdapter)
+                    adapter.connection = SimpleNamespace(id="source")
+                    adapter.attempt = SimpleNamespace(receipt="attempt")
+                    adapter.lease, adapter.quarantined = lease, False
+                    with self.assertRaises(SourceDenied):
+                        reader.check()
+                    reader.authorized.side_effect = None
+                    reader.authorized.return_value = True
+                    with self.assertRaises(SourceDenied):
+                        reader.check()
+                    with self.assertRaises(SourceDenied):
+                        reader.read(0, 1)
+                    self.assertEqual(stream.write.call_count, int(after))
+                    stream.close.assert_not_called()
+                    if confirmed:
+                        adapter.close("source", "attempt")
+                    else:
+                        with self.assertRaises(ReleaseUnconfirmed):
+                            adapter.close("source", "attempt")
+                    self.assertEqual(adapter.quarantined, not confirmed)
+                    self.assertIsNone(adapter.lease)
+                    self.assertEqual(reader.close(), confirmed)
+                    expected = [b'{"op":"check"}\n'] if after else []
+                    self.assertEqual([c.args[0] for c in stream.write.call_args_list],
+                                     expected + [b'{"op":"release"}\n'])
+                    stream.close.assert_called_once()
+
+    def test_broken_check_never_consumes_late_reply_as_release(self):
+        for failure in (OSError("lost check"), b'', b'{"ok":false}\n', b'invalid\n'):
+            with self.subTest(failure=failure):
+                reader, stream = self.make_reader([True], [failure, b'{"ok":true,"released":true}\n'])
+                with self.assertRaises(SourceDenied):
+                    reader.check()
+                self.assertFalse(reader.close())
+                stream.write.assert_called_once_with(b'{"op":"check"}\n')
