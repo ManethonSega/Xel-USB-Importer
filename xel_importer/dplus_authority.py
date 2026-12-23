@@ -304,7 +304,7 @@ def serve():
     inventory = LinuxInventory(GuestPolicy(policy.controller, frozenset({policy.port})))
     if policy.purpose == "authorized-docker-hotplug":
         from .dplus_hotplug import DynamicInventory
-        inventory = DynamicInventory(policy, inventory=inventory)
+        inventory = DynamicInventory(policy, sysfs=inventory.sysfs)
     try:
         authority = DplusAuthority(policy, inventory,
             monitor, guard=lambda: runtime_guard(policy), policy_current=lambda: DplusPolicy.load() == policy,
