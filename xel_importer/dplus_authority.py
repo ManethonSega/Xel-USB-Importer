@@ -298,8 +298,12 @@ def serve():
     if not runtime_guard(policy):
         raise SourceDenied("Non-root, no-effective-capability, single protected mapping required")
     monitor = KernelMonitor()
+    inventory = LinuxInventory(GuestPolicy(policy.controller, frozenset({policy.port})))
+    if policy.purpose == "authorized-docker-hotplug":
+        from .dplus_hotplug import DynamicInventory
+        inventory = DynamicInventory(policy, inventory=inventory)
     try:
-        authority = DplusAuthority(policy, LinuxInventory(GuestPolicy(policy.controller, frozenset({policy.port}))),
+        authority = DplusAuthority(policy, inventory,
             monitor, guard=lambda: runtime_guard(policy), policy_current=lambda: DplusPolicy.load() == policy,
             ticket=lambda: trusted_json(TICKET), destination=lambda: trusted_json(DESTINATION))
         serve_authority(authority)
