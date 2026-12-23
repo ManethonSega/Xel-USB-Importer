@@ -1,0 +1,11 @@
+{
+  "purpose": "authorized-docker-hotplug",
+  "container": "xel-dplus-helper",
+  "container_node": "sdz",
+  "controller": "auto",
+  "allowed_ports": ["auto"],
+  "allowed_majors": [8, 65, 66, 67, 68, 69, 70, 71],
+  "destinations": {
+    "archive": [1]
+  }
+}
