@@ -638,7 +638,17 @@ def serve_manager():
                         else:
                             raise ValueError("Invalid manager request")
                         _reply(stream, {"ok": True, **result})
-                    except (OSError, ValueError, TypeError, SourceDenied):
+                    except (OSError, ValueError, TypeError, SourceDenied) as exc:
+                        # Administrator-only helper log. Keep the report
+                        # bounded and omit request or device data.
+                        reason = str(exc).replace("\n", " ")[:120]
+                        print(
+                            "D+ manager request failed: "
+                            + type(exc).__name__
+                            + (": " + reason if reason else ""),
+                            file=sys.stderr,
+                            flush=True,
+                        )
                         try:
                             _reply(stream, {"ok": False})
                         except OSError:
