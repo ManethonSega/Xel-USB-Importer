@@ -1,5 +1,7 @@
-# Design scaffold only; physical hardware integration is unqualified.
-# No device access, host /dev, capabilities or Docker socket.
+# Run 22 D+ Docker hotplug workaround.
+# The helper has a broader read-only device cgroup rule and CAP_MKNOD/SETUID/SETGID.
+# It is isolated from the web process and remains disabled until the administrator
+# uses the web activation button. Run install_hotplug.sh once on the host.
 services:
   web:
     image: "${XEL_IMAGE:-xel-usb-importer:0.21.0-dev}"
@@ -27,4 +29,41 @@ services:
     volumes:
       - /replace-with-private-state:/var/lib/xel-importer:rw
       - /replace-with-local-cert-directory:/tls:ro
-# No hardware helper is deployed. The synthetic descriptor probe is separate.
+      - dplus-runtime:/run/xel-dplus:ro
+    depends_on:
+      - dplus-helper
+
+  dplus-helper:
+    image: "${XEL_IMAGE:-xel-usb-importer:0.21.0-dev}"
+    container_name: xel-dplus-helper
+    pull_policy: never
+    user: "0:0"
+    command: ["python", "-m", "xel_importer.dplus_hotplug", "serve"]
+    network_mode: none
+    cap_drop: [ALL]
+    cap_add: [MKNOD, SETUID, SETGID]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    pids_limit: 64
+    cpus: 1.0
+    mem_limit: 512m
+    labels:
+      org.xel.dplus-helper: "1"
+    device_cgroup_rules:
+      - "b 8:* r"
+      - "b 65:* r"
+      - "b 66:* r"
+      - "b 67:* r"
+      - "b 68:* r"
+      - "b 69:* r"
+      - "b 70:* r"
+      - "b 71:* r"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    volumes:
+      - /var/lib/xel-dplus/config:/etc/xel-dplus:ro
+      - /var/lib/xel-dplus/state:/var/lib/xel-dplus:rw
+      - dplus-runtime:/run/xel-dplus:rw
+
+volumes:
+  dplus-runtime:
