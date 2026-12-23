@@ -134,7 +134,8 @@ class HotplugRequest:
     @classmethod
     def parse(cls, row):
         keys = {"version", "action", "host_name", "container_node", "sysfs_path", "dev",
-                "diskseq", "size", "sector", "port", "model", "serial_hint", "generation"}
+                "diskseq", "size", "sector", "port", "model", "serial_hint",
+                "partitions", "generation"}
         if not isinstance(row, dict) or set(row) != keys or row["version"] != 1:
             raise ValueError("Invalid hotplug request")
         action = row["action"]
@@ -148,7 +149,8 @@ class HotplugRequest:
         port = row["port"]
         model = row["model"]
         serial = row["serial_hint"]
-        partitions = row["partitions"]\n        generation = row["generation"]
+        partitions = row["partitions"]
+        generation = row["generation"]
         if action not in ("add", "remove"):
             raise ValueError("Invalid hotplug action")
         if not isinstance(host, str) or not NODE.fullmatch(host) or node != CONTAINER_NODE:
@@ -170,10 +172,24 @@ class HotplugRequest:
             raise ValueError("Invalid model")
         if serial is not None and (not isinstance(serial, str) or not 1 <= len(serial) <= 100):
             raise ValueError("Invalid serial hint")
+        if not isinstance(partitions, list) or len(partitions) > 256:
+            raise ValueError("Invalid partition inventory")
+        parsed_parts = []
+        for part in partitions:
+            if (not isinstance(part, dict) or set(part) != {"number", "dev", "size", "read_only"}
+                    or type(part["number"]) is not int or not 0 < part["number"] < 65536
+                    or not isinstance(part["dev"], list) or len(part["dev"]) != 2
+                    or any(type(n) is not int or not 0 <= n < 2**20 for n in part["dev"])
+                    or type(part["size"]) is not int or part["size"] <= 0
+                    or part["read_only"] is not True):
+                raise ValueError("Invalid partition inventory")
+            parsed_parts.append(Partition(part["number"], tuple(part["dev"]), part["size"], True))
+        if len({p.number for p in parsed_parts}) != len(parsed_parts):
+            raise ValueError("Duplicate partition number")
         if not isinstance(generation, str) or not DIGEST.fullmatch(generation):
             raise ValueError("Invalid generation")
         obj = cls(action, host, node, path, tuple(dev), seq, size, sector,
-                  port, model, serial, generation)
+                  port, model, serial, tuple(parsed_parts), generation)
         if obj._generation() != generation:
             raise ValueError("Hotplug request generation mismatch")
         return obj
@@ -190,6 +206,7 @@ class HotplugRequest:
             "port": self.port,
             "model": self.model,
             "serial_hint": self.serial_hint,
+            "partitions": [asdict(p) for p in self.partitions],
         }
         return hashlib.sha256(json.dumps(row, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
@@ -207,6 +224,7 @@ class HotplugRequest:
             "port": self.port,
             "model": self.model,
             "serial_hint": self.serial_hint,
+            "partitions": [asdict(p) for p in self.partitions],
             "generation": self.generation,
         }
 
@@ -214,9 +232,8 @@ class HotplugRequest:
         return BlockIdentity(
             self.container_node, self.sysfs_path, self.dev, self.diskseq,
             self.size, self.sector, self.port, self.model, "dynamic-host-rule",
-            (), True, True, "DOCKER_HOTPLUG_AUTHORIZED", self.serial_hint,
+            self.partitions, True, True, "DOCKER_HOTPLUG_AUTHORIZED", self.serial_hint,
         )
-
 
 def admit(config: HostHotplugPolicy, source: DeviceSnapshot):
     if type(config) is not HostHotplugPolicy or type(source) is not DeviceSnapshot:
