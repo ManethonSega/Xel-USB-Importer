@@ -665,7 +665,7 @@ def probe(path=SOCKET, *, expected_uid=0):
                 _send(stream,{"op":"status"})
                 data=json.loads(stream.readline(65537))
         if (data.get("ok") is True and data.get("qualified") is False
-            and data.get("state") in ("starting","blocked","disposable-qualification")
+            and data.get("state") in ("starting","blocked","disposable-qualification","docker-hotplug")
             and all(type(data.get(k)) is int and 0<=data[k]<=128 for k in ("candidates","protected","busy"))
             and data["protected"]<=data["candidates"]):
             result.update({k:data[k] for k in result})
