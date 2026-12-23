@@ -264,7 +264,7 @@ def observation(request):
     return hashlib.sha256(json.dumps(record, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def atomic_json(path, value):
+def atomic_json(path, value, *, mode=0o600, gid=0):
     path = Path(path)
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     st = path.parent.lstat()
@@ -272,8 +272,10 @@ def atomic_json(path, value):
         fail("Untrusted D+ state directory")
     temp = path.parent / (path.name + ".new")
     temp.unlink(missing_ok=True)
-    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, mode)
     try:
+        os.fchown(fd, 0, gid)
+        os.fchmod(fd, mode)
         data = json.dumps(value, sort_keys=True, separators=(",", ":")).encode() + b"\n"
         os.write(fd, data)
         os.fsync(fd)
@@ -331,7 +333,7 @@ def add(node):
         old_path = active.get("sysfs_path")
         if isinstance(old_path, str) and Path(old_path).exists():
             fail("Another D+ device generation is still active")
-    atomic_json(CONFIG / "policy.json", authority)
+    atomic_json(CONFIG / "policy.json", authority, mode=0o640, gid=10001)
     atomic_json(CONFIG / "hotplug.json", request)
     atomic_json(ACTIVE, request)
 

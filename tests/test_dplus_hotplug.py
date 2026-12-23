@@ -233,6 +233,7 @@ class ManagerToggleTests(unittest.TestCase):
         compose = Path("deployment/dplus/compose.example.yaml").read_text()
         rule = Path("deployment/dplus/99-xel-dplus-hotplug.rules").read_text()
         service = Path("deployment/dplus/xel-dplus-hotplug@.service").read_text()
+        host = Path("deployment/dplus/xel_dplus_host.py").read_text()
         html = Path("xel_importer/static/index.html").read_text()
         javascript = Path("xel_importer/static/app.js").read_text()
         self.assertIn("device_cgroup_rules:", compose)
@@ -243,6 +244,7 @@ class ManagerToggleTests(unittest.TestCase):
         self.assertIn('ENV{ID_BUS}=="usb"', rule)
         self.assertIn("xel-dplus-hotplug@%k.service", rule)
         self.assertIn("ExecStart=/usr/libexec/xel-dplus-hotplug add /dev/%I", service)
+        self.assertIn('atomic_json(CONFIG / "policy.json", authority, mode=0o640, gid=10001)', host)
         self.assertIn('id="dplus-toggle"', html)
         self.assertIn('q("dplus-toggle").onclick', javascript)
 
