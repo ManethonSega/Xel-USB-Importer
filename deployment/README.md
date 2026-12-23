@@ -45,11 +45,11 @@ Serve the UI with the certificate and key, as in the `c/xel-importer.service.exa
 
 ## Option D+
 
-**Run 13 update:** [Restricted static sidecar candidate](dplus/README.md) implements a bounded read path through a single preprotected mapping, verified in a disposable OCI loop lab. Automatic USB assignment and pre-mount protection on TrueNAS remain unresolved. The default installation is still device-free. Historical probe details follow.
+**Run 22.2 update:** D+ uses the user-authorized Docker dynamic-device workaround. The standard offline configuration bundle includes the host installer, udev rule, systemd unit, default policy and separate web/helper Compose example. Installation leaves D+ disabled. The administrator enables or disables it with one button in Xel.
 
-The custom app scaffold deliberately exposes no devices, broad capabilities, Docker socket or host device directories. It refers to the current offline development image. Do not install it yet. The experiment in `dplus/fd_probe.py` passes only a sealed synthetic memfd through a private socketpair. The receiver can seek and cannot write; the controlled child must be stopped before releasing its descriptor. The separate `ddrescue_probe.py` tests actual GNU ddrescue if installed.
+The web service remains non-root and capability-free. It receives no block node, Docker socket or host `/dev` mount. The isolated helper has no network and only `MKNOD`, `SETUID` and `SETGID`. Its block cgroup rules allow read and node creation for configured majors, never writes. The host broker still requires exact USB ancestry, read-only state, boot and pool exclusion, disk sequence and generation checks.
 
-A later qualified D+ deployment must establish restricted dynamic device access with verified host USB origin and drive identity. See [Docker dynamic device documentation](https://docs.docker.com/reference/cli/docker/container/run/#using-dynamically-created-devices---device-cgroup-rule). Avoid broad device allow rules. The descriptor probe does not establish that the real TrueNAS helper can grant safe raw-disk access. If D+ cannot meet these conditions, leave it unavailable and keep the open requirements in the register.
+The disposable OCI gate proves post-start node creation, an exact bounded read, writable-open denial, web isolation, disable-time revocation and unchanged backing bytes. It does not qualify physical TrueNAS media or complete D+ application parity. See the [D+ installation and control guide](dplus/README.md) and [Run 22](../docs/RUN_22.md).
 
 ## Run 3 standalone package and image tools
 
