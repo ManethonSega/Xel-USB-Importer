@@ -1,11 +1,5 @@
 name: Unearth isolated ext4 candidate evaluation
 on:
-  push:
-    branches: ['feature/run20-unearth-active']
-    paths:
-      - '.github/workflows/unearth-evaluation.yml'
-      - 'tests/qualify_unearth_candidate.py'
-      - 'tests/unearth_ext4_alignment.patch'
   workflow_dispatch:
 permissions:
   contents: read

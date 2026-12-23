@@ -2,7 +2,7 @@ name: Run 21 integration qualification
 on:
   pull_request:
   push:
-    branches: [main, feature/run21-recovery-work, feature/run21-recovery-candidate]
+    branches: [main]
 permissions:
   contents: read
 jobs:

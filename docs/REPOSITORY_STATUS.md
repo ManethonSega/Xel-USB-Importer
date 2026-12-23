@@ -1,3 +1,18 @@
+## Current branch state · 23 December 2026
+
+`main` is the repository's sole branch. Before deletion, all six feature refs were compared directly with `main`; each had zero unique commits and zero unique files. The refs were therefore redundant, not unmerged work. Their commits remain reachable through `main` and the immutable commit links below.
+
+| Former branch | Ahead of `main` | Behind `main` before deletion |
+| --- | ---: | ---: |
+| `feature/run20-recovery-active` | 0 | 30 |
+| `feature/run20-recovery-candidate` | 0 | 32 |
+| `feature/run20-unearth-active` | 0 | 28 |
+| `feature/run20-unearth-adoption-candidate` | 0 | 12 |
+| `feature/run20-unearth-integration-work` | 0 | 12 |
+| `feature/run21-recovery-work` | 0 | 2 |
+
+Workflow triggers now match the branch state: Run 21 integration runs for pull requests and pushes to `main`; the two historical Unearth evaluation workflows remain available by manual dispatch only. Historical run reports keep former branch names as provenance.
+
 ## Run 20 integration · 22 December 2026
 
 Use `main` as the development baseline. The integration work and adoption candidate share one history. The former Run 19 baseline and earlier Run 20 qualification results are recorded below.
@@ -6,9 +21,9 @@ Use `main` as the development baseline. The integration work and adoption candid
 
 ## Run 20 branch consolidation
 
-The merge joins the Git history of `main` at `188693f` with the original Unearth evaluation at `1cda9e7`. All five feature branch tips are included. The named branches remain available as historical references. Use `main` for current code.
+The merge joins the Git history of `main` at `188693f` with the original Unearth evaluation at `1cda9e7`. All five feature branch tips are included. Their feature refs were removed after the zero-unique-commit audit; the exact commit links below preserve the historical evidence. Use `main` for current code.
 
-| Branch at consolidation | Tip | Contribution |
+| Former branch at consolidation | Tip | Contribution |
 | --- | --- | --- |
 | `feature/run20-recovery-active` | [`51e57b0`](https://github.com/ManethonSega/Xel-USB-Importer/commit/51e57b061392100d84ff3454a7f50440cc564a5c) | Recovery closure and documentation, already included |
 | `feature/run20-recovery-candidate` | [`d02cef3`](https://github.com/ManethonSega/Xel-USB-Importer/commit/d02cef363b14b6aa04c634908b1ba74904db4bc6) | Core recovery implementation, already included |
@@ -25,7 +40,7 @@ Earlier branch and pending statuses below describe their original revisions. The
 
 ## Earlier Run 20 extension, 22 December 2026
 
-The isolated repaired Unearth + TSK adoption is in [feature/run20-unearth-integration-work](https://github.com/ManethonSega/Xel-USB-Importer/tree/feature/run20-unearth-integration-work), with a separate [exact package candidate](https://github.com/ManethonSega/Xel-USB-Importer/tree/feature/run20-unearth-adoption-candidate). [Evidence and procedure](REPAIRED_UNEARTH_INTEGRATION.md#verified-adoption-candidate-evidence-22-december-2026): exact independent/combined and desktop/mobile search PASS, actual standalone package/no-network recovery PASS, virtual lab 3/3 PASS. Broader regression retry and independent reload pending; strict original metadata-only positive benchmark remains negative. Main and qualified active runtime unchanged. No original media, release, hardware qualification or successor run. Historical consolidation record follows.
+The isolated repaired Unearth + TSK adoption and its exact package candidate are preserved at [`188693f`](https://github.com/ManethonSega/Xel-USB-Importer/commit/188693f0a94997365b21237221fe921c0440aec5); their former feature refs were later removed after consolidation. [Evidence and procedure](REPAIRED_UNEARTH_INTEGRATION.md#verified-adoption-candidate-evidence-22-december-2026): exact independent/combined and desktop/mobile search PASS, actual standalone package/no-network recovery PASS, virtual lab 3/3 PASS. Broader regression retry and independent reload pending; strict original metadata-only positive benchmark remains negative. Main and qualified active runtime unchanged. No original media, release, hardware qualification or successor run. Historical consolidation record follows.
 
 # Historical Run 19 consolidation
 

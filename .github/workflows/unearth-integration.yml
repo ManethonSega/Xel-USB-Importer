@@ -1,7 +1,5 @@
 name: Repaired Unearth and TSK integration qualification
 on:
-  push:
-    branches: ['feature/run20-unearth-adoption-candidate']
   workflow_dispatch:
 permissions:
   contents: read
