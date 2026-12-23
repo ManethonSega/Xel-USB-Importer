@@ -309,6 +309,10 @@ class ManagerToggleTests(unittest.TestCase):
         self.assertIn("xel-dplus-hotplug@%k.service", rule)
         self.assertIn("ExecStart=/usr/libexec/xel-dplus-hotplug add /dev/%I", service)
         self.assertIn('atomic_json(CONFIG / "policy.json", authority, mode=0o640, gid=10001)', host)
+        self.assertEqual(
+            host.count('atomic_json(CONFIG / "hotplug.json", request, mode=0o640, gid=10001)'),
+            2,
+        )
         self.assertIn('install -d -o root -g 10001 -m 0750 /var/lib/xel-dplus/config', installer)
         self.assertIn('install -d -o root -g 10001 -m 2750 /var/lib/xel-dplus/runtime/manager', installer)
         self.assertIn('install -d -o 10002 -g 10001 -m 2750 /var/lib/xel-dplus/runtime/authority', installer)

@@ -124,7 +124,7 @@ def main(image):
                 "destinations": {"lab": [7]},
             }
             write_json(config / "policy.json", policy, mode=0o640, gid=10001)
-            write_json(config / "hotplug.json", initial)
+            write_json(config / "hotplug.json", initial, mode=0o640, gid=10001)
 
             manager_code = (
                 "import json; from xel_importer.dplus_hotplug import manager_health; "

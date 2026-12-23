@@ -355,7 +355,9 @@ def add(node):
         if isinstance(old_path, str) and Path(old_path).exists():
             fail("Another D+ device generation is still active")
     atomic_json(CONFIG / "policy.json", authority, mode=0o640, gid=10001)
-    atomic_json(CONFIG / "hotplug.json", request)
+    # The root manager and the capability-free authority both revalidate this
+    # exact generation.  Keep it private to the dedicated D+ peer group.
+    atomic_json(CONFIG / "hotplug.json", request, mode=0o640, gid=10001)
     atomic_json(ACTIVE, request)
 
 
@@ -368,7 +370,7 @@ def remove(node):
         return
     request = dict(active)
     request["action"] = "remove"
-    atomic_json(CONFIG / "hotplug.json", request)
+    atomic_json(CONFIG / "hotplug.json", request, mode=0o640, gid=10001)
     ACTIVE.unlink(missing_ok=True)
 
 
