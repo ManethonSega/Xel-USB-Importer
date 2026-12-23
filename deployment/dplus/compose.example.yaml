@@ -38,7 +38,7 @@ services:
     container_name: xel-dplus-helper
     pull_policy: never
     user: "0:0"
-    command: ["python", "-m", "xel_importer.dplus_hotplug", "serve"]
+    entrypoint: ["python", "-m", "xel_importer.dplus_hotplug"]\n    command: ["serve"]
     network_mode: none
     cap_drop: [ALL]
     cap_add: [MKNOD, SETUID, SETGID]
