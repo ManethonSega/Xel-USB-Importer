@@ -324,6 +324,11 @@ if __name__ == "__main__":
         if sys.argv[1:] != ["serve"]:
             raise SourceDenied("Static qualification helper requires explicit serve command")
         serve()
-    except (OSError, ValueError, SourceDenied):
-        raise SystemExit("Static D+ qualification prerequisites failed")
+    except (OSError, ValueError, SourceDenied) as exc:
+        # Bounded container-log evidence only. Do not serialize configuration,
+        # device content, tickets or other request data here.
+        raise SystemExit(
+            "D+ authority prerequisites failed: "
+            + type(exc).__name__ + ": " + str(exc)[:240]
+        )
 

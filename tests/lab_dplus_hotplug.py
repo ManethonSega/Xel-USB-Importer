@@ -161,7 +161,9 @@ def main(image):
                     break
                 time.sleep(.1)
             else:
-                raise RuntimeError("Dynamic authority did not start")
+                logs = run(["docker", "logs", name], check=False)
+                detail = (logs.stdout + logs.stderr).strip()[-2000:]
+                raise RuntimeError(f"Dynamic authority did not start: {health}; helper log: {detail}")
             result = run(["docker", "exec", "--user", "10002:10001",
                           name, "python", "-c", READ]).stdout.splitlines()
             assert result == [digest, "WRITE_DENIED"], result

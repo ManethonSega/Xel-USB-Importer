@@ -434,7 +434,9 @@ class ContainerBackend:
             [sys.executable, "-m", "xel_importer.dplus_authority", "serve"],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            # Container logs are administrator-only diagnostic evidence. The
+            # authority emits no source data, policy body or secrets.
+            stderr=None,
             close_fds=True,
             preexec_fn=self._drop,
             env={"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C",
