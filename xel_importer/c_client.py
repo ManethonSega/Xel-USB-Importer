@@ -37,7 +37,7 @@ class QualificationReader:
             if uid!=expected_uid:raise SourceDenied("Authority server credentials mismatch")
             self.stream=self.sock.makefile("rwb")
             status=self._request({"op":"status"})
-            if status.get("state")!="disposable-qualification" or status.get("qualified") is not False:
+            if status.get("state") not in ("disposable-qualification","docker-hotplug") or status.get("qualified") is not False:
                 raise SourceDenied("Authority unavailable for disposable qualification")
             matches=[r for r in status["sources"] if r.get("observation")==record_token(record) and r.get("read_only") is True]
             if len(matches)!=1:raise SourceDenied("No unique independently observed source")
