@@ -1183,16 +1183,21 @@ q("setup-next").onclick=()=>{setupIndex++;renderSetupGuide();};
 q("setup-refresh").onclick=()=>run(refreshDiagnostics);
 async function refreshDiagnostics(){
   const data=await api("diagnostics");
-  const activation=data.activation;
+  const activation=data.activation,isDplus=data.mode==="D+";
   setupSteps=data.setup_steps;renderSetupGuide();
+  dplusEnabled=activation.effective===true;
   q("activation-request").checked=activation.requested;
+  q("activation-choice").hidden=isDplus;
+  q("activation-save").hidden=isDplus;
+  q("dplus-toggle").hidden=!isDplus;
+  q("dplus-toggle").textContent=dplusEnabled?"Disable D+":"Enable D+";
   q("activation-status").textContent=activation.state+" · "+activation.note;
   q("activation-checks").replaceChildren();
   for(const check of activation.checks)item(q("activation-checks"),check.detail,check.passed?"Verified":"Not qualified");
   fields(q("diagnostics-summary"),[["Version",data.version],["Method",data.mode],["Authorized destinations",data.destinations.authorized],
     ["Available destinations",data.destinations.available],["Pending review",data.destinations.pending_review],
     ["Source approvals pending review",data.source_approvals_pending_review],
-    ["Approved physical ports",data.source_access.physical_approved_ports],["Physical read-only proof",data.source_access.physical_protection],["Reviewed native import",data.reviewed_native_import],["Reviewed native imaging",data.reviewed_native_imaging],[data.mode==="D+"?"Static D+ authority":"Guest authority",data.source_access.inventory?.authority?.state||"Not active"],
+    ["Approved physical ports",data.source_access.physical_approved_ports],["Physical read-only proof",data.source_access.physical_protection],["Reviewed native import",data.reviewed_native_import],["Reviewed native imaging",data.reviewed_native_imaging],[data.mode==="D+"?"D+ authority":"Guest authority",data.source_access.inventory?.authority?.state||"Not active"],
     ["Lowest usable destination capacity",fmtBytes(data.destinations.lowest_usable_bytes)],["Private state",data.state_storage.private?"Yes":"Review"],["State free space",fmtBytes(data.state_storage.free_bytes)],["CPU requested / kernel",(data.resources.requested_cpu+" / "+(data.resources.observed_cpu??"Unbounded"))],["RAM kernel ceiling",fmtBytes(data.resources.observed_memory_bytes)]]);
   q("diagnostics-tools").replaceChildren();
   for(const [tool,present] of Object.entries(data.dependencies))item(q("diagnostics-tools"),tool,present?((data.dependency_versions[tool]||"Version not recorded")+" · "+data.tool_integrity[tool]):"Unavailable");
@@ -1209,6 +1214,12 @@ q("activation-save").onclick=()=>run(async()=>{
   await api("activation",{requested:q("activation-request").checked});
   await refreshDiagnostics();
   status("Activation preference saved; live USB remains blocked until qualified.");
+});
+q("dplus-toggle").onclick=()=>run(async()=>{
+  const result=await api("activation",{requested:!dplusEnabled});
+  dplusEnabled=result.effective===true;
+  await refreshDiagnostics();
+  status(dplusEnabled?"D+ enabled. Connect an eligible USB device.":"D+ disabled. Active device access was revoked.");
 });
 q("diagnostics-refresh").onclick=()=>run(refreshDiagnostics);
 async function refresh(){
@@ -1251,7 +1262,7 @@ async function refreshAccess(){
   if(!data.requests.length)item(q("access-requests"),"No destination requests.");
   const isAdmin=data.role==="administrator";
   q("access-review").hidden=!isAdmin;
-  for(const id of ["floor","save-floor","activation-request","activation-save"])q(id).disabled=!isAdmin;
+  for(const id of ["floor","save-floor","activation-request","activation-save","dplus-toggle"])q(id).disabled=!isAdmin;
   for(const field of q("performance-form").querySelectorAll("input,select,button"))field.disabled=!isAdmin;
   q("settings-role-note").hidden=isAdmin;
   // An unchanged authoritative review snapshot must not detach a selected
@@ -1323,7 +1334,7 @@ const views={
   "setup-panel":["Setup guide"],"diagnostics-panel":["Diagnostics"],"checks-panel":["System checks","diagnostics-panel"],
   "sample-panel":["Test import","diagnostics-panel"]
 };
-let pageId="",returnTo=null,ready=false;
+let pageId="",returnTo=null,ready=false,dplusEnabled=false;
 const narrow=matchMedia("(max-width: 760px)");
 function menu(open){
   q("sections").hidden=narrow.matches&&!open;
