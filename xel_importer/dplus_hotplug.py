@@ -543,10 +543,10 @@ def serve_manager():
     parent = MANAGER_SOCKET.parent
     # The standard installer creates separate manager and authority socket
     # directories. The web container sees both only through a read-only bind.
-    parent.mkdir(mode=0o750, parents=True, exist_ok=True)
+    parent.mkdir(mode=0o2750, parents=True, exist_ok=True)
     pst = parent.lstat()
     if (not stat.S_ISDIR(pst.st_mode) or pst.st_uid != 0 or pst.st_gid != PEER_GID
-            or stat.S_IMODE(pst.st_mode) != 0o750):
+            or stat.S_IMODE(pst.st_mode) != 0o2750):
         raise SourceDenied("D+ runtime directory ownership mismatch")
     MANAGER_SOCKET.unlink(missing_ok=True)
     manager = Manager()
@@ -560,7 +560,6 @@ def serve_manager():
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:
         server.bind(str(MANAGER_SOCKET))
-        os.chown(MANAGER_SOCKET, 0, PEER_GID)
         os.chmod(MANAGER_SOCKET, 0o660)
         server.listen(8)
         server.settimeout(.25)

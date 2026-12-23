@@ -66,6 +66,8 @@ def main(image):
         authority_runtime.mkdir(mode=0o750)
         os.chown(manager_runtime, 0, 10001)
         os.chown(authority_runtime, 10002, 10001)
+        manager_runtime.chmod(0o2750)
+        authority_runtime.chmod(0o2750)
         name = "xel-dplus-hotplug-" + uuid.uuid4().hex[:12]
         loop = None
         try:
