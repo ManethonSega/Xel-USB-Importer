@@ -23,7 +23,7 @@ import threading
 import time
 
 from .c_authority import TOKEN, record_token, trusted_json
-from .c_source import BDF, NODE, PORT, BlockIdentity, Partition
+from .c_source import BDF, NODE, PORT, BlockIdentity, Partition, GuestPolicy, LinuxInventory
 from .devices import SourceDenied
 
 CONTAINER_NODE = "sdz"
@@ -310,6 +310,51 @@ class DynamicMapper:
             raise
         self.current = request
 
+
+
+class DynamicInventory:
+    """Translate the host sysfs name to the one fixed container device node.
+
+    Sysfs still exposes the host kernel name after mknod creates /dev/sdz.
+    Translation is accepted only when the root-owned request matches the
+    complete current generation and geometry.
+    """
+
+    def __init__(self, policy, *, request_path=REQUEST, inventory=None):
+        self.policy = policy
+        self.request_path = Path(request_path)
+        self.inventory = inventory or LinuxInventory(
+            GuestPolicy(policy.controller, frozenset({policy.port}))
+        )
+        self.sysfs = self.inventory.sysfs
+
+    def scan(self):
+        try:
+            request = HotplugRequest.parse(trusted_json(self.request_path))
+            if request.action != "add":
+                return []
+            matches = [
+                row for row in self.inventory.scan()
+                if (row.name == request.host_name and row.path == request.sysfs_path
+                    and row.dev == request.dev and row.diskseq == request.diskseq
+                    and row.size == request.size and row.sector == request.sector
+                    and row.port == request.port and row.partitions == request.partitions
+                    and row.read_only is True and row.eligible is True)
+            ]
+            if len(matches) != 1:
+                return []
+            row = matches[0]
+            alias = replace(
+                row,
+                name=request.container_node,
+                model=request.model,
+                serial_hint=request.serial_hint,
+                reader_hint="dynamic-host-rule",
+                reason="DOCKER_HOTPLUG_AUTHORIZED",
+            )
+            return [alias] if record_token(alias) == self.policy.observation else []
+        except (OSError, ValueError, TypeError, SourceDenied):
+            return []
 
 class ContainerBackend:
     """Privileged mapper boundary inside the dedicated helper container only."""
