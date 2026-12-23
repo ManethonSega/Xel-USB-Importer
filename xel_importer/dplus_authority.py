@@ -158,17 +158,23 @@ class DplusAuthority:
             if self.retired:
                 return
             try:
-                if not self.guard() or not self.policy_current() or self.monitor.changed():
-                    raise SourceDenied("Mapping, policy, environment or epoch lost")
+                if not self.guard():
+                    raise SourceDenied("runtime-guard")
+                if not self.policy_current():
+                    raise SourceDenied("policy-changed")
+                if self.monitor.changed():
+                    raise SourceDenied("kernel-epoch")
                 matches = [r for r in self.inventory.scan() if self.config.matches(r)]
                 if len(matches) != 1 or self.monitor.changed():
-                    raise SourceDenied("Pinned observation unavailable or changed")
+                    raise SourceDenied("generation-unavailable")
                 if self.record is not None and self.record != matches[0]:
-                    raise SourceDenied("Device identity changed")
+                    raise SourceDenied("generation-changed")
                 self.record = matches[0]
-            except Exception:
+            except Exception as exc:
                 # A subsequent insertion or recovered monitor cannot resurrect an
                 # old policy/connection. Administrator must recreate the helper.
+                reason = str(exc) if isinstance(exc, SourceDenied) else "inventory-error"
+                print("D+ authority retired: " + reason[:80], file=sys.stderr, flush=True)
                 self.record = None
                 self.retired = True
 
