@@ -53,8 +53,8 @@ def set_activation(db,mode,requested,adapter=None,*,actor=None):
     with db.connect() as c:
         before=bool(c.execute("SELECT activation_requested FROM deployment WHERE id=1").fetchone()[0])
     prior_helper=None
-    if mode=="D+":
-        if adapter is None or not hasattr(adapter,"set_enabled"):
+    if mode=="D+" and adapter is not None:
+        if not hasattr(adapter,"set_enabled"):
             raise RuntimeError("D+ helper manager unavailable")
         prior_helper=adapter.summary().get("enabled") is True
         result=adapter.set_enabled(requested)
@@ -71,7 +71,7 @@ def set_activation(db,mode,requested,adapter=None,*,actor=None):
             if actor is not None:
                 record_settings_change(c,actor,"activation",{"requested":before},{"requested":requested})
     except BaseException:
-        if mode=="D+" and prior_helper is not None:
+        if mode=="D+" and adapter is not None and prior_helper is not None:
             try:adapter.set_enabled(prior_helper)
             except Exception:pass
         raise
@@ -186,3 +186,4 @@ def report(db,uid,mode,secure,adapter=None):
             "source_approvals_pending_review":approvals,"job_counts":counts,"issues":issues,
             "retention":"No automatic deletion of originals, completed outputs, maps or partial work.",
             "scope":"Redacted: fixed codes, tool names, counts and release status; no identities, paths, credentials, raw errors or reports."}
+
