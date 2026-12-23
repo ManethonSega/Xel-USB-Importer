@@ -1,0 +1,532 @@
+"""Run 22 D+ Docker hotplug workaround.
+
+The web process never receives a block node. A dedicated helper container owns the
+broader read-only device cgroup rule and CAP_MKNOD. A root mapper creates exactly
+/dev/sdz, then starts the existing authority under the unprivileged helper UID.
+The host udev service writes one exact, root-owned attachment request.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, replace
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import socket
+import stat
+import struct
+import subprocess
+import sys
+import threading
+import time
+
+from .c_authority import TOKEN, record_token, trusted_json
+from .c_source import BDF, NODE, PORT, BlockIdentity
+from .devices import SourceDenied
+
+CONTAINER_NODE = "sdz"
+REQUEST = Path("/etc/xel-dplus/hotplug.json")
+MANAGER_SOCKET = Path("/run/xel-dplus/manager.sock")
+MANAGER_STATE = Path("/var/lib/xel-dplus/enabled.json")
+HELPER_UID = 10002
+PEER_UID = 10001
+PEER_GID = 10001
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,62}")
+DIGEST = re.compile(r"[0-9a-f]{64}")
+
+
+@dataclass(frozen=True)
+class HostHotplugPolicy:
+    container: str
+    container_node: str
+    controller: str
+    allowed_ports: tuple[str, ...]
+    allowed_majors: tuple[int, ...]
+    destinations: tuple[tuple[str, tuple[int, ...]], ...]
+
+    @classmethod
+    def parse(cls, row):
+        keys = {"purpose", "container", "container_node", "controller",
+                "allowed_ports", "allowed_majors", "destinations"}
+        if not isinstance(row, dict) or set(row) != keys or row["purpose"] != "authorized-docker-hotplug":
+            raise ValueError("Explicit D+ Docker hotplug policy required")
+        container = row["container"]
+        node = row["container_node"]
+        controller = row["controller"]
+        ports = row["allowed_ports"]
+        majors = row["allowed_majors"]
+        destinations = row["destinations"]
+        if not isinstance(container, str) or not NAME.fullmatch(container):
+            raise ValueError("Invalid helper container")
+        # A fixed high name avoids accidental collision with host/internal disk names.
+        if node != CONTAINER_NODE or not NODE.fullmatch(node):
+            raise ValueError("Container node must be the fixed D+ node")
+        if not isinstance(controller, str) or not BDF.fullmatch(controller):
+            raise ValueError("Invalid USB controller")
+        if (not isinstance(ports, list) or not 1 <= len(ports) <= 64
+                or len(set(ports)) != len(ports)
+                or any(not isinstance(p, str) or not PORT.fullmatch(p) for p in ports)):
+            raise ValueError("Exact USB ports required")
+        if (not isinstance(majors, list) or not 1 <= len(majors) <= 16
+                or len(set(majors)) != len(majors)
+                or any(type(n) is not int or not 1 <= n < 512 for n in majors)):
+            raise ValueError("Explicit block majors required")
+        if not isinstance(destinations, dict) or not 1 <= len(destinations) <= 32:
+            raise ValueError("Destination authorization required")
+        normalized = []
+        for key, users in destinations.items():
+            if (not isinstance(key, str) or not TOKEN.fullmatch(key)
+                    or not isinstance(users, list) or not 1 <= len(users) <= 64
+                    or any(type(u) is not int or not 0 < u < 2**31 for u in users)):
+                raise ValueError("Invalid destination authorization")
+            normalized.append((key, tuple(sorted(set(users)))))
+        return cls(container, node, controller, tuple(ports), tuple(majors), tuple(sorted(normalized)))
+
+    def row(self):
+        return {
+            "purpose": "authorized-docker-hotplug",
+            "container": self.container,
+            "container_node": self.container_node,
+            "controller": self.controller,
+            "allowed_ports": list(self.allowed_ports),
+            "allowed_majors": list(self.allowed_majors),
+            "destinations": {key: list(users) for key, users in self.destinations},
+        }
+
+
+@dataclass(frozen=True)
+class DeviceSnapshot:
+    host_name: str
+    sysfs_path: str
+    dev: tuple[int, int]
+    diskseq: int
+    size: int
+    sector: int
+    port: str
+    model: str
+    serial_hint: str | None
+    read_only: bool
+    removable: bool
+    usb_mass_storage: bool
+    in_use: bool
+    pool_member: bool
+
+
+@dataclass(frozen=True)
+class HotplugRequest:
+    action: str
+    host_name: str
+    container_node: str
+    sysfs_path: str
+    dev: tuple[int, int]
+    diskseq: int
+    size: int
+    sector: int
+    port: str
+    model: str
+    serial_hint: str | None
+    generation: str
+
+    @classmethod
+    def parse(cls, row):
+        keys = {"version", "action", "host_name", "container_node", "sysfs_path", "dev",
+                "diskseq", "size", "sector", "port", "model", "serial_hint", "generation"}
+        if not isinstance(row, dict) or set(row) != keys or row["version"] != 1:
+            raise ValueError("Invalid hotplug request")
+        action = row["action"]
+        host = row["host_name"]
+        node = row["container_node"]
+        path = row["sysfs_path"]
+        dev = row["dev"]
+        seq = row["diskseq"]
+        size = row["size"]
+        sector = row["sector"]
+        port = row["port"]
+        model = row["model"]
+        serial = row["serial_hint"]
+        generation = row["generation"]
+        if action not in ("add", "remove"):
+            raise ValueError("Invalid hotplug action")
+        if not isinstance(host, str) or not NODE.fullmatch(host) or node != CONTAINER_NODE:
+            raise ValueError("Invalid hotplug node")
+        if (not isinstance(path, str) or not path.startswith("/sys/devices/") or len(path) > 4096
+                or "/../" in path or "\x00" in path):
+            raise ValueError("Invalid sysfs identity")
+        if (not isinstance(dev, list) or len(dev) != 2
+                or any(type(n) is not int or not 0 <= n < 2**20 for n in dev)
+                or not dev[0]):
+            raise ValueError("Invalid device number")
+        if (type(seq) is not int or not 0 < seq < 2**64
+                or type(size) is not int or size <= 0
+                or sector not in (512, 1024, 2048, 4096) or size % sector):
+            raise ValueError("Invalid attachment geometry")
+        if not isinstance(port, str) or not PORT.fullmatch(port):
+            raise ValueError("Invalid USB port")
+        if not isinstance(model, str) or not 1 <= len(model) <= 100:
+            raise ValueError("Invalid model")
+        if serial is not None and (not isinstance(serial, str) or not 1 <= len(serial) <= 100):
+            raise ValueError("Invalid serial hint")
+        if not isinstance(generation, str) or not DIGEST.fullmatch(generation):
+            raise ValueError("Invalid generation")
+        obj = cls(action, host, node, path, tuple(dev), seq, size, sector,
+                  port, model, serial, generation)
+        if obj._generation() != generation:
+            raise ValueError("Hotplug request generation mismatch")
+        return obj
+
+    def _generation(self):
+        row = {
+            "host_name": self.host_name,
+            "container_node": self.container_node,
+            "sysfs_path": self.sysfs_path,
+            "dev": list(self.dev),
+            "diskseq": self.diskseq,
+            "size": self.size,
+            "sector": self.sector,
+            "port": self.port,
+            "model": self.model,
+            "serial_hint": self.serial_hint,
+        }
+        return hashlib.sha256(json.dumps(row, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+    def row(self):
+        return {
+            "version": 1,
+            "action": self.action,
+            "host_name": self.host_name,
+            "container_node": self.container_node,
+            "sysfs_path": self.sysfs_path,
+            "dev": list(self.dev),
+            "diskseq": self.diskseq,
+            "size": self.size,
+            "sector": self.sector,
+            "port": self.port,
+            "model": self.model,
+            "serial_hint": self.serial_hint,
+            "generation": self.generation,
+        }
+
+    def record(self):
+        return BlockIdentity(
+            self.container_node, self.sysfs_path, self.dev, self.diskseq,
+            self.size, self.sector, self.port, self.model, "dynamic-host-rule",
+            (), True, True, "DOCKER_HOTPLUG_AUTHORIZED", self.serial_hint,
+        )
+
+
+def admit(config: HostHotplugPolicy, source: DeviceSnapshot):
+    if type(config) is not HostHotplugPolicy or type(source) is not DeviceSnapshot:
+        raise TypeError("Typed hotplug policy and observation required")
+    if (not NODE.fullmatch(source.host_name)
+            or not source.sysfs_path.startswith("/sys/devices/")
+            or source.dev[0] not in config.allowed_majors
+            or source.port not in config.allowed_ports
+            or source.diskseq <= 0 or source.size <= 0
+            or source.sector not in (512, 1024, 2048, 4096)
+            or source.size % source.sector
+            or source.read_only is not True
+            or source.removable is not True
+            or source.usb_mass_storage is not True
+            or source.in_use is not False
+            or source.pool_member is not False):
+        raise ValueError("Device is outside the authorized D+ hotplug boundary")
+    initial = HotplugRequest(
+        "add", source.host_name, config.container_node, source.sysfs_path,
+        source.dev, source.diskseq, source.size, source.sector, source.port,
+        source.model[:100] or "USB storage",
+        source.serial_hint[:100] if source.serial_hint else None, "0" * 64,
+    )
+    request = replace(initial, generation=initial._generation())
+    record = request.record()
+    authority = {
+        "purpose": "authorized-docker-hotplug",
+        "controller": config.controller,
+        "port": request.port,
+        "node": request.container_node,
+        "dev": list(request.dev),
+        "diskseq": request.diskseq,
+        "observation": record_token(record),
+        "destinations": {key: list(users) for key, users in config.destinations},
+    }
+    return request, authority
+
+
+def removal_request(active: HotplugRequest, host_name: str):
+    if type(active) is not HotplugRequest or active.action != "add" or host_name != active.host_name:
+        raise ValueError("Removal does not match the active generation")
+    return replace(active, action="remove")
+
+
+class DynamicMapper:
+    """One generation at a time. Stop authority before removing its block node."""
+
+    def __init__(self, backend):
+        self.backend = backend
+        self.current: HotplugRequest | None = None
+
+    def clear(self):
+        if self.current is not None:
+            current, self.current = self.current, None
+            self.backend.stop(current)
+            self.backend.remove(current)
+
+    def apply(self, request: HotplugRequest):
+        if type(request) is not HotplugRequest:
+            raise TypeError("Validated hotplug request required")
+        if request.action == "remove":
+            if self.current is not None and self.current.generation == request.generation:
+                self.clear()
+            return
+        if self.current == request:
+            return
+        self.clear()
+        self.backend.create(request)
+        try:
+            self.backend.start(request)
+        except BaseException:
+            self.backend.remove(request)
+            raise
+        self.current = request
+
+
+class ContainerBackend:
+    """Privileged mapper boundary inside the dedicated helper container only."""
+
+    def __init__(self, node_root=Path("/dev")):
+        self.node_root = Path(node_root)
+        self.process = None
+
+    def _path(self, request):
+        if request.container_node != CONTAINER_NODE:
+            raise SourceDenied("Unexpected container node")
+        return self.node_root / CONTAINER_NODE
+
+    def create(self, request):
+        path = self._path(request)
+        try:
+            path.lstat()
+        except FileNotFoundError:
+            pass
+        else:
+            raise SourceDenied("D+ device node already exists")
+        os.mknod(path, stat.S_IFBLK | 0o440, os.makedev(*request.dev))
+        os.chown(path, HELPER_UID, PEER_GID, follow_symlinks=False)
+        st = path.lstat()
+        if (not stat.S_ISBLK(st.st_mode)
+                or (os.major(st.st_rdev), os.minor(st.st_rdev)) != request.dev
+                or stat.S_IMODE(st.st_mode) != 0o440):
+            path.unlink(missing_ok=True)
+            raise SourceDenied("Created D+ node identity mismatch")
+
+    @staticmethod
+    def _drop():
+        os.setgroups([])
+        os.setgid(PEER_GID)
+        os.setuid(HELPER_UID)
+
+    def start(self, request):
+        if self.process is not None:
+            raise SourceDenied("D+ authority already active")
+        self.process = subprocess.Popen(
+            [sys.executable, "-m", "xel_importer.dplus_authority", "serve"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            close_fds=True,
+            preexec_fn=self._drop,
+            env={"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C",
+                 "PYTHONPATH": "/opt/xel-importer"},
+        )
+
+    def stop(self, request):
+        process, self.process = self.process, None
+        if process is None:
+            return
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=5)
+
+    def remove(self, request):
+        path = self._path(request)
+        try:
+            st = path.lstat()
+        except FileNotFoundError:
+            return
+        if not stat.S_ISBLK(st.st_mode) or (os.major(st.st_rdev), os.minor(st.st_rdev)) != request.dev:
+            raise SourceDenied("Refusing to remove an unowned D+ node")
+        path.unlink()
+
+
+class Manager:
+    def __init__(self, backend=None, *, request_path=REQUEST, state_path=MANAGER_STATE):
+        self.mapper = DynamicMapper(backend or ContainerBackend())
+        self.request_path = Path(request_path)
+        self.state_path = Path(state_path)
+        self.enabled = False
+        self.blocked = False
+        self.last = None
+        self.lock = threading.RLock()
+        self._load_state()
+
+    def _load_state(self):
+        try:
+            row = json.loads(self.state_path.read_text())
+            self.enabled = isinstance(row, dict) and row == {"version": 1, "enabled": True}
+        except (OSError, ValueError, TypeError):
+            self.enabled = False
+
+    def _save_state(self):
+        parent = self.state_path.parent
+        parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        tmp = parent / (self.state_path.name + ".new")
+        with tmp.open("w") as out:
+            json.dump({"version": 1, "enabled": self.enabled}, out, sort_keys=True)
+            out.write("\n")
+            out.flush()
+            os.fsync(out.fileno())
+        os.chmod(tmp, 0o600)
+        tmp.replace(self.state_path)
+
+    def set_enabled(self, value):
+        if type(value) is not bool:
+            raise ValueError("Boolean enabled state required")
+        with self.lock:
+            self.enabled = value
+            self.blocked = False
+            if not value:
+                self.mapper.clear()
+            self._save_state()
+            if value:
+                self.refresh()
+            return self.status()
+
+    def refresh(self):
+        with self.lock:
+            if not self.enabled:
+                return
+            try:
+                request = HotplugRequest.parse(trusted_json(self.request_path))
+                marker = (request.action, request.generation)
+                if marker != self.last:
+                    self.mapper.apply(request)
+                    self.last = marker
+                self.blocked = False
+            except FileNotFoundError:
+                self.mapper.clear()
+                self.last = None
+                self.blocked = False
+            except Exception:
+                self.mapper.clear()
+                self.last = None
+                self.blocked = True
+
+    def status(self):
+        with self.lock:
+            state = ("disabled" if not self.enabled else "blocked" if self.blocked
+                     else "active" if self.mapper.current is not None else "waiting")
+            return {"enabled": self.enabled, "state": state,
+                    "active": self.mapper.current is not None}
+
+
+def _reply(stream, value):
+    stream.write(json.dumps(value, separators=(",", ":")).encode() + b"\n")
+    stream.flush()
+
+
+def manager_request(row, path=MANAGER_SOCKET):
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
+        conn.settimeout(3)
+        conn.connect(str(path))
+        _, uid, _ = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+        if uid != 0:
+            raise SourceDenied("D+ manager identity mismatch")
+        with conn.makefile("rwb") as stream:
+            _reply(stream, row)
+            result = json.loads(stream.readline(65537))
+    if not isinstance(result, dict) or result.get("ok") is not True:
+        raise SourceDenied("D+ manager request denied")
+    return result
+
+
+def manager_health(path=MANAGER_SOCKET):
+    try:
+        result = manager_request({"op": "status"}, path)
+        return {key: result[key] for key in ("enabled", "state", "active")}
+    except (OSError, ValueError, KeyError, TypeError, SourceDenied):
+        return {"enabled": False, "state": "unavailable", "active": False}
+
+
+def set_manager_enabled(value, path=MANAGER_SOCKET):
+    if type(value) is not bool:
+        raise ValueError("Boolean enabled state required")
+    result = manager_request({"op": "set-enabled", "enabled": value}, path)
+    return {key: result[key] for key in ("enabled", "state", "active")}
+
+
+def serve_manager():
+    if os.geteuid() != 0:
+        raise SourceDenied("D+ manager requires the dedicated container root")
+    parent = MANAGER_SOCKET.parent
+    parent.mkdir(mode=0o750, parents=True, exist_ok=True)
+    os.chown(parent, 0, PEER_GID)
+    MANAGER_SOCKET.unlink(missing_ok=True)
+    manager = Manager()
+    stop = threading.Event()
+
+    def shutdown(_sig, _frame):
+        stop.set()
+
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, shutdown)
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        server.bind(str(MANAGER_SOCKET))
+        os.chown(MANAGER_SOCKET, 0, PEER_GID)
+        os.chmod(MANAGER_SOCKET, 0o660)
+        server.listen(8)
+        server.settimeout(.25)
+        while not stop.is_set():
+            manager.refresh()
+            try:
+                conn, _ = server.accept()
+            except TimeoutError:
+                continue
+            with conn:
+                conn.settimeout(3)
+                _, uid, _ = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+                if uid not in (0, PEER_UID):
+                    continue
+                with conn.makefile("rwb") as stream:
+                    try:
+                        row = json.loads(stream.readline(4097))
+                        if row == {"op": "status"}:
+                            result = manager.status()
+                        elif (isinstance(row, dict) and set(row) == {"op", "enabled"}
+                              and row["op"] == "set-enabled" and type(row["enabled"]) is bool):
+                            result = manager.set_enabled(row["enabled"])
+                        else:
+                            raise ValueError("Invalid manager request")
+                        _reply(stream, {"ok": True, **result})
+                    except (OSError, ValueError, TypeError, SourceDenied):
+                        try:
+                            _reply(stream, {"ok": False})
+                        except OSError:
+                            pass
+    finally:
+        manager.set_enabled(False)
+        server.close()
+        MANAGER_SOCKET.unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    try:
+        if sys.argv[1:] != ["serve"]:
+            raise SourceDenied("Specify serve")
+        serve_manager()
+    except (OSError, ValueError, SourceDenied, subprocess.SubprocessError):
+        raise SystemExit("D+ hotplug manager prerequisites failed")
