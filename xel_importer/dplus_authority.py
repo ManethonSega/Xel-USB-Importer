@@ -165,8 +165,10 @@ class DplusAuthority:
                 if self.monitor.changed():
                     raise SourceDenied("kernel-epoch")
                 matches = [r for r in self.inventory.scan() if self.config.matches(r)]
-                if len(matches) != 1 or self.monitor.changed():
+                if len(matches) != 1:
                     raise SourceDenied("generation-unavailable")
+                if self.monitor.changed():
+                    raise SourceDenied("kernel-epoch-after-inventory")
                 if self.record is not None and self.record != matches[0]:
                     raise SourceDenied("generation-changed")
                 self.record = matches[0]

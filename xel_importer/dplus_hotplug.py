@@ -348,12 +348,14 @@ class DynamicInventory:
         try:
             request = HotplugRequest.parse(trusted_json(self.request_path))
             if request.action != "add":
+                print("D+ dynamic inventory mismatch: action", file=sys.stderr, flush=True)
                 return []
             logical = Path(request.sysfs_path)
             relative = logical.relative_to("/sys")
             root = (self.sysfs / "devices").resolve(strict=True)
             path = (self.sysfs / relative).resolve(strict=True)
             if not path.is_relative_to(root):
+                print("D+ dynamic inventory mismatch: sysfs", file=sys.stderr, flush=True)
                 return []
             dev = self._dev(path / "dev")
             seq = self._number(path / "diskseq")
@@ -374,13 +376,27 @@ class DynamicInventory:
                     raise ValueError("Invalid partition generation")
                 parts.append(part)
             parts = tuple(sorted(parts, key=lambda item: item.number))
-            if (dev != request.dev or seq != request.diskseq or size != request.size
-                    or sector != request.sector or parts != request.partitions
-                    or not read_only or any(not item.read_only for item in parts)):
+            checks = {
+                "dev": dev == request.dev,
+                "diskseq": seq == request.diskseq,
+                "size": size == request.size,
+                "sector": sector == request.sector,
+                "partitions": parts == request.partitions,
+                "read-only": read_only and all(item.read_only for item in parts),
+            }
+            failed = [key for key, value in checks.items() if not value]
+            if failed:
+                print("D+ dynamic inventory mismatch: " + ",".join(failed),
+                      file=sys.stderr, flush=True)
                 return []
             record = request.record()
-            return [record] if record_token(record) == self.policy.observation else []
-        except (OSError, ValueError, TypeError, SourceDenied):
+            if record_token(record) != self.policy.observation:
+                print("D+ dynamic inventory mismatch: observation", file=sys.stderr, flush=True)
+                return []
+            return [record]
+        except (OSError, ValueError, TypeError, SourceDenied) as exc:
+            print("D+ dynamic inventory error: " + type(exc).__name__,
+                  file=sys.stderr, flush=True)
             return []
 
 class ContainerBackend:
