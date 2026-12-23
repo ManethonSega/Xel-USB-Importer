@@ -15,7 +15,27 @@ def activation(db,mode,adapter=None):
     with db.connect() as c:
         row=c.execute("SELECT activation_requested,generation FROM deployment WHERE id=1").fetchone()
     inventory=adapter.summary() if adapter is not None else None
-    adapter_detail=(("Linux guest inventory: " if mode=="C" else "Static D+ helper: ")+inventory["state"]+(". Guest authority: " if mode=="C" else ". Restricted authority: ")+inventory["authority"]["state"]+". Acquisition is not qualified."
+    if mode=="D+" and inventory is not None:
+        enabled=inventory.get("enabled") is True
+        manager=inventory.get("state","unavailable")
+        authority=inventory.get("authority",{"state":"unavailable","protected":0})
+        return {"requested":bool(row[0]),"effective":enabled,"mode":mode,
+                "state":manager,
+                "checks":[
+                    {"id":"adapter","passed":manager not in ("unavailable","blocked"),
+                     "detail":"D+ helper manager: "+manager+". Authority: "+authority["state"]+"."},
+                    {"id":"ownership","passed":False,
+                     "detail":"The isolated helper owns the mapping, but physical TrueNAS exclusivity still requires H01-H02."},
+                    {"id":"protection","passed":authority.get("protected")==1,
+                     "detail":"One exact kernel read-only mapping is active." if authority.get("protected")==1
+                              else "No exact protected USB generation is active."},
+                    {"id":"destination","passed":False,
+                     "detail":"Real TrueNAS destination permissions and physical jobs still require target qualification."}],
+                "note":("D+ is enabled and waiting for an eligible USB device." if enabled and manager=="waiting"
+                        else "D+ is enabled." if enabled else "D+ is disabled.")}
+    adapter_detail=(("Linux guest inventory: " if mode=="C" else "D+ helper: ")+inventory["state"]
+                    +(". Guest authority: " if mode=="C" else ". Restricted authority: ")
+                    +inventory["authority"]["state"]+". Acquisition is not qualified."
                     if inventory else "No hardware-qualified source adapter is installed")
     return {"requested":bool(row[0]),"effective":False,"mode":mode,
             "state":"pending qualification" if row[0] else "disabled",
@@ -26,14 +46,35 @@ def activation(db,mode,adapter=None):
                 {"id":"destination","passed":False,"detail":"Reviewed native import is a private disposable lab path only; real TrueNAS destination permissions and physical jobs not qualified"}],
             "note":"Manual activation records intent only. It cannot grant physical access or bypass a safety check."}
 
+
 def set_activation(db,mode,requested,adapter=None,*,actor=None):
+    if type(requested) is not bool:
+        raise ValueError("Boolean activation state required")
     with db.connect() as c:
-        c.execute("BEGIN IMMEDIATE")
         before=bool(c.execute("SELECT activation_requested FROM deployment WHERE id=1").fetchone()[0])
-        c.execute("UPDATE deployment SET activation_requested=? WHERE id=1",(int(requested),))
-        c.execute("INSERT INTO maintenance_events(kind,created,detail) VALUES(?,?,?)",
-                  ("activation-request",time.time(),"Enable requested; blocked by qualification" if requested else "Activation disabled"))
-        if actor is not None:record_settings_change(c,actor,"activation",{"requested":before},{"requested":bool(requested)})
+    prior_helper=None
+    if mode=="D+":
+        if adapter is None or not hasattr(adapter,"set_enabled"):
+            raise RuntimeError("D+ helper manager unavailable")
+        prior_helper=adapter.summary().get("enabled") is True
+        result=adapter.set_enabled(requested)
+        if result.get("enabled") is not requested:
+            raise RuntimeError("D+ helper did not confirm requested state")
+    try:
+        with db.connect() as c:
+            c.execute("BEGIN IMMEDIATE")
+            c.execute("UPDATE deployment SET activation_requested=? WHERE id=1",(int(requested),))
+            detail=("D+ helper enabled" if requested else "D+ helper disabled and mapping revoked") if mode=="D+" else (
+                    "Enable requested; blocked by qualification" if requested else "Activation disabled")
+            c.execute("INSERT INTO maintenance_events(kind,created,detail) VALUES(?,?,?)",
+                      ("activation-request",time.time(),detail))
+            if actor is not None:
+                record_settings_change(c,actor,"activation",{"requested":before},{"requested":requested})
+    except BaseException:
+        if mode=="D+" and prior_helper is not None:
+            try:adapter.set_enabled(prior_helper)
+            except Exception:pass
+        raise
     return activation(db,mode,adapter)
 
 # Fixed package names only. Do not execute arbitrary binaries or expose paths.
