@@ -380,11 +380,20 @@ class ContainerBackend:
             pass
         else:
             raise SourceDenied("D+ device node already exists")
-        os.mknod(path, stat.S_IFBLK | 0o440, os.makedev(*request.dev))
-        os.chown(path, HELPER_UID, PEER_GID, follow_symlinks=False)
+        # The helper is deliberately denied CAP_CHOWN. Create the node while
+        # using the authority's group so ownership is correct at birth.
+        original_gid = os.getegid()
+        if original_gid != 0:
+            raise SourceDenied("D+ mapper group identity mismatch")
+        os.setegid(PEER_GID)
+        try:
+            os.mknod(path, stat.S_IFBLK | 0o440, os.makedev(*request.dev))
+        finally:
+            os.setegid(original_gid)
         st = path.lstat()
         if (not stat.S_ISBLK(st.st_mode)
                 or (os.major(st.st_rdev), os.minor(st.st_rdev)) != request.dev
+                or st.st_uid != 0 or st.st_gid != PEER_GID
                 or stat.S_IMODE(st.st_mode) != 0o440):
             path.unlink(missing_ok=True)
             raise SourceDenied("Created D+ node identity mismatch")
@@ -426,7 +435,10 @@ class ContainerBackend:
             st = path.lstat()
         except FileNotFoundError:
             return
-        if not stat.S_ISBLK(st.st_mode) or (os.major(st.st_rdev), os.minor(st.st_rdev)) != request.dev:
+        if (not stat.S_ISBLK(st.st_mode)
+                or (os.major(st.st_rdev), os.minor(st.st_rdev)) != request.dev
+                or st.st_uid != 0 or st.st_gid != PEER_GID
+                or stat.S_IMODE(st.st_mode) != 0o440):
             raise SourceDenied("Refusing to remove an unowned D+ node")
         path.unlink()
 

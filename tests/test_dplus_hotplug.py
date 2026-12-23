@@ -3,16 +3,20 @@
 Only disposable records are used here. The real host rule is exercised separately
 with a newly allocated loop device in the OCI lab.
 """
+import os
+import stat
 import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import call, patch
 
 from xel_importer.c_authority import record_token
 from xel_importer.c_source import BlockIdentity
 from xel_importer.dplus_authority import DplusPolicy
 from xel_importer.dplus_hotplug import (
+    ContainerBackend,
     DeviceSnapshot,
     DynamicMapper,
     HostHotplugPolicy,
@@ -139,6 +143,28 @@ class FakeBackend:
 
 
 class DynamicMapperTests(unittest.TestCase):
+    def test_device_node_inherits_helper_group_without_chown_capability(self):
+        config = HostHotplugPolicy.parse(policy_row())
+        request, _ = admit(config, source())
+        created = SimpleNamespace(
+            st_mode=stat.S_IFBLK | 0o440,
+            st_rdev=os.makedev(*request.dev),
+            st_uid=0,
+            st_gid=10001,
+        )
+        with (
+            patch("pathlib.Path.lstat", side_effect=[FileNotFoundError, created]),
+            patch("os.getegid", return_value=0),
+            patch("os.setegid") as setegid,
+            patch("os.mknod") as mknod,
+            patch("os.chown", side_effect=AssertionError("CAP_CHOWN must not be required")),
+        ):
+            ContainerBackend().create(request)
+        self.assertEqual(setegid.call_args_list, [call(10001), call(0)])
+        mknod.assert_called_once_with(
+            Path("/dev/sdz"), stat.S_IFBLK | 0o440, os.makedev(*request.dev)
+        )
+
     def test_switch_stops_and_removes_before_creating_next_generation(self):
         backend = FakeBackend()
         mapper = DynamicMapper(backend)
