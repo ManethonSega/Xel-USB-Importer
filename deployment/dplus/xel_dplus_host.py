@@ -132,7 +132,14 @@ def zpool_members():
     # No imported pool is an acceptable empty set; malformed output is not.
     if result.returncode not in (0, 1) or len(result.stdout) > 1024 * 1024:
         fail("Cannot inventory ZFS pool members")
-    return set(re.findall(r"(?:^|\s)(/dev/[A-Za-z0-9._/-]+)(?=\s|$)", result.stdout, re.MULTILINE))
+    paths = set(re.findall(r"(?:^|\s)(/dev/[A-Za-z0-9._/-]+)(?=\s|$)", result.stdout, re.MULTILINE))
+    members = set()
+    for path in paths:
+        st = os.stat(path)
+        if not stat.S_ISBLK(st.st_mode):
+            fail("ZFS member is not a block device")
+        members.add((os.major(st.st_rdev), os.minor(st.st_rdev)))
+    return members
 
 
 def controller_and_port(path):
@@ -203,7 +210,6 @@ def observe(node, config, protect=True):
     in_use = dev in used or any((sysfs / "holders").iterdir())
     partitions = []
     pool = zpool_members()
-    names = {str(path)}
     for entry in sysfs.iterdir():
         if not (entry / "partition").exists():
             continue
@@ -212,9 +218,8 @@ def observe(node, config, protect=True):
         pnum = number(entry / "partition", 65535)
         pro = number(entry / "ro", 1) == 1
         in_use = in_use or pdev in used or any((entry / "holders").iterdir())
-        names.add("/dev/" + entry.name)
         partitions.append({"number": pnum, "dev": list(pdev), "size": psize, "read_only": pro})
-    if in_use or names & pool:
+    if in_use or dev in pool or any(tuple(part["dev"]) in pool for part in partitions):
         fail("Mounted, held, swap or ZFS pool member refused")
     seq = number(sysfs / "diskseq")
     size = number(sysfs / "size") * 512
@@ -304,12 +309,16 @@ def docker_guard(config, major):
     host = item["HostConfig"]
     labels = item["Config"].get("Labels") or {}
     rules = set(host.get("DeviceCgroupRules") or [])
+    expected_rules = {f"b {item}:* rm" for item in config["allowed_majors"]}
     caps = {str(x).upper() for x in host.get("CapAdd") or []}
+    drops = {str(x).upper() for x in host.get("CapDrop") or []}
+    security = set(host.get("SecurityOpt") or [])
     binds = host.get("Binds") or []
     if (not item["State"]["Running"] or host["Privileged"] or not host["ReadonlyRootfs"]
             or host["NetworkMode"] != "none" or labels.get("org.xel.dplus-helper") != "1"
-            or caps != {"MKNOD", "SETUID", "SETGID"}
-            or f"b {major}:* rm" not in rules
+            or caps != {"MKNOD", "SETUID", "SETGID"} or "ALL" not in drops
+            or "no-new-privileges:true" not in security or host.get("PidMode")
+            or rules != expected_rules or f"b {major}:* rm" not in rules
             or host.get("Devices") or any(b.startswith("/dev:") or ":/dev:" in b for b in binds)):
         fail("D+ helper security contract mismatch")
 
@@ -366,3 +375,4 @@ if __name__ == "__main__":
     except (OSError, ValueError, KeyError, TypeError, RuntimeError,
             subprocess.SubprocessError, json.JSONDecodeError):
         raise SystemExit("Xel D+ host hotplug action denied")
+
