@@ -179,8 +179,17 @@ def main(image):
                 "import json; from xel_importer.dplus_hotplug import set_manager_enabled; "
                 "print(json.dumps(set_manager_enabled(False)))"
             )
-            disabled = json.loads(run(["docker", "exec", "--user", "10001:10001",
-                                       name, "python", "-c", disable]).stdout)
+            disable_run = run(["docker", "exec", "--user", "10001:10001",
+                               name, "python", "-c", disable], check=False)
+            if disable_run.returncode != 0:
+                logs = run(["docker", "logs", name], check=False)
+                detail = (logs.stdout + logs.stderr).strip()[-2000:]
+                error = disable_run.stderr.strip()[-1000:]
+                raise RuntimeError(
+                    f"Dynamic disable failed: rc={disable_run.returncode}; "
+                    f"stderr={error}; helper log: {detail}"
+                )
+            disabled = json.loads(disable_run.stdout)
             assert disabled == {"enabled": False, "state": "disabled", "active": False}
             check = run(["docker", "exec", name, "python", "-c",
                          "from pathlib import Path; raise SystemExit(1 if Path('/dev/sdz').exists() else 0)"])
