@@ -28,7 +28,7 @@ from .devices import SourceDenied
 
 CONTAINER_NODE = "sdz"
 REQUEST = Path("/etc/xel-dplus/hotplug.json")
-MANAGER_SOCKET = Path("/run/xel-dplus/manager.sock")
+MANAGER_SOCKET = Path("/run/xel-dplus/manager/control.sock")
 MANAGER_STATE = Path("/var/lib/xel-dplus/enabled.json")
 HELPER_UID = 10002
 PEER_UID = 10001
@@ -541,12 +541,13 @@ def serve_manager():
     if os.geteuid() != 0:
         raise SourceDenied("D+ manager requires the dedicated container root")
     parent = MANAGER_SOCKET.parent
+    # The standard installer creates separate manager and authority socket
+    # directories. The web container sees both only through a read-only bind.
     parent.mkdir(mode=0o750, parents=True, exist_ok=True)
-    # The unprivileged authority owns the directory so it can create its
-    # control socket. The web group can traverse and connect, but cannot add
-    # or replace entries. Container root still owns the manager socket.
-    os.chown(parent, HELPER_UID, PEER_GID)
-    os.chmod(parent, 0o750)
+    pst = parent.lstat()
+    if (not stat.S_ISDIR(pst.st_mode) or pst.st_uid != 0 or pst.st_gid != PEER_GID
+            or stat.S_IMODE(pst.st_mode) != 0o750):
+        raise SourceDenied("D+ runtime directory ownership mismatch")
     MANAGER_SOCKET.unlink(missing_ok=True)
     manager = Manager()
     stop = threading.Event()

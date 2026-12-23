@@ -20,6 +20,7 @@ import sys
 POLICY = Path("/etc/xel-dplus-host/policy.json")
 CONFIG = Path("/var/lib/xel-dplus/config")
 ACTIVE = Path("/run/xel-dplus-host/active.json")
+ENABLED = Path("/var/lib/xel-dplus/state/enabled.json")
 BDF = re.compile(r"[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]")
 PORT = re.compile(r"usb[1-9][0-9]{0,3}/[1-9][0-9]*(?:\.[1-9][0-9]*)*")
 NODE = re.compile(r"sd[a-z]{1,6}")
@@ -103,6 +104,13 @@ def policy():
                 or any(type(u) is not int or not 0 < u < 2**31 for u in users)):
             fail("Invalid destination policy")
     return row
+
+
+def host_enabled():
+    try:
+        return trusted_json(ENABLED) == {"enabled": True, "version": 1}
+    except (OSError, ValueError, TypeError, RuntimeError, json.JSONDecodeError):
+        return False
 
 
 def used_devices():
@@ -324,6 +332,10 @@ def docker_guard(config, major):
 
 
 def add(node):
+    # Installed is not enabled. Until the administrator uses the web button,
+    # the udev rule performs no device observation or read-only mutation.
+    if not host_enabled():
+        return
     config = policy()
     record = observe(node, config, protect=True)
     docker_guard(config, record["dev"][0])

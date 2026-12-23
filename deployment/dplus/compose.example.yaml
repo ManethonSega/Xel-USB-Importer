@@ -29,7 +29,7 @@ services:
     volumes:
       - /replace-with-private-state:/var/lib/xel-importer:rw
       - /replace-with-local-cert-directory:/tls:ro
-      - dplus-runtime:/run/xel-dplus:ro
+      - /var/lib/xel-dplus/runtime:/run/xel-dplus:ro
     depends_on:
       - dplus-helper
 
@@ -64,7 +64,5 @@ services:
     volumes:
       - /var/lib/xel-dplus/config:/etc/xel-dplus:ro
       - /var/lib/xel-dplus/state:/var/lib/xel-dplus:rw
-      - dplus-runtime:/run/xel-dplus:rw
+      - /var/lib/xel-dplus/runtime:/run/xel-dplus:rw
 
-volumes:
-  dplus-runtime:

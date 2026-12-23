@@ -28,11 +28,13 @@ POLICY = Path("/etc/xel-dplus/policy.json")
 TICKET = Path("/etc/xel-dplus/source-ticket.json")
 DESTINATION = Path("/etc/xel-dplus/destination-ticket.json")
 SOCKET = Path("/run/xel-dplus/control.sock")
+DYNAMIC_SOCKET = Path("/run/xel-dplus/authority/control.sock")
 DIGEST = re.compile(r"[0-9a-f]{64}")
 
 
 @dataclass(frozen=True)
 class DplusPolicy:
+    purpose: str
     controller: str
     port: str
     node: str
@@ -46,8 +48,8 @@ class DplusPolicy:
     def parse(cls, row):
         if not isinstance(row, dict) or set(row) != {
             "purpose", "controller", "port", "node", "dev", "diskseq", "observation", "destinations"
-        } or row["purpose"] != "disposable-static-device-qualification":
-            raise ValueError("Requires explicit disposable static policy")
+        } or row["purpose"] not in ("disposable-static-device-qualification", "authorized-docker-hotplug"):
+            raise ValueError("Requires an explicit supported D+ policy")
         if not isinstance(row["port"], str):
             raise ValueError("Invalid port")
         GuestPolicy(row["controller"], frozenset({row["port"]}))
@@ -66,7 +68,7 @@ class DplusPolicy:
                     or not 1 <= len(users) <= 64
                     or any(type(u) is not int or not 0 < u < 2**31 for u in users)):
                 raise ValueError("Invalid destination scope")
-        return cls(row["controller"], row["port"], node, tuple(dev), seq, token,
+        return cls(row["purpose"], row["controller"], row["port"], node, tuple(dev), seq, token,
                    tuple(sorted((k, tuple(sorted(set(v)))) for k, v in roots.items())))
 
     @classmethod
@@ -306,13 +308,14 @@ def serve():
         authority = DplusAuthority(policy, inventory,
             monitor, guard=lambda: runtime_guard(policy), policy_current=lambda: DplusPolicy.load() == policy,
             ticket=lambda: trusted_json(TICKET), destination=lambda: trusted_json(DESTINATION))
-        serve_authority(authority)
+        serve_authority(authority, DYNAMIC_SOCKET if policy.purpose == "authorized-docker-hotplug" else SOCKET)
     finally:
         monitor.close()
 
 
 def helper_health():
-    return probe(SOCKET, expected_uid=HELPER_UID)
+    dynamic = probe(DYNAMIC_SOCKET, expected_uid=HELPER_UID)
+    return dynamic if dynamic["state"] != "unavailable" else probe(SOCKET, expected_uid=HELPER_UID)
 
 
 if __name__ == "__main__":
@@ -322,3 +325,4 @@ if __name__ == "__main__":
         serve()
     except (OSError, ValueError, SourceDenied):
         raise SystemExit("Static D+ qualification prerequisites failed")
+

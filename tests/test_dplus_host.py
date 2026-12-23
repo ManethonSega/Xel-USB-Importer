@@ -17,6 +17,14 @@ SPEC.loader.exec_module(host)
 
 
 class HostBoundaryTests(unittest.TestCase):
+    def test_installed_but_disabled_host_rule_is_inert(self):
+        with patch.object(host, "host_enabled", return_value=False), \
+             patch.object(host, "policy") as policy, \
+             patch.object(host, "observe") as observe:
+            host.add("/dev/sdz")
+        policy.assert_not_called()
+        observe.assert_not_called()
+
     def test_zpool_paths_are_resolved_to_device_numbers(self):
         result = SimpleNamespace(
             returncode=0,
