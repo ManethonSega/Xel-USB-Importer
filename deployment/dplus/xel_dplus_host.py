@@ -1,0 +1,366 @@
+#!/usr/bin/env python3
+"""Root host bridge for the Xel D+ Docker hotplug workaround.
+
+Installed by install_hotplug.sh and invoked only by the systemd template created
+from the USB block-device udev rule. It never mounts a source and never clears
+kernel read-only protection.
+"""
+import array
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import subprocess
+import sys
+
+POLICY = Path("/etc/xel-dplus-host/policy.json")
+CONFIG = Path("/var/lib/xel-dplus/config")
+ACTIVE = Path("/run/xel-dplus-host/active.json")
+BDF = re.compile(r"[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]")
+PORT = re.compile(r"usb[1-9][0-9]{0,3}/[1-9][0-9]*(?:\.[1-9][0-9]*)*")
+NODE = re.compile(r"sd[a-z]{1,6}")
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,62}")
+BLKROSET = 0x125D
+BLKROGET = 0x125E
+BLKGETDISKSEQ = 0x80081280
+BLKGETSIZE64 = 0x80081272
+BLKSSZGET = 0x1268
+
+
+def fail(message):
+    raise RuntimeError(message)
+
+
+def text(path, maximum=256):
+    value = Path(path).read_text(encoding="utf-8", errors="strict")
+    if len(value) > maximum:
+        fail("Oversized kernel metadata")
+    return value.strip()
+
+
+def number(path, maximum=(1 << 63) - 1):
+    raw = text(path, 32)
+    if not raw.isascii() or not raw.isdecimal() or int(raw) > maximum:
+        fail("Invalid kernel number")
+    return int(raw)
+
+
+def devnum(path):
+    raw = text(path, 48)
+    if not re.fullmatch(r"[0-9]{1,10}:[0-9]{1,10}", raw):
+        fail("Invalid kernel device number")
+    return tuple(map(int, raw.split(":")))
+
+
+def trusted_json(path):
+    path = Path(path)
+    for parent in path.parents:
+        st = parent.lstat()
+        if not stat.S_ISDIR(st.st_mode) or st.st_uid != 0 or st.st_mode & 0o022:
+            fail("Untrusted configuration parent")
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_uid != 0 or st.st_mode & 0o022 or st.st_size > 32768:
+            fail("Untrusted configuration file")
+        with os.fdopen(fd, "r", encoding="utf-8", closefd=False) as stream:
+            value = json.loads(stream.read(32769))
+        return value
+    finally:
+        os.close(fd)
+
+
+def policy():
+    row = trusted_json(POLICY)
+    keys = {"purpose", "container", "container_node", "controller",
+            "allowed_ports", "allowed_majors", "destinations"}
+    if not isinstance(row, dict) or set(row) != keys or row["purpose"] != "authorized-docker-hotplug":
+        fail("Invalid host policy")
+    if not isinstance(row["container"], str) or not NAME.fullmatch(row["container"]):
+        fail("Invalid container")
+    if row["container_node"] != "sdz":
+        fail("Invalid fixed container node")
+    if row["controller"] != "auto" and (not isinstance(row["controller"], str) or not BDF.fullmatch(row["controller"])):
+        fail("Invalid controller")
+    ports = row["allowed_ports"]
+    if ports != ["auto"] and (not isinstance(ports, list) or not ports or len(set(ports)) != len(ports)
+            or any(not isinstance(p, str) or not PORT.fullmatch(p) for p in ports)):
+        fail("Invalid port policy")
+    majors = row["allowed_majors"]
+    if (not isinstance(majors, list) or not majors or len(set(majors)) != len(majors)
+            or any(type(n) is not int or not 1 <= n < 512 for n in majors)):
+        fail("Invalid block-major policy")
+    destinations = row["destinations"]
+    if not isinstance(destinations, dict) or not destinations:
+        fail("Destination policy required")
+    for key, users in destinations.items():
+        if (not isinstance(key, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", key)
+                or not isinstance(users, list) or not users
+                or any(type(u) is not int or not 0 < u < 2**31 for u in users)):
+            fail("Invalid destination policy")
+    return row
+
+
+def used_devices():
+    used = set()
+    for line in Path("/proc/1/mountinfo").read_text().splitlines():
+        fields = line.split()
+        if len(fields) < 10 or not re.fullmatch(r"\d+:\d+", fields[2]):
+            fail("Invalid mount inventory")
+        used.add(tuple(map(int, fields[2].split(":"))))
+    swaps = Path("/proc/swaps").read_text().splitlines()
+    if not swaps or not swaps[0].startswith("Filename"):
+        fail("Invalid swap inventory")
+    for line in swaps[1:]:
+        name = line.split()[0]
+        st = os.stat(name)
+        if stat.S_ISBLK(st.st_mode):
+            used.add((os.major(st.st_rdev), os.minor(st.st_rdev)))
+    return used
+
+
+def zpool_members():
+    binary = shutil.which("zpool")
+    if binary is None:
+        fail("zpool command unavailable; cannot exclude pool members")
+    result = subprocess.run([binary, "status", "-P"], capture_output=True, text=True,
+                            timeout=10, env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"})
+    # No imported pool is an acceptable empty set; malformed output is not.
+    if result.returncode not in (0, 1) or len(result.stdout) > 1024 * 1024:
+        fail("Cannot inventory ZFS pool members")
+    return set(re.findall(r"(?:^|\s)(/dev/[A-Za-z0-9._/-]+)(?=\s|$)", result.stdout, re.MULTILINE))
+
+
+def controller_and_port(path):
+    interface = next((p for p in path.parents if (p / "bInterfaceClass").exists()), None)
+    if interface is None or text(interface / "bInterfaceClass").lower() != "08":
+        fail("Not USB mass storage")
+    controller = next((p for p in interface.parents if BDF.fullmatch(p.name)), None)
+    if controller is None or not text(controller / "class").startswith("0x0c03"):
+        fail("USB controller ancestry unavailable")
+    usb = interface.parent
+    hub = next((p for p in usb.parents if re.fullmatch(r"usb[1-9][0-9]{0,3}", p.name)), None)
+    if hub is None or hub.parent != controller:
+        fail("USB port ancestry unavailable")
+    port = hub.name + "/" + text(usb / "devpath")
+    if not PORT.fullmatch(port):
+        fail("Invalid USB port")
+    return controller.name, port, usb
+
+
+def ioctl_number(fd, request, kind):
+    result = array.array(kind, [0])
+    fcntl.ioctl(fd, request, result, True)
+    return int(result[0])
+
+
+def set_read_only(node, expected):
+    fd = os.open(node, os.O_RDONLY | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISBLK(st.st_mode) or (os.major(st.st_rdev), os.minor(st.st_rdev)) != expected:
+            fail("Block node changed")
+        fcntl.ioctl(fd, BLKROSET, array.array("i", [1]), True)
+        if ioctl_number(fd, BLKROGET, "i") != 1:
+            fail("Kernel read-only protection failed")
+        return (ioctl_number(fd, BLKGETDISKSEQ, "Q"),
+                ioctl_number(fd, BLKGETSIZE64, "Q"),
+                ioctl_number(fd, BLKSSZGET, "i"))
+    finally:
+        os.close(fd)
+
+
+def safe_model(value):
+    return "".join(ch for ch in value if ch.isprintable())[:100] or "USB storage"
+
+
+def observe(node, config, protect=True):
+    path = Path(node)
+    if path.parent != Path("/dev") or not NODE.fullmatch(path.name):
+        fail("Only kernel sd disk nodes are accepted")
+    st = path.lstat()
+    if not stat.S_ISBLK(st.st_mode):
+        fail("Not a block device")
+    sysfs = (Path("/sys/class/block") / path.name).resolve(strict=True)
+    root = Path("/sys/devices").resolve(strict=True)
+    if not sysfs.is_relative_to(root) or sysfs.name != path.name:
+        fail("Block sysfs identity invalid")
+    controller, port, usb = controller_and_port(sysfs)
+    if config["controller"] != "auto" and controller != config["controller"]:
+        fail("USB controller not approved")
+    if config["allowed_ports"] != ["auto"] and port not in config["allowed_ports"]:
+        fail("USB port not approved")
+    dev = devnum(sysfs / "dev")
+    if dev != (os.major(st.st_rdev), os.minor(st.st_rdev)) or dev[0] not in config["allowed_majors"]:
+        fail("Device number outside Docker cgroup policy")
+    if number(sysfs / "removable", 1) != 1:
+        fail("Device is not kernel-removable")
+    used = used_devices()
+    in_use = dev in used or any((sysfs / "holders").iterdir())
+    partitions = []
+    pool = zpool_members()
+    names = {str(path)}
+    for entry in sysfs.iterdir():
+        if not (entry / "partition").exists():
+            continue
+        pdev = devnum(entry / "dev")
+        psize = number(entry / "size") * 512
+        pnum = number(entry / "partition", 65535)
+        pro = number(entry / "ro", 1) == 1
+        in_use = in_use or pdev in used or any((entry / "holders").iterdir())
+        names.add("/dev/" + entry.name)
+        partitions.append({"number": pnum, "dev": list(pdev), "size": psize, "read_only": pro})
+    if in_use or names & pool:
+        fail("Mounted, held, swap or ZFS pool member refused")
+    seq = number(sysfs / "diskseq")
+    size = number(sysfs / "size") * 512
+    sector = number(sysfs / "queue/logical_block_size", 65536)
+    if protect:
+        observed_seq, observed_size, observed_sector = set_read_only(path, dev)
+        if (observed_seq, observed_size, observed_sector) != (seq, size, sector):
+            fail("Geometry changed during protection")
+    ro = number(sysfs / "ro", 1) == 1
+    refreshed = []
+    for part in partitions:
+        part["read_only"] = number(sysfs / (path.name + str(part["number"])) / "ro", 1) == 1
+        refreshed.append(part)
+    if not ro or any(not p["read_only"] for p in refreshed):
+        fail("Disk and partitions are not read-only")
+    try:
+        model = safe_model(text(sysfs / "device/model"))
+    except OSError:
+        model = "USB storage"
+    try:
+        serial = safe_model(text(usb / "serial")) or None
+    except OSError:
+        serial = None
+    return {
+        "host_name": path.name, "sysfs_path": str(sysfs), "dev": list(dev),
+        "diskseq": seq, "size": size, "sector": sector, "port": port,
+        "controller": controller, "model": model, "serial_hint": serial,
+        "partitions": refreshed,
+    }
+
+
+def generation(record):
+    keys = ("host_name", "container_node", "sysfs_path", "dev", "diskseq",
+            "size", "sector", "port", "model", "serial_hint", "partitions")
+    return hashlib.sha256(json.dumps({k: record[k] for k in keys},
+                                    sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def observation(request):
+    record = {
+        "name": "sdz", "path": request["sysfs_path"], "dev": request["dev"],
+        "diskseq": request["diskseq"], "size": request["size"], "sector": request["sector"],
+        "port": request["port"], "model": request["model"], "reader_hint": "dynamic-host-rule",
+        "partitions": request["partitions"], "eligible": True, "read_only": True,
+        "reason": "DOCKER_HOTPLUG_AUTHORIZED", "serial_hint": request["serial_hint"],
+    }
+    return hashlib.sha256(json.dumps(record, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def atomic_json(path, value):
+    path = Path(path)
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    st = path.parent.lstat()
+    if not stat.S_ISDIR(st.st_mode) or st.st_uid != 0 or st.st_mode & 0o022:
+        fail("Untrusted D+ state directory")
+    temp = path.parent / (path.name + ".new")
+    temp.unlink(missing_ok=True)
+    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    try:
+        data = json.dumps(value, sort_keys=True, separators=(",", ":")).encode() + b"\n"
+        os.write(fd, data)
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    os.replace(temp, path)
+    dfd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    try:
+        os.fsync(dfd)
+    finally:
+        os.close(dfd)
+
+
+def docker_guard(config, major):
+    binary = shutil.which("docker")
+    if binary is None:
+        fail("Docker unavailable")
+    result = subprocess.run([binary, "inspect", config["container"]], capture_output=True,
+                            text=True, timeout=10, env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"})
+    if result.returncode or len(result.stdout) > 1024 * 1024:
+        fail("D+ helper container unavailable")
+    data = json.loads(result.stdout)
+    if not isinstance(data, list) or len(data) != 1:
+        fail("Unexpected Docker inspection")
+    item = data[0]
+    host = item["HostConfig"]
+    labels = item["Config"].get("Labels") or {}
+    rules = set(host.get("DeviceCgroupRules") or [])
+    caps = {str(x).upper() for x in host.get("CapAdd") or []}
+    binds = host.get("Binds") or []
+    if (not item["State"]["Running"] or host["Privileged"] or not host["ReadonlyRootfs"]
+            or host["NetworkMode"] != "none" or labels.get("org.xel.dplus-helper") != "1"
+            or caps != {"MKNOD", "SETUID", "SETGID"}
+            or f"b {major}:* r" not in rules
+            or host.get("Devices") or any(b.startswith("/dev:") or ":/dev:" in b for b in binds)):
+        fail("D+ helper security contract mismatch")
+
+
+def add(node):
+    config = policy()
+    record = observe(node, config, protect=True)
+    docker_guard(config, record["dev"][0])
+    request = {"version": 1, "action": "add", "container_node": "sdz", **record}
+    request["generation"] = generation(request)
+    authority = {
+        "purpose": "authorized-docker-hotplug", "controller": record["controller"],
+        "port": record["port"], "node": "sdz", "dev": record["dev"],
+        "diskseq": record["diskseq"], "observation": observation(request),
+        "destinations": config["destinations"],
+    }
+    if ACTIVE.exists():
+        active = trusted_json(ACTIVE)
+        if active.get("generation") == request["generation"]:
+            return
+        old_path = active.get("sysfs_path")
+        if isinstance(old_path, str) and Path(old_path).exists():
+            fail("Another D+ device generation is still active")
+    atomic_json(CONFIG / "policy.json", authority)
+    atomic_json(CONFIG / "hotplug.json", request)
+    atomic_json(ACTIVE, request)
+
+
+def remove(node):
+    name = Path(node).name
+    if not NODE.fullmatch(name) or not ACTIVE.exists():
+        return
+    active = trusted_json(ACTIVE)
+    if active.get("host_name") != name:
+        return
+    request = dict(active)
+    request["action"] = "remove"
+    atomic_json(CONFIG / "hotplug.json", request)
+    ACTIVE.unlink(missing_ok=True)
+
+
+def main(argv):
+    if os.geteuid() != 0 or len(argv) != 3 or argv[1] not in ("add", "remove"):
+        fail("Usage: xel-dplus-hotplug add|remove /dev/sdX (root only)")
+    if argv[1] == "add":
+        add(argv[2])
+    else:
+        remove(argv[2])
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv)
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError,
+            subprocess.SubprocessError, json.JSONDecodeError):
+        raise SystemExit("Xel D+ host hotplug action denied")
