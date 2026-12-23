@@ -380,13 +380,15 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 
 ### Run 22: D+ independent hotplug and parity
 
-- [x] Intake exact consolidated main `14681b3` and prior CI, load/apply required methods, record scope/prerequisites and outstanding IDs.
-- [x] 22.1: Review official TrueNAS 25.10, Docker and Incus interfaces. Result: **BLOCKED pending supported-interface evidence and a disposable target**. No reviewed interface establishes the complete dynamic, narrow, seekable read-only block, identity, ancestry, exclusion and revocation contract. See [Run 22 report](../docs/RUN_22.md).
-- [ ] 22.2: Blocked. Do not implement the narrow D+ device lifecycle/FD transport until Sega selects an architecture and its supported interface is proven.
-- [ ] 22.3: Blocked. D+ ordinary import, ddrescue, recovery and C parity tests require a qualified 22.2 pathway.
-- [ ] 22.4: Blocked. Do not package unsupported or privilege-expanding host components.
-- [ ] Verify phase exit, prior regression, exact package/CI and applicable target evidence, strict full F/E/OSS/H ledger. Existing main evidence remains valid because 22.1 changed documentation only; Run 22 exit has not passed.
-- [x] Update successor/run plan with actual 22.1 result and propose 22A architecture decision. Run 23 remains blocked from claiming a complete D+ release.
+- [x] Intake exact consolidated main `14681b3` and prior CI; record scope, prerequisites and outstanding IDs.
+- [x] 22.1: Review official TrueNAS 25.10, Docker and Incus interfaces; record the lack of a complete official dynamic raw-block interface.
+- [x] Sega selected and authorized the Docker dynamic-device workaround and host rule.
+- [x] 22.2: Implement the separate host broker, default-off manager, dynamic helper node, non-root authority, one-button enable/disable, exact revocation and no-write boundary.
+- [x] Package the host installer, udev rule, systemd unit and default policy in the standard offline configuration bundle. Fresh installation remains disabled.
+- [x] Add static and dynamic disposable OCI tests plus focused policy, installer and API regressions.
+- [ ] 22.3: Connect D+ to ordinary import, ddrescue and recovery, then prove C parity, interruption, stale-generation refusal, destination authorization and release.
+- [ ] 22.4: Close package, documentation and strict F/E/OSS ledger after 22.3.
+- [ ] Physical TrueNAS/Lenovo H01 to H12 remain Run 24 work. Do not use original media.
 
 ### Run 23: Standalone installation, dependency qualification and migration
 

@@ -6,6 +6,14 @@ Offline USB file import, disk imaging and data recovery manager for **TrueNAS Co
 
 **Run 21 complete for documented software and disposable-lab scope · 22 December 2026 · Development build 0.21.0**
 
+## Run 22 current D+ candidate
+
+The standard offline configuration bundle now includes the D+ host helper, rule, service and default policy. Installation leaves D+ disabled. The administrator enables or disables it with one button in Xel. The web process remains non-root and never receives a block node, Docker socket or host `/dev` mount.
+
+The disposable OCI gate covers post-start device creation, exact non-root reads, writable-open denial, web isolation, revocation and unchanged backing bytes. This qualifies the workaround infrastructure only. D+ ordinary import, ddrescue and recovery parity remain Run 22.3 work, and original media remain prohibited.
+
+[Run 22 design and current boundary](docs/RUN_22.md) · [D+ installation and control](deployment/dplus/README.md)
+
 The [Run 21 record](docs/RUN_21.md) covers persistent catalog search, saved sessions, durable notifications, bounded FFmpeg and LibRaw previews, and explicit decisions for every planned advanced-format/reference application. Run 20's Pause/Resume correction, TSK and repaired Unearth integration remain intact.
 
 **Pausing a disk image** stops new reads. Xel waits for the imaging process to stop and the source to be released. Resume requires fresh permission and an independent check of the saved image and its progress map. If release cannot be confirmed, keep the partial files and investigate the source status. Repeated clicks cannot clear quarantine.
@@ -71,7 +79,7 @@ Historical development build 0.15.0 gallery, using generated media only. See the
 | 19 | [Imaging and parallel acquisition laboratory exit](docs/RUN_19.md#run-19-disposable-lab-exit-and-remaining-safety-constraints) |
 | 20 | Complete for the [documented lab scope](docs/RUN_20_ACCEPTANCE.md), including the optional Unearth extension and Pause/Resume fix |
 | 21 | Complete for the [documented software and disposable-lab scope](docs/RUN_21.md) |
-| 22 | Independent D+ hotplug and parity |
+| 22 | 22.2 dynamic hotplug candidate implemented; 22.3 application parity pending |
 | 23 | Standalone installation, dependency qualification and migration |
 | 24 | Physical Lenovo/TrueNAS qualification |
 

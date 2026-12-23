@@ -1,10 +1,12 @@
-# Next action after Run 22.1 feasibility gate
+# Next action after Run 22.2 dynamic hotplug candidate
 
-**Run 22 started on 23 December 2026 from exact consolidated `main` commit [`14681b3`](https://github.com/ManethonSega/Xel-USB-Importer/commit/14681b3b6daac9bf044eb24cc6c91673dc6c1b64). 22.1 is BLOCKED pending a supported TrueNAS 25.10 dynamic raw-block interface and a disposable target.** [Exact official-source findings, threat analysis and architecture options](RUN_22.md).
+**The Docker D+ host workaround is now the selected Run 22 architecture.** The standard application configuration bundle contains the host helper and rule. Installation leaves them disabled, and the administrator controls them with one web button.
 
-Do not start 22.2, 22.3 or 22.4 and do not implement a privileged container, broad `/dev` mapping, broad device-cgroup rule, unrestricted host D-Bus or privileged web process. The reviewed official interfaces establish static device mapping, stop-to-add USB passthrough or upstream mechanisms that do not satisfy the complete Xel identity/exclusion/revocation contract. This is an evidence limit, not proof that every possible safe host broker is impossible.
+The next required slice is 22.3. Connect the bounded D+ authority to the existing reviewed import and imaging path, then run ordinary import, ddrescue, recovery, interruption, release and C-parity tests. Do not weaken the current separation: no privileged web process, Docker socket, broad host `/dev` bind or device write cgroup permission.
 
-**Decision required from Sega:** keep Option C as the production method and remove D+ from release scope, authorize a separately installed least-privilege TrueNAS host broker design and disposable target test, wait for a supported TrueNAS interface, or explicitly weaken D+ to stop-to-attach semantics. Option C remains the lowest-risk recommendation. Original media and H01 to H12 remain prohibited/pending.
+The current OCI result is not physical TrueNAS acceptance. Original media and H01 to H12 remain prohibited and pending.
+
+[Architecture, exact boundary and remaining tests](RUN_22.md) · [D+ installation and control](../deployment/dplus/README.md)
 
 ## Historical checkpoints
 

@@ -181,7 +181,7 @@ SMART, streaming TSK and measured Rsync decision.
 
 ## Run 22: D+ independent hotplug and parity
 
-**Started 23 December 2026 from exact `main` `14681b3`. 22.1 is BLOCKED pending supported-interface evidence and a disposable target.** The reviewed official TrueNAS 25.10, Docker and Incus interfaces do not establish the complete dynamic narrow raw-block contract. This is not a universal impossibility claim. Do not start 22.2 to 22.4 until Sega selects an architecture. See [Run 22](RUN_22.md).
+**Started 23 December 2026 from exact `main` `14681b3`. Sega authorized the Docker host-rule workaround. 22.2 is implemented as a standard-installed, default-off, one-button candidate.** Disposable dynamic OCI qualification covers the helper boundary; 22.3 application parity and 22.4 closure remain open. See [Run 22](RUN_22.md).
 
 **Components:** existing restricted D+ authority, Linux/OCI device controls, shared TSK, ddrescue, PhotoRec, Xel source/destination contracts. UDisks2 remains guest-only, Smartmontools conditional on safe D+ interface. A03/A04/A05/A06/A14; F33, regress F05/F06/F07/F22/F26/F32/F34/F35/F36/F43.
 
