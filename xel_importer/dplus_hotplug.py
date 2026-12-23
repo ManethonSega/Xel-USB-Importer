@@ -255,7 +255,8 @@ def admit(config: HostHotplugPolicy, source: DeviceSnapshot):
         "add", source.host_name, config.container_node, source.sysfs_path,
         source.dev, source.diskseq, source.size, source.sector, source.port,
         source.model[:100] or "USB storage",
-        source.serial_hint[:100] if source.serial_hint else None, "0" * 64,
+        source.serial_hint[:100] if source.serial_hint else None,
+        tuple(source.partitions), "0" * 64,
     )
     request = replace(initial, generation=initial._generation())
     record = request.record()
