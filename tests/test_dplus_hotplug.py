@@ -234,6 +234,7 @@ class ManagerToggleTests(unittest.TestCase):
         rule = Path("deployment/dplus/99-xel-dplus-hotplug.rules").read_text()
         service = Path("deployment/dplus/xel-dplus-hotplug@.service").read_text()
         host = Path("deployment/dplus/xel_dplus_host.py").read_text()
+        installer = Path("deployment/dplus/install_hotplug.sh").read_text()
         html = Path("xel_importer/static/index.html").read_text()
         javascript = Path("xel_importer/static/app.js").read_text()
         self.assertIn("device_cgroup_rules:", compose)
@@ -245,6 +246,8 @@ class ManagerToggleTests(unittest.TestCase):
         self.assertIn("xel-dplus-hotplug@%k.service", rule)
         self.assertIn("ExecStart=/usr/libexec/xel-dplus-hotplug add /dev/%I", service)
         self.assertIn('atomic_json(CONFIG / "policy.json", authority, mode=0o640, gid=10001)', host)
+        self.assertIn('install -d -o root -g 10001 -m 0750 /var/lib/xel-dplus/config', installer)
+        self.assertIn('{"enabled": false, "version": 1}', installer)
         self.assertIn('id="dplus-toggle"', html)
         self.assertIn('q("dplus-toggle").onclick', javascript)
 

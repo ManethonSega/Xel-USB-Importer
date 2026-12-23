@@ -542,7 +542,11 @@ def serve_manager():
         raise SourceDenied("D+ manager requires the dedicated container root")
     parent = MANAGER_SOCKET.parent
     parent.mkdir(mode=0o750, parents=True, exist_ok=True)
-    os.chown(parent, 0, PEER_GID)
+    # The unprivileged authority owns the directory so it can create its
+    # control socket. The web group can traverse and connect, but cannot add
+    # or replace entries. Container root still owns the manager socket.
+    os.chown(parent, HELPER_UID, PEER_GID)
+    os.chmod(parent, 0o750)
     MANAGER_SOCKET.unlink(missing_ok=True)
     manager = Manager()
     stop = threading.Event()

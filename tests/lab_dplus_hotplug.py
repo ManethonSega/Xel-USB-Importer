@@ -16,30 +16,13 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 
 
 def run(argv, timeout=30, check=True):
     return subprocess.run(argv, check=check, capture_output=True, text=True, timeout=timeout)
 
-
-CREATE = r"""
-import json,os
-from pathlib import Path
-from xel_importer.dplus_hotplug import ContainerBackend,HotplugRequest
-row=json.loads(os.environ["XEL_REQUEST"])
-request=HotplugRequest.parse(row)
-ContainerBackend().create(request)
-st=Path("/dev/sdz").lstat()
-assert st.st_uid==10002 and st.st_gid==10001 and st.st_mode&0o777==0o440
-"""
-
-REMOVE = r"""
-import json,os
-from xel_importer.dplus_hotplug import ContainerBackend,HotplugRequest
-request=HotplugRequest.parse(json.loads(os.environ["XEL_REQUEST"]))
-ContainerBackend().remove(request)
-"""
 
 READ = r"""
 import hashlib,os
@@ -54,6 +37,12 @@ finally: os.close(fd)
 """
 
 
+def write_json(path, value, mode=0o600, gid=0):
+    path.write_text(json.dumps(value, sort_keys=True, separators=(",", ":")) + "\n")
+    os.chown(path, 0, gid)
+    path.chmod(mode)
+
+
 def main(image):
     if os.geteuid() != 0 or not shutil.which("docker") or not shutil.which("losetup"):
         raise RuntimeError("Root Docker/loop CI runner required")
@@ -63,6 +52,13 @@ def main(image):
         payload = (b"Xel dynamic D+ disposable bytes\n" * 8192)[:131072].ljust(131072, b"\0")
         backing.write_bytes(payload)
         digest = hashlib.sha256(payload).hexdigest()
+        config = root / "config"
+        state = root / "state"
+        runtime = root / "runtime"
+        for directory in (config, state, runtime):
+            directory.mkdir(mode=0o700)
+        os.chown(config, 0, 10001)
+        config.chmod(0o750)
         name = "xel-dplus-hotplug-" + uuid.uuid4().hex[:12]
         loop = None
         try:
@@ -75,7 +71,10 @@ def main(image):
                 "--cap-drop", "ALL", "--cap-add", "MKNOD", "--cap-add", "SETUID",
                 "--cap-add", "SETGID", "--security-opt", "no-new-privileges",
                 "--device-cgroup-rule", "b 7:* rm",
-                "--entrypoint", "sleep", image, "infinity",
+                "--mount", f"type=bind,src={config},dst=/etc/xel-dplus,readonly",
+                "--mount", f"type=bind,src={state},dst=/var/lib/xel-dplus",
+                "--mount", f"type=bind,src={runtime},dst=/run/xel-dplus",
+                "--entrypoint", "python", image, "-m", "xel_importer.dplus_hotplug", "serve",
             ], timeout=60)
             inspected = json.loads(run(["docker", "inspect", name]).stdout)[0]
             host = inspected["HostConfig"]
@@ -105,10 +104,55 @@ def main(image):
             initial["generation"] = hashlib.sha256(
                 json.dumps(identity, sort_keys=True, separators=(",", ":")).encode()
             ).hexdigest()
-            request = json.dumps(initial, separators=(",", ":"))
+            from xel_importer.c_authority import record_token
+            from xel_importer.dplus_hotplug import HotplugRequest
+            parsed = HotplugRequest.parse(initial)
+            policy = {
+                "purpose": "authorized-docker-hotplug",
+                "controller": "0000:00:14.0", "port": "usb1/2",
+                "node": "sdz", "dev": list(dev), "diskseq": seq,
+                "observation": record_token(parsed.record()),
+                "destinations": {"lab": [7]},
+            }
+            write_json(config / "policy.json", policy, mode=0o640, gid=10001)
+            write_json(config / "hotplug.json", initial)
 
-            run(["docker", "exec", "-e", "XEL_REQUEST=" + request, "--user", "0:0",
-                 name, "python", "-c", CREATE])
+            manager_code = (
+                "import json; from xel_importer.dplus_hotplug import manager_health; "
+                "print(json.dumps(manager_health()))"
+            )
+            for _ in range(80):
+                ready = run(["docker", "exec", "--user", "10001:10001",
+                             name, "python", "-c", manager_code], check=False)
+                if ready.returncode == 0:
+                    try:
+                        if json.loads(ready.stdout)["state"] == "disabled":
+                            break
+                    except (ValueError, KeyError, TypeError):
+                        pass
+                time.sleep(.1)
+            else:
+                raise RuntimeError("D+ manager did not start")
+
+            enable = (
+                "import json; from xel_importer.dplus_hotplug import set_manager_enabled; "
+                "print(json.dumps(set_manager_enabled(True)))"
+            )
+            enabled = json.loads(run(["docker", "exec", "--user", "10001:10001",
+                                      name, "python", "-c", enable]).stdout)
+            assert enabled["enabled"] and enabled["active"], enabled
+            health_code = (
+                "import json; from xel_importer.dplus_authority import helper_health; "
+                "print(json.dumps(helper_health()))"
+            )
+            for _ in range(80):
+                health = json.loads(run(["docker", "exec", "--user", "10001:10001",
+                                         name, "python", "-c", health_code]).stdout)
+                if health["state"] == "docker-hotplug":
+                    break
+                time.sleep(.1)
+            else:
+                raise RuntimeError("Dynamic authority did not start")
             result = run(["docker", "exec", "--user", "10002:10001",
                           name, "python", "-c", READ]).stdout.splitlines()
             assert result == [digest, "WRITE_DENIED"], result
@@ -120,13 +164,18 @@ def main(image):
                           "from pathlib import Path; raise SystemExit(1 if Path('/dev/sdz').exists() else 0)"])
             assert absent.returncode == 0
 
-            run(["docker", "exec", "-e", "XEL_REQUEST=" + request, "--user", "0:0",
-                 name, "python", "-c", REMOVE])
+            disable = (
+                "import json; from xel_importer.dplus_hotplug import set_manager_enabled; "
+                "print(json.dumps(set_manager_enabled(False)))"
+            )
+            disabled = json.loads(run(["docker", "exec", "--user", "10001:10001",
+                                       name, "python", "-c", disable]).stdout)
+            assert disabled == {"enabled": False, "state": "disabled", "active": False}
             check = run(["docker", "exec", name, "python", "-c",
                          "from pathlib import Path; raise SystemExit(1 if Path('/dev/sdz').exists() else 0)"])
             assert check.returncode == 0
             assert hashlib.sha256(backing.read_bytes()).hexdigest() == digest
-            print("PASS: dynamic post-start node, isolated web, nonroot exact read, writable denial, revoke and unchanged source")
+            print("PASS: disabled-by-default manager, dynamic post-start node, authority startup, isolated web, nonroot exact read, writable denial, revoke and unchanged source")
         finally:
             subprocess.run(["docker", "rm", "-f", name], capture_output=True, timeout=30)
             if loop is not None:
