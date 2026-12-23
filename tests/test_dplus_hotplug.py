@@ -3,8 +3,11 @@
 Only disposable records are used here. The real host rule is exercised separately
 with a newly allocated loop device in the OCI lab.
 """
+import tempfile
 import unittest
 from dataclasses import replace
+from pathlib import Path
+from unittest.mock import patch
 
 from xel_importer.c_authority import record_token
 from xel_importer.c_source import BlockIdentity
@@ -13,6 +16,7 @@ from xel_importer.dplus_hotplug import (
     DeviceSnapshot,
     DynamicMapper,
     HostHotplugPolicy,
+    Manager,
     admit,
     removal_request,
 )
@@ -22,6 +26,7 @@ def source(**changes):
     row = DeviceSnapshot(
         host_name="sdb",
         sysfs_path="/sys/devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2:1.0/host0/target0:0:0/0:0:0:0/block/sdb",
+        controller="0000:00:14.0",
         dev=(8, 16),
         diskseq=91,
         size=16 * 1024 * 1024,
@@ -63,6 +68,8 @@ class HostHotplugPolicyTests(unittest.TestCase):
             {"container_node": "sda"},
             {"allowed_ports": ["*"]},
             {"allowed_ports": ["usb1/2", "usb1/2"]},
+            {"allowed_ports": ["auto", "usb1/2"]},
+            {"controller": "*"},
             {"allowed_majors": [0]},
             {"allowed_majors": [8, True]},
             {"destinations": {}},
@@ -96,6 +103,7 @@ class HostHotplugPolicyTests(unittest.TestCase):
             {"in_use": True},
             {"pool_member": True},
             {"port": "usb1/3"},
+            {"controller": "0000:00:15.0"},
             {"dev": (65, 1)},
             {"size": 0},
             {"diskseq": 0},
@@ -172,5 +180,73 @@ class DynamicMapperTests(unittest.TestCase):
         )
 
 
+class ManagerToggleTests(unittest.TestCase):
+    def test_auto_policy_resolves_to_observed_controller_and_port(self):
+        config = HostHotplugPolicy.parse(policy_row(controller="auto", allowed_ports=["auto"]))
+        _, authority = admit(config, source())
+        self.assertEqual(authority["controller"], "0000:00:14.0")
+        self.assertEqual(authority["port"], "usb1/2")
+
+    def test_enable_maps_current_request_and_disable_revokes_and_persists(self):
+        backend = FakeBackend()
+        config = HostHotplugPolicy.parse(policy_row(controller="auto", allowed_ports=["auto"]))
+        request, _ = admit(config, source())
+        with tempfile.TemporaryDirectory() as folder:
+            state = Path(folder) / "state" / "enabled.json"
+            manager = Manager(backend, request_path=Path(folder) / "request.json", state_path=state)
+            with patch("xel_importer.dplus_hotplug.trusted_json", return_value=request.row()):
+                status = manager.set_enabled(True)
+            self.assertEqual(status["state"], "active")
+            self.assertTrue(status["enabled"])
+            self.assertEqual(backend.events[:2], [("create", request.generation), ("start", request.generation)])
+            status = manager.set_enabled(False)
+            self.assertEqual(status, {"enabled": False, "state": "disabled", "active": False})
+            self.assertEqual(backend.events[-2:], [("stop", request.generation), ("remove", request.generation)])
+            self.assertEqual(state.read_text(), '{"enabled": false, "version": 1}\n')
+
+    def test_dplus_activation_changes_helper_and_database_together(self):
+        from xel_importer import diagnostics
+        from xel_importer.db import Database
+        class Adapter:
+            def __init__(self):
+                self.enabled = False
+            def summary(self):
+                return {"enabled": self.enabled, "state": "waiting" if self.enabled else "disabled",
+                        "authority": {"state": "unavailable", "protected": 0}}
+            def set_enabled(self, value):
+                self.enabled = value
+                return {"enabled": value, "state": "waiting" if value else "disabled", "active": False}
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder).chmod(0o700)
+            db = Database(Path(folder) / "state")
+            adapter = Adapter()
+            result = diagnostics.set_activation(db, "D+", True, adapter)
+            self.assertTrue(result["effective"])
+            with db.connect() as conn:
+                self.assertEqual(conn.execute("SELECT activation_requested FROM deployment WHERE id=1").fetchone()[0], 1)
+            result = diagnostics.set_activation(db, "D+", False, adapter)
+            self.assertFalse(result["effective"])
+            with db.connect() as conn:
+                self.assertEqual(conn.execute("SELECT activation_requested FROM deployment WHERE id=1").fetchone()[0], 0)
+
+    def test_standard_install_and_one_button_contract_are_present(self):
+        compose = Path("deployment/dplus/compose.example.yaml").read_text()
+        rule = Path("deployment/dplus/99-xel-dplus-hotplug.rules").read_text()
+        service = Path("deployment/dplus/xel-dplus-hotplug@.service").read_text()
+        html = Path("xel_importer/static/index.html").read_text()
+        javascript = Path("xel_importer/static/app.js").read_text()
+        self.assertIn("device_cgroup_rules:", compose)
+        self.assertIn('cap_add: [MKNOD, SETUID, SETGID]', compose)
+        self.assertIn('"b 8:* rm"', compose)
+        self.assertNotIn("/var/run/docker.sock", compose)
+        self.assertNotIn("- /dev:/dev", compose)
+        self.assertIn('ENV{ID_BUS}=="usb"', rule)
+        self.assertIn("xel-dplus-hotplug@%k.service", rule)
+        self.assertIn("ExecStart=/usr/libexec/xel-dplus-hotplug add /dev/%I", service)
+        self.assertIn('id="dplus-toggle"', html)
+        self.assertIn('q("dplus-toggle").onclick', javascript)
+
+
 if __name__ == "__main__":
     unittest.main()
+

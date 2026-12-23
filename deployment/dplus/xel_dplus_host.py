@@ -307,7 +307,7 @@ def docker_guard(config, major):
     if (not item["State"]["Running"] or host["Privileged"] or not host["ReadonlyRootfs"]
             or host["NetworkMode"] != "none" or labels.get("org.xel.dplus-helper") != "1"
             or caps != {"MKNOD", "SETUID", "SETGID"}
-            or f"b {major}:* r" not in rules
+            or f"b {major}:* rm" not in rules
             or host.get("Devices") or any(b.startswith("/dev:") or ":/dev:" in b for b in binds)):
         fail("D+ helper security contract mismatch")
 

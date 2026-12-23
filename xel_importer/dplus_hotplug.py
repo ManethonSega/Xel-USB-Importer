@@ -63,11 +63,12 @@ class HostHotplugPolicy:
         # A fixed high name avoids accidental collision with host/internal disk names.
         if node != CONTAINER_NODE or not NODE.fullmatch(node):
             raise ValueError("Container node must be the fixed D+ node")
-        if not isinstance(controller, str) or not BDF.fullmatch(controller):
+        if not isinstance(controller, str) or (controller != "auto" and not BDF.fullmatch(controller)):
             raise ValueError("Invalid USB controller")
         if (not isinstance(ports, list) or not 1 <= len(ports) <= 64
                 or len(set(ports)) != len(ports)
-                or any(not isinstance(p, str) or not PORT.fullmatch(p) for p in ports)):
+                or (ports != ["auto"] and any(not isinstance(p, str) or not PORT.fullmatch(p) for p in ports))
+                or ("auto" in ports and ports != ["auto"])):
             raise ValueError("Exact USB ports required")
         if (not isinstance(majors, list) or not 1 <= len(majors) <= 16
                 or len(set(majors)) != len(majors)
@@ -100,6 +101,7 @@ class HostHotplugPolicy:
 class DeviceSnapshot:
     host_name: str
     sysfs_path: str
+    controller: str
     dev: tuple[int, int]
     diskseq: int
     size: int
@@ -240,8 +242,10 @@ def admit(config: HostHotplugPolicy, source: DeviceSnapshot):
         raise TypeError("Typed hotplug policy and observation required")
     if (not NODE.fullmatch(source.host_name)
             or not source.sysfs_path.startswith("/sys/devices/")
+            or not BDF.fullmatch(source.controller)
             or source.dev[0] not in config.allowed_majors
-            or source.port not in config.allowed_ports
+            or (config.controller != "auto" and source.controller != config.controller)
+            or (config.allowed_ports != ("auto",) and source.port not in config.allowed_ports)
             or source.diskseq <= 0 or source.size <= 0
             or source.sector not in (512, 1024, 2048, 4096)
             or source.size % source.sector
@@ -595,3 +599,4 @@ if __name__ == "__main__":
         serve_manager()
     except (OSError, ValueError, SourceDenied, subprocess.SubprocessError):
         raise SystemExit("D+ hotplug manager prerequisites failed")
+
