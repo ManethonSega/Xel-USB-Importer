@@ -1,0 +1,19 @@
+[Unit]
+Description=Xel D+ read-only USB handoff for %I
+Documentation=https://github.com/ManethonSega/Xel-USB-Importer/blob/main/deployment/dplus/README.md
+BindsTo=dev-%i.device
+After=dev-%i.device docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/xel-dplus-hotplug add /dev/%I
+ExecStop=/usr/libexec/xel-dplus-hotplug remove /dev/%I
+TimeoutStartSec=20
+TimeoutStopSec=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/xel-dplus/config /run/xel-dplus-host
