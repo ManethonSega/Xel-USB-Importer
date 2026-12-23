@@ -405,6 +405,7 @@ class ContainerBackend:
     def __init__(self, node_root=Path("/dev")):
         self.node_root = Path(node_root)
         self.process = None
+        self.stop_writer = None
 
     def _path(self, request):
         if request.container_node != CONTAINER_NODE:
@@ -446,29 +447,44 @@ class ContainerBackend:
     def start(self, request):
         if self.process is not None:
             raise SourceDenied("D+ authority already active")
-        self.process = subprocess.Popen(
-            [sys.executable, "-m", "xel_importer.dplus_authority", "serve"],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            # Container logs are administrator-only diagnostic evidence. The
-            # authority emits no source data, policy body or secrets.
-            stderr=None,
-            close_fds=True,
-            preexec_fn=self._drop,
-            env={"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C",
-                 "PYTHONPATH": "/opt/xel-importer"},
-        )
+        read_fd, write_fd = os.pipe2(os.O_CLOEXEC)
+        try:
+            process = subprocess.Popen(
+                [sys.executable, "-m", "xel_importer.dplus_authority", "serve",
+                 "--stop-fd", str(read_fd)],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                # Container logs are administrator-only diagnostic evidence. The
+                # authority emits no source data, policy body or secrets.
+                stderr=None,
+                close_fds=True,
+                pass_fds=(read_fd,),
+                preexec_fn=self._drop,
+                env={"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C",
+                     "PYTHONPATH": "/opt/xel-importer"},
+            )
+        except BaseException:
+            os.close(read_fd)
+            os.close(write_fd)
+            raise
+        os.close(read_fd)
+        self.process = process
+        self.stop_writer = write_fd
 
     def stop(self, request):
-        process, self.process = self.process, None
+        process = self.process
         if process is None:
             return
-        process.terminate()
+        if self.stop_writer is not None:
+            os.close(self.stop_writer)
+            self.stop_writer = None
         try:
             process.wait(timeout=5)
         except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait(timeout=5)
+            # The root mapper intentionally has no CAP_KILL. Keep the process
+            # pinned so teardown can be retried, and never remove its node.
+            raise SourceDenied("D+ authority did not acknowledge cooperative stop")
+        self.process = None
 
     def remove(self, request):
         path = self._path(request)

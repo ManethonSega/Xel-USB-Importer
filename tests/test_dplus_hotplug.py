@@ -10,7 +10,7 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import call, patch
+from unittest.mock import Mock, call, patch
 
 from xel_importer.c_authority import record_token
 from xel_importer.c_source import BlockIdentity
@@ -183,6 +183,26 @@ class DynamicMapperTests(unittest.TestCase):
         mknod.assert_called_once_with(
             Path("/dev/sdz"), stat.S_IFBLK | 0o440, os.makedev(*request.dev)
         )
+
+    def test_authority_uses_cooperative_stop_without_kill_capability(self):
+        config = HostHotplugPolicy.parse(policy_row())
+        request, _ = admit(config, source())
+        process = Mock()
+        with (
+            patch("os.pipe2", return_value=(31, 32)),
+            patch("os.close") as close,
+            patch("subprocess.Popen", return_value=process) as popen,
+        ):
+            backend = ContainerBackend()
+            backend.start(request)
+            backend.stop(request)
+        argv = popen.call_args.args[0]
+        self.assertEqual(argv[-3:], ["serve", "--stop-fd", "31"])
+        self.assertEqual(popen.call_args.kwargs["pass_fds"], (31,))
+        self.assertEqual(close.call_args_list, [call(31), call(32)])
+        process.wait.assert_called_once_with(timeout=5)
+        process.terminate.assert_not_called()
+        process.kill.assert_not_called()
 
     def test_switch_stops_and_removes_before_creating_next_generation(self):
         backend = FakeBackend()

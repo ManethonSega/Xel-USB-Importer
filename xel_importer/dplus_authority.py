@@ -273,7 +273,7 @@ class DplusAuthority:
                     pass
 
 
-def serve_authority(authority, path=SOCKET):
+def serve_authority(authority, path=SOCKET, *, stop_fd=None):
     """Serve the shared bounded read protocol, under a separate socket identity."""
     parent = path.parent.lstat()
     if (not stat.S_ISDIR(parent.st_mode) or parent.st_uid != HELPER_UID
@@ -290,6 +290,22 @@ def serve_authority(authority, path=SOCKET):
     try:
         for sig in (signal.SIGTERM, signal.SIGINT):
             previous[sig] = signal.signal(sig, shutdown)
+        if stop_fd is not None:
+            def cooperative_stop():
+                try:
+                    while os.read(stop_fd, 1):
+                        pass
+                except OSError:
+                    pass
+                finally:
+                    try:
+                        os.close(stop_fd)
+                    except OSError:
+                        pass
+                    # The capability-free child may signal itself. This avoids
+                    # granting CAP_KILL to the root mapper after its UID drop.
+                    os.kill(os.getpid(), signal.SIGTERM)
+            threading.Thread(target=cooperative_stop, daemon=True).start()
         os.chmod(path, 0o660)
         def poll():
             while not stop.is_set():
@@ -307,7 +323,7 @@ def serve_authority(authority, path=SOCKET):
             signal.signal(sig, old)
 
 
-def serve():
+def serve(stop_fd=None):
     policy = DplusPolicy.load()
     if not runtime_guard(policy):
         raise SourceDenied("Non-root, no-effective-capability, single protected mapping required")
@@ -320,7 +336,11 @@ def serve():
         authority = DplusAuthority(policy, inventory,
             monitor, guard=lambda: runtime_guard(policy), policy_current=lambda: DplusPolicy.load() == policy,
             ticket=lambda: trusted_json(TICKET), destination=lambda: trusted_json(DESTINATION))
-        serve_authority(authority, DYNAMIC_SOCKET if policy.purpose == "authorized-docker-hotplug" else SOCKET)
+        serve_authority(
+            authority,
+            DYNAMIC_SOCKET if policy.purpose == "authorized-docker-hotplug" else SOCKET,
+            stop_fd=stop_fd,
+        )
     finally:
         monitor.close()
 
@@ -332,9 +352,18 @@ def helper_health():
 
 if __name__ == "__main__":
     try:
-        if sys.argv[1:] != ["serve"]:
+        args = sys.argv[1:]
+        stop_fd = None
+        if len(args) == 3 and args[:2] == ["serve", "--stop-fd"]:
+            if not args[2].isascii() or not args[2].isdecimal():
+                raise SourceDenied("Invalid cooperative stop descriptor")
+            stop_fd = int(args[2])
+            if not 3 <= stop_fd <= 1024:
+                raise SourceDenied("Invalid cooperative stop descriptor")
+            os.fstat(stop_fd)
+        elif args != ["serve"]:
             raise SourceDenied("Static qualification helper requires explicit serve command")
-        serve()
+        serve(stop_fd)
     except (OSError, ValueError, SourceDenied) as exc:
         # Bounded container-log evidence only. Do not serialize configuration,
         # device content, tickets or other request data here.
