@@ -34,7 +34,6 @@ DIGEST = re.compile(r"[0-9a-f]{64}")
 
 @dataclass(frozen=True)
 class DplusPolicy:
-    purpose: str
     controller: str
     port: str
     node: str
@@ -43,6 +42,7 @@ class DplusPolicy:
     observation: str
     destinations: tuple[tuple[str, tuple[int, ...]], ...]
     peer_uid: int = PEER_UID
+    purpose: str = "disposable-static-device-qualification"
 
     @classmethod
     def parse(cls, row):
@@ -68,8 +68,9 @@ class DplusPolicy:
                     or not 1 <= len(users) <= 64
                     or any(type(u) is not int or not 0 < u < 2**31 for u in users)):
                 raise ValueError("Invalid destination scope")
-        return cls(row["purpose"], row["controller"], row["port"], node, tuple(dev), seq, token,
-                   tuple(sorted((k, tuple(sorted(set(v)))) for k, v in roots.items())))
+        return cls(row["controller"], row["port"], node, tuple(dev), seq, token,
+                   tuple(sorted((k, tuple(sorted(set(v)))) for k, v in roots.items())),
+                   purpose=row["purpose"])
 
     @classmethod
     def load(cls):
