@@ -1,0 +1,2 @@
+# Installed by install_hotplug.sh. The helper remains disabled until the web toggle is used.
+ACTION=="add", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_BUS}=="usb", KERNEL=="sd*", TAG+="systemd", ENV{SYSTEMD_WANTS}+="xel-dplus-hotplug@%k.service"
