@@ -380,13 +380,13 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 
 ### Run 22: D+ independent hotplug and parity
 
-- [ ] Intake exact previous accepted commit and CI, load and apply core and specific Agent Skills, record scope/prerequisites and outstanding IDs.
-- [ ] 22.1: Verify official TrueNAS 25.10 and OCI supported interfaces, separately qualify dynamic grants, seekable RO device, exact ancestry and independent exclusion in disposable lab.
-- [ ] 22.2: Implement narrow supported D+ device lifecycle/FD transport if proven, exact revocation, per-medium lock, source identity across reconnect, independent approval and failed-release quarantine.
-- [ ] 22.3: Execute same browser ordinary import + ddrescue imaging + saved image recovery, authorized destination, parallel resource controls and negative tests with D+ restricted lab pathway; C equivalence/regression and blocked unsafe paths.
-- [ ] 22.4: Package D+ supported ancillary components with separate configuration/install requirements; exact sandbox/policy evidence.
-- [ ] Verify phase exit, prior regression, exact package/CI and applicable target evidence, strict full F/E/OSS/H ledger.
-- [ ] Update successor/run plan with actual results; if unsuccessful propose 22A with corrective tasks and blocking gate before next dependent run.
+- [x] Intake exact consolidated main `14681b3` and prior CI, load/apply required methods, record scope/prerequisites and outstanding IDs.
+- [x] 22.1: Review official TrueNAS 25.10, Docker and Incus interfaces. Result: **BLOCKED pending supported-interface evidence and a disposable target**. No reviewed interface establishes the complete dynamic, narrow, seekable read-only block, identity, ancestry, exclusion and revocation contract. See [Run 22 report](../docs/RUN_22.md).
+- [ ] 22.2: Blocked. Do not implement the narrow D+ device lifecycle/FD transport until Sega selects an architecture and its supported interface is proven.
+- [ ] 22.3: Blocked. D+ ordinary import, ddrescue, recovery and C parity tests require a qualified 22.2 pathway.
+- [ ] 22.4: Blocked. Do not package unsupported or privilege-expanding host components.
+- [ ] Verify phase exit, prior regression, exact package/CI and applicable target evidence, strict full F/E/OSS/H ledger. Existing main evidence remains valid because 22.1 changed documentation only; Run 22 exit has not passed.
+- [x] Update successor/run plan with actual 22.1 result and propose 22A architecture decision. Run 23 remains blocked from claiming a complete D+ release.
 
 ### Run 23: Standalone installation, dependency qualification and migration
 
