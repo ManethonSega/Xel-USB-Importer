@@ -262,7 +262,7 @@ def admit(config: HostHotplugPolicy, source: DeviceSnapshot):
     record = request.record()
     authority = {
         "purpose": "authorized-docker-hotplug",
-        "controller": config.controller,
+        "controller": source.controller if config.controller == "auto" else config.controller,
         "port": request.port,
         "node": request.container_node,
         "dev": list(request.dev),
