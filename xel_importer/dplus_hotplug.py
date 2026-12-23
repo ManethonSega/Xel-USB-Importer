@@ -23,7 +23,7 @@ import threading
 import time
 
 from .c_authority import TOKEN, record_token, trusted_json
-from .c_source import BDF, NODE, PORT, BlockIdentity
+from .c_source import BDF, NODE, PORT, BlockIdentity, Partition
 from .devices import SourceDenied
 
 CONTAINER_NODE = "sdz"
@@ -112,6 +112,7 @@ class DeviceSnapshot:
     usb_mass_storage: bool
     in_use: bool
     pool_member: bool
+    partitions: tuple[Partition, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -127,6 +128,7 @@ class HotplugRequest:
     port: str
     model: str
     serial_hint: str | None
+    partitions: tuple[Partition, ...]
     generation: str
 
     @classmethod
@@ -146,7 +148,7 @@ class HotplugRequest:
         port = row["port"]
         model = row["model"]
         serial = row["serial_hint"]
-        generation = row["generation"]
+        partitions = row["partitions"]\n        generation = row["generation"]
         if action not in ("add", "remove"):
             raise ValueError("Invalid hotplug action")
         if not isinstance(host, str) or not NODE.fullmatch(host) or node != CONTAINER_NODE:
