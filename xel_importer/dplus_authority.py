@@ -164,9 +164,12 @@ class DplusAuthority:
                     raise SourceDenied("policy-changed")
                 if self.monitor.changed():
                     raise SourceDenied("kernel-epoch")
-                matches = [r for r in self.inventory.scan() if self.config.matches(r)]
-                if len(matches) != 1:
+                observed = self.inventory.scan()
+                if len(observed) != 1:
                     raise SourceDenied("generation-unavailable")
+                if not self.config.matches(observed[0]):
+                    raise SourceDenied("policy-observation-mismatch")
+                matches = observed
                 if self.monitor.changed():
                     raise SourceDenied("kernel-epoch-after-inventory")
                 if self.record is not None and self.record != matches[0]:
