@@ -90,8 +90,17 @@ def runtime_guard(policy):
             return False
         fields = dict(line.split(":", 1) for line in Path("/proc/self/status").read_text().splitlines() if ":" in line)
         if fields["NoNewPrivs"].strip() != "1" or any(
-            int(fields[key].strip(), 16) != 0 for key in ("CapEff", "CapPrm", "CapBnd", "CapAmb", "CapInh")
+            int(fields[key].strip(), 16) != 0 for key in ("CapEff", "CapPrm", "CapAmb", "CapInh")
         ):
+            return False
+        # The dynamic child is non-root and has no effective/permitted caps.
+        # Its container bounding set may retain only the mapper's MKNOD,
+        # SETUID and SETGID capabilities. no-new-privileges prevents the child
+        # from gaining those capabilities through exec.
+        bounding = int(fields["CapBnd"].strip(), 16)
+        mapper_bounds = (1 << 27) | (1 << 7) | (1 << 6)
+        if (policy.purpose == "disposable-static-device-qualification" and bounding != 0
+                or policy.purpose == "authorized-docker-hotplug" and bounding & ~mapper_bounds):
             return False
         if not all(os.statvfs(path).f_flag & os.ST_RDONLY for path in ("/", "/sys", str(POLICY.parent))):
             return False
@@ -164,12 +173,12 @@ class DplusAuthority:
         self.refresh()
         with self.lock:
             r = self.record
-            return {"state": "blocked" if self.retired else "disposable-qualification",
+            return {"state": "blocked" if self.retired else ("docker-hotplug" if self.config.purpose == "authorized-docker-hotplug" else "disposable-qualification"),
                     "protected": int(r is not None), "candidates": int(r is not None),
                     "busy": len(self.leases), "qualified": False,
                     "sources": [] if r is None else [{"connection": self.cid, "port": r.port,
                         "model": r.model, "bytes": r.size, "read_only": True,
-                        "reason": "STATIC_MAPPING_TARGET_UNQUALIFIED", "observation": record_token(r)}]}
+                        "reason": "DOCKER_HOTPLUG_AUTHORIZED" if self.config.purpose == "authorized-docker-hotplug" else "STATIC_MAPPING_TARGET_UNQUALIFIED", "observation": record_token(r)}]}
 
     def _claims(self, claim):
         try:
@@ -198,7 +207,7 @@ class DplusAuthority:
             claim = (self.grant_broker.issue(cid,job,operator,destination,self.config.peer_uid)
                      if self.grant_broker else Ticket.parse(self.ticket(), self.clock()))
         except Exception as exc:
-            raise SourceDenied("Independent static-source ticket required") from exc
+            raise SourceDenied("Independent D+ source ticket required") from exc
         with self.lock:
             r = self.record
             if (cid != self.cid or r is None or self.retired or self.leases
@@ -287,7 +296,7 @@ def serve_authority(authority, path=SOCKET):
 def serve():
     policy = DplusPolicy.load()
     if not runtime_guard(policy):
-        raise SourceDenied("Non-root, cap-free, single preprotected mapping required")
+        raise SourceDenied("Non-root, no-effective-capability, single protected mapping required")
     monitor = KernelMonitor()
     try:
         authority = DplusAuthority(policy, LinuxInventory(GuestPolicy(policy.controller, frozenset({policy.port}))),
