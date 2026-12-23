@@ -229,6 +229,23 @@ class ManagerToggleTests(unittest.TestCase):
             with db.connect() as conn:
                 self.assertEqual(conn.execute("SELECT activation_requested FROM deployment WHERE id=1").fetchone()[0], 0)
 
+    def test_unavailable_helper_records_intent_without_false_enablement(self):
+        from xel_importer import diagnostics
+        from xel_importer.db import Database
+        class Adapter:
+            def summary(self):
+                return {"enabled": False, "state": "unavailable",
+                        "authority": {"state": "unavailable", "protected": 0}}
+            def set_enabled(self, value):
+                raise AssertionError("Unavailable helper must not be called")
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder).chmod(0o700)
+            db = Database(Path(folder) / "state")
+            result = diagnostics.set_activation(db, "D+", True, Adapter())
+            self.assertTrue(result["requested"])
+            self.assertFalse(result["effective"])
+            self.assertEqual(result["state"], "unavailable")
+
     def test_standard_install_and_one_button_contract_are_present(self):
         compose = Path("deployment/dplus/compose.example.yaml").read_text()
         rule = Path("deployment/dplus/99-xel-dplus-hotplug.rules").read_text()

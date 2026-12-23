@@ -1216,10 +1216,11 @@ q("activation-save").onclick=()=>run(async()=>{
   status("Activation preference saved; live USB remains blocked until qualified.");
 });
 q("dplus-toggle").onclick=()=>run(async()=>{
-  const result=await api("activation",{requested:!dplusEnabled});
+  const requested=!dplusEnabled;
+  const result=await api("activation",{requested});
   dplusEnabled=result.effective===true;
   await refreshDiagnostics();
-  status(dplusEnabled?"D+ enabled. Connect an eligible USB device.":"D+ disabled. Active device access was revoked.");
+  status(dplusEnabled?"D+ enabled. Connect an eligible USB device.":requested?"D+ could not be enabled. The helper is unavailable.":"D+ disabled. Active device access was revoked.");
 });
 q("diagnostics-refresh").onclick=()=>run(refreshDiagnostics);
 async function refresh(){

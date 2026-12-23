@@ -53,25 +53,30 @@ def set_activation(db,mode,requested,adapter=None,*,actor=None):
     with db.connect() as c:
         before=bool(c.execute("SELECT activation_requested FROM deployment WHERE id=1").fetchone()[0])
     prior_helper=None
+    helper_available=False
     if mode=="D+" and adapter is not None:
         if not hasattr(adapter,"set_enabled"):
             raise RuntimeError("D+ helper manager unavailable")
-        prior_helper=adapter.summary().get("enabled") is True
-        result=adapter.set_enabled(requested)
-        if result.get("enabled") is not requested:
-            raise RuntimeError("D+ helper did not confirm requested state")
+        summary=adapter.summary()
+        prior_helper=summary.get("enabled") is True
+        helper_available=summary.get("state") != "unavailable"
+        if helper_available:
+            result=adapter.set_enabled(requested)
+            if result.get("enabled") is not requested:
+                raise RuntimeError("D+ helper did not confirm requested state")
     try:
         with db.connect() as c:
             c.execute("BEGIN IMMEDIATE")
             c.execute("UPDATE deployment SET activation_requested=? WHERE id=1",(int(requested),))
-            detail=("D+ helper enabled" if requested else "D+ helper disabled and mapping revoked") if mode=="D+" else (
+            detail=(("D+ helper enabled" if requested else "D+ helper disabled and mapping revoked")
+                    if helper_available else "D+ preference recorded; helper unavailable") if mode=="D+" else (
                     "Enable requested; blocked by qualification" if requested else "Activation disabled")
             c.execute("INSERT INTO maintenance_events(kind,created,detail) VALUES(?,?,?)",
                       ("activation-request",time.time(),detail))
             if actor is not None:
                 record_settings_change(c,actor,"activation",{"requested":before},{"requested":requested})
     except BaseException:
-        if mode=="D+" and adapter is not None and prior_helper is not None:
+        if mode=="D+" and adapter is not None and helper_available and prior_helper is not None:
             try:adapter.set_enabled(prior_helper)
             except Exception:pass
         raise
