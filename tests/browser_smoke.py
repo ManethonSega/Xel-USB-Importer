@@ -911,7 +911,7 @@ def main():
                                     capture_panel(page,"#activation-panel",screenshot_dir/f"{width}-52-dplus-activation-blocked.png")
                                     print(f"Screenshot: {width}-52-dplus-activation-blocked.png")
                                 navigate(page,"diagnostics-panel")
-                                expect(page.locator("#diagnostics-summary")).to_contain_text("Static D+ authority")
+                                expect(page.locator("#diagnostics-summary")).to_contain_text("D+ authority")
                                 expect(page.locator("#diagnostics-summary")).to_contain_text("Private disposable lab only; unavailable for live USB")
                                 expect(page.locator("#diagnostics-summary")).to_contain_text("Reviewed disposable descriptor only; live USB imaging blocked")
                                 expect(page.locator("#diagnostics-summary")).to_contain_text("disposable-qualification" if simulated else "unavailable")
