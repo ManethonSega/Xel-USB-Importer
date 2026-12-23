@@ -18,6 +18,7 @@ from xel_importer.dplus_authority import DplusPolicy
 from xel_importer.dplus_hotplug import (
     ContainerBackend,
     DeviceSnapshot,
+    DynamicInventory,
     DynamicMapper,
     HostHotplugPolicy,
     Manager,
@@ -62,6 +63,24 @@ def policy_row(**changes):
 
 
 class HostHotplugPolicyTests(unittest.TestCase):
+    def test_dynamic_authority_rechecks_exact_sysfs_generation_without_usb_reclassification(self):
+        config = HostHotplugPolicy.parse(policy_row())
+        request, authority = admit(config, source())
+        with tempfile.TemporaryDirectory() as folder:
+            sysfs = Path(folder) / "sys"
+            device = sysfs / Path(request.sysfs_path).relative_to("/sys")
+            (device / "queue").mkdir(parents=True)
+            (device / "dev").write_text("8:16\n")
+            (device / "diskseq").write_text("91\n")
+            (device / "size").write_text(str(request.size // 512) + "\n")
+            (device / "queue/logical_block_size").write_text("512\n")
+            (device / "ro").write_text("1\n")
+            inventory = DynamicInventory(DplusPolicy.parse(authority), sysfs=sysfs)
+            with patch("xel_importer.dplus_hotplug.trusted_json", return_value=request.row()):
+                self.assertEqual(inventory.scan(), [request.record()])
+                (device / "diskseq").write_text("92\n")
+                self.assertEqual(inventory.scan(), [])
+
     def test_strict_configuration_rejects_broad_or_injectable_values(self):
         config = HostHotplugPolicy.parse(policy_row())
         self.assertEqual(config.container, "xel-dplus-helper")

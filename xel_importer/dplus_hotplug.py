@@ -23,7 +23,7 @@ import threading
 import time
 
 from .c_authority import TOKEN, record_token, trusted_json
-from .c_source import BDF, NODE, PORT, BlockIdentity, Partition, GuestPolicy, LinuxInventory
+from .c_source import BDF, NODE, PORT, BlockIdentity, Partition
 from .devices import SourceDenied
 
 CONTAINER_NODE = "sdz"
@@ -317,46 +317,69 @@ class DynamicMapper:
 
 
 class DynamicInventory:
-    """Translate the host sysfs name to the one fixed container device node.
+    """Revalidate the root broker's exact generation without opening data.
 
-    Sysfs still exposes the host kernel name after mknod creates /dev/sdz.
-    Translation is accepted only when the root-owned request matches the
-    complete current generation and geometry.
+    USB ancestry, boot/pool exclusion and initial protection belong to the
+    root host broker. The capability-free authority independently rechecks the
+    immutable block generation, geometry, partitions and current read-only
+    state through sysfs before it accepts the broker's attestation.
     """
 
-    def __init__(self, policy, *, request_path=REQUEST, inventory=None):
+    def __init__(self, policy, *, request_path=REQUEST, sysfs=Path("/sys")):
         self.policy = policy
         self.request_path = Path(request_path)
-        self.inventory = inventory or LinuxInventory(
-            GuestPolicy(policy.controller, frozenset({policy.port}))
-        )
-        self.sysfs = self.inventory.sysfs
+        self.sysfs = Path(sysfs)
+
+    @staticmethod
+    def _number(path, limit=(1 << 63) - 1):
+        raw = Path(path).read_text(encoding="utf-8", errors="strict").strip()
+        if not raw.isascii() or not raw.isdecimal() or int(raw) > limit:
+            raise ValueError("Invalid sysfs number")
+        return int(raw)
+
+    @staticmethod
+    def _dev(path):
+        raw = Path(path).read_text(encoding="utf-8", errors="strict").strip()
+        if not re.fullmatch(r"[0-9]{1,10}:[0-9]{1,10}", raw):
+            raise ValueError("Invalid sysfs device number")
+        return tuple(map(int, raw.split(":")))
 
     def scan(self):
         try:
             request = HotplugRequest.parse(trusted_json(self.request_path))
             if request.action != "add":
                 return []
-            matches = [
-                row for row in self.inventory.scan()
-                if (row.name == request.host_name and row.path == request.sysfs_path
-                    and row.dev == request.dev and row.diskseq == request.diskseq
-                    and row.size == request.size and row.sector == request.sector
-                    and row.port == request.port and row.partitions == request.partitions
-                    and row.read_only is True and row.eligible is True)
-            ]
-            if len(matches) != 1:
+            logical = Path(request.sysfs_path)
+            relative = logical.relative_to("/sys")
+            root = (self.sysfs / "devices").resolve(strict=True)
+            path = (self.sysfs / relative).resolve(strict=True)
+            if not path.is_relative_to(root):
                 return []
-            row = matches[0]
-            alias = replace(
-                row,
-                name=request.container_node,
-                model=request.model,
-                serial_hint=request.serial_hint,
-                reader_hint="dynamic-host-rule",
-                reason="DOCKER_HOTPLUG_AUTHORIZED",
-            )
-            return [alias] if record_token(alias) == self.policy.observation else []
+            dev = self._dev(path / "dev")
+            seq = self._number(path / "diskseq")
+            size = self._number(path / "size", ((1 << 63) - 1) // 512) * 512
+            sector = self._number(path / "queue/logical_block_size", 65536)
+            read_only = self._number(path / "ro", 1) == 1
+            parts = []
+            for entry in path.iterdir():
+                if not (entry / "partition").exists():
+                    continue
+                part = Partition(
+                    self._number(entry / "partition", 65535),
+                    self._dev(entry / "dev"),
+                    self._number(entry / "size", size // 512) * 512,
+                    self._number(entry / "ro", 1) == 1,
+                )
+                if not part.number or not part.size:
+                    raise ValueError("Invalid partition generation")
+                parts.append(part)
+            parts = tuple(sorted(parts, key=lambda item: item.number))
+            if (dev != request.dev or seq != request.diskseq or size != request.size
+                    or sector != request.sector or parts != request.partitions
+                    or not read_only or any(not item.read_only for item in parts)):
+                return []
+            record = request.record()
+            return [record] if record_token(record) == self.policy.observation else []
         except (OSError, ValueError, TypeError, SourceDenied):
             return []
 
