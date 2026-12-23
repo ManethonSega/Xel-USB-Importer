@@ -318,8 +318,8 @@ def docker_guard(config, major):
     labels = item["Config"].get("Labels") or {}
     rules = set(host.get("DeviceCgroupRules") or [])
     expected_rules = {f"b {item}:* rm" for item in config["allowed_majors"]}
-    caps = {str(x).upper() for x in host.get("CapAdd") or []}
-    drops = {str(x).upper() for x in host.get("CapDrop") or []}
+    caps = {str(x).upper().removeprefix("CAP_") for x in host.get("CapAdd") or []}
+    drops = {str(x).upper().removeprefix("CAP_") for x in host.get("CapDrop") or []}
     security = set(host.get("SecurityOpt") or [])
     binds = host.get("Binds") or []
     if (not item["State"]["Running"] or host["Privileged"] or not host["ReadonlyRootfs"]

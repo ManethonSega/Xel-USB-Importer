@@ -87,7 +87,7 @@ def main(image):
             host = inspected["HostConfig"]
             assert not host["Privileged"] and host["ReadonlyRootfs"]
             assert host["NetworkMode"] == "none" and not host["Devices"]
-            assert set(host["CapAdd"]) == {"MKNOD", "SETUID", "SETGID"}
+            assert {item.upper().removeprefix("CAP_") for item in host["CapAdd"]} == {"MKNOD", "SETUID", "SETGID"}
             assert host["DeviceCgroupRules"] == ["b 7:* rm"]
 
             loop = Path(run(["losetup", "--find", "--show", "--read-only", str(backing)]).stdout.strip())

@@ -51,8 +51,8 @@ class HostBoundaryTests(unittest.TestCase):
             "Config": {"Labels": {"org.xel.dplus-helper": "1"}},
             "HostConfig": {
                 "DeviceCgroupRules": ["b 8:* rm", "b 65:* rm"],
-                "CapAdd": ["MKNOD", "SETUID", "SETGID"],
-                "CapDrop": ["ALL"],
+                "CapAdd": ["CAP_MKNOD", "CAP_SETUID", "CAP_SETGID"],
+                "CapDrop": ["CAP_ALL"],
                 "SecurityOpt": ["no-new-privileges:true"],
                 "Binds": [], "Devices": [], "PidMode": "",
                 "Privileged": False, "ReadonlyRootfs": True,
