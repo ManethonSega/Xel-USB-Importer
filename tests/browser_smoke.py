@@ -906,7 +906,7 @@ def main():
                                 toggle.click()
                                 expect(page.locator("#activation-status")).to_contain_text("unavailable · D+ is disabled")
                                 expect(toggle).to_have_text("Enable D+")
-                                expect(page.locator("#activation-checks")).to_contain_text("Restricted authority: "+("disposable-qualification" if simulated else "unavailable"))
+                                expect(page.locator("#activation-checks")).to_contain_text("D+ helper manager: unavailable. Authority: "+("disposable-qualification" if simulated else "unavailable")+".")
                                 if screenshot_dir and not simulated:
                                     capture_panel(page,"#activation-panel",screenshot_dir/f"{width}-52-dplus-activation-blocked.png")
                                     print(f"Screenshot: {width}-52-dplus-activation-blocked.png")
