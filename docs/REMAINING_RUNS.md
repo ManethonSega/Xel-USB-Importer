@@ -1,6 +1,6 @@
-## Run 20 integration · 22 December 2026
+## Run 22 software and disposable-lab exit · 24 December 2026
 
-The integration completes the Run 20 saved-image extension within its documented limits. Run 21 owns explorer and preview work, Run 22 owns D+ parity, Run 23 owns installation and migration, and Run 24 owns physical qualification. No successor started.
+Run 20 saved-image extension, Run 21 explorer/preview and Run 22 restricted D+ software parity have passed their documented disposable gates. Run 23 owns installation and migration; Run 24 owns physical qualification. Run 23 has not started. No original-media or production qualification.
 
 [Decision, exact tests and limitations](RUN_20_ACCEPTANCE.md) · [Operator procedure](RECOVERY.md#experimental-repaired-unearth-extension-run-20)
 
@@ -181,7 +181,7 @@ SMART, streaming TSK and measured Rsync decision.
 
 ## Run 22: D+ independent hotplug and parity
 
-**Started 23 December 2026 from exact `main` `14681b3`. Sega authorized the Docker host-rule workaround and automatic restoration of the saved enable preference after restart.** Exact predecessor `05bee983` passed all 13 hosted jobs including independent reload. The normal D+ deployment now has a root-reviewed browser acquisition pathway and new true HTTPS/CIFS browser gates for the original and independently reloaded package. Complete 22.3 and 22.4 acceptance remain open pending exact evidence and remaining stopped handoff/resource checks. See [Run 22](RUN_22.md).
+**Started 23 December 2026 from exact `main` `14681b3`. Sega authorized the Docker host-rule workaround and automatic restoration of the saved enable preference after restart.** Exact predecessor `05bee983` passed all 13 hosted jobs including independent reload. The normal D+ deployment uses a root-reviewed browser acquisition pathway. Exact `0935c21` passed both packaged HTTPS/CIFS browser acquisitions, negative checks, stopped mode handoff and resource envelope; all seven virtual-lab/Run 21 jobs and both shared regressions passed. Both independent archive reloads passed; all 13 hosted jobs passed. Run 22.3 and 22.4 close for the documented disposable software scope; general physical USB, original-media use and strict F/H qualification remain outside this exit. See [Run 22](RUN_22.md).
 
 **Components:** existing restricted D+ authority, Linux/OCI device controls, shared TSK, ddrescue, PhotoRec, Xel source/destination contracts. UDisks2 remains guest-only, Smartmontools conditional on safe D+ interface. A03/A04/A05/A06/A14; F33, regress F05/F06/F07/F22/F26/F32/F34/F35/F36/F43.
 
@@ -220,7 +220,7 @@ Additional skills: shipping-and-launch, security-and-hardening, debugging-and-er
 
 ## Where to start
 
-Start any separately authorized successor from consolidated main and its exact verified Run 19 runtime. Read [NEXT_ACTION](NEXT_ACTION.md), [Run 19 final report](RUN_19.md#run-19-disposable-lab-exit-and-remaining-safety-constraints), [mandatory run protocol](RUN_EXECUTION_PROTOCOL.md), [component execution matrix](OPEN_SOURCE_INTEGRATION.md), and [living task checklist](../tasks/todo.md). Before coding, confirm the dependency and safety gates. Run 20 remains not started; neither physical method is qualified. Apply the revised verification cadence. Historical interim statuses below are superseded by the recorded exact lab exits.
+Start separately authorized Run 23 from consolidated main and the exact verified Run 22 implementation. Read [NEXT_ACTION](NEXT_ACTION.md), [Run 22 final report](RUN_22.md), [mandatory run protocol](RUN_EXECUTION_PROTOCOL.md), [component execution matrix](OPEN_SOURCE_INTEGRATION.md), and [living task checklist](../tasks/todo.md). Before coding, confirm the dependency and safety gates. Run 23 has not started; neither physical method is qualified. Apply the revised verification cadence. Historical interim statuses below are superseded by the recorded exact lab exits.
 
 <details>
 <summary>Historical Run 17 and Run 18 interim handoffs</summary>
