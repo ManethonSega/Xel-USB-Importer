@@ -1,3 +1,9 @@
+# Proposed next work | Run 22.5
+
+Read the [Run 22.5](RUN_22_5.md) source port plan and [checklist](../tasks/todo.md#run-225-implementation-checklist). This is a design proposal. Neither implementation nor Run 23 has started. On execution, verify the current main revision and first reproduce the [main benchmark failure](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51587565634/job/159444653293) with the original 120-second deadline. Keep the mounted rsync comparison distinct from a fully verified import. Preserve C and D+ through independent package reload. Run 24 still owns physical approval.
+
+## Prior handoff at the Run 22.4 exit
+
 # Next action, Run 23 standalone installation and migration (24 December 2026)
 
 Exact `0935c21` passed both complete package build jobs, six normal packaged browser acquisitions and independent CIFS/source byte checks, stopped mode handoff, release and automatically restored enabled helper preference. All seven virtual-lab/Run 21 jobs, both shared regressions and both independent archive reloads ([push](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51581145681/job/159434487850), [PR](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51581152506/job/159434467545)) passed; local full regression 434 pass / 6 skips. Run 22.3 and 22.4 close within the documented restricted disposable software scope: 13/13 hosted jobs passed. Run 23 may start on separate authorization from consolidated main with the exact qualified runtime. Freeze selected dependencies, licenses, manifests and reproducibility; qualify clean installation, wizard, migration, restore and strict F/E/OSS audit. No strict F/E/OSS uplift is inferred; H01-H12 remain Run 24 work. Production and original media remain NO-GO. [Run 22 evidence and decisions](RUN_22.md).

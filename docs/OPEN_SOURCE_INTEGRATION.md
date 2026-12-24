@@ -1,3 +1,7 @@
+## Proposed Run 22.5 source port
+
+[Source pins, license evidence and adoption tests](RUN_22_5.md#direct-source-port-and-provenance) cover both TrueNAS SCALE 22.12 modules. Re-evaluate OSS05 as a local staging engine under the existing verified writer. The Run 18 comparison decision remains in effect until measured C and D+ acceptance. Retain OSS01 for imaging, OSS02 for TSK and the pinned Unearth recovery integration. No runtime dependency has changed.
+
 ## Run 20 integration · 22 December 2026
 
 TSK remains the primary parser. Xel packages the MIT-licensed Unearth fork at `eaf4ab743142a1eaf8ec89fc6771d4b51aae9210` for optional, confined ext4 searches on validated saved images. GNU ddrescue retains imaging responsibility. No new runtime downloads or permissions.

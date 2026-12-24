@@ -1,3 +1,7 @@
+## Proposed extension before Run 23
+
+[Run 22.5](RUN_22_5.md) would port the two historical TrueNAS import modules and qualify verified accelerated copying for C and D+. It retains the [main benchmark failure](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51587565634/job/159444653293) as a required baseline. All new work remains proposed. Run 22.3 and 22.4 keep their historical results.
+
 ## Run 22 software and disposable-lab exit · 24 December 2026
 
 Run 20 saved-image extension, Run 21 explorer/preview and Run 22 restricted D+ software parity have passed their documented disposable gates. Run 23 owns installation and migration; Run 24 owns physical qualification. Run 23 has not started. No original-media or production qualification.
@@ -194,7 +198,13 @@ SMART, streaming TSK and measured Rsync decision.
 
 **Exit:** actual supported software dynamic D+ path qualified independently, parity proven in expendable lab; H physical tests still pending. If unsupported or no relevant lab, propose **22A: D+ supported-access feasibility/remediation** with concrete alternate interface, required resources and user decision if needed. No continuation into complete release while D+ requirement unresolved; do not loop arbitrarily when external decision is needed. Update Run 23 with qualified exact D+ contract or blocker. Additional skills: doubt-driven-development, source-driven-development, security-and-hardening, api-and-interface-design, debugging-and-error-recovery, ci-cd-and-automation.
 
+## Run 22.5 | Direct TrueNAS import and verified rsync
+
+One proposed scope extension with [16 ordered tasks and separate C/D+ acceptance](RUN_22_5.md). Maintain per-disk authorization and exclusive release. Prove real rsync execution, verified bytes, multi-volume and concurrent drive handling, metadata reporting, interruption, realistic performance and offline deployment. The existing conditional 22A contingency remains distinct.
+
 ## Run 23: Standalone installation, dependency qualification and migration
+
+If the 22.5 proposal proceeds, freeze the resulting verified runtime, capability matrix, source and license notices, broker policy, migration and rollback evidence only after its acceptance decision.
 
 **Components:** every adopted component, pinned dependency inventory, build/guest tooling, SQLite backup, Cockpit-inspired diagnostics. A13/A14/A17/A20; F02 F31 F42 F44.
 
@@ -220,7 +230,7 @@ Additional skills: shipping-and-launch, security-and-hardening, debugging-and-er
 
 ## Where to start
 
-Start separately authorized Run 23 from consolidated main and the exact verified Run 22 implementation. Read [NEXT_ACTION](NEXT_ACTION.md), [Run 22 final report](RUN_22.md), [mandatory run protocol](RUN_EXECUTION_PROTOCOL.md), [component execution matrix](OPEN_SOURCE_INTEGRATION.md), and [living task checklist](../tasks/todo.md). Before coding, confirm the dependency and safety gates. Run 23 has not started; neither physical method is qualified. Apply the revised verification cadence. Historical interim statuses below are superseded by the recorded exact lab exits.
+Review [proposed Run 22.5](RUN_22_5.md) before the Run 23 package freeze. Start authorized work from the current verified main revision, recording the outstanding main benchmark failure. Read [NEXT_ACTION](NEXT_ACTION.md), [Run 22 final report](RUN_22.md), [mandatory run protocol](RUN_EXECUTION_PROTOCOL.md), [component execution matrix](OPEN_SOURCE_INTEGRATION.md), and [living task checklist](../tasks/todo.md). Before coding, confirm the dependency and safety gates. Run 23 has not started; neither physical method is qualified. Apply the revised verification cadence. Historical interim statuses below are superseded by the recorded exact lab exits.
 
 <details>
 <summary>Historical Run 17 and Run 18 interim handoffs</summary>

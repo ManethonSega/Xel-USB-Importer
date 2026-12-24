@@ -1,3 +1,35 @@
+## Run 22.5 implementation checklist
+
+[Detailed proposed design](../docs/RUN_22_5.md) · [Dependencies and proof per task](../docs/RUN_22_5.md#ordered-implementation-work) · [Qualification](../docs/RUN_22_5.md#qualification-contract)
+
+Design only. Keep both deployment methods and all eight improvements in this scope.
+
+- [ ] T01 Reproduce and profile the main benchmark timeout with the unchanged corpus and deadline.
+- [ ] T02 Correct the measured bottleneck and demonstrate reliable verified TSK fallback.
+- [ ] T03 Pin both historical TrueNAS sources, establish license evidence, capture original behavior and track port diffs.
+- [ ] **Checkpoint** Baseline and upstream provenance documented.
+
+- [ ] T04 Implement bounded automatic filesystem and partition detection with explicit unsupported states.
+- [ ] T05 Prove private read-only C mounting, source exclusivity, per-drive grants and cleanup.
+- [ ] T06 Generalize D+ to independent device generations, multiple partitions and selective removal.
+- [ ] T07 Prove the D+ mount broker, automatic scoped grants, persistent toggle and isolated cleanup.
+- [ ] **Checkpoint** Independent mount feasibility recorded for each method.
+
+- [ ] T08 Implement paged inventory, reversible filename decisions, timestamps and schema rollback.
+- [ ] T09 Port the actual import sequence and run confined rsync for whole and selected trees.
+- [ ] T10 Verify staged bytes and publish exclusively to the authorized destination.
+- [ ] T11 Exercise cancellation, interrupted imports, fresh reviewed resume, orphan cleanup and quarantine.
+- [ ] **Checkpoint** Verified publication and interruption evidence complete.
+
+- [ ] T12 Connect preflight, automatic routing, idempotent submission and reporting to existing endpoints.
+- [ ] T13 Verify desktop and mobile multi-drive workflow, speed, ETA and terminal outcomes.
+- [ ] T14 Run Q01 through Q09 and compare end-to-end performance for C and D+ independently.
+- [ ] **Checkpoint** Operator workflow and measured speed targets evaluated.
+
+- [ ] T15 Build and independently reload the actual offline package and repeat qualification.
+- [ ] T16 Complete the review and evidence record, update the ledgers and hand off to Run 23.
+- [ ] **Checkpoint** Final package and release decision recorded with no implied physical approval.
+
 # Run 22 software/disposable-lab exit (24 December 2026)
 
 - [x] Correct strict host request, previous-generation admission and effective mount checks.

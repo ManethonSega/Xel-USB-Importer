@@ -1,3 +1,9 @@
+# Proposed Run 22.5 | TrueNAS SCALE 22.12 disk import
+
+[Implementation plan and architecture decisions](../docs/RUN_22_5.md) · [Task checklist](todo.md#run-225-implementation-checklist)
+
+The proposed extension covers both C and D+ before Run 23. T01 to T03 establish performance and provenance, T04 to T07 address device and mount isolation, T08 to T11 cover verified file transfer and interruption, T12 to T14 connect the browser and benchmark, and T15 to T16 qualify the package and handoff. No work has started. The previous execution records follow unchanged.
+
 # Run 20 execution record and closure (21 December 2026)
 
 **Run 20 disposable software/lab gate: PASS, 21 December 2026.** [Exact closure and limitations](../docs/RUN_20.md#run-20-disposable-software-and-laboratory-closure). Exact implementation `d02cef363b14b6aa04c634908b1ba74904db4bc6` passed 370 tests and all six hosted jobs after one unchanged benchmark failed-job rerun; active qualified implementation promoted by lease. Strict F/H register unchanged. Main remains consolidated Run 19; no physical activation, timer or Run 21. Earlier staged statuses below are historical.
