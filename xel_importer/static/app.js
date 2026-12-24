@@ -156,7 +156,7 @@ q("sample").onclick=()=>run(async()=>{const r=await api("sample-test",{root:sele
 // Run 2 controls. All text is rendered through textContent; source names
 // remain data, never HTML. A preflight is required by the interface; the
 // server revalidates everything independently when a job is submitted.
-let currentMode="demo",physicalSignature="",deviceList=[],inventoryRows=[],selectedPaths=new Map(),preflightPayload=null,currentReport=null,loggedIn=false,sourceDecisionPending=false;
+let currentMode="demo",reviewedPhysical=false,physicalSignature="",deviceList=[],inventoryRows=[],selectedPaths=new Map(),preflightPayload=null,currentReport=null,loggedIn=false,sourceDecisionPending=false;
 const fmtBytes=n=>n===null||n===undefined?"Unknown":n<1024?n+" B":n<2**20?(n/1024).toFixed(1)+" KiB":n<2**30?(n/2**20).toFixed(2)+" MiB":(n/2**30).toFixed(2)+" GiB";
 let importPreviewEpoch=0,imagePreviewEpoch=0;
 function invalidatePreview(){importPreviewEpoch++;preflightPayload=null;q("start").disabled=true;q("preflight").replaceChildren();}
@@ -168,12 +168,12 @@ function selectedDevice(){return deviceList.find(d=>d.id===q("import-source").va
 function renderDevice(){
   const d=selectedDevice();
   q("volumes").replaceChildren();
-  q("device-info").textContent=d?[d.model,d.port,d.native_sample?"Read-only sealed image":(d.serial||"No serial"),fmtBytes(d.size)+" in volumes",d.authorization,(d.reviewed_c_import||d.reviewed_c_imaging)?"Disposable reviewed source":d.busy?"Worker active":"Safe to release sample"].join(" · "):currentMode==="C"?"No reviewed source":"No connected samples";
+  q("device-info").textContent=d?[d.model,d.port,d.native_sample?"Read-only sealed image":(d.serial||"No serial"),fmtBytes(d.size)+" in volumes",d.authorization,(d.reviewed_c_import||d.reviewed_c_imaging)?"Disposable reviewed source":d.busy?"Worker active":"Safe to release sample"].join(" · "):reviewedPhysical?"No reviewed source":"No connected samples";
   const allowed=d&&["once","remembered"].includes(d.authorization);
   const readReady=allowed&&!sourceDecisionPending;
   q("once").hidden=!!allowed||d?.authorization==="blocked";
-  q("remember").hidden=q("once").hidden||currentMode==="C";
-  for(const id of ["release","reconnect-a","reconnect-b"])q(id).hidden=currentMode==="C";
+  q("remember").hidden=q("once").hidden||reviewedPhysical;
+  for(const id of ["release","reconnect-a","reconnect-b"])q(id).hidden=reviewedPhysical;
   q("unblock").hidden=d?.authorization!=="blocked";
   q("approval-hint").textContent=sourceDecisionPending?"Updating source permission…":d?.reviewed_c_import?(allowed?"Choose the approved destination and enter a new folder name before loading files.":"Choose Allow once to record intent for this attachment."):!d?"Connect a source under Device controls.":d.authorization==="blocked"?"Unblock this sample to request access.":d.native_sample&&pageId!=="import-panel"?"This sample supports file import only. Choose a whole-disk sample.":allowed?"Read access approved.":"Choose Allow once to read this sample for one job.";
   for(const id of ["import-source","refresh-sources","reconnect-a","reconnect-b","native-source"])q(id).disabled=sourceDecisionPending;
@@ -183,9 +183,9 @@ function renderDevice(){
   q("unblock").disabled=sourceDecisionPending||!d||d.authorization!=="blocked";
   q("revoke").disabled=sourceDecisionPending||!d;
   q("release").disabled=sourceDecisionPending||!d||d.busy;
-  q("inventory").disabled=q("preview").disabled=!readReady||(currentMode==="C"&&!d?.reviewed_c_import);
-  q("image-preview").disabled=!readReady||!!d?.native_sample||(currentMode==="C"&&!d?.reviewed_c_imaging);
-  const review=currentMode==="C"&&d?.reviewed_c_imaging;
+  q("inventory").disabled=q("preview").disabled=!readReady||(reviewedPhysical&&!d?.reviewed_c_import);
+  q("image-preview").disabled=!readReady||!!d?.native_sample||(reviewedPhysical&&!d?.reviewed_c_imaging);
+  const review=reviewedPhysical&&d?.reviewed_c_imaging;
   q("image-retries").disabled=!!review;
   if(review)q("image-retries").value=String(d.reviewed_retry_budget??0);
   for(const id of ["image-chain","image-schedule"]){q(id).disabled=!!review;if(review)q(id).value="";}
@@ -300,7 +300,7 @@ async function refreshRegistry(){
 }
 function loadRegistryLabel(){q("registry-label").value=registryRows.find(r=>r.id===q("registry-device").value)?.label||"";}
 q("registry-device").onchange=loadRegistryLabel;
-q("registry-refresh").onclick=()=>run(async()=>{if(currentMode==="C")await refreshPhysical(true);else await refreshRegistry();});
+q("registry-refresh").onclick=()=>run(async()=>{if(reviewedPhysical)await refreshPhysical(true);else await refreshRegistry();});
 q("registry-label-form").onsubmit=e=>{
   e.preventDefault();
   run(async()=>{const id=q("registry-device").value,label=q("registry-label").value,button=q("registry-save");button.disabled=true;
@@ -326,8 +326,8 @@ q("import-source").onchange=()=>{inventoryRows=[];selectedPaths.clear();renderSe
 q("release").onclick=()=>run(async()=>{await api("sources/release",{connection:q("import-source").value});await refreshSources();status("Sample safely released");});
 for(const [id,fixture] of [["reconnect-a","fixture-a"],["reconnect-b","fixture-b"]])q(id).onclick=()=>run(async()=>{await api("demo/reconnect",{connection:fixture});await refreshSources();status("Sample reconnected");});
 q("inventory").onclick=()=>run(async()=>{
-  if(currentMode==="C")requireName("import-name");
-  const data=currentMode==="C"?await api("imports/inventory",requestBody()):await api("sources/"+encodeURIComponent(q("import-source").value)+"/inventory");
+  if(reviewedPhysical)requireName("import-name");
+  const data=reviewedPhysical?await api("imports/inventory",requestBody()):await api("sources/"+encodeURIComponent(q("import-source").value)+"/inventory");
   const selectedSource=selectedDevice();
   if(!selectedSource||selectedSource.id!==data.connection||!["once","remembered"].includes(selectedSource.authorization))return;
   selectedSource.volumes=data.volumes;renderDevice();
@@ -350,7 +350,7 @@ q("save-floor").onclick=()=>run(async()=>{
 });
 function requestBody(){
   return {connection:q("import-source").value,root:selected,parts:[...parts],name:q("import-name").value,
-          selection:q("all-files").checked?null:[...selectedPaths.values()],...(currentMode==="C"?{}:scheduled("import-schedule"))};
+          selection:q("all-files").checked?null:[...selectedPaths.values()],...(reviewedPhysical?{}:scheduled("import-schedule"))};
 }
 q("preview").onclick=()=>run(async()=>{
   invalidatePreview();const epoch=importPreviewEpoch,body=requestBody();
@@ -386,7 +386,7 @@ async function openReport(job){
   q("report-entries").replaceChildren();for(const e of r.entries)item(q("report-entries"),e.path.join(" / ")+(e.expected_hash?" · SHA-256 "+e.expected_hash:""),e.status);
   const full=await api("jobs/"+encodeURIComponent(job)+"/report");
   for(const d of full.duplicates)item(q("report-issues"),"Exact duplicate, retained: "+d.path.join(" / ")+" = "+d.other_path.join(" / "),"warning");
-  q("resume").hidden=r.state!=="interrupted"||currentMode==="C";go("report-panel");
+  q("resume").hidden=r.state!=="interrupted"||reviewedPhysical;go("report-panel");
 }
 async function openSampleReport(job){
   const r=await api("jobs/"+encodeURIComponent(job)+"/report");
@@ -429,8 +429,8 @@ async function refreshJobsOnce(){
       add("View report",()=>j.operation==="import"?openReport(j.id):openArchiveReport(j.id));
       for(const type of ["json","csv","text"]){const a=document.createElement("a");a.href="/api/jobs/"+j.id+"/report?format="+type;a.download="xel-"+j.id+"."+type;a.textContent=type.toUpperCase()+" report";actions.append(a);}
       const action=async a=>{await api("jobs/"+j.id+"/action",{action:a});await refreshJobs();};
-      const disposableImport=currentMode==="C"&&j.operation==="import";
-      const reviewedImage=currentMode==="C"&&j.operation==="image";
+      const disposableImport=reviewedPhysical&&j.operation==="import";
+      const reviewedImage=reviewedPhysical&&j.operation==="image";
       const resumeSource=deviceList.find(d=>d.reviewed_resume_job===j.id&&d.authorization==="once");
       if(j.state==="queued"){add("Move first",()=>action("first"));add("Move last",()=>action("last"));}
       if(["queued","running"].includes(j.state)){
@@ -1231,9 +1231,10 @@ async function refresh(){
     const setup=await api("setup");
     loggedIn=true;
     currentMode=setup.mode;
+    reviewedPhysical=currentMode==="C"||(currentMode==="D+"&&(setup.reviewed_c_import||setup.reviewed_c_imaging));
     renderSetup(setup);
-    q("registry-panel").hidden=q("devices-nav").hidden=currentMode==="D+";
-    q("physical-inventory").hidden=currentMode!=="C";
+    q("registry-panel").hidden=q("devices-nav").hidden=currentMode==="D+"&&!reviewedPhysical;
+    q("physical-inventory").hidden=!reviewedPhysical;
     for(const id of ["imaging-nav","image-panel"])q(id).hidden=!(setup.synthetic_test||setup.reviewed_c_imaging);
     for(const id of ["import-nav","import-panel"])q(id).hidden=!(setup.synthetic_test||setup.reviewed_c_import);
     q("import-schedule").closest("details").hidden=setup.reviewed_c_import;
@@ -1243,7 +1244,7 @@ async function refresh(){
       await refreshSources();
       q("floor").value=setup.minimum_free_bytes/2**30;
     }
-    if(currentMode==="C")await refreshPhysical(true);
+    if(reviewedPhysical)await refreshPhysical(true);
     await folders();
     await Promise.all([refreshAccess(),refreshJobs(),loadPerformance(),refreshDiagnostics()]);
     q("workspace").hidden=false;
@@ -1414,7 +1415,7 @@ function homeDrives(list){
   const sig=JSON.stringify(list.map(d=>[d.id,d.label,d.size,d.authorization,d.busy,d.port]));
   if(container.dataset.state===sig)return;
   container.dataset.state=sig;container.replaceChildren();
-  if(!list.length){item(container,currentMode==="C"?"Open Devices to review discovery and protection.":"No sample drives connected.");return;}
+  if(!list.length){item(container,reviewedPhysical?"Open Devices to review discovery and protection.":"No sample drives connected.");return;}
   for(const d of list){
     const li=document.createElement("li"),label=document.createElement("strong"),sub=document.createElement("small"),meta=document.createElement("div");
     label.textContent=d.label;sub.textContent=d.port+" · "+fmtBytes(d.size)+" in volumes";
@@ -1422,7 +1423,7 @@ function homeDrives(list){
     const permission=document.createElement("span");
     permission.textContent=d.busy?"In use":({once:"Allowed once",remembered:"Approved",blocked:"Blocked"})[d.authorization]||"Needs approval";
     permission.className="permission";li.append(permission);
-    const b=document.createElement("button"),imaging=currentMode==="C"&&!d.reviewed_c_import&&d.reviewed_c_imaging;
+    const b=document.createElement("button"),imaging=reviewedPhysical&&!d.reviewed_c_import&&d.reviewed_c_imaging;
     b.className="secondary";b.textContent=imaging?"Create disk image":"Import files";
     b.setAttribute("aria-label",b.textContent+" from "+d.label);
     b.onclick=()=>{q("import-source").value=d.id;q("import-source").onchange();go(imaging?"image-panel":"import-panel");};

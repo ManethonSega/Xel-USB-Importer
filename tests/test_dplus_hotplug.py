@@ -148,6 +148,9 @@ class FakeBackend:
     def __init__(self):
         self.events = []
 
+    def validate(self, request):
+        pass
+
     def create(self, request):
         self.events.append(("create", request.generation))
 
@@ -322,20 +325,93 @@ class ManagerToggleTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "generation mismatch"):
                 HotplugRequest.parse({**request.row(), "boot_id": other})
 
-    def test_restart_never_reenables_or_acks_unknown_removal(self):
+    def test_restart_restores_preference_without_acknowledging_unknown_removal(self):
         with tempfile.TemporaryDirectory() as folder:
             state = Path(folder) / "enabled.json"
             state.write_text('{"enabled": true, "version": 1}')
             backend = FakeBackend()
-            manager = Manager(backend, state_path=state)
-            self.assertFalse(manager.enabled)
             request, _ = admit(HostHotplugPolicy.parse(policy_row()), source())
-            with patch("xel_importer.dplus_hotplug.trusted_json",
-                       return_value=removal_request(request, "sdb").row()):
-                manager.set_enabled(True)
+            removal = removal_request(request, "sdb").row()
+            def read(path):
+                if path == state:return {"enabled": True, "version": 1}
+                if path == state.with_name("released.json"):raise FileNotFoundError
+                return removal
+            with patch("xel_importer.dplus_hotplug.trusted_json", side_effect=read):
+                manager = Manager(backend, state_path=state)
+                self.assertTrue(manager.enabled)
+                manager.refresh()
             self.assertEqual(manager.status()["state"], "waiting")
             self.assertIsNone(manager.mapper.released_generation)
             self.assertEqual(backend.events, [])
+
+    def test_normal_shutdown_preserves_enabled_then_revalidates_and_recreates(self):
+        with tempfile.TemporaryDirectory() as folder:
+            state = Path(folder) / "enabled.json"
+            request, _ = admit(HostHotplugPolicy.parse(policy_row()), source())
+            request_path = Path(folder) / "hotplug.json"
+            def read(path):
+                if path == request_path:return request.row()
+                import json
+                return json.loads(path.read_text())
+            with patch("xel_importer.dplus_hotplug.trusted_json", side_effect=read):
+                first = Manager(FakeBackend(), request_path=request_path, state_path=state)
+                self.assertEqual(first.set_enabled(True)["state"], "active")
+                first.shutdown()
+                self.assertTrue(__import__("json").loads(state.read_text())["enabled"])
+                self.assertEqual(first.status()["state"], "disabled")
+                next_backend = FakeBackend()
+                restarted = Manager(next_backend, request_path=request_path, state_path=state)
+                self.assertTrue(restarted.enabled)
+                restarted.refresh()
+                self.assertEqual(restarted.status()["state"], "active")
+                self.assertEqual(next_backend.events, [("create", request.generation), ("start", request.generation)])
+                restarted.set_enabled(False)
+                restarted.shutdown()
+                off = Manager(FakeBackend(), request_path=request_path, state_path=state)
+                self.assertFalse(off.enabled)
+                off.refresh()
+                self.assertIsNone(off.mapper.current)
+
+    def test_interrupted_disable_preserves_intent_over_old_enabled_flag(self):
+        with tempfile.TemporaryDirectory() as folder:
+            state=Path(folder)/"enabled.json"
+            request_path=Path(folder)/"hotplug.json"
+            request,_=admit(HostHotplugPolicy.parse(policy_row()),source())
+            def read(path):
+                if path==request_path:return request.row()
+                import json
+                return json.loads(path.read_text())
+            with patch("xel_importer.dplus_hotplug.trusted_json",side_effect=read):
+                first=Manager(FakeBackend(),request_path=request_path,state_path=state)
+                first.set_enabled(True)
+                with patch.object(first,"_save_state",side_effect=OSError("interrupted replacement")):
+                    with self.assertRaises(OSError):first.set_enabled(False)
+                self.assertTrue(__import__("json").loads(state.read_text())["enabled"])
+                restored=Manager(FakeBackend(),request_path=request_path,state_path=state)
+                restored.refresh()
+                self.assertFalse(restored.enabled)
+                self.assertIsNone(restored.mapper.current)
+                self.assertTrue(restored.set_enabled(True)["active"])
+
+    def test_confirmed_release_receipt_survives_normal_restart(self):
+        with tempfile.TemporaryDirectory() as folder:
+            state = Path(folder) / "enabled.json"
+            request_path = Path(folder) / "hotplug.json"
+            request, _ = admit(HostHotplugPolicy.parse(policy_row()), source())
+            row = request.row()
+            def read(path):
+                if path == request_path:return row
+                import json
+                return json.loads(path.read_text())
+            with patch("xel_importer.dplus_hotplug.trusted_json", side_effect=read):
+                first = Manager(FakeBackend(), request_path=request_path, state_path=state)
+                first.set_enabled(True)
+                first.shutdown()
+                row = removal_request(request, "sdb").row()
+                restored = Manager(FakeBackend(), request_path=request_path, state_path=state)
+                restored.refresh()
+                self.assertEqual(restored.status()["state"], "waiting")
+                self.assertEqual(restored.mapper.released_generation, request.generation)
 
     def test_live_revocation_precedes_durable_disable_write(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -904,7 +904,7 @@ def main():
                                 toggle=page.get_by_role("button",name="Enable D+")
                                 expect(toggle).to_be_visible()
                                 toggle.click()
-                                expect(page.locator("#activation-status")).to_contain_text("unavailable · D+ is disabled")
+                                expect(page.locator("#activation-status")).to_contain_text("unavailable · D+ manager unavailable; source release is not verified.")
                                 expect(toggle).to_have_text("Enable D+")
                                 expect(page.locator("#activation-checks")).to_contain_text("D+ helper manager: unavailable. Authority: "+("disposable-qualification" if simulated else "unavailable")+".")
                                 if screenshot_dir and not simulated:

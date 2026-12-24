@@ -21,7 +21,11 @@ install -d -o root -g root -m 0755 /var/lib/xel-dplus/runtime
 install -d -o root -g 10001 -m 2750 /var/lib/xel-dplus/runtime/manager
 install -d -o 10002 -g 10001 -m 2750 /var/lib/xel-dplus/runtime/authority
 install -d -o root -g root -m 0700 /run/xel-dplus-host
-printf '%s\n' '{"enabled": false, "version": 1}' > /var/lib/xel-dplus/state/enabled.json
+# Fresh installation is disabled. Preserve the administrator's chosen
+# setting on upgrade or reinstall.
+if [ ! -e /var/lib/xel-dplus/state/enabled.json ]; then
+  printf '%s\n' '{"enabled": false, "version": 1}' > /var/lib/xel-dplus/state/enabled.json
+fi
 chown root:10001 /var/lib/xel-dplus/state/enabled.json
 chmod 0640 /var/lib/xel-dplus/state/enabled.json
 
@@ -36,5 +40,5 @@ python3 -m json.tool /etc/xel-dplus-host/policy.json >/dev/null
 systemctl daemon-reload
 udevadm control --reload-rules
 
-echo "Xel D+ host integration installed and disabled."
+echo "Xel D+ host integration installed (fresh installs disabled, existing preference preserved)."
 echo "Start the Xel D+ Compose application, then use its web button to enable D+."

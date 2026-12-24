@@ -22,7 +22,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from . import auth, storage, destination_access
 from .db import Database
 from .devices import SyntheticAdapter, SourceDenied
-from .dplus_adapter import DplusAdapter
+from .dplus_adapter import DplusAdapter, DplusReviewedRegistry
 from .native_demo import DemoAdapter
 from .c_adapter import CAdapter
 from .importer import ImportEngine, ImportDenied
@@ -169,11 +169,12 @@ def report_path(value,*,legacy_sample=False):
     if legacy_sample and isinstance(value,str):return value.split("/") if value else []
     return []
 
-def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, reviewed_c_lab=None):
+def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, reviewed_c_lab=None,reviewed_dplus_lab=None):
     if mode not in ("demo","C","D+"):
         raise ValueError("Invalid mode")
-    if reviewed_c_lab is not None and mode!="C":
-        raise ValueError("Disposable reviewed source requires Option C")
+    if reviewed_c_lab is not None and mode!="C" or reviewed_dplus_lab is not None and mode!="D+":
+        raise ValueError("Disposable reviewed source requires its exact deployment mode")
+    reviewed_lab=reviewed_c_lab if mode=="C" else reviewed_dplus_lab
     parsed = urlsplit(origin)
     if parsed.scheme not in ("http","https") or not parsed.hostname or parsed.path or parsed.username or parsed.query or parsed.fragment:
         raise ValueError("Origin must contain only scheme, host and optional port")
@@ -193,31 +194,32 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             db.recover()
             app.state.reviewed_import=None
             app.state.reviewed_image=None
-            if reviewed_c_lab is None:
+            if reviewed_lab is None:
                 app.state.adapter = DemoAdapter(db) if mode=="demo" else CAdapter.from_guest(db) if mode=="C" else DplusAdapter()
             else:
                 # Trusted Python-only composition. CLI, settings and HTTP cannot enable it.
-                composition=reviewed_c_lab(db)
+                composition=reviewed_lab(db)
                 if type(composition) is not tuple or len(composition) not in (2,3):
-                    raise ValueError("Invalid trusted C lab composition")
+                    raise ValueError("Invalid trusted reviewed lab composition")
                 adapter,reviewed=composition[:2]
                 image_review=composition[2] if len(composition)==3 else None
-                if type(adapter) is not CAdapter or adapter.db is not db or (reviewed is None and image_review is None):
-                    raise ValueError("Exact disposable C observation required")
+                expected_adapter=CAdapter if mode=="C" else DplusReviewedRegistry
+                if type(adapter) is not expected_adapter or adapter.db is not db or (reviewed is None and image_review is None):
+                    raise ValueError("Exact disposable observation required")
                 with adapter.lock:
                     observed=adapter.discover()
                     if reviewed is not None and (type(reviewed) is not ReviewedImportAdapter or reviewed.db is not db
                             or not reviewed.uses_registry_observation or reviewed.connection not in observed
                             or adapter.active.get(reviewed.connection.id)!=(reviewed.connection,reviewed.record)):
-                        raise ValueError("Exact disposable C import observation required")
+                        raise ValueError("Exact disposable import observation required")
                     if image_review is not None and (type(image_review) is not ReviewedImageAdapter or image_review.db is not db
                             or image_review.registry is not adapter or image_review.connection not in observed
                             or adapter.active.get(image_review.connection.id)!=(image_review.connection,image_review.record)):
-                        raise ValueError("Exact disposable C imaging observation required")
+                        raise ValueError("Exact disposable imaging observation required")
                 app.state.adapter=adapter
                 app.state.reviewed_import=reviewed
                 app.state.reviewed_image=image_review
-            if mode=="C": app.state.adapter.start()
+            if mode=="C" or reviewed_lab is not None: app.state.adapter.start()
             app.state.imports=ImportEngine(db,app.state.reviewed_import or app.state.adapter)
             app.state.archives=ArchiveEngine(db,app.state.reviewed_image or app.state.adapter,app.state.imports)
             app.state.jobs=JobManager(db,app.state.imports,app.state.archives)
@@ -237,7 +239,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                 app.state.scans.shutdown()
                 app.state.jobs.shutdown()
                 app.state.imports.shutdown()
-                if mode=="C": app.state.adapter.shutdown()
+                if mode=="C" or reviewed_lab is not None: app.state.adapter.shutdown()
 
     app = FastAPI(title="Xel USB Importer",docs_url=None,redoc_url=None,openapi_url=None,lifespan=lifespan)
     app.state.db = db
@@ -422,7 +424,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     def sources(request: Request):
         uid=operator(request)
         adapter=app.state.adapter
-        if mode=="C":
+        if mode=="C" or reviewed_lab is not None:
             observations=adapter.sources(uid)
             reviewed=app.state.reviewed_import
             if reviewed is not None and reviewed.operator==uid:

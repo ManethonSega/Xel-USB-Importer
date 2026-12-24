@@ -25,12 +25,15 @@ def regular_readonly(fd):
         raise ValueError("Qualification requires an open read-only regular fixture file")
     return f"/proc/self/fd/{fd}"
 
-def ddrescue_argv(source,output,progress,sector,size,retries=0,first=True,offset=0,length=None,*,reviewed_block=None,reverse=False):
+def ddrescue_argv(source,output,progress,sector,size,retries=0,first=True,offset=0,length=None,*,reviewed_block=None,reverse=False,dplus_dynamic=False):
     if reviewed_block is None:
         src=regular_readonly(source);source_size=os.fstat(source).st_size
     else:
         from .c_source import verify_fd
-        if reviewed_block.reason!="LAB_ONLY" or not re.fullmatch(r"loop[0-9]+",reviewed_block.name):raise ValueError("Only disposable loop descriptor permitted")
+        allowed_loop=reviewed_block.reason=="LAB_ONLY" and re.fullmatch(r"loop[0-9]+",reviewed_block.name)
+        allowed_dplus=(dplus_dynamic is True and reviewed_block.reason=="DOCKER_HOTPLUG_AUTHORIZED"
+                       and reviewed_block.name=="sdz")
+        if not (allowed_loop or allowed_dplus):raise ValueError("Only exact reviewed block descriptor permitted")
         verify_fd(source,reviewed_block)
         if fcntl.fcntl(source,fcntl.F_GETFL)&os.O_ACCMODE!=os.O_RDONLY:raise ValueError("Read-only block FD required")
         if sector!=reviewed_block.sector:raise ValueError("Reviewed block sector geometry changed")

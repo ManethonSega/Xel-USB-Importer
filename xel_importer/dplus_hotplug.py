@@ -432,6 +432,15 @@ class ContainerBackend:
             raise SourceDenied("Unexpected container node")
         return self.node_root / CONTAINER_NODE
 
+    def validate(self, request):
+        # The saved enable preference is not a device identity. Independently
+        # recheck the current kernel generation and root-owned policy before
+        # creating a device mapping, including on automatic restart.
+        from .dplus_authority import DplusPolicy
+        policy = DplusPolicy.load()
+        if DynamicInventory(policy).scan() != [request.record()]:
+            raise SourceDenied("Current D+ generation could not be revalidated")
+
     def create(self, request):
         path = self._path(request)
         try:
@@ -535,26 +544,57 @@ class Manager:
         self.blocked = False
         self.last = None
         self.lock = threading.RLock()
-        # A stale durable preference is never a fresh permission after restart.
+        # Persist only the administrator's enable preference, not a live lease.
+        # Every restarted helper has to independently revalidate the request.
+        self.release_path = self.state_path.with_name("released.json")
+        self.disable_path = self.state_path.with_name("disabled.intent")
+        try:
+            self.enabled = trusted_json(self.state_path) == {"version": 1, "enabled": True}
+        except (OSError, ValueError, TypeError, SourceDenied):
+            pass
+        if self.disable_path.exists():
+            self.enabled=False
+        try:
+            receipt = trusted_json(self.release_path)
+            if (isinstance(receipt, dict) and set(receipt) == {"boot_id", "generation"}
+                    and receipt["boot_id"] == current_boot_id()
+                    and isinstance(receipt["generation"], str) and DIGEST.fullmatch(receipt["generation"])):
+                self.mapper.released_generation = receipt["generation"]
+        except (OSError, ValueError, TypeError, SourceDenied):
+            pass
 
-    def _save_state(self):
-        parent = self.state_path.parent
+    @staticmethod
+    def _write_state(path, value):
+        parent = path.parent
         parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        tmp = parent / (self.state_path.name + ".new")
+        tmp = parent / (path.name + ".new")
         with tmp.open("w") as out:
-            json.dump({"version": 1, "enabled": self.enabled}, out, sort_keys=True)
+            json.dump(value, out, sort_keys=True)
             out.write("\n")
             out.flush()
             os.fsync(out.fileno())
-        # The dedicated helper peer group may read only this boolean state.
-        # The setgid state directory gives the file its group without CAP_CHOWN.
         os.chmod(tmp, 0o640)
-        tmp.replace(self.state_path)
+        tmp.replace(path)
         dfd = os.open(parent, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
         try:
             os.fsync(dfd)
         finally:
             os.close(dfd)
+
+    def _save_state(self):
+        self._write_state(self.state_path, {"version": 1, "enabled": self.enabled})
+
+    def _save_release(self, generation):
+        self._write_state(self.release_path, {"boot_id": current_boot_id(), "generation": generation})
+
+    def shutdown(self):
+        """End live authority without changing the saved user preference."""
+        with self.lock:
+            self.enabled = False
+            self.mapper.backend.revoke()
+            self._clear_mapping()
+            if self.blocked:
+                raise SourceDenied("D+ shutdown release remains unconfirmed")
 
     def set_enabled(self, value):
         if type(value) is not bool:
@@ -572,6 +612,9 @@ class Manager:
                 # Deny new host events even if cooperative stop fails.
                 self.mapper.backend.revoke()
                 try:
+                    # An interrupted false-flag replacement must not restore a
+                    # stale true preference after restart. Persist intent first.
+                    self._write_state(self.disable_path,{"version":1,"disabled":True})
                     self._save_state()
                 except OSError:
                     self._clear_mapping()
@@ -580,13 +623,28 @@ class Manager:
                 else:
                     self._clear_mapping()
             else:
-                self._save_state()
+                try:
+                    self._save_state()
+                    if self.disable_path.exists():
+                        self.disable_path.unlink()
+                        dfd=os.open(self.state_path.parent,os.O_RDONLY|os.O_DIRECTORY|os.O_CLOEXEC)
+                        try:os.fsync(dfd)
+                        finally:os.close(dfd)
+                except OSError:
+                    self.enabled=False
+                    self.mapper.backend.revoke()
+                    self._clear_mapping()
+                    self.blocked=True
+                    raise
                 self.refresh()
             return self.status()
 
     def _clear_mapping(self):
         try:
+            prior = self.mapper.current
             self.mapper.clear()
+            if prior is not None:
+                self._save_release(self.mapper.released_generation)
         except (OSError, RuntimeError, SourceDenied):
             self.blocked = True
             return
@@ -607,7 +665,16 @@ class Manager:
                 request = HotplugRequest.parse(row)
                 marker = (request.action, request.generation)
                 if marker != self.last:
+                    prior = self.mapper.current
+                    if request.action == "add" and prior != request:
+                        # Invalidate any previous receipt durably *before*
+                        # a new mapping can establish a live holder.
+                        self.mapper.backend.validate(request)
+                        self._save_release(None)
+                        self.mapper.released_generation = None
                     self.mapper.apply(request)
+                    if prior is not None and self.mapper.current is None:
+                        self._save_release(self.mapper.released_generation)
                     self.last = marker
                 self.blocked = False
             except FileNotFoundError:
@@ -672,8 +739,8 @@ def serve_manager():
         raise SourceDenied("D+ runtime directory ownership mismatch")
     MANAGER_SOCKET.unlink(missing_ok=True)
     manager = Manager()
-    # Do not silently restore access after manager/container restart.
-    manager.set_enabled(False)
+    # Restore the saved enable preference, not an old source lease.
+    # refresh independently validates the exact current attachment.
     stop = threading.Event()
 
     def shutdown(_sig, _frame):
@@ -728,9 +795,11 @@ def serve_manager():
                         except OSError:
                             pass
     finally:
-        manager.set_enabled(False)
-        server.close()
-        MANAGER_SOCKET.unlink(missing_ok=True)
+        try:
+            manager.shutdown()
+        finally:
+            server.close()
+            MANAGER_SOCKET.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

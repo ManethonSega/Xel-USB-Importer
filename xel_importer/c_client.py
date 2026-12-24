@@ -6,6 +6,9 @@ source and destination grants before and after each bounded operation.
 """
 import base64
 import json
+import os
+import select
+import time
 import socket
 import struct
 import threading
@@ -19,7 +22,8 @@ class AuthorityReleaseUnconfirmed(SourceDenied):
     """An acquisition claim may still have an independently owned holder."""
 
 class QualificationReader:
-    def __init__(self, record, job, operator, destination, authorized, *, path=SOCKET, expected_uid=0):
+    def __init__(self, record, job, operator, destination, authorized, *, path=SOCKET, expected_uid=0, capture=False):
+        self.capture=capture is True
         self.record=record
         self.authorized=authorized
         self.lock=threading.RLock()
@@ -43,7 +47,7 @@ class QualificationReader:
             if len(matches)!=1:raise SourceDenied("No unique independently observed source")
             self._check()
             acquire_attempted=True
-            self._request({"op":"acquire","connection":matches[0]["connection"],"job":job,
+            self._request({"op":"acquire-capture" if self.capture else "acquire","connection":matches[0]["connection"],"job":job,
                            "operator":operator,"destination":destination})
             self._check()
         except (OSError,ValueError,TypeError,KeyError,AttributeError,SourceDenied) as exc:
@@ -105,6 +109,50 @@ class QualificationReader:
             except (OSError,ValueError,TypeError,KeyError,SourceDenied) as exc:
                 self._disconnect()
                 raise SourceDenied("Source interrupted; preserve partial output") from exc
+
+    def capture_pass(self,output,mapping,offset,length,retry,authorized):
+        from .dplus_capture import send_fds, WINDOW
+        with self.lock:
+            if not self.capture or self._release_only:
+                raise SourceDenied("No active native capture lease")
+            self._check_between_requests()
+            writefd=None
+            try:
+                reply=self._request({"op":"capture-pass","offset":offset,"length":length,"retry":retry})
+                if reply.get("ready") is not True:raise SourceDenied("Native transfer not ready")
+                readfd,writefd=os.pipe2(os.O_CLOEXEC)
+                try:send_fds(self.sock,(output,mapping,readfd))
+                finally:os.close(readfd)
+                deadline=time.monotonic()+120+((length+WINDOW-1)//WINDOW)*100
+                denied=False
+                while not select.select([self.sock],[],[],.1)[0]:
+                    try:
+                        if authorized() is not True:raise SourceDenied("Capture revoked")
+                        self._check()
+                    except Exception:
+                        denied=True
+                        if writefd is not None:
+                            os.close(writefd);writefd=None
+                    if time.monotonic()>deadline:raise SourceDenied("Native transfer deadline exceeded")
+                raw=self.stream.readline(65537)
+                if not raw.endswith(b"\n"):raise SourceDenied("Native response incomplete")
+                result=json.loads(raw)
+                if not isinstance(result,dict) or type(result.get("ok")) is not bool:
+                    raise SourceDenied("Invalid native response")
+            except (OSError,ValueError,TypeError,SourceDenied) as exc:
+                self._disconnect()
+                raise AuthorityReleaseUnconfirmed("Native transfer release unconfirmed") from exc
+            finally:
+                if writefd is not None:os.close(writefd)
+            if denied or result["ok"] is not True:
+                self._release_only=True
+                raise SourceDenied("Native acquisition interrupted; retain verified checkpoint")
+            self._check_between_requests()
+            version=result.get("version")
+            if not isinstance(version,str) or not version.startswith("GNU ddrescue "):
+                self._release_only=True
+                raise SourceDenied("Unexpected helper engine")
+            return version
 
     def _disconnect(self):
         if self.stream is not None:

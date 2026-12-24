@@ -164,6 +164,150 @@ def reviewed_imports(image, root, runtime, config, initial, node):
                 (config / filename).unlink(missing_ok=True)
 
 
+# Real GNU ddrescue runs in the mapped helper, not the device-free writer.
+IMAGING_CLIENT = r"""
+import json, os, stat, sys
+from pathlib import Path
+from qualify_run14 import make_db
+from qualify_run15 import setup, wait
+from xel_importer.dplus_hotplug import HotplugRequest
+from xel_importer.dplus_capture import DplusCaptureLease
+from xel_importer.c_client import QualificationReader
+from xel_importer.reviewed_imaging import CaptureAttempt, ReviewedImageAdapter
+
+assert os.geteuid()==10001 and not Path("/dev/sdz").exists()
+assert not any(stat.S_ISBLK(p.lstat().st_mode) for p in Path("/dev").iterdir())
+request,cid,job,expected,domain=json.loads(sys.argv[1])
+record=HotplugRequest.parse(request).record()
+root=Path("/lab/output")
+db=make_db(Path("/lab/state"),root)
+domain=tuple(domain) if domain is not None else None
+attempt=CaptureAttempt(job,job,domain=domain)
+def factory(a,allowed):
+    control=QualificationReader(record,a.receipt,1,"root",
+        lambda r:r==record and allowed(),path=Path("/run/xel-dplus/authority/control.sock"),
+        expected_uid=10002,capture=True)
+    lease=DplusCaptureLease(record,control,expected,domain=a.domain)
+    pass_once=lease.run_pass
+    def review_before_first(*args):
+        lease.run_pass=pass_once
+        print("IMAGE_PIN_READY",flush=True)
+        if input()!="IMAGE_PIN_REVIEWED":raise RuntimeError("Independent pinned image review required")
+        return pass_once(*args)
+    lease.run_pass=review_before_first
+    return lease
+adapter=ReviewedImageAdapter(db,record,cid,1,"root",(),"image",attempt,expected,
+    source_current=lambda r:r==record,lease_factory=factory)
+with db.connect() as conn:conn.execute("INSERT INTO source_grants VALUES(1,?)",(cid,))
+imports,archives,manager=setup(db,[adapter])
+try:
+    assert archives.preview(1,cid,"root",[],"image",reviewed_job=job)["can_start"]
+    archives.prepare(1,cid,"root",[],"image",reviewed_job=job)
+    archives.submit(job)
+    states,*_=wait(db,[job],manager,timeout=240)
+    report=archives.report(1,job)
+    assert states[job]=="completed",report
+    assert report["image"]["coverage"]["readable_bytes"]==(record.size if domain is None else domain[1]),report
+    assert archives.verify(1,job)["map_matches"] is True
+    if domain is None:
+        print("IMAGE_RELEASED",flush=True)
+        if input()!="DETACH_RECOVERY":raise RuntimeError("Independent source release required")
+        # Saved image recovery is independent of the now-revoked source.
+        result=archives.inspect(1,job)
+        assert any(e["path"][-1]=="HELLO.TXT" and not e["deleted"] for e in result["entries"]),result
+        recovery=archives.prepare_recovery(1,job,"root",[],"recovered","extract")
+        archives.submit(recovery)
+        states,*_=wait(db,[recovery],manager,timeout=120)
+        assert states[recovery]=="completed",states
+    print("IMAGE_VERIFIED",flush=True)
+finally:
+    manager.shutdown()
+    imports.shutdown()
+"""
+
+
+def reviewed_images(image,root,runtime,config,initial,node,payload,manager_name):
+    cid=authority_status(runtime)["sources"][0]["connection"]
+    expected=hashlib.sha256(payload).hexdigest()
+    for domain in ((512,1024*1024),None):
+        scope="full" if domain is None else "selected"
+        lab=root/("image-"+scope);lab.mkdir(mode=0o700)
+        output=lab/"output";output.mkdir(mode=0o700)
+        for directory in (lab,output):os.chown(directory,10001,10001)
+        job=uuid.uuid4().hex;name="xel-dplus-image-"+uuid.uuid4().hex[:12]
+        row={"connection":cid,"job":job,"operator":1,"destination":"root","expires":time.time()+300}
+        for filename in ("source-ticket.json","destination-ticket.json"):
+            write_json(config/filename,row,mode=0o640,gid=10001)
+        command=["docker","run","--rm","-i","--name",name,"--pull","never",
+            "--network","none","--read-only","--cap-drop","ALL",
+            "--security-opt","no-new-privileges","--user","10001:10001",
+            "--pids-limit","64","--memory","512m","--cpus","1",
+            "--tmpfs","/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777",
+            "--mount",f"type=bind,src={runtime},dst=/run/xel-dplus,readonly",
+            "--mount",f"type=bind,src={lab},dst=/lab",
+            "--entrypoint","python",image,"-c",IMAGING_CLIENT,
+            json.dumps([initial,cid,job,expected,domain])]
+        client=subprocess.Popen(command,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+        try:
+            if not select.select([client.stdout],[],[],90)[0]:raise RuntimeError("D+ image pin not allocated")
+            marker=client.stdout.readline().strip()
+            if marker!="IMAGE_PIN_READY":
+                out,err=client.communicate(timeout=10)
+                raise RuntimeError(f"D+ image preflight failed: {marker} {out[-1000:]} {err[-2000:]}")
+            pinned=output/"image"/"disk.img";mp=output/"image"/"disk.map"
+            st=pinned.stat()
+            assert stat.S_ISREG(st.st_mode) and st.st_nlink==1 and st.st_size==len(payload)
+            pin={k:row[k] for k in ("connection","job","operator","destination")}
+            pin["review"]={"output":[st.st_dev,st.st_ino],"domain":domain,"retries":0,"map_sha256":hashlib.sha256(mp.read_bytes()).hexdigest()}
+            write_json(config/"capture-ticket.json",pin,mode=0o640,gid=10001)
+            client.stdin.write("IMAGE_PIN_REVIEWED\n");client.stdin.flush()
+            if domain is None:
+                if not select.select([client.stdout],[],[],240)[0]:
+                    raise RuntimeError("D+ full image did not finish")
+                mark=client.stdout.readline().strip()
+                if mark!="IMAGE_RELEASED":
+                    out,err=client.communicate(timeout=10)
+                    raise RuntimeError(f"D+ capture failed: {mark} {out[-1000:]} {err[-2000:]}")
+                assert authority_status(runtime)["busy"]==0
+                for filename in ("source-ticket.json","destination-ticket.json"):
+                    (config/filename).unlink()
+                disabled=json.loads(run(["docker","exec","--user","10001:10001",manager_name,"python","-c",
+                    "import json;from xel_importer.dplus_hotplug import set_manager_enabled;print(json.dumps(set_manager_enabled(False)))"]).stdout)
+                assert disabled=={"enabled":False,"state":"disabled","active":False},disabled
+                out,err=client.communicate("DETACH_RECOVERY\n",timeout=140)
+            else:
+                out,err=client.communicate(timeout=260)
+            if client.returncode or "IMAGE_VERIFIED" not in out:
+                raise RuntimeError(f"D+ imaging failed: {out[-1500:]} {err[-2500:]}")
+            actual=(output/"image"/"disk.img").read_bytes()
+            if domain is None:
+                assert actual==payload
+                candidates=list((output/"recovered").rglob("HELLO.TXT"))
+                assert len(candidates)==1 and candidates[0].read_bytes()==b"Saved on fixture-a\n"
+            else:
+                a,n=domain
+                assert len(actual)==len(payload) and actual[a:a+n]==payload[a:a+n]
+                assert actual[:a]==bytes(a) and actual[a+n:]==bytes(len(payload)-a-n)
+            if domain is None:
+                restored=json.loads(run(["docker","exec","--user","10001:10001",manager_name,"python","-c",
+                    "import json;from xel_importer.dplus_hotplug import set_manager_enabled;print(json.dumps(set_manager_enabled(True)))"]).stdout)
+                assert restored["enabled"] and restored["active"],restored
+                for _ in range(80):
+                    try:
+                        if authority_status(runtime)["sources"]:break
+                    except (OSError,ValueError,KeyError):pass
+                    time.sleep(.1)
+                else:raise RuntimeError("D+ source authority failed after saved-image recovery")
+            assert authority_status(runtime)["busy"]==0
+            fd=os.open(node,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_NONBLOCK);os.close(fd)
+            print(f"PASS: actual dynamic D+ native ddrescue {scope}, independent byte oracle and confirmed release",flush=True)
+        finally:
+            subprocess.run(["docker","rm","-f",name],capture_output=True,timeout=30)
+            if client.poll() is None:client.kill();client.communicate(timeout=10)
+            for filename in ("source-ticket.json","destination-ticket.json","capture-ticket.json"):
+                (config/filename).unlink(missing_ok=True)
+
+
 def main(image):
     if os.geteuid() != 0 or not shutil.which("docker") or not shutil.which("losetup"):
         raise RuntimeError("Root Docker/loop CI runner required")
@@ -201,7 +345,8 @@ def main(image):
             run([
                 "docker", "run", "-d", "--name", name, "--pull", "never",
                 "--network", "none", "--read-only", "--pids-limit", "32",
-                "--cpus", "1", "--memory", "256m", "--user", "0:0",
+                "--cpus", "1", "--memory", "512m", "--user", "0:0",
+                "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777",
                 "--cap-drop", "ALL", "--cap-add", "MKNOD", "--cap-add", "SETUID",
                 "--cap-add", "SETGID", "--security-opt", "no-new-privileges",
                 "--device-cgroup-rule", "b 7:* rm",
@@ -294,6 +439,20 @@ def main(image):
                           name, "python", "-c", READ]).stdout.splitlines()
             assert result == [prefix_digest, "WRITE_DENIED"], result
             reviewed_imports(image, root, runtime, config, initial, loop)
+            reviewed_images(image,root,runtime,config,initial,loop,payload,name)
+            old_cid=authority_status(runtime)["sources"][0]["connection"]
+            run(["docker","restart","--time","20",name],timeout=45)
+            for _ in range(100):
+                try:
+                    health=authority_status(runtime)
+                    if health["sources"] and health["sources"][0]["connection"]!=old_cid:break
+                except (OSError,ValueError,KeyError):pass
+                time.sleep(.1)
+            else:raise RuntimeError("Enabled D+ did not restore fresh authority after restart")
+            restored=json.loads(run(["docker","exec","--user","10001:10001",name,"python","-c",manager_code]).stdout)
+            assert restored["enabled"] and restored["active"],restored
+            assert run(["docker","exec","--user","10002:10001",name,"python","-c",READ]).stdout.splitlines()==[prefix_digest,"WRITE_DENIED"]
+            print("PASS: enabled preference restores fresh authority automatically",flush=True)
 
             # The web container is separate and never receives the helper node.
             absent = run(["docker", "run", "--rm", "--pull", "never", "--network", "none",
@@ -321,6 +480,13 @@ def main(image):
             check = run(["docker", "exec", name, "python", "-c",
                          "from pathlib import Path; raise SystemExit(1 if Path('/dev/sdz').exists() else 0)"])
             assert check.returncode == 0
+            run(["docker","restart","--time","20",name],timeout=45)
+            for _ in range(100):
+                saved=json.loads(run(["docker","exec","--user","10001:10001",name,"python","-c",manager_code],check=False).stdout or "{}")
+                if saved.get("state")=="disabled":break
+                time.sleep(.1)
+            else:raise RuntimeError("Explicit D+ disable did not survive restart")
+            assert saved=={"enabled":False,"state":"disabled","active":False}
             assert hashlib.sha256(backing.read_bytes()).hexdigest() == digest
             print("PASS: disabled-by-default manager, dynamic post-start node, authority startup, isolated web, nonroot exact read, writable denial, revoke and unchanged source")
         finally:

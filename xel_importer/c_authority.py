@@ -14,6 +14,7 @@ from pathlib import Path
 import re
 import signal
 import socket
+import select
 import socketserver
 import stat
 import struct
@@ -607,15 +608,29 @@ class Handler(socketserver.StreamRequestHandler):
                 req=json.loads(data); op=req.get("op") if isinstance(req,dict) else None
                 if op=="status" and set(req)=={"op"}:
                     _send(self.wfile,{"ok":True,**authority.status()})
-                elif uid==authority.config.peer_uid and op=="acquire" and set(req)=={"op","connection","job","operator","destination"} and worker is None:
+                elif uid==authority.config.peer_uid and op in ("acquire","acquire-capture") and set(req)=={"op","connection","job","operator","destination"} and worker is None:
                     if (not isinstance(req["connection"],str) or not CID.fullmatch(req["connection"])
                         or not isinstance(req["job"],str) or not TOKEN.fullmatch(req["job"])
                         or type(req["operator"]) is not int or req["operator"]<=0
                         or not isinstance(req["destination"],str) or not TOKEN.fullmatch(req["destination"])):
                         raise SourceDenied("Invalid acquisition claim")
                     cid=req["connection"]
-                    worker=authority.acquire(cid,req["job"],req["operator"],req["destination"])
+                    factory=authority.acquire if op=="acquire" else getattr(authority,"acquire_capture",None)
+                    if not callable(factory):raise SourceDenied("Acquisition operation denied")
+                    worker=factory(cid,req["job"],req["operator"],req["destination"])
                     _send(self.wfile,{"ok":True})
+                elif op=="capture-pass" and set(req)=={"op","offset","length","retry"} and worker is not None and callable(getattr(worker,"capture_pass",None)):
+                    from .dplus_capture import receive_fds
+                    _send(self.wfile,{"ok":True,"ready":True})
+                    fds=receive_fds(self.request)
+                    try:
+                        version=worker.capture_pass(*fds,req["offset"],req["length"],req["retry"],
+                            lambda:not select.select([self.request],[],[],0)[0])
+                        _send(self.wfile,{"ok":True,"version":version})
+                    except (OSError,ValueError,TypeError,RuntimeError,SourceDenied):
+                        _send(self.wfile,{"ok":False,"error":"Native acquisition interrupted"})
+                    finally:
+                        for fd in fds:os.close(fd)
                 elif op=="read" and set(req)=={"op","offset","length"} and worker is not None:
                     if type(req["length"]) is not int or not 0<req["length"]<=MAX_READ:
                         raise SourceDenied("Read exceeds bound")

@@ -149,24 +149,33 @@ def capture(lease,image,output,current_map,previous,authorized,claim_retry,claim
     """Run actual GNU ddrescue in bounded domains; commit only clean invocations."""
     if image["engine"]!=ENGINE or image["size"]!=lease.record.size or image["sector"]!=lease.record.sector or image["fingerprint"]!=lease.expected_digest:
         raise SourceDenied("Reviewed imaging identity changed")
+    from .dplus_capture import DplusCaptureLease
+    remote=type(lease) is DplusCaptureLease
     def check():
         return authorized() is True and lease.check() is True
     with tempfile.TemporaryDirectory(prefix="xel-reviewed-ddrescue-") as directory:
         work=Path(directory);mp=work/"disk.map";mp.write_bytes(current_map)
         try:
-            version=run([tool("ddrescue"),"--version"],[],work,check,limit=8192).decode("ascii").splitlines()[0]
-            if not version.startswith("GNU ddrescue "):raise SourceDenied("Unexpected acquisition executable")
+            version=None
+            if not remote:
+                version=run([tool("ddrescue"),"--version"],[],work,check,limit=8192).decode("ascii").splitlines()[0]
+                if not version.startswith("GNU ddrescue "):raise SourceDenied("Unexpected acquisition executable")
             prior_map=parse_ddrescue_map(current_map.decode("ascii"),image["size"],sector=image["sector"])
             scope=capture_scope(image["size"],image["sector"],lease.domain)
             validate_rescue_domain([(0,image["size"],"?")],prior_map["extents"],*scope)
             unresolved=scope_readable(prior_map["extents"],scope)!=scope[1]
             for offset,length,retry_pass in acquisition_passes(image["size"],first_copy_domain(image["size"],lease.domain),image["retries"],lambda:unresolved and claim_retry(),claim_copy,selection=scope):
-                argv=ddrescue_argv(lease.fd,output,mp,image["sector"],image["size"],
-                    int(bool(retry_pass)),retry_pass==0,offset,length,
-                    reviewed_block=None if lease.fixture else lease.record,reverse=retry_pass==2)
-                # Only this reviewed positional write gets a larger child file
-                # size ceiling; other tools retain their existing bound.
-                run(argv,[lease.fd,output],work,check,graceful=True,file_limit=max(256*1024**2,offset+length))
+                if remote:
+                    raw,version=lease.run_pass(output,mp.read_bytes(),offset,length,retry_pass,check)
+                    if not version.startswith("GNU ddrescue "):raise SourceDenied("Unexpected helper engine")
+                    mp.write_bytes(raw)
+                else:
+                    argv=ddrescue_argv(lease.fd,output,mp,image["sector"],image["size"],
+                        int(bool(retry_pass)),retry_pass==0,offset,length,
+                        reviewed_block=None if lease.fixture else lease.record,reverse=retry_pass==2)
+                    # Only this reviewed positional write gets a larger child file
+                    # size ceiling; other tools retain their existing bound.
+                    run(argv,[lease.fd,output],work,check,graceful=True,file_limit=max(256*1024**2,offset+length))
                 if not check() or mp.stat().st_size>8*1024**2:raise SourceDenied("Native map unavailable or oversized")
                 parsed=parse_ddrescue_map(mp.read_text(encoding="ascii"),image["size"],sector=image["sector"])
                 validate_rescue_domain(prior_map["extents"],parsed["extents"],offset,length)

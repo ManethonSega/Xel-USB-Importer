@@ -1,10 +1,11 @@
 # Run 22 partial milestone (24 December 2026)
 
 - [x] Correct strict host request, previous-generation admission and effective mount checks.
-- [x] Correct fail-closed stop/release state, live revocation and conservative restart behavior; add focused denial tests.
-- [x] Add real dynamic whole/selected TSK reviewed-import OCI test to build and reload path (test implementation, not hosted pass).
+- [x] Preserve the administrator enable/disable preference across restart; revalidate current generation and persist interrupted disable intent; add focused tests.
+- [x] Prior hosted build actual dynamic whole/selected TSK reviewed-import OCI pass, independent manifest/bytes and release; new revision needs rerun.
 - [ ] Verify exact candidate hosted OCI and all regressions; resolve final exact-source review findings.
-- [ ] Implement D+ reviewed browser acquisition and native ddrescue inside the isolated authority, independently authorized writer/map and durable interrupted/restart behavior.
+- [x] Candidate implementation: helper-native ddrescue, independent output/map/domain receipt, private reviewed browser composition and automatic enabled restart; real new-hosted qualification pending.
+- [ ] Prove actual browser end-to-end, pause/resume/cancel/disconnect, resources and durable interruption with the D+ pathway.
 - [ ] Qualify both options, recovery, interruption, release and stopped handoff; complete Run 22.4 packaging and strict acceptance review before merge.
 - [ ] Physical H01-H12 belong to Run 24; original media remain prohibited.
 

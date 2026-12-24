@@ -49,8 +49,10 @@ class ReviewedImageAdapter:
         self.registry=registry;self._intent_stamp=None;self._preview=False;self.reviewed_retries=reviewed_retries
         if registry is not None:
             from .c_adapter import CAdapter
-            if (type(registry) is not CAdapter or registry.db is not db or type(cid) is not Connection
-                    or record.reason!="LAB_ONLY" or not re.fullmatch(r"loop[0-9]+",record.name)
+            from .dplus_adapter import DplusReviewedRegistry
+            approved=(type(registry) is CAdapter and record.reason=="LAB_ONLY" and re.fullmatch(r"loop[0-9]+",record.name)
+                      or type(registry) is DplusReviewedRegistry and record.reason=="DOCKER_HOTPLUG_AUTHORIZED" and record.name=="sdz")
+            if (not approved or registry.db is not db or type(cid) is not Connection
                     or cid.port!=record.port or cid.size!=record.size or not cid.read_only
                     or cid.protected_system_disk or cid.reliable or parent_pin is None
                     or type(reviewed_retries) is not int or reviewed_retries not in (0,1,2)):
@@ -220,7 +222,9 @@ class ReviewedImageAdapter:
             try:
                 lease=self.lease_factory(self.attempt,allowed)
                 try:
-                    if type(lease) is not native.CaptureLease or lease.record!=self.record or lease.expected_digest!=self.expected_digest or lease.domain!=self.attempt.domain or (self.registry is not None and lease.fixture):
+                    from .dplus_capture import DplusCaptureLease
+                    expected= DplusCaptureLease if self.record.reason=="DOCKER_HOTPLUG_AUTHORIZED" else native.CaptureLease
+                    if type(lease) is not expected or lease.record!=self.record or lease.expected_digest!=self.expected_digest or lease.domain!=self.attempt.domain or (self.registry is not None and lease.fixture):
                         raise SourceDenied("Unexpected reviewed lease")
                     if not allowed():raise SourceDenied("Reviewed capture admission revoked")
                 except BaseException:

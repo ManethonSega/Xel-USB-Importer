@@ -181,7 +181,7 @@ SMART, streaming TSK and measured Rsync decision.
 
 ## Run 22: D+ independent hotplug and parity
 
-**Started 23 December 2026 from exact `main` `14681b3`. Sega authorized the Docker host-rule workaround. 22.2 is implemented as a standard-installed, default-off, one-button candidate.** Disposable dynamic OCI qualification on the prior revision covers the helper boundary. As of 24 December, the development branch adds release/admission corrections and a whole/selected TSK dynamic OCI test candidate; exact hosted results and complete 22.3 browser/native imaging/recovery parity and 22.4 closure remain open. No main promotion. See [Run 22](RUN_22.md).
+**Started 23 December 2026 from exact `main` `14681b3`. Sega authorized the Docker host-rule workaround and automatic restoration of the saved enable preference after restart.** Prior hosted build passed actual whole/selected TSK dynamic OCI import and virtual labs; a stale browser assertion failed and independent reload was skipped. New development candidate adds helper-native ddrescue, private reviewed D+ browser composition and expanded OCI imaging/recovery/restart qualification. Complete 22.3 and 22.4 acceptance remain open, no main promotion. See [Run 22](RUN_22.md).
 
 **Components:** existing restricted D+ authority, Linux/OCI device controls, shared TSK, ddrescue, PhotoRec, Xel source/destination contracts. UDisks2 remains guest-only, Smartmontools conditional on safe D+ interface. A03/A04/A05/A06/A14; F33, regress F05/F06/F07/F22/F26/F32/F34/F35/F36/F43.
 

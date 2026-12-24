@@ -8,9 +8,9 @@ Offline USB file import, disk imaging and data recovery manager for **TrueNAS Co
 
 ## Run 22 current D+ candidate
 
-The standard offline configuration bundle now includes the D+ host helper, rule, service and default policy. Installation leaves D+ disabled. The administrator enables or disables it with one button in Xel. The web process remains non-root and never receives a block node, Docker socket or host `/dev` mount.
+The standard offline configuration bundle includes the D+ host helper, rule, service and default policy. Fresh installations leave D+ disabled; upgrades and helper restarts retain the administrator's enable/disable preference. An enabled helper automatically resumes its current validated attachment without a second click. An explicit Disable survives restart. The web process remains non-root and receives no block node, Docker socket or host `/dev` mount.
 
-The previous disposable OCI gate covers post-start device creation, exact non-root reads, writable-open denial, web isolation, revocation and unchanged backing bytes. On the Run 22 development branch, safety review has led to stricter host admission, independent live revocation, release confirmation and fail-closed restart handling. A new OCI qualification exercises whole and selected ordinary TSK import from the bounded D+ authority using an independent fixture supervisor; exact hosted execution is pending. The web-facing D+ adapter still does not start ordinary acquisition jobs. D+ native ddrescue, browser acquisition and saved-image recovery parity, stopped C/D+ handoff and final packaging gates remain open. No original media or production activation.
+The prior exact hosted candidate passed whole and selected ordinary TSK import from the dynamic D+ authority, independent source-byte and manifest checks, writable-open denial and release. Its standalone browser regression failed an outdated unavailable-manager message assertion. The corrected candidate adds native GNU ddrescue inside the helper, with independently pinned output identity and capture scope, verified map transfer, the private reviewed D+ browser composition, and new real OCI full/selected imaging, saved-image recovery with the mapping removed, and restart tests. These new hosted tests still require a successful run. The ordinary deployed D+ adapter remains control-only until the reviewed application path is qualified. Full pause/resume/cancel, C/D+ handoff, resource and final package gates remain open. No original media or production activation.
 
 [Run 22 design and current boundary](docs/RUN_22.md) · [D+ installation and control](deployment/dplus/README.md)
 
@@ -79,7 +79,7 @@ Historical development build 0.15.0 gallery, using generated media only. See the
 | 19 | [Imaging and parallel acquisition laboratory exit](docs/RUN_19.md#run-19-disposable-lab-exit-and-remaining-safety-constraints) |
 | 20 | Complete for the [documented lab scope](docs/RUN_20_ACCEPTANCE.md), including the optional Unearth extension and Pause/Resume fix |
 | 21 | Complete for the [documented software and disposable-lab scope](docs/RUN_21.md) |
-| 22 | 22.2 safety corrections and 22.3 isolated TSK test candidate; browser/imaging parity and 22.4 closure open |
+| 22 | Prior dynamic full/selected TSK import hosted pass; refreshed restart, helper-native imaging and private browser candidate; final parity, CI and 22.4 open |
 | 23 | Standalone installation, dependency qualification and migration |
 | 24 | Physical Lenovo/TrueNAS qualification |
 

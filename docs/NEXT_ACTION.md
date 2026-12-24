@@ -1,6 +1,7 @@
-# Next action, Run 22.3 partial candidate (24 December 2026)
+# Next action, Run 22.3 native imaging and browser candidate (24 December 2026)
 
-Run 22.3 and 22.4 are not closed. The development branch contains reviewed host admission/revocation corrections and a new dynamic OCI TSK whole/selected import qualification test. The browser adapter still exposes only control and health. Verify the exact hosted candidate, then implement the independently authorized isolated native ddrescue acquisition and browser job contract. Test both C and D+ through ordinary import, imaging, recovery, interference, cancellation, durable restart and stopped handoff, then close the packaging and strict requirement ledger. No raw FD or device in the D+ web process; do not merge on a green infrastructure-only test. Physical H01-H12 remain Run 24 work. [Design and remaining criteria](RUN_22.md).
+Run 22.3 and 22.4 remain open. Prior exact hosted D+ whole/selected TSK import, bundled-runtime build and all three virtual labs passed; the browser message assertion failed and independent offline reload was skipped. The new candidate corrects the assertion, restores the administrator's D+ preference automatically after restart, adds native ddrescue in the isolated helper with independent destination/domain/map binding, and wires a private reviewed D+ browser composition. Verify exact hosted full/selected acquisition, saved-image recovery after source revocation and restart tests. Remaining: real D+ browser workflow, interruption/resume/cancel and resource enforcement, stopped C/D+ handoff, independent package reload and strict requirement ledger. Physical H01-H12 remain Run 24 work. Do not merge before the complete gate. [Run 22 evidence and decisions](RUN_22.md).
+
 
 ## Previous Run 22.2 handoff
 

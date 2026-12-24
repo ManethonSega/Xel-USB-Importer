@@ -50,7 +50,11 @@ class ReviewedImportAdapter:
         self.uses_registry_observation=type(connection) is Connection
         self.lock=threading.RLock();self.volumes=None;self.reader=None;self.lease=None;self.preflight_used=False
         if self.uses_registry_observation:
-            if (not require_expiring_intent or parent_pin is None or record.reason!="LAB_ONLY"
+            from .dplus_authority import DYNAMIC_SOCKET, HELPER_UID
+            from pathlib import Path
+            approved=(record.reason=="LAB_ONLY" or (record.reason=="DOCKER_HOTPLUG_AUTHORIZED"
+                and record.name=="sdz" and Path(socket_path)==DYNAMIC_SOCKET and authority_uid==HELPER_UID))
+            if (not require_expiring_intent or parent_pin is None or not approved
                     or connection.port!=record.port or connection.size!=record.size or not connection.read_only
                     or connection.reliable or connection.protected_system_disk):
                 raise SourceDenied("Exact disposable observation and destination pin required")

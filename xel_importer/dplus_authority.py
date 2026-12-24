@@ -28,6 +28,7 @@ PEER_GID = 10001
 POLICY = Path("/etc/xel-dplus/policy.json")
 TICKET = Path("/etc/xel-dplus/source-ticket.json")
 DESTINATION = Path("/etc/xel-dplus/destination-ticket.json")
+CAPTURE_TICKET = Path("/etc/xel-dplus/capture-ticket.json")
 SOCKET = Path("/run/xel-dplus/control.sock")
 DYNAMIC_SOCKET = Path("/run/xel-dplus/authority/control.sock")
 DIGEST = re.compile(r"[0-9a-f]{64}")
@@ -217,6 +218,23 @@ class DplusAuthority:
         return LeaseChecks(present, self.config.matches(record), source, dest, present)
 
     def acquire(self, cid, job, operator, destination):
+        return self._acquire(cid,job,operator,destination,self.worker_factory)
+
+    def acquire_capture(self,cid,job,operator,destination):
+        if self.config.purpose != "authorized-docker-hotplug":
+            raise SourceDenied("Native acquisition requires dynamic D+")
+        from .dplus_capture import NativeCaptureWorker
+        def review():
+            row=trusted_json(CAPTURE_TICKET)
+            if (not isinstance(row,dict) or set(row)!={"connection","job","operator","destination","review"}
+                    or (row["connection"],row["job"],row["operator"],row["destination"])!=(cid,job,operator,destination)):
+                raise SourceDenied("Independent native capture review unavailable")
+            return row["review"]
+        def factory(record,checks,timeout):
+            return NativeCaptureWorker(record,checks,timeout=timeout,capture_review=review)
+        return self._acquire(cid,job,operator,destination,factory)
+
+    def _acquire(self,cid,job,operator,destination,factory):
         self.refresh()
         try:
             claim = (self.grant_broker.issue(cid,job,operator,destination,self.config.peer_uid)
@@ -238,10 +256,10 @@ class DplusAuthority:
             checks = lambda record: self._checks(cid, record, claim)
             if not checks(r).allowed():
                 raise SourceDenied("Separate source and destination tickets required")
-            # Already non-root and capability-free. No setuid, root launcher,
-            # SCM_RIGHTS or raw descriptor in the web process.
+            # Already non-root and capability-free. No setuid, root launcher or
+            # raw source descriptor in the web process.
             opening = True
-            worker = self.worker_factory(r, checks, timeout=10)
+            worker = factory(r, checks, timeout=10)
             with self.lock:
                 self.leases[cid] = worker
             if not checks(r).allowed():
