@@ -1,6 +1,6 @@
-# Proposed next work | Run 22.5
+# Current work | Run 22.5
 
-Read the [Run 22.5](RUN_22_5.md) source port plan and [checklist](../tasks/todo.md#run-225-implementation-checklist). This is a design proposal. Neither implementation nor Run 23 has started. On execution, verify the current main revision and first reproduce the [main benchmark failure](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51587565634/job/159444653293) with the original 120-second deadline. Keep the mounted rsync comparison distinct from a fully verified import. Preserve C and D+ through independent package reload. Run 24 still owns physical approval.
+Resume T02 on `feature/run22-5-truenas-import-work`. T01 reproduced the [main benchmark failure](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51587565634/job/159444653293) without changing the 120-second deadline; T03 pinned the historical TrueNAS inputs. [Local T02 evidence](evidence/run22-5/README.md#resumption-permission-control-and-scored-run) records 447 passing regression tests and four successful local queue trials, including two misses of the 90-second headroom target. Verify the exact reader candidate on `feature/run22-5-truenas-import-candidate`, complete the independent-runner gate and record the source-release review before any promotion. The runtime rsync port is not yet implemented. Neither Run 23 nor physical qualification has started. See the [run plan](RUN_22_5.md) and [task checklist](../tasks/todo.md#run-225-implementation-checklist).
 
 ## Prior handoff at the Run 22.4 exit
 

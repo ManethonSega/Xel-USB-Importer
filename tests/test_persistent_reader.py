@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 from xel_importer.native_reader import PersistentReadSession, ReadChannel, Slice, seal_image, _run, ImageReader
+from xel_importer.native_reader import NativeEntry, NativeVolume
 from xel_importer.devices import SourceDenied
 from xel_importer.verified_image import VerifiedImage
 from xel_importer.native_process import NativeReleaseUnconfirmed
@@ -226,7 +227,7 @@ class PersistentReaderTests(unittest.TestCase):
 
 class AuthorityDispatchTests(unittest.TestCase):
     def setUp(self):
-        from xel_importer.native_reader import AuthorityStream, NativeEntry, NativeVolume
+        from xel_importer.native_reader import AuthorityStream
         from unittest.mock import Mock
         self.source=object.__new__(AuthorityStream)
         self.source.reader=Mock();self.source.reader.close.return_value=True
@@ -242,14 +243,20 @@ class AuthorityDispatchTests(unittest.TestCase):
             NativeEntry(('large',),'file',2097152,None,None,7)),self.slice,self.source.size),)
         self.addCleanup(self.reader.close)
 
-    def test_single_chunk_authority_uses_bounded_one_shot_with_fresh_eof(self):
-        with patch('xel_importer.native_reader._run',side_effect=[b'payload',b'',b'x'*1048576,b'']) as run,patch('xel_importer.native_reader.PersistentReadSession') as persistent:
+    def test_small_authority_payloads_reuse_stream_across_fresh_one_shot_eof(self):
+        with patch('xel_importer.native_reader._run',side_effect=[b'',b'']) as run,patch('xel_importer.native_reader.PersistentReadSession') as persistent:
+            stream=persistent.return_value;stream.slice=self.slice;stream.count=0;stream.BUDGET=64
+            stream.read.side_effect=[b'payload',b'x'*1048576]
             self.assertEqual(self.reader.read('v',('small',),0,1048576),b'payload')
             self.assertEqual(self.reader.read('v',('small',),7,1),b'')
             self.assertEqual(len(self.reader.read('v',('exact',),0,1048576)),1048576)
             self.assertEqual(self.reader.read('v',('exact',),1048576,1),b'')
-            persistent.assert_not_called()
-            self.assertEqual([x.args[2] for x in run.call_args_list], [['read',5,0,1048576],['read',5,7,1],['read',6,0,1048576],['read',6,1048576,1]])
+            persistent.assert_called_once_with(self.source,self.slice,self.reader.authorized)
+            stream.start.assert_called_once()
+            stream.close.assert_not_called()
+            self.assertEqual(stream.read.call_count,2)
+            self.assertEqual([x.args[2] for x in run.call_args_list],
+                             [['read',5,7,1],['read',6,1048576,1]])
 
     def test_multichunk_authority_reuses_stream_and_fresh_eof(self):
         with patch('xel_importer.native_reader._run',return_value=b'') as run,patch('xel_importer.native_reader.PersistentReadSession') as persistent:
@@ -259,26 +266,88 @@ class AuthorityDispatchTests(unittest.TestCase):
                 self.assertEqual(len(self.reader.read('v',('large',),offset,1048576)),1048576)
             self.assertEqual(self.reader.read('v',('large',),2097152,1),b'')
             persistent.assert_called_once_with(self.source,self.slice,self.reader.authorized)
-            stream.start.assert_called_once();stream.close.assert_called_once();self.assertEqual(stream.read.call_count,2)
+            stream.start.assert_called_once();stream.close.assert_not_called();self.assertEqual(stream.read.call_count,2)
             run.assert_called_once_with(self.source,self.slice,['read',7,2097152,1],self.reader.authorized,0)
+            self.reader.close();stream.close.assert_called_once()
 
-    def test_stream_close_failure_prevents_fresh_eof_and_retry(self):
+    def test_empty_file_on_another_partition_closes_previous_stream_before_eof(self):
+        from dataclasses import replace
+
+        first, = self.reader.volumes
+        first_slice = Slice(0, self.source.size // 2)
+        second_slice = Slice(first_slice.length, first_slice.length)
+        self.reader.volumes = (replace(first, slice=first_slice, size=first_slice.length),
+                               NativeVolume('v2', 'v2', 'ext4', (
+                                   NativeEntry(('empty',), 'file', 0, None, None, 5),
+                               ), second_slice, second_slice.length))
+        with patch('xel_importer.native_reader.PersistentReadSession') as persistent:
+            stream = persistent.return_value
+            stream.slice = first_slice
+            stream.read.return_value = b'payload'
+            self.assertEqual(self.reader.read('v', ('small',), 0, 7), b'payload')
+
+            def eof(*args):
+                stream.close.assert_called_once()
+                self.assertIsNone(self.reader.session)
+                return b''
+
+            with patch('xel_importer.native_reader._run', side_effect=eof) as run:
+                self.assertEqual(self.reader.read('v2', ('empty',), 0, 1), b'')
+            run.assert_called_once_with(self.source, second_slice, ['read', 5, 0, 1],
+                                        self.reader.authorized, 0)
+
+    def test_stream_close_failure_prevents_release_and_retry(self):
         with patch('xel_importer.native_reader._run') as run,patch('xel_importer.native_reader.PersistentReadSession') as persistent:
             stream=persistent.return_value;stream.slice=self.slice;stream.count=1;stream.BUDGET=64
             stream.read.return_value=b'x'*1048576
             self.reader.read('v',('large',),0,1048576)
             stream.close.side_effect=SourceDenied('unconfirmed child closure')
-            with self.assertRaises(SourceDenied):self.reader.read('v',('large',),2097152,1)
+            with self.assertRaises(SourceDenied):self.reader.close()
             with self.assertRaises(SourceDenied):self.reader.read('v',('large',),1048576,1048576)
             self.assertTrue(self.reader.stream_failed);run.assert_not_called()
             stream.close.side_effect=None # Controlled fake only; allow cleanup.
 
     def test_single_chunk_fresh_eof_growth_denied_without_retry(self):
-        with patch('xel_importer.native_reader._run',side_effect=[b'payload',b'x']) as run:
+        with patch('xel_importer.native_reader._run',return_value=b'x') as run,patch('xel_importer.native_reader.PersistentReadSession') as persistent:
+            stream=persistent.return_value;stream.slice=self.slice;stream.count=0;stream.BUDGET=64
+            stream.read.return_value=b'payload'
             self.reader.read('v',('small',),0,1048576)
             with self.assertRaises(SourceDenied):self.reader.read('v',('small',),7,1)
             with self.assertRaises(SourceDenied):self.reader.read('v',('small',),0,1048576)
-            self.assertEqual(run.call_count,2)
+            self.assertEqual(run.call_count,1)
+            self.assertIsNone(self.reader.session)
+            stream.close.assert_called_once()
+
+    def test_unreaped_payload_parser_during_eof_failure_latches_release_uncertainty(self):
+        from unittest.mock import Mock
+
+        stream = PersistentReadSession(self.source, self.slice, self.reader.authorized)
+        stream.closed = True  # Abort already started; only the bounded reap remains.
+        child = Mock(pid=12345)
+        child.poll.return_value = None
+        child.wait.side_effect = subprocess.TimeoutExpired('fixture child', 5)
+        self.addCleanup(setattr, child.poll, 'return_value', -9)
+        self.addCleanup(setattr, self.reader, 'native_release_unconfirmed', False)
+        stream.process = child
+        self.reader.session = stream
+        with patch('xel_importer.native_reader.os.killpg'), patch(
+                'xel_importer.native_reader._run', side_effect=SourceDenied('fresh EOF denied')) as run:
+            with self.assertRaises(NativeReleaseUnconfirmed):
+                self.reader.read('v', ('small',), 7, 1)
+            with self.assertRaises(SourceDenied):
+                self.reader.read('v', ('small',), 0, 7)
+            run.assert_called_once()
+            self.assertIs(self.reader.session, stream)
+            self.source.reader.close.assert_not_called()
+
+        # A later cleanup can close the authority, but cannot rewrite the
+        # earlier unconfirmed release as successful.
+        child.poll.return_value = -9
+        with self.assertRaises(NativeReleaseUnconfirmed):
+            self.reader.close()
+        self.source.reader.close.assert_called_once()
+        self.assertIsNone(self.reader.session)
+        self.assertIsNone(self.reader.fd)
 
 
 class PauseReleaseTests(unittest.TestCase):

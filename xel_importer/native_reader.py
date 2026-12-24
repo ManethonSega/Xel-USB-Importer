@@ -448,7 +448,7 @@ class PersistentReadSession:
                 try:os.killpg(p.pid,signal.SIGKILL)
                 except ProcessLookupError:pass
                 try:p.wait(timeout=5)
-                except subprocess.TimeoutExpired as exc:raise SourceDenied("Native stream release unconfirmed") from exc
+                except subprocess.TimeoutExpired as exc:raise NativeReleaseUnconfirmed("Native stream release unconfirmed") from exc
             telemetry.detach(p)
             p.stdin.close();p.stdout.close();self.process=None
             if self.parent is not None:self.parent.close();self.parent=None
@@ -557,16 +557,22 @@ class ImageReader:
 
     def _close_session(self):
         if self.session is not None:
-            self.session.close();self.session=None
+            try:self.session.close()
+            except NativeReleaseUnconfirmed:
+                self.native_release_unconfirmed=True
+                raise
+            self.session=None
 
     def close(self):
+        # A failed close must never leave this reader reusable.
+        self.stream_failed=True
         self._close_session()
         if self.fd is not None:
             fd=self.fd
             if isinstance(fd,AuthorityStream):fd.close()
             elif not _stream(fd):os.close(fd)
             self.fd=None
-        if self.native_release_unconfirmed:raise NativeReleaseUnconfirmed("Earlier one-shot TSK release unconfirmed")
+        if self.native_release_unconfirmed:raise NativeReleaseUnconfirmed("Earlier TSK release unconfirmed")
     def __enter__(self):return self
     def __exit__(self,*args):self.close()
     def use_recovered_slice(self,start,sectors):
@@ -664,13 +670,11 @@ class ImageReader:
         if self.stream_failed:raise SourceDenied("Native stream previously failed")
         try:
             # EOF/growth check must be fresh, not from TSK's persistent metadata cache.
-            # The authority path uses 1 MiB importer requests. A whole
-            # single-chunk file cannot amortize a session startup plus drain;
-            # retain the validated one-shot path (and independent fresh EOF)
-            # rather than adding repeated receipt/database checks for it.
-            # Explicit sealed-image test sessions may exercise smaller reads.
-            use_stream=(self.persistent and not deleted and expected>0 and
-                        (not isinstance(self.fd,AuthorityStream) or entry.size>1048576))
+            # Reuse one bounded parser for payload frames within an authorized
+            # partition. Each terminal EOF/growth check still runs through the
+            # independent one-shot parser below. Authority-backed EOF checks do
+            # not drain the idle payload parser, allowing safe cross-file reuse.
+            use_stream=self.persistent and not deleted and expected>0
             if use_stream:
                 if self.session is not None and (self.session.slice!=v.slice or self.session.count>=self.session.BUDGET):
                     self._close_session()
@@ -679,7 +683,10 @@ class ImageReader:
                     self.session.start()
                 data=self.session.read(entry.inode,offset,length,expected)
             else:
-                self._close_session()
+                keep_authority_payload_session=(self.persistent and not deleted and expected==0
+                                                and isinstance(self.fd,AuthorityStream)
+                                                and self.session is not None and self.session.slice==v.slice)
+                if not keep_authority_payload_session:self._close_session()
                 if deleted and entry.attribute_id is not None:
                     data=_run(self.fd,v.slice,["read-deleted-ntfs",entry.inode,entry.sequence,entry.attribute_id,offset,expected],self.authorized,expected)
                 else:
@@ -689,5 +696,7 @@ class ImageReader:
             return data
         except BaseException as exc:
             if isinstance(exc,NativeReleaseUnconfirmed):self.native_release_unconfirmed=True
-            if self.persistent:self.stream_failed=True
+            if self.persistent:
+                self.stream_failed=True
+                if self.session is not None:self._close_session()
             raise
