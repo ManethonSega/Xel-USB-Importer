@@ -32,6 +32,7 @@ class DeploymentReview:
     parent: tuple
     import_review: tuple | None
     image_review: tuple | None
+    image_rate: int | None
 
     @classmethod
     def parse(cls, row):
@@ -62,13 +63,18 @@ class DeploymentReview:
             if any(not isinstance(imp[k], str) or not TOKEN.fullmatch(imp[k]) for k in ("preflight", "job")) or imp["preflight"] == imp["job"]:
                 raise ValueError("Distinct import receipts required")
             imp = (storage.component(imp["name"]), imp["preflight"], imp["job"])
+        rate=None
         if img is not None:
-            if not isinstance(img, dict) or set(img) != {"name", "job", "receipt", "image_hash", "map_hash", "domain", "source_hash", "retries"}:
+            required={"name","job","receipt","image_hash","map_hash","domain","source_hash","retries"}
+            if not isinstance(img, dict) or set(img) not in (required,required|{"max_read_rate"}):
                 raise ValueError("Invalid reviewed imaging")
             if (not isinstance(img["source_hash"], str) or not re.fullmatch(r"[a-f0-9]{64}", img["source_hash"])
                     or type(img["retries"]) is not int or img["retries"] not in (0, 1, 2)
                     or img["domain"] is not None and not isinstance(img["domain"], list)):
                 raise ValueError("Invalid independent image scope")
+            rate=img.get("max_read_rate")
+            if rate is not None and (type(rate) is not int or not 65536<=rate<=1024**3):
+                raise ValueError("Invalid reviewed native read rate")
             attempt = CaptureAttempt(img["job"], img["receipt"], img["image_hash"], img["map_hash"],
                                      tuple(img["domain"]) if img["domain"] is not None else None)
             img = (storage.component(img["name"]), attempt, img["source_hash"], img["retries"])
@@ -76,7 +82,7 @@ class DeploymentReview:
             raise ValueError("Independent job review required")
         if imp and img and (imp[0] == img[0] or {imp[1], imp[2]} & {img[1].job, img[1].receipt}):
             raise ValueError("Independent jobs must not collide")
-        return cls(request, epoch, operator, float(expires), root, parts, tuple(parent), imp, img)
+        return cls(request, epoch, operator, float(expires), root, parts, tuple(parent), imp, img, rate)
 
     @classmethod
     def load(cls, path=None):
@@ -202,5 +208,6 @@ class DeploymentGrantBroker:
             domain = list(attempt.domain) if attempt.domain is not None else None
             if (not isinstance(review, dict) or review.get("domain") != domain
                     or review.get("retries") != retries
+                    or review.get("max_read_rate") != profile.image_rate
                     or attempt.map_hash is not None and review.get("map_sha256") != attempt.map_hash):
                 raise SourceDenied("Native pin differs from the deployment review")

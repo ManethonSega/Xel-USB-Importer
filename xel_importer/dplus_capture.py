@@ -170,13 +170,16 @@ class NativeCaptureWorker:
                     if self.review is not None or not self.check() or peer_alive() is not True or select.select([cancel],[],[],0)[0] or time.monotonic()>=deadline:
                         raise SourceDenied("Independent capture pin unavailable")
                     time.sleep(.025)
-            if (not isinstance(review,dict) or set(review)!={"output","domain","retries","map_sha256"}
+            if (not isinstance(review,dict) or set(review) not in ({"output","domain","retries","map_sha256"},{"output","domain","retries","map_sha256","max_read_rate"})
                     or not isinstance(review["output"],list) or len(review["output"])!=2
                     or any(type(v) is not int for v in review["output"])
                     or tuple(review["output"])!=output_id
                     or type(review["retries"]) is not int or not 0<=retry<=review["retries"]<=2
                     or not isinstance(review["map_sha256"],str) or not re.fullmatch(r"[a-f0-9]{64}",review["map_sha256"])):
                 raise SourceDenied("Independent native destination review required")
+            rate=review.get("max_read_rate")
+            if rate is not None and (type(rate) is not int or not 65536<=rate<=1024**3):
+                raise SourceDenied("Independent native read rate invalid")
             from .reviewed_native_acquisition import capture_scope
             start,count=capture_scope(rec.size,rec.sector,review["domain"])
             if not start<=offset<offset+length<=start+count or (
@@ -220,6 +223,7 @@ class NativeCaptureWorker:
                         os.ftruncate(scratch,rec.size)
                         argv = ddrescue_argv(self.fd,scratch,mp,rec.sector,rec.size,
                              int(bool(retry)),retry==0,pos,n,reviewed_block=rec,dplus_dynamic=True,reverse=retry==2)
+                        if rate is not None:argv.insert(1,f"--max-read-rate={rate}")
                         run(argv,[self.fd,scratch],work,authorized,graceful=True,
                             file_limit=max(256*1024**2,pos+n))
                         if not authorized() or mp.stat().st_size>MAP_LIMIT:

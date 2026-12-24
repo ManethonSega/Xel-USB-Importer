@@ -115,6 +115,18 @@ def browser_cases(image, root, runtime, config, initial, node, payload, manager_
     profile_path=profile_dir/"profile.json"
     capture_path=config/"capture-ticket.json"
 
+    def wait_released():
+        deadline=time.monotonic()+15
+        while time.monotonic()<deadline:
+            if authority_status(runtime)["busy"]==0:
+                try:
+                    fd=os.open(node,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_NONBLOCK)
+                    os.close(fd)
+                    return
+                except OSError:pass
+            time.sleep(.05)
+        raise RuntimeError("Independent source release not confirmed")
+
     def publish(path,row):
         temp=path.with_suffix(".new")
         write_json(temp,row,mode=0o640,gid=10001)
@@ -131,9 +143,12 @@ def browser_cases(image, root, runtime, config, initial, node, payload, manager_
                 expected=hashlib.sha256(payload).hexdigest()
                 domain=[512,1024*1024] if case=="image-selected" else None
                 is_import=case.startswith("import")
-                imp={"name":name,"preflight":preflight,"job":job} if is_import else None
+                contention=case in ("image-pause-resume","image-cancel")
+                rate=524288 if contention else None
+                imp={"name":name,"preflight":preflight,"job":job} if is_import else (
+                    {"name":name+"-conflict","preflight":preflight,"job":uuid.uuid4().hex} if contention else None)
                 img=None if is_import else {"name":name,"job":job,"receipt":job,"source_hash":expected,
-                    "retries":0,"image_hash":None,"map_hash":None,"domain":domain}
+                    "retries":0,"image_hash":None,"map_hash":None,"domain":domain,"max_read_rate":rate}
                 st=mount.stat()
                 profile={"version":1,"purpose":"disposable-dplus-browser","request":initial,"epoch":epoch,
                     "operator":1,"root":"root","parts":[],"parent":[st.st_dev,st.st_ino],
@@ -166,7 +181,7 @@ def browser_cases(image, root, runtime, config, initial, node, payload, manager_
                 errors=[];stop=threading.Event();pin_errors=[];pin_thread=None
                 context=browser.new_context(ignore_https_errors=True,viewport={"width":390,"height":844} if "selected" in case else {"width":1366,"height":920})
                 admin_context=browser.new_context(ignore_https_errors=True,viewport={"width":1366,"height":920})
-                def pin(receipt,retries):
+                def pin(receipt,retries,read_rate):
                     path=mount/name/"disk.img";mp=mount/name/"disk.map"
                     try:
                         while not stop.wait(.025):
@@ -184,7 +199,7 @@ def browser_cases(image, root, runtime, config, initial, node, payload, manager_
                                 if st.st_size!=len(payload) or not raw:continue
                             except FileNotFoundError:continue
                             publish(capture_path,{"connection":epoch,"job":receipt,"operator":1,"destination":"root",
-                                "review":{"output":[st.st_dev,st.st_ino],"domain":domain,"retries":retries,
+                                "review":{"output":[st.st_dev,st.st_ino],"domain":domain,"retries":retries,"max_read_rate":read_rate,
                                           "map_sha256":hashlib.sha256(raw).hexdigest()}})
                             return
                     except BaseException as exc:pin_errors.append(exc)
@@ -223,10 +238,12 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as s:
                     headers={"Origin":origin,"X-Xel-Request":"1"}
                     src,=operator.request.get(origin+"/api/sources").json()["sources"]
                     request={"connection":src["id"],"root":"root","name":name}
+                    if not is_import:request.update(capture_domain=domain,retries=0)
                     operator.locator("#once").click()
                     expect(operator.locator("#device-info")).to_contain_text("once")
                     route="/api/imports/inventory" if is_import else "/api/images/preflight"
                     assert operator.request.post(origin+route,headers=headers,data=request).status==403
+                    assert admin.request.post(origin+route,headers=headers,data=request).status==403
                     navigate(operator,"destinations")
                     operator.locator('#request [name="path"]').fill("/archive")
                     operator.locator('#request button').click()
@@ -240,8 +257,11 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as s:
                     controls=operator.locator('#source-picker details')
                     if controls.get_attribute("open") is None:controls.locator("summary").click()
                     operator.locator("#revoke").click();expect(operator.locator("#device-info")).to_contain_text("ask")
+                    assert operator.request.post(origin+route,headers=headers,data=request).status==403
                     operator.locator("#once").click();expect(operator.locator("#device-info")).to_contain_text("once")
                     assert operator.request.post(origin+route,headers=headers,data={**request,"name":"different"}).status==403
+                    if domain is not None:
+                        assert operator.request.post(origin+route,headers=headers,data={**request,"capture_domain":None}).status==403
                     if is_import:
                         operator.locator("#import-name").fill(name)
                         operator.locator("#inventory").click()
@@ -259,7 +279,7 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as s:
                         operator.locator("#image-preview").click()
                         expect(operator.locator("#image-preflight")).to_contain_text("selected work")
                         capture_panel(operator,"#image-panel",evidence/(name+"-preflight.png"))
-                        pin_thread=threading.Thread(target=pin,args=(job,0),daemon=True);pin_thread.start()
+                        pin_thread=threading.Thread(target=pin,args=(job,0,rate),daemon=True);pin_thread.start()
                         operator.locator("#image-start").click()
                     row=operator.locator(f'#jobs [data-job-id="{job}"]')
                     if case in ("image-pause-resume","image-cancel"):
@@ -274,6 +294,10 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as s:
                             except FileNotFoundError:pass
                             time.sleep(.025)
                         else:raise RuntimeError("No actual acquired sector before stop")
+                        conflict=operator.request.post(origin+"/api/imports/inventory",headers=headers,
+                            data={"connection":src["id"],"root":"root","name":imp["name"]})
+                        assert conflict.status==409 and "preview slot" in conflict.text(),conflict.text()
+                        assert authority_status(runtime)["busy"]==1
                         if case.endswith("cancel"):
                             operator.once("dialog",lambda dialog:dialog.accept())
                             row.get_by_role("button",name="Cancel",exact=True).click()
@@ -281,14 +305,19 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as s:
                         else:
                             row.get_by_role("button",name="Pause",exact=True).click()
                             expect(row).to_have_attribute("data-state","interrupted",timeout=60000)
-                            assert authority_status(runtime)["busy"]==0
+                            wait_released()
+                            # Valid second authorized operation succeeds only after release.
+                            allowed=operator.request.post(origin+"/api/imports/inventory",headers=headers,
+                                data={"connection":src["id"],"root":"root","name":imp["name"]})
+                            assert allowed.ok,allowed.text()
+                            wait_released()
                             # Independent retained-file review, not a browser-provided digest.
                             img=dict(img,receipt=uuid.uuid4().hex,retries=1,image_hash=digest(mount/name/"disk.img"),
-                                     map_hash=digest(mount/name/"disk.map"))
+                                     map_hash=digest(mount/name/"disk.map"),max_read_rate=None)
                             profile=dict(profile,image=img,expires=time.time()+800)
                             publish(profile_path,profile)
                             capture_path.unlink(missing_ok=True)
-                            pin(img["receipt"],1)
+                            pin(img["receipt"],1,None)
                             navigate(operator,"image-panel")
                             controls=operator.locator('#source-picker details')
                             if controls.get_attribute("open") is None:controls.locator("summary").click()
@@ -300,8 +329,7 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as s:
                     else:terminal="completed"
                     expect(row).to_have_attribute("data-state",terminal,timeout=180000)
                     if pin_errors:raise pin_errors[0]
-                    assert authority_status(runtime)["busy"]==0
-                    fd=os.open(node,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_NONBLOCK);os.close(fd)
+                    wait_released()
                     row.get_by_role("button",name="View report").click()
                     if is_import:
                         expect(operator.locator("#report-summary")).to_contain_text("completed")
@@ -315,6 +343,13 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as s:
                         report=operator.request.get(origin+"/api/archive-jobs/"+job).json()
                         if terminal=="completed":
                             assert report["native_map_checkpoint"]["map_file_matches"],report
+                            assert report["bytes_done"]==(domain[1] if domain else len(payload)),report
+                            assert report["image"]["status"]==("partial" if domain else "complete"),report
+                            if not domain:assert report["image"]["sha256"]==expected,report
+                            if case=="image-pause-resume":assert report["native_retry_passes_reserved"]==1,report
+                            verified=operator.request.post(origin+"/api/images/"+job+"/verify",headers=headers)
+                            assert verified.ok,verified.text()
+                            assert verified.json()["matches"] and verified.json()["map_matches"],verified.json()
                             actual=(share/name/"disk.img").read_bytes()
                             if domain:
                                 a,n=domain;assert actual[a:a+n]==payload[a:a+n] and actual[:a]==bytes(a) and actual[a+n:]==bytes(len(payload)-a-n)
@@ -340,6 +375,23 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as s:
                             expect(operator.locator(f'#jobs [data-job-id="{kid}"]')).to_have_attribute("data-state","completed",timeout=90000)
                             recovered=list((share/"browser-recovered").rglob("HELLO.TXT"))
                             assert len(recovered)==1 and recovered[0].read_bytes()==b"Saved on fixture-a\n"
+                            child=operator.request.get(origin+"/api/archive-jobs/"+kid).json()
+                            assert child["acquisition_job"]==job and child["acquisition_release_recorded"],child
+                            navigate(operator,"library-panel")
+                            operator.locator("#image-library button").filter(has_text=name).click()
+                            operator.get_by_role("button",name="Browse image").click()
+                            operator.get_by_role("combobox",name="Recovery method",exact=True).select_option("metadata")
+                            expect(operator.locator("#recovery-entries")).to_contain_text("OST.TXT",timeout=30000)
+                            operator.locator("#recover-all").uncheck()
+                            operator.locator("#recovery-entries input[type=checkbox]").first.check()
+                            operator.get_by_label("New recovery folder").fill("browser-deleted")
+                            with operator.expect_response(lambda r:r.url==origin+"/api/images/"+job+"/recover" and r.request.method=="POST") as recovered_response:
+                                operator.get_by_role("button",name="Start recovery",exact=True).click()
+                            assert recovered_response.value.status==202,recovered_response.value.text()
+                            deleted_job=recovered_response.value.json()["job"]
+                            expect(operator.locator(f'#jobs [data-job-id="{deleted_job}"]')).to_have_attribute("data-state","completed",timeout=90000)
+                            deleted_files=[p for p in (share/"browser-deleted").rglob("*") if p.is_file()]
+                            assert len(deleted_files)==1 and deleted_files[0].read_bytes()==b"Deleted but still recoverable on fixture-a\n"
                             # Same packaged state: refuse a live mode switch,
                             # then rehearse the stopped D+ -> C -> D+ transition.
                             backup=root/"browser-handoff";backup.mkdir(mode=0o700);os.chown(backup,10001,10001)
@@ -350,6 +402,38 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as s:
                             assert run(["docker","exec",manager_name,"python","-c","from pathlib import Path;assert not Path('/dev/sdz').exists()"]).returncode==0
                             run(["docker","stop","--time","30",container],timeout=45)
                             run(switch+to_c,timeout=60)
+                            # Launch a normal C service on the stopped same
+                            # state, without D+ sockets/config or any device.
+                            c_common=[];i=0
+                            while i<len(common):
+                                if common[i]=="--mount" and any(target in common[i+1] for target in ("dst=/run/xel-dplus","dst=/etc/xel-dplus-review")):
+                                    i+=2;continue
+                                c_common.append(common[i]);i+=1
+                            c_name=container+"-c"
+                            run(c_common+["-d","--network","host","--name",c_name,image,"-m","xel_importer","--state","/lab/state",
+                                          "serve","--mode","C","--origin",origin,"--bind","127.0.0.1",
+                                          "--cert","/lab/state/cert.pem","--key","/lab/state/key.pem"])
+                            c_context=browser.new_context(ignore_https_errors=True)
+                            try:
+                                for _ in range(100):
+                                    try:
+                                        if httpx.get(origin,verify=False,timeout=.5).status_code==200:break
+                                    except httpx.HTTPError:pass
+                                    time.sleep(.1)
+                                else:raise RuntimeError("Stopped-transition C service did not start")
+                                c_page=c_context.new_page();c_page.goto(origin)
+                                c_page.locator('#login [name="username"]').fill("operator")
+                                c_page.locator('#login [name="password"]').fill(passwords["operator"])
+                                c_page.locator('#login button').click()
+                                c_page.locator("#workspace").wait_for(state="visible")
+                                c_setup=c_page.request.get(origin+"/api/setup").json()
+                                assert c_setup["mode"]=="C" and not c_setup["live_usb"]
+                                assert c_page.request.get(origin+"/api/sources").json()["sources"]==[]
+                                assert run(["docker","exec",c_name,"python","-c","from pathlib import Path;assert not Path('/run/xel-dplus/authority/control.sock').exists()"]).returncode==0
+                            finally:
+                                c_context.close()
+                                run(["docker","stop","--time","30",c_name],timeout=45,check=False)
+                                run(["docker","rm","-f",c_name],check=False)
                             run(switch+["--from-mode","C","--to-mode","D+","--backup-to","/backup/to-dplus"],timeout=60)
                             check="""from pathlib import Path
 from xel_importer.db import Database

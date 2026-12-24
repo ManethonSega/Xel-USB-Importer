@@ -46,6 +46,7 @@ class ProfileTests(unittest.TestCase):
             broker.capture_scope(image.job,{"domain":None,"retries":0})
             with self.assertRaises(SourceDenied):broker.capture_scope(image.job,{"domain":[0,512],"retries":0})
             with self.assertRaises(SourceDenied):broker.capture_scope(image.job,{"domain":None,"retries":1})
+            with self.assertRaises(SourceDenied):broker.capture_scope(image.job,{"domain":None,"retries":0,"max_read_rate":524288})
             claim = broker.issue("f"*32,"a"*32,1,"root",10001)
             self.assertEqual(broker.checks(claim),(True,True))
             with self.assertRaises(SourceDenied):broker.issue("f"*32,"a"*32,1,"root",10001)

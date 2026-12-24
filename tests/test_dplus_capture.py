@@ -52,12 +52,13 @@ class NativeDplusCaptureTests(unittest.TestCase):
             mapping=tempfile.TemporaryFile();mapping.write(rawmap);mapping.flush()
             mp=mapping.fileno()
             st=os.fstat(out)
-            review={"output":[st.st_dev,st.st_ino],"domain":[512,512],"retries":0,"map_sha256":hashlib.sha256(rawmap).hexdigest()}
+            review={"output":[st.st_dev,st.st_ino],"domain":[512,512],"retries":0,"map_sha256":hashlib.sha256(rawmap).hexdigest(),"max_read_rate":524288}
             r,w=os.pipe()
             def native(args,fds,work,authorized,**kwargs):
                 self.assertTrue(authorized())
                 if "--version" in args:return b"GNU ddrescue test\n"
                 self.assertEqual(fds[0],fd)
+                self.assertIn("--max-read-rate=524288",args)
                 os.pwrite(fds[1],b"X"*512,512)
                 Path(args[-1]).write_text("0x0 ? 1\n0x0 0x400 +\n0x400 0x400 ?\n")
                 return b""
