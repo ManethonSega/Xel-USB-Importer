@@ -53,7 +53,15 @@ run -m unittest --verbose test_run15
 run -m unittest --verbose test_recovery_scan
 run -m unittest --verbose test_c_authority
 run -m unittest --verbose test_dplus_authority
-run -m unittest --verbose test_dplus_profile test_dplus_capture
+# Keep developer HTTP test-client dependencies out of the offline runtime.
+# The normal HTTP tests run in the locked regression and the actual packaged
+# HTTPS/CIFS browser runs independently on build and reload runners.
+run -m unittest --verbose \
+  test_dplus_profile.ProfileTests.test_exact_profile_and_claim_revocation \
+  test_dplus_capture.NativeDplusCaptureTests.test_descriptor_protocol_only_receives_regular_output_map_and_cancel \
+  test_dplus_capture.NativeDplusCaptureTests.test_dynamic_registry_new_authority_epoch_invalidates_operator_grant \
+  test_dplus_capture.NativeDplusCaptureTests.test_native_pass_copies_only_newly_rescued_bytes \
+  test_dplus_capture.NativeDplusCaptureTests.test_new_rescued_ranges_exclude_retained_bytes_and_refuse_regression
 # Alternate hard envelope, independently observed within the runtime.
 docker run --rm --pull never --network none --read-only --cpus 1 --memory 2g \
     --tmpfs /tmp:rw,noexec,nosuid,nodev,size=128m --cap-drop ALL --security-opt no-new-privileges \
