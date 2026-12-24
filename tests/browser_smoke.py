@@ -903,7 +903,30 @@ def main():
                                 expect(page.get_by_role("button",name="Save activation setting")).to_be_hidden()
                                 toggle=page.get_by_role("button",name="Enable D+")
                                 expect(toggle).to_be_visible()
-                                toggle.click()
+                                if simulated and width==390:
+                                    # Reproduce the actual refresh/navigation race: hold
+                                    # the real diagnostics response while opening the menu.
+                                    # Refresh must not close an already open mobile menu.
+                                    held=[];endpoint=origin+"/api/diagnostics"
+                                    def hold_diagnostics(route):
+                                        held.append((route,route.fetch()))
+                                    page.route(endpoint,hold_diagnostics)
+                                    try:
+                                        toggle.click()
+                                        deadline=time.monotonic()+15
+                                        while not held and time.monotonic()<deadline:page.wait_for_timeout(25)
+                                        assert len(held)==1,"Activation diagnostics did not reach refresh"
+                                        page.locator("#menu").click()
+                                        expect(page.locator("#sections")).to_be_visible()
+                                        route,response=held.pop()
+                                        route.fulfill(response=response)
+                                        expect(page.locator("#message")).to_have_text("D+ helper unavailable; source release is not verified.")
+                                        expect(page.locator("#sections")).to_be_visible()
+                                        expect(page.locator("#menu")).to_have_attribute("aria-expanded","true")
+                                    finally:
+                                        for route,response in held:route.fulfill(response=response)
+                                        page.unroute(endpoint,hold_diagnostics)
+                                else:toggle.click()
                                 expect(page.locator("#activation-status")).to_contain_text("unavailable · D+ manager unavailable; source release is not verified.")
                                 expect(toggle).to_have_text("Enable D+")
                                 expect(page.locator("#activation-checks")).to_contain_text("D+ helper manager: unavailable. Authority: "+("disposable-qualification" if simulated else "unavailable")+".")

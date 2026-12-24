@@ -1357,7 +1357,11 @@ function showPage(id,focus=true){
   if(!Object.hasOwn(views,id)||q(id).hidden)id="dashboard";
   const [title,parent]=views[id],active=parent||id;
   if(id!=="history-panel")q("job-notice").hidden=true;
-  if(id!=="image-detail-panel"){clearPreview();hexEpoch++;thumbnailEpoch++;}pageId=id;layoutMenu();q("return-image").hidden=!currentImage;
+  if(id!=="image-detail-panel"){clearPreview();hexEpoch++;thumbnailEpoch++;}
+  // Refreshes can complete while the user is choosing a mobile destination.
+  // Only an actual navigation or an unavailable view should close the menu.
+  if(focus||pageId!==id)layoutMenu();
+  pageId=id;q("return-image").hidden=!currentImage;
   for(const key of Object.keys(views)){
     const group=views[key][1]||key;
     const together=["settings-panel","diagnostics-panel"].includes(active)&&group===active;

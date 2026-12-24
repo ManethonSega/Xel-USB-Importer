@@ -29,7 +29,7 @@ def cifs():
     with tempfile.TemporaryDirectory(prefix="xel-dplus-cifs-") as folder:
         base=Path(folder);base.chmod(0o711)
         share=base/"export";mount=base/"mount"
-        for name in ("export","mount","private","state","cache","locks","run"):
+        for name in ("export","mount","private","state","cache","locks","run","rpc","winbind"):
             (base/name).mkdir(mode=0o700)
         os.chown(share,user.pw_uid,user.pw_gid)
         with socket.socket() as sock:
@@ -48,6 +48,8 @@ state directory = {base/'state'}
 cache directory = {base/'cache'}
 lock directory = {base/'locks'}
 pid directory = {base/'run'}
+ncalrpc dir = {base/'rpc'}
+winbindd socket directory = {base/'winbind'}
 log file = {base/'smb.log'}
 passdb backend = tdbsam
 load printers = no
@@ -60,24 +62,34 @@ read only = no
         subprocess.run(["smbpasswd","-c",str(conf),"-s","-a",user.pw_name],
                        input=password+"\n"+password+"\n",text=True,check=True,capture_output=True,timeout=25)
         creds=base/"creds";creds.write_text(f"username={user.pw_name}\npassword={password}\n");creds.chmod(0o600)
-        daemon=subprocess.Popen(["smbd","--foreground","--no-process-group","--configfile",str(conf)],
-                                stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
+        # Match the already qualified virtual SMB fixture: detach stdin as
+        # well as the process session, and preserve non-secret daemon logs.
+        daemon_log=base/"daemon.log"
+        with daemon_log.open("wb") as diagnostics:
+            daemon=subprocess.Popen(["smbd","--foreground","--no-process-group","--configfile",str(conf)],
+                                    stdin=subprocess.DEVNULL,stdout=diagnostics,stderr=subprocess.STDOUT,start_new_session=True)
         mounted=False
         try:
             for _ in range(100):
-                if daemon.poll() is not None:raise RuntimeError("Ephemeral Samba exited")
+                if daemon.poll() is not None:raise RuntimeError(f"Ephemeral Samba exited ({daemon.returncode})")
                 try:
                     with socket.create_connection(("127.0.0.1",port),.1):break
                 except OSError:time.sleep(.1)
             else:raise RuntimeError("Ephemeral Samba did not listen")
-            opts=f"credentials={creds},port={port},vers=3.0,cache=none,actimeo=0,closetimeo=0,uid=10001,gid=10001,forceuid,forcegid,nodev,nosuid,noexec"
+            opts=f"credentials={creds},port={port},vers=3.0,nosharesock,cache=none,actimeo=0,closetimeo=0,uid=10001,gid=10001,forceuid,forcegid,nodev,nosuid,noexec,file_mode=0600,dir_mode=0700"
             run(["mount","-t","cifs","//127.0.0.1/archive",str(mount),"-o",opts])
             mounted=True
             yield mount,share
+        except BaseException:
+            for log in (daemon_log,base/"smb.log"):
+                if log.is_file():print(f"Samba diagnostic {log.name}: {log.read_text(errors='replace')[-6000:]}",flush=True)
+            raise
         finally:
-            if mounted:run(["umount",str(mount)])
-            if daemon.poll() is None:os.killpg(daemon.pid,signal.SIGTERM)
-            daemon.wait(timeout=15)
+            try:
+                if mounted:run(["umount",str(mount)])
+            finally:
+                if daemon.poll() is None:os.killpg(daemon.pid,signal.SIGTERM)
+                daemon.wait(timeout=15)
 
 
 SEED = """from pathlib import Path
