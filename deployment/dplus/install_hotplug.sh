@@ -16,13 +16,14 @@ done
 
 install -d -o root -g root -m 0755 /etc/xel-dplus-host
 install -d -o root -g 10001 -m 0750 /var/lib/xel-dplus/config
-install -d -o root -g root -m 0700 /var/lib/xel-dplus/state
+install -d -o root -g 10001 -m 2750 /var/lib/xel-dplus/state
 install -d -o root -g root -m 0755 /var/lib/xel-dplus/runtime
 install -d -o root -g 10001 -m 2750 /var/lib/xel-dplus/runtime/manager
 install -d -o 10002 -g 10001 -m 2750 /var/lib/xel-dplus/runtime/authority
 install -d -o root -g root -m 0700 /run/xel-dplus-host
 printf '%s\n' '{"enabled": false, "version": 1}' > /var/lib/xel-dplus/state/enabled.json
-chmod 0600 /var/lib/xel-dplus/state/enabled.json
+chown root:10001 /var/lib/xel-dplus/state/enabled.json
+chmod 0640 /var/lib/xel-dplus/state/enabled.json
 
 if [ ! -e /etc/xel-dplus-host/policy.json ]; then
   install -o root -g root -m 0600 "$script_dir/host-policy.default.json" /etc/xel-dplus-host/policy.json

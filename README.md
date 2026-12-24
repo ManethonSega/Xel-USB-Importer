@@ -10,7 +10,7 @@ Offline USB file import, disk imaging and data recovery manager for **TrueNAS Co
 
 The standard offline configuration bundle now includes the D+ host helper, rule, service and default policy. Installation leaves D+ disabled. The administrator enables or disables it with one button in Xel. The web process remains non-root and never receives a block node, Docker socket or host `/dev` mount.
 
-The disposable OCI gate covers post-start device creation, exact non-root reads, writable-open denial, web isolation, revocation and unchanged backing bytes. This qualifies the workaround infrastructure only. D+ ordinary import, ddrescue and recovery parity remain Run 22.3 work, and original media remain prohibited.
+The previous disposable OCI gate covers post-start device creation, exact non-root reads, writable-open denial, web isolation, revocation and unchanged backing bytes. On the Run 22 development branch, safety review has led to stricter host admission, independent live revocation, release confirmation and fail-closed restart handling. A new OCI qualification exercises whole and selected ordinary TSK import from the bounded D+ authority using an independent fixture supervisor; exact hosted execution is pending. The web-facing D+ adapter still does not start ordinary acquisition jobs. D+ native ddrescue, browser acquisition and saved-image recovery parity, stopped C/D+ handoff and final packaging gates remain open. No original media or production activation.
 
 [Run 22 design and current boundary](docs/RUN_22.md) · [D+ installation and control](deployment/dplus/README.md)
 
@@ -79,7 +79,7 @@ Historical development build 0.15.0 gallery, using generated media only. See the
 | 19 | [Imaging and parallel acquisition laboratory exit](docs/RUN_19.md#run-19-disposable-lab-exit-and-remaining-safety-constraints) |
 | 20 | Complete for the [documented lab scope](docs/RUN_20_ACCEPTANCE.md), including the optional Unearth extension and Pause/Resume fix |
 | 21 | Complete for the [documented software and disposable-lab scope](docs/RUN_21.md) |
-| 22 | 22.2 dynamic hotplug candidate implemented; 22.3 application parity pending |
+| 22 | 22.2 safety corrections and 22.3 isolated TSK test candidate; browser/imaging parity and 22.4 closure open |
 | 23 | Standalone installation, dependency qualification and migration |
 | 24 | Physical Lenovo/TrueNAS qualification |
 
@@ -112,4 +112,4 @@ Target: Lenovo x3650 M5, 64 GB ECC, TrueNAS 25.10, RAIDZ2 storage; the planned f
 - [Virtual lab architecture](docs/VIRTUAL_LAB.md)
 - [Development instructions](AGENTS.md)
 
-Keep actual media, personal files, generated recovery output, real USB identifiers, credentials, private keys and server-specific configuration outside Git. Use only disposable generated fixtures until the applicable safety gates pass. Run 21 is complete for its documented software and disposable-lab scope. Run 22 requires separate authorization. See the [handoff](docs/NEXT_ACTION.md).
+Keep actual media, personal files, generated recovery output, real USB identifiers, credentials, private keys and server-specific configuration outside Git. Use only disposable generated fixtures until the applicable safety gates pass. Run 21 is complete for its documented software and disposable-lab scope. Run 22 development is authorized; promotion requires the remaining acceptance gates. See the [handoff](docs/NEXT_ACTION.md).

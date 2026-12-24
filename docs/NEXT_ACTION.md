@@ -1,3 +1,9 @@
+# Next action, Run 22.3 partial candidate (24 December 2026)
+
+Run 22.3 and 22.4 are not closed. The development branch contains reviewed host admission/revocation corrections and a new dynamic OCI TSK whole/selected import qualification test. The browser adapter still exposes only control and health. Verify the exact hosted candidate, then implement the independently authorized isolated native ddrescue acquisition and browser job contract. Test both C and D+ through ordinary import, imaging, recovery, interference, cancellation, durable restart and stopped handoff, then close the packaging and strict requirement ledger. No raw FD or device in the D+ web process; do not merge on a green infrastructure-only test. Physical H01-H12 remain Run 24 work. [Design and remaining criteria](RUN_22.md).
+
+## Previous Run 22.2 handoff
+
 # Next action after Run 22.2 dynamic hotplug candidate
 
 **The Docker D+ host workaround is now the selected Run 22 architecture.** The standard application configuration bundle contains the host helper and rule. Installation leaves them disabled, and the administrator controls them with one web button.

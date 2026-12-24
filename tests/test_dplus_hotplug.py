@@ -154,6 +154,9 @@ class FakeBackend:
     def start(self, request):
         self.events.append(("start", request.generation))
 
+    def revoke(self):
+        pass
+
     def stop(self, request):
         self.events.append(("stop", request.generation))
 
@@ -188,6 +191,7 @@ class DynamicMapperTests(unittest.TestCase):
         config = HostHotplugPolicy.parse(policy_row())
         request, _ = admit(config, source())
         process = Mock()
+        process.wait.return_value = 0
         with (
             patch("os.pipe2", return_value=(31, 32)),
             patch("os.close") as close,
@@ -200,9 +204,18 @@ class DynamicMapperTests(unittest.TestCase):
         self.assertEqual(argv[-3:], ["serve", "--stop-fd", "31"])
         self.assertEqual(popen.call_args.kwargs["pass_fds"], (31,))
         self.assertEqual(close.call_args_list, [call(31), call(32)])
-        process.wait.assert_called_once_with(timeout=5)
+        process.wait.assert_called_once_with(timeout=12)
         process.terminate.assert_not_called()
         process.kill.assert_not_called()
+
+    def test_failed_authority_exit_never_confirms_release(self):
+        request, _ = admit(HostHotplugPolicy.parse(policy_row()), source())
+        backend = ContainerBackend()
+        backend.process = Mock()
+        backend.process.wait.return_value = 2
+        with self.assertRaisesRegex(Exception, "without confirmed worker release"):
+            backend.stop(request)
+        self.assertIsNotNone(backend.process)
 
     def test_switch_stops_and_removes_before_creating_next_generation(self):
         backend = FakeBackend()
@@ -224,6 +237,19 @@ class DynamicMapperTests(unittest.TestCase):
             ],
         )
 
+    def test_failed_release_retains_generation_and_refuses_replacement(self):
+        backend = FakeBackend()
+        mapper = DynamicMapper(backend)
+        config = HostHotplugPolicy.parse(policy_row())
+        first, _ = admit(config, source())
+        second, _ = admit(config, source(diskseq=92))
+        mapper.apply(first)
+        with patch.object(backend, "stop", side_effect=RuntimeError("release unconfirmed")):
+            with self.assertRaises(RuntimeError):
+                mapper.apply(second)
+        self.assertEqual(mapper.current, first)
+        self.assertEqual(backend.events, [("create", first.generation), ("start", first.generation)])
+
     def test_stale_remove_cannot_revoke_new_generation(self):
         backend = FakeBackend()
         mapper = DynamicMapper(backend)
@@ -239,6 +265,7 @@ class DynamicMapperTests(unittest.TestCase):
         )
         mapper.apply(removal_request(second, "sdb"))
         self.assertIsNone(mapper.current)
+        self.assertEqual(mapper.released_generation, second.generation)
         self.assertEqual(
             backend.events[-2:],
             [("stop", second.generation), ("remove", second.generation)],
@@ -246,11 +273,78 @@ class DynamicMapperTests(unittest.TestCase):
 
 
 class ManagerToggleTests(unittest.TestCase):
+    def test_authority_fails_closed_when_manager_state_unreadable_or_disabled(self):
+        from xel_importer.dplus_authority import dynamic_enabled
+        for row in ({"enabled": False, "version": 1}, {}, {"enabled": True, "version": 2}):
+            with patch("xel_importer.dplus_authority.trusted_json", return_value=row):
+                self.assertFalse(dynamic_enabled())
+        with patch("xel_importer.dplus_authority.trusted_json", side_effect=OSError("lost flag")):
+            self.assertFalse(dynamic_enabled())
+        with patch("xel_importer.dplus_authority.trusted_json", return_value={"enabled": True, "version": 1}):
+            self.assertTrue(dynamic_enabled())
+
+    def test_cooperative_stop_pipe_denies_reads_even_if_flag_stale(self):
+        from xel_importer.dplus_authority import dynamic_enabled
+        read_fd, write_fd = os.pipe()
+        try:
+            with patch("xel_importer.dplus_authority.trusted_json",
+                       return_value={"enabled": True, "version": 1}):
+                self.assertTrue(dynamic_enabled(read_fd))
+                os.close(write_fd)
+                write_fd = None
+                self.assertFalse(dynamic_enabled(read_fd))
+        finally:
+            os.close(read_fd)
+            if write_fd is not None:
+                os.close(write_fd)
+
     def test_auto_policy_resolves_to_observed_controller_and_port(self):
         config = HostHotplugPolicy.parse(policy_row(controller="auto", allowed_ports=["auto"]))
         _, authority = admit(config, source())
         self.assertEqual(authority["controller"], "0000:00:14.0")
         self.assertEqual(authority["port"], "usb1/2")
+
+    def test_stale_previous_boot_request_never_creates_mapping(self):
+        backend = FakeBackend()
+        with tempfile.TemporaryDirectory() as folder:
+            manager = Manager(backend, state_path=Path(folder) / "enabled.json")
+            request, policy = admit(HostHotplugPolicy.parse(policy_row()), source())
+            other = "01234567-0123-4567-89ab-0123456789ab"
+            self.assertNotEqual(request.boot_id, other)
+            with patch("xel_importer.dplus_hotplug.current_boot_id", return_value=other), \
+                 patch("xel_importer.dplus_hotplug.trusted_json", return_value=request.row()):
+                self.assertEqual(manager.set_enabled(True)["state"], "waiting")
+                self.assertEqual(backend.events, [])
+                self.assertEqual(DynamicInventory(DplusPolicy.parse(policy)).scan(), [])
+            # Altering even just the boot ID invalidates the signed-by-hash
+            # generation identity (not a cryptographic authorization).
+            from xel_importer.dplus_hotplug import HotplugRequest
+            with self.assertRaisesRegex(ValueError, "generation mismatch"):
+                HotplugRequest.parse({**request.row(), "boot_id": other})
+
+    def test_restart_never_reenables_or_acks_unknown_removal(self):
+        with tempfile.TemporaryDirectory() as folder:
+            state = Path(folder) / "enabled.json"
+            state.write_text('{"enabled": true, "version": 1}')
+            backend = FakeBackend()
+            manager = Manager(backend, state_path=state)
+            self.assertFalse(manager.enabled)
+            request, _ = admit(HostHotplugPolicy.parse(policy_row()), source())
+            with patch("xel_importer.dplus_hotplug.trusted_json",
+                       return_value=removal_request(request, "sdb").row()):
+                manager.set_enabled(True)
+            self.assertEqual(manager.status()["state"], "waiting")
+            self.assertIsNone(manager.mapper.released_generation)
+            self.assertEqual(backend.events, [])
+
+    def test_live_revocation_precedes_durable_disable_write(self):
+        with tempfile.TemporaryDirectory() as folder:
+            manager = Manager(FakeBackend(), state_path=Path(folder) / "enabled.json")
+            calls = []
+            with patch.object(manager.mapper.backend, "revoke", side_effect=lambda: calls.append("revoke")), \
+                 patch.object(manager, "_save_state", side_effect=lambda: calls.append("save")):
+                manager.set_enabled(False)
+            self.assertEqual(calls, ["revoke", "save"])
 
     def test_enable_maps_current_request_and_disable_revokes_and_persists(self):
         backend = FakeBackend()
@@ -268,6 +362,48 @@ class ManagerToggleTests(unittest.TestCase):
             self.assertEqual(status, {"enabled": False, "state": "disabled", "active": False})
             self.assertEqual(backend.events[-2:], [("stop", request.generation), ("remove", request.generation)])
             self.assertEqual(state.read_text(), '{"enabled": false, "version": 1}\n')
+
+    def test_disable_persists_denial_even_when_release_unconfirmed(self):
+        backend = FakeBackend()
+        request, _ = admit(HostHotplugPolicy.parse(policy_row()), source())
+        with tempfile.TemporaryDirectory() as folder:
+            state = Path(folder) / "state" / "enabled.json"
+            manager = Manager(backend, request_path=Path(folder) / "request.json", state_path=state)
+            with patch("xel_importer.dplus_hotplug.trusted_json", return_value=request.row()):
+                manager.set_enabled(True)
+            with patch.object(backend, "stop", side_effect=RuntimeError("release unconfirmed")):
+                status = manager.set_enabled(False)
+                self.assertEqual(status, {"enabled": False, "state": "blocked", "active": True})
+                self.assertEqual(state.read_text(), '{"enabled": false, "version": 1}\n')
+                self.assertEqual(manager.mapper.current, request)
+            status = manager.set_enabled(False)
+            self.assertEqual(status, {"enabled": False, "state": "disabled", "active": False})
+
+    def test_failed_release_is_not_reported_as_disabled(self):
+        from xel_importer import diagnostics
+        from xel_importer.db import Database
+        class Adapter:
+            def summary(self):
+                return {"enabled": False, "state": "blocked", "active_mapping": True,
+                        "authority": {"state": "docker-hotplug", "protected": 1}}
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder).chmod(0o700)
+            result = diagnostics.activation(Database(Path(folder) / "state"), "D+", Adapter())
+            self.assertFalse(result["effective"])
+            self.assertTrue(result["release_unconfirmed"])
+            self.assertIn("release", result["note"].lower())
+
+    def test_reenable_same_attachment_after_confirmed_disable(self):
+        backend = FakeBackend()
+        request, _ = admit(HostHotplugPolicy.parse(policy_row()), source())
+        with tempfile.TemporaryDirectory() as folder:
+            manager = Manager(backend, state_path=Path(folder) / "enabled.json")
+            with patch("xel_importer.dplus_hotplug.trusted_json", return_value=request.row()):
+                self.assertEqual(manager.set_enabled(True)["state"], "active")
+                self.assertEqual(manager.set_enabled(False)["state"], "disabled")
+                self.assertEqual(manager.set_enabled(True)["state"], "active")
+            self.assertEqual([event for event, _ in backend.events],
+                             ["create", "start", "stop", "remove", "create", "start"])
 
     def test_dplus_activation_changes_helper_and_database_together(self):
         from xel_importer import diagnostics

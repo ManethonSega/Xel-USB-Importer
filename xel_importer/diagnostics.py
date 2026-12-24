@@ -19,8 +19,9 @@ def activation(db,mode,adapter=None):
         enabled=inventory.get("enabled") is True
         manager=inventory.get("state","unavailable")
         authority=inventory.get("authority",{"state":"unavailable","protected":0})
+        pending_release = not enabled and inventory.get("active_mapping") is True
         return {"requested":bool(row[0]),"effective":enabled,"mode":mode,
-                "state":manager,
+                "state":manager,"release_unconfirmed":pending_release,
                 "checks":[
                     {"id":"adapter","passed":manager not in ("unavailable","blocked"),
                      "detail":"D+ helper manager: "+manager+". Authority: "+authority["state"]+"."},
@@ -31,7 +32,10 @@ def activation(db,mode,adapter=None):
                               else "No exact protected USB generation is active."},
                     {"id":"destination","passed":False,
                      "detail":"Real TrueNAS destination permissions and physical jobs still require target qualification."}],
-                "note":("D+ is enabled and waiting for an eligible USB device." if enabled and manager=="waiting"
+                "note":("D+ is blocked: source release is unconfirmed. Keep the device attached and retry disable."
+                        if pending_release else "D+ manager unavailable; source release is not verified."
+                        if manager=="unavailable" else "D+ is enabled and waiting for an eligible USB device."
+                        if enabled and manager=="waiting" else "D+ is blocked." if manager=="blocked"
                         else "D+ is enabled." if enabled else "D+ is disabled.")}
     adapter_detail=(("Linux guest inventory: " if mode=="C" else "D+ helper: ")+inventory["state"]
                     +(". Guest authority: " if mode=="C" else ". Restricted authority: ")
@@ -54,6 +58,7 @@ def set_activation(db,mode,requested,adapter=None,*,actor=None):
         before=bool(c.execute("SELECT activation_requested FROM deployment WHERE id=1").fetchone()[0])
     prior_helper=None
     helper_available=False
+    result={}
     if mode=="D+" and adapter is not None:
         if not hasattr(adapter,"set_enabled"):
             raise RuntimeError("D+ helper manager unavailable")
@@ -68,7 +73,9 @@ def set_activation(db,mode,requested,adapter=None,*,actor=None):
         with db.connect() as c:
             c.execute("BEGIN IMMEDIATE")
             c.execute("UPDATE deployment SET activation_requested=? WHERE id=1",(int(requested),))
-            detail=(("D+ helper enabled" if requested else "D+ helper disabled and mapping revoked")
+            detail=(("D+ helper enabled" if requested else
+                     "D+ disabled; mapping release unconfirmed" if result.get("active") else
+                     "D+ helper disabled and mapping revoked")
                     if helper_available else "D+ preference recorded; helper unavailable") if mode=="D+" else (
                     "Enable requested; blocked by qualification" if requested else "Activation disabled")
             c.execute("INSERT INTO maintenance_events(kind,created,detail) VALUES(?,?,?)",
@@ -76,7 +83,9 @@ def set_activation(db,mode,requested,adapter=None,*,actor=None):
             if actor is not None:
                 record_settings_change(c,actor,"activation",{"requested":before},{"requested":requested})
     except BaseException:
-        if mode=="D+" and adapter is not None and helper_available and prior_helper is not None:
+        if mode=="D+" and adapter is not None and helper_available and prior_helper is not None and requested:
+            # Never reactivate an attachment to roll back a failed preference
+            # write after the user requested source revocation.
             try:adapter.set_enabled(prior_helper)
             except Exception:pass
         raise

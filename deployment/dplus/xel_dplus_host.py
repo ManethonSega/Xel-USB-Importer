@@ -13,6 +13,8 @@ import os
 from pathlib import Path
 import re
 import shutil
+import socket
+import struct
 import stat
 import subprocess
 import sys
@@ -21,10 +23,12 @@ POLICY = Path("/etc/xel-dplus-host/policy.json")
 CONFIG = Path("/var/lib/xel-dplus/config")
 ACTIVE = Path("/run/xel-dplus-host/active.json")
 ENABLED = Path("/var/lib/xel-dplus/state/enabled.json")
+MANAGER_SOCKET = Path("/var/lib/xel-dplus/runtime/manager/control.sock")
 BDF = re.compile(r"[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]")
 PORT = re.compile(r"usb[1-9][0-9]{0,3}/[1-9][0-9]*(?:\.[1-9][0-9]*)*")
 NODE = re.compile(r"sd[a-z]{1,6}")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,62}")
+BOOT_ID = re.compile(r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}")
 BLKROSET = 0x125D
 BLKROGET = 0x125E
 BLKGETDISKSEQ = 0x80081280
@@ -41,6 +45,13 @@ def text(path, maximum=256):
     if len(value) > maximum:
         fail("Oversized kernel metadata")
     return value.strip()
+
+
+def current_boot_id():
+    value = text("/proc/sys/kernel/random/boot_id", 64)
+    if not BOOT_ID.fullmatch(value):
+        fail("Invalid current kernel boot identity")
+    return value
 
 
 def number(path, maximum=(1 << 63) - 1):
@@ -106,9 +117,33 @@ def policy():
     return row
 
 
+def manager_status():
+    # The durable flag and live root peer must agree. A stale enabled flag
+    # after manager loss or an unsuccessful state write cannot authorize
+    # a new host protection action.
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
+        conn.settimeout(3)
+        conn.connect(str(MANAGER_SOCKET))
+        _, uid, _ = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+        if uid != 0:
+            fail("D+ manager identity mismatch")
+        with conn.makefile("rwb") as stream:
+            stream.write(b'{"op":"status"}\n')
+            stream.flush()
+            result = json.loads(stream.readline(4097))
+    if (not isinstance(result, dict) or result.get("ok") is not True
+            or type(result.get("enabled")) is not bool or type(result.get("active")) is not bool
+            or result.get("state") not in ("waiting", "active", "disabled", "blocked")):
+        fail("Invalid D+ manager status")
+    return result
+
+
 def host_enabled():
     try:
-        return trusted_json(ENABLED) == {"enabled": True, "version": 1}
+        if trusted_json(ENABLED) != {"enabled": True, "version": 1}:
+            return False
+        state = manager_status()
+        return state["enabled"] and state["state"] in ("waiting", "active")
     except (OSError, ValueError, TypeError, RuntimeError, json.JSONDecodeError):
         return False
 
@@ -173,12 +208,20 @@ def ioctl_number(fd, request, kind):
     return int(result[0])
 
 
-def set_read_only(node, expected):
+def set_read_only(node, expected, geometry):
     fd = os.open(node, os.O_RDONLY | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
     try:
         st = os.fstat(fd)
         if not stat.S_ISBLK(st.st_mode) or (os.major(st.st_rdev), os.minor(st.st_rdev)) != expected:
             fail("Block node changed")
+        # Check the opened generation before the state-changing ioctl. A
+        # reused major/minor alone is not identity.
+        if (ioctl_number(fd, BLKGETDISKSEQ, "Q"),
+                ioctl_number(fd, BLKGETSIZE64, "Q"),
+                ioctl_number(fd, BLKSSZGET, "i")) != geometry:
+            fail("Geometry changed before protection")
+        if not host_enabled():
+            fail("D+ disabled before protection")
         fcntl.ioctl(fd, BLKROSET, array.array("i", [1]), True)
         if ioctl_number(fd, BLKROGET, "i") != 1:
             fail("Kernel read-only protection failed")
@@ -193,7 +236,7 @@ def safe_model(value):
     return "".join(ch for ch in value if ch.isprintable())[:100] or "USB storage"
 
 
-def observe(node, config, protect=True):
+def observe(node, config, protect=True, expected=None):
     path = Path(node)
     if path.parent != Path("/dev") or not NODE.fullmatch(path.name):
         fail("Only kernel sd disk nodes are accepted")
@@ -232,8 +275,14 @@ def observe(node, config, protect=True):
     seq = number(sysfs / "diskseq")
     size = number(sysfs / "size") * 512
     sector = number(sysfs / "queue/logical_block_size", 65536)
+    if size <= 0 or sector not in (512, 1024, 2048, 4096) or size % sector or seq <= 0:
+        fail("Invalid disk geometry")
     if protect:
-        observed_seq, observed_size, observed_sector = set_read_only(path, dev)
+        if expected is not None and (list(dev), seq, size, sector, str(sysfs), controller, port) != (
+                expected["dev"], expected["diskseq"], expected["size"], expected["sector"],
+                expected["sysfs_path"], expected["controller"], expected["port"]):
+            fail("Disk changed since non-mutating admission")
+        observed_seq, observed_size, observed_sector = set_read_only(path, dev, (seq, size, sector))
         if (observed_seq, observed_size, observed_sector) != (seq, size, sector):
             fail("Geometry changed during protection")
     ro = number(sysfs / "ro", 1) == 1
@@ -241,7 +290,7 @@ def observe(node, config, protect=True):
     for part in partitions:
         part["read_only"] = number(sysfs / (path.name + str(part["number"])) / "ro", 1) == 1
         refreshed.append(part)
-    if not ro or any(not p["read_only"] for p in refreshed):
+    if protect and (not ro or any(not p["read_only"] for p in refreshed)):
         fail("Disk and partitions are not read-only")
     try:
         model = safe_model(text(sysfs / "device/model"))
@@ -255,12 +304,12 @@ def observe(node, config, protect=True):
         "host_name": path.name, "sysfs_path": str(sysfs), "dev": list(dev),
         "diskseq": seq, "size": size, "sector": sector, "port": port,
         "controller": controller, "model": model, "serial_hint": serial,
-        "partitions": refreshed,
+        "partitions": sorted(refreshed, key=lambda p: p["number"]),
     }
 
 
 def generation(record):
-    keys = ("host_name", "container_node", "sysfs_path", "dev", "diskseq",
+    keys = ("host_name", "container_node", "sysfs_path", "dev", "diskseq", "boot_id",
             "size", "sector", "port", "model", "serial_hint", "partitions")
     return hashlib.sha256(json.dumps({k: record[k] for k in keys},
                                     sort_keys=True, separators=(",", ":")).encode()).hexdigest()
@@ -322,6 +371,24 @@ def docker_guard(config, major):
     drops = {str(x).upper().removeprefix("CAP_") for x in host.get("CapDrop") or []}
     security = set(host.get("SecurityOpt") or [])
     binds = host.get("Binds") or []
+    # Inspect effective mounts (including --mount), not just legacy Binds.
+    expected_mounts = {
+        ("/var/lib/xel-dplus/config", "/etc/xel-dplus", False),
+        ("/var/lib/xel-dplus/state", "/var/lib/xel-dplus", True),
+        ("/var/lib/xel-dplus/runtime", "/run/xel-dplus", True),
+    }
+    mounts = item.get("Mounts")
+    if not isinstance(mounts, list):
+        fail("Missing effective D+ helper mounts")
+    effective = []
+    for mount in mounts:
+        if (mount.get("Type") == "tmpfs" and mount.get("Destination") == "/tmp"):
+            continue
+        if mount.get("Type") != "bind" or type(mount.get("RW")) is not bool:
+            fail("Unexpected D+ helper mount")
+        effective.append((mount.get("Source"), mount.get("Destination"), mount["RW"]))
+    if len(effective) != len(expected_mounts) or set(effective) != expected_mounts:
+        fail("D+ helper effective mount contract mismatch")
     if (not item["State"]["Running"] or host["Privileged"] or not host["ReadonlyRootfs"]
             or host["NetworkMode"] != "none" or labels.get("org.xel.dplus-helper") != "1"
             or caps != {"MKNOD", "SETUID", "SETGID"} or "ALL" not in drops
@@ -337,9 +404,33 @@ def add(node):
     if not host_enabled():
         return
     config = policy()
-    record = observe(node, config, protect=True)
-    docker_guard(config, record["dev"][0])
-    request = {"version": 1, "action": "add", "container_node": "sdz", **record}
+    candidate = observe(node, config, protect=False)
+    docker_guard(config, candidate["dev"][0])
+    if ACTIVE.exists():
+        active = trusted_json(ACTIVE)
+        if active.get("action") == "remove":
+            status = manager_status()
+            if (not status["active"] and status["state"] == "waiting"
+                    and status.get("released_generation") == active.get("generation")):
+                ACTIVE.unlink()
+            else:
+                fail("Previous D+ generation release is unconfirmed")
+        else:
+            # Repeated events for the same attachment require no mutation; a
+            # different attachment must wait for an acknowledged removal.
+            if all(active.get(key) == candidate[key] for key in
+                   ("host_name", "sysfs_path", "dev", "diskseq", "size", "sector")):
+                return
+            fail("Another D+ device generation is still active")
+    if not host_enabled():
+        return
+    status = manager_status()
+    if status["state"] != "waiting" or status["active"]:
+        fail("D+ manager is not waiting for a new generation")
+    record = observe(node, config, protect=True, expected=candidate)
+    # Controller belongs to the independent policy, not the strict request.
+    request = {"version": 1, "action": "add", "container_node": "sdz", "boot_id": current_boot_id(),
+               **{k: v for k, v in record.items() if k != "controller"}}
     request["generation"] = generation(request)
     authority = {
         "purpose": "authorized-docker-hotplug", "controller": record["controller"],
@@ -347,18 +438,15 @@ def add(node):
         "diskseq": record["diskseq"], "observation": observation(request),
         "destinations": config["destinations"],
     }
-    if ACTIVE.exists():
-        active = trusted_json(ACTIVE)
-        if active.get("generation") == request["generation"]:
-            return
-        old_path = active.get("sysfs_path")
-        if isinstance(old_path, str) and Path(old_path).exists():
-            fail("Another D+ device generation is still active")
+    if not host_enabled():
+        fail("D+ disabled during protection")
+    # Reserve durably before publishing an actionable request. A crash here
+    # leaves a blocked reservation, never an untracked mapped source.
+    atomic_json(ACTIVE, request)
     atomic_json(CONFIG / "policy.json", authority, mode=0o640, gid=10001)
     # The root manager and the capability-free authority both revalidate this
     # exact generation.  Keep it private to the dedicated D+ peer group.
     atomic_json(CONFIG / "hotplug.json", request, mode=0o640, gid=10001)
-    atomic_json(ACTIVE, request)
 
 
 def remove(node):
@@ -368,19 +456,45 @@ def remove(node):
     active = trusted_json(ACTIVE)
     if active.get("host_name") != name:
         return
+    if active.get("action") == "remove":
+        return
+    # A delayed stop for a reused kernel node name cannot revoke a currently
+    # present generation. The exact diskseq must no longer be present.
+    present = Path("/sys/class/block") / name
+    try:
+        if number(present / "diskseq") == active["diskseq"]:
+            return
+    except FileNotFoundError:
+        pass
     request = dict(active)
     request["action"] = "remove"
     atomic_json(CONFIG / "hotplug.json", request, mode=0o640, gid=10001)
-    ACTIVE.unlink(missing_ok=True)
+    # Keep the host slot until the manager acknowledges this generation's
+    # teardown; a stop timeout must never admit a different source.
+    atomic_json(ACTIVE, request)
 
 
 def main(argv):
     if os.geteuid() != 0 or len(argv) != 3 or argv[1] not in ("add", "remove"):
         fail("Usage: xel-dplus-hotplug add|remove /dev/sdX (root only)")
-    if argv[1] == "add":
-        add(argv[2])
-    else:
-        remove(argv[2])
+    # udev service instances can overlap. Serialize admission/removal so both
+    # cannot decide that the one active slot is free before protection.
+    parent = ACTIVE.parent
+    st = parent.lstat()
+    if not stat.S_ISDIR(st.st_mode) or st.st_uid != 0 or st.st_mode & 0o022:
+        fail("Untrusted D+ event lock directory")
+    fd = os.open(parent / "event.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_uid != 0 or st.st_mode & 0o077:
+            fail("Untrusted D+ event lock")
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        if argv[1] == "add":
+            add(argv[2])
+        else:
+            remove(argv[2])
+    finally:
+        os.close(fd)
 
 
 if __name__ == "__main__":

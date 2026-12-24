@@ -8,6 +8,7 @@ The only runnable example with a block mapping is the disposable CI loop lab.
 import os
 from pathlib import Path
 import re
+import select
 import signal
 import stat
 import sys
@@ -232,12 +233,14 @@ class DplusAuthority:
             self.leases[cid] = None
             self.consumed.add(claim.job)
         worker = None
+        opening = False
         try:
             checks = lambda record: self._checks(cid, record, claim)
             if not checks(r).allowed():
                 raise SourceDenied("Separate source and destination tickets required")
             # Already non-root and capability-free. No setuid, root launcher,
             # SCM_RIGHTS or raw descriptor in the web process.
+            opening = True
             worker = self.worker_factory(r, checks, timeout=10)
             with self.lock:
                 self.leases[cid] = worker
@@ -249,7 +252,13 @@ class DplusAuthority:
                 self.release(cid, worker)
             else:
                 with self.lock:
-                    self.leases.pop(cid, None)
+                    if opening:
+                        # Factory failure after opening begins cannot prove
+                        # that a partially started child no longer holds the FD.
+                        self.retired = True
+                        self.record = None
+                    else:
+                        self.leases.pop(cid, None)
             raise
 
     def release(self, cid, worker):
@@ -264,13 +273,21 @@ class DplusAuthority:
         with self.lock:
             self.retired = True
             self.record = None
-            workers = list(self.leases.items())
-        for cid, worker in workers:
-            if worker is not None:
-                try:
+        # No successful exit receipt while a lease is starting, held, or
+        # release is unconfirmed. Acquisition observes retirement and must
+        # unwind; a failed teardown keeps this generation pinned.
+        deadline = time.monotonic() + 6
+        while True:
+            with self.lock:
+                workers = list(self.leases.items())
+            if not workers:
+                return
+            for cid, worker in workers:
+                if worker is not None:
                     self.release(cid, worker)
-                except SourceDenied:
-                    pass
+            if time.monotonic() >= deadline:
+                raise SourceDenied("D+ source release unconfirmed at shutdown")
+            time.sleep(.025)
 
 
 def serve_authority(authority, path=SOCKET, *, stop_fd=None):
@@ -298,10 +315,9 @@ def serve_authority(authority, path=SOCKET, *, stop_fd=None):
                 except OSError:
                     pass
                 finally:
-                    try:
-                        os.close(stop_fd)
-                    except OSError:
-                        pass
+                    # Keep the read end until service exit; EOF is a second
+                    # independent revocation signal even when the flag cannot
+                    # be persisted or the cooperative shutdown stalls.
                     # The capability-free child may signal itself. This avoids
                     # granting CAP_KILL to the root mapper after its UID drop.
                     os.kill(os.getpid(), signal.SIGTERM)
@@ -316,11 +332,27 @@ def serve_authority(authority, path=SOCKET, *, stop_fd=None):
         server.serve_forever(.25)
     finally:
         stop.set()
-        authority.stop()
-        server.server_close()
-        path.unlink(missing_ok=True)
-        for sig, old in previous.items():
-            signal.signal(sig, old)
+        try:
+            authority.stop()
+        finally:
+            server.server_close()
+            path.unlink(missing_ok=True)
+            if stop_fd is not None:
+                os.close(stop_fd)
+            for sig, old in previous.items():
+                signal.signal(sig, old)
+
+
+def dynamic_enabled(stop_fd=None):
+    # A failed cooperative stop must not allow further source reads. The
+    # authority can read, but cannot modify, the root-owned manager flag.
+    from .dplus_hotplug import MANAGER_STATE
+    try:
+        if stop_fd is not None and select.select([stop_fd], [], [], 0)[0]:
+            return False
+        return trusted_json(MANAGER_STATE) == {"enabled": True, "version": 1}
+    except (OSError, ValueError, TypeError, SourceDenied):
+        return False
 
 
 def serve(stop_fd=None):
@@ -334,7 +366,10 @@ def serve(stop_fd=None):
         inventory = DynamicInventory(policy, sysfs=inventory.sysfs)
     try:
         authority = DplusAuthority(policy, inventory,
-            monitor, guard=lambda: runtime_guard(policy), policy_current=lambda: DplusPolicy.load() == policy,
+            monitor, guard=lambda: runtime_guard(policy) and
+                (policy.purpose != "authorized-docker-hotplug" or
+                 (stop_fd is not None and dynamic_enabled(stop_fd))),
+            policy_current=lambda: DplusPolicy.load() == policy,
             ticket=lambda: trusted_json(TICKET), destination=lambda: trusted_json(DESTINATION))
         serve_authority(
             authority,

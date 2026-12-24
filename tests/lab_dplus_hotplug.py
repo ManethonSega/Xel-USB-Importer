@@ -11,6 +11,9 @@ import json
 import os
 from pathlib import Path
 import re
+import select
+import socket
+import struct
 import shutil
 import stat
 import subprocess
@@ -43,15 +46,135 @@ def write_json(path, value, mode=0o600, gid=0):
     path.chmod(mode)
 
 
+# This program runs in a separate non-root, device-free OCI client. The
+# existing reviewed importer uses the actual packaged native TSK engine and
+# verified queue writer. It cannot issue helper tickets itself.
+IMPORT_CLIENT = r"""
+import json, os, stat, sys
+from pathlib import Path
+from qualify_run14 import drive_job, make_db
+from xel_importer.dplus_hotplug import HotplugRequest
+
+assert os.geteuid() == 10001 and not Path("/dev/sdz").exists()
+assert not any(stat.S_ISBLK(p.lstat().st_mode) for p in Path("/dev").iterdir())
+request, cid, preflight, job, scope = json.loads(sys.argv[1])
+record = HotplugRequest.parse(request).record()
+root = Path("/lab/output")
+db = make_db(Path("/lab/state"), root)
+
+def handoff(*args):
+    # drive_job has completed and confirmed preflight release before this hook.
+    print("PREFLIGHT_RELEASED", flush=True)
+    if input() != "IMPORT_REVIEWED":
+        raise RuntimeError("Independent import review missing")
+
+selection = None if scope == "full" else [["volume-01", "DOCS", "HELLO.TXT"]]
+report = drive_job(db, record, cid, root, scope, preflight, job,
+                   Path("/run/xel-dplus/authority/control.sock"), 10002,
+                   fault=handoff, selection=selection)
+assert report["state"] == "completed", report
+assert report["verified_files"] == 1, report
+print("IMPORT_VERIFIED", flush=True)
+"""
+
+
+def authority_status(runtime):
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
+        conn.settimeout(3)
+        conn.connect(str(runtime / "authority" / "control.sock"))
+        assert struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[1] == 10002
+        with conn.makefile("rwb") as stream:
+            stream.write(b'{"op":"status"}\n')
+            stream.flush()
+            return json.loads(stream.readline(65537))
+
+
+def reviewed_imports(image, root, runtime, config, initial, node):
+    """Actual dynamic authority -> native parser -> managed verified writer.
+
+    Independent fixture supervisor rotates root-owned one-use tickets only
+    after the verified preflight releases the source. Never mount a source or
+    the authority configuration into the device-free client.
+    """
+    sources = authority_status(runtime)["sources"]
+    assert len(sources) == 1
+    cid = sources[0]["connection"]
+
+    def ticket(job):
+        row = {"connection": cid, "job": job, "operator": 1,
+               "destination": "root", "expires": time.time() + 300}
+        for filename in ("source-ticket.json", "destination-ticket.json"):
+            tmp = config / (filename + ".new")
+            write_json(tmp, row, mode=0o640, gid=10001)
+            tmp.replace(config / filename)
+
+    for scope in ("full", "selected"):
+        lab = root / ("import-" + scope)
+        lab.mkdir(mode=0o700)
+        output = lab / "output"
+        output.mkdir(mode=0o700)
+        for directory in (lab, output):
+            os.chown(directory, 10001, 10001)
+        preflight, job = uuid.uuid4().hex, uuid.uuid4().hex
+        name = "xel-dplus-client-" + uuid.uuid4().hex[:12]
+        ticket(preflight)
+        command = [
+            "docker", "run", "--rm", "-i", "--name", name, "--pull", "never",
+            "--network", "none", "--read-only", "--cap-drop", "ALL",
+            "--security-opt", "no-new-privileges", "--user", "10001:10001",
+            "--pids-limit", "64", "--memory", "512m", "--cpus", "1",
+            "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777",
+            "--mount", f"type=bind,src={runtime},dst=/run/xel-dplus,readonly",
+            "--mount", f"type=bind,src={lab},dst=/lab",
+            "--entrypoint", "python", image, "-c", IMPORT_CLIENT,
+            json.dumps([initial, cid, preflight, job, scope]),
+        ]
+        client = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, text=True)
+        try:
+            if not select.select([client.stdout], [], [], 90)[0]:
+                raise RuntimeError("Reviewed D+ preflight did not finish")
+            marker = client.stdout.readline().strip()
+            if marker != "PREFLIGHT_RELEASED":
+                _, error = client.communicate(timeout=10)
+                raise RuntimeError(f"D+ preflight failed: {marker} {error[-2000:]}")
+            assert authority_status(runtime)["busy"] == 0
+            ticket(job)
+            out, err = client.communicate("IMPORT_REVIEWED\n", timeout=150)
+            if client.returncode or "IMPORT_VERIFIED" not in out:
+                raise RuntimeError(f"D+ reviewed import failed: {out[-2000:]} {err[-2000:]}")
+            assert authority_status(runtime)["busy"] == 0
+            recovered = output / scope / "volume-01"
+            assert (recovered / "DOCS" / "HELLO.TXT").read_bytes() == b"Saved on fixture-a\n"
+            expected = {"DOCS", "DOCS/HELLO.TXT"}
+            if scope == "full":
+                expected.add("EMPTY")
+            assert {str(p.relative_to(recovered)) for p in recovered.rglob("*")} == expected
+            # A second exclusive host open is possible only after all helper
+            # source holders have exited. Never write the disposable source.
+            fd = os.open(node, os.O_RDONLY | os.O_EXCL | os.O_NOFOLLOW | os.O_NONBLOCK)
+            os.close(fd)
+            print(f"PASS: actual dynamic D+ authority and {scope} reviewed TSK import, independent byte/manifest and release", flush=True)
+        finally:
+            subprocess.run(["docker", "rm", "-f", name], capture_output=True, timeout=30)
+            if client.poll() is None:
+                client.kill()
+                client.communicate(timeout=10)
+            for filename in ("source-ticket.json", "destination-ticket.json"):
+                (config / filename).unlink(missing_ok=True)
+
+
 def main(image):
     if os.geteuid() != 0 or not shutil.which("docker") or not shutil.which("losetup"):
         raise RuntimeError("Root Docker/loop CI runner required")
     with tempfile.TemporaryDirectory(prefix="xel-dplus-hotplug-") as folder:
         root = Path(folder)
         backing = root / "source.bin"
-        payload = (b"Xel dynamic D+ disposable bytes\n" * 8192)[:131072].ljust(131072, b"\0")
+        from xel_importer.raw_fixture import whole_disk
+        payload = whole_disk("fixture-a")
         backing.write_bytes(payload)
         digest = hashlib.sha256(payload).hexdigest()
+        prefix_digest = hashlib.sha256(payload[:131072]).hexdigest()
         config = root / "config"
         state = root / "state"
         runtime = root / "runtime"
@@ -59,6 +182,8 @@ def main(image):
             directory.mkdir(mode=0o700)
         os.chown(config, 0, 10001)
         config.chmod(0o750)
+        os.chown(state, 0, 10001)
+        state.chmod(0o2750)
         runtime.chmod(0o755)
         manager_runtime = runtime / "manager"
         authority_runtime = runtime / "authority"
@@ -101,6 +226,7 @@ def main(image):
             initial = {
                 "version": 1, "action": "add", "host_name": "sdb",
                 "container_node": "sdz",
+                "boot_id": Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
                 "sysfs_path": str(sysfs.resolve()), "dev": list(dev),
                 "diskseq": seq, "size": len(payload), "sector": 512,
                 "port": "usb1/2", "model": "Disposable dynamic loop",
@@ -108,7 +234,7 @@ def main(image):
                 "generation": "0" * 64,
             }
             identity = {k: initial[k] for k in (
-                "host_name", "container_node", "sysfs_path", "dev", "diskseq",
+                "host_name", "container_node", "sysfs_path", "dev", "diskseq", "boot_id",
                 "size", "sector", "port", "model", "serial_hint", "partitions")}
             initial["generation"] = hashlib.sha256(
                 json.dumps(identity, sort_keys=True, separators=(",", ":")).encode()
@@ -121,7 +247,7 @@ def main(image):
                 "controller": "0000:00:14.0", "port": "usb1/2",
                 "node": "sdz", "dev": list(dev), "diskseq": seq,
                 "observation": record_token(parsed.record()),
-                "destinations": {"lab": [7]},
+                "destinations": {"lab": [7], "root": [1]},
             }
             write_json(config / "policy.json", policy, mode=0o640, gid=10001)
             write_json(config / "hotplug.json", initial, mode=0o640, gid=10001)
@@ -166,7 +292,8 @@ def main(image):
                 raise RuntimeError(f"Dynamic authority did not start: {health}; helper log: {detail}")
             result = run(["docker", "exec", "--user", "10002:10001",
                           name, "python", "-c", READ]).stdout.splitlines()
-            assert result == [digest, "WRITE_DENIED"], result
+            assert result == [prefix_digest, "WRITE_DENIED"], result
+            reviewed_imports(image, root, runtime, config, initial, loop)
 
             # The web container is separate and never receives the helper node.
             absent = run(["docker", "run", "--rm", "--pull", "never", "--network", "none",

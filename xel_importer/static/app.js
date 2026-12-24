@@ -1186,11 +1186,12 @@ async function refreshDiagnostics(){
   const activation=data.activation,isDplus=data.mode==="D+";
   setupSteps=data.setup_steps;renderSetupGuide();
   dplusEnabled=activation.effective===true;
+  dplusReleasePending=activation.release_unconfirmed===true;
   q("activation-request").checked=activation.requested;
   q("activation-choice").hidden=isDplus;
   q("activation-save").hidden=isDplus;
   q("dplus-toggle").hidden=!isDplus;
-  q("dplus-toggle").textContent=dplusEnabled?"Disable D+":"Enable D+";
+  q("dplus-toggle").textContent=dplusReleasePending?"Retry disable D+":dplusEnabled?"Disable D+":"Enable D+";
   q("activation-status").textContent=activation.state+" · "+activation.note;
   q("activation-checks").replaceChildren();
   for(const check of activation.checks)item(q("activation-checks"),check.detail,check.passed?"Verified":"Not qualified");
@@ -1216,11 +1217,13 @@ q("activation-save").onclick=()=>run(async()=>{
   status("Activation preference saved; live USB remains blocked until qualified.");
 });
 q("dplus-toggle").onclick=()=>run(async()=>{
-  const requested=!dplusEnabled;
+  const requested=!dplusEnabled&&!dplusReleasePending;
   const result=await api("activation",{requested});
   dplusEnabled=result.effective===true;
   await refreshDiagnostics();
-  status(dplusEnabled?"D+ enabled. Connect an eligible USB device.":requested?"D+ could not be enabled. The helper is unavailable.":"D+ disabled. Active device access was revoked.");
+  status(dplusReleasePending?"D+ blocked: source release unconfirmed. Keep the device attached and retry disable.":
+    result.state==="unavailable"?"D+ helper unavailable; source release is not verified.":
+    dplusEnabled?"D+ enabled. Connect an eligible USB device.":requested?"D+ could not be enabled.":"D+ disabled. Active device access was revoked.");
 });
 q("diagnostics-refresh").onclick=()=>run(refreshDiagnostics);
 async function refresh(){
@@ -1335,7 +1338,7 @@ const views={
   "setup-panel":["Setup guide"],"diagnostics-panel":["Diagnostics"],"checks-panel":["System checks","diagnostics-panel"],
   "sample-panel":["Test import","diagnostics-panel"]
 };
-let pageId="",returnTo=null,ready=false,dplusEnabled=false;
+let pageId="",returnTo=null,ready=false,dplusEnabled=false,dplusReleasePending=false;
 const narrow=matchMedia("(max-width: 760px)");
 function menu(open){
   q("sections").hidden=narrow.matches&&!open;

@@ -19,7 +19,10 @@ After installation and application startup, the administrator uses the **Enable 
 | Disabled, default | The installed host rule is inert. The helper has no source node and the web process has no device access. |
 | Enabled, no approved device | The manager waits for one device that satisfies the host policy. |
 | Enabled, approved device attached | The host rule records the exact read-only generation. The isolated helper creates one fixed node and starts the non-root authority. |
-| Disabled again | The authority stops first, the helper removes its node, and later host events are ignored. |
+| Disabled again | Live permission is revoked first; the helper removes its node only after confirmed shutdown. Later host add events are denied. |
+| Release blocked | Access stays denied; retry disable for confirmed cleanup. An unknown prior generation after restart cannot be acknowledged automatically. |
+
+A helper/manager restart requires explicit re-enable. A stalled or unconfirmed release never permits a new generation automatically.
 
 The web service controls only the manager's peer-checked Unix socket. It receives no block path, raw file descriptor, Docker socket or host `/dev` mount.
 
@@ -36,7 +39,7 @@ The helper container is not privileged. It has no network and no Docker socket. 
 
 ## Current qualification boundary
 
-The disposable OCI tests cover default-off startup, post-start dynamic node creation, an exact bounded read, writable-open denial, web-container isolation, disable-time revocation and unchanged source bytes. The static helper test remains as an independent control.
+The previous disposable OCI tests cover default-off startup, post-start dynamic node creation, an exact bounded read, writable-open denial, web-container isolation, disable-time revocation and unchanged source bytes. The development branch adds real whole/selected TSK import qualification using the isolated bounded reader and separate device-free client, with exact hosted execution pending. The static helper test remains as an independent control. This is not yet an ordinary browser import path.
 
 This is not physical TrueNAS or Lenovo qualification. Original media and production activation remain prohibited until Run 24 completes H01 to H12. Run 22.3 must still prove ordinary import, ddrescue imaging and recovery parity through the D+ application path.
 

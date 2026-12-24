@@ -191,6 +191,35 @@ class DplusAuthorityTests(unittest.TestCase):
         w.released = True
         self.authority.release(self.authority.cid, w)
 
+    def test_worker_factory_failure_during_open_quarantines_generation(self):
+        self.issue()
+        self.authority.worker_factory = Mock(side_effect=SourceDenied("startup release uncertain"))
+        with self.assertRaises(SourceDenied):
+            self.acquire()
+        self.assertTrue(self.authority.retired)
+        self.assertEqual(self.authority.status()["busy"], 1)
+        with patch("xel_importer.dplus_authority.time.monotonic", side_effect=[0, 7]):
+            with self.assertRaisesRegex(SourceDenied, "release unconfirmed"):
+                self.authority.stop()
+        # Test-only disposal of the modeled uncertain worker reservation.
+        self.authority.leases.clear()
+
+    def test_stop_refuses_success_until_worker_release_confirmed(self):
+        self.issue()
+        w = self.acquire()
+        original_close = w.close
+        w.close = lambda: None
+        try:
+            with self.assertRaises(SourceDenied):
+                self.authority.stop()
+            self.assertTrue(self.authority.retired)
+            self.assertEqual(self.authority.status()["busy"], 1)
+        finally:
+            w.close = original_close
+        self.authority.stop()
+        self.assertTrue(w.released)
+        self.assertEqual(self.authority.status()["busy"], 0)
+
     def test_web_adapter_remains_disabled_even_if_helper_healthy(self):
         with patch("xel_importer.dplus_adapter.helper_health", return_value={
             "state": "disposable-qualification", "protected": 1, "candidates": 1, "busy": 0, "qualified": False

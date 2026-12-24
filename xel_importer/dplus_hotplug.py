@@ -35,6 +35,15 @@ PEER_UID = 10001
 PEER_GID = 10001
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,62}")
 DIGEST = re.compile(r"[0-9a-f]{64}")
+BOOT_ID = re.compile(r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}")
+
+
+def current_boot_id():
+    value = Path("/proc/sys/kernel/random/boot_id").read_text(encoding="ascii").strip()
+    if not BOOT_ID.fullmatch(value):
+        raise SourceDenied("Invalid current kernel boot identity")
+    return value
+
 
 
 @dataclass(frozen=True)
@@ -132,12 +141,13 @@ class HotplugRequest:
     serial_hint: str | None
     partitions: tuple[Partition, ...]
     generation: str
+    boot_id: str
 
     @classmethod
     def parse(cls, row):
         keys = {"version", "action", "host_name", "container_node", "sysfs_path", "dev",
                 "diskseq", "size", "sector", "port", "model", "serial_hint",
-                "partitions", "generation"}
+                "partitions", "generation", "boot_id"}
         if not isinstance(row, dict) or set(row) != keys or row["version"] != 1:
             raise ValueError("Invalid hotplug request")
         action = row["action"]
@@ -153,6 +163,9 @@ class HotplugRequest:
         serial = row["serial_hint"]
         partitions = row["partitions"]
         generation = row["generation"]
+        boot_id = row["boot_id"]
+        if not isinstance(boot_id, str) or not BOOT_ID.fullmatch(boot_id):
+            raise ValueError("Invalid kernel boot identity")
         if action not in ("add", "remove"):
             raise ValueError("Invalid hotplug action")
         if not isinstance(host, str) or not NODE.fullmatch(host) or node != CONTAINER_NODE:
@@ -191,7 +204,7 @@ class HotplugRequest:
         if not isinstance(generation, str) or not DIGEST.fullmatch(generation):
             raise ValueError("Invalid generation")
         obj = cls(action, host, node, path, tuple(dev), seq, size, sector,
-                  port, model, serial, tuple(parsed_parts), generation)
+                  port, model, serial, tuple(parsed_parts), generation, boot_id)
         if obj._generation() != generation:
             raise ValueError("Hotplug request generation mismatch")
         return obj
@@ -203,6 +216,7 @@ class HotplugRequest:
             "sysfs_path": self.sysfs_path,
             "dev": list(self.dev),
             "diskseq": self.diskseq,
+            "boot_id": self.boot_id,
             "size": self.size,
             "sector": self.sector,
             "port": self.port,
@@ -221,6 +235,7 @@ class HotplugRequest:
             "sysfs_path": self.sysfs_path,
             "dev": list(self.dev),
             "diskseq": self.diskseq,
+            "boot_id": self.boot_id,
             "size": self.size,
             "sector": self.sector,
             "port": self.port,
@@ -260,7 +275,7 @@ def admit(config: HostHotplugPolicy, source: DeviceSnapshot):
         source.dev, source.diskseq, source.size, source.sector, source.port,
         source.model[:100] or "USB storage",
         source.serial_hint[:100] if source.serial_hint else None,
-        tuple(source.partitions), "0" * 64,
+        tuple(source.partitions), "0" * 64, current_boot_id(),
     )
     request = replace(initial, generation=initial._generation())
     record = request.record()
@@ -289,12 +304,16 @@ class DynamicMapper:
     def __init__(self, backend):
         self.backend = backend
         self.current: HotplugRequest | None = None
+        self.released_generation = None
 
     def clear(self):
         if self.current is not None:
-            current, self.current = self.current, None
+            current = self.current
             self.backend.stop(current)
             self.backend.remove(current)
+            # Do not lose the old mapping on an unconfirmed release or unlink.
+            self.current = None
+            self.released_generation = current.generation
 
     def apply(self, request: HotplugRequest):
         if type(request) is not HotplugRequest:
@@ -307,12 +326,13 @@ class DynamicMapper:
             return
         self.clear()
         self.backend.create(request)
+        self.current = request
+        self.released_generation = None
         try:
             self.backend.start(request)
         except BaseException:
-            self.backend.remove(request)
+            self.clear()
             raise
-        self.current = request
 
 
 
@@ -347,7 +367,7 @@ class DynamicInventory:
     def scan(self):
         try:
             request = HotplugRequest.parse(trusted_json(self.request_path))
-            if request.action != "add":
+            if request.boot_id != current_boot_id() or request.action != "add":
                 print("D+ dynamic inventory mismatch: action", file=sys.stderr, flush=True)
                 return []
             logical = Path(request.sysfs_path)
@@ -471,19 +491,25 @@ class ContainerBackend:
         self.process = process
         self.stop_writer = write_fd
 
-    def stop(self, request):
-        process = self.process
-        if process is None:
-            return
+    def revoke(self):
+        # Independent live revocation must precede potentially stalled fsync.
         if self.stop_writer is not None:
             os.close(self.stop_writer)
             self.stop_writer = None
+
+    def stop(self, request):
+        self.revoke()
+        process = self.process
+        if process is None:
+            return
         try:
-            process.wait(timeout=5)
+            result = process.wait(timeout=12)
         except subprocess.TimeoutExpired:
             # The root mapper intentionally has no CAP_KILL. Keep the process
             # pinned so teardown can be retried, and never remove its node.
             raise SourceDenied("D+ authority did not acknowledge cooperative stop")
+        if result != 0:
+            raise SourceDenied("D+ authority exited without confirmed worker release")
         self.process = None
 
     def remove(self, request):
@@ -509,14 +535,7 @@ class Manager:
         self.blocked = False
         self.last = None
         self.lock = threading.RLock()
-        self._load_state()
-
-    def _load_state(self):
-        try:
-            row = json.loads(self.state_path.read_text())
-            self.enabled = isinstance(row, dict) and row == {"version": 1, "enabled": True}
-        except (OSError, ValueError, TypeError):
-            self.enabled = False
+        # A stale durable preference is never a fresh permission after restart.
 
     def _save_state(self):
         parent = self.state_path.parent
@@ -527,45 +546,79 @@ class Manager:
             out.write("\n")
             out.flush()
             os.fsync(out.fileno())
-        os.chmod(tmp, 0o600)
+        # The dedicated helper peer group may read only this boolean state.
+        # The setgid state directory gives the file its group without CAP_CHOWN.
+        os.chmod(tmp, 0o640)
         tmp.replace(self.state_path)
+        dfd = os.open(parent, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+        try:
+            os.fsync(dfd)
+        finally:
+            os.close(dfd)
 
     def set_enabled(self, value):
         if type(value) is not bool:
             raise ValueError("Boolean enabled state required")
         with self.lock:
+            if value and not self.enabled and self.mapper.current is not None:
+                # A failed disable keeps the stale node pinned. Require
+                # confirmed teardown before allowing another enable.
+                self.blocked = True
+                return self.status()
             self.enabled = value
             self.blocked = False
             if not value:
-                self.mapper.clear()
-            self._save_state()
-            if value:
+                # Deny ongoing reads before a possibly blocked durable write.
+                # Deny new host events even if cooperative stop fails.
+                self.mapper.backend.revoke()
+                try:
+                    self._save_state()
+                except OSError:
+                    self._clear_mapping()
+                    self.blocked = True
+                    raise
+                else:
+                    self._clear_mapping()
+            else:
+                self._save_state()
                 self.refresh()
             return self.status()
+
+    def _clear_mapping(self):
+        try:
+            self.mapper.clear()
+        except (OSError, RuntimeError, SourceDenied):
+            self.blocked = True
+            return
+        self.last = None
+        self.blocked = False
 
     def refresh(self):
         with self.lock:
             if not self.enabled:
                 return
             try:
-                request = HotplugRequest.parse(trusted_json(self.request_path))
+                row = trusted_json(self.request_path)
+                # The host journal in /run is boot-local. Never reactivate an
+                # old persistent request based solely on a reused diskseq.
+                if isinstance(row, dict) and row.get("boot_id") != current_boot_id():
+                    self._clear_mapping()
+                    return
+                request = HotplugRequest.parse(row)
                 marker = (request.action, request.generation)
                 if marker != self.last:
                     self.mapper.apply(request)
                     self.last = marker
                 self.blocked = False
             except FileNotFoundError:
-                self.mapper.clear()
-                self.last = None
-                self.blocked = False
+                self._clear_mapping()
             except Exception:
-                self.mapper.clear()
-                self.last = None
+                self._clear_mapping()
                 self.blocked = True
 
     def status(self):
         with self.lock:
-            state = ("disabled" if not self.enabled else "blocked" if self.blocked
+            state = ("blocked" if self.blocked else "disabled" if not self.enabled
                      else "active" if self.mapper.current is not None else "waiting")
             return {"enabled": self.enabled, "state": state,
                     "active": self.mapper.current is not None}
@@ -578,7 +631,7 @@ def _reply(stream, value):
 
 def manager_request(row, path=MANAGER_SOCKET):
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
-        conn.settimeout(3)
+        conn.settimeout(18)
         conn.connect(str(path))
         _, uid, _ = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
         if uid != 0:
@@ -619,6 +672,8 @@ def serve_manager():
         raise SourceDenied("D+ runtime directory ownership mismatch")
     MANAGER_SOCKET.unlink(missing_ok=True)
     manager = Manager()
+    # Do not silently restore access after manager/container restart.
+    manager.set_enabled(False)
     stop = threading.Event()
 
     def shutdown(_sig, _frame):
@@ -648,6 +703,9 @@ def serve_manager():
                         row = json.loads(stream.readline(4097))
                         if row == {"op": "status"}:
                             result = manager.status()
+                            if uid == 0:
+                                result["released_generation"] = (manager.mapper.released_generation
+                                    if not result["active"] and result["state"] != "blocked" else None)
                         elif (isinstance(row, dict) and set(row) == {"op", "enabled"}
                               and row["op"] == "set-enabled" and type(row["enabled"]) is bool):
                             result = manager.set_enabled(row["enabled"])

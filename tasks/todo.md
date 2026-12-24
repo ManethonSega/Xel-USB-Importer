@@ -1,3 +1,15 @@
+# Run 22 partial milestone (24 December 2026)
+
+- [x] Correct strict host request, previous-generation admission and effective mount checks.
+- [x] Correct fail-closed stop/release state, live revocation and conservative restart behavior; add focused denial tests.
+- [x] Add real dynamic whole/selected TSK reviewed-import OCI test to build and reload path (test implementation, not hosted pass).
+- [ ] Verify exact candidate hosted OCI and all regressions; resolve final exact-source review findings.
+- [ ] Implement D+ reviewed browser acquisition and native ddrescue inside the isolated authority, independently authorized writer/map and durable interrupted/restart behavior.
+- [ ] Qualify both options, recovery, interruption, release and stopped handoff; complete Run 22.4 packaging and strict acceptance review before merge.
+- [ ] Physical H01-H12 belong to Run 24; original media remain prohibited.
+
+[Run 22 details](../docs/RUN_22.md)
+
 # Run 21 recovery explorer closure
 
 - [x] 21.1 scoped FTS5 catalog search and paged history search, Unicode paging, saved searches, notifications, measured large catalog and verified migration backup/restore.
