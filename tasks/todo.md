@@ -3,8 +3,10 @@
 - [x] Correct strict host request, previous-generation admission and effective mount checks.
 - [x] Preserve the administrator enable/disable preference across restart; revalidate current generation and persist interrupted disable intent; add focused tests.
 - [x] Prior hosted build actual dynamic whole/selected TSK reviewed-import OCI pass, independent manifest/bytes and release; new revision needs rerun.
-- [ ] Verify exact candidate hosted OCI and all regressions; resolve final exact-source review findings.
-- [x] Candidate implementation: helper-native ddrescue, independent output/map/domain receipt, private reviewed browser composition and automatic enabled restart; real new-hosted qualification pending.
+- [x] Exact predecessor 05bee983 passed all 13 hosted jobs, including independent offline reload.
+- [ ] Verify current exact candidate hosted OCI and browser gates; resolve new failures.
+- [x] Candidate implementation: normal CLI D+ root-reviewed composition, helper-native ddrescue, automatic operation-specific receipts, profile revocation, independent output/map pin, automatic enabled restart.
+- [x] Implement true HTTPS/CIFS desktop/mobile browser test gate in both build and independent reload (execution pending).
 - [ ] Prove actual browser end-to-end, pause/resume/cancel/disconnect, resources and durable interruption with the D+ pathway.
 - [ ] Qualify both options, recovery, interruption, release and stopped handoff; complete Run 22.4 packaging and strict acceptance review before merge.
 - [ ] Physical H01-H12 belong to Run 24; original media remain prohibited.

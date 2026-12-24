@@ -83,6 +83,7 @@ COPY tests/data/dftt ./tests/data/dftt
 COPY tests/test_recovery_scan.py ./test_recovery_scan.py
 COPY tests/test_c_authority.py ./test_c_authority.py
 COPY tests/test_dplus_authority.py ./test_dplus_authority.py
+COPY tests/test_dplus_profile.py tests/test_dplus_hotplug.py tests/test_dplus_capture.py ./
 COPY deployment/standalone/qualify_c.py ./qualify_c.py
 COPY deployment/c/host_preflight.py deployment/c/source-policy.example.json ./c-preflight/
 COPY deployment/standalone/offline_smoke.py ./offline_smoke.py

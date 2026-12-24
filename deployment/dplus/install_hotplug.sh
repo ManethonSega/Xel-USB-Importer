@@ -16,6 +16,7 @@ done
 
 install -d -o root -g root -m 0755 /etc/xel-dplus-host
 install -d -o root -g 10001 -m 0750 /var/lib/xel-dplus/config
+install -d -o root -g 10001 -m 0750 /var/lib/xel-dplus/config/review
 install -d -o root -g 10001 -m 2750 /var/lib/xel-dplus/state
 install -d -o root -g root -m 0755 /var/lib/xel-dplus/runtime
 install -d -o root -g 10001 -m 2750 /var/lib/xel-dplus/runtime/manager

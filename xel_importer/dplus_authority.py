@@ -229,24 +229,26 @@ class DplusAuthority:
             if (not isinstance(row,dict) or set(row)!={"connection","job","operator","destination","review"}
                     or (row["connection"],row["job"],row["operator"],row["destination"])!=(cid,job,operator,destination)):
                 raise SourceDenied("Independent native capture review unavailable")
+            if self.grant_broker is not None and hasattr(self.grant_broker,"capture_scope"):
+                self.grant_broker.capture_scope(job,row["review"])
             return row["review"]
         def factory(record,checks,timeout):
             return NativeCaptureWorker(record,checks,timeout=timeout,capture_review=review)
-        return self._acquire(cid,job,operator,destination,factory)
+        return self._acquire(cid,job,operator,destination,factory,capture=True)
 
-    def _acquire(self,cid,job,operator,destination,factory):
+    def _acquire(self,cid,job,operator,destination,factory,*,capture=False):
         self.refresh()
-        try:
-            claim = (self.grant_broker.issue(cid,job,operator,destination,self.config.peer_uid)
-                     if self.grant_broker else Ticket.parse(self.ticket(), self.clock()))
-        except Exception as exc:
-            raise SourceDenied("Independent D+ source ticket required") from exc
         with self.lock:
             r = self.record
             if (cid != self.cid or r is None or self.retired or self.leases
-                    or claim.job in self.consumed or len(self.consumed) >= 256
-                    or (claim.connection, claim.job, claim.operator, claim.destination)
-                        != (cid, job, operator, destination)):
+                    or job in self.consumed or len(self.consumed) >= 256):
+                raise SourceDenied("Pinned source or grant unavailable; review mapping")
+            try:
+                claim = (self.grant_broker.issue(cid,job,operator,destination,self.config.peer_uid,capture=capture)
+                         if self.grant_broker else Ticket.parse(self.ticket(), self.clock()))
+            except Exception as exc:
+                raise SourceDenied("Independent D+ source ticket required") from exc
+            if (claim.connection, claim.job, claim.operator, claim.destination)!=(cid,job,operator,destination):
                 raise SourceDenied("Pinned source or grant unavailable; review mapping")
             self.leases[cid] = None
             self.consumed.add(claim.job)
@@ -382,13 +384,18 @@ def serve(stop_fd=None):
     if policy.purpose == "authorized-docker-hotplug":
         from .dplus_hotplug import DynamicInventory
         inventory = DynamicInventory(policy, sysfs=inventory.sysfs)
+    broker = None
+    if policy.purpose == "authorized-docker-hotplug":
+        from .dplus_profile import DeploymentGrantBroker
+        broker = DeploymentGrantBroker(POLICY.parent / "review/profile.json", policy,
+                                       lambda: trusted_json(TICKET), lambda: trusted_json(DESTINATION))
     try:
         authority = DplusAuthority(policy, inventory,
             monitor, guard=lambda: runtime_guard(policy) and
                 (policy.purpose != "authorized-docker-hotplug" or
                  (stop_fd is not None and dynamic_enabled(stop_fd))),
             policy_current=lambda: DplusPolicy.load() == policy,
-            ticket=lambda: trusted_json(TICKET), destination=lambda: trusted_json(DESTINATION))
+            ticket=lambda: trusted_json(TICKET), destination=lambda: trusted_json(DESTINATION), grant_broker=broker)
         serve_authority(
             authority,
             DYNAMIC_SOCKET if policy.purpose == "authorized-docker-hotplug" else SOCKET,

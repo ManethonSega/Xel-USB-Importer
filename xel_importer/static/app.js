@@ -1220,7 +1220,7 @@ q("dplus-toggle").onclick=()=>run(async()=>{
   const requested=!dplusEnabled&&!dplusReleasePending;
   const result=await api("activation",{requested});
   dplusEnabled=result.effective===true;
-  await refreshDiagnostics();
+  await refresh();
   status(dplusReleasePending?"D+ blocked: source release unconfirmed. Keep the device attached and retry disable.":
     result.state==="unavailable"?"D+ helper unavailable; source release is not verified.":
     dplusEnabled?"D+ enabled. Connect an eligible USB device.":requested?"D+ could not be enabled.":"D+ disabled. Active device access was revoked.");

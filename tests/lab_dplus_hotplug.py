@@ -316,6 +316,8 @@ def main(image):
         backing = root / "source.bin"
         from xel_importer.raw_fixture import whole_disk
         payload = whole_disk("fixture-a")
+        if os.environ.get("XEL_DPLUS_BROWSER")=="1":
+            payload=payload.ljust(32*1024*1024,b"\0")
         backing.write_bytes(payload)
         digest = hashlib.sha256(payload).hexdigest()
         prefix_digest = hashlib.sha256(payload[:131072]).hexdigest()
@@ -440,6 +442,9 @@ def main(image):
             assert result == [prefix_digest, "WRITE_DENIED"], result
             reviewed_imports(image, root, runtime, config, initial, loop)
             reviewed_images(image,root,runtime,config,initial,loop,payload,name)
+            if os.environ.get("XEL_DPLUS_BROWSER")=="1":
+                from lab_dplus_browser import browser_cases
+                browser_cases(image,root,runtime,config,initial,loop,payload,name)
             old_cid=authority_status(runtime)["sources"][0]["connection"]
             run(["docker","restart","--time","20",name],timeout=45)
             for _ in range(100):

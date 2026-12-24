@@ -264,3 +264,8 @@ F03/F04/F08/F09/F10 are still P, with independently reviewed source/writer recei
 ### Run 15 candidate delta
 
 F14/F15/F22/F24/F25/F26/F29 remain P, with private reviewed GNU ddrescue descriptor acquisition, actual map checkpoints and simulated bad sectors, same-device serialization, controlled same-attachment restart review and durable uncertain-release quarantine. F06/F32/F33/F36/F40/F42 remain P, F43 remains S in software scope. **16 S / 28 P / 0 M, 28 open.** No physical HTTP endpoint, arbitrary USB, real TrueNAS grant or D+ native imaging. [All 44 and target gates](RUN_15_AUDIT.md) · [Exact evidence](evidence/run15/README.md) · [Run 16 handoff](NEXT_ACTION.md#run-16-saved-image-recovery-and-image-first-chaining-f18-f19-f20-f21-f40).
+
+
+### Run 22 continued evidence, 24 December 2026
+
+Exact predecessor `05bee983` passed all 13 hosted jobs. F33 and other shared physical/source, acquisition, resource, handoff and destination criteria remain partial until their exact remaining checks close. The normal D+ review profile and operation-specific receipt authority, with separately pinned capture output/map, are candidates for the restricted disposable browser scope. The new package gate exercises actual HTTPS full/selected import, imaging, interruption/resume, cancel and detached recovery over isolated CIFS; results are pending. No new S or hardware status is asserted. See [Run 22](RUN_22.md).

@@ -18,6 +18,7 @@ import socket
 import stat
 import tempfile
 import threading
+import time
 
 from .c_source import read_only_open, verify_fd
 from .devices import SourceDenied
@@ -157,7 +158,18 @@ class NativeCaptureWorker:
                 or fcntl.fcntl(cancel,fcntl.F_GETFL) & os.O_ACCMODE != os.O_RDONLY):
             raise SourceDenied("Invalid distinct destination/map/cancel descriptors")
         with self.lock:
-            review=self.capture_review()
+            # A deployed supervisor can inspect the newly allocated output
+            # before issuing its independent inode/map pin. While it is absent
+            # no native data is read, and a stopped or revoked lease exits.
+            deadline=time.monotonic()+5
+            while True:
+                try:
+                    review=self.capture_review()
+                    break
+                except FileNotFoundError:
+                    if self.review is not None or not self.check() or peer_alive() is not True or select.select([cancel],[],[],0)[0] or time.monotonic()>=deadline:
+                        raise SourceDenied("Independent capture pin unavailable")
+                    time.sleep(.025)
             if (not isinstance(review,dict) or set(review)!={"output","domain","retries","map_sha256"}
                     or not isinstance(review["output"],list) or len(review["output"])!=2
                     or any(type(v) is not int for v in review["output"])

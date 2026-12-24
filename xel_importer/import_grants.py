@@ -82,7 +82,8 @@ class GrantBroker:
         except Exception:
             return False
 
-    def issue(self,connection,job,operator,root,peer_uid):
+    def issue(self,connection,job,operator,root,peer_uid,*,capture=False):
+        if capture:raise SourceDenied("Import-only review cannot authorize capture")
         if type(operator) is not int or type(peer_uid) is not int:
             raise SourceDenied("Malformed peer or operator")
         key=connection,job,operator,root

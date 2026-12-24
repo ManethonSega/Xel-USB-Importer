@@ -53,6 +53,7 @@ run -m unittest --verbose test_run15
 run -m unittest --verbose test_recovery_scan
 run -m unittest --verbose test_c_authority
 run -m unittest --verbose test_dplus_authority
+run -m unittest --verbose test_dplus_profile test_dplus_capture
 # Alternate hard envelope, independently observed within the runtime.
 docker run --rm --pull never --network none --read-only --cpus 1 --memory 2g \
     --tmpfs /tmp:rw,noexec,nosuid,nodev,size=128m --cap-drop ALL --security-opt no-new-privileges \

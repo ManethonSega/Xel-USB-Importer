@@ -23,6 +23,7 @@ from . import auth, storage, destination_access
 from .db import Database
 from .devices import SyntheticAdapter, SourceDenied
 from .dplus_adapter import DplusAdapter, DplusReviewedRegistry
+from .dplus_profile import DeploymentReview
 from .native_demo import DemoAdapter
 from .c_adapter import CAdapter
 from .importer import ImportEngine, ImportDenied
@@ -194,6 +195,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             db.recover()
             app.state.reviewed_import=None
             app.state.reviewed_image=None
+            app.state.deployment_profile=None
             if reviewed_lab is None:
                 app.state.adapter = DemoAdapter(db) if mode=="demo" else CAdapter.from_guest(db) if mode=="C" else DplusAdapter()
             else:
@@ -239,7 +241,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                 app.state.scans.shutdown()
                 app.state.jobs.shutdown()
                 app.state.imports.shutdown()
-                if mode=="C" or reviewed_lab is not None: app.state.adapter.shutdown()
+                if isinstance(app.state.adapter,CAdapter): app.state.adapter.shutdown()
 
     app = FastAPI(title="Xel USB Importer",docs_url=None,redoc_url=None,openapi_url=None,lifespan=lifespan)
     app.state.db = db
@@ -335,9 +337,63 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         response.delete_cookie(COOKIE,path="/",secure=secure,httponly=True,samesite="strict")
         return {"ok":True}
 
+    def refresh_dplus_review():
+        if mode!="D+" or reviewed_lab is not None:return
+        # The web process can only consume a root-owned review. Adapter
+        # replacement is permitted only with no queued or active work/preview.
+        manager=app.state.jobs
+        with manager.lock:
+            if manager.active or manager.preview_source or manager.preview_image or manager.scanning:return
+            with db.connect() as conn:
+                if conn.execute("SELECT 1 FROM jobs WHERE state IN ('queued','running') LIMIT 1").fetchone():return
+
+            def clear_review():
+                old=app.state.adapter
+                if isinstance(old,DplusReviewedRegistry):old.shutdown()
+                app.state.adapter=DplusAdapter()
+                app.state.imports.adapter=app.state.adapter
+                app.state.archives.adapter=app.state.adapter
+                app.state.reviewed_import=None
+                app.state.reviewed_image=None
+                app.state.deployment_profile=None
+
+            try:profile=DeploymentReview.load()
+            except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied):
+                if app.state.deployment_profile is not None:clear_review()
+                return
+            if profile==app.state.deployment_profile:return
+            previous=app.state.reviewed_image
+            # A paused image must preserve the exact registry and old adapter
+            # until a fresh independent retained-file review and operator
+            # authorization are both available. Never silently rebind it.
+            renewing=(previous is not None and profile.image_review is not None
+                      and profile.image_review[1].job==previous.attempt.job
+                      and profile.image_review[1].receipt!=previous.attempt.receipt)
+            try:
+                if renewing:
+                    _,_,fresh=profile.compose(db,app.state.adapter)
+                    app.state.reviewed_image=renew_reviewed_image(manager,previous,fresh)
+                    app.state.deployment_profile=profile
+                    return
+                if profile.image_review is not None and profile.image_review[1].receipt!=profile.image_review[1].job:
+                    return
+                registry,imp,img=profile.compose(db)
+                if app.state.deployment_profile is not None:clear_review()
+                registry.start()
+                app.state.adapter=registry
+                app.state.reviewed_import=imp
+                app.state.reviewed_image=img
+                app.state.imports.adapter=imp or registry
+                app.state.archives.adapter=img or registry
+                app.state.deployment_profile=profile
+            except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied,ImportDenied):
+                if not renewing and app.state.deployment_profile is not None:clear_review()
+                return
+
     @app.get("/api/setup")
     def setup(request: Request):
         uid=operator(request)
+        refresh_dplus_review()
         with db.connect() as conn:
             roots=[dict(r) for r in conn.execute("SELECT roots.id,label FROM roots JOIN root_grants ON roots.id=root_id WHERE user_id=?",(uid,))]
         for r in roots:
@@ -423,8 +479,9 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     @app.get("/api/sources")
     def sources(request: Request):
         uid=operator(request)
+        refresh_dplus_review()
         adapter=app.state.adapter
-        if mode=="C" or reviewed_lab is not None:
+        if isinstance(adapter,CAdapter):
             observations=adapter.sources(uid)
             reviewed=app.state.reviewed_import
             if reviewed is not None and reviewed.operator==uid:
@@ -751,6 +808,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     def image_resume(j: str,payload: ImageResume,request: Request):
         engine=app.state.archives
         uid=operator(request)
+        refresh_dplus_review()
         with app.state.jobs.lock:
             row=engine.image(uid,j);task=engine._task(j)
             if task["state"] in ("queued","running") and task["connection_id"]==payload.connection and row["retries"]==payload.retries:return {"job":j}

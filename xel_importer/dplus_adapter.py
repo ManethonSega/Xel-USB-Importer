@@ -44,11 +44,12 @@ from .devices import SourceDenied
 
 
 class _ReviewedDynamicObservation:
-    def __init__(self, record):
+    def __init__(self, record, epoch=None):
         if (record.reason!="DOCKER_HOTPLUG_AUTHORIZED" or record.name!="sdz"
                 or not record.eligible or not record.read_only):
             raise SourceDenied("Exact reviewed dynamic observation required")
         self.record=record
+        self.required_epoch=epoch
         self.policy=SimpleNamespace(ports={record.port})
         self.last=None
         self.initialized=False
@@ -69,7 +70,7 @@ class _ReviewedDynamicObservation:
             source,=status["sources"]
             if source.get("read_only") is True and source.get("observation")==record_token(self.record):
                 cid=source.get("connection")
-                if isinstance(cid,str) and re.fullmatch(r"[a-f0-9]{32}",cid):return cid
+                if isinstance(cid,str) and re.fullmatch(r"[a-f0-9]{32}",cid) and self.required_epoch in (None,cid):return cid
         except (OSError,ValueError,TypeError,KeyError,AttributeError):pass
         return None
 
@@ -89,8 +90,8 @@ class _ReviewedDynamicObservation:
 
 class DplusReviewedRegistry(CAdapter):
     """Pinned dynamic observation with fresh authority epoch reconciliation."""
-    def __init__(self,db,record):
-        observer=_ReviewedDynamicObservation(record)
+    def __init__(self,db,record,*,epoch=None):
+        observer=_ReviewedDynamicObservation(record,epoch)
         super().__init__(db,observer,observer,monitor_required=True)
         self.method="D+"
 

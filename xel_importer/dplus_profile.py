@@ -1,0 +1,206 @@
+"""Deployment entry point for independently reviewed D+ disposable acquisitions.
+
+The read-only profile is supplied by the independent fixture supervisor, never
+by a browser, a settings API, or the web service itself. Actual source and
+destination receipts are still required by the helper. No raw FD is exposed.
+"""
+from pathlib import Path
+import os
+import re
+import time
+import threading
+from dataclasses import dataclass
+
+from . import storage
+from .c_authority import CID, TOKEN, Ticket, record_token, trusted_json
+from .devices import SourceDenied
+from .dplus_adapter import DplusReviewedRegistry
+from .dplus_hotplug import HotplugRequest
+from .reviewed_imaging import CaptureAttempt
+
+PROFILE = Path("/etc/xel-dplus-review/profile.json")
+
+
+@dataclass(frozen=True)
+class DeploymentReview:
+    request: HotplugRequest
+    epoch: str
+    operator: int
+    expires: float
+    root: str
+    parts: tuple
+    parent: tuple
+    import_review: tuple | None
+    image_review: tuple | None
+
+    @classmethod
+    def parse(cls, row):
+        if not isinstance(row, dict) or set(row) != {
+            "version", "purpose", "request", "epoch", "operator", "root",
+            "parts", "parent", "import", "image", "expires",
+        } or row["version"] != 1 or row["purpose"] != "disposable-dplus-browser":
+            raise ValueError("Invalid reviewed D+ deployment profile")
+        request = HotplugRequest.parse(row["request"])
+        if request.action != "add":
+            raise ValueError("Reviewed attachment required")
+        epoch, operator, root, parts, parent, expires = (row[k] for k in (
+            "epoch", "operator", "root", "parts", "parent", "expires"))
+        if (not isinstance(epoch, str) or not CID.fullmatch(epoch)
+                or type(operator) is not int or not 0 < operator < 2**31
+                or type(expires) not in (int,float) or not time.time() < expires <= time.time()+900
+                or not isinstance(root, str) or not TOKEN.fullmatch(root)
+                or not isinstance(parts, list) or len(parts) > 512
+                or not isinstance(parent, list) or len(parent) != 2
+                or any(type(n) is not int or n < 0 for n in parent)):
+            raise ValueError("Invalid reviewed deployment scope")
+        parts = tuple(storage.component(p) for p in parts)
+        imp = row["import"]
+        img = row["image"]
+        if imp is not None:
+            if not isinstance(imp, dict) or set(imp) != {"name", "preflight", "job"}:
+                raise ValueError("Invalid reviewed import")
+            if any(not isinstance(imp[k], str) or not TOKEN.fullmatch(imp[k]) for k in ("preflight", "job")) or imp["preflight"] == imp["job"]:
+                raise ValueError("Distinct import receipts required")
+            imp = (storage.component(imp["name"]), imp["preflight"], imp["job"])
+        if img is not None:
+            if not isinstance(img, dict) or set(img) != {"name", "job", "receipt", "image_hash", "map_hash", "domain", "source_hash", "retries"}:
+                raise ValueError("Invalid reviewed imaging")
+            if (not isinstance(img["source_hash"], str) or not re.fullmatch(r"[a-f0-9]{64}", img["source_hash"])
+                    or type(img["retries"]) is not int or img["retries"] not in (0, 1, 2)
+                    or img["domain"] is not None and not isinstance(img["domain"], list)):
+                raise ValueError("Invalid independent image scope")
+            attempt = CaptureAttempt(img["job"], img["receipt"], img["image_hash"], img["map_hash"],
+                                     tuple(img["domain"]) if img["domain"] is not None else None)
+            img = (storage.component(img["name"]), attempt, img["source_hash"], img["retries"])
+        if imp is None and img is None:
+            raise ValueError("Independent job review required")
+        if imp and img and (imp[0] == img[0] or {imp[1], imp[2]} & {img[1].job, img[1].receipt}):
+            raise ValueError("Independent jobs must not collide")
+        return cls(request, epoch, operator, float(expires), root, parts, tuple(parent), imp, img)
+
+    @classmethod
+    def load(cls, path=None):
+        return cls.parse(trusted_json(PROFILE if path is None else path))
+
+    def ticket(self, connection, job, operator, root, observation, *, capture=False):
+        jobs = ({self.image_review[1].receipt} if self.image_review else set()) if capture else set(self.import_review[1:] if self.import_review else ())
+        if (connection, operator, root, observation) != (self.epoch, self.operator, self.root, record_token(self.request.record())) or job not in jobs:
+            raise SourceDenied("Independent deployment review scope mismatch")
+        return Ticket.parse(dict(connection=connection, job=job, operator=operator, destination=root, expires=self.expires), time.time())
+
+    def parent_pin(self, db):
+        # The independent profile pins the parent even before the operator's
+        # destination grant. This does not grant access; the reviewed adapters
+        # separately require an actual current operator grant at preflight.
+        with db.connect() as conn:
+            row = conn.execute("SELECT * FROM roots WHERE id=?", (self.root,)).fetchone()
+        if row is None or row["kind"] != "cifs":
+            raise SourceDenied("Registered CIFS destination required")
+        fd = storage.absolute_directory(row["path"])
+        try:
+            storage.validate_root(fd, row)
+            mid = storage.mount_id(fd)
+            for part in self.parts:
+                next_fd = os.open(part, storage.DIR_FLAGS, dir_fd=fd)
+                os.close(fd)
+                fd = next_fd
+                if storage.mount_id(fd) != mid:
+                    raise SourceDenied("Nested destination mount denied")
+            st = os.fstat(fd)
+            if (st.st_dev, st.st_ino) != self.parent:
+                raise SourceDenied("Independent destination parent changed")
+            return self.parent, mid
+        finally:
+            os.close(fd)
+
+    def compose(self, db, registry=None):
+        record = self.request.record()
+        created=registry is None
+        registry = registry or DplusReviewedRegistry(db, record, epoch=self.epoch)
+        try:
+            if registry.inventory.record != record or registry.inventory.required_epoch != self.epoch:
+                raise SourceDenied("Reviewed authority epoch changed")
+            pin = self.parent_pin(db)
+            if registry.inventory.epoch()!=self.epoch:
+                raise SourceDenied("Independent D+ epoch unavailable")
+            source, = registry.discover()
+            imp = img = None
+            if self.import_review:
+                name, preflight, job = self.import_review
+                imp = registry.reviewed_import(source, self.operator, self.root, self.parts, name, preflight, job, pin)
+            if self.image_review:
+                name, attempt, digest, retries = self.image_review
+                img = registry.reviewed_image(source, self.operator, self.root, self.parts, name, attempt, digest, pin, retries)
+            return registry, imp, img
+        except BaseException:
+            if created:registry.shutdown()
+            raise
+
+class DeploymentGrantBroker:
+    """Independent root policy profile authorizes the reviewed receipts.
+
+    Legacy disposable tests retain their separate root-owned ticket files.
+    The presence of an invalid profile never falls back to those files.
+    A granted job pins the complete profile until its lease is released.
+    """
+    def __init__(self, path, config, source_ticket, destination_ticket):
+        self.path = path
+        self.config = config
+        self.source_ticket = source_ticket
+        self.destination_ticket = destination_ticket
+        self.issued = {}
+        self.profile_seen = False
+        self.lock = threading.RLock()
+
+    def issue(self, connection, job, operator, root, peer_uid, *, capture=False):
+        if peer_uid != self.config.peer_uid:
+            raise SourceDenied("Unexpected deployment peer")
+        with self.lock:
+            if job in self.issued or len(self.issued) >= 256:
+                raise SourceDenied("Deployment receipt already consumed")
+            try:
+                profile = DeploymentReview.load(self.path)
+            except FileNotFoundError:
+                if self.profile_seen or self.path.parent.exists():raise SourceDenied("Deployment profile unavailable or revoked")
+                profile = None
+            if profile is None:
+                ticket = Ticket.parse(self.source_ticket(), time.time())
+                if (ticket.connection,ticket.job,ticket.operator,ticket.destination) != (connection,job,operator,root) or Ticket.parse(self.destination_ticket(),time.time()) != ticket:
+                    raise SourceDenied("Independent receipts required")
+            else:
+                self.profile_seen = True
+                ticket = profile.ticket(connection,job,operator,root,self.config.observation,capture=capture)
+            if not self.config.permits(ticket):
+                raise SourceDenied("Independent destination policy denied")
+            self.issued[job] = (ticket, profile, capture)
+            return ticket
+
+    def checks(self, claim):
+        try:
+            with self.lock:
+                ticket, profile, capture = self.issued[claim.job]
+                if ticket != claim or not time.time() < claim.expires or not self.config.permits(claim):
+                    return False,False
+                if profile is None:
+                    return (Ticket.parse(self.source_ticket(),time.time()) == claim,
+                            Ticket.parse(self.destination_ticket(),time.time()) == claim)
+                current = DeploymentReview.load(self.path)
+                valid = current == profile and current.ticket(claim.connection,claim.job,claim.operator,claim.destination,self.config.observation,capture=capture) == claim
+                return valid,valid
+        except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied):
+            return False,False
+
+    def capture_scope(self, job, review):
+        """Intersect the independently owned native pin with the issued review."""
+        with self.lock:
+            _, profile, capture = self.issued[job]
+            if not capture:
+                raise SourceDenied("Import receipt cannot authorize native capture")
+            if profile is None:
+                return
+            _, attempt, _, retries = profile.image_review
+            domain = list(attempt.domain) if attempt.domain is not None else None
+            if (not isinstance(review, dict) or review.get("domain") != domain
+                    or review.get("retries") != retries
+                    or attempt.map_hash is not None and review.get("map_sha256") != attempt.map_hash):
+                raise SourceDenied("Native pin differs from the deployment review")
