@@ -1,0 +1,38 @@
+{
+  "status": "intake-only",
+  "runtime_change": false,
+  "upstream_python_imports": {
+    "import_disk.py": [
+      "asyncio",
+      "async_timeout",
+      "logging",
+      "middlewared.job",
+      "middlewared.schema",
+      "middlewared.service",
+      "middlewared.utils",
+      "os",
+      "re",
+      "subprocess"
+    ],
+    "import_disk_linux.py": [
+      "logging",
+      "middlewared.schema",
+      "middlewared.service",
+      "middlewared.utils",
+      "middlewared.utils.contextlib",
+      "os",
+      "psutil",
+      "re",
+      "subprocess"
+    ]
+  },
+  "upstream_executables": ["blkid", "file", "mount", "rsync", "umount", "uname"],
+  "current_xel_decision": {
+    "middlewared": "not adopted",
+    "psutil": "not adopted",
+    "async_timeout": "not adopted",
+    "rsync": "existing comparison tool only; runtime adoption pending Run 22.5 qualification",
+    "kernel_mount": "not adopted; private broker feasibility pending T05 and T07"
+  },
+  "offline_rule": "No runtime network download. Every adopted binary and source obligation must be pinned, packaged and independently reloaded before acceptance."
+}

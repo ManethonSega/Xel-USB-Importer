@@ -1,0 +1,33 @@
+{
+  "upstream": "https://github.com/truenas/middleware",
+  "revision": "15eae93aa50aa8e18944a791b41175121e150522",
+  "tag_context": "TS-22.12.4.2",
+  "license": "BSD-2-Clause",
+  "runtime_imported": false,
+  "files": [
+    {
+      "path": "pristine/import_disk.py",
+      "upstream_path": "src/middlewared/middlewared/plugins/pool_/import_disk.py",
+      "git_blob_sha1": "4bba9e68099a4b50d8a29a2725f057f30615fe7c",
+      "sha256": "95f55a606eb6ea432cbc859185ec2f076b5192be9f752ffd90a54374e6b42d3f"
+    },
+    {
+      "path": "pristine/import_disk_linux.py",
+      "upstream_path": "src/middlewared/middlewared/plugins/pool_/import_disk_linux.py",
+      "git_blob_sha1": "48f3b1dcc0119af79e834b9667e4c3be0dd4e9e9",
+      "sha256": "832556d2f1e950f1ad77972863c8f823c25780a15084239538ab7a110c3c7b0c"
+    },
+    {
+      "path": "pristine/debian-copyright",
+      "upstream_path": "src/middlewared/debian/copyright",
+      "git_blob_sha1": "3af11aad6c24f2560168d088c6c340a4a1ed597e",
+      "sha256": "5c1679221a9dec314985383151965202799dfa04c01e6f4645903ba054ae54cd"
+    },
+    {
+      "path": "pristine/setup.py",
+      "upstream_path": "src/middlewared/setup.py",
+      "git_blob_sha1": "6bb2de5da5e4eb25777e9f8e6e081141e4352ee7",
+      "sha256": "975c033b1752ea4ca95c426e2473dd5ce1586658d79c89daf206ebeefdc234b7"
+    }
+  ]
+}

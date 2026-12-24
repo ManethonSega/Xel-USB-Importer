@@ -2,11 +2,11 @@
 
 [Detailed proposed design](../docs/RUN_22_5.md) · [Dependencies and proof per task](../docs/RUN_22_5.md#ordered-implementation-work) · [Qualification](../docs/RUN_22_5.md#qualification-contract)
 
-Design only. Keep both deployment methods and all eight improvements in this scope.
+Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deployment methods and all eight improvements in this scope. The mandatory general Agent Skills content is unavailable in the current session and is recorded as a gate blocker; do not claim a checkpoint complete until an approved alternative is supplied.
 
-- [ ] T01 Reproduce and profile the main benchmark timeout with the unchanged corpus and deadline.
+- [x] T01 Reproduce and profile the main benchmark timeout with the unchanged corpus and deadline. Exact hosted and local failures preserved with unchanged source hashes; scored local failure result is being recorded separately.
 - [ ] T02 Correct the measured bottleneck and demonstrate reliable verified TSK fallback.
-- [ ] T03 Pin both historical TrueNAS sources, establish license evidence, capture original behavior and track port diffs.
+- [x] T03 Pin both historical TrueNAS sources, establish license evidence, capture original behavior and track port diffs. Pristine-only intake; runtime adaptation remains a separate commit.
 - [ ] **Checkpoint** Baseline and upstream provenance documented.
 
 - [ ] T04 Implement bounded automatic filesystem and partition detection with explicit unsupported states.
