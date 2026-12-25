@@ -13,6 +13,8 @@ on:
       - 'xel_importer/generation_journal.py'
       - 'xel_importer/dplus_hotplug.py'
       - 'xel_importer/manifest_store.py'
+      - 'xel_importer/mounted_inventory.py'
+      - 'xel_importer/rsync_import.py'
       - 'xel_importer/verified_publish.py'
       - 'xel_importer/db.py'
       - 'xel_importer/mount_worker.py'
@@ -39,8 +41,8 @@ jobs:
           python -m pip install -r requirements-test.lock
           python -m pip check
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends dosfstools e2fsprogs ntfs-3g exfatprogs util-linux fdisk
-          for tool in blkid mkfs.fat mkfs.ext2 mkfs.ext3 mkfs.ext4 mkfs.ntfs mkfs.exfat debugfs sfdisk; do command -v "$tool"; done
+          sudo apt-get install -y --no-install-recommends dosfstools e2fsprogs ntfs-3g exfatprogs util-linux fdisk rsync
+          for tool in blkid mkfs.fat mkfs.ext2 mkfs.ext3 mkfs.ext4 mkfs.ntfs mkfs.exfat debugfs sfdisk rsync; do command -v "$tool"; done
       - name: Regular fixtures, sealed snapshot, real peer-checked C and D+ fixture transports
         run: |
           set -o pipefail
