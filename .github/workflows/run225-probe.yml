@@ -1,4 +1,4 @@
-name: Run 22.5 focused disposable probe lab
+name: Run 22.5 focused disposable regression lab
 
 # Work-ref-only focused test. No timer, deployment, device mounts, or full
 # packaging run. Candidate promotion still requires the existing full gates.
@@ -8,10 +8,13 @@ on:
       - 'feature/run22-5-truenas-import-work'
     paths:
       - '.github/workflows/run225-probe.yml'
-      - 'tests/test_run225_authority_probe.py'
-      - 'tests/test_run225_scoped_probe.py'
-      - 'tests/test_run225_probe_policy.py'
-      - 'tests/test_run225_volume_probe.py'
+      - 'tests/test_run225_*.py'
+      - 'xel_importer/dplus_generations.py'
+      - 'xel_importer/generation_journal.py'
+      - 'xel_importer/dplus_hotplug.py'
+      - 'xel_importer/manifest_store.py'
+      - 'xel_importer/verified_publish.py'
+      - 'xel_importer/db.py'
       - 'xel_importer/volume_probe.py'
       - 'xel_importer/filesystems.py'
 

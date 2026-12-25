@@ -1,6 +1,8 @@
 {
   "status": "approved-locked-tool-candidate",
-  "runtime_change": "candidate only; no active promotion or runtime route",
+  "runtime_change": true,
+  "runtime_route": false,
+  "active_promotion": false,
   "upstream_python_imports": {
     "import_disk.py": [
       "asyncio",

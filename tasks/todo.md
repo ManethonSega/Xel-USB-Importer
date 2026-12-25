@@ -24,7 +24,8 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
   - [x] Approved v2 independent generation control-plane model, strict identities/default-off, per-slot release and all-read revocation, five focused tests and 26 hotplug regressions passed. Actual host journal and independent workers remain open.
   - [x] Actual hosted two-source DAC/exclusivity feasibility, independent A release and uninterrupted B, cross-slot/write denial, unchanged hashes. No actual D+ authority integration.
   - [x] Durable private generation journal primitive: bounded, lock/fsync/atomic replacement, restart and exact acknowledgement, two focused tests passed. Host event and manager authentication still need integration.
-- [ ] T07 Prove the D+ mount broker, automatic scoped grants, persistent toggle and isolated cleanup.
+  - [x] Exact partition-bearing requests now round-trip; known disk/partition events invalidate only the matching generation, uncertain events revoke all, and released generation replay is refused. Eight focused model tests and 26 existing hotplug tests passed. Actual authenticated runtime dispatch remains open.
+- [ ] T07 Prove the D+ mount broker, automatic scoped grants, persistent toggle and isolated cleanup. Separate narrow broker privilege approval pending; no new capability granted.
 - [ ] **Checkpoint** Independent mount feasibility recorded for each method.
 
 - [ ] T08 Implement paged inventory, reversible filename decisions, timestamps and schema rollback.
@@ -35,8 +36,11 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
 - [ ] T09 Port the actual import sequence and run confined rsync for whole and selected trees.
   - [x] Actual fixed local rsync from the disposable verified private ext4 mount, separate whole/selected NUL manifests (5/2 files), empty dirs, newline name, no sibling/link/special leakage and independent hashes at both sector sizes. Runtime dependency, authorization, confinement and actual C/D+ remain open.
   - [x] Actual distinct pre-format whole-second timestamps for the ext4 fixture, independently matched for mounted source and both whole/selected staged directory/file readback on both sectors. No SMB or complete metadata qualification.
+  - [x] Approved exact locked blkid/rsync Docker stage with signed package intake, executable/source hash checks and license notices, networkless smoke passed. Full package and integrated routes remain open.
 - [ ] T10 Verify staged bytes and publish exclusively to the authorized destination.
+  - [x] Nine disposable local tests of manifest-bound source/stage hashes, exact stage identity, directory revalidation, private staging, no-replace rename, and conservative publishing state on interruption. No SMB, reservation or runtime integration.
 - [ ] T11 Exercise cancellation, interrupted imports, fresh reviewed resume, orphan cleanup and quarantine.
+  - [x] Six disposable local tests of fresh-review confirmation of exact retained published output after missed acknowledgement. Changed bytes/inode/source, revocation and remaining stage fail closed. No process or runtime fresh-grant integration.
 - [ ] **Checkpoint** Verified publication and interruption evidence complete.
 
 - [ ] T12 Connect preflight, automatic routing, idempotent submission and reporting to existing endpoints.

@@ -73,7 +73,19 @@ class Run225ProvenanceTests(unittest.TestCase):
         self.assertIn("Copyright (c) 2016 William Grzybowski", notice)
         self.assertIn("Files: *", copyright_record)
         self.assertIn("License: BSD-2-Clause", copyright_record)
-        self.assertFalse(dependencies["runtime_change"])
+        # Approved package candidate now contains new executables, but must
+        # not claim an active route or promotion based on provenance alone.
+        self.assertIs(dependencies["runtime_change"], True)
+        self.assertIs(dependencies["runtime_route"], False)
+        self.assertIs(dependencies["active_promotion"], False)
+        self.assertEqual(dependencies["status"], "approved-locked-tool-candidate")
+        lock = json.loads((ROOT / "deployment" / "standalone" /
+                           dependencies["intake_evidence"]["lock"]).read_text())
+        self.assertEqual(set(lock["executables"]), {"/usr/sbin/blkid", "/usr/bin/rsync"})
+        self.assertEqual(set(lock["packages"]), {"util-linux", "rsync"})
+        self.assertEqual(len(lock["sources"]), 6)
+        for digest in (*lock["executables"].values(), *lock["sources"].values()):
+            self.assertRegex(digest, r"^[0-9a-f]{64}$")
         self.assertEqual(dependencies["current_xel_decision"]["middlewared"], "not adopted")
 
     def test_upstream_filesystem_detection_fixture(self):
