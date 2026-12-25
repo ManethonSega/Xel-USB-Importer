@@ -16,7 +16,7 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
   - [x] Independent full 4 MiB sealed test snapshot over C and D+ peer-checked fixture transports. Corrected zero-byte handshake expectation; hosted focused suite 24/24 passed, including real formatter matrix. Arbitrary-size runtime probing remains unqualified.
 - [ ] T05 Prove private read-only C mounting, source exclusivity, per-drive grants and cleanup.
   - [x] Exploratory actual nested read-only loop mapping from pinned exclusive FD (512/4096 sectors), exact edges, write refusal, confirmed mapping cleanup and unchanged source on disposable hosted runner. No runtime grant or actual C/D+ mount acceptance.
-  - [x] Exploratory actual private ext4 mount and scoped blkid on both sector sizes; read-only flags, unprivileged bytes, write refusal, initial namespace hidden and explicit cleanup passed. Runtime integration, actual C/D+ independence and crash release remain open.
+  - [x] Exploratory actual private ext4 mount and scoped blkid on both sector sizes; read-only flags, unprivileged bytes, write refusal, initial namespace hidden, explicit cleanup and forced isolated child crash release passed. Runtime integration, actual C/D+ independence and service crash/revocation remain open.
 - [ ] T06 Generalize D+ to independent device generations, multiple partitions and selective removal.
 - [ ] T07 Prove the D+ mount broker, automatic scoped grants, persistent toggle and isolated cleanup.
 - [ ] **Checkpoint** Independent mount feasibility recorded for each method.

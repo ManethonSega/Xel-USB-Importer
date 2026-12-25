@@ -25,6 +25,8 @@ import time
 import traceback
 
 from xel_importer.c_source import BlockIdentity, verify_fd
+from xel_importer.filesystems import POLICIES
+from xel_importer.volume_probe import classify_probe
 
 LOOP_GET_STATUS64 = 0x4C05
 LOOP_CONFIGURE = 0x4C0A
@@ -86,17 +88,20 @@ def mount_record(mountpoint):
     return paths[0] if paths else None
 
 
-def probe_private_ext4(read_fd, mapping, node, mountpoint, expected, *, crash_gate=None):
+def probe_private_filesystem(read_fd, mapping, node, mountpoint, expected, *, filesystem, crash_gate=None):
     # The independent test utility sees a read-only inherited FD for the
     # exact bounded mapping, never a path for the original source device.
     result = subprocess.run([shutil.which('blkid'), '--probe', '--offset', '0', '--size', str(mapping.size),
-                             '--output', 'export', '--match-tag', 'TYPE', f'/proc/self/fd/{read_fd}'],
+                             '--output', 'export', '--match-tag', 'TYPE', '--match-tag', 'VERSION', f'/proc/self/fd/{read_fd}'],
                             pass_fds=(read_fd,), capture_output=True, text=True, timeout=10, check=True,
                             env={'LC_ALL': 'C'})
-    require(result.stdout.splitlines().count('TYPE=ext4') == 1, 'Independent type mismatch')
+    fields = dict(line.split('=', 1) for line in result.stdout.splitlines())
+    decision = classify_probe(result.returncode, fields.get('TYPE'), fields.get('VERSION'))
+    require(decision.status == 'identified' and decision.filesystem == filesystem, 'Independent type mismatch')
+    profile = POLICIES[filesystem]
     verify_fd(read_fd, mapping)
     require(mount_record(mountpoint) is None, 'Generated mountpoint already occupied')
-    subprocess.run(['mount', '-t', 'ext4', '-o', 'ro,noload,nodev,nosuid,noexec', '--', str(node), str(mountpoint)],
+    subprocess.run(['mount', '-t', profile.driver, '-o', ','.join(profile.options), '--', str(node), str(mountpoint)],
                    timeout=15, check=True)
     mounted = mount_record(mountpoint)
     try:
@@ -105,7 +110,7 @@ def probe_private_ext4(read_fd, mapping, node, mountpoint, expected, *, crash_ga
         require(mounted[2] == f'{mapping.dev[0]}:{mapping.dev[1]}' and mounted[3] == '/',
                 'Private mount backing identity mismatch')
         require({'ro', 'nodev', 'nosuid', 'noexec'} <= set(mounted[5].split(',')), 'Private mount flags mismatch')
-        require(mounted[sep+1] == 'ext4' and 'ro' in mounted[sep+3].split(','), 'Private superblock not read-only ext4')
+        require(mounted[sep+1] == profile.driver and 'ro' in mounted[sep+3].split(','), 'Private superblock driver/read-only mismatch')
         require(not any(row.split()[4] == str(mountpoint) for row in Path('/proc/1/mountinfo').read_text().splitlines()),
                 'Private mount visible in initial namespace')
         # Drop all supplementary groups, read the fixed known fixture only.
@@ -119,7 +124,7 @@ def probe_private_ext4(read_fd, mapping, node, mountpoint, expected, *, crash_ga
         else: raise RuntimeError('Disposable read-only mount accepted a write')
         verify_fd(read_fd, mapping)
         require(mount_record(mountpoint) == mounted, 'Private mount identity changed')
-        print('PASS: independent scoped blkid and real private ext4 read-only mount; unprivileged bytes, write refusal, initial namespace hidden', flush=True)
+        print(f'PASS: independent scoped blkid and real private {filesystem} read-only mount; unprivileged bytes, write refusal, initial namespace hidden', flush=True)
         if crash_gate is not None:
             crash_gate(mapping, mountpoint)
             raise RuntimeError('Crash gate returned unexpectedly')
@@ -131,7 +136,7 @@ def probe_private_ext4(read_fd, mapping, node, mountpoint, expected, *, crash_ga
         print('PASS: identified private mount released before mapping closure', flush=True)
 
 
-def scope_mapping(source_fd, source, source_node, payload, offset, sector, *, mountpoint=None, expected=None, crash_gate=None):
+def scope_mapping(source_fd, source, source_node, payload, offset, sector, *, mountpoint=None, expected=None, filesystem="ext4", crash_gate=None):
     st = os.fstat(source_fd)
     verify_fd(source_fd, source)
     require(source.sector == sector and offset % sector == 0 and len(payload) % sector == 0,
@@ -182,7 +187,7 @@ def scope_mapping(source_fd, source, source_node, payload, offset, sector, *, mo
             verify_fd(source_fd, source)
             denied_exclusive(source_node)
             if mountpoint is not None:
-                probe_private_ext4(read_fd, mapping, inner, mountpoint, expected, crash_gate=crash_gate)
+                probe_private_filesystem(read_fd, mapping, inner, mountpoint, expected, filesystem=filesystem, crash_gate=crash_gate)
                 verify_fd(source_fd, source)
                 denied_exclusive(source_node)
         finally: os.close(read_fd)
@@ -269,20 +274,55 @@ def crash_mapping(source_fd, source, source_node, payload, offset, sector, mount
     print(f'PASS: SIGKILL of genuine mounted private namespace, observed autoclear and retained original exclusive lease, sector={sector}', flush=True)
 
 
-def trial(base, sector, *, ext4=False, crash=False):
-    label = f'ext4-crash-{sector}' if crash else f'ext4-{sector}' if ext4 else f'raw-{sector}'
+def generate_filesystem(base, label, filesystem):
+    """Format a new regular fixture; exFAT population mounts only that test copy RW."""
+    expected = b'Xel known mounted fixture bytes\n'
+    tree = base / f'tree-{label}'; tree.mkdir(mode=0o755)
+    sample = tree / 'sample.txt'; sample.write_bytes(expected)
+    fs = base / f'filesystem-{label}.img'
+    with fs.open('xb') as f: f.truncate((64 if filesystem in ('fat16', 'fat32') else 32)*1024*1024)
+    if filesystem == 'ext4':
+        subprocess.run(['mkfs.ext4', '-q', '-F', '-b', '4096', '-d', str(tree), str(fs)], timeout=30, check=True)
+    elif filesystem in ('fat16', 'fat32'):
+        subprocess.run(['mkfs.fat', '-F', filesystem[-2:], str(fs)], timeout=30, check=True)
+        subprocess.run(['mcopy', '-i', str(fs), str(sample), '::sample.txt'], timeout=30, check=True)
+    elif filesystem == 'ntfs':
+        subprocess.run(['mkfs.ntfs', '-F', '-Q', str(fs)], timeout=30, check=True)
+        subprocess.run(['ntfscp', str(fs), str(sample), '/sample.txt'], timeout=30, check=True)
+    elif filesystem == 'exfat':
+        subprocess.run(['mkfs.exfat', str(fs)], timeout=30, check=True)
+        prep = base / f'populate-{label}'; prep.mkdir()
+        require(mount_record(prep) is None, 'Generated exFAT prep mountpoint occupied')
+        subprocess.run(['mount', '-t', 'exfat', '-o', 'loop,rw,nodev,nosuid,noexec', '--', str(fs), str(prep)], timeout=15, check=True)
+        record = mount_record(prep)
+        backing_sys = None
+        try:
+            require(record is not None and record[record.index('-')+1] == 'exfat', 'Wrong exFAT population mount')
+            backing_sys = (Path('/sys/dev/block') / record[2]).resolve(strict=True)
+            require((backing_sys / 'loop' / 'backing_file').read_text().strip() == str(fs), 'Wrong loop backing for population')
+            (prep / 'sample.txt').write_bytes(expected)
+        finally:
+            require(record is not None and mount_record(prep) == record, 'ExFAT prep mount changed; refusing unmount')
+            subprocess.run(['umount', '--', str(prep)], timeout=15, check=True)
+            require(mount_record(prep) is None, 'ExFAT population mount release unconfirmed')
+            if backing_sys is not None:
+                deadline = time.monotonic() + 5
+                while (backing_sys / 'loop' / 'backing_file').exists() and time.monotonic() < deadline: time.sleep(.05)
+                require(not (backing_sys / 'loop' / 'backing_file').exists(), 'ExFAT population mapping release unconfirmed')
+    else:
+        raise RuntimeError('Unexpected fixture family')
+    return fs.read_bytes(), expected
+
+
+def trial(base, sector, *, ext4=False, crash=False, family=None):
+    filesystem = 'ext4' if ext4 else family
+    label = f'ext4-crash-{sector}' if crash else f'{filesystem}-{sector}' if filesystem else f'raw-{sector}'
     path = base / f'source-{label}.bin'
     # Distinct guards and payload permit exact edge and range checks.
     prefix = b'P' * (sector*4); suffix = b'S' * (sector*4)
     expected = None; mountpoint = None
-    if ext4:
-        tree = base / f'tree-{label}'; tree.mkdir(mode=0o755)
-        expected = b'Xel known mounted fixture bytes\n'
-        (tree / 'sample.txt').write_bytes(expected)
-        fs = base / f'filesystem-{label}.img'
-        with fs.open('xb') as f: f.truncate(32*1024*1024)
-        subprocess.run(['mkfs.ext4', '-q', '-F', '-b', '4096', '-d', str(tree), str(fs)], timeout=30, check=True)
-        payload = fs.read_bytes()
+    if filesystem:
+        payload, expected = generate_filesystem(base, label, filesystem)
         mountpoint = base / f'mount-{label}'; mountpoint.mkdir(mode=0o755)
     else:
         payload = (b'Xel generated scope bytes\n' * (sector*64))[:sector*64]
@@ -307,7 +347,7 @@ def trial(base, sector, *, ext4=False, crash=False):
             require(ext4 and mountpoint is not None, 'Crash lab requires mounted fixture')
             crash_mapping(source_fd, source, source_node, payload, len(prefix), sector, mountpoint, expected)
         else:
-            scope_mapping(source_fd, source, source_node, payload, len(prefix), sector, mountpoint=mountpoint, expected=expected)
+            scope_mapping(source_fd, source, source_node, payload, len(prefix), sector, mountpoint=mountpoint, expected=expected, filesystem=filesystem or "ext4")
         os.close(source_fd); source_fd = None
         # Independent exact source release proof, not merely a closed child FD.
         source_fd = os.open(source_node, os.O_RDONLY | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
@@ -332,6 +372,15 @@ def main():
             trial(base, sector)
             trial(base, sector, ext4=True)
             trial(base, sector, ext4=True, crash=True)
+        failures = []
+        for family in ('fat16', 'fat32', 'exfat', 'ntfs'):
+            try:
+                trial(base, 512, family=family)
+            except Exception as exc:
+                traceback.print_exc()
+                failures.append(f'{family}: {type(exc).__name__}: {exc}')
+                print(f'BLOCKED: {failures[-1]}', flush=True)
+        require(not failures, 'Filesystem feasibility gaps: ' + '; '.join(failures))
 
 
 if __name__ == '__main__': main()
