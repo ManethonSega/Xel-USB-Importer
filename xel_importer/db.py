@@ -181,6 +181,46 @@ MIGRATIONS = (
     CREATE INDEX recovery_sessions_scope ON recovery_sessions(user_id,image_id,updated DESC);
     CREATE INDEX notifications_scope ON notifications(user_id,read,created DESC);
     """,
+    """
+    CREATE TABLE import_plans(
+        job_id TEXT NOT NULL REFERENCES jobs(id), revision INTEGER NOT NULL CHECK(revision>0),
+        source_generation TEXT NOT NULL CHECK(length(source_generation)=64 AND source_generation NOT GLOB '*[^0-9a-f]*'),
+        scope_digest TEXT NOT NULL CHECK(length(scope_digest)=64 AND scope_digest NOT GLOB '*[^0-9a-f]*'),
+        state TEXT NOT NULL CHECK(state IN ('scanning','sealed','abandoned')),
+        created REAL NOT NULL, manifest_digest TEXT CHECK(manifest_digest IS NULL OR (length(manifest_digest)=64 AND manifest_digest NOT GLOB '*[^0-9a-f]*')),
+        CHECK(state!='sealed' OR manifest_digest IS NOT NULL),
+        PRIMARY KEY(job_id,revision));
+    CREATE TABLE import_plan_entries(
+        job_id TEXT NOT NULL, revision INTEGER NOT NULL, ordinal INTEGER NOT NULL CHECK(ordinal>0),
+        volume TEXT NOT NULL CHECK(length(volume) BETWEEN 1 AND 100),
+        raw_path TEXT NOT NULL CHECK(length(raw_path) BETWEEN 2 AND 262144 AND json_valid(raw_path) AND json_type(raw_path)='array'),
+        dest_path TEXT CHECK(dest_path IS NULL OR (length(dest_path) BETWEEN 2 AND 262144 AND json_valid(dest_path) AND json_type(dest_path)='array')),
+        kind TEXT NOT NULL CHECK(kind IN ('file','dir','excluded')),
+        bytes INTEGER NOT NULL CHECK(typeof(bytes)='integer' AND bytes>=0),
+        mtime_ns INTEGER, atime_ns INTEGER, name_evidence TEXT CHECK(name_evidence IS NULL OR json_valid(name_evidence)),
+        time_evidence TEXT CHECK(time_evidence IS NULL OR json_valid(time_evidence)),
+        status TEXT NOT NULL CHECK(status IN ('planned','skipped','transferring','staged','verified','publishing','published')),
+        attempt INTEGER NOT NULL CHECK(typeof(attempt)='integer' AND attempt>=0),
+        source_sha256 TEXT CHECK(source_sha256 IS NULL OR (length(source_sha256)=64 AND source_sha256 NOT GLOB '*[^0-9a-f]*')),
+        staged_sha256 TEXT CHECK(staged_sha256 IS NULL OR (length(staged_sha256)=64 AND staged_sha256 NOT GLOB '*[^0-9a-f]*')),
+        stage_dev INTEGER, stage_ino INTEGER, output_dev INTEGER, output_ino INTEGER,
+        CHECK(kind!='dir' OR bytes=0),
+        CHECK(kind!='excluded' OR status='skipped'),
+        CHECK(status='skipped' OR dest_path IS NOT NULL),
+        CHECK((stage_dev IS NULL)=(stage_ino IS NULL) AND (output_dev IS NULL)=(output_ino IS NULL)),
+        CHECK(stage_dev IS NULL OR (stage_dev>=0 AND stage_ino>0)),
+        CHECK(output_dev IS NULL OR (output_dev>=0 AND output_ino>0)),
+        CHECK(status NOT IN ('transferring','staged','verified','publishing','published') OR attempt>0),
+        CHECK(status NOT IN ('staged','verified','publishing','published') OR stage_dev IS NOT NULL),
+        CHECK(status NOT IN ('verified','publishing','published') OR kind!='file'
+              OR (source_sha256 IS NOT NULL AND staged_sha256 IS NOT NULL AND source_sha256=staged_sha256)),
+        CHECK(status!='published' OR output_dev IS NOT NULL),
+        PRIMARY KEY(job_id,revision,ordinal),
+        UNIQUE(job_id,revision,volume,raw_path),
+        UNIQUE(job_id,revision,dest_path),
+        FOREIGN KEY(job_id,revision) REFERENCES import_plans(job_id,revision));
+    CREATE INDEX import_plan_entry_state ON import_plan_entries(job_id,revision,status,ordinal);
+    """,
 )
 
 def record_settings_change(conn,actor,scope,before,after):

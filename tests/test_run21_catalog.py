@@ -65,7 +65,7 @@ class Run21CatalogTests(unittest.TestCase):
         state=self.base/"old";state.mkdir(mode=0o700)
         path=state/"state.sqlite"
         conn=sqlite3.connect(path)
-        for version,sql in enumerate(MIGRATIONS[:-1],1):
+        for version,sql in enumerate(MIGRATIONS[:13],1):
             conn.executescript(sql);conn.execute(f"PRAGMA user_version={version}")
         st=self.base.stat()
         conn.execute("INSERT INTO users VALUES(1,'rollback-user','x')")
@@ -79,18 +79,18 @@ class Run21CatalogTests(unittest.TestCase):
         conn.execute("INSERT INTO job_controls(job_id,queue_order,settings) VALUES('queued',1,'{}')")
         conn.commit();conn.close();os.chmod(path,0o600)
         upgraded=Database(state)
-        backup=state/"migration-backups"/f"state-v{len(MIGRATIONS)-1}.sqlite"
+        backup=state/"migration-backups"/f"state-v{13}.sqlite"
         self.assertTrue(backup.is_file());self.assertEqual(backup.stat().st_mode&0o077,0)
         check=sqlite3.connect(backup)
         self.assertEqual(check.execute("PRAGMA integrity_check").fetchone()[0],"ok")
-        self.assertEqual(check.execute("PRAGMA user_version").fetchone()[0],len(MIGRATIONS)-1)
+        self.assertEqual(check.execute("PRAGMA user_version").fetchone()[0],13)
         check.close()
         with upgraded.connect() as conn:self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0],len(MIGRATIONS))
         restored_state=self.base/"restored";restored_state.mkdir(mode=0o700)
-        restore_migration_backup(state,len(MIGRATIONS)-1,restored_state)
+        restore_migration_backup(state,13,restored_state)
         restored=sqlite3.connect(restored_state/"state.sqlite")
         self.assertEqual(restored.execute("PRAGMA integrity_check").fetchone()[0],"ok")
-        self.assertEqual(restored.execute("PRAGMA user_version").fetchone()[0],len(MIGRATIONS)-1)
+        self.assertEqual(restored.execute("PRAGMA user_version").fetchone()[0],13)
         self.assertEqual(restored.execute("SELECT count(*) FROM sessions").fetchone()[0],0)
         self.assertEqual(restored.execute("SELECT count(*) FROM source_grants").fetchone()[0],0)
         self.assertEqual(restored.execute("SELECT count(*) FROM root_review").fetchone()[0],1)

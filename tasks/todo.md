@@ -27,6 +27,7 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
 - [ ] T08 Implement paged inventory, reversible filename decisions, timestamps and schema rollback.
   - [x] Preparatory reversible native name evidence and explicit OEM preview, including actual undecodable names; 3 focused, 22 importer and 6 Run 17D tests passed. No schema, paging or filesystem-specific timestamp qualification.
   - [x] Preparatory timestamp evidence: explicit timezone only, reversible DST fold/gap handling and integer readback/precision reporting; 3 focused tests passed. No source-specific or SMB precision qualification.
+  - [x] Approved additive SQLite v15 plan/entry storage, checked states, raw names, identities and hashes; two RED/GREEN tests, private v14 backup/rollback, five Run 21 and six Run 5 tests passed. Paged API and runtime integration remain open.
 - [ ] T09 Port the actual import sequence and run confined rsync for whole and selected trees.
   - [x] Actual fixed local rsync from the disposable verified private ext4 mount, separate whole/selected NUL manifests (5/2 files), empty dirs, newline name, no sibling/link/special leakage and independent hashes at both sector sizes. Runtime dependency, authorization, confinement and actual C/D+ remain open.
   - [x] Actual distinct pre-format whole-second timestamps for the ext4 fixture, independently matched for mounted source and both whole/selected staged directory/file readback on both sectors. No SMB or complete metadata qualification.
