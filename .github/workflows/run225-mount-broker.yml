@@ -53,19 +53,21 @@ jobs:
           code=$(sudo mktemp -d /run/xel-run225-code-XXXXXX)
           sudo mkdir "$code/tests"
           gcc -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wl,-z,relro,-z,now -o /tmp/xel-fs-reader xel_importer/native/reader.c -ltsk -lseccomp
-          sudo cp /tmp/xel-fs-reader "$code/"
+          reader=$(sudo mktemp -d /usr/local/bin/xel-run225-reader-XXXXXX)
+          sudo install -o root -g root -m 0555 /tmp/xel-fs-reader "$reader/xel-fs-reader"
+          sudo chmod 0555 "$reader"
+          cmp /tmp/xel-fs-reader "$reader/xel-fs-reader"
+          sha256sum "$reader/xel-fs-reader" | sudo tee "$code/native-tool-sha256.txt"
           sudo cp -R xel_importer "$code/"
           sudo cp tests/lab_run225_mount_broker.py tests/lab_run225_slice_mapping.py tests/lab_run225_mounted_import.py "$code/tests/"
           sudo chown -R root:root "$code"
           sudo find "$code" -type d -exec chmod 0555 {} +
           sudo find "$code" -type f -exec chmod 0444 {} +
-          sudo chmod 0555 "$code/xel-fs-reader"
-          cmp /tmp/xel-fs-reader "$code/xel-fs-reader"
           diff -qr xel_importer "$code/xel_importer"
           cmp tests/lab_run225_mount_broker.py "$code/tests/lab_run225_mount_broker.py"
           cmp tests/lab_run225_slice_mapping.py "$code/tests/lab_run225_slice_mapping.py"
           cmp tests/lab_run225_mounted_import.py "$code/tests/lab_run225_mounted_import.py"
-          (cd "$code" && sudo env CI=true GITHUB_ACTIONS=true PYTHONPATH="$code/tests:$code" /usr/bin/python3 -B tests/lab_run225_mount_broker.py) 2>&1 | tee broker-evidence.txt
+          (cd "$code" && sudo env CI=true GITHUB_ACTIONS=true XEL_LAB_READER_DIR="$reader" PYTHONPATH="$code/tests:$code" /usr/bin/python3 -B tests/lab_run225_mount_broker.py) 2>&1 | tee broker-evidence.txt
       - name: Preserve exact broker evidence
         if: always()
         uses: actions/upload-artifact@v4

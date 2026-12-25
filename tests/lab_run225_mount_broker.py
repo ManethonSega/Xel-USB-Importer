@@ -194,20 +194,25 @@ class Trial:
         verify_fd(self.source_fd,self.record)
         fd=seal_image(data)
         script="""
-import os,sys
+import os,sys,shutil
 from pathlib import Path
+from xel_importer import engine_identity
 from xel_importer.native_reader import Slice,ntfs_mount_marker
 status=dict(line.split(':',1) for line in Path('/proc/self/status').read_text().splitlines() if ':' in line)
 assert os.geteuid()==65534 and status['NoNewPrivs'].strip()=='1'
 assert all(int(status[k].strip(),16)==0 for k in ('CapEff','CapPrm','CapBnd','CapInh','CapAmb'))
+engine_identity.TOOL_HASHES=Path(sys.argv[4])
+os.environ['XEL_REQUIRE_TOOL_MANIFEST']='1'
+actual=shutil.which('xel-fs-reader')
+assert engine_identity.status('xel-fs-reader',actual)=='matches',('lab parser identity',actual,engine_identity.status('xel-fs-reader',actual))
 fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys.argv[3])),lambda:True),flush=True)
 """
         try:
             result=subprocess.run(['/usr/bin/setpriv','--reuid=65534','--regid=65534','--clear-groups',
                 '--bounding-set=-all','--inh-caps=-all','--ambient-caps=-all','--no-new-privs',
-                sys.executable,'-B','-c',script,str(fd),str(self.scope.length),str(self.scope.sector)],
+                sys.executable,'-B','-c',script,str(fd),str(self.scope.length),str(self.scope.sector),str(Path.cwd()/'native-tool-sha256.txt')],
                 pass_fds=(fd,),capture_output=True,timeout=40,
-                env={'PATH':os.getcwd()+':/usr/bin:/bin','PYTHONPATH':os.getcwd(),'LC_ALL':'C'})
+                env={'PATH':os.environ['XEL_LAB_READER_DIR']+':/usr/bin:/bin','PYTHONPATH':os.getcwd(),'LC_ALL':'C'})
             require(result.returncode==0 and result.stdout==b'clean\n','Independent non-root NTFS parser refused: '+repr(result.stderr))
         finally:os.close(fd)
         return NtfsLabEvidence(record_token(self.record),self.scope.start,self.scope.length,self.scope.sector,
