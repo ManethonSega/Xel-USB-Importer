@@ -1,0 +1,42 @@
+"""Disposable child of the independently observed limited mount broker lab."""
+import hashlib
+import os
+from pathlib import Path
+import select
+import sys
+
+from xel_importer.db import Database
+from xel_importer.manifest_store import ManifestStore
+from xel_importer.mounted_import import run_mounted_import
+
+
+def main():
+    fd,lease,path,mode,generation,scope=sys.argv[1:]
+    fd,lease=int(fd),int(lease);base=Path(path)
+    status=dict(line.split(':',1) for line in Path('/proc/self/status').read_text().splitlines() if ':' in line)
+    assert os.geteuid()==65534 and status['NoNewPrivs'].strip()=='1'
+    assert all(int(status[k].strip(),16)==0 for k in ('CapEff','CapPrm','CapBnd','CapInh','CapAmb'))
+    assert mode in ('whole','selected')
+    authorized=lambda:not select.select([lease],[],[],0)[0]
+    db=Database(base/'state')
+    with db.connect() as conn:
+        conn.execute("INSERT INTO users VALUES(1,'lab-owner','x')")
+        conn.execute("INSERT INTO jobs VALUES('disposable',1,NULL,NULL,'[]','import','queued',1,'pending')")
+    store=ManifestStore(db,1,'disposable',1,generation,scope,authorized)
+    stage=base/'stage';dest=base/'archive'
+    for directory in (stage,dest):directory.mkdir(mode=0o700)
+    stagefd=os.open(stage,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    destfd=os.open(dest,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    def reserve(size,count):
+        # Independent private disposable capacity ceiling; no global or SMB
+        # reservation claim. The lab owns the stage/archive exclusively.
+        free=os.fstatvfs(destfd)
+        return 0<size<=1024*1024 and 0<count<=64 and free.f_bavail*free.f_frsize>=size+1024*1024
+    try:
+        selected=None if mode=='whole' else ((b'selected',b'keep.txt'),(b'selected',b'empty'))
+        result=run_mounted_import(store,fd,stagefd,destfd,'volume-01',selected,authorized,reserve,filesystem='ext4')
+        print(f'PASS: {mode} actual mounted manifest, rsync staging and verified publication: {result}',flush=True)
+    finally:os.close(stagefd);os.close(destfd);os.close(fd);os.close(lease)
+
+
+if __name__=='__main__':main()
