@@ -127,3 +127,64 @@ def publish_staged_file(store,ordinal,attempt,source_fd,stage_name,parents,autho
                 finally:os.close(current)
         finally:os.close(fd)
     return source_hash
+
+
+def reconcile_published_file(store,ordinal,attempt,source_fd,stage_name,parents,authorized):
+    """Confirm an exact already-published file after a fresh reviewed resume.
+
+    No rename, unlink or restart is attempted. If a staged entry still exists,
+    the output is missing, or identity/hash evidence differs, retain the
+    publishing state and all artifacts for explicit reconciliation.
+    """
+    def check():
+        if authorized() is not True:raise ImportDenied('Fresh recovery authorization required')
+    def require_absent(fd,name):
+        try:os.stat(name,dir_fd=fd,follow_symlinks=False)
+        except FileNotFoundError:return
+        raise ImportDenied('Unexpected retained stage; publication is uncertain')
+
+    check()
+    page=store.page(ordinal-1,1)
+    if (page['state']!='sealed' or len(page['entries'])!=1 or
+            page['entries'][0]['ordinal']!=ordinal):
+        raise ImportDenied('Exact sealed recovery entry required')
+    row=page['entries'][0]
+    if (row['kind'],row['status'],row['attempt'])!=('file','publishing',attempt):
+        raise ImportDenied('Exact interrupted publishing attempt required')
+    dest_name=json.loads(row['dest_path'])[-1]
+    storage.component(stage_name);storage.component(dest_name)
+    expected=(row['stage_dev'],row['stage_ino'])
+    size=row['bytes'];digest=row['source_sha256']
+    if digest!=row['staged_sha256'] or type(digest) is not str:
+        raise ImportDenied('Independent retained verification evidence absent')
+    if fcntl.fcntl(source_fd,fcntl.F_GETFL)&os.O_ACCMODE!=os.O_RDONLY:
+        raise ImportDenied('Source descriptor must be read only')
+    source_stamp=publication_stamp(source_fd)
+    if source_stamp[2]!=size or source_stamp[:2]==expected:
+        raise ImportDenied('Source size or distinct identity mismatch')
+    with parents() as (stage,dest):
+        pinned=_parents(stage,dest)
+        require_absent(stage,stage_name)
+        output=file_fd(dest,dest_name)
+        try:
+            stamp=publication_stamp(output)
+            if (stamp[:2],stamp[2])!=(expected,size):
+                raise ImportDenied('Retained output identity or size mismatch')
+            if (_hash_exact(source_fd,size,check)!=digest or _hash_exact(output,size,check)!=digest or
+                    publication_stamp(source_fd)!=source_stamp or publication_stamp(output)!=stamp):
+                raise ImportDenied('Fresh source/output verification failed')
+            check()
+            os.fsync(output);os.fsync(stage);os.fsync(dest)
+            with parents() as (fresh_stage,fresh_dest):
+                check()
+                if _parents(fresh_stage,fresh_dest)!=pinned:
+                    raise ImportDenied('Recovery parents changed')
+                require_absent(fresh_stage,stage_name)
+                fresh=file_fd(fresh_dest,dest_name)
+                try:
+                    if publication_stamp(fresh)!=stamp or publication_stamp(source_fd)!=source_stamp:
+                        raise ImportDenied('Recovery identity changed')
+                    store.advance(ordinal,'publishing','published',attempt,output=stamp[:2])
+                finally:os.close(fresh)
+        finally:os.close(output)
+    return digest

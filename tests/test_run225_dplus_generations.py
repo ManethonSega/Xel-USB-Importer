@@ -4,6 +4,7 @@ from dataclasses import replace
 from xel_importer.dplus_hotplug import HostHotplugPolicy, admit, current_boot_id, removal_request
 from xel_importer.dplus_generations import GenerationJournal, GenerationSet
 from xel_importer.devices import SourceDenied
+from xel_importer.c_source import Partition
 from test_dplus_hotplug import source, policy_row
 
 
@@ -23,9 +24,9 @@ class Backend:
 class IndependentGenerationsTests(unittest.TestCase):
     def setUp(self):
         p=HostHotplugPolicy.parse(policy_row(allowed_ports=['auto']))
-        a=source()
+        a=source(partitions=(Partition(1,(8,17),1048576,True),))
         b=replace(a, host_name='sdc',sysfs_path=a.sysfs_path.replace('1-2','1-3').replace('/sdb','/sdc'),
-                  dev=(8,32),diskseq=92,port='usb1/3')
+                  dev=(8,32),diskseq=92,port='usb1/3',partitions=(Partition(1,(8,33),1048576,True),))
         self.a,_=admit(p,a);self.b,_=admit(p,b)
         self.boot=current_boot_id()
         self.events=[];self.backends={}
@@ -107,3 +108,34 @@ class IndependentGenerationsTests(unittest.TestCase):
         mapper.apply(b)
         self.assertEqual(set(mapper.active),{0,1})
         self.assertNotIn(0,mapper.released)
+
+    def test_selective_event_invalidation_uses_exact_disk_and_partition(self):
+        a,b=self.journal((0,self.a),(1,self.b)).entries
+        self.mapper.apply(a);self.mapper.apply(b)
+        path=a.request.sysfs_path.removeprefix('/sys')
+        self.assertEqual(self.mapper.invalidate_events(frozenset({(path,'disk')})),set())
+        self.assertEqual(set(self.mapper.active),{1})
+        self.assertIn(('revoke',0),self.events)
+        self.assertNotIn(('revoke',1),self.events)
+        with self.assertRaises(SourceDenied):self.mapper.apply(a)
+
+    def test_unknown_event_invalidates_all_and_does_not_skip_other_release(self):
+        a,b=self.journal((0,self.a),(1,self.b)).entries
+        self.mapper.apply(a);self.mapper.apply(b)
+        self.backends[0].fail_stop=True
+        self.events.clear()
+        path=a.request.sysfs_path.removeprefix('/sys')+'-unknown'
+        self.assertEqual(self.mapper.invalidate_events(frozenset({(path,'disk')})),{0})
+        self.assertEqual(self.events[:2],[('revoke',0),('revoke',1)])
+        self.assertEqual(set(self.mapper.active),{0})
+        self.assertNotIn(0,self.mapper.released)
+        self.assertIn(1,self.mapper.released)
+
+    def test_known_partition_event_only_invalidates_parent(self):
+        a,b=self.journal((0,self.a),(1,self.b)).entries
+        self.assertTrue(a.request.partitions)
+        self.mapper.apply(a);self.mapper.apply(b)
+        part=a.request.partitions[0]
+        path=a.request.sysfs_path.removeprefix('/sys')+'/'+a.request.host_name+str(part.number)
+        self.assertEqual(self.mapper.invalidate_events(frozenset({(path,'partition')})),set())
+        self.assertEqual(set(self.mapper.active),{1})

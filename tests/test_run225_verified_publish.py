@@ -12,7 +12,7 @@ from xel_importer.manifest_store import ManifestStore, PlanEntry
 from xel_importer.verified_publish import publish_staged_file
 
 
-class VerifiedPublishTests(unittest.TestCase):
+class PublicationFixture(unittest.TestCase):
     def setUp(self):
         folder=tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -56,6 +56,7 @@ class VerifiedPublishTests(unittest.TestCase):
     def state(self):
         return self.store.page(0,1)['entries'][0]['status']
 
+class VerifiedPublishTests(PublicationFixture):
     def test_exact_hash_and_inode_publication(self):
         self.publish()
         output=self.dest/'final'

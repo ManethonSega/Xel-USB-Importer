@@ -10,6 +10,7 @@ from threading import RLock
 
 from .dplus_hotplug import BOOT_ID, HotplugRequest, current_boot_id
 from .devices import SourceDenied
+from .c_source import _event_path
 
 SLOTS = 64
 
@@ -85,6 +86,7 @@ class GenerationSet:
         self.backends={}
         self.blocked=set()
         self.released={}
+        self.retired=set()
         self.enabled=False
         self.lock=RLock()
 
@@ -103,6 +105,7 @@ class GenerationSet:
             self.blocked.add(slot)
             raise
         self.released[slot]=binding.request.generation
+        self.retired.add(binding.request.generation)
         del self.active[slot];del self.backends[slot]
         self.blocked.discard(slot)
 
@@ -120,6 +123,8 @@ class GenerationSet:
                 return
             if not self.enabled:
                 raise SourceDenied('D+ generation set disabled')
+            if request.generation in self.retired:
+                raise SourceDenied('Retired generation cannot be admitted again')
             if current is not None:
                 if current==binding and slot not in self.blocked:
                     return
@@ -159,4 +164,44 @@ class GenerationSet:
                     continue
                 try: self._release(slot)
                 except Exception: pass
+            return set(self.blocked)
+
+    def invalidate_events(self,events):
+        """Retire only proven known slot events; uncertain observations stop all.
+
+        This control-plane primitive accepts KernelMonitor's authenticated
+        event batch. Unknown/new events, malformed scope and monitor failure
+        (passed as True) are global invalidation, not authorization. Runtime
+        dispatch must prevent admission until fresh trusted observation.
+        """
+        with self.lock:
+            if events is False:return set(self.blocked)
+            slots=set()
+            if isinstance(events,frozenset):
+                for event in events:
+                    if (not isinstance(event,tuple) or len(event)!=2 or
+                            not _event_path(event[0]) or event[1] not in ('disk','partition')):
+                        slots=set(self.active);break
+                    path,kind=event;matches=set()
+                    for slot,binding in self.active.items():
+                        request=binding.request
+                        disk=request.sysfs_path.removeprefix('/sys')
+                        if kind=='disk' and path==disk:
+                            matches.add(slot)
+                        elif kind=='partition' and any(
+                                path==disk+'/'+request.host_name+str(p.number) for p in request.partitions):
+                            matches.add(slot)
+                    if len(matches)!=1:
+                        slots=set(self.active);break
+                    slots.update(matches)
+            else:slots=set(self.active)
+            # Revoke the affected channels before any blocking teardown.
+            failures=set()
+            for slot in sorted(slots):
+                try:self.backends[slot].revoke()
+                except Exception:
+                    failures.add(slot);self.blocked.add(slot)
+            for slot in sorted(slots-failures):
+                try:self._release(slot)
+                except Exception:pass
             return set(self.blocked)

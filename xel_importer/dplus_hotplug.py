@@ -241,7 +241,7 @@ class HotplugRequest:
             "port": self.port,
             "model": self.model,
             "serial_hint": self.serial_hint,
-            "partitions": [asdict(p) for p in self.partitions],
+            "partitions": [dict(asdict(p), dev=list(p.dev)) for p in self.partitions],
             "generation": self.generation,
         }
 
