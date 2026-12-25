@@ -187,7 +187,9 @@ MIGRATIONS = (
         source_generation TEXT NOT NULL CHECK(length(source_generation)=64 AND source_generation NOT GLOB '*[^0-9a-f]*'),
         scope_digest TEXT NOT NULL CHECK(length(scope_digest)=64 AND scope_digest NOT GLOB '*[^0-9a-f]*'),
         state TEXT NOT NULL CHECK(state IN ('scanning','sealed','abandoned')),
-        created REAL NOT NULL, manifest_digest TEXT CHECK(manifest_digest IS NULL OR (length(manifest_digest)=64 AND manifest_digest NOT GLOB '*[^0-9a-f]*')),
+        created REAL NOT NULL, entry_count INTEGER NOT NULL DEFAULT 0 CHECK(entry_count>=0), logical_bytes INTEGER NOT NULL DEFAULT 0 CHECK(logical_bytes>=0),
+        rolling_digest TEXT CHECK(rolling_digest IS NULL OR (length(rolling_digest)=64 AND rolling_digest NOT GLOB '*[^0-9a-f]*')),
+        manifest_digest TEXT CHECK(manifest_digest IS NULL OR (length(manifest_digest)=64 AND manifest_digest NOT GLOB '*[^0-9a-f]*')),
         CHECK(state!='sealed' OR manifest_digest IS NOT NULL),
         PRIMARY KEY(job_id,revision));
     CREATE TABLE import_plan_entries(
@@ -195,6 +197,8 @@ MIGRATIONS = (
         volume TEXT NOT NULL CHECK(length(volume) BETWEEN 1 AND 100),
         raw_path TEXT NOT NULL CHECK(length(raw_path) BETWEEN 2 AND 262144 AND json_valid(raw_path) AND json_type(raw_path)='array'),
         dest_path TEXT CHECK(dest_path IS NULL OR (length(dest_path) BETWEEN 2 AND 262144 AND json_valid(dest_path) AND json_type(dest_path)='array')),
+        dest_key TEXT CHECK(dest_key IS NULL OR (length(dest_key) BETWEEN 2 AND 262144 AND json_valid(dest_key) AND json_type(dest_key)='array')),
+        detail TEXT NOT NULL DEFAULT '' CHECK(length(detail)<=1024),
         kind TEXT NOT NULL CHECK(kind IN ('file','dir','excluded')),
         bytes INTEGER NOT NULL CHECK(typeof(bytes)='integer' AND bytes>=0),
         mtime_ns INTEGER, atime_ns INTEGER, name_evidence TEXT CHECK(name_evidence IS NULL OR json_valid(name_evidence)),
@@ -207,6 +211,7 @@ MIGRATIONS = (
         CHECK(kind!='dir' OR bytes=0),
         CHECK(kind!='excluded' OR status='skipped'),
         CHECK(status='skipped' OR dest_path IS NOT NULL),
+        CHECK((dest_path IS NULL)=(dest_key IS NULL)),
         CHECK((stage_dev IS NULL)=(stage_ino IS NULL) AND (output_dev IS NULL)=(output_ino IS NULL)),
         CHECK(stage_dev IS NULL OR (stage_dev>=0 AND stage_ino>0)),
         CHECK(output_dev IS NULL OR (output_dev>=0 AND output_ino>0)),
@@ -215,9 +220,11 @@ MIGRATIONS = (
         CHECK(status NOT IN ('verified','publishing','published') OR kind!='file'
               OR (source_sha256 IS NOT NULL AND staged_sha256 IS NOT NULL AND source_sha256=staged_sha256)),
         CHECK(status!='published' OR output_dev IS NOT NULL),
+        CHECK(status!='published' OR kind!='file' OR (output_dev=stage_dev AND output_ino=stage_ino)),
         PRIMARY KEY(job_id,revision,ordinal),
         UNIQUE(job_id,revision,volume,raw_path),
         UNIQUE(job_id,revision,dest_path),
+        UNIQUE(job_id,revision,dest_key),
         FOREIGN KEY(job_id,revision) REFERENCES import_plans(job_id,revision));
     CREATE INDEX import_plan_entry_state ON import_plan_entries(job_id,revision,status,ordinal);
     """,

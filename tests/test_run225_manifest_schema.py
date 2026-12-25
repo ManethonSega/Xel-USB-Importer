@@ -45,7 +45,7 @@ class ManifestSchemaTests(unittest.TestCase):
             conn.execute("INSERT INTO import_plans(job_id,revision,source_generation,scope_digest,state,created) VALUES('job',1,?,?,'scanning',1)",('a'*64,'b'*64))
             def row(ordinal, path, status='planned', **kw):
                 fields=dict(job_id='job',revision=1,ordinal=ordinal,volume='volume-01',
-                            raw_path=path,dest_path=path,kind='file',bytes=4,status=status,attempt=0)
+                            raw_path=path,dest_path=path,dest_key=path,kind='file',bytes=4,status=status,attempt=0)
                 fields.update(kw)
                 conn.execute('INSERT INTO import_plan_entries('+','.join(fields)+') VALUES('+','.join('?'*len(fields))+')',tuple(fields.values()))
             row(1,'["61"]')
