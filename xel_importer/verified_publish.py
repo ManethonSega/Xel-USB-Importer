@@ -74,6 +74,8 @@ def publish_staged_file(store,ordinal,attempt,source_fd,stage_name,parents,autho
     source_stamp=publication_stamp(source_fd)
     if source_stamp[2]!=size or source_stamp[:2]==expected:
         raise ImportDenied('Source size or distinct identity mismatch')
+    if row.get('source_stamp') is not None and tuple(json.loads(row['source_stamp']))!=source_stamp:
+        raise ImportDenied('Source identity differs from sealed manifest')
 
     with parents() as (stage,dest):
         pinned=_parents(stage,dest)
@@ -162,6 +164,8 @@ def reconcile_published_file(store,ordinal,attempt,source_fd,stage_name,parents,
     source_stamp=publication_stamp(source_fd)
     if source_stamp[2]!=size or source_stamp[:2]==expected:
         raise ImportDenied('Source size or distinct identity mismatch')
+    if row.get('source_stamp') is not None and tuple(json.loads(row['source_stamp']))!=source_stamp:
+        raise ImportDenied('Source identity differs from sealed manifest')
     with parents() as (stage,dest):
         pinned=_parents(stage,dest)
         require_absent(stage,stage_name)

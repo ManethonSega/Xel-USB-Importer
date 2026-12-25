@@ -57,6 +57,7 @@ class PlanEntry:
     name_evidence: dict | None = None
     time_evidence: dict | None = None
     detail: str = ''
+    source_stamp: tuple[int,...] | None = None
 
     def row(self):
         if (type(self.volume) is not str or not VOLUME.fullmatch(self.volume) or
@@ -79,8 +80,19 @@ class PlanEntry:
             except (StorageDenied,UnicodeError,TypeError) as exc:raise SourceDenied('Unqualified destination name') from exc
             dest=canonical(self.destination);key=canonical(tuple(path_key(p) for p in self.destination))
         raw=canonical(tuple(p.hex() for p in self.raw_parts))
-        if any(len(p)>262144 for p in (raw,dest or '',key or '')):raise SourceDenied('Manifest path exceeds bound')
-        return dict(volume=self.volume,raw_path=raw,dest_path=dest,dest_key=key,kind=self.kind,
+        try:
+            # Also normalize names of excluded/unselected siblings. Trailing
+            # spaces/dots can alias a portable Windows name.
+            source_key=canonical(tuple(path_key(p.decode('utf-8','strict').rstrip(' .')) for p in self.raw_parts))
+        except UnicodeError:source_key=None
+        stamp=self.source_stamp
+        if stamp is not None and (type(stamp) is not tuple or len(stamp)!=7
+                or any(type(n) is not int or not -(2**63)<=n<2**64 for n in stamp)
+                or min(stamp[0],stamp[1],stamp[2],stamp[5],stamp[6])<0 or stamp[1]==0):
+            raise SourceDenied('Invalid observed source file identity')
+        if any(len(p)>262144 for p in (raw,dest or '',key or '',source_key or '')):raise SourceDenied('Manifest path exceeds bound')
+        return dict(volume=self.volume,raw_path=raw,dest_path=dest,dest_key=key,source_key=source_key,
+                    source_stamp=canonical(stamp) if stamp is not None else None,kind=self.kind,
                     bytes=self.bytes,mtime_ns=self.mtime_ns,atime_ns=self.atime_ns,
                     name_evidence=metadata(self.name_evidence),time_evidence=metadata(self.time_evidence),
                     detail=self.detail,status='skipped' if self.kind=='excluded' else 'planned')
@@ -158,6 +170,15 @@ class ManifestStore:
             conn.execute('BEGIN IMMEDIATE');plan=self._plan(conn,'scanning')
             if (plan['entry_count'],plan['logical_bytes'])!=(expected_count,expected_bytes):
                 raise SourceDenied('Manifest totals differ; inventory incomplete')
+            # A selected entry may collide with an excluded/unselected
+            # sibling on the destination. Do not lose that evidence by
+            # checking only destination keys of the selected rows.
+            collision=conn.execute("""SELECT 1 FROM import_plan_entries a
+                JOIN import_plan_entries b ON a.job_id=b.job_id AND a.revision=b.revision
+                    AND a.volume=b.volume AND a.source_key=b.source_key AND a.ordinal!=b.ordinal
+                WHERE a.job_id=? AND a.revision=? AND a.kind!='excluded' LIMIT 1""",
+                (self.job,self.rev)).fetchone()
+            if collision:raise SourceDenied('Selected source name conflicts with another observed source entry')
             digest=checked_digest(plan['rolling_digest'])
             self._authorize()
             conn.execute("UPDATE import_plans SET state='sealed',manifest_digest=? WHERE job_id=? AND revision=?",

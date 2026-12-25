@@ -9,6 +9,7 @@ from xel_importer.db import Database
 from xel_importer.devices import SourceDenied
 from xel_importer.importer import ImportDenied
 from xel_importer.manifest_store import ManifestStore, PlanEntry
+from xel_importer.mounted_inventory import observed_stamp
 from xel_importer.verified_publish import publish_staged_file
 
 
@@ -27,7 +28,7 @@ class PublicationFixture(unittest.TestCase):
         self.source=self.root/'source';self.source.write_bytes(b'original')
         self.stage=self.root/'stage';self.stage.mkdir(mode=0o700)
         self.dest=self.root/'archive';self.dest.mkdir(mode=0o700)
-        self.store.append([PlanEntry('volume-01',(b'final',),('volume-01','final'),'file',8)])
+        self.store.append([PlanEntry('volume-01',(b'final',),('volume-01','final'),'file',8,source_stamp=observed_stamp(self.source.stat()))])
         self.store.seal(1,8)
         self.store.advance(1,'planned','transferring',0)
         self.stagefile=self.stage/'staged';self.stagefile.write_bytes(b'original')
@@ -132,6 +133,13 @@ class VerifiedPublishTests(PublicationFixture):
 
     def test_nonprivate_stage_parent(self):
         self.stage.chmod(0o755)
+        with self.assertRaises((ImportDenied,SourceDenied)):self.publish()
+        self.assertEqual(self.state(),'staged')
+        self.assertFalse((self.dest/'final').exists())
+
+    def test_identical_source_replacement_after_plan_is_not_accepted(self):
+        self.source.rename(self.root/'old-source')
+        self.source.write_bytes(b'original')
         with self.assertRaises((ImportDenied,SourceDenied)):self.publish()
         self.assertEqual(self.state(),'staged')
         self.assertFalse((self.dest/'final').exists())

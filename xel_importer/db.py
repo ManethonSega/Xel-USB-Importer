@@ -198,6 +198,8 @@ MIGRATIONS = (
         raw_path TEXT NOT NULL CHECK(length(raw_path) BETWEEN 2 AND 262144 AND json_valid(raw_path) AND json_type(raw_path)='array'),
         dest_path TEXT CHECK(dest_path IS NULL OR (length(dest_path) BETWEEN 2 AND 262144 AND json_valid(dest_path) AND json_type(dest_path)='array')),
         dest_key TEXT CHECK(dest_key IS NULL OR (length(dest_key) BETWEEN 2 AND 262144 AND json_valid(dest_key) AND json_type(dest_key)='array')),
+        source_key TEXT CHECK(source_key IS NULL OR (length(source_key) BETWEEN 2 AND 262144 AND json_valid(source_key) AND json_type(source_key)='array')),
+        source_stamp TEXT CHECK(source_stamp IS NULL OR (json_valid(source_stamp) AND json_type(source_stamp)='array')),
         detail TEXT NOT NULL DEFAULT '' CHECK(length(detail)<=1024),
         kind TEXT NOT NULL CHECK(kind IN ('file','dir','excluded')),
         bytes INTEGER NOT NULL CHECK(typeof(bytes)='integer' AND bytes>=0),
@@ -227,6 +229,7 @@ MIGRATIONS = (
         UNIQUE(job_id,revision,dest_key),
         FOREIGN KEY(job_id,revision) REFERENCES import_plans(job_id,revision));
     CREATE INDEX import_plan_entry_state ON import_plan_entries(job_id,revision,status,ordinal);
+    CREATE INDEX import_plan_source_key ON import_plan_entries(job_id,revision,volume,source_key);
     """,
 )
 
