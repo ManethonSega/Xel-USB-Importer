@@ -33,7 +33,7 @@ jobs:
           set -eu
           test "$RUNNER_ENVIRONMENT" = github-hosted
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends e2fsprogs util-linux rsync
+          sudo apt-get install -y --no-install-recommends e2fsprogs util-linux rsync dosfstools mtools exfatprogs
           for unit in udisks2.service autofs.service; do
             state=$(systemctl show --property=LoadState --value "$unit" || true)
             if [ "$state" != not-found ]; then

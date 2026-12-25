@@ -119,16 +119,17 @@ finally:reader.close()
 
 
 class Trial:
-    def __init__(self,base,method,sector):
-        self.base=base;self.method=method;self.sector=sector
+    def __init__(self,base,method,sector,filesystem='ext4'):
+        self.base=base;self.method=method;self.sector=sector;self.filesystem=filesystem
+        label=method.replace('+','plus')+'-'+filesystem
         self.source_fd=self.directory=self.process=self.channel=None
         self.loop=None;self.mapping=None
-        self.file=base/('source-'+method.replace('+','plus')+'.img')
-        self.root=base/('broker-'+method.replace('+','plus'))
+        self.file=base/('source-'+label+'.img')
+        self.root=base/('broker-'+label)
         self.root.mkdir(mode=0o700)
-        payload,_=generate_filesystem(base,method.replace('+','plus'),'ext4')
+        payload,_=generate_filesystem(base,label,filesystem)
         prefix=bytearray(sector*2048);prefix[510:512]=b'\x55\xaa'
-        struct.pack_into('<B3xB3xII',prefix,446,0,0x83,len(prefix)//sector,len(payload)//sector)
+        struct.pack_into('<B3xB3xII',prefix,446,0,{'ext4':0x83,'fat16':0x06,'fat32':0x0c,'exfat':0x07}[filesystem],len(prefix)//sector,len(payload)//sector)
         content=bytes(prefix)+payload+b'S'*sector*4
         self.file.write_bytes(content);self.file.chmod(0o400)
         self.expected=hashlib.sha256(content).hexdigest()
@@ -157,7 +158,7 @@ class Trial:
                 env={'PATH':'/usr/sbin:/usr/bin:/bin','PYTHONPATH':os.getcwd()+':'+str(Path(__file__).parent.resolve()),'LC_ALL':'C'})
         finally:child_channel.close()
         request={'record':asdict(self.record),'method':self.method,'generation':record_token(self.record),
-                 'boot_id':current_boot_id(),'scope':asdict(self.scope),'filesystem':'ext4'}
+                 'boot_id':current_boot_id(),'scope':asdict(self.scope),'filesystem':self.filesystem}
         parent.send(json.dumps(request).encode())
         self.directory,self.mapping=receive_fd(parent)
         require(stat.S_ISDIR(os.fstat(self.directory).st_mode),'Broker exported something other than mounted directory')
@@ -175,7 +176,7 @@ class Trial:
         require(not any(line.split()[2]==':'.join(map(str,actual.dev)) for line in Path('/proc/self/mountinfo').read_text().splitlines()),
                 'Private mount leaked into observer namespace')
         verify_fd(self.source_fd,self.record);denied_exclusive(self.loop)
-        print(f'PASS: {self.method} separate capability-only broker, exact mounted partition, private namespace',flush=True)
+        print(f'PASS: {self.method} {self.filesystem} separate capability-only broker, exact mounted partition, private namespace',flush=True)
 
     def read(self):
         require(self.process.poll() is None,'Broker terminated before directory read')
@@ -200,7 +201,7 @@ class Trial:
                     '--reuid=65534','--regid=65534','--clear-groups','--bounding-set=-all','--inh-caps=-all',
                     '--ambient-caps=-all','--no-new-privs',sys.executable,'-B',
                     str(Path(__file__).with_name('lab_run225_mounted_import.py').resolve()),str(self.directory),
-                    str(lease),str(base),mode,record_token(self.record),scope],pass_fds=(self.directory,lease),
+                    str(lease),str(base),mode,record_token(self.record),scope,self.filesystem],pass_fds=(self.directory,lease),
                     capture_output=True,timeout=60,env={'PATH':'/usr/sbin:/usr/bin:/bin','PYTHONPATH':os.getcwd(),'LC_ALL':'C'})
             finally:os.close(lease);os.close(keep)
             require(result.returncode==0,'Unprivileged mounted import failed: '+repr(result.stderr))
@@ -208,11 +209,17 @@ class Trial:
             files=({p:b for p,b in RSYNC_FILES.items() if '\n' not in p} if mode=='whole' else
                    {'selected/keep.txt':RSYNC_FILES['selected/keep.txt']})
             dirs=set(RSYNC_DIRS if mode=='whole' else ('selected','selected/empty'))
+            mtimes=RSYNC_MTIMES
+            if self.filesystem!='ext4':
+                files={'sample.txt':RSYNC_FILES['sample.txt']};dirs=set()
+                # Exact kernel-observed timestamp only, no claim of native
+                # timezone or precision for these FAT/exFAT fixtures.
+                mtimes={'sample.txt':os.stat('sample.txt',dir_fd=self.directory,follow_symlinks=False).st_mtime_ns}
             archive=base/'archive';actual_files={};actual_dirs=set()
             for path in archive.rglob('*'):
                 name=path.relative_to(archive).as_posix();st=path.lstat()
                 require(name in files or name in dirs,'Unexpected published entry')
-                require(st.st_mtime_ns==RSYNC_MTIMES[name],'Independent timestamp mismatch')
+                require(st.st_mtime_ns==mtimes[name],'Independent timestamp mismatch')
                 if stat.S_ISREG(st.st_mode):actual_files[name]=hashlib.sha256(path.read_bytes()).hexdigest()
                 elif stat.S_ISDIR(st.st_mode):actual_dirs.add(name)
                 else:raise RuntimeError('Unexpected published object')
@@ -231,7 +238,7 @@ class Trial:
                                 'Persisted hash or publication inode mismatch')
             require(not any(p.is_file() for p in (base/'stage').rglob('*')),'Transferred source payload retained in stage')
             verify_fd(self.source_fd,self.record);denied_exclusive(self.loop)
-            print(f'PASS: {self.method} {self.sector} {mode}: independent {len(files)} hashes, {len(dirs)} directories, exact known mtimes, no excluded entry leakage',flush=True)
+            print(f'PASS: {self.method} {self.filesystem} {self.sector} {mode}: independent {len(files)} hashes, {len(dirs)} directories, exact known mtimes, no excluded entry leakage',flush=True)
 
     def release(self,*,crash=False):
         if self.directory is not None:os.close(self.directory);self.directory=None
@@ -283,6 +290,12 @@ def main():
             trials[0].release()
             trials[1].read()  # A release must not disturb B's held mapping.
             trials[1].release(crash=True)
+            # Independently formatted clean-media eligibility through the
+            # actual broker, not a bypass of the cleanliness gate.
+            for filesystem in ('fat16','fat32','exfat'):
+                for method in ('C','D+'):
+                    trial=Trial(base,method,512,filesystem);trials.append(trial)
+                    trial.start();trial.read();trial.import_files('whole');trial.import_files('selected');trial.release()
         finally:
             for trial in trials:trial.finish()
 

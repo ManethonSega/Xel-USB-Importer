@@ -3,6 +3,7 @@ import hashlib
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -100,3 +101,37 @@ class MountedImportTests(unittest.TestCase):
         for i in range(270):self.assertEqual((self.dest/'d'/f'f{i:03}').read_bytes(),str(i).encode())
         self.assertFalse((self.dest/'d'/'link').exists())
         self.assertEqual(len(list(self.stage.iterdir())),2)
+
+    @unittest.skipUnless(shutil.which('rsync'),'Actual rsync available on hosted lab')
+    def test_real_rsync_revocation_reaps_process_and_fresh_plan_preserves_failed_stage(self):
+        # A real Popen, not a simulated rsync: revoke only after process launch.
+        original=subprocess.Popen;processes=[]
+        def launch(*args,**kwargs):
+            child=original(*args,**kwargs);processes.append(child);self.allowed=False
+            return child
+        with patch('xel_importer.rsync_import.subprocess.Popen',side_effect=launch):
+            with self.assertRaises(SourceDenied):self.run_import(lambda *_:True,self.selection)
+        self.assertEqual(len(processes),1)
+        self.assertIsNotNone(processes[0].poll())
+        with self.assertRaises(ProcessLookupError):os.killpg(processes[0].pid,0)
+        self.assertFalse(any(self.dest.iterdir()))
+        self.assertTrue((self.stage/'batch-0').is_dir())
+        retained={p.relative_to(self.stage).as_posix():p.lstat().st_ino for p in self.stage.rglob('*')}
+        # Fresh reviewed disposable restart uses a different revision and
+        # disjoint new stage/archive; it never resets or deletes old evidence.
+        self.allowed=True
+        old=self.store.page()['entries']
+        self.assertTrue(any(r['status']=='transferring' for r in old))
+        stage=self.base/'fresh-stage';archive=self.base/'fresh-archive'
+        stage.mkdir(mode=0o700);archive.mkdir(mode=0o700)
+        stagefd=os.open(stage,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+        destfd=os.open(archive,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+        try:
+            fresh=ManifestStore(self.db,1,'job',2,'a'*64,'b'*64,self.authorized)
+            result=run_mounted_import(fresh,self.fds[0],stagefd,destfd,'volume-01',self.selection,
+                self.authorized,lambda size,count:size==len(b'known fixture'),fixture=True)
+            self.assertEqual(result['published'],3)
+            self.assertEqual((archive/'d'/'keep').read_bytes(),b'known fixture')
+            self.assertEqual(self.store.page()['entries'],old)
+            self.assertEqual({p.relative_to(self.stage).as_posix():p.lstat().st_ino for p in self.stage.rglob('*')},retained)
+        finally:os.close(stagefd);os.close(destfd)
