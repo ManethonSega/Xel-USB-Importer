@@ -5,11 +5,11 @@
 Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deployment methods and all eight improvements in scope. The official Agent Skills source was loaded directly during continuation; see the [skills and remaining gates](../docs/evidence/run22-5/README.md#skills-and-remaining-gates). No checkpoint closure is claimed.
 
 - [x] T01 Reproduce and profile the main benchmark timeout with the unchanged corpus and deadline. Hosted, local diagnostic and local scored failures are recorded with unchanged source hashes.
-- [ ] T02 Correct the measured bottleneck and demonstrate reliable verified TSK fallback. Two runners and all six hosted jobs passed on the tested reader (two local headroom misses). Independent source-release review is blocked by Copilot policy; no promotion.
+- [ ] T02 Correct the measured bottleneck and demonstrate reliable verified TSK fallback. Both runners and all six hosted jobs passed; an isolated local repeat met the headroom target, with earlier misses retained. Independent source-release review is still blocked by Copilot policy; no promotion.
 - [x] T03 Pin both historical TrueNAS sources, establish license evidence, capture original behavior and track port diffs. Pristine-only intake; runtime adaptation remains a separate commit.
 - [ ] **Checkpoint** Baseline and upstream provenance documented.
 
-- [ ] T04 Implement bounded automatic filesystem and partition detection with explicit unsupported states.
+- [ ] T04 Implement bounded automatic filesystem and partition detection with explicit unsupported states. Generated regular-image feasibility recorded; no runtime adoption or mount eligibility proof.
 - [ ] T05 Prove private read-only C mounting, source exclusivity, per-drive grants and cleanup.
 - [ ] T06 Generalize D+ to independent device generations, multiple partitions and selective removal.
 - [ ] T07 Prove the D+ mount broker, automatic scoped grants, persistent toggle and isolated cleanup.

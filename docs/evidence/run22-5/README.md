@@ -122,3 +122,28 @@ Both work and candidate refs were verified at runtime candidate `7db7956a47cbb80
 - Sega authorized the limited external review of the critical source-release boundary. The scoped packet (SHA-256 `cbff93c36b11e58cd8038ec2985d7837277474a4139c28d31b159bbd1c7b5565`) contains only the reader/test diff, the relevant caller and the review contract. Copilot CLI 1.0.129 first refused a text attachment locally. Sending the same packet as prompt input with the approved model (`claude-sonnet-4.6`) and tool restrictions returned **Access denied by policy settings**. No reviewer verdict was returned, no policy was changed, and no alternate model was invoked.
 
 **T02 status: technical checks passed; review blocked.** Keep `7db7956` on the candidate ref without promotion. Obtain a manual independent review or restore authorized access to the approved reviewer before treating the source-release review as complete. Run 23, the TrueNAS runtime port, and physical work have not started; F/E/OSS/H statuses are unchanged.
+
+### Exact local headroom repeat and manual review handoff
+
+Recreated the Python 3.12 environment from `requirements-test.lock` and repeated the unchanged four-trial comparison from a clean `git archive` of `7db7956a47cbb808ab53c54204f8115ba242bad5`, without a concurrent regression suite. Only a generated read-only ext4 image was mounted, in a private namespace. Xel queue times were **71.673, 70.009, 72.685 and 71.113 s**. All eight outputs matched the same independent 67-entry manifest and the source stayed at SHA-256 `6e5fdc44623d98dfb16d62394467500637f1ec7f1fc96c5a3a1099555eb6eaba`. The harness exited 0 and reader, harness and native executable hashes matched before and after. This is additional evidence from the same local runner, not a third independent runner. It does not erase the two previous local headroom misses or prove their cause. No candidate code changed or CI was rerun for this evidence update.
+
+The review packet is reproducible from Git even if the local scratch directory is removed. Run from the repository checkout to produce the exact previously authorized content on stdout:
+
+```sh
+{
+  printf 'CONTRACT: Read-only code review. Verify that partition-scoped parser reuse preserves fresh EOF, per-read authorization, byte bounds, and fail-closed release. Report correctness, security, architecture, maintainability and performance findings, or no findings; do not create exploit code, modify files, use tools, or propose weakening protections.\n\nARTIFACT: Candidate diff against 874b305.\n'
+  git --no-pager diff 874b305 7db7956 -- xel_importer/native_reader.py tests/test_persistent_reader.py
+  printf '\nUNCHANGED CALLER (reviewed_import.py):\n'
+  git show 7db7956:xel_importer/reviewed_import.py | sed -n '246,287p'
+}
+```
+
+On this checkout the regenerated packet matched SHA-256 `cbff93c36b11e58cd8038ec2985d7837277474a4139c28d31b159bbd1c7b5565`. No external call was made during this follow-up. Please identify the reviewed SHA and any findings or limitations when returning a manual verdict.
+
+### T04 prep: generated-image detection feasibility only
+
+T04's source dependency is T03. Without altering either runtime ref, exercised installed util-linux `blkid` 2.39.3 on four regular images from the existing formatter-based corpus, plus independently formatted ext2 and ext3 images. Low-level probing used `--probe --offset ... --size ... --output value --match-tag TYPE` on fixed, generated, mode `0444` regular files. Reported types were `vfat`, `ext4`, `ntfs`, `exfat`, `ext2` and `ext3` respectively. The fixed window containing an ext4 image embedded at 1 MiB reported `ext4`; the zero-filled prefix window reported no signature (exit 2). All inputs retained their SHA-256. Nothing in this probe used a USB device, mount, broker or new runtime dependency.
+
+The archived TrueNAS function collapses ext2/ext3 and treats a `vfat` match as `msdosfs`. T04 must keep ext2/ext3 distinct, obtain FAT width from independent geometry or parser evidence, distinguish ambiguous/unsupported/error from no signature, and keep type separate from cleanliness and access eligibility. The regular-image probe does not prove physical read bounds or an authority-compatible production probe. Preserve existing partition, clean-state and source-identity gates; do not reopen a raw device path or introduce an unapproved dependency. T04 implementation and dirty/ambiguous/overlap and C/D+ acceptance remain open.
+
+The pinned Agent Skills source was reloaded. `using-agent-skills` and the shared Definition of Done kept review separate from testing; `performance-optimization` drove the unchanged scored repeat and retention of earlier misses; `source-driven-development` compared the known formatter corpus and actual utility output with the pinned upstream function; `documentation-and-adrs` and `git-workflow-and-versioning` preserve the evidence on the work branch only.
