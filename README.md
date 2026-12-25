@@ -6,9 +6,13 @@ Offline USB file import, disk imaging and data recovery manager for **TrueNAS Co
 
 **Run 22.3 and 22.4 complete for documented software and disposable-lab scope · 24 December 2026 · Development build 0.21.0**
 
-## Proposed Run 22.5 for C and D+
+## Run 22.5 in development for C and D+
 
-[Direct TrueNAS SCALE 22.12 disk import port and verified rsync](docs/RUN_22_5.md) covers automatic detection, private read-only mounts, filenames and timestamps, multiple drives, progress and recovery from interruption. The design includes the later [main benchmark failure](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51587565634/job/159444653293) at 30 of 33 verified files. Independent reload was skipped on that main run. The new port has not been implemented. Rsync remains a comparison tool in the current runtime.
+[Direct TrueNAS SCALE 22.12 disk import port and verified rsync](docs/RUN_22_5.md) covers automatic detection, private read-only mounts, filenames and timestamps, multiple drives, progress and recovery from interruption. The design includes the later [main benchmark failure](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51587565634/job/159444653293) at 30 of 33 verified files. Independent reload was skipped on that main run. The full new port remains unfinished. Rsync remains a comparison tool in the current runtime.
+
+**T02:** corrected cumulative native broker budgets and parser rotation in `9da8f02`; independent Copilot Fusion re-review passed. All 31 focused tests and the local full regression (459 tests, 15 skips) passed. The first corrected hosted benchmark completed all four Xel trials (42.110 to 42.879 s, unchanged source), but both hosted regression and package jobs subsequently failed at an outdated concurrency test wrapper. Test-only correction `20eed52` preserves the reserve callback and received a further independent PASS; its [regression/package](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51766641157) and [virtual laboratory](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51766641209) are awaiting final results. T02 is not yet accepted.
+
+**T04:** scoped header geometry evidence on the existing pinned reader (`d42f6df`) is tested on synthetic inputs and existing DFTT reference images. It does not choose a driver, prove cleanliness or replace independent low-level type probing. See the [living evidence](docs/evidence/run22-5/README.md#t02-corrective-candidate-and-re-review-25-december-2026) and [task checklist](tasks/todo.md#run-225-implementation-checklist). No production or physical qualification is implied.
 
 ## Run 22 qualified D+ software and disposable-lab scope
 
