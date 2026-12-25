@@ -233,6 +233,29 @@ def flagged_volume(fd,s):
         if value&mask!=mask:return "dirty","FAT dirty or hard-error flag; image first"
     return None
 
+# Byte and request limits for broker-backed parser processes (not decoded output).
+# Preserve the existing per-exchange limit. Rotate an idle persistent parser
+# before the next exchange if a full frame budget no longer fits. Inventory
+# can walk many metadata entries, so its independent one-shot limit is larger.
+BROKER_FRAME_LIMITS=(64*1024*1024,4096)
+BROKER_SESSION_LIMITS=(256*1024*1024,16384)
+BROKER_LIST_LIMITS=(1024*1024*1024,131072)
+
+
+class BrokerBudget:
+    def __init__(self,bytes_limit,calls_limit):
+        self.bytes_left=bytes_limit;self.calls_left=calls_limit
+
+    def admits(self,bytes_needed,calls_needed):
+        return bytes_needed<=self.bytes_left and calls_needed<=self.calls_left
+
+    def reserve(self,length):
+        # ReadChannel has already validated the individual request. Charge
+        # before any source read, including repeated reads of the same range.
+        if not self.admits(length,1):raise SourceDenied("Native broker budget exceeded")
+        self.bytes_left-=length;self.calls_left-=1
+
+
 class ReadChannel:
     """Bounded private inherited socket. Nonblocking I/O and one in-flight
     request prevent a malformed child from stalling the supervisor."""
@@ -276,6 +299,8 @@ def _run(fd,slice_,args,authorized,limit,timeout=35):
         if _stream(fd):
             parent_sock,child_sock=socket.socketpair(socket.AF_UNIX,socket.SOCK_STREAM)
             channel=ReadChannel(parent_sock,fd,slice_)
+            listing=bool(args) and args[0] in ("list","deleted","deleted-ntfs","deleted-exfat")
+            budget=BrokerBudget(*(BROKER_LIST_LIMITS if listing else BROKER_FRAME_LIMITS))
             child_fd=child_sock.fileno();env["XEL_BROKER_SIZE"]=str(fd.size)
         else:child_fd=fd;channel=None
         argv=[binary,str(child_fd),str(slice_.start),str(slice_.length),str(slice_.sector),*map(str,args)]
@@ -292,7 +317,7 @@ def _run(fd,slice_,args,authorized,limit,timeout=35):
                     if not authorized():raise SourceDenied("Source or destination permission revoked during native read")
                     if time.monotonic()>deadline:raise SourceDenied("Native filesystem worker timed out")
                     for key,events in sel.select(.05):
-                        if key.data=="broker":channel.ready(sel,events);continue
+                        if key.data=="broker":channel.ready(sel,events,budget.reserve);continue
                         data=os.read(p.stdout.fileno(),65536)
                         if not data:sel.unregister(p.stdout);continue
                         output.extend(data)
@@ -329,6 +354,7 @@ class PersistentReadSession:
     def __init__(self,source,slice_,authorized):
         self.source=source;self.slice=slice_;self.authorized=authorized
         self.process=None;self.parent=None;self.channel=None;self.count=0
+        self.broker_budget=BrokerBudget(*BROKER_SESSION_LIMITS)
         self.closed=False
 
     def start(self):
@@ -364,22 +390,24 @@ class PersistentReadSession:
         if verify and _stream(self.source):self.source.check()
         if time.monotonic()>deadline:raise SourceDenied("Native stream deadline exceeded")
 
+    def needs_rotation(self):
+        return (self.count>=self.BUDGET or
+                self.channel is not None and not self.broker_budget.admits(*BROKER_FRAME_LIMITS))
+
     def read(self,inode,offset,length,expected,timeout=35):
         p=self.process;deadline=time.monotonic()+timeout
         try:
-            if (self.count>=self.BUDGET or any(type(n) is not int for n in (inode,offset,length,expected))
+            if (self.needs_rotation() or any(type(n) is not int for n in (inode,offset,length,expected))
                 or not 0<=inode<2**63 or not 0<=offset<2**63 or not 0<=expected<=length<=1048576):
                 raise SourceDenied("Invalid native stream request or exhausted rotation budget")
             token=secrets.randbits(64)
             pending=memoryview(self.REQUEST.pack(token,inode,offset,length))
             out=bytearray();goal=self.RESPONSE.size+expected
-            broker_bytes=broker_calls=0
+            frame_budget=BrokerBudget(*BROKER_FRAME_LIMITS)
             def reserve(n):
-                nonlocal broker_bytes,broker_calls
-                if broker_calls>=4096 or n>64*1024*1024-broker_bytes:
-                    raise SourceDenied("Native stream broker budget exceeded")
-                broker_calls+=1;broker_bytes+=n
                 self._check(deadline)
+                frame_budget.reserve(n)
+                self.broker_budget.reserve(n)
             self._check(deadline,verify=True)
             with selectors.DefaultSelector() as sel:
                 sel.register(p.stdin,selectors.EVENT_WRITE,"input")
@@ -676,7 +704,7 @@ class ImageReader:
             # not drain the idle payload parser, allowing safe cross-file reuse.
             use_stream=self.persistent and not deleted and expected>0
             if use_stream:
-                if self.session is not None and (self.session.slice!=v.slice or self.session.count>=self.session.BUDGET):
+                if self.session is not None and (self.session.slice!=v.slice or self.session.needs_rotation()):
                     self._close_session()
                 if self.session is None:
                     self.session=PersistentReadSession(self.fd,v.slice,self.authorized)
