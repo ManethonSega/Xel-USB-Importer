@@ -26,15 +26,15 @@ license/source-obligation review for rsync and every other distributed tool.
 
 ## Upstream behavior captured by the controlled harness
 
-| Upstream unit | Pinned behavior | Xel disposition for later adaptation |
+| Upstream unit | Pinned behavior | Xel disposition and current work-branch implementation |
 | --- | --- | --- |
-| `PoolService.import_disk` | Creates a device-derived temporary mount directory, enters kernel/mount contexts, invokes rsync, parses text progress, terminates then kills on abort, and removes the directory. | **Modified later.** Retain orchestration order; replace raw paths/global lock, permissive rsync arguments, text trust, fixed sleeps and direct destination copy with scoped plans, per-disk leases, fixed manifest, verified staging/publication and owned process-group cleanup. |
+| `PoolService.import_disk` | Creates a device-derived temporary mount directory, enters kernel/mount contexts, invokes rsync, parses text progress, terminates then kills on abort, and removes the directory. | **Partially adapted.** [Mounted import](../../xel_importer/mounted_import.py) and [rsync batches](../../xel_importer/rsync_import.py) implement inventory, sealed NUL list, private stage, independent verification and no-replace publication; [mount worker](../../xel_importer/mount_worker.py) implements the separate private mount. Owned process-group teardown is tested. The single ordinary-deployment orchestration and trusted progress/authorization integration remain outstanding. |
 | `PoolService.import_disk_autodetect_fs_type` | Runs `blkid`, falls back to `file -s` for UFS, maps ext2/ext3 to ext2fs, NTFS and vfat, and returns `None` for unknown types. | **Classification adapted; runtime acquisition pending.** [`classify_probe`](../../xel_importer/volume_probe.py) retains explicit type normalization, but keeps ext2/ext3 distinct, requires FAT geometry evidence, and does not perform an unbounded path command or `file -s` fallback. It does not approve a driver or mount. |
-| `is_mounted` | Compares one real path with `psutil.disk_partitions()` mountpoints. | **Replaced later.** Verify mount ID, namespace, backing mapping, flags and expected root before and after each operation. |
-| `mount` | Translates msdosfs/vfat and ext2fs/ext2, appends FAT locale options and executes `mount`. | **Modified later.** Use a fixed driver/options allowlist, block-level read-only enforcement, generated private namespace and independent geometry/mapping checks. |
-| `MountFsContextManager` | Mounts on entry and attempts `umount` on exit if the path appears mounted. | **Modified later.** Retain lifetime pattern; require exact identity cleanup, holder/process checks and quarantine when release is uncertain. |
+| `is_mounted` | Compares one real path with `psutil.disk_partitions()` mountpoints. | **Replaced in laboratory slice.** [Mount worker](../../xel_importer/mount_worker.py) and [mount view](../../xel_importer/mount_view.py) verify mount ID, private namespace, backing mapping, exact descriptor identity and all required flags; ordinary acquisition authority integration remains open. |
+| `mount` | Translates msdosfs/vfat and ext2fs/ext2, appends FAT locale options and executes `mount`. | **Modified in laboratory slice.** [Scoped broker](../../xel_importer/mount_worker.py) uses a fixed driver/options allowlist, block-level read-only enforcement, generated private namespace and independent geometry/mapping checks. |
+| `MountFsContextManager` | Mounts on entry and attempts `umount` on exit if the path appears mounted. | **Modified in laboratory slice.** [Scoped broker context](../../xel_importer/mount_worker.py) retains the resource lifetime pattern with exact mount and mapping checks. Normal and injected broker crash cleanup passed in the controlled lab, but ordinary deployment holder supervision and quarantine remain open. |
 | `import_disk_kernel_module_context_manager` | Linux no-op context. | **Omitted.** Xel will not load runtime filesystem modules from browser requests. |
-| `import_disk_mount_fs_context_manager` | Wraps mount with `['ro']`. | **Modified later.** Add `nodev,nosuid,noexec`, non-propagation, fixed drivers and exact release proof. |
+| `import_disk_mount_fs_context_manager` | Wraps mount with `['ro']`. | **Modified in laboratory slice.** Mount flags include `nodev,nosuid,noexec`, non-propagation, fixed drivers and exact release proof. Actual mount and copy ran only on disposable generated sources. |
 | `import_disk_msdosfs_locales` | Enumerates installed `nls_*.ko` modules plus UTF-8. | **Preparatory adaptation.** `xel_importer/source_names.py` retains the upstream UTF-8 option and separates explicit OEM code-page candidates from Unicode output; no runtime module-directory enumeration, automatic guessing or qualified driver profile. |
 
 ## Source history relevant to the port
@@ -46,3 +46,7 @@ introduction, an asyncio `Popen` encoding correction and return-type
 documentation. The history records are evidence of origin and behavior, not a
 claim that the upstream safety model satisfies Xel's source or publication
 contract.
+
+## Current adaptation evidence (25 December 2026)
+
+The latest [mounted broker laboratory](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51782810368) executes all 40 local and independent SMB case combinations across the five supported filesystem families. Both inherited-lease labels C and D+ are controlled laboratory cases, not the normal packaged acquisition routes. The [full run evidence](../../docs/evidence/run22-5/README.md) records exact revisions, artifact digests, initial failures and corrections. T03 is accepted; direct-port runtime adoption, full independent source integration, browser execution, performance acceptance, license packaging and independently reloaded new package remain outstanding. The pristine source and license archive remain unchanged.
