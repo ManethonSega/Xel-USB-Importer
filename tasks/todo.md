@@ -9,7 +9,8 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
 - [x] T03 Pin both historical TrueNAS sources, establish license evidence, capture original behavior and track port diffs. Pristine-only intake; runtime adaptation remains a separate commit.
 - [ ] **Checkpoint** Baseline and upstream provenance documented.
 
-- [ ] T04 Implement bounded automatic filesystem and partition detection with explicit unsupported states. Generated regular-image feasibility recorded; no runtime adoption or mount eligibility proof.
+- [ ] T04 Implement bounded automatic filesystem and partition detection with explicit unsupported states. Runtime evidence acquisition, geometry/cleanliness checks and method acceptance remain open; no runtime adoption or mount eligibility proof.
+  - [x] Classification-only slice: normalize structured low-level evidence without choosing a driver. Tested with separate formatter-generated regular files, existing partition validation and a dirty-ext4 control.
 - [ ] T05 Prove private read-only C mounting, source exclusivity, per-drive grants and cleanup.
 - [ ] T06 Generalize D+ to independent device generations, multiple partitions and selective removal.
 - [ ] T07 Prove the D+ mount broker, automatic scoped grants, persistent toggle and isolated cleanup.

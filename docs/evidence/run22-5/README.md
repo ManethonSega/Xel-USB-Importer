@@ -147,3 +147,46 @@ T04's source dependency is T03. Without altering either runtime ref, exercised i
 The archived TrueNAS function collapses ext2/ext3 and treats a `vfat` match as `msdosfs`. T04 must keep ext2/ext3 distinct, obtain FAT width from independent geometry or parser evidence, distinguish ambiguous/unsupported/error from no signature, and keep type separate from cleanliness and access eligibility. The regular-image probe does not prove physical read bounds or an authority-compatible production probe. Preserve existing partition, clean-state and source-identity gates; do not reopen a raw device path or introduce an unapproved dependency. T04 implementation and dirty/ambiguous/overlap and C/D+ acceptance remain open.
 
 The pinned Agent Skills source was reloaded. `using-agent-skills` and the shared Definition of Done kept review separate from testing; `performance-optimization` drove the unchanged scored repeat and retention of earlier misses; `source-driven-development` compared the known formatter corpus and actual utility output with the pinned upstream function; `documentation-and-adrs` and `git-workflow-and-versioning` preserve the evidence on the work branch only.
+
+### T04 classification-only slice
+
+25 December 2026; resumed from work `4be1364`, main `e6b653d` and candidate
+`7db7956`. GitHub still reports all six T02 jobs successful on the exact
+candidate. No independent reviewer verdict is available. T04 depends on T03,
+not T02, so this work does not move or promote the candidate.
+
+`classify_probe` adapts the pinned TrueNAS type normalization without opening a
+path, spawning a worker, or choosing a mount driver. It takes structured
+evidence for one validated scope. FAT width comes from `VERSION`; ext2 and
+ext3 stay distinct and unsupported for the proposed fast path. Low-level
+`blkid` exit 8 is ambiguous; exit 2 without tags is inconclusive, not proof
+of a blank disk. A disagreement with independent same-scope type evidence
+does not produce a selectable type. Sources: [pinned blkid
+manual](https://github.com/util-linux/util-linux/blob/v2.39.3/misc-utils/blkid.8.adoc#exit-status)
+and [VFAT probe](https://github.com/util-linux/util-linux/blob/v2.39.3/libblkid/src/superblocks/vfat.c).
+
+The new suite was RED before the classifier existed. On Python 3.12 with
+`TMPDIR=/var/tmp`, 12 Run 22.5 tests passed (five new and seven provenance).
+Existing focused suites passed: importer 22, persistent reader 26 and benchmark
+unit tests 11. The generated regular-file matrix used FAT16, FAT32, exFAT,
+NTFS and ext2/3/4 formatters, an MBR window and zero-filled prefix, MBR overlap
+refusal, and a dirty ext4 control. The existing guard still flagged dirty ext4
+even though its signature was correctly identified. Probed images retained
+their hashes. Locks, probe errors, exit 8 and cross-probe disagreement were
+tested with structured inputs. Two exploratory combined FAT/ext4 signature
+images returned exit 2 rather than 8; neither establishes an actual ambiguous
+probe fixture. Neither trial selected a type.
+
+The official pinned Agent Skills files were loaded directly because the plugin
+is not registered in this IDE session. The task, spec and constraint workflows
+kept type evidence separate from authorization. Source-driven development used
+the pinned TrueNAS and util-linux sources; TDD used RED/GREEN and generated
+images; security, simplicity and quality checks kept the adapter pure, scoped
+and unconnected to mount or copy policy. The shared Definition of Done and CI
+cadence keep this focused verification separate from checkpoint qualification.
+
+**T04 remains open:** acquire evidence within the authority read boundary,
+test same-scope geometry and actual conflicting/locked/dirty/hibernated/error
+cases, and prove the decisions on C and D+. No runtime dependency or existing
+route was changed. No new full CI or package reload was requested for this
+in-progress slice, and no F/E/OSS/H result was advanced.

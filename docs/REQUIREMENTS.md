@@ -1,5 +1,7 @@
 # Requirements and acceptance register
 
+**25 December 2026 · Run 22.5:** T02 passed exact hosted checks but remains review-blocked. T04's [classification-only slice](evidence/run22-5/README.md#t04-classification-only-slice) does not establish live detection, mount or copy eligibility on C or D+. No F/E/OSS status changes; H01–H12 remain unperformed for both methods.
+
 **22 December 2026** · [Run 21 implementation and decision record](RUN_21.md). F23/F27/F28/F39 have new ordinary saved-image software paths, but strict F and physical H classifications do not change before exact hosted acceptance and later C/D+ and target qualification. E01 to E10 now have explicit partial/blocked/proposed dispositions. Earlier dated checkpoints retain their original scope.
 
 **24 December 2026 Run 22 software/disposable-lab exit:** exact `0935c21` passed both native/package builds and all six normal packaged D+ browser scenarios, including independent byte/release, saved-image recovery, paused resume and stopped D+/C migration. All seven virtual-lab/Run 21 jobs and both shared regressions passed. Both independent reload gates passed; all 13 hosted jobs successful. [Shared F/E/OSS reassessment and exact evidence](RUN_22.md#actual-normal-d-https-browser-evidence-24-december-2026). Strict classifications unchanged; H 0/12 per method.
