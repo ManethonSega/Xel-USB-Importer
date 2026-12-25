@@ -14,6 +14,7 @@ on:
       - 'xel_importer/verified_publish.py'
       - 'tests/test_run225_mount_broker.py'
       - 'xel_importer/mount_worker.py'
+      - 'xel_importer/mount_cleanliness.py'
       - 'xel_importer/native_reader.py'
 
 permissions:

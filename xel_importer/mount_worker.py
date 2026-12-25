@@ -27,6 +27,7 @@ from .dplus_hotplug import current_boot_id
 from .filesystems import POLICIES, probe_access_decision
 from .native_reader import Slice, partition_layout
 from .native_process import NativeReleaseUnconfirmed
+from .mount_cleanliness import clean_marker
 from .volume_probe import acquire_header_evidence, classify_probe, ProbeDecision
 
 LOOP_GET_STATUS64=0x4C05
@@ -204,20 +205,6 @@ def _mount_row(target):
     return rows[0] if rows else None
 
 
-def _clean_marker(read,scope,filesystem):
-    """Conservative clean marker, not a filesystem consistency guarantee.
-
-    Only ext4 is enabled in the first isolated broker slice. Other drivers
-    require their independently verified cleanliness/hibernation checks.
-    """
-    if filesystem!='ext4':return 'unknown'
-    header=read(0,2048)
-    if (len(header)!=2048 or header[1080:1082]!=b'\x53\xef'
-            or int.from_bytes(header[1082:1084],'little')!=1
-            or int.from_bytes(header[1120:1124],'little')&4):
-        return 'dirty'
-    return 'clean'
-
 
 @contextlib.contextmanager
 def scoped_mount(source_fd,record,request,authorized,root,*,probe_tool):
@@ -295,7 +282,7 @@ def scoped_mount(source_fd,record,request,authorized,root,*,probe_tool):
         header=acquire_header_evidence(read,start=0,length=scope.length,source_size=scope.length,
                                        sector=scope.sector,authorized=authorized)
         status,_=probe_access_decision(probe,header,authorized=authorized(),block_read_only=True,
-            cleanliness=_clean_marker(read,scope,request.filesystem),drive_health='unknown',
+            cleanliness=clean_marker(read,scope,request.filesystem,authorized),drive_health='unknown',
             readable=True,driver_qualified=True)
         if status!='readable' or probe.filesystem!=request.filesystem:
             raise SourceDenied('Scoped filesystem not independently eligible')

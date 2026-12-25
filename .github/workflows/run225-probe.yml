@@ -19,6 +19,7 @@ on:
       - 'xel_importer/verified_publish.py'
       - 'xel_importer/db.py'
       - 'xel_importer/mount_worker.py'
+      - 'xel_importer/mount_cleanliness.py'
       - 'xel_importer/native_reader.py'
       - 'xel_importer/volume_probe.py'
       - 'xel_importer/filesystems.py'
