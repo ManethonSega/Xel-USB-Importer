@@ -10,15 +10,19 @@ import ctypes
 import errno
 import fcntl
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
 import shutil
+import select
+import signal
 import stat
 import sys
 import subprocess
 import tempfile
 import time
+import traceback
 
 from xel_importer.c_source import BlockIdentity, verify_fd
 
@@ -82,7 +86,7 @@ def mount_record(mountpoint):
     return paths[0] if paths else None
 
 
-def probe_private_ext4(read_fd, mapping, node, mountpoint, expected):
+def probe_private_ext4(read_fd, mapping, node, mountpoint, expected, *, crash_gate=None):
     # The independent test utility sees a read-only inherited FD for the
     # exact bounded mapping, never a path for the original source device.
     result = subprocess.run([shutil.which('blkid'), '--probe', '--offset', '0', '--size', str(mapping.size),
@@ -116,6 +120,9 @@ def probe_private_ext4(read_fd, mapping, node, mountpoint, expected):
         verify_fd(read_fd, mapping)
         require(mount_record(mountpoint) == mounted, 'Private mount identity changed')
         print('PASS: independent scoped blkid and real private ext4 read-only mount; unprivileged bytes, write refusal, initial namespace hidden', flush=True)
+        if crash_gate is not None:
+            crash_gate(mapping, mountpoint)
+            raise RuntimeError('Crash gate returned unexpectedly')
     finally:
         # Clean up only the exact identified mount, never a replacement.
         require(mounted is not None and mount_record(mountpoint) == mounted, 'Private mount identity uncertain; refusing unmount')
@@ -124,7 +131,7 @@ def probe_private_ext4(read_fd, mapping, node, mountpoint, expected):
         print('PASS: identified private mount released before mapping closure', flush=True)
 
 
-def scope_mapping(source_fd, source, source_node, payload, offset, sector, *, mountpoint=None, expected=None):
+def scope_mapping(source_fd, source, source_node, payload, offset, sector, *, mountpoint=None, expected=None, crash_gate=None):
     st = os.fstat(source_fd)
     verify_fd(source_fd, source)
     require(source.sector == sector and offset % sector == 0 and len(payload) % sector == 0,
@@ -175,7 +182,7 @@ def scope_mapping(source_fd, source, source_node, payload, offset, sector, *, mo
             verify_fd(source_fd, source)
             denied_exclusive(source_node)
             if mountpoint is not None:
-                probe_private_ext4(read_fd, mapping, inner, mountpoint, expected)
+                probe_private_ext4(read_fd, mapping, inner, mountpoint, expected, crash_gate=crash_gate)
                 verify_fd(source_fd, source)
                 denied_exclusive(source_node)
         finally: os.close(read_fd)
@@ -194,8 +201,76 @@ def scope_mapping(source_fd, source, source_node, payload, offset, sector, *, mo
             print('PASS: inner mapping autocleared while original exclusive FD remained held', flush=True)
 
 
-def trial(base, sector, *, ext4=False):
-    label = f'ext4-{sector}' if ext4 else f'raw-{sector}'
+def crash_mapping(source_fd, source, source_node, payload, offset, sector, mountpoint, expected):
+    """Independent observer retains original lease and kills nested mount namespace.
+
+    No parent process opens the inner block device or mount. The child has
+    exactly the same inherited source FD, not a second independently opened
+    device. Confirm kernel release rather than running child cleanup code.
+    """
+    read_pipe, write_pipe = os.pipe2(os.O_CLOEXEC)
+    parent_namespace = os.readlink('/proc/self/ns/mnt')
+    pid = os.fork()
+    if pid == 0:
+        os.close(read_pipe)
+        try:
+            os.unshare(os.CLONE_NEWNS)
+            require(os.readlink('/proc/self/ns/mnt') != parent_namespace, 'Nested private namespace unavailable')
+            subprocess.run(['mount', '--make-rprivate', '/'], timeout=10, check=True)
+            def gate(mapping, point):
+                os.write(write_pipe, json.dumps({'name': mapping.name, 'dev': mapping.dev,
+                    'diskseq': mapping.diskseq, 'point': str(point)}).encode('ascii') + b'\n')
+                os.close(write_pipe)
+                while True: signal.pause()
+            scope_mapping(source_fd, source, source_node, payload, offset, sector,
+                          mountpoint=mountpoint, expected=expected, crash_gate=gate)
+        except BaseException:
+            traceback.print_exc()
+        finally:
+            os._exit(2)
+    os.close(write_pipe)
+    observed = None
+    try:
+        require(bool(select.select([read_pipe], [], [], 45)[0]), 'Crash mount gate timed out')
+        data = os.read(read_pipe, 4096)
+        require(data.endswith(b'\n'), 'Crash child failed before verified gate')
+        observed = json.loads(data)
+        require(re.fullmatch(r'loop[0-9]+', observed['name']) is not None and observed['name'] != source_node.name,
+                'Unexpected child mapping identity')
+        require(observed['point'] == str(mountpoint), 'Crash child used another mountpoint')
+        require(mount_record(mountpoint) is None, 'Child mount leaked to parent observer')
+        child_rows = [line.split() for line in Path(f'/proc/{pid}/mountinfo').read_text().splitlines()]
+        entries = [row for row in child_rows if row[4] == str(mountpoint)]
+        require(len(entries) == 1 and entries[0][2] == ':'.join(map(str, observed['dev'])),
+                'Observer could not verify child mount identity')
+        mapped = read_record(Path('/dev') / observed['name'], 'Observed disposable nested mapping')
+        require(mapped.dev == tuple(observed['dev']) and mapped.diskseq == observed['diskseq'],
+                'Observer mapping generation mismatch')
+        verify_fd(source_fd, source)
+        denied_exclusive(source_node)
+    finally:
+        os.close(read_pipe)
+        try: os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError: pass
+        deadline = time.monotonic() + 10
+        while True:
+            waited, exit_status = os.waitpid(pid, os.WNOHANG)
+            if waited == pid: break
+            require(time.monotonic() < deadline, 'Crash child unreaped; release unconfirmed')
+            time.sleep(.05)
+    require(os.WIFSIGNALED(exit_status) and os.WTERMSIG(exit_status) == signal.SIGKILL, 'Mount child did not die by injected crash')
+    require(observed is not None, 'Missing verified mapping proof')
+    sys = Path('/sys/class/block') / observed['name'] / 'loop' / 'backing_file'
+    deadline = time.monotonic() + 5
+    while sys.exists() and time.monotonic() < deadline: time.sleep(.05)
+    require(not sys.exists() and mount_record(mountpoint) is None, 'Crash cleanup uncertain; do not promote')
+    verify_fd(source_fd, source)
+    denied_exclusive(source_node)
+    print(f'PASS: SIGKILL of genuine mounted private namespace, observed autoclear and retained original exclusive lease, sector={sector}', flush=True)
+
+
+def trial(base, sector, *, ext4=False, crash=False):
+    label = f'ext4-crash-{sector}' if crash else f'ext4-{sector}' if ext4 else f'raw-{sector}'
     path = base / f'source-{label}.bin'
     # Distinct guards and payload permit exact edge and range checks.
     prefix = b'P' * (sector*4); suffix = b'S' * (sector*4)
@@ -228,7 +303,11 @@ def trial(base, sector, *, ext4=False):
         source_fd = os.open(source_node, os.O_RDONLY | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
         verify_fd(source_fd, source)
         require(os.pread(source_fd, len(content), 0) == content, 'Source bytes differ')
-        scope_mapping(source_fd, source, source_node, payload, len(prefix), sector, mountpoint=mountpoint, expected=expected)
+        if crash:
+            require(ext4 and mountpoint is not None, 'Crash lab requires mounted fixture')
+            crash_mapping(source_fd, source, source_node, payload, len(prefix), sector, mountpoint, expected)
+        else:
+            scope_mapping(source_fd, source, source_node, payload, len(prefix), sector, mountpoint=mountpoint, expected=expected)
         os.close(source_fd); source_fd = None
         # Independent exact source release proof, not merely a closed child FD.
         source_fd = os.open(source_node, os.O_RDONLY | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
@@ -252,6 +331,7 @@ def main():
         for sector in (512, 4096):
             trial(base, sector)
             trial(base, sector, ext4=True)
+            trial(base, sector, ext4=True, crash=True)
 
 
 if __name__ == '__main__': main()
