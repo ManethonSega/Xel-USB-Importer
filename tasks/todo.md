@@ -45,7 +45,7 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
   - [x] Approved exact locked blkid/rsync Docker stage with signed package intake, executable/source hash checks and license notices, networkless smoke passed. Full package and integrated routes remain open.
   - [x] Actual sealed NUL-list fd-relative rsync staging fixed after initial hosted failure; 84/84 hosted tests passed. Capability-free mounted import tested in 20 actual inherited-lease lab scenarios.
 - [ ] T10 Verify staged bytes and publish exclusively to the authorized destination.
-  - [x] Four actual SMB ext4 whole/selected imports on independent server, exact hashes and mtimes, fixed stale client enumeration. Full normal endpoint, live reservation and ACL/failure matrix remain open.
+  - [x] Twenty actual SMB whole/selected imports across five filesystems on an independent server, exact hashes and observed mtimes, fixed stale client enumeration and actual no-replace conflict preservation. Full normal endpoint, live reservation and ACL/failure matrix remain open.
   - [x] Nine disposable local tests of manifest-bound source/stage hashes, exact stage identity, directory revalidation, private staging, no-replace rename, and conservative publishing state on interruption. No SMB, reservation or runtime integration in that slice.
   - [x] Actual staged page to independently verified file/directory publication, conflict refusal, local capacity-denial guard, known mtime readback and independent real archive/hash checks. Real destination reservations and SMB still open.
 - [ ] T11 Exercise cancellation, interrupted imports, fresh reviewed resume, orphan cleanup and quarantine.

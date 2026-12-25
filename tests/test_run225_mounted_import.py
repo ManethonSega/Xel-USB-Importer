@@ -83,6 +83,24 @@ class MountedImportTests(unittest.TestCase):
         self.assertEqual((self.stage/'d'/'keep').read_bytes(),b'known fixture')
         self.assertTrue(any(row['kind']=='dir' and row['status']=='publishing' for row in self.store.page()['entries']))
 
+    def test_replaced_published_parent_cannot_receive_children(self):
+        self.prepare_stage()
+        advance=self.store.advance
+        def replace_parent(ordinal,expected,next_state,attempt,**kwargs):
+            result=advance(ordinal,expected,next_state,attempt,**kwargs)
+            if next_state=='published' and (self.dest/'d').is_dir() and not (self.dest/'original-d').exists():
+                (self.dest/'d').rename(self.dest/'original-d')
+                (self.dest/'d').mkdir(mode=0o700)
+                (self.dest/'d'/'sentinel').write_bytes(b'preserve this')
+            return result
+        with patch.object(self.store,'advance',side_effect=replace_parent):
+            with self.assertRaises(SourceDenied):
+                publish_page(self.store,*self.fds,'volume-01',0,self.authorized)
+        self.assertEqual(list((self.dest/'d').iterdir()),[self.dest/'d'/'sentinel'])
+        self.assertEqual((self.dest/'d'/'sentinel').read_bytes(),b'preserve this')
+        self.assertFalse(any((self.dest/'original-d').iterdir()))
+        self.assertEqual((self.stage/'d'/'keep').read_bytes(),b'known fixture')
+
     def test_revocation_retains_stage(self):
         self.prepare_stage();self.allowed=False
         with self.assertRaises(SourceDenied):publish_page(self.store,*self.fds,'volume-01',0,self.authorized)

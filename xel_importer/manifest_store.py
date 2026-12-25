@@ -163,6 +163,30 @@ class ManifestStore:
             return dict(count=plan['entry_count'],logical_bytes=plan['logical_bytes'],state=plan['state'],
                         entries=[dict(row) for row in rows[:limit]],next=rows[limit-1]['ordinal'] if len(rows)>limit else None)
 
+    def published_parents(self,volume,parts):
+        """Return exact acknowledged directory identities for a path chain.
+
+        A portable name or matching contents alone cannot prove a previously
+        published parent is still the same directory. Lookup is exact and
+        uses the indexed sealed destination path, under current authorization.
+        """
+        if (type(volume) is not str or not VOLUME.fullmatch(volume)
+                or type(parts) is not tuple or len(parts)>511):
+            raise SourceDenied('Invalid published parent path')
+        for part in parts:portable_name(part,255)
+        with self.db.connect() as conn:
+            conn.execute('BEGIN');self._plan(conn,'sealed')
+            result=[]
+            for depth in range(1,len(parts)+1):
+                row=conn.execute("""SELECT volume,kind,status,output_dev,output_ino
+                    FROM import_plan_entries WHERE job_id=? AND revision=? AND dest_path=?""",
+                    (self.job,self.rev,canonical((volume,*parts[:depth])))).fetchone()
+                if row is None or (row['volume'],row['kind'],row['status'])!=(volume,'dir','published'):
+                    raise SourceDenied('Published parent acknowledgement missing')
+                result.append(checked_identity((row['output_dev'],row['output_ino'])))
+            self._authorize()
+            return tuple(result)
+
     def seal(self,expected_count,expected_bytes):
         if type(expected_count) is not int or type(expected_bytes) is not int or expected_count<0 or expected_bytes<0:
             raise SourceDenied('Explicit inventory totals required')

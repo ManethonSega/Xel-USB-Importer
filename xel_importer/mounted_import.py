@@ -41,6 +41,24 @@ def _output_roots(stage,dest):
     return a,b
 
 
+@contextlib.contextmanager
+def _published_descend(store,root,volume,parts,authorized):
+    """Walk only the exact previously acknowledged private destination chain."""
+    _check(authorized)
+    expected=store.published_parents(volume,parts)
+    mount=storage.mount_id(root);fd=os.dup(root)
+    try:
+        for name,proof in zip(parts,expected):
+            _check(authorized)
+            child=os.open(storage.component(name),storage.DIR_FLAGS,dir_fd=fd)
+            os.close(fd);fd=child
+            if _private(fd)!=(proof[0],proof[1],mount):
+                raise SourceDenied('Published destination ancestor was replaced')
+        _check(authorized)
+        yield fd
+    finally:os.close(fd)
+
+
 def _set_mtime(fd,row):
     st=os.fstat(fd)
     if type(row['mtime_ns']) is not int:raise SourceDenied('Missing observed mtime')
@@ -68,7 +86,7 @@ def publish_page(store,source_root,stage_root,dest_root,volume,after,authorized)
             _check(authorized)
             if _output_roots(stage_root,dest_root)!=roots:
                 raise SourceDenied('Output roots changed')
-            with descend(stage_root,names[:-1]) as stage,descend(dest_root,names[:-1]) as dest:
+            with descend(stage_root,names[:-1]) as stage,_published_descend(store,dest_root,volume,names[:-1],authorized) as dest:
                 _private(stage);_private(dest)
                 yield stage,dest
         with source_entry(source_root,row,volume) as source:
@@ -100,7 +118,12 @@ def publish_page(store,source_root,stage_root,dest_root,volume,after,authorized)
                         output=_private(published)[:2]
                         os.fsync(published);os.fsync(dest)
                         _check(authorized)
-                        store.advance(ordinal,'publishing','published',attempt,output=output)
+                        # Reopen the acknowledged parent chain and newly
+                        # created directory before recording its identity.
+                        with parents() as (_,fresh),descend(fresh,(names[-1],)) as observed:
+                            if _private(observed)[:2]!=output:
+                                raise SourceDenied('New destination directory was replaced')
+                            store.advance(ordinal,'publishing','published',attempt,output=output)
         count+=1
     return {'next':page['next'],'published':count}
 
@@ -117,7 +140,7 @@ def _finish_directories(store,source_root,dest_root,volume,authorized):
             if row['status']!='published':raise SourceDenied('Publication incomplete')
             if row['kind']=='dir':
                 _,names=_raw_path(row,volume)
-                with source_entry(source_root,row,volume),descend(dest_root,names) as fd:
+                with source_entry(source_root,row,volume),_published_descend(store,dest_root,volume,names,authorized) as fd:
                     if _private(fd)[:2]!=(row['output_dev'],row['output_ino']):
                         raise SourceDenied('Published directory was replaced')
                     _set_mtime(fd,row);os.fsync(fd)
