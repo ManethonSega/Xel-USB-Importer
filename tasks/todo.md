@@ -19,11 +19,13 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
   - [x] Exploratory actual private ext4 mount and scoped blkid on both sector sizes; read-only flags, unprivileged bytes, write refusal, initial namespace hidden, explicit cleanup and forced isolated child crash release passed. Runtime integration, actual C/D+ independence and service crash/revocation remain open.
   - [x] Actual private FAT16, FAT32, exFAT and NTFS mount feasibility at 512 bytes; ext4 512/4096 normal and crash gates repeated successfully. D+ host-visible mapping isolation and runtime authority remain open.
 - [ ] T06 Generalize D+ to independent device generations, multiple partitions and selective removal.
+  - [x] Controlled baseline: existing host add refuses a second distinct generation before mutation; singleton mapper would stop A to start B. Versioned independent journal/worker architecture proposed, approval requested.
 - [ ] T07 Prove the D+ mount broker, automatic scoped grants, persistent toggle and isolated cleanup.
 - [ ] **Checkpoint** Independent mount feasibility recorded for each method.
 
 - [ ] T08 Implement paged inventory, reversible filename decisions, timestamps and schema rollback.
   - [x] Preparatory reversible native name evidence and explicit OEM preview, including actual undecodable names; 3 focused, 22 importer and 6 Run 17D tests passed. No schema, paging or filesystem-specific timestamp qualification.
+  - [x] Preparatory timestamp evidence: explicit timezone only, reversible DST fold/gap handling and integer readback/precision reporting; 3 focused tests passed. No source-specific or SMB precision qualification.
 - [ ] T09 Port the actual import sequence and run confined rsync for whole and selected trees.
   - [x] Actual fixed local rsync from the disposable verified private ext4 mount, separate whole/selected NUL manifests (5/2 files), empty dirs, newline name, no sibling/link/special leakage and independent hashes at both sector sizes. Runtime dependency, authorization, confinement and actual C/D+ remain open.
 - [ ] T10 Verify staged bytes and publish exclusively to the authorized destination.
