@@ -2,12 +2,12 @@
 
 [Detailed proposed design](../docs/RUN_22_5.md) · [Dependencies and proof per task](../docs/RUN_22_5.md#ordered-implementation-work) · [Qualification](../docs/RUN_22_5.md#qualification-contract)
 
-Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deployment methods and all eight improvements in scope. The official Agent Skills source was loaded directly during continuation; see the [skills and remaining gates](../docs/evidence/run22-5/README.md#skills-and-remaining-gates). No checkpoint closure is claimed.
+Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deployment methods and all eight improvements in scope. The official Agent Skills source was loaded directly during continuation; see the [skills and remaining gates](../docs/evidence/run22-5/README.md#skills-and-remaining-gates). T01-T03 baseline/provenance checkpoint passed on 25 December 2026; later work remains unqualified.
 
 - [x] T01 Reproduce and profile the main benchmark timeout with the unchanged corpus and deadline. Hosted, local diagnostic and local scored failures are recorded with unchanged source hashes.
-- [ ] T02 Correct the measured bottleneck and demonstrate reliable verified TSK fallback. Broker bounds corrected, local regression and independent review passed. First corrected hosted four-trial benchmark passed, but native overlap test wrapper failed in build/regression; test-only correction `20eed52` independently reviewed PASS. Second hosted four trials passed, all candidate regression/build/virtual jobs passed. Independent offline reload pending; no promotion.
+- [x] T02 Correct the measured bottleneck and demonstrate reliable verified TSK fallback. Broker bounds corrected, local regression and independent review passed. First corrected hosted four-trial benchmark passed, but native overlap test wrapper failed in build/regression; test-only correction `20eed52` independently reviewed PASS. Second hosted four trials passed, all candidate regression/build/virtual jobs passed. Independent offline reload passed; six exact candidate jobs passed and active created at `20eed52`.
 - [x] T03 Pin both historical TrueNAS sources, establish license evidence, capture original behavior and track port diffs. Pristine-only intake; runtime adaptation remains a separate commit.
-- [ ] **Checkpoint** Baseline and upstream provenance documented.
+- [x] **Checkpoint** Baseline and upstream provenance documented.
 
 - [ ] T04 Implement bounded automatic filesystem and partition detection with explicit unsupported states. Supplemental scoped header acquisition is tested; independent low-level runtime acquisition, cleanliness/hibernation checks and method acceptance remain open; no mount eligibility proof.
   - [x] Classification-only slice: normalize structured low-level evidence without choosing a driver. Tested with separate formatter-generated regular files, existing partition validation and a dirty-ext4 control.
@@ -20,7 +20,7 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
   - [x] Exploratory actual private ext4 mount and scoped blkid on both sector sizes; read-only flags, unprivileged bytes, write refusal, initial namespace hidden, explicit cleanup and forced isolated child crash release passed. Runtime integration, actual C/D+ independence and service crash/revocation remain open.
   - [x] Actual private FAT16, FAT32, exFAT and NTFS mount feasibility at 512 bytes; ext4 512/4096 normal and crash gates repeated successfully. D+ host-visible mapping isolation and runtime authority remain open.
 - [ ] T06 Generalize D+ to independent device generations, multiple partitions and selective removal.
-  - [x] Controlled baseline: existing host add refuses a second distinct generation before mutation; singleton mapper would stop A to start B. Versioned independent journal/worker architecture proposed, approval requested.
+  - [x] Controlled baseline: existing host add refuses a second distinct generation before mutation; singleton mapper would stop A to start B. Versioned independent journal/worker architecture proposed and approved for disposable lab implementation.
 - [ ] T07 Prove the D+ mount broker, automatic scoped grants, persistent toggle and isolated cleanup.
 - [ ] **Checkpoint** Independent mount feasibility recorded for each method.
 
@@ -29,6 +29,7 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
   - [x] Preparatory timestamp evidence: explicit timezone only, reversible DST fold/gap handling and integer readback/precision reporting; 3 focused tests passed. No source-specific or SMB precision qualification.
 - [ ] T09 Port the actual import sequence and run confined rsync for whole and selected trees.
   - [x] Actual fixed local rsync from the disposable verified private ext4 mount, separate whole/selected NUL manifests (5/2 files), empty dirs, newline name, no sibling/link/special leakage and independent hashes at both sector sizes. Runtime dependency, authorization, confinement and actual C/D+ remain open.
+  - [x] Actual distinct pre-format whole-second timestamps for the ext4 fixture, independently matched for mounted source and both whole/selected staged directory/file readback on both sectors. No SMB or complete metadata qualification.
 - [ ] T10 Verify staged bytes and publish exclusively to the authorized destination.
 - [ ] T11 Exercise cancellation, interrupted imports, fresh reviewed resume, orphan cleanup and quarantine.
 - [ ] **Checkpoint** Verified publication and interruption evidence complete.
