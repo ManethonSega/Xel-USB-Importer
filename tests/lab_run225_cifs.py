@@ -75,6 +75,33 @@ read only = no
             opts=f"credentials={creds},port={port},vers=3.0,nosharesock,cache=none,actimeo=0,closetimeo=0,uid=65534,gid=65534,forceuid,forcegid,nodev,nosuid,noexec,file_mode=0600,dir_mode=0700"
             run(["mount","-t","cifs","//127.0.0.1/archive",str(mount),"-o",opts])
             mounted=True
+            # A separate generated destination conflict fixture, no cleanup
+            # by the application. Exercise the same no-replace kernel primitive
+            # as publication with the normal unprivileged mounted-import UID.
+            conflict=mount/'rename-conflict'
+            conflict.mkdir(mode=0o700)
+            code="""
+import errno,os,sys
+from xel_importer.importer import rename_exclusive
+root=os.open(sys.argv[1],os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+try:
+    for name,payload in (('stage',b'new bytes'),('output',b'existing bytes')):
+        fd=os.open(name,os.O_CREAT|os.O_EXCL|os.O_WRONLY|os.O_NOFOLLOW,0o600,dir_fd=root)
+        try:os.write(fd,payload);os.fsync(fd)
+        finally:os.close(fd)
+    try:rename_exclusive(root,'stage',root,'output')
+    except OSError as exc:assert exc.errno==errno.EEXIST,exc
+    else:raise RuntimeError('No-replace unexpectedly overwrote an SMB file')
+finally:os.close(root)
+"""
+            subprocess.run(['/usr/bin/setpriv','--reuid=65534','--regid=65534','--clear-groups',
+                '--bounding-set=-all','--inh-caps=-all','--ambient-caps=-all','--no-new-privs',
+                '/usr/bin/python3','-B','-c',code,str(conflict)],check=True,timeout=20,
+                env={'PATH':'/usr/bin:/bin','PYTHONPATH':os.getcwd(),'LC_ALL':'C'})
+            if ((share/'rename-conflict'/'stage').read_bytes()!=b'new bytes' or
+                    (share/'rename-conflict'/'output').read_bytes()!=b'existing bytes'):
+                raise RuntimeError('No-replace server-side evidence differs')
+            print('PASS: actual CIFS no-replace conflict; independent server bytes preserved',flush=True)
             yield mount,share
         except BaseException:
             for log in (daemon_log,base/"smb.log"):

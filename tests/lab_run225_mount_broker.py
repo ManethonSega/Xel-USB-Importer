@@ -340,23 +340,22 @@ def main():
     with tempfile.TemporaryDirectory(prefix='xel-run225-brokers-',dir='/run') as temp:
         base=Path(temp)
         try:
-            for method,sector in (('C',512),('D+',4096)):
-                trial=Trial(base,method,sector);trials.append(trial);trial.start();trial.read()
-                trial.import_files('whole');trial.import_files('selected')
-            # Independently inspect the actual SMB server backing tree, not
-            # the kernel client cache. Both roots remain on the same share.
             with cifs() as share:
-                for trial in trials:
+                for method,sector in (('C',512),('D+',4096)):
+                    trial=Trial(base,method,sector);trials.append(trial);trial.start();trial.read()
+                    trial.import_files('whole');trial.import_files('selected')
                     trial.import_files('whole',share);trial.import_files('selected',share)
-            trials[0].release()
-            trials[1].read()  # A release must not disturb B's held mapping.
-            trials[1].release(crash=True)
-            # Independently formatted clean-media eligibility through the
-            # actual broker, not a bypass of the cleanliness gate.
-            for filesystem in ('fat16','fat32','exfat','ntfs'):
-                for method in ('C','D+'):
-                    trial=Trial(base,method,512,filesystem);trials.append(trial)
-                    trial.start();trial.read();trial.import_files('whole');trial.import_files('selected');trial.release()
+                trials[0].release()
+                trials[1].read()  # A release must not disturb B's held mapping.
+                trials[1].release(crash=True)
+                # Independently formatted clean-media eligibility through the
+                # actual broker, not a bypass of the cleanliness gate.
+                for filesystem in ('fat16','fat32','exfat','ntfs'):
+                    for method in ('C','D+'):
+                        trial=Trial(base,method,512,filesystem);trials.append(trial)
+                        trial.start();trial.read();trial.import_files('whole');trial.import_files('selected')
+                        trial.import_files('whole',share);trial.import_files('selected',share)
+                        trial.release()
         finally:
             for trial in trials:trial.finish()
 
