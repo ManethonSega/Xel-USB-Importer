@@ -23,6 +23,7 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
   - [x] Controlled baseline: existing host add refuses a second distinct generation before mutation; singleton mapper would stop A to start B. Versioned independent journal/worker architecture proposed and approved for disposable lab implementation.
   - [x] Approved v2 independent generation control-plane model, strict identities/default-off, per-slot release and all-read revocation, five focused tests and 26 hotplug regressions passed. Actual host journal and independent workers remain open.
   - [x] Actual hosted two-source DAC/exclusivity feasibility, independent A release and uninterrupted B, cross-slot/write denial, unchanged hashes. No actual D+ authority integration.
+  - [x] Durable private generation journal primitive: bounded, lock/fsync/atomic replacement, restart and exact acknowledgement, two focused tests passed. Host event and manager authentication still need integration.
 - [ ] T07 Prove the D+ mount broker, automatic scoped grants, persistent toggle and isolated cleanup.
 - [ ] **Checkpoint** Independent mount feasibility recorded for each method.
 

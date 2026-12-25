@@ -1,0 +1,133 @@
+"""Private, durable v2 root journal primitive, not a host integration.
+
+The future host broker supplies the trusted fixed directory and a verified
+manager release acknowledgement. Nothing here opens media, grants a device,
+acknowledges a process directly or trusts a browser-provided receipt.
+"""
+import contextlib
+import fcntl
+import json
+import os
+from pathlib import Path
+import stat
+import uuid
+
+from .devices import SourceDenied
+from .dplus_generations import GenerationBinding, GenerationJournal, SLOTS
+from .dplus_hotplug import current_boot_id, removal_request, DIGEST
+
+JOURNAL='generations.json'
+LOCK='generations.lock'
+MAX_BYTES=2*1024*1024
+
+
+def unique_pairs(items):
+    result={}
+    for key,value in items:
+        if key in result:raise SourceDenied('Duplicate journal field')
+        result[key]=value
+    return result
+
+
+class JournalStore:
+    def __init__(self,root,*,expected_uid=0):
+        self.root=Path(root)
+        self.uid=expected_uid
+
+    @contextlib.contextmanager
+    def _locked(self):
+        fd=os.open(self.root,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
+        lock=None
+        try:
+            st=os.fstat(fd)
+            if not stat.S_ISDIR(st.st_mode) or st.st_uid!=self.uid or st.st_mode&0o077:
+                raise SourceDenied('Journal directory not private')
+            lock=os.open(LOCK,os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK,0o600,dir_fd=fd)
+            info=os.fstat(lock)
+            if not stat.S_ISREG(info.st_mode) or info.st_uid!=self.uid or info.st_nlink!=1 or info.st_mode&0o077:
+                raise SourceDenied('Invalid journal lock')
+            fcntl.flock(lock,fcntl.LOCK_EX)
+            yield fd
+        finally:
+            if lock is not None:os.close(lock)
+            os.close(fd)
+
+    def _read(self,fd):
+        boot=current_boot_id()
+        try:source=os.open(JOURNAL,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK,dir_fd=fd)
+        except FileNotFoundError:return GenerationJournal(boot,())
+        try:
+            info=os.fstat(source)
+            if not stat.S_ISREG(info.st_mode) or info.st_uid!=self.uid or info.st_nlink!=1 or info.st_mode&0o077 or info.st_size>MAX_BYTES:
+                raise SourceDenied('Untrusted journal file')
+            with os.fdopen(source,'rb',closefd=False) as handle: raw=handle.read(MAX_BYTES+1)
+            if len(raw)>MAX_BYTES:raise SourceDenied('Journal exceeds read bound')
+            try:return GenerationJournal.parse(json.loads(raw,object_pairs_hook=unique_pairs),current_boot=boot)
+            except (ValueError,TypeError) as exc:raise SourceDenied('Invalid or stale generation journal') from exc
+        finally:os.close(source)
+
+    @staticmethod
+    def _row(journal):
+        return {'version':2,'boot_id':journal.boot_id,'entries':[
+            {'slot':b.slot,'request':b.request.row()} for b in journal.entries]}
+
+    def _write(self,fd,journal):
+        row=self._row(journal)
+        try:checked=GenerationJournal.parse(row,current_boot=current_boot_id())
+        except (ValueError,TypeError) as exc:raise SourceDenied('Conflicting generation journal') from exc
+        raw=(json.dumps(self._row(checked),sort_keys=True,separators=(',',':'))+'\n').encode()
+        if len(raw)>MAX_BYTES:raise SourceDenied('Journal exceeds write bound')
+        name='.journal-'+uuid.uuid4().hex
+        out=os.open(name,os.O_CREAT|os.O_EXCL|os.O_WRONLY|os.O_NOFOLLOW|os.O_CLOEXEC,0o600,dir_fd=fd)
+        try:
+            with os.fdopen(out,'wb',closefd=False) as handle:
+                handle.write(raw);handle.flush();os.fsync(out)
+            os.replace(name,JOURNAL,src_dir_fd=fd,dst_dir_fd=fd)
+            os.fsync(fd)
+        finally:
+            os.close(out)
+            try:os.unlink(name,dir_fd=fd)
+            except FileNotFoundError:pass
+
+    def load(self):
+        with self._locked() as fd:return self._read(fd)
+
+    def reserve(self,binding):
+        if type(binding) is not GenerationBinding or binding.request.action!='add':
+            raise SourceDenied('Expected validated addition')
+        with self._locked() as fd:
+            prior=self._read(fd)
+            for entry in prior.entries:
+                if entry==binding:return
+                if entry.slot==binding.slot:raise SourceDenied('Generation slot occupied until exact release')
+            self._write(fd,GenerationJournal(prior.boot_id,(*prior.entries,binding)))
+
+    @staticmethod
+    def _identity(slot,generation):
+        if type(slot) is not int or not 0<=slot<SLOTS or type(generation) is not str or not DIGEST.fullmatch(generation):
+            raise SourceDenied('Invalid release generation identity')
+
+    def remove(self,slot,generation):
+        self._identity(slot,generation)
+        with self._locked() as fd:
+            prior=self._read(fd);entries=[]
+            matched=False
+            for binding in prior.entries:
+                if binding.slot==slot and binding.request.generation==generation:
+                    matched=True
+                    if binding.request.action=='add':
+                        binding=GenerationBinding(slot,removal_request(binding.request,binding.request.host_name))
+                entries.append(binding)
+            if not matched:raise SourceDenied('Removal does not match generation')
+            self._write(fd,GenerationJournal(prior.boot_id,tuple(entries)))
+
+    def acknowledge(self,slot,generation,boot):
+        """Apply an independently confirmed exact teardown receipt, not a grant."""
+        self._identity(slot,generation)
+        with self._locked() as fd:
+            prior=self._read(fd)
+            if boot!=prior.boot_id:raise SourceDenied('Stale release acknowledgement')
+            entries=tuple(b for b in prior.entries if not
+                          (b.slot==slot and b.request.generation==generation and b.request.action=='remove'))
+            if len(entries)!=len(prior.entries)-1:raise SourceDenied('Unconfirmed or mismatched release')
+            self._write(fd,GenerationJournal(prior.boot_id,entries))
