@@ -120,9 +120,13 @@ class AuthorityProbeLabTests(unittest.TestCase):
             client = QualificationReader(original, job, 1, 'root', lambda r: r == original and permitted[0],
                                          path=base / 'broker.sock', expected_uid=uid)
             with ImageReader.authority(client, lambda: permitted[0]) as reader:
+                # Authority.acquire performs its pre-existing zero-byte worker
+                # validation before admitting the lease. Count it explicitly,
+                # then verify the exact two positive probe reads.
+                self.assertEqual(reads, [(0, 0)])
                 (scope, header), = reader.probe_evidence()
                 self.assertEqual((scope.start, scope.length), (16384, MAX_TEST_SNAPSHOT))
-                self.assertEqual(reads, [(0, 512), (scope.start, 2048)])
+                self.assertEqual(reads, [(0, 0), (0, 512), (scope.start, 2048)])
                 # Test-only fixed bounded, complete snapshot (no invented sparse content).
                 snapshot = b''.join(reader.fd.read(scope.start+pos, min(1024*1024, scope.length-pos))
                                     for pos in range(0, scope.length, 1024*1024))

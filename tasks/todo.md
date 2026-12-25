@@ -12,6 +12,8 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
 - [ ] T04 Implement bounded automatic filesystem and partition detection with explicit unsupported states. Supplemental scoped header acquisition is tested; independent low-level runtime acquisition, cleanliness/hibernation checks and method acceptance remain open; no mount eligibility proof.
   - [x] Classification-only slice: normalize structured low-level evidence without choosing a driver. Tested with separate formatter-generated regular files, existing partition validation and a dirty-ext4 control.
   - [x] Opt-in bounded header evidence on the existing pinned reader, geometry reconciliation, explicit unknown health/cleanliness, controlled revocation and two immutable DFTT reference tests. Real formatter cross-checks added; unavailable on local runner.
+  - [x] Pure proposed decision table and FAT16 read-only vfat profile; unknown SMART reported separately, no driver automatically authorized. Focused policy and importer tests passed.
+  - [ ] Independent full 4 MiB sealed test snapshot over C and D+ peer-checked fixture transports: real formatter matrix passed hosted; both transport subtests found the zero-byte handshake assertion mismatch. Corrected and awaiting hosted rerun. Large arbitrary volumes remain unqualified.
 - [ ] T05 Prove private read-only C mounting, source exclusivity, per-drive grants and cleanup.
 - [ ] T06 Generalize D+ to independent device generations, multiple partitions and selective removal.
 - [ ] T07 Prove the D+ mount broker, automatic scoped grants, persistent toggle and isolated cleanup.

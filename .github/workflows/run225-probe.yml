@@ -10,8 +10,10 @@ on:
       - '.github/workflows/run225-probe.yml'
       - 'tests/test_run225_authority_probe.py'
       - 'tests/test_run225_scoped_probe.py'
+      - 'tests/test_run225_probe_policy.py'
       - 'tests/test_run225_volume_probe.py'
       - 'xel_importer/volume_probe.py'
+      - 'xel_importer/filesystems.py'
 
 permissions:
   contents: read
