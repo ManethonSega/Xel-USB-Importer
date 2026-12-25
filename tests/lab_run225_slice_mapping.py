@@ -98,6 +98,10 @@ RSYNC_FILES = {
     'selected/line\nbreak.txt': b'NUL-list delimiters only\n',
 }
 RSYNC_DIRS = ('selected', 'selected/empty', 'outside')
+# Known whole-second values survive fixture formatting; this is not a
+# nanosecond or SMB precision claim. Set directory times after children.
+RSYNC_MTIMES = {p: (1700000000+i*2)*1000000000
+                for i,p in enumerate((*RSYNC_FILES, *RSYNC_DIRS))}
 
 
 def rsync_staging_lab(mountpoint):
@@ -113,6 +117,8 @@ def rsync_staging_lab(mountpoint):
         }
         dirs = RSYNC_DIRS if name == 'whole' else ('selected', 'selected/empty')
         listed = [*dirs, *files]
+        for path in listed:
+            require((mountpoint / path).stat().st_mtime_ns == RSYNC_MTIMES[path], 'Independent pre-format timestamp mismatch')
         command = [shutil.which('rsync'), '--dirs', '--relative', '--times',
                    '--no-links', '--no-specials', '--no-devices', '--no-perms',
                    '--no-owner', '--no-group', '--from0', '--files-from=-', '--',
@@ -125,6 +131,7 @@ def rsync_staging_lab(mountpoint):
         for entry in stage.rglob('*'):
             rel = entry.relative_to(stage).as_posix()
             st = entry.lstat()
+            require(rel in listed and st.st_mtime_ns == RSYNC_MTIMES[rel], 'Staged timestamp or unexpected path mismatch')
             if stat.S_ISDIR(st.st_mode): actual_dirs.add(rel)
             elif stat.S_ISREG(st.st_mode):
                 actual_files[rel] = hashlib.sha256(entry.read_bytes()).hexdigest()
@@ -132,7 +139,7 @@ def rsync_staging_lab(mountpoint):
         require(actual_dirs == set(dirs), f'{name} stage directory manifest mismatch')
         require(actual_files == {p: hashlib.sha256(b).hexdigest() for p,b in files.items()},
                 f'{name} stage independent byte manifest mismatch')
-        print(f'PASS: rsync {name} explicit NUL manifest, {len(files)} independent file hashes, {len(dirs)} directories, no sibling/link/special leakage', flush=True)
+        print(f'PASS: rsync {name} explicit NUL manifest, {len(files)} independent file hashes, {len(dirs)} directories, no sibling/link/special leakage, whole-second file and directory mtimes exact', flush=True)
 
 
 def probe_private_filesystem(read_fd, mapping, node, mountpoint, expected, *, filesystem, crash_gate=None):
@@ -337,6 +344,9 @@ def generate_filesystem(base, label, filesystem):
         for name, content in RSYNC_FILES.items(): (tree / name).write_bytes(content)
         (tree / 'selected' / 'link.txt').symlink_to('../outside/other.txt')
         os.mkfifo(tree / 'selected' / 'pipe', 0o644)
+        for name in (*RSYNC_FILES, *reversed(RSYNC_DIRS)):
+            value = RSYNC_MTIMES[name]
+            os.utime(tree / name, ns=(value, value))
         subprocess.run(['mkfs.ext4', '-q', '-F', '-b', '4096', '-d', str(tree), str(fs)], timeout=30, check=True)
     elif filesystem in ('fat16', 'fat32'):
         subprocess.run(['mkfs.fat', '-F', filesystem[-2:], str(fs)], timeout=30, check=True)
