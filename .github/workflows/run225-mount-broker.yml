@@ -39,7 +39,19 @@ jobs:
       - name: Exercise limited root mount broker and capability-free readers
         run: |
           set -o pipefail
-          sudo env CI=true GITHUB_ACTIONS=true PYTHONPATH="$PWD/tests:$PWD" /usr/bin/python3 -B tests/lab_run225_mount_broker.py 2>&1 | tee broker-evidence.txt
+          # A CAP_SYS_ADMIN-only root has no DAC override; the runner home is
+          # intentionally inaccessible. Use an exact separate read-only copy.
+          code=$(sudo mktemp -d /run/xel-run225-code-XXXXXX)
+          sudo mkdir "$code/tests"
+          sudo cp -R xel_importer "$code/"
+          sudo cp tests/lab_run225_mount_broker.py tests/lab_run225_slice_mapping.py "$code/tests/"
+          sudo chown -R root:root "$code"
+          sudo find "$code" -type d -exec chmod 0555 {} +
+          sudo find "$code" -type f -exec chmod 0444 {} +
+          diff -qr xel_importer "$code/xel_importer"
+          cmp tests/lab_run225_mount_broker.py "$code/tests/lab_run225_mount_broker.py"
+          cmp tests/lab_run225_slice_mapping.py "$code/tests/lab_run225_slice_mapping.py"
+          (cd "$code" && sudo env CI=true GITHUB_ACTIONS=true PYTHONPATH="$code/tests:$code" /usr/bin/python3 -B tests/lab_run225_mount_broker.py) 2>&1 | tee broker-evidence.txt
       - name: Preserve exact broker evidence
         if: always()
         uses: actions/upload-artifact@v4
