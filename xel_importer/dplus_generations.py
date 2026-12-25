@@ -6,6 +6,7 @@ process or source grant is created by importing it. The injected backend must
 independently validate ownership and release before any real integration.
 """
 from dataclasses import dataclass
+import re
 from threading import RLock
 
 from .dplus_hotplug import BOOT_ID, HotplugRequest, current_boot_id
@@ -13,6 +14,23 @@ from .devices import SourceDenied
 from .c_source import _event_path
 
 SLOTS = 64
+
+
+def _scsi_lun(request):
+    # The independent host broker has already validated sysfs and USB
+    # ancestry. A same-port second LUN is accepted only with the exact same
+    # SCSI target parent and a distinct explicit kernel LUN number.
+    match=re.fullmatch(r'(.+/host([0-9]+)/target([0-9]+):([0-9]+):([0-9]+))/([0-9]+):([0-9]+):([0-9]+):([0-9]+)/block/'+re.escape(request.host_name),request.sysfs_path)
+    if not match:return None
+    parent,h,th,tc,tt,lh,lc,lt,lun=match.groups()
+    if h!=th or (th,tc,tt)!=(lh,lc,lt):return None
+    return parent,int(lun)
+
+
+def same_port_conflict(left,right):
+    if left.port!=right.port:return False
+    a,b=_scsi_lun(left),_scsi_lun(right)
+    return a is None or b is None or a[0]!=b[0] or a[1]==b[1]
 
 
 @dataclass(frozen=True)
@@ -54,7 +72,7 @@ class GenerationJournal:
                 or not isinstance(row['entries'], list) or len(row['entries']) > SLOTS):
             raise ValueError('Invalid or stale generation journal')
         bindings=[]
-        devices=set();slots=set();generations=set();ports=set();paths=set()
+        devices=set();slots=set();generations=set();paths=set()
         for item in row['entries']:
             if not isinstance(item, dict) or set(item) != {'slot','request'}:
                 raise ValueError('Invalid generation record')
@@ -62,12 +80,12 @@ class GenerationJournal:
             binding=GenerationBinding(item['slot'],request)
             numbers=(request.dev, *(p.dev for p in request.partitions))
             if (request.boot_id != current_boot or binding.slot in slots
-                    or request.generation in generations or request.port in ports
+                    or request.generation in generations or any(same_port_conflict(request,b.request) for b in bindings)
                     or request.sysfs_path in paths or len(set(numbers)) != len(numbers)
                     or devices.intersection(numbers) or any(p.size>request.size for p in request.partitions)):
                 raise ValueError('Duplicate or conflicting generation journal')
             devices.update(numbers);slots.add(binding.slot);generations.add(request.generation)
-            ports.add(request.port);paths.add(request.sysfs_path);bindings.append(binding)
+            paths.add(request.sysfs_path);bindings.append(binding)
         return cls(current_boot,tuple(sorted(bindings,key=lambda b:b.slot)))
 
 
@@ -96,7 +114,7 @@ class GenerationSet:
                 raise SourceDenied('Unconfirmed generation release')
             self.enabled=True
 
-    def _release(self, slot):
+    def _release(self, slot, *, retire=True):
         binding=self.active[slot];backend=self.backends[slot]
         try:
             backend.stop(binding)
@@ -105,7 +123,7 @@ class GenerationSet:
             self.blocked.add(slot)
             raise
         self.released[slot]=binding.request.generation
-        self.retired.add(binding.request.generation)
+        if retire:self.retired.add(binding.request.generation)
         del self.active[slot];del self.backends[slot]
         self.blocked.discard(slot)
 
@@ -119,6 +137,11 @@ class GenerationSet:
             current=self.active.get(slot)
             if request.action=='remove':
                 if current is not None and current.request.generation==request.generation:
+                    self.retired.add(request.generation)
+                    try:self.backends[slot].revoke()
+                    except BaseException:
+                        self.blocked.add(slot)
+                        raise
                     self._release(slot)
                 return
             if not self.enabled:
@@ -133,7 +156,7 @@ class GenerationSet:
             for other in self.active.values():
                 prior=other.request
                 if (prior.generation==request.generation or devices.intersection({prior.dev,*(p.dev for p in prior.partitions)})
-                        or prior.port==request.port or prior.sysfs_path==request.sysfs_path):
+                        or same_port_conflict(prior,request) or prior.sysfs_path==request.sysfs_path):
                     raise SourceDenied('D+ source already has a generation slot')
             backend=self.factory(binding)
             if any(backend is existing for existing in self.backends.values()):
@@ -162,7 +185,7 @@ class GenerationSet:
             for slot in sorted(self.active):
                 if slot in revoke_failed:
                     continue
-                try: self._release(slot)
+                try: self._release(slot,retire=False)
                 except Exception: pass
             return set(self.blocked)
 
@@ -198,6 +221,7 @@ class GenerationSet:
             # Revoke the affected channels before any blocking teardown.
             failures=set()
             for slot in sorted(slots):
+                self.retired.add(self.active[slot].request.generation)
                 try:self.backends[slot].revoke()
                 except Exception:
                     failures.add(slot);self.blocked.add(slot)

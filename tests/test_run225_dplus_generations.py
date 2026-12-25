@@ -139,3 +139,26 @@ class IndependentGenerationsTests(unittest.TestCase):
         path=a.request.sysfs_path.removeprefix('/sys')+'/'+a.request.host_name+str(part.number)
         self.assertEqual(self.mapper.invalidate_events(frozenset({(path,'partition')})),set())
         self.assertEqual(set(self.mapper.active),{1})
+
+    def test_clean_disable_then_enable_requires_new_backend_not_new_attachment(self):
+        a,b=self.journal((0,self.a),(1,self.b)).entries
+        self.mapper.apply(a);self.mapper.apply(b)
+        old=dict(self.mapper.backends)
+        self.mapper.disable()
+        self.assertFalse(self.mapper.active)
+        self.mapper.enable();self.mapper.apply(a);self.mapper.apply(b)
+        self.assertIsNot(self.mapper.backends[0],old[0]);self.assertIsNot(self.mapper.backends[1],old[1])
+        self.assertEqual(self.events.count(('validate',0)),2)
+        self.assertNotIn(0,self.mapper.released)
+
+    def test_exact_distinct_lun_same_port_but_ambiguous_path_denied(self):
+        config=HostHotplugPolicy.parse(policy_row(allowed_ports=['auto']))
+        baseline=source();another=replace(baseline,host_name='sdc',dev=(8,32),diskseq=92,
+            sysfs_path=baseline.sysfs_path.replace('0:0:0:0/block/sdb','0:0:0:1/block/sdc'))
+        left,_=admit(config,baseline);right,_=admit(config,another)
+        a,b=self.journal((0,left),(1,right)).entries
+        self.mapper.apply(a);self.mapper.apply(b)
+        self.assertEqual(set(self.mapper.active),{0,1})
+        ambiguous=replace(another,sysfs_path=baseline.sysfs_path.replace('/block/sdb','/block/sdc'))
+        right,_=admit(config,ambiguous)
+        with self.assertRaises(ValueError):self.journal((0,left),(1,right))

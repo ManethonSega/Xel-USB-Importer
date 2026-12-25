@@ -11,6 +11,7 @@ on:
       - 'tests/test_run225_*.py'
       - 'xel_importer/dplus_generations.py'
       - 'xel_importer/generation_journal.py'
+      - 'xel_importer/generation_controller.py'
       - 'xel_importer/dplus_hotplug.py'
       - 'xel_importer/manifest_store.py'
       - 'xel_importer/mounted_inventory.py'
