@@ -98,8 +98,10 @@ def main():
                     entered_a.set()
                     if not release.wait(25):raise RuntimeError("Imaging gate timeout")
                     yield result
-            def gated_ready(channel,selector,events):
-                ready(channel,selector,events)
+            def gated_ready(channel,selector,events,reserve=None):
+                # Preserve the actual broker's cumulative reservation before
+                # synchronizing the two native jobs; never bypass the bound.
+                ready(channel,selector,events,reserve)
                 if telemetry.current_job.get()==rec and channel.response and not entered_b.is_set():
                     entered_b.set()
                     if not release.wait(25):raise RuntimeError("Recovery gate timeout")
