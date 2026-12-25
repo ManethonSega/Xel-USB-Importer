@@ -169,9 +169,11 @@ def _unmount(target):
 def _private_namespace():
     prior=os.readlink('/proc/self/ns/mnt')
     os.unshare(os.CLONE_NEWNS)
-    if os.readlink('/proc/self/ns/mnt') in (prior,os.readlink('/proc/1/ns/mnt')):
+    if os.readlink('/proc/self/ns/mnt')==prior:
         raise SourceDenied('Private broker mount namespace absent')
     _mount_call(None,b'/',None,MS_REC|MS_PRIVATE,None)
+    # The independent privileged laboratory observer checks against PID 1;
+    # the broker does not receive CAP_SYS_PTRACE to inspect another process.
 
 
 def _number(path):

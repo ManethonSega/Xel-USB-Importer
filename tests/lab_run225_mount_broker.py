@@ -162,6 +162,9 @@ class Trial:
         actual=read_record(Path('/dev')/name,'Independent observer')
         require(actual.dev==tuple(self.mapping['dev']) and actual.diskseq==self.mapping['diskseq']
                 and actual.size==self.scope.length,'Independent scoped loop mismatch')
+        actual_namespace=os.readlink(f'/proc/{self.process.pid}/ns/mnt')
+        require(actual_namespace not in (os.readlink('/proc/self/ns/mnt'),os.readlink('/proc/1/ns/mnt')),
+                'Independent namespace identity did not change')
         mountinfo=Path(f'/proc/{self.process.pid}/mountinfo').read_text().splitlines()
         matching=[line for line in mountinfo if line.split()[2]==':'.join(map(str,actual.dev))]
         require(len(matching)==1 and {'ro','nodev','nosuid','noexec'}<=set(matching[0].split()[5].split(',')),
