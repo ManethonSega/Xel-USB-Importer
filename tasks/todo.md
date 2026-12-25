@@ -5,7 +5,7 @@
 Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deployment methods and all eight improvements in scope. The official Agent Skills source was loaded directly during continuation; see the [skills and remaining gates](../docs/evidence/run22-5/README.md#skills-and-remaining-gates). No checkpoint closure is claimed.
 
 - [x] T01 Reproduce and profile the main benchmark timeout with the unchanged corpus and deadline. Hosted, local diagnostic and local scored failures are recorded with unchanged source hashes.
-- [ ] T02 Correct the measured bottleneck and demonstrate reliable verified TSK fallback. Broker bounds corrected, local regression and independent review passed. First corrected hosted four-trial benchmark passed, but native overlap test wrapper failed in build/regression; test-only correction `20eed52` independently reviewed PASS. Final hosted results and second independent benchmark pending; no promotion.
+- [ ] T02 Correct the measured bottleneck and demonstrate reliable verified TSK fallback. Broker bounds corrected, local regression and independent review passed. First corrected hosted four-trial benchmark passed, but native overlap test wrapper failed in build/regression; test-only correction `20eed52` independently reviewed PASS. Second hosted four trials passed, all candidate regression/build/virtual jobs passed. Independent offline reload pending; no promotion.
 - [x] T03 Pin both historical TrueNAS sources, establish license evidence, capture original behavior and track port diffs. Pristine-only intake; runtime adaptation remains a separate commit.
 - [ ] **Checkpoint** Baseline and upstream provenance documented.
 
@@ -25,6 +25,7 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
 - [ ] T08 Implement paged inventory, reversible filename decisions, timestamps and schema rollback.
   - [x] Preparatory reversible native name evidence and explicit OEM preview, including actual undecodable names; 3 focused, 22 importer and 6 Run 17D tests passed. No schema, paging or filesystem-specific timestamp qualification.
 - [ ] T09 Port the actual import sequence and run confined rsync for whole and selected trees.
+  - [x] Actual fixed local rsync from the disposable verified private ext4 mount, separate whole/selected NUL manifests (5/2 files), empty dirs, newline name, no sibling/link/special leakage and independent hashes at both sector sizes. Runtime dependency, authorization, confinement and actual C/D+ remain open.
 - [ ] T10 Verify staged bytes and publish exclusively to the authorized destination.
 - [ ] T11 Exercise cancellation, interrupted imports, fresh reviewed resume, orphan cleanup and quarantine.
 - [ ] **Checkpoint** Verified publication and interruption evidence complete.
