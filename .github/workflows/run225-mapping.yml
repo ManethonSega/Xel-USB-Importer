@@ -21,9 +21,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Test held source FD and exact read-only partition mapping (no mount)
+      - name: Test held source FD, exact read-only partition mapping and private ext4 mount
         run: |
           set -o pipefail
+          for tool in losetup blkid mount umount mkfs.ext4; do command -v "$tool"; done
           sudo unshare --mount --propagation private env CI=true GITHUB_ACTIONS=true PYTHONPATH="$PWD" /usr/bin/python3 -B tests/lab_run225_slice_mapping.py 2>&1 | tee mapping-evidence.txt
       - name: Retain kernel ABI evidence
         if: always()

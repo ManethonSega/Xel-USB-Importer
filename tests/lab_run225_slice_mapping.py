@@ -2,7 +2,8 @@
 
 Run only in an ephemeral GitHub-hosted Linux runner, as root inside a
 private mount namespace. No caller-supplied path, physical disk or existing
-mapping is accepted. No filesystem mount and no product integration yet.
+mapping is accepted. A generated ext4 mount is isolated to the CI namespace;
+there is no product integration.
 The inner read-only loop is configured with the exact held source FD.
 """
 import ctypes
@@ -12,7 +13,9 @@ import hashlib
 import os
 from pathlib import Path
 import re
+import shutil
 import stat
+import sys
 import subprocess
 import tempfile
 import time
@@ -72,7 +75,56 @@ def denied_exclusive(node):
         raise RuntimeError('Second exclusive holder unexpectedly acquired')
 
 
-def scope_mapping(source_fd, source, source_node, payload, offset, sector):
+def mount_record(mountpoint):
+    rows = [line.split() for line in Path('/proc/self/mountinfo').read_text().splitlines()]
+    paths = [row for row in rows if row[4] == str(mountpoint)]
+    require(len(paths) <= 1, 'Multiple mounts at generated mountpoint')
+    return paths[0] if paths else None
+
+
+def probe_private_ext4(read_fd, mapping, node, mountpoint, expected):
+    # The independent test utility sees a read-only inherited FD for the
+    # exact bounded mapping, never a path for the original source device.
+    result = subprocess.run([shutil.which('blkid'), '--probe', '--offset', '0', '--size', str(mapping.size),
+                             '--output', 'export', '--match-tag', 'TYPE', f'/proc/self/fd/{read_fd}'],
+                            pass_fds=(read_fd,), capture_output=True, text=True, timeout=10, check=True,
+                            env={'LC_ALL': 'C'})
+    require(result.stdout.splitlines().count('TYPE=ext4') == 1, 'Independent type mismatch')
+    verify_fd(read_fd, mapping)
+    require(mount_record(mountpoint) is None, 'Generated mountpoint already occupied')
+    subprocess.run(['mount', '-t', 'ext4', '-o', 'ro,noload,nodev,nosuid,noexec', '--', str(node), str(mountpoint)],
+                   timeout=15, check=True)
+    mounted = mount_record(mountpoint)
+    try:
+        require(mounted is not None, 'Private mount identity unavailable')
+        sep = mounted.index('-')
+        require(mounted[2] == f'{mapping.dev[0]}:{mapping.dev[1]}' and mounted[3] == '/',
+                'Private mount backing identity mismatch')
+        require({'ro', 'nodev', 'nosuid', 'noexec'} <= set(mounted[5].split(',')), 'Private mount flags mismatch')
+        require(mounted[sep+1] == 'ext4' and 'ro' in mounted[sep+3].split(','), 'Private superblock not read-only ext4')
+        require(not any(row.split()[4] == str(mountpoint) for row in Path('/proc/1/mountinfo').read_text().splitlines()),
+                'Private mount visible in initial namespace')
+        # Drop all supplementary groups, read the fixed known fixture only.
+        child = subprocess.run([sys.executable, '-c', 'import sys; from pathlib import Path; sys.stdout.buffer.write(Path(sys.argv[1]).read_bytes())',
+                                str(mountpoint / 'sample.txt')], user=65534, group=65534, extra_groups=[],
+                               capture_output=True, timeout=10, check=True)
+        require(child.stdout == expected, 'Unprivileged mounted file bytes differ')
+        try:
+            with (mountpoint / 'sample.txt').open('r+b') as out: out.write(b'X')
+        except OSError as exc: require(exc.errno == errno.EROFS, 'Unexpected private mount write denial')
+        else: raise RuntimeError('Disposable read-only mount accepted a write')
+        verify_fd(read_fd, mapping)
+        require(mount_record(mountpoint) == mounted, 'Private mount identity changed')
+        print('PASS: independent scoped blkid and real private ext4 read-only mount; unprivileged bytes, write refusal, initial namespace hidden', flush=True)
+    finally:
+        # Clean up only the exact identified mount, never a replacement.
+        require(mounted is not None and mount_record(mountpoint) == mounted, 'Private mount identity uncertain; refusing unmount')
+        subprocess.run(['umount', '--', str(mountpoint)], check=True, timeout=15)
+        require(mount_record(mountpoint) is None, 'Private mount release unconfirmed')
+        print('PASS: identified private mount released before mapping closure', flush=True)
+
+
+def scope_mapping(source_fd, source, source_node, payload, offset, sector, *, mountpoint=None, expected=None):
     st = os.fstat(source_fd)
     verify_fd(source_fd, source)
     require(source.sector == sector and offset % sector == 0 and len(payload) % sector == 0,
@@ -122,6 +174,10 @@ def scope_mapping(source_fd, source, source_node, payload, offset, sector):
             verify_fd(read_fd, mapping)
             verify_fd(source_fd, source)
             denied_exclusive(source_node)
+            if mountpoint is not None:
+                probe_private_ext4(read_fd, mapping, inner, mountpoint, expected)
+                verify_fd(source_fd, source)
+                denied_exclusive(source_node)
         finally: os.close(read_fd)
         print(f'PASS: exact scoped read-only mapping, sector={sector}, source FD retained and independent exclusive acquisition denied', flush=True)
     finally:
@@ -138,11 +194,23 @@ def scope_mapping(source_fd, source, source_node, payload, offset, sector):
             print('PASS: inner mapping autocleared while original exclusive FD remained held', flush=True)
 
 
-def trial(base, sector):
-    path = base / f'source-{sector}.bin'
-    # Distinct guards and payload permit edge and range checks without a filesystem.
+def trial(base, sector, *, ext4=False):
+    label = f'ext4-{sector}' if ext4 else f'raw-{sector}'
+    path = base / f'source-{label}.bin'
+    # Distinct guards and payload permit exact edge and range checks.
     prefix = b'P' * (sector*4); suffix = b'S' * (sector*4)
-    payload = (b'Xel generated scope bytes\n' * (sector*64))[:sector*64]
+    expected = None; mountpoint = None
+    if ext4:
+        tree = base / f'tree-{label}'; tree.mkdir(mode=0o755)
+        expected = b'Xel known mounted fixture bytes\n'
+        (tree / 'sample.txt').write_bytes(expected)
+        fs = base / f'filesystem-{label}.img'
+        with fs.open('xb') as f: f.truncate(32*1024*1024)
+        subprocess.run(['mkfs.ext4', '-q', '-F', '-b', '4096', '-d', str(tree), str(fs)], timeout=30, check=True)
+        payload = fs.read_bytes()
+        mountpoint = base / f'mount-{label}'; mountpoint.mkdir(mode=0o755)
+    else:
+        payload = (b'Xel generated scope bytes\n' * (sector*64))[:sector*64]
     content = prefix + payload + suffix
     path.write_bytes(content); path.chmod(0o400)
     original = hashlib.sha256(content).hexdigest()
@@ -160,7 +228,7 @@ def trial(base, sector):
         source_fd = os.open(source_node, os.O_RDONLY | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
         verify_fd(source_fd, source)
         require(os.pread(source_fd, len(content), 0) == content, 'Source bytes differ')
-        scope_mapping(source_fd, source, source_node, payload, len(prefix), sector)
+        scope_mapping(source_fd, source, source_node, payload, len(prefix), sector, mountpoint=mountpoint, expected=expected)
         os.close(source_fd); source_fd = None
         # Independent exact source release proof, not merely a closed child FD.
         source_fd = os.open(source_node, os.O_RDONLY | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
@@ -180,7 +248,10 @@ def main():
             'Run only in a dedicated ephemeral hosted lab, not on a user host')
     require(os.readlink('/proc/self/ns/mnt') != os.readlink('/proc/1/ns/mnt'), 'Private mount namespace required')
     with tempfile.TemporaryDirectory(prefix='xel-run225-map-') as tmp:
-        for sector in (512, 4096): trial(Path(tmp), sector)
+        base = Path(tmp); base.chmod(0o711)
+        for sector in (512, 4096):
+            trial(base, sector)
+            trial(base, sector, ext4=True)
 
 
 if __name__ == '__main__': main()
