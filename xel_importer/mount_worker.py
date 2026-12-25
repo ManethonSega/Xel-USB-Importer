@@ -27,7 +27,7 @@ from .dplus_hotplug import current_boot_id
 from .filesystems import POLICIES, probe_access_decision
 from .native_reader import Slice, partition_layout
 from .native_process import NativeReleaseUnconfirmed
-from .mount_cleanliness import clean_marker
+from .mount_cleanliness import clean_marker,ntfs_lab_clean_marker
 from .volume_probe import acquire_header_evidence, classify_probe, ProbeDecision
 
 LOOP_GET_STATUS64=0x4C05
@@ -207,7 +207,7 @@ def _mount_row(target):
 
 
 @contextlib.contextmanager
-def scoped_mount(source_fd,record,request,authorized,root,*,probe_tool):
+def scoped_mount(source_fd,record,request,authorized,root,*,probe_tool,ntfs_lab_evidence=None):
     """Private, lab-only scoped mount, exposing only a directory descriptor.
 
     `root` and `probe_tool` are trusted launcher configuration, not request
@@ -281,8 +281,11 @@ def scoped_mount(source_fd,record,request,authorized,root,*,probe_tool):
             return value
         header=acquire_header_evidence(read,start=0,length=scope.length,source_size=scope.length,
                                        sector=scope.sector,authorized=authorized)
+        cleanliness=clean_marker(read,scope,request.filesystem,authorized)
+        if request.filesystem=='ntfs' and header.geometry=='consistent' and header.family=='ntfs':
+            cleanliness=ntfs_lab_clean_marker(read,scope,request.generation,ntfs_lab_evidence,authorized)
         status,_=probe_access_decision(probe,header,authorized=authorized(),block_read_only=True,
-            cleanliness=clean_marker(read,scope,request.filesystem,authorized),drive_health='unknown',
+            cleanliness=cleanliness,drive_health='unknown',
             readable=True,driver_qualified=True)
         if status!='readable' or probe.filesystem!=request.filesystem:
             raise SourceDenied('Scoped filesystem not independently eligible')

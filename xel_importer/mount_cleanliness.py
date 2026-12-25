@@ -6,6 +6,9 @@ exFAT: Microsoft exFAT specification sections 3.1, 3.4 and 3.7.
 https://learn.microsoft.com/en-us/windows/win32/fileio/exfat-specification
 No NTFS positive result without independent metadata and hibernation evidence.
 """
+from dataclasses import dataclass
+import hashlib
+import re
 import struct
 
 from .devices import SourceDenied
@@ -75,3 +78,37 @@ def clean_marker(read_at,scope,filesystem,authorized):
         def stable(region):return region[:106]+region[108:112]+region[113:11*sector]
         return 'clean' if stable(primary)==stable(backup) else 'unknown'
     return 'unknown'
+
+
+@dataclass(frozen=True)
+class NtfsLabEvidence:
+    """Trusted independent sealed-fixture marker, NOT a live-media grant."""
+    generation: str
+    start: int
+    length: int
+    sector: int
+    sha256: str
+    marker: str
+
+
+def ntfs_lab_clean_marker(read,scope,generation,evidence,authorized):
+    """Verify exact snapshot binding to the held scoped source.
+
+    This is expressly limited to generated lab snapshots up to 128 MiB.
+    The root observer supplies a marker from the separate non-root TSK
+    worker. No browser evidence or arbitrary executable is accepted; this is
+    not the future streaming/live authority and never grants it.
+    """
+    if (type(evidence) is not NtfsLabEvidence or evidence.generation!=generation
+            or (evidence.start,evidence.length,evidence.sector)!=(scope.start,scope.length,scope.sector)
+            or type(evidence.sha256) is not str or not re.fullmatch(r'[a-f0-9]{64}',evidence.sha256)
+            or evidence.marker!='clean' or not 0<scope.length<=128*1024*1024):
+        return 'unknown'
+    digest=hashlib.sha256()
+    for offset in range(0,scope.length,1024*1024):
+        if authorized() is not True:raise SourceDenied('NTFS snapshot scope revoked')
+        amount=min(1024*1024,scope.length-offset);data=read(offset,amount)
+        if type(data) is not bytes or len(data)!=amount:raise SourceDenied('NTFS scope incomplete')
+        digest.update(data)
+    if authorized() is not True:raise SourceDenied('NTFS snapshot scope revoked')
+    return 'clean' if digest.hexdigest()==evidence.sha256 else 'unknown'

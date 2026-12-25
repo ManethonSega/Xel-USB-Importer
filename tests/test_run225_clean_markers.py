@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 from xel_importer.devices import SourceDenied
-from xel_importer.mount_cleanliness import clean_marker
+from xel_importer.mount_cleanliness import NtfsLabEvidence,clean_marker,ntfs_lab_clean_marker
 from xel_importer.native_reader import Slice
 
 
@@ -70,3 +70,13 @@ class CleanMarkerTests(unittest.TestCase):
         with self.assertRaises(SourceDenied):clean_marker(lambda o,n:calls.append((o,n)),scope,'ext4',lambda:False)
         self.assertFalse(calls)
         with self.assertRaises(SourceDenied):clean_marker(lambda o,n:b'\0'*(n-1),scope,'ext4',lambda:True)
+
+    def test_ntfs_lab_evidence_bound_to_exact_generation_scope_and_bytes(self):
+        from dataclasses import replace
+        data=b'x'*4096;scope=Slice(512,4096);generation='a'*64
+        proof=NtfsLabEvidence(generation,scope.start,scope.length,scope.sector,hashlib.sha256(data).hexdigest(),'clean')
+        read=lambda off,n:data[off:off+n]
+        self.assertEqual(ntfs_lab_clean_marker(read,scope,generation,proof,lambda:True),'clean')
+        for wrong in (None,replace(proof,sha256='b'*64),replace(proof,start=0),replace(proof,generation='b'*64),replace(proof,marker='unknown')):
+            self.assertEqual(ntfs_lab_clean_marker(read,scope,generation,wrong,lambda:True),'unknown')
+        with self.assertRaises(SourceDenied):ntfs_lab_clean_marker(read,scope,generation,proof,lambda:False)

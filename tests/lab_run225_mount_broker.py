@@ -31,8 +31,9 @@ from xel_importer.c_source import BlockIdentity, verify_fd
 from xel_importer.devices import SourceDenied
 from xel_importer.dplus_hotplug import current_boot_id
 from xel_importer.mount_worker import MountRequest, scoped_mount
+from xel_importer.mount_cleanliness import NtfsLabEvidence
 from xel_importer.native_process import NativeReleaseUnconfirmed
-from xel_importer.native_reader import Slice
+from xel_importer.native_reader import Slice,seal_image
 from lab_run225_slice_mapping import (RSYNC_DIRS,RSYNC_FILES,RSYNC_MTIMES,denied_exclusive,
                                      generate_filesystem,read_record,require)
 
@@ -71,7 +72,8 @@ def child(args):
     revoked=False;ready=False
     def authorized():return not revoked and not select.select([channel],[],[],0)[0]
     try:
-        with scoped_mount(source_fd,record,request,authorized,root,probe_tool=shutil.which('blkid')) as (directory,mapping,revalidate):
+        proof=NtfsLabEvidence(**row['ntfs_evidence']) if row.get('ntfs_evidence') else None
+        with scoped_mount(source_fd,record,request,authorized,root,probe_tool=shutil.which('blkid'),ntfs_lab_evidence=proof) as (directory,mapping,revalidate):
             revalidate()
             send_fd(channel,directory,{'name':mapping.name,'dev':mapping.dev,'diskseq':mapping.diskseq})
             ready=True
@@ -129,7 +131,7 @@ class Trial:
         self.root.mkdir(mode=0o700)
         payload,_=generate_filesystem(base,label,filesystem)
         prefix=bytearray(sector*2048);prefix[510:512]=b'\x55\xaa'
-        struct.pack_into('<B3xB3xII',prefix,446,0,{'ext4':0x83,'fat16':0x06,'fat32':0x0c,'exfat':0x07}[filesystem],len(prefix)//sector,len(payload)//sector)
+        struct.pack_into('<B3xB3xII',prefix,446,0,{'ext4':0x83,'fat16':0x06,'fat32':0x0c,'exfat':0x07,'ntfs':0x07}[filesystem],len(prefix)//sector,len(payload)//sector)
         content=bytes(prefix)+payload+b'S'*sector*4
         self.file.write_bytes(content);self.file.chmod(0o400)
         self.expected=hashlib.sha256(content).hexdigest()
@@ -159,6 +161,7 @@ class Trial:
         finally:child_channel.close()
         request={'record':asdict(self.record),'method':self.method,'generation':record_token(self.record),
                  'boot_id':current_boot_id(),'scope':asdict(self.scope),'filesystem':self.filesystem}
+        if self.filesystem=='ntfs':request['ntfs_evidence']=asdict(self.ntfs_evidence())
         parent.send(json.dumps(request).encode())
         self.directory,self.mapping=receive_fd(parent)
         require(stat.S_ISDIR(os.fstat(self.directory).st_mode),'Broker exported something other than mounted directory')
@@ -177,6 +180,34 @@ class Trial:
                 'Private mount leaked into observer namespace')
         verify_fd(self.source_fd,self.record);denied_exclusive(self.loop)
         print(f'PASS: {self.method} {self.filesystem} separate capability-only broker, exact mounted partition, private namespace',flush=True)
+
+    def ntfs_evidence(self):
+        # Independent root observer snapshots only the generated bounded
+        # partition while retaining the exclusive read-only source lease.
+        verify_fd(self.source_fd,self.record)
+        data=os.pread(self.source_fd,self.scope.length,self.scope.start)
+        require(len(data)==self.scope.length,'Short NTFS fixture snapshot')
+        verify_fd(self.source_fd,self.record)
+        fd=seal_image(data)
+        script="""
+import os,sys
+from pathlib import Path
+from xel_importer.native_reader import Slice,ntfs_mount_marker
+status=dict(line.split(':',1) for line in Path('/proc/self/status').read_text().splitlines() if ':' in line)
+assert os.geteuid()==65534 and status['NoNewPrivs'].strip()=='1'
+assert all(int(status[k].strip(),16)==0 for k in ('CapEff','CapPrm','CapBnd','CapInh','CapAmb'))
+fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys.argv[3])),lambda:True),flush=True)
+"""
+        try:
+            result=subprocess.run(['/usr/bin/setpriv','--reuid=65534','--regid=65534','--clear-groups',
+                '--bounding-set=-all','--inh-caps=-all','--ambient-caps=-all','--no-new-privs',
+                sys.executable,'-B','-c',script,str(fd),str(self.scope.length),str(self.scope.sector)],
+                pass_fds=(fd,),capture_output=True,timeout=40,
+                env={'PATH':os.getcwd()+':/usr/bin:/bin','PYTHONPATH':os.getcwd(),'LC_ALL':'C'})
+            require(result.returncode==0 and result.stdout==b'clean\n','Independent non-root NTFS parser refused: '+repr(result.stderr))
+        finally:os.close(fd)
+        return NtfsLabEvidence(record_token(self.record),self.scope.start,self.scope.length,self.scope.sector,
+            hashlib.sha256(data).hexdigest(),'clean')
 
     def read(self):
         require(self.process.poll() is None,'Broker terminated before directory read')
@@ -292,7 +323,7 @@ def main():
             trials[1].release(crash=True)
             # Independently formatted clean-media eligibility through the
             # actual broker, not a bypass of the cleanliness gate.
-            for filesystem in ('fat16','fat32','exfat'):
+            for filesystem in ('fat16','fat32','exfat','ntfs'):
                 for method in ('C','D+'):
                     trial=Trial(base,method,512,filesystem);trials.append(trial)
                     trial.start();trial.read();trial.import_files('whole');trial.import_files('selected');trial.release()

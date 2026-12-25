@@ -16,6 +16,7 @@ on:
       - 'xel_importer/mount_worker.py'
       - 'xel_importer/mount_cleanliness.py'
       - 'xel_importer/native_reader.py'
+      - 'xel_importer/native/reader.c'
 
 permissions:
   contents: read
@@ -33,7 +34,7 @@ jobs:
           set -eu
           test "$RUNNER_ENVIRONMENT" = github-hosted
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends e2fsprogs util-linux rsync dosfstools mtools exfatprogs
+          sudo apt-get install -y --no-install-recommends e2fsprogs util-linux rsync dosfstools mtools exfatprogs ntfs-3g libtsk-dev libseccomp-dev
           for unit in udisks2.service autofs.service; do
             state=$(systemctl show --property=LoadState --value "$unit" || true)
             if [ "$state" != not-found ]; then
@@ -49,11 +50,15 @@ jobs:
           # intentionally inaccessible. Use an exact separate read-only copy.
           code=$(sudo mktemp -d /run/xel-run225-code-XXXXXX)
           sudo mkdir "$code/tests"
+          gcc -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wl,-z,relro,-z,now -o /tmp/xel-fs-reader xel_importer/native/reader.c -ltsk -lseccomp
+          sudo cp /tmp/xel-fs-reader "$code/"
           sudo cp -R xel_importer "$code/"
           sudo cp tests/lab_run225_mount_broker.py tests/lab_run225_slice_mapping.py tests/lab_run225_mounted_import.py "$code/tests/"
           sudo chown -R root:root "$code"
           sudo find "$code" -type d -exec chmod 0555 {} +
           sudo find "$code" -type f -exec chmod 0444 {} +
+          sudo chmod 0555 "$code/xel-fs-reader"
+          cmp /tmp/xel-fs-reader "$code/xel-fs-reader"
           diff -qr xel_importer "$code/xel_importer"
           cmp tests/lab_run225_mount_broker.py "$code/tests/lab_run225_mount_broker.py"
           cmp tests/lab_run225_slice_mapping.py "$code/tests/lab_run225_slice_mapping.py"

@@ -16,7 +16,7 @@ def main():
     status=dict(line.split(':',1) for line in Path('/proc/self/status').read_text().splitlines() if ':' in line)
     assert os.geteuid()==65534 and status['NoNewPrivs'].strip()=='1'
     assert all(int(status[k].strip(),16)==0 for k in ('CapEff','CapPrm','CapBnd','CapInh','CapAmb'))
-    assert mode in ('whole','selected') and filesystem in ('ext4','fat16','fat32','exfat')
+    assert mode in ('whole','selected') and filesystem in ('ext4','fat16','fat32','exfat','ntfs')
     authorized=lambda:not select.select([lease],[],[],0)[0]
     db=Database(base/'state')
     with db.connect() as conn:
