@@ -145,11 +145,23 @@ def partitions(fd,sector=512):
     """Bound GPT and primary MBR partitions; refuse overlap/truncation/extended.
     GPT CRCs and primary/backup agreement are required. No guessed offsets.
     """
-    if sector not in (512,4096):raise SourceDenied("Unsupported sector size")
     size=fd.size if _stream(fd) else os.fstat(fd).st_size
-    if size<sector or size%sector:raise SourceDenied("Invalid disk geometry")
+    return partition_layout(lambda length,offset:_pread(fd,length,offset),size,sector)
+
+
+def partition_layout(read,size,sector):
+    """Parse only bounded layout metadata from an already-authorized reader."""
+    if sector not in (512,4096):raise SourceDenied("Unsupported sector size")
+    if type(size) is not int or size<sector or size%sector:raise SourceDenied("Invalid disk geometry")
     sectors=size//sector
-    first=_pread(fd,sector,0)
+    def exact(length,offset):
+        if offset<0 or length<0 or offset+length>size:
+            raise SourceDenied("Partition metadata outside source")
+        data=read(length,offset)
+        if type(data) is not bytes or len(data)!=length:
+            raise SourceDenied("Short partition metadata read")
+        return data
+    first=exact(sector,0)
     def valid(start,count):
         if not start or not count or start+count>sectors:raise SourceDenied("Partition outside image")
         return Slice(start*sector,count*sector,sector)
@@ -159,7 +171,7 @@ def partitions(fd,sector=512):
             raise SourceDenied("Overlapping partitions")
         return tuple(items)
     def gpt(lba):
-        header=_pread(fd,sector,lba*sector)
+        header=exact(sector,lba*sector)
         if header[:8]!=b"EFI PART":raise SourceDenied("Invalid GPT signature")
         rev,hs,crc,reserved=struct.unpack_from("<IIII",header,8)
         if rev!=0x10000 or not 92<=hs<=sector or reserved:raise SourceDenied("Invalid GPT header")
@@ -174,7 +186,7 @@ def partitions(fd,sector=512):
             raise SourceDenied("Invalid GPT table bounds")
         if (lba==1 and table+table_blocks>lo) or (lba!=1 and table<=hi):
             raise SourceDenied("GPT table overlaps usable data")
-        entries=_pread(fd,table_size,table*sector)
+        entries=exact(table_size,table*sector)
         if len(entries)!=table_size or zlib.crc32(entries)!=checksum:raise SourceDenied("GPT table checksum mismatch")
         return lo,hi,header[56:72],n,entry,entries
     if first[510:512]==b"\x55\xaa":

@@ -1,0 +1,241 @@
+"""Approved disposable T07 actual broker process/kernel qualification.
+
+No physical source, user server, production service, or arbitrary path.
+The root observer generates only loop-backed fixtures, launches a separate
+CAP_SYS_ADMIN-only broker, and launches a capability-free directory consumer.
+The labels C/D+ describe separate inherited-lease laboratory cases, not the
+ordinary deployed acquisition routes.
+"""
+import array
+import errno
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import select
+import shutil
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+from dataclasses import asdict
+
+from xel_importer.c_authority import record_token
+from xel_importer.c_source import BlockIdentity, verify_fd
+from xel_importer.devices import SourceDenied
+from xel_importer.dplus_hotplug import current_boot_id
+from xel_importer.mount_worker import MountRequest, scoped_mount
+from xel_importer.native_process import NativeReleaseUnconfirmed
+from xel_importer.native_reader import Slice
+from lab_run225_slice_mapping import denied_exclusive, generate_filesystem, read_record, require
+
+
+def send_fd(channel,fd,metadata):
+    raw=json.dumps(metadata,separators=(',',':')).encode()
+    channel.sendmsg([raw],[(socket.SOL_SOCKET,socket.SCM_RIGHTS,array.array('i',[fd]))])
+
+
+def receive_fd(channel):
+    channel.settimeout(45)
+    raw,anc,flags,_=channel.recvmsg(8192,socket.CMSG_SPACE(array.array('i').itemsize),socket.MSG_CMSG_CLOEXEC)
+    fds=[]
+    try:
+        for level,kind,data in anc:
+            if (level,kind)!=(socket.SOL_SOCKET,socket.SCM_RIGHTS):
+                raise RuntimeError('Unexpected broker ancillary data')
+            values=array.array('i');values.frombytes(data[:len(data)-len(data)%values.itemsize]);fds.extend(values)
+        require(not flags&(socket.MSG_TRUNC|socket.MSG_CTRUNC) and len(fds)==1,'Expected one broker directory FD')
+        return fds.pop(),json.loads(raw)
+    finally:
+        for fd in fds:os.close(fd)
+
+
+def child(args):
+    source_fd,channel_fd,root,expected_parent=map_arg(args)
+    channel=socket.socket(fileno=channel_fd)
+    pid,uid,_=struct.unpack('3i',channel.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
+    require((pid,uid)==(expected_parent,0),'Non-root or unexpected broker launcher')
+    raw=channel.recv(8192)
+    require(len(raw)<8192,'Oversized laboratory request')
+    row=json.loads(raw)
+    identity=row['record'];identity['dev']=tuple(identity['dev']);identity['partitions']=()
+    record=BlockIdentity(**identity)
+    request=MountRequest(row['method'],row['generation'],row['boot_id'],Slice(**row['scope']),row['filesystem'])
+    revoked=False;ready=False
+    def authorized():return not revoked and not select.select([channel],[],[],0)[0]
+    try:
+        with scoped_mount(source_fd,record,request,authorized,root,probe_tool=shutil.which('blkid')) as (directory,mapping,revalidate):
+            revalidate()
+            send_fd(channel,directory,{'name':mapping.name,'dev':mapping.dev,'diskseq':mapping.diskseq})
+            ready=True
+            # Any other bytes or parent disappearance revoke this private
+            # broker. There is intentionally no arbitrary operation protocol.
+            value=channel.recv(16)
+            revoked=True
+            require(value==b'release','Broker control revoked or disconnected')
+    except NativeReleaseUnconfirmed:
+        raise
+    except SourceDenied:
+        if not ready or not revoked:raise
+        # The context rechecks the revoked lease before leaving; reaching
+        # this handler means cleanup completed without unconfirmed release.
+    finally:os.close(source_fd)
+    channel.send(b'released');channel.close()
+
+
+def map_arg(args):
+    require(len(args)==4,'Invalid private broker launcher arguments')
+    return int(args[0]),int(args[1]),args[2],int(args[3])
+
+
+READER=r"""
+import os,stat,sys
+from pathlib import Path
+from xel_importer.source_tree import DirectoryReader
+fd=int(sys.argv[1])
+fields=dict(line.split(':',1) for line in Path('/proc/self/status').read_text().splitlines() if ':' in line)
+assert os.geteuid()==65534 and fields['NoNewPrivs'].strip()=='1'
+assert all(int(fields[k].strip(),16)==0 for k in ('CapEff','CapPrm','CapBnd','CapInh','CapAmb'))
+reader=DirectoryReader(fd,block_protected=True,driver_qualified=True)
+try:
+    entries=list(reader.inventory())
+    assert any(e['path']==('sample.txt',) and e['kind']=='file' for e in entries)
+    sample=reader.read(('sample.txt',),0,64)
+    assert sample==b'Xel known mounted fixture bytes\n',sample
+    try: bad=os.open('sample.txt',os.O_RDWR|os.O_NOFOLLOW,dir_fd=fd)
+    except OSError as exc: assert exc.errno in (13,30)
+    else:
+        os.close(bad); raise RuntimeError('Unexpected writable open')
+    print('PASS: capability-free mounted reader, known bytes, write denied',flush=True)
+finally:reader.close()
+"""
+
+
+class Trial:
+    def __init__(self,base,method,sector):
+        self.base=base;self.method=method;self.sector=sector
+        self.source_fd=self.directory=self.process=self.channel=None
+        self.loop=None;self.mapping=None
+        self.file=base/('source-'+method.replace('+','plus')+'.img')
+        self.root=base/('broker-'+method.replace('+','plus'))
+        self.root.mkdir(mode=0o700)
+        payload,_=generate_filesystem(base,method.replace('+','plus'),'ext4')
+        prefix=bytearray(sector*2048);prefix[510:512]=b'\x55\xaa'
+        struct.pack_into('<B3xB3xII',prefix,446,0,0x83,len(prefix)//sector,len(payload)//sector)
+        content=bytes(prefix)+payload+b'S'*sector*4
+        self.file.write_bytes(content);self.file.chmod(0o400)
+        self.expected=hashlib.sha256(content).hexdigest()
+        loop=subprocess.check_output(['losetup','--find','--show','--read-only','--sector-size',str(sector),
+                                      str(self.file)],text=True,timeout=15).strip()
+        require(re.fullmatch(r'/dev/loop[0-9]+',loop) is not None,'Unexpected disposable loop name')
+        self.loop=Path(loop)
+        self.check_owned()
+        self.record=read_record(self.loop,'Generated R22.5 source '+method)
+        self.scope=Slice(len(prefix),len(payload),sector)
+        self.source_fd=os.open(self.loop,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
+        verify_fd(self.source_fd,self.record)
+
+    def check_owned(self):
+        require((Path('/sys/class/block')/self.loop.name/'loop'/'backing_file').read_text().strip()==str(self.file),
+                'Unexpected source backing, refuse access or detach')
+
+    def start(self):
+        parent,child_channel=socket.socketpair(socket.AF_UNIX,socket.SOCK_SEQPACKET)
+        self.channel=parent
+        try:
+            self.process=subprocess.Popen(['/usr/bin/setpriv','--bounding-set=-all,+sys_admin','--inh-caps=-all',
+                '--ambient-caps=-all','--no-new-privs','--pdeathsig','KILL',sys.executable,'-B',__file__,
+                '--broker',str(self.source_fd),str(child_channel.fileno()),str(self.root),str(os.getpid())],
+                pass_fds=(self.source_fd,child_channel.fileno()),stdin=subprocess.DEVNULL,
+                env={'PATH':'/usr/sbin:/usr/bin:/bin','PYTHONPATH':os.getcwd()+':'+str(Path(__file__).parent.resolve()),'LC_ALL':'C'})
+        finally:child_channel.close()
+        request={'record':asdict(self.record),'method':self.method,'generation':record_token(self.record),
+                 'boot_id':current_boot_id(),'scope':asdict(self.scope),'filesystem':'ext4'}
+        parent.send(json.dumps(request).encode())
+        self.directory,self.mapping=receive_fd(parent)
+        require(stat.S_ISDIR(os.fstat(self.directory).st_mode),'Broker exported something other than mounted directory')
+        name=self.mapping['name'];require(re.fullmatch(r'loop[0-9]+',name) and name!=self.loop.name,'Unexpected mapping')
+        actual=read_record(Path('/dev')/name,'Independent observer')
+        require(actual.dev==tuple(self.mapping['dev']) and actual.diskseq==self.mapping['diskseq']
+                and actual.size==self.scope.length,'Independent scoped loop mismatch')
+        mountinfo=Path(f'/proc/{self.process.pid}/mountinfo').read_text().splitlines()
+        matching=[line for line in mountinfo if line.split()[2]==':'.join(map(str,actual.dev))]
+        require(len(matching)==1 and {'ro','nodev','nosuid','noexec'}<=set(matching[0].split()[5].split(',')),
+                'Independent mount flags or identity differ')
+        require(not any(line.split()[2]==':'.join(map(str,actual.dev)) for line in Path('/proc/self/mountinfo').read_text().splitlines()),
+                'Private mount leaked into observer namespace')
+        verify_fd(self.source_fd,self.record);denied_exclusive(self.loop)
+        print(f'PASS: {self.method} separate capability-only broker, exact mounted partition, private namespace',flush=True)
+
+    def read(self):
+        require(self.process.poll() is None,'Broker terminated before directory read')
+        # The trusted root observer joins only the known broker namespace and
+        # drops every capability before executing the ordinary directory reader.
+        result=subprocess.run(['/usr/bin/nsenter',f'--mount=/proc/{self.process.pid}/ns/mnt','--','/usr/bin/setpriv',
+                '--reuid=65534','--regid=65534','--clear-groups','--bounding-set=-all','--inh-caps=-all',
+                '--ambient-caps=-all','--no-new-privs',sys.executable,'-B','-c',READER,str(self.directory)],
+                pass_fds=(self.directory,),capture_output=True,timeout=15,
+                env={'PATH':'/usr/sbin:/usr/bin:/bin','PYTHONPATH':os.getcwd(),'LC_ALL':'C'})
+        require(result.returncode==0,'Unprivileged reader failed: '+repr(result.stderr))
+        print(result.stdout.decode().strip(),flush=True)
+
+    def release(self,*,crash=False):
+        if self.directory is not None:os.close(self.directory);self.directory=None
+        if crash:
+            self.process.kill()
+            require(self.process.wait(timeout=10)==-signal.SIGKILL,'Expected injected broker crash')
+        else:
+            self.channel.send(b'release');self.channel.settimeout(15)
+            require(self.channel.recv(128)==b'released','Broker release unconfirmed')
+            require(self.process.wait(timeout=10)==0,'Broker release exit mismatch')
+        self.channel.close();self.channel=None
+        sys=Path('/sys/class/block')/self.mapping['name']/'loop'/'backing_file'
+        deadline=time.monotonic()+5
+        while sys.exists() and time.monotonic()<deadline:time.sleep(.05)
+        require(not sys.exists(),'Observer could not confirm released scoped mapping')
+        verify_fd(self.source_fd,self.record);denied_exclusive(self.loop)
+        print(f'PASS: {self.method} independent scoped mapping release after {"SIGKILL" if crash else "revocation"}, source lease retained',flush=True)
+
+    def finish(self):
+        if self.directory is not None:os.close(self.directory);self.directory=None
+        if self.channel is not None:self.channel.close();self.channel=None
+        if self.process is not None and self.process.poll() is None:
+            self.process.kill();self.process.wait(timeout=10)
+        if self.source_fd is not None:os.close(self.source_fd);self.source_fd=None
+        if self.loop is not None:
+            self.check_owned()
+            fd=os.open(self.loop,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
+            try:
+                verify_fd(fd,self.record)
+                digest=hashlib.sha256()
+                for offset in range(0,self.record.size,1024*1024):digest.update(os.pread(fd,min(1024*1024,self.record.size-offset),offset))
+                require(digest.hexdigest()==self.expected,'Generated source hash changed')
+            finally:os.close(fd)
+            subprocess.run(['losetup','--detach',str(self.loop)],check=True,timeout=10)
+            require(hashlib.sha256(self.file.read_bytes()).hexdigest()==self.expected,'Backing file changed')
+            print(f'PASS: {self.method} source exclusive lease released/reacquired, original bytes unchanged',flush=True)
+
+
+def main():
+    require(os.environ.get('CI')=='true' and os.environ.get('GITHUB_ACTIONS')=='true' and os.geteuid()==0,
+            'Dedicated disposable CI only')
+    trials=[]
+    with tempfile.TemporaryDirectory(prefix='xel-run225-brokers-',dir='/run') as temp:
+        base=Path(temp)
+        try:
+            for method,sector in (('C',512),('D+',4096)):
+                trial=Trial(base,method,sector);trials.append(trial);trial.start();trial.read()
+            trials[0].release()
+            trials[1].read()  # A release must not disturb B's held mapping.
+            trials[1].release(crash=True)
+        finally:
+            for trial in trials:trial.finish()
+
+
+if __name__=='__main__':
+    if sys.argv[1:2]==['--broker']:child(sys.argv[2:])
+    else:main()

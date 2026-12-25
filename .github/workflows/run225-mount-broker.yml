@@ -1,0 +1,50 @@
+name: Run 22.5 isolated scoped mount broker
+# Approved disposable lab only. Never target a self-hosted runner or user NAS.
+on:
+  push:
+    branches:
+      - 'feature/run22-5-truenas-import-work'
+    paths:
+      - '.github/workflows/run225-mount-broker.yml'
+      - 'tests/lab_run225_mount_broker.py'
+      - 'tests/test_run225_mount_broker.py'
+      - 'xel_importer/mount_worker.py'
+      - 'xel_importer/native_reader.py'
+
+permissions:
+  contents: read
+
+jobs:
+  broker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare disposable hosted lab and exclude automounters
+        run: |
+          set -eu
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends e2fsprogs util-linux
+          for unit in udisks2.service autofs.service; do
+            state=$(systemctl show --property=LoadState --value "$unit" || true)
+            if [ "$state" != not-found ]; then
+              sudo systemctl mask --runtime --now "$unit"
+              sudo systemctl reset-failed "$unit" || true
+            fi
+            systemctl show --property=LoadState --property=ActiveState "$unit" || true
+          done
+      - name: Exercise limited root mount broker and capability-free readers
+        run: |
+          set -o pipefail
+          sudo env CI=true GITHUB_ACTIONS=true PYTHONPATH="$PWD/tests:$PWD" /usr/bin/python3 -B tests/lab_run225_mount_broker.py 2>&1 | tee broker-evidence.txt
+      - name: Preserve exact broker evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: run225-broker-${{ github.sha }}
+          path: broker-evidence.txt
+          if-no-files-found: warn
+          retention-days: 14
