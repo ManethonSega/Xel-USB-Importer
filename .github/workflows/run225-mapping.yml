@@ -1,0 +1,35 @@
+name: Run 22.5 disposable exclusive-slice feasibility
+
+# Focused exploratory T05 ABI lab, never deploys to TrueNAS or the user host.
+# Only a newly generated file in an ephemeral GitHub-hosted private namespace.
+on:
+  push:
+    branches:
+      - 'feature/run22-5-truenas-import-work'
+    paths:
+      - '.github/workflows/run225-mapping.yml'
+      - 'tests/lab_run225_slice_mapping.py'
+
+permissions:
+  contents: read
+
+jobs:
+  mapping:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test held source FD and exact read-only partition mapping (no mount)
+        run: |
+          set -o pipefail
+          sudo unshare --mount --propagation private env CI=true GITHUB_ACTIONS=true PYTHONPATH="$PWD" /usr/bin/python3 -B tests/lab_run225_slice_mapping.py 2>&1 | tee mapping-evidence.txt
+      - name: Retain kernel ABI evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: run225-mapping-${{ github.sha }}
+          path: mapping-evidence.txt
+          if-no-files-found: warn
+          retention-days: 14
