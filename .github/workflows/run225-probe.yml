@@ -34,8 +34,8 @@ jobs:
           python -m pip install -r requirements-test.lock
           python -m pip check
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends dosfstools e2fsprogs ntfs-3g exfatprogs util-linux
-          for tool in blkid mkfs.fat mkfs.ext2 mkfs.ext3 mkfs.ext4 mkfs.ntfs mkfs.exfat debugfs; do command -v "$tool"; done
+          sudo apt-get install -y --no-install-recommends dosfstools e2fsprogs ntfs-3g exfatprogs util-linux fdisk
+          for tool in blkid mkfs.fat mkfs.ext2 mkfs.ext3 mkfs.ext4 mkfs.ntfs mkfs.exfat debugfs sfdisk; do command -v "$tool"; done
       - name: Regular fixtures, sealed snapshot, real peer-checked C and D+ fixture transports
         run: |
           set -o pipefail

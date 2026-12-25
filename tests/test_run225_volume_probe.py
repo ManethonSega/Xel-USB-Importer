@@ -157,3 +157,44 @@ class GeneratedImageProbeTests(unittest.TestCase):
         with overlap.open("rb") as source:
             with self.assertRaisesRegex(SourceDenied, "Overlapping partitions"):
                 partitions(source.fileno())
+    def test_independent_gpt_two_volumes_and_backup_checksum_refusal(self):
+        if not shutil.which("sfdisk"):
+            self.skipTest("disposable GPT test requires sfdisk")
+        image = self.make_image("gpt-disk", 40)
+        a = self.make_image("gpt-ext4", 16, "mkfs.ext4", "-q", "-F")
+        b = self.make_image("gpt-exfat", 16, "mkfs.exfat")
+        starts = (2048, 36864)
+        count = 16 * 1024 * 1024 // 512
+        layout = ("label: gpt\nunit: sectors\n\n"
+                  f"start={starts[0]},size={count},type=linux\n"
+                  f"start={starts[1]},size={count},type=linux\n")
+        subprocess.run(["sfdisk", "--no-reread", "--no-tell-kernel", str(image)],
+                       input=layout.encode("ascii"), capture_output=True, check=True, timeout=15)
+        subprocess.run(["sfdisk", "--verify", str(image)], capture_output=True, check=True, timeout=10)
+        with image.open("r+b") as target:
+            for start, volume in zip(starts, (a, b)):
+                target.seek(start*512)
+                with volume.open("rb") as source: shutil.copyfileobj(source, target)
+        expected = tuple(Slice(start*512, count*512) for start in starts)
+        with image.open("rb") as source:
+            self.assertEqual(tuple(partitions(source.fileno())), expected)
+        for scope, fs in zip(expected, ("ext4", "exfat")):
+            self.assertEqual(self.probe(image, scope).filesystem, fs)
+            with image.open("rb") as source:
+                header = acquire_header_evidence(
+                    lambda offset, length: os.pread(source.fileno(), length, offset),
+                    start=scope.start, length=scope.length, source_size=image.stat().st_size,
+                    sector=scope.sector, authorized=lambda: True)
+            self.assertEqual(header.geometry, "consistent")
+        # Only corrupt a new generated copy; preserve the valid fixture.
+        original = hashlib.sha256(image.read_bytes()).hexdigest()
+        corrupt = self.base / "gpt-invalid-backup"
+        shutil.copyfile(image, corrupt)
+        with corrupt.open("r+b") as target:
+            target.seek(-512+16, os.SEEK_END)
+            old = target.read(1); target.seek(-512+16, os.SEEK_END)
+            target.write(bytes((old[0]^0xff,)))
+        with corrupt.open("rb") as source:
+            with self.assertRaisesRegex(SourceDenied, "GPT header checksum mismatch"):
+                partitions(source.fileno())
+        self.assertEqual(hashlib.sha256(image.read_bytes()).hexdigest(), original)
