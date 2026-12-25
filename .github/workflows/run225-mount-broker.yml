@@ -8,6 +8,7 @@ on:
       - '.github/workflows/run225-mount-broker.yml'
       - 'tests/lab_run225_mount_broker.py'
       - 'tests/lab_run225_mounted_import.py'
+      - 'tests/lab_run225_cifs.py'
       - 'xel_importer/mounted_import.py'
       - 'xel_importer/mounted_inventory.py'
       - 'xel_importer/mount_view.py'
@@ -36,7 +37,8 @@ jobs:
           set -eu
           test "$RUNNER_ENVIRONMENT" = github-hosted
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends e2fsprogs util-linux rsync dosfstools mtools exfatprogs ntfs-3g libtsk-dev libseccomp-dev
+          sudo apt-get install -y --no-install-recommends e2fsprogs util-linux rsync dosfstools mtools exfatprogs ntfs-3g libtsk-dev libseccomp-dev samba cifs-utils
+          sudo systemctl stop smbd.service nmbd.service || true
           for unit in udisks2.service autofs.service; do
             state=$(systemctl show --property=LoadState --value "$unit" || true)
             if [ "$state" != not-found ]; then
@@ -59,7 +61,7 @@ jobs:
           cmp /tmp/xel-fs-reader "$reader/xel-fs-reader"
           sha256sum "$reader/xel-fs-reader" | sudo tee "$code/native-tool-sha256.txt"
           sudo cp -R xel_importer "$code/"
-          sudo cp tests/lab_run225_mount_broker.py tests/lab_run225_slice_mapping.py tests/lab_run225_mounted_import.py "$code/tests/"
+          sudo cp tests/lab_run225_mount_broker.py tests/lab_run225_slice_mapping.py tests/lab_run225_mounted_import.py tests/lab_run225_cifs.py "$code/tests/"
           sudo chown -R root:root "$code"
           sudo find "$code" -type d -exec chmod 0555 {} +
           sudo find "$code" -type f -exec chmod 0444 {} +
@@ -67,6 +69,7 @@ jobs:
           cmp tests/lab_run225_mount_broker.py "$code/tests/lab_run225_mount_broker.py"
           cmp tests/lab_run225_slice_mapping.py "$code/tests/lab_run225_slice_mapping.py"
           cmp tests/lab_run225_mounted_import.py "$code/tests/lab_run225_mounted_import.py"
+          cmp tests/lab_run225_cifs.py "$code/tests/lab_run225_cifs.py"
           (cd "$code" && sudo env CI=true GITHUB_ACTIONS=true XEL_LAB_READER_DIR="$reader" PYTHONPATH="$code/tests:$code" /usr/bin/python3 -B tests/lab_run225_mount_broker.py) 2>&1 | tee broker-evidence.txt
       - name: Preserve exact broker evidence
         if: always()

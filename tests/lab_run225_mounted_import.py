@@ -12,7 +12,7 @@ from xel_importer.mount_view import MountView
 
 
 def main():
-    fd,lease,path,mode,generation,scope,filesystem,view,namespace=sys.argv[1:]
+    fd,lease,path,mode,generation,scope,filesystem,view,namespace,output,kind=sys.argv[1:]
     fd,lease=int(fd),int(lease);base=Path(path)
     status=dict(line.split(':',1) for line in Path('/proc/self/status').read_text().splitlines() if ':' in line)
     assert os.geteuid()==65534 and status['NoNewPrivs'].strip()=='1'
@@ -25,7 +25,18 @@ def main():
         conn.execute("INSERT INTO users VALUES(1,'lab-owner','x')")
         conn.execute("INSERT INTO jobs VALUES('disposable',1,NULL,NULL,'[]','import','queued',1,'pending')")
     store=ManifestStore(db,1,'disposable',1,generation,scope,authorized)
-    stage=base/'stage';dest=base/'archive'
+    output=Path(output)
+    assert kind in ('local','cifs')
+    if kind=='cifs':
+        from xel_importer.storage import mount_id
+        with open('/proc/self/mountinfo') as stream:
+            lines=stream.readlines()
+        rootfd=os.open(output,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+        try:
+            matching=[line for line in lines if int(line.split()[0])==mount_id(rootfd)]
+            assert len(matching)==1 and matching[0].split(' - ')[1].split()[:2]==['cifs','//127.0.0.1/archive']
+        finally:os.close(rootfd)
+    stage=output/'stage';dest=output/'archive'
     for directory in (stage,dest):directory.mkdir(mode=0o700)
     stagefd=os.open(stage,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
     destfd=os.open(dest,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
@@ -37,7 +48,7 @@ def main():
     try:
         selected=None if mode=='whole' else (((b'selected',b'keep.txt'),(b'selected',b'empty')) if filesystem=='ext4' else ((b'sample.txt',),))
         result=run_mounted_import(store,fd,stagefd,destfd,'volume-01',selected,authorized,reserve,filesystem=filesystem,mount_evidence=MountView(**json.loads(view)))
-        print(f'PASS: {mode} actual mounted manifest, rsync staging and verified publication: {result}',flush=True)
+        print(f'PASS: {kind} {mode} actual mounted manifest, rsync staging and verified publication: {result}',flush=True)
     finally:os.close(stagefd);os.close(destfd);os.close(fd);os.close(lease)
 
 

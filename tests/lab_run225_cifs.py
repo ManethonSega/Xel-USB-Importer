@@ -1,0 +1,89 @@
+"""Real isolated SMB server for the Run 22.5 broker qualification.
+Adapted from the existing independently qualified disposable D+ browser lab.
+No production share, network target, or host user configuration is accepted.
+"""
+import contextlib
+import os
+from pathlib import Path
+import pwd
+import secrets
+import signal
+import socket
+import subprocess
+import tempfile
+import time
+
+def run(args):
+    subprocess.run(args,check=True,timeout=30)
+
+@contextlib.contextmanager
+def cifs():
+    if os.geteuid()!=0 or os.environ.get("GITHUB_ACTIONS")!="true" or os.environ.get("CI")!="true":
+        raise RuntimeError("Dedicated disposable CI only")
+    user=pwd.getpwnam(os.environ["SUDO_USER"])
+    if user.pw_uid==0:raise RuntimeError("Unprivileged Samba backing user required")
+    with tempfile.TemporaryDirectory(prefix="xel-run225-cifs-",dir="/run") as folder:
+        base=Path(folder);base.chmod(0o711)
+        share=base/"export";mount=base/"mount"
+        for name in ("export","mount","private","state","cache","locks","run","rpc","winbind"):
+            (base/name).mkdir(mode=0o700)
+        os.chown(share,user.pw_uid,user.pw_gid)
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
+        password=secrets.token_urlsafe(24)
+        conf=base/"smb.conf"
+        conf.write_text(f"""[global]
+server role = standalone server
+security = user
+map to guest = Never
+interfaces = 127.0.0.1
+bind interfaces only = yes
+smb ports = {port}
+private dir = {base/'private'}
+state directory = {base/'state'}
+cache directory = {base/'cache'}
+lock directory = {base/'locks'}
+pid directory = {base/'run'}
+ncalrpc dir = {base/'rpc'}
+winbindd socket directory = {base/'winbind'}
+log file = {base/'smb.log'}
+passdb backend = tdbsam
+load printers = no
+disable spoolss = yes
+[archive]
+path = {share}
+valid users = {user.pw_name}
+read only = no
+""")
+        subprocess.run(["smbpasswd","-c",str(conf),"-s","-a",user.pw_name],
+                       input=password+"\n"+password+"\n",text=True,check=True,capture_output=True,timeout=25)
+        creds=base/"creds";creds.write_text(f"username={user.pw_name}\npassword={password}\n");creds.chmod(0o600)
+        # Match the already qualified virtual SMB fixture: detach stdin as
+        # well as the process session, and preserve non-secret daemon logs.
+        daemon_log=base/"daemon.log"
+        with daemon_log.open("wb") as diagnostics:
+            daemon=subprocess.Popen(["smbd","--foreground","--no-process-group","--configfile",str(conf)],
+                                    stdin=subprocess.DEVNULL,stdout=diagnostics,stderr=subprocess.STDOUT,start_new_session=True)
+        mounted=False
+        try:
+            for _ in range(100):
+                if daemon.poll() is not None:raise RuntimeError(f"Ephemeral Samba exited ({daemon.returncode})")
+                try:
+                    with socket.create_connection(("127.0.0.1",port),.1):break
+                except OSError:time.sleep(.1)
+            else:raise RuntimeError("Ephemeral Samba did not listen")
+            opts=f"credentials={creds},port={port},vers=3.0,nosharesock,cache=none,actimeo=0,closetimeo=0,uid=65534,gid=65534,forceuid,forcegid,nodev,nosuid,noexec,file_mode=0600,dir_mode=0700"
+            run(["mount","-t","cifs","//127.0.0.1/archive",str(mount),"-o",opts])
+            mounted=True
+            yield mount,share
+        except BaseException:
+            for log in (daemon_log,base/"smb.log"):
+                if log.is_file():print(f"Samba diagnostic {log.name}: {log.read_text(errors='replace')[-6000:]}",flush=True)
+            raise
+        finally:
+            try:
+                if mounted:run(["umount",str(mount)])
+            finally:
+                if daemon.poll() is None:os.killpg(daemon.pid,signal.SIGTERM)
+                daemon.wait(timeout=15)
+

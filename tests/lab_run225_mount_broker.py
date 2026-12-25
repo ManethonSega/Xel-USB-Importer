@@ -35,6 +35,7 @@ from xel_importer.mount_cleanliness import NtfsLabEvidence
 from xel_importer.mount_view import MountView,mount_view,verify_mount_view
 from xel_importer.native_process import NativeReleaseUnconfirmed
 from xel_importer.native_reader import Slice,seal_image
+from lab_run225_cifs import cifs
 from lab_run225_slice_mapping import (RSYNC_DIRS,RSYNC_FILES,RSYNC_MTIMES,denied_exclusive,
                                      generate_filesystem,read_record,require)
 
@@ -230,10 +231,18 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
         require(result.returncode==0,'Unprivileged reader failed: '+repr(result.stderr))
         print(result.stdout.decode().strip(),flush=True)
 
-    def import_files(self,mode):
+    def import_files(self,mode,share=None):
         require(self.process.poll() is None,'Broker terminated before import')
         with tempfile.TemporaryDirectory(prefix='xel-run225-import-',dir='/run') as temp:
             base=Path(temp);os.chown(base,65534,65534);base.chmod(0o700)
+            kind='cifs' if share is not None else 'local'
+            output=oracle=base
+            if share is not None:
+                mount,server=share
+                name=base.name+'-'+self.method.replace('+','plus')+'-'+mode
+                output=mount/name;output.mkdir(mode=0o700)
+                oracle=server/name
+                require(oracle.is_dir(),'CIFS output not present on independent server')
             lease,keep=os.pipe2(os.O_CLOEXEC)
             scope=hashlib.sha256(json.dumps(asdict(self.scope),sort_keys=True).encode()).hexdigest()
             try:
@@ -241,7 +250,7 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
                     '--reuid=65534','--regid=65534','--clear-groups','--bounding-set=-all','--inh-caps=-all',
                     '--ambient-caps=-all','--no-new-privs',sys.executable,'-B',
                     str(Path(__file__).with_name('lab_run225_mounted_import.py').resolve()),str(self.directory),
-                    str(lease),str(base),mode,record_token(self.record),scope,self.filesystem,json.dumps(self.mapping['view']),os.readlink('/proc/self/ns/mnt')],pass_fds=(self.directory,lease),
+                    str(lease),str(base),mode,record_token(self.record),scope,self.filesystem,json.dumps(self.mapping['view']),os.readlink('/proc/self/ns/mnt'),str(output),kind],pass_fds=(self.directory,lease),
                     capture_output=True,timeout=60,env={'PATH':'/usr/sbin:/usr/bin:/bin','PYTHONPATH':os.getcwd(),'LC_ALL':'C'})
             finally:os.close(lease);os.close(keep)
             require(result.returncode==0,'Unprivileged mounted import failed: '+repr(result.stderr))
@@ -255,7 +264,7 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
                 # Exact kernel-observed timestamp only, no claim of native
                 # timezone or precision for these FAT/exFAT fixtures.
                 mtimes={'sample.txt':os.stat('sample.txt',dir_fd=self.directory,follow_symlinks=False).st_mtime_ns}
-            archive=base/'archive';actual_files={};actual_dirs=set()
+            archive=oracle/'archive';actual_files={};actual_dirs=set()
             for path in archive.rglob('*'):
                 name=path.relative_to(archive).as_posix();st=path.lstat()
                 require(name in files or name in dirs,'Unexpected published entry')
@@ -272,13 +281,13 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
                         'Unexpected persisted manifest completion state')
                 for row in entries:
                     if row['kind']=='file':
-                        name='/'.join(json.loads(row['dest_path'])[1:]);st=(archive/name).stat()
+                        name='/'.join(json.loads(row['dest_path'])[1:]);st=(output/'archive'/name).stat()
                         require(row['source_sha256']==row['staged_sha256']==expected[name] and
                                 (row['output_dev'],row['output_ino'])==(st.st_dev,st.st_ino),
                                 'Persisted hash or publication inode mismatch')
-            require(not any(p.is_file() for p in (base/'stage').rglob('*')),'Transferred source payload retained in stage')
+            require(not any(p.is_file() for p in (oracle/'stage').rglob('*')),'Transferred source payload retained in stage')
             verify_fd(self.source_fd,self.record);denied_exclusive(self.loop)
-            print(f'PASS: {self.method} {self.filesystem} {self.sector} {mode}: independent {len(files)} hashes, {len(dirs)} directories, exact known mtimes, no excluded entry leakage',flush=True)
+            print(f'PASS: {kind} {self.method} {self.filesystem} {self.sector} {mode}: independent {len(files)} hashes, {len(dirs)} directories, exact known mtimes, no excluded entry leakage',flush=True)
 
     def release(self,*,crash=False):
         if self.directory is not None:os.close(self.directory);self.directory=None
@@ -327,6 +336,11 @@ def main():
             for method,sector in (('C',512),('D+',4096)):
                 trial=Trial(base,method,sector);trials.append(trial);trial.start();trial.read()
                 trial.import_files('whole');trial.import_files('selected')
+            # Independently inspect the actual SMB server backing tree, not
+            # the kernel client cache. Both roots remain on the same share.
+            with cifs() as share:
+                for trial in trials:
+                    trial.import_files('whole',share);trial.import_files('selected',share)
             trials[0].release()
             trials[1].read()  # A release must not disturb B's held mapping.
             trials[1].release(crash=True)
