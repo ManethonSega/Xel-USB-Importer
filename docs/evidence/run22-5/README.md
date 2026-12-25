@@ -190,3 +190,26 @@ test same-scope geometry and actual conflicting/locked/dirty/hibernated/error
 cases, and prove the decisions on C and D+. No runtime dependency or existing
 route was changed. No new full CI or package reload was requested for this
 in-progress slice, and no F/E/OSS/H result was advanced.
+
+
+## T02 independent review by Copilot Fusion (25 December 2026)
+
+- Reviewer: GitHub Copilot Fusion, the available Copilot Free model selected with Sega's authorization after Claude Sonnet 5.6 was unavailable on the account. The underlying routed model is not disclosed; no Claude model or separate named second-model review is claimed.
+- Reviewed candidate: `7db7956a47cbb808ab53c54204f8115ba242bad5`; base: `874b305f8974f738991952347d71bb837877ff22`. The first submission used the two exact GitHub changed-file diff hunks (`native_reader.py`, `test_persistent_reader.py`) and the unchanged `reviewed_import.py` caller excerpt. Formatting and file labels differ from the previously archived shell-generated packet, so its earlier SHA-256 is not attributed to this submission. No unrelated repository context or credentials were supplied.
+- First verdict: **INCONCLUSIVE**. The shown fresh EOF, partition scope and fail-closed release paths were supported, but the omitted `PersistentReadSession.read` implementation prevented verification of per-read authorization, frame/byte limits and rotation enforcement.
+- With further explicit authorization, a follow-up supplied exact candidate excerpts of `AuthorityStream`, `ReadChannel`, `_run`, `PersistentReadSession`, `ImageReader`, the qualification-client authorization/range/close functions, `MAX_READ`, the reviewed-import callback and source release/quarantine path, and relevant existing controlled-child tests. The review was performed in the same standalone Copilot chat, without attaching the repository or requesting edits, execution or tooling.
+
+### Final reviewer verdict: CHANGES REQUIRED
+
+| Severity | Finding and evidence | Disposition |
+| --- | --- | --- |
+| Medium | `native_reader.py` `_run` (lines 267–315, particularly 295) invokes `ReadChannel.ready` without `reserve`. `ReadChannel.ready` (lines 244–265) bounds individual requests to the partition and 1 MiB, but not cumulative source traffic for the one-shot parser. The `_run` output limit (line 299) does not bound total broker reads. | Open. Review and qualify an appropriate cumulative broker budget for each parser lifetime, including one-shot fresh EOF/listing workloads; preserve existing authorization, partition and output protections. |
+| Medium finding, related observation | `PersistentReadSession.read` (lines 367–415) reserves up to 64 MiB/4096 broker calls per exchange, reset for each of the 64 frames allowed per session. This implies a finite theoretical maximum of 4 GiB of broker-read traffic per full session, not a measured transfer or an unbounded session. The reviewer requests a lifetime-level budget and tests. The existing `test_broker_budget_denies_before_source_read` (lines 218–226) verifies reservation denial precedes the source read, not one-shot or cumulative lifetime enforcement. | Open. Establish workload-appropriate total budget and test cumulative behavior without weakening verified restrictions or falsely claiming this bound was measured. |
+
+The reviewer supported these existing paths after the additional context:
+
+- Fresh EOF: a separate one-shot parser remains in use; the idle persistent parser is retained only for an authority-backed zero-expected operation in the same slice.
+- Per-read authorization: checks surround persistent exchanges and authority source requests, and one-shot operations check before, during and after their operation.
+- Fail-closed release: release uncertainty is latched, subsequent reader reuse fails closed, the adapter retains the lease on a close error, and the importer quarantines the affected source on unconfirmed release.
+
+This was a static independent AI review of specific excerpts, not a native binary inspection or a new integration test. The candidate's existing six successful hosted jobs and earlier performance results remain valid for their exact revision and scope. No candidate code was changed, no corrective test or CI was run, and the reviewer did not approve the candidate. **T02 remains open due to the medium-severity review finding, rather than solely the previous Copilot access restriction.** The next work is to investigate that finding against the performance and scope contract, develop focused regression tests and an appropriate correction if confirmed, then requalify and obtain a fresh review. Keep the candidate ref, main, Run 23 and physical acceptance unchanged. The T04 slice remains independent and open.
