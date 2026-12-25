@@ -8,8 +8,13 @@ apt-get update
 candidate() {
     apt-cache policy "$1" | awk '/Candidate:/ {print $2}'
 }
-util=$(candidate util-linux)
-sync=$(candidate rsync)
+if [ -n "${RUN225_LOCK_FILE:-}" ]; then
+    util=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["packages"]["util-linux"])' "$RUN225_LOCK_FILE")
+    sync=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["packages"]["rsync"])' "$RUN225_LOCK_FILE")
+else
+    util=$(candidate util-linux)
+    sync=$(candidate rsync)
+fi
 test -n "$util" && test "$util" != '(none)'
 test -n "$sync" && test "$sync" != '(none)'
 apt-cache policy util-linux rsync

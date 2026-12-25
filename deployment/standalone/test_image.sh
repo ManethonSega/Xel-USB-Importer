@@ -11,6 +11,7 @@ run() {
         --entrypoint python "$image" "$@"
 }
 run -m pip check
+run /opt/xel-run225-tools/qualify_run225_tools.py /opt/xel-importer/tests/data/dftt/7-undel-ntfs.zip
 run /opt/xel-importer/qualify.py
 run /opt/xel-importer/deployment/standalone/qualify_dftt.py /opt/xel-importer/tests/data/dftt
 run /opt/xel-importer/deployment/standalone/qualify_run20_fat.py /opt/xel-importer/tests/data/dftt

@@ -1,0 +1,48 @@
+name: Run 22.5 locked offline tool stage
+
+# Focused exact Docker stage; final release still requires full independent
+# package reload and C/D+ integrated qualification.
+on:
+  push:
+    branches:
+      - 'feature/run22-5-truenas-import-work'
+    paths:
+      - '.github/workflows/run225-locked-tools.yml'
+      - 'deployment/standalone/Dockerfile'
+      - 'deployment/standalone/run225-tool-lock.json'
+      - 'deployment/standalone/verify_run225_tools.py'
+      - 'deployment/standalone/qualify_run225_tools.py'
+
+permissions:
+  contents: read
+
+jobs:
+  locked-offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build exact approved tool stage
+        run: |
+          set -o pipefail
+          DOCKER_BUILDKIT=1 docker build --platform linux/amd64 --target run225-tools \
+            --build-arg BASE_IMAGE=python@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 \
+            -f deployment/standalone/Dockerfile -t run225-locked-tools . 2>&1 | tee locked-tools-build.txt
+      - name: Networkless unprivileged exact tool execution on regular fixtures
+        run: |
+          set -o pipefail
+          docker run --rm --pull never --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --user 10001:10001 \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=128m \
+            --mount "type=bind,source=$PWD/tests/data/dftt/7-undel-ntfs.zip,target=/reference.zip,readonly" \
+            --entrypoint python run225-locked-tools /opt/xel-run225-tools/qualify_run225_tools.py /reference.zip 2>&1 | tee locked-tools-offline.txt
+      - name: Retain package evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: run225-locked-${{ github.sha }}
+          path: locked-tools-*.txt
+          if-no-files-found: warn
+          retention-days: 30

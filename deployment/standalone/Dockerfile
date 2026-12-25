@@ -32,7 +32,18 @@ RUN curl --fail --silent --show-error --location --max-time 60 --max-filesize 22
     --output /build/dfr-01-ext.dd.bz2 https://cfreds-archive.nist.gov/dfr-images/dfr-01-ext.dd.bz2 \
     && echo '1f98fc96dfc8fe8ae53f51be391f47fcb08065d9f94aafbaa9d6d479382b0cea  /build/dfr-01-ext.dd.bz2' | sha256sum --check
 
-FROM ${BASE_IMAGE} AS runtime
+# Approved Run 22.5 binaries and corresponding source in the offline image.
+# Lock and verify the actual patched Debian packages; no runtime installation.
+FROM ${BASE_IMAGE} AS run225-tools
+COPY deployment/standalone/intake_run225_tools.sh /tmp/intake-run225-tools.sh
+COPY deployment/standalone/run225-tool-lock.json deployment/standalone/verify_run225_tools.py deployment/standalone/qualify_run225_tools.py /opt/xel-run225-tools/
+RUN mkdir /evidence \
+    && RUN225_LOCK_FILE=/opt/xel-run225-tools/run225-tool-lock.json sh /tmp/intake-run225-tools.sh \
+    && python /opt/xel-run225-tools/verify_run225_tools.py /opt/xel-run225-tools/run225-tool-lock.json /evidence \
+    && mv /evidence/source /evidence/licenses /evidence/packages.tsv /evidence/tool-sha256.txt /opt/xel-run225-tools/ \
+    && rm -rf /evidence /var/lib/apt/lists/* /etc/apt/sources.list.d/run225-source.sources /tmp/intake-run225-tools.sh
+
+FROM run225-tools AS runtime
 ARG SOURCE_REVISION=unknown
 ARG BASE_IMAGE
 LABEL org.opencontainers.image.title="Xel USB Importer" \
@@ -89,8 +100,9 @@ COPY deployment/c/host_preflight.py deployment/c/source-policy.example.json ./c-
 COPY deployment/standalone/offline_smoke.py ./offline_smoke.py
 COPY deployment/standalone/lifecycle_smoke.py ./lifecycle_smoke.py
 COPY deployment/dplus/fd_probe.py deployment/dplus/ddrescue_probe.py ./probes/
-RUN for tool in ddrescue ddrescuelog mmls fls icat testdisk photorec ffmpeg ffprobe raw-identify dcraw_emu openssl xel-fs-reader unearth; do command -v "$tool" || exit 1; done \
-    && (for tool in ddrescue ddrescuelog mmls fls icat testdisk photorec ffmpeg ffprobe raw-identify dcraw_emu openssl xel-fs-reader unearth; do sha256sum "$(command -v "$tool")"; done) > /opt/xel-importer/tool-sha256.txt \
+RUN for tool in ddrescue ddrescuelog mmls fls icat testdisk photorec ffmpeg ffprobe raw-identify dcraw_emu openssl xel-fs-reader unearth blkid rsync; do command -v "$tool" || exit 1; done \
+    && (for tool in ddrescue ddrescuelog mmls fls icat testdisk photorec ffmpeg ffprobe raw-identify dcraw_emu openssl xel-fs-reader unearth blkid rsync; do sha256sum "$(command -v "$tool")"; done) > /opt/xel-importer/tool-sha256.txt \
+    && python /opt/xel-run225-tools/verify_run225_tools.py /opt/xel-run225-tools/run225-tool-lock.json /opt/xel-run225-tools \
     && unearth --version \
     && python -c 'import hashlib,json; p="/usr/bin/unearth"; print(json.dumps(dict(repository="https://github.com/ManethonSega/Unearth",revision="eaf4ab743142a1eaf8ec89fc6771d4b51aae9210",binary_sha256=hashlib.file_digest(open(p,"rb"),"sha256").hexdigest())))' > /opt/xel-importer/unearth-provenance.json \
     && mkdir -p /var/lib/xel-importer && chown 10001:10001 /var/lib/xel-importer && chmod 0700 /var/lib/xel-importer

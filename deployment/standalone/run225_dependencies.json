@@ -1,6 +1,6 @@
 {
-  "status": "intake-only",
-  "runtime_change": false,
+  "status": "approved-locked-tool-candidate",
+  "runtime_change": "candidate only; no active promotion or runtime route",
   "upstream_python_imports": {
     "import_disk.py": [
       "asyncio",
@@ -26,13 +26,26 @@
       "subprocess"
     ]
   },
-  "upstream_executables": ["blkid", "file", "mount", "rsync", "umount", "uname"],
+  "upstream_executables": [
+    "blkid",
+    "file",
+    "mount",
+    "rsync",
+    "umount",
+    "uname"
+  ],
   "current_xel_decision": {
     "middlewared": "not adopted",
     "psutil": "not adopted",
     "async_timeout": "not adopted",
-    "rsync": "existing comparison tool only; runtime adoption pending Run 22.5 qualification",
-    "kernel_mount": "not adopted; private broker feasibility pending T05 and T07"
+    "rsync": "approved pinned offline candidate, runtime invocation and full package qualification pending",
+    "kernel_mount": "not adopted; private broker feasibility pending T05 and T07",
+    "blkid": "approved pinned offline candidate, scoped runtime acquisition and full package qualification pending"
   },
-  "offline_rule": "No runtime network download. Every adopted binary and source obligation must be pinned, packaged and independently reloaded before acceptance."
+  "offline_rule": "No runtime network download. Every adopted binary and source obligation must be pinned, packaged and independently reloaded before acceptance.",
+  "intake_evidence": {
+    "job": "https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51772127295/job/160051748801",
+    "lock": "run225-tool-lock.json",
+    "source": "exact corresponding Debian source archives retained in candidate image"
+  }
 }

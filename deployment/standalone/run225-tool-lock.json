@@ -1,0 +1,20 @@
+{
+  "architecture": "amd64",
+  "intake_base": "python@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64",
+  "packages": {
+    "util-linux": "2.38.1-5+deb12u4",
+    "rsync": "3.5.0+ds1-0+deb12u1"
+  },
+  "executables": {
+    "/usr/sbin/blkid": "74741a0f13530b81b21d6c834ac8d5ca3b08487aa6c943b61f5d3be47c04e436",
+    "/usr/bin/rsync": "1611710224a308eb2debca6d89c52b627fd90b5814f63b8a129fc1dba3587c41"
+  },
+  "sources": {
+    "rsync_3.5.0+ds1-0+deb12u1.dsc": "f9db9edfcb86f90157eac53aff478a4dafd735370fe1fb02526a28228333757d",
+    "rsync_3.5.0+ds1-0+deb12u1.debian.tar.xz": "0d782518de14a6f1091bc75304ea10faba809e21e70552197eaab9b416ca8643",
+    "rsync_3.5.0+ds1.orig.tar.xz": "d5de0c8a95b00e0f50038ba04526bcbd5fe4f3ff97b4035bb97b084398bfbb60",
+    "util-linux_2.38.1-5+deb12u4.dsc": "b4f1f87667da29ecef3616610c0c1d5f2292a5687f8e6872a3d401c3fa7b286f",
+    "util-linux_2.38.1-5+deb12u4.debian.tar.xz": "eb87452194c03fb01b61a28a2d69b0fd06582917d7b0047be33199aef249dc05",
+    "util-linux_2.38.1.orig.tar.xz": "60492a19b44e6cf9a3ddff68325b333b8b52b6c59ce3ebd6a0ecaa4c5117e84f"
+  }
+}
