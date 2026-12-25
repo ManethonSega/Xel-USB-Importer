@@ -9,6 +9,7 @@ on:
     paths:
       - '.github/workflows/run225-mapping.yml'
       - 'tests/lab_run225_slice_mapping.py'
+      - 'tests/lab_run225_slot_isolation.py'
 
 permissions:
   contents: read
@@ -30,11 +31,17 @@ jobs:
           set -o pipefail
           for tool in losetup blkid mount umount mkfs.ext4 mkfs.fat mcopy mkfs.ntfs ntfscp mkfs.exfat rsync; do command -v "$tool"; done
           sudo unshare --mount --propagation private env CI=true GITHUB_ACTIONS=true PYTHONPATH="$PWD" /usr/bin/python3 -B tests/lab_run225_slice_mapping.py 2>&1 | tee mapping-evidence.txt
+      - name: Test two independent mapped slot identities and lifetimes
+        run: |
+          set -o pipefail
+          sudo unshare --mount --propagation private env CI=true GITHUB_ACTIONS=true PYTHONPATH="$PWD/tests:$PWD" /usr/bin/python3 -B tests/lab_run225_slot_isolation.py 2>&1 | tee slot-evidence.txt
       - name: Retain kernel ABI evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: run225-mapping-${{ github.sha }}
-          path: mapping-evidence.txt
+          path: |
+            mapping-evidence.txt
+            slot-evidence.txt
           if-no-files-found: warn
           retention-days: 14
