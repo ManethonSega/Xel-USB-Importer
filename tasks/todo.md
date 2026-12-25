@@ -21,6 +21,7 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
   - [x] Actual private FAT16, FAT32, exFAT and NTFS mount feasibility at 512 bytes; ext4 512/4096 normal and crash gates repeated successfully. D+ host-visible mapping isolation and runtime authority remain open.
 - [ ] T06 Generalize D+ to independent device generations, multiple partitions and selective removal.
   - [x] Controlled baseline: existing host add refuses a second distinct generation before mutation; singleton mapper would stop A to start B. Versioned independent journal/worker architecture proposed and approved for disposable lab implementation.
+  - [x] Approved v2 independent generation control-plane model, strict identities/default-off, per-slot release and all-read revocation, five focused tests and 26 hotplug regressions passed. Actual host journal and independent workers remain open.
 - [ ] T07 Prove the D+ mount broker, automatic scoped grants, persistent toggle and isolated cleanup.
 - [ ] **Checkpoint** Independent mount feasibility recorded for each method.
 

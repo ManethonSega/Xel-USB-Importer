@@ -1,0 +1,109 @@
+"""Approved v2 per-generation architecture, no device operations."""
+import unittest
+from dataclasses import replace
+from xel_importer.dplus_hotplug import HostHotplugPolicy, admit, current_boot_id, removal_request
+from xel_importer.dplus_generations import GenerationJournal, GenerationSet
+from xel_importer.devices import SourceDenied
+from test_dplus_hotplug import source, policy_row
+
+
+class Backend:
+    def __init__(self, events, slot):
+        self.events=events; self.slot=slot; self.fail_stop=False
+    def validate(self, binding): self.events.append(('validate', self.slot))
+    def create(self, binding): self.events.append(('create', self.slot))
+    def start(self, binding): self.events.append(('start', self.slot))
+    def revoke(self): self.events.append(('revoke', self.slot))
+    def stop(self, binding):
+        self.events.append(('stop', self.slot))
+        if self.fail_stop: raise RuntimeError('unconfirmed release')
+    def remove(self, binding): self.events.append(('remove', self.slot))
+
+
+class IndependentGenerationsTests(unittest.TestCase):
+    def setUp(self):
+        p=HostHotplugPolicy.parse(policy_row(allowed_ports=['auto']))
+        a=source()
+        b=replace(a, host_name='sdc',sysfs_path=a.sysfs_path.replace('1-2','1-3').replace('/sdb','/sdc'),
+                  dev=(8,32),diskseq=92,port='usb1/3')
+        self.a,_=admit(p,a);self.b,_=admit(p,b)
+        self.boot=current_boot_id()
+        self.events=[];self.backends={}
+        def factory(binding):
+            self.backends[binding.slot]=Backend(self.events,binding.slot)
+            return self.backends[binding.slot]
+        self.mapper=GenerationSet(factory)
+        self.mapper.enable()
+
+    def journal(self,*pairs):
+        return GenerationJournal.parse({'version':2,'boot_id':self.boot,'entries':[
+            {'slot':slot,'request':request.row()} for slot,request in pairs]}, current_boot=self.boot)
+
+    def test_strict_identity_slots_and_duplicate_serial(self):
+        journal=self.journal((0,self.a),(1,self.b))
+        a,b=journal.entries
+        self.assertEqual(a.request.serial_hint,b.request.serial_hint)
+        self.assertNotEqual(a.request.generation,b.request.generation)
+        self.assertNotEqual(a.node,b.node)
+        self.assertNotEqual(a.uid,b.uid)
+        self.assertNotEqual(a.gid,b.gid)
+        for pairs in (((0,self.a),(0,self.b)),((0,self.a),(1,self.a)),((64,self.a),),((True,self.a),)):
+            with self.assertRaises(ValueError): self.journal(*pairs)
+
+    def test_independent_activation_and_stale_remove(self):
+        a,b=self.journal((0,self.a),(1,self.b)).entries
+        self.mapper.apply(a); self.mapper.apply(b)
+        self.assertEqual(set(self.mapper.active),{0,1})
+        self.assertFalse(any(op=='stop' for op,slot in self.events))
+        self.mapper.apply(self.journal((0,removal_request(self.a,'sdb'))).entries[0])
+        self.assertEqual(set(self.mapper.active),{1})
+        self.assertEqual(self.mapper.released[0],self.a.generation)
+        self.mapper.apply(self.journal((1,removal_request(self.a,'sdb'))).entries[0])
+        self.assertEqual(set(self.mapper.active),{1})
+        self.assertNotIn(('stop',1),self.events)
+
+    def test_uncertain_release_pins_only_affected_slot(self):
+        a,b=self.journal((0,self.a),(1,self.b)).entries
+        self.mapper.apply(a);self.mapper.apply(b)
+        self.backends[0].fail_stop=True
+        with self.assertRaises(RuntimeError):
+            self.mapper.apply(self.journal((0,removal_request(self.a,'sdb'))).entries[0])
+        self.assertEqual(set(self.mapper.active),{0,1})
+        self.assertEqual(self.mapper.blocked,{0})
+        self.assertNotIn(('stop',1),self.events)
+        self.assertNotIn(0,self.mapper.released)
+        self.events.clear()
+        self.assertEqual(self.mapper.disable(),{0})
+        self.assertEqual(self.events[:2],[('revoke',0),('revoke',1)])
+        self.assertEqual(set(self.mapper.active),{0})
+        self.assertIn(1,self.mapper.released)
+
+    def test_default_off_and_cross_slot_backend_reuse_denied(self):
+        a,b=self.journal((0,self.a),(1,self.b)).entries
+        shared=Backend(self.events,0)
+        disabled=GenerationSet(lambda _: shared)
+        with self.assertRaises(SourceDenied):
+            disabled.apply(a)
+        self.assertEqual(self.events,[])
+        disabled.enable()
+        disabled.apply(a)
+        with self.assertRaises(SourceDenied):
+            disabled.apply(b)
+        self.assertEqual(set(disabled.active),{0})
+
+    def test_stale_boot_journal_and_partial_creation_are_not_reused(self):
+        a,b=self.journal((0,self.a),(1,self.b)).entries
+        with self.assertRaises(ValueError):
+            GenerationJournal.parse({'version':2,'boot_id':self.boot,'entries':[]},
+                                    current_boot='00000000-0000-0000-0000-000000000000')
+        backend=Backend(self.events,0)
+        def fail(_): raise RuntimeError('uncertain create')
+        backend.create=fail
+        mapper=GenerationSet(lambda binding: backend if binding.slot==0 else Backend(self.events,1))
+        mapper.enable()
+        with self.assertRaises(RuntimeError): mapper.apply(a)
+        self.assertEqual(mapper.blocked,{0})
+        with self.assertRaises(SourceDenied): mapper.apply(a)
+        mapper.apply(b)
+        self.assertEqual(set(mapper.active),{0,1})
+        self.assertNotIn(0,mapper.released)
