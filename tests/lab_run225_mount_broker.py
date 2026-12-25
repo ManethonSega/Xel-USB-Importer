@@ -32,6 +32,7 @@ from xel_importer.devices import SourceDenied
 from xel_importer.dplus_hotplug import current_boot_id
 from xel_importer.mount_worker import MountRequest, scoped_mount
 from xel_importer.mount_cleanliness import NtfsLabEvidence
+from xel_importer.mount_view import MountView,mount_view,verify_mount_view
 from xel_importer.native_process import NativeReleaseUnconfirmed
 from xel_importer.native_reader import Slice,seal_image
 from lab_run225_slice_mapping import (RSYNC_DIRS,RSYNC_FILES,RSYNC_MTIMES,denied_exclusive,
@@ -75,7 +76,7 @@ def child(args):
         proof=NtfsLabEvidence(**row['ntfs_evidence']) if row.get('ntfs_evidence') else None
         with scoped_mount(source_fd,record,request,authorized,root,probe_tool=shutil.which('blkid'),ntfs_lab_evidence=proof) as (directory,mapping,revalidate):
             revalidate()
-            send_fd(channel,directory,{'name':mapping.name,'dev':mapping.dev,'diskseq':mapping.diskseq})
+            send_fd(channel,directory,{'name':mapping.name,'dev':mapping.dev,'diskseq':mapping.diskseq,'view':asdict(mount_view(directory))})
             ready=True
             # Any other bytes or parent disappearance revoke this private
             # broker. There is intentionally no arbitrary operation protocol.
@@ -98,14 +99,16 @@ def map_arg(args):
 
 
 READER=r"""
-import os,stat,sys
+import json,os,stat,sys
 from pathlib import Path
 from xel_importer.source_tree import DirectoryReader
-fd=int(sys.argv[1])
+from xel_importer.mount_view import MountView
+fd=int(sys.argv[1]);evidence=MountView(**json.loads(sys.argv[2]))
 fields=dict(line.split(':',1) for line in Path('/proc/self/status').read_text().splitlines() if ':' in line)
 assert os.geteuid()==65534 and fields['NoNewPrivs'].strip()=='1'
 assert all(int(fields[k].strip(),16)==0 for k in ('CapEff','CapPrm','CapBnd','CapInh','CapAmb'))
-reader=DirectoryReader(fd,block_protected=True,driver_qualified=True)
+assert os.readlink('/proc/self/ns/mnt')==sys.argv[3]
+reader=DirectoryReader(fd,block_protected=True,driver_qualified=True,mount_evidence=evidence)
 try:
     entries=list(reader.inventory())
     assert any(e['path']==('sample.txt',) and e['kind']=='file' for e in entries)
@@ -174,10 +177,11 @@ class Trial:
                 'Independent namespace identity did not change')
         mountinfo=Path(f'/proc/{self.process.pid}/mountinfo').read_text().splitlines()
         matching=[line for line in mountinfo if line.split()[2]==':'.join(map(str,actual.dev))]
-        require(len(matching)==1 and {'ro','nodev','nosuid','noexec'}<=set(matching[0].split()[5].split(',')),
+        require(len(matching)==1 and {'ro','nodev','nosuid','noexec'}<=set(matching[0].split()[5].split(',')) and int(matching[0].split()[0])==self.mapping['view']['mount'],
                 'Independent mount flags or identity differ')
         require(not any(line.split()[2]==':'.join(map(str,actual.dev)) for line in Path('/proc/self/mountinfo').read_text().splitlines()),
                 'Private mount leaked into observer namespace')
+        verify_mount_view(self.directory,MountView(**self.mapping['view']))
         verify_fd(self.source_fd,self.record);denied_exclusive(self.loop)
         print(f'PASS: {self.method} {self.filesystem} separate capability-only broker, exact mounted partition, private namespace',flush=True)
 
@@ -211,11 +215,11 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
 
     def read(self):
         require(self.process.poll() is None,'Broker terminated before directory read')
-        # The trusted root observer joins only the known broker namespace and
-        # drops every capability before executing the ordinary directory reader.
-        result=subprocess.run(['/usr/bin/nsenter',f'--mount=/proc/{self.process.pid}/ns/mnt','--','/usr/bin/setpriv',
+        # Ordinary reader stays in the observer namespace. Only the exact
+        # directory descriptor (not the raw FD or namespace) is inherited.
+        result=subprocess.run(['/usr/bin/setpriv',
                 '--reuid=65534','--regid=65534','--clear-groups','--bounding-set=-all','--inh-caps=-all',
-                '--ambient-caps=-all','--no-new-privs',sys.executable,'-B','-c',READER,str(self.directory)],
+                '--ambient-caps=-all','--no-new-privs',sys.executable,'-B','-c',READER,str(self.directory),json.dumps(self.mapping['view']),os.readlink('/proc/self/ns/mnt')],
                 pass_fds=(self.directory,),capture_output=True,timeout=15,
                 env={'PATH':'/usr/sbin:/usr/bin:/bin','PYTHONPATH':os.getcwd(),'LC_ALL':'C'})
         require(result.returncode==0,'Unprivileged reader failed: '+repr(result.stderr))
@@ -228,11 +232,11 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
             lease,keep=os.pipe2(os.O_CLOEXEC)
             scope=hashlib.sha256(json.dumps(asdict(self.scope),sort_keys=True).encode()).hexdigest()
             try:
-                result=subprocess.run(['/usr/bin/nsenter',f'--mount=/proc/{self.process.pid}/ns/mnt','--','/usr/bin/setpriv',
+                result=subprocess.run(['/usr/bin/setpriv',
                     '--reuid=65534','--regid=65534','--clear-groups','--bounding-set=-all','--inh-caps=-all',
                     '--ambient-caps=-all','--no-new-privs',sys.executable,'-B',
                     str(Path(__file__).with_name('lab_run225_mounted_import.py').resolve()),str(self.directory),
-                    str(lease),str(base),mode,record_token(self.record),scope,self.filesystem],pass_fds=(self.directory,lease),
+                    str(lease),str(base),mode,record_token(self.record),scope,self.filesystem,json.dumps(self.mapping['view']),os.readlink('/proc/self/ns/mnt')],pass_fds=(self.directory,lease),
                     capture_output=True,timeout=60,env={'PATH':'/usr/sbin:/usr/bin:/bin','PYTHONPATH':os.getcwd(),'LC_ALL':'C'})
             finally:os.close(lease);os.close(keep)
             require(result.returncode==0,'Unprivileged mounted import failed: '+repr(result.stderr))

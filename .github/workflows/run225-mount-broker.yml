@@ -10,6 +10,8 @@ on:
       - 'tests/lab_run225_mounted_import.py'
       - 'xel_importer/mounted_import.py'
       - 'xel_importer/mounted_inventory.py'
+      - 'xel_importer/mount_view.py'
+      - 'xel_importer/source_tree.py'
       - 'xel_importer/rsync_import.py'
       - 'xel_importer/verified_publish.py'
       - 'tests/test_run225_mount_broker.py'

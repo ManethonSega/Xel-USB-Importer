@@ -21,6 +21,7 @@ from .engine_identity import checked_tool
 from .importer import descend,file_fd,portable_name
 from .manifest_store import MAX_PAGE
 from .mounted_inventory import observed_stamp
+from .mount_view import verify_mount_view
 from .native_process import NativeReleaseUnconfirmed
 from .native_reader import F_ADD_SEALS,F_GET_SEALS,SEALS
 
@@ -183,7 +184,7 @@ def _verify_stage(stage_fd,expected,authorized):
     return observed
 
 
-def stage_page(store,root_fd,stage_fd,volume,after,authorized,*,fixture=False,timeout=120,fixture_diagnostic=None):
+def stage_page(store,root_fd,stage_fd,volume,after,authorized,*,fixture=False,timeout=120,fixture_diagnostic=None,mount_evidence=None):
     """Stage a single sealed bounded page into a new private empty directory."""
     if fixture_diagnostic is not None and not fixture:
         raise SourceDenied('Diagnostics are restricted to generated fixtures')
@@ -197,10 +198,8 @@ def stage_page(store,root_fd,stage_fd,volume,after,authorized,*,fixture=False,ti
             or stage.st_uid!=os.geteuid() or stage.st_mode&0o077):
         raise SourceDenied('Separate private stage required')
     if not fixture:
-        matches=[row for row in storage.mount_records() if row[0]==root_mount]
-        if (root_mount==stage_mount or len(matches)!=1 or
-                not {'ro','nodev','nosuid','noexec'}<=set(matches[0][4])):
-            raise SourceDenied('Reviewed private read-only source mount required')
+        if root_mount==stage_mount:raise SourceDenied('Source and stage must be on distinct mounts')
+        verify_mount_view(root_fd,mount_evidence)
     with os.scandir(stage_fd) as entries:
         if next(entries,None) is not None:raise SourceDenied('Stage must be new and empty')
     page=store.page(after,MAX_PAGE)

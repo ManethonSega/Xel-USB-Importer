@@ -12,6 +12,7 @@ from . import storage
 from .devices import SourceDenied
 from .importer import portable_name
 from .manifest_store import MAX_PAGE, PlanEntry
+from .mount_view import verify_mount_view
 from .source_names import posix_name_evidence
 
 
@@ -34,7 +35,7 @@ def _selection(selected):
     return result
 
 
-def scan_manifest(store,root_fd,volume,selected,authorized,*,fixture=False,filesystem=None):
+def scan_manifest(store,root_fd,volume,selected,authorized,*,fixture=False,filesystem=None,mount_evidence=None):
     """Stream at most one bounded page in memory; do not silently truncate.
 
     Observe all siblings of selected directories, but do not traverse an
@@ -50,9 +51,7 @@ def scan_manifest(store,root_fd,volume,selected,authorized,*,fixture=False,files
         raise SourceDenied('Mounted inventory requires a directory descriptor')
     mount=storage.mount_id(root_fd)
     if not fixture:
-        rows=[row for row in storage.mount_records() if row[0]==mount]
-        if len(rows)!=1 or not {'ro','nodev','nosuid','noexec'}<=set(rows[0][4]):
-            raise SourceDenied('A protected private read-only mount is required')
+        verify_mount_view(root_fd,mount_evidence)
     choices=_selection(selected);seen=set();count=total=0;page=[]
     prefixes={path[:n] for path in choices or () for n in range(1,len(path)+1)}
     store.begin()

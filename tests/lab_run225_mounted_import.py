@@ -1,5 +1,5 @@
 """Disposable child of the independently observed limited mount broker lab."""
-import hashlib
+import json
 import os
 from pathlib import Path
 import select
@@ -8,13 +8,15 @@ import sys
 from xel_importer.db import Database
 from xel_importer.manifest_store import ManifestStore
 from xel_importer.mounted_import import run_mounted_import
+from xel_importer.mount_view import MountView
 
 
 def main():
-    fd,lease,path,mode,generation,scope,filesystem=sys.argv[1:]
+    fd,lease,path,mode,generation,scope,filesystem,view,namespace=sys.argv[1:]
     fd,lease=int(fd),int(lease);base=Path(path)
     status=dict(line.split(':',1) for line in Path('/proc/self/status').read_text().splitlines() if ':' in line)
     assert os.geteuid()==65534 and status['NoNewPrivs'].strip()=='1'
+    assert os.readlink('/proc/self/ns/mnt')==namespace
     assert all(int(status[k].strip(),16)==0 for k in ('CapEff','CapPrm','CapBnd','CapInh','CapAmb'))
     assert mode in ('whole','selected') and filesystem in ('ext4','fat16','fat32','exfat','ntfs')
     authorized=lambda:not select.select([lease],[],[],0)[0]
@@ -34,7 +36,7 @@ def main():
         return 0<size<=1024*1024 and 0<count<=64 and free.f_bavail*free.f_frsize>=size+1024*1024
     try:
         selected=None if mode=='whole' else (((b'selected',b'keep.txt'),(b'selected',b'empty')) if filesystem=='ext4' else ((b'sample.txt',),))
-        result=run_mounted_import(store,fd,stagefd,destfd,'volume-01',selected,authorized,reserve,filesystem=filesystem)
+        result=run_mounted_import(store,fd,stagefd,destfd,'volume-01',selected,authorized,reserve,filesystem=filesystem,mount_evidence=MountView(**json.loads(view)))
         print(f'PASS: {mode} actual mounted manifest, rsync staging and verified publication: {result}',flush=True)
     finally:os.close(stagefd);os.close(destfd);os.close(fd);os.close(lease)
 

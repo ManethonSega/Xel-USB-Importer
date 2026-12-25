@@ -9,21 +9,26 @@ from dataclasses import asdict
 import stat
 from . import storage
 from .devices import SourceDenied
+from .mount_view import verify_mount_view
 from .source_names import posix_name_evidence
 
 FILE_FLAGS=os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK
 
 class DirectoryReader:
-    def __init__(self,root_fd,*,block_protected=False,driver_qualified=False,fixture=False):
+    def __init__(self,root_fd,*,block_protected=False,driver_qualified=False,fixture=False,mount_evidence=None):
         self.fd=os.dup(root_fd)
         try:
             if not stat.S_ISDIR(os.fstat(self.fd).st_mode):raise SourceDenied("Source root is not a directory")
             self.mount=storage.mount_id(self.fd)
             self.fixture=fixture
             if not fixture:
-                matches=[record for record in storage.mount_records() if record[0]==self.mount]
-                if not block_protected or not driver_qualified or not matches or "ro" not in matches[0][4]:
+                if not block_protected or not driver_qualified:
                     raise SourceDenied("Source mount, block protection or driver qualification unverified")
+                if mount_evidence is None:
+                    matches=[record for record in storage.mount_records() if record[0]==self.mount]
+                    if not matches or "ro" not in matches[0][4]:
+                        raise SourceDenied("Source mount, block protection or driver qualification unverified")
+                else:verify_mount_view(self.fd,mount_evidence)
         except BaseException:
             os.close(self.fd);raise
         self.snapshot={}

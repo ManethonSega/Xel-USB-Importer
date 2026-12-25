@@ -127,7 +127,7 @@ def _finish_directories(store,source_root,dest_root,volume,authorized):
 
 
 def run_mounted_import(store,source_root,stage_root,dest_root,volume,selected,authorized,reserve,
-                       *,fixture=False,filesystem=None):
+                       *,fixture=False,filesystem=None,mount_evidence=None):
     """One new reviewed volume; retained stage and durable intent on failure.
 
     reserve is an independent caller-owned capacity/reservation gate. The
@@ -139,7 +139,7 @@ def run_mounted_import(store,source_root,stage_root,dest_root,volume,selected,au
     source=identity(source_root)
     if source in (identity(stage_root),identity(dest_root)):
         raise SourceDenied('Source and output must be distinct')
-    plan=scan_manifest(store,source_root,volume,selected,authorized,fixture=fixture,filesystem=filesystem)
+    plan=scan_manifest(store,source_root,volume,selected,authorized,fixture=fixture,filesystem=filesystem,mount_evidence=mount_evidence)
     _check(authorized)
     if reserve(plan['logical_bytes'],plan['count']) is not True:
         raise SourceDenied('Independent import capacity reservation required')
@@ -149,7 +149,7 @@ def run_mounted_import(store,source_root,stage_root,dest_root,volume,selected,au
         name=f'batch-{cursor}'
         os.mkdir(name,mode=0o700,dir_fd=stage_root)
         with descend(stage_root,(name,)) as batch:
-            staged=stage_page(store,source_root,batch,volume,cursor,authorized,fixture=fixture)
+            staged=stage_page(store,source_root,batch,volume,cursor,authorized,fixture=fixture,mount_evidence=mount_evidence)
             published=publish_page(store,source_root,batch,dest_root,volume,cursor,authorized)
             if staged['next']!=published['next'] or staged['staged']!=published['published']:
                 raise SourceDenied('Staging and publication page disagree')
