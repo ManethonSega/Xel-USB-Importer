@@ -1,5 +1,6 @@
 """Run 22.5 detection evidence on generated regular images only."""
 import hashlib
+import os
 from pathlib import Path
 import shutil
 import struct
@@ -9,7 +10,7 @@ import unittest
 
 from xel_importer.devices import SourceDenied
 from xel_importer.native_reader import Slice, flagged_volume, partitions
-from xel_importer.volume_probe import classify_probe
+from xel_importer.volume_probe import acquire_header_evidence, classify_probe, reconcile_header_evidence
 
 
 class ProbeDecisionTests(unittest.TestCase):
@@ -110,6 +111,13 @@ class GeneratedImageProbeTests(unittest.TestCase):
                     self.assertEqual(scope, Slice(0, size * 1024 * 1024))
                 decision = self.probe(image, scope)
                 self.assertEqual((decision.filesystem, decision.status), (fs, status))
+                with image.open('rb') as source:
+                    header = acquire_header_evidence(
+                        lambda offset, length: os.pread(source.fileno(), length, offset),
+                        start=scope.start, length=scope.length, source_size=image.stat().st_size,
+                        sector=scope.sector, authorized=lambda: True)
+                self.assertEqual(header.geometry, 'consistent')
+                self.assertEqual(reconcile_header_evidence(header, decision), decision)
 
     def test_dirty_ext4_has_a_type_but_is_still_flagged(self):
         if not shutil.which("debugfs"):

@@ -619,6 +619,25 @@ class ImageReader:
         direct=struct.unpack_from("<H",header,19)[0] or struct.unpack_from("<I",header,32)[0]
         if bps!=512 or direct!=sectors:raise SourceDenied("Recovered FAT16 geometry does not agree with candidate")
         self.recovered_slice=Slice(start*512,sectors*512,512)
+    def probe_evidence(self):
+        """Supplemental header evidence on the existing validated read handle.
+
+        This opt-in diagnostic does not change inventory, authorize a mount,
+        or choose an engine. Independent low-level type evidence is still
+        required. No source path, executable or new dependency is accepted.
+        """
+        from .volume_probe import acquire_header_evidence
+        self._close_session()
+        if self.stream_failed or self.fd is None or not self.authorized():
+            raise SourceDenied("Read handle closed or authorization revoked")
+        size=self.fd.size if _stream(self.fd) else os.fstat(self.fd).st_size
+        scopes=partitions(self.fd,self.sector)
+        if not self.authorized():raise SourceDenied("Authorization revoked during probe")
+        return tuple((s,acquire_header_evidence(
+            lambda offset,length:_pread(self.fd,length,offset), start=s.start,
+            length=s.length, source_size=size, sector=s.sector,
+            authorized=self.authorized)) for s in scopes)
+
     def inventory(self):
         self._close_session()
         self.deleted={};self.deleted_volumes={}
