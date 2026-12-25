@@ -534,13 +534,18 @@ class Authority:
 
     def acquire(self, cid, job, operator, destination):
         self.refresh()
-        try: claim=(self.grant_broker.issue(cid,job,operator,destination,self.config.peer_uid)
-                    if self.grant_broker else Ticket.parse(self.ticket(),self.clock()))
-        except Exception as exc:raise SourceDenied("Independent local ticket required") from exc
         with self.lock:
             record=self.current.get(cid)
-            if (record is None or not record.eligible or self._busy(record) or (cid,job) in self.consumed
-                or (claim.connection,claim.job,claim.operator,claim.destination)!=(cid,job,operator,destination)):
+            # Check busy state before consuming a one-use receipt. Hold the
+            # same lock across issue and reservation so a concurrent request
+            # cannot consume its receipt merely by losing this race.
+            if (self.stopped or record is None or not record.eligible
+                or self._busy(record) or (cid,job) in self.consumed):
+                raise SourceDenied("Source or ticket unavailable")
+            try: claim=(self.grant_broker.issue(cid,job,operator,destination,self.config.peer_uid)
+                        if self.grant_broker else Ticket.parse(self.ticket(),self.clock()))
+            except Exception as exc:raise SourceDenied("Independent local ticket required") from exc
+            if (claim.connection,claim.job,claim.operator,claim.destination)!=(cid,job,operator,destination):
                 raise SourceDenied("Source or ticket unavailable")
             # Hold reservation before opening; no other holder can be issued.
             self.leases[cid]=None

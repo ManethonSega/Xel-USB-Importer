@@ -253,6 +253,13 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
                     str(lease),str(base),mode,record_token(self.record),scope,self.filesystem,json.dumps(self.mapping['view']),os.readlink('/proc/self/ns/mnt'),str(output),kind],pass_fds=(self.directory,lease),
                     capture_output=True,timeout=60,env={'PATH':'/usr/sbin:/usr/bin:/bin','PYTHONPATH':os.getcwd(),'LC_ALL':'C'})
             finally:os.close(lease);os.close(keep)
+            if result.returncode!=0:
+                # Generated fixture names only; distinguish stale client
+                # enumeration from missing server-side content.
+                print('Failed stage server tree:',sorted(str(p.relative_to(oracle)) for p in oracle.rglob('*')),flush=True)
+                print('Failed stage client tree:',sorted(str(p.relative_to(output)) for p in output.rglob('*')),flush=True)
+                with sqlite3.connect(base/'state'/'state.sqlite') as conn:
+                    print('Failed manifest:',conn.execute('SELECT dest_path,kind,status FROM import_plan_entries').fetchall(),flush=True)
             require(result.returncode==0,'Unprivileged mounted import failed: '+repr(result.stderr))
             print(result.stdout.decode().strip(),flush=True)
             files=({p:b for p,b in RSYNC_FILES.items() if '\n' not in p} if mode=='whole' else

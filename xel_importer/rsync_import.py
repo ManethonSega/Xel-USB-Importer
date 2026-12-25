@@ -179,7 +179,17 @@ def _verify_stage(stage_fd,expected,authorized):
                             raise SourceDenied('Staging file identity changed')
                         observed[path]=observed_stamp(st)
                     finally:os.close(child)
-    walk(stage_fd,())
+    # A CIFS directory enumeration opened before rsync populated the
+    # directory can retain its original search state. Obtain an independent
+    # open file description of this exact pinned directory, not a dup of the
+    # existing descriptor, and confirm the same mount and directory identity.
+    fresh=os.open('.',storage.DIR_FLAGS,dir_fd=stage_fd)
+    try:
+        if (storage.mount_id(fresh)!=mount or
+                observed_stamp(os.fstat(fresh))!=observed_stamp(os.fstat(stage_fd))):
+            raise SourceDenied('Staging root identity changed')
+        walk(fresh,())
+    finally:os.close(fresh)
     if set(observed)!=set(expected):raise SourceDenied('Missing staged manifest entry')
     return observed
 
