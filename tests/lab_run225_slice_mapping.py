@@ -88,6 +88,53 @@ def mount_record(mountpoint):
     return paths[0] if paths else None
 
 
+# Fixed independently generated fixture paths and bytes. A selected directory
+# is never expanded by rsync: every permitted child must be explicitly listed.
+RSYNC_FILES = {
+    'sample.txt': b'Xel known mounted fixture bytes\n',
+    'selected/keep.txt': b'kept bytes\n',
+    'selected/other.txt': b'not selected\n',
+    'outside/other.txt': b'outside selected directory\n',
+    'selected/line\nbreak.txt': b'NUL-list delimiters only\n',
+}
+RSYNC_DIRS = ('selected', 'selected/empty', 'outside')
+
+
+def rsync_staging_lab(mountpoint):
+    # Test-only fixed command. No runtime invocation, privilege grant or
+    # archive destination. The unprivileged process can only populate the
+    # new stage; mount/source bytes stay independently read-only.
+    for name in ('whole', 'selected'):
+        stage = mountpoint.parent / f'{mountpoint.name}-stage-{name}'
+        stage.mkdir(mode=0o700)
+        os.chown(stage, 65534, 65534)
+        files = RSYNC_FILES if name == 'whole' else {
+            k: RSYNC_FILES[k] for k in ('selected/keep.txt', 'selected/line\nbreak.txt')
+        }
+        dirs = RSYNC_DIRS if name == 'whole' else ('selected', 'selected/empty')
+        listed = [*dirs, *files]
+        command = [shutil.which('rsync'), '--dirs', '--relative', '--times',
+                   '--no-links', '--no-specials', '--no-devices', '--no-perms',
+                   '--no-owner', '--no-group', '--from0', '--files-from=-', '--',
+                   str(mountpoint) + '/', str(stage) + '/']
+        result = subprocess.run(command, input=b''.join(os.fsencode(p)+b'\0' for p in listed),
+                                user=65534, group=65534, extra_groups=[], env={'LC_ALL': 'C'},
+                                capture_output=True, timeout=20)
+        require(result.returncode == 0, 'rsync staged transfer failed: ' + repr(result.stderr))
+        actual_dirs = set(); actual_files = {}
+        for entry in stage.rglob('*'):
+            rel = entry.relative_to(stage).as_posix()
+            st = entry.lstat()
+            if stat.S_ISDIR(st.st_mode): actual_dirs.add(rel)
+            elif stat.S_ISREG(st.st_mode):
+                actual_files[rel] = hashlib.sha256(entry.read_bytes()).hexdigest()
+            else: raise RuntimeError('Unexpected staged type')
+        require(actual_dirs == set(dirs), f'{name} stage directory manifest mismatch')
+        require(actual_files == {p: hashlib.sha256(b).hexdigest() for p,b in files.items()},
+                f'{name} stage independent byte manifest mismatch')
+        print(f'PASS: rsync {name} explicit NUL manifest, {len(files)} independent file hashes, {len(dirs)} directories, no sibling/link/special leakage', flush=True)
+
+
 def probe_private_filesystem(read_fd, mapping, node, mountpoint, expected, *, filesystem, crash_gate=None):
     # The independent test utility sees a read-only inherited FD for the
     # exact bounded mapping, never a path for the original source device.
@@ -125,6 +172,10 @@ def probe_private_filesystem(read_fd, mapping, node, mountpoint, expected, *, fi
         verify_fd(read_fd, mapping)
         require(mount_record(mountpoint) == mounted, 'Private mount identity changed')
         print(f'PASS: independent scoped blkid and real private {filesystem} read-only mount; unprivileged bytes, write refusal, initial namespace hidden', flush=True)
+        if filesystem == 'ext4' and crash_gate is None:
+            rsync_staging_lab(mountpoint)
+            verify_fd(read_fd, mapping)
+            require(mount_record(mountpoint) == mounted, 'Source mount changed during staging')
         if crash_gate is not None:
             crash_gate(mapping, mountpoint)
             raise RuntimeError('Crash gate returned unexpectedly')
@@ -282,6 +333,10 @@ def generate_filesystem(base, label, filesystem):
     fs = base / f'filesystem-{label}.img'
     with fs.open('xb') as f: f.truncate((64 if filesystem in ('fat16', 'fat32') else 32)*1024*1024)
     if filesystem == 'ext4':
+        for directory in RSYNC_DIRS: (tree / directory).mkdir(mode=0o755)
+        for name, content in RSYNC_FILES.items(): (tree / name).write_bytes(content)
+        (tree / 'selected' / 'link.txt').symlink_to('../outside/other.txt')
+        os.mkfifo(tree / 'selected' / 'pipe', 0o644)
         subprocess.run(['mkfs.ext4', '-q', '-F', '-b', '4096', '-d', str(tree), str(fs)], timeout=30, check=True)
     elif filesystem in ('fat16', 'fat32'):
         subprocess.run(['mkfs.fat', '-F', filesystem[-2:], str(fs)], timeout=30, check=True)

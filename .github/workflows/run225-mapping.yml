@@ -24,11 +24,11 @@ jobs:
       - name: Install existing disposable filesystem fixture tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends dosfstools mtools e2fsprogs ntfs-3g exfatprogs
+          sudo apt-get install -y --no-install-recommends dosfstools mtools e2fsprogs ntfs-3g exfatprogs rsync
       - name: Test held source FD, exact read-only partition mapping and private filesystem mounts
         run: |
           set -o pipefail
-          for tool in losetup blkid mount umount mkfs.ext4 mkfs.fat mcopy mkfs.ntfs ntfscp mkfs.exfat; do command -v "$tool"; done
+          for tool in losetup blkid mount umount mkfs.ext4 mkfs.fat mcopy mkfs.ntfs ntfscp mkfs.exfat rsync; do command -v "$tool"; done
           sudo unshare --mount --propagation private env CI=true GITHUB_ACTIONS=true PYTHONPATH="$PWD" /usr/bin/python3 -B tests/lab_run225_slice_mapping.py 2>&1 | tee mapping-evidence.txt
       - name: Retain kernel ABI evidence
         if: always()
