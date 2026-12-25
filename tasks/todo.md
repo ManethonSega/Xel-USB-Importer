@@ -17,11 +17,13 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
 - [ ] T05 Prove private read-only C mounting, source exclusivity, per-drive grants and cleanup.
   - [x] Exploratory actual nested read-only loop mapping from pinned exclusive FD (512/4096 sectors), exact edges, write refusal, confirmed mapping cleanup and unchanged source on disposable hosted runner. No runtime grant or actual C/D+ mount acceptance.
   - [x] Exploratory actual private ext4 mount and scoped blkid on both sector sizes; read-only flags, unprivileged bytes, write refusal, initial namespace hidden, explicit cleanup and forced isolated child crash release passed. Runtime integration, actual C/D+ independence and service crash/revocation remain open.
+  - [x] Actual private FAT16, FAT32, exFAT and NTFS mount feasibility at 512 bytes; ext4 512/4096 normal and crash gates repeated successfully. D+ host-visible mapping isolation and runtime authority remain open.
 - [ ] T06 Generalize D+ to independent device generations, multiple partitions and selective removal.
 - [ ] T07 Prove the D+ mount broker, automatic scoped grants, persistent toggle and isolated cleanup.
 - [ ] **Checkpoint** Independent mount feasibility recorded for each method.
 
 - [ ] T08 Implement paged inventory, reversible filename decisions, timestamps and schema rollback.
+  - [x] Preparatory reversible native name evidence and explicit OEM preview, including actual undecodable names; 3 focused, 22 importer and 6 Run 17D tests passed. No schema, paging or filesystem-specific timestamp qualification.
 - [ ] T09 Port the actual import sequence and run confined rsync for whole and selected trees.
 - [ ] T10 Verify staged bytes and publish exclusively to the authorized destination.
 - [ ] T11 Exercise cancellation, interrupted imports, fresh reviewed resume, orphan cleanup and quarantine.

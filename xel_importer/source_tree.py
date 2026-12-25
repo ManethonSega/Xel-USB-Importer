@@ -5,9 +5,11 @@ constructor refuses writable or unqualified mounts. The explicit local fixture
 constructor is used only by tests; there is no HTTP or physical device route.
 """
 import os
+from dataclasses import asdict
 import stat
 from . import storage
 from .devices import SourceDenied
+from .source_names import posix_name_evidence
 
 FILE_FLAGS=os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK
 
@@ -62,6 +64,9 @@ class DirectoryReader:
                     st=os.stat(name,dir_fd=fd,follow_symlinks=False)
                     kind="dir" if stat.S_ISDIR(st.st_mode) else "file" if stat.S_ISREG(st.st_mode) else "link" if stat.S_ISLNK(st.st_mode) else "special"
                     note=""
+                    evidence=posix_name_evidence(name)
+                    if evidence.status=="review":
+                        kind="unreadable";note="Undecodable source name; original bytes preserved for review"
                     if kind=="dir":
                         try:
                             child=self._directory(sub);os.close(child);todo.append(sub)
@@ -69,7 +74,9 @@ class DirectoryReader:
                             kind="unreadable";note="Source folder unavailable or nested mount"
                     self.snapshot[sub]=(st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns,kind)
                     yield {"path":sub,"kind":kind,"bytes":st.st_size if kind=="file" else 0,
-                           "mtime_ns":st.st_mtime_ns,"atime_ns":st.st_atime_ns,"note":note}
+                           "mtime_ns":st.st_mtime_ns,"atime_ns":st.st_atime_ns,"note":note,
+                           "name_evidence":asdict(evidence),
+                           "source_bytes":st.st_size if stat.S_ISREG(st.st_mode) else None}
             finally:os.close(fd)
 
     def read(self,path,offset,length):

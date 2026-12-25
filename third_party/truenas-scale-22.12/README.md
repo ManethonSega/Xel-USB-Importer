@@ -35,7 +35,7 @@ license/source-obligation review for rsync and every other distributed tool.
 | `MountFsContextManager` | Mounts on entry and attempts `umount` on exit if the path appears mounted. | **Modified later.** Retain lifetime pattern; require exact identity cleanup, holder/process checks and quarantine when release is uncertain. |
 | `import_disk_kernel_module_context_manager` | Linux no-op context. | **Omitted.** Xel will not load runtime filesystem modules from browser requests. |
 | `import_disk_mount_fs_context_manager` | Wraps mount with `['ro']`. | **Modified later.** Add `nodev,nosuid,noexec`, non-propagation, fixed drivers and exact release proof. |
-| `import_disk_msdosfs_locales` | Enumerates installed `nls_*.ko` modules plus UTF-8. | **Replaced later.** Use a reviewed static allowlist and separate short-name code page from Unicode output; no runtime module-directory enumeration. |
+| `import_disk_msdosfs_locales` | Enumerates installed `nls_*.ko` modules plus UTF-8. | **Preparatory adaptation.** `xel_importer/source_names.py` retains the upstream UTF-8 option and separates explicit OEM code-page candidates from Unicode output; no runtime module-directory enumeration, automatic guessing or qualified driver profile. |
 
 ## Source history relevant to the port
 

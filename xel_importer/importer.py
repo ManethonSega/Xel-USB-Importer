@@ -42,6 +42,8 @@ def path_prefix(a,b):
 
 def portable_name(name,limit):
     storage.component(name)
+    if any(0xd800<=ord(c)<=0xdfff for c in name):
+        raise storage.StorageDenied("Undecodable source name requires reversible review")
     if len(os.fsencode(name))>limit:
         raise storage.StorageDenied("Component exceeds destination name limit")
     if any(ord(c)<32 or c in '<>:"|?*' for c in name) or name.endswith((" ",".")):
