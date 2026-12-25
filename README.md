@@ -20,7 +20,7 @@ Offline USB file import, disk imaging and data recovery manager for **TrueNAS Co
 - **T09:** independent whole and selected ext4 rsync staging passed at both sector sizes, with exact tree/hash and known file/directory whole-second times. Approved pinned blkid and rsync binaries, corresponding source and notices passed the networkless focused Docker stage; full offline artifact and actual C/D+ route are not qualified.
 - **T10-T11:** local manifest-backed no-replace publication (9 tests) and fresh-review recovery of an interrupted acknowledgement (6 tests) passed. Corruption, replacement, revocation and conflicts fail without deleting ambiguous artifacts. Not connected to destination reservations, real copy jobs, SMB or process recovery.
 
-The active T02 candidate remains unchanged. See the [living evidence](docs/evidence/run22-5/README.md) and [task checklist](tasks/todo.md#run-225-implementation-checklist).
+The [combined exact hosted focused regression](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51774624334/job/160059814126) passed all 60 tests without skips. The active T02 candidate remains unchanged. See the [living evidence](docs/evidence/run22-5/README.md) and [task checklist](tasks/todo.md#run-225-implementation-checklist).
 
 ## Run 22 qualified D+ software and disposable-lab scope
 
