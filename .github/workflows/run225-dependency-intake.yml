@@ -1,0 +1,39 @@
+name: Run 22.5 approved offline dependency intake
+
+# Disposable intake only. A successful result does not qualify adoption.
+on:
+  push:
+    branches:
+      - 'feature/run22-5-truenas-import-work'
+    paths:
+      - '.github/workflows/run225-dependency-intake.yml'
+      - 'deployment/standalone/intake_run225_tools.sh'
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-intake:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Acquire exact Debian tool and corresponding source evidence in disposable base
+        run: |
+          set -o pipefail
+          mkdir intake-evidence
+          docker run --rm --platform linux/amd64 \
+            --mount "type=bind,source=$PWD/deployment/standalone/intake_run225_tools.sh,target=/intake.sh,readonly" \
+            --mount "type=bind,source=$PWD/intake-evidence,target=/evidence" \
+            python@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 \
+            sh /intake.sh 2>&1 | tee intake-evidence/intake.log
+      - name: Retain approved dependency intake evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: run225-intake-${{ github.sha }}
+          path: intake-evidence/
+          if-no-files-found: warn
+          retention-days: 30
