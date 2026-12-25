@@ -1,0 +1,48 @@
+name: Run 22.5 focused disposable probe lab
+
+# Work-ref-only focused test. No timer, deployment, device mounts, or full
+# packaging run. Candidate promotion still requires the existing full gates.
+on:
+  push:
+    branches:
+      - 'feature/run22-5-truenas-import-work'
+    paths:
+      - '.github/workflows/run225-probe.yml'
+      - 'tests/test_run225_authority_probe.py'
+      - 'tests/test_run225_scoped_probe.py'
+      - 'tests/test_run225_volume_probe.py'
+      - 'xel_importer/volume_probe.py'
+
+permissions:
+  contents: read
+
+jobs:
+  scoped-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install existing test tools (not runtime adoption)
+        run: |
+          python -m pip install -r requirements-test.lock
+          python -m pip check
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends dosfstools e2fsprogs ntfs-3g exfatprogs util-linux
+          for tool in blkid mkfs.fat mkfs.ext2 mkfs.ext3 mkfs.ext4 mkfs.ntfs mkfs.exfat debugfs; do command -v "$tool"; done
+      - name: Regular fixtures, sealed snapshot, real peer-checked C and D+ fixture transports
+        run: |
+          set -o pipefail
+          python -m unittest discover -s tests -p 'test_run225*.py' -v 2>&1 | tee probe-evidence.txt
+      - name: Retain probe test output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: run225-probe-${{ github.sha }}
+          path: probe-evidence.txt
+          if-no-files-found: warn
+          retention-days: 14
