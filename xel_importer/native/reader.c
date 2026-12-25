@@ -226,6 +226,50 @@ static TSK_WALK_RET_ENUM ntfs_candidate(TSK_FS_FILE *f,void *unused) {
     }
     return TSK_WALK_CONT;
 }
+/* Independent NTFS mount-eligibility probe. This is deliberately separate
+ * from historical saved-image recovery and ordinary listing. The same
+ * bounded seccomp parser sees a sealed fixture or an authorized byte
+ * channel, never a kernel block or mount descriptor. A clean marker and
+ * hibernation header are not a structural consistency/health guarantee.
+ * Reference: libtsk NTFS name comparison; ntfs-3g hibernation semantics.
+ */
+static void ntfs_mount_eligibility(TSK_FS_INFO *fs) {
+    if(fs->ftype!=TSK_FS_TYPE_NTFS || !fs->name_cmp) fail();
+    TSK_FS_DIR *root=tsk_fs_dir_open_meta(fs,fs->root_inum);
+    if(!root) fail();
+    size_t entries=tsk_fs_dir_getsize(root);
+    if(entries>MAX_ENTRIES) fail();
+    unsigned found=0;
+    for(size_t i=0;i<entries;i++) {
+        TSK_FS_FILE *file=tsk_fs_dir_get(root,i);
+        if(!file || !file->name || !file->name->name) fail();
+        const TSK_FS_NAME *name=file->name;
+        int allocated=(name->flags & TSK_FS_NAME_FLAG_ALLOC)!=0;
+        if(allocated && !fs->name_cmp(fs,name->name,"hiberfil.sys")) {
+            if(++found!=1 || !file->meta || !(file->meta->flags & TSK_FS_META_FLAG_ALLOC) ||
+               file->meta->flags & TSK_FS_META_FLAG_UNALLOC ||
+               file->meta->type!=TSK_FS_META_TYPE_REG || file->meta->seq!=name->meta_seq ||
+               file->meta->addr!=name->meta_addr || file->meta->size<4096) fail();
+            const TSK_FS_ATTR *attr=NULL;
+            int attrs=tsk_fs_file_attr_getsize(file);
+            if(attrs<0 || attrs>1024) fail();
+            for(int j=0;j<attrs;j++) {
+                const TSK_FS_ATTR *candidate=tsk_fs_file_attr_get_idx(file,j);
+                if(!candidate) fail();
+                if(candidate->type==TSK_FS_ATTR_TYPE_NTFS_DATA && (!candidate->name || !*candidate->name)) {
+                    if(attr || !ntfs_data(candidate) || candidate->size<4096) fail();
+                    attr=candidate;
+                }
+            }
+            unsigned char header[4096];
+            if(!attr || tsk_fs_attr_read(attr,0,(char*)header,sizeof(header),TSK_FS_FILE_READ_FLAG_NONE)!=(ssize_t)sizeof(header)) fail();
+            for(size_t j=0;j<sizeof(header);j++) if(header[j]) fail();
+        }
+        tsk_fs_file_close(file);
+    }
+    tsk_fs_dir_close(root);
+    puts("XELNTFS-MOUNT-CLEAN-MARKER-1");
+}
 int main(int argc, char **argv) {
     if(argc!=6 && argc!=9 && argc!=11) fail();
     const char *parent=getenv("XEL_PARENT_PID");
@@ -291,7 +335,9 @@ int main(int argc, char **argv) {
         if(!attr || tsk_fs_attr_read(attr,0,(char*)info,sizeof(info),TSK_FS_FILE_READ_FLAG_NONE)!=(ssize_t)sizeof(info) || (info[10]&1)) fail();
         tsk_fs_file_close(volume);
     }
-    if(argc==6 && !strcmp(argv[5],"deleted-ntfs") && fs->ftype==TSK_FS_TYPE_NTFS) {
+    if(argc==6 && !strcmp(argv[5],"mount-ntfs-state")) {
+        ntfs_mount_eligibility(fs);
+    } else if(argc==6 && !strcmp(argv[5],"deleted-ntfs") && fs->ftype==TSK_FS_TYPE_NTFS) {
         if(fs->last_inum<fs->first_inum || fs->last_inum-fs->first_inum>=NTFS_META_LIMIT)fail();
         puts("XELNTFS1");
         if(tsk_fs_meta_walk(fs,fs->first_inum,fs->last_inum,

@@ -21,6 +21,7 @@ on:
       - 'xel_importer/mount_worker.py'
       - 'xel_importer/mount_cleanliness.py'
       - 'xel_importer/native_reader.py'
+      - 'xel_importer/native/reader.c'
       - 'xel_importer/volume_probe.py'
       - 'xel_importer/filesystems.py'
 
@@ -43,7 +44,9 @@ jobs:
           python -m pip install -r requirements-test.lock
           python -m pip check
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends dosfstools e2fsprogs ntfs-3g exfatprogs util-linux fdisk rsync
+          sudo apt-get install -y --no-install-recommends dosfstools e2fsprogs ntfs-3g exfatprogs util-linux fdisk rsync libtsk-dev libseccomp-dev
+          gcc -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wl,-z,relro,-z,now -o /tmp/xel-fs-reader xel_importer/native/reader.c -ltsk -lseccomp
+          echo "/tmp" >> "$GITHUB_PATH"
           for tool in blkid mkfs.fat mkfs.ext2 mkfs.ext3 mkfs.ext4 mkfs.ntfs mkfs.exfat debugfs sfdisk rsync; do command -v "$tool"; done
       - name: Regular fixtures, sealed snapshot, real peer-checked C and D+ fixture transports
         run: |

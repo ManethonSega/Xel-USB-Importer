@@ -352,6 +352,20 @@ def _run(fd,slice_,args,authorized,limit,timeout=35):
         if parent_sock is not None:parent_sock.close()
 
 
+def ntfs_mount_marker(fd,slice_,authorized):
+    """Independent bounded unprivileged parser check; no mount grant.
+
+    Callers bind the checked byte channel and exact scope to their separate
+    source authorization. A refusal, I/O failure or unknown marker propagates.
+    """
+    if os.geteuid()==0:
+        raise SourceDenied('NTFS eligibility parser requires a non-root authority')
+    result=_run(fd,slice_,('mount-ntfs-state',),authorized,64,timeout=35)
+    if result!=b'XELNTFS-MOUNT-CLEAN-MARKER-1\n':
+        raise SourceDenied('NTFS mount eligibility unproved')
+    return 'clean'
+
+
 class PersistentReadSession:
     """One bounded private parser process, for a single authorized slice.
 
