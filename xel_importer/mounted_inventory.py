@@ -93,6 +93,8 @@ def scan_manifest(store,root_fd,volume,selected,authorized,*,fixture=False,files
                             elif stat.S_ISREG(st.st_mode) and st.st_nlink==1:
                                 kind='file';include=True
                             else:detail='Link, special object or multiply linked file excluded'
+                        except PermissionError:
+                            detail='Source directory access denied; subtree not inventoried'
                         except storage.StorageDenied as exc:detail=str(exc)[:1024]
                         if include:detail=''
                     elif name.status=='review':

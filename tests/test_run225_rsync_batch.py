@@ -54,7 +54,8 @@ class RsyncBatchTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which('rsync'),'Actual rsync available on hosted lab')
     def test_actual_selected_copy_and_stage_state(self):
-        result=stage_page(self.store,self.srcfd,self.stagefd,'volume-01',0,lambda:self.allowed,fixture=True)
+        result=stage_page(self.store,self.srcfd,self.stagefd,'volume-01',0,lambda:self.allowed,fixture=True,
+                          fixture_diagnostic=lambda data:print('DISPOSABLE rsync:',repr(data),flush=True))
         self.assertIsNone(result['next'])
         self.assertEqual((self.stage/'chosen'/'keep').read_bytes(),b'known fixture')
         self.assertTrue((self.stage/'chosen'/'empty').is_dir())

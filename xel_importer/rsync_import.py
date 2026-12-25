@@ -90,7 +90,7 @@ def _group_alive(pid):
     except ProcessLookupError:return False
 
 
-def _run_rsync(root_fd,stage_fd,listing,authorized,timeout):
+def _run_rsync(root_fd,stage_fd,listing,authorized,timeout,diagnostic=None):
     tool=checked_tool('rsync')
     if tool!='/usr/bin/rsync':raise SourceDenied('Fixed reviewed rsync executable required')
     source_list=os.memfd_create('xel-rsync-batch',os.MFD_ALLOW_SEALING|os.MFD_CLOEXEC)
@@ -107,10 +107,10 @@ def _run_rsync(root_fd,stage_fd,listing,authorized,timeout):
         _check(authorized)
         command=[tool,'--dirs','--no-recursive','--relative','--times','--no-links','--no-specials',
                  '--no-devices','--no-perms','--no-owner','--no-group','--from0',
-                 f'--files-from=/proc/self/fd/{source_list}','--',
+                 '--files-from=-','--',
                  f'/proc/self/fd/{root_fd}/',f'/proc/self/fd/{stage_fd}/']
-        process=subprocess.Popen(command,pass_fds=(root_fd,stage_fd,source_list),
-            start_new_session=True,umask=0o077,stdin=subprocess.DEVNULL,
+        process=subprocess.Popen(command,pass_fds=(root_fd,stage_fd),
+            start_new_session=True,umask=0o077,stdin=source_list,
             stdout=subprocess.PIPE,stderr=subprocess.PIPE,env={'LC_ALL':'C','PATH':'/usr/bin:/bin'})
         deadline=time.monotonic()+timeout
         amount=0
@@ -123,9 +123,11 @@ def _run_rsync(root_fd,stage_fd,listing,authorized,timeout):
                 for key,_ in selector.select(.05):
                     data=os.read(key.fd,65536)
                     if not data:selector.unregister(key.fileobj)
-                    else:amount+=len(data)
+                    else:
+                        amount+=len(data)
+                        if diagnostic is not None and amount<=65536:diagnostic(data)
                     if amount>65536:raise SourceDenied('Rsync diagnostic output exceeded bound')
-        if process.returncode!=0:raise SourceDenied('Rsync stage failed')
+        if process.returncode!=0:raise SourceDenied(f'Rsync stage failed (exit {process.returncode})')
         if _group_alive(process.pid):raise NativeReleaseUnconfirmed('Rsync exited with a possibly surviving group')
         _check(authorized)
     finally:
@@ -181,8 +183,10 @@ def _verify_stage(stage_fd,expected,authorized):
     return observed
 
 
-def stage_page(store,root_fd,stage_fd,volume,after,authorized,*,fixture=False,timeout=120):
+def stage_page(store,root_fd,stage_fd,volume,after,authorized,*,fixture=False,timeout=120,fixture_diagnostic=None):
     """Stage a single sealed bounded page into a new private empty directory."""
+    if fixture_diagnostic is not None and not fixture:
+        raise SourceDenied('Diagnostics are restricted to generated fixtures')
     if type(timeout) not in (int,float) or not 0<timeout<=86400:
         raise SourceDenied('Invalid trusted staging timeout')
     _check(authorized)
@@ -209,7 +213,7 @@ def stage_page(store,root_fd,stage_fd,volume,after,authorized,*,fixture=False,ti
     attempts={}
     for row in chosen:
         attempts[row['ordinal']]=store.advance(row['ordinal'],'planned','transferring',row['attempt'])
-    _run_rsync(root_fd,stage_fd,listing,authorized,timeout)
+    _run_rsync(root_fd,stage_fd,listing,authorized,timeout,fixture_diagnostic)
     observed=_verify_stage(stage_fd,expected,authorized)
     for row in chosen:
         _check(authorized)

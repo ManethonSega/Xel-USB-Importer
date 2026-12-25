@@ -14,6 +14,7 @@ on:
       - 'xel_importer/dplus_hotplug.py'
       - 'xel_importer/manifest_store.py'
       - 'xel_importer/mounted_inventory.py'
+      - 'xel_importer/mounted_import.py'
       - 'xel_importer/rsync_import.py'
       - 'xel_importer/verified_publish.py'
       - 'xel_importer/db.py'
