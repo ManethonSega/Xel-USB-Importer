@@ -1,5 +1,8 @@
 ## Run 22.5 implementation checklist
 
+**Run 22.5, 26 December 2026.** Three of sixteen tasks accepted. [Concurrent D+ imports, interruption and offline evidence](../docs/evidence/run22-5/README.md) now cover two live mounts, a mobile stop after publication and a fresh reviewed job after reconnection. The installed multi-device service, performance qualification, final review and offline acceptance remain open. Earlier notes refer to their individual revisions.
+
+
 [Detailed proposed design](../docs/RUN_22_5.md) · [Dependencies and proof per task](../docs/RUN_22_5.md#ordered-implementation-work) · [Qualification](../docs/RUN_22_5.md#qualification-contract)
 
 Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deployment methods and all eight improvements in scope. The official Agent Skills source was loaded directly during continuation; see the [skills and remaining gates](../docs/evidence/run22-5/README.md#skills-and-remaining-gates). T01-T03 baseline/provenance checkpoint passed on 25 December 2026; later work remains unqualified. Exact work `01abc73` [combined hosted focused regression](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51774624334/job/160059814126) passed 60/60 without skips. Later [exact hosted focused regression](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51782810379) passed 154/154 without skips, including 107 Run 22.5 plus 47 previous authority and review tests.
@@ -23,6 +26,7 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
   - [x] Candidate ordinary C app/service profile admission, distinct paired one-use receipts, exact independent authority epoch/record and rewalked CIFS parent. Narrow adversarial review passed after companion-receipt, ancestry and malformed JSON regressions. Real guest USB and mounted-engine integration remain open.
   - [x] Actual standard C app HTTPS fixture full desktop, selected mobile and timed operator revocation, actual peer native reader and independent SMB bytes. Exact `74dc416` repeated 3/3; generated loop/guest guard, not ordinary mounted engine or real USB.
 - [ ] T06 Generalize D+ to independent device generations, multiple partitions and selective removal.
+  - [x] Two generated drives shared one HTTPS queue. Both mounts overlapped, with independent job and worker lifetimes.
   - [x] Atomic slot assignment, selective uncertain release and fresh-generation restart in the [two-worker lab](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51951458589). Installed host integration remains open.
   - [x] Controlled baseline: existing host add refuses a second distinct generation before mutation; singleton mapper would stop A to start B. Versioned independent journal/worker architecture proposed and approved for disposable lab implementation.
   - [x] Approved v2 independent generation control-plane model, strict identities/default-off, per-slot release and all-read revocation, five focused tests and 26 hotplug regressions passed. Actual host journal and independent workers remain open.
@@ -55,6 +59,7 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
   - [x] Nine disposable local tests of manifest-bound source/stage hashes, exact stage identity, directory revalidation, private staging, no-replace rename, and conservative publishing state on interruption. No SMB, reservation or runtime integration in that slice.
   - [x] Actual staged page to independently verified file/directory publication, conflict refusal, local capacity-denial guard, known mtime readback and independent real archive/hash checks. Real destination reservations and SMB still open.
 - [ ] T11 Exercise cancellation, interrupted imports, fresh reviewed resume, orphan cleanup and quarantine.
+  - [x] Operator mobile stop retained published files, independent server hashes and inodes. A fresh generation imported to a new folder. Stale retry and resume were refused.
   - [x] Keep uncertain mounted reservations on restart, cancellation, stopped switch and restore. Block premature resume. Independent narrow re-review passed. Full file-job reconnection remains open.
   - [x] Six disposable local tests of fresh-review confirmation of exact retained published output after missed acknowledgement. Changed bytes/inode/source, revocation and remaining stage fail closed. No process or runtime fresh-grant integration in that slice.
   - [x] Real rsync cancellation and process-group reaping; retained interrupted stage and original plan, fresh separate reviewed disposable revision passed with no deletion or change to old evidence. Partial publication, restart, quarantine and real grants remain open.
@@ -65,6 +70,7 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
 - [ ] T12 Connect preflight, automatic routing, idempotent submission and reporting to existing endpoints.
 - [ ] T13 Verify desktop and mobile multi-drive workflow, speed, ETA and terminal outcomes.
 - [ ] T14 Run Q01 through Q09 and compare end-to-end performance for C and D+ independently.
+  - [x] [Ordinary paired measurements](../docs/evidence/run22-5/https-metrics.json) include timed-out controls. Mixed and dense transfers verified individually. The 10,000-file ordinary cases missed their deadlines.
   - [x] Eight original 33-file/33579034-byte mounted diagnostic trials, exact hashes and release, local 1.026–1.064 s / SMB 2.022–2.053 s. Not ordinary matched route scoring.
   - [x] Generated mixed 1 GiB and dense 4097 MiB independent local/CIFS mounted fixture trials passed on exact `6c50f74`; mount-to-source-oracle 29.787/34.123 s and 37.533/35.697 s respectively. Not matched ordinary route scoring.
   - [x] Actual 10000-small-file fixture: 191.962 s local / 330.395 s SMB, independent hashes/mtime and exact release, all three diagnostic jobs passed. No ordinary matched-route score.

@@ -1,5 +1,39 @@
 # Run 22.5 evidence
 
+## Concurrent imports, recovery and package boundaries, 26 December 2026
+
+**Work branch only. T01 through T03 accepted.** The installed multi-device service, fresh grants outside the disposable profile, complete Q01 through Q09 matrix, performance scoring and exact final package decision remain open. No original media, active promotion or physical authorization.
+
+### Operator and supervisor evidence
+
+* [Shared queue](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51957528862) ran full and selected jobs on two generated ext4 disks with separate helper identities and reservations. Both mounts were simultaneously live. Cancel, pause and modeled withdrawal on A left B independently verifiable. The withdrawal barrier precedes payload publication. A fresh generation after restart required fresh review and another destination. The old job could not resume or retry with stale authority.
+* [Mobile stop](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51958109487) interrupted a 98-file job after four published files, 0.352 seconds from stop to report in this trial. Compared the manifest digests to the destination and compared the retained server bytes and inodes again after reconnection. A fresh import is separate from resuming the partial tree.
+* [Supervisor restart](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51961034654), [journal continuity](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51961350174) and [one-use startup binding](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51961638944) passed. The generated manager starts off, revalidates the enabled setting during same-boot restarts and persists explicit Disable. A different boot, real dock removal and installation of this multi-device service remain unqualified.
+* [Host admission](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51962263312) and [repeat](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51962543029) passed in the generated lab. The in-process adapter can use host observations. USB topology, hotplug events and the initial profile are still supplied by the test. The installed single-device host command is unchanged.
+* Narrow independent reviews covered late native reply validation, withdrawal, receipts, publication intent, journal continuity, host admission and teardown ordering. An exceptional cleanup finding on `d0bdeb8` led to `2654f85` retaining the generated backing on any teardown error. [Focused regression](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51963154083) passed. This does not constitute a consolidated review or a confirmed distinct-model sign-off.
+
+### HTTPS performance
+
+[Machine-readable job results](https-metrics.json) include failed and unpaired trials. Times below are medians in seconds for **complete pairs only** on the 33-file, 33,579,034-byte job. The browser interval includes inventory through report. The JSON also includes separate launcher-through-oracle durations, CPU time, scope peak memory and I/O counters. Advisory eviction does not prove cold storage.
+
+| Revision | C pairs | C native / rsync | D+ pairs | D+ native / rsync |
+| --- | ---: | ---: | ---: | ---: |
+| [f396167](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51952078592) | 0/4 | unavailable | 0/4 | unavailable |
+| [b4489b4](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51956834518) | 3/4 | 101.38 / 31.09 | 4/4 | 83.29 / 31.35 |
+| [006a93f](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51957804993) | 2/4 | 96.29 / 30.29 | 4/4 | 101.32 / 40.50 |
+| [1ed876c](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51959341809) | 2/4 | 113.45 / 34.42 | 4/4 | 72.28 / 27.48 |
+| [030df4b](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51960182263) | 3/4 | 107.23 / 35.29 | 4/4 | 100.41 / 40.41 |
+| [d0bdeb8](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51962543087) | 3/4 | 85.39 / 27.41 | 4/4 | 58.47 / 21.41 |
+
+[Unscored profile](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51961862492) measured 25.581 seconds in 4,699 authorization checks within 27.833 seconds for the mounted consumer. The root descriptor change removed redundant status calls. [C pair 2](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51962543087/job/160658875075) remained running at the original 120-second native deadline. It failed before the mounted leg. Keep this failure in the denominator.
+
+The [ordinary scale repeat](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51957804978) after the [initial dense refusal](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51957340938) verified mixed 1 GiB in 245.35 s C and 235.54 s D+, dense 4,097 MiB in 147.37 s C and 139.32 s D+. Only the generated dense fixture received cache eviction advice. Both 10,000-file ordinary jobs missed the 460-second deadline. The earlier smaller dual scenario set finished in 90.66 s under 1 CPU and 2 GiB with 505,245,696 bytes peak. Missing matched scale controls, repetitions and the directory-reader diagnostic prevent automatic selection or any 12 TB extrapolation.
+
+### Offline boundary
+
+The [sixth](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51955357806) and [seventh](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51957049460) build, regression and independent reload checkpoints passed after the [fifth checkpoint](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51951458550) exposed a missing import in a minimal native-only harness. Later package tests add the [archive web app](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51958815627), [network-disabled archive rsync worker](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51959862813) and [supervisor continuity](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51961951494). These are separate revisions. The restricted broker, generated loop lifecycle, helper and source probing run on the disposable host. Their installed offline deployment and final acceptance remain outstanding.
+
+
 ## Shared D+ queue and throughput diagnostics, 26 December
 
 [44ee63c](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51956590127) and [b4489b4](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51956834489) passed two concurrent private mounted views, distinct full and selected jobs, a controlled pause on A while B completed, then restart and a fresh reviewed import to another destination. The server independently checked both trees, the original output was preserved and each loop reopened exclusively. [9280b86](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51957049461) repeated the browser gate with final intent and quarantine fixes. Only generated loop devices, modeled host admission, direct supervisor and HTTPS test client. No in-place resume or installed multi-slot manager claim.

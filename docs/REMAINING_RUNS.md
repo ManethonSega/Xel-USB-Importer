@@ -1,6 +1,9 @@
 ## Proposed extension before Run 23
 
-[Run 22.5](RUN_22_5.md) would port the two historical TrueNAS import modules and qualify verified accelerated copying for C and D+. It retains the [main benchmark failure](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51587565634/job/159444653293) as a required baseline. All new work remains proposed. Run 22.3 and 22.4 keep their historical results.
+**Run 22.5, 26 December 2026.** Three of sixteen tasks accepted. [Concurrent D+ imports, interruption and offline evidence](evidence/run22-5/README.md) now cover two live mounts, a mobile stop after publication and a fresh reviewed job after reconnection. The installed multi-device service, performance qualification, final review and offline acceptance remain open. Earlier notes refer to their individual revisions.
+
+
+[Run 22.5](RUN_22_5.md) would port the two historical TrueNAS import modules and qualify verified accelerated copying for C and D+. It retains the [main benchmark failure](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51587565634/job/159444653293) as a required baseline. Implementation is under way on the work branch. Run 22.3 and 22.4 keep their historical results.
 
 ## Run 22 software and disposable-lab exit · 24 December 2026
 
@@ -204,7 +207,7 @@ One proposed scope extension with [16 ordered tasks and separate C/D+ acceptance
 
 ## Run 23: Standalone installation, dependency qualification and migration
 
-If the 22.5 proposal proceeds, freeze the resulting verified runtime, capability matrix, source and license notices, broker policy, migration and rollback evidence only after its acceptance decision.
+Freeze the resulting verified runtime, capability matrix, source and license notices, broker policy, migration and rollback evidence only after its acceptance decision.
 
 **Components:** every adopted component, pinned dependency inventory, build/guest tooling, SQLite backup, Cockpit-inspired diagnostics. A13/A14/A17/A20; F02 F31 F42 F44.
 
