@@ -72,3 +72,13 @@ tests/**
 !deployment/standalone/unearth_license.py
 !tests/test_unearth_integration.py
 !tests/qualify_large_unearth.py
+
+# Exact Run 22.5 offline build inputs and selected qualification tests.
+!deployment/standalone/intake_run225_tools.sh
+!deployment/standalone/run225-tool-lock.json
+!deployment/standalone/verify_run225_tools.py
+!deployment/standalone/qualify_run225_tools.py
+!tests/test_run225_c_profile.py
+!tests/test_run225_dplus_generations.py
+!tests/test_run225_generation_journal.py
+!tests/test_run225_generation_controller.py

@@ -2,6 +2,8 @@ name: Run 22.5 candidate offline package checkpoint
 
 # Explicit checkpoint only: changing this file requests the release-shaped
 # build, independent archive reload and ordinary packaged D+ browser tests.
+# Second exact checkpoint: include the locked tools and selected tests in
+# the Docker context allowlist; include the reviewed C writer checker.
 # No timer and no promotion. Work branch results are development evidence.
 on:
   push:
