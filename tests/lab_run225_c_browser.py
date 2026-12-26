@@ -222,8 +222,8 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
             # The generated loop substitutes only for a guest sd device. The
             # authority selects the mounted engine from its paired review.
             with AuthorityJournal(journal_fd) as journal, patch('xel_importer.c_source.read_only_open',open_fixture):
-                require('XEL_C_DISPOSABLE_EXT4_STATE' not in os.environ,'Unexpected inherited mounted state')
-                with patch.dict(os.environ,{'XEL_C_DISPOSABLE_EXT4_STATE':str(state)} if mounted else {}):
+                require(not {'XEL_C_DISPOSABLE_EXT4_STATE','XEL_C_DISPOSABLE_MOUNT_STATE'}.intersection(os.environ),'Unexpected inherited mounted state')
+                with patch.dict(os.environ,{'XEL_C_DISPOSABLE_MOUNT_STATE':str(state)} if mounted else {}):
                     layout=CMountedLayout.load(config,PROFILE.parent.exists())
                 require((layout is not None)==mounted,'Wrong C deployment mode')
                 broker=CDeploymentGrantBroker(config)

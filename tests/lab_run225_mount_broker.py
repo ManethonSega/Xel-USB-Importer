@@ -239,6 +239,18 @@ class Trial:
                 'Unexpected source backing, refuse access or detach')
 
     def start(self):
+        from xel_importer.mount_worker import detected_volumes
+        from xel_importer import engine_identity
+        from xel_importer.ntfs_probe import live_marker
+        from unittest.mock import patch
+        actual=detected_volumes(self.source_fd,self.record,lambda:True)
+        require(actual==((self.scope,self.filesystem),),'Independent partition routing disagrees with formatter')
+        if self.filesystem=='ntfs':
+            with patch.object(engine_identity,'TOOL_HASHES',Path.cwd()/'native-tool-sha256.txt'), \
+                    patch.dict(os.environ,PATH=os.environ['XEL_LAB_READER_DIR']+':/usr/bin:/bin'):
+                require(live_marker(self.source_fd,self.record,self.scope,lambda:True)=='clean',
+                        'Bounded NTFS marker required in addition to independent snapshot')
+            print('PASS: live non-root NTFS metadata and hibernation inspection',self.method,flush=True)
         parent,child_channel=socket.socketpair(socket.AF_UNIX,socket.SOCK_SEQPACKET)
         self.channel=parent
         try:

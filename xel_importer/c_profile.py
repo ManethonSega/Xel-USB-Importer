@@ -224,6 +224,7 @@ class CMountedLayout:
     private: Path
     writer: tuple
     pins: tuple
+    automatic: bool=False
 
     @staticmethod
     def identities(state,private,uid):
@@ -242,7 +243,11 @@ class CMountedLayout:
 
     @classmethod
     def load(cls,config,profile_mode):
+        auto=os.environ.get('XEL_C_DISPOSABLE_MOUNT_STATE')
         value=os.environ.get('XEL_C_DISPOSABLE_EXT4_STATE')
+        if auto is not None:
+            if value is not None:raise SourceDenied('Ambiguous C deployment mode')
+            value=auto
         if value is None:return None
         state=Path(value)
         if (not profile_mode or not state.is_absolute() or '..' in state.parts
@@ -250,7 +255,7 @@ class CMountedLayout:
             raise SourceDenied('Explicit private C deployment and profile required')
         private=SOCKET.parent/'mounts'
         pins=cls.identities(state,private,config.peer_uid)
-        return cls(state,private,(config.peer_uid,config.peer_gid),pins)
+        return cls(state,private,(config.peer_uid,config.peer_gid),pins,auto is not None)
 
     def verify(self):
         if self.identities(self.state,self.private,self.writer[0])!=self.pins:
@@ -265,13 +270,13 @@ class CMountedLayout:
             _,review=broker.issued[claim.job]
             if review.observation!=record_token(record):raise SourceDenied('C observation changed')
             if claim.job==review.preflight:return native
-            if (claim.job!=review.job or record.partitions or not record.eligible or not record.read_only
+            if (claim.job!=review.job or len(record.partitions)>int(self.automatic) or not record.eligible or not record.read_only
                     or broker.issued.get(review.preflight,(None,None))[1]!=review):
                 raise SourceDenied('Reviewed whole-volume C import required')
         from .mount_worker import MountRequest
         from .native_reader import Slice
         from .dplus_hotplug import current_boot_id
-        request=MountRequest('C',review.observation,current_boot_id(),Slice(0,record.size,record.sector),'ext4')
+        request=MountRequest('C',review.observation,current_boot_id(),Slice(0,record.size,record.sector),'auto' if self.automatic else 'ext4')
         config=dict(state=str(self.state),epoch=review.epoch,job=review.job,root=review.root,
                     operator=review.operator,parts=list(review.parts),name=review.name,root_path=review.root_path,
                     parent=list(review.parent),share=review.source)

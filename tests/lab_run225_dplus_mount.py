@@ -31,7 +31,7 @@ from xel_importer.protected_worker import ProtectedWorker
 
 
 def route(record):
-    return MountRequest('D+',record_token(record),current_boot_id(),Slice(0,record.size,record.sector),'ext4')
+    return MountRequest('D+',record_token(record),current_boot_id(),Slice(0,record.size,record.sector),'auto')
 
 
 def helper(fd,node,policy,peer,mounted,slot=None,revoke_fd=None):

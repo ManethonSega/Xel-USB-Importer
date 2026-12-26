@@ -53,6 +53,47 @@ class MountRequest:
     filesystem: str
 
 
+def detected_volumes(fd,record,authorized):
+    """Bounded routing hints only. The broker still requires independent blkid and clean markers."""
+    if (type(record) is not BlockIdentity or record.read_only is not True or record.eligible is not True
+            or any(p.read_only is not True for p in record.partitions)):
+        raise SourceDenied('Unprotected volume inventory')
+
+    def check():
+        if authorized() is not True:
+            raise SourceDenied('Volume inventory withdrawn')
+        verify_fd(fd,record)
+
+    def read(offset,length):
+        check()
+        if offset<0 or not 0<length<=1024*1024 or offset+length>record.size:
+            raise SourceDenied('Invalid routing metadata range')
+        data=os.pread(fd,length,offset)
+        check()
+        if len(data)!=length:
+            raise SourceDenied('Short routing metadata read')
+        return data
+
+    scopes=partition_layout(lambda n,o:read(o,n),record.size,record.sector)
+    if record.partitions and (any(s.start==0 for s in scopes) or
+            tuple(p.size for p in record.partitions)!=tuple(s.length for s in scopes)):
+        raise SourceDenied('Kernel partition inventory and independent table differ')
+    results=[]
+    for scope in scopes:
+        header=acquire_header_evidence(read,start=scope.start,length=scope.length,source_size=record.size,
+                                       sector=record.sector,authorized=authorized)
+        family='ext4' if header.family=='ext' else header.family
+        if header.geometry=='ambiguous':status='ambiguous'
+        elif family=='locked':status='locked'
+        elif header.geometry=='invalid':status='invalid'
+        elif header.geometry!='consistent' or family not in POLICIES:status='unsupported'
+        elif header.cleanliness=='dirty':status='dirty'
+        else:status=family
+        results.append((scope,status))
+    check()
+    return tuple(results)
+
+
 def validate_scope(fd,record,request,authorized):
     """Independently reparse partition boundaries via the already-held FD."""
     if (type(record) is not BlockIdentity or type(request) is not MountRequest
@@ -278,7 +319,7 @@ def verified_probe_tool(path):
 
 
 @contextlib.contextmanager
-def scoped_mount(source_fd,record,request,authorized,root,*,probe_tool,ntfs_lab_evidence=None):
+def scoped_mount(source_fd,record,request,authorized,root,*,probe_tool,ntfs_lab_evidence=None,live_ntfs_scope=None):
     """Private, lab-only scoped mount, exposing only a directory descriptor.
 
     `root` and `probe_tool` are trusted launcher configuration, not request
@@ -336,7 +377,12 @@ def scoped_mount(source_fd,record,request,authorized,root,*,probe_tool,ntfs_lab_
                                        sector=scope.sector,authorized=authorized)
         cleanliness=clean_marker(read,scope,request.filesystem,authorized)
         if request.filesystem=='ntfs' and header.geometry=='consistent' and header.family=='ntfs':
-            cleanliness=ntfs_lab_clean_marker(read,scope,request.generation,ntfs_lab_evidence,authorized)
+            # The independent launcher alone can supply this proof over its
+            # inherited root channel, tied to the same still-held descriptor.
+            if live_ntfs_scope==(request.generation,scope) and ntfs_lab_evidence is None:
+                cleanliness='clean'
+            else:
+                cleanliness=ntfs_lab_clean_marker(read,scope,request.generation,ntfs_lab_evidence,authorized)
         status,_=probe_access_decision(probe,header,authorized=authorized(),block_read_only=True,
             cleanliness=cleanliness,drive_health='unknown',
             readable=True,driver_qualified=True)

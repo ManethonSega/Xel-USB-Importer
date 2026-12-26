@@ -48,7 +48,7 @@ def worker_kind(review, record, job):
     _, preview, transfer = review.import_review
     if job == preview:
         return 'native'
-    if job == transfer and not record.partitions:
+    if job == transfer and len(record.partitions) <= 1:
         return 'mounted'
     raise SourceDenied('Unqualified transfer or volume')
 
@@ -66,7 +66,7 @@ class SlotAuthority(DplusAuthority):
                 if kind == 'native':
                     return ProtectedWorker(fd, record, checks, timeout)
                 request = MountRequest('D+', record_token(record), current_boot_id(),
-                                       Slice(0, record.size, record.sector), 'ext4')
+                                       Slice(0, record.size, record.sector), 'auto')
                 scope = dict(epoch=cid, job=job, root=destination, operator=operator)
                 return MountedProtectedWorker(fd, record, checks, request=request, config=scope,
                                               root=None, writer=None, supervisor=self.channel, timeout=timeout)

@@ -299,6 +299,22 @@ class ReadChannel:
             self.response=self.response[n:]
             if not self.response:selector.modify(self.socket,selectors.EVENT_READ,"broker")
 
+class MarkerStream:
+    """Only for the isolated NTFS marker subprocess. The supervisor enforces the slice."""
+    def __init__(self,pipe,size):
+        self.pipe=pipe
+        self.size=size
+
+    def read(self,offset,length):
+        self.pipe.sendall(ReadChannel.REQUEST.pack(offset,length))
+        data=bytearray()
+        while len(data)<length:
+            chunk=self.pipe.recv(length-len(data))
+            if not chunk:raise SourceDenied('NTFS inspection channel closed')
+            data.extend(chunk)
+        return bytes(data)
+
+
 def _run(fd,slice_,args,authorized,limit,timeout=35):
     if not authorized():raise SourceDenied("Source or destination permission revoked")
     try:binary=checked_tool("xel-fs-reader")
@@ -308,7 +324,7 @@ def _run(fd,slice_,args,authorized,limit,timeout=35):
     parent_sock=child_sock=None
     env={"LC_ALL":"C","TZ":"UTC","PATH":"/usr/bin:/bin","XEL_PARENT_PID":str(os.getpid())}
     try:
-        if _stream(fd):
+        if _stream(fd) or (type(fd) is MarkerStream and args==('mount-ntfs-state',)):
             parent_sock,child_sock=socket.socketpair(socket.AF_UNIX,socket.SOCK_STREAM)
             channel=ReadChannel(parent_sock,fd,slice_)
             listing=bool(args) and args[0] in ("list","deleted","deleted-ntfs","deleted-exfat")

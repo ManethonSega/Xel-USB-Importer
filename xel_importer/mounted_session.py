@@ -16,12 +16,14 @@ import time
 from dataclasses import asdict
 from pathlib import Path
 
-from .c_source import BlockIdentity, verify_fd
+from .c_source import BlockIdentity, Partition, verify_fd
+from .c_authority import record_token
+from .filesystems import POLICIES
 from .devices import SourceDenied
 from .dplus_hotplug import current_boot_id
 from .manifest_store import checked_digest
 from .mount_view import mount_view, MountView, verify_mount_view
-from .mount_worker import MountRequest, scoped_mount
+from .mount_worker import MountRequest, scoped_mount, detected_volumes
 from .native_process import NativeReleaseUnconfirmed
 from .native_reader import Slice
 from .protected_worker import ProtectedWorker
@@ -36,12 +38,12 @@ def broker(fd,control,root):
     data=json.loads(channel.recv(65536))
     row=data['record']
     row['dev']=tuple(row['dev'])
-    if row['partitions']:raise SourceDenied('Single independently reviewed volume required')
-    row['partitions']=()
+    row['partitions']=tuple(Partition(**dict(p,dev=tuple(p['dev']))) for p in row['partitions'])
     record=BlockIdentity(**row)
     req=MountRequest(data['method'],data['generation'],data['boot'],Slice(**data['scope']),data['filesystem'])
     def current():return not select.select([channel],[],[],0)[0]
-    with scoped_mount(fd,record,req,current,root,probe_tool='/usr/sbin/blkid') as (directory,mapping,check):
+    proof=(req.generation,req.scope) if data.get('ntfs_checked') is True else None
+    with scoped_mount(fd,record,req,current,root,probe_tool='/usr/sbin/blkid',live_ntfs_scope=proof) as (directory,mapping,check):
         check()
         channel.sendmsg([json.dumps(asdict(mount_view(directory))).encode()],
                         [(socket.SOL_SOCKET,socket.SCM_RIGHTS,array.array('i',[directory]))])
@@ -85,10 +87,25 @@ def start_consumer(args,env,uid,gid,directory,read,payload,authorized):
 def supervise(fd,record,request,root,config,uid,gid,authorized):
     """Run only in the trusted disposable host supervisor, never a web worker."""
     if (os.geteuid()!=0 or min(uid,gid)<=0 or not authorized()
-            or request.method not in ('C','D+') or request.filesystem!='ext4'
+            or request.method not in ('C','D+') or request.filesystem not in ('ext4','auto')
+            or request.generation!=record_token(record)
             or request.boot_id!=current_boot_id() or request.scope!=Slice(0,record.size,record.sector)):
         raise SourceDenied('Unqualified supervisor or mounted scope')
     verify_fd(fd,record)
+    if request.filesystem=='auto':
+        routes=detected_volumes(fd,record,authorized)
+        if len(routes)!=1:
+            raise SourceDenied('A single reviewed volume is required for this transfer')
+        scope,family=routes[0]
+        if family not in POLICIES:
+            raise SourceDenied('Volume is '+family)
+        request=MountRequest(request.method,request.generation,request.boot_id,scope,family)
+    ntfs_checked=False
+    if request.filesystem=='ntfs':
+        from .ntfs_probe import live_marker
+        if live_marker(fd,record,request.scope,authorized)!='clean':
+            raise SourceDenied('NTFS state unproved')
+        ntfs_checked=True
     env={'LC_ALL':'C','PATH':'/usr/sbin:/usr/bin:/bin','PYTHONDONTWRITEBYTECODE':'1'}
     if os.environ.get('XEL_REQUIRE_TOOL_MANIFEST')=='1':env['XEL_REQUIRE_TOOL_MANIFEST']='1'
     channel,remote=socket.socketpair(socket.AF_UNIX,socket.SOCK_SEQPACKET)
@@ -103,7 +120,8 @@ def supervise(fd,record,request,root,config,uid,gid,authorized):
         try:
             channel.settimeout(35)
             channel.send(json.dumps(dict(record=asdict(record),method=request.method,generation=request.generation,
-                boot=request.boot_id,scope=asdict(request.scope),filesystem=request.filesystem)).encode())
+                boot=request.boot_id,scope=asdict(request.scope),filesystem=request.filesystem,
+                ntfs_checked=ntfs_checked)).encode())
             directory,view=receive_view(channel)
             if not authorized():raise SourceDenied('Source withdrawn before mounted transfer')
             read,write=os.pipe2(os.O_CLOEXEC)
