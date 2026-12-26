@@ -1,0 +1,75 @@
+name: Run 22.5 ordinary C reviewed-profile HTTPS fixture
+# Actual peer transport, native reader and SMB server, but generated loop
+# observations in place of a physical guest USB device. No production host.
+on:
+  push:
+    branches:
+      - 'feature/run22-5-truenas-import-work'
+    paths:
+      - '.github/workflows/run225-c-browser.yml'
+      - 'tests/lab_run225_c_browser.py'
+      - 'tests/lab_run225_cifs.py'
+      - 'xel_importer/c_profile.py'
+      - 'xel_importer/c_authority.py'
+      - 'xel_importer/c_client.py'
+      - 'xel_importer/reviewed_import.py'
+      - 'xel_importer/app.py'
+      - 'xel_importer/c_adapter.py'
+      - 'xel_importer/c_source.py'
+      - 'xel_importer/storage.py'
+      - 'xel_importer/importer.py'
+      - 'xel_importer/jobs.py'
+      - 'xel_importer/native_reader.py'
+      - 'xel_importer/native/reader.c'
+      - 'xel_importer/static/**'
+      - 'tests/lab_operator_browser.py'
+      - 'tests/lab_reviewed_loop.py'
+      - 'tests/browser_smoke.py'
+      - 'requirements-browser.lock'
+
+permissions:
+  contents: read
+
+jobs:
+  normal-c-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install locked developer/browser tools and generated-lab drivers
+        run: |
+          set -eu
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          python -m pip install -r requirements-browser.lock
+          python -m pip check
+          PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/xel-browser" python -m playwright install --with-deps chromium
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends e2fsprogs samba cifs-utils libtsk-dev libseccomp-dev
+          sudo systemctl stop smbd.service nmbd.service || true
+          for unit in udisks2.service autofs.service; do
+            state=$(systemctl show --property=LoadState --value "$unit" || true)
+            if [ "$state" != not-found ]; then
+              sudo systemctl mask --runtime --now "$unit"
+              sudo systemctl reset-failed "$unit" || true
+            fi
+          done
+          gcc -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wl,-z,relro,-z,now -o /tmp/xel-fs-reader xel_importer/native/reader.c -ltsk -lseccomp
+          sudo install -o root -g root -m 0555 /tmp/xel-fs-reader /usr/local/bin/xel-fs-reader
+      - name: Actual ordinary C browser full, selected and operator-revoked fixtures
+        run: |
+          set -o pipefail
+          mkdir -p evidence/c-profile-browser
+          sudo env CI=true GITHUB_ACTIONS=true RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT"             PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/xel-browser" PYTHONPATH="$PWD/tests:$PWD"             PATH="/usr/local/bin:/usr/bin:/bin" "$(command -v python)" -B tests/lab_run225_c_browser.py             "$PWD/evidence/c-profile-browser" 2>&1 | tee evidence/c-profile-browser.txt
+      - name: Retain fixture output and browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: run225-normal-c-browser-${{ github.sha }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14

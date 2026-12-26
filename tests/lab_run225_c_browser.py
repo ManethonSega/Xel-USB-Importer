@@ -1,0 +1,220 @@
+"""Actual HTTPS browser -> ordinary C app -> root profile -> actual C peer
+transport -> native reader -> real CIFS. Only the USB inventory/guest guard
+is replaced by an owned read-only loop fixture; not a genuine guest or
+mounted-rsync route. Never accept physical source paths or external shares.
+"""
+import contextlib
+from dataclasses import asdict
+import hashlib
+import json
+import os
+from pathlib import Path
+import pwd
+import re
+import secrets
+import signal
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from types import SimpleNamespace
+from unittest.mock import patch
+import uuid
+
+from xel_importer import auth, storage
+from xel_importer.c_adapter import CAdapter
+from xel_importer.c_authority import Authority, AuthorityConfig, AuthorityJournal, Destination, Server, SOCKET, record_token
+from xel_importer.c_profile import CDeploymentGrantBroker, PROFILE
+from xel_importer.c_source import BlockIdentity, verify_fd
+from xel_importer.devices import SourceDenied
+from xel_importer.protected_worker import ProtectedWorker
+from xel_importer.reviewed_import import ReviewedImportAdapter
+from lab_run225_cifs import cifs
+from lab_reviewed_loop import browser_fixture, browser_manifest
+
+
+def require(ok,detail):
+    if not ok:raise RuntimeError(detail)
+
+
+def observed(record,image):
+    path=Path(record.path)
+    try:
+        return ((path/'loop/backing_file').read_text().strip()==str(image)
+                and (path/'ro').read_text().strip()=='1'
+                and int((path/'diskseq').read_text())==record.diskseq)
+    except (OSError,ValueError):return False
+
+
+def browse(params):
+    # Standard create_app, no reviewed_c_lab callback. The sole source
+    # discovery seam models an owned loop as the guest's observation.
+    import uvicorn
+    from xel_importer.app import create_app
+    from lab_operator_browser import exercise_browser
+    from browser_smoke import openssl
+    root=Path(params['root']);state=Path(params['state']);image=Path(params['owned_image'])
+    row=params['record'];row['dev']=tuple(row['dev']);row['partitions']=()
+    record=BlockIdentity(**row)
+    passwords={actor:secrets.token_urlsafe(24) for actor in ('operator','administrator')}
+    ready=threading.Event();proceed=threading.Event()
+    def observe(db):
+        inventory=SimpleNamespace(policy=SimpleNamespace(ports={record.port}),
+                                  scan=lambda:[record] if observed(record,image) else [])
+        return CAdapter(db,inventory)
+    original=ReviewedImportAdapter.read_file
+    def read_at_checkpoint(self,cid,lease,volume,path,offset,length):
+        if params['case']=='revoked' and tuple(path)==('DOCS','études.txt') and offset==0:
+            ready.set()
+            if not proceed.wait(40):raise SourceDenied('Browser revocation checkpoint timed out')
+        return original(self,cid,lease,volume,path,offset,length)
+    with (patch.object(CAdapter,'from_guest',side_effect=observe),
+          patch.object(ReviewedImportAdapter,'read_file',read_at_checkpoint),
+          socket.socket() as sock):
+        sock.bind(('127.0.0.1',0))
+        origin='https://127.0.0.1:'+str(sock.getsockname()[1])
+        app=create_app(state,'C',origin)
+        st=root.stat()
+        with app.state.db.connect() as conn:
+            conn.executemany("INSERT INTO users VALUES(?,?,?)",
+                [(i,actor,auth.password_hash(password)) for i,(actor,password) in enumerate(passwords.items(),1)])
+            conn.execute("INSERT INTO user_roles VALUES(2,'admin')")
+            conn.execute("INSERT INTO roots VALUES('root','Scoped CIFS lab',?,'cifs',?,?,?)",
+                         (str(root),'//127.0.0.1/archive',st.st_dev,st.st_ino))
+            conn.execute("UPDATE import_settings SET min_free_bytes=0 WHERE id=1")
+        key,cert=state/'key.pem',state/'cert.pem'
+        openssl('req','-x509','-newkey','rsa:2048','-nodes','-subj','/CN=127.0.0.1',
+                '-addext','subjectAltName=IP:127.0.0.1','-days','1','-keyout',str(key),'-out',str(cert))
+        server=uvicorn.Server(uvicorn.Config(app,ssl_keyfile=str(key),ssl_certfile=str(cert),log_level='warning'))
+        thread=threading.Thread(target=lambda:server.run(sockets=[sock]),daemon=True);thread.start()
+        try:
+            deadline=time.monotonic()+15
+            while not server.started and time.monotonic()<deadline and thread.is_alive():time.sleep(.05)
+            require(server.started,'Normal C HTTPS app startup failed')
+            source,=app.state.adapter.discover()
+            exercise_browser(origin,cert,root,'browser-'+params['case'],passwords,params,source.id,ready,proceed)
+        finally:
+            proceed.set();server.should_exit=True;thread.join(30)
+            require(not thread.is_alive(),'Normal C HTTPS app did not stop')
+
+
+def trial(base,mount,share,case,uid,gid,evidence):
+    area=base/case;area.mkdir(mode=0o755)
+    state=area/'state';state.mkdir(mode=0o700);os.chown(state,uid,gid)
+    image=area/'fresh-source.img';browser_fixture(area,image);image.chmod(0o600)
+    expected=hashlib.sha256(image.read_bytes()).hexdigest()
+    node=Path(subprocess.check_output(['losetup','--find','--show','--read-only',str(image)],text=True,timeout=10).strip())
+    require(re.fullmatch(r'/dev/loop[0-9]+',str(node)) is not None,'Unexpected disposable loop name')
+    sysfs=(Path('/sys/class/block')/node.name).resolve()
+    def owned():return (sysfs/'loop/backing_file').read_text().strip()==str(image)
+    try:
+        require(owned(),'Refusing unowned loop')
+        record=BlockIdentity(node.name,str(sysfs),tuple(map(int,(sysfs/'dev').read_text().split(':'))),
+            int((sysfs/'diskseq').read_text()),int((sysfs/'size').read_text())*512,
+            int((sysfs/'queue/logical_block_size').read_text()),'lab-only','Disposable C loop',
+            'lab-only',(),True,True,'TARGET_QUALIFICATION_REQUIRED')
+        require(record.size==image.stat().st_size and observed(record,image),'Source fixture mismatch')
+        def current():return observed(record,image)
+        class Inventory:
+            def scan(self):return [record] if current() else []
+        class Monitor:
+            def changed(self):return False
+        config=AuthorityConfig(uid,gid,65533,65533,(Destination('root',str(mount),'//127.0.0.1/archive',(1,)),))
+        require(uid!=65533 and gid!=65533,'Separate lab worker credentials required')
+        def factory(r,checks,timeout,**credentials):
+            require(current() and checks(r).allowed(),'Independent scope denied')
+            fd=os.open(node,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
+            try:
+                verify_fd(fd,r);return ProtectedWorker(fd,r,checks,timeout,lab_stderr=True,**credentials)
+            finally:os.close(fd)
+        journal_dir=area/'journal';journal_dir.mkdir(mode=0o700)
+        journal_fd=os.open(journal_dir,storage.DIR_FLAGS)
+        try:
+            AuthorityJournal.initialize(journal_fd)
+            with AuthorityJournal(journal_fd) as journal:
+                broker=CDeploymentGrantBroker(config)
+                authority=Authority(config,Inventory(),Monitor(),guard=current,policy_current=current,ticket=lambda:{},
+                    destination=lambda *a:False,worker_factory=factory,journal=journal,grant_broker=broker)
+                cid=authority.status()['sources'][0]['connection'];preflight,job=uuid.uuid4().hex,uuid.uuid4().hex
+                st=mount.stat();identity=[st.st_dev,st.st_ino]
+                row=dict(version=1,purpose='disposable-c-browser',epoch=cid,observation=record_token(record),
+                         operator=1,expires=time.time()+600,root='root',root_path=str(mount),source='//127.0.0.1/archive',
+                         root_identity=identity,parts=[],parent=identity,name='browser-'+case,preflight=preflight,job=job)
+                profile=PROFILE.with_name('pending.json');server=None;thread=None;process=None
+                try:
+                    with profile.open('x') as out:
+                        json.dump(row,out);out.flush();os.fsync(out.fileno())
+                    os.chown(profile,0,gid);profile.chmod(0o640);os.replace(profile,PROFILE)
+                    server=Server(SOCKET,authority);os.chown(SOCKET,0,gid);SOCKET.chmod(0o660)
+                    thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+                    params=area/'parameters.json';params.write_text(json.dumps(dict(record=asdict(record),root=str(mount),
+                        state=str(state),owned_image=str(image),case=case,evidence=str(evidence),job=job)))
+                    params.chmod(0o644)
+                    env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1','HOME':pwd.getpwuid(uid).pw_dir}
+                    begin=time.monotonic()
+                    process=subprocess.Popen([sys.executable,'-B',str(Path.cwd()/'lab_run225_c_browser.py'),'--child',str(params)],
+                        user=uid,group=gid,extra_groups=[],env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
+                        text=True,start_new_session=True)
+                    stdout,stderr=process.communicate(timeout=250)
+                    print(stdout,end='',flush=True)
+                    require(process.returncode==0,'Normal C browser failed: '+stderr)
+                    require(not authority.leases and not journal.holders,'Reviewed C holder not released')
+                    require({(cid,preflight),(cid,job)}<=authority.consumed,'Both independent receipts must be consumed')
+                    browser_manifest(share/('browser-'+case),case)
+                    print(f'PASS: normal C app with actual root profile, peer reader, CIFS server oracle, {case}; elapsed {time.monotonic()-begin:.3f}s',flush=True)
+                finally:
+                    if process is not None and process.poll() is None:
+                        try:os.killpg(process.pid,signal.SIGKILL)
+                        except ProcessLookupError:pass
+                        process.communicate(timeout=10)
+                    try:authority.stop()
+                    finally:
+                        if server is not None:
+                            if thread is not None and thread.is_alive():
+                                server.shutdown();thread.join(5)
+                            server.server_close()
+                        SOCKET.unlink(missing_ok=True)
+                        PROFILE.unlink(missing_ok=True)
+                        profile.unlink(missing_ok=True)
+        finally:os.close(journal_fd)
+        fd=os.open(node,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
+        try:verify_fd(fd,record)
+        finally:os.close(fd)
+        require(hashlib.sha256(image.read_bytes()).hexdigest()==expected,'Original fixture changed')
+    finally:
+        if owned():subprocess.run(['losetup','--detach',str(node)],check=True,timeout=10)
+        else:raise RuntimeError('Refusing to detach changed loop')
+
+
+def main(evidence):
+    require(os.geteuid()==0 and os.environ.get('CI')=='true' and os.environ.get('GITHUB_ACTIONS')=='true'
+            and os.environ.get('RUNNER_ENVIRONMENT')=='github-hosted','Dedicated disposable GitHub runner only')
+    uid=int(os.environ['SUDO_UID']);gid=int(os.environ['SUDO_GID'])
+    require(uid>0 and gid>0,'Root browser prohibited')
+    require(evidence.is_dir() and evidence.stat().st_uid==uid,'Require existing runner-owned evidence directory')
+    require(not PROFILE.parent.parent.exists() and not SOCKET.parent.exists(),'Refusing to reuse local C service state')
+    with contextlib.ExitStack() as cleanup:
+        for directory in (PROFILE.parent.parent,PROFILE.parent,SOCKET.parent):
+            directory.mkdir(mode=0o755)
+            cleanup.callback(directory.rmdir)
+        with tempfile.TemporaryDirectory(prefix='xel-run225-normal-c-',dir='/run') as temp:
+            base=Path(temp);base.chmod(0o755)
+            modules=base/'code';modules.mkdir(mode=0o755)
+            shutil.copytree(Path(__file__).resolve().parents[1]/'xel_importer',modules/'xel_importer',ignore=shutil.ignore_patterns('__pycache__'))
+            for name in ('lab_run225_c_browser.py','lab_run225_cifs.py','lab_reviewed_loop.py','lab_operator_browser.py','browser_smoke.py'):
+                shutil.copyfile(Path(__file__).with_name(name),modules/name)
+            # All worker identities can traverse the root-owned immutable code.
+            os.chdir(modules);os.environ['PYTHONPATH']=str(modules)
+            with cifs(c_profile_scope=True,writer=(uid,gid)) as (mount,share):
+                for case in ('full','selected','revoked'):
+                    trial(base,mount,share,case,uid,gid,evidence)
+
+
+if __name__=='__main__':
+    if len(sys.argv)==3 and sys.argv[1]=='--child':
+        browse(json.loads(Path(sys.argv[2]).read_text()))
+    elif len(sys.argv)==2:main(Path(sys.argv[1]).absolute())
+    else:raise SystemExit(2)

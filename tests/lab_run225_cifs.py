@@ -17,11 +17,14 @@ def run(args):
     subprocess.run(args,check=True,timeout=30)
 
 @contextlib.contextmanager
-def cifs(*,c_profile_scope=False):
+def cifs(*,c_profile_scope=False,writer=None):
     if os.geteuid()!=0 or os.environ.get("GITHUB_ACTIONS")!="true" or os.environ.get("CI")!="true":
         raise RuntimeError("Dedicated disposable CI only")
     user=pwd.getpwnam(os.environ["SUDO_USER"])
     if user.pw_uid==0:raise RuntimeError("Unprivileged Samba backing user required")
+    if writer is not None and writer!=(user.pw_uid,user.pw_gid):
+        raise RuntimeError("Only the generated lab's unprivileged runner may be the browser writer")
+    uid,gid=writer or (65534,65534)
     with contextlib.ExitStack() as stack:
         folder=stack.enter_context(tempfile.TemporaryDirectory(prefix="xel-run225-cifs-",dir="/run"))
         base=Path(folder);base.chmod(0o711)
@@ -83,7 +86,7 @@ read only = no
                     with socket.create_connection(("127.0.0.1",port),.1):break
                 except OSError:time.sleep(.1)
             else:raise RuntimeError("Ephemeral Samba did not listen")
-            opts=f"credentials={creds},port={port},vers=3.0,nosharesock,cache=none,actimeo=0,closetimeo=0,uid=65534,gid=65534,forceuid,forcegid,nodev,nosuid,noexec,file_mode=0600,dir_mode=0700"
+            opts=f"credentials={creds},port={port},vers=3.0,nosharesock,cache=none,actimeo=0,closetimeo=0,uid={uid},gid={gid},forceuid,forcegid,nodev,nosuid,noexec,file_mode=0600,dir_mode=0700"
             run(["mount","-t","cifs","//127.0.0.1/archive",str(mount),"-o",opts])
             mounted=True
             # A separate generated destination conflict fixture, no cleanup
@@ -105,7 +108,7 @@ try:
     else:raise RuntimeError('No-replace unexpectedly overwrote an SMB file')
 finally:os.close(root)
 """
-            subprocess.run(['/usr/bin/setpriv','--reuid=65534','--regid=65534','--clear-groups',
+            subprocess.run(['/usr/bin/setpriv',f'--reuid={uid}',f'--regid={gid}','--clear-groups',
                 '--bounding-set=-all','--inh-caps=-all','--ambient-caps=-all','--no-new-privs',
                 '/usr/bin/python3','-B','-c',code,str(conflict)],check=True,timeout=20,
                 env={'PATH':'/usr/bin:/bin','PYTHONPATH':os.getcwd(),'LC_ALL':'C'})
