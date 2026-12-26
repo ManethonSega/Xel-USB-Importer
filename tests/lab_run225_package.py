@@ -41,7 +41,7 @@ with db.connect() as c:
         c.execute('INSERT INTO users VALUES(?,?,?)',(uid,name,password_hash(passwords[name])))
     c.execute("INSERT INTO user_roles VALUES(2,'admin')")
     c.execute("INSERT INTO roots VALUES('root','Scoped CIFS lab',?,'cifs','//127.0.0.1/archive',?,?)",(mount,st.st_dev,st.st_ino))
-    if sys.argv[2]=="D+":c.execute("INSERT INTO root_grants VALUES(1,'root')")
+    if sys.argv[2]=="simultaneous":c.execute("INSERT INTO root_grants VALUES(1,'root')")
     c.execute('UPDATE import_settings SET min_free_bytes=0')
 subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-subj','/CN=127.0.0.1',
                 '-addext','subjectAltName=IP:127.0.0.1','-days','1','-keyout',str(state/'key.pem'),
@@ -267,7 +267,8 @@ def launch(image,credentials,uid,gid,params,remote,env):
           '--mount',f'type=bind,src={runtime},dst={runtime},readonly',
           '--mount',f'type=bind,src={profile_root},dst={profile_root},readonly']
     if not row['restart']:
-        docker(*args,'--rm','-i','--network','none','--entrypoint','python',image,'-c',SEED,str(mount),method,
+        docker(*args,'--rm','-i','--network','none','--entrypoint','python',image,'-c',SEED,str(mount),
+               'simultaneous' if row.get('slots') else 'request-access',
                data=json.dumps(credentials))
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]

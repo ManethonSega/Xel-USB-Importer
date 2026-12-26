@@ -193,7 +193,8 @@ def mixed_disk(area):
 def check_mixed(root,families,selected):
     expected={f'volume-{i:02}':None for i in range(1,len(families)+1)}
     for i,family in enumerate(families,1):
-        expected[f'volume-{i:02}/sample.txt']=(family+' sample').encode()
+        filename='$ALLOC_BITMAP' if family=='exfat' else 'sample.txt'
+        expected[f'volume-{i:02}/'+filename]=(family+' sample').encode()
         if not selected:expected[f'volume-{i:02}/skip.txt']=(family+' excluded').encode()
     for path in root.rglob('*'):
         key=path.relative_to(root).as_posix()

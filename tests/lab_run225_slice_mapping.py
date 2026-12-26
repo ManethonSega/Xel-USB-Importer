@@ -371,7 +371,8 @@ def generate_filesystem(base, label, filesystem, *, as_path=False, pair=False):
             require(record is not None and record[record.index('-')+1] == 'exfat', 'Wrong exFAT population mount')
             backing_sys = (Path('/sys/dev/block') / record[2]).resolve(strict=True)
             require((backing_sys / 'loop' / 'backing_file').read_text().strip() == str(fs), 'Wrong loop backing for population')
-            (prep / 'sample.txt').write_bytes(expected)
+            # A user file can legally share TSK's synthetic metadata name.
+            (prep / ('$ALLOC_BITMAP' if pair else 'sample.txt')).write_bytes(expected)
             if pair: (prep / 'skip.txt').write_bytes(sibling.read_bytes())
         finally:
             require(record is not None and mount_record(prep) == record, 'ExFAT prep mount changed; refusing unmount')

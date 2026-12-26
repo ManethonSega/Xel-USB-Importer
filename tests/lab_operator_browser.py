@@ -193,7 +193,8 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
             if case=="gpt-selected":
                 operator.locator("#all-files").uncheck()
                 for i in range(1,5):
-                    operator.get_by_label(f"volume-{i:02} / sample.txt").check()
+                    filename='$ALLOC_BITMAP' if i==3 else 'sample.txt'
+                    operator.get_by_label(f"volume-{i:02} / "+filename).check()
         if case=="second":
             operator.locator("#all-files").uncheck()
             operator.get_by_label("Folder · volume-02 / DOCS",exact=True).check()
@@ -302,7 +303,8 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
             selected=case=='gpt-selected'
             expected={}
             for i,family in enumerate(('fat16','fat32','exfat','ntfs'),1):
-                expected[(f'volume-{i:02}','sample.txt')]=hashlib.sha256((family+' sample').encode()).hexdigest()
+                filename='$ALLOC_BITMAP' if family=='exfat' else 'sample.txt'
+                expected[(f'volume-{i:02}',filename)]=hashlib.sha256((family+' sample').encode()).hexdigest()
                 if not selected:expected[(f'volume-{i:02}','skip.txt')]=hashlib.sha256((family+' excluded').encode()).hexdigest()
             assert report['selection']==([list(k) for k in expected] if selected else None),report['selection']
             assert report['verified_files']==len(expected)

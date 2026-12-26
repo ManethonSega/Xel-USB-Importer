@@ -1,6 +1,6 @@
 ## Run 22.5 implementation checklist
 
-**Run 22.5, 26 December 2026.** 10/16 implementation tasks accepted (T01 through T10). [Current evidence and remaining work](../docs/evidence/run22-5/private-server.md). Both deployment methods copied whole and selected trees through the mounted queue. D+ also continued a single-volume import in the original folder after a web restart and fresh operator approval. Remaining work includes interruption coverage, browser and performance qualification, final package reload and review. Disposable systems only.
+**Run 22.5, 26 December 2026.** 12/16 implementation tasks accepted (T01 through T12). [Current evidence and remaining work](../docs/evidence/run22-5/private-server.md). Both methods passed whole and selected mounted copies. With fresh approval, D+ resumed a matching single-volume job in place after interruption and web restart. Browser and workload scoring, the exact offline build and recorded release decision remain open. Disposable systems only.
 
 
 [Detailed design](../docs/RUN_22_5.md) · [Dependencies and proof per task](../docs/RUN_22_5.md#ordered-implementation-work) · [Qualification](../docs/RUN_22_5.md#qualification-contract)
@@ -61,7 +61,7 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
   - [x] Twenty actual SMB whole/selected imports across five filesystems on an independent server, exact hashes and observed mtimes, fixed stale client enumeration and actual no-replace conflict preservation. Exact published directory ancestry is independently rechecked; replacement regression passed. Full normal endpoint, live reservation and ACL/failure matrix remain open.
   - [x] Nine disposable local tests of manifest-bound source/stage hashes, exact stage identity, directory revalidation, private staging, no-replace rename, and conservative publishing state on interruption. No SMB, reservation or runtime integration in that slice.
   - [x] Actual staged page to independently verified file/directory publication, conflict refusal, local capacity-denial guard, known mtime readback and independent real archive/hash checks. Real destination reservations and SMB still open.
-- [ ] T11 Exercise cancellation, interrupted imports, fresh reviewed resume, orphan cleanup and quarantine.
+- [x] T11 Exercise cancellation, interrupted imports, fresh reviewed resume, orphan cleanup and quarantine.
   - [x] Mobile stop followed by a fresh reviewed 98-file import preserved all 14 published files on c1c3395. Crash recovery retained six receipts. In-place continuation remains open.
   - [x] A normally drained supervisor carried the saved Enable or Disable setting through a simulated new boot. Fresh host observations are required. Unconfirmed release and unclean restart remain blocked.
   - [x] Operator stop and a fresh 98-file import on the reconnected source preserved all 21 previous files. Reusing partial output in place remains open.
@@ -71,9 +71,9 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
   - [x] Real rsync cancellation and process-group reaping; retained interrupted stage and original plan, fresh separate reviewed disposable revision passed with no deletion or change to old evidence. Partial publication, restart, quarantine and real grants remain open.
   - [x] Actual same-held-mount CIFS lost-ack publication confirmation or tampered-byte refusal, four generated cases and independent oracle, fresh capability-free process without rewriting. Remount/replug or ordinary partial-job recovery not qualified.
   - [x] Existing ordinary packaged D+ TSK/native imaging pause/resume and cancel repeated in independent offline reload exact `2f38a64`. Further observed-withdrawal/same-CID fresh-review correction independently reviewed; exact enhanced `74dc416` packaged D+ build and six browser cases passed; independent offline reload pending. No process restart or replug acceptance.
-- [ ] **Checkpoint** Verified publication and interruption evidence complete.
+- [x] **Checkpoint** Verified publication and interruption evidence complete.
 
-- [ ] T12 Connect preflight, automatic routing, idempotent submission and reporting to existing endpoints.
+- [x] T12 Connect preflight, automatic routing, idempotent submission and reporting to existing endpoints.
   - [x] Admission uses independent source and destination pins for the C dispatch path. A stale directory identity or missing profile fails closed.
   - [x] A lost start response retried the same plan. One job, control record and review event were observed. Admission rechecks the exact scope.
   - [x] [Exact D+ review checks](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51970177829) cover inventory, preflight and admission. [Transfer reports](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51970697371) separate publication evidence, source release and job state.
