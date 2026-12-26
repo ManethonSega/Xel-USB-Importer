@@ -1,0 +1,19 @@
+name: Run 22.5 candidate offline package checkpoint
+
+# Explicit checkpoint only: changing this file requests the release-shaped
+# build, independent archive reload and ordinary packaged D+ browser tests.
+# No timer and no promotion. Work branch results are development evidence.
+on:
+  push:
+    branches:
+      - 'feature/run22-5-truenas-import-work'
+    paths:
+      - '.github/workflows/run225-package.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    uses: ./.github/workflows/standalone.yml
