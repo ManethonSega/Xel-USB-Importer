@@ -443,6 +443,10 @@ class ImportTests(unittest.TestCase):
             self.engine._event(conn,job,'mounted-open','Independent worker admitted')
         self.db.recover()
         self.db.recover()
+        report=self.engine.report(1,job)
+        self.assertIn("Service restarted",report["detail"])
+        self.assertNotIn("resum",report["detail"])
+        self.assertEqual(report["mounted_transfer"]["release"],"unconfirmed")
         with self.db.connect() as conn:
             self.assertTrue(conn.execute('SELECT bytes FROM reservations WHERE job_id=?',(job,)).fetchone())
             self.assertTrue(conn.execute('SELECT 1 FROM source_quarantine WHERE device_id=?',(self.a.device,)).fetchone())

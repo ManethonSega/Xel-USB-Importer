@@ -1171,7 +1171,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         now=time.time()
         with db.connect() as conn:
             rows=conn.execute("""SELECT jobs.id,jobs.operation,jobs.state,jobs.detail,jobs.created,jobs.connection_id,
-                jobs.root_id,jobs.relative_path,COALESCE(media.label,saved.label) AS source_label,
+                jobs.root_id,jobs.relative_path,COALESCE(media.label,saved.label) AS source_label,connections.port AS source_port,
                 CASE WHEN jobs.operation='image' AND archive_tasks.selection IS NOT NULL AND archive_tasks.selection<>'null' THEN json_extract(archive_tasks.selection,'$[1]')
                      WHEN jobs.operation='recovery' THEN archive_tasks.payload_bytes
                      ELSE COALESCE(imports.estimated_bytes,images.size,saved.size) END AS estimated_bytes,

@@ -165,6 +165,9 @@ function targetText(){
   q("import-target").textContent="Destination: "+(roots.find(r=>r.id===selected)?.label||"No storage selected")+" / "+[...parts,q("import-name").value||"(new folder)"].join(" / ");
   invalidatePreview();invalidateImage();
 }
+function driveLabel(label,port){
+  return [label||"Saved image",port].filter(Boolean).join(" · ");
+}
 function selectedDevice(){return deviceList.find(d=>d.id===q("import-source").value);}
 function renderDevice(){
   const d=selectedDevice();
@@ -247,7 +250,8 @@ async function refreshSources(){
   const old=q("import-source").value,prior=selectedDevice(),data=await api("sources");
   deviceList=importSources(data);
   options(q("source"),deviceList,"label","id");
-  options(q("import-source"),deviceList,"label","id");
+  const choices=reviewedPhysical?deviceList.map(d=>({...d,label:driveLabel(d.label,d.port)})):deviceList;
+  options(q("import-source"),choices,"label","id");
   if(deviceList.some(d=>d.id===old))q("import-source").value=old;
   if(prior?.id!==selectedDevice()?.id||prior?.authorization!==selectedDevice()?.authorization)clearInventory();
   renderDevice();invalidatePreview();homeDrives(deviceList);
@@ -442,7 +446,16 @@ q("start").onclick=()=>run(async()=>{
 async function openReport(job){
   const r=await api("imports/"+encodeURIComponent(job));
   currentReport=r;q("report-panel").hidden=false;q("report-summary").replaceChildren();
-  for(const [label,value] of [["State",r.state],["Details",r.detail],["Destination",r.destination_parts.join(" / ")],["Verified",fmtBytes(r.bytes_verified)+" · "+r.verified_files+" files"],["Selection",r.selection===null?"All accessible volumes":JSON.stringify(r.selection)],["Retained staging",r.retained_staging]]){
+  const incomplete=r.mounted_transfer&&!r.mounted_transfer.publication_verified;
+  const verification=incomplete
+    ?(r.mounted_manifest?.length?"Incomplete. See the mounted manifest below.":"Incomplete. No publication receipt.")
+    :fmtBytes(r.bytes_verified)+" · "+r.verified_files+" files";
+  for(const [label,value] of [
+    ["State",r.state],["Details",r.detail],["Destination",r.destination_parts.join(" / ")],
+    [incomplete?"Verification":"Verified",verification],
+    ["Selection",r.selection===null?"All accessible volumes":JSON.stringify(r.selection)],
+    ["Retained staging",r.retained_staging]
+  ]){
     const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value;q("report-summary").append(dt,dd);
   }
   if(r.mounted_transfer){
@@ -536,9 +549,11 @@ async function refreshJobsOnce(){
     const estimate=publicationEstimate(j,now);
     const li=document.createElement("li"),detail=document.createElement("div"),state=document.createElement("strong");
     li.dataset.jobId=j.id;li.dataset.state=j.state;li.dataset.operation=j.operation;
-    state.className="report-status";state.textContent=j.state+" · "+j.operation+" · ";detail.append(state,document.createTextNode(j.detail||j.operation));li.append(detail);
+    state.className="report-status";state.textContent=j.state+" · "+j.operation+" · ";
+    const phase=j.state==="running"&&j.reviewed_import&&j.stage;
+    detail.append(state,document.createTextNode(phase||j.detail||j.operation));li.append(detail);
     if(["import","image","recovery","register","verify"].includes(j.operation)){
-      const target=document.createElement("p");target.textContent=(j.source_label||"Saved image")+" → "+[j.root_id,...j.destination].join(" / ");
+      const target=document.createElement("p");target.textContent=driveLabel(j.source_label,j.reviewed_import?j.source_port:null)+" → "+[j.root_id,...j.destination].join(" / ");
       li.append(target);
       const progress=document.createElement("progress");if(j.estimated_bytes!==null&&j.work_bytes!=null){progress.max=Math.max(1,j.estimated_bytes);progress.value=j.work_bytes;}else if(j.work_bytes==null&&j.operation==="image"){progress.removeAttribute("value");}else if(j.state!=="running"){progress.max=1;progress.value=j.state==="completed"?1:0;}
       progress.setAttribute("aria-label",j.work_label+" bytes");
@@ -550,7 +565,7 @@ async function refreshJobsOnce(){
         line.textContent="Mounted rsync · "+m.published+" of "+m.files+" files published · "+m.pending+" awaiting publication";
         li.append(line);
       }
-      const info=document.createElement("p");info.className="hint";info.textContent=[live?j.stage:null,!live?null:estimate?fmtBytes(Math.round(estimate.rate))+"/s published":j.speed==null?"Rate unknown":fmtBytes(j.speed)+"/s "+j.work_label,j.elapsed_seconds==null?"Not started":Math.round(j.elapsed_seconds)+" s elapsed",!live?null:estimate?"Publication ≈ "+estimate.seconds+" s remaining":j.eta_seconds==null?"ETA unknown":"Hash phase ≈ "+Math.ceil(j.eta_seconds)+" s remaining",j.errors?j.errors+" recorded errors":null,j.queue_reason,j.request?"Requested: "+j.request:null,j.local_time?j.local_time+" "+j.timezone:null].filter(Boolean).join(" · ");li.append(info);
+      const info=document.createElement("p");info.className="hint";info.textContent=[live&&!phase?j.stage:null,!live?null:estimate?fmtBytes(Math.round(estimate.rate))+"/s published":j.speed==null?"Rate unknown":fmtBytes(j.speed)+"/s "+j.work_label,j.elapsed_seconds==null?"Not started":Math.round(j.elapsed_seconds)+" s elapsed",!live?null:estimate?"Publication ≈ "+estimate.seconds+" s remaining":j.eta_seconds==null?"ETA unknown":"Hash phase ≈ "+Math.ceil(j.eta_seconds)+" s remaining",j.errors?j.errors+" recorded errors":null,j.queue_reason,j.request?"Requested: "+j.request:null,j.local_time?j.local_time+" "+j.timezone:null].filter(Boolean).join(" · ");li.append(info);
       if(j.native_io?.active_native_processes){const io=document.createElement("p");io.className="hint";io.textContent="Live native children: "+j.native_io.active_native_processes+" · kernel read/write counters "+fmtBytes(j.native_io.read_bytes)+" / "+fmtBytes(j.native_io.write_bytes)+" (not USB speed)";li.append(io);}
       const actions=document.createElement("div");actions.className="actions";
       const add=(name,fn)=>{const b=document.createElement("button");b.className="secondary";b.textContent=name;b.onclick=()=>run(fn);actions.append(b);};

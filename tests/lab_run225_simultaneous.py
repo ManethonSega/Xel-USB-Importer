@@ -109,6 +109,8 @@ def exercise(origin,passwords,params,app):
             expect(card.get_by_role('button',name=re.compile('Resume|Retry'))).to_have_count(0)
             card.get_by_role('button',name='View report',exact=True).click()
             expect(page.locator('#report-summary')).to_contain_text('Release unconfirmed')
+            expect(page.locator('#report-summary')).not_to_contain_text('resuming')
+            expect(page.locator('#report-summary')).to_contain_text('Incomplete.')
             post('imports/'+job+'/resume',dict(connection=report['source_connection']),True)
             post('jobs/'+job+'/retry',dict(name='no-retry',connection=report['source_connection']),True)
             page.screenshot(path=str(Path(params['evidence'])/'crash-recovery.png'))
@@ -145,6 +147,7 @@ def exercise(origin,passwords,params,app):
                 navigate(screen,'import-panel')
                 expect(screen.locator('#import-source option')).to_have_count(2)
                 screen.locator('#import-source').select_option(cid)
+                expect(screen.locator('#import-source option:checked')).to_contain_text(slot['port'])
                 screen.locator('#import-name').fill(slot['name'])
                 screen.locator('#once').click()
                 expect(screen.locator('#device-info')).to_contain_text('once')
@@ -221,8 +224,10 @@ def exercise(origin,passwords,params,app):
         if screens:
             for screen in screens:
                 expect(screen.locator('#jobs [data-state="running"][data-operation="import"]')).to_have_count(2,timeout=15000)
+                for item in params['slots']:
+                    expect(screen.locator(f'#jobs [data-job-id="{item["job"]}"]')).to_contain_text(item['port'])
                 assert screen.evaluate('document.documentElement.scrollWidth <= innerWidth')
-            screens[1].screenshot(path=str(Path(params['evidence'])/'mobile-two-imports.png'))
+            screens[1].screenshot(path=str(Path(params['evidence'])/'mobile-two-imports.png'),full_page=True)
             screens[1].close()
             print('PASS: desktop and mobile controls submitted full and selected imports, both visible on both screens',flush=True)
         else:navigate(page,'history-panel')
@@ -230,7 +235,7 @@ def exercise(origin,passwords,params,app):
             expect(page.locator(f'#jobs [data-job-id="{third}"]')).to_have_attribute('data-state','queued')
         if len(params['slots'])>=2:
             expect(page.locator('#jobs [data-state="running"][data-operation="import"]')).to_have_count(2,timeout=15000)
-            page.screenshot(path=str(Path(params['evidence'])/(params['case']+'-overlap.png')))
+            page.screenshot(path=str(Path(params['evidence'])/(params['case']+'-overlap.png')),full_page=True)
         if params['case']=='active-disable':toggle(False)
         else:sync.sendall(b'continue')
         if params['case'] in ('midcopy','mid-disable','crash'):

@@ -481,13 +481,13 @@ class Database:
                            AND closed.kind='reviewed-preflight-released')""",(time.time(),))
             db.execute("""INSERT INTO events(job_id,kind,detail,created)
                        SELECT id,'interrupted','Service restarted',? FROM jobs WHERE state IN ('running','queued')""", (time.time(),))
-            db.execute("UPDATE jobs SET state='interrupted',detail='Service restarted; check before resuming' WHERE state IN ('running','queued')")
+            db.execute("UPDATE jobs SET state='interrupted',detail='Service restarted. Check the report before continuing.' WHERE state IN ('running','queued')")
             db.execute("UPDATE images SET status='interrupted',chain_state=CASE WHEN chain IS NULL THEN NULL ELSE 'review required' END WHERE status IN ('queued','running')")
             db.execute("UPDATE images SET chain_state='recovery interrupted' WHERE chain_job IN (SELECT id FROM jobs WHERE state='interrupted')")
             db.execute("UPDATE images SET status='index interrupted' WHERE status='indexing'")
             db.execute("""UPDATE job_controls SET request=NULL,finished=?,speed=NULL,stage='interrupted',
                        queue_reason=CASE WHEN not_before IS NOT NULL THEN 'Schedule held after restart; review and resume explicitly'
-                                         ELSE 'Service restarted; review before resuming' END
+                                         ELSE 'Service restarted. Review the retained work.' END
                        WHERE job_id IN(SELECT id FROM jobs WHERE state='interrupted') AND finished IS NULL""",(time.time(),))
             db.execute("""INSERT OR IGNORE INTO source_quarantine(device_id,reason,created)
                        SELECT cd.device_id,'Mounted restart, verify worker exit and retained outputs',?
