@@ -119,7 +119,7 @@ def exercise(origin,passwords,params,app):
         assert len(rows)==len(sources)==len(params['slots']),rows
         requests=[]
         previous_cursor=None
-        if params['case']=='reconnected':
+        if params['case'] in ('reconnected','fresh-copy'):
             with app.state.db.connect() as conn:
                 old=conn.execute('SELECT connection_id,state FROM jobs WHERE id=?',(params['paused'],)).fetchone()
                 assert old[1]=='interrupted' and old[0] not in sources.values()
@@ -133,6 +133,11 @@ def exercise(origin,passwords,params,app):
             req=dict(connection=cid,root='root',name=slot['name'],selection=None)
             post('imports/inventory',req,True)
             post('sources/decision',dict(connection=cid,decision='once'))
+            if params['case']=='fresh-copy':
+                # New authorization must not make the old job resumable.
+                post('imports/'+params['paused']+'/resume',dict(connection=cid),True)
+                post('imports/'+params['paused']+'/retry',dict(name='refused-stale-retry',connection=cid),True)
+                post('imports/inventory',dict(req,name='dplus-midcopy-0'),True)
             if params['case']=='dual':
                 if previous_cursor:
                     post('imports/inventory',dict(req,page_size=2,cursor=previous_cursor),True)
@@ -214,7 +219,13 @@ def exercise(origin,passwords,params,app):
                     print('PASS: mobile admin disable after publication',confirmed,'including admin login seconds',elapsed,flush=True)
                 else:print('PASS: published before mobile stop',confirmed,'stop to report seconds',elapsed,flush=True)
             if not paused:
-                assert kinds.count('mounted-rsync')==1 and report['verified_files']==(1 if slot['selected'] else 2)
+                total=params['burst_count'] if params['case']=='fresh-copy' else 1 if slot['selected'] else 2
+                assert kinds.count('mounted-rsync')==1 and report['verified_files']==total
+                if params['case']=='fresh-copy':
+                    old=page.request.get(origin+'/api/imports/'+params['paused']).json()
+                    assert old['state']=='interrupted' and old['source_connection']!=report['source_connection']
+                    assert old['destination_parts']!=report['destination_parts']
+                    assert any(r['kind']=='file' and r['status']=='published' for r in old['mounted_manifest'])
             with app.state.db.connect() as conn:
                 assert not conn.execute('SELECT 1 FROM reservations WHERE job_id=?',(job,)).fetchone()
                 assert not conn.execute('SELECT 1 FROM source_quarantine').fetchone()
@@ -382,16 +393,16 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
     paused=None;previous=None
     journal_dir=case_root/'journal';journal_dir.mkdir(mode=0o700)
     JournalStore(journal_dir).initialize()
-    for case in ('dual','cancel','pause','midcopy','withdraw','reconnected','active-disable','mid-disable','crash'):
+    for case in ('dual','cancel','pause','midcopy','fresh-copy','withdraw','reconnected','active-disable','mid-disable','crash'):
         images,hashes,expected=originals
-        if case in ('midcopy','mid-disable','crash'):
+        if case in ('midcopy','fresh-copy','mid-disable','crash'):
             images=[burst_image,images[1]]
             hashes=[hashlib.sha256(burst_image.read_bytes()).digest(),hashes[1]]
             expected=[burst,expected[1]]
         journal=JournalStore(journal_dir)
         assert not journal.load().entries
         restart=case!='dual'
-        count=1 if case in ('reconnected','mid-disable','crash') else 2
+        count=1 if case in ('reconnected','fresh-copy','mid-disable','crash') else 2
         area=case_root/case;area.mkdir(mode=0o755)
         with ExitStack() as stack:
             for folder in (PROFILE.parent,DYNAMIC_SOCKET.parent.parent,DYNAMIC_SOCKET.parent.parent/'slots'):
@@ -521,9 +532,16 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                     with patch.dict(BROWSER_FILES,expected[i]):
                         browser_manifest(output,'selected' if i else 'full')
                 assert hashes[i]==hashlib.sha256(images[i].read_bytes()).digest()
-            if case=='reconnected':
+            if case in ('reconnected','fresh-copy'):
+                assert not (share/'refused-stale-retry').exists()
                 assert partial=={p.relative_to(published).as_posix():(p.stat().st_ino,p.read_bytes())
                                  for p in published.rglob('*') if p.is_file()}
+            if case=='fresh-copy':
+                recovered=share/slots[0]['name']/'volume-01'
+                assert all((recovered/key).stat().st_ino!=inode and (recovered/key).read_bytes()==payload
+                           for key,(inode,payload) in partial.items())
+                print('PASS: new generation verified full tree',len(burst),'files and preserved',len(partial),'old files',flush=True)
+            if case=='reconnected':
                 prior=share/'dplus-withdraw-0'
                 assert prior.stat().st_ino==retained and not any(p.is_file() for p in prior.rglob('*'))
             if case in ('dual','active-disable','mid-disable'):
