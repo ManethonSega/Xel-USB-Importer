@@ -48,8 +48,21 @@ def required_members(suffix):
     commands = [shlex.split(line) for line in recipe.replace(chr(92) + chr(10), ' ').splitlines()
                 if line.startswith('tar -czf ')]
     lists = [args[3:] for args in commands if args[2] == '$archive' + suffix]
-    require(len(lists) == 1 and len(lists[0]) == len(set(lists[0])), 'Ambiguous package file list')
-    return set(lists[0])
+    require(len(lists)==1,'Ambiguous package recipe')
+    items=lists[0]
+    modules='deployment/standalone/import_service_modules.txt'
+    if suffix in ('.c-config.tar.gz','.dplus-disabled.tar.gz'):
+        require(items[-3:]==['--verbatim-files-from','-T',modules],'Unexpected module recipe')
+        raw=checkout(modules)
+        require(0<len(raw)<=65536,'Missing or excessive module list')
+        paths=raw.decode('ascii').splitlines()
+        require(paths and all(re.fullmatch(r'xel_importer/[a-zA-Z0-9_]+\.py',p) for p in paths),
+                'Unexpected module path')
+        items=items[:-3]+paths
+    require(items and len(items)==len(set(items)) and all(
+        p and not p.startswith('-') and str(member_path(p))==p for p in items),
+        'Ambiguous package file list')
+    return set(items)
 
 
 def reader_hash(text):

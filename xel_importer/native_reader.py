@@ -541,7 +541,29 @@ class PersistentReadSession:
 
 
 
-def parse_listing(data):
+def _exfat_metadata(source,name,inode):
+    # TSK 4.12 fatfs numbers 32-byte directory slots from 3 at the
+    # exFAT cluster heap. A regular user file (0x85) may use the same
+    # display name as TSK's allocated system structures.
+    code={"$ALLOC_BITMAP":0x81,"$UPCASE_TABLE":0x82,"$VOLUME_GUID":0xa0,
+          "$TEX_FAT":0xa1,"$ACCESS_CONTROL_TABLE":0xe2,"$EMPTY_VOLUME_LABEL":0x83}.get(name)
+    if code is None:return False
+    fd,scope=source
+    if scope.length<512 or scope.start<0 or inode<3:
+        raise SourceDenied("Invalid exFAT metadata address")
+    boot=_pread(fd,512,scope.start)
+    if len(boot)!=512 or boot[3:11]!=b"EXFAT   " or not 9<=boot[108]<=12:
+        raise SourceDenied("Invalid exFAT geometry")
+    heap=int.from_bytes(boot[88:92],"little")<<boot[108]
+    offset=heap+32*(inode-3)
+    if not heap or offset+32>scope.length:
+        raise SourceDenied("exFAT directory record outside partition")
+    entry=_pread(fd,32,scope.start+offset)
+    if len(entry)!=32:raise SourceDenied("Incomplete exFAT directory record")
+    return entry[0]==code
+
+
+def parse_listing(data,*,source=None):
     lines=data.split(b"\n")
     if len(lines)<3 or lines[-1]!=b"" or not lines[0].startswith(b"XEL1\t"):
         raise SourceDenied("Incomplete native inventory")
@@ -562,6 +584,9 @@ def parse_listing(data):
             kind=kind.decode("ascii");size=int(size)
             if kind not in ("file","dir","link","special","unreadable","deleted") or not 0<=size<2**63 or kind not in ("file","deleted") and size:
                 raise ValueError("Invalid entry")
+            if (source is not None and fs=="exfat" and int(parent)==0 and kind=="file"
+                    and _exfat_metadata(source,name,int(inode))):
+                continue
             path=(*directory[int(parent)],name)
             if path in paths or len(path)>512:raise ValueError("Duplicate or too-deep path")
             paths.add(path)
@@ -710,7 +735,7 @@ class ImageReader:
             if flag:
                 result.append(NativeVolume(vid,vid,"unknown",(),s,s.length,*flag));continue
             try:
-                fs,entries=parse_listing(_run(self.fd,s,["list"],self.authorized,MAX_LIST))
+                fs,entries=parse_listing(_run(self.fd,s,["list"],self.authorized,MAX_LIST),source=(self.fd,s))
                 if recovered and fs!="fat16":raise SourceDenied("Recovered candidate filesystem differs")
                 result.append(NativeVolume(vid,vid,fs,entries,s,s.length,reason=(
                     "Recovered FAT16 candidate; original partition table unknown; sealed read-only parser" if recovered else

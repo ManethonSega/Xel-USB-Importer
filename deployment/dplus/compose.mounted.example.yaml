@@ -1,0 +1,12 @@
+# Disposable Linux lab only. Merge over compose.example.yaml.
+# No source mounts, block devices, helper state or Docker API enter the web app.
+# Keep the separate helper's own /var/lib/xel-dplus/runtime unchanged.
+services:
+  web:
+    volumes:
+      - /var/lib/xel-importer:/var/lib/xel-importer:rw
+      - /mnt/xel-archive:/mnt/xel-archive:rw
+      - /run/xel-dplus:/run/xel-dplus:ro
+      - /etc/xel-dplus-review:/etc/xel-dplus-review:ro
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

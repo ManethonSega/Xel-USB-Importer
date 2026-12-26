@@ -32,6 +32,22 @@ class OfflineAuditTests(unittest.TestCase):
         digest = expected_digest or 'sha256:' + hashlib.sha256(data).hexdigest()
         return verify_layer(io.BytesIO(data), digest, self.expected)
 
+    def test_expands_exact_service_module_recipe(self):
+        from audit_run225_archive import required_members
+        for suffix in ('.c-config.tar.gz','.dplus-disabled.tar.gz'):
+            names=required_members(suffix)
+            self.assertIn('xel_importer/dplus_peer.py',names)
+            self.assertFalse(any(name.startswith('-') for name in names))
+            self.assertNotIn('deployment/standalone/import_service_modules.txt',names)
+
+    def test_bad_path_option_and_duplicate_are_refused(self):
+        from audit_run225_archive import required_members
+        from unittest.mock import patch
+        recipe=b'tar -czf "$archive.c-config.tar.gz" one --verbatim-files-from -T deployment/standalone/import_service_modules.txt'
+        for data in (b'/etc/file',b'../file',b'-C foo',b'',b'xel_importer/a.py\nxel_importer/a.py'):
+            with patch('audit_run225_archive.checkout',side_effect=[recipe,data]),self.assertRaises(ValueError):
+                required_members('.c-config.tar.gz')
+
     def test_match_and_unrelated_paths(self):
         self.assertEqual(self.layer([('etc/example', b''), (self.path, b'known')]), self.expected)
         self.assertEqual(self.layer([('bin/unrelated', None)]), {})
