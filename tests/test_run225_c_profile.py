@@ -65,6 +65,22 @@ class CProfileTests(unittest.TestCase):
         with patch('time.time',return_value=review.expires):
             with self.assertRaises(SourceDenied),transfer_scope(review):pass
 
+    def test_native_renewal_only_on_exact_issued_import_without_image_rights(self):
+        from xel_importer.active_transfer import native_review,active,transfer_scope,pulse
+        r=self.review
+        self.assertIsNone(native_review(self.broker,r.epoch,r.job,r.operator,r.root))
+        self.broker.issue_record(r.epoch,r.preflight,r.operator,r.root,self.fixture.config.peer_uid,self.record)
+        self.assertIsNone(native_review(self.broker,r.epoch,r.preflight,r.operator,r.root))
+        claim=self.broker.issue_record(r.epoch,r.job,r.operator,r.root,self.fixture.config.peer_uid,self.record)
+        self.assertIsNone(native_review(self.broker,r.epoch,r.job,r.operator+1,r.root))
+        self.assertEqual(native_review(self.broker,r.epoch,r.job,r.operator,r.root),r)
+        with transfer_scope(r),patch('time.time',return_value=r.expires+2):
+            pulse(r)
+            self.assertEqual(self.broker.checks(claim),(True,True))
+            self.broker.revoked.add(r.job)
+            self.assertEqual(self.broker.checks(claim),(False,False))
+        self.assertFalse(active(r))
+
     def test_renewal_survives_terminal_check_and_ends_on_close(self):
         import threading
         from types import SimpleNamespace

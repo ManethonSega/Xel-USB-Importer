@@ -1,4 +1,4 @@
-"""Short, process-local renewal for an already admitted mounted operation.
+"""Short, process-local renewal for an already admitted file import.
 
 No ticket issuer uses this to admit a job. Initial preflight, one-use acquisition
 and job start still require unexpired receipts. Nothing survives process exit.
@@ -16,6 +16,24 @@ GAP=60
 
 def job_id(review):
     return review.job if hasattr(review,'job') else review.import_review[2]
+
+
+def native_review(broker,cid,job,operator,root):
+    # A legacy ticket, preview, capture or combined image permission cannot
+    # roll over into a long-running file import.
+    if broker is None:return None
+    from .c_profile import CDeploymentGrantBroker
+    from .dplus_profile import DeploymentGrantBroker
+    if type(broker) not in (CDeploymentGrantBroker,DeploymentGrantBroker):return None
+    with broker.lock:
+        item=broker.issued.get(job)
+        if not item or job in broker.revoked:return None
+        claim,review=item[:2]
+        if (review is None or getattr(review,'image_review',None) or
+                (claim.connection,claim.job,claim.operator,claim.destination)!=(cid,job,operator,root)
+                or job_id(review)!=job or review.epoch!=cid):
+            return None
+        return review
 
 
 def _live(job):

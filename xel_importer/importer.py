@@ -588,10 +588,17 @@ class ImportEngine:
 
     def _verified(self,row,entry,digest):
         with self.db.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            prior=conn.execute("SELECT status,bytes,expected_hash FROM import_entries WHERE job_id=? AND path=? AND kind='file'",
+                               (row["id"],entry["path"])).fetchone()
+            if (not prior or prior["status"] not in ("publishing","verified")
+                    or (prior["bytes"],prior["expected_hash"])!=(entry["bytes"],digest)):
+                raise ImportDenied("Publication record changed before verification")
             conn.execute("UPDATE import_entries SET status='verified',expected_hash=? WHERE job_id=? AND path=?",
                          (digest,row["id"],entry["path"]))
             conn.execute("INSERT OR REPLACE INTO manifests VALUES(?,?,?,?,1)",(row["id"],entry["path"],entry["bytes"],digest))
-            conn.execute("UPDATE imports SET bytes_verified=(SELECT COALESCE(SUM(bytes),0) FROM import_entries WHERE job_id=? AND status='verified' AND kind='file') WHERE job_id=?", (row["id"],row["id"]))
+            if prior["status"]!="verified":
+                conn.execute("UPDATE imports SET bytes_verified=bytes_verified+? WHERE job_id=?", (prior["bytes"],row["id"]))
             self._event(conn,row["id"],"verified",entry["path"])
             from .jobs import progress
             progress(conn,row["id"],conn.execute("SELECT bytes_verified FROM imports WHERE job_id=?",(row["id"],)).fetchone()[0],"copying and verifying")
@@ -649,9 +656,6 @@ class ImportEngine:
                 with self.db.connect() as conn:
                     conn.execute("UPDATE import_entries SET status='publishing',expected_hash=?,device=?,inode=? WHERE job_id=? AND path=?",
                                  (digest,*stage_id,job,entry["path"]))
-                from .jobs import checkpoint
-                checkpoint(self.db,job)
-                self.adapter.assert_active(row["connection_id"],lease)
                 self._check(row,lease)
                 rename_exclusive(fresh_stage,temp,fresh_parent,path[-1])
                 os.fsync(fresh_stage);os.fsync(fresh_parent)

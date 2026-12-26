@@ -650,6 +650,9 @@ class Handler(socketserver.StreamRequestHandler):
         authority=self.server.authority
         _,uid,_=struct.unpack("3i",self.request.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
         if uid not in (0,authority.config.peer_uid):return
+        from contextlib import ExitStack
+        native=None
+        renewal=ExitStack()
         worker=None; cid=None; mounted=False
         try:
             while True:
@@ -676,6 +679,10 @@ class Handler(socketserver.StreamRequestHandler):
                                 cid,req["job"],req["operator"],req["destination"]):
                             raise SourceDenied("Unexpected mounted worker or review mismatch")
                         mounted=True
+                    elif op=='acquire' and getattr(authority,'grant_broker',None) is not None:
+                        from .active_transfer import native_review,transfer_scope,pulse
+                        native=native_review(authority.grant_broker,cid,req['job'],req['operator'],req['destination'])
+                        if native:renewal.enter_context(transfer_scope(native))
                     _send(self.wfile,{"ok":True,"mounted":True} if mounted else {"ok":True})
                 elif op=="mounted-import" and set(req)=={"op","digest","mask"} and mounted and worker is not None:
                     mounted=False
@@ -700,21 +707,25 @@ class Handler(socketserver.StreamRequestHandler):
                     if type(req["length"]) is not int or not 0<req["length"]<=MAX_READ:
                         raise SourceDenied("Read exceeds bound")
                     payload=worker.read(req["offset"],req["length"])
+                    if native:pulse(native)
                     _send(self.wfile,{"ok":True,"data":base64.b64encode(payload).decode("ascii")})
                 elif op=="check" and set(req)=={"op"} and worker is not None:
                     worker.read(0,0)
+                    if native:pulse(native)
                     _send(self.wfile,{"ok":True})
                 elif op=="release" and set(req)=={"op"} and worker is not None:
                     authority.release(cid,worker); worker=None; cid=None
+                    renewal.close();native=None
                     _send(self.wfile,{"ok":True,"released":True})
                 else:raise SourceDenied("Operation denied")
         except (OSError,ValueError,SourceDenied,TypeError,AttributeError):
             try:_send(self.wfile,{"ok":False,"error":"Authority denied or interrupted; retain partial output"})
             except OSError:pass
         finally:
-            if worker is not None:
-                try:authority.release(cid,worker)
-                except SourceDenied:pass
+            with renewal:
+                if worker is not None:
+                    try:authority.release(cid,worker)
+                    except SourceDenied:pass
 
 
 class Server(socketserver.ThreadingMixIn,socketserver.UnixStreamServer):

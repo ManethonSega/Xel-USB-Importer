@@ -299,7 +299,7 @@ def exercise(origin,passwords,params,app):
             assert report['state']==(stopped if paused else 'completed'),(report.get('detail'),report['issues'])
             kinds=[e['kind'] for e in report['events']]
             assert 'mounted-open' in kinds and 'mounted-released' in kinds,kinds
-            assert report['mounted_transfer']==dict(attempt=1,release='confirmed',publication_verified=not paused)
+            assert report['mounted_transfer']==dict(attempt=1,release='confirmed',publication_verified=not paused),(params["case"],job,report["mounted_transfer"],kinds[-10:])
             if paused and params['case'] in ('midcopy','mid-disable'):
                 confirmed=sum(r['entries'] for r in report['mounted_manifest']
                               if r['kind']=='file' and r['status']=='published')
@@ -421,14 +421,14 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
         with patch.dict(BROWSER_FILES,payload):browser_fixture(folder,image)
         image.chmod(0o600)
         expected.append(payload);images.append(image);hashes.append(hashlib.sha256(image.read_bytes()).digest())
-    burst={**expected[0],**{f'DOCS/part-{i:03}.txt':bytes([i])*1024 for i in range(96)}}
+    burst={**expected[0],**{f'DOCS/part-{i:03}.txt':bytes([i%256])*1024 for i in range(320)}}
     extras=case_root/'burst';extras.mkdir()
     burst_image=extras/'disposable.img'
     with patch.dict(BROWSER_FILES,burst):browser_fixture(extras,burst_image)
     burst_image.chmod(0o600)
-    # Keep the original continuation corpus unchanged. Give the administrator
+    # Allow the mobile stop to land before completion. Give the administrator
     # a longer active publication window for the separate Disable trial.
-    disable_files={**burst,**{f'DOCS/part-{i:03}.txt':bytes([i%256])*1024 for i in range(96,640)}}
+    disable_files={**burst,**{f'DOCS/part-{i:03}.txt':bytes([i%256])*1024 for i in range(320,960)}}
     disable_dir=case_root/'disable';disable_dir.mkdir()
     disable_image=disable_dir/'disposable.img'
     with patch.dict(BROWSER_FILES,disable_files):browser_fixture(disable_dir,disable_image)

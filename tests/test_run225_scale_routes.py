@@ -53,6 +53,14 @@ class ScaleTrials(unittest.TestCase):
         self.assertTrue((self.area/'fixture.img').exists())
         self.assertIn('"status": "failed"',self.stream.getvalue())
 
+    def test_qualification_covers_both_orders_and_cache_states(self):
+        for workload in scale.PAYLOAD_WORKLOADS:
+            cases={scale.qualification_routes(f'pair{i}-{workload}')[1:] for i in range(4)}
+            self.assertEqual(cases,{(cold,order) for cold in (True,False)
+                                for order in ((True,False),(False,True))})
+        for case in ('pair4-payload-10000-small','pair1-dual-eco','pair0-invalid'):
+            with self.assertRaises(ValueError):scale.qualification_routes(case)
+
     def test_small_routes_remain_separate(self):
         self.assertEqual(scale.scale_routes('payload-10000-small'),(True,))
         self.assertEqual(scale.scale_routes('control-payload-10000-small'),(False,))

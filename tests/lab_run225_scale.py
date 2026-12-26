@@ -17,12 +17,12 @@ def snapshot(db,job):
     # snapshot and release it before the next browser poll or disk operation.
     with db.connect() as conn:
         conn.execute('BEGIN')
-        phase=conn.execute('''SELECT j.state,c.stage FROM jobs j
+        phase=conn.execute('''SELECT j.state,c.stage,c.progress_bytes FROM jobs j
             JOIN job_controls c ON c.job_id=j.id WHERE j.id=?''',(job,)).fetchone()
         if phase is None:return dict(state='before-job')
         counts=conn.execute('''SELECT status,COUNT(*) FROM import_plan_entries
             WHERE job_id=? AND revision=1 GROUP BY status''',(job,)).fetchall()
-        return dict(state=phase[0],stage=phase[1],entries=dict(counts))
+        return dict(state=phase[0],stage=phase[1],progress_bytes=phase[2],entries=dict(counts))
 
 
 @contextlib.contextmanager
@@ -56,6 +56,14 @@ def eco_counters():
     return dict(cpu_s=int(cpu['usage_usec'])/1e6),int((group/'memory.peak').read_text())
 
 
+def qualification_routes(label):
+    from run225_paired import order
+    prefix,_,workload=label.partition('-')
+    if workload not in PAYLOAD_WORKLOADS or prefix not in ('pair0','pair1','pair2','pair3'):
+        raise ValueError('Unrecognized qualification fixture')
+    return (workload,*order(int(prefix[-1])))
+
+
 def run(trial,base,mount,share,uid,gid,evidence,method,workload):
     assert method in ('C','D+')
     if workload=='dual-eco':
@@ -68,13 +76,19 @@ def run(trial,base,mount,share,uid,gid,evidence,method,workload):
         print('RUN225_DUAL_ECO',json.dumps(dict(seconds=time.monotonic()-start,peak=peak,
             delta={k:after[k]-before[k] for k in before})),flush=True)
         return
-    # Do not start a second route after a failed first leg. The small
-    # workload has not qualified, so run each engine in its own fresh job.
-    routes=scale_routes(workload)
-    workload=workload.removeprefix('control-')
+    pair=None
+    if workload.startswith('pair'):
+        label=workload
+        workload,cold,routes=qualification_routes(label)
+        pair=int(label[4])
+    else:
+        routes=scale_routes(workload)
+        workload=workload.removeprefix('control-')
+        cold=workload=='payload-dense-over4gib'
     files,_,size,_=PAYLOAD_WORKLOADS[workload]
     sample=next(payload_specs(workload))[0][-1]
     scale=dict(files=files,bytes=size,sample=sample)
+    if pair is not None:scale['qualification_pair']=pair
     area=Path(tempfile.mkdtemp(prefix='xel-225-payload-',dir='/mnt'))
     with tempfile.TemporaryDirectory(dir=area) as build:
         generated,expected=prepare_payload(Path(build),workload)
@@ -90,7 +104,7 @@ def run(trial,base,mount,share,uid,gid,evidence,method,workload):
                  source_sha256=expected_hash,**scale)
         if digest(image)!=expected_hash:raise ValueError('Changed generated source before trial')
         row['memory_after_fixture']=limits()['memory_used']
-        if workload=='payload-dense-over4gib':
+        if cold:
             with image.open('rb') as fixture:os.fsync(fixture.fileno())
             advise_cold(image)
             row['cache']='eviction-advised'

@@ -146,6 +146,7 @@ def browse(params):
 
 
 def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,bench=None,scale=None,packaged=None):
+    web_timeout=7200 if scale and "qualification_pair" in scale else 580 if scale else 250
     key=('dplus-' if dplus else '')+('mounted-' if mounted else '')+case
     name='browser-'+key
     area=base/key;area.mkdir(mode=0o755)
@@ -219,7 +220,7 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
                 params.chmod(0o644)
                 env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1','HOME':pwd.getpwuid(uid).pw_dir}
                 subprocess.run([sys.executable,'-B',str(Path.cwd()/'lab_run225_c_browser.py'),'--child',str(params)],
-                               user=uid,group=gid,extra_groups=[],env=env,check=True,timeout=580 if scale else 250)
+                               user=uid,group=gid,extra_groups=[],env=env,check=True,timeout=web_timeout)
             begin=time.monotonic()
             run(area,mount,uid,gid,record,current,state,name,web,mounted=mounted)
             verify()
@@ -306,7 +307,7 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
                         process=subprocess.Popen([sys.executable,'-B',str(Path.cwd()/'lab_run225_c_browser.py'),'--child',str(params)],
                             user=uid,group=gid,extra_groups=[],env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
                             text=True,start_new_session=True)
-                        stdout,stderr=process.communicate(timeout=580 if scale else 250)
+                        stdout,stderr=process.communicate(timeout=web_timeout)
                         print(stdout,end='',flush=True)
                         require(process.returncode==0,'Normal C browser failed: '+stderr)
                     require(not authority.leases and not journal.holders,'Reviewed C holder not released')

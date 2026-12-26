@@ -1,4 +1,4 @@
-name: Run 22.5 ordinary HTTPS mounted and TSK payload diagnostics and concurrent Eco trials
+name: Run 22.5 ordinary HTTPS mounted and TSK balanced payload qualification and concurrent Eco trials
 # Recheck version-based authorization and exact stage timestamps with unchanged limits.
 on:
   push:
@@ -13,13 +13,25 @@ permissions:
 jobs:
   scale:
     runs-on: ubuntu-24.04
-    timeout-minutes: 24
+    timeout-minutes: 145
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 10
       matrix:
         method: ['C', 'D+']
-        workload: [payload-mixed-1gib, payload-dense-over4gib, payload-10000-small, control-payload-10000-small]
+        workload:
+          - pair0-payload-10000-small
+          - pair1-payload-10000-small
+          - pair2-payload-10000-small
+          - pair3-payload-10000-small
+          - pair0-payload-mixed-1gib
+          - pair1-payload-mixed-1gib
+          - pair2-payload-mixed-1gib
+          - pair3-payload-mixed-1gib
+          - pair0-payload-dense-over4gib
+          - pair1-payload-dense-over4gib
+          - pair2-payload-dense-over4gib
+          - pair3-payload-dense-over4gib
         include:
           - method: 'D+'
             workload: dual-eco

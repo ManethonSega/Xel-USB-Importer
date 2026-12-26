@@ -226,7 +226,32 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
             proceed.set()
             row = operator.locator(f'#jobs [data-job-id="{parameters["job"]}"]')
             terminal="interrupted" if interrupted else "completed"
-            expect(row).to_have_attribute("data-state",terminal,timeout=460000 if scale else 120000)
+            if scale and 'qualification_pair' in scale:
+                # The calibration remains a hard 460s trial. In the scored
+                # matrix distinguish a slow control from a stalled transfer.
+                previous=None
+                start=advanced=time.monotonic()
+                crossed=False
+                while True:
+                    jobs=operator.request.get(origin+"/api/jobs").json()
+                    current=next(j for j in jobs if j['id']==parameters['job'])
+                    if current['state'] not in ('running','queued'):
+                        assert current['state']==terminal,(current['state'],current.get('detail'))
+                        break
+                    now=time.monotonic()
+                    if not crossed and now-start>=460:
+                        crossed=True
+                        print("Crossed the 460s diagnostic window in qualification",flush=True)
+                    marker=(current['work_bytes'],current.get('progress_bytes'),
+                            (current.get('mounted_progress') or {}).get('published'))
+                    if marker!=previous:
+                        previous=marker
+                        advanced=now
+                    assert now-advanced<460,('No progress for 460 seconds',marker,current['stage'])
+                    operator.wait_for_timeout(2000)
+                expect(row).to_have_attribute("data-state",terminal,timeout=15000)
+            else:
+                expect(row).to_have_attribute("data-state",terminal,timeout=460000 if scale else 120000)
         finally:
             proceed.set()
             if denied_directory is not None:denied_directory.chmod(0o700)

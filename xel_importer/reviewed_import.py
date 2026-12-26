@@ -65,6 +65,7 @@ class ReviewedImportAdapter:
         self._inventory_page=None
         self.uses_registry_observation=type(connection) is Connection
         self._renewal=ExitStack()
+        self._native_review=None
         self.lock=threading.RLock();self.volumes=None;self.reader=None;self.lease=None;self.preflight_used=False
         if self.uses_registry_observation:
             from .dplus_authority import DYNAMIC_SOCKET, HELPER_UID
@@ -439,6 +440,15 @@ class ReviewedImportAdapter:
             try:
                 if reader.inventory()!=self.volumes or not self._local(job_check=destination):
                     raise SourceDenied("Native inventory or destination changed since preflight")
+                from .native_reader import AuthorityStream
+                review=self.c_deployment_review or self.dplus_deployment_review
+                if (review and self.require_expiring_intent and self._intent_stamp
+                        and isinstance(reader.fd,AuthorityStream) and not reader.fd.reader.mounted
+                        and not getattr(review,'image_review',None)):
+                    from .active_transfer import transfer_scope
+                    intent=(self.operator,self.connection.id,self._intent_stamp)
+                    self._renewal.enter_context(transfer_scope(review,intent))
+                    self._native_review=review
                 self.lease=self.import_job;self.reader=reader
                 return self.lease
             except BaseException as exc:
@@ -457,6 +467,9 @@ class ReviewedImportAdapter:
             self._scope(cid,self.operator)
             if self.reader is None or self.lease!=lease:raise SourceDenied("Reviewed import lease unavailable")
             self.reader.fd.check()
+            if self._native_review:
+                from .active_transfer import pulse
+                pulse(self._native_review)
 
     def mounted_transfer(self,row,lease):
         from .queue_mount import scope_digest, selected_routes, volume_mask
@@ -497,7 +510,9 @@ class ReviewedImportAdapter:
             if cid!=self.connection.id or self.lease!=lease:raise SourceDenied("Unknown reviewed import lease")
             reader=self.reader
             try:reader.close()
-            finally:self._renewal.close()
+            finally:
+                self._renewal.close()
+                self._native_review=None
             self.reader=None;self.lease=None
 
     def confidence(self,c):

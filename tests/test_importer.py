@@ -48,6 +48,15 @@ class ImportTests(unittest.TestCase):
         self.engine.run(job)
         return job,self.engine.report(1,job)
 
+    def test_repeated_verification_never_double_counts(self):
+        job,report=self.complete()
+        with self.db.connect() as conn:
+            entry=conn.execute("SELECT * FROM import_entries WHERE job_id=? AND kind='file' AND bytes>0 LIMIT 1",(job,)).fetchone()
+        self.engine._verified(dict(id=job),entry,entry['expected_hash'])
+        self.assertEqual(self.engine.report(1,job)['bytes_verified'],report['bytes_verified'])
+        with self.assertRaises(ImportDenied):
+            self.engine._verified(dict(id=job),dict(entry,bytes=entry['bytes']+1),entry['expected_hash'])
+
     def test_reviewed_import_history_outlives_profile_and_refuses_generic_resume(self):
         for kind in ('reviewed-import','mounted-open'):
             job=self.prepare(name=kind)
