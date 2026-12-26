@@ -388,6 +388,12 @@ async function openReport(job){
     dd.textContent=fmtBytes(r.held_reservation_bytes)+" reserved. Independent review required before reuse.";
     q("report-summary").append(dt,dd);
   }
+  if(reviewedPhysical&&r.state==="interrupted"&&r.held_reservation_bytes===undefined){
+    const dt=document.createElement("dt"),dd=document.createElement("dd");
+    dt.textContent="Retained output";
+    dd.textContent="Keep the existing folder. Request a fresh review and choose a new destination before importing again.";
+    q("report-summary").append(dt,dd);
+  }
   for(const entry of r.mounted_manifest||[]){
     const dt=document.createElement("dt"),dd=document.createElement("dd");
     dt.textContent="Mounted manifest "+entry.revision;
@@ -434,6 +440,12 @@ async function refreshJobsOnce(){
       progress.setAttribute("aria-label",j.work_label+" bytes");
       li.append(progress,document.createTextNode(fmtBytes(j.work_bytes)+" "+j.work_label+(j.estimated_bytes===null?"":" / "+fmtBytes(j.estimated_bytes))));
       const live=j.state==="running";
+      if(j.mounted_progress){
+        const m=j.mounted_progress,line=document.createElement("p");
+        line.className="mounted-progress";
+        line.textContent="Mounted rsync · "+m.published+" of "+m.files+" files published · "+m.pending+" awaiting publication";
+        li.append(line);
+      }
       const info=document.createElement("p");info.className="hint";info.textContent=[live?j.stage:null,!live?null:j.speed==null?"Rate unknown":fmtBytes(j.speed)+"/s "+j.work_label,j.elapsed_seconds==null?"Not started":Math.round(j.elapsed_seconds)+" s elapsed",!live?null:j.eta_seconds==null?"ETA unknown":"Hash phase ≈ "+Math.ceil(j.eta_seconds)+" s remaining",j.errors?j.errors+" recorded errors":null,j.queue_reason,j.request?"Requested: "+j.request:null,j.local_time?j.local_time+" "+j.timezone:null].filter(Boolean).join(" · ");li.append(info);
       if(j.native_io?.active_native_processes){const io=document.createElement("p");io.className="hint";io.textContent="Live native children: "+j.native_io.active_native_processes+" · kernel read/write counters "+fmtBytes(j.native_io.read_bytes)+" / "+fmtBytes(j.native_io.write_bytes)+" (not USB speed)";li.append(io);}
       const actions=document.createElement("div");actions.className="actions";
@@ -448,6 +460,7 @@ async function refreshJobsOnce(){
       if(["queued","running"].includes(j.state)){
         if(!j.request){
           if(!disposableImport)add("Pause",()=>action("pause"));
+          else add("Stop and keep files",()=>action("pause"));
           add("Cancel",async()=>{if(confirm("Cancel this job? Partial output will be retained."))await action("cancel");});
         }
       }

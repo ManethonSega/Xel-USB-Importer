@@ -36,7 +36,8 @@ def exercise(origin,passwords,params,app):
     with socket.socket(fileno=params['sync']) as sync,sync_playwright() as pw:
         sync.settimeout(75)
         browser=pw.chromium.launch()
-        page=browser.new_context(ignore_https_errors=True).new_page()
+        viewport={'width':390,'height':844} if params['case']=='midcopy' else {'width':1366,'height':920}
+        page=browser.new_context(ignore_https_errors=True,viewport=viewport).new_page()
         page.goto(origin)
         for key,value in [('username','operator'),('password',passwords['operator'])]:
             page.locator('#login [name="'+key+'"]').fill(value)
@@ -74,7 +75,20 @@ def exercise(origin,passwords,params,app):
             assert jobs=={r[0] for r in conn.execute('SELECT job_id FROM reservations')}
         if params['case'] in ('pause','cancel'):
             post('jobs/'+params['paused']+'/action',dict(action=params['case']))
+        from browser_smoke import navigate
+        from playwright.sync_api import expect
+        navigate(page,'history-panel')
+        if len(params['slots'])==2:
+            expect(page.locator('#jobs [data-state="running"][data-operation="import"]')).to_have_count(2,timeout=15000)
+            page.screenshot(path=str(Path(params['evidence'])/(params['case']+'-overlap.png')))
         sync.sendall(b'continue')
+        if params['case']=='midcopy':
+            job=params['paused']
+            card=page.locator(f'#jobs [data-job-id="{job}"]')
+            expect(card.locator('.mounted-progress')).to_contain_text(re.compile(r'· [1-9][0-9]* of '),timeout=75000)
+            page.screenshot(path=str(Path(params['evidence'])/'published-before-stop.png'))
+            started=time.monotonic()
+            card.get_by_role('button',name='Stop and keep files',exact=True).click()
         for slot in params['slots']:
             job=slot['job']
             deadline=time.monotonic()+120
@@ -88,6 +102,11 @@ def exercise(origin,passwords,params,app):
             assert report['state']==(stopped if paused else 'completed'),(report.get('detail'),report['issues'])
             kinds=[e['kind'] for e in report['events']]
             assert 'mounted-open' in kinds and 'mounted-released' in kinds,kinds
+            if paused and params['case']=='midcopy':
+                confirmed=sum(r['entries'] for r in report['mounted_manifest']
+                              if r['kind']=='file' and r['status']=='published')
+                assert 0<confirmed<params['burst_count'],confirmed
+                print('PASS: published before mobile stop',confirmed,'stop to report seconds',time.monotonic()-started,flush=True)
             if not paused:
                 assert kinds.count('mounted-rsync')==1 and report['verified_files']==(1 if slot['selected'] else 2)
             with app.state.db.connect() as conn:
@@ -207,10 +226,21 @@ def simultaneous(base,mount,share,uid,gid,evidence):
         with patch.dict(BROWSER_FILES,payload):browser_fixture(folder,image)
         image.chmod(0o600)
         expected.append(payload);images.append(image);hashes.append(hashlib.sha256(image.read_bytes()).digest())
+    burst={**expected[0],**{f'DOCS/part-{i:03}.txt':bytes([i])*1024 for i in range(96)}}
+    extras=case_root/'burst';extras.mkdir()
+    burst_image=extras/'disposable.img'
+    with patch.dict(BROWSER_FILES,burst):browser_fixture(extras,burst_image)
+    burst_image.chmod(0o600)
+    originals=images,hashes,expected
     paused=None;previous=None
     journal_dir=case_root/'journal';journal_dir.mkdir(mode=0o700)
     JournalStore(journal_dir).initialize()
-    for case in ('dual','cancel','pause','withdraw','reconnected'):
+    for case in ('dual','cancel','pause','midcopy','withdraw','reconnected'):
+        images,hashes,expected=originals
+        if case=='midcopy':
+            images=[burst_image,images[1]]
+            hashes=[hashlib.sha256(burst_image.read_bytes()).digest(),hashes[1]]
+            expected=[burst,expected[1]]
         journal=JournalStore(journal_dir)
         assert not journal.load().entries
         restart=case!='dual'
@@ -229,7 +259,7 @@ def simultaneous(base,mount,share,uid,gid,evidence):
                     previous=req.generation
                 name=f'dplus-{case}-{i}'
                 job=uuid.uuid4().hex
-                if case in ('pause','cancel','withdraw') and i==0:paused=job
+                if case in ('pause','cancel','midcopy','withdraw') and i==0:paused=job
                 slots.append(dict(port=req.port,job=job,name=name,selected=bool(i)))
                 row=dict(version=1,purpose='disposable-dplus-browser',request=req.row(),epoch=uuid.uuid4().hex,
                          operator=1,expires=time.time()+600,root='root',parts=[],parent=parent,image=None)
@@ -279,7 +309,7 @@ def simultaneous(base,mount,share,uid,gid,evidence):
             params=area/'parameters.json'
             params.write_text(json.dumps(dict(record=asdict(rec),root=str(mount),state=str(state),owned_image=str(images[0]),
                 case=case,evidence=str(evidence),mounted=True,mode='D+',slots=slots,sync=remote.fileno(),restart=restart,
-                pause=case in ('pause','cancel','withdraw'),paused=paused)))
+                pause=case in ('pause','cancel','midcopy','withdraw'),paused=paused,burst_count=len(burst))))
             params.chmod(0o644)
             env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1','HOME':pwd.getpwuid(uid).pw_dir}
             with ThreadPoolExecutor(max_workers=count) as pool:
@@ -294,7 +324,13 @@ def simultaneous(base,mount,share,uid,gid,evidence):
                         result.result(timeout=40)
             for i,slot in enumerate(slots):
                 output=share/slot['name']
-                if case in ('pause','cancel','withdraw') and i==0:
+                if case=='midcopy' and i==0:
+                    published=output/'volume-01'
+                    partial={p.relative_to(published).as_posix():(p.stat().st_ino,p.read_bytes())
+                             for p in published.rglob('*') if p.is_file()}
+                    assert 0<len(partial)<len(burst)
+                    assert all(payload==burst[key] for key,(_,payload) in partial.items())
+                elif case in ('pause','cancel','withdraw') and i==0:
                     assert output.is_dir() and not any(p.is_file() for p in output.rglob('*'))
                     retained=output.stat().st_ino
                 else:
@@ -302,6 +338,8 @@ def simultaneous(base,mount,share,uid,gid,evidence):
                         browser_manifest(output,'selected' if i else 'full')
                 assert hashes[i]==hashlib.sha256(images[i].read_bytes()).digest()
             if case=='reconnected':
+                assert partial=={p.relative_to(published).as_posix():(p.stat().st_ino,p.read_bytes())
+                                 for p in published.rglob('*') if p.is_file()}
                 prior=share/'dplus-withdraw-0'
                 assert prior.stat().st_ino==retained and not any(p.is_file() for p in prior.rglob('*'))
             for binding,review in profile.entries:

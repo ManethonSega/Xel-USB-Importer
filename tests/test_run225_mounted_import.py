@@ -64,6 +64,18 @@ class MountedImportTests(unittest.TestCase):
         with self.assertRaises(SourceDenied):self.run_import(lambda *_:True)
         self.assertEqual((self.dest/'retain').read_bytes(),b'old')
 
+    def test_live_counters_never_treat_staging_as_publication(self):
+        from xel_importer.manifest_store import publication_progress
+        self.prepare_stage()
+        with self.db.connect() as conn:
+            self.assertIsNone(publication_progress(conn,2,'job'))
+            pending=publication_progress(conn,1,'job')
+            self.assertEqual((pending['published'],pending['files'],pending['bytes']),(0,1,0))
+        publish_page(self.store,*self.fds,'volume-01',0,self.authorized)
+        with self.db.connect() as conn:
+            done=publication_progress(conn,1,'job')
+            self.assertEqual((done['published'],done['files'],done['bytes']),(1,1,len(b'known fixture')))
+
     def test_published_selection_hash_and_empty_directory(self):
         self.prepare_stage()
         result=publish_page(self.store,*self.fds,'volume-01',0,self.authorized)

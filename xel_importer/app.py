@@ -1175,6 +1175,16 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                     # Checkpoint rate is not a continuous source throughput measurement.
                     d["speed"]=None
                 d["work_bytes"]=d["bytes_verified"]
+                if d['state']=='running' and d['operation']=='import':
+                    from .manifest_store import publication_progress
+                    mounted=publication_progress(conn,uid,d['id'])
+                    if mounted is not None:
+                        d['mounted_progress']=mounted
+                        d['work_bytes']=mounted['bytes']
+                        d['work_label']='published'
+                        d['speed']=None
+                        if d['stage']=='copying and verifying mounted files' and mounted['pending']:
+                            d['stage']='verifying and publishing mounted files'
                 d["eta_seconds"]=None
                 if (d["state"]=="running" and d["operation"] in ("register","verify") and d["stage"]=="hashing saved image"
                     and d["speed"] and d["speed"]>0 and d["estimated_bytes"] is not None and d["work_bytes"] is not None):
