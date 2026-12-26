@@ -9,6 +9,7 @@ on:
       - 'tests/lab_run225_mount_broker.py'
       - 'tests/lab_run225_mounted_import.py'
       - 'tests/lab_run225_mounted_recovery.py'
+      - 'tests/lab_run225_inventory_scale.py'
       - 'tests/lab_run225_cifs.py'
       - 'tests/qualify_run18_rsync.py'
       - 'xel_importer/c_profile.py'
@@ -30,7 +31,7 @@ permissions:
 jobs:
   broker:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -64,7 +65,7 @@ jobs:
           cmp /tmp/xel-fs-reader "$reader/xel-fs-reader"
           sha256sum "$reader/xel-fs-reader" | sudo tee "$code/native-tool-sha256.txt"
           sudo cp -R xel_importer "$code/"
-          sudo cp tests/lab_run225_mount_broker.py tests/lab_run225_slice_mapping.py tests/lab_run225_mounted_import.py tests/lab_run225_mounted_recovery.py tests/lab_run225_cifs.py tests/qualify_run18_rsync.py "$code/tests/"
+          sudo cp tests/lab_run225_mount_broker.py tests/lab_run225_slice_mapping.py tests/lab_run225_mounted_import.py tests/lab_run225_mounted_recovery.py tests/lab_run225_inventory_scale.py tests/lab_run225_cifs.py tests/qualify_run18_rsync.py "$code/tests/"
           sudo chown -R root:root "$code"
           sudo find "$code" -type d -exec chmod 0555 {} +
           sudo find "$code" -type f -exec chmod 0444 {} +
@@ -73,10 +74,12 @@ jobs:
           cmp tests/lab_run225_slice_mapping.py "$code/tests/lab_run225_slice_mapping.py"
           cmp tests/lab_run225_mounted_import.py "$code/tests/lab_run225_mounted_import.py"
           cmp tests/lab_run225_mounted_recovery.py "$code/tests/lab_run225_mounted_recovery.py"
+          cmp tests/lab_run225_inventory_scale.py "$code/tests/lab_run225_inventory_scale.py"
           cmp tests/lab_run225_cifs.py "$code/tests/lab_run225_cifs.py"
           cmp tests/qualify_run18_rsync.py "$code/tests/qualify_run18_rsync.py"
           (cd "$code" && sudo env CI=true GITHUB_ACTIONS=true XEL_LAB_READER_DIR="$reader" PYTHONPATH="$code/tests:$code" /usr/bin/python3 -B tests/lab_run225_mount_broker.py) 2>&1 | tee broker-evidence.txt
           (cd "$code" && sudo env CI=true GITHUB_ACTIONS=true XEL_LAB_READER_DIR="$reader" PYTHONPATH="$code/tests:$code" /usr/bin/python3 -B tests/lab_run225_mount_broker.py --benchmark) 2>&1 | tee benchmark-evidence.txt
+          (cd "$code" && sudo env CI=true GITHUB_ACTIONS=true XEL_LAB_READER_DIR="$reader" PYTHONPATH="$code/tests:$code" /usr/bin/python3 -B tests/lab_run225_mount_broker.py --scale-inventory) 2>&1 | tee scale-evidence.txt
       - name: Preserve exact broker evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -85,5 +88,6 @@ jobs:
           path: |
             broker-evidence.txt
             benchmark-evidence.txt
+            scale-evidence.txt
           if-no-files-found: warn
           retention-days: 14

@@ -39,6 +39,7 @@ from xel_importer.native_process import NativeReleaseUnconfirmed
 from xel_importer.native_reader import Slice,seal_image
 from lab_run225_cifs import cifs
 from qualify_run18_rsync import prepare as prepare_run18,manifest as independent_manifest
+from lab_run225_inventory_scale import WORKLOADS,prepare as prepare_scale,filename,relative_parent
 from lab_run225_slice_mapping import (RSYNC_DIRS,RSYNC_FILES,RSYNC_MTIMES,denied_exclusive,
                                      generate_filesystem,read_record,require)
 
@@ -147,6 +148,9 @@ class Trial:
                     'Original corpus file count or logical byte size differs')
             payload=(corpus/'source.img').read_bytes()
             require(hashlib.sha256(payload).hexdigest()==(corpus/'image.sha256').read_text(),'Original image digest differs')
+        elif workload in WORKLOADS:
+            require(filesystem=='ext4' and sector==512,'Exact generated scale source required')
+            payload=prepare_scale(base,workload).read_bytes()
         else:
             require(workload=='fixture','Unknown generated workload')
             payload,_=generate_filesystem(base,label,filesystem)
@@ -326,6 +330,47 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
                 'verified_bytes':sum(len(v) for v in files.values()),'elapsed_to_oracle_seconds':(time.monotonic_ns()-start)/1e9,
                 'scope':'child launch through independent oracle; excludes shared broker setup/release'},sort_keys=True),flush=True)
             print(f'PASS: {kind} {self.method} {self.filesystem} {self.sector} {mode}: independent {len(files)} hashes, {len(dirs)} directories, exact known mtimes, no excluded entry leakage',flush=True)
+
+    def inventory_scale(self):
+        require(self.workload in WORKLOADS and self.process.poll() is None,'Live generated scale broker required')
+        with tempfile.TemporaryDirectory(prefix='xel-run225-scale-inventory-',dir='/run') as temp:
+            base=Path(temp);os.chown(base,65534,65534);base.chmod(0o700)
+            scope=hashlib.sha256(json.dumps(asdict(self.scope),sort_keys=True).encode()).hexdigest()
+            lease,keep=os.pipe2(os.O_CLOEXEC)
+            try:
+                result=subprocess.run(['/usr/bin/setpriv','--reuid=65534','--regid=65534','--clear-groups',
+                    '--bounding-set=-all','--inh-caps=-all','--ambient-caps=-all','--no-new-privs',sys.executable,'-B',
+                    str(Path(__file__).with_name('lab_run225_inventory_scale.py').resolve()),str(self.directory),
+                    str(lease),str(base),record_token(self.record),scope,json.dumps(self.mapping['view']),
+                    os.readlink('/proc/self/ns/mnt'),self.workload],pass_fds=(self.directory,lease),
+                    capture_output=True,timeout=300,env={'PATH':'/usr/sbin:/usr/bin:/bin','PYTHONPATH':os.getcwd(),'LC_ALL':'C'})
+            finally:os.close(lease);os.close(keep)
+            require(result.returncode==0,'Actual scale inventory failed: '+repr(result.stderr))
+            print(result.stdout.decode().strip(),flush=True)
+            # Root observer independently checks every persisted path, not
+            # just a count or the child's aggregate. No unbounded row list.
+            files,depth=WORKLOADS[self.workload];parts=relative_parent(self.workload)
+            dirs={parts[:i] for i in range(1,len(parts)+1)}
+            count=text_bytes=0
+            with sqlite3.connect(base/'state'/'state.sqlite') as conn:
+                for raw,dest,kind,size,status in conn.execute(
+                        'SELECT raw_path,dest_path,kind,bytes,status FROM import_plan_entries ORDER BY dest_path'):
+                    path=tuple(bytes.fromhex(x).decode('utf-8','strict') for x in json.loads(raw))
+                    require(json.loads(dest)==['volume-01',*path] and size==0 and status=='planned',
+                            'Unexpected persisted scale metadata')
+                    if kind=='dir':
+                        require(path in dirs,'Unexpected directory in scale inventory');dirs.remove(path)
+                    else:
+                        require(kind=='file' and path==(*parts,filename(count)),'Missing, duplicate or wrong scale file path')
+                        count+=1
+                        text_bytes+=len('/'.join(path).encode('utf-8'))+1
+            require(count==files and not dirs,'Independent scale inventory count differs')
+            if self.workload=='inventory-long-listing':
+                require(text_bytes>32*1024*1024,'Long path listing workload too small')
+            verify_fd(self.source_fd,self.record);denied_exclusive(self.loop)
+            print('RUN225_INVENTORY_ORACLE '+json.dumps(dict(workload=self.workload,method_fixture=self.method,
+                independent_files=count,independent_directories=depth,raw_path_text_lower_bound_bytes=text_bytes,
+                note='no serialized native listing or HTTP response'),sort_keys=True),flush=True)
 
     def recovery_case(self,share,tamper):
         require(self.filesystem=='ext4' and self.process.poll() is None,'Live generated ext4 broker required')
@@ -561,7 +606,19 @@ def benchmark():
     require(not failures,'Original corpus mounted benchmark failures: '+repr(failures))
 
 
+def scale_inventory():
+    require(os.environ.get('CI')=='true' and os.environ.get('GITHUB_ACTIONS')=='true' and os.geteuid()==0,
+            'Dedicated disposable CI only')
+    for workload,method in (('inventory-100001','C'),('inventory-long-listing','D+')):
+        with tempfile.TemporaryDirectory(prefix='xel-run225-scale-',dir='/run') as temp:
+            trial=Trial(Path(temp),method,512,workload=workload)
+            try:
+                trial.start();trial.inventory_scale();trial.release()
+            finally:trial.finish()
+
+
 if __name__=='__main__':
     if sys.argv[1:2]==['--broker']:child(sys.argv[2:])
     elif sys.argv[1:]==['--benchmark']:benchmark()
+    elif sys.argv[1:]==['--scale-inventory']:scale_inventory()
     else:main()
