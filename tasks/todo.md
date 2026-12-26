@@ -1,6 +1,6 @@
 ## Run 22.5 implementation checklist
 
-**Run 22.5, 26 December 2026.** Three of sixteen tasks accepted. [Concurrent D+ imports, interruption and offline evidence](../docs/evidence/run22-5/README.md) now cover two live mounts, mobile stop, crash recovery with quarantine, a new reviewed import after reconnection and one-job recovery after a lost start response. All eight 33-file benchmark pairs passed on both `26cc93a` and `667ae76`. Both 10,000-file jobs on `a8a5dd8` missed the deadline. The installed multi-device service, performance qualification, final review and offline acceptance remain open. Earlier notes refer to their individual revisions.
+**Run 22.5, 26 December 2026.** Three of sixteen tasks accepted. [Concurrent D+ imports, interruption and offline evidence](../docs/evidence/run22-5/README.md) cover two live mounts, mobile stop, crash quarantine, and a fresh 98-file import preserving 21 earlier files. All eight 33-file benchmark pairs passed on `5f9ba08`. Both 10,000-file routes timed out for C and D+ on `16c588d`. The installed multi-device service, scale targets, consolidated reviews and final offline acceptance remain open. No production deployment or promotion.
 
 
 [Detailed proposed design](../docs/RUN_22_5.md) · [Dependencies and proof per task](../docs/RUN_22_5.md#ordered-implementation-work) · [Qualification](../docs/RUN_22_5.md#qualification-contract)
@@ -59,6 +59,7 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
   - [x] Nine disposable local tests of manifest-bound source/stage hashes, exact stage identity, directory revalidation, private staging, no-replace rename, and conservative publishing state on interruption. No SMB, reservation or runtime integration in that slice.
   - [x] Actual staged page to independently verified file/directory publication, conflict refusal, local capacity-denial guard, known mtime readback and independent real archive/hash checks. Real destination reservations and SMB still open.
 - [ ] T11 Exercise cancellation, interrupted imports, fresh reviewed resume, orphan cleanup and quarantine.
+  - [x] Operator stop and a fresh 98-file import on the reconnected source preserved all 21 previous files. Reusing partial output in place remains open.
   - [x] Operator mobile stop retained published files, independent server hashes and inodes. A fresh generation imported to a new folder. Stale retry and resume were refused.
   - [x] Keep uncertain mounted reservations on restart, cancellation, stopped switch and restore. Block premature resume. Independent narrow re-review passed. Full file-job reconnection remains open.
   - [x] Six disposable local tests of fresh-review confirmation of exact retained published output after missed acknowledgement. Changed bytes/inode/source, revocation and remaining stage fail closed. No process or runtime fresh-grant integration in that slice.
@@ -68,8 +69,11 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
 - [ ] **Checkpoint** Verified publication and interruption evidence complete.
 
 - [ ] T12 Connect preflight, automatic routing, idempotent submission and reporting to existing endpoints.
+  - [x] [Exact D+ review checks](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51970177829) cover inventory, preflight and admission. [Transfer reports](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51970697371) separate publication evidence, source release and job state.
 - [ ] T13 Verify desktop and mobile multi-drive workflow, speed, ETA and terminal outcomes.
+  - [x] Mobile C and D+ paged selection crossed 264 entries, filtered the intended folder and excluded all unselected siblings.
 - [ ] T14 Run Q01 through Q09 and compare end-to-end performance for C and D+ independently.
+  - [x] [Paired scale controls](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51968146340) recorded all failures and unchanged source hashes. Both 10,000-file routes timed out for both methods. No scale speedup claim.
   - [x] [Ordinary paired measurements](../docs/evidence/run22-5/https-metrics.json) include timed-out controls. Mixed and dense transfers verified individually. The 10,000-file ordinary cases missed their deadlines.
   - [x] Eight original 33-file/33579034-byte mounted diagnostic trials, exact hashes and release, local 1.026–1.064 s / SMB 2.022–2.053 s. Not ordinary matched route scoring.
   - [x] Generated mixed 1 GiB and dense 4097 MiB independent local/CIFS mounted fixture trials passed on exact `6c50f74`; mount-to-source-oracle 29.787/34.123 s and 37.533/35.697 s respectively. Not matched ordinary route scoring.

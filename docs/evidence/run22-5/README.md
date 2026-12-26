@@ -4,6 +4,29 @@
 
 **Work branch only. T01 through T03 accepted.** The installed multi-device service, fresh grants outside the disposable profile, complete Q01 through Q09 matrix, performance scoring and exact final package decision remain open. No original media, active promotion or physical authorization.
 
+### Inventory, admission and reconnection, 26 December
+
+[Browser qualification](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51970177829/job/160683047907) on `e1882dd` passed two simultaneous D+ imports, cancellation, pause, withdrawal, restart and administrator Disable. After stopping one import, the next application instance acquired a new generation of the same generated source. It copied all 98 files to a new folder. The 21 previous files retained their original inodes and bytes. Reusing the earlier destination, resuming the interrupted job and retrying it under the new permission were refused. This is a new import. Reusing verified partial work in place remains open. On abrupt shutdown, five published hashes matched after restart. Recovery retained the reservation and quarantine.
+
+Both C and D+ selected imports crossed a 264-entry listing on mobile, returned to page one, filtered for DOCS, and excluded 260 additional siblings. The test confirmed one job after a deliberately lost start reply. Each response contains at most 256 entries. The browser still assembles the listing in memory for filtering. Native inventory limits still apply independently of the larger mounted manifest tests.
+
+* Independent review reproduced a last-page response after C revocation, expired D+ inventory while another job pinned the registry, binding on an invalid cursor, and stale browser results after revoke and renew. Regression tests reproduced both C failures before the fix. Review of `40eb048` passed 79 Python tests and JavaScript checks. The reviewer also identified missing D+ checks at preflight and admission. Recheck of `e1882dd` passed 101 tests plus JavaScript. The exact review is checked through final transaction registration. The three-second supervisor request deadline covers reading the entire message. It does not bound actual worker teardown.
+* [First recovery fixture](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51969247854/job/160680105750) called a nonexistent retry route and got HTTP 404. The corrected test requires 403 or 409 at the actual job retry endpoint. [First paged browser attempt](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51969873400/job/160682082293) crossed the page boundary but the reply-loss harness encountered a socket hang-up before confirming acceptance. The next revision passed. Direct API probes now request separate connections to avoid reusing an idle probe socket.
+* [Report regression](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51970697371) distinguishes the recorded publication receipt from the worker release and final job status. A receipt records what was verified during publication. Later failure or interruption still governs the outcome. Narrow independent review of `6f8946d` and `5f9ba08` passed 82 Python tests plus JavaScript checks. Median slowdown is tested against elapsed seconds for mixed and dense jobs. A 111-second copy against a 100-second baseline now fails the 10% limit. Throughput remains the small-file metric.
+* [Eleventh archive](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51963861000/job/160670618846) independently reloaded image `sha256:98d9d7ff4c230660194aabe55cda1cc56ea9f1f3600c989688f9d190341516b3` and retained six published files after the reproduced crash. [Twelfth archive build](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51967884899/job/160675780340) used `sha256:9006ea118a8792eb826037bcef3c2b526e435ae8fced118fde70560739b27c6e` and retained eight. Both predate the multi-page selection change.
+
+### Scale controls on 16c588d
+
+[Source jobs](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51968146340) and [per-job measurements with checkpoints](scale-metrics.json). Each completed mounted measurement below is a single leg. No native leg reached the report deadline. No speed ratio can be established. The source checksums remained unchanged on every recorded payload leg.
+
+| Workload | C mounted | D+ mounted | Native control |
+| --- | ---: | ---: | --- |
+| 10,000 files of 1 KiB | Timed out | Timed out | Timed out on both |
+| Mixed 1 GiB | 169.30 s | 273.29 s | Timed out on both |
+| Dense 4,097 MiB | 127.50 s | 113.52 s | Timed out on both |
+
+The last mounted small-file observations counted 2,242 published entries for C and 1,145 for D+ out of 10,100 including directories. Both were still running. Deadlines remained fixed. The concurrent D+ Eco diagnostic passed in 271.46 s with a 557,760,512-byte scope peak. Eight of nine jobs failed overall. Full qualification remains incomplete. Earlier records keep their own revisions and sample sizes.
+
 ### Administrator interruption and repeated measurements
 
 * [Two active mounts](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51966288125/job/160670670056) were disabled from the administrator UI before payload transfer. Both live peers denied new reads, both jobs ended interrupted with confirmed release, the output trees remained empty and source hashes matched. Enable restored no grant. A shutdown retry skips a missing peer only after successful shutdown was already observed. Independent review passed 78 local tests with one skip.
@@ -43,6 +66,9 @@
 | [d0bdeb8](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51962543087) | 3/4 | 85.39 / 27.41 | 4/4 | 58.47 / 21.41 |
 | [26cc93a](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51964814615) | 4/4 | 79.08 / 29.28 | 4/4 | 80.38 / 34.14 |
 | [667ae76](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51967307216) | 4/4 | 63.52 / 22.32 | 4/4 | 63.46 / 26.26 |
+| [5f9ba08](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51970937690) | 4/4 | 94.36 / 34.47 | 4/4 | 62.45 / 24.22 |
+
+All eight pairs on `5f9ba08` completed. For C, two native measurements exceeded 90 s end to end, with a worst result of 121.51 s. For D+, one exceeded 90 s, with a worst of 93.35 s. This interval includes loading the inventory through obtaining the browser report. It differs from the 120 s queue wait enforced during the trial. The [ordinary browser repeat](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51970937711) passed with separate API probe connections. This revision predates three-job admission.
 
 The [DirectoryReader control](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51965517039/job/160668248985) verified [16 mounted fixture trials](directory-control.json) over the same 33-file tree. Local times were 1.22 to 1.26 seconds. CIFS took 2.86 to 2.88 seconds for DirectoryReader and 3.13 to 3.21 seconds for rsync. This diagnostic includes the child through its independent oracle. It excludes mount setup, release, the browser and queue. These results do not justify selecting rsync automatically.
 

@@ -1164,5 +1164,1265 @@
         ]
       }
     ]
+  },
+  {
+    "run": 51968146340,
+    "revision": "16c588d",
+    "url": "https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51968146340",
+    "jobs": [
+      {
+        "job_id": 160676627107,
+        "job": "scale (D+, control-payload-10000-small)",
+        "conclusion": "failure",
+        "records": [
+          {
+            "bytes": 10240000,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 585.291429,
+              "rbytes": 66539520,
+              "wbytes": 38977536
+            },
+            "files": 10000,
+            "launch_through_oracle_s": 481.379041861,
+            "legs": 1,
+            "memory_after_fixture": 127537152,
+            "memory_before_trial": 127537152,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "order": 1,
+            "route": "tsk",
+            "sample": "file-00000.bin",
+            "scope_peak_bytes": 1007460352,
+            "source_sha256": "5d7173b51a0e98967a396c74c86c2a6f5bd407facd0c51046b2a353ca77d9460",
+            "source_unchanged": true,
+            "status": "failed",
+            "workload": "payload-10000-small"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 45.002,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 90.003,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 135.005,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 180.006,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 225.008,
+            "entries": {},
+            "stage": "copying and verifying",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 270.009,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 315.011,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 360.012,
+            "entries": {},
+            "stage": "copying and verifying",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 405.014,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 450.015,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 479.326,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          }
+        ]
+      },
+      {
+        "job_id": 160676627279,
+        "job": "scale (D+, payload-10000-small)",
+        "conclusion": "failure",
+        "records": [
+          {
+            "bytes": 10240000,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 590.888556,
+              "rbytes": 83571712,
+              "wbytes": 48246784
+            },
+            "files": 10000,
+            "launch_through_oracle_s": 479.99149631499995,
+            "legs": 1,
+            "memory_after_fixture": 127393792,
+            "memory_before_trial": 127393792,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "order": 1,
+            "route": "rsync",
+            "sample": "file-00000.bin",
+            "scope_peak_bytes": 955764736,
+            "source_sha256": "9ab529b73df282a665574aacb3dae4955bf5bdb442170a8b830f6ef81003bdc5",
+            "source_unchanged": true,
+            "status": "failed",
+            "workload": "payload-10000-small"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 45.002,
+            "entries": {
+              "planned": 1536
+            },
+            "stage": "scanning mounted source",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 90.004,
+            "entries": {
+              "planned": 5376
+            },
+            "stage": "scanning mounted source",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 135.008,
+            "entries": {
+              "planned": 9216
+            },
+            "stage": "scanning mounted source",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 180.011,
+            "entries": {
+              "planned": 9844,
+              "published": 111,
+              "staged": 145
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 225.014,
+            "entries": {
+              "planned": 9588,
+              "published": 257,
+              "staged": 255
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 270.017,
+            "entries": {
+              "planned": 9588,
+              "published": 425,
+              "staged": 87
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 315.021,
+            "entries": {
+              "planned": 9332,
+              "published": 571,
+              "staged": 196,
+              "verified": 1
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 360.026,
+            "entries": {
+              "planned": 9332,
+              "published": 741,
+              "publishing": 1,
+              "staged": 26
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 405.029,
+            "entries": {
+              "planned": 9076,
+              "published": 891,
+              "staged": 133
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 450.032,
+            "entries": {
+              "planned": 8820,
+              "published": 1040,
+              "publishing": 1,
+              "staged": 239
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 477.631,
+            "entries": {
+              "planned": 8820,
+              "published": 1145,
+              "staged": 135
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          }
+        ]
+      },
+      {
+        "job_id": 160676627300,
+        "job": "scale (D+, payload-mixed-1gib)",
+        "conclusion": "failure",
+        "records": [
+          {
+            "bytes": 1073741824,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 304.46680699999996,
+              "rbytes": 3018990592,
+              "wbytes": 1110536192
+            },
+            "files": 1038,
+            "files_per_s": 3.798159526948934,
+            "launch_through_oracle_s": 282.999050834,
+            "legs": 2,
+            "memory_after_fixture": 1418866688,
+            "memory_before_trial": 1418866688,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 962,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "mounted": true,
+            "order": 1,
+            "route": "rsync",
+            "sample": "large-0.bin",
+            "scope_peak_bytes": 4295081984,
+            "seconds": 273.29025877799995,
+            "source_sha256": "991b3055e3d667a2d5427df2090bf3289db8e859b71831213cbcab61ddba3d19",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1038,
+            "verified_mib_s": 3.746931941807041,
+            "workload": "payload-mixed-1gib"
+          },
+          {
+            "bytes": 1073741824,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 520.881944,
+              "rbytes": 1077919744,
+              "wbytes": 1109061632
+            },
+            "files": 1038,
+            "launch_through_oracle_s": 467.95599039399997,
+            "legs": 2,
+            "memory_after_fixture": 2554937344,
+            "memory_before_trial": 2554937344,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 1397,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "order": 2,
+            "route": "tsk",
+            "sample": "large-0.bin",
+            "scope_peak_bytes": 4295081984,
+            "source_sha256": "991b3055e3d667a2d5427df2090bf3289db8e859b71831213cbcab61ddba3d19",
+            "source_unchanged": true,
+            "status": "failed",
+            "workload": "payload-mixed-1gib"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 45.002,
+            "entries": {
+              "planned": 785,
+              "published": 20,
+              "staged": 236
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 90.003,
+            "entries": {
+              "planned": 785,
+              "published": 246,
+              "staged": 10
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 135.004,
+            "entries": {
+              "planned": 529,
+              "published": 451,
+              "staged": 61
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 180.005,
+            "entries": {
+              "planned": 273,
+              "published": 656,
+              "publishing": 1,
+              "staged": 111
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 225.006,
+            "entries": {
+              "planned": 17,
+              "published": 862,
+              "staged": 162
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 270.008,
+            "entries": {
+              "published": 1041
+            },
+            "stage": "final inventory verification after source release",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 277.845,
+            "entries": {
+              "published": 1041
+            },
+            "stage": "completed",
+            "state": "completed"
+          },
+          {
+            "elapsed_s": 45.001,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 90.002,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 135.003,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 180.004,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 225.005,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 270.007,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 315.008,
+            "entries": {},
+            "stage": "copying and verifying",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 360.009,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 405.01,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 450.011,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 466.054,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          }
+        ]
+      },
+      {
+        "job_id": 160676627312,
+        "job": "scale (D+, payload-dense-over4gib)",
+        "conclusion": "failure",
+        "records": [
+          {
+            "bytes": 4296015872,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 102.405959,
+              "rbytes": 47314617344,
+              "wbytes": 4344344576
+            },
+            "files": 1,
+            "files_per_s": 0.008808929127628004,
+            "launch_through_oracle_s": 140.863952994,
+            "legs": 2,
+            "memory_after_fixture": 4294438912,
+            "memory_before_trial": 41934848,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 67399,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "mounted": true,
+            "order": 1,
+            "route": "rsync",
+            "sample": "dense.bin",
+            "scope_peak_bytes": 4295176192,
+            "seconds": 113.52117669600003,
+            "source_sha256": "bce1530f041a3f6773b995b290e7a63b0160823dc5399ad9686426c93d0daec0",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1,
+            "verified_mib_s": 36.090182635891935,
+            "workload": "payload-dense-over4gib"
+          },
+          {
+            "bytes": 4296015872,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 498.1019590000001,
+              "rbytes": 9526546432,
+              "wbytes": 4342972416
+            },
+            "files": 1,
+            "launch_through_oracle_s": 467.134505708,
+            "legs": 2,
+            "memory_after_fixture": 4293849088,
+            "memory_before_trial": 52101120,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 84923,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "order": 2,
+            "route": "tsk",
+            "sample": "dense.bin",
+            "scope_peak_bytes": 4295176192,
+            "source_sha256": "bce1530f041a3f6773b995b290e7a63b0160823dc5399ad9686426c93d0daec0",
+            "source_unchanged": true,
+            "status": "failed",
+            "workload": "payload-dense-over4gib"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 45.002,
+            "entries": {
+              "staged": 1
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 90.003,
+            "entries": {
+              "publishing": 1
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 117.9,
+            "entries": {
+              "published": 1
+            },
+            "stage": "completed",
+            "state": "completed"
+          },
+          {
+            "elapsed_s": 45.002,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 90.003,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 135.004,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 180.005,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 225.007,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 270.008,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 315.009,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 360.01,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 405.012,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 450.013,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 465.476,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          }
+        ]
+      },
+      {
+        "job_id": 160676627338,
+        "job": "scale (C, control-payload-10000-small)",
+        "conclusion": "failure",
+        "records": [
+          {
+            "bytes": 10240000,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 530.633648,
+              "rbytes": 62058496,
+              "wbytes": 45072384
+            },
+            "files": 10000,
+            "launch_through_oracle_s": 475.62519361100004,
+            "legs": 1,
+            "memory_after_fixture": 127545344,
+            "memory_before_trial": 127545344,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "order": 1,
+            "route": "tsk",
+            "sample": "file-00000.bin",
+            "scope_peak_bytes": 903323648,
+            "source_sha256": "2c6575223644aa0a699eb8abf78ef5046d78c87eba19be24edcef6c95bfe9f62",
+            "source_unchanged": true,
+            "status": "failed",
+            "workload": "payload-10000-small"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 45.001,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 90.002,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 135.003,
+            "entries": {},
+            "stage": "copying and verifying",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 180.005,
+            "entries": {},
+            "stage": "copying and verifying",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 225.006,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 270.008,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 315.009,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 360.011,
+            "entries": {},
+            "stage": "copying and verifying",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 405.012,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 450.013,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 474.088,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          }
+        ]
+      },
+      {
+        "job_id": 160676627375,
+        "job": "scale (C, payload-10000-small)",
+        "conclusion": "failure",
+        "records": [
+          {
+            "bytes": 10240000,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 516.6899030000001,
+              "rbytes": 81531904,
+              "wbytes": 52744192
+            },
+            "files": 10000,
+            "launch_through_oracle_s": 479.440076337,
+            "legs": 1,
+            "memory_after_fixture": 127377408,
+            "memory_before_trial": 127377408,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "order": 1,
+            "route": "rsync",
+            "sample": "file-00000.bin",
+            "scope_peak_bytes": 938557440,
+            "source_sha256": "15fbadfd6696f669604da1c7750283d18308bd4094bb7f20d2c6ce6a7433c759",
+            "source_unchanged": true,
+            "status": "failed",
+            "workload": "payload-10000-small"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 45.002,
+            "entries": {
+              "planned": 3072
+            },
+            "stage": "scanning mounted source",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 90.004,
+            "entries": {
+              "planned": 9472
+            },
+            "stage": "scanning mounted source",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 135.006,
+            "entries": {
+              "planned": 9844,
+              "published": 238,
+              "staged": 18
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 180.008,
+            "entries": {
+              "planned": 9588,
+              "published": 503,
+              "staged": 9
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 225.01,
+            "entries": {
+              "planned": 9332,
+              "published": 768
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 270.012,
+            "entries": {
+              "planned": 8820,
+              "published": 1024,
+              "transferring": 256
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 315.014,
+            "entries": {
+              "planned": 8564,
+              "published": 1281,
+              "staged": 255
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 360.017,
+            "entries": {
+              "planned": 8308,
+              "published": 1545,
+              "publishing": 1,
+              "staged": 246
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 405.019,
+            "entries": {
+              "planned": 8052,
+              "published": 1806,
+              "staged": 242
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 450.021,
+            "entries": {
+              "planned": 7796,
+              "published": 2067,
+              "staged": 237
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 477.543,
+            "entries": {
+              "planned": 7796,
+              "published": 2242,
+              "staged": 62
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          }
+        ]
+      },
+      {
+        "job_id": 160676627443,
+        "job": "scale (C, payload-mixed-1gib)",
+        "conclusion": "failure",
+        "records": [
+          {
+            "bytes": 1073741824,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 176.74128299999998,
+              "rbytes": 3912459264,
+              "wbytes": 1032077312
+            },
+            "files": 1038,
+            "files_per_s": 6.131104241041861,
+            "launch_through_oracle_s": 180.33241795,
+            "legs": 2,
+            "memory_after_fixture": 1419390976,
+            "memory_before_trial": 1419390976,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 966,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "mounted": true,
+            "order": 1,
+            "route": "rsync",
+            "sample": "large-0.bin",
+            "scope_peak_bytes": 4295118848,
+            "seconds": 169.300660891,
+            "source_sha256": "9ca7993fbb36ae3a89fc9a9f0f40587f8f9e5f12ece8cdd8ae9c2c82f9b5aa28",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1038,
+            "verified_mib_s": 6.048411120257096,
+            "workload": "payload-mixed-1gib"
+          },
+          {
+            "bytes": 1073741824,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 482.20085700000004,
+              "rbytes": 1081368576,
+              "wbytes": 2269876224
+            },
+            "files": 1038,
+            "launch_through_oracle_s": 467.24047526300006,
+            "legs": 2,
+            "memory_after_fixture": 2560036864,
+            "memory_before_trial": 2560036864,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 1394,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "order": 2,
+            "route": "tsk",
+            "sample": "large-0.bin",
+            "scope_peak_bytes": 4295118848,
+            "source_sha256": "9ca7993fbb36ae3a89fc9a9f0f40587f8f9e5f12ece8cdd8ae9c2c82f9b5aa28",
+            "source_unchanged": true,
+            "status": "failed",
+            "workload": "payload-mixed-1gib"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 45.002,
+            "entries": {
+              "planned": 785,
+              "published": 235,
+              "staged": 21
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 90.003,
+            "entries": {
+              "planned": 273,
+              "published": 568,
+              "staged": 200
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 135.004,
+            "entries": {
+              "planned": 17,
+              "published": 922,
+              "staged": 101,
+              "verified": 1
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 175.828,
+            "entries": {
+              "published": 1041
+            },
+            "stage": "completed",
+            "state": "completed"
+          },
+          {
+            "elapsed_s": 45.002,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 90.005,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 135.006,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 180.008,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 225.01,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 270.011,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 315.012,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 360.013,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 405.014,
+            "entries": {},
+            "stage": "copying and verifying",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 450.015,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 465.514,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          }
+        ]
+      },
+      {
+        "job_id": 160676627475,
+        "job": "scale (D+, dual-eco)",
+        "conclusion": "success",
+        "records": [
+          {
+            "seconds": 271.46069158499995,
+            "peak": 557760512,
+            "delta": {
+              "cpu_s": 253.305552
+            }
+          }
+        ]
+      },
+      {
+        "job_id": 160676627494,
+        "job": "scale (C, payload-dense-over4gib)",
+        "conclusion": "failure",
+        "records": [
+          {
+            "bytes": 4296015872,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 150.602857,
+              "rbytes": 47356064768,
+              "wbytes": 4333301760
+            },
+            "files": 1,
+            "files_per_s": 0.007843027165682142,
+            "launch_through_oracle_s": 155.5884572289999,
+            "legs": 2,
+            "memory_after_fixture": 4294938624,
+            "memory_before_trial": 41648128,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 60080,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "mounted": true,
+            "order": 1,
+            "route": "rsync",
+            "sample": "dense.bin",
+            "scope_peak_bytes": 4295528448,
+            "seconds": 127.50178966300007,
+            "source_sha256": "0e2a9324e7f04a3af15a82045fda5e8ac6a2cd29a5becb49794ab163985a9bbd",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1,
+            "verified_mib_s": 32.13288229779973,
+            "workload": "payload-dense-over4gib"
+          },
+          {
+            "bytes": 4296015872,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 518.036557,
+              "rbytes": 5206216704,
+              "wbytes": 2471792640
+            },
+            "files": 1,
+            "launch_through_oracle_s": 468.8021187889999,
+            "legs": 2,
+            "memory_after_fixture": 4294410240,
+            "memory_before_trial": 56295424,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 72298,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "order": 2,
+            "route": "tsk",
+            "sample": "dense.bin",
+            "scope_peak_bytes": 4295528448,
+            "source_sha256": "0e2a9324e7f04a3af15a82045fda5e8ac6a2cd29a5becb49794ab163985a9bbd",
+            "source_unchanged": true,
+            "status": "failed",
+            "workload": "payload-dense-over4gib"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 45.003,
+            "entries": {
+              "staged": 1
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 90.004,
+            "entries": {
+              "publishing": 1
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 132.877,
+            "entries": {
+              "published": 1
+            },
+            "stage": "completed",
+            "state": "completed"
+          },
+          {
+            "elapsed_s": 45.002,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 90.003,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 135.005,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 180.006,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 225.008,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 270.009,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 315.011,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 360.013,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 405.015,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 450.016,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 466.723,
+            "entries": {},
+            "stage": "copying payload",
+            "state": "running"
+          }
+        ]
+      }
+    ]
   }
 ]

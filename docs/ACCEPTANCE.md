@@ -1,6 +1,6 @@
 # Acceptance on the Lenovo
 
-**Run 22.5, 26 December 2026.** Three of sixteen tasks accepted. [Concurrent D+ imports, interruption and offline evidence](evidence/run22-5/README.md) now cover two live mounts, mobile stop, crash recovery with quarantine, a new reviewed import after reconnection and one-job recovery after a lost start response. All eight 33-file benchmark pairs passed on both `26cc93a` and `667ae76`. Both 10,000-file jobs on `a8a5dd8` missed the deadline. The installed multi-device service, performance qualification, final review and offline acceptance remain open. Earlier notes refer to their individual revisions.
+**Run 22.5, 26 December 2026.** Three of sixteen tasks accepted. [Concurrent D+ imports, interruption and offline evidence](evidence/run22-5/README.md) cover two live mounts, mobile stop, crash quarantine, and a fresh 98-file import preserving 21 earlier files. All eight 33-file benchmark pairs passed on `5f9ba08`. Both 10,000-file routes timed out for C and D+ on `16c588d`. The installed multi-device service, scale targets, consolidated reviews and final offline acceptance remain open. No production deployment or promotion.
 
 
 **22 December 2026** · [Run 20 integration decision and test evidence](RUN_20_ACCEPTANCE.md). This software update preserves the 44 requirement classifications and both physical test registers. Earlier dated checkpoints retain their original scope.
