@@ -789,6 +789,9 @@ class ImportEngine:
         with self.db.connect() as conn:
             issues=[dict(r) for r in conn.execute("SELECT path,severity,detail FROM import_issues WHERE job_id=? ORDER BY id",(job,))]
             events=[dict(r) for r in conn.execute("SELECT kind,detail,created FROM events WHERE job_id=? ORDER BY id",(job,))]
+            retained=[dict(r) for r in conn.execute("""SELECT revision,status,kind,COUNT(*) AS entries,
+                SUM(bytes) AS logical_bytes FROM import_plan_entries WHERE job_id=?
+                GROUP BY revision,status,kind ORDER BY revision,status,kind""",(job,))]
         for item in entries+issues:item["path"]=list(decode(item["path"]))
         return {"id":job,"state":row["state"],"detail":row["detail"],"medium":row["medium_id"],
                 "source_connection":row["connection_id"],"selection":json.loads(row["selection"]),"destination_root":row["root_id"],
@@ -796,4 +799,4 @@ class ImportEngine:
                 "estimated_bytes":row["estimated_bytes"],"bytes_verified":row["bytes_verified"],
                 "verified_files":sum(e["kind"]=="file" and e["status"]=="verified" for e in entries),
                 "verified_directories":sum(e["kind"]=="dir" and e["status"]=="verified" for e in entries),
-                "entries":entries,"issues":issues,"events":events}
+                "entries":entries,"issues":issues,"events":events,**({"mounted_manifest":retained} if retained else {})}

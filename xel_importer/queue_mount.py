@@ -14,7 +14,7 @@ from pathlib import Path
 from . import storage
 from .db import Database
 from .devices import SourceDenied
-from .importer import ImportEngine, decode, encode, identity
+from .importer import ImportEngine, decode, encode, identity, estimate
 from .jobs import checkpoint, progress, require_source_clear, stage
 from .manifest_store import ManifestStore, canonical, checked_digest
 from .mount_view import MountView, verify_mount_view
@@ -44,6 +44,26 @@ def choose_paths(selection):
         except (UnicodeError,TypeError,storage.StorageDenied) as exc:
             raise SourceDenied('Unqualified mounted path') from exc
     return tuple(result)
+
+
+def require_unlimited(conn):
+    row=conn.execute('SELECT rate_mib FROM performance WHERE id=1').fetchone()
+    if row is None or row[0] is not None:
+        raise SourceDenied('Aggregate copy limit requires the paced reader')
+
+
+def batch_space(rows,block):
+    # Source files move from stage into place without duplicating payload.
+    # Each batch has a new private root and its own ancestor directories.
+    directories={()}
+    chosen=[]
+    for row in rows:
+        if row['kind']=='excluded':continue
+        parts=decode(row['dest_path'])[1:]
+        depth=len(parts) if row['kind']=='dir' else len(parts)-1
+        directories.update(parts[:n] for n in range(1,depth+1))
+        chosen.append(dict(bytes=row['bytes'],status='pending'))
+    return estimate(chosen,block)+block*len(directories)
 
 
 def reconcile_entries(queue,manifest):
@@ -126,17 +146,20 @@ def consume(db,source,pipe,config,view):
             raise SourceDenied('Independent job scope changed')
         selected=choose_paths(json.loads(row['selection']))
         with engine._dirs(row) as (output,staging),engine._tracked_dir(row,output,(VOLUME,)) as volume:
+            held=row['reserved_bytes']
+            block=os.fstatvfs(staging).f_frsize
             def authorized():
                 if select.select([pipe],[],[],0)[0]:return False
                 checkpoint(db,job)
                 verify_mount_view(source,view)
                 with db.connect() as conn:
                     conn.execute('BEGIN')
+                    require_unlimited(conn)
                     current=conn.execute("""SELECT j.state,r.bytes,r.root_id,d.device_id FROM jobs j
                         JOIN reservations r ON r.job_id=j.id JOIN connections c ON c.id=j.connection_id
                         JOIN connection_details d ON d.connection_id=c.id WHERE j.id=? AND j.user_id=?
                         AND j.connection_id=? AND c.attached=1 AND j.operation='import'""",(job,uid,cid)).fetchone()
-                    if (not current or tuple(current[:3])!=('running',row['reserved_bytes'],row['root_id'])
+                    if (not current or tuple(current[:3])!=('running',held,row['root_id'])
                             or current_operator_intent(conn,uid,cid)!=stamp
                             or conn.execute('SELECT 1 FROM connection_blocks WHERE user_id=? AND connection_id=?',(uid,cid)).fetchone()):
                         return False
@@ -149,17 +172,33 @@ def consume(db,source,pipe,config,view):
                 return not select.select([pipe],[],[],0)[0]
 
             store=ManifestStore(db,uid,job,1,config['generation'],config['digest'],authorized)
-            def reserve(size,count):
-                reconcile_entries(engine._rows(job),entries(store))
+            def page_gate(rows):
+                needed=batch_space(rows,block)
                 with db.connect() as conn:
-                    capacity=engine._capacity(conn,staging,job)
-                if (size!=row['estimated_bytes'] or row['reserved_bytes']<size
-                        or capacity['usable_bytes']<row['reserved_bytes'] or not authorized()):return False
+                    return authorized() and engine._capacity(conn,staging,job)['usable_bytes']>=needed
+            def reserve(size,count):
+                nonlocal held
+                reconcile_entries(engine._rows(job),entries(store))
+                needed=cursor=0
+                while True:
+                    page=store.page(cursor)
+                    needed+=batch_space(page['entries'],block)
+                    if page['next'] is None:break
+                    cursor=page['next']
+                if size!=row['estimated_bytes'] or held<size or not authorized():return False
+                with db.connect() as conn:
+                    conn.execute('BEGIN IMMEDIATE')
+                    require_unlimited(conn)
+                    if needed>engine._capacity(conn,staging,job)['usable_bytes']:return False
+                    changed=conn.execute('UPDATE reservations SET bytes=? WHERE job_id=? AND root_id=? AND bytes=?',
+                                         (needed,job,row['root_id'],held))
+                    if changed.rowcount!=1:return False
+                    held=needed
                 stage(db,job,'copying and verifying mounted files')
                 return True
             stage(db,job,'scanning mounted source')
             run_mounted_import(store,source,staging,volume,VOLUME,selected,authorized,reserve,
-                               filesystem=config['filesystem'],mount_evidence=view)
+                               filesystem=config['filesystem'],mount_evidence=view,page_gate=page_gate)
             project_verified(engine,row,store,authorized)
     finally:engine.shutdown()
 

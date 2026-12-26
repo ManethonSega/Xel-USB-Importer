@@ -123,6 +123,11 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
         headers = {"origin":origin, "x-xel-request":"1"}
         request = {"connection":cid,"root":"root","name":name,"selection":None}
         login(operator,"operator")
+        if cid is None:
+            observations=operator.request.get(origin+"/api/sources").json()["sources"]
+            source,=observations
+            assert source["reviewed_c_import"]
+            request["connection"]=source["id"]
         navigate(operator,"import-panel")
         operator.locator("#once").click()
         expect(operator.locator("#device-info")).to_contain_text("once")
@@ -209,4 +214,4 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
         if errors:
             raise RuntimeError("Browser errors: " + "; ".join(errors))
         browser.close()
-    print(f"PASS: HTTPS {size['width']}x{size['height']} {parameters['case']} C/CIFS import and report",flush=True)
+    print(f"PASS: HTTPS {size['width']}x{size['height']} {parameters['case']} {parameters.get('mode','C')}/CIFS import and report",flush=True)

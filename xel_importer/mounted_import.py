@@ -150,7 +150,7 @@ def _finish_directories(store,source_root,dest_root,volume,authorized):
 
 
 def run_mounted_import(store,source_root,stage_root,dest_root,volume,selected,authorized,reserve,
-                       *,fixture=False,filesystem=None,mount_evidence=None):
+                       *,fixture=False,filesystem=None,mount_evidence=None,page_gate=None):
     """One new reviewed volume; retained stage and durable intent on failure.
 
     reserve is an independent caller-owned capacity/reservation gate. The
@@ -169,6 +169,8 @@ def run_mounted_import(store,source_root,stage_root,dest_root,volume,selected,au
     cursor=count=0
     while True:
         _check(authorized)
+        if page_gate is not None and page_gate(store.page(cursor,MAX_PAGE)['entries']) is not True:
+            raise SourceDenied('Insufficient unreserved space for next batch')
         name=f'batch-{cursor}'
         os.mkdir(name,mode=0o700,dir_fd=stage_root)
         with descend(stage_root,(name,)) as batch:

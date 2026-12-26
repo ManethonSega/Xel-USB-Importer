@@ -10,7 +10,6 @@ import json
 import os
 import select
 import socket
-import stat
 import subprocess
 import sys
 import time
@@ -124,7 +123,7 @@ def supervise(fd,record,request,root,config,uid,gid,authorized):
 
 class MountedProtectedWorker(ProtectedWorker):
     """Keep the original exclusive descriptor through confirmed broker exit."""
-    def __init__(self,fd,record,authorized,*,request,config,root,writer,**kwargs):
+    def __init__(self,fd,record,authorized,*,request,config,root,writer,supervisor=None,**kwargs):
         self._mounted_fd=os.dup(fd)
         self._uncertain=False
         self._used=False
@@ -132,6 +131,7 @@ class MountedProtectedWorker(ProtectedWorker):
         self._config=dict(config)
         self._root=root
         self._writer=writer
+        self._supervisor=supervisor
         try:super().__init__(fd,record,authorized,**kwargs)
         except BaseException:
             if self._mounted_fd is not None:os.close(self._mounted_fd);self._mounted_fd=None
@@ -146,9 +146,13 @@ class MountedProtectedWorker(ProtectedWorker):
             if self._used or not self._active():raise SourceDenied('Mounted receipt already used or expired')
             self._used=True
             try:
-                supervise(self._mounted_fd,self.record,self._request,self._root,
-                          dict(self._config,digest=checked_digest(digest)),*self._writer,
-                          lambda:self._active() and connected())
+                config=dict(self._config,digest=checked_digest(digest))
+                def live():return self._active() and connected()
+                if self._request.method=='D+':
+                    from .dplus_mounted import delegate
+                    delegate(self._supervisor,self._mounted_fd,self._request,config,live)
+                else:
+                    supervise(self._mounted_fd,self.record,self._request,self._root,config,*self._writer,live)
             except NativeReleaseUnconfirmed:
                 self._uncertain=True
                 raise

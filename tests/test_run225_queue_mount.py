@@ -38,3 +38,39 @@ class QueueMountTests(unittest.TestCase):
             self.assertNotEqual(digest,scope_digest(dict(row,**{key:None}),'a'*64,(125.0,1)))
         self.assertNotEqual(digest,scope_digest(row,'b'*64,(125.0,1)))
         self.assertNotEqual(digest,scope_digest(row,'a'*64,(125.0,2)))
+
+    def test_batch_space_counts_shared_parents_once_and_new_batches_again(self):
+        from xel_importer.queue_mount import batch_space
+        rows=[dict(self.manifest[0],dest_path=encode(('volume-01','dir',name))) for name in ('one','two')]
+        rows.append(dict(kind='excluded'))
+        self.assertEqual(batch_space(rows,4096),4*4096)
+        self.assertEqual(batch_space(rows[:1],4096)+batch_space(rows[1:],4096),6*4096)
+        self.assertEqual(batch_space([dict(kind='dir',dest_path=encode(('volume-01','dir')),bytes=0)],4096),3*4096)
+
+    def test_limited_copy_policy_never_bypassed(self):
+        from xel_importer.queue_mount import require_unlimited
+        import sqlite3
+        with sqlite3.connect(':memory:') as db:
+            db.execute('CREATE TABLE performance(id,rate_mib)')
+            db.execute('INSERT INTO performance VALUES(1, NULL)')
+            require_unlimited(db)
+            db.execute('UPDATE performance SET rate_mib=1')
+            with self.assertRaises(SourceDenied):require_unlimited(db)
+
+    def test_delegated_mount_denies_changed_credential_and_record(self):
+        import socket, os
+        from xel_importer.dplus_mounted import receive_claim, send_claim
+        local,peer=socket.socketpair(socket.AF_UNIX,socket.SOCK_SEQPACKET)
+        with local,peer,open(__file__,'rb') as f:
+            local.setsockopt(socket.SOL_SOCKET,socket.SO_PASSCRED,1)
+            for pid,uid,generation in ((os.getpid()+1,os.getuid(),'a'*64),(os.getpid(),os.getuid()+1,'a'*64),
+                                       (os.getpid(),os.getuid(),'d'*64)):
+                send_claim(peer,f.fileno(),'a'*64,'b'*64,'c'*64)
+                with self.assertRaises(SourceDenied):receive_claim(local,pid,uid,generation,'b'*64)
+            send_claim(peer,f.fileno(),'a'*64,'b'*64,'c'*64)
+            fd,digest=receive_claim(local,os.getpid(),os.getuid(),'a'*64,'b'*64)
+            try:
+                self.assertEqual(digest,'c'*64)
+                self.assertFalse(os.get_inheritable(fd))
+                self.assertEqual(os.fstat(fd).st_ino,os.fstat(f.fileno()).st_ino)
+            finally:os.close(fd)

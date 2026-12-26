@@ -1,7 +1,6 @@
-"""Actual HTTPS browser -> ordinary C app -> root profile -> actual C peer
+"""Actual HTTPS browser -> ordinary C or D+ app -> root profile -> separate peer
 transport -> native reader -> real CIFS. Only the USB inventory/guest guard
-is replaced by an owned read-only loop fixture; not a genuine guest or
-mounted-rsync route. Never accept physical source paths or external shares.
+is replaced by an owned read-only loop fixture; not a physical USB device or packaged OCI deployment. Never accept physical source paths or external shares.
 """
 import contextlib
 from dataclasses import asdict
@@ -76,7 +75,7 @@ def browse(params):
           socket.socket() as sock):
         sock.bind(('127.0.0.1',0))
         origin='https://127.0.0.1:'+str(sock.getsockname()[1])
-        app=create_app(state,'C',origin)
+        app=create_app(state,params.get('mode','C'),origin)
         st=root.stat()
         with app.state.db.connect() as conn:
             conn.executemany("INSERT INTO users VALUES(?,?,?)",
@@ -94,8 +93,11 @@ def browse(params):
             deadline=time.monotonic()+15
             while not server.started and time.monotonic()<deadline and thread.is_alive():time.sleep(.05)
             require(server.started,'Normal C HTTPS app startup failed')
-            source,=app.state.adapter.discover()
-            exercise_browser(origin,cert,root,params['name'],passwords,params,source.id,ready,proceed)
+            cid=None
+            if params.get('mode','C')=='C':
+                source,=app.state.adapter.discover()
+                cid=source.id
+            exercise_browser(origin,cert,root,params['name'],passwords,params,cid,ready,proceed)
             if params['mounted']:
                 with app.state.db.connect() as conn:
                     job=params['job']
@@ -111,8 +113,8 @@ def browse(params):
             require(not thread.is_alive(),'Normal C HTTPS app did not stop')
 
 
-def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False):
-    key=('mounted-' if mounted else '')+case
+def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False):
+    key=('dplus-' if dplus else '')+('mounted-' if mounted else '')+case
     name='browser-'+key
     area=base/key;area.mkdir(mode=0o755)
     state=area/'state';state.mkdir(mode=0o700);os.chown(state,uid,gid)
@@ -130,6 +132,25 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False):
             'lab-only',(),True,True,'TARGET_QUALIFICATION_REQUIRED')
         require(record.size==image.stat().st_size and observed(record,image),'Source fixture mismatch')
         def current():return observed(record,image)
+        if dplus:
+            from lab_run225_dplus_mount import run
+            def web(job):
+                params=area/'parameters.json'
+                params.write_text(json.dumps(dict(record=asdict(record),root=str(mount),state=str(state),
+                    owned_image=str(image),case=case,evidence=str(evidence),job=job,mounted=True,name=name,mode='D+')))
+                params.chmod(0o644)
+                env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1','HOME':pwd.getpwuid(uid).pw_dir}
+                subprocess.run([sys.executable,'-B',str(Path.cwd()/'lab_run225_c_browser.py'),'--child',str(params)],
+                               user=uid,group=gid,extra_groups=[],env=env,check=True,timeout=250)
+            begin=time.monotonic()
+            run(area,mount,uid,gid,record,current,state,name,web)
+            browser_manifest(share/name,case)
+            fd=os.open(node,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
+            try:verify_fd(fd,record)
+            finally:os.close(fd)
+            require(hashlib.sha256(image.read_bytes()).hexdigest()==expected,'Original D+ fixture changed')
+            print(f'PASS: D+ capability-free authority, HTTPS, mounted rsync, server oracle, exclusive reopen, {key}; elapsed {time.monotonic()-begin:.3f}s',flush=True)
+            return
         class Inventory:
             def scan(self):return [record] if current() else []
         class Monitor:
@@ -228,11 +249,13 @@ def main(evidence):
             base=Path(temp);base.chmod(0o755)
             modules=base/'code';modules.mkdir(mode=0o755)
             shutil.copytree(Path(__file__).resolve().parents[1]/'xel_importer',modules/'xel_importer',ignore=shutil.ignore_patterns('__pycache__'))
-            for name in ('lab_run225_c_browser.py','lab_run225_cifs.py','lab_reviewed_loop.py','lab_operator_browser.py','browser_smoke.py'):
+            for name in ('lab_run225_dplus_mount.py','test_dplus_hotplug.py','lab_run225_c_browser.py','lab_run225_cifs.py','lab_reviewed_loop.py','lab_operator_browser.py','browser_smoke.py'):
                 shutil.copyfile(Path(__file__).with_name(name),modules/name)
             # All worker identities can traverse the root-owned immutable code.
             os.chdir(modules);os.environ['PYTHONPATH']=str(modules)
             with cifs(c_profile_scope=True,writer=(uid,gid)) as (mount,share):
+                for case in ('full','selected'):
+                    trial(base,mount,share,case,uid,gid,evidence,mounted=True,dplus=True)
                 for case in ('full','selected'):
                     trial(base,mount,share,case,uid,gid,evidence,mounted=True)
                 for case in ('full','selected','revoked'):
