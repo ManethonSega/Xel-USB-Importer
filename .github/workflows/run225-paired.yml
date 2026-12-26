@@ -1,5 +1,5 @@
 name: Run 22.5 paired HTTPS import diagnostics
-# Repeat after deadline corrections and immediate nonblocking delivery of reauthorized broker replies.
+# Same controls after removing redundant CIFS descriptor status calls. No profiling in these trials.
 on:
   push:
     branches: ['feature/run22-5-truenas-import-work']

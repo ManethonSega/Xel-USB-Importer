@@ -60,9 +60,9 @@ def mount_records(only=None):
         yield int(fields[0]), unescape_mount(fields[4]), fs[0], unescape_mount(fs[1]), fields[5].split(",")
 
 def validate_root(fd, root):
-    st = os.fstat(fd)
     if os.fstatvfs(fd).f_flag & os.ST_RDONLY: raise StorageDenied("Destination filesystem is read-only")
     if root["kind"] == "demo":
+        st = os.fstat(fd)
         if (st.st_dev, st.st_ino) != (root["device"], root["inode"]):
             raise StorageDenied("Development root was replaced")
     elif root["kind"] == "cifs":
@@ -135,7 +135,7 @@ def directory(db, user, root_id, parts):
         root_fd = absolute_directory(root["path"])
         validate_root(root_fd, root)
         fd = os.dup(root_fd)
-        identity = mount_id(root_fd)
+        identity = mount_id(root_fd) if parts else None
         for part in parts:
             child = os.open(component(part), DIR_FLAGS, dir_fd=fd)
             os.close(fd)
@@ -166,7 +166,9 @@ def directory(db, user, root_id, parts):
                 current = child
                 if mount_id(current)!=identity:
                     raise StorageDenied("Nested mount is outside this destination")
-            if not same(current,fd) or live_grant()!=root:
+            # At the share root these are dup()s of the descriptors just
+            # compared. Only descendants require an additional identity pair.
+            if (parts and not same(current,fd)) or live_grant()!=root:
                 raise StorageDenied("Destination ancestry or authorization changed")
             grant_session.close()
             yield root,current

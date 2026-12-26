@@ -86,6 +86,19 @@ class DirectoryGrantTests(unittest.TestCase):
         self.assertEqual(commands.count("BEGIN"), 3)
         self.assertEqual(commands.count("COMMIT"), 3)
 
+    def test_cifs_root_uses_two_named_opens_one_identity_pair_and_three_fresh_checks(self):
+        with self.db.connect() as conn:
+            conn.execute("UPDATE roots SET kind='cifs',source='//fixture/root' WHERE id='root'")
+        with patch.object(storage,'mount_records',side_effect=lambda n:[(n,str(self.root_path),'cifs','//fixture/root',['rw'])]) as mounts, \
+                patch.object(storage,'absolute_directory',wraps=storage.absolute_directory) as opened, \
+                patch.object(os,'fstat',wraps=os.fstat) as stats:
+            self.root_path=self.db.state.parent/'output'
+            with storage.directory(self.db,1,'root',()) as (_,fd):
+                self.assertEqual(os.listdir(fd),[])
+            self.assertEqual(opened.call_count,2)
+            self.assertEqual(mounts.call_count,3)
+            self.assertEqual(stats.call_count,2)
+
     def test_second_connection_revoke_and_regrant_seen_at_last_checkpoint(self):
         validate = storage.validate_root
         count = 0

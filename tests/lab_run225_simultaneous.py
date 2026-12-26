@@ -136,6 +136,7 @@ def attachment(image,index,controller):
                                     text=True,timeout=10).strip())
     assert re.fullmatch(r'/dev/loop[0-9]+',str(loop))
     path=(Path('/sys/class/block')/loop.name).resolve()
+    req=None
     def owned():return (path/'loop/backing_file').read_text().strip()==str(image)
     try:
         assert owned()
@@ -152,10 +153,19 @@ def attachment(image,index,controller):
         assert assigned.slot==index
         assert req.size==image.stat().st_size and observed(req.record(),image)
         yield req,policy
-        assert observed(req.record(),image)
-        os.close(os.open(loop,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK))
     finally:
-        if owned():subprocess.run(['losetup','--detach',str(loop)],check=True,timeout=10)
+        from xel_importer.c_source import verify_fd
+        status=controller.status()
+        if index in status['active'] or index in status['blocked'] or not owned():
+            raise RuntimeError('Refusing to detach an uncertain disposable loop')
+        fd=os.open(loop,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
+        try:
+            if req is not None:
+                assert observed(req.record(),image)
+                verify_fd(fd,req.record())
+        finally:os.close(fd)
+        if not owned():raise RuntimeError('Disposable loop identity changed before detach')
+        subprocess.run(['losetup','--detach',str(loop)],check=True,timeout=10)
 
 
 @contextmanager
@@ -271,11 +281,15 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
             for folder in (PROFILE.parent,DYNAMIC_SOCKET.parent.parent,DYNAMIC_SOCKET.parent.parent/'slots'):
                 folder.mkdir(mode=0o755)
                 stack.callback(folder.rmdir)
+            # Unwind the supervisor before the peers, review and loop images
+            # even if a browser assertion raises midway through a job.
+            media=stack.enter_context(ExitStack())
+            resources=stack.enter_context(ExitStack())
             rows=[];policies=[];slots=[]
             def backend(binding):
                 review=dict(profile.entries)[binding]
                 slot=ReviewedSlot(journal,binding,review,lambda:observed(binding.request.record(),images[binding.slot]))
-                return PeerBackend(slot,policies[binding.slot],uid,gid,stack)
+                return PeerBackend(slot,policies[binding.slot],uid,gid,resources)
             controller=stack.enter_context(supervisor_session(journal,backend))
             result=controller.status()
             if not restart:
@@ -284,7 +298,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
             assert result==dict(enabled=True,active=(),blocked=())
             parent=[mount.stat().st_dev,mount.stat().st_ino]
             for i in range(count):
-                req,policy=stack.enter_context(attachment(images[i],i,controller))
+                req,policy=media.enter_context(attachment(images[i],i,controller))
                 if i==0:
                     assert req.generation!=previous
                     previous=req.generation
@@ -297,7 +311,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                 row['import']=dict(name=name,preflight=uuid.uuid4().hex,job=job)
                 policies.append(policy);rows.append(dict(slot=i,review=row))
             with PROFILE.open('x') as out:json.dump(dict(version=2,purpose='disposable-dplus-imports',slots=rows),out)
-            stack.callback(PROFILE.unlink);PROFILE.chmod(0o644)
+            resources.callback(PROFILE.unlink);PROFILE.chmod(0o644)
             profile=DeploymentReview.load()
             local,remote=socket.socketpair(socket.AF_UNIX,socket.SOCK_SEQPACKET)
             stack.enter_context(local);stack.enter_context(remote)
