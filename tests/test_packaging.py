@@ -74,6 +74,31 @@ class PackagingTests(unittest.TestCase):
             self.assertIn("!"+path,ignore)
             self.assertIn(path,dockerfile)
 
+    def test_package_receipt_requires_same_revision_and_same_sidecars(self):
+        import hashlib
+        archive=self.output
+        archive.parent.mkdir(parents=True,exist_ok=True)
+        archive.write_bytes(b'generated image')
+        revision='3'*40
+        manifest=Path(str(archive)+'.manifest.json')
+        for suffix in ('.config.tar.gz','.c-config.tar.gz','.dplus-disabled.tar.gz','.inventory.txt'):
+            Path(str(archive)+suffix).write_bytes(b'generated')
+        Path(str(archive)+'.sha256').write_text(hashlib.sha256(archive.read_bytes()).hexdigest()+'  '+archive.name+'\n')
+        def write():
+            manifest.write_text(json.dumps(bundle_metadata.create(archive,IMAGE_ID,BASE,revision)))
+        write()
+        expected=bundle_metadata.receipt(archive,revision)
+        self.assertEqual(expected,hashlib.sha256(manifest.read_bytes()).hexdigest())
+        for wrong in ('4'*40,'unknown',revision[:7],''):
+            with self.assertRaises(ValueError):bundle_metadata.receipt(archive,wrong)
+        Path(str(archive)+'.dplus-disabled.tar.gz').write_bytes(b'different template')
+        with self.assertRaises(ValueError):bundle_metadata.receipt(archive,revision)
+        write()
+        self.assertNotEqual(bundle_metadata.receipt(archive,revision),expected)
+        result=subprocess.run([sys.executable,bundle_metadata.__file__,'receipt',str(archive),revision],
+                              text=True,capture_output=True,check=True)
+        self.assertEqual(result.stdout.strip(),bundle_metadata.receipt(archive,revision))
+
     def test_build_then_clean_reload(self):
         self.build()
         self.assertEqual(bundle_metadata.verify(self.output),IMAGE_ID)

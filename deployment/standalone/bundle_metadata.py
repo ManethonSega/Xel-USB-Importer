@@ -27,9 +27,23 @@ def create(archive, image_id, base, revision):
             "c_configuration_sha256":file_hash(str(archive)+".c-config.tar.gz"),
             "dplus_disabled_sha256":file_hash(str(archive)+".dplus-disabled.tar.gz")}
 
+def receipt(archive,revision):
+    """Compare build and clean-runner bytes, independent of artifact names."""
+    if not isinstance(revision,str) or not re.fullmatch(r"[a-f0-9]{40}",revision):
+        raise ValueError("Exact source revision required")
+    raw=Path(str(archive)+".manifest.json").read_bytes()
+    manifest=json.loads(raw.decode("utf-8"))
+    if manifest.get("source_revision")!=revision:
+        raise ValueError("Bundle source revision differs from this build")
+    _verify(archive,manifest)
+    return hashlib.sha256(raw).hexdigest()
+
 def verify(archive):
+    with open(str(archive)+".manifest.json",encoding="utf-8") as fh:
+        return _verify(archive,json.load(fh))
+
+def _verify(archive,m):
     archive=Path(archive)
-    with open(str(archive)+".manifest.json",encoding="utf-8") as fh:m=json.load(fh)
     if m.get("schema")!=2 or m.get("qualification")!="development-only" or m.get("platform")!="linux/amd64":
         raise ValueError("Unexpected bundle metadata")
     expected=create(archive,m["image_id"],m["base_image"],m["source_revision"])
@@ -44,8 +58,10 @@ def main():
     sub=parser.add_subparsers(dest="action",required=True)
     write=sub.add_parser("create");write.add_argument("archive");write.add_argument("image_id");write.add_argument("base");write.add_argument("revision")
     read=sub.add_parser("verify");read.add_argument("archive")
+    check=sub.add_parser("receipt");check.add_argument("archive");check.add_argument("revision")
     args=parser.parse_args()
     if args.action=="create":print(json.dumps(create(args.archive,args.image_id,args.base,args.revision),indent=2))
+    elif args.action=="receipt":print(receipt(args.archive,args.revision))
     else:print(verify(args.archive))
 
 if __name__=="__main__":main()

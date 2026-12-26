@@ -29,6 +29,9 @@ name: Run 22.5 candidate offline package checkpoint
 # Thirteenth checkpoint: fresh 98-file import after a partial stop,
 # scoped paged inventory and mobile selection, exact review at admission,
 # release reporting and the supervisor control read deadline.
+# Fourteenth checkpoint: verify source revision and build manifest before reload,
+# queue three reviewed imports across two worker slots and exercise concurrent
+# desktop and mobile starts including port and release evidence.
 # No timer and no promotion. Work branch results are development evidence.
 on:
   push:

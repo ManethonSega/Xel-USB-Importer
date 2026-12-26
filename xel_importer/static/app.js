@@ -475,7 +475,7 @@ async function openReport(job){
   if(reviewedJob&&["interrupted","cancelled","failed"].includes(r.state)&&r.held_reservation_bytes===undefined){
     const dt=document.createElement("dt"),dd=document.createElement("dd");
     dt.textContent="Retained output";
-    dd.textContent="Keep the existing folder. Request a fresh review and choose a new destination before importing again.";
+    dd.textContent="Keep the existing folder. Obtain a fresh independent review and operator approval for a new import into a different folder.";
     q("report-summary").append(dt,dd);
   }
   for(const entry of r.mounted_manifest||[]){

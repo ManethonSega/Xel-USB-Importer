@@ -281,6 +281,7 @@ def exercise(origin,passwords,params,app):
                 if params['case']=='mid-disable':
                     card.get_by_role('button',name='View report',exact=True).click()
                     expect(page.locator('#report-summary')).to_contain_text('Retained output')
+                    expect(page.locator('#report-summary')).to_contain_text('fresh independent review and operator approval')
                     print('PASS: mobile admin disable after publication',confirmed,'including admin login seconds',elapsed,flush=True)
                 else:print('PASS: published before mobile stop',confirmed,'stop to report seconds',elapsed,flush=True)
             if not paused:
