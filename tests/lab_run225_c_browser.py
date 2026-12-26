@@ -256,7 +256,7 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
         else:raise RuntimeError('Refusing to detach changed loop')
 
 
-def main(evidence,pair=None,scale_case=None):
+def main(evidence,pair=None,scale_case=None,packaged=None):
     require(os.geteuid()==0 and os.environ.get('CI')=='true' and os.environ.get('GITHUB_ACTIONS')=='true'
             and os.environ.get('RUNNER_ENVIRONMENT')=='github-hosted','Dedicated disposable GitHub runner only')
     uid=int(os.environ['SUDO_UID']);gid=int(os.environ['SUDO_GID'])
@@ -271,11 +271,14 @@ def main(evidence,pair=None,scale_case=None):
             base=Path(temp);base.chmod(0o755)
             modules=base/'code';modules.mkdir(mode=0o755)
             shutil.copytree(Path(__file__).resolve().parents[1]/'xel_importer',modules/'xel_importer',ignore=shutil.ignore_patterns('__pycache__'))
-            for name in ('lab_run225_scale.py','lab_run225_inventory_scale.py','lab_run225_simultaneous.py','run225_paired.py','qualify_run18_rsync.py','lab_run225_dplus_mount.py','test_dplus_hotplug.py','lab_run225_c_browser.py','lab_run225_cifs.py','lab_reviewed_loop.py','lab_operator_browser.py','browser_smoke.py'):
+            for name in ('lab_run225_package.py','lab_run225_scale.py','lab_run225_inventory_scale.py','lab_run225_simultaneous.py','run225_paired.py','qualify_run18_rsync.py','lab_run225_dplus_mount.py','test_dplus_hotplug.py','lab_run225_c_browser.py','lab_run225_cifs.py','lab_reviewed_loop.py','lab_operator_browser.py','browser_smoke.py'):
                 shutil.copyfile(Path(__file__).with_name(name),modules/name)
             # All worker identities can traverse the root-owned immutable code.
             os.chdir(modules);os.environ['PYTHONPATH']=str(modules)
             with cifs(c_profile_scope=True,writer=(uid,gid),disk_backed=bool(scale_case)) as (mount,share):
+                if packaged is not None:
+                    from lab_run225_simultaneous import simultaneous
+                    return simultaneous(base,mount,share,uid,gid,evidence,image_id=packaged)
                 if scale_case:
                     from lab_run225_scale import run
                     return run(trial,base,mount,share,uid,gid,evidence,*scale_case)
@@ -295,6 +298,8 @@ def main(evidence,pair=None,scale_case=None):
 if __name__=='__main__':
     if len(sys.argv)==3 and sys.argv[1]=='--child':
         browse(json.loads(Path(sys.argv[2]).read_text()))
+    elif len(sys.argv)==4 and sys.argv[1]=='--packaged':
+        main(Path(sys.argv[2]).absolute(),packaged=sys.argv[3])
     elif len(sys.argv)==5 and sys.argv[1]=='--scale':
         main(Path(sys.argv[2]).absolute(),scale_case=(sys.argv[3],sys.argv[4]))
     elif len(sys.argv)==5 and sys.argv[1]=='--pair':

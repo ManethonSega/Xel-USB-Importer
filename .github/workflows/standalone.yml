@@ -207,6 +207,9 @@ jobs:
         run: |
           set -o pipefail
           sudo env PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 XEL_DPLUS_BROWSER=1 XEL_DPLUS_SCREENSHOTS="$PWD/evidence/dplus-browser" PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/xel-browser" "$(command -v python)" -B tests/lab_dplus_hotplug.py "xel-usb-importer:ci-${{ github.sha }}" 2>&1 | tee evidence/dplus-hotplug-lab.txt
+      - name: Packaged simultaneous D+ HTTPS imports with private supervisor
+        if: github.ref == 'refs/heads/feature/run22-5-truenas-import-work'
+        run: bash tests/lab_run225_package.sh
       - name: Upload build evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -263,6 +266,9 @@ jobs:
           set -o pipefail
           image="$(python3 deployment/standalone/bundle_metadata.py verify dist/xel-dev-linux-amd64.tar)"
           sudo env PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 XEL_DPLUS_BROWSER=1 XEL_DPLUS_SCREENSHOTS="$PWD/evidence/dplus-browser" PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/xel-browser" "$(command -v python)" -B tests/lab_dplus_hotplug.py "$image" 2>&1 | tee evidence/dplus-hotplug-lab.txt
+      - name: Packaged simultaneous D+ HTTPS imports with private supervisor
+        if: github.ref == 'refs/heads/feature/run22-5-truenas-import-work'
+        run: bash tests/lab_run225_package.sh
       - name: Upload reload evidence
         if: always()
         uses: actions/upload-artifact@v4

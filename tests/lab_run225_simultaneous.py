@@ -214,7 +214,11 @@ class PeerBackend:
         finally:os.close(fd)
 
 
-def simultaneous(base,mount,share,uid,gid,evidence):
+def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
+    if image_id is not None:
+        from lab_run225_package import launch
+        import secrets
+        credentials={actor:secrets.token_urlsafe(24) for actor in ('operator','administrator')}
     from lab_run225_c_browser import observed
     case_root=base/'simultaneous';case_root.mkdir(mode=0o755)
     state=case_root/'state';state.mkdir(mode=0o700);os.chown(state,uid,gid)
@@ -315,8 +319,11 @@ def simultaneous(base,mount,share,uid,gid,evidence):
             with ThreadPoolExecutor(max_workers=count) as pool:
                 results=[pool.submit(fn,*args) for fn,*args in tasks]
                 try:
-                    subprocess.run([sys.executable,'-B',str(Path.cwd()/'lab_run225_c_browser.py'),'--child',str(params)],
-                        user=uid,group=gid,extra_groups=[],pass_fds=(remote.fileno(),),env=env,check=True,timeout=240)
+                    if image_id is not None:
+                        launch(image_id,credentials,uid,gid,params,remote,env)
+                    else:
+                        subprocess.run([sys.executable,'-B',str(Path.cwd()/'lab_run225_c_browser.py'),'--child',str(params)],
+                            user=uid,group=gid,extra_groups=[],pass_fds=(remote.fileno(),),env=env,check=True,timeout=240)
                 finally:
                     barrier.abort()
                     for channel,result in zip(channels,results):

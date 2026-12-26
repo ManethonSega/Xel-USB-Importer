@@ -13,6 +13,8 @@ name: Run 22.5 candidate offline package checkpoint
 # Sixth checkpoint: minimal native-only regression, reviewed worker connection reuse, cancellation and maintenance retention.
 # Seventh checkpoint: concurrent slot routing and withdrawal, interruption receipts,
 # legacy quarantine, app diagnostics and native reader regression after 44ee63c.
+# Eighth checkpoint: boot the archive web image with two simultaneous
+# private helpers before and after independent reload, including mobile stop.
 # No timer and no promotion. Work branch results are development evidence.
 on:
   push:
