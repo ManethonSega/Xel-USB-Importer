@@ -403,6 +403,11 @@ class PersistentReadSession:
             if child is not None:child.close();child=None
             os.set_blocking(self.process.stdin.fileno(),False)
             os.set_blocking(self.process.stdout.fileno(),False)
+            # Avoid thousands of short pipe wakeups for a single bounded
+            # response. The kernel may refuse sizing, so preserve the default.
+            if hasattr(fcntl,'F_SETPIPE_SZ'):
+                try:fcntl.fcntl(self.process.stdout.fileno(),fcntl.F_SETPIPE_SZ,1<<20)
+                except OSError:pass
             telemetry.attach(self.process)
         except BaseException:
             self.close(abort=True)
@@ -455,7 +460,7 @@ class PersistentReadSession:
                             self._check(deadline)
                         else:
                             if pending:raise SourceDenied("Unsolicited native stream response")
-                            try:data=os.read(p.stdout.fileno(),min(65536,goal-len(out)+1))
+                            try:data=os.read(p.stdout.fileno(),min(1<<20,goal-len(out)+1))
                             except BlockingIOError:continue
                             if not data:raise SourceDenied("Native stream reply truncated")
                             out.extend(data)

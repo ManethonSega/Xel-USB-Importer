@@ -75,6 +75,9 @@ class CAdapter(DisabledAdapter):
             except (OSError,ValueError,SourceDenied,RuntimeError,TypeError,AttributeError):
                 pairs,removed=self.tracker.reconcile([],invalidate=True)
                 self.health="INVENTORY_UNAVAILABLE"
+            if (not removed and len(pairs)==len(self.active)
+                    and all(cid in self.active and self.active[cid][1]==r for cid,r in pairs)):
+                return  # The fresh scan made no changes to persist.
             with self.db.connect() as conn:
                 for cid in removed:
                     conn.execute("UPDATE connections SET attached=0 WHERE id=?",(cid,))

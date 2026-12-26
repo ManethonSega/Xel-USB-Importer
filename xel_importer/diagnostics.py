@@ -20,6 +20,8 @@ def activation(db,mode,adapter=None):
         manager=inventory.get("state","unavailable")
         authority=inventory.get("authority",{"state":"unavailable","protected":0})
         pending_release = not enabled and inventory.get("active_mapping") is True
+        protected=authority.get("protected",0)
+        multiple=(manager=="reviewed-slots" and type(protected) is int and protected>1)
         return {"requested":bool(row[0]),"effective":enabled,"mode":mode,
                 "state":manager,"release_unconfirmed":pending_release,
                 "checks":[
@@ -27,8 +29,9 @@ def activation(db,mode,adapter=None):
                      "detail":"D+ helper manager: "+manager+". Authority: "+authority["state"]+"."},
                     {"id":"ownership","passed":False,
                      "detail":"The isolated helper owns the mapping, but physical TrueNAS exclusivity still requires H01-H02."},
-                    {"id":"protection","passed":authority.get("protected")==1,
-                     "detail":"One exact kernel read-only mapping is active." if authority.get("protected")==1
+                    {"id":"protection","passed":multiple or protected==1,
+                     "detail":f"{protected} reviewed read-only slot observations are active." if multiple
+                              else "One exact kernel read-only mapping is active." if protected==1
                               else "No exact protected USB generation is active."},
                     {"id":"destination","passed":False,
                      "detail":"Real TrueNAS destination permissions and physical jobs still require target qualification."}],

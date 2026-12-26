@@ -700,6 +700,14 @@ class ImportEngine:
                 with self.db.connect() as conn:
                     reserved=conn.execute("SELECT bytes FROM reservations WHERE job_id=?",(job,)).fetchone()
                     if not reserved or self._capacity(conn,fd,job)["usable_bytes"]<reserved[0]:raise ImportDenied("Insufficient capacity at execution time")
+            def reviewed_destination(grant,fd):
+                # Compare the queued job to the same freshly re-walked parent
+                # that passed the independent reviewed grant and mount checks.
+                try:
+                    self._parent_check(row,grant,fd)
+                    checkpoint(self.db,job)
+                    return True
+                except Exception:return False
             def destination():
                 try:
                     checkpoint(self.db,job)
@@ -709,7 +717,7 @@ class ImportEngine:
                 except Exception:return False
             opener=getattr(self.adapter,"open_for_import",None)
             reviewed=getattr(self.adapter,"open_reviewed_import",None)
-            lease=reviewed(row,destination) if reviewed else (opener(c.id,row["user_id"],destination) if opener else self.adapter.open_readonly(c.id,row["user_id"]))
+            lease=reviewed(row,reviewed_destination) if reviewed else (opener(c.id,row["user_id"],destination) if opener else self.adapter.open_readonly(c.id,row["user_id"]))
             stage(self.db,job,"copying and verifying")
             row=self._init_folders(row,lease)
             mounted=getattr(self.adapter,"mounted_transfer",None)

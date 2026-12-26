@@ -127,7 +127,7 @@ class ReviewedImportAdapter:
             else:
                 self.validate_request(cid,uid,root,parts,name)
 
-    def _local(self,*,intent_stamp=None,expected_grant=None):
+    def _local(self,*,intent_stamp=None,expected_grant=None,job_check=None):
         try:
             pinned=self.grant if expected_grant is None else expected_grant
             if self.source_current(self.record) is not True:return False
@@ -142,6 +142,7 @@ class ReviewedImportAdapter:
             with storage.directory(self.db,self.operator,self.root,self.parts) as (grant,fd):
                 allowed=(grant==pinned and identity(fd)==self.parent and storage.mount_id(fd)==self.mount
                          and os.access(f"/proc/self/fd/{fd}",os.W_OK|os.X_OK))
+                if allowed and job_check is not None:allowed=job_check(grant,fd) is True
             if not self.require_expiring_intent or not allowed:return allowed
             # The mount/namespace check can block; recheck source intent before
             # authorizing any native operation. No adapter lock in this callback.
@@ -273,7 +274,7 @@ class ReviewedImportAdapter:
         with self.lock:
             self.validate_import_job(row)
             if self.lease is not None or self.volumes is None:raise SourceDenied("Busy or missing reviewed preflight")
-            def allowed():return self._local() and destination() is True
+            def allowed():return self._local(job_check=destination)
             try:reader=self._open(self.import_job,allowed)
             except NativeReleaseUnconfirmed:
                 from .jobs import quarantine_source

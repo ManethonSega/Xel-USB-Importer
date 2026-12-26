@@ -63,6 +63,26 @@ class MultiTests(unittest.TestCase):
                 self.assertFalse(imports.choose(a.id).source_current(imports.choose(a.id).record))
             finally:registry.shutdown()
 
+    def test_replacing_peer_twice_never_reactivates_withdrawn_slot(self):
+        row,_=envelope()
+        reviews=load(row)
+        absent=set()
+        with tempfile.TemporaryDirectory() as folder,patch.object(DeploymentReview,'parent_pin',return_value=((1,2),3)),patch.object(
+                _ReviewedDynamicObservation,'_observe_epoch',lambda o:None if o.record in absent else o.required_epoch):
+            db=Database(Path(folder))
+            registry,imports,_=reviews.compose(db)
+            try:
+                a,b=registry.discover()
+                absent.add(imports.choose(a.id).record)
+                self.assertEqual(registry.discover(),[b])
+                for i in range(2):
+                    imp=row['slots'][1]['review']['import']
+                    imp.update(job=f'worker{i}',preflight=f'prepare{i}')
+                    _,imports,_=load(row).compose(db,registry,imports)
+                    self.assertEqual([c.port for c in registry.discover()],[b.port])
+                    absent.clear()
+            finally:registry.shutdown()
+
     def test_helpers_cannot_select_peer_or_reuse_single_profile(self):
         row,policy=envelope()
         binding,review=load(row).entries[0]

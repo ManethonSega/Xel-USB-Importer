@@ -58,7 +58,7 @@ class MultiReview:
             if type(registry) is not SlotRegistry or type(prior) is not ReviewedImports:
                 raise SourceDenied('Unrelated slot registry')
             carried={a.slot:a for a in prior.routes.values() if a.slot in self.entries}
-            registry.replace(self.entries,carried)
+            registry.replace(self.entries)
         try:
             sources={record:source for source,record in registry.snapshot()}
             adapters=[]
@@ -87,6 +87,7 @@ class MultiReview:
 
 class SlotInventory:
     def __init__(self,entries):
+        self.entries=entries
         self.observers={b.request.record():_ReviewedDynamicObservation(b.request.record(),r.epoch,binding=b)
                         for b,r in entries}
         self.policy=SimpleNamespace(ports={r.port for r in self.observers})
@@ -100,12 +101,28 @@ class SlotRegistry(DplusReviewedRegistry):
         CAdapter.__init__(self,db,SlotInventory(entries))
         self.method='D+'
 
-    def replace(self,entries,carried):
+    def summary(self,*,refresh=True):
+        with self.lock:
+            if refresh:self._refresh()
+            count=len(self.active)
+            ports=len(self.inventory.policy.ports) if self.inventory else 0
+            return dict(adapter='Disposable D+ reviewed slots',state='reviewed-slots',
+                enabled=bool(count),active_mapping=bool(count),candidates=count,
+                configured_ports=ports,eligible_hints=count,
+                authority=dict(state='reviewed-slots',protected=count,qualified=False))
+
+    def set_enabled(self,value):
+        raise RuntimeError('Disposable reviewed slots are controlled by their independent supervisor')
+
+    def replace(self,entries):
         with self.lock:
             updated=SlotInventory(entries)
             # Withdraw superseded observations before admitting any replacement,
             # even if a new epoch has identical kernel metadata.
-            retained={b.request.record():self.inventory.observers[b.request.record()] for b,r in carried}
+            # A withdrawn observer may have no route. Its terminal state must
+            # survive unrelated profile changes just like an active observer.
+            retained={b.request.record():self.inventory.observers[b.request.record()]
+                      for b,r in self.inventory.entries if (b,r) in entries}
             self.inventory.observers=retained
             self._refresh()
             updated.observers.update(retained)
