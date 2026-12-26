@@ -229,6 +229,9 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
             if scale and 'qualification_pair' in scale:
                 # The calibration remains a hard 460s trial. In the scored
                 # matrix distinguish a slow control from a stalled transfer.
+                # Clicking Start schedules an asynchronous submission. Wait
+                # for this exact review's row before sampling the history API.
+                expect(row).to_be_visible(timeout=60000)
                 previous=None
                 start=advanced=time.monotonic()
                 crossed=False

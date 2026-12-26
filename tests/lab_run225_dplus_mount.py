@@ -72,7 +72,7 @@ def helper(fd,node,policy,peer,mounted,slot=None,revoke_fd=None):
                 return ProtectedWorker(source,r,checks,timeout,lab_stderr=True)
             scope=dict(epoch=review.epoch,job=job,root=review.root,operator=review.operator)
             return MountedProtectedWorker(source,r,checks,request=route(r),config=scope,root=None,writer=None,
-                                          supervisor=channel,timeout=timeout,lab_stderr=True)
+                                          supervisor=channel,review=review,timeout=timeout,lab_stderr=True)
         finally:os.close(source)
     authority=DplusAuthority(config,Inventory(),Monitor(),guard=guard,policy_current=guard,ticket=None,
                              destination=None,worker_factory=factory,grant_broker=broker)
@@ -131,13 +131,21 @@ def run(area,mount,uid,gid,record,current,state,name,web,*,mounted):
         try:
             assert select.select([proc.stdout],[],[],20)[0] and proc.stdout.readline()=='ready\n'
             os.chown(DYNAMIC_SOCKET,HELPER_UID,gid);DYNAMIC_SOCKET.chmod(0o660)
-            def live():
-                return proc.poll() is None and current() and DeploymentReview.load()==review
+            def serve_claim():
+                from xel_importer.active_transfer import transfer_scope,pulse
+                def live():
+                    if proc.poll() is not None or not current() or DeploymentReview.load()!=review:return False
+                    pulse(review)
+                    return True
+                # Match ReviewedSlot.serve: an idle preview never starts renewal.
+                if not select.select([local],[],[],240)[0]:raise TimeoutError('No D+ claim')
+                with transfer_scope(review):
+                    return serve_once(local,proc.pid,HELPER_UID,reviewed,route(reviewed),private,settings,(uid,gid),live)
             if not mounted:web(job)
             else:
                 from concurrent.futures import ThreadPoolExecutor
                 with ThreadPoolExecutor(max_workers=1) as pool:
-                    receipt=pool.submit(serve_once,local,proc.pid,HELPER_UID,reviewed,route(reviewed),private,settings,(uid,gid),live)
+                    receipt=pool.submit(serve_claim)
                     try:web(job)
                     finally:
                         if not receipt.done():local.shutdown(socket.SHUT_RDWR)

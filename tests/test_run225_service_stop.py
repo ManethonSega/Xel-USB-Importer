@@ -6,6 +6,27 @@ from xel_importer.mounted_session import wait_view
 
 
 class ServiceStopTests(unittest.TestCase):
+    def test_supervisor_waits_for_terminal_web_lease_and_bounds_stalls(self):
+        from xel_importer.dplus_peer import PeerBackend
+        peer=object.__new__(PeerBackend)
+        peer.slot=Mock()
+        peer.signal=Mock(closed=False)
+        peer.process=Mock()
+        peer.process.poll.return_value=None
+        b=peer.slot.binding
+        busy=dict(state='docker-hotplug',protected=1,busy=1)
+        idle=dict(busy,busy=0)
+        with patch('xel_importer.c_authority.probe',side_effect=[busy,busy,idle]) as query:
+            peer.drain()
+            self.assertEqual(query.call_count,3)
+            query.assert_called_with(b.socket_path,expected_uid=b.uid)
+            peer.signal.close.assert_not_called()
+        with patch('xel_importer.c_authority.probe',return_value=busy), \
+                patch('xel_importer.dplus_peer.time.monotonic',side_effect=[0,31]):
+            peer.drain()
+            peer.signal.close.assert_called_once()
+            peer.slot.revoke.assert_called_once()
+
     def test_missing_control_or_concurrent_stop_denies_authorization(self):
         import sqlite3
         from xel_importer.queue_mount import active_reservation

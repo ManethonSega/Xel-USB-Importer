@@ -138,6 +138,25 @@ class PeerBackend:
                       name=name,root_path=target.path,parent=parent,share=target.source)
         self.slot.serve(self.channel,self.process.pid,request,private,settings,(self.uid,self.gid))
 
+        # A broker result reaches the helper before the web queue checks
+        # and closes its lease. Do not retire a still-busy generation.
+        if getattr(self.slot,'closed_digest',None):self.drain()
+
+    def drain(self):
+        from .c_authority import probe
+        binding=self.slot.binding
+        deadline=time.monotonic()+30
+        while not self.signal.closed and self.process.poll() is None:
+            status=probe(binding.socket_path,expected_uid=binding.uid)
+            if status['state']=='docker-hotplug' and status['protected']==1 and status['busy']==0:
+                return
+            if status['state']=='blocked' or time.monotonic()>=deadline:
+                break
+            time.sleep(.05)
+        # Withdrawal is never itself a release receipt. stop() still needs
+        # the blocked idle status, helper exit and matching consumed claims.
+        self.revoke()
+
     def start(self,binding):
         self.validate(binding)
         require(self.process.poll() is None)
