@@ -485,7 +485,13 @@ async function openReport(job){
     q("report-summary").append(dt,dd);
   }
   q("report-issues").replaceChildren();for(const i of r.issues)item(q("report-issues"),(i.path.join(" / ")||"General")+": "+i.detail,i.severity);
-  q("report-entries").replaceChildren();for(const e of r.entries)item(q("report-entries"),e.path.join(" / ")+(e.expected_hash?" · SHA-256 "+e.expected_hash:""),e.status);
+  q("report-entries").replaceChildren();
+  for(const e of r.entries){
+    const proof=e.publication;
+    const hash=proof?" · Historical publication · SHA-256 "+proof.sha256+" · Recheck before reuse":
+      e.expected_hash?" · SHA-256 "+e.expected_hash:"";
+    item(q("report-entries"),e.path.join(" / ")+hash,e.status);
+  }
   const full=await api("jobs/"+encodeURIComponent(job)+"/report");
   for(const d of full.duplicates)item(q("report-issues"),"Exact duplicate, retained: "+d.path.join(" / ")+" = "+d.other_path.join(" / "),"warning");
   q("resume").hidden=r.state!=="interrupted"||reviewedJob;go("report-panel");

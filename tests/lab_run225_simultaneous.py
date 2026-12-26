@@ -98,7 +98,16 @@ def exercise(origin,passwords,params,app):
                 rows=conn.execute("""SELECT dest_path,source_sha256,staged_sha256 FROM import_plan_entries
                     WHERE job_id=? AND kind='file' AND status='published'""",(job,)).fetchall()
                 assert 0<len(rows)<params['burst_count']
+                proofs={tuple(e['path']):e['publication'] for e in report['entries'] if 'publication' in e}
+                assert len(proofs)==len(rows)
+                csv_response=page.request.get(origin+'/api/jobs/'+job+'/report?format=csv')
+                assert csv_response.ok
+                import csv,io
+                receipts=[r for r in csv.reader(io.StringIO(csv_response.text())) if r[0]=='publication']
+                assert len(receipts)==len(rows)
+                assert {r[1]:r[3] for r in receipts}=={'/'.join(k):v['sha256'] for k,v in proofs.items()}
                 for path,source,staged in rows:
+                    assert proofs[tuple(json.loads(path))]==dict(revision=1,sha256=source)
                     volume,*names=json.loads(path)
                     assert volume=='volume-01' and names and all(n not in ('','.','..') and '/' not in n for n in names)
                     target=Path(params['root'])/params['slots'][0]['name']/volume/Path(*names)
@@ -111,6 +120,9 @@ def exercise(origin,passwords,params,app):
             expect(page.locator('#report-summary')).to_contain_text('Release unconfirmed')
             expect(page.locator('#report-summary')).not_to_contain_text('resuming')
             expect(page.locator('#report-summary')).to_contain_text('Incomplete.')
+            expect(page.locator('#report-entries')).to_contain_text('Historical publication')
+            expect(page.locator('#report-entries')).to_contain_text(next(iter(proofs.values()))['sha256'])
+            print('PASS: historical file receipts in report, browser and CSV',len(proofs),flush=True)
             post('imports/'+job+'/resume',dict(connection=report['source_connection']),True)
             post('jobs/'+job+'/retry',dict(name='no-retry',connection=report['source_connection']),True)
             page.screenshot(path=str(Path(params['evidence'])/'crash-recovery.png'))

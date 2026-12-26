@@ -382,6 +382,49 @@ class ImportTests(unittest.TestCase):
         self.engine.run(job)
         self.assertEqual(self.engine.report(1,job)["state"],"completed")
 
+    def test_partial_publication_proof_is_historical_and_job_scoped(self):
+        import json
+        from xel_importer.jobs import csv_report
+        from xel_importer.manifest_store import ManifestStore,PlanEntry
+        job=self.prepare()
+        with self.db.connect() as conn:
+            entry=conn.execute("SELECT path,bytes FROM import_entries WHERE job_id=? AND kind='file' LIMIT 1",(job,)).fetchone()
+            self.engine._event(conn,job,'mounted-open','Independent worker admitted')
+            conn.execute("UPDATE jobs SET state='interrupted' WHERE id=?",(job,))
+        path=tuple(json.loads(entry['path']))
+        store=ManifestStore(self.db,1,job,1,'a'*64,'b'*64,lambda:True)
+        store.begin()
+        store.append([PlanEntry(path[0],tuple(name.encode() for name in path[1:]),path,'file',entry['bytes'])])
+        store.seal(1,entry['bytes'])
+        store.advance(1,'planned','transferring',0)
+        store.advance(1,'transferring','staged',1,stage=(7,19))
+        store.advance(1,'staged','verified',1,hashes=('c'*64,'c'*64))
+        store.advance(1,'verified','publishing',1)
+        def proofs(report):
+            return [(tuple(e['path']),e['publication']) for e in report['entries'] if 'publication' in e]
+        self.assertEqual(proofs(self.engine.report(1,job)),[])
+        store.advance(1,'publishing','published',1,output=(7,19))
+        report=self.engine.report(1,job)
+        self.assertEqual(proofs(report),[(path,dict(revision=1,sha256='c'*64))])
+        self.assertEqual((report['state'],report['verified_files'],report['bytes_verified']),('interrupted',0,0))
+        self.assertIn('publication,',csv_report(report))
+        self.assertIn('c'*64,csv_report(report))
+        with self.assertRaises(ImportDenied):self.engine.report(2,job)
+        import sqlite3
+        with self.assertRaises(sqlite3.IntegrityError),self.db.connect() as conn:
+            conn.execute("UPDATE import_plan_entries SET staged_sha256=? WHERE job_id=?",('d'*64,job))
+        with self.db.connect() as conn:
+            conn.execute("UPDATE import_entries SET bytes=bytes+1 WHERE job_id=? AND kind='file'",(job,))
+        self.assertEqual(proofs(self.engine.report(1,job)),[])
+        with self.db.connect() as conn:
+            conn.execute("UPDATE import_entries SET bytes=bytes-1 WHERE job_id=? AND kind='file'",(job,))
+        self.assertEqual(len(proofs(self.engine.report(1,job))),1)
+        ManifestStore(self.db,1,job,2,'d'*64,'e'*64,lambda:True).begin()
+        self.assertEqual(proofs(self.engine.report(1,job)),[])
+        with self.db.connect() as conn:
+            conn.execute("DELETE FROM root_grants WHERE user_id=1")
+        with self.assertRaises(storage.StorageDenied):self.engine.report(1,job)
+
     def test_unconfirmed_mounted_cancel_switch_and_restore(self):
         from xel_importer.jobs import finish_state
         from xel_importer.maintenance import switch_mode,restore

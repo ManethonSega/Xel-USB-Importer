@@ -894,6 +894,23 @@ class ImportEngine:
             retained=[dict(r) for r in conn.execute("""SELECT revision,status,kind,COUNT(*) AS entries,
                 SUM(bytes) AS logical_bytes FROM import_plan_entries WHERE job_id=?
                 GROUP BY revision,status,kind ORDER BY revision,status,kind""",(job,))]
+            if retained and reviewed and row['state'] in ('interrupted','cancelled','failed'):
+                # Historical evidence only. Do not mark the queue entry verified
+                # or permit another reader to skip independent revalidation.
+                from .manifest_store import canonical,DIGEST
+                by_path={canonical(decode(e['path'])):e for e in entries if e['kind']=='file'}
+                for proof in conn.execute('''SELECT e.revision,e.dest_path,e.bytes,e.source_sha256
+                    FROM import_plan_entries e JOIN import_plans p
+                      ON e.job_id=p.job_id AND e.revision=p.revision
+                    WHERE e.job_id=? AND p.state='sealed' AND e.kind='file' AND e.status='published'
+                      AND e.source_sha256=e.staged_sha256 AND e.stage_dev=e.output_dev
+                      AND e.stage_ino=e.output_ino AND e.output_ino>0
+                      AND e.revision=(SELECT MAX(revision) FROM import_plans WHERE job_id=?)''',(job,job)):
+                    item=by_path.get(proof['dest_path'])
+                    digest=proof['source_sha256']
+                    if (item and item['bytes']==proof['bytes'] and type(digest) is str
+                            and DIGEST.fullmatch(digest)):
+                        item['publication']=dict(revision=proof['revision'],sha256=digest)
         transfer=None
         for event in events:
             if event['kind']=='mounted-open':

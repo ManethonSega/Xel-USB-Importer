@@ -298,6 +298,10 @@ def csv_report(report):
     w.writerow(["summary",safe(report["id"]),"","",safe(report["state"]),safe(report["detail"])])
     for e in report.get("entries",[]):
         w.writerow(["entry",safe("/".join(e["path"])),e["bytes"],safe(e.get("sha256") or e.get("expected_hash") or ""),safe(e.get("status",e.get("kind"))),safe(e.get("detail",e.get("note","")))])
+        if e.get("publication"):
+            proof=e["publication"]
+            w.writerow(["publication",safe("/".join(e["path"])),e["bytes"],safe(proof["sha256"]),
+                        "published","Historical receipt for revision "+str(proof["revision"])+". Recheck before reuse."])
     for e in report.get("issues",[]):
         w.writerow(["issue",safe("/".join(e["path"])),"","",safe(e["severity"]),safe(e["detail"])])
     for d in report.get("duplicates",[]):
