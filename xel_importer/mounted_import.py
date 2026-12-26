@@ -93,17 +93,10 @@ def publish_page(store,source_root,stage_root,dest_root,volume,after,authorized,
                 yield stage,dest
         with source_entry(source_root,row,volume) as source:
             if row['kind']=='file':
-                # Explicit mtime readback; stage is private and no writer is
-                # left. Independent hash and identity checks follow.
-                with parents() as (stage,_):
-                    fd=file_fd(stage,names[-1])
-                    try:
-                        if identity(fd)!=(row['stage_dev'],row['stage_ino']):
-                            raise SourceDenied('Stage identity changed before timestamp preservation')
-                        _check(authorized,force=True)
-                        _set_mtime(fd,row)
-                    finally:os.close(fd)
-                publish_staged_file(store,ordinal,attempt,source,names[-1],parents,authorized)
+                # rsync --times usually already preserved the exact value.
+                # Repair only a precision mismatch on the opened, pinned stage.
+                publish_staged_file(store,ordinal,attempt,source,names[-1],parents,authorized,
+                                    preserve_time=_set_mtime)
             else:
                 # Publish a directory entry without moving its staged children.
                 # Persist intent before mkdir. An interrupted intent is NOT

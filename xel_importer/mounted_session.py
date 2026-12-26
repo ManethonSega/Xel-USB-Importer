@@ -13,6 +13,7 @@ import socket
 import subprocess
 import sys
 import time
+from contextlib import ExitStack
 from dataclasses import asdict
 from pathlib import Path
 
@@ -211,6 +212,7 @@ def _one_volume(fd,record,request,root,config,uid,gid,authorized):
 class MountedProtectedWorker(ProtectedWorker):
     """Keep the original exclusive descriptor through confirmed broker exit."""
     def __init__(self,fd,record,authorized,*,request,config,root,writer,supervisor=None,review=None,**kwargs):
+        self._renewal=ExitStack()
         self._review=review
         self._mounted_fd=os.dup(fd)
         self._uncertain=False
@@ -241,19 +243,19 @@ class MountedProtectedWorker(ProtectedWorker):
                     if not self._active() or not connected():return False
                     pulse(self._review)
                     return True
-                with transfer_scope(self._review):
-                    if self._request.method=='D+':
-                        from .dplus_mounted import delegate
-                        delegate(self._supervisor,self._mounted_fd,self._request,config,live)
-                    else:
-                        supervise(self._mounted_fd,self.record,self._request,self._root,config,*self._writer,live)
+                self._renewal.enter_context(transfer_scope(self._review))
+                if self._request.method=='D+':
+                    from .dplus_mounted import delegate
+                    delegate(self._supervisor,self._mounted_fd,self._request,config,live)
+                else:
+                    supervise(self._mounted_fd,self.record,self._request,self._root,config,*self._writer,live)
             except NativeReleaseUnconfirmed:
                 self._uncertain=True
                 raise
 
     def close(self):
         self.stop.set()
-        with self.lock:
+        with self.lock,self._renewal:
             if self._uncertain:raise NativeReleaseUnconfirmed('Mounted holder requires independent reconciliation')
             super().close()
             if self._mounted_fd is not None:

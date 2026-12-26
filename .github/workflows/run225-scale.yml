@@ -1,5 +1,5 @@
 name: Run 22.5 ordinary HTTPS mounted and TSK payload diagnostics and concurrent Eco trials
-# Recheck the ext4 reader and mounted content receipt under the original limits.
+# Recheck version-based authorization and exact stage timestamps with unchanged limits.
 on:
   push:
     branches: ['feature/run22-5-truenas-import-work']

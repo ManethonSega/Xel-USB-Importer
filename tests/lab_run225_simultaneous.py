@@ -45,7 +45,7 @@ def exercise(origin,passwords,params,app):
                 headers={'origin':origin,'x-xel-request':'1'},timeout=60000)
             assert (response.status in (403,409) if deny else response.ok),(path,response.status,response.text())
             return response.json()
-        def toggle(enable):
+        def prepare_toggle(enable):
             from browser_smoke import navigate
             from playwright.sync_api import expect
             post('activation',dict(requested=enable),True)
@@ -58,6 +58,13 @@ def exercise(origin,passwords,params,app):
             navigate(admin,'settings-panel')
             button=admin.locator('#dplus-toggle')
             expect(button).to_have_text('Enable D+' if enable else 'Disable D+',timeout=30000)
+            return admin,button
+        # Finish login before either disk starts publishing. A fast import
+        # must not turn a mid-transfer disable test into a post-job click.
+        prepared=prepare_toggle(False) if params['case']=='mid-disable' else None
+        def toggle(enable):
+            from playwright.sync_api import expect
+            admin,button=prepared or prepare_toggle(enable)
             with admin.expect_response(lambda r:r.url==origin+'/api/activation' and r.request.method=='POST',timeout=30000) as response:
                 button.click()
             assert response.value.ok,response.value.text()

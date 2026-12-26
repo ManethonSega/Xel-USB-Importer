@@ -5,6 +5,7 @@ A trusted lab supervisor supplies both one-use job IDs, a pinned independently
 observed record and the authority socket identity. The same production queue
 and verified writer run the job, but a real target is not qualified.
 """
+from contextlib import ExitStack
 from dataclasses import asdict
 import json
 import math
@@ -63,6 +64,7 @@ class ReviewedImportAdapter:
         self._preview_plan=None
         self._inventory_page=None
         self.uses_registry_observation=type(connection) is Connection
+        self._renewal=ExitStack()
         self.lock=threading.RLock();self.volumes=None;self.reader=None;self.lease=None;self.preflight_used=False
         if self.uses_registry_observation:
             from .dplus_authority import DYNAMIC_SOCKET, HELPER_UID
@@ -480,8 +482,9 @@ class ReviewedImportAdapter:
             def transfer():
                 from .active_transfer import transfer_scope,pulse
                 intent=(self.operator,self.connection.id,self._intent_stamp)
-                with transfer_scope(review,intent):
-                    fd.reader.mounted_import(digest,mask,renew=lambda:pulse(review))
+                # Final source and destination checks still belong to this lease.
+                self._renewal.enter_context(transfer_scope(review,intent))
+                fd.reader.mounted_import(digest,mask,renew=lambda:pulse(review))
             return transfer
 
     def read_file(self,cid,lease,volume,path,offset,length):
@@ -493,7 +496,8 @@ class ReviewedImportAdapter:
         with self.lock:
             if cid!=self.connection.id or self.lease!=lease:raise SourceDenied("Unknown reviewed import lease")
             reader=self.reader
-            reader.close()
+            try:reader.close()
+            finally:self._renewal.close()
             self.reader=None;self.lease=None
 
     def confidence(self,c):

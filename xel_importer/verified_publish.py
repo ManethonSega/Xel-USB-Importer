@@ -49,7 +49,7 @@ def _hash_exact(fd,size,check):
     return digest.hexdigest()
 
 
-def publish_staged_file(store,ordinal,attempt,source_fd,stage_name,parents,authorized):
+def publish_staged_file(store,ordinal,attempt,source_fd,stage_name,parents,authorized,*,preserve_time=None):
     """Verify, record intent, publish without replacement and record exact output.
 
     Any exception after intent leaves the durable publishing state for a
@@ -84,10 +84,17 @@ def publish_staged_file(store,ordinal,attempt,source_fd,stage_name,parents,autho
         fd=file_fd(stage,stage_name)
         try:
             staged_stamp=publication_stamp(fd)
-            if row.get('mtime_ns') is not None and staged_stamp[3]!=row['mtime_ns']:
-                raise ImportDenied('Staged timestamp differs from manifest')
             if (staged_stamp[:2],staged_stamp[2])!=(expected,size):
                 raise ImportDenied('Staged identity or size differs from manifest')
+            if preserve_time is not None and type(row.get('mtime_ns')) is not int:
+                raise ImportDenied('Missing observed mtime')
+            if row.get('mtime_ns') is not None and staged_stamp[3]!=row['mtime_ns']:
+                if preserve_time is None:raise ImportDenied('Staged timestamp differs from manifest')
+                check(force=True)
+                preserve_time(fd,row)
+                staged_stamp=publication_stamp(fd)
+                if (staged_stamp[:3],staged_stamp[3])!=((*expected,size),row['mtime_ns']):
+                    raise ImportDenied('Staged file changed during timestamp preservation')
             source_hash=_hash_exact(source_fd,size,check)
             staged_hash=_hash_exact(fd,size,check)
             if (source_hash!=staged_hash or publication_stamp(source_fd)!=source_stamp or

@@ -12,7 +12,7 @@ import sys
 import time
 from pathlib import Path
 
-from .job_grant import JobGrant, before_write, writable, current_writer
+from .job_grant import JobGrant, before_write, writable, current_writer, watch_commits
 from . import storage
 from .db import Database
 from .devices import SourceDenied
@@ -207,15 +207,13 @@ def consume(db,source,pipe,config,view):
             held=reservation['bytes']
             prior=conn.execute("SELECT detail FROM events WHERE job_id=? AND kind='continued-from'",(job,)).fetchone()
             if prior and len(routes)!=1:raise SourceDenied('Continuation requires one reviewed volume')
-        with engine._dirs(row) as (output,staging),engine._tracked_dir(row,output,(vid,)) as volume:
+        with watch_commits(db) as unchanged, engine._dirs(row) as (output,staging),engine._tracked_dir(row,output,(vid,)) as volume:
             block=os.fstatvfs(staging).f_frsize
             parent=(row['parent_device'],row['parent_inode'])
             mount=storage.mount_id(output)
             parts=decode(row['destination_parts'])
             next_heartbeat=0
-            def live():
-                nonlocal next_heartbeat
-                if select.select([pipe],[],[],0)[0] or not writable(staging,volume,output):return False
+            def permitted():
                 with db.connect() as conn:
                     conn.execute('BEGIN')
                     require_unlimited(conn)
@@ -226,6 +224,12 @@ def consume(db,source,pipe,config,view):
                         return False
                     require_source_clear(conn,current['device_id'])
                     if storage.grant_snapshot(conn,uid,row['root_id'])!=grant:return False
+                return True
+
+            def live():
+                nonlocal next_heartbeat
+                if select.select([pipe],[],[],0)[0] or not writable(staging,volume,output):return False
+                if not unchanged(held,permitted):return False
                 if time.monotonic()>=next_heartbeat:
                     if os.write(pipe,b'.')!=1:return False
                     next_heartbeat=time.monotonic()+5

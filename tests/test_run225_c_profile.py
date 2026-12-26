@@ -65,6 +65,36 @@ class CProfileTests(unittest.TestCase):
         with patch('time.time',return_value=review.expires):
             with self.assertRaises(SourceDenied),transfer_scope(review):pass
 
+    def test_renewal_survives_terminal_check_and_ends_on_close(self):
+        import threading
+        from types import SimpleNamespace
+        from contextlib import ExitStack
+        from xel_importer.active_transfer import active
+        from xel_importer.mounted_session import MountedProtectedWorker
+        from xel_importer.protected_worker import ProtectedWorker
+        w=object.__new__(MountedProtectedWorker)
+        w._review=self.review
+        w.lock=threading.RLock()
+        w.stop=threading.Event()
+        w._config={}
+        w._used=w._uncertain=False
+        w._request=SimpleNamespace(method='C')
+        w._mounted_fd=None
+        w._writer=(10001,10001)
+        w._root=None
+        w._renewal=ExitStack()
+        w.record=self.record
+        w._active=lambda:True
+        with patch('xel_importer.mounted_session.supervise'),patch.object(ProtectedWorker,'close'):
+            try:
+                w.transfer('a'*64,1,lambda:True)
+                with patch('time.time',return_value=self.review.expires+1):
+                    self.assertTrue(active(self.review))
+                    self.assertEqual(CDeploymentReview.parse(self.row),self.review)
+                    with self.assertRaises(SourceDenied):w.transfer('b'*64,1,lambda:True)
+            finally:w.close()
+        self.assertFalse(active(self.review))
+
     def test_mounted_dispatch_needs_profile_and_admin_opt_in(self):
         from xel_importer.c_profile import CMountedLayout
         with patch.dict(os.environ,{},clear=True):

@@ -35,6 +35,26 @@ class WorkerScopeTests(unittest.TestCase):
                 self.assertEqual(fresh.execute('SELECT COUNT(*) FROM users').fetchone()[0],1)
         with self.assertRaises(sqlite3.ProgrammingError):first.execute('SELECT 1')
 
+    def test_mounted_watch_observes_commits_but_never_reuses_a_changed_scope(self):
+        from xel_importer.job_grant import watch_commits
+        calls=[]
+        def permitted():
+            with self.db.connect() as conn:
+                calls.append(1)
+                return not conn.execute('SELECT 1 FROM users').fetchone()
+        with self.db.worker_connections(),watch_commits(self.db) as current:
+            for i in range(10):self.assertTrue(current(1,permitted))
+            self.assertEqual(len(calls),1)
+            self.assertTrue(current(2,permitted))
+            self.assertEqual(len(calls),2)
+            with self.db.connect() as conn:conn.execute("INSERT INTO users VALUES(1,'writer','x')")
+            self.assertFalse(current(2,permitted))
+            with sqlite3.connect(self.db.path) as other:other.execute('DELETE FROM users')
+            other.close()
+            self.assertTrue(current(2,permitted))
+            self.db.path.rename(self.db.path.with_suffix('.prior'))
+            with self.assertRaises((OSError,RuntimeError)):current(2,permitted)
+
     def test_partial_cursor_cannot_pin_snapshot_across_checkouts(self):
         with self.db.worker_connections():
             with self.db.connect() as conn:
