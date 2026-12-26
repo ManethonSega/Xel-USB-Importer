@@ -94,6 +94,7 @@ class GenerationController:
         if observe()!=(policy,device):raise SourceDenied('D+ device or host policy changed')
         with self.lock:
             if permitted()!=epoch:raise SourceDenied('D+ enable state changed')
+            if request.generation in self.workers.retired:raise SourceDenied('Withdrawn host generation')
             binding=self.journal.attach(policy,device)
             if binding.request!=request:raise SourceDenied('Host generation changed')
             return binding,authority
@@ -111,8 +112,14 @@ class GenerationController:
             current=self.workers.active.get(slot)
             bound=current is not None and current.request.generation==generation
             try:
-                self.journal.remove(slot,generation)
+                if not bound and not any(b.slot==slot and b.request.generation==generation
+                                         for b in self.journal.load().entries):
+                    raise SourceDenied('Removal does not match generation')
+                # A reserved add may have no worker yet. Inhibit that exact
+                # generation before persistence, even if the disk is full.
+                self.workers.retired.add(generation)
                 self.pending.add(slot)
+                self.journal.remove(slot,generation)
             finally:
                 # A failed durable write cannot leave an exact, withdrawn
                 # generation readable or reported as available. An unrelated
@@ -163,7 +170,8 @@ class GenerationController:
                    for slot,old in self.workers.active.items()):
                 self.workers.invalidate_events(True)
                 raise SourceDenied('Generation journal changed without exact removal')
-            self.pending=set()
+            self.pending={slot for slot,b in entries.items() if b.request.action=='add'
+                          and b.request.generation in self.workers.retired}
             for slot,entry in entries.items():
                 request=entry.request
                 if request.action!='remove':continue
@@ -178,7 +186,7 @@ class GenerationController:
                 except Exception:self.pending.add(slot)
             if self.workers.enabled:
                 for slot,entry in entries.items():
-                    if entry.request.action!='add':continue
+                    if entry.request.action!='add' or slot in self.pending:continue
                     if self.ownership and slot in self.ownership.held and slot not in self.workers.active:
                         self.pending.add(slot)
                         continue

@@ -91,6 +91,20 @@ class HostEvents(unittest.TestCase):
         self.assertEqual(self.store.load().entries,(b,))
         self.protect.assert_not_called()
 
+    def test_prelaunch_withdrawal_failure_cannot_create_a_worker_on_refresh(self):
+        self.manager.enable()
+        a,_=host.supervised_add(self.manager,'/dev/sdb')
+        b,_=host.supervised_add(self.manager,'/dev/sdc')
+        with patch.object(self.store,'remove',side_effect=OSError('full ledger')):
+            with self.assertRaises(OSError):self.manager.withdraw(a.slot,a.request.generation)
+        self.assertEqual(self.manager.refresh(),dict(enabled=True,active=(b.slot,),blocked=(a.slot,)))
+        with self.assertRaises(SourceDenied):host.supervised_add(self.manager,'/dev/sdb')
+        self.assertNotIn(('create',a.slot),self.events)
+        self.manager.withdraw(a.slot,a.request.generation)
+        self.assertEqual(self.manager.refresh()['blocked'],(a.slot,))
+        self.manager.reconcile_removed(a.slot,a.request.generation,lambda x:x.request.action=='remove')
+        self.assertEqual(self.manager.refresh(),dict(enabled=True,active=(b.slot,),blocked=()))
+
     def test_failed_withdrawal_write_inhibits_only_exact_generation(self):
         self.manager.enable()
         a,_=host.supervised_add(self.manager,'/dev/sdb')
