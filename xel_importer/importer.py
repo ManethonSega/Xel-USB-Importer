@@ -131,6 +131,13 @@ class ImportEngine:
     def shutdown(self):
         self.executor.shutdown(wait=True,cancel_futures=False)
 
+    def _bound(self,connection):
+        # Never change the shared engine's adapter while another job is active.
+        import copy
+        engine=copy.copy(self)
+        engine.adapter=self.adapter.choose(connection)
+        return engine
+
     def _source_preview(self,uid,connection):
         from .reviewed_import import ReviewedImportAdapter
         if not isinstance(self.adapter,ReviewedImportAdapter):
@@ -207,6 +214,9 @@ class ImportEngine:
         return c,volumes,entries,issues
 
     def inventory(self,uid,connection):
+        from .reviewed_import import ReviewedImports
+        if isinstance(self.adapter,ReviewedImports):
+            return self._bound(connection).inventory(uid,connection)
         with self._source_preview(uid,connection):
             return self._inventory(uid,connection)
 
@@ -258,6 +268,9 @@ class ImportEngine:
             raise ImportDenied("Only the explicitly selected native development sample may test an approved SMB root")
 
     def preview(self,uid,connection,root,parts,name,selection):
+        from .reviewed_import import ReviewedImports
+        if isinstance(self.adapter,ReviewedImports):
+            return self._bound(connection).preview(uid,connection,root,parts,name,selection)
         validate=getattr(self.adapter,"validate_request",None)
         if validate:validate(connection,uid,root,parts,name)
         with storage.directory(self.db,uid,root,parts) as (grant,fd):
@@ -288,6 +301,9 @@ class ImportEngine:
                     "issues":issues,"previous_imports":[dict(r) for r in previous],"can_start":can_start}
 
     def prepare(self,uid,connection,root,parts,name,selection,*,reviewed_job=None):
+        from .reviewed_import import ReviewedImports
+        if isinstance(self.adapter,ReviewedImports):
+            return self._bound(connection).prepare(uid,connection,root,parts,name,selection,reviewed_job=reviewed_job)
         validate=getattr(self.adapter,"validate_request",None)
         if validate:
             validate(connection,uid,root,parts,name)
@@ -654,6 +670,9 @@ class ImportEngine:
             conn.execute("UPDATE import_entries SET status='verified' WHERE job_id=? AND kind='dir' AND status='created'",(row["id"],))
 
     def run(self,job):
+        from .reviewed_import import ReviewedImports
+        if isinstance(self.adapter,ReviewedImports):
+            return self._bound(self._record(job)["connection_id"]).run(job)
         from .reviewed_import import ReviewedImportAdapter
         if isinstance(self.adapter,ReviewedImportAdapter):
             with self.db.worker_connections():return self._run(job)

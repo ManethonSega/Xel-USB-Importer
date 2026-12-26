@@ -35,7 +35,7 @@ class DeploymentReview:
     image_rate: int | None
 
     @classmethod
-    def parse(cls, row):
+    def parse(cls, row, *, include_expired=False):
         if not isinstance(row, dict) or set(row) != {
             "version", "purpose", "request", "epoch", "operator", "root",
             "parts", "parent", "import", "image", "expires",
@@ -48,7 +48,7 @@ class DeploymentReview:
             "epoch", "operator", "root", "parts", "parent", "expires"))
         if (not isinstance(epoch, str) or not CID.fullmatch(epoch)
                 or type(operator) is not int or not 0 < operator < 2**31
-                or type(expires) not in (int,float) or not time.time() < expires <= time.time()+900
+                or type(expires) not in (int,float) or not (0 if include_expired else time.time()) < expires <= time.time()+900
                 or not isinstance(root, str) or not TOKEN.fullmatch(root)
                 or not isinstance(parts, list) or len(parts) > 512
                 or not isinstance(parent, list) or len(parent) != 2
@@ -88,7 +88,11 @@ class DeploymentReview:
 
     @classmethod
     def load(cls, path=None):
-        return cls.parse(trusted_json(PROFILE if path is None else path))
+        row=trusted_json(PROFILE if path is None else path)
+        if isinstance(row,dict) and row.get('version')==2:
+            from .dplus_multi import MultiReview
+            return MultiReview.parse(row)
+        return cls.parse(row)
 
     def receipts(self):
         # A retained-image resume uses a new receipt, not the old job ID.
@@ -157,7 +161,8 @@ class DeploymentGrantBroker:
     The presence of an invalid profile never falls back to those files.
     A granted job pins the complete profile until its lease is released.
     """
-    def __init__(self, path, config, source_ticket, destination_ticket):
+    def __init__(self, path, config, source_ticket, destination_ticket, *, binding=None):
+        self.binding=binding
         self.path = path
         self.config = config
         self.source_ticket = source_ticket
@@ -175,8 +180,17 @@ class DeploymentGrantBroker:
     def _current(self):
         try:
             profile=DeploymentReview.load(self.path)
+            if self.binding is not None:
+                from .dplus_multi import MultiReview
+                from .dplus_generations import GenerationBinding
+                if type(self.binding) is not GenerationBinding or type(profile) is not MultiReview:
+                    raise SourceDenied('D+ slot profile required')
+                profile=next((r for b,r in profile.entries if b==self.binding),None)
+                if profile is None:raise SourceDenied('D+ generation no longer reviewed')
+            elif type(profile) is not DeploymentReview:
+                raise SourceDenied('Dedicated slot helper required')
         except FileNotFoundError:
-            if self.profile_seen or self.path.parent.exists():
+            if self.binding is not None or self.profile_seen or self.path.parent.exists():
                 self.profile_seen=True
                 self._revoke(self.pinned)
                 raise SourceDenied("Deployment profile unavailable or revoked")

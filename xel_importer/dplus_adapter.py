@@ -44,7 +44,12 @@ from .devices import SourceDenied
 
 
 class _ReviewedDynamicObservation:
-    def __init__(self, record, epoch=None):
+    def __init__(self, record, epoch=None, *, binding=None):
+        self.binding=binding
+        if binding is not None:
+            from .dplus_generations import GenerationBinding
+            if type(binding) is not GenerationBinding or binding.request.record()!=record or epoch is None:
+                raise SourceDenied('Unbound D+ generation')
         if (record.reason!="DOCKER_HOTPLUG_AUTHORIZED" or record.name!="sdz"
                 or not record.eligible or not record.read_only):
             raise SourceDenied("Exact reviewed dynamic observation required")
@@ -64,9 +69,9 @@ class _ReviewedDynamicObservation:
     def _observe_epoch(self):
         try:
             with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
-                conn.settimeout(.75);conn.connect(str(DYNAMIC_SOCKET))
+                conn.settimeout(.75);conn.connect(str(self.binding.socket_path if self.binding else DYNAMIC_SOCKET))
                 _,uid,_=struct.unpack("3i",conn.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
-                if uid!=HELPER_UID:return None
+                if uid!=(self.binding.uid if self.binding else HELPER_UID):return None
                 with conn.makefile("rwb") as stream:
                     stream.write(b'{"op":"status"}\n');stream.flush()
                     raw=stream.readline(65537)
@@ -114,6 +119,7 @@ class DplusReviewedRegistry(CAdapter):
         with self.lock:
             # One live peer query per check for an immutable reviewed epoch.
             # A missing or changed epoch is terminal for this registry.
+            if self.inventory is None:return False
             if self.inventory.required_epoch is not None:
                 return (self.active.get(source.id)==(source,record) and self.inventory.record==record
                         and self.inventory.epoch()==self.inventory.required_epoch)

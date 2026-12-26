@@ -28,7 +28,7 @@ from .dplus_profile import DeploymentReview
 from .native_demo import DemoAdapter
 from .c_adapter import CAdapter
 from .importer import ImportEngine, ImportDenied
-from .reviewed_import import ReviewedImportAdapter
+from .reviewed_import import ReviewedImportAdapter,ReviewedImports
 from .reviewed_imaging import ReviewedImageAdapter, ReviewedImageIntentPending, renew_reviewed_image
 from .reviewed_native_acquisition import ENGINE as REVIEWED_IMAGE_ENGINE
 from .imaging import ArchiveEngine, NATIVE_ENGINES
@@ -483,9 +483,26 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             if profile==old_profile:
                 if app.state.dplus_suspended_review:return
                 imp=app.state.reviewed_import;img=app.state.reviewed_image
-                if (imp is not None and {imp.preflight_job,imp.import_job}&revoked
+                if (imp is not None and (profile.receipts() if isinstance(imp,ReviewedImports) else {imp.preflight_job,imp.import_job})&revoked
                         or img is not None and img.attempt.receipt in revoked):clear_review()
                 return
+            if isinstance(app.state.reviewed_import,ReviewedImports) and old_profile is not None:
+                from .dplus_multi import MultiReview
+                if type(profile) is MultiReview and type(old_profile) is MultiReview:
+                    retained={token for pair in old_profile.entries if pair in profile.entries
+                              for token in pair[1].receipts()}
+                    revoked.update(old_profile.receipts()-retained)
+                    if profile.receipts()&revoked or len(revoked)>=768:
+                        clear_review()
+                        return
+                    try:
+                        _,imports,_=profile.compose(db,app.state.adapter,app.state.reviewed_import)
+                    except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied,ImportDenied):
+                        clear_review()
+                        return
+                    app.state.imports.adapter=app.state.reviewed_import=imports
+                    app.state.deployment_profile=profile
+                    return
             if old_profile is not None:
                 revoked.update(old_profile.receipts())
                 # Keep the paused image adapter only for private renewal.
@@ -664,7 +681,8 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             reviewed=app.state.reviewed_import
             if reviewed is not None and reviewed.operator==uid:
                 for source in observations:
-                    if source["id"]==reviewed.connection.id:source["reviewed_c_import"]=True
+                    if (source["id"] in reviewed.routes if isinstance(reviewed,ReviewedImports)
+                            else source["id"]==reviewed.connection.id):source["reviewed_c_import"]=True
             active=active_image_review()
             image=active or app.state.dplus_pending_image
             if image is not None and image.operator==uid:

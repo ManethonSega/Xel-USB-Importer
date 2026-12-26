@@ -1,0 +1,135 @@
+"""One ordinary queue, two independent disposable D+ observations."""
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from test_dplus_hotplug import source,policy_row
+from test_dplus_profile import profile
+from xel_importer.db import Database
+from xel_importer.devices import SourceDenied
+from xel_importer.dplus_hotplug import admit,HostHotplugPolicy
+from xel_importer.dplus_profile import DeploymentReview,DeploymentGrantBroker
+from xel_importer.dplus_adapter import _ReviewedDynamicObservation
+
+
+def envelope():
+    first,policy=profile()
+    first['image']=None
+    req,_=admit(HostHotplugPolicy.parse(policy_row(allowed_ports=['usb1/3'])),
+        source(host_name='sdc',port='usb1/3',dev=(8,32),diskseq=92,
+               sysfs_path=source().sysfs_path.replace('1-2','1-3').replace('sdb','sdc')))
+    second=dict(first,request=req.row(),epoch='e'*32)
+    second['import']=dict(name='other',preflight='c'*32,job='d'*32)
+    return dict(version=2,purpose='disposable-dplus-imports',
+        slots=[dict(slot=0,review=first),dict(slot=1,review=second)]),policy
+
+
+def load(row):
+    with patch('xel_importer.dplus_profile.trusted_json',return_value=row):
+        return DeploymentReview.load()
+
+
+class MultiTests(unittest.TestCase):
+    def test_conflicts_denied(self):
+        for key in ('slot','request','epoch','name','preflight','job','image','operator','path'):
+            row,_=envelope()
+            a,b=row['slots']
+            if key=='slot':b[key]=0
+            elif key in ('request','epoch'):b['review'][key]=a['review'][key]
+            elif key in ('name','preflight','job'):b['review']['import'][key]=a['review']['import'][key]
+            elif key=='image':b['review'][key]=profile()[0][key]
+            elif key=='operator':b['review'][key]=2
+            else:b[key]='/tmp/socket'
+            with self.subTest(key=key),self.assertRaises(ValueError):load(row)
+
+    def test_expired_peer_keeps_unchanged_review_and_intent(self):
+        row,policy=envelope()
+        original=load(row)
+        row['slots'][0]['review']['expires']=1
+        updated=load(row)
+        self.assertEqual(updated.entries,original.entries[1:])
+        with tempfile.TemporaryDirectory() as folder,patch.object(DeploymentReview,'parent_pin',return_value=((1,2),3)),patch.object(
+                _ReviewedDynamicObservation,'_observe_epoch',lambda o:o.required_epoch):
+            db=Database(Path(folder))
+            registry,imports,_=original.compose(db)
+            try:
+                a,b=registry.discover()
+                with db.connect() as conn:conn.execute("INSERT INTO users VALUES(1,'user','x')")
+                registry.decide(b.id,1,'once')
+                _,fresh,_=updated.compose(db,registry,imports)
+                self.assertIs(fresh.choose(b.id),imports.choose(b.id))
+                self.assertEqual(registry.describe(b.id,1)['authorization'],'once')
+                self.assertFalse(imports.choose(a.id).source_current(imports.choose(a.id).record))
+            finally:registry.shutdown()
+
+    def test_helpers_cannot_select_peer_or_reuse_single_profile(self):
+        row,policy=envelope()
+        binding,review=load(row).entries[0]
+        broker=DeploymentGrantBroker(Path('/unused'),policy,None,None,binding=binding)
+        with patch('xel_importer.dplus_profile.trusted_json',return_value=row):
+            self.assertEqual(broker._current(),review)
+            other=row['slots'][1]['review']
+            with self.assertRaises(SourceDenied):
+                broker.issue(other['epoch'],other['import']['job'],1,'root',10001)
+        with patch('xel_importer.dplus_profile.trusted_json',return_value=row['slots'][0]['review']):
+            with self.assertRaises(SourceDenied):broker._current()
+
+    def test_distinct_routes_with_independent_withdrawal(self):
+        from xel_importer.importer import ImportEngine
+        profile_set=load(envelope()[0])
+        with tempfile.TemporaryDirectory() as folder,patch.object(DeploymentReview,'parent_pin',return_value=((1,2),3)),patch.object(
+                _ReviewedDynamicObservation,'_observe_epoch',lambda o:o.required_epoch):
+            db=Database(Path(folder))
+            registry,imports,img=profile_set.compose(db)
+            engine=ImportEngine(db,imports)
+            try:
+                self.assertIsNone(img)
+                a,b=registry.discover()
+                self.assertNotEqual(a.device,b.device)
+                first,second=(engine._bound(c.id).adapter for c in (a,b))
+                self.assertIs(engine.adapter,imports)
+                self.assertNotEqual(first.socket_path,second.socket_path)
+                self.assertNotEqual(first.authority_uid,second.authority_uid)
+                with self.assertRaises(SourceDenied):imports.choose('other')
+                with self.assertRaises(SourceDenied):imports.bind_preview_scope(b.id,1,'root',[],'import')
+                with patch.object(_ReviewedDynamicObservation,'_observe_epoch',
+                        lambda o:None if o.record==first.record else o.required_epoch):
+                    self.assertFalse(first.source_current(first.record))
+                self.assertEqual(registry.discover(),[b])
+                self.assertTrue(second.source_current(second.record))
+                registry.shutdown()
+                self.assertFalse(second.source_current(second.record))
+            finally:
+                engine.shutdown()
+                registry.shutdown()
+
+
+class Cancellation(unittest.TestCase):
+    def test_require_separate_transfer_and_release_replies_on_withdrawal(self):
+        import socket,threading,json
+        from xel_importer.c_client import QualificationReader
+        for reply,confirmed in [(b'{"ok":true,"released":true}\n',True),
+                                 (b'',False),(b'{"ok":1,"released":1}\n',False),(b'{"ok":true,"published":true}\n',False)]:
+            left,right=socket.socketpair()
+            client=QualificationReader.__new__(QualificationReader)
+            client.sock=left;client.stream=left.makefile('rwb');client.mounted=True
+            client.released=client._release_only=False;client.lock=threading.RLock()
+            client.record=None
+            calls=iter([True,False])
+            client.authorized=lambda _:next(calls)
+            seen=[]
+            def serve():
+                with right,right.makefile('rb') as stream:
+                    seen.append(json.loads(stream.readline())['op'])
+                    data=stream.readline()
+                    if data:
+                        seen.append(json.loads(data)['op'])
+                        right.sendall(b'{"ok":false}\n'+reply)
+            with self.subTest(reply=reply):
+                left.settimeout(2);right.settimeout(3)
+                server=threading.Thread(target=serve);server.start()
+                with self.assertRaises(SourceDenied):client.mounted_import('e'*64)
+                self.assertEqual(client.close(),confirmed)
+                server.join(4)
+                self.assertEqual(seen,['mounted-import','release'])

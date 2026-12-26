@@ -35,6 +35,31 @@ class WorkerScopeTests(unittest.TestCase):
                 self.assertEqual(fresh.execute('SELECT COUNT(*) FROM users').fetchone()[0],1)
         with self.assertRaises(sqlite3.ProgrammingError):first.execute('SELECT 1')
 
+    def test_partial_cursor_cannot_pin_snapshot_across_checkouts(self):
+        with self.db.worker_connections():
+            with self.db.connect() as conn:
+                conn.executemany("INSERT INTO users VALUES(?,?,'x')",[(1,'first'),(2,'second')])
+            with self.db.connect() as conn:
+                cursor=conn.execute('SELECT * FROM users')
+                cursor.fetchone()
+            with sqlite3.connect(self.db.path) as other:
+                other.execute("INSERT INTO users VALUES(3,'third','x')")
+            other.close()
+            with self.db.connect() as conn:
+                self.assertEqual(conn.execute('SELECT COUNT(*) FROM users').fetchone()[0],3)
+            with self.assertRaises(sqlite3.ProgrammingError):cursor.fetchone()
+            self.db.path.chmod(0o644)
+            with self.assertRaises(RuntimeError),self.db.connect():self.fail('permission changed')
+
+    def test_stopped_registry_denies_stale_reference(self):
+        from xel_importer.dplus_adapter import DplusReviewedRegistry
+        from xel_importer.dplus_profile import DeploymentReview
+        from test_dplus_profile import profile
+        review=DeploymentReview.parse(profile()[0])
+        registry=DplusReviewedRegistry(self.db,review.request.record(),epoch=review.epoch)
+        registry.shutdown()
+        self.assertFalse(registry._pinned_current(None,None))
+
     def test_replaced_db_denies_reuse(self):
         with self.db.worker_connections():
             with self.db.connect() as conn:conn.execute('SELECT 1')

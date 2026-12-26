@@ -9,6 +9,8 @@ on:
       - '.github/workflows/run225-c-browser.yml'
       - 'tests/lab_run225_c_browser.py'
       - 'tests/lab_run225_dplus_mount.py'
+      - 'tests/lab_run225_simultaneous.py'
+      - 'xel_importer/dplus_multi.py'
       - 'xel_importer/dplus_mounted.py'
       - 'xel_importer/mounted_import.py'
       - 'tests/lab_run225_cifs.py'

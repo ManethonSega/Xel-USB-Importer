@@ -121,16 +121,36 @@ class QualificationReader:
             try:
                 self.sock.sendall(json.dumps({"op":"mounted-import","digest":digest}).encode()+b"\n")
                 deadline=time.monotonic()+1260
+                stopping=False
                 while not select.select([self.sock],[],[],.1)[0]:
-                    self._check()
+                    try:self._check()
+                    except SourceDenied:
+                        # Keep the read side alive. The pending release frame and
+                        # EOF signal cancellation even if the server buffered it.
+                        self._release_only=stopping=True
+                        self.sock.sendall(b'{"op":"release"}\n')
+                        self.sock.shutdown(socket.SHUT_WR)
+                        break
                     if time.monotonic()>deadline:raise SourceDenied("Mounted import deadline expired")
                 raw=self.stream.readline(1025)
                 if not raw.endswith(b"\n"):raise SourceDenied("Incomplete transfer receipt")
                 result=json.loads(raw)
+                if stopping:
+                    if not (type(result) is dict and (set(result)=={'ok'} and result['ok'] is False
+                            or set(result)=={'ok','published'} and result['ok'] is True and result['published'] is True)):
+                        raise SourceDenied("Missing mounted terminal frame")
+                    receipt=self.stream.readline(1025)
+                    ack=json.loads(receipt)
+                    if (not receipt.endswith(b"\n") or type(ack) is not dict or set(ack)!={'ok','released'}
+                            or ack['ok'] is not True or ack['released'] is not True):
+                        raise SourceDenied("Missing mounted release frame")
+                    self.released=True
+                    self._disconnect()
             except (OSError,ValueError,TypeError,SourceDenied) as exc:
                 self._disconnect()
                 raise AuthorityReleaseUnconfirmed("Mounted transfer release unconfirmed") from exc
-            if result!={"ok":True,"published":True}:
+            if (stopping or type(result) is not dict or set(result)!={'ok','published'}
+                    or result['ok'] is not True or result['published'] is not True):
                 self._release_only=True
                 raise SourceDenied("Mounted transfer interrupted")
             self._check_between_requests()

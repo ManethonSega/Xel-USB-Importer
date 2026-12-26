@@ -320,6 +320,27 @@ def restore_migration_backup(path:Path,version:int,destination:Path):
             source.close()
             if temporary.exists():temporary.unlink()
 
+class _WorkerConnection(sqlite3.Connection):
+    """Finalize even partially consumed statements before returning to idle."""
+    def __init__(self,*args,**kwargs):
+        import weakref
+        super().__init__(*args,**kwargs)
+        self.live=weakref.WeakSet()
+
+    def cursor(self,*args,**kwargs):
+        cur=super().cursor(*args,**kwargs)
+        self.live.add(cur)
+        return cur
+
+    def execute(self,*args):return self.cursor().execute(*args)
+    def executemany(self,*args):return self.cursor().executemany(*args)
+    def executescript(self,*args):return self.cursor().executescript(*args)
+
+    def finish(self):
+        for cur in list(self.live):cur.close()
+        self.live.clear()
+
+
 class Database:
     def __init__(self, path: Path):
         self._worker=threading.local()
@@ -348,16 +369,21 @@ class Database:
     def connect(self):
         idle=getattr(self._worker,'idle',None)
         def verify():
-            if idle is not None and not os.path.samestat(self._worker.pin,self.path.lstat()):
+            if idle is None:return
+            st=self.path.lstat()
+            if (not os.path.samestat(self._worker.pin,st) or st.st_nlink!=1
+                    or st.st_uid!=os.geteuid() or st.st_mode&0o077):
                 raise RuntimeError('Worker state database changed')
         verify()
-        db=idle.pop() if idle else sqlite3.connect(self.path,timeout=5)
+        db=idle.pop() if idle else sqlite3.connect(self.path,timeout=5,
+            factory=_WorkerConnection if idle is not None else sqlite3.Connection)
         reusable=False
         try:
             verify()
             db.row_factory=sqlite3.Row
             db.execute("PRAGMA foreign_keys=ON")
             yield db
+            if idle is not None:db.finish()
             verify()
             db.commit()
             reusable=True

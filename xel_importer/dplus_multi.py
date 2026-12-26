@@ -1,0 +1,122 @@
+"""Fixed D+ import slots from one root-reviewed disposable deployment."""
+from dataclasses import dataclass
+from types import SimpleNamespace
+import time
+from .c_adapter import CAdapter
+from .storage import StorageDenied
+from .devices import SourceDenied
+from .dplus_adapter import DplusReviewedRegistry,_ReviewedDynamicObservation
+from .dplus_generations import GenerationJournal,SLOTS
+from .dplus_hotplug import current_boot_id
+from .dplus_profile import DeploymentReview
+from .reviewed_import import ReviewedImportAdapter,ReviewedImports
+
+
+@dataclass(frozen=True)
+class MultiReview:
+    entries: tuple
+    image_review=None
+
+    @classmethod
+    def parse(cls,row):
+        if (type(row) is not dict or set(row)!={'version','purpose','slots'}
+                or type(row['version']) is not int or row['version']!=2
+                or row['purpose']!='disposable-dplus-imports'
+                or type(row['slots']) is not list or not 1<=len(row['slots'])<=SLOTS):
+            raise ValueError('Invalid reviewed slot set')
+        reviews={};outputs=set();tokens=set();operators=set()
+        entries=[]
+        for item in row['slots']:
+            if type(item) is not dict or set(item)!={'slot','review'} or type(item['slot']) is not int:
+                raise ValueError('Invalid reviewed slot')
+            review=DeploymentReview.parse(item['review'],include_expired=True)
+            if review.image_review is not None or not review.import_review:
+                raise ValueError('Import-only slot required')
+            operators.add(review.operator)
+            output=(review.parent,review.import_review[0].casefold())
+            ids={review.epoch,*review.receipts()}
+            if len(operators)!=1 or len(ids)!=3 or ids&tokens or output in outputs:
+                raise ValueError('Distinct receipts, epochs and outputs required for one operator')
+            outputs.add(output);tokens.update(ids)
+            reviews[item['slot']]=review
+            entries.append(dict(slot=item['slot'],request=review.request.row()))
+        boot=current_boot_id()
+        journal=GenerationJournal.parse(dict(version=2,boot_id=boot,entries=entries),current_boot=boot)
+        now=time.time()
+        active=tuple((b,reviews[b.slot]) for b in journal.entries if reviews[b.slot].expires>now)
+        if not active:raise ValueError('All D+ reviews expired')
+        return cls(active)
+
+    def receipts(self):
+        return frozenset(token for _,review in self.entries for token in review.receipts())
+
+    def compose(self,db,registry=None,prior=None):
+        carried={}
+        if registry is None:
+            registry=SlotRegistry(db,self.entries)
+        else:
+            if type(registry) is not SlotRegistry or type(prior) is not ReviewedImports:
+                raise SourceDenied('Unrelated slot registry')
+            carried={a.slot:a for a in prior.routes.values() if a.slot in self.entries}
+            registry.replace(self.entries,carried)
+        try:
+            sources={record:source for source,record in registry.snapshot()}
+            adapters=[]
+            for binding,review in self.entries:
+                record=binding.request.record()
+                source=sources.get(record)
+                if source is None:continue
+                if (binding,review) in carried:
+                    previous=carried[binding,review]
+                    if previous.connection!=source:raise SourceDenied('Slot identity changed')
+                    adapters.append(previous)
+                    continue
+                try:pin=review.parent_pin(db)
+                except (OSError,ValueError,SourceDenied,StorageDenied):continue
+                observer=registry.inventory.observers[record]
+                adapters.append(ReviewedImportAdapter(db,record,source,review.operator,review.root,review.parts,
+                    *review.import_review,socket_path=binding.socket_path,authority_uid=binding.uid,
+                    source_current=lambda r,s=source,o=observer:registry.current(s,r,o),
+                    require_expiring_intent=True,parent_pin=pin,slot=(binding,review)))
+            if not adapters:raise SourceDenied('No live reviewed D+ helper')
+            return registry,ReviewedImports(adapters),None
+        except BaseException:
+            registry.shutdown()
+            raise
+
+
+class SlotInventory:
+    def __init__(self,entries):
+        self.observers={b.request.record():_ReviewedDynamicObservation(b.request.record(),r.epoch,binding=b)
+                        for b,r in entries}
+        self.policy=SimpleNamespace(ports={r.port for r in self.observers})
+
+    def scan(self):
+        return [r for r,o in self.observers.items() if o.epoch()==o.required_epoch]
+
+
+class SlotRegistry(DplusReviewedRegistry):
+    def __init__(self,db,entries):
+        CAdapter.__init__(self,db,SlotInventory(entries))
+        self.method='D+'
+
+    def replace(self,entries,carried):
+        with self.lock:
+            updated=SlotInventory(entries)
+            # Withdraw superseded observations before admitting any replacement,
+            # even if a new epoch has identical kernel metadata.
+            retained={b.request.record():self.inventory.observers[b.request.record()] for b,r in carried}
+            self.inventory.observers=retained
+            self._refresh()
+            updated.observers.update(retained)
+            self.inventory=updated
+
+    def snapshot(self):
+        with self.lock:
+            self._refresh()
+            return tuple(self.active.values())
+
+    def current(self,source,record,observer):
+        with self.lock:
+            return (self.inventory is not None and self.active.get(source.id)==(source,record)
+                    and self.inventory.observers.get(record) is observer and observer.epoch()==observer.required_epoch)

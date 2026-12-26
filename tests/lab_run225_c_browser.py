@@ -48,6 +48,16 @@ def observed(record,image):
     except (OSError,ValueError):return False
 
 
+def initialize_lab(app,root,st,passwords):
+    with app.state.db.connect() as conn:
+        conn.executemany("INSERT INTO users VALUES(?,?,?)",
+            [(i,actor,auth.password_hash(password)) for i,(actor,password) in enumerate(passwords.items(),1)])
+        conn.execute("INSERT INTO user_roles VALUES(2,'admin')")
+        conn.execute("INSERT INTO roots VALUES('root','Scoped CIFS lab',?,'cifs',?,?,?)",
+                     (str(root),'//127.0.0.1/archive',st.st_dev,st.st_ino))
+        conn.execute("UPDATE import_settings SET min_free_bytes=0 WHERE id=1")
+
+
 def browse(params):
     # Standard create_app, no reviewed_c_lab callback. The sole source
     # discovery seam models an owned loop as the guest's observation.
@@ -77,13 +87,15 @@ def browse(params):
         origin='https://127.0.0.1:'+str(sock.getsockname()[1])
         app=create_app(state,params.get('mode','C'),origin)
         st=root.stat()
-        with app.state.db.connect() as conn:
-            conn.executemany("INSERT INTO users VALUES(?,?,?)",
-                [(i,actor,auth.password_hash(password)) for i,(actor,password) in enumerate(passwords.items(),1)])
-            conn.execute("INSERT INTO user_roles VALUES(2,'admin')")
-            conn.execute("INSERT INTO roots VALUES('root','Scoped CIFS lab',?,'cifs',?,?,?)",
-                         (str(root),'//127.0.0.1/archive',st.st_dev,st.st_ino))
-            conn.execute("UPDATE import_settings SET min_free_bytes=0 WHERE id=1")
+        if params.get('restart'):
+            with app.state.db.connect() as conn:
+                assert conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]==2
+                for actor,password in passwords.items():
+                    conn.execute('UPDATE users SET password_hash=? WHERE username=?',(auth.password_hash(password),actor))
+        else:
+            initialize_lab(app,root,st,passwords)
+        if params.get('slots') and not params.get('restart'):
+            with app.state.db.connect() as conn:conn.execute("INSERT INTO root_grants VALUES(1,'root')")
         key,cert=state/'key.pem',state/'cert.pem'
         openssl('req','-x509','-newkey','rsa:2048','-nodes','-subj','/CN=127.0.0.1',
                 '-addext','subjectAltName=IP:127.0.0.1','-days','1','-keyout',str(key),'-out',str(cert))
@@ -97,6 +109,9 @@ def browse(params):
             if params.get('mode','C')=='C':
                 source,=app.state.adapter.discover()
                 cid=source.id
+            if params.get('slots'):
+                from lab_run225_simultaneous import exercise
+                return exercise(origin,passwords,params,app)
             exercise_browser(origin,cert,root,params['name'],passwords,params,cid,ready,proceed)
             if params['mounted']:
                 with app.state.db.connect() as conn:
@@ -255,7 +270,7 @@ def main(evidence,pair=None):
             base=Path(temp);base.chmod(0o755)
             modules=base/'code';modules.mkdir(mode=0o755)
             shutil.copytree(Path(__file__).resolve().parents[1]/'xel_importer',modules/'xel_importer',ignore=shutil.ignore_patterns('__pycache__'))
-            for name in ('run225_paired.py','qualify_run18_rsync.py','lab_run225_dplus_mount.py','test_dplus_hotplug.py','lab_run225_c_browser.py','lab_run225_cifs.py','lab_reviewed_loop.py','lab_operator_browser.py','browser_smoke.py'):
+            for name in ('lab_run225_simultaneous.py','run225_paired.py','qualify_run18_rsync.py','lab_run225_dplus_mount.py','test_dplus_hotplug.py','lab_run225_c_browser.py','lab_run225_cifs.py','lab_reviewed_loop.py','lab_operator_browser.py','browser_smoke.py'):
                 shutil.copyfile(Path(__file__).with_name(name),modules/name)
             # All worker identities can traverse the root-owned immutable code.
             os.chdir(modules);os.environ['PYTHONPATH']=str(modules)
@@ -263,6 +278,8 @@ def main(evidence,pair=None):
                 if pair:
                     from run225_paired import paired
                     return paired(trial,base,mount,share,uid,gid,evidence,*pair)
+                from lab_run225_simultaneous import simultaneous
+                simultaneous(base,mount,share,uid,gid,evidence)
                 for case in ('full','selected'):
                     trial(base,mount,share,case,uid,gid,evidence,mounted=True,dplus=True)
                 for case in ('full','selected'):

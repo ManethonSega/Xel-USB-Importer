@@ -33,7 +33,8 @@ def current_operator_intent(conn,operator,cid):
 
 
 class ReviewedImportAdapter:
-    def __init__(self,db,record,connection,operator,root,parts,name,preflight_job,import_job,*,socket_path,authority_uid,source_current,require_expiring_intent=False,parent_pin=None,c_deployment_review=None):
+    def __init__(self,db,record,connection,operator,root,parts,name,preflight_job,import_job,*,socket_path,authority_uid,source_current,require_expiring_intent=False,parent_pin=None,c_deployment_review=None,slot=None):
+        self.slot=slot
         if (not record.eligible or not record.read_only or preflight_job==import_job
                 or not TOKEN.fullmatch(preflight_job) or not TOKEN.fullmatch(import_job)):
             raise SourceDenied("Disposable reviewed source and distinct job IDs required")
@@ -65,6 +66,15 @@ class ReviewedImportAdapter:
             approved=(c_review if c_deployment_review is not None else
                 (record.reason=="LAB_ONLY" or (record.reason=="DOCKER_HOTPLUG_AUTHORIZED"
                 and record.name=="sdz" and Path(socket_path)==DYNAMIC_SOCKET and authority_uid==HELPER_UID)))
+            if slot is not None:
+                from .dplus_generations import GenerationBinding
+                from .dplus_profile import DeploymentReview
+                b,review=slot
+                approved=(type(b) is GenerationBinding and type(review) is DeploymentReview
+                    and review.request==b.request and b.request.record()==record and c_deployment_review is None
+                    and Path(socket_path)==b.socket_path and authority_uid==b.uid and parent_pin is not None
+                    and (review.operator,review.root,review.parts,review.parent,review.import_review,review.image_review)
+                    ==(operator,root,self.parts,parent_pin[0],(self.name,preflight_job,import_job),None))
             if (not require_expiring_intent or parent_pin is None or not approved
                     or connection.port!=record.port or connection.size!=record.size or not connection.read_only
                     or connection.reliable or connection.protected_system_disk):
@@ -73,7 +83,7 @@ class ReviewedImportAdapter:
             self.parent,self.mount=parent_pin
             self.grant=None
             return
-        if parent_pin is not None or c_deployment_review is not None:
+        if parent_pin is not None or c_deployment_review is not None or slot is not None:
             raise SourceDenied("Only an existing observation accepts a destination pin or C review")
         self.connection=Connection(connection,"reviewed-"+connection,"Disposable authority source",record.port,
                                    record.size,True,True,False,"reviewed-"+str(record.dev),record.model,None,
@@ -205,7 +215,8 @@ class ReviewedImportAdapter:
         try:
             client=QualificationReader(self.record,job,self.operator,self.root,lambda r:r==self.record and allowed(),
                                        path=self.socket_path,expected_uid=self.authority_uid,
-                                       expected_connection=self.c_deployment_review.epoch if self.c_deployment_review else None)
+                                       expected_connection=self.c_deployment_review.epoch if self.c_deployment_review else
+                                       self.slot[1].epoch if self.slot else None)
         except AuthorityReleaseUnconfirmed as exc:
             raise NativeReleaseUnconfirmed("Authority acquisition release unconfirmed") from exc
         try:return ImageReader.authority(client,allowed)
@@ -322,3 +333,21 @@ class ReviewedImportAdapter:
 
     def raw_info(self,*args):raise SourceDenied("Physical imaging not qualified")
     def open_readonly(self,*args):raise SourceDenied("Only exact reviewed import jobs may acquire this source")
+
+
+class ReviewedImports:
+    """Immutable connection routing. The selected adapter owns all lease state."""
+    def __init__(self,adapters):
+        from types import MappingProxyType
+        self.operator=adapters[0].operator
+        self.routes=MappingProxyType({a.connection.id:a for a in adapters})
+        if len(self.routes)!=len(adapters) or any(type(a) is not ReviewedImportAdapter
+                or a.operator!=self.operator or a.slot is None for a in adapters):
+            raise SourceDenied('Distinct reviewed D+ routes required')
+
+    def choose(self,cid):
+        if cid not in self.routes:raise SourceDenied('No reviewed D+ slot for this connection')
+        return self.routes[cid]
+
+    def bind_preview_scope(self,cid,*args):return self.choose(cid).bind_preview_scope(cid,*args)
+    def reviewed_job_for(self,cid,*args):return self.choose(cid).reviewed_job_for(cid,*args)

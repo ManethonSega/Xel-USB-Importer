@@ -34,16 +34,20 @@ def route(record):
     return MountRequest('D+',record_token(record),current_boot_id(),Slice(0,record.size,record.sector),'ext4')
 
 
-def helper(fd,node,policy,peer,mounted):
+def helper(fd,node,policy,peer,mounted,slot=None):
+    binding=None
+    review=DeploymentReview.load()
+    if slot is not None:
+        binding,review=next((b,r) for b,r in review.entries if b.slot==slot)
+        assert os.getegid()==binding.gid and Path(node).name==binding.node
     status=dict(s.split(':',1) for s in Path('/proc/self/status').read_text().splitlines() if ':' in s)
-    assert os.geteuid()==HELPER_UID and status['NoNewPrivs'].strip()=='1' and all(
+    assert os.geteuid()==(binding.uid if binding else HELPER_UID) and status['NoNewPrivs'].strip()=='1' and all(
         int(status[k],16)==0 for k in ('CapEff','CapBnd','CapInh','CapPrm','CapAmb'))
     channel=socket.socket(fileno=fd)
     config=replace(DplusPolicy.parse(policy),peer_uid=peer)
-    review=DeploymentReview.load()
     record=review.request.record()
     assert config.matches(record)
-    broker=DeploymentGrantBroker(PROFILE,config,None,None)
+    broker=DeploymentGrantBroker(PROFILE,config,None,None,binding=binding)
     name,preflight,job=review.import_review
     class Inventory:
         def scan(self):return [record]
@@ -67,7 +71,7 @@ def helper(fd,node,policy,peer,mounted):
                              destination=None,worker_factory=factory,grant_broker=broker)
     authority.cid=review.epoch
     assert authority.status()['protected']==1
-    with channel,Server(DYNAMIC_SOCKET,authority) as server:
+    with channel,Server(binding.socket_path if binding else DYNAMIC_SOCKET,authority) as server:
         thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
         try:
             print('ready',flush=True)
@@ -137,4 +141,4 @@ def run(area,mount,uid,gid,record,current,state,name,web,*,mounted):
             if proc.poll() is None:proc.kill();proc.wait(timeout=10)
 
 
-if __name__=='__main__':helper(int(sys.argv[1]),sys.argv[2],json.loads(sys.argv[3]),int(sys.argv[4]),bool(int(sys.argv[5])))
+if __name__=='__main__':helper(int(sys.argv[1]),sys.argv[2],json.loads(sys.argv[3]),int(sys.argv[4]),bool(int(sys.argv[5])),int(sys.argv[6]) if len(sys.argv)==7 else None)

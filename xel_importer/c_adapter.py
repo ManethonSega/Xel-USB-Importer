@@ -85,7 +85,11 @@ class CAdapter(DisabledAdapter):
                 for cid,r in pairs:
                     # Model and descriptor are untrusted metadata. Reader hint is
                     # only a label grouping by physical port/type, not identity.
-                    reader="c-reader-"+hashlib.sha256(r.reader_hint.encode()).hexdigest()[:32]
+                    hint=r.reader_hint
+                    if r.reason=='DOCKER_HOTPLUG_AUTHORIZED' and hint=='dynamic-host-rule':
+                        # All LUNs on the same physical port share one scheduling lock.
+                        hint+=':'+r.port
+                    reader="c-reader-"+hashlib.sha256(hint.encode()).hexdigest()[:32]
                     medium="c-medium-"+cid
                     source=Connection(cid,medium,r.model,r.port,r.size,True,r.read_only,False,
                                       reader,r.model,r.serial_hint,"observation-"+cid,False)

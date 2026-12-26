@@ -45,6 +45,11 @@ class GenerationBinding:
             raise ValueError('Invalid generation record')
 
     @property
+    def socket_path(self):
+        from .dplus_authority import DYNAMIC_SOCKET
+        return DYNAMIC_SOCKET.parent.parent/'slots'/str(self.slot)/'control.sock'
+
+    @property
     def node(self):
         # Finite, root-selected private aliases; never use caller path syntax.
         return 'sdx' + chr(97+self.slot//26) + chr(97+self.slot%26)

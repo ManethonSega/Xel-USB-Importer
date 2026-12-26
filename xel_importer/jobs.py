@@ -33,6 +33,15 @@ def quarantine_source(db,cid,reason):
             SELECT device_id,?,? FROM connection_details WHERE connection_id=?""",(reason,time.time(),cid))
 
 def source_release_unconfirmed(conn,device):
+    # Older D+ observations shared a single device key. Never bypass an
+    # unresolved legacy lease when switching to per-port scheduling.
+    if device and device.startswith('c-reader-'):
+        import hashlib
+        legacy='c-reader-'+hashlib.sha256(b'dynamic-host-rule').hexdigest()[:32]
+        if device!=legacy and _unconfirmed(conn,legacy):return True
+    return _unconfirmed(conn,device)
+
+def _unconfirmed(conn,device):
     return conn.execute("""SELECT 1 FROM source_quarantine WHERE device_id=?
         UNION ALL SELECT 1 FROM source_events e JOIN connection_details cd ON cd.connection_id=e.connection_id
         WHERE cd.device_id=? AND e.kind='reviewed-preflight-start' AND NOT EXISTS (
