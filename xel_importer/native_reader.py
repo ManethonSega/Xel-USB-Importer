@@ -796,6 +796,11 @@ class ImageReader:
                     data=_run(self.fd,v.slice,["read-deleted-ntfs",entry.inode,entry.sequence,entry.attribute_id,offset,expected],self.authorized,expected)
                 else:
                     command=("read-deleted-exfat" if v.filesystem=="exfat" else "read-deleted") if deleted else "read"
+                    # The prior listing detected the family. Reopen fresh ext metadata
+                    # for the terminal check without probing unrelated filesystems.
+                    if (not deleted and expected==0 and length==1 and v.filesystem=='ext4'
+                            and isinstance(self.fd,AuthorityStream)):
+                        command='eof-ext4'
                     data=_run(self.fd,v.slice,[command,entry.inode,offset,length],self.authorized,expected)
             if len(data)!=expected:raise SourceDenied("Native read returned unexpected byte count")
             return data

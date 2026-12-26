@@ -378,7 +378,7 @@ class AuthorityDispatchTests(unittest.TestCase):
             stream.close.assert_not_called()
             self.assertEqual(stream.read.call_count,2)
             self.assertEqual([x.args[2] for x in run.call_args_list],
-                             [['read',5,7,1],['read',6,1048576,1]])
+                             [['eof-ext4',5,7,1],['eof-ext4',6,1048576,1]])
 
     def test_multichunk_authority_reuses_stream_and_fresh_eof(self):
         with patch('xel_importer.native_reader._run',return_value=b'') as run,patch('xel_importer.native_reader.PersistentReadSession') as persistent:
@@ -389,7 +389,7 @@ class AuthorityDispatchTests(unittest.TestCase):
             self.assertEqual(self.reader.read('v',('large',),2097152,1),b'')
             persistent.assert_called_once_with(self.source,self.slice,self.reader.authorized)
             stream.start.assert_called_once();stream.close.assert_not_called();self.assertEqual(stream.read.call_count,2)
-            run.assert_called_once_with(self.source,self.slice,['read',7,2097152,1],self.reader.authorized,0)
+            run.assert_called_once_with(self.source,self.slice,['eof-ext4',7,2097152,1],self.reader.authorized,0)
             self.reader.close();stream.close.assert_called_once()
 
     def test_empty_file_on_another_partition_closes_previous_stream_before_eof(self):
@@ -415,7 +415,7 @@ class AuthorityDispatchTests(unittest.TestCase):
 
             with patch('xel_importer.native_reader._run', side_effect=eof) as run:
                 self.assertEqual(self.reader.read('v2', ('empty',), 0, 1), b'')
-            run.assert_called_once_with(self.source, second_slice, ['read', 5, 0, 1],
+            run.assert_called_once_with(self.source, second_slice, ['eof-ext4', 5, 0, 1],
                                         self.reader.authorized, 0)
 
     def test_stream_close_failure_prevents_release_and_retry(self):

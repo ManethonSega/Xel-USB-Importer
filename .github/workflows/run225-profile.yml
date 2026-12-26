@@ -5,7 +5,7 @@ on:
     paths:
       - '.github/workflows/run225-profile.yml'
       - 'tests/lab_run225_profile.py'
-      - 'xel_importer/job_grant.py'
+      - 'xel_importer/native/reader.c'
   workflow_dispatch:
 permissions:
   contents: read

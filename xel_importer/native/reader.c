@@ -311,7 +311,9 @@ int main(int argc, char **argv) {
     }
     TSK_IMG_INFO *img=tsk_img_open_external(s,(TSK_OFF_T)length,(unsigned)sector,slice_read,slice_close,slice_stat);
     if(!img) fail();
-    TSK_FS_INFO *fs=tsk_fs_open_img(img,0,TSK_FS_TYPE_DETECT);
+    int ext_eof=argc==9 && !strcmp(argv[5],"eof-ext4");
+    if(ext_eof && (!broker || number(argv[8])!=1)) fail();
+    TSK_FS_INFO *fs=tsk_fs_open_img(img,0,ext_eof?TSK_FS_TYPE_EXT_DETECT:TSK_FS_TYPE_DETECT);
     if(!fs) fail();
     const char *type=fs->ftype==TSK_FS_TYPE_NTFS?"ntfs":fs->ftype==TSK_FS_TYPE_EXFAT?"exfat":
         fs->ftype==TSK_FS_TYPE_FAT32?"fat32":fs->ftype==TSK_FS_TYPE_FAT16?"fat16":
@@ -335,7 +337,14 @@ int main(int argc, char **argv) {
         if(!attr || tsk_fs_attr_read(attr,0,(char*)info,sizeof(info),TSK_FS_FILE_READ_FLAG_NONE)!=(ssize_t)sizeof(info) || (info[10]&1)) fail();
         tsk_fs_file_close(volume);
     }
-    if(argc==6 && !strcmp(argv[5],"mount-ntfs-state")) {
+    if(ext_eof) {
+        /* No cached size, no payload and no retry on mismatch. */
+        uint64_t addr=number(argv[6]), off=number(argv[7]);
+        if(fs->ftype!=TSK_FS_TYPE_EXT4 || addr<fs->first_inum || addr>fs->last_inum) fail();
+        TSK_FS_FILE *f=tsk_fs_file_open_meta(fs,NULL,(TSK_INUM_T)addr);
+        if(!f || !f->meta || f->meta->size<0 || (uint64_t)f->meta->size!=off || strcmp(kind(f),"file")) fail();
+        tsk_fs_file_close(f);
+    } else if(argc==6 && !strcmp(argv[5],"mount-ntfs-state")) {
         ntfs_mount_eligibility(fs);
     } else if(argc==6 && !strcmp(argv[5],"deleted-ntfs") && fs->ftype==TSK_FS_TYPE_NTFS) {
         if(fs->last_inum<fs->first_inum || fs->last_inum-fs->first_inum>=NTFS_META_LIMIT)fail();
