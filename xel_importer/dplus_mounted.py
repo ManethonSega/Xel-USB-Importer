@@ -85,6 +85,7 @@ def serve_once(channel,pid,uid,record,request,root,config,writer,authorized):
         except SourceDenied:result=b'stopped'
     finally:os.close(fd)
     channel.sendall(result)
+    return digest
 
 
 class ReviewedSlot:
@@ -148,7 +149,7 @@ class ReviewedSlot:
                         pulse(self.review)
                         return True
                     with transfer_scope(self.review):
-                        serve_once(channel,pid,self.binding.uid,record,request,private_root,config,writer,live)
+                        self.closed_digest=serve_once(channel,pid,self.binding.uid,record,request,private_root,config,writer,live)
                     return
         finally:
             self.revoke()

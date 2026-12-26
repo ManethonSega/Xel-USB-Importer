@@ -125,7 +125,10 @@ class GenerationSet:
         try:
             backend.stop(binding)
             backend.remove(binding)
-            if self.ownership:self.ownership.release(binding)
+            if self.ownership:
+                self.ownership.release(binding)
+                confirm=getattr(backend,'confirm_release',None)
+                if confirm:confirm()
         except BaseException:
             self.blocked.add(slot)
             raise

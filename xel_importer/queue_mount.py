@@ -185,7 +185,13 @@ def consume(db,source,pipe,config,view):
         if (grant['kind'],grant['path'],grant['source'])!=('cifs',config['root_path'],config['share']):
             raise SourceDenied('Unexpected worker destination mount')
         with db.connect() as conn:
-            stamp=current_operator_intent(conn,uid,cid)
+            previous=conn.execute("SELECT detail FROM events WHERE job_id=? AND kind='mounted-claim'",(job,)).fetchall()
+            admitted=None
+            if config['index']!=config['routes'][0][0]:
+                if len(previous)!=1:raise SourceDenied('Prior volume admission missing')
+                admitted=tuple(json.loads(previous[0][0])['intent'])
+            elif previous:raise SourceDenied('Transfer already admitted')
+            stamp=current_operator_intent(conn,uid,cid,job=job,admitted=admitted)
         if not stamp or scope_digest(row,config['generation'],stamp,config['routes'])!=config['digest']:
             raise SourceDenied('Independent job scope changed')
         routes=config['routes']
@@ -196,6 +202,8 @@ def consume(db,source,pipe,config,view):
         with db.connect() as conn:
             reservation=active_reservation(conn,job,uid,cid)
             if not reservation:raise SourceDenied('Missing active reservation')
+            if not previous:
+                engine._event(conn,job,'mounted-claim',canonical(dict(intent=stamp,digest=config['digest'])))
             held=reservation['bytes']
             prior=conn.execute("SELECT detail FROM events WHERE job_id=? AND kind='continued-from'",(job,)).fetchone()
             if prior and len(routes)!=1:raise SourceDenied('Continuation requires one reviewed volume')

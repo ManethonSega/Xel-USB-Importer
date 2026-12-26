@@ -406,7 +406,8 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
     paused=None;previous=None
     journal_dir=case_root/'journal';journal_dir.mkdir(mode=0o700)
     JournalStore(journal_dir).initialize()
-    for case in ('dual','queue','ui-dual','cancel','pause','midcopy','fresh-copy','continue','withdraw','reconnected','active-disable','mid-disable','crash'):
+    for trial in ('dual','queue','ui-dual','cancel','pause','midcopy','fresh-copy','continue','withdraw','reconnected','active-disable','mid-disable','restart-loss','restart-resume','crash'):
+        case={'restart-loss':'crash','restart-resume':'continue'}.get(trial,trial)
         images,hashes,expected=originals
         if case in ('midcopy','fresh-copy','continue','mid-disable','crash'):
             images=[burst_image,images[1]]
@@ -416,7 +417,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
         assert not journal.load().entries
         restart=case!='dual'
         count=1 if case in ('reconnected','fresh-copy','continue','mid-disable','crash') else 3 if case=='queue' else 2
-        area=case_root/case;area.mkdir(mode=0o755)
+        area=case_root/trial;area.mkdir(mode=0o755)
         with ExitStack() as stack:
             for folder in (PROFILE.parent,DYNAMIC_SOCKET.parent.parent,DYNAMIC_SOCKET.parent.parent/'slots'):
                 folder.mkdir(mode=0o755)
@@ -454,6 +455,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                     assert req.generation!=previous
                     previous=req.generation
                 name='dplus-midcopy-0' if case=='continue' else f'dplus-{case}-{i}'
+                if trial.startswith('restart-'):name='dplus-restart-0'
                 policies.append(policy)
                 rows.append((req,name))
             from xel_importer.c_authority import Destination
@@ -595,7 +597,9 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                 params.write_text(json.dumps(dict(json.loads(params.read_text()),case='enable',restart=True)))
                 run_browser()
                 assert controller.status()==dict(enabled=True,active=(),blocked=())
-            if case=='crash':
+            if trial=='crash':
+                # A missing receipt ledger must retain the reservation and quarantine.
+                (journal_dir/'released.json').rename(journal_dir/'withheld.json')
                 assert controller.disable()==dict(enabled=False,active=(),blocked=())
                 resources.close()
                 assert not PROFILE.exists()
@@ -605,7 +609,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                                  for p in published.rglob('*') if p.is_file()}
                 assert not (share/'no-retry').exists()
                 assert hashes[0]==hashlib.sha256(images[0].read_bytes()).digest()
-        print('PASS: D+ ordinary simultaneous lab',case,'independent outputs, exclusive reopen and unchanged source hashes',flush=True)
+        print('PASS: D+ ordinary simultaneous lab',trial,'independent outputs, exclusive reopen and unchanged source hashes',flush=True)
         if case=='dual':clean_boot_boundary(journal_dir,True)
     clean_boot_boundary(journal_dir,False)
     def unexpected_scan(manager):

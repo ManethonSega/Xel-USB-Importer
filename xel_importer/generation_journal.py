@@ -38,7 +38,35 @@ def unique_pairs(items):
     return result
 
 
+def release_key(job,operator,digest):
+    if (type(job) is not str or type(operator) is not int or operator<=0
+            or type(digest) is not str or not DIGEST.fullmatch(digest)):
+        raise SourceDenied('Invalid transfer identity')
+    return hashlib.sha256(json.dumps([job,operator,digest]).encode()).hexdigest()
+
+
 class JournalStore:
+    def _releases(self,fd):
+        try:items=json.loads(self._private_bytes(fd,'released.json',MAX_BYTES))
+        except FileNotFoundError:return []
+        except (ValueError,RecursionError) as exc:raise SourceDenied('Invalid release history') from exc
+        if (type(items) is not list or len(items)>MAX_RETIRED or
+                any(type(k) is not str or not DIGEST.fullmatch(k) for k in items)):
+            raise SourceDenied('Invalid release history')
+        return items
+
+    def released(self,key):
+        if type(key) is not str or not DIGEST.fullmatch(key):raise SourceDenied('Invalid release key')
+        with self._locked() as fd:return key in self._releases(fd)
+
+    def record_release(self,key):
+        if type(key) is not str or not DIGEST.fullmatch(key):raise SourceDenied('Invalid release key')
+        with self._locked() as fd:
+            prior=self._releases(fd)
+            if key not in prior:
+                self._replace(fd,'released.json',json.dumps((prior+[key])[-MAX_RETIRED:]).encode())
+
+
     def __init__(self,root,*,expected_uid=0):
         self.root=Path(root)
         self.uid=expected_uid

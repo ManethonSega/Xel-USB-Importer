@@ -202,6 +202,9 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     async def lifespan(app):
         with db.singleton():
             db.bind_mode(mode)
+            if mode=='D+':
+                from .mounted_continuation import recover_released
+                recover_released(db)
             db.recover()
             app.state.reviewed_import=None
             app.state.reviewed_image=None

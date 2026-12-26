@@ -393,3 +393,20 @@ class Cancellation(unittest.TestCase):
                 self.assertEqual(client.close(),confirmed)
                 server.join(4)
                 self.assertEqual(seen,['mounted-import','release'])
+
+class ReleasedTransferTests(unittest.TestCase):
+    def test_receipt_is_persistent_and_exact_and_fails_closed(self):
+        import os
+        from xel_importer.generation_journal import JournalStore, release_key
+        with tempfile.TemporaryDirectory() as tmp:
+            journal=JournalStore(tmp,expected_uid=os.getuid())
+            journal.initialize()
+            key=release_key('b'*32,1,'c'*64)
+            self.assertFalse(journal.released(key))
+            journal.record_release(key)
+            self.assertTrue(JournalStore(tmp,expected_uid=os.getuid()).released(key))
+            for bad in (('a'*32,1,'c'*64),('b'*32,2,'c'*64),('b'*32,1,'a'*64)):
+                self.assertFalse(journal.released(release_key(*bad)))
+            with self.assertRaises(SourceDenied):journal.released('../invalid')
+            (Path(tmp)/'released.json').write_text('["invalid"]')
+            with self.assertRaises(SourceDenied):journal.released(key)

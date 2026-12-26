@@ -153,3 +153,11 @@ class PeerBackend:
         fd=os.open('/dev/'+node,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_NONBLOCK|os.O_CLOEXEC)
         try:verify_fd(fd,record)
         finally:os.close(fd)
+
+    def confirm_release(self):
+        from .generation_journal import release_key
+        digest=getattr(self.slot,'closed_digest',None)
+        if digest is None:return
+        review=self.slot.review
+        require(self.stopped and self.receipts==sorted(review.import_review[1:]))
+        self.slot.journal.record_release(release_key(review.import_review[2],review.operator,digest))
