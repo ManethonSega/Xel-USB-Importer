@@ -71,7 +71,7 @@ class GenerationController:
                    else 'active' if active else 'waiting')
             return dict(protocol='generation-v2',enabled=status['enabled'],state=state,active=active)
 
-    def attach_host(self,observe):
+    def attach_host(self,observe,*,expected_toggle=None):
         """Accept two matching trusted host observations. No worker grant here.
 
         The operator can disable during a slow host scan. Never hold the
@@ -86,7 +86,10 @@ class GenerationController:
                 self.workers.disable()
                 raise
             return self.toggle
-        with self.lock:epoch=permitted()
+        with self.lock:
+            epoch=permitted()
+            if expected_toggle is not None and epoch!=expected_toggle:
+                raise SourceDenied('D+ preference changed before observation')
         policy,device=observe()
         request,authority=admit(policy,device)
         with self.lock:
@@ -279,7 +282,7 @@ class _Ownership:
 
 
 @contextlib.contextmanager
-def supervisor_session(journal,backend_factory):
+def supervisor_session(journal,backend_factory,*,rediscover=None):
     """Restart a disposable D+ controller without replaying device grants."""
     with journal._locked() as root:
         fd=os.dup(root)
@@ -292,7 +295,15 @@ def supervisor_session(journal,backend_factory):
         finished=False
         try:
             if ownership.enabled:manager.workers.enable()
-            manager.refresh()
+            status=manager.refresh()
+            # A saved preference authorizes observation only. Do not mix a
+            # clean startup scan with reconciliation of any previous slot.
+            # In particular, do not refresh newly discovered records into
+            # workers until the supervisor has supplied independent reviews.
+            if (rediscover is not None and status['enabled'] and not status['blocked']
+                    and not status['active'] and not journal.load().entries):
+                rediscover(manager)
+                ownership.require_open()
             yield manager
             finished=True
         finally:

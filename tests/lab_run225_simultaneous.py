@@ -519,7 +519,17 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                 review=dict(profile.entries)[binding]
                 slot=ReviewedSlot(journal,binding,review,lambda:observed(binding.request.record(),images[binding.slot]))
                 return PeerBackend(slot,policies[binding.slot],uid,gid,resources)
-            controller=stack.enter_context(supervisor_session(journal,backend))
+            discovered=[]
+            def rediscover(manager):
+                # Generated observations only. The supervisor must initiate
+                # discovery before the control socket and fresh reviews exist.
+                assert not PROFILE.exists() and not manager.workers.backends
+                for index in range(count):
+                    discovered.append(media.enter_context(attachment(images[index],index,manager)))
+                assert not manager.workers.backends
+            controller=stack.enter_context(supervisor_session(journal,backend,rediscover=rediscover))
+            assert len(discovered)==(count if restart else 0)
+            if restart:print('PASS: startup rediscovered before independent review',case,len(discovered),flush=True)
             stack.enter_context(control_socket(controller,uid,gid))
             result=controller.status()
             if not restart:
@@ -528,7 +538,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
             assert result==dict(enabled=True,active=(),blocked=())
             parent=[mount.stat().st_dev,mount.stat().st_ino]
             for i in range(count):
-                req,policy=media.enter_context(attachment(images[i],i,controller))
+                req,policy=discovered[i] if restart else media.enter_context(attachment(images[i],i,controller))
                 if i==0:
                     assert req.generation!=previous
                     previous=req.generation
@@ -676,6 +686,8 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
         print('PASS: D+ ordinary simultaneous lab',case,'independent outputs, exclusive reopen and unchanged source hashes',flush=True)
         if case=='dual':clean_boot_boundary(journal_dir,True)
     clean_boot_boundary(journal_dir,False)
-    with supervisor_session(JournalStore(journal_dir),backend) as stopped:
+    def unexpected_scan(manager):
+        raise AssertionError('Disabled supervisor scanned devices')
+    with supervisor_session(JournalStore(journal_dir),backend,rediscover=unexpected_scan) as stopped:
         assert stopped.status()==dict(enabled=False,active=(),blocked=())
         print('PASS: explicit disable survives supervisor restart',flush=True)

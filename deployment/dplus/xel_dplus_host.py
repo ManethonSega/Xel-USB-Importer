@@ -398,7 +398,7 @@ def docker_guard(config, major):
         fail("D+ helper security contract mismatch")
 
 
-def supervised_add(manager, node):
+def supervised_add(manager, node, *, expected_toggle=None):
     """In-process disposable v2 supervisor only. No CLI or installer switch.
 
     Reuse all host exclusions. This adapter may only observe an already
@@ -422,7 +422,59 @@ def supervised_add(manager, node):
             row['diskseq'],row['size'],row['sector'],row['port'],row['model'],row['serial_hint'],
             read_only=True,removable=True,usb_mass_storage=True,in_use=False,pool_member=False,partitions=partitions)
         return approved,device
-    return manager.attach_host(snapshot)
+    return manager.attach_host(snapshot,expected_toggle=expected_toggle)
+
+
+def protected_candidates():
+    """Kernel hints only. Never open a disk or change a flag during enumeration."""
+    candidates=[]
+    for entry in Path('/sys/class/block').iterdir():
+        if not NODE.fullmatch(entry.name):
+            continue
+        try:
+            path=entry.resolve(strict=True)
+            if (not path.is_relative_to('/sys/devices') or path.name!=entry.name
+                    or number(path/'removable',1)!=1 or number(path/'ro',1)!=1):
+                continue
+            controller_and_port(path)
+        except (OSError,ValueError,RuntimeError):
+            continue
+        candidates.append(entry.name)
+    return tuple(sorted(candidates))
+
+
+def supervised_rediscover(manager):
+    """Observe already protected disks on a clean, enabled supervisor restart."""
+    from xel_importer.generation_controller import GenerationController
+    if type(manager) is not GenerationController or not manager.ownership:
+        fail('Live supervisor required for rediscovery')
+    with manager.lock:
+        manager.ownership.require_open()
+        if (not manager.ownership.enabled or not manager.workers.enabled or manager.journal.load().entries
+                or manager.status()['blocked'] or manager.status()['active']):
+            fail('Clean enabled supervisor required for rediscovery')
+        epoch=manager.toggle
+    accepted=[]
+    for name in protected_candidates():
+        with manager.lock:
+            if manager.toggle!=epoch:
+                fail('D+ preference changed during rediscovery')
+        # Use the same two independent observations, exclusions and Docker
+        # checks as a hotplug add. Never consume a saved worker grant here.
+        try:
+            accepted.append(supervised_add(manager,'/dev/'+name,expected_toggle=epoch))
+        except (FileNotFoundError,RuntimeError,ValueError):
+            # Ineligible or departed media cannot authorize another slot.
+            # Do not suppress a changed journal or ownership failure.
+            manager.ownership.require_open()
+            manager.journal.load()
+            print('D+ restart observation refused for',name,file=sys.stderr)
+    return tuple(accepted)
+
+
+def supervised_session(journal,backend_factory):
+    from xel_importer.generation_controller import supervisor_session
+    return supervisor_session(journal,backend_factory,rediscover=supervised_rediscover)
 
 
 def supervised_remove(manager, node):

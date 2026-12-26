@@ -40,6 +40,68 @@ class HostEvents(unittest.TestCase):
             return row
         self.observe.side_effect=observation
 
+    def test_startup_discovers_two_current_protected_disks_only_when_enabled(self):
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            store=JournalStore(root,expected_uid=root.stat().st_uid)
+            store.initialize()
+            discover=Mock(side_effect=host.supervised_rediscover)
+            def unexpected(binding):
+                self.fail('Starting a worker without fresh independent review')
+            with supervisor_session(store,unexpected,rediscover=discover) as manager:
+                discover.assert_not_called()
+                manager.enable()
+            with patch.object(host,'protected_candidates',return_value=('sdb','sdc')):
+                with supervisor_session(store,unexpected,rediscover=discover) as manager:
+                    discover.assert_called_once_with(manager)
+                    self.assertEqual(self.observe.call_count,4)
+                    self.assertEqual(self.guard.call_count,4)
+                    self.assertEqual([b.request.host_name for b in store.load().entries],['sdb','sdc'])
+                    self.assertEqual(manager.status(),dict(enabled=True,active=(),blocked=()))
+                    self.protect.assert_not_called()
+                    manager.disable()
+            with supervisor_session(store,unexpected,rediscover=discover):
+                self.assertEqual(discover.call_count,1)
+
+    def test_protected_candidates_require_usb_removable_and_existing_read_only(self):
+        with patch.object(Path,'iterdir',return_value=[Path('/sys/class/block/'+name)
+                for name in ['sdb1','sdc','sda','loop7','sdd','sdb','sde']]), \
+                patch.object(Path,'resolve',lambda p,**kw: Path('/sys/devices')/p.name), \
+                patch.object(host,'controller_and_port',side_effect=lambda p:
+                    host.fail('not USB') if p.name=='sde' else ('c','p','u')), \
+                patch.object(host,'number',side_effect=lambda p,*a:int((p.parent.name,p.name) not in
+                    (('sda','removable'),('sdd','ro')))):
+            self.assertEqual(host.protected_candidates(),('sdb','sdc'))
+
+    def test_restart_skips_excluded_source_without_opening_a_worker(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            store=JournalStore(root,expected_uid=root.stat().st_uid)
+            store.initialize()
+            with host.supervised_session(store,lambda b:self.fail('Unexpected worker')) as manager:
+                manager.enable()
+            original=self.observe.side_effect
+            def reject_first(node,*a,**kw):
+                if node=='/dev/sdb':host.fail('Pool member refused')
+                return original(node,*a,**kw)
+            self.observe.side_effect=reject_first
+            with patch.object(host,'protected_candidates',return_value=('sdb','sdc')), \
+                    host.supervised_session(store,lambda b:self.fail('Unexpected worker')) as manager:
+                self.assertEqual([b.request.host_name for b in store.load().entries],['sdc'])
+                self.assertEqual(manager.status(),dict(enabled=True,active=(),blocked=()))
+                self.protect.assert_not_called()
+
+    def test_old_scan_cannot_cross_disable_and_reenable(self):
+        self.manager.enable()
+        old=self.manager.toggle
+        self.manager.disable()
+        self.manager.enable()
+        with self.assertRaises(SourceDenied):
+            host.supervised_add(self.manager,'/dev/sdb',expected_toggle=old)
+        self.observe.assert_not_called()
+        self.assertFalse(self.store.load().entries)
+
     def test_enable_before_any_observation_then_two_devices_and_exact_removal(self):
         with self.assertRaises(SourceDenied):host.supervised_add(self.manager,'/dev/sdb')
         self.observe.assert_not_called()

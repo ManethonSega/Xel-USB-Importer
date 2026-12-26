@@ -143,6 +143,18 @@ class GenerationControllerTests(unittest.TestCase):
         from xel_importer.generation_controller import supervisor_session
         return supervisor_session(self.journal,self.factory)
 
+    def test_no_startup_discovery_over_unconfirmed_ownership(self):
+        from xel_importer.generation_controller import supervisor_session
+        from unittest.mock import Mock
+        callback=Mock()
+        with self.assertRaises(SourceDenied):
+            with self.session() as manager:
+                manager.enable()
+                self.backends[0].fail_stop=True
+        with supervisor_session(self.journal,self.factory,rediscover=callback) as manager:
+            self.assertEqual(manager.status()['blocked'],(0,))
+            callback.assert_not_called()
+
     def test_remember_choice_never_reuse_workers_or_receipts(self):
         with self.session() as manager:
             self.assertFalse(manager.status()['enabled'])
