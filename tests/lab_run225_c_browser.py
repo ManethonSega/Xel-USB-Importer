@@ -437,6 +437,15 @@ def main(evidence,pair=None,scale_case=None,packaged=None):
             os.chdir(modules);os.environ['PYTHONPATH']=str(modules)
             with cifs(c_profile_scope=True,writer=(uid,gid),disk_backed=bool(scale_case)) as (mount,share):
                 if not scale_case and not pair:
+                    from xel_importer import mounted_session
+                    original=mounted_session._one_volume
+                    def trace_part(fd,record,part,*args):
+                        print('Starting private volume',part.method,part.filesystem,part.scope,flush=True)
+                        try:return original(fd,record,part,*args)
+                        except Exception as error:
+                            print('Generated volume interrupted',part.filesystem,type(error).__name__,str(error),flush=True)
+                            raise
+                    cleanup.enter_context(patch.object(mounted_session,'_one_volume',trace_part))
                     for direct in (False,True):
                         for case in ('gpt','gpt-selected'):
                             trial(base,mount,share,case,uid,gid,evidence,mounted=True,dplus=direct,packaged=packaged)

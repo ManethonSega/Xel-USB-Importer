@@ -44,6 +44,25 @@ def io_limits(nodes):
                 limits[key]=min(limits.get(key,int(value)),int(value))
     return bounds if seen else None
 
+def clean_cache(snapshot,usage):
+    """Estimate only clean inactive disk pages, retaining dirty and shared pages."""
+    if not snapshot or not usage:return 0
+    try:
+        stats=dict(line.split() for line in snapshot.splitlines())
+        inactive,total,dirty,writing,shared=(int(stats[k]) for k in
+            ('inactive_file','file','file_dirty','file_writeback','shmem'))
+        if not 0<=inactive<=total<=usage or min(dirty,writing,shared)<0:return 0
+        return max(0,inactive-dirty-writing-shared)
+    except (ValueError,KeyError):
+        return 0
+
+
+def memory_pressure(kernel):
+    cap,used=kernel['memory_bytes'],kernel['memory_used']
+    if not cap or used is None:return False
+    return used-kernel.get('reclaimable_cache',0)>=.9*cap
+
+
 def limits(root=Path("/sys/fs/cgroup")):
     # Only the actual cgroup v2 hierarchy, never host-visible RAM as an asserted cap.
     membership = _read(Path("/proc/self/cgroup")) or ""
@@ -82,6 +101,7 @@ def limits(root=Path("/sys/fs/cgroup")):
     events=_read(group/"memory.events") or ""
     mem_events={key:int(value) for key,value in (line.split() for line in events.splitlines() if len(line.split())==2)}
     return {"cpu": cpus, "memory_bytes": ram, "memory_used": int(usage) if usage else None,
+            "reclaimable_cache":clean_cache(_read(group/"memory.stat"),int(usage) if usage else None),
             "io_bytes":io_totals,"io_limits":io_limits(nodes),"memory_events":mem_events,
             "cpu_usage_usec": int(times["usage_usec"]) if "usage_usec" in times else None,
             "affinity": len(os.sched_getaffinity(0)), "cgroup_v2": known and (root/"cgroup.controllers").exists()}

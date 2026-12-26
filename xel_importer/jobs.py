@@ -141,8 +141,7 @@ class JobManager:
             if self.stopping:return
             prefs=performance.settings(self.db)
             kernel=performance.limits()
-            pressure=bool(kernel["memory_bytes"] and kernel["memory_used"] is not None and
-                          kernel["memory_used"] >= .9*kernel["memory_bytes"])
+            pressure=performance.memory_pressure(kernel)
             with self.db.connect() as conn:
                 # Immutable physical device identity, not partition/connection ID.
                 rows=[dict(r) for r in conn.execute("""SELECT jobs.*,job_controls.*,cd.device_id,
@@ -185,8 +184,7 @@ class JobManager:
         kernel=performance.limits()
         if (not device or self.stopping or self.preview_active or
                 any(a[0]==device for a in self.active.values()) or
-                kernel["memory_bytes"] and kernel["memory_used"] is not None and
-                kernel["memory_used"]>=.9*kernel["memory_bytes"]):
+                performance.memory_pressure(kernel)):
             raise ImportDenied("Wait for a free source preview slot and source release")
 
     @contextlib.contextmanager
@@ -214,8 +212,7 @@ class JobManager:
             prefs=performance.settings(self.db);kernel=performance.limits()
             if (self.stopping or (scanning and any(a[1] for a in self.active.values())) or self.preview_active or len(self.active)>=prefs["slots"] or
                 any(a[2]==image for a in self.active.values()) or
-                kernel["memory_bytes"] and kernel["memory_used"] is not None and
-                kernel["memory_used"]>=.9*kernel["memory_bytes"]):
+                performance.memory_pressure(kernel)):
                 raise ImportDenied("Wait for a free large-image preview slot")
             self.preview_image=image;self.scanning=scanning
         try:yield

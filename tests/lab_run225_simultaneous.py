@@ -271,14 +271,9 @@ def exercise(origin,passwords,params,app):
             job=params['paused']
             card=page.locator(f'#jobs [data-job-id="{job}"]')
             expect(card.locator('.mounted-progress')).to_contain_text(re.compile(r'· [1-9][0-9]* of '),timeout=75000)
-            if params['case']=='mid-disable':
-                # Require live publication and capture the browser's own
-                # estimate only if the samples are sufficiently stable.
-                deadline=time.monotonic()+12
-                while time.monotonic()<deadline and 'Publication ≈' not in card.inner_text():
-                    page.wait_for_timeout(200)
-                assert card.get_attribute('data-state')=='running'
-                print('Live publication estimate displayed', 'Publication ≈' in card.inner_text(),flush=True)
+            # Send the real control at first visible progress. The long
+            # workload measures rate and ETA separately, without delaying Stop.
+            assert card.get_attribute('data-state')=='running'
             if params['case']=='crash':
                 browser.close()
                 return 'interrupt-live-app'

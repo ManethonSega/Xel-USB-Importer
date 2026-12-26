@@ -287,6 +287,19 @@ class Run4Tests(unittest.TestCase):
         self.terminal(same,'completed')
         with manager.source_preview(self.a.device):pass
 
+    def test_disk_cache_cannot_permanently_block_next_usb_import(self):
+        machine=dict(memory_bytes=1000,memory_used=998)
+        stats='inactive_file 800\nfile 900\nfile_dirty 25\nfile_writeback 25\nshmem 50'
+        machine['reclaimable_cache']=performance.clean_cache(stats,998)
+        self.assertEqual(machine['reclaimable_cache'],700)
+        with patch("xel_importer.performance.limits",return_value=machine):
+            with self.app.state.jobs.source_preview(self.b.device):pass
+            for unsafe in (None,'file 999',stats.replace('800','1100'),
+                           stats.replace('25','-1'),stats.replace('800','125')):
+                machine['reclaimable_cache']=performance.clean_cache(unsafe,998)
+                with self.assertRaises(ImportDenied):
+                    with self.app.state.jobs.source_preview(self.b.device):pass
+
     def test_source_preview_quarantine_pressure_and_exception_release(self):
         manager=self.app.state.jobs
         with self.db.connect() as c:

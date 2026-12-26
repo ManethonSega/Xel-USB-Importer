@@ -297,7 +297,12 @@ def consumer_result(run):
         run()
     except NativeReleaseUnconfirmed:
         return 21
-    except (ImportDenied,storage.StorageDenied,SourceDenied):
+    except (ImportDenied,storage.StorageDenied,SourceDenied) as exc:
+        # Keep names, paths and source data out of service diagnostics.
+        if __name__=='__main__':
+            import traceback
+            location=traceback.extract_tb(exc.__traceback__)[-1]
+            print('Stopped mounted transfer',type(exc).__name__,location.name,location.lineno,file=sys.stderr)
         return 20
     return 0
 

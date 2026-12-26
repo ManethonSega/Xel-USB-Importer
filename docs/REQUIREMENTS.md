@@ -1,6 +1,6 @@
 # Requirements and acceptance register
 
-**26 December 2026, Run 22.5.** T01 through T03 passed, including T02 independent re-review and the exact offline reload. [Run 22.5 evidence](evidence/run22-5/README.md) documents generated C and D+ workflows. Strict totals remain 4 S / 40 P / 0 M. E01 through E10 and OSS01 through OSS16 remain in scope. H01 through H12 remain unperformed for each method.
+**26 December 2026, Run 22.5.** [Current Run 22.5 evidence](evidence/run22-5/private-server.md) documents generated C and D+ workflows. Strict totals remain 4 S / 40 P / 0 M. E01 through E10 and OSS01 through OSS16 remain in scope. H01 through H12 remain unperformed for each method.
 
 | Requirements reviewed | Additional development evidence | Remaining acceptance work |
 | --- | --- | --- |

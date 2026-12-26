@@ -12,6 +12,9 @@ for(let i=0;i<3;i++){
   assert.equal(sample("A",2000*i,1000*i),null);
   assert.equal(sample("B",2000*i,0),null);
 }
+// Source changes and manual refreshes may sample more often than the 2s poll.
+for(let i=0;i<6;i++)assert.equal(sample("quick",1000*i,500*i),null);
+assert.equal(sample("quick",6000,3000).rate,500);
 const result=sample("A",6000,3000);
 assert.equal(result.rate,500);
 assert.equal(result.seconds,14);

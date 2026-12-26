@@ -533,7 +533,7 @@ function publicationEstimate(j,now){
   }
   if(now-last.at>=1000){
     samples.push(next);
-    if(samples.length>6)samples.shift();
+    if(samples.length>7)samples.shift();
   }
   const first=samples[0],end=samples.at(-1),elapsed=end.at-first.at;
   if(samples.length<4||elapsed<6000)return null;
@@ -659,11 +659,11 @@ async function refreshJobsOnce(){
   const setup=await api("setup");
   const free=setup.roots.filter(r=>r.available).map(r=>r.label+": "+fmtBytes(r.usable_bytes)).join("; ");
   for(const r of setup.roots){if(!r.available)item(q("alerts"),r.label+" · storage unavailable","review");else if(r.usable_bytes===0)item(q("alerts"),r.label+" · free-space floor reached","review");}
-  if(scope.kernel.memory_used!=null&&scope.kernel.memory_bytes&&scope.kernel.memory_used>=.8*scope.kernel.memory_bytes)item(q("alerts"),"Aggregate memory pressure","review");
+  if(scope.kernel.memory_used!=null&&scope.kernel.memory_bytes&&scope.kernel.memory_used-(scope.kernel.reclaimable_cache??0)>=.8*scope.kernel.memory_bytes)item(q("alerts"),"Aggregate memory pressure","review");
   if(!q("alerts").children.length)item(q("alerts"),"No issues to review.");
   fields(q("dashboard-metrics"),[["Running",jobs.filter(j=>j.state==="running").length],["Queued",jobs.filter(j=>j.state==="queued").length],
     ["Observed job work rates",jobs.some(j=>j.speed!=null)?Object.entries(jobs.filter(j=>j.speed!=null).reduce((a,j)=>(a[j.work_label]=(a[j.work_label]||0)+j.speed,a),{})).map(([k,v])=>fmtBytes(v)+"/s "+k).join(" · "):"Unknown"],["Available for jobs",free||"Unavailable"],
-    ["Kernel CPU ceiling",scope.kernel.cpu??"Unverified"],["Kernel memory used",fmtBytes(scope.kernel.memory_used)]]);
+    ["Kernel CPU ceiling",scope.kernel.cpu??"Unverified"],["Kernel memory used",fmtBytes(scope.kernel.memory_used)],["Clean inactive cache",fmtBytes(scope.kernel.reclaimable_cache)]]);
 }
 document.addEventListener("visibilitychange",()=>publicationSamples.clear());
 // The server owns the queue. Keep polling independent of the current view.

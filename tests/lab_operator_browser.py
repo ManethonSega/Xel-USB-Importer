@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import re
 import socket
 import threading
 import time
@@ -242,7 +243,7 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
                 expect(row).to_be_visible(timeout=60000)
                 previous=None
                 start=advanced=time.monotonic()
-                crossed=False
+                crossed=estimate_seen=False
                 while True:
                     jobs=operator.request.get(origin+"/api/jobs").json()
                     current=next(j for j in jobs if j['id']==parameters['job'])
@@ -250,6 +251,10 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
                         assert current['state']==terminal,(current['state'],current.get('detail'))
                         break
                     now=time.monotonic()
+                    if not estimate_seen and parameters.get('mounted') and 'Publication ≈' in row.inner_text():
+                        estimate_seen=True
+                        row.screenshot(path=str(out/(name+'-publication-estimate.png')))
+                        print('PASS: live publication speed and ETA',name,flush=True)
                     if not crossed and now-start>=460:
                         crossed=True
                         print("Crossed the 460s diagnostic window in qualification",flush=True)
@@ -261,6 +266,10 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
                     assert now-advanced<460,('No progress for 460 seconds',marker,current['stage'])
                     operator.wait_for_timeout(2000)
                 expect(row).to_have_attribute("data-state",terminal,timeout=15000)
+            elif gpt:
+                expect(row).to_have_attribute('data-state',re.compile('^(completed|interrupted|failed)$'),timeout=120000)
+                result=operator.request.get(origin+'/api/imports/'+parameters['job']).json()
+                assert result['state']==terminal,(result['detail'],result['issues'],result.get('mounted_manifest'))
             else:
                 expect(row).to_have_attribute("data-state",terminal,timeout=460000 if scale else 120000)
         finally:
