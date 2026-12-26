@@ -16,6 +16,17 @@ class OfflineHostTests(unittest.TestCase):
         self.files={'__init__.py':b'', 'generation_controller.py':b'supervisor\n', 'static/app.js':b'js'}
         self.payload=b''.join(len(data).to_bytes(8,'big')+data for data in self.files.values())
 
+    def test_packaged_marker_only_accepts_pinned_image_and_no_device(self):
+        from xel_importer.ntfs_probe import offline_command
+        from xel_importer.native_reader import Slice
+        from xel_importer.devices import SourceDenied
+        with self.assertRaises(SourceDenied):offline_command('latest',4096,Slice(0,4096))
+        cmd=offline_command('sha256:'+'1'*64,4096,Slice(0,4096))
+        for flag,value in (('--network','none'),('--pull','never'),('--cap-drop','ALL'),('--user','65534:65534')):
+            self.assertEqual(cmd[cmd.index(flag)+1],value)
+        self.assertIn('--read-only',cmd)
+        self.assertFalse({'--privileged','--device','--mount','-v','--volume'}.intersection(cmd))
+
     def test_exact_host_sources_and_no_network_or_devices(self):
         stage_sources(self.root,self.files,self.payload)
         for key,data in self.files.items():

@@ -368,6 +368,9 @@ def main(evidence,pair=None,scale_case=None,packaged=None):
             modules=base/'code';modules.mkdir(mode=0o755)
             runtime=Path(auth.__file__).resolve().parent
             if packaged is not None:
+                from xel_importer import ntfs_probe
+                from functools import partial
+                cleanup.enter_context(patch.object(ntfs_probe,'live_marker',partial(ntfs_probe.live_marker,image=packaged)))
                 staged=Path(os.environ['XEL_LAB_OFFLINE_ROOT'])/'xel_importer'
                 require(runtime==staged and runtime!=Path(__file__).resolve().parents[1]/'xel_importer',
                         'Refusing host code outside the staged offline image')

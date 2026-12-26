@@ -8,7 +8,7 @@ Offline USB file import, disk imaging and data recovery manager for **TrueNAS Co
 
 ## Run 22.5 in development for C and D+
 
-**Run 22.5, 26 December 2026.** 5/16 implementation tasks accepted (T01, T02, T03, T04, T08). [Current evidence and remaining work](docs/evidence/run22-5/private-server.md). Automatic detection and paged manifest tests passed. Two concurrent disposable D+ imports passed. Installed service integration, interrupted-job continuation, performance at scale, final review and offline acceptance remain open. No production deployment.
+**Run 22.5, 26 December 2026.** 7/16 implementation tasks accepted (T01 through T06 and T08). [Current evidence and remaining work](docs/evidence/run22-5/private-server.md). Both methods passed whole-disk and second-partition selection tests. The D+ supervisor ran simultaneous imports and queued a third drive. Installed service integration, interrupted-job continuation, performance at scale, final review and offline acceptance remain open. No production deployment.
 
 [Browser evidence](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51978130919) on `6067b00` includes a 98-file fresh import with 11 prior files preserved and a separate crash with seven verifiable receipts. [Four matched comparisons per method](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51978130967) on the 33-file tree measured median mounted rsync times of 26.33 seconds for C and 25.35 seconds for D+. Native TSK medians were 74.36 and 71.48 seconds respectively. These measurements do not establish large-workload performance.
 

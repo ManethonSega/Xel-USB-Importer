@@ -1,6 +1,6 @@
 # Acceptance on the Lenovo
 
-**Run 22.5, 26 December 2026.** 5/16 implementation tasks accepted (T01, T02, T03, T04, T08). [Current evidence and remaining work](evidence/run22-5/private-server.md). Automatic detection and paged manifest tests passed. Two concurrent disposable D+ imports passed. Installed service integration, interrupted-job continuation, performance at scale, final review and offline acceptance remain open. No production deployment.
+**Run 22.5, 26 December 2026.** 7/16 implementation tasks accepted (T01 through T06 and T08). [Current evidence and remaining work](evidence/run22-5/private-server.md). Both methods passed whole-disk and second-partition selection tests. The D+ supervisor ran simultaneous imports and queued a third drive. Installed service integration, interrupted-job continuation, performance at scale, final review and offline acceptance remain open. No production deployment.
 
 
 **22 December 2026** · [Run 20 integration decision and test evidence](RUN_20_ACCEPTANCE.md). This software update preserves the 44 requirement classifications and both physical test registers. Earlier dated checkpoints retain their original scope.

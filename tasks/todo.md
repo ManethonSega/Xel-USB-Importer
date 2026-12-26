@@ -1,6 +1,6 @@
 ## Run 22.5 implementation checklist
 
-**Run 22.5, 26 December 2026.** 5/16 implementation tasks accepted (T01, T02, T03, T04, T08). [Current evidence and remaining work](../docs/evidence/run22-5/private-server.md). Automatic detection and paged manifest tests passed. Two concurrent disposable D+ imports passed. Installed service integration, interrupted-job continuation, performance at scale, final review and offline acceptance remain open. No production deployment.
+**Run 22.5, 26 December 2026.** 7/16 implementation tasks accepted (T01 through T06 and T08). [Current evidence and remaining work](../docs/evidence/run22-5/private-server.md). Both methods passed whole-disk and second-partition selection tests. The D+ supervisor ran simultaneous imports and queued a third drive. Installed service integration, interrupted-job continuation, performance at scale, final review and offline acceptance remain open. No production deployment.
 
 
 [Detailed design](../docs/RUN_22_5.md) · [Dependencies and proof per task](../docs/RUN_22_5.md#ordered-implementation-work) · [Qualification](../docs/RUN_22_5.md#qualification-contract)
@@ -19,14 +19,14 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
   - [x] Independent full 4 MiB sealed test snapshot over C and D+ peer-checked fixture transports. Corrected zero-byte handshake expectation; hosted focused suite 24/24 passed, including real formatter matrix. Arbitrary-size runtime probing remains unqualified.
   - [x] Actual independent sfdisk GPT with ext4/exFAT volumes, exact bounded scopes and bad backup CRC rejection; combined hosted focused suite 31/31.
   - [x] FAT16/32 independently check both FAT reserved entries and clean/error flags; exFAT checks main/backup checksums and immutable fields, dirty/media-fail controls. Actual formatted images and isolated mounted import lab passed. NTFS non-root TSK hibernation parser independently tested exact absent/zero header and negative active/unknown/short header; sealed exact scope mounted lab passed. Live streaming remains open.
-- [ ] T05 Prove private read-only C mounting, source exclusivity, per-drive grants and cleanup.
+- [x] T05 Prove private read-only C mounting, source exclusivity, per-drive grants and cleanup.
   - [x] C guest authority selects the mounted worker from the paired review on explicit disposable ext4 opt-in. The service unit remains unqualified.
   - [x] Exploratory actual nested read-only loop mapping from pinned exclusive FD (512/4096 sectors), exact edges, write refusal, confirmed mapping cleanup and unchanged source on disposable hosted runner. No runtime grant or actual C/D+ mount acceptance.
   - [x] Exploratory actual private ext4 mount and scoped blkid on both sector sizes; read-only flags, unprivileged bytes, write refusal, initial namespace hidden, explicit cleanup and forced isolated child crash release passed. Runtime integration, actual C/D+ independence and service crash/revocation remain open.
   - [x] Actual private FAT16, FAT32, exFAT and NTFS mount feasibility at 512 bytes; ext4 512/4096 normal and crash gates repeated successfully. D+ host-visible mapping isolation and runtime authority remain open.
   - [x] Candidate ordinary C app/service profile admission, distinct paired one-use receipts, exact independent authority epoch/record and rewalked CIFS parent. Narrow adversarial review passed after companion-receipt, ancestry and malformed JSON regressions. Real guest USB and mounted-engine integration remain open.
   - [x] Actual standard C app HTTPS fixture full desktop, selected mobile and timed operator revocation, actual peer native reader and independent SMB bytes. Exact `74dc416` repeated 3/3; generated loop/guest guard, not ordinary mounted engine or real USB.
-- [ ] T06 Generalize D+ to independent device generations, multiple partitions and selective removal.
+- [x] T06 Generalize D+ to independent device generations, multiple partitions and selective removal.
   - [x] Bounded retry after a competing loop claim passed a [hosted replay](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51976916861/job/160704282693). Fresh startup discovery separates a changed disk from loss of the host exclusion inventory. Installed hotplug integration remains open.
   - [x] A third reviewed import waited with reserved space while two independent read-only mounts were active. The server independently verified all outputs and all sources reopened exclusively.
   - [x] Two generated drives shared one HTTPS queue. Both mounts overlapped, with independent job and worker lifetimes.

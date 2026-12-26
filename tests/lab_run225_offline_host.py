@@ -75,6 +75,27 @@ def stage_sources(root,expected,payload):
         path.chmod(0o444)
 
 
+def check_offline_marker(image):
+    from xel_importer.ntfs_probe import offline_marker
+    from xel_importer.native_reader import Slice
+    from xel_importer.devices import SourceDenied
+    # Export only the generated, archived NTFS corpus. No host reader build.
+    cmd=docker_command(image,[])
+    cmd[-1]=VERIFY_TOOLS+"\nimport gzip;sys.stdout.buffer.write(gzip.open('/opt/xel-importer/native-corpus/ntfs.img.gz','rb').read(33554433))"
+    data=subprocess.check_output(cmd,timeout=60)
+    if len(data)!=33554432:raise ValueError('Unexpected packaged NTFS fixture')
+    class Fixture:
+        def __init__(self,raw):self.raw=raw
+        def read(self,offset,n):return self.raw[offset:offset+n]
+    scope=Slice(0,len(data))
+    if offline_marker(image,Fixture(data),len(data),scope,lambda:True)!='clean':
+        raise ValueError('Expected clean generated NTFS')
+    try:offline_marker(image,Fixture(bytes(len(data))),len(data),scope,lambda:True)
+    except SourceDenied:pass
+    else:raise ValueError('Expected invalid NTFS rejection')
+    print('PASS: offline image NTFS inspector accepted generated corpus and refused invalid bytes',flush=True)
+
+
 def main(evidence,image):
     if (os.geteuid()!=0 or os.environ.get('CI')!='true' or os.environ.get('GITHUB_ACTIONS')!='true'
             or os.environ.get('RUNNER_ENVIRONMENT')!='github-hosted'):
@@ -88,6 +109,8 @@ def main(evidence,image):
         print('PASS: image reader, blkid, rsync, host modules and assets matched',len(expected),image,flush=True)
         env=dict(os.environ,XEL_LAB_OFFLINE_ROOT=temp,
                  PYTHONPATH=os.pathsep.join((temp,str(ROOT/'tests'),str(ROOT))))
+        subprocess.run([sys.executable,'-B','-c','from lab_run225_offline_host import check_offline_marker; import sys; check_offline_marker(sys.argv[1])',image],
+                       cwd=temp,env=env,check=True)
         subprocess.run([sys.executable,'-B',str(ROOT/'tests/lab_run225_c_browser.py'),
                         '--packaged',evidence,image],env=env,check=True)
 
