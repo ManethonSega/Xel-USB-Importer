@@ -21,7 +21,7 @@ from .native_reader import ImageReader
 from .native_process import NativeReleaseUnconfirmed
 from .importer import decode, identity
 
-def current_operator_intent(conn,operator,cid):
+def current_operator_intent(conn,operator,cid,*,job=None,admitted=None):
     row=conn.execute("""SELECT e.expires,a.id FROM c_grant_expiry e JOIN source_grants g
                      ON e.user_id=g.user_id AND e.connection_id=g.connection_id
                      JOIN source_events a ON a.id=(SELECT MAX(id) FROM source_events
@@ -30,7 +30,15 @@ def current_operator_intent(conn,operator,cid):
                      WHERE g.user_id=? AND g.connection_id=? AND a.kind='once'""",(operator,cid)).fetchone()
     stamp=row[0] if row else None
     now=time.time()
-    return (stamp,row[1]) if isinstance(stamp,(int,float)) and math.isfinite(stamp) and now<stamp<=now+900 else None
+    if not isinstance(stamp,(int,float)) or not math.isfinite(stamp) or not 0<stamp<=now+900:return None
+    intent=(stamp,row[1])
+    if now<stamp:return intent
+    if not job:return None
+    from .active_transfer import intent_running
+    # The worker received the digest over the originally admitted event.
+    # An expired stamp alone can never create a new worker or a ticket.
+    if admitted==intent or intent_running(job,operator,cid,intent):return intent
+    return None
 
 
 class ReviewedImportAdapter:
@@ -104,7 +112,7 @@ class ReviewedImportAdapter:
             conn.execute("INSERT INTO connection_details VALUES(?,?,?,?,?)",(c.id,c.device,c.fingerprint,0,"[]"))
 
     def _intent(self,conn):
-        return current_operator_intent(conn,self.operator,self.connection.id)
+        return current_operator_intent(conn,self.operator,self.connection.id,job=self.import_job)
 
     def bind_operator_intent(self,cid,uid,root,parts,name):
         """One-time private binding; cannot recreate an expired/revoked review."""
@@ -468,7 +476,13 @@ class ReviewedImportAdapter:
                     raise SourceDenied("Invalid reviewed partition")
             routes=selected_routes([(v.slice,v.filesystem) for v in self.volumes],mask)
             digest=scope_digest(row,record_token(self.record),self._intent_stamp,routes)
-            return lambda:fd.reader.mounted_import(digest,mask)
+            review=self.c_deployment_review or self.dplus_deployment_review
+            def transfer():
+                from .active_transfer import transfer_scope,pulse
+                intent=(self.operator,self.connection.id,self._intent_stamp)
+                with transfer_scope(review,intent):
+                    fd.reader.mounted_import(digest,mask,renew=lambda:pulse(review))
+            return transfer
 
     def read_file(self,cid,lease,volume,path,offset,length):
         with self.lock:

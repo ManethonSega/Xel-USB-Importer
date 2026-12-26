@@ -10,6 +10,7 @@ import select
 import socket
 import struct
 import time
+from .active_transfer import active as running_review
 
 from .devices import SourceDenied
 from .manifest_store import checked_digest
@@ -54,9 +55,12 @@ def delegate(channel,fd,request,config,authorized):
         deadline=time.monotonic()+1260
         cancelled=False
         while not select.select([channel],[],[],.05)[0]:
-            if not cancelled and not authorized():
-                channel.shutdown(socket.SHUT_WR)
-                cancelled=True
+            if not cancelled:
+                if not authorized():
+                    channel.shutdown(socket.SHUT_WR)
+                    cancelled=True
+                    deadline=time.monotonic()+65
+                else:deadline=time.monotonic()+1260
             if time.monotonic()>deadline:raise NativeReleaseUnconfirmed('D+ supervisor deadline')
         reply=channel.recv(128)
     except Exception as exc:
@@ -115,7 +119,7 @@ class ReviewedSlot:
             profile=DeploymentReview.load()
             if (type(profile) is MultiReview and (self.binding,self.review) in profile.entries
                     and self.observed() is True and self.binding in self.journal.load().entries
-                    and time.time()<self.review.expires and not self.withdrawn.is_set()):
+                    and (time.time()<self.review.expires or running_review(self.review)) and not self.withdrawn.is_set()):
                 return True
         except Exception:
             pass
@@ -138,7 +142,13 @@ class ReviewedSlot:
             # Only a complete, queued claim starts the transfer deadline.
             while self.current():
                 if select.select([channel],[],[],.25)[0]:
-                    serve_once(channel,pid,self.binding.uid,record,request,private_root,config,writer,self.current)
+                    from .active_transfer import transfer_scope,pulse
+                    def live():
+                        if not self.current():return False
+                        pulse(self.review)
+                        return True
+                    with transfer_scope(self.review):
+                        serve_once(channel,pid,self.binding.uid,record,request,private_root,config,writer,live)
                     return
         finally:
             self.revoke()

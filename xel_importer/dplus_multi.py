@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from types import SimpleNamespace
 import time
+from .active_transfer import active as running_review
 from .c_adapter import CAdapter
 from .storage import StorageDenied
 from .devices import SourceDenied
@@ -43,7 +44,7 @@ class MultiReview:
         boot=current_boot_id()
         journal=GenerationJournal.parse(dict(version=2,boot_id=boot,entries=entries),current_boot=boot)
         now=time.time()
-        active=tuple((b,reviews[b.slot]) for b in journal.entries if reviews[b.slot].expires>now)
+        active=tuple((b,reviews[b.slot]) for b in journal.entries if reviews[b.slot].expires>now or running_review(reviews[b.slot]))
         if not active:raise ValueError('All D+ reviews expired')
         return cls(active)
 

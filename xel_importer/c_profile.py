@@ -17,6 +17,7 @@ import subprocess
 import sys
 import threading
 import time
+from .active_transfer import active as running_review
 
 from . import storage
 from .c_authority import CID, TOKEN, Destination, Ticket, SOCKET, _command, admin_status, record_token, trusted_json
@@ -89,15 +90,17 @@ class CDeploymentReview:
         if (not isinstance(epoch,str) or not CID.fullmatch(epoch)
                 or not isinstance(observation,str) or not re.fullmatch(r'[0-9a-f]{64}',observation)
                 or type(operator) is not int or not 0<operator<2**31
-                or type(expires) not in (int,float) or not time.time()<expires<=time.time()+900
+                or type(expires) not in (int,float) or not 0<expires<=time.time()+900
                 or type(parts) is not list or len(parts)>512
                 or any(not isinstance(j,str) or not TOKEN.fullmatch(j) for j in (preflight,job))
                 or preflight==job):
             raise ValueError('Malformed or expired C review')
         Destination.parse({'id':root,'path':path,'source':source,'operators':[operator]})
-        return cls(epoch,observation,operator,float(expires),root,path,source,_identity(row['root_identity']),
+        result=cls(epoch,observation,operator,float(expires),root,path,source,_identity(row['root_identity']),
                    tuple(storage.component(part) for part in parts),_identity(row['parent']),
                    storage.component(row['name']),preflight,job)
+        if time.time()>=expires and not running_review(result):raise ValueError('Expired C review')
+        return result
 
     @classmethod
     def load(cls):
@@ -142,7 +145,7 @@ class CDeploymentReview:
         def current(r):
             if revoked.is_set():return False
             try:
-                if time.time()>=self.expires or self.load()!=self:
+                if (time.time()>=self.expires and not running_review(self)) or self.load()!=self:
                     revoked.set();return False
                 with adapter.lock:
                     adapter._refresh()
@@ -288,7 +291,7 @@ class CMountedLayout:
             fd=read_only_open(r)
             try:
                 return MountedProtectedWorker(fd,r,checks,request=request,config=config,root=self.private,
-                                              writer=self.writer,**credentials)
+                                              writer=self.writer,review=review,**credentials)
             finally:os.close(fd)
         return open_worker
 
@@ -366,8 +369,8 @@ class CDeploymentGrantBroker:
         with self.lock:
             try:
                 expected,profile=self.issued[claim.job]
-                valid=(not self.closed and claim==expected and claim.job not in self.revoked and time.time()<claim.expires
-                       and self._current()==profile)
+                valid=(not self.closed and claim==expected and claim.job not in self.revoked and (time.time()<claim.expires
+                       or claim.job==profile.job and running_review(profile)) and self._current()==profile)
             except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied):valid=False
             if not valid:
                 pinned=self.issued.get(claim.job)

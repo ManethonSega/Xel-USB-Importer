@@ -43,6 +43,28 @@ class CProfileTests(unittest.TestCase):
                                             writer_current=lambda profile,root,uid,gid:True)
         self.authority.grant_broker=self.broker
 
+    def test_active_renewal_never_extends_admission_or_revives_lapsed_jobs(self):
+        from xel_importer.active_transfer import active, transfer_scope, pulse
+        review=self.review
+        with patch('time.monotonic',return_value=10) as clock:
+            with transfer_scope(review):
+                with patch('time.time',return_value=review.expires+1):
+                    self.assertTrue(active(review))
+                    self.assertEqual(CDeploymentReview.parse(self.row),review)
+                    self.assertFalse(active(replace(review,name='other')))
+                    with self.assertRaises(ValueError):CDeploymentReview.parse(dict(self.row,name='other'))
+                    with self.assertRaises(ValueError):
+                        review.ticket(review.epoch,review.job,review.operator,review.root,review.observation)
+                    for tick in (30,60,90):
+                        clock.return_value=tick
+                        pulse(review)
+                    clock.return_value=160
+                    self.assertFalse(active(review))
+                    with self.assertRaises(SourceDenied):pulse(review)
+            self.assertFalse(active(review))
+        with patch('time.time',return_value=review.expires):
+            with self.assertRaises(SourceDenied),transfer_scope(review):pass
+
     def test_mounted_dispatch_needs_profile_and_admin_opt_in(self):
         from xel_importer.c_profile import CMountedLayout
         with patch.dict(os.environ,{},clear=True):

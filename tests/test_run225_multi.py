@@ -31,6 +31,27 @@ def load(row):
 
 
 class MultiTests(unittest.TestCase):
+    def test_only_active_import_survives_review_deadline(self):
+        from xel_importer.active_transfer import transfer_scope, pulse, intent_running, preserve_intent
+        raw,_=envelope()
+        multi=load(raw)
+        first,other=multi.entries
+        _,review=first
+        job=review.import_review[2]
+        stamp=(review.expires,27)
+        with transfer_scope(review,(1,'cid',stamp)):
+            with patch('time.time',return_value=max(r.expires for _,r in (first,other))+1):
+                self.assertEqual(load(raw).entries,(first,))
+                pulse(review)
+                self.assertTrue(intent_running(job,1,'cid',stamp))
+                self.assertTrue(preserve_intent(1,'cid',stamp[0]))
+                self.assertFalse(intent_running(job,1,'cid',(stamp[0],28)))
+                self.assertFalse(intent_running(job,1,'new',stamp))
+                self.assertFalse(intent_running(review.import_review[1],1,'cid',stamp))
+                raw['slots'][0]['review']['import']['name']='changed'
+                with self.assertRaises(ValueError):load(raw)
+        self.assertFalse(intent_running(job,1,'cid',stamp))
+
     def test_inventory_rechecks_slot_while_peer_keeps_registry_pinned(self):
         from dataclasses import replace
         profile_set=load(envelope()[0])

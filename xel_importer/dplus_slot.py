@@ -69,7 +69,7 @@ class SlotAuthority(DplusAuthority):
                                        Slice(0, record.size, record.sector), 'auto')
                 scope = dict(epoch=cid, job=job, root=destination, operator=operator)
                 return MountedProtectedWorker(fd, record, checks, request=request, config=scope,
-                                              root=None, writer=None, supervisor=self.channel, timeout=timeout)
+                                              root=None, writer=None, review=review, supervisor=self.channel, timeout=timeout)
             finally:
                 os.close(fd)
         return self._acquire(cid, job, operator, destination, factory)

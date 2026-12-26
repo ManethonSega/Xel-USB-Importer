@@ -113,7 +113,7 @@ class QualificationReader:
                 self._disconnect()
                 raise SourceDenied("Source interrupted; preserve partial output") from exc
 
-    def mounted_import(self,digest,mask=1):
+    def mounted_import(self,digest,mask=1,*,renew=None):
         with self.lock:
             if not self.mounted or self._release_only:raise SourceDenied("No reviewed mounted job")
             self.mounted=False
@@ -123,7 +123,11 @@ class QualificationReader:
                 deadline=time.monotonic()+1260
                 stopping=False
                 while not select.select([self.sock],[],[],.1)[0]:
-                    try:self._check()
+                    try:
+                        self._check()
+                        if renew is not None:
+                            renew()
+                            deadline=time.monotonic()+1260
                     except SourceDenied:
                         # Keep the read side alive. The pending release frame and
                         # EOF signal cancellation even if the server buffered it.

@@ -122,7 +122,7 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_SEQPACKET) as peer:
         assert (level,kind)==(socket.SOL_SOCKET,socket.SCM_RIGHTS)
         fds.frombytes(payload)
     source,stop=fds
-    assert stat.S_ISDIR(os.fstat(source).st_mode) and stat.S_ISFIFO(os.fstat(stop).st_mode)
+    assert stat.S_ISDIR(os.fstat(source).st_mode) and stat.S_ISSOCK(os.fstat(stop).st_mode)
     assert not os.get_inheritable(source) and not os.get_inheritable(stop)
     row=json.loads(data)
     assert row['state']=='/var/lib/xel-importer'

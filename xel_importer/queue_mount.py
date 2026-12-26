@@ -9,6 +9,7 @@ import json
 import os
 import select
 import sys
+import time
 from pathlib import Path
 
 from .job_grant import JobGrant, before_write, writable, current_writer
@@ -16,7 +17,7 @@ from . import storage
 from .db import Database
 from .devices import SourceDenied
 from .importer import ImportEngine, decode, encode, identity, estimate
-from .jobs import checkpoint, progress, require_source_clear, stage
+from .jobs import progress, require_source_clear, stage
 from .manifest_store import ManifestStore, canonical, checked_digest
 from .mount_view import MountView, verify_mount_view
 from .mounted_import import run_mounted_import
@@ -203,19 +204,23 @@ def consume(db,source,pipe,config,view):
             parent=(row['parent_device'],row['parent_inode'])
             mount=storage.mount_id(output)
             parts=decode(row['destination_parts'])
+            next_heartbeat=0
             def live():
+                nonlocal next_heartbeat
                 if select.select([pipe],[],[],0)[0] or not writable(staging,volume,output):return False
-                checkpoint(db,job)
                 with db.connect() as conn:
                     conn.execute('BEGIN')
                     require_unlimited(conn)
                     current=active_reservation(conn,job,uid,cid)
                     if (not current or tuple(current[:3])!=('running',held,row['root_id'])
-                            or current_operator_intent(conn,uid,cid)!=stamp
+                            or current_operator_intent(conn,uid,cid,job=job,admitted=stamp)!=stamp
                             or conn.execute('SELECT 1 FROM connection_blocks WHERE user_id=? AND connection_id=?',(uid,cid)).fetchone()):
                         return False
                     require_source_clear(conn,current['device_id'])
                     if storage.grant_snapshot(conn,uid,row['root_id'])!=grant:return False
+                if time.monotonic()>=next_heartbeat:
+                    if os.write(pipe,b'.')!=1:return False
+                    next_heartbeat=time.monotonic()+5
                 return not select.select([pipe],[],[],0)[0]
 
             def walk():

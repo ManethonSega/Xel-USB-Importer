@@ -156,6 +156,8 @@ class CAdapter(DisabledAdapter):
         expiry=conn.execute("SELECT expires FROM c_grant_expiry WHERE user_id=? AND connection_id=?",(user,cid)).fetchone()
         if expiry and expiry[0]>time.time() and conn.execute("SELECT 1 FROM source_grants WHERE user_id=? AND connection_id=?",(user,cid)).fetchone():
             return "once"
+        from .active_transfer import preserve_intent
+        if expiry and preserve_intent(user,cid,expiry[0]):return "ask"
         conn.execute("DELETE FROM source_grants WHERE user_id=? AND connection_id=?",(user,cid))
         conn.execute("DELETE FROM c_grant_expiry WHERE user_id=? AND connection_id=?",(user,cid))
         return "ask"

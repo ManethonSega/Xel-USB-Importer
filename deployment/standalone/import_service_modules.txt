@@ -1,6 +1,7 @@
 xel_importer/__init__.py
 xel_importer/__main__.py
 xel_importer/acceptance_corpus.py
+xel_importer/active_transfer.py
 xel_importer/app.py
 xel_importer/archive_portability.py
 xel_importer/auth.py

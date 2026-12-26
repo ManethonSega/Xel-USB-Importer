@@ -8,6 +8,7 @@ from pathlib import Path
 import os
 import re
 import time
+from .active_transfer import active as running_review
 import threading
 from dataclasses import dataclass
 
@@ -48,7 +49,7 @@ class DeploymentReview:
             "epoch", "operator", "root", "parts", "parent", "expires"))
         if (not isinstance(epoch, str) or not CID.fullmatch(epoch)
                 or type(operator) is not int or not 0 < operator < 2**31
-                or type(expires) not in (int,float) or not (0 if include_expired else time.time()) < expires <= time.time()+900
+                or type(expires) not in (int,float) or not 0 < expires <= time.time()+900
                 or not isinstance(root, str) or not TOKEN.fullmatch(root)
                 or not isinstance(parts, list) or len(parts) > 512
                 or not isinstance(parent, list) or len(parent) != 2
@@ -84,7 +85,10 @@ class DeploymentReview:
             raise ValueError("Independent job review required")
         if imp and img and (imp[0] == img[0] or {imp[1], imp[2]} & {img[1].job, img[1].receipt}):
             raise ValueError("Independent jobs must not collide")
-        return cls(request, epoch, operator, float(expires), root, parts, tuple(parent), imp, img, rate)
+        result=cls(request, epoch, operator, float(expires), root, parts, tuple(parent), imp, img, rate)
+        if not include_expired and time.time()>=expires and not running_review(result):
+            raise ValueError('Expired D+ review')
+        return result
 
     @classmethod
     def load(cls, path=None):
@@ -251,8 +255,10 @@ class DeploymentGrantBroker:
             if issued is None:return False,False
             ticket,profile,capture=issued
             try:
+                ongoing=(not capture and profile is not None and profile.import_review is not None
+                         and claim.job==profile.import_review[2] and running_review(profile))
                 valid=(ticket==claim and claim.job not in self.revoked
-                       and time.time()<claim.expires and self.config.permits(claim))
+                       and (time.time()<claim.expires or ongoing) and self.config.permits(claim))
                 if valid:
                     current=self._current()
                     if profile is None:
@@ -260,8 +266,9 @@ class DeploymentGrantBroker:
                                and Ticket.parse(self.destination_ticket(),time.time())==claim)
                     else:
                         valid=(current==profile and claim.job not in self.revoked
-                               and current.ticket(claim.connection,claim.job,claim.operator,claim.destination,
-                                                  self.config.observation,capture=capture)==claim)
+                               and ((ongoing and self.config.observation==record_token(profile.request.record()))
+                                    or current.ticket(claim.connection,claim.job,claim.operator,claim.destination,
+                                                      self.config.observation,capture=capture)==claim))
             except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied):
                 valid=False
             if not valid:self._revoke(profile,claim.job)

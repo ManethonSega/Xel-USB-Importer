@@ -170,7 +170,8 @@ def _one_volume(fd,record,request,root,config,uid,gid,authorized):
                 ntfs_checked=ntfs_checked)).encode())
             directory,view=wait_view(channel,authorized)
             if not authorized():raise SourceDenied('Source withdrawn before mounted transfer')
-            read,write=os.pipe2(os.O_CLOEXEC)
+            a,b=socket.socketpair(socket.AF_UNIX,socket.SOCK_STREAM)
+            read,write=a.detach(),b.detach()
             route=[request.filesystem,request.scope.start,request.scope.length,request.scope.sector]
             payload=dict(config,generation=request.generation,view=asdict(view),filesystem=request.filesystem,route=route)
             consumer=start_consumer(args,env,uid,gid,directory,read,payload,authorized)
@@ -179,7 +180,14 @@ def _one_volume(fd,record,request,root,config,uid,gid,authorized):
             while consumer.poll() is None:
                 if service.poll() is not None or not authorized() or time.monotonic()>deadline:
                     raise SourceDenied('Mounted import lease or deadline lost')
-                time.sleep(.05)
+                if select.select([write],[],[],.05)[0]:
+                    signal=os.read(write,1)
+                    if signal==b'.':deadline=time.monotonic()+1200
+                    elif signal:raise SourceDenied('Unrecognized consumer heartbeat')
+                    else:
+                        try:consumer.wait(timeout=10)
+                        except subprocess.TimeoutExpired as exc:
+                            raise SourceDenied('Consumer closed without exit') from exc
             if consumer.returncode!=0 or not authorized():raise SourceDenied('Mounted consumer stopped')
         finally:
             if write is not None:os.close(write)
@@ -202,7 +210,8 @@ def _one_volume(fd,record,request,root,config,uid,gid,authorized):
 
 class MountedProtectedWorker(ProtectedWorker):
     """Keep the original exclusive descriptor through confirmed broker exit."""
-    def __init__(self,fd,record,authorized,*,request,config,root,writer,supervisor=None,**kwargs):
+    def __init__(self,fd,record,authorized,*,request,config,root,writer,supervisor=None,review=None,**kwargs):
+        self._review=review
         self._mounted_fd=os.dup(fd)
         self._uncertain=False
         self._used=False
@@ -227,12 +236,17 @@ class MountedProtectedWorker(ProtectedWorker):
             try:
                 if type(mask) is not int or not 0<mask<2**128:raise SourceDenied('Invalid partition mask')
                 config=dict(self._config,digest=checked_digest(digest),mask=mask)
-                def live():return self._active() and connected()
-                if self._request.method=='D+':
-                    from .dplus_mounted import delegate
-                    delegate(self._supervisor,self._mounted_fd,self._request,config,live)
-                else:
-                    supervise(self._mounted_fd,self.record,self._request,self._root,config,*self._writer,live)
+                from .active_transfer import transfer_scope,pulse
+                def live():
+                    if not self._active() or not connected():return False
+                    pulse(self._review)
+                    return True
+                with transfer_scope(self._review):
+                    if self._request.method=='D+':
+                        from .dplus_mounted import delegate
+                        delegate(self._supervisor,self._mounted_fd,self._request,config,live)
+                    else:
+                        supervise(self._mounted_fd,self.record,self._request,self._root,config,*self._writer,live)
             except NativeReleaseUnconfirmed:
                 self._uncertain=True
                 raise
