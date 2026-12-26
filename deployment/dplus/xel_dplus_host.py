@@ -631,6 +631,18 @@ def still_protected(binding,pinned):
             and row['size']==r.size and row['sector']==r.sector and row['port']==r.port)
 
 
+def check_active_slots(active,pinned):
+    for binding,worker in active:
+        try:
+            if not still_protected(binding,pinned):worker.revoke()
+        except InventoryUnavailable:
+            # Missing global swap or pool evidence affects every disk.
+            for _,peer in active:peer.revoke()
+            return
+        except (OSError,ValueError,RuntimeError,subprocess.SubprocessError):
+            worker.revoke()
+
+
 def mounted_target():
     from xel_importer.c_authority import Destination
     row=trusted_json('/etc/xel-dplus-host/mounted.json')
@@ -678,13 +690,9 @@ def mounted_service(store, target, private, stopping):
                             for worker in service.workers.values():worker.revoke()
                             break
                         if not manager.status()['enabled']:break
-                        for (binding,_),job in zip(service.profile.entries,jobs):
-                            if job.done():continue
-                            worker=service.workers[binding.slot]
-                            try:
-                                if not still_protected(binding,pinned):worker.revoke()
-                            except (OSError,ValueError,RuntimeError,subprocess.SubprocessError):
-                                worker.revoke()
+                        active=[(b,service.workers[b.slot]) for (b,_),job
+                                in zip(service.profile.entries,jobs) if not job.done()]
+                        check_active_slots(active,pinned)
                 service.retire()
 
 

@@ -212,6 +212,13 @@ def exercise(origin,passwords,params,app):
         if len(requests)==2:
             assert requests[0]['plan_id']!=requests[1]['plan_id']
             post('imports',dict(requests[0],plan_id=requests[1]['plan_id']),True)
+            if params['case']=='dual':
+                altered=dict(requests[0],selection=[['volume-01','DOCS']])
+                post('imports',altered,True)
+                forged=page.request.post(origin+'/api/imports',data=dict(requests[0],engine='rsync'),
+                    headers={'origin':origin,'x-xel-request':'1'})
+                assert forged.status in (400,403,409,422),forged.status
+                print('PASS: changed selection, unrelated plan and browser engine override refused',flush=True)
         waiting=params['case']=='queue'
         for i,(req,slot) in enumerate(zip(requests,params['slots'])):
             if waiting and i==2:
@@ -264,6 +271,14 @@ def exercise(origin,passwords,params,app):
             job=params['paused']
             card=page.locator(f'#jobs [data-job-id="{job}"]')
             expect(card.locator('.mounted-progress')).to_contain_text(re.compile(r'· [1-9][0-9]* of '),timeout=75000)
+            if params['case']=='mid-disable':
+                # Require live publication and capture the browser's own
+                # estimate only if the samples are sufficiently stable.
+                deadline=time.monotonic()+12
+                while time.monotonic()<deadline and 'Publication ≈' not in card.inner_text():
+                    page.wait_for_timeout(200)
+                assert card.get_attribute('data-state')=='running'
+                print('Live publication estimate displayed', 'Publication ≈' in card.inner_text(),flush=True)
             if params['case']=='crash':
                 browser.close()
                 return 'interrupt-live-app'
@@ -411,6 +426,13 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
     burst_image=extras/'disposable.img'
     with patch.dict(BROWSER_FILES,burst):browser_fixture(extras,burst_image)
     burst_image.chmod(0o600)
+    # Keep the original continuation corpus unchanged. Give the administrator
+    # a longer active publication window for the separate Disable trial.
+    disable_files={**burst,**{f'DOCS/part-{i:03}.txt':bytes([i%256])*1024 for i in range(96,640)}}
+    disable_dir=case_root/'disable';disable_dir.mkdir()
+    disable_image=disable_dir/'disposable.img'
+    with patch.dict(BROWSER_FILES,disable_files):browser_fixture(disable_dir,disable_image)
+    disable_image.chmod(0o600)
     originals=images,hashes,expected
     paused=None;previous=None
     journal_dir=case_root/'journal';journal_dir.mkdir(mode=0o700)
@@ -419,9 +441,10 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
         case={'restart-loss':'crash','restart-resume':'continue'}.get(trial,trial)
         images,hashes,expected=originals
         if case in ('midcopy','fresh-copy','continue','mid-disable','crash'):
-            images=[burst_image,images[1]]
-            hashes=[hashlib.sha256(burst_image.read_bytes()).digest(),hashes[1]]
-            expected=[burst,expected[1]]
+            payload_image=disable_image if case=='mid-disable' else burst_image
+            images=[payload_image,images[1]]
+            hashes=[hashlib.sha256(payload_image.read_bytes()).digest(),hashes[1]]
+            expected=[disable_files if case=='mid-disable' else burst,expected[1]]
         journal=JournalStore(journal_dir)
         assert not journal.load().entries
         restart=case!='dual'
@@ -511,7 +534,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
             params=area/'parameters.json'
             params.write_text(json.dumps(dict(record=asdict(rec),root=str(mount),state=str(state),owned_image=str(images[0]),
                 case=case,evidence=str(evidence),mounted=True,mode='D+',slots=slots,sync=remote.fileno(),restart=restart,
-                pause=case in ('pause','cancel','midcopy','mid-disable','withdraw'),paused=paused,burst_count=len(burst))))
+                pause=case in ('pause','cancel','midcopy','mid-disable','withdraw'),paused=paused,burst_count=len(expected[0]))))
             params.chmod(0o644)
             env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1','HOME':pwd.getpwuid(uid).pw_dir}
             if image_id is not None:
@@ -549,8 +572,8 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                     published=output/'volume-01'
                     partial={p.relative_to(published).as_posix():(p.stat().st_ino,p.read_bytes())
                              for p in published.rglob('*') if p.is_file()}
-                    assert 0<len(partial)<len(burst)
-                    assert all(payload==burst[key] for key,(_,payload) in partial.items())
+                    assert 0<len(partial)<len(expected[0])
+                    assert all(payload==expected[0][key] for key,(_,payload) in partial.items())
                 elif case=='active-disable' or (case in ('pause','cancel','withdraw') and i==0):
                     assert output.is_dir() and not any(p.is_file() for p in output.rglob('*'))
                     retained=output.stat().st_ino

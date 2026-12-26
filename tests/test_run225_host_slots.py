@@ -186,6 +186,17 @@ class HostEvents(unittest.TestCase):
         self.observe.assert_not_called()
         self.assertFalse(self.store.load().entries)
 
+    def test_global_inventory_loss_withdraws_both_slots_without_a_second_probe(self):
+        from unittest.mock import Mock
+        self.manager.enable()
+        a,_=host.supervised_add(self.manager,'/dev/sdb')
+        b,_=host.supervised_add(self.manager,'/dev/sdc')
+        workers=[Mock(),Mock()]
+        with patch.object(host,'still_protected',side_effect=host.InventoryUnavailable('pool inventory unavailable')) as probe:
+            host.check_active_slots([(a,workers[0]),(b,workers[1])],self.config)
+        self.assertEqual(probe.call_count,1)
+        for worker in workers:worker.revoke.assert_called_once_with()
+
     def test_departure_requires_all_device_paths_absent_and_exact_exit(self):
         from xel_importer.dplus_peer import departed
         self.manager.enable()
