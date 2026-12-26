@@ -286,12 +286,15 @@ def supervisor_session(journal,backend_factory):
     try:
         try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError as exc:raise SourceDenied('D+ supervisor already running') from exc
+        journal._supervisor_boundary(fd)
         ownership=_Ownership(journal,fd)
         manager=GenerationController(journal,backend_factory,ownership=ownership)
+        finished=False
         try:
             if ownership.enabled:manager.workers.enable()
             manager.refresh()
             yield manager
+            finished=True
         finally:
             # Service shutdown releases workers without changing the saved
             # administrator preference. Explicit Disable persists separately.
@@ -299,5 +302,7 @@ def supervisor_session(journal,backend_factory):
                 try:
                     if manager.workers.disable():
                         raise SourceDenied('Unconfirmed worker shutdown retained')
+                    if finished and not ownership.held and not manager.pending:
+                        journal._supervisor_boundary(fd,closing=ownership.enabled)
                 finally:ownership.fd=None
     finally:os.close(fd)

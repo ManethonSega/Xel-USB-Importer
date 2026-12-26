@@ -305,6 +305,25 @@ def exercise(origin,passwords,params,app):
         browser.close()
 
 
+def clean_boot_boundary(journal_dir,enabled):
+    """Simulated kernel ID only between fully released generated attachments."""
+    def unexpected(binding):
+        raise AssertionError('Previous-boot worker was restarted')
+    boot=str(uuid.uuid4())
+    journal=JournalStore(journal_dir)
+    with ExitStack() as stack:
+        for module in ('generation_journal','dplus_hotplug','dplus_generations'):
+            stack.enter_context(patch('xel_importer.'+module+'.current_boot_id',return_value=boot))
+        with supervisor_session(journal,unexpected) as manager:
+            assert manager.status()==dict(enabled=enabled,active=(),blocked=())
+            assert journal.load().boot_id==boot
+    # Return to the real runner boot ID before any new host observation.
+    with supervisor_session(journal,unexpected) as manager:
+        assert manager.status()==dict(enabled=enabled,active=(),blocked=())
+        assert journal.load().boot_id!=boot
+    print('PASS: simulated clean boot change without grant replay, enabled',enabled,flush=True)
+
+
 @contextmanager
 def attachment(image,index,controller):
     from lab_run225_c_browser import observed
@@ -643,6 +662,8 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                 assert not (share/'no-retry').exists()
                 assert hashes[0]==hashlib.sha256(images[0].read_bytes()).digest()
         print('PASS: D+ ordinary simultaneous lab',case,'independent outputs, exclusive reopen and unchanged source hashes',flush=True)
+        if case=='dual':clean_boot_boundary(journal_dir,True)
+    clean_boot_boundary(journal_dir,False)
     with supervisor_session(JournalStore(journal_dir),backend) as stopped:
         assert stopped.status()==dict(enabled=False,active=(),blocked=())
         print('PASS: explicit disable survives supervisor restart',flush=True)

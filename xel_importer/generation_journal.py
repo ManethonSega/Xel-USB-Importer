@@ -21,6 +21,7 @@ JOURNAL='generations.json'
 LOCK='generations.lock'
 SUPERVISOR='supervisor.json'
 RECEIPTS='issued.json'
+CLEAN_BOOT='clean-boot.json'
 MAX_BYTES=2*1024*1024
 MAX_RETIRED=8192
 
@@ -138,6 +139,73 @@ class JournalStore:
 
     def load(self):
         with self._locked() as fd:return self._read(fd)[0]
+
+    def _private_bytes(self,fd,name,limit):
+        src=os.open(name,os.O_NOFOLLOW|os.O_NONBLOCK|os.O_RDONLY|os.O_CLOEXEC,dir_fd=fd)
+        with os.fdopen(src,'rb') as handle:
+            info=os.fstat(src)
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid!=self.uid or info.st_nlink!=1
+                    or info.st_mode&0o077 or info.st_size>limit):
+                raise SourceDenied('Untrusted D+ restart record')
+            data=handle.read(limit+1)
+            if len(data)>limit:raise SourceDenied('Oversized D+ restart record')
+            return data
+
+    def _clean_snapshot(self,fd):
+        # Only an empty, already released journal can cross a boot boundary.
+        # Bind the preference and both anti-replay ledgers byte for byte.
+        raw=self._private_bytes(fd,JOURNAL,MAX_BYTES)
+        control=self._private_bytes(fd,SUPERVISOR,8192)
+        history=self._private_bytes(fd,RECEIPTS,MAX_BYTES)
+        try:
+            row=json.loads(raw,object_pairs_hook=unique_pairs)
+            if type(row) is not dict or type(row.get('version')) is not int or row.get('entries')!=[]:
+                raise ValueError('Unreleased generation')
+            retired=row.pop('retired')
+            prior=GenerationJournal.parse(row,current_boot=row['boot_id'])
+            retired=self._retired(prior,retired)
+            status=json.loads(control,object_pairs_hook=unique_pairs)
+            if (type(status) is not dict or set(status)!={'version','enabled','held'}
+                    or type(status['version']) is not int or status['version']!=1
+                    or type(status['enabled']) is not bool or status['held']!={}):
+                raise ValueError('Supervisor is not idle')
+            issued=json.loads(history)
+            if (type(issued) is not list or len(issued)%3 or len(issued)>3*MAX_RETIRED
+                    or any(type(t) is not str or not DIGEST.fullmatch(t) for t in issued)
+                    or len(issued)!=len(set(issued))):
+                raise ValueError('Invalid review history')
+        except (ValueError,TypeError,KeyError,RecursionError) as exc:
+            raise SourceDenied('Unconfirmed D+ shutdown') from exc
+        hashes=[hashlib.sha256(data).hexdigest() for data in (raw,control,history)]
+        return json.dumps(hashes).encode(),prior.boot_id,retired,status['enabled']
+
+    def _supervisor_boundary(self,root,*,closing=None):
+        """Under the exclusive supervisor lock, consume or record one clean exit."""
+        with self._locked() as fd:
+            if not os.path.samestat(os.fstat(root),os.fstat(fd)):
+                raise SourceDenied('Replaced D+ supervisor root')
+            if closing is not None:
+                if self._read(fd)[0].entries:return
+                seal,boot,_,enabled=self._clean_snapshot(fd)
+                if enabled is not closing or boot!=current_boot_id():
+                    raise SourceDenied('Changed D+ shutdown state')
+                self._replace(fd,CLEAN_BOOT,seal)
+                return
+            try:seal=self._private_bytes(fd,CLEAN_BOOT,512)
+            except FileNotFoundError:return
+            if seal==b'null':return
+            # A normal same-boot attach between sessions can legitimately
+            # change the journal. Ordinary validation still applies to it.
+            try:self._read(fd)
+            except SourceDenied:
+                observed,boot,retired,_=self._clean_snapshot(fd)
+                current=current_boot_id()
+                if boot==current or observed!=seal:
+                    raise SourceDenied('Stale or changed D+ clean-exit evidence')
+                self._write(fd,GenerationJournal(current,()),retired)
+            # Invalidate before any supervisor action. A crash during handoff
+            # cannot replay the previous boot's grants or manufacture release.
+            self._replace(fd,CLEAN_BOOT,b'null')
 
     def issue_review(self,binding,review):
         # Consume all three identifiers together before a new helper ever

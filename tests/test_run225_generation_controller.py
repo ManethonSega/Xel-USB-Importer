@@ -226,3 +226,128 @@ class GenerationControllerTests(unittest.TestCase):
         path.chmod(0o600)
         with self.assertRaises(SourceDenied),self.session():pass
         self.assertFalse(self.events)
+
+
+class CleanBootTests(unittest.TestCase):
+    """Simulated kernel boot change. No device grant may cross it."""
+    def setUp(self):
+        import uuid
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name)
+        self.store=JournalStore(self.root,expected_uid=self.root.stat().st_uid)
+        self.store.initialize()
+        self.new=str(uuid.uuid4())
+        self.events=[]
+        self.policy=HostHotplugPolicy.parse(policy_row(allowed_ports=['auto']))
+
+    def boot(self):
+        from unittest.mock import patch
+        for mod in ('generation_journal','dplus_hotplug','dplus_generations'):
+            self.enterContext(patch('xel_importer.'+mod+'.current_boot_id',return_value=self.new))
+
+    def session(self):
+        from xel_importer.generation_controller import supervisor_session
+        return supervisor_session(self.store,lambda b:Backend(self.events,b.slot))
+
+    def test_clean_boundary_requires_fresh_observations_and_preserves_receipts(self):
+        import json
+        receipts=self.root/'issued.json'
+        history=json.dumps(['1'*64,'2'*64,'3'*64]).encode()
+        receipts.write_bytes(history)
+        with self.session() as m:
+            m.enable()
+            old,_=m.attach_host(lambda:(self.policy,source()))
+            self.assertEqual(m.refresh()['active'],(0,))
+            m.withdraw(old.slot,old.request.generation)
+            self.assertEqual(m.refresh()['blocked'],())
+        self.events.clear()
+        self.boot()
+        with self.assertRaises(SourceDenied):self.store.load()
+        with self.session() as m:
+            self.assertEqual(m.status(),dict(enabled=True,active=(),blocked=()))
+            self.assertFalse(self.events)
+            self.assertEqual(receipts.read_bytes(),history)
+            self.assertIn(old.request.generation,json.loads((self.root/'generations.json').read_text())['retired'])
+            with self.assertRaises(SourceDenied):self.store.reserve(old)
+            observations=[]
+            def current():
+                observations.append(1)
+                return self.policy,source()
+            new,_=m.attach_host(current)
+            self.assertEqual(len(observations),2)
+            self.assertNotEqual(new.request.generation,old.request.generation)
+            self.assertEqual(new.request.boot_id,self.new)
+            self.assertEqual(m.refresh()['active'],(0,))
+
+    def test_disabled_stays_off(self):
+        with self.session() as m:
+            m.enable()
+            m.disable()
+        self.boot()
+        with self.session() as m:
+            self.assertEqual(m.status(),dict(enabled=False,active=(),blocked=()))
+            with self.assertRaises(SourceDenied):m.attach_host(lambda:self.fail('Unexpected discovery'))
+
+    def test_unclean_restart_cannot_reuse_preceding_clean_exit(self):
+        with self.session() as m:m.enable()
+        with self.assertRaises(RuntimeError),self.session():
+            raise RuntimeError('interrupted')
+        self.boot()
+        with self.assertRaises(SourceDenied),self.session():pass
+        self.assertFalse(self.events)
+
+    def test_old_add_is_never_promoted_to_current_boot(self):
+        with self.session() as m:
+            m.enable()
+            m.attach_host(lambda:(self.policy,source()))
+        self.boot()
+        with self.assertRaises(SourceDenied),self.session():pass
+        self.assertFalse(self.events)
+
+    def test_mismatched_retirement_receipt_or_preference_blocks_rotation(self):
+        with self.session() as m:m.enable()
+        self.boot()
+        for name in ('generations.json','issued.json','supervisor.json'):
+            path=self.root/name
+            original=path.read_bytes()
+            with self.subTest(name=name):
+                path.write_bytes(original+b' ')
+                with self.assertRaises(SourceDenied),self.session():pass
+                self.assertEqual(path.read_bytes(),original+b' ')
+                path.write_bytes(original)
+        self.assertFalse(self.events)
+
+    def test_failed_release_prevents_new_boot_and_keeps_ownership(self):
+        def failing(binding):
+            backend=Backend(self.events,binding.slot)
+            backend.fail_stop=True
+            return backend
+        from xel_importer.generation_controller import supervisor_session
+        with self.assertRaises(SourceDenied),supervisor_session(self.store,failing) as m:
+            m.enable()
+            binding,_=m.attach_host(lambda:(self.policy,source()))
+            self.assertEqual(m.refresh()['active'],(0,))
+        path=self.root/'supervisor.json'
+        saved=path.read_bytes()
+        self.assertIn(binding.request.generation.encode(),saved)
+        self.boot()
+        with self.assertRaises(SourceDenied),self.session():pass
+        self.assertEqual(path.read_bytes(),saved)
+        self.assertEqual(self.events.count(('start',0)),1)
+
+    def test_failure_after_boot_rotation_before_supervisor_starts(self):
+        from unittest.mock import patch
+        from xel_importer.generation_journal import CLEAN_BOOT
+        with self.session() as m:m.enable()
+        self.boot()
+        replace=self.store._replace
+        def fail(fd,name,data):
+            if name==CLEAN_BOOT:raise OSError('simulated write failure')
+            return replace(fd,name,data)
+        with patch.object(self.store,'_replace',side_effect=fail):
+            with self.assertRaises(OSError),self.session():pass
+        self.assertEqual(self.store.load().boot_id,self.new)
+        with self.session() as m:
+            self.assertEqual(m.status(),dict(enabled=True,active=(),blocked=()))
+        self.assertFalse(self.events)
