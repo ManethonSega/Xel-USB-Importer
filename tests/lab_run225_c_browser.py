@@ -457,7 +457,10 @@ def main(evidence,pair=None,scale_case=None,packaged=None):
                         trial(base,mount,share,case,uid,gid,evidence,mounted=True,packaged=packaged)
                     return
                 if scale_case:
-                    from lab_run225_scale import run
+                    if scale_case[1]=="mounted-eco":
+                        from lab_run225_eco import run
+                    else:
+                        from lab_run225_scale import run
                     return run(trial,base,mount,share,uid,gid,evidence,*scale_case)
                 if pair:
                     from run225_paired import paired

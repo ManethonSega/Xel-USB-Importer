@@ -1,0 +1,65 @@
+name: Run 22.5 mixed CIFS Eco and staging space measurement
+on:
+  push:
+    branches: ['feature/run22-5-truenas-import-work']
+    paths:
+      - '.github/workflows/run225-eco.yml'
+      - 'tests/lab_run225_eco.py'
+permissions:
+  contents: read
+
+jobs:
+  eco:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        method: ['C', 'D+']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install locked developer/browser tools and generated-lab drivers
+        run: |
+          set -eu
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          python -m pip install -r requirements-browser.lock
+          python -m pip check
+          PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/xel-browser" python -m playwright install --with-deps chromium
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends e2fsprogs rsync util-linux samba cifs-utils libtsk-dev libseccomp-dev
+          sudo systemctl stop smbd.service nmbd.service || true
+          for unit in udisks2.service autofs.service; do
+            state=$(systemctl show --property=LoadState --value "$unit" || true)
+            if [ "$state" != not-found ]; then
+              sudo systemctl mask --runtime --now "$unit"
+              sudo systemctl reset-failed "$unit" || true
+            fi
+          done
+          gcc -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wl,-z,relro,-z,now -o /tmp/xel-fs-reader xel_importer/native/reader.c -ltsk -lseccomp
+          sudo install -o root -g root -m 0555 /tmp/xel-fs-reader /usr/local/bin/xel-fs-reader
+      - name: Verify ordinary queue, hashes, CIFS server and worker scope
+        env:
+          METHOD: ${{ matrix.method }}
+          WORKLOAD: mounted-eco
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          cpu=100
+          memory=2
+          sudo systemd-run --scope --quiet -p CPUQuota="${cpu}%" -p MemoryHigh="$((memory*768))M" -p MemoryMax="${memory}G" -p IOAccounting=yes \
+            env CI=true GITHUB_ACTIONS=true RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" \
+            SUDO_USER="$(id -un)" SUDO_UID="$(id -u)" SUDO_GID="$(id -g)" \
+            PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/xel-browser" PYTHONPATH="$PWD/tests:$PWD" \
+            PATH="/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" "$(command -v python)" -B \
+            tests/lab_run225_c_browser.py --scale "$PWD/evidence" "$METHOD" "$WORKLOAD" 2>&1 | tee evidence/run.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: run225-scale-${{ matrix.method }}-mounted-eco-${{ github.sha }}
+          path: evidence/
+          retention-days: 14
