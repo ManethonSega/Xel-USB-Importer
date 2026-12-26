@@ -68,37 +68,43 @@ def run(trial,base,mount,share,uid,gid,evidence,method,workload):
         print('RUN225_DUAL_ECO',json.dumps(dict(seconds=time.monotonic()-start,peak=peak,
             delta={k:after[k]-before[k] for k in before})),flush=True)
         return
+    # Do not start a second route after a failed first leg. The small
+    # workload has not qualified, so run each engine in its own fresh job.
+    routes=scale_routes(workload)
+    workload=workload.removeprefix('control-')
     files,_,size,_=PAYLOAD_WORKLOADS[workload]
     sample=next(payload_specs(workload))[0][-1]
     scale=dict(files=files,bytes=size,sample=sample)
-    row=dict(method=method,workload=workload,route='rsync',cache='pre-read',status='failed',**scale)
-    with tempfile.TemporaryDirectory(prefix='xel-225-payload-',dir='/mnt') as temp:
-        area=Path(temp)
-        with tempfile.TemporaryDirectory(dir=area) as build:
-            generated,expected=prepare_payload(Path(build),workload)
-            image=area/'fixture.img'
-            generated.rename(image)
-        image.chmod(0o600)
-        expected_hash=digest(image)
-        row['source_sha256']=expected_hash
-        from xel_importer.performance import limits
+    area=Path(tempfile.mkdtemp(prefix='xel-225-payload-',dir='/mnt'))
+    with tempfile.TemporaryDirectory(dir=area) as build:
+        generated,expected=prepare_payload(Path(build),workload)
+        image=area/'fixture.img'
+        generated.rename(image)
+    image.chmod(0o600)
+    expected_hash=digest(image)
+    from xel_importer.performance import limits
+    (evidence/'expected.json').write_text(json.dumps(expected,sort_keys=True))
+    for index,mounted in enumerate(routes,1):
+        row=dict(method=method,workload=workload,route='rsync' if mounted else 'tsk',
+                 cache='pre-read',status='failed',order=index,legs=len(routes),
+                 source_sha256=expected_hash,**scale)
+        if digest(image)!=expected_hash:raise ValueError('Changed generated source before trial')
         row['memory_after_fixture']=limits()['memory_used']
         if workload=='payload-dense-over4gib':
-            # Free only the clean cache of our generated file. Do not elide
-            # the full source hash or change the shared admission threshold.
             with image.open('rb') as fixture:os.fsync(fixture.fileno())
             advise_cold(image)
             row['cache']='eviction-advised'
         row['memory_before_trial']=limits()['memory_used']
-        (evidence/'expected.json').write_text(json.dumps(expected,sort_keys=True))
         before,_=counters()
         start=time.monotonic()
         try:
-            trial(base,mount,share,'full',uid,gid,evidence,mounted=True,dplus=method=='D+',
+            trial(base,mount,share,'full',uid,gid,evidence,mounted=mounted,dplus=method=='D+',
                   bench=(image,expected,expected_hash),scale=scale)
-            name='browser-'+('dplus-' if method=='D+' else '')+'mounted-full'
+            name='browser-'+('dplus-' if method=='D+' else '')+('mounted-' if mounted else '')+'full'
             metrics=json.loads((evidence/(name+'-timing.json')).read_text())
-            assert metrics['mounted'] and metrics['verified_files']==files and metrics['bytes']==size
+            if (metrics['mounted'] is not mounted or metrics['verified_files']!=files
+                    or metrics['bytes']!=size):
+                raise ValueError('Engine or independent workload totals differ')
             row.update(metrics,status='verified')
         finally:
             row['launch_through_oracle_s']=time.monotonic()-start
@@ -107,5 +113,17 @@ def run(trial,base,mount,share,uid,gid,evidence,method,workload):
             row['memory_events']=limits()['memory_events']
             row['delta']={k:after[k]-before[k] for k in before}
             row['source_unchanged']=digest(image)==expected_hash
+            if not row['source_unchanged']:row['status']='failed'
             print('RUN225_SCALE',json.dumps(row,sort_keys=True),flush=True)
             assert row['source_unchanged']
+    # Preserve the generated backing on any failure for runner teardown.
+    # This point requires successful exclusive reopen, detach and hashes.
+    image.unlink()
+    area.rmdir()
+
+
+def scale_routes(workload):
+    if workload=='payload-10000-small':return (True,)
+    if workload=='control-payload-10000-small':return (False,)
+    if workload in ('payload-mixed-1gib','payload-dense-over4gib'):return (True,False)
+    raise ValueError('Unrecognized scale fixture')

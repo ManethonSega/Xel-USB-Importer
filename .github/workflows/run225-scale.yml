@@ -1,4 +1,4 @@
-name: Run 22.5 ordinary HTTPS mounted payload and concurrent Eco trials
+name: Run 22.5 ordinary HTTPS mounted and TSK payload diagnostics and concurrent Eco trials
 on:
   push:
     branches: ['feature/run22-5-truenas-import-work']
@@ -18,7 +18,7 @@ jobs:
       max-parallel: 4
       matrix:
         method: ['C', 'D+']
-        workload: [payload-mixed-1gib, payload-dense-over4gib, payload-10000-small]
+        workload: [payload-mixed-1gib, payload-dense-over4gib, payload-10000-small, control-payload-10000-small]
         include:
           - method: 'D+'
             workload: dual-eco
