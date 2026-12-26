@@ -113,13 +113,13 @@ class QualificationReader:
                 self._disconnect()
                 raise SourceDenied("Source interrupted; preserve partial output") from exc
 
-    def mounted_import(self,digest):
+    def mounted_import(self,digest,mask=1):
         with self.lock:
             if not self.mounted or self._release_only:raise SourceDenied("No reviewed mounted job")
             self.mounted=False
             self._check_between_requests()
             try:
-                self.sock.sendall(json.dumps({"op":"mounted-import","digest":digest}).encode()+b"\n")
+                self.sock.sendall(json.dumps({"op":"mounted-import","digest":digest,"mask":mask}).encode()+b"\n")
                 deadline=time.monotonic()+1260
                 stopping=False
                 while not select.select([self.sock],[],[],.1)[0]:

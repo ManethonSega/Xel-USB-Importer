@@ -114,14 +114,19 @@ def supervise(fd,record,request,root,config,uid,gid,authorized):
             or request.boot_id!=current_boot_id() or request.scope!=Slice(0,record.size,record.sector)):
         raise SourceDenied('Unqualified supervisor or mounted scope')
     verify_fd(fd,record)
-    if request.filesystem=='auto':
-        routes=detected_volumes(fd,record,authorized)
-        if len(routes)!=1:
-            raise SourceDenied('A single reviewed volume is required for this transfer')
-        scope,family=routes[0]
-        if family not in POLICIES:
-            raise SourceDenied('Volume is '+family)
-        request=MountRequest(request.method,request.generation,request.boot_id,scope,family)
+    from .queue_mount import selected_routes
+    volumes=(detected_volumes(fd,record,authorized) if request.filesystem=='auto'
+             else [(request.scope,request.filesystem)])
+    routes=selected_routes(volumes,config.get('mask',1))
+    for index,family,start,length,sector in routes:
+        if not authorized():raise SourceDenied('Volume authority withdrawn')
+        verify_fd(fd,record)
+        part=MountRequest(request.method,request.generation,request.boot_id,Slice(start,length,sector),family)
+        # Each broker must confirm release before another partition starts.
+        _one_volume(fd,record,part,root,dict(config,routes=routes,index=index),uid,gid,authorized)
+
+
+def _one_volume(fd,record,request,root,config,uid,gid,authorized):
     ntfs_checked=False
     if request.filesystem=='ntfs':
         from .ntfs_probe import live_marker
@@ -196,12 +201,13 @@ class MountedProtectedWorker(ProtectedWorker):
         c=self._config
         return (cid,job,operator,destination)==(c['epoch'],c['job'],c['operator'],c['root'])
 
-    def transfer(self,digest,connected):
+    def transfer(self,digest,mask,connected):
         with self.lock:
             if self._used or not self._active():raise SourceDenied('Mounted receipt already used or expired')
             self._used=True
             try:
-                config=dict(self._config,digest=checked_digest(digest))
+                if type(mask) is not int or not 0<mask<2**128:raise SourceDenied('Invalid partition mask')
+                config=dict(self._config,digest=checked_digest(digest),mask=mask)
                 def live():return self._active() and connected()
                 if self._request.method=='D+':
                     from .dplus_mounted import delegate

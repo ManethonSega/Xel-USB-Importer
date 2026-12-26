@@ -17,15 +17,15 @@ from .mounted_session import supervise
 from .native_process import NativeReleaseUnconfirmed
 
 
-def send_claim(channel,fd,generation,job,digest):
-    packet=b''.join(bytes.fromhex(checked_digest(s)) for s in (generation,job,digest))
+def send_claim(channel,fd,generation,job,digest,mask=1):
+    packet=b''.join(bytes.fromhex(checked_digest(s)) for s in (generation,job,digest))+mask.to_bytes(16,'big')
     if channel.sendmsg([packet],[(socket.SOL_SOCKET,socket.SCM_RIGHTS,array.array('i',[fd]))])!=len(packet):
         raise NativeReleaseUnconfirmed('Incomplete D+ transfer claim')
 
 
 def receive_claim(channel,pid,uid,generation,job):
     fds=array.array('i')
-    data,control,flags,_=channel.recvmsg(96,socket.CMSG_SPACE(12)+socket.CMSG_SPACE(fds.itemsize),
+    data,control,flags,_=channel.recvmsg(112,socket.CMSG_SPACE(12)+socket.CMSG_SPACE(fds.itemsize),
                                          socket.MSG_CMSG_CLOEXEC)
     try:
         credentials=[]
@@ -34,9 +34,9 @@ def receive_claim(channel,pid,uid,generation,job):
             elif (level,kind)==(socket.SOL_SOCKET,socket.SCM_CREDENTIALS):
                 credentials.append(struct.unpack('3i',payload)[:2])
         if (flags&(socket.MSG_TRUNC|socket.MSG_CTRUNC) or len(fds)!=1 or credentials!=[(pid,uid)]
-                or len(data)!=96 or data[:64].hex()!=checked_digest(generation)+checked_digest(job)):
+                or len(data)!=112 or not any(data[96:]) or data[:64].hex()!=checked_digest(generation)+checked_digest(job)):
             raise SourceDenied('Wrong D+ process, generation or job')
-        return fds.pop(),data[64:].hex()
+        return fds.pop(),data[64:96].hex(),int.from_bytes(data[96:],'big')
     finally:
         for fd in fds:os.close(fd)
 
@@ -50,7 +50,7 @@ def job_pin(config):
 def delegate(channel,fd,request,config,authorized):
     if request.method!='D+' or not authorized():raise SourceDenied('D+ authority withdrawn')
     try:
-        send_claim(channel,fd,request.generation,job_pin(config),config['digest'])
+        send_claim(channel,fd,request.generation,job_pin(config),config['digest'],config['mask'])
         deadline=time.monotonic()+1260
         cancelled=False
         while not select.select([channel],[],[],.05)[0]:
@@ -70,12 +70,12 @@ def serve_once(channel,pid,uid,record,request,root,config,writer,authorized):
     if (os.geteuid()!=0 or uid<=0 or pid<=1 or request.method!='D+' or
             not channel.getsockopt(socket.SOL_SOCKET,socket.SO_PASSCRED) or not authorized()):
         raise SourceDenied('Missing trusted D+ supervisor context')
-    fd,digest=receive_claim(channel,pid,uid,request.generation,job_pin(config))
+    fd,digest,mask=receive_claim(channel,pid,uid,request.generation,job_pin(config))
     def current():
         return not select.select([channel],[],[],0)[0] and authorized()
     try:
         try:
-            supervise(fd,record,request,root,dict(config,digest=digest),*writer,current)
+            supervise(fd,record,request,root,dict(config,digest=digest,mask=mask),*writer,current)
             result=b'published'
         except NativeReleaseUnconfirmed:raise
         except SourceDenied:result=b'stopped'

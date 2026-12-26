@@ -270,7 +270,7 @@ class CMountedLayout:
             _,review=broker.issued[claim.job]
             if review.observation!=record_token(record):raise SourceDenied('C observation changed')
             if claim.job==review.preflight:return native
-            if (claim.job!=review.job or len(record.partitions)>int(self.automatic) or not record.eligible or not record.read_only
+            if (claim.job!=review.job or len(record.partitions)>128*int(self.automatic) or not record.eligible or not record.read_only
                     or broker.issued.get(review.preflight,(None,None))[1]!=review):
                 raise SourceDenied('Reviewed whole-volume C import required')
         from .mount_worker import MountRequest

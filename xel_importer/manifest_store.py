@@ -292,13 +292,14 @@ class ManifestStore:
 
 def publication_progress(conn,user,job):
     """Report durable publication only. The caller separately enforces root access."""
-    row=conn.execute("""SELECT p.revision,COUNT(e.ordinal) AS files,
+    row=conn.execute("""SELECT MAX(p.revision) AS revision,COUNT(e.ordinal) AS files,
         COUNT(CASE WHEN e.status='published' THEN 1 END) AS published,
         COALESCE(SUM(CASE WHEN e.status='published' THEN e.bytes ELSE 0 END),0) AS bytes,
         COUNT(CASE WHEN e.status IN ('staged','verified','publishing') THEN 1 END) AS pending
         FROM import_plans p JOIN jobs j ON j.id=p.job_id
         LEFT JOIN import_plan_entries e ON e.job_id=p.job_id AND e.revision=p.revision AND e.kind='file'
         WHERE j.user_id=? AND j.id=? AND j.operation='import' AND p.state='sealed'
-        AND p.revision=(SELECT MAX(revision) FROM import_plans WHERE job_id=j.id)
-        GROUP BY p.revision""",(user,job)).fetchone()
+        AND (p.source_generation,p.scope_digest)=(SELECT source_generation,scope_digest
+            FROM import_plans WHERE job_id=j.id ORDER BY revision DESC LIMIT 1)
+        GROUP BY p.job_id""",(user,job)).fetchone()
     return dict(row) if row is not None else None

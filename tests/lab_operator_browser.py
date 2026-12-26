@@ -185,6 +185,9 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
             operator.locator("#source-filter").fill(sample)
         else:assert any(e["path"][-1]==sample for e in inventory["entries"]),inventory["volumes"]
         expect(operator.locator("#selection")).to_contain_text(sample, timeout=60000)
+        if case=="second":
+            operator.locator("#all-files").uncheck()
+            operator.get_by_label("Folder · volume-02 / DOCS",exact=True).check()
         if case=="selected":
             operator.locator("#all-files").uncheck()
             operator.get_by_label("Folder · volume-01 / DOCS",exact=True).check()
@@ -249,6 +252,18 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
             with (out/(name+'-timing.json')).open('x') as file:json.dump(result,file)
             if errors:raise RuntimeError('Browser errors during benchmark')
             browser.close()
+            return
+        if case in ('partitions','second'):
+            assert report['state']=='completed' and report['verified_files']==(1 if case=='second' else 4),report
+            assert report['selection']==([['volume-02','DOCS']] if case=='second' else None),report
+            expected={(f'volume-{i:02}',*path.split('/')):hashlib.sha256(b'second:'+data if i==2 else data).hexdigest()
+                      for i in (1,2) for path,data in BROWSER_FILES.items()
+                      if case!='second' or (i==2 and path.startswith('DOCS/'))}
+            assert {tuple(e['path']):e['expected_hash'] for e in report['entries'] if e['kind']=='file' and e['status']=='verified'}==expected
+            assert not errors,errors
+            capture_panel(operator,"#report-panel",out/(name+"-report.png"))
+            browser.close()
+            print('PASS: partition-specific manifest and browser selection',name,flush=True)
             return
         if interrupted:
             assert report["state"]=="interrupted" and report["verified_files"]==1,report

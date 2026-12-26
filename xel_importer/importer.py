@@ -772,10 +772,10 @@ class ImportEngine:
                 # The worker must compare the complete mounted inventory
                 # with the reserved plan before any payload can be copied.
                 entries=self._rows(job)
-                roots=[e for e in entries if decode(e["path"])==("volume-01",) and e["kind"]=="dir"]
-                if len(roots)!=1 or any(e["status"]!="pending" for e in entries):
+                roots=[e for e in entries if len(decode(e["path"]))==1 and e["kind"]=="dir"]
+                if not 1<=len(roots)<=128 or any(e["status"]!="pending" for e in entries):
                     raise ImportDenied("Fresh reviewed volume required for mounted transfer")
-                self._directory(row,roots[0],lease)
+                for root in roots:self._directory(row,root,lease)
                 with self.db.connect() as conn:
                     self._event(conn,job,'mounted-open','Independent mounted worker admitted')
                 mounted_open=True

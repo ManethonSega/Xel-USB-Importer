@@ -135,7 +135,7 @@ def browse(params):
                         assert conn.execute("SELECT COUNT(*) FROM events WHERE job_id=? AND kind='reviewed-plan'",(job,)).fetchone()[0]==1
                     require(conn.execute("SELECT COUNT(*) FROM events WHERE job_id=? AND kind='mounted-rsync'",(job,)).fetchone()[0]==1,'Missing real queue transfer evidence')
                     rows=conn.execute("SELECT * FROM import_plan_entries WHERE job_id=? AND kind='file'",(job,)).fetchall()
-                    require(len(rows)==(params['scale']['files'] if params.get('scale') else 33 if params.get('comparison') else 1 if params['case']=='selected' else 2) and all(
+                    require(len(rows)==(params['scale']['files'] if params.get('scale') else 33 if params.get('comparison') else 1 if params['case'] in ('selected','second') else 4 if params['case']=='partitions' else 2) and all(
                         r['status']=='published' and r['source_sha256']==r['staged_sha256'] and
                         r['stage_ino']==r['output_ino'] for r in rows),'Mounted manifest publication evidence differs')
                     require(not conn.execute('SELECT 1 FROM reservations WHERE job_id=?',(job,)).fetchone(),'Queue reservation not retired')
@@ -150,7 +150,42 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
     name='browser-'+key
     area=base/key;area.mkdir(mode=0o755)
     state=area/'state';state.mkdir(mode=0o700);os.chown(state,uid,gid)
-    if bench is None:
+    if case in ('partitions','second'):
+        import struct
+        from lab_reviewed_loop import BROWSER_FILES
+        image=area/'partitioned.img'
+        header=bytearray(512)
+        header[510:]=bytes.fromhex('55aa')
+        with image.open('xb') as disk:
+            for n in range(2):
+                directory=area/str(n)
+                directory.mkdir()
+                part=directory/'volume.img'
+                payloads={k:(b'second:'+v if n else v) for k,v in BROWSER_FILES.items()}
+                with patch.dict(BROWSER_FILES,payloads):browser_fixture(directory,part)
+                start=2048+n*32768
+                struct.pack_into('<B3xB3xII',header,446+n*16,0,131,start,32768)
+                disk.seek(start*512)
+                with part.open('rb') as src:shutil.copyfileobj(src,disk)
+            disk.seek(0)
+            disk.write(header)
+        image.chmod(0o600)
+        expected=digest(image)
+        def verify():
+            root=share/name
+            names={str(f.relative_to(root)) for f in root.rglob('*')}
+            target=set()
+            for n in ([2] if case=='second' else [1,2]):
+                vid=f'volume-{n:02}'
+                target.update((vid,vid+'/DOCS'))
+                if case!='second':target.add(vid+'/EMPTY')
+                for k,v in BROWSER_FILES.items():
+                    if case=='second' and not k.startswith('DOCS/'):continue
+                    target.add(vid+'/'+k)
+                    item=root/vid/k
+                    require(not item.is_symlink() and item.read_bytes()==(b'second:'+v if n==2 else v),'Wrong partition payload')
+            require(names==target,'Partition selection leaked a sibling or omitted entries')
+    elif bench is None:
         image=area/'fresh-source.img'
         from lab_reviewed_loop import BROWSER_FILES
         siblings=({f'excluded-{i:03}.txt':str(i).encode() for i in range(260)}
@@ -359,6 +394,9 @@ def main(evidence,pair=None,scale_case=None,packaged=None):
                     from run225_paired import paired
                     return paired(trial,base,mount,share,uid,gid,evidence,*pair)
                 from lab_run225_simultaneous import simultaneous
+                for direct in (False,True):
+                    for case in ('partitions','second'):
+                        trial(base,mount,share,case,uid,gid,evidence,mounted=True,dplus=direct)
                 simultaneous(base,mount,share,uid,gid,evidence)
                 for case in ('full','selected'):
                     trial(base,mount,share,case,uid,gid,evidence,mounted=True,dplus=True)

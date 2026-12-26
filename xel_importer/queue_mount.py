@@ -34,12 +34,43 @@ def scope_digest(row,generation,stamp,route):
     return hashlib.sha256(canonical(data).encode()).hexdigest()
 
 
-def choose_paths(selection):
-    if selection is None or selection==[[VOLUME]]:return None
+def volume_mask(selection,count):
+    if not 1<=count<=128:
+        raise SourceDenied('Unqualified volume count')
+    if selection is None:return (1<<count)-1
+    if type(selection) is not list or not selection:raise SourceDenied('Missing partition selection')
+    names={f'volume-{i+1:02}':1<<i for i in range(count)}
+    mask=0
+    for path in selection:
+        if type(path) is not list or not path or type(path[0]) is not str or path[0] not in names:
+            raise SourceDenied('Unknown selected partition')
+        mask|=names[path[0]]
+    return mask
+
+
+def selected_routes(routes,mask):
+    from .filesystems import POLICIES
+    if type(mask) is not int or not 1<=len(routes)<=128 or not 0<mask<1<<len(routes):
+        raise SourceDenied('Invalid partition mask')
+    result=[]
+    for i,(scope,family) in enumerate(routes):
+        if not mask&(1<<i):continue
+        if family not in POLICIES:raise SourceDenied('Unsupported or unsafe selected volume')
+        result.append([i+1,family,scope.start,scope.length,scope.sector])
+    return result
+
+
+def volume_selection(selection,vid):
+    if selection is None:return None
+    return choose_paths([path for path in selection if path[0]==vid],vid)
+
+
+def choose_paths(selection,vid=VOLUME):
+    if selection is None or selection==[[vid]]:return None
     if type(selection) is not list or not selection:raise SourceDenied('Empty mounted selection')
     result=[]
     for path in selection:
-        if type(path) is not list or len(path)<2 or path[0]!=VOLUME:
+        if type(path) is not list or len(path)<2 or path[0]!=vid:
             raise SourceDenied('Mounted selection spans unsupported volumes')
         try:result.append(tuple(storage.component(part).encode('utf-8') for part in path[1:]))
         except (UnicodeError,TypeError,storage.StorageDenied) as exc:
@@ -67,12 +98,12 @@ def batch_space(rows,block):
     return estimate(chosen,block)+block*len(directories)
 
 
-def reconcile_entries(queue,manifest):
+def reconcile_entries(queue,manifest,vid=VOLUME):
     expected={}
     for entry in queue:
         path=decode(entry['path'])
-        if path==(VOLUME,) and entry['kind']=='dir' and entry['status']=='created':continue
-        if (len(path)<2 or path[0]!=VOLUME or entry['status']!='pending'
+        if path==(vid,) and entry['kind']=='dir' and entry['status']=='created':continue
+        if (len(path)<2 or path[0]!=vid or entry['status']!='pending'
                 or entry['kind'] not in ('file','dir') or path in expected):
             raise SourceDenied('Unqualified queued inventory')
         expected[path]=(entry['kind'],entry['bytes'])
@@ -80,7 +111,7 @@ def reconcile_entries(queue,manifest):
         if item['kind']=='excluded':
             if item['status']=='skipped' and item['detail'].startswith('Unselected '):continue
             raise SourceDenied('Mounted selection contains an unqualified entry')
-        if (item['volume']!=VOLUME or item['status']!='planned'
+        if (item['volume']!=vid or item['status']!='planned'
                 or expected.pop(decode(item['dest_path']),None)!=(item['kind'],item['bytes'])):
             raise SourceDenied('Mounted tree differs from reviewed inventory')
     if expected:raise SourceDenied('Mounted tree is missing reviewed entries')
@@ -96,12 +127,12 @@ def entries(store):
         cursor=page['next']
 
 
-def project_verified(engine,row,store,authorized):
+def project_verified(engine,row,store,authorized,final=True):
     """Project committed manifest proofs into the existing job report atomically."""
     job=row['id']
     with engine.db.connect() as conn:
         conn.execute('BEGIN IMMEDIATE')
-        verified=0
+        verified=conn.execute("SELECT COALESCE(SUM(bytes),0) FROM import_entries WHERE job_id=? AND kind='file' AND status='verified'",(job,)).fetchone()[0]
         for item in entries(store):
             if item['kind']=='excluded' and item['status']=='skipped':continue
             if item['status']!='published':raise SourceDenied('Incomplete mounted publication')
@@ -122,13 +153,13 @@ def project_verified(engine,row,store,authorized):
                                 name=json.loads(item['name_evidence']),source_path_hex=json.loads(item['raw_path']))),
                  job,path,item['kind'],item['bytes']))
             if updated.rowcount!=1:raise SourceDenied('Queued inventory changed during copy')
-        if verified!=row['estimated_bytes'] or not before_write(authorized):
+        if verified>row['estimated_bytes'] or (final and verified!=row['estimated_bytes']) or not before_write(authorized):
             raise SourceDenied('Verified total or job authority changed')
-        if conn.execute("SELECT 1 FROM import_entries WHERE job_id=? AND status='pending'",(job,)).fetchone():
+        if final and conn.execute("SELECT 1 FROM import_entries WHERE job_id=? AND status='pending'",(job,)).fetchone():
             raise SourceDenied('Incomplete verified inventory')
         conn.execute('UPDATE imports SET bytes_verified=? WHERE job_id=?',(verified,job))
         progress(conn,job,verified,'releasing mounted source')
-        engine._event(conn,job,'mounted-rsync','Verified mounted rsync publication')
+        if final:engine._event(conn,job,'mounted-rsync','Verified mounted rsync publication')
 
 
 def active_reservation(conn,job,uid,cid):
@@ -154,11 +185,18 @@ def consume(db,source,pipe,config,view):
             raise SourceDenied('Unexpected worker destination mount')
         with db.connect() as conn:
             stamp=current_operator_intent(conn,uid,cid)
-        if not stamp or scope_digest(row,config['generation'],stamp,config['route'])!=config['digest']:
+        if not stamp or scope_digest(row,config['generation'],stamp,config['routes'])!=config['digest']:
             raise SourceDenied('Independent job scope changed')
-        selected=choose_paths(json.loads(row['selection']))
-        with engine._dirs(row) as (output,staging),engine._tracked_dir(row,output,(VOLUME,)) as volume:
-            held=row['reserved_bytes']
+        routes=config['routes']
+        idx=config['index']
+        vid=f'volume-{idx:02}'
+        selected=volume_selection(json.loads(row['selection']),vid)
+        final=idx==routes[-1][0]
+        with db.connect() as conn:
+            reservation=active_reservation(conn,job,uid,cid)
+            if not reservation:raise SourceDenied('Missing active reservation')
+            held=reservation['bytes']
+        with engine._dirs(row) as (output,staging),engine._tracked_dir(row,output,(vid,)) as volume:
             block=os.fstatvfs(staging).f_frsize
             parent=(row['parent_device'],row['parent_inode'])
             mount=storage.mount_id(output)
@@ -184,26 +222,30 @@ def consume(db,source,pipe,config,view):
                 with db.connect() as conn:
                     space=engine._capacity(conn,staging,job)
                     if space['free_bytes']<space['minimum_free_bytes']+space['reserved_bytes']:return False
-                with engine._dirs(row) as (out,work),engine._tracked_dir(row,out,(VOLUME,)) as folder:
+                with engine._dirs(row) as (out,work),engine._tracked_dir(row,out,(vid,)) as folder:
                     if identity(folder)!=identity(volume) or identity(work)!=identity(staging):return False
                 return not select.select([pipe],[],[],0)[0]
 
             authorized=JobGrant(live,walk)
-            store=ManifestStore(db,uid,job,1,config['generation'],config['digest'],authorized)
+            store=ManifestStore(db,uid,job,idx,config['generation'],config['digest'],authorized)
             def page_gate(rows):
                 needed=batch_space(rows,block)
                 with db.connect() as conn:
                     return before_write(authorized) and engine._capacity(conn,staging,job)['usable_bytes']>=needed
             def reserve(size,count):
                 nonlocal held
-                reconcile_entries(engine._rows(job),entries(store))
+                queue=engine._rows(job)
+                current=[e for e in queue if decode(e['path'])[0]==vid]
+                reconcile_entries(current,entries(store),vid)
+                others=[e for e in queue if decode(e['path'])[0]!=vid and e['status']=='pending']
                 needed=cursor=0
                 while True:
                     page=store.page(cursor)
                     needed+=batch_space(page['entries'],block)
                     if page['next'] is None:break
                     cursor=page['next']
-                if size!=row['estimated_bytes'] or held<size or not before_write(authorized):return False
+                if others:needed+=estimate(others,block)+block*len(others)
+                if size!=sum(e['bytes'] for e in current if e['kind']=='file') or held<size or not before_write(authorized):return False
                 with db.connect() as conn:
                     conn.execute('BEGIN IMMEDIATE')
                     require_unlimited(conn)
@@ -215,9 +257,16 @@ def consume(db,source,pipe,config,view):
                 stage(db,job,'copying and verifying mounted files')
                 return True
             stage(db,job,'scanning mounted source')
-            run_mounted_import(store,source,staging,volume,VOLUME,selected,authorized,reserve,
-                               filesystem=config['filesystem'],mount_evidence=view,page_gate=page_gate)
-            project_verified(engine,row,store,authorized)
+            def copy(work):
+                run_mounted_import(store,source,work,volume,vid,selected,authorized,reserve,
+                                   filesystem=config['filesystem'],mount_evidence=view,page_gate=page_gate)
+            if len(routes)>1:
+                from .importer import descend
+                if not before_write(authorized):raise SourceDenied('Staging authorization withdrawn')
+                os.mkdir(vid,mode=0o700,dir_fd=staging)
+                with descend(staging,(vid,)) as work:copy(work)
+            else:copy(staging)
+            project_verified(engine,row,store,authorized,final)
     finally:engine.shutdown()
 
 

@@ -677,10 +677,10 @@ class Handler(socketserver.StreamRequestHandler):
                             raise SourceDenied("Unexpected mounted worker or review mismatch")
                         mounted=True
                     _send(self.wfile,{"ok":True,"mounted":True} if mounted else {"ok":True})
-                elif op=="mounted-import" and set(req)=={"op","digest"} and mounted and worker is not None:
+                elif op=="mounted-import" and set(req)=={"op","digest","mask"} and mounted and worker is not None:
                     mounted=False
                     try:
-                        worker.transfer(req["digest"],lambda:not select.select([self.request],[],[],0)[0])
+                        worker.transfer(req["digest"],req["mask"],lambda:not select.select([self.request],[],[],0)[0])
                     except (SourceDenied,OSError,ValueError):
                         _send(self.wfile,{"ok":False})
                     else:_send(self.wfile,{"ok":True,"published":True})

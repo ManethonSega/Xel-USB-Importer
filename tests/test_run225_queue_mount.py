@@ -12,6 +12,23 @@ class QueueMountTests(unittest.TestCase):
         self.manifest=[dict(volume='volume-01',dest_path='["volume-01","\\u00e9"]',kind='file',
                             bytes=3,status='planned',detail='')]
 
+    def test_selected_volumes_match_reviewed_offsets_and_paths(self):
+        from xel_importer.queue_mount import volume_mask, selected_routes, volume_selection
+        from xel_importer.native_reader import Slice
+        routes=[(Slice(0,4096,512),'dirty'),(Slice(4096,4096,512),'ext4'),
+                (Slice(8192,4096,512),'ntfs')]
+        chosen=[['volume-03','file'],['volume-02']]
+        mask=volume_mask(chosen,3)
+        self.assertEqual(mask,6)
+        self.assertEqual(selected_routes(routes,mask),[[2,'ext4',4096,4096,512],[3,'ntfs',8192,4096,512]])
+        self.assertIsNone(volume_selection(chosen,'volume-02'))
+        self.assertEqual(volume_selection(chosen,'volume-03'),((b'file',),))
+        for value in (True,0,-1,7,8,2**128):
+            with self.assertRaises(SourceDenied):selected_routes(routes,value)
+        for value in ([],[['volume-3']],[['volume-04']],[['volume-00']],[[]]):
+            with self.assertRaises(SourceDenied):volume_mask(value,3)
+        with self.assertRaises(SourceDenied):volume_selection(chosen,'volume-01')
+
     def test_explicit_and_whole_selection(self):
         self.assertIsNone(choose_paths(None))
         self.assertIsNone(choose_paths([['volume-01']]))
@@ -70,10 +87,11 @@ class QueueMountTests(unittest.TestCase):
                                        (os.getpid(),os.getuid(),'d'*64)):
                 send_claim(peer,f.fileno(),'a'*64,'b'*64,'c'*64)
                 with self.assertRaises(SourceDenied):receive_claim(local,pid,uid,generation,'b'*64)
-            send_claim(peer,f.fileno(),'a'*64,'b'*64,'c'*64)
-            fd,digest=receive_claim(local,os.getpid(),os.getuid(),'a'*64,'b'*64)
+            send_claim(peer,f.fileno(),'a'*64,'b'*64,'c'*64,2**127+1)
+            fd,digest,mask=receive_claim(local,os.getpid(),os.getuid(),'a'*64,'b'*64)
             try:
                 self.assertEqual(digest,'c'*64)
+                self.assertEqual(mask,2**127+1)
                 self.assertFalse(os.get_inheritable(fd))
                 self.assertEqual(os.fstat(fd).st_ino,os.fstat(f.fileno()).st_ino)
             finally:os.close(fd)

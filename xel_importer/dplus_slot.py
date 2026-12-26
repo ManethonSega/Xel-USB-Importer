@@ -48,7 +48,7 @@ def worker_kind(review, record, job):
     _, preview, transfer = review.import_review
     if job == preview:
         return 'native'
-    if job == transfer and len(record.partitions) <= 1:
+    if job == transfer and len(record.partitions) <= 128:
         return 'mounted'
     raise SourceDenied('Unqualified transfer or volume')
 
