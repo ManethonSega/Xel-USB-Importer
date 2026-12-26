@@ -73,6 +73,51 @@ class MultiTests(unittest.TestCase):
                     self.assertIsNone(first._inventory_page)
             finally:registry.shutdown()
 
+    def test_queued_slot_uses_only_an_existing_preview_when_workers_full(self):
+        from xel_importer.importer import ImportEngine,ImportDenied
+        from xel_importer.jobs import JobManager
+        reviews=load(envelope()[0])
+        with tempfile.TemporaryDirectory() as folder,patch.object(DeploymentReview,'parent_pin',return_value=((1,2),3)),patch.object(
+                _ReviewedDynamicObservation,'_observe_epoch',lambda o:o.required_epoch):
+            db=Database(Path(folder))
+            registry,imports,_=reviews.compose(db)
+            engine=ImportEngine(db,imports)
+            manager=JobManager(db,engine,None)
+            engine.manager=manager
+            try:
+                first,peer=imports.routes.values()
+                cid=first.connection.id
+                device=first.connection.device
+                route=engine._bound(cid)
+                with (manager.lock,patch.object(DeploymentReview,'load',return_value=reviews),
+                      patch.object(first,'_local',return_value=True),patch.object(first,'_open') as reader,
+                      patch('xel_importer.performance.limits',return_value=dict(memory_bytes=100,memory_used=0)) as limits):
+                    manager.active={'a':(peer.connection.device,False,None),'b':('other',False,None)}
+                    first.preflight_used=True
+                    first.volumes=()
+                    plan=first.record_preview(None)
+                    with self.assertRaises(ImportDenied):route._plan(1,cid,None,255)
+                    with self.assertRaises(SourceDenied):route._plan(1,cid,None,255,confirmed='0'*64)
+                    result=route._plan(1,cid,None,255,confirmed=plan)
+                    self.assertEqual((result[0].id,result[2]),(cid,[]))
+                    manager.active['a']=(device,False,None)
+                    with self.assertRaises(ImportDenied):route._plan(1,cid,None,255,confirmed=plan)
+                    manager.active['a']=(peer.connection.device,False,None)
+                    limits.return_value['memory_used']=95
+                    with self.assertRaises(ImportDenied):route._plan(1,cid,None,255,confirmed=plan)
+                    limits.return_value['memory_used']=0
+                    first.volumes=('changed',)
+                    with self.assertRaises(SourceDenied):route._plan(1,cid,None,255,confirmed=plan)
+                    first.volumes=None
+                    with self.assertRaises(SourceDenied):route._plan(1,cid,None,255,confirmed=plan)
+                    self.assertFalse(manager.preview_active)
+                    reader.assert_not_called()
+            finally:
+                with manager.lock:manager.active.clear()
+                manager.shutdown()
+                engine.shutdown()
+                registry.shutdown()
+
     def test_conflicts_denied(self):
         for key in ('slot','request','epoch','name','preflight','job','image','operator','path'):
             row,_=envelope()

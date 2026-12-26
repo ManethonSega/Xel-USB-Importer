@@ -1,4 +1,4 @@
-"""Two generated disks, two helpers, one unprivileged HTTPS app and queue."""
+"""Up to three generated disks and helpers, one unprivileged HTTPS app and queue."""
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack,contextmanager
 from dataclasses import asdict
@@ -157,20 +157,33 @@ def exercise(origin,passwords,params,app):
         if len(requests)==2:
             assert requests[0]['plan_id']!=requests[1]['plan_id']
             post('imports',dict(requests[0],plan_id=requests[1]['plan_id']),True)
-        for req,slot in zip(requests,params['slots']):
+        waiting=params['case']=='queue'
+        for i,(req,slot) in enumerate(zip(requests,params['slots'])):
+            if waiting and i==2:
+                # The third source was previewed before either job started.
+                # Force both private mounts to be live before submitting it.
+                assert sync.recv(32)==b'mounted'
+                post('imports/inventory',{k:v for k,v in req.items() if k!='plan_id'},True)
             assert post('imports',req)=={'job':slot['job']}
             assert post('imports',req)=={'job':slot['job']}
-        assert sync.recv(32)==b'mounted'
+        if not waiting:assert sync.recv(32)==b'mounted'
         with app.state.db.connect() as conn:
             jobs={r[0] for r in conn.execute("SELECT id FROM jobs WHERE state='running'")}
-            assert jobs=={s['job'] for s in params['slots']},jobs
-            assert jobs=={r[0] for r in conn.execute('SELECT job_id FROM reservations')}
+            assert jobs=={s['job'] for s in params['slots'][:2]},jobs
+            assert {s['job'] for s in params['slots']}=={r[0] for r in conn.execute('SELECT job_id FROM reservations')}
+            if waiting:
+                third=params['slots'][2]['job']
+                assert conn.execute('SELECT state FROM jobs WHERE id=?',(third,)).fetchone()[0]=='queued'
+                assert not conn.execute("SELECT 1 FROM events WHERE job_id=? AND kind='mounted-open'",(third,)).fetchone()
+                print('PASS: third reviewed import queued and reserved while both peers held their mounts',flush=True)
         if params['case'] in ('pause','cancel'):
             post('jobs/'+params['paused']+'/action',dict(action=params['case']))
         from browser_smoke import navigate
         from playwright.sync_api import expect
         navigate(page,'history-panel')
-        if len(params['slots'])==2:
+        if waiting:
+            expect(page.locator(f'#jobs [data-job-id="{third}"]')).to_have_attribute('data-state','queued')
+        if len(params['slots'])>=2:
             expect(page.locator('#jobs [data-state="running"][data-operation="import"]')).to_have_count(2,timeout=15000)
             page.screenshot(path=str(Path(params['evidence'])/(params['case']+'-overlap.png')))
         if params['case']=='active-disable':toggle(False)
@@ -231,6 +244,11 @@ def exercise(origin,passwords,params,app):
             with app.state.db.connect() as conn:
                 assert not conn.execute('SELECT 1 FROM reservations WHERE job_id=?',(job,)).fetchone()
                 assert not conn.execute('SELECT 1 FROM source_quarantine').fetchone()
+                if waiting and job==third:
+                    history=[tuple(r) for r in conn.execute("SELECT job_id,kind FROM events WHERE kind IN ('mounted-open','mounted-released') ORDER BY id")]
+                    index=history.index((third,'mounted-open'))
+                    assert any((s['job'],'mounted-released') in history[:index] for s in params['slots'][:2])
+                    print('PASS: third import opened only after earlier release, all three jobs completed',flush=True)
         page.screenshot(path=str(Path(params['evidence'])/(params['case']+'.png')))
         if params['case']=='dual':toggle(False)
         browser.close()
@@ -251,7 +269,7 @@ def attachment(image,index,controller):
         host=HostHotplugPolicy.parse(policy_row(allowed_ports=[port],allowed_majors=[7],destinations={'root':[1]}))
         def snapshot():
             assert owned() and (path/'ro').read_text().strip()=='1'
-            device=source(host_name=['sdb','sdc'][index],port=port,sysfs_path=str(path),
+            device=source(host_name=['sdb','sdc','sdd'][index],port=port,sysfs_path=str(path),
                 dev=tuple(map(int,(path/'dev').read_text().split(':'))),diskseq=int((path/'diskseq').read_text()),
                 size=int((path/'size').read_text())*512,sector=int((path/'queue/logical_block_size').read_text()))
             return host,device
@@ -379,7 +397,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
     case_root=base/'simultaneous';case_root.mkdir(mode=0o755)
     state=case_root/'state';state.mkdir(mode=0o700);os.chown(state,uid,gid)
     images=[];hashes=[];expected=[]
-    for i in range(2):
+    for i in range(3):
         folder=case_root/str(i);folder.mkdir(mode=0o755)
         image=folder/'disposable.img'
         payload={k:v+bytes([i])*2048 for k,v in BROWSER_FILES.items()}
@@ -395,7 +413,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
     paused=None;previous=None
     journal_dir=case_root/'journal';journal_dir.mkdir(mode=0o700)
     JournalStore(journal_dir).initialize()
-    for case in ('dual','cancel','pause','midcopy','fresh-copy','withdraw','reconnected','active-disable','mid-disable','crash'):
+    for case in ('dual','queue','cancel','pause','midcopy','fresh-copy','withdraw','reconnected','active-disable','mid-disable','crash'):
         images,hashes,expected=originals
         if case in ('midcopy','fresh-copy','mid-disable','crash'):
             images=[burst_image,images[1]]
@@ -404,7 +422,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
         journal=JournalStore(journal_dir)
         assert not journal.load().entries
         restart=case!='dual'
-        count=1 if case in ('reconnected','fresh-copy','mid-disable','crash') else 2
+        count=1 if case in ('reconnected','fresh-copy','mid-disable','crash') else 3 if case=='queue' else 2
         area=case_root/case;area.mkdir(mode=0o755)
         with ExitStack() as stack:
             for folder in (PROFILE.parent,DYNAMIC_SOCKET.parent.parent,DYNAMIC_SOCKET.parent.parent/'slots'):
@@ -446,6 +464,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
             local,remote=socket.socketpair(socket.AF_UNIX,socket.SOCK_SEQPACKET)
             stack.enter_context(local);stack.enter_context(remote)
             local.settimeout(35)
+            released=threading.Event()
             def overlap():
                 local.sendall(b'mounted')
                 if case=='active-disable':
@@ -457,12 +476,14 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                     # Model a host removal while both private mounts are live.
                     # Retain the generated backing until exclusive reopen proves exit.
                     controller.withdraw(0,profile.entries[0][0].request.generation)
-                print('Confirmed simultaneous private read-only mount count',count,case,flush=True)
-            barrier=threading.Barrier(count,action=overlap,timeout=45)
+                released.set()
+                print('Confirmed simultaneous private read-only mount count',min(count,2),case,flush=True)
+            barrier=threading.Barrier(min(count,2),action=overlap,timeout=45)
             original=mounted_session.receive_view
             def view(channel):
                 fd,pin=original(channel)
-                try:barrier.wait()
+                try:
+                    if not released.is_set():barrier.wait()
                 except BaseException:os.close(fd);raise
                 return fd,pin
             stack.enter_context(patch.object(mounted_session,'receive_view',view))

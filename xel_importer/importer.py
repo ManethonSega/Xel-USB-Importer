@@ -154,12 +154,19 @@ class ImportEngine:
         if self.manager is None:raise ImportDenied("Managed preview required")
         return self.manager.source_preview(self.adapter.connection.device)
 
-    def _plan(self,uid,connection,selection,name_limit):
+    def _plan(self,uid,connection,selection,name_limit,*,confirmed=None):
+        from .reviewed_import import ReviewedImportAdapter
+        if confirmed is not None and type(self.adapter) is ReviewedImportAdapter and self.adapter.slot is not None:
+            if self.manager is None:raise ImportDenied("Managed preview required")
+            with self.manager.lock:
+                self.manager.require_idle_source(self.adapter.connection.device)
+            data=self.adapter.confirmed_inventory(connection,uid,confirmed,selection)
+            return self._plan_entries(uid,connection,selection,name_limit,inventory=data)
         with self._source_preview(uid,connection):
             return self._plan_entries(uid,connection,selection,name_limit)
 
-    def _plan_entries(self,uid,connection,selection,name_limit):
-        c,volumes,readable=self.adapter.inspect(connection,uid)
+    def _plan_entries(self,uid,connection,selection,name_limit,*,inventory=None):
+        c,volumes,readable=self.adapter.inspect(connection,uid) if inventory is None else inventory
         by_volume={v.id:v for v in readable}
         info={v["id"]:v for v in volumes}
         selected=None if selection is None else [tuple(p) for p in selection]
@@ -342,7 +349,11 @@ class ImportEngine:
             self._destination_allowed(connection,grant)
             storage.probe_write(fd)
             limit=os.fpathconf(fd,"PC_NAME_MAX");portable_name(name,limit);portable_name(stage,limit)
-            c,volumes,entries,issues=self._plan(uid,connection,selection,limit)
+            queued_slot=reviewed_plan is not None and getattr(self.adapter,'slot',None) is not None
+            if queued_slot:
+                c,volumes,entries,issues=self._plan(uid,connection,selection,limit,confirmed=reviewed_plan)
+            else:
+                c,volumes,entries,issues=self._plan(uid,connection,selection,limit)
             if not entries:raise ImportDenied("No readable selected volume; review preflight instead")
             bytes_total=sum(e["bytes"] for e in entries if e["status"]!="skipped")
             required=estimate(entries,os.fstatvfs(fd).f_frsize)
@@ -362,6 +373,7 @@ class ImportEngine:
                 if not self.manager and conn.execute("""SELECT 1 FROM jobs JOIN connection_details cd ON jobs.connection_id=cd.connection_id
                                 WHERE state IN ('queued','running') AND cd.device_id=?""",(c.device,)).fetchone():
                     raise ImportDenied("Another job already owns this device")
+                if queued_slot:self.manager.require_idle_source(c.device)
                 if reviewed:self.adapter.authorize_admission(conn,selection)
                 if reviewed_plan is not None:self.adapter.require_plan(reviewed_plan)
                 conn.execute("INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?)",(job,uid,connection,root,encode((*parts,name)),

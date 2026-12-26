@@ -51,6 +51,7 @@ class ReviewedImportAdapter:
         if type(require_expiring_intent) is not bool:raise SourceDenied("Invalid operator intent policy")
         self.require_expiring_intent=require_expiring_intent;self._intent_stamp=None
         self._preview_selection=None
+        self._preview_volumes=None
         self._preview_plan=None
         self._inventory_page=None
         self.uses_registry_observation=type(connection) is Connection
@@ -189,6 +190,7 @@ class ReviewedImportAdapter:
                 self._require_unused_job(conn)
             self.check_deployment_review()
             self._preview_selection=json.dumps(selection)
+            self._preview_volumes=self.volumes
             self._preview_plan=(secrets.token_hex(32),time.monotonic()+300)
             return self._preview_plan[0]
 
@@ -328,6 +330,18 @@ class ReviewedImportAdapter:
                         inventory_revision=revision,entry_count=total,next_cursor=token,
                         selection_default='all readable volumes and entries')
 
+    def confirmed_inventory(self,cid,uid,plan,selection):
+        # Queue preparation only. Never open a reader here. When dispatched,
+        # open_reviewed_import inventories again under the actual job lease.
+        with self.lock:
+            self.require_plan(plan)
+            if (self.slot is None or not self.preflight_used or self.volumes is None
+                    or self.volumes is not self._preview_volumes
+                    or self.lease is not None or self._preview_selection!=json.dumps(selection)):
+                raise SourceDenied('Exact cached D+ preflight required')
+            self._scope(cid,uid)
+            return self._inventory_snapshot()
+
     def inspect(self,cid,uid):
         with self.lock:
             self._scope(cid,uid)
@@ -357,10 +371,13 @@ class ReviewedImportAdapter:
                     raise
                 self._preflight_event("reviewed-preflight-released")
                 self.volumes=inventory
-            info=[{"id":v.id,"label":v.label,"filesystem":v.filesystem,"bytes":v.size,
-                   "status":v.status,"reason":v.reason,"read_only":True,
-                   "image_candidate":False,"image_available":False} for v in self.volumes]
-            return self.connection,info,tuple(v for v in self.volumes if v.status=="readable")
+            return self._inventory_snapshot()
+
+    def _inventory_snapshot(self):
+        info=[{"id":v.id,"label":v.label,"filesystem":v.filesystem,"bytes":v.size,
+               "status":v.status,"reason":v.reason,"read_only":True,
+               "image_candidate":False,"image_available":False} for v in self.volumes]
+        return self.connection,info,tuple(v for v in self.volumes if v.status=="readable")
 
     def validate_import_job(self,row):
         self.validate_request(row["connection_id"],row["user_id"],row["root_id"],decode(row["destination_parts"]),row["destination_name"])

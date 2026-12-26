@@ -179,16 +179,23 @@ class JobManager:
     def preview_active(self):
         return self.preview_image is not None or self.preview_source is not None
 
+    def require_idle_source(self,device):
+        # Caller holds the queue lock. Pure admission of an already
+        # reviewed immutable inventory does not acquire a worker.
+        kernel=performance.limits()
+        if (not device or self.stopping or self.preview_active or
+                any(a[0]==device for a in self.active.values()) or
+                kernel["memory_bytes"] and kernel["memory_used"] is not None and
+                kernel["memory_used"]>=.9*kernel["memory_bytes"]):
+            raise ImportDenied("Wait for a free source preview slot and source release")
+
     @contextlib.contextmanager
     def source_preview(self,device):
         # A reviewed native source inventory owns the same physical key and
         # shared admission slot as an asynchronous import/image job.
         with self.lock:
-            prefs=performance.settings(self.db);kernel=performance.limits()
-            if (not device or self.stopping or self.preview_active or len(self.active)>=prefs["slots"] or
-                any(a[0]==device for a in self.active.values()) or
-                kernel["memory_bytes"] and kernel["memory_used"] is not None and
-                kernel["memory_used"]>=.9*kernel["memory_bytes"]):
+            self.require_idle_source(device)
+            if len(self.active)>=performance.settings(self.db)["slots"]:
                 raise ImportDenied("Wait for a free source preview slot and source release")
             with self.db.connect() as conn:require_source_clear(conn,device)
             self.preview_source=device
