@@ -86,6 +86,7 @@ def exercise(origin,passwords,params,app):
             report=page.request.get(origin+'/api/imports/'+job).json()
             assert report['reviewed_import'] and report['state']=='interrupted'
             assert report['held_reservation_bytes']>0 and report['verified_files']==0
+            assert report['mounted_transfer']==dict(attempt=1,release='unconfirmed',publication_verified=False)
             assert not any(e['kind']=='mounted-released' for e in report['events'])
             with app.state.db.connect() as conn:
                 row=conn.execute("""SELECT r.bytes,c.attached FROM jobs j
@@ -198,6 +199,7 @@ def exercise(origin,passwords,params,app):
             assert report['state']==(stopped if paused else 'completed'),(report.get('detail'),report['issues'])
             kinds=[e['kind'] for e in report['events']]
             assert 'mounted-open' in kinds and 'mounted-released' in kinds,kinds
+            assert report['mounted_transfer']==dict(attempt=1,release='confirmed',publication_verified=not paused)
             if paused and params['case'] in ('midcopy','mid-disable'):
                 confirmed=sum(r['entries'] for r in report['mounted_manifest']
                               if r['kind']=='file' and r['status']=='published')

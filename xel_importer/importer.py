@@ -863,10 +863,14 @@ class ImportEngine:
         return job
 
     def report(self,uid,job):
-        row=self._owned(uid,job)
-        storage.granted_root(self.db,uid,row["root_id"])
-        entries=self._rows(job)
         with self.db.connect() as conn:
+            # One snapshot prevents mixing pre-crash counts with later
+            # transfer or release receipts from the same job.
+            conn.execute('BEGIN')
+            row=conn.execute("SELECT jobs.*,imports.* FROM jobs JOIN imports ON jobs.id=imports.job_id WHERE jobs.id=? AND jobs.user_id=?",(job,uid)).fetchone()
+            if row is None:raise ImportDenied("Import job is not authorized")
+            grant=storage.grant_snapshot(conn,uid,row["root_id"])
+            entries=[dict(r) for r in conn.execute("SELECT * FROM import_entries WHERE job_id=?",(job,))]
             issues=[dict(r) for r in conn.execute("SELECT path,severity,detail FROM import_issues WHERE job_id=? ORDER BY id",(job,))]
             events=[dict(r) for r in conn.execute("SELECT kind,detail,created FROM events WHERE job_id=? ORDER BY id",(job,))]
             from .db import mounted_pending, reviewed_import_history
@@ -878,7 +882,19 @@ class ImportEngine:
             retained=[dict(r) for r in conn.execute("""SELECT revision,status,kind,COUNT(*) AS entries,
                 SUM(bytes) AS logical_bytes FROM import_plan_entries WHERE job_id=?
                 GROUP BY revision,status,kind ORDER BY revision,status,kind""",(job,))]
+        transfer=None
+        for event in events:
+            if event['kind']=='mounted-open':
+                transfer=dict(attempt=1 if transfer is None else transfer['attempt']+1,
+                              release='pending' if row['state'] in ('queued','running') else 'unconfirmed',
+                              publication_verified=False)
+            elif transfer is not None and event['kind']=='mounted-released':
+                transfer['release']='confirmed'
+            elif transfer is not None and event['kind']=='mounted-rsync' and transfer['release']!='confirmed':
+                transfer['publication_verified']=True
         for item in entries+issues:item["path"]=list(decode(item["path"]))
+        if storage.granted_root(self.db,uid,row["root_id"])!=grant:
+            raise storage.StorageDenied("Destination permission changed while loading report")
         return {"id":job,"state":row["state"],"detail":row["detail"],"medium":row["medium_id"],
                 "source_connection":row["connection_id"],"selection":json.loads(row["selection"]),"destination_root":row["root_id"],
                 "destination_parts":[*decode(row["destination_parts"]),row["destination_name"]],"retained_staging":row["stage_name"],
@@ -887,4 +903,5 @@ class ImportEngine:
                 "verified_directories":sum(e["kind"]=="dir" and e["status"]=="verified" for e in entries),
                 "entries":entries,"issues":issues,"events":events,
                 **({"reviewed_import":True} if reviewed else {}),
+                **({"mounted_transfer":transfer} if transfer else {}),
                 **({"held_reservation_bytes":held} if held is not None else {}),**({"mounted_manifest":retained} if retained else {})}

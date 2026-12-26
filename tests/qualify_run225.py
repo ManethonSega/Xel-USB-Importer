@@ -59,7 +59,10 @@ def paired(jobs):
                     row['cache']==('eviction-advised' if index in (1,2) else 'pre-read'),'Pair assignment differs')
             times[method][route].append(verified(row,method,route,(33,33579034)))
     require(not expected,'Missing method or pair')
-    return {m:{k:dict(median_seconds=median(values),worst_seconds=max(values))
+    return {m:{k:dict(median_seconds=median(values),worst_seconds=max(values),
+                      median_files_per_s=median(33/t for t in values),
+                      median_verified_mib_s=median(33579034/2**20/t for t in values),
+                      over_90s=sum(t>90 for t in values))
                for k,values in routes.items()} for m,routes in times.items()}
 
 
@@ -91,7 +94,8 @@ def scale(jobs):
             require(row['workload']==workload and row['source_unchanged'] is True
                     and row['order']==i and row['legs']==2,'Incorrect scale assignment')
             verified(row,method,row['route'],WORKLOADS[workload])
-            samples[method,workload,row['route']].append(row['files_per_s'])
+            metric='files_per_s' if workload=='payload-10000-small' else 'seconds'
+            samples[method,workload,row['route']].append(row[metric])
             require(not any(row['memory_events'][k] for k in ('oom','oom_kill')),'Scale memory failure')
         case=(method,workload,legs[0]['route'],legs[0]['cache'])
         require(legs[1]['cache']==case[-1] and case not in seen,'Repeated or unmatched cache order')
@@ -101,9 +105,12 @@ def scale(jobs):
             'Incomplete paired scale matrix')
     for method in METHODS:
         for workload in WORKLOADS:
-            ratio=median(samples[method,workload,'rsync'])/median(samples[method,workload,'tsk'])
-            require(ratio>=(2 if workload=='payload-10000-small' else .9),
-                    'Measured throughput target missed for '+method+' '+workload)
+            mounted=median(samples[method,workload,'rsync'])
+            control=median(samples[method,workload,'tsk'])
+            if workload=='payload-10000-small':
+                require(mounted>=2*control,'Measured throughput target missed for '+method+' '+workload)
+            else:
+                require(mounted<=1.1*control,'Median slowdown exceeds 10% for '+method+' '+workload)
 
 
 def main():

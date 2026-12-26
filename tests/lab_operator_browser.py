@@ -231,8 +231,11 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
         expect(operator.locator("#report-summary")).to_contain_text(terminal)
         expect(operator.locator("#report-entries")).to_contain_text(sample)
         report=operator.request.get(origin+"/api/imports/"+parameters["job"]).json()
+        elapsed=time.monotonic()-started
+        if parameters.get('mounted'):
+            assert report['mounted_transfer']==dict(attempt=1,release='confirmed',publication_verified=True)
+            expect(operator.locator('#report-summary')).to_contain_text('Publication verified · Source release confirmed')
         if comparison:
-            elapsed=time.monotonic()-started
             count=scale['files'] if scale else 33
             size=scale['bytes'] if scale else 33579034
             assert report["state"]=="completed" and report["verified_files"]==count and report["selection"] is None

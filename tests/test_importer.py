@@ -403,6 +403,7 @@ class ImportTests(unittest.TestCase):
                 self.engine.resume(1,job,self.a.id)
         report=self.engine.report(1,job)
         self.assertGreater(report['held_reservation_bytes'],0)
+        self.assertEqual(report['mounted_transfer'],dict(attempt=1,release='unconfirmed',publication_verified=False))
         area=tempfile.TemporaryDirectory()
         self.addCleanup(area.cleanup)
         backup=Path(area.name)/'prior-mode'
@@ -414,6 +415,21 @@ class ImportTests(unittest.TestCase):
             with db.connect() as conn:
                 self.assertEqual(conn.execute('SELECT bytes FROM reservations WHERE job_id=?',(job,)).fetchone()[0],
                                  report['held_reservation_bytes'])
+
+    def test_transfer_report_separates_release_from_verification(self):
+        job=self.prepare()
+        self.assertNotIn('mounted_transfer',self.engine.report(1,job))
+        def event(kind):
+            with self.db.connect() as conn:
+                self.engine._event(conn,job,kind,'test')
+            return self.engine.report(1,job)['mounted_transfer']
+        self.assertEqual(event('mounted-open'),dict(attempt=1,release='pending',publication_verified=False))
+        self.assertEqual(event('mounted-released'),dict(attempt=1,release='confirmed',publication_verified=False))
+        self.assertEqual(event('mounted-open'),dict(attempt=2,release='pending',publication_verified=False))
+        self.assertEqual(event('mounted-rsync'),dict(attempt=2,release='pending',publication_verified=True))
+        self.assertEqual(event('mounted-released'),dict(attempt=2,release='confirmed',publication_verified=True))
+        self.assertEqual(event('mounted-open'),dict(attempt=3,release='pending',publication_verified=False))
+        with self.assertRaises(ImportDenied):self.engine.report(2,job)
 
     def test_restart_preserves_unconfirmed_mounted_reservation(self):
         job=self.prepare()
