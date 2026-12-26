@@ -1,5 +1,6 @@
 """Normal D+ deployment review admission and the independent profile broker."""
 import copy
+import json
 import tempfile
 import time
 import unittest
@@ -207,6 +208,118 @@ class ProfileTests(unittest.TestCase):
                 current[0]=old
                 setup=client.get('/api/setup').json()
                 self.assertFalse(setup['reviewed_c_import'] or setup['reviewed_c_imaging'] or setup['reviewed_c_imaging_pending'])
+
+    def test_paused_candidate_survives_withdrawal_for_exact_fresh_review_only(self):
+        from fastapi.testclient import TestClient
+        from xel_importer.app import create_app
+        row,_=profile();old=DeploymentReview.parse(row)
+        changed=copy.deepcopy(row)
+        changed['image'].update(receipt='e'*32,image_hash='1'*64,map_hash='2'*64,retries=1)
+        fresh=DeploymentReview.parse(changed)
+        for quarantine in (False,True):
+            with self.subTest(quarantine=quarantine),tempfile.TemporaryDirectory() as d:
+                base=Path(d);origin='https://testserver'
+                app=create_app(base/'state','D+',origin)
+                with app.state.db.connect() as conn:
+                    conn.execute("INSERT INTO users VALUES(1,'fixture',?)",(auth.password_hash('fixture-only-password'),))
+                    conn.execute("INSERT INTO roots VALUES('root','fixture',?,'cifs','//lab/archive',1,2)",(str(base),))
+                current=[old]
+                def load():
+                    if current[0] is None:raise FileNotFoundError()
+                    return current[0]
+                with (patch.object(DeploymentReview,'load',side_effect=load),
+                      patch.object(DeploymentReview,'parent_pin',return_value=((1,2),1)),
+                      patch('xel_importer.dplus_adapter._ReviewedDynamicObservation.epoch',return_value='f'*32),
+                      TestClient(app,base_url=origin,headers={'Origin':origin,'X-Xel-Request':'1'}) as client):
+                    self.assertEqual(client.post('/api/login',json={'username':'fixture','password':'fixture-only-password'}).status_code,200)
+                    self.assertTrue(client.get('/api/setup').json()['reviewed_c_imaging'])
+                    previous=app.state.reviewed_image;registry=app.state.adapter;cid=previous.connection.id
+                    job=previous.attempt.job
+                    self.assertEqual(client.post('/api/sources/decision',json={'connection':cid,'decision':'once'}).status_code,200)
+                    # Controlled retained-state seam. Actual stopped files and
+                    # read-back digests are exercised by the packaged SMB lab.
+                    previous.used=True;previous.grant={'kind':'cifs'};previous._intent_stamp=(1,2)
+                    previous.quarantined=quarantine
+                    with app.state.db.connect() as conn:
+                        conn.execute("INSERT INTO jobs VALUES(?,1,?,'root','[]','image','interrupted',1,'paused')",(job,cid))
+                        from xel_importer.reviewed_native_acquisition import ENGINE
+                        grant=json.dumps(previous.grant)
+                        conn.execute("""INSERT INTO images(id,user_id,job_id,root_id,parts,filename,label,medium,fingerprint,source_fingerprint,size,sector,engine,status,created,root_identity,device,inode,map_device,map_inode)
+                            VALUES(?,1,?,'root','["image"]','disk.img','fixture',?,?,?,?,?,?,'interrupted',1,?,1,3,1,4)""",(job,job,previous.connection.medium,previous.expected_digest,previous.connection.fingerprint,previous.record.size,previous.record.sector,ENGINE,grant))
+                        conn.execute("""INSERT INTO archive_tasks(job_id,parent_device,parent_inode,root_identity,parent_parts,name,image_id,mode,byte_budget,selection,output_device,output_inode)
+                            VALUES(?,1,2,?,'[]','image',?,'image',512,'null',1,5)""",(job,grant,job))
+                    current[0]=None
+                    setup=client.get('/api/setup').json()
+                    self.assertFalse(setup['reviewed_c_import'] or setup['reviewed_c_imaging'] or setup['reviewed_c_imaging_pending'])
+                    if quarantine:
+                        self.assertIsNone(app.state.reviewed_image)
+                        self.assertIsNot(app.state.adapter,registry)
+                        continue
+                    self.assertIs(app.state.reviewed_image,previous)
+                    self.assertIs(app.state.archives.adapter,previous)
+                    self.assertTrue(app.state.dplus_suspended_review)
+                    self.assertIsNone(app.state.reviewed_import)
+                    self.assertIn(previous.attempt.receipt,app.state.dplus_revoked_receipts)
+                    with app.state.db.connect() as conn:
+                        self.assertIsNone(conn.execute('SELECT 1 FROM source_grants WHERE user_id=1 AND connection_id=?',(cid,)).fetchone())
+                    # No old work or new approval is admitted in the gap.
+                    request={'connection':cid,'root':'root','name':'image'}
+                    self.assertIn(client.post('/api/images/preflight',json=request).status_code,(403,409))
+                    self.assertIn(client.post('/api/sources/decision',json={'connection':cid,'decision':'once'}).status_code,(403,409))
+                    source,=client.get('/api/sources').json()['sources']
+                    self.assertFalse(source.get('reviewed_c_imaging',False) or source.get('reviewed_c_imaging_pending',False))
+                    current[0]=old
+                    setup=client.get('/api/setup').json()
+                    self.assertFalse(setup['reviewed_c_import'] or setup['reviewed_c_imaging'] or setup['reviewed_c_imaging_pending'])
+                    self.assertIs(app.state.reviewed_image,previous)
+                    current[0]=fresh
+                    setup=client.get('/api/setup').json()
+                    self.assertFalse(setup['reviewed_c_import'] or setup['reviewed_c_imaging'])
+                    self.assertTrue(setup['reviewed_c_imaging_pending'])
+                    self.assertIs(app.state.archives.adapter,previous)
+                    self.assertIs(app.state.dplus_pending_image.registry,registry)
+                    self.assertEqual(app.state.dplus_pending_image.attempt.receipt,fresh.image_review[1].receipt)
+                    # A different busy operation defers profile refresh. A
+                    # stale pending snapshot cannot admit new operator intent.
+                    app.state.jobs.scanning=True
+                    current[0]=None
+                    try:
+                        self.assertIn(client.post('/api/sources/decision',json={'connection':cid,'decision':'once'}).status_code,(403,409))
+                        with app.state.db.connect() as conn:
+                            self.assertIsNone(conn.execute('SELECT 1 FROM source_grants WHERE user_id=1 AND connection_id=?',(cid,)).fetchone())
+                    finally:app.state.jobs.scanning=False
+                    client.get('/api/setup')
+                    self.assertIn(fresh.image_review[1].receipt,app.state.dplus_revoked_receipts)
+                    self.assertIsNone(app.state.dplus_pending_image)
+                    self.assertIs(app.state.reviewed_image,previous)
+                    current[0]=fresh
+                    self.assertFalse(client.get('/api/setup').json()['reviewed_c_imaging_pending'])
+                    # A different fresh receipt can still await new intent.
+                    later=copy.deepcopy(changed);later['image']['receipt']='9'*32
+                    current[0]=DeploymentReview.parse(later)
+                    self.assertTrue(client.get('/api/setup').json()['reviewed_c_imaging_pending'])
+                    self.assertEqual(client.post('/api/sources/decision',json={'connection':cid,'decision':'once'}).status_code,200)
+                    with app.state.db.connect() as conn:
+                        self.assertIsNotNone(conn.execute('SELECT 1 FROM source_grants WHERE user_id=1 AND connection_id=?',(cid,)).fetchone())
+                    # Superseding a pending review also withdraws its newly
+                    # granted intent, before any next review can activate.
+                    newer=copy.deepcopy(later);newer['image']['receipt']='8'*32
+                    current[0]=DeploymentReview.parse(newer)
+                    self.assertTrue(client.get('/api/setup').json()['reviewed_c_imaging_pending'])
+                    with app.state.db.connect() as conn:
+                        self.assertIsNone(conn.execute('SELECT 1 FROM source_grants WHERE user_id=1 AND connection_id=?',(cid,)).fetchone())
+                    self.assertIn('9'*32,app.state.dplus_revoked_receipts)
+                    # If clean release is no longer proved, both the retained
+                    # registry and the observed pending receipt are retired.
+                    previous.quarantined=True
+                    client.get('/api/setup')
+                    self.assertIsNone(app.state.reviewed_image)
+                    self.assertIsNot(app.state.adapter,registry)
+                    self.assertIn('8'*32,app.state.dplus_revoked_receipts)
+                    replay=copy.deepcopy(row);replay['import']=None
+                    replay['image'].update(job='8'*32,receipt='8'*32)
+                    current[0]=DeploymentReview.parse(replay)
+                    self.assertFalse(client.get('/api/setup').json()['reviewed_c_imaging'])
 
     def test_normal_http_app_loads_only_authenticated_current_profile(self):
         from fastapi.testclient import TestClient

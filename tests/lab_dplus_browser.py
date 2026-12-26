@@ -323,6 +323,33 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as s:
                                 data={"connection":src["id"],"root":"root","name":imp["name"]})
                             assert allowed.ok,allowed.text()
                             wait_released()
+                            # An observed withdrawal must never reactivate the
+                            # old receipt, but must retain the exact stopped
+                            # context privately for a fresh independent review.
+                            profile_path.unlink()
+                            # Independently force the actual peer authority to
+                            # observe withdrawal using the still-unused import
+                            # worker receipt. Never read or keep a source FD.
+                            deny_probe="""
+import json,socket,struct,sys
+with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
+    conn.settimeout(10);conn.connect('/run/xel-dplus/authority/control.sock')
+    assert struct.unpack('3i',conn.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))[1]==10002
+    with conn.makefile('rwb') as stream:
+        stream.write(sys.argv[1].encode()+b'\\n');stream.flush()
+        reply=json.loads(stream.readline(65537));assert reply.get('ok') is False,reply
+"""
+                            old_request=json.dumps(dict(op='acquire',connection=epoch,job=imp['job'],operator=1,destination='root'))
+                            run(['docker','exec',container,'python','-c',deny_probe,old_request],timeout=20)
+                            setup=operator.request.get(origin+"/api/setup").json()
+                            assert not any(setup[k] for k in ("reviewed_c_import","reviewed_c_imaging","reviewed_c_imaging_pending")),setup
+                            replay=operator.request.post(origin+"/api/images/preflight",headers=headers,
+                                data={"connection":src["id"],"root":"root","name":img["name"]})
+                            assert replay.status in (403,409),replay.text()
+                            publish(profile_path,profile)
+                            run(['docker','exec',container,'python','-c',deny_probe,old_request],timeout=20)
+                            setup=operator.request.get(origin+"/api/setup").json()
+                            assert not any(setup[k] for k in ("reviewed_c_import","reviewed_c_imaging","reviewed_c_imaging_pending")),setup
                             # Independent retained-file review, not a browser-provided digest.
                             img=dict(img,receipt=uuid.uuid4().hex,retries=1,image_hash=digest(mount/name/"disk.img"),
                                      map_hash=digest(mount/name/"disk.map"),max_read_rate=None)
@@ -330,7 +357,11 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as s:
                             publish(profile_path,profile)
                             capture_path.unlink(missing_ok=True)
                             pin(img["receipt"],1,None)
-                            navigate(operator,"image-panel")
+                            setup=operator.request.get(origin+"/api/setup").json()
+                            assert setup['reviewed_c_imaging_pending'] and not setup['reviewed_c_imaging'],setup
+                            sources=operator.request.get(origin+"/api/sources").json()['sources']
+                            assert len(sources)==1 and sources[0]['id']==src['id'] and sources[0]['reviewed_c_imaging_pending'],sources
+                            operator.reload();navigate(operator,"image-panel")
                             controls=operator.locator('#source-picker details')
                             if controls.get_attribute("open") is None:controls.locator("summary").click()
                             operator.locator("#revoke").click();expect(operator.locator("#device-info")).to_contain_text("ask")

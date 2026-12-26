@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import secrets
 import shutil
+import sqlite3
 import threading
 import time
 import uuid
@@ -29,9 +30,10 @@ from .c_adapter import CAdapter
 from .importer import ImportEngine, ImportDenied
 from .reviewed_import import ReviewedImportAdapter
 from .reviewed_imaging import ReviewedImageAdapter, ReviewedImageIntentPending, renew_reviewed_image
+from .reviewed_native_acquisition import ENGINE as REVIEWED_IMAGE_ENGINE
 from .imaging import ArchiveEngine, NATIVE_ENGINES
 from . import performance, diagnostics, telemetry, recovery_scan, recovery_catalog, media_preview
-from .jobs import JobManager, schedule_time, csv_report
+from .jobs import JobManager, schedule_time, csv_report, require_source_clear
 from .tool_engines import TOOLS as NATIVE_TOOLS
 
 ASSETS = Path(__file__).parent / "static"
@@ -201,6 +203,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             app.state.dplus_revoked_receipts=set()
             app.state.dplus_pending_image=None
             app.state.dplus_pending_profile=None
+            app.state.dplus_suspended_review=False
             if reviewed_lab is None:
                 app.state.adapter = DemoAdapter(db) if mode=="demo" else CAdapter.from_guest(db) if mode=="C" else DplusAdapter()
             else:
@@ -384,31 +387,100 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                 if conn.execute("SELECT 1 FROM jobs WHERE state IN ('queued','running') LIMIT 1").fetchone():return
 
             revoked=app.state.dplus_revoked_receipts
-            def clear_review():
+            def retained_stopped_image():
+                # Preserve a revoked context only in this live registry, never
+                # create intent or trust an interrupted row as authorization.
+                previous=app.state.reviewed_image
+                registry=app.state.adapter
+                if (type(previous) is not ReviewedImageAdapter or type(registry) is not DplusReviewedRegistry
+                        or previous.registry is not registry or previous.db is not db
+                        or manager.archives.adapter is not previous or manager.stopping):return False
+                with previous.lock:
+                    if (not previous.used or previous.lease is not None or previous.quarantined
+                            or previous.grant is None or previous._intent_stamp is None):return False
+                    try:
+                        if previous.source_current(previous.record) is not True or not previous._registry_current():return False
+                        with db.connect() as conn:
+                            require_source_clear(conn,previous.connection.device)
+                            row=conn.execute("""SELECT jobs.state,jobs.connection_id,jobs.root_id,images.status,
+                                images.id AS image_id,images.device,images.inode,images.map_device,images.map_inode,
+                                images.root_id AS image_root,images.parts,images.filename,images.medium,
+                                images.fingerprint,images.source_fingerprint,images.size,images.sector,images.engine,
+                                images.root_identity AS image_grant,archive_tasks.image_id AS task_image,
+                                archive_tasks.parent_device,archive_tasks.parent_inode,archive_tasks.parent_parts,archive_tasks.name,
+                                archive_tasks.root_identity AS task_grant,archive_tasks.mode,archive_tasks.selection,
+                                archive_tasks.output_device,archive_tasks.output_inode
+                                FROM jobs JOIN images ON images.job_id=jobs.id
+                                JOIN archive_tasks ON archive_tasks.job_id=jobs.id
+                                WHERE jobs.id=? AND jobs.user_id=? AND images.user_id=? AND jobs.operation='image'""",
+                                (previous.attempt.job,previous.operator,previous.operator)).fetchone()
+                        return (row is not None and row['state']=='interrupted'
+                                and row['status'] in ('interrupted','partial')
+                                and all(row[k] is not None for k in ('device','inode','map_device','map_inode','output_device','output_inode'))
+                                and row['image_id']==row['task_image']==previous.attempt.job
+                                and (row['medium'],row['source_fingerprint'],row['fingerprint'],row['size'],row['sector'],row['engine'])==
+                                    (previous.connection.medium,previous.connection.fingerprint,previous.expected_digest,previous.record.size,previous.record.sector,REVIEWED_IMAGE_ENGINE)
+                                and row['mode']=='image' and json.loads(row['selection'] or 'null')==(list(previous.attempt.domain) if previous.attempt.domain is not None else None)
+                                and json.loads(row['image_grant'])==json.loads(row['task_grant'])==previous.grant
+                                and tuple(json.loads(row['parts']))==(*previous.parts,previous.name) and row['filename']=='disk.img'
+                                and (row['connection_id'],row['root_id'],row['image_root'])==
+                                    (previous.connection.id,previous.root,previous.root)
+                                and (row['parent_device'],row['parent_inode'])==previous.parent
+                                and tuple(json.loads(row['parent_parts']))==previous.parts and row['name']==previous.name)
+                    except (OSError,ValueError,TypeError,KeyError,AttributeError,sqlite3.Error,SourceDenied,storage.StorageDenied,ImportDenied):return False
+
+            def clear_review(*,retain_paused=False,reset_intent=False):
                 old_profile=app.state.deployment_profile
                 if old_profile is not None:revoked.update(old_profile.receipts())
+                pending_profile=app.state.dplus_pending_profile
+                if pending_profile is not None:revoked.update(pending_profile.receipts())
                 old=app.state.adapter
+                app.state.reviewed_import=None
+                app.state.dplus_pending_image=None
+                app.state.dplus_pending_profile=None
+                if retain_paused and retained_stopped_image():
+                    # No old authorization remains. Keep the continuously
+                    # observed connection and stopped archive adapter solely
+                    # to renew a distinct, exact, independently issued receipt.
+                    previous=app.state.reviewed_image
+                    revoked.add(previous.attempt.receipt)
+                    try:
+                        if not app.state.dplus_suspended_review or reset_intent:
+                            # Intent granted before withdrawal is not a new
+                            # operator decision for the next independent review.
+                            old.decide(previous.connection.id,previous.operator,"revoke")
+                    except (OSError,ValueError,TypeError,KeyError,AttributeError,sqlite3.Error,SourceDenied,storage.StorageDenied):
+                        pass # discard the retained context on uncertainty
+                    else:
+                        app.state.imports.adapter=old
+                        app.state.dplus_suspended_review=True
+                        return
                 if isinstance(old,DplusReviewedRegistry):old.shutdown()
                 app.state.adapter=DplusAdapter()
                 app.state.imports.adapter=app.state.adapter
                 app.state.archives.adapter=app.state.adapter
-                app.state.reviewed_import=None
                 app.state.reviewed_image=None
                 app.state.deployment_profile=None
-                app.state.dplus_pending_image=None
-                app.state.dplus_pending_profile=None
+                app.state.dplus_suspended_review=False
 
+            if app.state.dplus_suspended_review and not retained_stopped_image():clear_review()
             pending=app.state.dplus_pending_profile
             app.state.dplus_pending_image=None
             app.state.dplus_pending_profile=None
             try:profile=DeploymentReview.load()
             except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied):
                 if pending is not None:revoked.update(pending.receipts())
-                if app.state.deployment_profile is not None:clear_review()
+                if app.state.deployment_profile is not None:clear_review(retain_paused=True,reset_intent=pending is not None)
                 return
-            if pending is not None and pending!=profile:revoked.update(pending.receipts())
+            if pending is not None and pending!=profile:
+                revoked.update(pending.receipts())
+                if app.state.dplus_suspended_review:
+                    previous=app.state.reviewed_image
+                    try:app.state.adapter.decide(previous.connection.id,previous.operator,"revoke")
+                    except (OSError,ValueError,TypeError,KeyError,AttributeError,sqlite3.Error,SourceDenied,storage.StorageDenied):clear_review()
             old_profile=app.state.deployment_profile
             if profile==old_profile:
+                if app.state.dplus_suspended_review:return
                 imp=app.state.reviewed_import;img=app.state.reviewed_image
                 if (imp is not None and {imp.preflight_job,imp.import_job}&revoked
                         or img is not None and img.attempt.receipt in revoked):clear_review()
@@ -444,11 +516,17 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                     app.state.imports.adapter=app.state.adapter
                     app.state.deployment_profile=profile
                     app.state.dplus_pending_profile=None
+                    app.state.dplus_suspended_review=False
                     return
                 if profile.image_review is not None and profile.image_review[1].receipt!=profile.image_review[1].job:
+                    if app.state.dplus_suspended_review and profile.image_review[1].receipt not in revoked:
+                        # A distinct retained-job scope cannot borrow this
+                        # suspended registry or leave it indefinitely pinned.
+                        revoked.update(profile.receipts())
+                        clear_review()
                     return
                 if profile.receipts()&revoked or len(revoked)>=768:
-                    if old_profile is not None:clear_review()
+                    if old_profile is not None and not app.state.dplus_suspended_review:clear_review()
                     return
                 registry,imp,img=profile.compose(db)
                 if app.state.deployment_profile is not None:clear_review()
@@ -459,13 +537,14 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                 app.state.imports.adapter=imp or registry
                 app.state.archives.adapter=img or registry
                 app.state.deployment_profile=profile
+                app.state.dplus_suspended_review=False
             except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied,ImportDenied):
-                if not renewing and app.state.deployment_profile is not None:clear_review()
+                if (not renewing or app.state.dplus_suspended_review) and app.state.deployment_profile is not None:clear_review()
                 return
 
     def active_image_review():
         image=app.state.reviewed_image
-        if image is not None and image.attempt.receipt not in app.state.dplus_revoked_receipts:
+        if image is not None and not app.state.dplus_suspended_review and image.attempt.receipt not in app.state.dplus_revoked_receipts:
             return image
         return None
 
@@ -496,11 +575,12 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             if r["available"]:r["usable_bytes"]=max(0,r["free_bytes"]-reserved-floor)
         image_review=active_image_review()
         pending_image=app.state.dplus_pending_image
+        import_review=app.state.reviewed_import
         return {"mode":mode,"live_usb":False,"reason":"Manual activation is available as a request in Settings. Physical USB access and production workers are not qualified.",
                 "roots":roots,"reserved_bytes":reserved,"minimum_free_bytes":floor,"tools":{tool:bool(shutil.which(tool)) for tool in TOOLS},
                 "schema":schema,"cpu_count":os.cpu_count(),"memory_bytes":os.sysconf("SC_PHYS_PAGES")*os.sysconf("SC_PAGE_SIZE"),
                 "synthetic_test":mode=="demo","native_sample":mode=="demo" and bool(shutil.which("xel-fs-reader")),
-                "reviewed_c_import":app.state.reviewed_import is not None and app.state.reviewed_import.operator==uid,
+                "reviewed_c_import":import_review is not None and import_review.operator==uid,
                 "reviewed_c_imaging":image_review is not None and image_review.operator==uid,
                 "reviewed_c_imaging_pending":pending_image is not None and pending_image.operator==uid,
                 "transport":"https" if secure else "loopback development"}
@@ -591,8 +671,28 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     @app.post("/api/sources/decision")
     def source_decision(payload: SourceAction,request: Request):
         uid=operator(request)
-        app.state.adapter.decide(payload.connection,uid,payload.decision)
-        return app.state.adapter.describe(payload.connection,uid)
+        # Revocation must not wait behind a synchronous inventory/preview
+        # holding review_lock. Use one registry snapshot for the decision.
+        if mode!="D+" or payload.decision!="once":
+            adapter=app.state.adapter
+            adapter.decide(payload.connection,uid,payload.decision)
+            return adapter.describe(payload.connection,uid)
+        with review_lock,app.state.jobs.lock:
+            manager=app.state.jobs
+            # No other job can start or profile refresh be deferred between
+            # sampling a pending review and recording renewed intent.
+            refresh_dplus_review()
+            if app.state.dplus_suspended_review:
+                pending=app.state.dplus_pending_image
+                if (pending is None or (pending.operator,pending.connection.id)!=(uid,payload.connection)
+                        or manager.active or manager.preview_source or manager.preview_image or manager.scanning or manager.stopping):
+                    raise SourceDenied("Fresh independent retained image review required")
+                with db.connect() as conn:
+                    if conn.execute("SELECT 1 FROM jobs WHERE state IN ('queued','running') LIMIT 1").fetchone():
+                        raise SourceDenied("Finish active work before renewing retained review")
+            adapter=app.state.adapter
+            adapter.decide(payload.connection,uid,payload.decision)
+            return adapter.describe(payload.connection,uid)
 
     @app.post("/api/sources/release")
     def source_release(payload: ResumeRequest,request: Request):
