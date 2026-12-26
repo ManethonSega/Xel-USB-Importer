@@ -349,6 +349,7 @@ class ImportEngine:
                                  VALUES (?,?,?,?,?,?,?,?)""",(job,encode(e["path"]),e["kind"],e["bytes"],e["mtime_ns"],e["atime_ns"],e["status"],e["detail"]))
                 for issue in issues:self._issue(conn,job,issue["path"],issue["severity"],issue["detail"])
                 self._event(conn,job,"queued","Destination and source reservation accepted")
+                if reviewed_job is not None:self._event(conn,job,"reviewed-import","One-use reviewed import admission")
         return job
 
     @staticmethod
@@ -796,9 +797,10 @@ class ImportEngine:
     def resume(self,uid,job,connection):
         row=self._owned(uid,job)
         if row["state"]!="interrupted":raise ImportDenied("Only interrupted imports can resume")
-        from .db import mounted_pending
+        from .db import mounted_pending, reviewed_import_history
         with self.db.connect() as conn:
             if mounted_pending(conn,job):raise ImportDenied("Mounted release unconfirmed. Independent review required.")
+            if reviewed_import_history(conn,job):raise ImportDenied("Start a new import with a fresh review and destination")
         with self._source_preview(uid,connection):
             c,_,_=self.adapter.inspect(connection,uid)
         if not self.adapter.confidence(c) or (c.medium,c.fingerprint)!=(row["medium_id"],row["fingerprint"]):
@@ -815,6 +817,7 @@ class ImportEngine:
                 if conn.execute("SELECT state FROM jobs WHERE id=?",(job,)).fetchone()[0]!="interrupted":
                     raise ImportDenied("Job state changed")
                 if mounted_pending(conn,job):raise ImportDenied("Mounted release unconfirmed. Independent review required.")
+                if reviewed_import_history(conn,job):raise ImportDenied("Start a new import with a fresh review and destination")
                 from .jobs import require_source_clear
                 require_source_clear(conn,c.device)
                 if not self.manager and conn.execute("""SELECT 1 FROM jobs JOIN connection_details cd ON jobs.connection_id=cd.connection_id
@@ -833,7 +836,8 @@ class ImportEngine:
         with self.db.connect() as conn:
             issues=[dict(r) for r in conn.execute("SELECT path,severity,detail FROM import_issues WHERE job_id=? ORDER BY id",(job,))]
             events=[dict(r) for r in conn.execute("SELECT kind,detail,created FROM events WHERE job_id=? ORDER BY id",(job,))]
-            from .db import mounted_pending
+            from .db import mounted_pending, reviewed_import_history
+            reviewed=reviewed_import_history(conn,job)
             held=None
             if row["state"]=="interrupted" and mounted_pending(conn,job):
                 reservation=conn.execute('SELECT bytes FROM reservations WHERE job_id=?',(job,)).fetchone()
@@ -849,4 +853,5 @@ class ImportEngine:
                 "verified_files":sum(e["kind"]=="file" and e["status"]=="verified" for e in entries),
                 "verified_directories":sum(e["kind"]=="dir" and e["status"]=="verified" for e in entries),
                 "entries":entries,"issues":issues,"events":events,
+                **({"reviewed_import":True} if reviewed else {}),
                 **({"held_reservation_bytes":held} if held is not None else {}),**({"mounted_manifest":retained} if retained else {})}

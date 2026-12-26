@@ -92,6 +92,8 @@ class ProtectedWorker:
         self.channel=parent
         try:
             try:
+                # The OS may clamp this hint below the maximum frame size.
+                child.setsockopt(socket.SOL_SOCKET,socket.SO_SNDBUF,MAX_READ+REPLY.size)
                 self.process=subprocess.Popen([sys.executable,"-m","xel_importer.protected_worker",str(fd),str(child.fileno()),str(os.getpid()),str(os.getuid()),
                     *map(str,(*record.dev,record.diskseq,record.size,record.sector))],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
                     stderr=None if lab_stderr else subprocess.DEVNULL,pass_fds=(fd,child.fileno()),start_new_session=True,**credentials)
@@ -131,13 +133,16 @@ class ProtectedWorker:
         return self.release_event.is_set()
 
     def _receive(self,n,deadline):
+        # Drain available bytes of the exact frame. Every wait, partial
+        # reply and final delivery still requires fresh authorization.
+        if type(n) is not int or not 0<=n<=MAX_READ:raise SourceDenied("Invalid worker reply extent")
         out=bytearray()
         with selectors.DefaultSelector() as selector:
             selector.register(self.channel,selectors.EVENT_READ)
             while len(out)<n:
                 if not self._active() or time.monotonic()>deadline:raise SourceDenied("Source authorization, worker or read deadline lost")
                 if not selector.select(.1):continue
-                data=self.channel.recv(min(65536,n-len(out)))
+                data=self.channel.recv(n-len(out))
                 if not data:raise SourceDenied("Source worker terminated")
                 out.extend(data)
         return bytes(out)

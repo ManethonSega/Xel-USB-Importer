@@ -1175,6 +1175,9 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                     # Checkpoint rate is not a continuous source throughput measurement.
                     d["speed"]=None
                 d["work_bytes"]=d["bytes_verified"]
+                if d['operation']=='import':
+                    from .db import reviewed_import_history
+                    if reviewed_import_history(conn,d['id']):d['reviewed_import']=True
                 if d['state']=='running' and d['operation']=='import':
                     from .manifest_store import publication_progress
                     mounted=publication_progress(conn,uid,d['id'])
@@ -1216,8 +1219,10 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         if row["state"] not in ("interrupted","failed","cancelled"):raise ImportDenied("Retry requires an unsuccessful terminal job")
         imports=app.state.imports;archives=app.state.archives
         if row["operation"]=="import":
-            if app.state.reviewed_import is not None:
-                raise ImportDenied("Disposable reviewed imports require a fresh review before retry")
+            from .db import reviewed_import_history
+            with db.connect() as conn:
+                if app.state.reviewed_import is not None or reviewed_import_history(conn,j):
+                    raise ImportDenied("Disposable reviewed imports require a fresh review before retry")
             t=imports._owned(uid,j)
             c,_,_=app.state.adapter.inspect(payload.connection or t["connection_id"],uid)
             if (c.medium,c.fingerprint)!=(t["medium_id"],t["fingerprint"]):raise ImportDenied("Retry requires the original approved medium")

@@ -288,6 +288,23 @@ class CAuthorityTests(unittest.TestCase):
                 with AuthorityJournal(fd) as restarted:self.assertTrue(restarted.restart_blocked)
             finally:os.close(fd)
 
+    def test_worker_bounded_reply_and_revocation_during_partial_read(self):
+        from xel_importer.protected_worker import ProtectedWorker, MAX_READ
+        import time
+        worker=object.__new__(ProtectedWorker)
+        worker._active=Mock(return_value=True)
+        worker.channel=Mock()
+        payload=b'x'*MAX_READ
+        worker.channel.recv.side_effect=lambda n:payload[:n]
+        with patch('xel_importer.protected_worker.selectors.DefaultSelector') as selector:
+            selector.return_value.__enter__.return_value.select.return_value=[True]
+            self.assertEqual(worker._receive(MAX_READ,time.monotonic()+2),payload)
+            worker.channel.recv.assert_called_once_with(MAX_READ)
+            worker._active.side_effect=[True,False]
+            worker.channel.recv.side_effect=[b'a',b'b']
+            with self.assertRaises(SourceDenied):worker._receive(2,time.monotonic()+2)
+            with self.assertRaises(SourceDenied):worker._receive(MAX_READ+1,time.monotonic()+2)
+
     def test_worker_start_exception_reaps_created_child(self):
         from xel_importer.protected_worker import ProtectedWorker
         from xel_importer.c_source import LeaseChecks

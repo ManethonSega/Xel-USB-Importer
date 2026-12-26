@@ -9,6 +9,13 @@ import threading
 import time
 from pathlib import Path
 
+def reviewed_import_history(conn,job):
+    # Older mounted jobs predate the admission marker. Their release does
+    # not turn a single-use import into a resumable generic job.
+    return conn.execute('''SELECT 1 FROM events WHERE job_id=?
+        AND kind IN ('reviewed-import','mounted-open','mounted-released') LIMIT 1''',(job,)).fetchone() is not None
+
+
 def mounted_pending(conn,job):
     row=conn.execute("""SELECT kind FROM events WHERE job_id=?
         AND kind IN ('mounted-open','mounted-released') ORDER BY id DESC LIMIT 1""",(job,)).fetchone()

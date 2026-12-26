@@ -388,7 +388,8 @@ async function openReport(job){
     dd.textContent=fmtBytes(r.held_reservation_bytes)+" reserved. Independent review required before reuse.";
     q("report-summary").append(dt,dd);
   }
-  if(reviewedPhysical&&r.state==="interrupted"&&r.held_reservation_bytes===undefined){
+  const reviewedJob=reviewedPhysical||!!r.reviewed_import;
+  if(reviewedJob&&["interrupted","cancelled","failed"].includes(r.state)&&r.held_reservation_bytes===undefined){
     const dt=document.createElement("dt"),dd=document.createElement("dd");
     dt.textContent="Retained output";
     dd.textContent="Keep the existing folder. Request a fresh review and choose a new destination before importing again.";
@@ -404,7 +405,7 @@ async function openReport(job){
   q("report-entries").replaceChildren();for(const e of r.entries)item(q("report-entries"),e.path.join(" / ")+(e.expected_hash?" · SHA-256 "+e.expected_hash:""),e.status);
   const full=await api("jobs/"+encodeURIComponent(job)+"/report");
   for(const d of full.duplicates)item(q("report-issues"),"Exact duplicate, retained: "+d.path.join(" / ")+" = "+d.other_path.join(" / "),"warning");
-  q("resume").hidden=r.state!=="interrupted"||reviewedPhysical;go("report-panel");
+  q("resume").hidden=r.state!=="interrupted"||reviewedJob;go("report-panel");
 }
 async function openSampleReport(job){
   const r=await api("jobs/"+encodeURIComponent(job)+"/report");
@@ -453,7 +454,7 @@ async function refreshJobsOnce(){
       add("View report",()=>j.operation==="import"?openReport(j.id):openArchiveReport(j.id));
       for(const type of ["json","csv","text"]){const a=document.createElement("a");a.href="/api/jobs/"+j.id+"/report?format="+type;a.download="xel-"+j.id+"."+type;a.textContent=type.toUpperCase()+" report";actions.append(a);}
       const action=async a=>{await api("jobs/"+j.id+"/action",{action:a});await refreshJobs();};
-      const disposableImport=reviewedPhysical&&j.operation==="import";
+      const disposableImport=(reviewedPhysical||j.reviewed_import)&&j.operation==="import";
       const reviewedImage=reviewedPhysical&&j.operation==="image";
       const resumeSource=deviceList.find(d=>d.reviewed_resume_job===j.id&&d.authorization==="once");
       if(j.state==="queued"){add("Move first",()=>action("first"));add("Move last",()=>action("last"));}

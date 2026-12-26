@@ -58,6 +58,9 @@ def exercise(origin,passwords,params,app):
                 assert old[1]=='interrupted' and old[0] not in sources.values()
                 assert not conn.execute('SELECT 1 FROM connections WHERE id=? AND attached=1',(old[0],)).fetchone()
             post('imports/'+params['paused']+'/resume',dict(connection=next(iter(sources.values()))),True)
+            history=page.request.get(origin+'/api/jobs').json()
+            assert next(j for j in history if j['id']==params['paused'])['reviewed_import']
+            post('jobs/'+params['paused']+'/retry',dict(name='refused-stale-retry',connection=next(iter(sources.values()))),True)
         for slot in params['slots']:
             cid=sources[slot['port']]
             req=dict(connection=cid,root='root',name=slot['name'],selection=None)
@@ -106,6 +109,16 @@ def exercise(origin,passwords,params,app):
                 confirmed=sum(r['entries'] for r in report['mounted_manifest']
                               if r['kind']=='file' and r['status']=='published')
                 assert 0<confirmed<params['burst_count'],confirmed
+                assert report['reviewed_import'] is True
+                with app.state.db.connect() as conn:
+                    records=conn.execute('''SELECT dest_path,source_sha256,staged_sha256 FROM import_plan_entries
+                        WHERE job_id=? AND kind='file' AND status='published' ''',(job,)).fetchall()
+                assert len(records)==confirmed
+                for path,source,staged in records:
+                    volume,*names=json.loads(path)
+                    assert volume=='volume-01' and names and all(n not in ('','.','..') and '/' not in n for n in names)
+                    target=Path(params['root'])/slot['name']/volume/Path(*names)
+                    assert source==staged==hashlib.sha256(target.read_bytes()).hexdigest()
                 print('PASS: published before mobile stop',confirmed,'stop to report seconds',time.monotonic()-started,flush=True)
             if not paused:
                 assert kinds.count('mounted-rsync')==1 and report['verified_files']==(1 if slot['selected'] else 2)

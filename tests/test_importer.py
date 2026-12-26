@@ -48,6 +48,22 @@ class ImportTests(unittest.TestCase):
         self.engine.run(job)
         return job,self.engine.report(1,job)
 
+    def test_reviewed_import_history_outlives_profile_and_refuses_generic_resume(self):
+        for kind in ('reviewed-import','mounted-open'):
+            job=self.prepare(name=kind)
+            with self.db.connect() as conn:
+                conn.execute("UPDATE jobs SET state='interrupted' WHERE id=?",(job,))
+                conn.execute("DELETE FROM reservations WHERE job_id=?",(job,))
+                self.engine._event(conn,job,kind,'former profile')
+                if kind=='mounted-open':
+                    self.engine._event(conn,job,'mounted-released','confirmed')
+            self.assertTrue(self.engine.report(1,job)['reviewed_import'])
+            with self.assertRaisesRegex(ImportDenied,'fresh review'):
+                self.engine.resume(1,job,self.a.id)
+            with self.db.connect() as conn:
+                self.assertFalse(conn.execute("SELECT 1 FROM reservations WHERE job_id=?",(job,)).fetchone())
+        self.assertFalse(self.engine.report(1,self.prepare(name='ordinary')).get('reviewed_import'))
+
     def test_complete_multivolume_inventory_and_bytes(self):
         before=fingerprint(self.adapter.trees[self.a.id])
         job,report=self.complete()
