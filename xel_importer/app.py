@@ -474,10 +474,11 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                 return
             if pending is not None and pending!=profile:
                 revoked.update(pending.receipts())
-                if app.state.dplus_suspended_review:
-                    previous=app.state.reviewed_image
-                    try:app.state.adapter.decide(previous.connection.id,previous.operator,"revoke")
-                    except (OSError,ValueError,TypeError,KeyError,AttributeError,sqlite3.Error,SourceDenied,storage.StorageDenied):clear_review()
+                # Every previously pending receipt owns only its own
+                # operator intent, including direct A-to-B renewals.
+                previous=app.state.reviewed_image
+                try:app.state.adapter.decide(previous.connection.id,previous.operator,"revoke")
+                except (OSError,ValueError,TypeError,KeyError,AttributeError,sqlite3.Error,SourceDenied,storage.StorageDenied):clear_review()
             old_profile=app.state.deployment_profile
             if profile==old_profile:
                 if app.state.dplus_suspended_review:return
@@ -501,6 +502,15 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             try:
                 if renewing:
                     if profile.image_review[1].receipt in revoked or len(revoked)>=768:return
+                    if not app.state.dplus_suspended_review and previous.used:
+                        # Direct renewal is a withdrawal of A too. Revoke
+                        # intent even if an operator clicked once before B was
+                        # independently observed, then keep the exact private
+                        # stopped context for this new pending review.
+                        clear_review(retain_paused=True,reset_intent=True)
+                        if app.state.reviewed_image is not previous:
+                            revoked.update(profile.receipts())
+                            return
                     app.state.dplus_pending_profile=profile
                     _,_,fresh=profile.compose(db,app.state.adapter)
                     # The pending adapter describes the new review only, for
@@ -682,7 +692,9 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             # No other job can start or profile refresh be deferred between
             # sampling a pending review and recording renewed intent.
             refresh_dplus_review()
-            if app.state.dplus_suspended_review:
+            prior=app.state.reviewed_image
+            if (app.state.dplus_suspended_review or app.state.dplus_pending_profile is not None
+                    or prior is not None and prior.attempt.receipt in app.state.dplus_revoked_receipts):
                 pending=app.state.dplus_pending_image
                 if (pending is None or (pending.operator,pending.connection.id)!=(uid,payload.connection)
                         or manager.active or manager.preview_source or manager.preview_image or manager.scanning or manager.stopping):

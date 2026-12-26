@@ -56,6 +56,83 @@ class CProfileTests(unittest.TestCase):
         self.assertEqual(proc.wait.call_count,3)
         proc.kill.assert_called_once()
 
+    def test_unreaped_checker_blocks_completion_and_retries_release(self):
+        from xel_importer.c_authority import AuthorityJournal
+        with tempfile.TemporaryDirectory() as d:
+            fd=os.open(d,os.O_RDONLY|os.O_DIRECTORY)
+            try:
+                AuthorityJournal.initialize(fd)
+                with AuthorityJournal(fd) as journal:
+                    self.authority.journal=journal
+                    self.broker.writer_current=None
+                    checker=Mock()
+                    checker.check.return_value=True
+                    checker.close.side_effect=[subprocess.TimeoutExpired('checker',3),None]
+                    with patch('xel_importer.c_profile.ScopedWriterChecker',return_value=checker):
+                        worker=self.authority.acquire(self.cid,'preview',1,'archive')
+                        with self.assertRaises(SourceDenied):self.authority.release(self.cid,worker)
+                        self.assertTrue(worker.released)
+                        self.assertEqual(self.authority.status()['busy'],1)
+                        self.assertIn(self.cid,journal.holders)
+                        self.assertIs(self.authority.leases[self.cid],worker)
+                        self.authority.release(self.cid,worker)
+                        self.assertEqual(checker.close.call_count,2)
+                        self.assertEqual(self.authority.status()['busy'],0)
+                        self.assertFalse(journal.holders)
+            finally:os.close(fd)
+
+    def test_preopen_source_loss_reaps_checker_or_retains_durable_holder(self):
+        from xel_importer.c_authority import AuthorityJournal
+        for unconfirmed in (False,True):
+            with self.subTest(unconfirmed=unconfirmed):
+                # Fresh authority/broker and receipt per scenario.
+                fixture=test_c_authority.CAuthorityTests();fixture.setUp()
+                authority=fixture.authority
+                cid=authority.status()['sources'][0]['connection']
+                record=authority.current[cid]
+                review=CDeploymentReview.parse(profile(cid,record))
+                broker=CDeploymentGrantBroker(fixture.config,loader=lambda:review)
+                authority.grant_broker=broker
+                checker=Mock()
+                def changed():
+                    fixture.inventory.scan.return_value=[]
+                    return True
+                checker.check.side_effect=changed
+                if unconfirmed:checker.close.side_effect=subprocess.TimeoutExpired('checker',3)
+                with tempfile.TemporaryDirectory() as d:
+                    fd=os.open(d,os.O_RDONLY|os.O_DIRECTORY)
+                    try:
+                        AuthorityJournal.initialize(fd)
+                        with AuthorityJournal(fd) as journal:
+                            authority.journal=journal
+                            with patch('xel_importer.c_profile.ScopedWriterChecker',return_value=checker):
+                                with self.assertRaises(SourceDenied):authority.acquire(cid,'preview',1,'archive')
+                            checker.close.assert_called_once()
+                            self.assertEqual(authority.status()['busy'],int(unconfirmed))
+                            self.assertEqual(cid in journal.holders,unconfirmed)
+                            self.assertEqual(cid in authority.leases,unconfirmed)
+                    finally:os.close(fd);fixture.doCleanups()
+
+    def test_release_of_superseded_source_does_not_close_new_source_checker(self):
+        other=replace(self.record,name='sdb',path='/sys/devices/second',dev=(8,16),port='usb2/1',diskseq=99)
+        self.fixture.inventory.scan.return_value=[self.record,other]
+        self.authority.refresh()
+        second=next(cid for cid,r in self.authority.current.items() if r==other)
+        self.broker.writer_current=None
+        first_checker,second_checker=Mock(),Mock()
+        first_checker.check.return_value=second_checker.check.return_value=True
+        with patch('xel_importer.c_profile.ScopedWriterChecker',side_effect=[first_checker,second_checker]) as factory:
+            first=self.authority.acquire(self.cid,'preview',1,'archive')
+            self.review=replace(CDeploymentReview.parse(profile(second,other)),preflight='preview-b',job='import-b')
+            second_worker=self.authority.acquire(second,'preview-b',1,'archive')
+            first_checker.close.assert_called_once()
+            self.authority.release(self.cid,first)
+            second_checker.close.assert_not_called()
+            self.assertEqual(second_worker.read(0,1),b'x')
+            self.assertEqual(factory.call_count,2)
+            self.authority.release(second,second_worker)
+            second_checker.close.assert_called_once()
+
     def test_strict_scope(self):
         for changed in ({'version':True},{'epoch':'x'*32},{'observation':'x'*64},
                         {'operator':True},{'parent':[1,True]},{'root_identity':[1,0]},

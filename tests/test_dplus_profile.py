@@ -321,6 +321,88 @@ class ProfileTests(unittest.TestCase):
                     current[0]=DeploymentReview.parse(replay)
                     self.assertFalse(client.get('/api/setup').json()['reviewed_c_imaging'])
 
+    def test_direct_paused_renewal_never_inherits_superseded_or_busy_intent(self):
+        from fastapi.testclient import TestClient
+        from xel_importer.app import create_app
+        from xel_importer.reviewed_import import current_operator_intent
+        from xel_importer.reviewed_imaging import ReviewedImageAdapter
+        from xel_importer.reviewed_native_acquisition import ENGINE
+        row,_=profile();old=DeploymentReview.parse(row)
+        changed=copy.deepcopy(row)
+        changed['image'].update(receipt='e'*32,image_hash='1'*64,map_hash='2'*64,retries=1)
+        fresh=DeploymentReview.parse(changed)
+        newer=copy.deepcopy(changed);newer['image'].update(receipt='9'*32,retries=2)
+        for scenario in ('superseded','busy','invalid','early-intent'):
+            with self.subTest(scenario=scenario),tempfile.TemporaryDirectory() as d:
+                base=Path(d);origin='https://testserver'
+                app=create_app(base/'state','D+',origin)
+                with app.state.db.connect() as conn:
+                    conn.execute("INSERT INTO users VALUES(1,'fixture',?)",(auth.password_hash('fixture-only-password'),))
+                    conn.execute("INSERT INTO roots VALUES('root','fixture',?,'cifs','//lab/archive',1,2)",(str(base),))
+                    conn.execute("INSERT INTO root_grants VALUES(1,'root')")
+                current=[old]
+                def load():
+                    if current[0] is None:raise FileNotFoundError()
+                    return current[0]
+                with (patch.object(DeploymentReview,'load',side_effect=load),
+                      patch.object(DeploymentReview,'parent_pin',return_value=((1,2),1)),
+                      patch('xel_importer.dplus_adapter._ReviewedDynamicObservation.epoch',return_value='f'*32),
+                      patch.object(ReviewedImageAdapter,'_local',return_value=True),
+                      TestClient(app,base_url=origin,headers={'Origin':origin,'X-Xel-Request':'1'}) as client):
+                    self.assertEqual(client.post('/api/login',json={'username':'fixture','password':'fixture-only-password'}).status_code,200)
+                    self.assertTrue(client.get('/api/setup').json()['reviewed_c_imaging'])
+                    previous=app.state.reviewed_image;cid=previous.connection.id;job=previous.attempt.job
+                    decision={'connection':cid,'decision':'once'}
+                    self.assertEqual(client.post('/api/sources/decision',json=decision).status_code,200)
+                    with app.state.db.connect() as conn:
+                        previous.used=True
+                        previous.grant=storage.grant_snapshot(conn,1,'root')
+                        previous._intent_stamp=current_operator_intent(conn,1,cid)
+                        self.assertIsNotNone(previous._intent_stamp)
+                        grant=json.dumps(previous.grant)
+                        conn.execute("INSERT INTO jobs VALUES(?,1,?,'root','[]','image','interrupted',1,'paused')",(job,cid))
+                        conn.execute("""INSERT INTO images(id,user_id,job_id,root_id,parts,filename,label,medium,fingerprint,source_fingerprint,size,sector,engine,status,created,root_identity,device,inode,map_device,map_inode)
+                            VALUES(?,1,?,'root','["image"]','disk.img','fixture',?,?,?,?,?,?,'interrupted',1,?,1,3,1,4)""",(job,job,previous.connection.medium,previous.expected_digest,previous.connection.fingerprint,previous.record.size,previous.record.sector,ENGINE,grant))
+                        conn.execute("""INSERT INTO archive_tasks(job_id,parent_device,parent_inode,root_identity,parent_parts,name,image_id,mode,byte_budget,selection,output_device,output_inode)
+                            VALUES(?,1,2,?,'[]','image',?,'image',512,'null',1,5)""",(job,grant,job))
+                    if scenario in ('invalid','early-intent'):
+                        self.assertEqual(client.post('/api/sources/decision',json=decision).status_code,200)
+                        with app.state.db.connect() as conn:
+                            self.assertNotEqual(current_operator_intent(conn,1,cid),previous._intent_stamp)
+                            if scenario=='invalid':conn.execute("UPDATE images SET map_inode=NULL WHERE id=?",(job,))
+                    current[0]=fresh # no intervening withdrawal
+                    setup=client.get('/api/setup').json()
+                    if scenario=='invalid':
+                        self.assertFalse(setup['reviewed_c_imaging_pending'] or setup['reviewed_c_imaging'])
+                        self.assertIsNone(app.state.reviewed_image)
+                        self.assertIn('e'*32,app.state.dplus_revoked_receipts)
+                        continue
+                    self.assertTrue(setup['reviewed_c_imaging_pending'])
+                    if scenario=='early-intent':
+                        self.assertFalse(setup['reviewed_c_imaging'])
+                        with app.state.db.connect() as conn:self.assertIsNone(current_operator_intent(conn,1,cid))
+                        continue
+                    if scenario=='busy':
+                        with app.state.db.connect() as conn:stamp=current_operator_intent(conn,1,cid)
+                        app.state.jobs.scanning=True;current[0]=None
+                        try:
+                            self.assertIn(client.post('/api/sources/decision',json=decision).status_code,(403,409))
+                            with app.state.db.connect() as conn:self.assertEqual(current_operator_intent(conn,1,cid),stamp)
+                        finally:app.state.jobs.scanning=False
+                        continue
+                    self.assertEqual(client.post('/api/sources/decision',json=decision).status_code,200)
+                    with app.state.db.connect() as conn:self.assertIsNotNone(current_operator_intent(conn,1,cid))
+                    current[0]=DeploymentReview.parse(newer)
+                    setup=client.get('/api/setup').json()
+                    self.assertTrue(setup['reviewed_c_imaging_pending'])
+                    self.assertFalse(setup['reviewed_c_imaging'])
+                    self.assertIs(app.state.reviewed_image,previous)
+                    self.assertIn('e'*32,app.state.dplus_revoked_receipts)
+                    with app.state.db.connect() as conn:self.assertIsNone(current_operator_intent(conn,1,cid))
+                    self.assertEqual(client.post('/api/sources/decision',json=decision).status_code,200)
+                    self.assertTrue(client.get('/api/setup').json()['reviewed_c_imaging'])
+                    self.assertEqual(app.state.reviewed_image.attempt.receipt,'9'*32)
+
     def test_normal_http_app_loads_only_authenticated_current_profile(self):
         from fastapi.testclient import TestClient
         from xel_importer.app import create_app

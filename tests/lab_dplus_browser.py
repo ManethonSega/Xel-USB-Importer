@@ -323,6 +323,27 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as s:
                                 data={"connection":src["id"],"root":"root","name":imp["name"]})
                             assert allowed.ok,allowed.text()
                             wait_released()
+                            # Author a direct independent review while A
+                            # is still present. Freeze only the browser's
+                            # polling by navigating away; authenticated
+                            # browser-context requests keep the real app and
+                            # authority running and make supersession exact.
+                            operator.goto("about:blank");admin.goto("about:blank")
+                            direct=dict(img,receipt=uuid.uuid4().hex,retries=1,image_hash=digest(mount/name/"disk.img"),
+                                        map_hash=digest(mount/name/"disk.map"),max_read_rate=None)
+                            publish(profile_path,dict(profile,image=direct,expires=time.time()+800))
+                            setup=operator.request.get(origin+"/api/setup").json()
+                            assert setup['reviewed_c_imaging_pending'] and not setup['reviewed_c_imaging'],setup
+                            decision=operator.request.post(origin+"/api/sources/decision",headers=headers,
+                                data={"connection":src["id"],"decision":"once"})
+                            assert decision.ok and decision.json()["authorization"]=="once",decision.text()
+                            later=dict(direct,receipt=uuid.uuid4().hex,retries=2)
+                            publish(profile_path,dict(profile,image=later,expires=time.time()+800))
+                            setup=operator.request.get(origin+"/api/setup").json()
+                            assert setup['reviewed_c_imaging_pending'] and not setup['reviewed_c_imaging'],setup
+                            observed,=operator.request.get(origin+"/api/sources").json()['sources']
+                            assert observed['id']==src['id'] and observed['authorization']=="ask",observed
+                            print("PASS: direct paused D+ superseded review awaits separate operator intent",flush=True)
                             # An observed withdrawal must never reactivate the
                             # old receipt, but must retain the exact stopped
                             # context privately for a fresh independent review.
@@ -361,7 +382,7 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
                             assert setup['reviewed_c_imaging_pending'] and not setup['reviewed_c_imaging'],setup
                             sources=operator.request.get(origin+"/api/sources").json()['sources']
                             assert len(sources)==1 and sources[0]['id']==src['id'] and sources[0]['reviewed_c_imaging_pending'],sources
-                            operator.reload();navigate(operator,"image-panel")
+                            operator.goto(origin);navigate(operator,"image-panel")
                             controls=operator.locator('#source-picker details')
                             if controls.get_attribute("open") is None:controls.locator("summary").click()
                             operator.locator("#revoke").click();expect(operator.locator("#device-info")).to_contain_text("ask")

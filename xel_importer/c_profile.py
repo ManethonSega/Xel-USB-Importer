@@ -227,9 +227,12 @@ class CDeploymentGrantBroker:
             self.closed=True
             self._close_writer()
 
-    def release_writer(self):
+    def release_writer(self,cid):
         with self.lock:
-            self._close_writer()
+            # Supersession may already have started a checker for another
+            # independent source. Only its owning connection may reap it.
+            if self.writer_scope is not None and self.writer_scope[0].epoch==cid:
+                self._close_writer()
 
     def _close_writer(self):
         if self.writer is not None:

@@ -568,13 +568,20 @@ class Authority:
             self.leases[cid]=None
             self.lease_records[cid]=record
             self.consumed.add((cid,job))
-        opening=False
+        opening=checking=recorded=False
         try:
             authorized=lambda r:self._checks(cid,r,claim)
+            with self.lock:
+                # The destination check can start a persistent peer process.
+                # Journal its reservation before that process may exist, not
+                # merely before the raw worker starts.
+                if self.stopped or self.current.get(cid)!=record:raise SourceDenied("Source changed in admission")
+                if self.journal is not None:
+                    self.journal.reserve(cid,record);recorded=True
+                checking=True
             if not authorized(record).allowed():raise SourceDenied("Independent authority gates denied")
             with self.lock:
                 if self.stopped or self.current.get(cid)!=record:raise SourceDenied("Source changed in admission")
-                if self.journal is not None:self.journal.reserve(cid,record)
                 opening=True
             worker=self.worker_factory(record,authorized,timeout=10,
                                        worker_uid=self.config.worker_uid,worker_gid=self.config.worker_gid)
@@ -589,6 +596,12 @@ class Authority:
             # the reservation and durable marker through shutdown/restart.
             if not opening:
                 with self.lock:
+                    # No raw worker opened, but the destination peer may be
+                    # alive. If its exit or journal clear fails, leave both
+                    # reservation and durable holder quarantined.
+                    close_writer=getattr(self.grant_broker,'release_writer',None)
+                    if checking and callable(close_writer):close_writer(cid)
+                    if recorded:self.journal.clear_confirmed(cid)
                     self.leases.pop(cid,None);self.lease_records.pop(cid,None)
             raise
 
@@ -597,10 +610,10 @@ class Authority:
         if worker.released is not True:raise SourceDenied("Release unconfirmed")
         with self.lock:
             if self.leases.get(cid) is worker:
+                close_writer=getattr(self.grant_broker,'release_writer',None)
+                if callable(close_writer):close_writer(cid)
                 if self.journal is not None:self.journal.clear_confirmed(cid)
                 self.leases.pop(cid,None);self.lease_records.pop(cid,None)
-                close_writer=getattr(self.grant_broker,'release_writer',None)
-                if callable(close_writer):close_writer()
 
     def stop(self):
         with self.lock:

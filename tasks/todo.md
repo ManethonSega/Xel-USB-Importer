@@ -56,19 +56,22 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
   - [x] Six disposable local tests of fresh-review confirmation of exact retained published output after missed acknowledgement. Changed bytes/inode/source, revocation and remaining stage fail closed. No process or runtime fresh-grant integration in that slice.
   - [x] Real rsync cancellation and process-group reaping; retained interrupted stage and original plan, fresh separate reviewed disposable revision passed with no deletion or change to old evidence. Partial publication, restart, quarantine and real grants remain open.
   - [x] Actual same-held-mount CIFS lost-ack publication confirmation or tampered-byte refusal, four generated cases and independent oracle, fresh capability-free process without rewriting. Remount/replug or ordinary partial-job recovery not qualified.
-  - [x] Existing ordinary packaged D+ TSK/native imaging pause/resume and cancel repeated in independent offline reload exact `2f38a64`. Local further observed-withdrawal/same-CID fresh-review correction independently reviewed; exact enhanced browser/package pending `74dc416`. No process restart or replug acceptance.
+  - [x] Existing ordinary packaged D+ TSK/native imaging pause/resume and cancel repeated in independent offline reload exact `2f38a64`. Further observed-withdrawal/same-CID fresh-review correction independently reviewed; exact enhanced `74dc416` packaged D+ build and six browser cases passed; independent offline reload pending. No process restart or replug acceptance.
 - [ ] **Checkpoint** Verified publication and interruption evidence complete.
 
 - [ ] T12 Connect preflight, automatic routing, idempotent submission and reporting to existing endpoints.
 - [ ] T13 Verify desktop and mobile multi-drive workflow, speed, ETA and terminal outcomes.
 - [ ] T14 Run Q01 through Q09 and compare end-to-end performance for C and D+ independently.
   - [x] Eight original 33-file/33579034-byte mounted diagnostic trials, exact hashes and release, local 1.026–1.064 s / SMB 2.022–2.053 s. Not ordinary matched route scoring.
-  - [ ] Dedicated generated 10000 small files, mixed 1GiB, dense 4097MiB mounted diagnostic hosted matrix requested; no result/scored acceptance yet.
+  - [x] Generated mixed 1 GiB and dense 4097 MiB independent local/CIFS mounted fixture trials passed on exact `6c50f74`; mount-to-source-oracle 29.787/34.123 s and 37.533/35.697 s respectively. Not matched ordinary route scoring.
+  - [x] Actual 10000-small-file fixture: 191.962 s local / 330.395 s SMB, independent hashes/mtime and exact release, all three diagnostic jobs passed. No ordinary matched-route score.
+  - [x] Corrected `c3da66a` 202/202 focused, full independent 40+4+8+2 mounted/scale repeat and 20 exact release/source-hash oracles passed.
 - [ ] **Checkpoint** Operator workflow and measured speed targets evaluated.
 
 - [ ] T15 Build and independently reload the actual offline package and repeat qualification.
   - [x] Preceding exact `2f38a64` release-shaped candidate passed full regression, runtime build, independent archive reload/offline guest installation and all six normal packaged D+ cases repeated. Existing TSK/ddrescue only; latest recovery correction and actual mounted-port package remain open.
 - [ ] T16 Complete the review and evidence record, update the ledgers and hand off to Run 23.
+  - [x] Separate-model reviews reproduced C holder/checker ownership and D+ direct renewal intent/retained-state defects. Corrections and regression tests passed locally (93/95, two environment socket skips); narrow independent re-review passed. Full exact corrected runtime/ordinary route and final review remain open.
 - [ ] **Checkpoint** Final package and release decision recorded with no implied physical approval.
 
 # Run 22 software/disposable-lab exit (24 December 2026)

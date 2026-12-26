@@ -6,6 +6,8 @@ name: Run 22.5 candidate offline package checkpoint
 # the Docker context allowlist; include the reviewed C writer checker.
 # Third exact checkpoint: observed paused D+ review withdrawal, old
 # authority receipt denial and fresh independently reviewed same-CID resume.
+# Fourth exact checkpoint: second-model C checker release and direct D+
+# paused renewal isolation, including actual browser-context supersession.
 # No timer and no promotion. Work branch results are development evidence.
 on:
   push:
