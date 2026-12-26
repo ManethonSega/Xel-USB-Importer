@@ -27,7 +27,7 @@ import time
 from dataclasses import asdict,replace
 
 from xel_importer.c_authority import Destination,record_token,trusted_json
-from xel_importer.c_profile import CDeploymentReview,checked_destination
+from xel_importer.c_profile import CDeploymentReview,ScopedWriterChecker,checked_destination
 from xel_importer.c_source import BlockIdentity, verify_fd
 from xel_importer.devices import SourceDenied
 from xel_importer.dplus_hotplug import current_boot_id
@@ -363,14 +363,23 @@ def check_c_destination(share,record):
     require(not checked_destination(replace(review,root_identity=(0,1)),root,65534,65534),'Wrong root authorized')
     wrong='//127.0.0.1/not-archive'
     require(not checked_destination(replace(review,source=wrong),replace(root,source=wrong),65534,65534),'Wrong share authorized')
-    # Replace the named directory on the independent server without touching
-    # any user data. The old inode is still retained under the moved name.
-    prior=(server/'c-profile-target').stat()
-    (server/'c-profile-target').rename(server/'c-profile-target-moved')
-    (server/'c-profile-target').mkdir(mode=0o700)
-    os.chown(server/'c-profile-target',prior.st_uid,prior.st_gid)
-    require(not checked_destination(review,root,65534,65534),'Replaced exact CIFS parent authorized')
-    print('PASS: actual root-owned C profile and independent nonroot CIFS writer, wrong UID/root/share/parent and server-side replacement denied',flush=True)
+    checker=ScopedWriterChecker(review,root,65534,65534)
+    try:
+        assert checker.check() and checker.check()
+        pid=checker.process.pid
+        # Replace the named directory on the independent server without touching
+        # any user data. The old inode is still retained under the moved name.
+        prior=(server/'c-profile-target').stat()
+        (server/'c-profile-target').rename(server/'c-profile-target-moved')
+        (server/'c-profile-target').mkdir(mode=0o700)
+        os.chown(server/'c-profile-target',prior.st_uid,prior.st_gid)
+        require(not checker.check(),'Persistent checker accepted replaced exact CIFS parent')
+        require(not checker.check(),'Failed persistent checker revived')
+        require(checker.process.pid==pid,'Writer process was not persistent')
+        require(not checked_destination(review,root,65534,65534),'Replaced exact CIFS parent authorized')
+    finally:checker.close()
+    require(checker.process.poll() is not None,'Independent checker release unconfirmed')
+    print('PASS: actual root-owned C profile and persistent nonroot CIFS writer, wrong UID/root/share/parent and server-side replacement denied',flush=True)
 
 
 def main():

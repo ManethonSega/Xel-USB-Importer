@@ -58,6 +58,7 @@ run -m unittest --verbose test_dplus_authority
 # execute from the loaded offline runtime. HTTP client-only tests stay in CI.
 run -m unittest --verbose \
   test_run225_dplus_generations test_run225_generation_journal test_run225_generation_controller \
+  test_run225_c_profile.CProfileTests.test_writer_close_does_not_confirm_unreaped_process \
   test_run225_c_profile.CProfileTests.test_strict_scope \
   test_run225_c_profile.CProfileTests.test_normal_authority_issues_both_receipts_and_denies_replay \
   test_run225_c_profile.CProfileTests.test_profile_epoch_and_digest_not_interchangeable \

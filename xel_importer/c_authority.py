@@ -599,6 +599,8 @@ class Authority:
             if self.leases.get(cid) is worker:
                 if self.journal is not None:self.journal.clear_confirmed(cid)
                 self.leases.pop(cid,None);self.lease_records.pop(cid,None)
+                close_writer=getattr(self.grant_broker,'release_writer',None)
+                if callable(close_writer):close_writer()
 
     def stop(self):
         with self.lock:
@@ -608,6 +610,8 @@ class Authority:
             if worker is not None:
                 try:self.release(cid,worker)
                 except (OSError,ValueError,SourceDenied):pass
+        closer=getattr(self.grant_broker,'close',None)
+        if callable(closer):closer()
 
 
 def _send(stream, value):
@@ -755,9 +759,12 @@ def _serve(config,policy,journal):
         thread=threading.Thread(target=poll,daemon=True);thread.start()
         server.serve_forever(.25)
     finally:
-        stopped.set();authority.stop();server.server_close();monitor.close()
-        SOCKET.unlink(missing_ok=True)
-        for sig,old in previous.items():signal.signal(sig,old)
+        stopped.set()
+        try:authority.stop()
+        finally:
+            server.server_close();monitor.close()
+            SOCKET.unlink(missing_ok=True)
+            for sig,old in previous.items():signal.signal(sig,old)
 
 
 def init_state():

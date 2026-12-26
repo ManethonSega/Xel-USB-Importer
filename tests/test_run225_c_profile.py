@@ -5,14 +5,15 @@ import tempfile
 import os
 import io
 import stat
+import subprocess
 from types import SimpleNamespace
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock,patch
 
 from xel_importer import auth, storage
 from xel_importer.c_authority import Authority, record_token, trusted_json
-from xel_importer.c_profile import CDeploymentReview, CDeploymentGrantBroker, _parent
+from xel_importer.c_profile import CDeploymentReview, CDeploymentGrantBroker, ScopedWriterChecker, _parent
 from xel_importer.c_adapter import CAdapter
 from xel_importer.devices import SourceDenied
 from xel_importer.app import create_app
@@ -40,6 +41,20 @@ class CProfileTests(unittest.TestCase):
         self.broker=CDeploymentGrantBroker(self.fixture.config,loader=lambda:self.review,
                                             writer_current=lambda profile,root,uid,gid:True)
         self.authority.grant_broker=self.broker
+
+    def test_writer_close_does_not_confirm_unreaped_process(self):
+        checker=ScopedWriterChecker.__new__(ScopedWriterChecker)
+        checker.closed=checker.failed=False
+        proc=checker.process=Mock(stdin=io.BytesIO(),stdout=io.BytesIO())
+        proc.wait.side_effect=[subprocess.TimeoutExpired('checker',1),subprocess.TimeoutExpired('checker',3),0]
+        with self.assertRaises(subprocess.TimeoutExpired):checker.close()
+        self.assertFalse(checker.closed)
+        self.assertTrue(checker.failed)
+        self.assertFalse(checker.check())
+        checker.close()
+        self.assertTrue(checker.closed)
+        self.assertEqual(proc.wait.call_count,3)
+        proc.kill.assert_called_once()
 
     def test_strict_scope(self):
         for changed in ({'version':True},{'epoch':'x'*32},{'observation':'x'*64},

@@ -5,10 +5,14 @@ A single review binds both preflight and import to the independent authority
 epoch and observation, operator and exact destination. No production enablement.
 """
 from dataclasses import dataclass
+import ctypes
 import json
 import os
 from pathlib import Path
 import re
+import select
+import signal
+import subprocess
 import sys
 import threading
 import time
@@ -159,11 +163,92 @@ def checked_destination(review,root,uid,gid):
     return result.returncode==0
 
 
+class ScopedWriterChecker:
+    """One immutable scope, capability-free child, and a fresh check per request.
+
+    No raw or destination FD, credentials, or caller-selected command is
+    passed. A lost or late response permanently fails this checker.
+    """
+    def __init__(self,review,root,uid,gid):
+        if not review.configured(root) or uid<=0 or gid<=0:
+            raise SourceDenied('Independent unprivileged writer required')
+        payload=json.dumps(dict(path=root.path,source=root.source,parts=review.parts,
+                                   root_identity=review.root_identity,parent=review.parent))
+        if len(payload)>32768:raise SourceDenied('Oversized destination scope')
+        self.process=subprocess.Popen([sys.executable,'-m','xel_importer.c_profile',
+            'check-destination-loop',str(uid),str(gid),str(os.getpid()),payload],
+            stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
+            close_fds=True,user=uid,group=gid,extra_groups=[])
+        self.closed=False;self.failed=False
+
+    def check(self):
+        if self.closed or self.failed:return False
+        p=self.process
+        try:
+            if p.poll() is None and os.write(p.stdin.fileno(),b'?')==1:
+                if select.select([p.stdout],[],[],3)[0]:
+                    if os.read(p.stdout.fileno(),1)==b'1' and p.poll() is None:return True
+        except (OSError,ValueError):pass
+        self.failed=True
+        return False
+
+    def close(self):
+        if self.closed:return
+        self.failed=True
+        p=self.process
+        try:
+            if not p.stdin.closed:p.stdin.close()
+            try:p.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                p.kill();p.wait(timeout=3)
+            # Do not mark the checker released until child exit is confirmed.
+            self.closed=True
+        finally:
+            if not p.stdout.closed:p.stdout.close()
+
+
+def _check_destination_payload(data):
+    if len(data)>32768:raise SourceDenied('Oversized destination scope')
+    row=json.loads(data)
+    if set(row)!={'path','source','parts','root_identity','parent'}:raise SourceDenied('Invalid destination scope')
+    _parent({'kind':'cifs','path':row['path'],'source':row['source']},tuple(row['parts']),
+            _identity(row['root_identity']),_identity(row['parent']))
+
+
 class CDeploymentGrantBroker:
     """Exact one-use receipts in configured profile mode; never legacy fallback."""
-    def __init__(self,config,*,loader=CDeploymentReview.load,writer_current=checked_destination):
+    def __init__(self,config,*,loader=CDeploymentReview.load,writer_current=None):
         self.config=config;self.loader=loader;self.writer_current=writer_current
         self.lock=threading.RLock();self.issued={};self.revoked=set();self.pinned=None
+        self.writer=None;self.writer_scope=None;self.closed=False
+
+    def close(self):
+        with self.lock:
+            self.closed=True
+            self._close_writer()
+
+    def release_writer(self):
+        with self.lock:
+            self._close_writer()
+
+    def _close_writer(self):
+        if self.writer is not None:
+            try:self.writer.close()
+            except (OSError,subprocess.SubprocessError):
+                self.closed=True
+                raise SourceDenied('Independent destination checker release unconfirmed')
+            self.writer=None;self.writer_scope=None
+
+    def _writer_allowed(self,profile,root,uid,gid):
+        if self.closed:return False
+        if self.writer_current is not None:return self.writer_current(profile,root,uid,gid) is True
+        scope=(profile,root,uid,gid)
+        if self.writer_scope!=scope:
+            self._close_writer()
+            self.writer=ScopedWriterChecker(*scope);self.writer_scope=scope
+        if self.writer.check():return True
+        self._close_writer()
+        return False
 
     def _current(self):
         # Both receipts belong to one immutable review, including the idle
@@ -172,14 +257,16 @@ class CDeploymentGrantBroker:
             profile=self.loader()
         except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied):
             if self.pinned:self.revoked.update((self.pinned.preflight,self.pinned.job))
+            self._close_writer()
             raise
         if self.pinned is not None and profile!=self.pinned:
             self.revoked.update((self.pinned.preflight,self.pinned.job))
+            self._close_writer()
         return profile
 
     def issue_record(self,cid,job,operator,root,peer_uid,record):
         with self.lock:
-            if (peer_uid!=self.config.peer_uid or job in self.issued or job in self.revoked
+            if (self.closed or peer_uid!=self.config.peer_uid or job in self.issued or job in self.revoked
                     or len(self.issued)>=256 or not record.eligible or not record.read_only):
                 raise SourceDenied('Independent C receipt unavailable')
             profile=self._current()
@@ -198,19 +285,21 @@ class CDeploymentGrantBroker:
         with self.lock:
             try:
                 expected,profile=self.issued[claim.job]
-                valid=(claim==expected and claim.job not in self.revoked and time.time()<claim.expires
+                valid=(not self.closed and claim==expected and claim.job not in self.revoked and time.time()<claim.expires
                        and self._current()==profile)
             except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied):valid=False
             if not valid:
                 pinned=self.issued.get(claim.job)
-                if pinned is not None:self.revoked.update((pinned[1].preflight,pinned[1].job))
+                if pinned is not None:
+                    self.revoked.update((pinned[1].preflight,pinned[1].job))
+                    if self.writer_scope and self.writer_scope[0]==pinned[1]:self._close_writer()
             return valid,valid
 
     def destination_allowed(self,claim,root,uid,gid):
         with self.lock:
             if self.checks(claim)!=(True,True):return False
             _,profile=self.issued[claim.job]
-            try:valid=(profile.configured(root) and self.writer_current(profile,root,uid,gid) is True)
+            try:valid=(profile.configured(root) and self._writer_allowed(profile,root,uid,gid) is True)
             except Exception:valid=False
             if not valid:self.revoked.update((profile.preflight,profile.job))
             return valid and self.checks(claim)==(True,True)
@@ -218,11 +307,22 @@ class CDeploymentGrantBroker:
 
 if __name__=='__main__':
     try:
-        if sys.argv[1:]!=['check-destination']:raise SourceDenied('Internal destination check required')
-        data=sys.stdin.read(32769)
-        if len(data)>32768:raise SourceDenied('Oversized destination scope')
-        row=json.loads(data)
-        if set(row)!={'path','source','parts','root_identity','parent'}:raise SourceDenied('Invalid destination scope')
-        _parent({'kind':'cifs','path':row['path'],'source':row['source']},tuple(row['parts']),
-                _identity(row['root_identity']),_identity(row['parent']))
+        if sys.argv[1:]==['check-destination']:
+            _check_destination_payload(sys.stdin.read(32769))
+        elif len(sys.argv)==6 and sys.argv[1]=='check-destination-loop':
+            uid,gid,parent=map(int,sys.argv[2:5])
+            libc=ctypes.CDLL(None,use_errno=True)
+            if (uid<=0 or gid<=0 or (os.geteuid(),os.getegid(),os.getgroups())!=(uid,gid,[])
+                    or libc.prctl(1,signal.SIGKILL,0,0,0) or os.getppid()!=parent
+                    or libc.prctl(38,1,0,0,0) or libc.prctl(4,0,0,0,0)):
+                raise SourceDenied('Unprivileged writer identity required')
+            caps=dict(line.split(':',1) for line in Path('/proc/self/status').read_text().splitlines() if ':' in line)
+            if any(int(caps[key].strip(),16)!=0 for key in ('CapEff','CapPrm','CapInh','CapAmb')):
+                raise SourceDenied('Independent writer checker retains capability')
+            while sys.stdin.buffer.read(1)==b'?':
+                try:_check_destination_payload(sys.argv[5])
+                except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied):
+                    sys.stdout.buffer.write(b'0');sys.stdout.buffer.flush();break
+                sys.stdout.buffer.write(b'1');sys.stdout.buffer.flush()
+        else:raise SourceDenied('Internal destination check required')
     except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied):sys.exit(2)
