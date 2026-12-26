@@ -1,11 +1,12 @@
 """Measure ordinary mounted HTTPS imports with independently generated ext4 workloads."""
 import json
+import os
 from pathlib import Path
 import tempfile
 import time
 
 from lab_run225_inventory_scale import prepare_payload,PAYLOAD_WORKLOADS,payload_specs
-from qualify_run18_rsync import digest
+from qualify_run18_rsync import advise_cold,digest
 from run225_paired import counters
 
 
@@ -43,6 +44,15 @@ def run(trial,base,mount,share,uid,gid,evidence,method,workload):
         image.chmod(0o600)
         expected_hash=digest(image)
         row['source_sha256']=expected_hash
+        from xel_importer.performance import limits
+        row['memory_after_fixture']=limits()['memory_used']
+        if workload=='payload-dense-over4gib':
+            # Free only the clean cache of our generated file. Do not elide
+            # the full source hash or change the shared admission threshold.
+            with image.open('rb') as fixture:os.fsync(fixture.fileno())
+            advise_cold(image)
+            row['cache']='eviction-advised'
+        row['memory_before_trial']=limits()['memory_used']
         (evidence/'expected.json').write_text(json.dumps(expected,sort_keys=True))
         before,_=counters()
         start=time.monotonic()
@@ -57,6 +67,7 @@ def run(trial,base,mount,share,uid,gid,evidence,method,workload):
             row['launch_through_oracle_s']=time.monotonic()-start
             after,peak=counters()
             row['scope_peak_bytes']=peak
+            row['memory_events']=limits()['memory_events']
             row['delta']={k:after[k]-before[k] for k in before}
             row['source_unchanged']=digest(image)==expected_hash
             print('RUN225_SCALE',json.dumps(row,sort_keys=True),flush=True)

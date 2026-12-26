@@ -63,6 +63,7 @@ run -m unittest --verbose \
   test_run225_c_profile.CProfileTests.test_writer_close_does_not_confirm_unreaped_process \
   test_run225_c_profile.CProfileTests.test_strict_scope \
   test_run225_c_profile.CProfileTests.test_normal_authority_issues_both_receipts_and_denies_replay \
+  test_run225_c_profile.CProfileTests.test_authority_validates_once_on_each_side_of_writer_roundtrip \
   test_run225_c_profile.CProfileTests.test_profile_epoch_and_digest_not_interchangeable \
   test_run225_c_profile.CProfileTests.test_profile_revocation_and_writer_denial_never_revive \
   test_run225_c_profile.CProfileTests.test_companion_receipt_cannot_be_rebound_after_preflight_release \

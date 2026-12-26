@@ -1,5 +1,14 @@
 # Run 22.5 evidence
 
+## Shared D+ queue and throughput diagnostics, 26 December
+
+[44ee63c](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51956590127) and [b4489b4](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51956834489) passed two concurrent private mounted views, distinct full and selected jobs, a controlled pause on A while B completed, then restart and a fresh reviewed import to another destination. The server independently checked both trees, the original output was preserved and each loop reopened exclusively. [9280b86](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51957049461) repeated the browser gate with final intent and quarantine fixes. Only generated loop devices, modeled host admission, direct supervisor and HTTPS test client. No in-place resume or installed multi-slot manager claim.
+
+The [b4489b4 comparison](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51956834518) verified all four D+ pairs. For pairs 0, 1, 2, 3 respectively, measured seconds from inventory through browser report were 89.30, 63.56, 77.28, 113.49 (native) and 33.36, 23.31, 29.34, 43.53 (mounted). C pairs 0, 1 and 3 measured 101.38, 71.49, 105.52 and 31.31, 21.28, 31.09 respectively. C pair 2 exceeded the native 120 second queue deadline before mounted transfer. This is diagnostic only. The next comparison removes redundant adjacent C profile reads and checks both sides of the independent writer call.
+
+The [first ordinary payload matrix](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51957340938) hit the 4 GiB scope peak while generating and hashing a 4.5 GiB image. C denied the dense-file preview. Source hash stayed unchanged. Record the original refusal and try eviction advice for that generated file only. Keep the queue memory guard and record before/after accounting. Do not infer cold storage or compare this directly with the pre-read workload.
+
+
 ## Mounted queue and generation restart, 26 December 2026
 
 **Decision.** Keep T04 through T16 open. Use the work branch only. No deployment, original media, active promotion or automatic choice of the accelerated route.

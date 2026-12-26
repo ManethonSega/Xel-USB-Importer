@@ -142,6 +142,26 @@ class CProfileTests(unittest.TestCase):
             with self.subTest(changed=changed),self.assertRaises((ValueError,storage.StorageDenied)):
                 CDeploymentReview.parse({**self.row,**changed})
 
+    def test_authority_validates_once_on_each_side_of_writer_roundtrip(self):
+        claim=self.broker.issue_record(self.cid,'preview',1,'archive',self.fixture.config.peer_uid,self.record)
+        log=[]
+        def load():
+            log.append('fresh')
+            return self.review
+        def writer(*args):
+            log.append('writer')
+            return True
+        self.broker.loader=load
+        self.broker.writer_current=writer
+        self.assertTrue(self.authority._checks(self.cid,self.record,claim).allowed())
+        self.assertEqual(log,['fresh','writer','fresh'])
+        def withdrawn(*args):
+            self.review=replace(self.review,name='superseded')
+            return True
+        self.broker.writer_current=withdrawn
+        self.assertFalse(self.authority._checks(self.cid,self.record,claim).allowed())
+        self.assertIn('import-job',self.broker.revoked)
+
     def test_normal_authority_issues_both_receipts_and_denies_replay(self):
         for wrong in [(self.cid,'other',1,'archive'),(self.cid,'preview',2,'archive'),
                       (self.cid,'preview',1,'other')]:

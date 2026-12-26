@@ -517,17 +517,21 @@ class Authority:
             present=self.current.get(cid)==record and self.health=="disposable-qualification"
             port=record.eligible and record.read_only
         try:
-            approved,receipt=(self.grant_broker.checks(claim) if self.grant_broker else
-                              (Ticket.parse(self.ticket(),self.clock())==claim,True))
             root=next((r for r in self.config.destinations if r.id==claim.destination and claim.operator in r.operators),None)
             if self.grant_broker and hasattr(self.grant_broker,"destination_allowed"):
-                destination=bool(receipt and root and self.grant_broker.destination_allowed(
-                    claim,root,self.config.peer_uid,self.config.peer_gid))
+                from .c_profile import CDeploymentGrantBroker
+                # The exact deployment broker holds its lock across two fresh
+                # receipt reads surrounding the independent writer rewalk.
+                # A different broker cannot assert both permissions here.
+                approved=destination=bool(type(self.grant_broker) is CDeploymentGrantBroker and root
+                    and self.grant_broker.destination_allowed(claim,root,self.config.peer_uid,self.config.peer_gid) is True)
             else:
+                approved,receipt=(self.grant_broker.checks(claim) if self.grant_broker else
+                                  (Ticket.parse(self.ticket(),self.clock())==claim,True))
                 destination=bool(receipt and root and self.destination(root,self.config.peer_uid,self.config.peer_gid))
-            if self.grant_broker:
-                a,d=self.grant_broker.checks(claim);approved=approved and a;destination=destination and d
-            else:approved=approved and Ticket.parse(self.ticket(),self.clock())==claim
+                if self.grant_broker:
+                    a,d=self.grant_broker.checks(claim);approved=approved and a;destination=destination and d
+                else:approved=approved and Ticket.parse(self.ticket(),self.clock())==claim
         except Exception:
             approved=destination=False
         # The last check is for this explicitly configured disposable lab only.
