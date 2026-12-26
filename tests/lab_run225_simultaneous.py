@@ -23,7 +23,9 @@ from xel_importer import mounted_session
 from xel_importer.dplus_authority import DYNAMIC_SOCKET
 from xel_importer.dplus_hotplug import HostHotplugPolicy,admit
 from xel_importer.dplus_profile import DeploymentReview,PROFILE
-from xel_importer.dplus_mounted import serve_once
+from xel_importer.dplus_mounted import ReviewedSlot
+from xel_importer.generation_journal import JournalStore
+from xel_importer.generation_controller import GenerationController
 from lab_run225_dplus_mount import route
 from lab_reviewed_loop import browser_fixture,browser_manifest,BROWSER_FILES
 from test_dplus_hotplug import source,policy_row
@@ -70,7 +72,8 @@ def exercise(origin,passwords,params,app):
             jobs={r[0] for r in conn.execute("SELECT id FROM jobs WHERE state='running'")}
             assert jobs=={s['job'] for s in params['slots']},jobs
             assert jobs=={r[0] for r in conn.execute('SELECT job_id FROM reservations')}
-        if params['pause']:post('jobs/'+params['paused']+'/action',dict(action='pause'))
+        if params['case'] in ('pause','cancel'):
+            post('jobs/'+params['paused']+'/action',dict(action=params['case']))
         sync.sendall(b'continue')
         for slot in params['slots']:
             job=slot['job']
@@ -81,7 +84,8 @@ def exercise(origin,passwords,params,app):
                 assert time.monotonic()<deadline,report['state']
                 time.sleep(.25)
             paused=params['pause'] and job==params['paused']
-            assert report['state']==('interrupted' if paused else 'completed'),(report.get('detail'),report['issues'])
+            stopped='cancelled' if params['case']=='cancel' else 'interrupted'
+            assert report['state']==(stopped if paused else 'completed'),(report.get('detail'),report['issues'])
             kinds=[e['kind'] for e in report['events']]
             assert 'mounted-open' in kinds and 'mounted-released' in kinds,kinds
             if not paused:
@@ -94,7 +98,7 @@ def exercise(origin,passwords,params,app):
 
 
 @contextmanager
-def attachment(image,index):
+def attachment(image,index,journal):
     from lab_run225_c_browser import observed
     loop=Path(subprocess.check_output(['losetup','--find','--show','--read-only',str(image)],
                                     text=True,timeout=10).strip())
@@ -105,9 +109,12 @@ def attachment(image,index):
         assert owned()
         port='usb1/'+str(2+index)
         host=HostHotplugPolicy.parse(policy_row(allowed_ports=[port],allowed_majors=[7],destinations={'root':[1]}))
-        req,policy=admit(host,source(host_name=['sdb','sdc'][index],port=port,sysfs_path=str(path),
+        device=source(host_name=['sdb','sdc'][index],port=port,sysfs_path=str(path),
             dev=tuple(map(int,(path/'dev').read_text().split(':'))),diskseq=int((path/'diskseq').read_text()),
-            size=int((path/'size').read_text())*512,sector=int((path/'queue/logical_block_size').read_text())))
+            size=int((path/'size').read_text())*512,sector=int((path/'queue/logical_block_size').read_text()))
+        req,policy=admit(host,device)
+        assigned=journal.attach(host,device)
+        assert assigned.slot==index and assigned.request==req
         assert req.size==image.stat().st_size and observed(req.record(),image)
         yield req,policy
         assert observed(req.record(),image)
@@ -142,11 +149,50 @@ def peer(binding,policy,uid,gid):
         try:
             assert select.select([proc.stdout],[],[],20)[0] and proc.stdout.readline()=='ready\n'
             os.chown(binding.socket_path,binding.uid,gid);binding.socket_path.chmod(0o660)
-            yield channel,proc
+            yield channel,proc,node
             proc.communicate('stop\n',timeout=15)
             assert proc.returncode==0
         finally:
             if proc.poll() is None:proc.kill();proc.wait(timeout=10)
+
+
+class PeerBackend:
+    def __init__(self,slot,policy,uid,gid,cleanup):
+        self.slot=slot
+        self.policy=policy
+        self.uid=uid;self.gid=gid
+        self.resources=cleanup.enter_context(ExitStack())
+
+    def validate(self,binding):
+        assert self.slot.binding==binding and self.slot.current()
+
+    def create(self,binding):
+        self.validate(binding)
+        self.channel,self.process,self.node=self.resources.enter_context(peer(binding,self.policy,self.uid,self.gid))
+        actual=self.node.lstat()
+        assert stat.S_ISBLK(actual.st_mode) and actual.st_rdev==os.makedev(*binding.request.dev)
+        assert actual.st_uid==0 and actual.st_gid==binding.gid and stat.S_IMODE(actual.st_mode)==0o440
+
+    def start(self,binding):
+        self.validate(binding)
+        assert self.process.poll() is None
+
+    def revoke(self):self.slot.revoke()
+
+    def stop(self,binding):
+        assert self.slot.binding==binding and not self.slot.current()
+        self.resources.close()
+        assert self.process.returncode==0
+
+    def remove(self,binding):
+        from xel_importer.c_source import verify_fd
+        assert self.slot.binding==binding and not self.node.exists() and not binding.socket_path.exists()
+        record=binding.request.record()
+        node=Path(record.path).name
+        assert re.fullmatch('loop[0-9]+',node)
+        fd=os.open('/dev/'+node,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_NONBLOCK|os.O_CLOEXEC)
+        try:verify_fd(fd,record)
+        finally:os.close(fd)
 
 
 def simultaneous(base,mount,share,uid,gid,evidence):
@@ -162,7 +208,11 @@ def simultaneous(base,mount,share,uid,gid,evidence):
         image.chmod(0o600)
         expected.append(payload);images.append(image);hashes.append(hashlib.sha256(image.read_bytes()).digest())
     paused=None;previous=None
-    for case in ('dual','pause','reconnected'):
+    journal_dir=case_root/'journal';journal_dir.mkdir(mode=0o700)
+    JournalStore(journal_dir).initialize()
+    for case in ('dual','cancel','pause','withdraw','reconnected'):
+        journal=JournalStore(journal_dir)
+        assert not journal.load().entries
         restart=case!='dual'
         count=1 if case=='reconnected' else 2
         area=case_root/case;area.mkdir(mode=0o755)
@@ -173,13 +223,13 @@ def simultaneous(base,mount,share,uid,gid,evidence):
             rows=[];policies=[];slots=[]
             parent=[mount.stat().st_dev,mount.stat().st_ino]
             for i in range(count):
-                req,policy=stack.enter_context(attachment(images[i],i))
+                req,policy=stack.enter_context(attachment(images[i],i,journal))
                 if i==0:
                     assert req.generation!=previous
                     previous=req.generation
                 name=f'dplus-{case}-{i}'
                 job=uuid.uuid4().hex
-                if case=='pause' and i==0:paused=job
+                if case in ('pause','cancel','withdraw') and i==0:paused=job
                 slots.append(dict(port=req.port,job=job,name=name,selected=bool(i)))
                 row=dict(version=1,purpose='disposable-dplus-browser',request=req.row(),epoch=uuid.uuid4().hex,
                          operator=1,expires=time.time()+600,root='root',parts=[],parent=parent,image=None)
@@ -194,6 +244,10 @@ def simultaneous(base,mount,share,uid,gid,evidence):
             def overlap():
                 local.sendall(b'mounted')
                 assert local.recv(32)==b'continue'
+                if case=='withdraw':
+                    # Model a host removal while both private mounts are live.
+                    # Retain the generated backing until exclusive reopen proves exit.
+                    journal.remove(0,profile.entries[0][0].request.generation)
                 print('Confirmed simultaneous private read-only mount count',count,case,flush=True)
             barrier=threading.Barrier(count,action=overlap,timeout=45)
             original=mounted_session.receive_view
@@ -203,26 +257,33 @@ def simultaneous(base,mount,share,uid,gid,evidence):
                 except BaseException:os.close(fd);raise
                 return fd,pin
             stack.enter_context(patch.object(mounted_session,'receive_view',view))
+            def backend(binding):
+                review=dict(profile.entries)[binding]
+                slot=ReviewedSlot(journal,binding,review,lambda:observed(binding.request.record(),images[binding.slot]))
+                return PeerBackend(slot,policies[binding.slot],uid,gid,stack)
+            controller=GenerationController(journal,backend)
+            assert not controller.refresh()['active']
+            result=controller.enable()
+            assert result['active']==tuple(range(count)) and not result['blocked'],result
             tasks=[];channels=[]
             for binding,review in profile.entries:
                 i=binding.slot
-                channel,proc=stack.enter_context(peer(binding,policies[i],uid,gid))
+                worker=controller.workers.backends[i]
+                channel,proc=worker.channel,worker.process
                 private=area/str(i);private.mkdir(mode=0o700)
                 rec=binding.request.record()
                 settings=dict(state=str(state),epoch=review.epoch,job=slots[i]['job'],root='root',operator=1,parts=[],
                     name=slots[i]['name'],root_path=str(mount),parent=parent,share='//127.0.0.1/archive')
-                def live(p=proc,r=rec,index=i):
-                    return p.poll() is None and observed(r,images[index]) and DeploymentReview.load()==profile
-                tasks.append((channel,proc.pid,binding.uid,rec,route(rec),private,settings,(uid,gid),live))
+                tasks.append((worker.slot.serve,channel,proc.pid,route(rec),private,settings,(uid,gid)))
                 channels.append(channel)
             params=area/'parameters.json'
             params.write_text(json.dumps(dict(record=asdict(rec),root=str(mount),state=str(state),owned_image=str(images[0]),
                 case=case,evidence=str(evidence),mounted=True,mode='D+',slots=slots,sync=remote.fileno(),restart=restart,
-                pause=case=='pause',paused=paused)))
+                pause=case in ('pause','cancel','withdraw'),paused=paused)))
             params.chmod(0o644)
             env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1','HOME':pwd.getpwuid(uid).pw_dir}
             with ThreadPoolExecutor(max_workers=count) as pool:
-                results=[pool.submit(serve_once,*task) for task in tasks]
+                results=[pool.submit(fn,*args) for fn,*args in tasks]
                 try:
                     subprocess.run([sys.executable,'-B',str(Path.cwd()/'lab_run225_c_browser.py'),'--child',str(params)],
                         user=uid,group=gid,extra_groups=[],pass_fds=(remote.fileno(),),env=env,check=True,timeout=240)
@@ -233,7 +294,7 @@ def simultaneous(base,mount,share,uid,gid,evidence):
                         result.result(timeout=40)
             for i,slot in enumerate(slots):
                 output=share/slot['name']
-                if case=='pause' and i==0:
+                if case in ('pause','cancel','withdraw') and i==0:
                     assert output.is_dir() and not any(p.is_file() for p in output.rglob('*'))
                     retained=output.stat().st_ino
                 else:
@@ -241,6 +302,12 @@ def simultaneous(base,mount,share,uid,gid,evidence):
                         browser_manifest(output,'selected' if i else 'full')
                 assert hashes[i]==hashlib.sha256(images[i].read_bytes()).digest()
             if case=='reconnected':
-                prior=share/'dplus-pause-0'
+                prior=share/'dplus-withdraw-0'
                 assert prior.stat().st_ino==retained and not any(p.is_file() for p in prior.rglob('*'))
+            for binding,review in profile.entries:
+                journal.remove(binding.slot,binding.request.generation)
+                status=controller.refresh()
+                assert binding.slot not in status['active'] and not status['blocked'],status
+            assert not journal.load().entries
+            assert not controller.disable()['active']
         print('PASS: D+ ordinary simultaneous lab',case,'independent outputs, exclusive reopen and unchanged source hashes',flush=True)

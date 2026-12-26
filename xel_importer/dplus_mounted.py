@@ -81,3 +81,56 @@ def serve_once(channel,pid,uid,record,request,root,config,writer,authorized):
         except SourceDenied:result=b'stopped'
     finally:os.close(fd)
     channel.sendall(result)
+
+
+class ReviewedSlot:
+    """One generation's independent lifetime during supervised D+ transfers."""
+    def __init__(self,journal,binding,review,observed):
+        from threading import Event,Lock
+        from .generation_journal import JournalStore
+        from .dplus_generations import GenerationBinding
+        from .dplus_profile import DeploymentReview
+        if (type(journal) is not JournalStore or type(binding) is not GenerationBinding
+                or type(review) is not DeploymentReview or review.request!=binding.request
+                or review.request.action!='add' or review.image_review or not review.import_review):
+            raise SourceDenied('Independent D+ import binding required')
+        self.journal=journal
+        self.binding=binding
+        self.review=review
+        self.observed=observed
+        self.withdrawn=Event()
+        self._claim=Lock()
+
+    def revoke(self):
+        self.withdrawn.set()
+
+    def current(self):
+        from .dplus_profile import DeploymentReview
+        from .dplus_multi import MultiReview
+        if self.withdrawn.is_set():return False
+        try:
+            profile=DeploymentReview.load()
+            if (type(profile) is MultiReview and (self.binding,self.review) in profile.entries
+                    and self.observed() is True and self.binding in self.journal.load().entries
+                    and time.time()<self.review.expires and not self.withdrawn.is_set()):
+                return True
+        except Exception:
+            pass
+        self.revoke()
+        return False
+
+    def serve(self,channel,pid,request,private_root,config,writer):
+        from .c_authority import record_token
+        record=self.binding.request.record()
+        r=self.review
+        if (request.generation!=record_token(record) or request.boot_id!=r.request.boot_id
+                or (config['epoch'],config['job'],config['operator'],config['root'],
+                    tuple(config['parts']),tuple(config['parent']),config['name'])!=
+                   (r.epoch,r.import_review[2],r.operator,r.root,r.parts,r.parent,r.import_review[0])):
+            raise SourceDenied('Unrelated mounted D+ job')
+        if not self._claim.acquire(blocking=False):
+            raise SourceDenied('D+ slot transfer already claimed')
+        try:
+            serve_once(channel,pid,self.binding.uid,record,request,private_root,config,writer,self.current)
+        finally:
+            self.revoke()

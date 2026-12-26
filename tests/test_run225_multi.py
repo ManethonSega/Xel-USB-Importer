@@ -103,6 +103,24 @@ class MultiTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):registry.set_enabled(False)
             finally:registry.shutdown()
 
+    def test_generation_removal_stops_only_its_mounted_supervision(self):
+        from xel_importer.generation_journal import JournalStore
+        from xel_importer.dplus_mounted import ReviewedSlot
+        row,_=envelope()
+        reviews=load(row)
+        with tempfile.TemporaryDirectory() as folder,patch.object(DeploymentReview,'load',return_value=reviews):
+            root=Path(folder)
+            journal=JournalStore(root,expected_uid=root.stat().st_uid)
+            journal.initialize()
+            for binding,_ in reviews.entries:journal.reserve(binding)
+            a,b=[ReviewedSlot(journal,binding,review,lambda:True) for binding,review in reviews.entries]
+            self.assertTrue(a.current() and b.current())
+            journal.remove(0,a.binding.request.generation)
+            self.assertFalse(a.current())
+            self.assertTrue(b.current())
+            b.revoke()
+            self.assertFalse(b.current())
+
     def test_helpers_cannot_select_peer_or_reuse_single_profile(self):
         row,policy=envelope()
         binding,review=load(row).entries[0]
