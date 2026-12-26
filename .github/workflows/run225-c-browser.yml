@@ -17,6 +17,7 @@ on:
       - 'xel_importer/mounted_import.py'
       - 'tests/lab_run225_cifs.py'
       - 'xel_importer/mounted_session.py'
+      - 'xel_importer/mount_worker.py'
       - 'xel_importer/queue_mount.py'
       - 'xel_importer/c_profile.py'
       - 'xel_importer/c_authority.py'

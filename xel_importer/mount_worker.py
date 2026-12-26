@@ -183,6 +183,64 @@ def _number(path):
     return int(value)
 
 
+def _free_loop_number():
+    control=os.open('/dev/loop-control',os.O_RDWR|os.O_NOFOLLOW|os.O_CLOEXEC)
+    try:
+        if not stat.S_ISCHR(os.fstat(control).st_mode):raise SourceDenied('Invalid loop control')
+        number=fcntl.ioctl(control,LOOP_CTL_GET_FREE,0)
+    finally:os.close(control)
+    if not 0<=number<65536:raise SourceDenied('Invalid scoped loop allocation')
+    return number
+
+
+def _open_loop_candidate(number,source_fd):
+    name=f'loop{number}'
+    fd=os.open(Path('/dev')/name,os.O_RDWR|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
+    try:
+        info=os.fstat(fd)
+        dev=(Path('/sys/class/block')/name/'dev').read_text(encoding='ascii').strip()
+        if (not stat.S_ISBLK(info.st_mode) or os.major(info.st_rdev)!=7
+                or dev!=f'7:{os.minor(info.st_rdev)}' or info.st_rdev==os.fstat(source_fd).st_rdev):
+            raise SourceDenied('Invalid loop allocation device')
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def _claim_loop(source_fd,scope,check_source):
+    """GET_FREE is a hint. Only successful atomic configuration owns a mapping."""
+    config=LoopConfig()
+    config.fd=source_fd
+    config.block_size=scope.sector
+    config.info.offset=scope.start
+    config.info.sizelimit=scope.length
+    config.info.flags=LO_FLAGS_READ_ONLY|LO_FLAGS_AUTOCLEAR
+    for _ in range(8):
+        check_source()
+        number=_free_loop_number()
+        node=Path('/dev')/f'loop{number}'
+        fd=_open_loop_candidate(number,source_fd)
+        claimed=False
+        try:
+            try:_loop_status(fd)
+            except OSError as exc:
+                if exc.errno!=errno.ENXIO:raise
+            else:
+                # A peer already owns this number. Never clear or alter it.
+                continue
+            check_source()
+            try:fcntl.ioctl(fd,LOOP_CONFIGURE,bytes(config))
+            except OSError as exc:
+                if exc.errno==errno.EBUSY:continue
+                raise
+            claimed=True
+            return number,node,fd
+        finally:
+            if not claimed:os.close(fd)
+    raise SourceDenied('Loop allocation remains occupied')
+
+
 def _loop_identity(node):
     sys=Path('/sys/class/block')/node.name
     st=node.lstat()
@@ -247,25 +305,8 @@ def scoped_mount(source_fd,record,request,authorized,root,*,probe_tool,ntfs_lab_
         if authorized() is not True:raise SourceDenied('Mount authorization revoked')
         verify_fd(source_fd,record)
     try:
-        control=os.open('/dev/loop-control',os.O_RDWR|os.O_NOFOLLOW|os.O_CLOEXEC)
-        try:
-            if not stat.S_ISCHR(os.fstat(control).st_mode):raise SourceDenied('Invalid loop control')
-            number=fcntl.ioctl(control,LOOP_CTL_GET_FREE,0)
-        finally:os.close(control)
-        if not 0<=number<65536:raise SourceDenied('Invalid scoped loop allocation')
-        node=Path('/dev')/f'loop{number}'
-        fd=os.open(node,os.O_RDWR|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
-        try:_loop_status(fd)
-        except OSError as exc:
-            if exc.errno!=errno.ENXIO:raise
-        else:raise SourceDenied('Loop allocation occupied')
-        check_source()
-        if not stat.S_ISBLK(os.fstat(fd).st_mode) or os.fstat(fd).st_rdev==os.fstat(source_fd).st_rdev:
-            raise SourceDenied('Invalid loop allocation device')
-        config=LoopConfig();config.fd=source_fd;config.block_size=scope.sector
-        config.info.offset=scope.start;config.info.sizelimit=scope.length
-        config.info.flags=LO_FLAGS_READ_ONLY|LO_FLAGS_AUTOCLEAR
-        fcntl.ioctl(fd,LOOP_CONFIGURE,bytes(config));configured=True
+        number,node,fd=_claim_loop(source_fd,scope,check_source)
+        configured=True
         mapping=_loop_identity(node);original=os.fstat(source_fd)
         def check_mapping():
             check_source()

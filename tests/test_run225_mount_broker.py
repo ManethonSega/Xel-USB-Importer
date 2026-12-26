@@ -110,3 +110,66 @@ class LabReleaseObserverTests(unittest.TestCase):
             with self.assertRaises(NativeReleaseUnconfirmed):
                 trial.confirm_mapping_gone()
         self.assertEqual(trial.mapping,{'name':'loop77'})
+
+
+class ConcurrentLoopTests(unittest.TestCase):
+    def setUp(self):
+        import errno
+        from xel_importer import mount_worker as worker
+        self.worker=worker
+        self.scope=Slice(4096,8192,512)
+        self.ready=self.enterContext(patch.object(worker,'_free_loop_number',side_effect=range(16,32)))
+        self.node=self.enterContext(patch.object(worker,'_open_loop_candidate',side_effect=lambda n,s:100+n))
+        self.close=self.enterContext(patch.object(worker.os,'close'))
+        self.status=self.enterContext(patch.object(worker,'_loop_status',side_effect=OSError(errno.ENXIO,'free')))
+        self.configure=self.enterContext(patch.object(worker.fcntl,'ioctl',return_value=0))
+        self.live=[]
+
+    def claim(self,check=None):
+        return self.worker._claim_loop(90,self.scope,check or (lambda:self.live.append(1)))
+
+    def test_preoccupied_candidate_is_never_configured_or_detached(self):
+        import errno
+        self.status.side_effect=[object(),OSError(errno.ENXIO,'free')]
+        number,node,fd=self.claim()
+        self.assertEqual((number,str(node),fd),(17,'/dev/loop17',117))
+        self.close.assert_called_once_with(116)
+        self.configure.assert_called_once()
+        descriptor,operation,raw=self.configure.call_args.args
+        self.assertEqual((descriptor,operation),(117,self.worker.LOOP_CONFIGURE))
+        config=self.worker.LoopConfig.from_buffer_copy(raw)
+        self.assertEqual((config.fd,config.info.offset,config.info.sizelimit,config.block_size),
+                         (90,4096,8192,512))
+        self.assertEqual(config.info.flags,self.worker.LO_FLAGS_READ_ONLY|self.worker.LO_FLAGS_AUTOCLEAR)
+
+    def test_kernel_race_after_free_check_uses_fresh_candidate_only(self):
+        import errno
+        self.configure.side_effect=[OSError(errno.EBUSY,'taken'),0]
+        self.assertEqual(self.claim()[0],17)
+        self.assertEqual([(c.args[0],c.args[1]) for c in self.configure.call_args_list],
+                         [(116,self.worker.LOOP_CONFIGURE),(117,self.worker.LOOP_CONFIGURE)])
+        self.assertEqual(len(self.live),4)
+        self.close.assert_called_once_with(116)
+
+    def test_withdrawal_between_attempts_stops_before_new_lookup(self):
+        import errno
+        self.configure.side_effect=OSError(errno.EBUSY,'taken')
+        def check():
+            if self.configure.called:raise SourceDenied('withdrawn')
+        with self.assertRaisesRegex(SourceDenied,'withdrawn'):self.claim(check)
+        self.ready.assert_called_once()
+        self.close.assert_called_once_with(116)
+
+    def test_unrelated_error_is_fatal(self):
+        import errno
+        self.configure.side_effect=OSError(errno.EIO,'device')
+        with self.assertRaises(OSError):self.claim()
+        self.ready.assert_called_once()
+        self.close.assert_called_once_with(116)
+
+    def test_repeat_contention_has_a_bound(self):
+        self.status.side_effect=None
+        with self.assertRaises(SourceDenied):self.claim()
+        self.configure.assert_not_called()
+        self.assertEqual(self.close.call_count,8)
+        self.assertEqual(self.ready.call_count,8)
