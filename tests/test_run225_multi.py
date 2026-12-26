@@ -83,6 +83,26 @@ class MultiTests(unittest.TestCase):
                     absent.clear()
             finally:registry.shutdown()
 
+    def test_quarantine_survives_loss_of_all_reported_observations(self):
+        from xel_importer.diagnostics import activation
+        from xel_importer.jobs import quarantine_source
+        reviews=load(envelope()[0])
+        with tempfile.TemporaryDirectory() as folder,patch.object(DeploymentReview,'parent_pin',return_value=((1,2),3)),patch.object(
+                _ReviewedDynamicObservation,'_observe_epoch',lambda o:o.required_epoch):
+            db=Database(Path(folder))
+            registry,imports,_=reviews.compose(db)
+            try:
+                a,b=registry.discover()
+                self.assertFalse(activation(db,'D+',registry)['release_unconfirmed'])
+                quarantine_source(db,a.id,'unit test')
+                self.assertTrue(activation(db,'D+',registry)['release_unconfirmed'])
+                with patch.object(_ReviewedDynamicObservation,'_observe_epoch',return_value=None):
+                    result=activation(db,'D+',registry)
+                    self.assertTrue(result['release_unconfirmed'])
+                    self.assertNotIn('disabled',result['note'])
+                with self.assertRaises(RuntimeError):registry.set_enabled(False)
+            finally:registry.shutdown()
+
     def test_helpers_cannot_select_peer_or_reuse_single_profile(self):
         row,policy=envelope()
         binding,review=load(row).entries[0]

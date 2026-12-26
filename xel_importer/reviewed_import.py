@@ -149,6 +149,9 @@ class ReviewedImportAdapter:
             if self.source_current(self.record) is not True:return False
             with self.db.connect() as conn:
                 conn.execute("BEGIN")
+                if job_check is not None and not conn.execute(
+                        "SELECT 1 FROM job_controls WHERE job_id=? AND request IS NULL",
+                        (self.import_job,)).fetchone():return False
                 return (self._intent(conn)==expected
                         and conn.execute("SELECT 1 FROM connections WHERE id=? AND attached=1",(self.connection.id,)).fetchone() is not None
                         and conn.execute("SELECT 1 FROM source_quarantine WHERE device_id=?",(self.connection.device,)).fetchone() is None

@@ -53,6 +53,24 @@ class OperatorScopeTests(unittest.TestCase):
     def bind_intent(self):
         return self.adapter.bind_operator_intent(self.cid, 1, "root", (), "new-folder")
 
+    def test_cancellation_committed_during_final_observation_denies_read(self):
+        self.intent(time.time()+60)
+        self.bind_intent()
+        with self.db.connect() as conn:
+            conn.execute("INSERT INTO jobs VALUES('import-job',1,?,'root','output','import','running',1,'')",(self.cid,))
+            conn.execute("INSERT INTO job_controls(job_id,queue_order) VALUES('import-job',1)")
+        self.assertTrue(self.adapter._local(job_check=lambda grant,fd:True))
+        observed=[]
+        def current(record):
+            observed.append(record)
+            if len(observed)==2:
+                with self.db.connect() as conn:
+                    conn.execute("UPDATE job_controls SET request='cancel' WHERE job_id='import-job'")
+            return True
+        with patch.object(self.adapter,'source_current',side_effect=current):
+            self.assertFalse(self.adapter._local(job_check=lambda grant,fd:True))
+            self.assertEqual(len(observed),2)
+
     def test_expiring_once_intent_required_before_native_open(self):
         with patch.object(self.adapter, "_open") as opened:
             for expiry in (None, time.time() - 1, time.time() + 901):

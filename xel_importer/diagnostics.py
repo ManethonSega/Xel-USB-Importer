@@ -20,6 +20,11 @@ def activation(db,mode,adapter=None):
         manager=inventory.get("state","unavailable")
         authority=inventory.get("authority",{"state":"unavailable","protected":0})
         pending_release = not enabled and inventory.get("active_mapping") is True
+        if manager=='reviewed-slots':
+            # The live socket count cannot attest to release of earlier holders.
+            with db.connect() as conn:
+                pending_release=bool(conn.execute(
+                    "SELECT 1 FROM source_quarantine WHERE device_id LIKE 'c-reader-%' LIMIT 1").fetchone())
         protected=authority.get("protected",0)
         multiple=(manager=="reviewed-slots" and type(protected) is int and protected>1)
         return {"requested":bool(row[0]),"effective":enabled,"mode":mode,
@@ -35,7 +40,11 @@ def activation(db,mode,adapter=None):
                               else "No exact protected USB generation is active."},
                     {"id":"destination","passed":False,
                      "detail":"Real TrueNAS destination permissions and physical jobs still require target qualification."}],
-                "note":("D+ is blocked: source release is unconfirmed. Keep the device attached and retry disable."
+                "note":("A source release is unconfirmed. Keep affected media attached for independent review."
+                        if manager=='reviewed-slots' and pending_release else
+                        "Disposable slots are supervised independently. Connection loss does not confirm release."
+                        if manager=='reviewed-slots' else
+                        "D+ is blocked: source release is unconfirmed. Keep the device attached and retry disable."
                         if pending_release else "D+ manager unavailable; source release is not verified."
                         if manager=="unavailable" else "D+ is enabled and waiting for an eligible USB device."
                         if enabled and manager=="waiting" else "D+ is blocked." if manager=="blocked"
