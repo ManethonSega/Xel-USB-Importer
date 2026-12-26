@@ -425,6 +425,44 @@ def supervised_add(manager, node):
     return manager.attach_host(snapshot)
 
 
+def supervised_remove(manager, node):
+    """Withdraw only a departed disk in the disposable v2 supervisor.
+
+    A kernel name is a lookup hint, never a release receipt. A delayed
+    event for a reused name must leave a live matching disk untouched.
+    Exact teardown and acknowledgment still belong to the supervisor.
+    """
+    from xel_importer.generation_controller import GenerationController
+    path = Path(node)
+    if type(manager) is not GenerationController or not NODE.fullmatch(path.name) or path.parent != Path('/dev'):
+        fail('Expected a supervised USB disk removal')
+    with manager.lock:
+        if not manager.ownership:
+            fail('Supervised removal requires a live controller')
+        try:
+            manager.ownership.require_open()
+            saved = manager.journal.load()
+        except BaseException:
+            manager.workers.disable()
+            raise
+        matches = [b for b in saved.entries if b.request.host_name == path.name]
+        if not matches:
+            return False
+        if len(matches) != 1 or saved.boot_id != current_boot_id():
+            fail('Ambiguous or stale host removal')
+        binding, = matches
+        if binding.request.action == 'remove':
+            return False
+        try:
+            sequence = number(Path('/sys/class/block') / path.name / 'diskseq')
+        except FileNotFoundError:
+            sequence = None
+        if sequence == binding.request.diskseq:
+            return False
+        manager.withdraw(binding.slot, binding.request.generation)
+        return True
+
+
 def add(node):
     # Installed is not enabled. Until the administrator uses the web button,
     # the udev rule performs no device observation or read-only mutation.

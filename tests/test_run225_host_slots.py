@@ -57,6 +57,54 @@ class HostEvents(unittest.TestCase):
         self.assertNotIn(('stop',1),self.events)
         self.protect.assert_not_called()
 
+    def test_delayed_and_duplicate_removals_never_stop_other_disk_or_replacement(self):
+        self.manager.enable()
+        a,_=host.supervised_add(self.manager,'/dev/sdb')
+        b,_=host.supervised_add(self.manager,'/dev/sdc')
+        self.manager.refresh()
+        with patch.object(host,'number',return_value=a.request.diskseq):
+            self.assertFalse(host.supervised_remove(self.manager,'/dev/sdb'))
+        self.assertFalse(host.supervised_remove(self.manager,'/dev/sdd'))
+        with patch.object(host,'number',side_effect=PermissionError()):
+            with self.assertRaises(PermissionError):host.supervised_remove(self.manager,'/dev/sdb')
+        self.assertEqual(self.manager.status()['active'],(0,1))
+        with patch.object(host,'number',side_effect=FileNotFoundError()):
+            self.assertTrue(host.supervised_remove(self.manager,'/dev/sdb'))
+            self.assertFalse(host.supervised_remove(self.manager,'/dev/sdb'))
+        self.assertEqual(self.store.load().entries[0].request.action,'remove')
+        self.assertEqual(self.manager.status(),dict(enabled=True,active=(b.slot,),blocked=(a.slot,)))
+        self.assertEqual(self.manager.refresh()['active'],(b.slot,))
+        self.assertNotIn(('stop',b.slot),self.events)
+        self.disks['sdb']=replace(self.disks['sdb'],diskseq=121)
+        new,_=host.supervised_add(self.manager,'/dev/sdb')
+        self.assertNotEqual(a.request.generation,new.request.generation)
+        self.assertEqual(self.manager.refresh()['active'],(0,1))
+        with patch.object(host,'number',return_value=121):
+            self.assertFalse(host.supervised_remove(self.manager,'/dev/sdb'))
+        with patch.object(host,'number',return_value=122):
+            self.assertTrue(host.supervised_remove(self.manager,'/dev/sdb'))
+        self.manager.workers.backends[new.slot].fail_stop=True
+        self.assertEqual(self.manager.refresh()['blocked'],(new.slot,))
+        self.assertEqual(self.store.load().entries[0].request.action,'remove')
+        self.manager.workers.backends[new.slot].fail_stop=False
+        self.assertEqual(self.manager.refresh()['active'],(b.slot,))
+        self.assertEqual(self.store.load().entries,(b,))
+        self.protect.assert_not_called()
+
+    def test_failed_withdrawal_write_inhibits_only_exact_generation(self):
+        self.manager.enable()
+        a,_=host.supervised_add(self.manager,'/dev/sdb')
+        b,_=host.supervised_add(self.manager,'/dev/sdc')
+        self.manager.refresh()
+        with patch.object(self.store,'remove',side_effect=OSError('full ledger')):
+            with self.assertRaises(OSError):self.manager.withdraw(a.slot,a.request.generation)
+        self.assertIn(('revoke',a.slot),self.events)
+        self.assertNotIn(('revoke',b.slot),self.events)
+        self.assertEqual(self.manager.refresh(),dict(enabled=True,active=(b.slot,),blocked=(a.slot,)))
+        self.manager.withdraw(a.slot,a.request.generation)
+        self.assertEqual(self.manager.refresh(),dict(enabled=True,active=(b.slot,),blocked=()))
+        self.assertEqual(self.store.load().entries,(b,))
+
     def test_docker_or_source_change_before_admission_preserves_empty_journal(self):
         self.manager.enable()
         self.guard.side_effect=RuntimeError('unexpected helper')

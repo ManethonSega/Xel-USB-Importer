@@ -107,13 +107,19 @@ class GenerationController:
             except BaseException:
                 self.workers.disable()
                 raise
-            self.journal.remove(slot,generation)
+            self.journal._identity(slot,generation)
             current=self.workers.active.get(slot)
-            if current is not None and current.request.generation==generation:
-                try:self.workers.backends[slot].revoke()
-                except BaseException:
+            bound=current is not None and current.request.generation==generation
+            try:
+                self.journal.remove(slot,generation)
+                self.pending.add(slot)
+            finally:
+                # A failed durable write cannot leave an exact, withdrawn
+                # generation readable or reported as available. An unrelated
+                # event must never inhibit its replacement.
+                if bound:
                     self.workers.blocked.add(slot)
-                    raise
+                    self.workers.backends[slot].revoke()
 
     def reconcile_removed(self,slot,generation,verify_release):
         """Trusted supervisor only. Never infer release from a missing process.
