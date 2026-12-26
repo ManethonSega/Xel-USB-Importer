@@ -104,7 +104,10 @@ def scan_manifest(store,root_fd,volume,selected,authorized,*,fixture=False,files
                     # Kernel timestamp view only; raw native wall time and
                     # filesystem-specific precision are not inferred.
                     time_evidence={'basis':'kernel-epoch-view','filesystem':filesystem,
-                                   'native_timezone':'unknown','native_precision_ns':None}
+                                   'native_timezone':'unknown','native_precision_ns':None,
+                                   'observed_mtime_ns':st.st_mtime_ns,'observed_atime_ns':st.st_atime_ns,
+                                   'native_wall_time':None,'zone_assumption':'none',
+                                   'name_basis':'mounted-directory-bytes'}
                     append(PlanEntry(volume,path,(volume,*display) if include else None,kind,
                         st.st_size if kind=='file' else 0,st.st_mtime_ns,st.st_atime_ns,
                         asdict(name),time_evidence,detail,stamp))

@@ -33,11 +33,14 @@ class QueueMountTests(unittest.TestCase):
                  destination_name='archive',stage_name='.xel-work-job',selection='null',medium_id='m',fingerprint='f',
                  parent_device=1,parent_inode=2,root_identity='{}',reserved_bytes=42,estimated_bytes=3,
                  output_device=1,output_inode=3,stage_device=1,stage_inode=4)
-        digest=scope_digest(row,'a'*64,(125.0,1))
+        route=['ext4',0,4096,512]
+        digest=scope_digest(row,'a'*64,(125.0,1),route)
+        for different in (['fat32',0,4096,512],['ext4',512,4096,512],['ext4',0,8192,512],['ext4',0,4096,4096]):
+            self.assertNotEqual(digest,scope_digest(row,'a'*64,(125.0,1),different))
         for key in row:
-            self.assertNotEqual(digest,scope_digest(dict(row,**{key:None}),'a'*64,(125.0,1)))
-        self.assertNotEqual(digest,scope_digest(row,'b'*64,(125.0,1)))
-        self.assertNotEqual(digest,scope_digest(row,'a'*64,(125.0,2)))
+            self.assertNotEqual(digest,scope_digest(dict(row,**{key:None}),'a'*64,(125.0,1),route))
+        self.assertNotEqual(digest,scope_digest(row,'b'*64,(125.0,1),route))
+        self.assertNotEqual(digest,scope_digest(row,'a'*64,(125.0,2),route))
 
     def test_batch_space_counts_shared_parents_once_and_new_batches_again(self):
         from xel_importer.queue_mount import batch_space

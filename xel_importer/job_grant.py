@@ -1,9 +1,11 @@
 """Single consumer job scope. Never cache job state or ACL decisions."""
+from threading import RLock
 import time
 
 
 class JobGrant:
     def __init__(self, live, walk, *, clock=time.monotonic):
+        self._lock = RLock()
         self.live = live
         self.walk = walk
         self.clock = clock
@@ -11,6 +13,10 @@ class JobGrant:
         self.stopped = False
 
     def __call__(self, *, force=False):
+        with self._lock:
+            return self._check(force)
+
+    def _check(self, force):
         if self.stopped:
             return False
         # A failed check, including an exception, ends this grant permanently.

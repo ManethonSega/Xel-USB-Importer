@@ -238,6 +238,33 @@ class ReviewedImportAdapter:
             raise SourceDenied("Reviewed destination grant changed before admission")
         self._require_unused_job(conn)
 
+    def _read_live(self,running):
+        """Check the live generation, intent, ACL and job control on every native read."""
+        try:
+            if self.source_current(self.record) is not True or self._intent_stamp is None:
+                return False
+            cid=self.connection.id
+            with self.db.connect() as conn:
+                conn.execute("BEGIN")
+                if running and not conn.execute("""SELECT 1 FROM job_controls c JOIN jobs j ON j.id=c.job_id
+                        WHERE c.job_id=? AND c.request IS NULL AND j.state='running' AND j.connection_id=?
+                        AND j.user_id=?""",(self.import_job,cid,self.operator)).fetchone():
+                    return False
+                return (self._intent(conn)==self._intent_stamp
+                        and conn.execute("SELECT 1 FROM connections WHERE id=? AND attached=1",(cid,)).fetchone() is not None
+                        and conn.execute("SELECT 1 FROM source_quarantine WHERE device_id=?",(self.connection.device,)).fetchone() is None
+                        and conn.execute("SELECT 1 FROM connection_blocks WHERE user_id=? AND connection_id=?",(self.operator,cid)).fetchone() is None
+                        and storage.grant_snapshot(conn,self.operator,self.root)==self.grant)
+        except (OSError,ValueError,storage.StorageDenied,SourceDenied):
+            return False
+
+    def _read_grant(self,destination):
+        from .job_grant import JobGrant
+        def walk():return self._local(job_check=destination)
+        if not self.require_expiring_intent or not self.uses_registry_observation:
+            return walk
+        return JobGrant(lambda:self._read_live(destination is not None),walk)
+
     def _open(self,job,allowed):
         try:
             client=QualificationReader(self.record,job,self.operator,self.root,lambda r:r==self.record and allowed(),
@@ -350,8 +377,10 @@ class ReviewedImportAdapter:
                 self.preflight_used=True
                 self._preflight_event("reviewed-preflight-start")
                 try:
-                    reader=self._open(self.preflight_job,self._local)
-                    try:inventory=reader.inventory()
+                    reader=self._open(self.preflight_job,self._read_grant(None))
+                    try:
+                        inventory=reader.inventory()
+                        if not self._local():raise SourceDenied("Preflight permission changed during inventory")
                     finally:
                         try:reader.close()
                         except BaseException as exc:
@@ -388,14 +417,15 @@ class ReviewedImportAdapter:
         with self.lock:
             self.validate_import_job(row)
             if self.lease is not None or self.volumes is None:raise SourceDenied("Busy or missing reviewed preflight")
-            def allowed():return self._local(job_check=destination)
+            allowed=self._read_grant(destination)
             try:reader=self._open(self.import_job,allowed)
             except NativeReleaseUnconfirmed:
                 from .jobs import quarantine_source
                 quarantine_source(self.db,self.connection.id,"Reviewed import acquisition release unconfirmed")
                 raise
             try:
-                if reader.inventory()!=self.volumes:raise SourceDenied("Native inventory changed since preflight")
+                if reader.inventory()!=self.volumes or not self._local(job_check=destination):
+                    raise SourceDenied("Native inventory or destination changed since preflight")
                 self.lease=self.import_job;self.reader=reader
                 return self.lease
             except BaseException as exc:
@@ -418,16 +448,22 @@ class ReviewedImportAdapter:
     def mounted_transfer(self,row,lease):
         from .queue_mount import scope_digest
         from .native_reader import AuthorityStream, Slice
+        from .filesystems import POLICIES
         with self.lock:
             self.assert_active(row["connection_id"],lease)
             fd=self.reader.fd
             if not isinstance(fd,AuthorityStream) or not fd.reader.mounted:return None
             if (not self.require_expiring_intent or not self.uses_registry_observation
                     or self._preview_selection!=row["selection"] or len(self.volumes)!=1
-                    or self.volumes[0].filesystem!="ext4" or self.volumes[0].status!="readable"
-                    or self.volumes[0].slice!=Slice(0,self.record.size,self.record.sector)):
-                raise SourceDenied("Mounted runtime requires a single reviewed ext4 volume")
-            digest=scope_digest(row,record_token(self.record),self._intent_stamp)
+                    or self.volumes[0].filesystem not in POLICIES or self.volumes[0].status!="readable"
+                    or self.volumes[0].id!="volume-01" or type(self.volumes[0].slice) is not Slice):
+                raise SourceDenied("Mounted runtime requires a single reviewed readable volume")
+            scope=self.volumes[0].slice
+            if (scope.start<0 or scope.length<=0 or scope.start+scope.length>self.record.size
+                    or scope.sector!=self.record.sector or scope.start%scope.sector or scope.length%scope.sector):
+                raise SourceDenied("Invalid reviewed partition")
+            route=[self.volumes[0].filesystem,scope.start,scope.length,scope.sector]
+            digest=scope_digest(row,record_token(self.record),self._intent_stamp,route)
             return lambda:fd.reader.mounted_import(digest)
 
     def read_file(self,cid,lease,volume,path,offset,length):

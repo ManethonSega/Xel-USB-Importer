@@ -125,7 +125,8 @@ def supervise(fd,record,request,root,config,uid,gid,authorized):
             directory,view=receive_view(channel)
             if not authorized():raise SourceDenied('Source withdrawn before mounted transfer')
             read,write=os.pipe2(os.O_CLOEXEC)
-            payload=dict(config,generation=request.generation,view=asdict(view),filesystem=request.filesystem)
+            route=[request.filesystem,request.scope.start,request.scope.length,request.scope.sector]
+            payload=dict(config,generation=request.generation,view=asdict(view),filesystem=request.filesystem,route=route)
             consumer=start_consumer(args,env,uid,gid,directory,read,payload,authorized)
             os.close(read);read=None
             deadline=time.monotonic()+1200

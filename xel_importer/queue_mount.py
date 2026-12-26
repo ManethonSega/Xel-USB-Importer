@@ -29,8 +29,8 @@ FIELDS=('id','user_id','connection_id','root_id','destination_parts','destinatio
         'stage_device','stage_inode')
 
 
-def scope_digest(row,generation,stamp):
-    data=[checked_digest(generation),stamp,[row[key] for key in FIELDS]]
+def scope_digest(row,generation,stamp,route):
+    data=[checked_digest(generation),stamp,route,[row[key] for key in FIELDS]]
     return hashlib.sha256(canonical(data).encode()).hexdigest()
 
 
@@ -115,8 +115,11 @@ def project_verified(engine,row,store,authorized):
                 verified+=item['bytes']
                 conn.execute('INSERT INTO manifests VALUES(?,?,?,?,1)',(job,path,item['bytes'],digest))
             updated=conn.execute("""UPDATE import_entries SET status=?,device=?,inode=?,expected_hash=?,
-                mtime_ns=?,atime_ns=? WHERE job_id=? AND path=? AND kind=? AND bytes=? AND status='pending'""",
+                mtime_ns=?,atime_ns=?,detail=? WHERE job_id=? AND path=? AND kind=? AND bytes=? AND status='pending'""",
                 (status,item['output_dev'],item['output_ino'],digest,item['mtime_ns'],item['atime_ns'],
+                 canonical(dict(mtime_readback_ns=item['mtime_ns'],mtime_result='exact',
+                                destination_precision_ns=None,source_time=json.loads(item['time_evidence']),
+                                name=json.loads(item['name_evidence']),source_path_hex=json.loads(item['raw_path']))),
                  job,path,item['kind'],item['bytes']))
             if updated.rowcount!=1:raise SourceDenied('Queued inventory changed during copy')
         if verified!=row['estimated_bytes'] or not before_write(authorized):
@@ -143,7 +146,7 @@ def consume(db,source,pipe,config,view):
             raise SourceDenied('Unexpected worker destination mount')
         with db.connect() as conn:
             stamp=current_operator_intent(conn,uid,cid)
-        if not stamp or scope_digest(row,config['generation'],stamp)!=config['digest']:
+        if not stamp or scope_digest(row,config['generation'],stamp,config['route'])!=config['digest']:
             raise SourceDenied('Independent job scope changed')
         selected=choose_paths(json.loads(row['selection']))
         with engine._dirs(row) as (output,staging),engine._tracked_dir(row,output,(VOLUME,)) as volume:

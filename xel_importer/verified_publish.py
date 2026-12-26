@@ -84,6 +84,8 @@ def publish_staged_file(store,ordinal,attempt,source_fd,stage_name,parents,autho
         fd=file_fd(stage,stage_name)
         try:
             staged_stamp=publication_stamp(fd)
+            if row.get('mtime_ns') is not None and staged_stamp[3]!=row['mtime_ns']:
+                raise ImportDenied('Staged timestamp differs from manifest')
             if (staged_stamp[:2],staged_stamp[2])!=(expected,size):
                 raise ImportDenied('Staged identity or size differs from manifest')
             source_hash=_hash_exact(source_fd,size,check)

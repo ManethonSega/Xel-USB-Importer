@@ -28,6 +28,25 @@ class MountedInventoryTests(unittest.TestCase):
     def scan(self,selected=None):
         return scan_manifest(self.store,self.fd,'volume-01',selected,lambda:self.allowed,fixture=True)
 
+    def test_restart_retains_exact_name_and_observed_time_without_inventing_zone(self):
+        import json
+        stamp=1700000000123456789
+        name='عطلة été 🏞.jpg'
+        file=self.root/name
+        file.write_bytes(b'photo')
+        os.utime(file,ns=(stamp,stamp))
+        scan_manifest(self.store,self.fd,'volume-01',None,lambda:True,fixture=True,filesystem='ext4')
+        reopened=ManifestStore(self.db,1,'job',1,'a'*64,'b'*64,lambda:True)
+        row=reopened.page(0,1)['entries'][0]
+        self.assertEqual(bytes.fromhex(json.loads(row['raw_path'])[0]),os.fsencode(name))
+        self.assertEqual(json.loads(row['dest_path']),['volume-01',name])
+        self.assertEqual(row['mtime_ns'],stamp)
+        proof=json.loads(row['time_evidence'])
+        self.assertEqual(proof['observed_mtime_ns'],stamp)
+        self.assertEqual(proof['native_timezone'],'unknown')
+        self.assertIsNone(proof['native_precision_ns'])
+        self.assertEqual(proof['basis'],'kernel-epoch-view')
+
     def test_selected_files_and_explicit_exclusions(self):
         (self.root/'selected').mkdir()
         (self.root/'selected'/'keep').write_bytes(b'abc')

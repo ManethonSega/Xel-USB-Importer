@@ -4,6 +4,17 @@ from xel_importer.job_grant import JobGrant, before_write
 
 
 class JobGrantTest(unittest.TestCase):
+    def test_native_read_monitor_stops_when_intent_changes(self):
+        from xel_importer.reviewed_import import ReviewedImportAdapter
+        reader=Mock(require_expiring_intent=True,uses_registry_observation=True)
+        reader._local.return_value=True
+        reader._read_live.side_effect=[True,True,False,True]
+        allowed=ReviewedImportAdapter._read_grant(reader,None)
+        self.assertTrue(allowed())
+        self.assertFalse(allowed())
+        self.assertFalse(allowed())
+        self.assertEqual(reader._local.call_count,1)
+
     def test_reads_share_only_the_expensive_walk(self):
         live=Mock(return_value=True)
         walk=Mock(return_value=True)
