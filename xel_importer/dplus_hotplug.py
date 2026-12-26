@@ -364,9 +364,12 @@ class DynamicInventory:
             raise ValueError("Invalid sysfs device number")
         return tuple(map(int, raw.split(":")))
 
+    def _request(self):
+        return HotplugRequest.parse(trusted_json(self.request_path))
+
     def scan(self):
         try:
-            request = HotplugRequest.parse(trusted_json(self.request_path))
+            request = self._request()
             if request.boot_id != current_boot_id() or request.action != "add":
                 print("D+ dynamic inventory mismatch: action", file=sys.stderr, flush=True)
                 return []

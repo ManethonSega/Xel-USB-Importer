@@ -396,8 +396,8 @@ def peer(binding,policy,uid,gid,review):
         guard=stack.enter_context(os.fdopen(read,'rb',buffering=0))
         command=['/usr/bin/setpriv','--no-new-privs','--bounding-set=-all','--inh-caps=-all','--ambient-caps=-all',
                  '--clear-groups',f'--reuid={binding.uid}',f'--regid={binding.gid}',sys.executable,'-B',
-                 str(Path.cwd()/'lab_run225_dplus_mount.py'),str(remote.fileno()),str(node),json.dumps(policy),
-                 str(uid),'1',str(binding.slot),str(guard.fileno())]
+                 '-m','xel_importer.dplus_slot',str(remote.fileno()),str(node),json.dumps(policy),
+                 str(uid),str(binding.slot),str(guard.fileno())]
         proc=subprocess.Popen(command,pass_fds=(remote.fileno(),guard.fileno()),stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
         guard.close()
         remote.close()
@@ -407,8 +407,8 @@ def peer(binding,policy,uid,gid,review):
             assert select.select([proc.stdout],[],[],20)[0] and proc.stdout.readline()=='ready\n'
             os.chown(binding.socket_path,binding.uid,gid);binding.socket_path.chmod(0o660)
             yield channel,proc,node,signal
-            proc.communicate('stop\n',timeout=15)
-            assert proc.returncode==0
+            receipts,_=proc.communicate('stop\n',timeout=15)
+            assert proc.returncode==0 and json.loads(receipts)==sorted(review.import_review[1:])
         finally:
             if proc.poll() is None:proc.kill();proc.wait(timeout=10)
 
