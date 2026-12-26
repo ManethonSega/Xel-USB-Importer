@@ -32,3 +32,23 @@ assert.equal(sample("clock",3000,4000),null);
 assert.equal(sample("regression",8000,500),null);
 assert.equal(sample("unstable",8000,9000),null);
 console.log("PASS: publication rates are isolated by job, stable, bounded and reset on interruption.");
+
+const loader=code.slice(code.indexOf("async function reviewedListing("),code.indexOf("let inventoryRequest="));
+const token="a".repeat(64),body={connection:"one"};
+const load=api=>vm.runInNewContext(loader+"\nreviewedListing",{api});
+const page=(from,length,next)=>({connection:"one",inventory_revision:"rev",entry_count:257,
+  next_cursor:next,entries:Array.from({length},(_,i)=>({id:from+i})),volumes:[]});
+(async()=>{
+  const listing=await load(async(path,input)=>{
+    assert.equal(path,"imports/inventory");
+    assert.equal(input.page_size,256);
+    return input.cursor===null?page(1,256,token):page(257,1,null);
+  })(body,()=>true);
+  assert.equal(listing.entries.length,257);
+  assert.equal(await load(async()=>page(1,256,token))(body,()=>false),null);
+  for(const tail of [page(256,1,null),page(257,0,null),page(257,1,token),
+                     {...page(257,1,null),connection:"another"},{...page(257,1,null),inventory_revision:"new"}]){
+    await assert.rejects(load(async(_,input)=>input.cursor?tail:page(1,256,token))(body,()=>true),/inventory/i);
+  }
+  console.log("PASS: reviewed pages reject stale, missing, repeated and cross-source entries.");
+})().catch(error=>{console.error(error);process.exitCode=1;});

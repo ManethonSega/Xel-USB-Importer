@@ -292,6 +292,25 @@ class CProfileTests(unittest.TestCase):
                      'selection':[['volume-01','DOCS']]}
                 result=client.post('/api/imports/inventory',json=req)
                 self.assertEqual(result.status_code,200,result.text)
+                full=result.json()
+                def page(**params):
+                    return client.post('/api/imports/inventory',json={**req,'page_size':2,**params})
+                self.assertEqual(page(cursor='f'*64).status_code,403)
+                first=page().json()
+                self.assertEqual(first['entry_count'],3)
+                self.assertEqual(first['volumes'][0]['offset_bytes'],0)
+                self.assertEqual(first['volumes'][0]['sector_bytes'],512)
+                cursor=first['next_cursor']
+                self.assertEqual(page(cursor=cursor,page_size=1).status_code,403)
+                self.assertIn(page(cursor=cursor,name='wrong').status_code,(403,409))
+                last=page(cursor=cursor).json()
+                self.assertEqual(last,page(cursor=cursor).json())
+                self.assertEqual(first['inventory_revision'],last['inventory_revision'])
+                self.assertIsNone(last['next_cursor'])
+                self.assertEqual([x['path'] for x in first['entries']+last['entries']],
+                                 [x['path'] for x in full['entries']])
+                self.assertEqual(page().status_code,200)
+                self.assertEqual(page(cursor=cursor).status_code,403)
                 self.assertEqual(client.post('/api/imports',json=req).status_code,403)
                 result=client.post('/api/imports/preflight',json=req)
                 self.assertTrue(result.json().get('can_start'),result.text)

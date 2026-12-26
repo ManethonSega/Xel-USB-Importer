@@ -118,6 +118,7 @@ def exercise(origin,passwords,params,app):
         sources={s['port']:s['id'] for s in rows if s.get('reviewed_c_import')}
         assert len(rows)==len(sources)==len(params['slots']),rows
         requests=[]
+        previous_cursor=None
         if params['case']=='reconnected':
             with app.state.db.connect() as conn:
                 old=conn.execute('SELECT connection_id,state FROM jobs WHERE id=?',(params['paused'],)).fetchone()
@@ -132,7 +133,17 @@ def exercise(origin,passwords,params,app):
             req=dict(connection=cid,root='root',name=slot['name'],selection=None)
             post('imports/inventory',req,True)
             post('sources/decision',dict(connection=cid,decision='once'))
-            post('imports/inventory',req)
+            if params['case']=='dual':
+                if previous_cursor:
+                    post('imports/inventory',dict(req,page_size=2,cursor=previous_cursor),True)
+                first=post('imports/inventory',dict(req,page_size=2))
+                assert len(first['entries'])==2 and first['entry_count']>2
+                previous_cursor=first['next_cursor']
+                second=post('imports/inventory',dict(req,page_size=2,cursor=previous_cursor))
+                assert first['inventory_revision']==second['inventory_revision']
+                assert second['entries'][0]['id']==3
+                print('PASS: independently paged D+ inventory',len(requests),flush=True)
+            else:post('imports/inventory',req)
             if slot['selected']:req['selection']=[['volume-01','DOCS']]
             preview=post('imports/preflight',req)
             assert preview['can_start'] and re.fullmatch('[a-f0-9]{64}',preview['plan_id'])

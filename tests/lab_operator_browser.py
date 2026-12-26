@@ -167,7 +167,10 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
         assert result.ok,result.text()
         inventory=result.json()
         assert any(v["status"]=="readable" for v in inventory["volumes"]),inventory["volumes"]
-        assert any(e["path"][-1]==sample for e in inventory["entries"]),inventory["volumes"]
+        if scale and inventory.get("entry_count",0)+len(inventory["volumes"])>256:
+            expect(operator.locator("#source-browser")).to_be_visible(timeout=60000)
+            operator.locator("#source-filter").fill(sample)
+        else:assert any(e["path"][-1]==sample for e in inventory["entries"]),inventory["volumes"]
         expect(operator.locator("#selection")).to_contain_text(sample, timeout=60000)
         if case=="selected":
             operator.locator("#all-files").uncheck()

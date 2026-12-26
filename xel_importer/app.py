@@ -82,6 +82,10 @@ class ImportRequest(Scheduled):
     name: str = Field(min_length=1,max_length=255)
     selection: list[list[str]] | None = None
 
+class InventoryRequest(ImportRequest):
+    page_size: StrictInt | None = Field(default=None,ge=1,le=256)
+    cursor: str | None = Field(default=None,pattern='^[0-9a-f]{64}$')
+
 class ImportStartRequest(ImportRequest):
     plan_id: str | None = Field(default=None,pattern='^[0-9a-f]{64}$')
 
@@ -825,7 +829,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             return app.state.imports.preview(uid,payload.connection,payload.root,payload.parts,payload.name,payload.selection)
 
     @app.post("/api/imports/inventory")
-    def reviewed_inventory(payload: ImportRequest,request: Request):
+    def reviewed_inventory(payload: InventoryRequest,request: Request):
         uid=operator(request)
         with review_lock:
             refresh_c_review()
@@ -833,6 +837,9 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             reviewed=app.state.reviewed_import
             if reviewed is None:raise ImportDenied("Disposable reviewed import unavailable")
             reviewed.bind_preview_scope(payload.connection,uid,payload.root,payload.parts,payload.name)
+            if payload.page_size is not None:
+                return app.state.imports.inventory_page(uid,payload.connection,payload.page_size,payload.cursor)
+            if payload.cursor is not None:raise ImportDenied('Page size required with cursor')
             return app.state.imports.inventory(uid,payload.connection)
 
     def schedule(payload):

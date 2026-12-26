@@ -220,6 +220,14 @@ class ImportEngine:
         issues.append({"path":[],"severity":"warning","detail":"Ownership, ACLs, creation times, alternate streams and extended attributes are not reproduced by this reader. File access and modification times are attempted. Verification catches copy-path errors; it is not an independent ZFS scrub or a cache-bypassing disk check."})
         return c,volumes,entries,issues
 
+    def inventory_page(self,uid,connection,limit,cursor):
+        from .reviewed_import import ReviewedImports,ReviewedImportAdapter
+        engine=self._bound(connection) if isinstance(self.adapter,ReviewedImports) else self
+        if not isinstance(engine.adapter,ReviewedImportAdapter):
+            raise ImportDenied('Independent inventory review required')
+        with engine._source_preview(uid,connection):
+            return engine.adapter.inventory_page(connection,uid,limit,cursor)
+
     def inventory(self,uid,connection):
         from .reviewed_import import ReviewedImports
         if isinstance(self.adapter,ReviewedImports):

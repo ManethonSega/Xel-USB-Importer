@@ -12,7 +12,7 @@ function status(message,error=false){
 q("dismiss").onclick=()=>status("");
 function signedOut(){
   loggedIn=ready=false;
-  publicationSamples.clear();
+  publicationSamples.clear();inventoryRequest++;
   q("workspace").hidden=q("logout").hidden=q("page-location").hidden=q("menu").hidden=true;
   q("login-panel").hidden=false;q("load-failed").hidden=true;
   document.title="Xel USB Importer";
@@ -199,7 +199,8 @@ function renderDevice(){
 }
 let sourcePath=[];
 q("source-filter").oninput=renderSelection;
-function renderSelection(){
+function renderSelection(offset=0){
+  if(!Number.isInteger(offset))offset=0;
   q("source-browser").hidden=!inventoryRows.length;
   if(!inventoryRows.length){sourcePath=[];q("source-filter").value="";}
   function openSource(path){sourcePath=path;q("source-filter").value="";renderSelection();}
@@ -207,9 +208,22 @@ function renderSelection(){
   const term=q("source-filter").value.trim().toLocaleLowerCase();
   q("selection").replaceChildren();importScope();
   const all=q("all-files").checked;
+  let visible=0;
+  if(reviewedPhysical&&offset){
+    const previous=document.createElement("li");
+    previous.append(actionButton("Previous entries",()=>renderSelection(offset-256)));
+    q("selection").append(previous);
+  }
   for(const entry of inventoryRows){
     if(sourcePath.length&&(entry.path.length<=sourcePath.length||!sourcePath.every((part,i)=>entry.path[i]===part)))continue;
     if(term&&!entry.path.join("/").toLocaleLowerCase().includes(term))continue;
+    if(reviewedPhysical&&visible++<offset)continue;
+    if(reviewedPhysical&&visible>offset+256){
+      const more=document.createElement("li");
+      more.append(actionButton("Next entries",()=>renderSelection(offset+256)));
+      q("selection").append(more);
+      break;
+    }
     const key=JSON.stringify(entry.path),li=document.createElement("li"),label=document.createElement("label"),cb=document.createElement("input"),txt=document.createElement("span");
     cb.type="checkbox";cb.checked=all||selectedPaths.has(key);
     cb.onchange=()=>{
@@ -323,15 +337,44 @@ async function chooseDecision(decision){
 }
 for(const action of ["once","remember","block","unblock","revoke"])q(action).onclick=()=>run(()=>chooseDecision(action));
 q("refresh-sources").onclick=()=>run(refreshSources);
-q("import-source").onchange=()=>{inventoryRows=[];selectedPaths.clear();renderSelection();renderDevice();invalidatePreview();};
+q("import-source").onchange=()=>{inventoryRequest++;inventoryRows=[];selectedPaths.clear();renderSelection();renderDevice();invalidatePreview();};
 q("release").onclick=()=>run(async()=>{await api("sources/release",{connection:q("import-source").value});await refreshSources();status("Sample safely released");});
 for(const [id,fixture] of [["reconnect-a","fixture-a"],["reconnect-b","fixture-b"]])q(id).onclick=()=>run(async()=>{await api("demo/reconnect",{connection:fixture});await refreshSources();status("Sample reconnected");});
+async function reviewedListing(body,current){
+  let cursor=null,revision=null,count=null,volumes=null;
+  const entries=[];
+  do{
+    const page=await api("imports/inventory",{...body,page_size:256,cursor});
+    if(!current())return null;
+    if(revision===null){
+      revision=page.inventory_revision;count=page.entry_count;volumes=page.volumes;
+    }
+    if(!revision||revision!==page.inventory_revision||page.connection!==body.connection||
+       count!==page.entry_count||!Number.isSafeInteger(count)||count<0||
+       !Array.isArray(page.entries)||page.entries.length>256||
+       page.entries.some((e,i)=>e.id!==entries.length+i+1)||
+       page.next_cursor!==null&&(!/^[a-f0-9]{64}$/.test(page.next_cursor)||page.entries.length!==256))
+      throw new Error("Inventory changed. Reload the contents.");
+    entries.push(...page.entries);
+    cursor=page.next_cursor;
+    if(entries.length>count||cursor&&entries.length>=count)
+      throw new Error("Inventory count changed. Reload the contents.");
+  }while(cursor);
+  if(entries.length!==count)throw new Error("Incomplete inventory. Reload the contents.");
+  return {connection:body.connection,volumes,entries};
+}
+let inventoryRequest=0;
 q("inventory").onclick=()=>run(async()=>{
   if(reviewedPhysical)requireName("import-name");
-  const data=reviewedPhysical?await api("imports/inventory",requestBody()):await api("sources/"+encodeURIComponent(q("import-source").value)+"/inventory");
+  const sequence=++inventoryRequest,body=reviewedPhysical?requestBody():null;
+  if(body)invalidatePreview();
+  const current=()=>loggedIn&&sequence===inventoryRequest&&reviewedPhysical&&
+    JSON.stringify(body)===JSON.stringify(requestBody());
+  const data=body?await reviewedListing(body,current):await api("sources/"+encodeURIComponent(q("import-source").value)+"/inventory");
+  if(!data||sequence!==inventoryRequest)return;
   const selectedSource=selectedDevice();
   if(!selectedSource||selectedSource.id!==data.connection||!["once","remembered"].includes(selectedSource.authorization))return;
-  selectedSource.volumes=data.volumes;renderDevice();
+  selectedSource.volumes=data.volumes;sourcePath=[];renderDevice();
   inventoryRows=[...data.volumes.map(v=>({path:[v.id],kind:"volume",bytes:v.bytes})),...data.entries];
   selectedPaths.clear();renderSelection();invalidatePreview();status("Approved contents loaded");
 });

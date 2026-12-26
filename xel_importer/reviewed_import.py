@@ -51,6 +51,7 @@ class ReviewedImportAdapter:
         self.require_expiring_intent=require_expiring_intent;self._intent_stamp=None
         self._preview_selection=None
         self._preview_plan=None
+        self._inventory_page=None
         self.uses_registry_observation=type(connection) is Connection
         self.lock=threading.RLock();self.volumes=None;self.reader=None;self.lease=None;self.preflight_used=False
         if self.uses_registry_observation:
@@ -248,6 +249,55 @@ class ReviewedImportAdapter:
         with self.db.connect() as conn:
             conn.execute("INSERT INTO source_events(connection_id,user_id,kind,detail,created) VALUES(?,?,?,?,?)",
                          (self.connection.id,self.operator,kind,self.preflight_job,time.time()))
+
+    def inventory_page(self,cid,uid,limit,cursor):
+        """Page the immutable native listing. A cursor can never open a reader."""
+        with self.lock:
+            self._scope(cid,uid)
+            if type(limit) is not int or not 1<=limit<=256 or self.lease is not None:
+                raise SourceDenied('Invalid or busy inventory page')
+            if cursor is None:
+                offset=0
+                revision=secrets.token_hex(16)
+                expires=time.monotonic()+300
+            else:
+                prior=self._inventory_page
+                if (prior is None or prior[0] is not self.volumes or self.volumes is None
+                        or prior[1]!=limit or type(cursor) is not str
+                        or cursor not in prior[4] or time.monotonic()>=prior[3]):
+                    raise SourceDenied('Expired or superseded inventory. Reload the contents.')
+                offset=prior[4][cursor]
+                revision,expires=prior[2:4]
+            connection,volumes,readable=self.inspect(cid,uid)
+            total=sum(len(v.entries) for v in readable)
+            for info,v in zip(volumes,self.volumes,strict=True):
+                info.update(offset_bytes=v.slice.start,sector_bytes=v.slice.sector)
+            entries=[]
+            skip=offset
+            for v in readable:
+                if skip>=len(v.entries):
+                    skip-=len(v.entries)
+                    continue
+                batch=v.entries[skip:skip+limit-len(entries)]
+                for entry in batch:
+                    entries.append(dict(id=offset+len(entries)+1,path=[v.id,*entry.path],
+                                        kind=entry.kind,bytes=entry.size,mtime_ns=entry.mtime_ns))
+                if len(entries)==limit:break
+                skip=0
+            next_offset=offset+len(entries)
+            if next_offset>total or (not entries and offset):
+                raise SourceDenied('Inconsistent reviewed inventory')
+            token=secrets.token_hex(32) if next_offset<total else None
+            # Retain only the current and next cursor, so a lost response
+            # can be retried without retaining an unbounded page table.
+            tokens={} if cursor is None else {cursor:offset}
+            if token:tokens[token]=next_offset
+            self._scope(cid,uid)
+            if time.monotonic()>=expires:raise SourceDenied('Inventory expired during review')
+            self._inventory_page=(self.volumes,limit,revision,expires,tokens)
+            return dict(connection=connection.id,volumes=volumes,entries=entries,
+                        inventory_revision=revision,entry_count=total,next_cursor=token,
+                        selection_default='all readable volumes and entries')
 
     def inspect(self,cid,uid):
         with self.lock:
