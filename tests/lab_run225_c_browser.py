@@ -129,6 +129,10 @@ def browse(params):
             if params['mounted']:
                 with app.state.db.connect() as conn:
                     job=params['job']
+                    if params['case']=='selected':
+                        assert conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]==1
+                        assert conn.execute("SELECT COUNT(*) FROM job_controls WHERE job_id=?",(job,)).fetchone()[0]==1
+                        assert conn.execute("SELECT COUNT(*) FROM events WHERE job_id=? AND kind='reviewed-plan'",(job,)).fetchone()[0]==1
                     require(conn.execute("SELECT COUNT(*) FROM events WHERE job_id=? AND kind='mounted-rsync'",(job,)).fetchone()[0]==1,'Missing real queue transfer evidence')
                     rows=conn.execute("SELECT * FROM import_plan_entries WHERE job_id=? AND kind='file'",(job,)).fetchall()
                     require(len(rows)==(params['scale']['files'] if params.get('scale') else 33 if params.get('comparison') else 1 if params['case']=='selected' else 2) and all(

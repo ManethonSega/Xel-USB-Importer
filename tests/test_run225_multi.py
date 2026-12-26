@@ -94,12 +94,16 @@ class MultiTests(unittest.TestCase):
                       patch('xel_importer.performance.limits',return_value=dict(memory_bytes=100,memory_used=0)) as limits):
                     manager.active={'a':(peer.connection.device,False,None),'b':('other',False,None)}
                     first.preflight_used=True
-                    first.volumes=()
+                    from xel_importer.native_reader import NativeEntry,NativeVolume,Slice
+                    entry=NativeEntry(('queued.txt',),'file',16,None,None,7)
+                    first.volumes=(NativeVolume('volume-01','test','ext4',(entry,),Slice(0,4096),4096),)
                     plan=first.record_preview(None)
                     with self.assertRaises(ImportDenied):route._plan(1,cid,None,255)
                     with self.assertRaises(SourceDenied):route._plan(1,cid,None,255,confirmed='0'*64)
                     result=route._plan(1,cid,None,255,confirmed=plan)
-                    self.assertEqual((result[0].id,result[2]),(cid,[]))
+                    self.assertEqual(result[0].id,cid)
+                    self.assertEqual([e['path'] for e in result[2]],[['volume-01'],['volume-01','queued.txt']])
+                    with self.assertRaises(SourceDenied):route._plan(1,cid,[['volume-01']],255,confirmed=plan)
                     manager.active['a']=(device,False,None)
                     with self.assertRaises(ImportDenied):route._plan(1,cid,None,255,confirmed=plan)
                     manager.active['a']=(peer.connection.device,False,None)

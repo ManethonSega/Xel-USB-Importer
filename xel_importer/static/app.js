@@ -448,7 +448,7 @@ async function openReport(job){
   if(r.mounted_transfer){
     const t=r.mounted_transfer,dt=document.createElement("dt"),dd=document.createElement("dd");
     dt.textContent="Mounted rsync attempt "+t.attempt;
-    dd.textContent=(t.publication_verified?"Publication verified":"No complete publication receipt")+
+    dd.textContent=(t.publication_verified?"Verified at publication":"No complete publication receipt")+
       " · Source release "+t.release;
     q("report-summary").append(dt,dd);
   }

@@ -237,7 +237,7 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
         elapsed=time.monotonic()-started
         if parameters.get('mounted'):
             assert report['mounted_transfer']==dict(attempt=1,release='confirmed',publication_verified=True)
-            expect(operator.locator('#report-summary')).to_contain_text('Publication verified · Source release confirmed')
+            expect(operator.locator('#report-summary')).to_contain_text('Verified at publication · Source release confirmed')
         if comparison:
             count=scale['files'] if scale else 33
             size=scale['bytes'] if scale else 33579034

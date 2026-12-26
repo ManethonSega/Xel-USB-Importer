@@ -337,6 +337,10 @@ if __name__=='__main__':
                          passwords,params,None,threading.Event(),threading.Event())
         with db.connect() as conn:
             job=params['job']
+            if params['case']=='selected':
+                assert conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]==1
+                assert conn.execute("SELECT COUNT(*) FROM job_controls WHERE job_id=?",(job,)).fetchone()[0]==1
+                assert conn.execute("SELECT COUNT(*) FROM events WHERE job_id=? AND kind='reviewed-plan'",(job,)).fetchone()[0]==1
             for kind in ('mounted-open','mounted-rsync','mounted-released'):
                 assert conn.execute("SELECT COUNT(*) FROM events WHERE job_id=? AND kind=?",(job,kind)).fetchone()[0]==1
             assert not conn.execute('SELECT 1 FROM reservations').fetchone()

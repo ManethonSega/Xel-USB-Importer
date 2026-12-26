@@ -428,7 +428,12 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(event('mounted-open'),dict(attempt=2,release='pending',publication_verified=False))
         self.assertEqual(event('mounted-rsync'),dict(attempt=2,release='pending',publication_verified=True))
         self.assertEqual(event('mounted-released'),dict(attempt=2,release='confirmed',publication_verified=True))
-        self.assertEqual(event('mounted-open'),dict(attempt=3,release='pending',publication_verified=False))
+        with self.db.connect() as conn:
+            conn.execute("UPDATE jobs SET state='interrupted',detail='Final check interrupted' WHERE id=?",(job,))
+        report=self.engine.report(1,job)
+        self.assertEqual(report['state'],'interrupted')
+        self.assertTrue(report['mounted_transfer']['publication_verified'])
+        self.assertEqual(event('mounted-open'),dict(attempt=3,release='unconfirmed',publication_verified=False))
         with self.assertRaises(ImportDenied):self.engine.report(2,job)
 
     def test_restart_preserves_unconfirmed_mounted_reservation(self):

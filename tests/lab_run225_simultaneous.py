@@ -119,6 +119,7 @@ def exercise(origin,passwords,params,app):
         sources={s['port']:s['id'] for s in rows if s.get('reviewed_c_import')}
         assert len(rows)==len(sources)==len(params['slots']),rows
         requests=[]
+        screens=[]
         previous_cursor=None
         if params['case'] in ('reconnected','fresh-copy'):
             with app.state.db.connect() as conn:
@@ -133,6 +134,35 @@ def exercise(origin,passwords,params,app):
             cid=sources[slot['port']]
             req=dict(connection=cid,root='root',name=slot['name'],selection=None)
             post('imports/inventory',req,True)
+            if params['case']=='ui-dual':
+                from browser_smoke import navigate
+                from playwright.sync_api import expect
+                screen=page if not screens else page.context.new_page()
+                if screens:
+                    screen.set_viewport_size(dict(width=390,height=844))
+                    screen.goto(origin)
+                screens.append(screen)
+                navigate(screen,'import-panel')
+                expect(screen.locator('#import-source option')).to_have_count(2)
+                screen.locator('#import-source').select_option(cid)
+                screen.locator('#import-name').fill(slot['name'])
+                screen.locator('#once').click()
+                expect(screen.locator('#device-info')).to_contain_text('once')
+                screen.locator('#inventory').click()
+                expect(screen.locator('#selection')).to_contain_text('études.txt',timeout=30000)
+                if slot['selected']:
+                    screen.locator('#all-files').uncheck()
+                    screen.get_by_label('Folder · volume-01 / DOCS',exact=True).check()
+                    req['selection']=[['volume-01','DOCS']]
+                with screen.expect_response(lambda r:r.url==origin+'/api/imports/preflight' and r.request.method=='POST') as observed:
+                    screen.locator('#preview').click()
+                assert observed.value.ok,observed.value.status
+                preview=observed.value.json()
+                assert preview['can_start'] and preview['files']==(1 if slot['selected'] else 2)
+                expect(screen.locator('#start')).to_be_enabled()
+                requests.append(dict(req,parts=[],plan_id=preview['plan_id']))
+                screen.screenshot(path=str(Path(params['evidence'])/(slot['name']+'-preview.png')))
+                continue
             post('sources/decision',dict(connection=cid,decision='once'))
             if params['case']=='fresh-copy':
                 # New authorization must not make the old job resumable.
@@ -164,7 +194,15 @@ def exercise(origin,passwords,params,app):
                 # Force both private mounts to be live before submitting it.
                 assert sync.recv(32)==b'mounted'
                 post('imports/inventory',{k:v for k,v in req.items() if k!='plan_id'},True)
-            assert post('imports',req)=={'job':slot['job']}
+            if screens:
+                screen=screens[i]
+                with screen.expect_response(lambda r:r.url==origin+'/api/imports' and r.request.method=='POST') as observed:
+                    screen.locator('#start').click()
+                result=observed.value
+                assert result.status==202 and result.json()=={'job':slot['job']}
+                assert result.request.post_data_json==req
+                expect(screen.locator('#history-panel')).to_be_visible()
+            else:assert post('imports',req)=={'job':slot['job']}
             assert post('imports',req)=={'job':slot['job']}
         if not waiting:assert sync.recv(32)==b'mounted'
         with app.state.db.connect() as conn:
@@ -180,7 +218,14 @@ def exercise(origin,passwords,params,app):
             post('jobs/'+params['paused']+'/action',dict(action=params['case']))
         from browser_smoke import navigate
         from playwright.sync_api import expect
-        navigate(page,'history-panel')
+        if screens:
+            for screen in screens:
+                expect(screen.locator('#jobs [data-state="running"][data-operation="import"]')).to_have_count(2,timeout=15000)
+                assert screen.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            screens[1].screenshot(path=str(Path(params['evidence'])/'mobile-two-imports.png'))
+            screens[1].close()
+            print('PASS: desktop and mobile controls submitted full and selected imports, both visible on both screens',flush=True)
+        else:navigate(page,'history-panel')
         if waiting:
             expect(page.locator(f'#jobs [data-job-id="{third}"]')).to_have_attribute('data-state','queued')
         if len(params['slots'])>=2:
@@ -413,7 +458,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
     paused=None;previous=None
     journal_dir=case_root/'journal';journal_dir.mkdir(mode=0o700)
     JournalStore(journal_dir).initialize()
-    for case in ('dual','queue','cancel','pause','midcopy','fresh-copy','withdraw','reconnected','active-disable','mid-disable','crash'):
+    for case in ('dual','queue','ui-dual','cancel','pause','midcopy','fresh-copy','withdraw','reconnected','active-disable','mid-disable','crash'):
         images,hashes,expected=originals
         if case in ('midcopy','fresh-copy','mid-disable','crash'):
             images=[burst_image,images[1]]
