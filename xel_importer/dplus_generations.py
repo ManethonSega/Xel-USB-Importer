@@ -102,7 +102,8 @@ class GenerationSet:
     acknowledging it. This is not a substitute for durable journal or actual
     worker/node/host qualification.
     """
-    def __init__(self, backend_factory):
+    def __init__(self, backend_factory, *, ownership=None):
+        self.ownership=ownership
         self.factory=backend_factory
         self.boot=current_boot_id()
         self.active={}
@@ -124,6 +125,7 @@ class GenerationSet:
         try:
             backend.stop(binding)
             backend.remove(binding)
+            if self.ownership:self.ownership.release(binding)
         except BaseException:
             self.blocked.add(slot)
             raise
@@ -167,6 +169,7 @@ class GenerationSet:
             if any(backend is existing for existing in self.backends.values()):
                 raise SourceDenied('D+ backend must be independent per slot')
             backend.validate(binding)
+            if self.ownership:self.ownership.claim(binding)
             # Pin before creation. On ambiguous creation/start failure retain
             # identity for explicit verified cleanup; never reuse silently.
             self.active[slot]=binding;self.backends[slot]=backend

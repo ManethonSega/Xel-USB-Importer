@@ -25,7 +25,7 @@ from xel_importer.dplus_hotplug import HostHotplugPolicy,admit
 from xel_importer.dplus_profile import DeploymentReview,PROFILE
 from xel_importer.dplus_mounted import ReviewedSlot
 from xel_importer.generation_journal import JournalStore
-from xel_importer.generation_controller import GenerationController
+from xel_importer.generation_controller import supervisor_session
 from lab_run225_dplus_mount import route
 from lab_reviewed_loop import browser_fixture,browser_manifest,BROWSER_FILES
 from test_dplus_hotplug import source,policy_row
@@ -308,9 +308,14 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                 review=dict(profile.entries)[binding]
                 slot=ReviewedSlot(journal,binding,review,lambda:observed(binding.request.record(),images[binding.slot]))
                 return PeerBackend(slot,policies[binding.slot],uid,gid,stack)
-            controller=GenerationController(journal,backend)
-            assert not controller.refresh()['active']
-            result=controller.enable()
+            controller=stack.enter_context(supervisor_session(journal,backend))
+            result=controller.status()
+            if not restart:
+                assert result==dict(enabled=False,active=(),blocked=())
+                result=controller.enable()
+            else:
+                assert result['enabled']
+                print('Enabled supervisor restarted with freshly validated slots',result['active'],flush=True)
             assert result['active']==tuple(range(count)) and not result['blocked'],result
             tasks=[];channels=[]
             for binding,review in profile.entries:
@@ -370,5 +375,9 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                 status=controller.refresh()
                 assert binding.slot not in status['active'] and not status['blocked'],status
             assert not journal.load().entries
-            assert not controller.disable()['active']
+            if case=='reconnected':
+                assert controller.disable()==dict(enabled=False,active=(),blocked=())
         print('PASS: D+ ordinary simultaneous lab',case,'independent outputs, exclusive reopen and unchanged source hashes',flush=True)
+    with supervisor_session(JournalStore(journal_dir),backend) as stopped:
+        assert stopped.status()==dict(enabled=False,active=(),blocked=())
+        print('PASS: explicit disable survives supervisor restart',flush=True)

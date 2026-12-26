@@ -18,6 +18,7 @@ from .dplus_hotplug import current_boot_id, removal_request, DIGEST
 
 JOURNAL='generations.json'
 LOCK='generations.lock'
+SUPERVISOR='supervisor.json'
 MAX_BYTES=2*1024*1024
 MAX_RETIRED=8192
 
@@ -110,12 +111,16 @@ class JournalStore:
         # ledger must never strand a holder just because its removal is longer.
         if len(raw)+3*sum(b.request.action=='add' for b in checked.entries)>MAX_BYTES:
             raise SourceDenied('Journal exceeds write or removal headroom bound')
+        self._replace(fd,JOURNAL,raw)
+
+    @staticmethod
+    def _replace(fd,target,raw):
         name='.journal-'+uuid.uuid4().hex
         out=os.open(name,os.O_CREAT|os.O_EXCL|os.O_WRONLY|os.O_NOFOLLOW|os.O_CLOEXEC,0o600,dir_fd=fd)
         try:
             with os.fdopen(out,'wb',closefd=False) as handle:
                 handle.write(raw);handle.flush();os.fsync(out)
-            os.replace(name,JOURNAL,src_dir_fd=fd,dst_dir_fd=fd)
+            os.replace(name,target,src_dir_fd=fd,dst_dir_fd=fd)
             os.fsync(fd)
         finally:
             os.close(out)
@@ -125,6 +130,7 @@ class JournalStore:
     def initialize(self):
         """One-time trusted setup only. Never repair missing/corrupt state."""
         with self._locked(initialize=True) as fd:
+            self._replace(fd,SUPERVISOR,b'{"version":1,"enabled":false,"held":{}}\n')
             self._write(fd,GenerationJournal(current_boot_id(),()),frozenset())
 
     def load(self):

@@ -6,26 +6,36 @@ channel and durable administrator toggle. No socket, raw-device allowance or
 production installer is introduced here. Unknown teardown never fabricates
 an acknowledgement, including after a manager restart.
 """
+import contextlib
+import fcntl
+import json
+import os
+import stat
 from threading import RLock
 
 from .devices import SourceDenied
 from .dplus_generations import GenerationSet
-from .generation_journal import JournalStore
+from .generation_journal import JournalStore, SUPERVISOR, unique_pairs
 
 
 class GenerationController:
-    def __init__(self,journal,backend_factory):
+    def __init__(self,journal,backend_factory,*,ownership=None):
+        self.ownership=ownership
         if not isinstance(journal,JournalStore):raise TypeError('Private generation journal required')
-        self.journal=journal;self.workers=GenerationSet(backend_factory);self.lock=RLock()
+        self.journal=journal;self.workers=GenerationSet(backend_factory,ownership=ownership);self.lock=RLock()
         self.pending=set()
 
     def enable(self):
         with self.lock:
+            if self.ownership:self.ownership.preference(True)
             self.workers.enable();return self.refresh()
 
     def disable(self):
         with self.lock:
-            self.workers.disable();return self.refresh()
+            try:
+                if self.ownership:self.ownership.preference(False)
+            finally:self.workers.disable()
+            return self.refresh()
 
     def reconcile_removed(self,slot,generation,verify_release):
         """Trusted supervisor only. Never infer release from a missing process.
@@ -45,6 +55,7 @@ class GenerationController:
                 raise SourceDenied('Only a pending removal without a local backend can be reconciled')
             if verify_release(binding) is not True:
                 raise SourceDenied('Independent exact release required')
+            if self.ownership:self.ownership.release(binding,optional=True)
             self.journal.acknowledge(slot,generation,prior.boot_id)
             self.workers.retired.add(generation)
             self.pending.discard(slot)
@@ -52,6 +63,7 @@ class GenerationController:
 
     def refresh(self):
         with self.lock:
+            if self.ownership:self.ownership.require_open()
             try:journal=self.journal.load()
             except BaseException:
                 # Missing/malformed trusted observation never proves release.
@@ -81,6 +93,9 @@ class GenerationController:
             if self.workers.enabled:
                 for slot,entry in entries.items():
                     if entry.request.action!='add':continue
+                    if self.ownership and slot in self.ownership.held and slot not in self.workers.active:
+                        self.pending.add(slot)
+                        continue
                     try:
                         self.workers.apply(entry)
                     except Exception:self.pending.add(slot)
@@ -88,6 +103,100 @@ class GenerationController:
 
     def status(self):
         with self.lock:
+            held=set(self.ownership.held) if self.ownership else set()
+            orphaned=held.difference(self.workers.active)
             return {'enabled':self.workers.enabled,
                     'active':tuple(sorted(slot for slot in self.workers.active if slot not in self.workers.blocked)),
-                    'blocked':tuple(sorted(self.pending|self.workers.blocked))}
+                    'blocked':tuple(sorted(self.pending|self.workers.blocked|orphaned))}
+
+
+class _Ownership:
+    """One trusted manager per initialized private journal.
+
+    The enable flag is a preference only. Persist a slot before creating its
+    alias and forget it only after exact teardown. A crash can over-retain a
+    slot, never manufacture a worker-release receipt.
+    """
+    def __init__(self,journal,fd):
+        self.fd=fd
+        self.journal=journal
+        try:
+            src=os.open(SUPERVISOR,os.O_NOFOLLOW|os.O_NONBLOCK|os.O_RDONLY|os.O_CLOEXEC,dir_fd=fd)
+            with os.fdopen(src,'rb') as handle:
+                info=os.fstat(src)
+                if (not stat.S_ISREG(info.st_mode) or info.st_uid!=journal.uid
+                        or info.st_mode&0o077 or info.st_nlink!=1 or info.st_size>8192):
+                    raise SourceDenied('Untrusted D+ supervisor record')
+                data=handle.read(8193)
+            row=json.loads(data,object_pairs_hook=unique_pairs)
+            if (len(data)>8192 or type(row) is not dict or set(row)!={'version','enabled','held'}
+                    or type(row['version']) is not int or row['version']!=1
+                    or type(row['enabled']) is not bool or type(row['held']) is not dict):
+                raise ValueError('Malformed supervisor record')
+            self.enabled=row['enabled']
+            self.held={}
+            for key,token in row['held'].items():
+                slot=int(key)
+                if key!=str(slot):raise ValueError('Noncanonical slot')
+                journal._identity(slot,token)
+                self.held[slot]=token
+            current={b.slot:b.request.generation for b in journal.load().entries}
+            if any(current.get(i)!=gen for i,gen in self.held.items()):
+                raise SourceDenied('Missing or changed generation for unreleased worker')
+        except (OSError,ValueError,TypeError,RecursionError) as exc:
+            raise SourceDenied('Missing or invalid D+ supervisor record') from exc
+
+    def require_open(self):
+        if self.fd is None or not os.path.samestat(os.fstat(self.fd),self.journal.root.lstat()):
+            raise SourceDenied('Supervisor session closed or journal replaced')
+
+    def _save(self,enabled,held):
+        self.require_open()
+        data=json.dumps(dict(version=1,enabled=enabled,held=held),sort_keys=True).encode()
+        self.journal._replace(self.fd,SUPERVISOR,data)
+        self.enabled=enabled
+        self.held=held
+
+    def preference(self,value):
+        self._save(value,self.held)
+
+    def claim(self,binding):
+        self.require_open()
+        if (not self.enabled or binding.slot in self.held
+                or binding not in self.journal.load().entries):
+            raise SourceDenied('Generation missing, disabled or awaiting release')
+        self._save(True,{**self.held,binding.slot:binding.request.generation})
+
+    def release(self,binding,*,optional=False):
+        self.require_open()
+        if optional and binding.slot not in self.held:return
+        if self.held.get(binding.slot)!=binding.request.generation:
+            raise SourceDenied('Worker ownership mismatch')
+        remaining=dict(self.held)
+        del remaining[binding.slot]
+        self._save(self.enabled,remaining)
+
+
+@contextlib.contextmanager
+def supervisor_session(journal,backend_factory):
+    """Restart a disposable D+ controller without replaying device grants."""
+    with journal._locked() as root:
+        fd=os.dup(root)
+    try:
+        try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError as exc:raise SourceDenied('D+ supervisor already running') from exc
+        ownership=_Ownership(journal,fd)
+        manager=GenerationController(journal,backend_factory,ownership=ownership)
+        try:
+            if ownership.enabled:manager.workers.enable()
+            manager.refresh()
+            yield manager
+        finally:
+            # Service shutdown releases workers without changing the saved
+            # administrator preference. Explicit Disable persists separately.
+            with manager.lock:
+                try:
+                    if manager.workers.disable():
+                        raise SourceDenied('Unconfirmed worker shutdown retained')
+                finally:ownership.fd=None
+    finally:os.close(fd)

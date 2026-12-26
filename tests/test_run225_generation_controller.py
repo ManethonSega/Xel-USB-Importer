@@ -113,3 +113,66 @@ class GenerationControllerTests(unittest.TestCase):
         with self.assertRaises(SourceDenied):
             self.manager.reconcile_removed(0,self.a.request.generation,lambda b:True)
         self.assertEqual(self.manager.status()['blocked'],(0,))
+
+    def session(self):
+        from xel_importer.generation_controller import supervisor_session
+        return supervisor_session(self.journal,self.factory)
+
+    def test_remember_choice_never_reuse_workers_or_receipts(self):
+        with self.session() as manager:
+            self.assertFalse(manager.status()['enabled'])
+            self.assertEqual(self.events,[])
+            self.assertEqual(manager.enable()['active'],(0,1))
+            old=dict(self.backends)
+            with self.assertRaises(SourceDenied),self.session():pass
+        self.assertIn(('remove',0),self.events)
+        self.assertIn(('remove',1),self.events)
+        with self.session() as manager:
+            self.assertEqual(manager.status()['active'],(0,1))
+            for slot in (0,1):
+                self.assertIsNot(old[slot],self.backends[slot])
+                self.assertEqual(self.events.count(('validate',slot)),2)
+            self.assertFalse(manager.disable()['enabled'])
+        with self.session() as manager:
+            self.assertEqual(manager.status(),dict(enabled=False,active=(),blocked=()))
+        with self.assertRaises(SourceDenied):manager.enable()
+
+    def test_uncertain_shutdown_never_restarts_a_before_exact_release(self):
+        with self.assertRaises(SourceDenied):
+            with self.session() as manager:
+                manager.enable()
+                self.backends[0].fail_stop=True
+        with self.session() as manager:
+            self.assertEqual(manager.status(),dict(enabled=True,active=(1,),blocked=(0,)))
+            self.assertEqual(self.events.count(('create',0)),1)
+            self.journal.remove(0,self.a.request.generation)
+            manager.refresh()
+            with self.assertRaises(SourceDenied):
+                manager.reconcile_removed(0,self.a.request.generation,lambda b:False)
+            self.assertEqual(manager.status()['blocked'],(0,))
+            manager.reconcile_removed(0,self.a.request.generation,lambda b:b.request.action=='remove')
+            self.assertEqual(manager.status(),dict(enabled=True,active=(1,),blocked=()))
+        with self.session() as manager:
+            self.assertEqual(manager.status()['active'],(1,))
+
+    def test_missing_ownership_state_denies_restart(self):
+        (self.journal.root/'supervisor.json').unlink()
+        with self.assertRaises(SourceDenied),self.session():pass
+        self.assertFalse(self.events)
+
+    def test_disable_revokes_all_workers_even_on_persistence_error(self):
+        from unittest.mock import patch
+        with self.session() as manager:
+            manager.enable()
+            with patch.object(manager.ownership,'preference',side_effect=OSError('full')):
+                with self.assertRaises(OSError):manager.disable()
+            self.assertFalse(manager.status()['active'])
+            for slot in (0,1):self.assertIn(('revoke',slot),self.events)
+            manager.disable()
+
+    def test_invalid_preference_never_starts_workers(self):
+        path=self.journal.root/'supervisor.json'
+        path.write_text('{"enabled":true,"enabled":false,"held":{}}')
+        path.chmod(0o600)
+        with self.assertRaises(SourceDenied),self.session():pass
+        self.assertFalse(self.events)
