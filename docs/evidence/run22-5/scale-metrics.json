@@ -1,0 +1,1168 @@
+[
+  {
+    "run": 51957340938,
+    "revision": "5e3ea73",
+    "url": "https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51957340938",
+    "jobs": [
+      {
+        "job_id": 160642551304,
+        "job": "scale (C, payload-mixed-1gib)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 1073741824,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 528.6713380000001,
+              "rbytes": 3017651200,
+              "wbytes": 1107718144
+            },
+            "files": 1038,
+            "files_per_s": 2.3101477671951423,
+            "launch_through_oracle_s": 458.91812356,
+            "method": "C",
+            "mounted": true,
+            "route": "rsync",
+            "sample": "large-0.bin",
+            "scope_peak_bytes": 4295036928,
+            "seconds": 449.32190690999994,
+            "source_sha256": "e2132c4d92a4960814b40ed5cb2e84813207207f619771ad25a5d3dc37a64708",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1038,
+            "verified_mib_s": 2.278989704824495,
+            "workload": "payload-mixed-1gib"
+          }
+        ]
+      },
+      {
+        "job_id": 160642551508,
+        "job": "scale (D+, payload-10000-small)",
+        "conclusion": "failure",
+        "records": [
+          {
+            "bytes": 10240000,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 555.727648,
+              "rbytes": 75858944,
+              "wbytes": 39616512
+            },
+            "files": 10000,
+            "launch_through_oracle_s": 478.836205621,
+            "method": "D+",
+            "route": "rsync",
+            "sample": "file-00000.bin",
+            "scope_peak_bytes": 940920832,
+            "source_sha256": "95ea952f9e026d55c76178b951d438014659fbb35316cf95e4d5628a36c675fc",
+            "source_unchanged": true,
+            "status": "failed",
+            "workload": "payload-10000-small"
+          }
+        ]
+      },
+      {
+        "job_id": 160642551537,
+        "job": "scale (D+, payload-mixed-1gib)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 1073741824,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 220.05331900000002,
+              "rbytes": 3919021056,
+              "wbytes": 1112621056
+            },
+            "files": 1038,
+            "files_per_s": 4.998848946404275,
+            "launch_through_oracle_s": 219.40868837000002,
+            "method": "D+",
+            "mounted": true,
+            "route": "rsync",
+            "sample": "large-0.bin",
+            "scope_peak_bytes": 4295057408,
+            "seconds": 207.64780274999998,
+            "source_sha256": "7a96c65fde4f9b6b469048db201e85752c81503a8cf6d8d0e9944824f33e94b9",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1038,
+            "verified_mib_s": 4.931427091635816,
+            "workload": "payload-mixed-1gib"
+          }
+        ]
+      },
+      {
+        "job_id": 160642551564,
+        "job": "scale (D+, payload-dense-over4gib)",
+        "conclusion": "failure",
+        "records": [
+          {
+            "bytes": 4296015872,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 4.810181,
+              "rbytes": 42221568,
+              "wbytes": 303104
+            },
+            "files": 1,
+            "launch_through_oracle_s": 7.4167240650000394,
+            "method": "D+",
+            "route": "rsync",
+            "sample": "dense.bin",
+            "scope_peak_bytes": 4294967296,
+            "source_sha256": "0b4cb59a5fd1a47e62ec5e9c62721ae4a29e62757d3c7e8ad5463e5dd5fd6097",
+            "source_unchanged": true,
+            "status": "failed",
+            "workload": "payload-dense-over4gib"
+          }
+        ]
+      },
+      {
+        "job_id": 160642551582,
+        "job": "scale (D+, dual-eco)",
+        "conclusion": "success",
+        "records": [
+          {
+            "seconds": 50.69766984399996,
+            "peak": 504524800,
+            "delta": {
+              "cpu_s": 43.694694999999996
+            }
+          }
+        ]
+      },
+      {
+        "job_id": 160642551606,
+        "job": "scale (C, payload-10000-small)",
+        "conclusion": "failure",
+        "records": [
+          {
+            "bytes": 10240000,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 532.2716350000001,
+              "rbytes": 126755840,
+              "wbytes": 64548864
+            },
+            "files": 10000,
+            "launch_through_oracle_s": 480.617323286,
+            "method": "C",
+            "route": "rsync",
+            "sample": "file-00000.bin",
+            "scope_peak_bytes": 940322816,
+            "source_sha256": "43f0f9a5681f850dc4617b4357c8a04bea3f30262859cfbc7cb5d5057297ed2a",
+            "source_unchanged": true,
+            "status": "failed",
+            "workload": "payload-10000-small"
+          }
+        ]
+      },
+      {
+        "job_id": 160642551639,
+        "job": "scale (C, payload-dense-over4gib)",
+        "conclusion": "failure",
+        "records": [
+          {
+            "bytes": 4296015872,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 3.8653719999999936,
+              "rbytes": 85942272,
+              "wbytes": 614400
+            },
+            "files": 1,
+            "launch_through_oracle_s": 7.2441461169999,
+            "method": "C",
+            "route": "rsync",
+            "sample": "dense.bin",
+            "scope_peak_bytes": 4294967296,
+            "source_sha256": "d4ae9d082df837766d4ce6df2f8c157730b0940150063228f260fcbb4a200efb",
+            "source_unchanged": true,
+            "status": "failed",
+            "workload": "payload-dense-over4gib"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "run": 51957804978,
+    "revision": "006a93f",
+    "url": "https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51957804978",
+    "jobs": [
+      {
+        "job_id": 160644026845,
+        "job": "scale (C, payload-mixed-1gib)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 1073741824,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 226.751066,
+              "rbytes": 3027244032,
+              "wbytes": 1100640256
+            },
+            "files": 1038,
+            "files_per_s": 4.230683823905376,
+            "launch_through_oracle_s": 253.75898329900002,
+            "memory_after_fixture": 1418756096,
+            "memory_before_trial": 1418756096,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 937,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "mounted": true,
+            "route": "rsync",
+            "sample": "large-0.bin",
+            "scope_peak_bytes": 4295098368,
+            "seconds": 245.350407453,
+            "source_sha256": "c5789dd2a8a58020a233e6d58493356ea5a0311c4a7c38b714ffd285cb361ca1",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1038,
+            "verified_mib_s": 4.173622577725534,
+            "workload": "payload-mixed-1gib"
+          }
+        ]
+      },
+      {
+        "job_id": 160644026933,
+        "job": "scale (D+, payload-mixed-1gib)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 1073741824,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 257.35459,
+              "rbytes": 2999059456,
+              "wbytes": 1096245248
+            },
+            "files": 1038,
+            "files_per_s": 4.40690075871797,
+            "launch_through_oracle_s": 244.05283051,
+            "memory_after_fixture": 1418543104,
+            "memory_before_trial": 1418543104,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 977,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "mounted": true,
+            "route": "rsync",
+            "sample": "large-0.bin",
+            "scope_peak_bytes": 4295041024,
+            "seconds": 235.53968124800002,
+            "source_sha256": "d2d98829d3b1d37c8d10a2ed7a1e4d0d4e2bee86ef26d4fca7feb4c355090a50",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1038,
+            "verified_mib_s": 4.34746279087399,
+            "workload": "payload-mixed-1gib"
+          }
+        ]
+      },
+      {
+        "job_id": 160644026968,
+        "job": "scale (D+, payload-dense-over4gib)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 4296015872,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 131.366036,
+              "rbytes": 47314600960,
+              "wbytes": 4333518848
+            },
+            "files": 1,
+            "files_per_s": 0.0071776019265104825,
+            "launch_through_oracle_s": 166.71863889000002,
+            "memory_after_fixture": 4294950912,
+            "memory_before_trial": 41627648,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 64919,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "mounted": true,
+            "route": "rsync",
+            "sample": "dense.bin",
+            "scope_peak_bytes": 4295626752,
+            "seconds": 139.32229876199997,
+            "source_sha256": "10a47057c521394476568ef312a144621dc15eaed0105ab7b24623115756df4a",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1,
+            "verified_mib_s": 29.406635092913447,
+            "workload": "payload-dense-over4gib"
+          }
+        ]
+      },
+      {
+        "job_id": 160644026991,
+        "job": "scale (D+, dual-eco)",
+        "conclusion": "success",
+        "records": [
+          {
+            "seconds": 90.659611338,
+            "peak": 505245696,
+            "delta": {
+              "cpu_s": 83.32879199999999
+            }
+          }
+        ]
+      },
+      {
+        "job_id": 160644026992,
+        "job": "scale (C, payload-10000-small)",
+        "conclusion": "failure",
+        "records": [
+          {
+            "bytes": 10240000,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 519.186514,
+              "rbytes": 81265664,
+              "wbytes": 42610688
+            },
+            "files": 10000,
+            "launch_through_oracle_s": 476.11072634299995,
+            "memory_after_fixture": 122642432,
+            "memory_before_trial": 122642432,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "route": "rsync",
+            "sample": "file-00000.bin",
+            "scope_peak_bytes": 913367040,
+            "source_sha256": "d30d01cb6c15aaafb61645322cdedddb682726b3b95bda41e0aa5e987a0d8219",
+            "source_unchanged": true,
+            "status": "failed",
+            "workload": "payload-10000-small"
+          }
+        ]
+      },
+      {
+        "job_id": 160644027031,
+        "job": "scale (D+, payload-10000-small)",
+        "conclusion": "failure",
+        "records": [
+          {
+            "bytes": 10240000,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 547.7288510000001,
+              "rbytes": 73167872,
+              "wbytes": 38969344
+            },
+            "files": 10000,
+            "launch_through_oracle_s": 477.148640503,
+            "memory_after_fixture": 122716160,
+            "memory_before_trial": 122716160,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "route": "rsync",
+            "sample": "file-00000.bin",
+            "scope_peak_bytes": 944488448,
+            "source_sha256": "87ef61742a23759e3763befbb2aa1d0da2b5ac414a774ded78210fd13e21c277",
+            "source_unchanged": true,
+            "status": "failed",
+            "workload": "payload-10000-small"
+          }
+        ]
+      },
+      {
+        "job_id": 160644027034,
+        "job": "scale (C, payload-dense-over4gib)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 4296015872,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 174.91025,
+              "rbytes": 47355810816,
+              "wbytes": 4331737088
+            },
+            "files": 1,
+            "files_per_s": 0.0067855502228537454,
+            "launch_through_oracle_s": 174.688411666,
+            "memory_after_fixture": 4294856704,
+            "memory_before_trial": 41848832,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 56242,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "mounted": true,
+            "route": "rsync",
+            "sample": "dense.bin",
+            "scope_peak_bytes": 4295475200,
+            "seconds": 147.371984166,
+            "source_sha256": "b6fd9dadc5f00a72fe964804536fa54e7d615c6a8968c6d2c3624ba7fe7bb19c",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1,
+            "verified_mib_s": 27.800399263031796,
+            "workload": "payload-dense-over4gib"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "run": 51966540972,
+    "revision": "a8a5dd8",
+    "url": "https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51966540972",
+    "jobs": [
+      {
+        "job_id": 160671494803,
+        "job": "scale (C, payload-10000-small)",
+        "conclusion": "failure",
+        "records": [
+          {
+            "bytes": 10240000,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 526.693961,
+              "rbytes": 129639424,
+              "wbytes": 77770752
+            },
+            "files": 10000,
+            "launch_through_oracle_s": 479.7486094059999,
+            "memory_after_fixture": 125186048,
+            "memory_before_trial": 125186048,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "route": "rsync",
+            "sample": "file-00000.bin",
+            "scope_peak_bytes": 943857664,
+            "source_sha256": "9627688e715619e5c82fae15d2f0845502a6b498cc9a93fa3d6027b01c6808c0",
+            "source_unchanged": true,
+            "status": "failed",
+            "workload": "payload-10000-small"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 45.002,
+            "entries": {
+              "planned": 4096
+            },
+            "stage": "scanning mounted source",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 90.004,
+            "entries": {
+              "planned": 9844,
+              "published": 69,
+              "publishing": 1,
+              "staged": 186
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 135.006,
+            "entries": {
+              "planned": 9588,
+              "published": 397,
+              "staged": 115
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 180.008,
+            "entries": {
+              "planned": 9332,
+              "published": 726,
+              "staged": 41,
+              "verified": 1
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 225.011,
+            "entries": {
+              "planned": 8820,
+              "published": 1024,
+              "transferring": 256
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 270.013,
+            "entries": {
+              "planned": 8564,
+              "published": 1334,
+              "staged": 202
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 315.014,
+            "entries": {
+              "planned": 8308,
+              "published": 1658,
+              "publishing": 1,
+              "staged": 133
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 360.016,
+            "entries": {
+              "planned": 8052,
+              "published": 1986,
+              "staged": 62
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 405.018,
+            "entries": {
+              "planned": 7764,
+              "published": 2304,
+              "transferring": 32
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 450.02,
+            "entries": {
+              "planned": 7284,
+              "published": 2589,
+              "staged": 227
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 478.106,
+            "entries": {
+              "planned": 7284,
+              "published": 2816
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          }
+        ]
+      },
+      {
+        "job_id": 160671495038,
+        "job": "scale (D+, payload-mixed-1gib)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 1073741824,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 430.105532,
+              "rbytes": 3038835712,
+              "wbytes": 1110151168
+            },
+            "files": 1038,
+            "files_per_s": 2.7658707622644516,
+            "launch_through_oracle_s": 385.051290346,
+            "memory_after_fixture": 1419395072,
+            "memory_before_trial": 1419395072,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 689,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "mounted": true,
+            "route": "rsync",
+            "sample": "large-0.bin",
+            "scope_peak_bytes": 4295036928,
+            "seconds": 375.288684548,
+            "source_sha256": "6c3017535c61e9ec6c02dd09f6de188f0040fae89f6660117323308b0bc36445",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1038,
+            "verified_mib_s": 2.7285661469737943,
+            "workload": "payload-mixed-1gib"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 45.002,
+            "entries": {
+              "planned": 785,
+              "published": 8,
+              "publishing": 1,
+              "staged": 247
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 90.003,
+            "entries": {
+              "planned": 785,
+              "published": 135,
+              "staged": 121
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 135.005,
+            "entries": {
+              "planned": 529,
+              "published": 266,
+              "staged": 245,
+              "verified": 1
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 180.006,
+            "entries": {
+              "planned": 529,
+              "published": 441,
+              "staged": 71
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 225.008,
+            "entries": {
+              "planned": 273,
+              "published": 572,
+              "staged": 195,
+              "verified": 1
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 270.01,
+            "entries": {
+              "planned": 273,
+              "published": 746,
+              "publishing": 1,
+              "staged": 21
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 315.011,
+            "entries": {
+              "planned": 17,
+              "published": 878,
+              "staged": 146
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 360.012,
+            "entries": {
+              "published": 1041
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 379.963,
+            "entries": {
+              "published": 1041
+            },
+            "stage": "completed",
+            "state": "completed"
+          }
+        ]
+      },
+      {
+        "job_id": 160671495080,
+        "job": "scale (D+, payload-10000-small)",
+        "conclusion": "failure",
+        "records": [
+          {
+            "bytes": 10240000,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 586.128533,
+              "rbytes": 82551808,
+              "wbytes": 46624768
+            },
+            "files": 10000,
+            "launch_through_oracle_s": 480.66203475000003,
+            "memory_after_fixture": 124215296,
+            "memory_before_trial": 124215296,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "route": "rsync",
+            "sample": "file-00000.bin",
+            "scope_peak_bytes": 949055488,
+            "source_sha256": "5bab46eb72a29baa013a5c6d1e07cb9c9b96057495342758420e497a91cc2e83",
+            "source_unchanged": true,
+            "status": "failed",
+            "workload": "payload-10000-small"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 45.002,
+            "entries": {
+              "planned": 1536
+            },
+            "stage": "scanning mounted source",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 90.005,
+            "entries": {
+              "planned": 5376
+            },
+            "stage": "scanning mounted source",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 135.008,
+            "entries": {
+              "planned": 9216
+            },
+            "stage": "scanning mounted source",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 180.012,
+            "entries": {
+              "planned": 9844,
+              "published": 85,
+              "publishing": 1,
+              "staged": 170
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 225.015,
+            "entries": {
+              "planned": 9844,
+              "published": 253,
+              "staged": 2,
+              "verified": 1
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 270.018,
+            "entries": {
+              "planned": 9588,
+              "published": 376,
+              "publishing": 1,
+              "staged": 135
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 315.023,
+            "entries": {
+              "planned": 9332,
+              "published": 512,
+              "staged": 25,
+              "transferring": 231
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 360.026,
+            "entries": {
+              "planned": 9332,
+              "published": 669,
+              "staged": 99
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 405.029,
+            "entries": {
+              "planned": 9076,
+              "published": 793,
+              "publishing": 1,
+              "staged": 230
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 450.031,
+            "entries": {
+              "planned": 9076,
+              "published": 961,
+              "staged": 62,
+              "verified": 1
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 477.4,
+            "entries": {
+              "planned": 8820,
+              "published": 1024,
+              "staged": 161,
+              "transferring": 95
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          }
+        ]
+      },
+      {
+        "job_id": 160671495110,
+        "job": "scale (C, payload-mixed-1gib)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 1073741824,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 450.985863,
+              "rbytes": 3148723200,
+              "wbytes": 1107345408
+            },
+            "files": 1038,
+            "files_per_s": 2.707920473198817,
+            "launch_through_oracle_s": 392.65269800500005,
+            "memory_after_fixture": 1419280384,
+            "memory_before_trial": 1419280384,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 795,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "mounted": true,
+            "route": "rsync",
+            "sample": "large-0.bin",
+            "scope_peak_bytes": 4295069696,
+            "seconds": 383.31997201299987,
+            "source_sha256": "81d8ff866e4a9604bcec78b3139fd61ab74edbf2fe4c610d048edcf5523e938e",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1038,
+            "verified_mib_s": 2.671397461036213,
+            "workload": "payload-mixed-1gib"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 45.002,
+            "entries": {
+              "planned": 785,
+              "published": 10,
+              "publishing": 1,
+              "staged": 245
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 90.004,
+            "entries": {
+              "planned": 785,
+              "published": 175,
+              "staged": 80,
+              "verified": 1
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 135.005,
+            "entries": {
+              "planned": 529,
+              "published": 302,
+              "publishing": 1,
+              "staged": 209
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 180.007,
+            "entries": {
+              "planned": 529,
+              "published": 473,
+              "staged": 39
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 225.008,
+            "entries": {
+              "planned": 273,
+              "published": 599,
+              "staged": 169
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 270.01,
+            "entries": {
+              "planned": 273,
+              "published": 768
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 315.011,
+            "entries": {
+              "planned": 17,
+              "published": 896,
+              "staged": 128
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 360.013,
+            "entries": {
+              "published": 1039,
+              "publishing": 1,
+              "staged": 1
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 387.931,
+            "entries": {
+              "published": 1041
+            },
+            "stage": "completed",
+            "state": "completed"
+          }
+        ]
+      },
+      {
+        "job_id": 160671495125,
+        "job": "scale (D+, dual-eco)",
+        "conclusion": "success",
+        "records": [
+          {
+            "seconds": 198.637324251,
+            "peak": 555728896,
+            "delta": {
+              "cpu_s": 179.942545
+            }
+          }
+        ]
+      },
+      {
+        "job_id": 160671495126,
+        "job": "scale (C, payload-dense-over4gib)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 4296015872,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 155.49384600000002,
+              "rbytes": 47356085248,
+              "wbytes": 4334178304
+            },
+            "files": 1,
+            "files_per_s": 0.0077279396986054795,
+            "launch_through_oracle_s": 156.82453136600003,
+            "memory_after_fixture": 4294799360,
+            "memory_before_trial": 41836544,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 55743,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "mounted": true,
+            "route": "rsync",
+            "sample": "dense.bin",
+            "scope_peak_bytes": 4295479296,
+            "seconds": 129.40059563100004,
+            "source_sha256": "19a3938f8be66521d6a2788a6bacaf3b03b6b0b7a48763b21ac41692fbfd4d41",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1,
+            "verified_mib_s": 31.66136894518665,
+            "workload": "payload-dense-over4gib"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 45.002,
+            "entries": {
+              "staged": 1
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 90.003,
+            "entries": {
+              "publishing": 1
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 134.057,
+            "entries": {
+              "published": 1
+            },
+            "stage": "completed",
+            "state": "completed"
+          }
+        ]
+      },
+      {
+        "job_id": 160671495136,
+        "job": "scale (D+, payload-dense-over4gib)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 4296015872,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 89.76551899999998,
+              "rbytes": 77433349120,
+              "wbytes": 4345692160
+            },
+            "files": 1,
+            "files_per_s": 0.012017395049883323,
+            "launch_through_oracle_s": 108.47793861000002,
+            "memory_after_fixture": 4294856704,
+            "memory_before_trial": 48476160,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 64344,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "mounted": true,
+            "route": "rsync",
+            "sample": "dense.bin",
+            "scope_peak_bytes": 4295229440,
+            "seconds": 83.21270923100002,
+            "source_sha256": "4b246a12bd14f51ca9f46b3c24239f62f6b82f40b0d451e5ed3b6498170e9955",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1,
+            "verified_mib_s": 49.23526751937198,
+            "workload": "payload-dense-over4gib"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 45.003,
+            "entries": {
+              "staged": 1
+            },
+            "stage": "copying and verifying mounted files",
+            "state": "running"
+          },
+          {
+            "elapsed_s": 89.399,
+            "entries": {
+              "published": 1
+            },
+            "stage": "completed",
+            "state": "completed"
+          }
+        ]
+      }
+    ]
+  }
+]
