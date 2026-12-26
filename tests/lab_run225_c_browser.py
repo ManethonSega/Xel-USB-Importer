@@ -229,16 +229,13 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
                 broker=CDeploymentGrantBroker(config)
                 authority=Authority(config,Inventory(),Monitor(),guard=current,policy_current=current,ticket=lambda:{},
                     destination=lambda *a:False,worker_factory=factory,journal=journal,grant_broker=broker,mounted_layout=layout)
-                cid=authority.status()['sources'][0]['connection'];preflight,job=uuid.uuid4().hex,uuid.uuid4().hex
-                st=mount.stat();identity=[st.st_dev,st.st_ino]
-                row=dict(version=1,purpose='disposable-c-browser',epoch=cid,observation=record_token(record),
-                         operator=1,expires=time.time()+600,root='root',root_path=str(mount),source='//127.0.0.1/archive',
-                         root_identity=identity,parts=[],parent=identity,name=name,preflight=preflight,job=job)
-                profile=PROFILE.with_name('pending.json');server=None;thread=None;process=None
+                from xel_importer.review_session import guest_review
+                cid=authority.status()['sources'][0]['connection']
+                reviews=contextlib.ExitStack()
+                server=None;thread=None;process=None
                 try:
-                    with profile.open('x') as out:
-                        json.dump(row,out);out.flush();os.fsync(out.fileno())
-                    os.chown(profile,0,gid);profile.chmod(0o640);os.replace(profile,PROFILE)
+                    review=reviews.enter_context(guest_review(authority,cid,config.destinations[0],1,name))
+                    preflight,job=review.preflight,review.job
                     server=Server(SOCKET,authority);os.chown(SOCKET,0,gid);SOCKET.chmod(0o660)
                     thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
                     params=area/'parameters.json';params.write_text(json.dumps(dict(record=asdict(record),root=str(mount),
@@ -283,8 +280,7 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
                                 server.shutdown();thread.join(5)
                             server.server_close()
                         SOCKET.unlink(missing_ok=True)
-                        PROFILE.unlink(missing_ok=True)
-                        profile.unlink(missing_ok=True)
+                        reviews.close()
         finally:os.close(journal_fd)
         fd=os.open(node,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
         try:verify_fd(fd,record)

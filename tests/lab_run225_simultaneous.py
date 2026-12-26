@@ -543,16 +543,22 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                     assert req.generation!=previous
                     previous=req.generation
                 name=f'dplus-{case}-{i}'
-                job=uuid.uuid4().hex
+                policies.append(policy)
+                rows.append((req,name))
+            from xel_importer.c_authority import Destination
+            from xel_importer.dplus_authority import DplusPolicy
+            from xel_importer.review_session import slot_reviews
+            target=Destination('root',str(mount),'//127.0.0.1/archive',(1,))
+            bindings={b.request:b for b in journal.load().entries}
+            assignments=[(bindings[req],DplusPolicy.parse(policies[i]),name) for i,(req,name) in enumerate(rows)]
+            profile=resources.enter_context(slot_reviews(controller,assignments,target,1))
+            for binding,review in profile.entries:
+                i=binding.slot
+                name,_,job=review.import_review
+                assert binding.request==rows[i][0] and name==rows[i][1]
                 if case in ('pause','cancel','midcopy','mid-disable','withdraw','crash') and i==0:paused=job
-                slots.append(dict(port=req.port,job=job,name=name,selected=bool(i)))
-                row=dict(version=1,purpose='disposable-dplus-browser',request=req.row(),epoch=uuid.uuid4().hex,
-                         operator=1,expires=time.time()+600,root='root',parts=[],parent=parent,image=None)
-                row['import']=dict(name=name,preflight=uuid.uuid4().hex,job=job)
-                policies.append(policy);rows.append(dict(slot=i,review=row))
-            with PROFILE.open('x') as out:json.dump(dict(version=2,purpose='disposable-dplus-imports',slots=rows),out)
-            resources.callback(PROFILE.unlink);PROFILE.chmod(0o644)
-            profile=DeploymentReview.load()
+                slots.append(dict(port=binding.request.port,job=job,name=name,selected=bool(i)))
+            print('PASS: supervisor issued independent one-use D+ reviews',len(slots),flush=True)
             local,remote=socket.socketpair(socket.AF_UNIX,socket.SOCK_SEQPACKET)
             stack.enter_context(local);stack.enter_context(remote)
             local.settimeout(35)
