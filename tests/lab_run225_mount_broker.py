@@ -558,6 +558,9 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
         deadline=time.monotonic()+5
         while sys.exists() and time.monotonic()<deadline:time.sleep(.05)
         if sys.exists():raise NativeReleaseUnconfirmed('Observer could not confirm released scoped mapping')
+        # The exact mapping's release was observed. Its loop name can now
+        # be reused by an unrelated later trial; never query it again.
+        self.mapping=None
 
     def finish(self):
         if self.directory is not None:os.close(self.directory);self.directory=None

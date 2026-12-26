@@ -65,3 +65,26 @@ class BrokerContractTests(unittest.TestCase):
         for output in ('LoadState=loaded\nActiveState=inactive\n','LoadState=masked\nActiveState=active\n',
                        'LoadState=masked\nActiveState=inactive\nActiveState=active\n','garbage',''):
             self.assertFalse(automounter_safe(output))
+
+
+class LabReleaseObserverTests(unittest.TestCase):
+    def test_confirmed_mapping_name_is_never_rechecked_after_reuse(self):
+        from lab_run225_mount_broker import Trial
+        trial=Trial.__new__(Trial)
+        trial.mapping={'name':'loop77'}
+        with patch('lab_run225_mount_broker.Path.exists',return_value=False):
+            trial.confirm_mapping_gone()
+        self.assertIsNone(trial.mapping)
+        with patch('lab_run225_mount_broker.Path.exists',
+                   side_effect=AssertionError('Retired loop name queried after release')):
+            trial.confirm_mapping_gone()
+
+    def test_unconfirmed_mapping_is_not_retired(self):
+        from lab_run225_mount_broker import Trial, NativeReleaseUnconfirmed
+        trial=Trial.__new__(Trial)
+        trial.mapping={'name':'loop77'}
+        with patch('lab_run225_mount_broker.Path.exists',return_value=True), \
+             patch('lab_run225_mount_broker.time.monotonic',side_effect=[0,6]):
+            with self.assertRaises(NativeReleaseUnconfirmed):
+                trial.confirm_mapping_gone()
+        self.assertEqual(trial.mapping,{'name':'loop77'})
