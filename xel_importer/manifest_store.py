@@ -209,6 +209,48 @@ class ManifestStore:
                          (digest,self.job,self.rev))
             return digest
 
+    def stage_batch(self,items,*,complete):
+        """One atomic staging checkpoint per bounded private rsync batch.
+
+        Each tuple is (ordinal, expected attempt, observed stage identity).
+        No filesystem operations, hashing, or publication in this transaction.
+        The claim commits before launch. The receipt commits only after the
+        independent stage walk. Any mismatch rolls the whole checkpoint back.
+        """
+        if (type(complete) is not bool or type(items) is not tuple
+                or not 1<=len(items)<=MAX_PAGE):
+            raise SourceDenied('Invalid staging checkpoint')
+        previous=0
+        updates=[]
+        for item in items:
+            if type(item) is not tuple or len(item)!=3:
+                raise SourceDenied('Invalid staging entry')
+            ordinal,attempt,observed=item
+            if (type(ordinal) is not int or not previous<ordinal<2**63
+                    or type(attempt) is not int or not 0<=attempt<2**63
+                    or (not complete and (observed is not None or attempt==2**63-1))
+                    or (complete and not attempt)):
+                raise SourceDenied('Invalid staging ordinal, attempt or evidence')
+            previous=ordinal
+            key=(self.job,self.rev,ordinal,attempt)
+            updates.append((*checked_identity(observed),*key) if complete else key)
+        assignment=("status='staged',stage_dev=?,stage_ino=?" if complete
+                    else "status='transferring',attempt=attempt+1")
+        prior="transferring" if complete else "planned"
+        with self.db.connect() as conn:
+            conn.execute('BEGIN IMMEDIATE')
+            self._plan(conn,'sealed')
+            try:
+                changed=conn.executemany("UPDATE import_plan_entries SET "+assignment+
+                    " WHERE job_id=? AND revision=? AND ordinal=? AND attempt=? AND status=?"
+                    " AND kind IN ('file','dir') AND stage_dev IS NULL AND stage_ino IS NULL",
+                    [(*update,prior) for update in updates])
+            except sqlite3.IntegrityError as exc:
+                raise SourceDenied('Invalid staging evidence') from exc
+            if changed.rowcount!=len(items):
+                raise SourceDenied('Stale staging checkpoint')
+            self._authorize()
+
     def advance(self,ordinal,expected,next_state,attempt,*,stage=None,hashes=None,output=None):
         transitions={'planned':'transferring','transferring':'staged','staged':'verified','verified':'publishing','publishing':'published'}
         if (type(ordinal) is not int or ordinal<=0 or type(attempt) is not int or attempt<0 or

@@ -1,5 +1,5 @@
 name: Run 22.5 paired HTTPS import diagnostics
-# Combined bounded worker reply and root identity reuse. Same workloads, order, grants and timeouts.
+# Repeat after atomic staging checkpoints. Same workloads, order, grants and timeouts.
 on:
   push:
     branches: ['feature/run22-5-truenas-import-work']

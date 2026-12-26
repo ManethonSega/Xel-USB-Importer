@@ -219,18 +219,16 @@ def stage_page(store,root_fd,stage_fd,volume,after,authorized,*,fixture=False,ti
     for row in chosen:
         _check(authorized)
         with source_entry(root_fd,row,volume):pass
-    attempts={}
-    for row in chosen:
-        attempts[row['ordinal']]=store.advance(row['ordinal'],'planned','transferring',row['attempt'])
+    store.stage_batch(tuple((row['ordinal'],row['attempt'],None) for row in chosen),complete=False)
     _run_rsync(root_fd,stage_fd,listing,authorized,timeout,fixture_diagnostic)
     observed=_verify_stage(stage_fd,expected,authorized)
+    receipts=[]
     for row in chosen:
         _check(authorized)
         with source_entry(root_fd,row,volume):pass
         path,_=_raw_path(row,volume);stamp=observed[path]
         if row['kind']=='file' and stamp[2]!=row['bytes']:
             raise SourceDenied('Staged size differs from manifest')
-    for row in chosen:
-        path,_=_raw_path(row,volume)
-        store.advance(row['ordinal'],'transferring','staged',attempts[row['ordinal']],stage=observed[path][:2])
+        receipts.append((row['ordinal'],row['attempt']+1,stamp[:2]))
+    store.stage_batch(tuple(receipts),complete=True)
     return {'next':page['next'],'staged':len(chosen)}

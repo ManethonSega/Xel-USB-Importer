@@ -41,6 +41,30 @@ class ManifestPagesTests(unittest.TestCase):
         self.allowed=False
         with self.assertRaises(SourceDenied):self.store.page(0,1)
 
+    def test_batch_is_atomic_on_late_mismatch_and_revocation(self):
+        self.store.append([self.file('a'),self.file('b')])
+        self.store.seal(2,6)
+        claim=((1,0,None),(2,0,None))
+        def state():
+            return [(r['status'],r['attempt'],r['stage_ino']) for r in self.store.page()['entries']]
+        for invalid in ((),claim*129,claim[::-1],claim[:1]*2,((True,0,None),),
+                        ((1,False,None),),((1,0,(1,1)),),((1,0,None),(2,1,None))):
+            with self.assertRaises(SourceDenied):self.store.stage_batch(invalid,complete=False)
+            self.assertEqual(state(),[('planned',0,None)]*2)
+        self.store.stage_batch(claim,complete=False)
+        with self.assertRaises(SourceDenied):self.store.stage_batch(claim,complete=False)
+        receipt=((1,1,(4,9)),(2,1,(4,10)))
+        for invalid in (claim,((1,1,(4,9)),(2,2,(4,10))),((1,1,(4,9)),(2,1,(4,0)))):
+            with self.assertRaises(SourceDenied):self.store.stage_batch(invalid,complete=True)
+            self.assertEqual(state(),[('transferring',1,None)]*2)
+        checks=iter((True,False))
+        changed=ManifestStore(self.db,1,'job',1,'a'*64,'b'*64,lambda:next(checks))
+        with self.assertRaises(SourceDenied):changed.stage_batch(receipt,complete=True)
+        self.assertEqual(state(),[('transferring',1,None)]*2)
+        self.store.stage_batch(receipt,complete=True)
+        with self.assertRaises(SourceDenied):self.store.stage_batch(receipt,complete=True)
+        self.assertEqual(state(),[('staged',1,9),('staged',1,10)])
+
     def test_attempt_cas_and_independent_digest_records(self):
         self.store.append([self.file('a')]);self.store.seal(1,3)
         with self.assertRaises(SourceDenied):self.store.advance(1,'planned','verified',0)
