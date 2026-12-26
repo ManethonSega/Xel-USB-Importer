@@ -1,5 +1,4 @@
 """Up to three generated disks and helpers, one unprivileged HTTPS app and queue."""
-from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack,contextmanager
 from dataclasses import asdict
 import hashlib
@@ -23,11 +22,8 @@ from xel_importer import mounted_session
 from xel_importer.dplus_authority import DYNAMIC_SOCKET
 from xel_importer.dplus_hotplug import HostHotplugPolicy
 from xel_importer.dplus_profile import DeploymentReview,PROFILE
-from xel_importer.dplus_mounted import ReviewedSlot
 from xel_importer.generation_journal import JournalStore
 from xel_importer.generation_controller import supervisor_session
-from xel_importer.generation_control import control_socket
-from xel_importer.dplus_peer import PeerBackend
 from lab_reviewed_loop import browser_fixture,browser_manifest,BROWSER_FILES
 from test_dplus_hotplug import source,policy_row
 
@@ -148,6 +144,7 @@ def exercise(origin,passwords,params,app):
             cid=sources[slot['port']]
             req=dict(connection=cid,root='root',name=slot['name'],selection=None)
             post('imports/inventory',req,True)
+            if params['case']=='idle-preview' and slot['selected']:continue
             if params['case']=='ui-dual':
                 from browser_smoke import navigate
                 from playwright.sync_api import expect
@@ -200,6 +197,11 @@ def exercise(origin,passwords,params,app):
             assert preview['can_start'] and re.fullmatch('[a-f0-9]{64}',preview['plan_id']),preview.get('conflict')
             if params['case']=='continue':assert preview['continuation']==params['paused']
             requests.append(dict(req,plan_id=preview['plan_id']))
+        if params['case']=='idle-preview':
+            assert len(requests)==1
+            toggle(False)
+            browser.close()
+            return
         if len(requests)==2:
             assert requests[0]['plan_id']!=requests[1]['plan_id']
             post('imports',dict(requests[0],plan_id=requests[1]['plan_id']),True)
@@ -406,7 +408,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
     paused=None;previous=None
     journal_dir=case_root/'journal';journal_dir.mkdir(mode=0o700)
     JournalStore(journal_dir).initialize()
-    for trial in ('dual','queue','ui-dual','cancel','pause','midcopy','fresh-copy','continue','withdraw','reconnected','active-disable','mid-disable','restart-loss','restart-resume','crash'):
+    for trial in ('dual','idle-preview','queue','ui-dual','cancel','pause','midcopy','fresh-copy','continue','withdraw','reconnected','active-disable','mid-disable','restart-loss','restart-resume','crash'):
         case={'restart-loss':'crash','restart-resume':'continue'}.get(trial,trial)
         images,hashes,expected=originals
         if case in ('midcopy','fresh-copy','continue','mid-disable','crash'):
@@ -425,12 +427,9 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
             # Unwind the supervisor before the peers, review and loop images
             # even if a browser assertion raises midway through a job.
             media=stack.enter_context(ExitStack())
-            resources=stack.enter_context(ExitStack())
+            from xel_importer.dplus_service import MountedService
             rows=[];policies=[];slots=[]
-            def backend(binding):
-                review=dict(profile.entries)[binding]
-                slot=ReviewedSlot(journal,binding,review,lambda:observed(binding.request.record(),images[binding.slot]))
-                return PeerBackend(slot,policies[binding.slot],uid,gid,resources)
+            service=MountedService(journal,uid,gid,lambda b: observed(b.request.record(),images[b.slot]))
             discovered=[]
             def rediscover(manager):
                 # Generated observations only. The supervisor must initiate
@@ -439,10 +438,9 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                 for index in range(count):
                     discovered.append(media.enter_context(attachment(images[index],index,manager)))
                 assert not manager.workers.backends
-            controller=stack.enter_context(supervisor_session(journal,backend,rediscover=rediscover))
+            controller=stack.enter_context(service.open(rediscover))
             assert len(discovered)==(count if restart else 0)
             if restart:print('PASS: startup rediscovered before independent review',case,len(discovered),flush=True)
-            stack.enter_context(control_socket(controller,uid,gid))
             result=controller.status()
             if not restart:
                 assert result==dict(enabled=False,active=(),blocked=())
@@ -459,12 +457,10 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                 policies.append(policy)
                 rows.append((req,name))
             from xel_importer.c_authority import Destination
-            from xel_importer.dplus_authority import DplusPolicy
-            from xel_importer.review_session import slot_reviews
             target=Destination('root',str(mount),'//127.0.0.1/archive',(1,))
             bindings={b.request:b for b in journal.load().entries}
-            assignments=[(bindings[req],DplusPolicy.parse(policies[i]),name) for i,(req,name) in enumerate(rows)]
-            profile=resources.enter_context(slot_reviews(controller,assignments,target,1))
+            profile=service.admit([(bindings[req],policies[i]) for i,(req,name) in enumerate(rows)],
+                                  target,1,names={bindings[req]:name for req,name in rows})
             for binding,review in profile.entries:
                 i=binding.slot
                 name,_,job=review.import_review
@@ -498,20 +494,13 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                 except BaseException:os.close(fd);raise
                 return fd,pin
             stack.enter_context(patch.object(mounted_session,'receive_view',view))
-            result=controller.refresh()
+            result=service.start()
             if restart:
                 print('Enabled supervisor restarted with freshly validated slots',result['active'],flush=True)
             assert result['active']==tuple(range(count)) and not result['blocked'],result
             active_slots=tuple(controller.workers.backends[b.slot].slot for b,_ in profile.entries)
             workers=dict(controller.workers.backends)
-            tasks=[];channels=[]
-            for binding,review in profile.entries:
-                i=binding.slot
-                worker=controller.workers.backends[i]
-                private=area/str(i);private.mkdir(mode=0o700)
-                rec=binding.request.record()
-                tasks.append((worker.serve,state,private,target))
-                channels.append(worker.channel)
+            rec=profile.entries[-1][0].request.record()
             params=area/'parameters.json'
             params.write_text(json.dumps(dict(record=asdict(rec),root=str(mount),state=str(state),owned_image=str(images[0]),
                 case=case,evidence=str(evidence),mounted=True,mode='D+',slots=slots,sync=remote.fileno(),restart=restart,
@@ -528,8 +517,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                     child=subprocess.run([sys.executable,'-B',str(Path.cwd()/'lab_run225_c_browser.py'),'--child',str(params)],
                         user=uid,group=gid,extra_groups=[],pass_fds=(remote.fileno(),),env=env,timeout=240)
                     assert child.returncode==(75 if fault else 0),child.returncode
-            with ThreadPoolExecutor(max_workers=count) as pool:
-                results=[pool.submit(fn,*args) for fn,*args in tasks]
+            with service.serve(state,area) as results:
                 try:
                     run_browser(case=='crash')
                     if case=='crash':
@@ -546,12 +534,11 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                         print('PASS: independent helper reports no live lease after web loss',flush=True)
                 finally:
                     barrier.abort()
-                    for channel,result in zip(channels,results):
-                        if not result.done():channel.shutdown(socket.SHUT_RDWR)
-                        result.result(timeout=40)
             for i,slot in enumerate(slots):
                 output=share/slot['name']
-                if case in ('midcopy','mid-disable','crash') and i==0:
+                if case=='idle-preview':
+                    assert not output.exists()
+                elif case in ('midcopy','mid-disable','crash') and i==0:
                     published=output/'volume-01'
                     partial={p.relative_to(published).as_posix():(p.stat().st_ino,p.read_bytes())
                              for p in published.rglob('*') if p.is_file()}
@@ -582,17 +569,19 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
             if case=='reconnected':
                 prior=share/'dplus-withdraw-0'
                 assert prior.stat().st_ino==retained and not any(p.is_file() for p in prior.rglob('*'))
-            if case in ('dual','active-disable','mid-disable'):
+            if case in ('dual','active-disable','mid-disable','idle-preview'):
                 assert controller.status()==dict(enabled=False,active=(),blocked=())
                 assert all(not binding.socket_path.exists() for binding,_ in profile.entries)
             for binding,review in profile.entries:
                 controller.withdraw(binding.slot,binding.request.generation)
                 status=controller.refresh()
                 assert binding.slot not in status['active'] and not status['blocked'],status
-                assert workers[binding.slot].receipts==sorted(review.import_review[1:])
+                expected_ids=sorted(review.import_review[1:])
+                if case=='idle-preview':expected_ids=[] if binding.slot else [review.import_review[1]]
+                assert workers[binding.slot].receipts==expected_ids
             assert not journal.load().entries
-            if case in ('dual','active-disable','mid-disable'):
-                resources.close()
+            if case in ('dual','active-disable','mid-disable','idle-preview'):
+                service.retire()
                 assert not PROFILE.exists()
                 params.write_text(json.dumps(dict(json.loads(params.read_text()),case='enable',restart=True)))
                 run_browser()
@@ -601,7 +590,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                 # A missing receipt ledger must retain the reservation and quarantine.
                 (journal_dir/'released.json').rename(journal_dir/'withheld.json')
                 assert controller.disable()==dict(enabled=False,active=(),blocked=())
-                resources.close()
+                service.retire()
                 assert not PROFILE.exists()
                 params.write_text(json.dumps(dict(json.loads(params.read_text()),case='recovery')))
                 run_browser()
@@ -614,6 +603,6 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
     clean_boot_boundary(journal_dir,False)
     def unexpected_scan(manager):
         raise AssertionError('Disabled supervisor scanned devices')
-    with supervisor_session(JournalStore(journal_dir),backend,rediscover=unexpected_scan) as stopped:
+    with supervisor_session(JournalStore(journal_dir),service.backend,rediscover=unexpected_scan) as stopped:
         assert stopped.status()==dict(enabled=False,active=(),blocked=())
         print('PASS: explicit disable survives supervisor restart',flush=True)

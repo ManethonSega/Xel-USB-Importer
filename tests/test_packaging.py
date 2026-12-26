@@ -162,6 +162,8 @@ class PackagingTests(unittest.TestCase):
         with tarfile.open(str(self.output)+".dplus-disabled.tar.gz") as archive:
             self.assertIn("xel_importer/dplus_authority.py",archive.getnames())
             self.assertIn("deployment/dplus/static-policy.example.json",archive.getnames())
+            self.assertIn("deployment/dplus/mounted.example.json",archive.getnames())
+            self.assertIn("xel_importer/dplus_service.py",archive.getnames())
         self.assertEqual(sum("/opt/xel-importer/offline_smoke.py" in x for x in self.commands()),2)
         self.assertEqual(sum("/opt/xel-importer/qualify_resources.py" in x for x in self.commands()),2)
         self.assertNotEqual(self.invoke("verify_bundle.sh").returncode,0)

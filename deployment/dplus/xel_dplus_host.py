@@ -620,7 +620,72 @@ def remove(node):
     atomic_json(ACTIVE, request)
 
 
+def mounted_service(store, target, private, stopping):
+    # Explicit disposable host only. The existing Docker guard, protected
+    # candidates and exclusions are still required for every fresh cohort.
+    import tempfile
+    from xel_importer.dplus_authority import DplusPolicy
+    from xel_importer.dplus_slot import SlotInventory
+    from xel_importer.dplus_service import MountedService
+    if len(target.operators)!=1:fail('One local operator required')
+    pending=[]
+    def discover(manager):
+        pending.extend(supervised_rediscover(manager))
+    def observed(binding):
+        inventory=SlotInventory(DplusPolicy.parse(service.policies[binding]),binding)
+        return inventory.scan()==[binding.request.record()]
+    service=MountedService(store,10001,10001,observed)
+    with service.open(discover) as manager:
+        while not stopping.is_set():
+            status=manager.status()
+            if status['blocked']:fail('Outstanding D+ worker release')
+            if not status['enabled']:
+                stopping.wait(.5)
+                continue
+            if not pending:discover(manager)
+            if not pending:
+                stopping.wait(2)
+                continue
+            service.admit(pending,target,target.operators[0])
+            pending.clear()
+            service.start()
+            with tempfile.TemporaryDirectory(dir=private) as area:
+                with service.serve(Path('/var/lib/xel-importer'),area) as jobs:
+                    while not all(job.done() for job in jobs):
+                        if stopping.wait(.25):
+                            for worker in service.workers.values():worker.revoke()
+                            break
+                        if not manager.status()['enabled']:break
+                service.retire()
+
+
+def run_mounted():
+    import signal
+    import threading
+    from xel_importer.c_authority import Destination
+    from xel_importer.generation_journal import JournalStore
+    row=trusted_json('/etc/xel-dplus-host/mounted.json')
+    if set(row)!={'purpose','target'} or row['purpose']!='disposable-dplus-imports':
+        fail('Disposable mounted profile required')
+    target=Destination.parse(row['target'])
+    root=Path('/var/lib/xel-dplus-mounted')
+    private=Path('/run/xel-dplus-mounted')
+    for folder in (root,private):
+        st=folder.lstat()
+        if not stat.S_ISDIR(st.st_mode) or st.st_uid!=0 or st.st_mode&0o077:
+            fail('Private service directory required')
+    journal=JournalStore(root/'journal')
+    if not journal.root.exists():
+        journal.root.mkdir(mode=0o700)
+        journal.initialize()
+    stopping=threading.Event()
+    signal.signal(signal.SIGTERM,lambda *_:stopping.set())
+    mounted_service(journal,target,private,stopping)
+
+
 def main(argv):
+    if os.geteuid()==0 and argv[1:]==['mounted-disposable']:
+        return run_mounted()
     if os.geteuid() != 0 or len(argv) != 3 or argv[1] not in ("add", "remove"):
         fail("Usage: xel-dplus-hotplug add|remove /dev/sdX (root only)")
     # udev service instances can overlap. Serialize admission/removal so both

@@ -142,7 +142,12 @@ class ReviewedSlot:
             # The operator may leave a device idle before selecting files.
             # Only a complete, queued claim starts the transfer deadline.
             while self.current():
-                if select.select([channel],[],[],.25)[0]:
+                try:ready=select.select([channel],[],[],.25)[0]
+                except (ValueError,OSError):
+                    if self.withdrawn.is_set():return
+                    raise
+                if self.withdrawn.is_set():return
+                if ready:
                     from .active_transfer import transfer_scope,pulse
                     def live():
                         if not self.current():return False

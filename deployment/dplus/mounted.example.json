@@ -1,0 +1,9 @@
+{
+  "purpose": "disposable-dplus-imports",
+  "target": {
+    "id": "archive",
+    "operators": [1],
+    "path": "/mnt/xel-archive",
+    "source": "//127.0.0.1/archive"
+  }
+}

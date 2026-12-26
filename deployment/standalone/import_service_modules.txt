@@ -24,6 +24,7 @@ xel_importer/dplus_mounted.py
 xel_importer/dplus_multi.py
 xel_importer/dplus_peer.py
 xel_importer/dplus_profile.py
+xel_importer/dplus_service.py
 xel_importer/dplus_slot.py
 xel_importer/engine_identity.py
 xel_importer/filesystems.py

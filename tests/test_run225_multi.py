@@ -410,3 +410,12 @@ class ReleasedTransferTests(unittest.TestCase):
             with self.assertRaises(SourceDenied):journal.released('../invalid')
             (Path(tmp)/'released.json').write_text('["invalid"]')
             with self.assertRaises(SourceDenied):journal.released(key)
+
+class ServiceSlotTests(unittest.TestCase):
+    def test_denies_non_reviewed_or_partial_sets(self):
+        from xel_importer.dplus_service import assignments
+        raw,policy=envelope()
+        a,b=[entry[0] for entry in load(raw).entries]
+        with self.assertRaises(SourceDenied):assignments((a,b),[(a,policy)],{})
+        with self.assertRaises(SourceDenied):assignments((a,b),[(a,policy),(a,policy)],{})
+        with self.assertRaises(SourceDenied):assignments((),[],{})
