@@ -332,10 +332,14 @@ def crash_mapping(source_fd, source, source_node, payload, offset, sector, mount
     print(f'PASS: SIGKILL of genuine mounted private namespace, observed autoclear and retained original exclusive lease, sector={sector}', flush=True)
 
 
-def generate_filesystem(base, label, filesystem, *, as_path=False):
+def generate_filesystem(base, label, filesystem, *, as_path=False, pair=False):
     """Format a new regular fixture; exFAT population mounts only that test copy RW."""
     expected = b'Xel known mounted fixture bytes\n'
     tree = base / f'tree-{label}'; tree.mkdir(mode=0o755)
+    if pair:
+        expected = (filesystem + ' sample').encode()
+        sibling = tree / 'skip.txt'
+        sibling.write_bytes((filesystem + ' excluded').encode())
     sample = tree / 'sample.txt'; sample.write_bytes(expected)
     fs = base / f'filesystem-{label}.img'
     with fs.open('xb') as f: f.truncate((64 if filesystem in ('fat16', 'fat32') else 32)*1024*1024)
@@ -351,9 +355,11 @@ def generate_filesystem(base, label, filesystem, *, as_path=False):
     elif filesystem in ('fat16', 'fat32'):
         subprocess.run(['mkfs.fat', '-F', filesystem[-2:], str(fs)], timeout=30, check=True)
         subprocess.run(['mcopy', '-i', str(fs), str(sample), '::sample.txt'], timeout=30, check=True)
+        if pair: subprocess.run(['mcopy', '-i', str(fs), str(sibling), '::skip.txt'], timeout=30, check=True)
     elif filesystem == 'ntfs':
         subprocess.run(['mkfs.ntfs', '-F', '-Q', str(fs)], timeout=30, check=True)
         subprocess.run(['ntfscp', str(fs), str(sample), '/sample.txt'], timeout=30, check=True)
+        if pair: subprocess.run(['ntfscp', str(fs), str(sibling), '/skip.txt'], timeout=30, check=True)
     elif filesystem == 'exfat':
         subprocess.run(['mkfs.exfat', str(fs)], timeout=30, check=True)
         prep = base / f'populate-{label}'; prep.mkdir()
@@ -366,6 +372,7 @@ def generate_filesystem(base, label, filesystem, *, as_path=False):
             backing_sys = (Path('/sys/dev/block') / record[2]).resolve(strict=True)
             require((backing_sys / 'loop' / 'backing_file').read_text().strip() == str(fs), 'Wrong loop backing for population')
             (prep / 'sample.txt').write_bytes(expected)
+            if pair: (prep / 'skip.txt').write_bytes(sibling.read_bytes())
         finally:
             require(record is not None and mount_record(prep) == record, 'ExFAT prep mount changed; refusing unmount')
             subprocess.run(['umount', '--', str(prep)], timeout=15, check=True)

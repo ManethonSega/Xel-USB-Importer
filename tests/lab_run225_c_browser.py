@@ -135,7 +135,7 @@ def browse(params):
                         assert conn.execute("SELECT COUNT(*) FROM events WHERE job_id=? AND kind='reviewed-plan'",(job,)).fetchone()[0]==1
                     require(conn.execute("SELECT COUNT(*) FROM events WHERE job_id=? AND kind='mounted-rsync'",(job,)).fetchone()[0]==1,'Missing real queue transfer evidence')
                     rows=conn.execute("SELECT * FROM import_plan_entries WHERE job_id=? AND kind='file'",(job,)).fetchall()
-                    require(len(rows)==(params['scale']['files'] if params.get('scale') else 33 if params.get('comparison') else 1 if params['case'] in ('selected','second') else 4 if params['case']=='partitions' else 2) and all(
+                    require(len(rows)==(8 if params['case']=='gpt' else 4 if params['case']=='gpt-selected' else params['scale']['files'] if params.get('scale') else 33 if params.get('comparison') else 1 if params['case'] in ('selected','second') else 4 if params['case']=='partitions' else 2) and all(
                         r['status']=='published' and r['source_sha256']==r['staged_sha256'] and
                         r['stage_ino']==r['output_ino'] for r in rows),'Mounted manifest publication evidence differs')
                     require(not conn.execute('SELECT 1 FROM reservations WHERE job_id=?',(job,)).fetchone(),'Queue reservation not retired')
@@ -143,6 +143,64 @@ def browse(params):
         finally:
             proceed.set();server.should_exit=True;thread.join(30)
             require(not thread.is_alive(),'Normal C HTTPS app did not stop')
+
+
+def packaged_web(packaged,state,mount,uid,gid,params,job,env,method,case):
+    from lab_run225_package import launch,offline_launcher
+    from xel_importer import mounted_session
+    params.write_text(json.dumps(dict(json.loads(params.read_text()),mode=method,restart=False)))
+    credentials={actor:secrets.token_urlsafe(24) for actor in ('operator','administrator')}
+    start=offline_launcher(packaged,state,mount,uid,gid,(job,))
+    launched=[]
+    def packaged_consumer(*args):
+        worker=start(*args)
+        launched.append(worker)
+        return worker
+    with patch.object(mounted_session,'start_consumer',packaged_consumer):
+        launch(packaged,credentials,uid,gid,params,None,env)
+    require(len(launched)==(4 if case.startswith('gpt') else 1) and all(worker.returncode==0 for worker in launched),
+            'Missing exact packaged consumer exit')
+
+
+def mixed_disk(area):
+    """Four independently formatted regular files, never write to a device."""
+    from lab_run225_slice_mapping import generate_filesystem
+    image=area/'gpt.img'
+    families=('fat16','fat32','exfat','ntfs')
+    table=['label: gpt','unit: sectors']
+    with tempfile.TemporaryDirectory(dir=area) as temp:
+        parts=[]
+        start=2048
+        for family in families:
+            fixture,_=generate_filesystem(Path(temp),family,family,as_path=True,pair=True)
+            size=fixture.stat().st_size//512
+            parts.append((start,fixture))
+            table.append(f'start={start}, size={size}, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7')
+            start+=size
+        with image.open('xb') as disk:disk.truncate((start+2048)*512)
+        subprocess.run(['sfdisk','--no-reread','--no-tell-kernel',str(image)],
+                       text=True,input='\n'.join(table)+'\n',check=True,timeout=20)
+        with image.open('r+b') as disk:
+            for start,fixture in parts:
+                disk.seek(start*512)
+                with fixture.open('rb') as source:shutil.copyfileobj(source,disk)
+            disk.flush()
+            os.fsync(disk.fileno())
+    image.chmod(0o400)
+    return image,families
+
+
+def check_mixed(root,families,selected):
+    expected={f'volume-{i:02}':None for i in range(1,len(families)+1)}
+    for i,family in enumerate(families,1):
+        expected[f'volume-{i:02}/sample.txt']=(family+' sample').encode()
+        if not selected:expected[f'volume-{i:02}/skip.txt']=(family+' excluded').encode()
+    for path in root.rglob('*'):
+        key=path.relative_to(root).as_posix()
+        require(key in expected and not path.is_symlink(),'Unexpected GPT output '+key)
+        data=expected.pop(key)
+        require(path.is_dir() if data is None else path.is_file() and path.read_bytes()==data,'GPT contents differ '+key)
+    require(not expected,'Missing GPT output '+repr(list(expected)))
 
 
 def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,bench=None,scale=None,packaged=None):
@@ -186,6 +244,10 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
                     item=root/vid/k
                     require(not item.is_symlink() and item.read_bytes()==(b'second:'+v if n==2 else v),'Wrong partition payload')
             require(names==target,'Partition selection leaked a sibling or omitted entries')
+    elif case in ('gpt','gpt-selected'):
+        image,families=mixed_disk(area)
+        expected=digest(image)
+        def verify():check_mixed(share/name,families,case=='gpt-selected')
     elif bench is None:
         image=area/'fresh-source.img'
         from lab_reviewed_loop import BROWSER_FILES
@@ -219,6 +281,8 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
                     owned_image=str(image),case=case,evidence=str(evidence),job=job,mounted=mounted,name=name,mode='D+',comparison=bench is not None,scale=scale)))
                 params.chmod(0o644)
                 env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1','HOME':pwd.getpwuid(uid).pw_dir}
+                if packaged is not None:
+                    return packaged_web(packaged,state,mount,uid,gid,params,job,env,'D+',case)
                 subprocess.run([sys.executable,'-B',str(Path.cwd()/'lab_run225_c_browser.py'),'--child',str(params)],
                                user=uid,group=gid,extra_groups=[],env=env,check=True,timeout=web_timeout)
             begin=time.monotonic()
@@ -289,20 +353,7 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
                     env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1','HOME':pwd.getpwuid(uid).pw_dir}
                     begin=time.monotonic()
                     if packaged is not None:
-                        from lab_run225_package import launch,offline_launcher
-                        from xel_importer import mounted_session
-                        params.write_text(json.dumps(dict(json.loads(params.read_text()),mode='C',restart=False)))
-                        credentials={actor:secrets.token_urlsafe(24) for actor in ('operator','administrator')}
-                        start=offline_launcher(packaged,state,mount,uid,gid,(job,))
-                        launched=[]
-                        def packaged_consumer(*args):
-                            worker=start(*args)
-                            launched.append(worker)
-                            return worker
-                        with patch.object(mounted_session,'start_consumer',packaged_consumer):
-                            launch(packaged,credentials,uid,gid,params,None,env)
-                        require(len(launched)==1 and launched[0].returncode==0,
-                                'Missing exact packaged C consumer exit')
+                        packaged_web(packaged,state,mount,uid,gid,params,job,env,'C',case)
                     else:
                         process=subprocess.Popen([sys.executable,'-B',str(Path.cwd()/'lab_run225_c_browser.py'),'--child',str(params)],
                             user=uid,group=gid,extra_groups=[],env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
@@ -380,11 +431,15 @@ def main(evidence,pair=None,scale_case=None,packaged=None):
                     require(Path(unit.__file__).resolve().parent==runtime,'Unexpected supervisor module')
                 print('PASS: C and D+ broker, supervisor and peer sources come from the offline image',flush=True)
             shutil.copytree(runtime,modules/'xel_importer',ignore=shutil.ignore_patterns('__pycache__'))
-            for name in ('lab_run225_profile.py','lab_run225_package.py','lab_run225_scale.py','lab_run225_inventory_scale.py','lab_run225_simultaneous.py','run225_paired.py','qualify_run18_rsync.py','lab_run225_dplus_mount.py','test_dplus_hotplug.py','lab_run225_c_browser.py','lab_run225_cifs.py','lab_reviewed_loop.py','lab_operator_browser.py','browser_smoke.py'):
+            for name in ('lab_run225_slice_mapping.py','lab_run225_profile.py','lab_run225_package.py','lab_run225_scale.py','lab_run225_inventory_scale.py','lab_run225_simultaneous.py','run225_paired.py','qualify_run18_rsync.py','lab_run225_dplus_mount.py','test_dplus_hotplug.py','lab_run225_c_browser.py','lab_run225_cifs.py','lab_reviewed_loop.py','lab_operator_browser.py','browser_smoke.py'):
                 shutil.copyfile(Path(__file__).with_name(name),modules/name)
             # All worker identities can traverse the root-owned immutable code.
             os.chdir(modules);os.environ['PYTHONPATH']=str(modules)
             with cifs(c_profile_scope=True,writer=(uid,gid),disk_backed=bool(scale_case)) as (mount,share):
+                if not scale_case and not pair:
+                    for direct in (False,True):
+                        for case in ('gpt','gpt-selected'):
+                            trial(base,mount,share,case,uid,gid,evidence,mounted=True,dplus=direct,packaged=packaged)
                 if packaged is not None:
                     from lab_run225_simultaneous import simultaneous
                     simultaneous(base,mount,share,uid,gid,evidence,image_id=packaged)

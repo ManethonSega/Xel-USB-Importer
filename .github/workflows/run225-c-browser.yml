@@ -61,7 +61,7 @@ jobs:
           python -m pip check
           PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/xel-browser" python -m playwright install --with-deps chromium
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends e2fsprogs rsync util-linux samba cifs-utils libtsk-dev libseccomp-dev
+          sudo apt-get install -y --no-install-recommends e2fsprogs rsync util-linux fdisk dosfstools mtools exfatprogs ntfs-3g samba cifs-utils libtsk-dev libseccomp-dev
           sudo systemctl stop smbd.service nmbd.service || true
           for unit in udisks2.service autofs.service; do
             state=$(systemctl show --property=LoadState --value "$unit" || true)
@@ -72,6 +72,8 @@ jobs:
           done
           gcc -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wl,-z,relro,-z,now -o /tmp/xel-fs-reader xel_importer/native/reader.c -ltsk -lseccomp
           sudo install -o root -g root -m 0555 /tmp/xel-fs-reader /usr/local/bin/xel-fs-reader
+          sudo mkdir /opt/xel-importer
+          sha256sum /usr/local/bin/xel-fs-reader /usr/bin/rsync /usr/sbin/blkid | sudo tee /opt/xel-importer/tool-sha256.txt
       - name: Verify the disposable guest launcher drops its capabilities
         run: python tests/lab_run225_service.py
       - name: Actual ordinary C and D+ browser full, selected and operator-revoked fixtures

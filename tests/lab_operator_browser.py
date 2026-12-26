@@ -161,7 +161,8 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
         assert operator.request.post(origin+"/api/imports/inventory",headers=headers,data={**request,"name":"different"}).status==403
         comparison=parameters.get('comparison',False)
         scale=parameters.get('scale')
-        sample=scale['sample'] if scale else ".études-مرحبا.txt" if comparison else "études.txt"
+        gpt=case in ('gpt','gpt-selected')
+        sample='sample.txt' if gpt else scale['sample'] if scale else ".études-مرحبا.txt" if comparison else "études.txt"
         started=time.monotonic()
         with operator.expect_response(lambda r:r.url==origin+"/api/imports/inventory"
                                       and r.request.method=="POST",timeout=60000) as response:
@@ -185,6 +186,13 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
             operator.locator("#source-filter").fill(sample)
         else:assert any(e["path"][-1]==sample for e in inventory["entries"]),inventory["volumes"]
         expect(operator.locator("#selection")).to_contain_text(sample, timeout=60000)
+        if gpt:
+            assert [(v["filesystem"],v["status"]) for v in inventory["volumes"]]==[
+                (family,"readable") for family in ("fat16","fat32","exfat","ntfs")],inventory["volumes"]
+            if case=="gpt-selected":
+                operator.locator("#all-files").uncheck()
+                for i in range(1,5):
+                    operator.get_by_label(f"volume-{i:02} / sample.txt").check()
         if case=="second":
             operator.locator("#all-files").uncheck()
             operator.get_by_label("Folder · volume-02 / DOCS",exact=True).check()
@@ -280,6 +288,20 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
             with (out/(name+'-timing.json')).open('x') as file:json.dump(result,file)
             if errors:raise RuntimeError('Browser errors during benchmark')
             browser.close()
+            return
+        if gpt:
+            selected=case=='gpt-selected'
+            expected={}
+            for i,family in enumerate(('fat16','fat32','exfat','ntfs'),1):
+                expected[(f'volume-{i:02}','sample.txt')]=hashlib.sha256((family+' sample').encode()).hexdigest()
+                if not selected:expected[(f'volume-{i:02}','skip.txt')]=hashlib.sha256((family+' excluded').encode()).hexdigest()
+            assert report['selection']==([list(k) for k in expected] if selected else None),report['selection']
+            assert report['verified_files']==len(expected)
+            assert {tuple(e['path']):e['expected_hash'] for e in report['entries'] if e['kind']=='file' and e['status']=='verified'}==expected
+            assert not errors,errors
+            capture_panel(operator,'#report-panel',out/(name+'-report.png'))
+            browser.close()
+            print('PASS: GPT FAT16 FAT32 exFAT NTFS HTTPS checked every selected hash',name,flush=True)
             return
         if case in ('partitions','second'):
             assert report['state']=='completed' and report['verified_files']==(1 if case=='second' else 4),report

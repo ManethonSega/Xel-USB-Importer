@@ -254,7 +254,7 @@ def launch(image,credentials,uid,gid,params,remote,env):
     if method=='C':
         from xel_importer.c_profile import PROFILE as guest_profile
         from xel_importer.c_authority import SOCKET
-        assert row['case'] in ('full','selected') and row['mounted'] and not row['restart']
+        assert row['case'] in ('full','selected','gpt','gpt-selected') and row['mounted'] and not row['restart']
         observation=guest_observation(row['record'],row['owned_image'])
         runtime=SOCKET.parent
         profile_root=guest_profile.parent
@@ -330,7 +330,7 @@ if __name__=='__main__':
     db=SimpleNamespace(connect=lambda:contextlib.closing(sqlite3.connect(uri,uri=True)))
     app=SimpleNamespace(state=SimpleNamespace(db=db))
     passwords=json.load(sys.stdin)
-    if params.get('mode')=='C':
+    if params.get('mode')=='C' or params['case'] in ('gpt','gpt-selected'):
         from lab_operator_browser import exercise_browser
         import threading
         exercise_browser(sys.argv[2],Path(params['state'])/'cert.pem',Path(params['root']),params['name'],
@@ -346,7 +346,7 @@ if __name__=='__main__':
             assert not conn.execute('SELECT 1 FROM reservations').fetchone()
             rows=conn.execute("""SELECT status,source_sha256,staged_sha256,stage_ino,output_ino
                                FROM import_plan_entries WHERE job_id=? AND kind='file'""",(job,)).fetchall()
-            assert len(rows)==(1 if params['case']=='selected' else 2)
+            assert len(rows)=={'gpt':8,'gpt-selected':4,'full':2,'selected':1}[params['case']]
             assert all(status=='published' and a and a==b and c and c==d for status,a,b,c,d in rows)
     else:
         outcome=exercise(sys.argv[2],passwords,params,app)
