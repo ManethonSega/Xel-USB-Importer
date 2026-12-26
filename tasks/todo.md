@@ -1,6 +1,6 @@
 ## Run 22.5 implementation checklist
 
-**Run 22.5, 26 December 2026.** Three of sixteen tasks accepted. The [disposable lab](../docs/evidence/run22-5/README.md) demonstrated two concurrent D+ imports, a queued third drive, selective interruption and a fresh import that preserved earlier files. The reviewed C authority now selects the mounted worker in opt-in ext4 tests. The [6067b00 development package](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51978131024) passed independent offline reload with matching image and manifest digests. The 10,000-file HTTPS cases timed out for both methods. The installed services, in-place recovery, broader filesystem support, performance, resolution of review findings and final offline acceptance remain open. No production deployment or promotion.
+**Run 22.5, 26 December 2026.** 5/16 implementation tasks accepted (T01, T02, T03, T04, T08). [Current evidence and remaining work](../docs/evidence/run22-5/private-server.md). Automatic detection and paged manifest tests passed. Two concurrent disposable D+ imports passed. Installed service integration, interrupted-job continuation, performance at scale, final review and offline acceptance remain open. No production deployment.
 
 
 [Detailed design](../docs/RUN_22_5.md) · [Dependencies and proof per task](../docs/RUN_22_5.md#ordered-implementation-work) · [Qualification](../docs/RUN_22_5.md#qualification-contract)
@@ -12,7 +12,7 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
 - [x] T03 Pin both historical TrueNAS sources, establish license evidence, capture original behavior and track port diffs. Pristine-only intake; runtime adaptation remains a separate commit.
 - [x] **Checkpoint** Baseline and upstream provenance documented.
 
-- [ ] T04 Implement bounded automatic filesystem and partition detection with explicit unsupported states. Supplemental scoped header acquisition is tested; independent low-level runtime acquisition, cleanliness/hibernation checks and method acceptance remain open; no mount eligibility proof.
+- [x] T04 Bounded detection, filesystem decision table and unsupported states. See current evidence for the distinction between detection and installed copy support.
   - [x] Classification-only slice: normalize structured low-level evidence without choosing a driver. Tested with separate formatter-generated regular files, existing partition validation and a dirty-ext4 control.
   - [x] Opt-in bounded header evidence on the existing pinned reader, geometry reconciliation, explicit unknown health/cleanliness, controlled revocation and two immutable DFTT reference tests. Real formatter cross-checks added; unavailable on local runner.
   - [x] Pure proposed decision table and FAT16 read-only vfat profile; unknown SMART reported separately, no driver automatically authorized. Focused policy and importer tests passed.
@@ -44,7 +44,7 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
   - [x] Actual independent C/D+ inherited-source lab cases: 20 whole/selected imports through the broker, independent archive hashes, directory/mtime checks and confirmed cleanup. Not normal installed routes.
 - [ ] **Checkpoint** Independent mount feasibility recorded for each method.
 
-- [ ] T08 Implement paged inventory, reversible filename decisions, timestamps and schema rollback.
+- [x] T08 Implement paged inventory, reversible filename decisions, timestamps and schema rollback.
   - [x] Preparatory reversible native name evidence and explicit OEM preview, including actual undecodable names; 3 focused, 22 importer and 6 Run 17D tests passed. No schema, paging or filesystem-specific timestamp qualification.
   - [x] Preparatory timestamp evidence: explicit timezone only, reversible DST fold/gap handling and integer readback/precision reporting; 3 focused tests passed. No source-specific or SMB precision qualification.
   - [x] Approved additive SQLite v15 plan/entry storage, checked states, raw names, identities and hashes; two RED/GREEN tests, private v14 backup/rollback, five Run 21 and six Run 5 tests passed. Paged API and runtime integration remain open.

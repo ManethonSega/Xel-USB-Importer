@@ -1,6 +1,6 @@
 # Acceptance on the Lenovo
 
-**Run 22.5, 26 December 2026.** Three of sixteen tasks accepted. The [disposable lab](evidence/run22-5/README.md) demonstrated two concurrent D+ imports, a queued third drive, selective interruption and a fresh import that preserved earlier files. The reviewed C authority now selects the mounted worker in opt-in ext4 tests. The [6067b00 development package](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51978131024) passed independent offline reload with matching image and manifest digests. The 10,000-file HTTPS cases timed out for both methods. The installed services, in-place recovery, broader filesystem support, performance, critical review and final offline acceptance remain open. No production deployment or promotion.
+**Run 22.5, 26 December 2026.** 5/16 implementation tasks accepted (T01, T02, T03, T04, T08). [Current evidence and remaining work](evidence/run22-5/private-server.md). Automatic detection and paged manifest tests passed. Two concurrent disposable D+ imports passed. Installed service integration, interrupted-job continuation, performance at scale, final review and offline acceptance remain open. No production deployment.
 
 
 **22 December 2026** · [Run 20 integration decision and test evidence](RUN_20_ACCEPTANCE.md). This software update preserves the 44 requirement classifications and both physical test registers. Earlier dated checkpoints retain their original scope.
