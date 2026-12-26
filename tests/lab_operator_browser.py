@@ -157,7 +157,8 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
         expect(operator.locator("#device-info")).to_contain_text("once")
         assert operator.request.post(origin+"/api/imports/inventory",headers=headers,data={**request,"name":"different"}).status==403
         comparison=parameters.get('comparison',False)
-        sample=".études-مرحبا.txt" if comparison else "études.txt"
+        scale=parameters.get('scale')
+        sample=scale['sample'] if scale else ".études-مرحبا.txt" if comparison else "études.txt"
         started=time.monotonic()
         with operator.expect_response(lambda r:r.url==origin+"/api/imports/inventory"
                                       and r.request.method=="POST",timeout=60000) as response:
@@ -193,7 +194,7 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
             proceed.set()
             row = operator.locator(f'#jobs [data-job-id="{parameters["job"]}"]')
             terminal="interrupted" if interrupted else "completed"
-            expect(row).to_have_attribute("data-state",terminal,timeout=120000)
+            expect(row).to_have_attribute("data-state",terminal,timeout=460000 if scale else 120000)
         finally:
             proceed.set()
             if denied_directory is not None:denied_directory.chmod(0o700)
@@ -203,11 +204,13 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
         report=operator.request.get(origin+"/api/imports/"+parameters["job"]).json()
         if comparison:
             elapsed=time.monotonic()-started
-            assert report["state"]=="completed" and report["verified_files"]==33 and report["selection"] is None
+            count=scale['files'] if scale else 33
+            size=scale['bytes'] if scale else 33579034
+            assert report["state"]=="completed" and report["verified_files"]==count and report["selection"] is None
             mounted=any(e["kind"]=="mounted-rsync" for e in report["events"])
-            assert mounted==parameters["mounted"] and report["bytes_verified"]==33579034
-            result=dict(mounted=mounted,verified_files=33,bytes=report["bytes_verified"],seconds=elapsed,
-                        files_per_s=33/elapsed,verified_mib_s=report["bytes_verified"]/2**20/elapsed)
+            assert mounted==parameters["mounted"] and report["bytes_verified"]==size
+            result=dict(mounted=mounted,verified_files=count,bytes=report["bytes_verified"],seconds=elapsed,
+                        files_per_s=count/elapsed,verified_mib_s=report["bytes_verified"]/2**20/elapsed)
             with (out/(name+'-timing.json')).open('x') as file:json.dump(result,file)
             if errors:raise RuntimeError('Browser errors during benchmark')
             browser.close()

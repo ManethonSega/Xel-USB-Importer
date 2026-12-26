@@ -33,6 +33,7 @@ from xel_importer.protected_worker import ProtectedWorker
 from xel_importer.reviewed_import import ReviewedImportAdapter
 from lab_run225_cifs import cifs
 from lab_reviewed_loop import browser_fixture, browser_manifest
+from qualify_run18_rsync import digest
 
 
 def require(ok,detail):
@@ -118,7 +119,7 @@ def browse(params):
                     job=params['job']
                     require(conn.execute("SELECT COUNT(*) FROM events WHERE job_id=? AND kind='mounted-rsync'",(job,)).fetchone()[0]==1,'Missing real queue transfer evidence')
                     rows=conn.execute("SELECT * FROM import_plan_entries WHERE job_id=? AND kind='file'",(job,)).fetchall()
-                    require(len(rows)==(33 if params.get('comparison') else 1 if params['case']=='selected' else 2) and all(
+                    require(len(rows)==(params['scale']['files'] if params.get('scale') else 33 if params.get('comparison') else 1 if params['case']=='selected' else 2) and all(
                         r['status']=='published' and r['source_sha256']==r['staged_sha256'] and
                         r['stage_ino']==r['output_ino'] for r in rows),'Mounted manifest publication evidence differs')
                     require(not conn.execute('SELECT 1 FROM reservations WHERE job_id=?',(job,)).fetchone(),'Queue reservation not retired')
@@ -128,14 +129,14 @@ def browse(params):
             require(not thread.is_alive(),'Normal C HTTPS app did not stop')
 
 
-def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,bench=None):
+def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,bench=None,scale=None):
     key=('dplus-' if dplus else '')+('mounted-' if mounted else '')+case
     name='browser-'+key
     area=base/key;area.mkdir(mode=0o755)
     state=area/'state';state.mkdir(mode=0o700);os.chown(state,uid,gid)
     if bench is None:
         image=area/'fresh-source.img';browser_fixture(area,image);image.chmod(0o600)
-        expected=hashlib.sha256(image.read_bytes()).hexdigest()
+        expected=digest(image)
         def verify():browser_manifest(share/name,case)
     else:
         from run225_paired import oracle
@@ -158,18 +159,18 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
             def web(job):
                 params=area/'parameters.json'
                 params.write_text(json.dumps(dict(record=asdict(record),root=str(mount),state=str(state),
-                    owned_image=str(image),case=case,evidence=str(evidence),job=job,mounted=mounted,name=name,mode='D+',comparison=bench is not None)))
+                    owned_image=str(image),case=case,evidence=str(evidence),job=job,mounted=mounted,name=name,mode='D+',comparison=bench is not None,scale=scale)))
                 params.chmod(0o644)
                 env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1','HOME':pwd.getpwuid(uid).pw_dir}
                 subprocess.run([sys.executable,'-B',str(Path.cwd()/'lab_run225_c_browser.py'),'--child',str(params)],
-                               user=uid,group=gid,extra_groups=[],env=env,check=True,timeout=250)
+                               user=uid,group=gid,extra_groups=[],env=env,check=True,timeout=580 if scale else 250)
             begin=time.monotonic()
             run(area,mount,uid,gid,record,current,state,name,web,mounted=mounted)
             verify()
             fd=os.open(node,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
             try:verify_fd(fd,record)
             finally:os.close(fd)
-            require(hashlib.sha256(image.read_bytes()).hexdigest()==expected,'Original D+ fixture changed')
+            require(digest(image)==expected,'Original D+ fixture changed')
             print(f'PASS: D+ capability-free authority, HTTPS, server oracle, exclusive reopen, {key}; elapsed {time.monotonic()-begin:.3f}s',flush=True)
             return
         class Inventory:
@@ -217,14 +218,14 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
                     server=Server(SOCKET,authority);os.chown(SOCKET,0,gid);SOCKET.chmod(0o660)
                     thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
                     params=area/'parameters.json';params.write_text(json.dumps(dict(record=asdict(record),root=str(mount),
-                        state=str(state),owned_image=str(image),case=case,evidence=str(evidence),job=job,mounted=mounted,name=name,comparison=bench is not None)))
+                        state=str(state),owned_image=str(image),case=case,evidence=str(evidence),job=job,mounted=mounted,name=name,comparison=bench is not None,scale=scale)))
                     params.chmod(0o644)
                     env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1','HOME':pwd.getpwuid(uid).pw_dir}
                     begin=time.monotonic()
                     process=subprocess.Popen([sys.executable,'-B',str(Path.cwd()/'lab_run225_c_browser.py'),'--child',str(params)],
                         user=uid,group=gid,extra_groups=[],env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
                         text=True,start_new_session=True)
-                    stdout,stderr=process.communicate(timeout=250)
+                    stdout,stderr=process.communicate(timeout=580 if scale else 250)
                     print(stdout,end='',flush=True)
                     require(process.returncode==0,'Normal C browser failed: '+stderr)
                     require(not authority.leases and not journal.holders,'Reviewed C holder not released')
@@ -249,13 +250,13 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
         fd=os.open(node,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
         try:verify_fd(fd,record)
         finally:os.close(fd)
-        require(hashlib.sha256(image.read_bytes()).hexdigest()==expected,'Original fixture changed')
+        require(digest(image)==expected,'Original fixture changed')
     finally:
         if owned():subprocess.run(['losetup','--detach',str(node)],check=True,timeout=10)
         else:raise RuntimeError('Refusing to detach changed loop')
 
 
-def main(evidence,pair=None):
+def main(evidence,pair=None,scale_case=None):
     require(os.geteuid()==0 and os.environ.get('CI')=='true' and os.environ.get('GITHUB_ACTIONS')=='true'
             and os.environ.get('RUNNER_ENVIRONMENT')=='github-hosted','Dedicated disposable GitHub runner only')
     uid=int(os.environ['SUDO_UID']);gid=int(os.environ['SUDO_GID'])
@@ -270,11 +271,14 @@ def main(evidence,pair=None):
             base=Path(temp);base.chmod(0o755)
             modules=base/'code';modules.mkdir(mode=0o755)
             shutil.copytree(Path(__file__).resolve().parents[1]/'xel_importer',modules/'xel_importer',ignore=shutil.ignore_patterns('__pycache__'))
-            for name in ('lab_run225_simultaneous.py','run225_paired.py','qualify_run18_rsync.py','lab_run225_dplus_mount.py','test_dplus_hotplug.py','lab_run225_c_browser.py','lab_run225_cifs.py','lab_reviewed_loop.py','lab_operator_browser.py','browser_smoke.py'):
+            for name in ('lab_run225_scale.py','lab_run225_inventory_scale.py','lab_run225_simultaneous.py','run225_paired.py','qualify_run18_rsync.py','lab_run225_dplus_mount.py','test_dplus_hotplug.py','lab_run225_c_browser.py','lab_run225_cifs.py','lab_reviewed_loop.py','lab_operator_browser.py','browser_smoke.py'):
                 shutil.copyfile(Path(__file__).with_name(name),modules/name)
             # All worker identities can traverse the root-owned immutable code.
             os.chdir(modules);os.environ['PYTHONPATH']=str(modules)
-            with cifs(c_profile_scope=True,writer=(uid,gid)) as (mount,share):
+            with cifs(c_profile_scope=True,writer=(uid,gid),disk_backed=bool(scale_case)) as (mount,share):
+                if scale_case:
+                    from lab_run225_scale import run
+                    return run(trial,base,mount,share,uid,gid,evidence,*scale_case)
                 if pair:
                     from run225_paired import paired
                     return paired(trial,base,mount,share,uid,gid,evidence,*pair)
@@ -291,6 +295,8 @@ def main(evidence,pair=None):
 if __name__=='__main__':
     if len(sys.argv)==3 and sys.argv[1]=='--child':
         browse(json.loads(Path(sys.argv[2]).read_text()))
+    elif len(sys.argv)==5 and sys.argv[1]=='--scale':
+        main(Path(sys.argv[2]).absolute(),scale_case=(sys.argv[3],sys.argv[4]))
     elif len(sys.argv)==5 and sys.argv[1]=='--pair':
         main(Path(sys.argv[2]).absolute(),(sys.argv[3],int(sys.argv[4])))
     elif len(sys.argv)==2:main(Path(sys.argv[1]).absolute())
