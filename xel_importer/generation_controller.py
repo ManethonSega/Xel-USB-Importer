@@ -51,7 +51,8 @@ class GenerationController:
             if type(row) is not dict:raise SourceDenied('Invalid supervisor request')
             if set(row)=={'op','key'} and row['op']=='slots-released':
                 self.ownership.require_open()
-                return dict(protocol='generation-v2',released=self.journal.released(row['key']))
+                return dict(protocol='generation-v2',released=self.journal.released(row['key'])
+                            and not self.status()['blocked'])
             if (set(row)=={'op','enabled'} and row['op'] in ('set-enabled','slots-set-enabled')
                     and type(row['enabled']) is bool):
                 if not row['enabled']:

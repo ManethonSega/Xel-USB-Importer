@@ -186,33 +186,64 @@ def restore(store,prior,source,dest,route,proof):
     return frozenset(r[-1] for r in receipts)
 
 
-def recover_released(db):
-    """Run under the startup singleton. Never clear a quarantine or reuse a grant."""
+def recover_released(db,*,waiting_only=False):
+    """Retry only our exact startup hold. Older or unrelated holds stay intact."""
+    import time
     from .dplus_hotplug import manager_request
     from .generation_journal import release_key
     from .importer import ImportEngine
-    query="""SELECT j.id,j.user_id,e.detail FROM jobs j JOIN events e ON j.id=e.job_id
+    from .db import release_reservations
+    from .jobs import source_release_unconfirmed
+    query="""SELECT j.id,j.user_id,e.detail,cd.device_id,j.state,q.reason,q.created
+        FROM jobs j JOIN events e ON j.id=e.job_id
         JOIN connection_details cd ON cd.connection_id=j.connection_id
-        WHERE j.state='running' AND j.operation='import' AND e.kind='mounted-claim'
-        AND NOT EXISTS (SELECT 1 FROM source_quarantine WHERE device_id=cd.device_id)
+        LEFT JOIN source_quarantine q ON q.device_id=cd.device_id
+        WHERE ((j.state='running' AND q.reason IS NULL AND ?=0) OR
+               (j.state='interrupted' AND q.reason LIKE 'D+ awaiting release %'))
+        AND j.operation='import' AND e.kind='mounted-claim'
         AND NOT EXISTS (SELECT 1 FROM jobs other JOIN connection_details o ON other.connection_id=o.connection_id
-            WHERE other.id<>j.id AND o.device_id=cd.device_id AND other.state='running')
+            WHERE other.id<>j.id AND o.device_id=cd.device_id AND (other.state IN ('running','queued')
+             OR EXISTS (SELECT 1 FROM events op WHERE op.job_id=other.id AND op.kind='mounted-open'
+                 AND NOT EXISTS (SELECT 1 FROM events cl WHERE cl.job_id=other.id
+                    AND cl.kind='mounted-released' AND cl.id>op.id))))
         AND (SELECT COUNT(*) FROM events WHERE job_id=j.id AND kind='mounted-claim')=1
         AND EXISTS (SELECT 1 FROM events WHERE job_id=j.id AND kind='mounted-open' AND id<e.id)"""
     with db.connect() as conn:
-        pending=[tuple(row) for row in conn.execute(query) if mounted_pending(conn,row[0])]
-    for job,uid,detail in pending:
+        pending=[tuple(row) for row in conn.execute(query,(int(waiting_only),)) if mounted_pending(conn,row[0])]
+    for snapshot in pending:
+        job,uid,detail,device,state,reason,created=snapshot
+        try:key=release_key(job,uid,json.loads(detail)['digest'])
+        except (ValueError,TypeError,KeyError,SourceDenied,RecursionError):continue
+        hold='D+ awaiting release '+key
+        if reason is not None and reason!=hold:continue
         try:
-            key=release_key(job,uid,json.loads(detail)['digest'])
             reply=manager_request(dict(op='slots-released',key=key))
-            if reply.get('protocol')!='generation-v2' or reply.get('released') is not True:continue
+            released=reply.get('protocol')=='generation-v2' and reply.get('released') is True
         except (ValueError,TypeError,KeyError,OSError,SourceDenied,RecursionError):
-            continue
+            released=False
+        if not released and reason:continue
         with db.connect() as conn:
             conn.execute('BEGIN IMMEDIATE')
-            if not mounted_pending(conn,job) or not conn.execute(query+' AND j.id=? AND j.user_id=? AND e.detail=?',
-                    (job,uid,detail)).fetchone():continue
-            ImportEngine._event(conn,job,'mounted-released','D+ supervisor confirmed worker exit and exclusive reopen')
-            message='Service restarted. Approve the source again to check retained files.'
-            ImportEngine._event(conn,job,'interrupted',message)
+            check=conn.execute(query+' AND j.id=?',(int(waiting_only),job)).fetchone()
+            if not check or tuple(check)!=snapshot or not mounted_pending(conn,job):continue
+            if reason:
+                event=conn.execute("""SELECT 1 FROM events WHERE job_id=? AND kind='mounted-release-pending'
+                            AND detail=? AND created=?""",(job,key,created)).fetchone()
+                if not event:continue
+                conn.execute('DELETE FROM source_quarantine WHERE device_id=? AND reason=? AND created=?',
+                             (device,hold,created))
+            if source_release_unconfirmed(conn,device):
+                conn.rollback()
+                continue
+            if released:
+                ImportEngine._event(conn,job,'mounted-released','D+ supervisor confirmed exact worker and source release')
+                release_reservations(conn,job)
+                message='Service restarted. Approve the source again to check retained files.'
+            else:
+                now=time.time()
+                conn.execute('INSERT INTO source_quarantine VALUES(?,?,?)',(device,hold,now))
+                conn.execute("INSERT INTO events(job_id,kind,detail,created) VALUES(?,'mounted-release-pending',?,?)",
+                             (job,key,now))
+                message='Service restarted. Waiting for the D+ supervisor to confirm source release.'
+            if state=='running':ImportEngine._event(conn,job,'interrupted',message)
             conn.execute("UPDATE jobs SET state='interrupted',detail=? WHERE id=?",(message,job))

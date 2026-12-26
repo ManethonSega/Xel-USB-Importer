@@ -396,6 +396,8 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             with db.connect() as conn:
                 if conn.execute("SELECT 1 FROM jobs WHERE state IN ('queued','running') LIMIT 1").fetchone():return
 
+            from .mounted_continuation import recover_released
+            recover_released(db,waiting_only=True)
             revoked=app.state.dplus_revoked_receipts
             def retained_stopped_image():
                 # Preserve a revoked context only in this live registry, never

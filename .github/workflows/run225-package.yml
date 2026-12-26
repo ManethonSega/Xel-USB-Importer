@@ -38,6 +38,7 @@ name: Run 22.5 candidate offline package checkpoint
 # Sixteenth checkpoint: requalify parallel loop claims, independently
 # reviewed C dispatch, and fresh D+ discovery before renewed approval.
 # Checkpoint 17 tests the pinned native NTFS inspector, generation peers and in-place continuation.
+# Checkpoint 18 covers service composition, lost web processes, delayed receipts and scoped renewal.
 # No timer and no promotion. Work branch results are development evidence.
 on:
   push:

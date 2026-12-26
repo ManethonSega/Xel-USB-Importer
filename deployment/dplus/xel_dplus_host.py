@@ -620,6 +620,25 @@ def remove(node):
     atomic_json(ACTIVE, request)
 
 
+def still_protected(binding,pinned):
+    # This is the slower host check. Reuse the complete swap, partition,
+    # system and pool exclusions, independently of the live helper's sysfs view.
+    if policy()!=pinned:return False
+    r=binding.request
+    row=observe('/dev/'+r.host_name,pinned,protect=False,require_protected=True)
+    return (row['host_name']==r.host_name and row['sysfs_path']==r.sysfs_path
+            and tuple(row['dev'])==r.dev and row['diskseq']==r.diskseq
+            and row['size']==r.size and row['sector']==r.sector and row['port']==r.port)
+
+
+def mounted_target():
+    from xel_importer.c_authority import Destination
+    row=trusted_json('/etc/xel-dplus-host/mounted.json')
+    if set(row)!={'purpose','target'} or row['purpose']!='disposable-dplus-imports':
+        fail('Disposable mounted profile required')
+    return Destination.parse(row['target'])
+
+
 def mounted_service(store, target, private, stopping):
     # Explicit disposable host only. The existing Docker guard, protected
     # candidates and exclusions are still required for every fresh cohort.
@@ -629,9 +648,12 @@ def mounted_service(store, target, private, stopping):
     from xel_importer.dplus_service import MountedService
     if len(target.operators)!=1:fail('One local operator required')
     pending=[]
+    pinned=policy()
     def discover(manager):
+        if policy()!=pinned or mounted_target()!=target:fail('Mounted policy changed')
         pending.extend(supervised_rediscover(manager))
     def observed(binding):
+        if policy()!=pinned or mounted_target()!=target:return False
         inventory=SlotInventory(DplusPolicy.parse(service.policies[binding]),binding)
         return inventory.scan()==[binding.request.record()]
     service=MountedService(store,10001,10001,observed)
@@ -652,22 +674,25 @@ def mounted_service(store, target, private, stopping):
             with tempfile.TemporaryDirectory(dir=private) as area:
                 with service.serve(Path('/var/lib/xel-importer'),area) as jobs:
                     while not all(job.done() for job in jobs):
-                        if stopping.wait(.25):
+                        if stopping.wait(.5):
                             for worker in service.workers.values():worker.revoke()
                             break
                         if not manager.status()['enabled']:break
+                        for (binding,_),job in zip(service.profile.entries,jobs):
+                            if job.done():continue
+                            worker=service.workers[binding.slot]
+                            try:
+                                if not still_protected(binding,pinned):worker.revoke()
+                            except (OSError,ValueError,RuntimeError,subprocess.SubprocessError):
+                                worker.revoke()
                 service.retire()
 
 
-def run_mounted():
+def run_mounted(*,initialize=False):
     import signal
     import threading
-    from xel_importer.c_authority import Destination
     from xel_importer.generation_journal import JournalStore
-    row=trusted_json('/etc/xel-dplus-host/mounted.json')
-    if set(row)!={'purpose','target'} or row['purpose']!='disposable-dplus-imports':
-        fail('Disposable mounted profile required')
-    target=Destination.parse(row['target'])
+    target=mounted_target()
     root=Path('/var/lib/xel-dplus-mounted')
     private=Path('/run/xel-dplus-mounted')
     for folder in (root,private):
@@ -675,15 +700,21 @@ def run_mounted():
         if not stat.S_ISDIR(st.st_mode) or st.st_uid!=0 or st.st_mode&0o077:
             fail('Private service directory required')
     journal=JournalStore(root/'journal')
-    if not journal.root.exists():
+    if initialize:
         journal.root.mkdir(mode=0o700)
         journal.initialize()
+        return
+    # supervisor_session requires an existing locked journal. Never replace
+    # vanished evidence with a fresh empty supervisor on service restart.
+    os.environ['XEL_REQUIRE_TOOL_MANIFEST']='1'
     stopping=threading.Event()
     signal.signal(signal.SIGTERM,lambda *_:stopping.set())
     mounted_service(journal,target,private,stopping)
 
 
 def main(argv):
+    if os.geteuid()==0 and argv[1:]==['initialize-mounted-disposable']:
+        return run_mounted(initialize=True)
     if os.geteuid()==0 and argv[1:]==['mounted-disposable']:
         return run_mounted()
     if os.geteuid() != 0 or len(argv) != 3 or argv[1] not in ("add", "remove"):

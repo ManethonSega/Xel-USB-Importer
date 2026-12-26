@@ -126,9 +126,11 @@ class GenerationSet:
             backend.stop(binding)
             backend.remove(binding)
             if self.ownership:
-                self.ownership.release(binding)
+                # Persist the exit evidence while the exact owner still holds
+                # its claim. A failed write must be retryable without losing it.
                 confirm=getattr(backend,'confirm_release',None)
                 if confirm:confirm()
+                self.ownership.release(binding)
         except BaseException:
             self.blocked.add(slot)
             raise

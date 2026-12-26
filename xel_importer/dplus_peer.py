@@ -82,6 +82,27 @@ def peer(binding,policy,uid,gid,review,owner):
                 proc.wait(timeout=10)
 
 
+def absent(path):
+    try:path.lstat()
+    except FileNotFoundError:return True
+    return False
+
+
+def departed(binding,*,stopped,confirmed):
+    # A missing name is never a release acknowledgement. Require exit and
+    # consumed-ticket evidence first, then reject any reused name or number.
+    from .dplus_hotplug import current_boot_id
+    r=binding.request
+    if not stopped or not confirmed or r.boot_id!=current_boot_id():return False
+    if not re.fullmatch('sd[a-z]+',r.host_name) or Path(r.sysfs_path).name!=r.host_name:return False
+    sysblock=Path('/sys/class/block')
+    devblock=Path('/sys/dev/block')
+    if not all(p.is_dir() for p in (sysblock,devblock,Path('/sys/devices'),Path('/dev'))):return False
+    paths=[Path('/dev')/r.host_name,sysblock/r.host_name,Path(r.sysfs_path)]
+    paths.extend(devblock/f'{a}:{b}' for a,b in (r.dev,*(p.dev for p in r.partitions)))
+    return all(absent(path) for path in paths)
+
+
 class PeerBackend:
     def __init__(self,slot,policy,uid,gid,cleanup):
         self.slot=slot
@@ -150,7 +171,13 @@ class PeerBackend:
         record=binding.request.record()
         node=Path(record.path).name
         require(re.fullmatch('loop[0-9]+',node) or (node==binding.request.host_name and re.fullmatch('sd[a-z]+',node)))
-        fd=os.open('/dev/'+node,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_NONBLOCK|os.O_CLOEXEC)
+        try:fd=os.open('/dev/'+node,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_NONBLOCK|os.O_CLOEXEC)
+        except FileNotFoundError:
+            _,preview,job=self.slot.review.import_review
+            confirmed=(self.receipts in ([],[preview]) or
+                self.receipts==sorted([preview,job]) and getattr(self.slot,'closed_digest',None) is not None)
+            require(departed(binding,stopped=self.stopped and self.process.returncode==0,confirmed=confirmed))
+            return
         try:verify_fd(fd,record)
         finally:os.close(fd)
 

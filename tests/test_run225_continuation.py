@@ -40,3 +40,47 @@ class ContinuationTests(unittest.TestCase):
 
     def test_same_content_after_inventory_restart(self):
         self.assertEqual(self.proof('before'),self.proof('after'))
+
+    def seed_claim(self):
+        import json
+        with self.db.connect() as conn:
+            conn.execute("INSERT INTO devices VALUES('c-reader-one','usb','test',NULL,'p')")
+            conn.execute("INSERT INTO connections VALUES('c',NULL,'p',1)")
+            conn.execute("INSERT INTO connection_details VALUES('c','c-reader-one','f',0,'[]')")
+            conn.execute("UPDATE jobs SET connection_id='c' WHERE id='before'")
+            conn.execute("INSERT INTO reservations VALUES('before',NULL,42)")
+            for kind,detail in [('mounted-open',''),('mounted-claim',json.dumps({'digest':'a'*64}))]:
+                conn.execute("INSERT INTO events(job_id,kind,detail,created) VALUES('before',?,?,1)",(kind,detail))
+
+    def test_slow_supervisor_only_releases_exact_restart_hold(self):
+        from unittest.mock import patch
+        from xel_importer.mounted_continuation import recover_released
+        from xel_importer.generation_journal import release_key
+        self.seed_claim()
+        with patch('xel_importer.dplus_hotplug.manager_request',side_effect=OSError):
+            recover_released(self.db)
+            self.db.recover()
+        with self.db.connect() as conn:
+            self.assertEqual(conn.execute("SELECT bytes FROM reservations").fetchone()[0],42)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM source_quarantine").fetchone()[0],1)
+        with patch('xel_importer.dplus_hotplug.manager_request',return_value=dict(protocol='generation-v2',released=True)) as manager:
+            recover_released(self.db,waiting_only=True)
+            recover_released(self.db,waiting_only=True)
+            manager.assert_called_once_with(dict(op='slots-released',key=release_key('before',1,'a'*64)))
+        with self.db.connect() as conn:
+            self.assertFalse(conn.execute("SELECT 1 FROM reservations").fetchone())
+            self.assertFalse(conn.execute("SELECT 1 FROM source_quarantine").fetchone())
+            self.assertEqual(conn.execute("SELECT state FROM jobs WHERE id='before'").fetchone()[0],'interrupted')
+
+    def test_prior_quarantine_survives_matching_receipt(self):
+        from unittest.mock import patch
+        from xel_importer.mounted_continuation import recover_released
+        self.seed_claim()
+        with self.db.connect() as conn:
+            conn.execute("INSERT INTO source_quarantine VALUES('c-reader-one','prior',1)")
+        with patch('xel_importer.dplus_hotplug.manager_request',return_value=dict(protocol='generation-v2',released=True)):
+            recover_released(self.db)
+            self.db.recover()
+        with self.db.connect() as conn:
+            self.assertEqual(conn.execute("SELECT reason FROM source_quarantine").fetchone()[0],'prior')
+            self.assertEqual(conn.execute("SELECT bytes FROM reservations").fetchone()[0],42)

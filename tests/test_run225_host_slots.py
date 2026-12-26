@@ -186,6 +186,40 @@ class HostEvents(unittest.TestCase):
         self.observe.assert_not_called()
         self.assertFalse(self.store.load().entries)
 
+    def test_departure_requires_all_device_paths_absent_and_exact_exit(self):
+        from xel_importer.dplus_peer import departed
+        self.manager.enable()
+        a,_=host.supervised_add(self.manager,'/dev/sdb')
+        with patch.object(Path,'is_dir',return_value=True),patch('xel_importer.dplus_peer.absent',return_value=True):
+            self.assertTrue(departed(a,stopped=True,confirmed=True))
+            self.assertFalse(departed(a,stopped=False,confirmed=True))
+            self.assertFalse(departed(a,stopped=True,confirmed=False))
+        with patch.object(Path,'is_dir',return_value=True),patch('xel_importer.dplus_peer.absent',side_effect=lambda p:'class/block' not in str(p)):
+            self.assertFalse(departed(a,stopped=True,confirmed=True))
+
+    def test_exit_receipt_failure_keeps_owner_for_exact_retry(self):
+        from unittest.mock import Mock
+        self.manager.enable()
+        a,_=host.supervised_add(self.manager,'/dev/sdb')
+        self.assertEqual(self.manager.refresh()['active'],(0,))
+        worker=self.manager.workers.backends[a.slot]
+        worker.confirm_release=Mock(side_effect=[OSError('full'),None])
+        self.manager.withdraw(a.slot,a.request.generation)
+        self.assertEqual(self.manager.refresh()['blocked'],(0,))
+        self.assertEqual(self.manager.ownership.held,{a.slot:a.request.generation})
+        self.assertFalse(self.manager.refresh()['blocked'])
+        self.assertFalse(self.manager.ownership.held)
+
+    def test_mounted_service_rechecks_policy_and_protected_identity(self):
+        self.manager.enable()
+        a,_=host.supervised_add(self.manager,'/dev/sdb')
+        self.assertTrue(host.still_protected(a,self.config))
+        with patch.object(host,'policy',return_value=dict(self.config,allowed_ports=['usb1/4'])):
+            self.assertFalse(host.still_protected(a,self.config))
+        self.disks['sdb']=replace(self.disks['sdb'],diskseq=876)
+        self.assertFalse(host.still_protected(a,self.config))
+        self.protect.assert_not_called()
+
     def test_enable_before_any_observation_then_two_devices_and_exact_removal(self):
         with self.assertRaises(SourceDenied):host.supervised_add(self.manager,'/dev/sdb')
         self.observe.assert_not_called()
