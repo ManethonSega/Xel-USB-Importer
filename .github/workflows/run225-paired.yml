@@ -1,5 +1,5 @@
 name: Run 22.5 paired HTTPS import diagnostics
-# Same controls after removing redundant CIFS descriptor status calls. No profiling in these trials.
+# Combined bounded worker reply and root identity reuse. Same workloads, order, grants and timeouts.
 on:
   push:
     branches: ['feature/run22-5-truenas-import-work']

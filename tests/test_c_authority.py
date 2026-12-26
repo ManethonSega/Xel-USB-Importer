@@ -305,6 +305,35 @@ class CAuthorityTests(unittest.TestCase):
             with self.assertRaises(SourceDenied):worker._receive(2,time.monotonic()+2)
             with self.assertRaises(SourceDenied):worker._receive(MAX_READ+1,time.monotonic()+2)
 
+    def test_worker_one_bounded_frame_and_partial_header_denial(self):
+        from xel_importer.protected_worker import ProtectedWorker, REPLY
+        import threading
+        worker=object.__new__(ProtectedWorker)
+        worker.lock=threading.RLock()
+        worker.record=Mock(size=99)
+        worker.channel=Mock()
+        worker.timeout=1
+        worker.close=Mock()
+        worker._active=Mock(return_value=True)
+        with patch('xel_importer.protected_worker.selectors.DefaultSelector') as selector:
+            selector.return_value.__enter__.return_value.select.return_value=[True]
+            frame=REPLY.pack(6)+b'sample'
+            worker.channel.recv.side_effect=[frame]
+            self.assertEqual(worker.read(1,6),b'sample')
+            worker.channel.recv.assert_called_once_with(len(frame))
+            worker.channel.recv.side_effect=[frame[:1],frame[1:]]
+            self.assertEqual(worker.read(1,6),b'sample')
+            worker.channel.recv.side_effect=[REPLY.pack(0)]
+            self.assertEqual(worker.read(0,0),b'')
+            for invalid in ([REPLY.pack(77)],[frame[:3],b''],[REPLY.pack(5)+b'sample']):
+                worker.channel.recv.side_effect=invalid
+                with self.assertRaises(SourceDenied):worker.read(1,6)
+            for checks in ([True,True,False],[True,True,True,False]):
+                worker.channel.recv.side_effect=[frame[:3],frame[3:]]
+                worker._active.side_effect=checks
+                with self.assertRaises(SourceDenied):worker.read(1,6)
+            self.assertEqual(worker.close.call_count,5)
+
     def test_worker_denies_full_reply_after_deadline_or_slow_final_check(self):
         from xel_importer.protected_worker import ProtectedWorker, MAX_READ, REPLY
         import threading
@@ -327,7 +356,9 @@ class CAuthorityTests(unittest.TestCase):
                     return [True]
                 selector.return_value.__enter__.return_value.select.side_effect=ready
                 def receive(size):
-                    if size==REPLY.size:return REPLY.pack(MAX_READ)
+                    # Force a split response so the second wait, receive
+                    # and final check are exercised with valid framing.
+                    if worker.channel.recv.call_count==1:return REPLY.pack(MAX_READ)
                     if slow=='receive':clock.return_value=.08
                     return b'x'*size
                 worker.channel.recv.side_effect=receive

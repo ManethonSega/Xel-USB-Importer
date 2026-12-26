@@ -45,7 +45,8 @@ def _parent(root,parts,root_identity,parent):
                 child=os.open(storage.component(part),storage.DIR_FLAGS,dir_fd=fd)
                 os.close(fd);fd=child
                 if storage.mount_id(fd)!=mid:raise SourceDenied('Nested destination mount denied')
-            st=os.fstat(fd)
+            # With no descendants fd is still the exact root checked above.
+            if parts:st=os.fstat(fd)
             if (st.st_dev,st.st_ino)!=parent:raise SourceDenied('Independent destination parent changed')
             if not os.access(f'/proc/self/fd/{fd}',os.W_OK|os.X_OK,effective_ids=True):
                 raise SourceDenied('Independent destination access denied')

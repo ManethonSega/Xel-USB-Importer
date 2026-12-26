@@ -136,24 +136,30 @@ class ProtectedWorker:
     def released(self):
         return self.release_event.is_set()
 
-    def _receive(self,n,deadline):
+    def _receive(self,n,deadline,*,framed=False):
         # Drain available bytes of the exact frame. Every wait, partial
         # reply and final delivery still requires fresh authorization.
         if type(n) is not int or not 0<=n<=MAX_READ:raise SourceDenied("Invalid worker reply extent")
+        # The child sends header and bytes in a single bounded write.
+        # Never use a peer-declared length to allocate or read.
+        header=REPLY.pack(n) if framed else b''
+        total=n+len(header)
         out=bytearray()
         with selectors.DefaultSelector() as selector:
             selector.register(self.channel,selectors.EVENT_READ)
-            while len(out)<n:
+            while len(out)<total:
                 if not self._active():raise SourceDenied("Source authorization or worker lost")
                 remaining=deadline-time.monotonic()
                 if remaining<=0:raise SourceDenied("Source read deadline lost")
                 if not selector.select(min(.1,remaining)):continue
                 if time.monotonic()>=deadline:raise SourceDenied("Source read deadline lost")
-                data=self.channel.recv(n-len(out))
+                data=self.channel.recv(total-len(out))
                 if time.monotonic()>=deadline:raise SourceDenied("Source read deadline lost")
                 if not data:raise SourceDenied("Source worker terminated")
                 out.extend(data)
-        return bytes(out)
+                if len(out)>total or (framed and len(out)>=REPLY.size and not out.startswith(header)):
+                    raise SourceDenied("Unexpected worker response")
+        return bytes(memoryview(out)[len(header):])
 
     def read(self,offset,length):
         if type(offset) is not int or type(length) is not int or offset<0 or not 0<=length<=MAX_READ or offset+length>self.record.size:
@@ -164,9 +170,7 @@ class ProtectedWorker:
                 request=REQUEST.pack(offset,length)
                 self.channel.sendall(request)
                 deadline=time.monotonic()+self.timeout
-                size,=REPLY.unpack(self._receive(REPLY.size,deadline))
-                if size!=length:raise SourceDenied("Unexpected worker response")
-                payload=self._receive(size,deadline)
+                payload=self._receive(length,deadline,framed=True)
                 if not self._active() or time.monotonic()>=deadline:raise SourceDenied("Worker authorization or deadline lost")
                 return payload
             except (OSError,SourceDenied):
