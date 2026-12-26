@@ -22,12 +22,21 @@ def cifs(*,c_profile_scope=False):
         raise RuntimeError("Dedicated disposable CI only")
     user=pwd.getpwnam(os.environ["SUDO_USER"])
     if user.pw_uid==0:raise RuntimeError("Unprivileged Samba backing user required")
-    # The ordinary C authority intentionally accepts only exact /mnt roots.
-    # This optional generated test root remains private to the hosted lab.
-    with tempfile.TemporaryDirectory(prefix="xel-run225-cifs-",dir="/mnt" if c_profile_scope else "/run") as folder:
+    with contextlib.ExitStack() as stack:
+        folder=stack.enter_context(tempfile.TemporaryDirectory(prefix="xel-run225-cifs-",dir="/run"))
         base=Path(folder);base.chmod(0o711)
-        share=base/"export";mount=base/"mount"
-        for name in ("export","mount","private","state","cache","locks","run","rpc","winbind"):
+        share=base/"export"
+        # The independent C checker opens each ancestor as the non-root
+        # writer. Keep Samba private data in the original protected /run
+        # directory, and use a separate readable /mnt ancestor containing
+        # only the generated destination and non-secret scope profile.
+        if c_profile_scope:
+            public=Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="xel-run225-cifs-",dir="/mnt")))
+            public.chmod(0o755)
+            mount=public/"mount"
+        else:mount=base/"mount"
+        mount.mkdir(mode=0o700)
+        for name in ("export","private","state","cache","locks","run","rpc","winbind"):
             (base/name).mkdir(mode=0o700)
         os.chown(share,user.pw_uid,user.pw_gid)
         with socket.socket() as sock:

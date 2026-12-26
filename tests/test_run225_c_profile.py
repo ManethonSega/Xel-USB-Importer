@@ -124,6 +124,78 @@ class CProfileTests(unittest.TestCase):
                 self.assertEqual(client.post("/api/imports/inventory",json=req).status_code,409)
                 opened.assert_not_called()
 
+    def test_standard_http_app_completes_exact_selected_job(self):
+        # Controlled bytes and local destination classification only. The
+        # actual authority/CIFS/browser fixture qualification is separate.
+        from fastapi.testclient import TestClient
+        from xel_importer.reviewed_import import ReviewedImportAdapter
+        from xel_importer.native_reader import NativeEntry,NativeVolume,Slice
+        with tempfile.TemporaryDirectory() as d:
+            base=Path(d);output=base/'output';target=output/'folder';target.mkdir(parents=True)
+            st=output.stat();parent=target.stat()
+            fd=storage.absolute_directory(target)
+            try:pin=((parent.st_dev,parent.st_ino),storage.mount_id(fd))
+            finally:os.close(fd)
+            self.review=replace(self.review,root_identity=(st.st_dev,st.st_ino),parent=pin[0])
+            payload=b'known C profile fixture bytes'
+            entries=(NativeEntry(('DOCS',),'dir',0,None,None,1),
+                     NativeEntry(('DOCS','é.txt'),'file',len(payload),None,None,2),
+                     NativeEntry(('excluded.txt',),'file',len(payload),None,None,3))
+            inventory=(NativeVolume('volume-01','Volume','ext4',entries,Slice(0,self.record.size),self.record.size),)
+            receipts=[]
+            class Reader:
+                def __init__(self,allowed):self.fd=self;self.allowed=allowed
+                def check(self):
+                    if not self.allowed():raise SourceDenied('Fixture authorization revoked')
+                def inventory(self):self.check();return inventory
+                def read(self,volume,path,offset,length):self.check();return payload[offset:offset+length]
+                def close(self):pass
+            def open_reader(job,allowed):
+                receipts.append(job);return Reader(allowed)
+            def observe(db):
+                return CAdapter(db,SimpleNamespace(policy=SimpleNamespace(ports={self.record.port}),scan=lambda:[self.record]))
+            origin='https://testserver'
+            app=create_app(base/'state','C',origin)
+            password='fixture-only-password'
+            with app.state.db.connect() as conn:
+                conn.execute("INSERT INTO users VALUES(1,'fixture',?)",(auth.password_hash(password),))
+                conn.execute("INSERT INTO roots VALUES('archive','Archive',?,'cifs',?,?,?)",
+                             (str(output),'//nas/archive',st.st_dev,st.st_ino))
+                # Separate fixture grant, not granted by the independent profile.
+                conn.execute("INSERT INTO root_grants VALUES(1,'archive')")
+                conn.execute("UPDATE import_settings SET min_free_bytes=0 WHERE id=1")
+            with (patch.object(CAdapter,'from_guest',side_effect=observe),
+                  patch.object(CDeploymentReview,'load',return_value=self.review),
+                  patch.object(CDeploymentReview,'authority_current',return_value=True),
+                  patch.object(CDeploymentReview,'parent_pin',return_value=pin),
+                  patch.object(storage,'validate_root'),
+                  patch('xel_importer.destination_access.validate_root'),
+                  patch.object(ReviewedImportAdapter,'_open',side_effect=open_reader),
+                  TestClient(app,base_url=origin,headers={'origin':origin,'x-xel-request':'1'}) as client):
+                self.assertEqual(client.post('/api/login',json={'username':'fixture','password':password}).status_code,200)
+                source,=client.get('/api/sources').json()['sources']
+                self.assertEqual(client.post('/api/sources/decision',json={'connection':source['id'],'decision':'once'}).status_code,200)
+                req={'connection':source['id'],'root':'archive','parts':['folder'],'name':'output',
+                     'selection':[['volume-01','DOCS']]}
+                result=client.post('/api/imports/inventory',json=req)
+                self.assertEqual(result.status_code,200,result.text)
+                self.assertEqual(client.post('/api/imports',json=req).status_code,403)
+                result=client.post('/api/imports/preflight',json=req)
+                self.assertTrue(result.json().get('can_start'),result.text)
+                result=client.post('/api/imports',json=req)
+                self.assertEqual(result.status_code,202,result.text)
+                self.assertEqual(result.json(),{'job':'import-job'})
+                deadline=time.monotonic()+10
+                while time.monotonic()<deadline:
+                    report=client.get('/api/imports/import-job').json()
+                    if report['state'] not in ('queued','running'):break
+                    time.sleep(.025)
+                self.assertEqual(report['state'],'completed',report)
+                self.assertEqual(receipts,['preview','import-job'])
+                self.assertEqual((target/'output'/'volume-01'/'DOCS'/'é.txt').read_bytes(),payload)
+                self.assertFalse((target/'output'/'volume-01'/'excluded.txt').exists())
+                self.assertEqual(client.post('/api/imports',json=req).status_code,403)
+
     def test_companion_receipt_cannot_be_rebound_after_preflight_release(self):
         worker=self.authority.acquire(self.cid,'preview',1,'archive')
         self.authority.release(self.cid,worker)
