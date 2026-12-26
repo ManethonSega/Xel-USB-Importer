@@ -33,7 +33,7 @@ def verify_mount_view(fd,evidence=None):
     current=mount_view(fd)
     if evidence is not None and (type(evidence) is not MountView or current!=evidence):
         raise SourceDenied('Private mounted descriptor identity changed')
-    rows=[row for row in storage.mount_records() if row[0]==current.mount]
+    rows=[row for row in storage.mount_records(current.mount) if row[0]==current.mount]
     if rows:
         if len(rows)!=1 or not {'ro','nodev','nosuid','noexec'}<=set(rows[0][4]):
             raise SourceDenied('Protected mountinfo identity or flags differ')

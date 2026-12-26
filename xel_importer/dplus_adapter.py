@@ -53,8 +53,15 @@ class _ReviewedDynamicObservation:
         self.policy=SimpleNamespace(ports={record.port})
         self.last=None
         self.initialized=False
+        self.withdrawn=False
 
     def epoch(self):
+        if self.withdrawn:return None
+        current=self._observe_epoch()
+        if current is None and self.required_epoch is not None:self.withdrawn=True
+        return current
+
+    def _observe_epoch(self):
         try:
             with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
                 conn.settimeout(.75);conn.connect(str(DYNAMIC_SOCKET))
@@ -105,6 +112,11 @@ class DplusReviewedRegistry(CAdapter):
 
     def _pinned_current(self,source,record):
         with self.lock:
+            # One live peer query per check for an immutable reviewed epoch.
+            # A missing or changed epoch is terminal for this registry.
+            if self.inventory.required_epoch is not None:
+                return (self.active.get(source.id)==(source,record) and self.inventory.record==record
+                        and self.inventory.epoch()==self.inventory.required_epoch)
             self._refresh()
             return self.active.get(source.id)==(source,record)
 

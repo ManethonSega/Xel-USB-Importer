@@ -50,8 +50,11 @@ def mount_id(fd):
 def unescape_mount(value):
     return re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), value)
 
-def mount_records():
+def mount_records(only=None):
+    # Filter by the exact decimal field before decoding unrelated mounts.
+    prefix=None if only is None else str(only)+" "
     for line in Path("/proc/self/mountinfo").read_text().splitlines():
+        if prefix is not None and not line.startswith(prefix):continue
         left, right = line.split(" - ", 1)
         fields, fs = left.split(), right.split()
         yield int(fields[0]), unescape_mount(fields[4]), fs[0], unescape_mount(fs[1]), fields[5].split(",")
@@ -64,7 +67,7 @@ def validate_root(fd, root):
             raise StorageDenied("Development root was replaced")
     elif root["kind"] == "cifs":
         expected = (mount_id(fd), root["path"], "cifs", root["source"])
-        if not any(r[:4] == expected and "rw" in r[4] for r in mount_records()):
+        if not any(r[:4] == expected and "rw" in r[4] for r in mount_records(expected[0])):
             raise StorageDenied("Expected writable SMB share is not mounted")
     else:
         raise StorageDenied("Unknown destination type")

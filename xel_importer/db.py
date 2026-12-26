@@ -5,6 +5,7 @@ import json
 import os
 import sqlite3
 import stat
+import threading
 import time
 from pathlib import Path
 
@@ -321,6 +322,7 @@ def restore_migration_backup(path:Path,version:int,destination:Path):
 
 class Database:
     def __init__(self, path: Path):
+        self._worker=threading.local()
         self.state = prepare_state(path)
         self.path = self.state / "state.sqlite"
         if self.path.is_symlink():
@@ -328,18 +330,44 @@ class Database:
         self.initialize()
 
     @contextlib.contextmanager
+    def worker_connections(self):
+        """One thread and job only. Cache SQLite handles, never database rows."""
+        if hasattr(self._worker,'idle'):raise RuntimeError('Nested database worker')
+        pin=self.path.lstat()
+        if not stat.S_ISREG(pin.st_mode) or pin.st_nlink!=1 or pin.st_uid!=os.geteuid() or pin.st_mode&0o077:
+            raise RuntimeError('Unexpected worker state file')
+        self._worker.pin=pin
+        self._worker.idle=[]
+        try:yield
+        finally:
+            idle=self._worker.idle
+            del self._worker.pin,self._worker.idle
+            for handle in idle:handle.close()
+
+    @contextlib.contextmanager
     def connect(self):
-        db = sqlite3.connect(self.path, timeout=5)
-        db.row_factory = sqlite3.Row
-        db.execute("PRAGMA foreign_keys=ON")
+        idle=getattr(self._worker,'idle',None)
+        def verify():
+            if idle is not None and not os.path.samestat(self._worker.pin,self.path.lstat()):
+                raise RuntimeError('Worker state database changed')
+        verify()
+        db=idle.pop() if idle else sqlite3.connect(self.path,timeout=5)
+        reusable=False
         try:
+            verify()
+            db.row_factory=sqlite3.Row
+            db.execute("PRAGMA foreign_keys=ON")
             yield db
+            verify()
             db.commit()
+            reusable=True
         except BaseException:
             db.rollback()
             raise
         finally:
-            db.close()
+            if reusable and idle is not None and len(idle)<4 and not db.in_transaction:
+                idle.append(db)
+            else:db.close()
 
     def initialize(self):
         fd=os.open(self.path,os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW|os.O_CLOEXEC,0o600)

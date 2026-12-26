@@ -1,4 +1,5 @@
 name: Run 22.5 paired HTTPS import diagnostics
+# Repeat the original deadline and trial matrix after worker overhead corrections.
 on:
   push:
     branches: ['feature/run22-5-truenas-import-work']

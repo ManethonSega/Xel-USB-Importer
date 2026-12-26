@@ -86,3 +86,4 @@ tests/**
 !tests/test_run225_verified_publish.py
 !tests/test_run225_publish_recovery.py
 !tests/test_run225_mounted_import.py
+!tests/test_run225_worker_scope.py

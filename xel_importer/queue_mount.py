@@ -222,4 +222,6 @@ if __name__=='__main__':
         raise SourceDenied('Capability-free worker required')
     source,pipe=map(int,sys.argv[1:3])
     config=json.loads(sys.argv[3])
-    sys.exit(consumer_result(lambda:consume(Database(Path(config['state'])),source,pipe,config,MountView(**config['view']))))
+    db=Database(Path(config['state']))
+    with db.worker_connections():
+        sys.exit(consumer_result(lambda:consume(db,source,pipe,config,MountView(**config['view']))))

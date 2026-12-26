@@ -10,6 +10,7 @@ name: Run 22.5 candidate offline package checkpoint
 # paused renewal isolation, including actual browser-context supersession.
 # Fifth checkpoint: ordinary queue bridge, mounted manifest and lost-release
 # reservation tests, actual bundled rsync and restart-aware generation tests.
+# Sixth checkpoint: minimal native-only regression, reviewed worker connection reuse, cancellation and maintenance retention.
 # No timer and no promotion. Work branch results are development evidence.
 on:
   push:

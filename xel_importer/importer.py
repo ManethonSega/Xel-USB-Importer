@@ -654,6 +654,12 @@ class ImportEngine:
             conn.execute("UPDATE import_entries SET status='verified' WHERE job_id=? AND kind='dir' AND status='created'",(row["id"],))
 
     def run(self,job):
+        from .reviewed_import import ReviewedImportAdapter
+        if isinstance(self.adapter,ReviewedImportAdapter):
+            with self.db.worker_connections():return self._run(job)
+        return self._run(job)
+
+    def _run(self,job):
         lease=None;row=self._record(job);path=();mounted_open=False
         with self.db.connect() as conn:
             changed=conn.execute("UPDATE jobs SET state='running',detail='Checking approved source' WHERE id=? AND state='queued'",(job,)).rowcount

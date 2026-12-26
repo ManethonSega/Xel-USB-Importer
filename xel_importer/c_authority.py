@@ -657,9 +657,13 @@ class Handler(socketserver.StreamRequestHandler):
                     factory=authority.acquire if op=="acquire" else getattr(authority,"acquire_capture",None)
                     if not callable(factory):raise SourceDenied("Acquisition operation denied")
                     worker=factory(cid,req["job"],req["operator"],req["destination"])
-                    from .mounted_session import MountedProtectedWorker
-                    mounted=(op=="acquire" and type(worker) is MountedProtectedWorker
-                             and worker.accepts(cid,req["job"],req["operator"],req["destination"]))
+                    mounted=False
+                    if op=="acquire" and callable(getattr(worker,"transfer",None)):
+                        from .mounted_session import MountedProtectedWorker
+                        if type(worker) is not MountedProtectedWorker or not worker.accepts(
+                                cid,req["job"],req["operator"],req["destination"]):
+                            raise SourceDenied("Unexpected mounted worker or review mismatch")
+                        mounted=True
                     _send(self.wfile,{"ok":True,"mounted":True} if mounted else {"ok":True})
                 elif op=="mounted-import" and set(req)=={"op","digest"} and mounted and worker is not None:
                     mounted=False
