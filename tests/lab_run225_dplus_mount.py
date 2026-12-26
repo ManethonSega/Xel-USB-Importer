@@ -34,7 +34,8 @@ def route(record):
     return MountRequest('D+',record_token(record),current_boot_id(),Slice(0,record.size,record.sector),'ext4')
 
 
-def helper(fd,node,policy,peer,mounted,slot=None):
+def helper(fd,node,policy,peer,mounted,slot=None,revoke_fd=None):
+    if (slot is None)!=(revoke_fd is None):raise ValueError('Slot requires a dedicated revocation channel')
     binding=None
     review=DeploymentReview.load()
     if slot is not None:
@@ -59,9 +60,10 @@ def helper(fd,node,policy,peer,mounted,slot=None):
     class Monitor:
         def changed(self):return False
     def guard():
-        return (review.request.boot_id==current_boot_id() and
+        def live():return revoke_fd is None or not select.select([revoke_fd],[],[],0)[0]
+        return (live() and review.request.boot_id==current_boot_id() and
                 Path(record.path,'diskseq').read_text().strip()==str(record.diskseq) and
-                Path(record.path,'ro').read_text().strip()=='1')
+                Path(record.path,'ro').read_text().strip()=='1' and live())
     def factory(r,checks,timeout):
         source=os.open(node,os.O_RDONLY|os.O_NOFOLLOW|os.O_EXCL|os.O_NONBLOCK|os.O_CLOEXEC)
         try:
@@ -146,4 +148,7 @@ def run(area,mount,uid,gid,record,current,state,name,web,*,mounted):
             if proc.poll() is None:proc.kill();proc.wait(timeout=10)
 
 
-if __name__=='__main__':helper(int(sys.argv[1]),sys.argv[2],json.loads(sys.argv[3]),int(sys.argv[4]),bool(int(sys.argv[5])),int(sys.argv[6]) if len(sys.argv)==7 else None)
+if __name__=='__main__':
+    if len(sys.argv) not in (6,8):raise SystemExit(2)
+    extra=tuple(map(int,sys.argv[6:]))
+    helper(int(sys.argv[1]),sys.argv[2],json.loads(sys.argv[3]),int(sys.argv[4]),bool(int(sys.argv[5])),*extra)

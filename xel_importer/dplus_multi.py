@@ -119,7 +119,9 @@ class SlotRegistry(DplusReviewedRegistry):
             ports=len(self.inventory.policy.ports) if self.inventory else 0
             try:manager=slot_control({'op':'slots-status'})
             except RuntimeError:
-                manager=dict(state='reviewed-slots',enabled=bool(count),active=bool(count))
+                # Lack of a trusted supervisor reply proves neither release
+                # nor the saved preference. Never infer either from sockets.
+                manager=dict(state='unavailable',enabled=False,active=True)
             return dict(adapter='Disposable D+ reviewed slots',state=manager['state'],reviewed_slots=True,
                 enabled=manager['enabled'],active_mapping=manager['active'],candidates=count,
                 configured_ports=ports,eligible_hints=count,
@@ -127,7 +129,17 @@ class SlotRegistry(DplusReviewedRegistry):
 
     def set_enabled(self,value):
         if type(value) is not bool:raise ValueError('Boolean D+ preference required')
-        return slot_control({'op':'slots-set-enabled','enabled':value})
+        command={'op':'slots-set-enabled','enabled':value}
+        if value:return slot_control(command)
+        # Revoke the local route even if peer shutdown cannot be verified.
+        # Always deliver Disable, including after a local database error.
+        try:
+            with self.lock:
+                for observer in self.inventory.observers.values():observer.withdrawn=True
+                self._refresh()
+        finally:
+            result=slot_control(command)
+        return result
 
     def replace(self,entries):
         with self.lock:

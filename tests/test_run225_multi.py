@@ -83,6 +83,44 @@ class MultiTests(unittest.TestCase):
                     absent.clear()
             finally:registry.shutdown()
 
+    def test_blocked_shutdown_revokes_both_grants_even_with_live_helpers(self):
+        from xel_importer.diagnostics import activation
+        reviews=load(envelope()[0])
+        with tempfile.TemporaryDirectory() as folder,patch.object(DeploymentReview,'parent_pin',return_value=((1,2),3)),patch.object(
+                _ReviewedDynamicObservation,'_observe_epoch',lambda o:o.required_epoch):
+            db=Database(Path(folder))
+            with db.connect() as conn:conn.execute("INSERT INTO users VALUES(1,'user','test')")
+            registry,imports,_=reviews.compose(db)
+            try:
+                for source in registry.discover():registry.approve(source.id,1)
+                result=dict(protocol='generation-v2',enabled=False,state='blocked',active=True)
+                with patch('xel_importer.dplus_multi.slot_control',return_value=result):
+                    self.assertEqual(registry.set_enabled(False),result)
+                    self.assertFalse(registry.discover())
+                    self.assertTrue(activation(db,'D+',registry)['release_unconfirmed'])
+                with db.connect() as conn:
+                    self.assertFalse(conn.execute('SELECT 1 FROM source_grants').fetchone())
+                    self.assertFalse(conn.execute('SELECT 1 FROM c_grant_expiry').fetchone())
+                with patch('xel_importer.dplus_multi.slot_control',side_effect=RuntimeError):
+                    self.assertTrue(activation(db,'D+',registry)['release_unconfirmed'])
+            finally:registry.shutdown()
+
+    def test_absent_profile_still_reports_blocked_manager_or_prior_quarantine(self):
+        from xel_importer.diagnostics import activation
+        from xel_importer.dplus_adapter import DplusAdapter
+        with tempfile.TemporaryDirectory() as folder,patch('xel_importer.dplus_adapter.helper_health',return_value={
+                'state':'unavailable','protected':0,'candidates':0}):
+            db=Database(Path(folder))
+            status=dict(ok=True,protocol='generation-v2',enabled=True,state='blocked',active=True)
+            with patch('xel_importer.dplus_hotplug.manager_request',return_value=status):
+                self.assertTrue(activation(db,'D+',DplusAdapter())['release_unconfirmed'])
+                status.update(enabled=False,active=False,state='disabled')
+                self.assertFalse(activation(db,'D+',DplusAdapter())['release_unconfirmed'])
+                with db.connect() as c:
+                    c.execute("INSERT INTO devices VALUES('c-reader-old','name','model',NULL,'usb1/2')")
+                    c.execute("INSERT INTO source_quarantine VALUES('c-reader-old','review',1)")
+                self.assertTrue(activation(db,'D+',DplusAdapter())['release_unconfirmed'])
+
     def test_quarantine_survives_loss_of_all_reported_observations(self):
         from xel_importer.diagnostics import activation
         from xel_importer.jobs import quarantine_source
@@ -93,7 +131,9 @@ class MultiTests(unittest.TestCase):
             registry,imports,_=reviews.compose(db)
             try:
                 a,b=registry.discover()
-                self.assertFalse(activation(db,'D+',registry)['release_unconfirmed'])
+                with patch('xel_importer.dplus_multi.slot_control',return_value=dict(
+                        enabled=True,state='active',active=True,protocol='generation-v2')):
+                    self.assertFalse(activation(db,'D+',registry)['release_unconfirmed'])
                 quarantine_source(db,a.id,'unit test')
                 self.assertTrue(activation(db,'D+',registry)['release_unconfirmed'])
                 with patch.object(_ReviewedDynamicObservation,'_observe_epoch',return_value=None):

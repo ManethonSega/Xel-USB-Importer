@@ -714,7 +714,9 @@ def manager_request(row, path=MANAGER_SOCKET):
 def manager_health(path=MANAGER_SOCKET):
     try:
         result = manager_request({"op": "status"}, path)
-        return {key: result[key] for key in ("enabled", "state", "active")}
+        status={key: result[key] for key in ("enabled", "state", "active")}
+        if result.get("protocol")=="generation-v2":status["protocol"]="generation-v2"
+        return status
     except (OSError, ValueError, KeyError, TypeError, SourceDenied):
         return {"enabled": False, "state": "unavailable", "active": False}
 

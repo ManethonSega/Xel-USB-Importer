@@ -299,18 +299,22 @@ def peer(binding,policy,uid,gid,review):
         stack.enter_context(channel);stack.enter_context(remote)
         channel.setsockopt(socket.SOL_SOCKET,socket.SO_PASSCRED,1)
         channel.settimeout(140)
+        read,write=os.pipe2(os.O_CLOEXEC)
+        signal=stack.enter_context(os.fdopen(write,'wb',buffering=0))
+        guard=stack.enter_context(os.fdopen(read,'rb',buffering=0))
         command=['/usr/bin/setpriv','--no-new-privs','--bounding-set=-all','--inh-caps=-all','--ambient-caps=-all',
                  '--clear-groups',f'--reuid={binding.uid}',f'--regid={binding.gid}',sys.executable,'-B',
                  str(Path.cwd()/'lab_run225_dplus_mount.py'),str(remote.fileno()),str(node),json.dumps(policy),
-                 str(uid),'1',str(binding.slot)]
-        proc=subprocess.Popen(command,pass_fds=(remote.fileno(),),stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+                 str(uid),'1',str(binding.slot),str(guard.fileno())]
+        proc=subprocess.Popen(command,pass_fds=(remote.fileno(),guard.fileno()),stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+        guard.close()
         remote.close()
         stack.callback(binding.socket_path.unlink,missing_ok=True)
         try:
             channel.sendall(review.slot_pin(binding.slot))
             assert select.select([proc.stdout],[],[],20)[0] and proc.stdout.readline()=='ready\n'
             os.chown(binding.socket_path,binding.uid,gid);binding.socket_path.chmod(0o660)
-            yield channel,proc,node
+            yield channel,proc,node,signal
             proc.communicate('stop\n',timeout=15)
             assert proc.returncode==0
         finally:
@@ -329,7 +333,7 @@ class PeerBackend:
 
     def create(self,binding):
         self.validate(binding)
-        self.channel,self.process,self.node=self.resources.enter_context(peer(binding,self.policy,self.uid,self.gid,self.slot.review))
+        self.channel,self.process,self.node,self.signal=self.resources.enter_context(peer(binding,self.policy,self.uid,self.gid,self.slot.review))
         actual=self.node.lstat()
         assert stat.S_ISBLK(actual.st_mode) and actual.st_rdev==os.makedev(*binding.request.dev)
         assert actual.st_uid==0 and actual.st_gid==binding.gid and stat.S_IMODE(actual.st_mode)==0o440
@@ -338,10 +342,18 @@ class PeerBackend:
         self.validate(binding)
         assert self.process.poll() is None
 
-    def revoke(self):self.slot.revoke()
+    def revoke(self):
+        self.slot.revoke()
+        if hasattr(self,'signal'):self.signal.close()
 
     def stop(self,binding):
         assert self.slot.binding==binding and not self.slot.current()
+        from xel_importer.c_authority import probe
+        # The process and its socket are deliberately still present. The
+        # native authority must deny observation before shutdown can succeed.
+        status=probe(binding.socket_path,expected_uid=binding.uid)
+        assert status['state']=='blocked' and status['protected']==0,status
+        print('PASS: still-live helper denied source after slot revocation',binding.slot,flush=True)
         self.resources.close()
         assert self.process.returncode==0
 

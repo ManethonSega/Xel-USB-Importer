@@ -21,10 +21,10 @@ def activation(db,mode,adapter=None):
         authority=inventory.get("authority",{"state":"unavailable","protected":0})
         pending_release = not enabled and inventory.get("active_mapping") is True
         slots=manager=='reviewed-slots' or inventory.get('reviewed_slots') is True
-        if slots:
+        if slots or manager=='unavailable':
             # The live socket count cannot attest to release of earlier holders.
             with db.connect() as conn:
-                pending_release=pending_release or manager=='blocked' or bool(conn.execute(
+                pending_release=pending_release or (slots and manager in ('blocked','unavailable')) or bool(conn.execute(
                     "SELECT 1 FROM source_quarantine WHERE device_id LIKE 'c-reader-%' LIMIT 1").fetchone())
         protected=authority.get("protected",0)
         multiple=(slots and type(protected) is int and protected>1)
@@ -78,6 +78,9 @@ def set_activation(db,mode,requested,adapter=None,*,actor=None):
         summary=adapter.summary()
         prior_helper=summary.get("enabled") is True
         helper_available=summary.get("state") != "unavailable"
+        if not helper_available and summary.get('reviewed_slots') and not requested:
+            try:adapter.set_enabled(False)
+            except RuntimeError:pass  # Local revocation still applies. Never acknowledge release.
         if helper_available:
             result=adapter.set_enabled(requested)
             if result.get("enabled") is not requested:

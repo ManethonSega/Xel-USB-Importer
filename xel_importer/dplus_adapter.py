@@ -23,6 +23,7 @@ class DplusAdapter(DisabledAdapter):
             "state": manager["state"],
             "enabled": manager["enabled"],
             "active_mapping": manager["active"],
+            "reviewed_slots": manager.get("protocol")=="generation-v2",
             "candidates": authority["candidates"],
             "configured_ports": 0,
             "eligible_hints": authority["protected"],

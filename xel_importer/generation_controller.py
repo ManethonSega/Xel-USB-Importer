@@ -108,6 +108,12 @@ class GenerationController:
                 self.workers.disable()
                 raise
             self.journal.remove(slot,generation)
+            current=self.workers.active.get(slot)
+            if current is not None and current.request.generation==generation:
+                try:self.workers.backends[slot].revoke()
+                except BaseException:
+                    self.workers.blocked.add(slot)
+                    raise
 
     def reconcile_removed(self,slot,generation,verify_release):
         """Trusted supervisor only. Never infer release from a missing process.
