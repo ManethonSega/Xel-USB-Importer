@@ -243,6 +243,9 @@ class ReviewedImportAdapter:
         try:
             if self.source_current(self.record) is not True or self._intent_stamp is None:
                 return False
+            from .job_grant import current_writer
+            if not current_writer(self.grant['path'],self.parts,self.parent,self.mount):
+                return False
             cid=self.connection.id
             with self.db.connect() as conn:
                 conn.execute("BEGIN")

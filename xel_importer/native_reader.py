@@ -149,7 +149,7 @@ def partitions(fd,sector=512):
     return partition_layout(lambda length,offset:_pread(fd,length,offset),size,sector)
 
 
-def partition_layout(read,size,sector):
+def partition_layout(read,size,sector,*,numbered=False):
     """Parse only bounded layout metadata from an already-authorized reader."""
     if sector not in (512,4096):raise SourceDenied("Unsupported sector size")
     if type(size) is not int or size<sector or size%sector:raise SourceDenied("Invalid disk geometry")
@@ -166,10 +166,10 @@ def partition_layout(read,size,sector):
         if not start or not count or start+count>sectors:raise SourceDenied("Partition outside image")
         return Slice(start*sector,count*sector,sector)
     def check_overlap(items):
-        ordered=sorted(items,key=lambda p:p.start)
+        ordered=sorted((s for _,s in items),key=lambda p:p.start)
         if any(a.start+a.length>b.start for a,b in zip(ordered,ordered[1:])):
             raise SourceDenied("Overlapping partitions")
-        return tuple(items)
+        return tuple(items) if numbered else tuple(s for _,s in items)
     def gpt(lba):
         header=exact(sector,lba*sector)
         if header[:8]!=b"EFI PART":raise SourceDenied("Invalid GPT signature")
@@ -205,18 +205,18 @@ def partition_layout(read,size,sector):
                 ids.add(e[16:32])
                 start,end=struct.unpack_from("<QQ",e,32)
                 if not lo<=start<=end<=hi:raise SourceDenied("GPT partition outside usable range")
-                slices.append(valid(start,end-start+1))
+                slices.append((i+1,valid(start,end-start+1)))
             if not slices:raise SourceDenied("No GPT partitions")
             return check_overlap(slices)
         # A boot sector can have the same signature and nonzero bootstrap bytes.
         # Recognize genuine superfloppy BPB/OEM signatures before interpreting MBR.
         if first[3:11] in (b"NTFS    ",b"EXFAT   ") or (first[0] in (0xeb,0xe9) and first[54:62] in (b"FAT12   ",b"FAT16   ") or first[82:90]==b"FAT32   "):
-            return (Slice(0,size,sector),)
+            return check_overlap([(0,Slice(0,size,sector))])
         if any(p[2] for p in mbr):
             if any(p[0] not in (0,0x80) or (p[2]==0 and (p[4] or p[5])) or p[2] in (5,15,0x85) for p in mbr):
                 raise SourceDenied("Unsupported or malformed MBR")
-            return check_overlap([valid(p[4],p[5]) for p in mbr if p[2]])
-    return (Slice(0,size,sector),)
+            return check_overlap([(i,valid(p[4],p[5])) for i,p in enumerate(mbr,1) if p[2]])
+    return check_overlap([(0,Slice(0,size,sector))])
 
 def flagged_volume(fd,s):
     """Recognize obvious locked/dirty filesystems before native traversal.

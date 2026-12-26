@@ -11,7 +11,7 @@ import select
 import sys
 from pathlib import Path
 
-from .job_grant import JobGrant, before_write
+from .job_grant import JobGrant, before_write, writable, current_writer
 from . import storage
 from .db import Database
 from .devices import SourceDenied
@@ -131,6 +131,14 @@ def project_verified(engine,row,store,authorized):
         engine._event(conn,job,'mounted-rsync','Verified mounted rsync publication')
 
 
+def active_reservation(conn,job,uid,cid):
+    return conn.execute("""SELECT j.state,r.bytes,r.root_id,d.device_id FROM jobs j
+        JOIN job_controls ctl ON ctl.job_id=j.id AND ctl.request IS NULL
+        JOIN reservations r ON r.job_id=j.id JOIN connections c ON c.id=j.connection_id
+        JOIN connection_details d ON d.connection_id=c.id WHERE j.id=? AND j.user_id=?
+        AND j.connection_id=? AND c.attached=1 AND j.operation='import'""",(job,uid,cid)).fetchone()
+
+
 def consume(db,source,pipe,config,view):
     engine=ImportEngine(db,None)
     try:
@@ -152,16 +160,16 @@ def consume(db,source,pipe,config,view):
         with engine._dirs(row) as (output,staging),engine._tracked_dir(row,output,(VOLUME,)) as volume:
             held=row['reserved_bytes']
             block=os.fstatvfs(staging).f_frsize
+            parent=(row['parent_device'],row['parent_inode'])
+            mount=storage.mount_id(output)
+            parts=decode(row['destination_parts'])
             def live():
-                if select.select([pipe],[],[],0)[0]:return False
+                if select.select([pipe],[],[],0)[0] or not writable(staging,volume,output):return False
                 checkpoint(db,job)
                 with db.connect() as conn:
                     conn.execute('BEGIN')
                     require_unlimited(conn)
-                    current=conn.execute("""SELECT j.state,r.bytes,r.root_id,d.device_id FROM jobs j
-                        JOIN reservations r ON r.job_id=j.id JOIN connections c ON c.id=j.connection_id
-                        JOIN connection_details d ON d.connection_id=c.id WHERE j.id=? AND j.user_id=?
-                        AND j.connection_id=? AND c.attached=1 AND j.operation='import'""",(job,uid,cid)).fetchone()
+                    current=active_reservation(conn,job,uid,cid)
                     if (not current or tuple(current[:3])!=('running',held,row['root_id'])
                             or current_operator_intent(conn,uid,cid)!=stamp
                             or conn.execute('SELECT 1 FROM connection_blocks WHERE user_id=? AND connection_id=?',(uid,cid)).fetchone()):
@@ -171,6 +179,7 @@ def consume(db,source,pipe,config,view):
                 return not select.select([pipe],[],[],0)[0]
 
             def walk():
+                if not current_writer(grant['path'],parts,parent,mount):return False
                 verify_mount_view(source,view)
                 with db.connect() as conn:
                     space=engine._capacity(conn,staging,job)

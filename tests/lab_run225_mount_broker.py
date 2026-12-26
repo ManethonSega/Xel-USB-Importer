@@ -238,6 +238,36 @@ class Trial:
         require((Path('/sys/class/block')/self.loop.name/'loop'/'backing_file').read_text().strip()==str(self.file),
                 'Unexpected source backing, refuse access or detach')
 
+    def live_route(self):
+        # Exercise the actual supervisor and broker before separately repeating
+        # whole and selected transfers with the independent snapshot oracle.
+        from xel_importer import engine_identity, mounted_session
+        from xel_importer.mount_view import verify_mount_view
+        from unittest.mock import patch
+        record=self.record
+        parent=MountRequest(self.method,record_token(record),current_boot_id(),
+                            Slice(0,record.size,record.sector),'auto')
+        checked=[]
+        def stop(args,env,uid,gid,directory,read,payload,authorized):
+            require(payload['route']==[self.filesystem,self.scope.start,self.scope.length,self.scope.sector],
+                    'Supervisor opened a different volume')
+            require(authorized() and os.fstat(directory).st_ino>0,'Missing protected directory')
+            verify_mount_view(directory,mounted_session.MountView(**payload['view']))
+            checked.append(True)
+            raise SourceDenied('Deliberate cancellation before copy')
+        with patch.object(engine_identity,'TOOL_HASHES',Path.cwd()/'native-tool-sha256.txt'), \
+                patch.dict(os.environ,PATH=os.environ['XEL_LAB_READER_DIR']+':/usr/bin:/bin'), \
+                patch.object(mounted_session,'start_consumer',stop):
+            try:
+                mounted_session.supervise(self.source_fd,record,parent,self.root,{},65534,65534,lambda:True)
+            except NativeReleaseUnconfirmed:raise
+            except SourceDenied as exc:
+                require(str(exc)=='Deliberate cancellation before copy' and checked==[True],
+                        'Live auto route failed: '+str(exc))
+            else:raise AssertionError('Cancellation ignored')
+        verify_fd(self.source_fd,record)
+        print('PASS: supervised automatic partition, cancellation and release',self.method,self.filesystem,flush=True)
+
     def start(self):
         from xel_importer.mount_worker import detected_volumes
         from xel_importer import engine_identity
@@ -245,6 +275,7 @@ class Trial:
         from unittest.mock import patch
         actual=detected_volumes(self.source_fd,self.record,lambda:True)
         require(actual==((self.scope,self.filesystem),),'Independent partition routing disagrees with formatter')
+        if self.filesystem!='ext4':self.live_route()
         if self.filesystem=='ntfs':
             with patch.object(engine_identity,'TOOL_HASHES',Path.cwd()/'native-tool-sha256.txt'), \
                     patch.dict(os.environ,PATH=os.environ['XEL_LAB_READER_DIR']+':/usr/bin:/bin'):

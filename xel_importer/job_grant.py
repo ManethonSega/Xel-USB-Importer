@@ -1,6 +1,26 @@
 """Single consumer job scope. Never cache job state or ACL decisions."""
 from threading import RLock
 import time
+import os
+
+
+def writable(*fds):
+    # Server-side enforcement still applies to every actual write.
+    return all(os.access(f'/proc/self/fd/{fd}', os.W_OK | os.X_OK) for fd in fds)
+
+
+def current_writer(root, parts, parent, mount):
+    from . import storage
+    from .importer import descend, identity, ImportDenied
+    try:
+        fd = storage.absolute_directory(root)
+        try:
+            with descend(fd, parts) as target:
+                return storage.mount_id(target) == mount and identity(target) == parent and writable(target)
+        finally:
+            os.close(fd)
+    except (OSError, ImportDenied, storage.StorageDenied):
+        return False
 
 
 class JobGrant:

@@ -23,6 +23,24 @@ class MountedRouteTests(unittest.TestCase):
         proof.start()
         self.addCleanup(proof.stop)
 
+    def test_kernel_partition_number_start_size_and_device_must_agree(self):
+        from pathlib import Path
+        from xel_importer.mount_worker import kernel_partitions
+        with tempfile.TemporaryDirectory() as folder:
+            child=Path(folder)/'sdb3'
+            child.mkdir()
+            for key,value in dict(partition='3',start='2048',size='1024',ro='1',dev='8:19').items():
+                (child/key).write_text(value)
+            record=replace(self.record,path=folder,partitions=(Partition(3,(8,19),1024*512,True),))
+            actual=((3,Slice(2048*512,1024*512)),)
+            kernel_partitions(record,actual)
+            for key,value in dict(partition='2',start='4096',size='1025',ro='0',dev='8:20').items():
+                path=child/key
+                prior=path.read_text()
+                path.write_text(value)
+                with self.assertRaises(SourceDenied):kernel_partitions(record,actual)
+                path.write_text(prior)
+
     def test_exact_whole_disk_locked_unknown_and_dirty(self):
         for data,status in ((ext_header(),'ext4'),(ext_header(state=2),'dirty'),
                             (fat_header(),'fat32'),(b'LUKS\xba\xbe','locked'),(bytes(2048),'unsupported')):

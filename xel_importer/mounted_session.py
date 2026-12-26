@@ -43,14 +43,36 @@ def broker(fd,control,root):
     req=MountRequest(data['method'],data['generation'],data['boot'],Slice(**data['scope']),data['filesystem'])
     def current():return not select.select([channel],[],[],0)[0]
     proof=(req.generation,req.scope) if data.get('ntfs_checked') is True else None
-    with scoped_mount(fd,record,req,current,root,probe_tool='/usr/sbin/blkid',live_ntfs_scope=proof) as (directory,mapping,check):
-        check()
-        channel.sendmsg([json.dumps(asdict(mount_view(directory))).encode()],
-                        [(socket.SOL_SOCKET,socket.SCM_RIGHTS,array.array('i',[directory]))])
-        if channel.recv(16)!=b'release':raise SourceDenied('Mount supervisor disconnected')
-        check()
+    sent=False
+    try:
+        with scoped_mount(fd,record,req,current,root,probe_tool='/usr/sbin/blkid',live_ntfs_scope=proof) as (directory,mapping,check):
+            check()
+            channel.sendmsg([json.dumps(asdict(mount_view(directory))).encode()],
+                            [(socket.SOL_SOCKET,socket.SCM_RIGHTS,array.array('i',[directory]))])
+            sent=True
+            if channel.recv(16)!=b'release':raise SourceDenied('Mount supervisor disconnected')
+            check()
+    except NativeReleaseUnconfirmed:
+        raise
+    except SourceDenied:
+        # A stop during probing reaches here only after scoped_mount unwinds.
+        # Never acknowledge ambiguous release or an unexpected disconnect.
+        if sent or current() or channel.recv(16)!=b'release':
+            raise
     os.close(fd)
     channel.send(b'released')
+
+
+def wait_view(channel,authorized):
+    # The supervisor's finally sends the release frame even before a view
+    # exists. Its presence makes the broker's current() immediately false.
+    deadline=time.monotonic()+35
+    while authorized() is True and time.monotonic()<deadline:
+        if select.select([channel],[],[],.05)[0]:
+            if authorized() is True:
+                return receive_view(channel)
+            break
+    raise SourceDenied('Mount preparation cancelled or timed out')
 
 
 def receive_view(channel):
@@ -122,7 +144,7 @@ def supervise(fd,record,request,root,config,uid,gid,authorized):
             channel.send(json.dumps(dict(record=asdict(record),method=request.method,generation=request.generation,
                 boot=request.boot_id,scope=asdict(request.scope),filesystem=request.filesystem,
                 ntfs_checked=ntfs_checked)).encode())
-            directory,view=receive_view(channel)
+            directory,view=wait_view(channel,authorized)
             if not authorized():raise SourceDenied('Source withdrawn before mounted transfer')
             read,write=os.pipe2(os.O_CLOEXEC)
             route=[request.filesystem,request.scope.start,request.scope.length,request.scope.sector]

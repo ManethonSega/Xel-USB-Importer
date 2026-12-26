@@ -53,6 +53,27 @@ class MountRequest:
     filesystem: str
 
 
+def kernel_partitions(record,numbered):
+    # A generated raw-only loop has no published partition nodes. Its table
+    # must still pass both bounded parses, but is not a kernel corroboration.
+    if not record.partitions:
+        return
+    if tuple((p.number,p.size) for p in record.partitions)!=tuple((i,s.length) for i,s in numbered):
+        raise SourceDenied('Partition number or length changed')
+    expected={p.number:(p.dev,s.start,s.length) for p,(_,s) in zip(record.partitions,numbered)}
+    try:
+        for path in Path(record.path).iterdir():
+            if not (path/'partition').exists():continue
+            i=_number(path/'partition')
+            dev=tuple(map(int,(path/'dev').read_text(encoding='ascii').strip().split(':')))
+            geometry=dev,_number(path/'start')*512,_number(path/'size')*512
+            if _number(path/'ro')!=1 or expected.pop(i,None)!=geometry:
+                raise SourceDenied('Kernel partition geometry changed')
+    except (OSError,ValueError) as exc:
+        raise SourceDenied('Partition inventory unavailable') from exc
+    if expected:raise SourceDenied('Missing kernel partition')
+
+
 def detected_volumes(fd,record,authorized):
     """Bounded routing hints only. The broker still requires independent blkid and clean markers."""
     if (type(record) is not BlockIdentity or record.read_only is not True or record.eligible is not True
@@ -74,12 +95,10 @@ def detected_volumes(fd,record,authorized):
             raise SourceDenied('Short routing metadata read')
         return data
 
-    scopes=partition_layout(lambda n,o:read(o,n),record.size,record.sector)
-    if record.partitions and (any(s.start==0 for s in scopes) or
-            tuple(p.size for p in record.partitions)!=tuple(s.length for s in scopes)):
-        raise SourceDenied('Kernel partition inventory and independent table differ')
+    numbered=partition_layout(lambda n,o:read(o,n),record.size,record.sector,numbered=True)
+    kernel_partitions(record,numbered)
     results=[]
-    for scope in scopes:
+    for _,scope in numbered:
         header=acquire_header_evidence(read,start=scope.start,length=scope.length,source_size=record.size,
                                        sector=record.sector,authorized=authorized)
         family='ext4' if header.family=='ext' else header.family
@@ -116,8 +135,9 @@ def validate_scope(fd,record,request,authorized):
         return data
 
     check()
-    scopes=partition_layout(read,record.size,record.sector)
-    if request.scope not in scopes:
+    numbered=partition_layout(read,record.size,record.sector,numbered=True)
+    kernel_partitions(record,numbered)
+    if not any(request.scope==s for _,s in numbered):
         raise SourceDenied('Mount scope is not an exact independently parsed partition')
     check()
     return request.scope
@@ -392,6 +412,7 @@ def scoped_mount(source_fd,record,request,authorized,root,*,probe_tool,ntfs_lab_
         policy=POLICIES[request.filesystem]
         options=','.join(x for x in policy.options if x not in ('ro','nodev','nosuid','noexec'))
         if _mount_row(target) is not None:raise SourceDenied('Broker target occupied')
+        check_mapping()
         _mount_call(os.fsencode(f'/proc/self/fd/{read_fd}'),os.fsencode(target),policy.driver.encode(),
                     MS_RDONLY|MS_NOSUID|MS_NODEV|MS_NOEXEC,options.encode() or None)
         mounted=_mount_row(target)

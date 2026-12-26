@@ -15,6 +15,28 @@ class JobGrantTest(unittest.TestCase):
         self.assertFalse(allowed())
         self.assertEqual(reader._local.call_count,1)
 
+    def test_permission_and_parent_change_deny_the_next_read(self):
+        import os,tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from xel_importer.job_grant import current_writer
+        from xel_importer import storage
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder).resolve()
+            target=root/'selected'
+            target.mkdir()
+            st=target.stat()
+            fd=storage.absolute_directory(str(target))
+            try:mid=storage.mount_id(fd)
+            finally:os.close(fd)
+            args=(str(root),('selected',),(st.st_dev,st.st_ino),mid)
+            self.assertTrue(current_writer(*args))
+            with patch('os.access',return_value=False):
+                self.assertFalse(current_writer(*args))
+            target.rename(root/'old')
+            target.mkdir()
+            self.assertFalse(current_writer(*args))
+
     def test_reads_share_only_the_expensive_walk(self):
         live=Mock(return_value=True)
         walk=Mock(return_value=True)
