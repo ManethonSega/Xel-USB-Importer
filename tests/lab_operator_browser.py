@@ -1,5 +1,6 @@
 """HTTPS desktop/mobile qualification over an owned disposable C source and real CIFS."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import secrets
@@ -155,6 +156,9 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
         operator.locator("#once").click()
         expect(operator.locator("#device-info")).to_contain_text("once")
         assert operator.request.post(origin+"/api/imports/inventory",headers=headers,data={**request,"name":"different"}).status==403
+        comparison=parameters.get('comparison',False)
+        sample=".études-مرحبا.txt" if comparison else "études.txt"
+        started=time.monotonic()
         with operator.expect_response(lambda r:r.url==origin+"/api/imports/inventory"
                                       and r.request.method=="POST",timeout=60000) as response:
             operator.locator("#inventory").click()
@@ -162,14 +166,14 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
         assert result.ok,result.text()
         inventory=result.json()
         assert any(v["status"]=="readable" for v in inventory["volumes"]),inventory["volumes"]
-        assert any(e["path"][-1]=="études.txt" for e in inventory["entries"]),inventory["volumes"]
-        expect(operator.locator("#selection")).to_contain_text("études.txt", timeout=60000)
+        assert any(e["path"][-1]==sample for e in inventory["entries"]),inventory["volumes"]
+        expect(operator.locator("#selection")).to_contain_text(sample, timeout=60000)
         if case=="selected":
             operator.locator("#all-files").uncheck()
             operator.get_by_label("Folder · volume-01 / DOCS",exact=True).check()
         operator.locator("#preview").click()
         expect(operator.locator("#preflight")).to_contain_text("Ready to import", timeout=60000)
-        capture_panel(operator,"#import-panel",out/(name+"-preflight.png"))
+        if not comparison:capture_panel(operator,"#import-panel",out/(name+"-preflight.png"))
         operator.locator("#start").click()
         interrupted = case in ("revoked","acl")
         denied_directory = None
@@ -195,8 +199,19 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
             if denied_directory is not None:denied_directory.chmod(0o700)
         row.get_by_role("button",name="View report").click()
         expect(operator.locator("#report-summary")).to_contain_text(terminal)
-        expect(operator.locator("#report-entries")).to_contain_text("études.txt")
+        expect(operator.locator("#report-entries")).to_contain_text(sample)
         report=operator.request.get(origin+"/api/imports/"+parameters["job"]).json()
+        if comparison:
+            elapsed=time.monotonic()-started
+            assert report["state"]=="completed" and report["verified_files"]==33 and report["selection"] is None
+            mounted=any(e["kind"]=="mounted-rsync" for e in report["events"])
+            assert mounted==parameters["mounted"] and report["bytes_verified"]==33579034
+            result=dict(mounted=mounted,verified_files=33,bytes=report["bytes_verified"],seconds=elapsed,
+                        files_per_s=33/elapsed,verified_mib_s=report["bytes_verified"]/2**20/elapsed)
+            with (out/(name+'-timing.json')).open('x') as file:json.dump(result,file)
+            if errors:raise RuntimeError('Browser errors during benchmark')
+            browser.close()
+            return
         if interrupted:
             assert report["state"]=="interrupted" and report["verified_files"]==1,report
             assert report["issues"] and report["retained_staging"],report

@@ -34,7 +34,7 @@ def route(record):
     return MountRequest('D+',record_token(record),current_boot_id(),Slice(0,record.size,record.sector),'ext4')
 
 
-def helper(fd,node,policy,peer):
+def helper(fd,node,policy,peer,mounted):
     status=dict(s.split(':',1) for s in Path('/proc/self/status').read_text().splitlines() if ':' in s)
     assert os.geteuid()==HELPER_UID and status['NoNewPrivs'].strip()=='1' and all(
         int(status[k],16)==0 for k in ('CapEff','CapBnd','CapInh','CapPrm','CapAmb'))
@@ -57,7 +57,7 @@ def helper(fd,node,policy,peer):
         source=os.open(node,os.O_RDONLY|os.O_NOFOLLOW|os.O_EXCL|os.O_NONBLOCK|os.O_CLOEXEC)
         try:
             verify_fd(source,r)
-            if job not in broker.issued:
+            if not mounted or job not in broker.issued:
                 return ProtectedWorker(source,r,checks,timeout,lab_stderr=True)
             scope=dict(epoch=review.epoch,job=job,root=review.root,operator=review.operator)
             return MountedProtectedWorker(source,r,checks,request=route(r),config=scope,root=None,writer=None,
@@ -77,7 +77,7 @@ def helper(fd,node,policy,peer):
             authority.stop();server.shutdown();thread.join(5)
 
 
-def run(area,mount,uid,gid,record,current,state,name,web):
+def run(area,mount,uid,gid,record,current,state,name,web,*,mounted):
     from test_dplus_hotplug import policy_row,source
     host=HostHotplugPolicy.parse(policy_row(allowed_majors=[7],destinations={'root':[1]}))
     request,policy=admit(host,source(dev=record.dev,diskseq=record.diskseq,size=record.size,
@@ -113,7 +113,7 @@ def run(area,mount,uid,gid,record,current,state,name,web):
         local.settimeout(240)
         command=['/usr/bin/setpriv','--no-new-privs','--bounding-set=-all','--inh-caps=-all','--ambient-caps=-all',
                  '--clear-groups','--reuid=10002','--regid=11002',sys.executable,'-B',str(Path.cwd()/'lab_run225_dplus_mount.py'),
-                 str(remote.fileno()),str(node),json.dumps(policy),str(uid)]
+                 str(remote.fileno()),str(node),json.dumps(policy),str(uid),str(int(mounted))]
         proc=subprocess.Popen(command,pass_fds=(remote.fileno(),),stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
         remote.close()
         cleanup.callback(DYNAMIC_SOCKET.unlink,missing_ok=True)
@@ -122,17 +122,19 @@ def run(area,mount,uid,gid,record,current,state,name,web):
             os.chown(DYNAMIC_SOCKET,HELPER_UID,gid);DYNAMIC_SOCKET.chmod(0o660)
             def live():
                 return proc.poll() is None and current() and DeploymentReview.load()==review
-            from concurrent.futures import ThreadPoolExecutor
-            with ThreadPoolExecutor(max_workers=1) as pool:
-                receipt=pool.submit(serve_once,local,proc.pid,HELPER_UID,reviewed,route(reviewed),private,settings,(uid,gid),live)
-                try:web(job)
-                finally:
-                    if not receipt.done():local.shutdown(socket.SHUT_RDWR)
-                receipt.result(timeout=30)
+            if not mounted:web(job)
+            else:
+                from concurrent.futures import ThreadPoolExecutor
+                with ThreadPoolExecutor(max_workers=1) as pool:
+                    receipt=pool.submit(serve_once,local,proc.pid,HELPER_UID,reviewed,route(reviewed),private,settings,(uid,gid),live)
+                    try:web(job)
+                    finally:
+                        if not receipt.done():local.shutdown(socket.SHUT_RDWR)
+                    receipt.result(timeout=30)
             proc.communicate('stop\n',timeout=15)
             assert proc.returncode==0 and current()
         finally:
             if proc.poll() is None:proc.kill();proc.wait(timeout=10)
 
 
-if __name__=='__main__':helper(int(sys.argv[1]),sys.argv[2],json.loads(sys.argv[3]),int(sys.argv[4]))
+if __name__=='__main__':helper(int(sys.argv[1]),sys.argv[2],json.loads(sys.argv[3]),int(sys.argv[4]),bool(int(sys.argv[5])))
