@@ -1,6 +1,6 @@
 ## Run 22.5 implementation checklist
 
-**Run 22.5, 26 December 2026.** 12/16 implementation tasks accepted (T01 through T12). [Current evidence and remaining work](../docs/evidence/run22-5/private-server.md). Both methods passed whole and selected mounted copies. With fresh approval, D+ resumed a matching single-volume job in place after interruption and web restart. Browser and workload scoring, the exact offline build and recorded release decision remain open. Disposable systems only.
+**Run 22.5, 26 December 2026.** 13/16 implementation tasks accepted (T01 through T13). [Current evidence and remaining work](../docs/evidence/run22-5/private-server.md). C and D+ passed whole and selected mixed GPT imports. The operator browser now fills in the authorized folder per drive. Matching single-volume continuation requires fresh approval. Balanced workload scoring, the exact offline build and the release decision remain open. Disposable systems only.
 
 
 [Detailed design](../docs/RUN_22_5.md) · [Dependencies and proof per task](../docs/RUN_22_5.md#ordered-implementation-work) · [Qualification](../docs/RUN_22_5.md#qualification-contract)
@@ -77,7 +77,7 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
   - [x] Admission uses independent source and destination pins for the C dispatch path. A stale directory identity or missing profile fails closed.
   - [x] A lost start response retried the same plan. One job, control record and review event were observed. Admission rechecks the exact scope.
   - [x] [Exact D+ review checks](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51970177829) cover inventory, preflight and admission. [Transfer reports](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51970697371) separate publication evidence, source release and job state.
-- [ ] T13 Verify desktop and mobile multi-drive workflow, speed, ETA and terminal outcomes.
+- [x] T13 Verify desktop and mobile multi-drive workflow, speed, ETA and terminal outcomes.
   - [x] The [post-crash report](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51974975634/job/160698172129) matched six published files in the browser, JSON and CSV against retained bytes.
   - [x] Two views in one operator session started full and selected imports. Mobile history showed distinct USB ports. The restart report showed incomplete verification and retained capacity.
   - [x] Mobile C and D+ paged selection crossed 264 entries, filtered the intended folder and excluded all unselected siblings.

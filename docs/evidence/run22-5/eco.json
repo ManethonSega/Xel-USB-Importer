@@ -1,0 +1,34 @@
+{
+  "revision": "0fcb6c2ee54eef341e569e590f80e99d964db7ee",
+  "run": 52009180691,
+  "trials": [
+    {
+      "job": 160807267050,
+      "cpu_s": 60.390104,
+      "elapsed_s": 76.335666007,
+      "errors": [],
+      "method": "D+",
+      "peak_bytes": 1612693504,
+      "sampled_staging_allocated": 1065353216,
+      "sampled_staging_bytes": 1065353216,
+      "samples": 300,
+      "source_sha256": "10301c2d6d2430f6cb3ec845766ee40e5a0f36c060032505dae7b572bff1c2d5",
+      "unchanged": true,
+      "verified": true
+    },
+    {
+      "job": 160807267305,
+      "cpu_s": 41.066154,
+      "elapsed_s": 49.276473615999976,
+      "errors": [],
+      "method": "C",
+      "peak_bytes": 1612414976,
+      "sampled_staging_allocated": 536985600,
+      "sampled_staging_bytes": 536985600,
+      "samples": 192,
+      "source_sha256": "6830430ee7a74787ccaf32567efaf0bad228ef375929782597d1bd3377ea94c9",
+      "unchanged": true,
+      "verified": true
+    }
+  ]
+}

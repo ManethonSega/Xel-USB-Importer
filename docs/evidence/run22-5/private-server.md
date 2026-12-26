@@ -61,3 +61,13 @@ Reproduce each `expected.json` byte stream with Python 3.12 using `PYTHONPATH=. 
 | payload-10000-small | 10,000 | 10,240,000 | `7cc57d89a3ad7f0b2ae795810da591559c60d3a45b610ebe8888714044724f8e` |
 | payload-mixed-1gib | 1,038 | 1,073,741,824 | `260d4a6c8d4fb5ff3afdcb36709adb3798b69c8bdcc48592eb4c6f605b1ddd56` |
 | payload-dense-over4gib | 1 | 4,296,015,872 | `0a04ea66f5c0c07a90f8c42f54dcd5cdb428f265af04f5e3dbce914686f37728` |
+
+## T13 operator acceptance
+
+The [ordinary HTTPS run at 6345d24](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52008438521/job/160804876728) passed. Two drives showed distinct ports and destination folders in one operator session. Selected imports, pending jobs, denied access, live controls and terminal states were checked with real browser interactions. A mobile stop reported 50 published files in 0.36 s. The next comparison matched 51 existing inodes including the last reconciled publication. The restart comparison matched 181 inodes. Both finished all 322 files in place with a new authorization. The 10,000-file [D+ trial](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52006080900/job/160797274998) displayed 1,089 published files, 71.7 KiB/s and about 125 seconds remaining for publication. That estimate covers the current phase only.
+
+[All 64 workflow captures](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52008438521/artifacts/17935648485) were downloaded and decoded. The names match the preceding 64 captures at db8ed21 with no missing or added scenarios. A separate scale job captured the live estimate. The [manifest](browser/gallery.json) records dimensions and SHA-256. These original captures remain in Git after the CI gallery expires.
+
+[Approved folder](browser/dplus-ui-dual-0-preview.png) · [Overlapping imports](browser/dual-overlap.png) · [Mobile queue](browser/mobile-two-imports.png) · [Publication estimate](browser/browser-dplus-mounted-full-publication-estimate.png) · [Interrupted report](browser/crash-recovery.png) · [Continuation](browser/continue.png) · [Selected GPT report](browser/browser-mounted-gpt-selected-report.png)
+
+The [1 CPU / 2 GiB measurements](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52009180691) verified the 1 GiB mixed workload on C and D+ with unchanged sources. C used at most 1,612,414,976 bytes of aggregate memory, D+ 1,612,693,504. The highest observed logical staging sizes were 536,985,600 and 1,065,353,216 bytes. [Quarter-second sampling](eco.json) on the generated SMB server can miss a short-lived high point. Do not use these observations to reduce preflight reservations.
