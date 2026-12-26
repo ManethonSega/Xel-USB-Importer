@@ -4,6 +4,7 @@ from pathlib import Path
 import tempfile
 import os
 import io
+import json
 import stat
 import subprocess
 from types import SimpleNamespace
@@ -294,7 +295,20 @@ class CProfileTests(unittest.TestCase):
                 self.assertEqual(client.post('/api/imports',json=req).status_code,403)
                 result=client.post('/api/imports/preflight',json=req)
                 self.assertTrue(result.json().get('can_start'),result.text)
-                result=client.post('/api/imports',json=req)
+                first=result.json()['plan_id']
+                self.assertRegex(first,'^[a-f0-9]{64}$')
+                adapter=app.state.reviewed_import
+                token,expiry=adapter._preview_plan
+                adapter._preview_plan=(token,time.monotonic()-1)
+                self.assertEqual(client.post('/api/imports',json=dict(req,plan_id=first)).status_code,403)
+                adapter._preview_plan=(token,expiry)
+                second=client.post('/api/imports/preflight',json=req).json()['plan_id']
+                self.assertNotEqual(first,second)
+                for bad in (dict(req,plan_id=first),dict(req,plan_id=second,selection=None),
+                            dict(req,plan_id=second,parts=[]),dict(req,plan_id='0'*64)):
+                    self.assertIn(client.post('/api/imports',json=bad).status_code,(403,409))
+                confirmed=dict(req,plan_id=second)
+                result=client.post('/api/imports',json=confirmed)
                 self.assertEqual(result.status_code,202,result.text)
                 self.assertEqual(result.json(),{'job':'import-job'})
                 deadline=time.monotonic()+10
@@ -303,6 +317,14 @@ class CProfileTests(unittest.TestCase):
                     if report['state'] not in ('queued','running'):break
                     time.sleep(.025)
                 self.assertEqual(report['state'],'completed',report)
+                self.assertNotIn(second,json.dumps(report))
+                self.assertEqual(client.post('/api/imports',json=confirmed).json(),{'job':'import-job'})
+                for bad in (dict(confirmed,selection=None),dict(confirmed,plan_id=first),
+                            dict(confirmed,connection='different'),dict(confirmed,timezone='UTC')):
+                    self.assertIn(client.post('/api/imports',json=bad).status_code,(403,409))
+                with app.state.db.connect() as conn:
+                    self.assertEqual(conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0],1)
+                    self.assertFalse(conn.execute("SELECT 1 FROM reservations").fetchone())
                 self.assertEqual(receipts,['preview','import-job'])
                 self.assertEqual((target/'output'/'volume-01'/'DOCS'/'é.txt').read_bytes(),payload)
                 self.assertFalse((target/'output'/'volume-01'/'excluded.txt').exists())

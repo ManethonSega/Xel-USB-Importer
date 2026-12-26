@@ -1,6 +1,7 @@
 """Actual HTTPS browser -> ordinary C or D+ app -> root profile -> separate peer
 transport -> native reader -> real CIFS. Only the USB inventory/guest guard
-is replaced by an owned read-only loop fixture; not a physical USB device or packaged OCI deployment. Never accept physical source paths or external shares.
+is replaced by an owned read-only loop fixture. Package trials run the app
+and file consumer from the archive. No physical source or external share.
 """
 import contextlib
 from dataclasses import asdict
@@ -234,8 +235,15 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
                         params.write_text(json.dumps(dict(json.loads(params.read_text()),mode='C',restart=False)))
                         credentials={actor:secrets.token_urlsafe(24) for actor in ('operator','administrator')}
                         start=offline_launcher(packaged,state,mount,uid,gid,(job,))
-                        with patch.object(mounted_session,'start_consumer',start):
+                        launched=[]
+                        def packaged_consumer(*args):
+                            worker=start(*args)
+                            launched.append(worker)
+                            return worker
+                        with patch.object(mounted_session,'start_consumer',packaged_consumer):
                             launch(packaged,credentials,uid,gid,params,None,env)
+                        require(len(launched)==1 and launched[0].returncode==0,
+                                'Missing exact packaged C consumer exit')
                     else:
                         process=subprocess.Popen([sys.executable,'-B',str(Path.cwd()/'lab_run225_c_browser.py'),'--child',str(params)],
                             user=uid,group=gid,extra_groups=[],env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
@@ -246,7 +254,6 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
                     require(not authority.leases and not journal.holders,'Reviewed C holder not released')
                     require({(cid,preflight),(cid,job)}<=authority.consumed,'Both independent receipts must be consumed')
                     verify()
-                    print(f'PASS: normal C app with actual root profile, peer reader, CIFS server oracle, {key}; elapsed {time.monotonic()-begin:.3f}s',flush=True)
                 finally:
                     if process is not None and process.poll() is None:
                         try:os.killpg(process.pid,signal.SIGKILL)
@@ -266,6 +273,7 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
         try:verify_fd(fd,record)
         finally:os.close(fd)
         require(digest(image)==expected,'Original fixture changed')
+        print(f'PASS: C app with actual root profile, peer reader, CIFS oracle, exclusive reopen and source hash, {key}; elapsed {time.monotonic()-begin:.3f}s',flush=True)
     finally:
         if owned():subprocess.run(['losetup','--detach',str(node)],check=True,timeout=10)
         else:raise RuntimeError('Refusing to detach changed loop')

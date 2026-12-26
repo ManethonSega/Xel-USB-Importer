@@ -104,9 +104,15 @@ def exercise(origin,passwords,params,app):
             post('sources/decision',dict(connection=cid,decision='once'))
             post('imports/inventory',req)
             if slot['selected']:req['selection']=[['volume-01','DOCS']]
-            assert post('imports/preflight',req)['can_start']
-            requests.append(req)
-        for req in requests:post('imports',req)
+            preview=post('imports/preflight',req)
+            assert preview['can_start'] and re.fullmatch('[a-f0-9]{64}',preview['plan_id'])
+            requests.append(dict(req,plan_id=preview['plan_id']))
+        if len(requests)==2:
+            assert requests[0]['plan_id']!=requests[1]['plan_id']
+            post('imports',dict(requests[0],plan_id=requests[1]['plan_id']),True)
+        for req,slot in zip(requests,params['slots']):
+            assert post('imports',req)=={'job':slot['job']}
+            assert post('imports',req)=={'job':slot['job']}
         assert sync.recv(32)==b'mounted'
         with app.state.db.connect() as conn:
             jobs={r[0] for r in conn.execute("SELECT id FROM jobs WHERE state='running'")}

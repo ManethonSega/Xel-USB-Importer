@@ -27,7 +27,7 @@ from .dplus_adapter import DplusAdapter, DplusReviewedRegistry
 from .dplus_profile import DeploymentReview
 from .native_demo import DemoAdapter
 from .c_adapter import CAdapter
-from .importer import ImportEngine, ImportDenied
+from .importer import ImportEngine, ImportDenied, review_receipt
 from .reviewed_import import ReviewedImportAdapter,ReviewedImports
 from .reviewed_imaging import ReviewedImageAdapter, ReviewedImageIntentPending, renew_reviewed_image
 from .reviewed_native_acquisition import ENGINE as REVIEWED_IMAGE_ENGINE
@@ -81,6 +81,9 @@ class ImportRequest(Scheduled):
     parts: list[str] = Field(default_factory=list)
     name: str = Field(min_length=1,max_length=255)
     selection: list[list[str]] | None = None
+
+class ImportStartRequest(ImportRequest):
+    plan_id: str | None = Field(default=None,pattern='^[0-9a-f]{64}$')
 
 class ResumeRequest(Body):
     connection: str = Field(max_length=128)
@@ -837,9 +840,21 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                 "local_time":payload.local_time,"timezone":payload.timezone}
 
     @app.post("/api/imports",status_code=202)
-    def import_start(payload: ImportRequest,request: Request):
+    def import_start(payload: ImportStartRequest,request: Request):
         uid=operator(request)
         with review_lock:
+            if payload.plan_id is not None:
+                if payload.local_time is not None or payload.timezone is not None:
+                    raise ImportDenied("A reviewed plan cannot be scheduled")
+                receipt=review_receipt(payload.plan_id,uid,payload.connection,payload.root,
+                                       payload.parts,payload.name,payload.selection)
+                with db.connect() as conn:
+                    prior=conn.execute('''SELECT j.id FROM jobs j JOIN events e ON e.job_id=j.id
+                        WHERE j.user_id=? AND j.connection_id=? AND j.root_id=? AND j.operation='import'
+                        AND e.kind='reviewed-plan' AND e.detail=? LIMIT 2''',
+                        (uid,payload.connection,payload.root,receipt)).fetchall()
+                if len(prior)>1:raise ImportDenied("Ambiguous import receipt")
+                if prior:return {"job":prior[0][0]}
             refresh_c_review()
             refresh_dplus_review()
             opts=schedule(payload)
@@ -848,7 +863,9 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             if reviewed is not None:
                 if opts["not_before"] is not None:raise ImportDenied("Disposable reviewed imports must start without scheduling")
                 job_id=reviewed.reviewed_job_for(payload.connection,uid,payload.root,payload.parts,payload.name,payload.selection)
-            job=app.state.imports.prepare(uid,payload.connection,payload.root,payload.parts,payload.name,payload.selection,reviewed_job=job_id)
+            elif payload.plan_id is not None:raise ImportDenied("Reviewed plan unavailable. Preview again.")
+            job=app.state.imports.prepare(uid,payload.connection,payload.root,payload.parts,payload.name,payload.selection,
+                                          reviewed_job=job_id,reviewed_plan=payload.plan_id)
             app.state.imports.submit(job,**opts)
             return {"job":job}
 

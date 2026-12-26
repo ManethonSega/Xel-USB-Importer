@@ -156,10 +156,10 @@ q("sample").onclick=()=>run(async()=>{const r=await api("sample-test",{root:sele
 // Run 2 controls. All text is rendered through textContent; source names
 // remain data, never HTML. A preflight is required by the interface; the
 // server revalidates everything independently when a job is submitted.
-let currentMode="demo",reviewedPhysical=false,physicalSignature="",deviceList=[],inventoryRows=[],selectedPaths=new Map(),preflightPayload=null,currentReport=null,loggedIn=false,sourceDecisionPending=false;
+let currentMode="demo",reviewedPhysical=false,physicalSignature="",deviceList=[],inventoryRows=[],selectedPaths=new Map(),preflightPayload=null,importPlan=null,currentReport=null,loggedIn=false,sourceDecisionPending=false;
 const fmtBytes=n=>n===null||n===undefined?"Unknown":n<1024?n+" B":n<2**20?(n/1024).toFixed(1)+" KiB":n<2**30?(n/2**20).toFixed(2)+" MiB":(n/2**30).toFixed(2)+" GiB";
 let importPreviewEpoch=0,imagePreviewEpoch=0;
-function invalidatePreview(){importPreviewEpoch++;preflightPayload=null;q("start").disabled=true;q("preflight").replaceChildren();}
+function invalidatePreview(){importPreviewEpoch++;preflightPayload=null;importPlan=null;q("start").disabled=true;q("preflight").replaceChildren();}
 function targetText(){
   q("import-target").textContent="Destination: "+(roots.find(r=>r.id===selected)?.label||"No storage selected")+" / "+[...parts,q("import-name").value||"(new folder)"].join(" / ");
   invalidatePreview();invalidateImage();
@@ -369,11 +369,20 @@ q("preview").onclick=()=>run(async()=>{
   if(p.conflict)item(list,p.conflict);
   if(p.previous_imports?.length)item(list,"Earlier imports of this source: "+p.previous_imports.length+". All source paths will be retained.");
   for(const issue of p.issues)item(list,(issue.path.join(" / ")||"Metadata")+" · "+issue.detail,issue.severity);
-  if(p.can_start){preflightPayload=JSON.stringify(body);q("start").disabled=false;}
+  if(p.can_start){preflightPayload=JSON.stringify(body);importPlan=p.plan_id??null;q("start").disabled=false;}
 });
 q("start").onclick=()=>run(async()=>{
   const body=requestBody();if(preflightPayload!==JSON.stringify(body))throw new Error("Selection changed. Preview again.");
-  invalidatePreview();const data=await api("imports",body);jobSubmitted("Import submitted. You may close the browser.");
+  if(importPlan)body.plan_id=importPlan;
+  invalidatePreview();
+  try{await api("imports",body);}
+  catch(error){
+    // Retry an uncertain transport once, with the original immutable plan.
+    // HTTP denials and clients without an idempotency receipt never retry.
+    if(!body.plan_id||!(error instanceof TypeError||error instanceof SyntaxError))throw error;
+    await api("imports",body);
+  }
+  jobSubmitted("Import submitted. You may close the browser.");
   await refreshJobs();await refreshSources();
 });
 async function openReport(job){

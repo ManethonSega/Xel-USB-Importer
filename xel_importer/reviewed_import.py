@@ -8,6 +8,7 @@ and verified writer run the job, but a real target is not qualified.
 from dataclasses import asdict
 import json
 import math
+import secrets
 import os
 import threading
 import time
@@ -49,6 +50,7 @@ class ReviewedImportAdapter:
         if type(require_expiring_intent) is not bool:raise SourceDenied("Invalid operator intent policy")
         self.require_expiring_intent=require_expiring_intent;self._intent_stamp=None
         self._preview_selection=None
+        self._preview_plan=None
         self.uses_registry_observation=type(connection) is Connection
         self.lock=threading.RLock();self.volumes=None;self.reader=None;self.lease=None;self.preflight_used=False
         if self.uses_registry_observation:
@@ -182,6 +184,16 @@ class ReviewedImportAdapter:
             with self.db.connect() as conn:
                 self._require_unused_job(conn)
             self._preview_selection=json.dumps(selection)
+            self._preview_plan=(secrets.token_hex(32),time.monotonic()+300)
+            return self._preview_plan[0]
+
+    def require_plan(self,plan_id):
+        # The token selects an existing preflight. It cannot grant access,
+        # choose a job ID, or survive replacement of this reviewed adapter.
+        with self.lock:
+            if (self._preview_plan is None or not secrets.compare_digest(plan_id,self._preview_plan[0])
+                    or time.monotonic()>=self._preview_plan[1]):
+                raise SourceDenied('Preview expired or superseded. Preview this import again.')
 
     def _require_unused_job(self,conn):
         if conn.execute("SELECT 1 FROM jobs WHERE id=?",(self.import_job,)).fetchone():

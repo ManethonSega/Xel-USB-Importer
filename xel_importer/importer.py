@@ -24,6 +24,13 @@ from .devices import SourceDenied
 CHUNK = 1024 * 1024
 FILE_READ = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK
 
+def review_receipt(plan_id,uid,connection,root,parts,name,selection):
+    # Persist only a digest. A retry can recover a job identifier, never
+    # recreate a reservation or independently authorize another transfer.
+    scope=['reviewed-import-v1',plan_id,uid,connection,root,list(parts),name,selection]
+    return hashlib.sha256(json.dumps(scope,separators=(',',':'),ensure_ascii=True).encode('ascii')).hexdigest()
+
+
 class ImportDenied(Exception):
     pass
 
@@ -291,19 +298,25 @@ class ImportEngine:
                     if self._existing(fd,name):raise ImportDenied("Destination already exists; choose a new folder")
                 except ImportDenied as exc:conflict=str(exc)
             can_start=required<=capacity["usable_bytes"] and not conflict and bool(entries)
+            plan=None
             if can_start and getattr(self.adapter,"require_expiring_intent",False):
-                self.adapter.record_preview(selection)
-            return {"connection":c.id,"root":grant["label"],"destination":str(PurePosixPath(grant["path"],*parts,name)),
+                plan=self.adapter.record_preview(selection)
+            return {**({"plan_id":plan} if plan else {}),"connection":c.id,"root":grant["label"],"destination":str(PurePosixPath(grant["path"],*parts,name)),
                     "selection":selection,"volumes":volumes,"files":sum(e["kind"]=="file" and e["status"]!="skipped" for e in entries),
                     "directories":sum(e["kind"]=="dir" and e["status"]!="skipped" for e in entries),
                     "bytes":sum(e["bytes"] for e in entries if e["status"]!="skipped"),
                     "estimated_allocation_bytes":required,"capacity":capacity,"conflict":conflict,
                     "issues":issues,"previous_imports":[dict(r) for r in previous],"can_start":can_start}
 
-    def prepare(self,uid,connection,root,parts,name,selection,*,reviewed_job=None):
+    def prepare(self,uid,connection,root,parts,name,selection,*,reviewed_job=None,reviewed_plan=None):
         from .reviewed_import import ReviewedImports
         if isinstance(self.adapter,ReviewedImports):
-            return self._bound(connection).prepare(uid,connection,root,parts,name,selection,reviewed_job=reviewed_job)
+            return self._bound(connection).prepare(uid,connection,root,parts,name,selection,
+                reviewed_job=reviewed_job,reviewed_plan=reviewed_plan)
+        if reviewed_plan is not None:
+            if reviewed_job is None or not getattr(self.adapter,'require_expiring_intent',False):
+                raise ImportDenied("No active reviewed plan")
+            self.adapter.require_plan(reviewed_plan)
         validate=getattr(self.adapter,"validate_request",None)
         if validate:
             validate(connection,uid,root,parts,name)
@@ -336,6 +349,7 @@ class ImportEngine:
                                 WHERE state IN ('queued','running') AND cd.device_id=?""",(c.device,)).fetchone():
                     raise ImportDenied("Another job already owns this device")
                 if reviewed:self.adapter.authorize_admission(conn,selection)
+                if reviewed_plan is not None:self.adapter.require_plan(reviewed_plan)
                 conn.execute("INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?)",(job,uid,connection,root,encode((*parts,name)),
                              "import","queued",time.time(),"Awaiting worker"))
                 conn.execute("""INSERT INTO imports(job_id,medium_id,fingerprint,selection,destination_parts,destination_name,
@@ -350,6 +364,8 @@ class ImportEngine:
                 for issue in issues:self._issue(conn,job,issue["path"],issue["severity"],issue["detail"])
                 self._event(conn,job,"queued","Destination and source reservation accepted")
                 if reviewed_job is not None:self._event(conn,job,"reviewed-import","One-use reviewed import admission")
+                if reviewed_plan is not None:
+                    self._event(conn,job,"reviewed-plan",review_receipt(reviewed_plan,uid,connection,root,parts,name,selection))
         return job
 
     @staticmethod

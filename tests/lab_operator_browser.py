@@ -175,6 +175,19 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
         operator.locator("#preview").click()
         expect(operator.locator("#preflight")).to_contain_text("Ready to import", timeout=60000)
         if not comparison:capture_panel(operator,"#import-panel",out/(name+"-preflight.png"))
+        attempts=[]
+        if case=='selected' and parameters.get('mounted'):
+            def drop_first_reply(route):
+                assert route.request.method=='POST'
+                body=route.request.post_data_json
+                assert len(body['plan_id'])==64
+                attempts.append(body)
+                if len(attempts)==1:
+                    result=route.fetch()
+                    assert result.status==202 and result.json()=={'job':parameters['job']}
+                    route.abort('failed')
+                else:route.continue_()
+            operator.route(origin+'/api/imports',drop_first_reply)
         operator.locator("#start").click()
         interrupted = case in ("revoked","acl")
         denied_directory = None
@@ -198,6 +211,9 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
         finally:
             proceed.set()
             if denied_directory is not None:denied_directory.chmod(0o700)
+        if case=='selected' and parameters.get('mounted'):
+            assert len(attempts)==2 and attempts[0]==attempts[1]
+            print('PASS: lost start reply, identical retry, single selected import',flush=True)
         row.get_by_role("button",name="View report").click()
         expect(operator.locator("#report-summary")).to_contain_text(terminal)
         expect(operator.locator("#report-entries")).to_contain_text(sample)
