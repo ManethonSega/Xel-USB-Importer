@@ -112,7 +112,13 @@ def browse(params):
                 cid=source.id
             if params.get('slots'):
                 from lab_run225_simultaneous import exercise
-                return exercise(origin,passwords,params,app)
+                outcome=exercise(origin,passwords,params,app)
+                if params['case']=='crash':
+                    require(outcome=='interrupt-live-app' and os.geteuid()>0 and os.environ.get('GITHUB_ACTIONS')=='true',
+                            'Missing disposable crash checkpoint')
+                    # Only this disposable web process exits without lifespan shutdown.
+                    os._exit(75)
+                return outcome
             exercise_browser(origin,cert,root,params['name'],passwords,params,cid,ready,proceed)
             if params['mounted']:
                 with app.state.db.connect() as conn:
@@ -256,6 +262,19 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
         else:raise RuntimeError('Refusing to detach changed loop')
 
 
+@contextlib.contextmanager
+def fixture_root(parent='/run'):
+    prior=Path.cwd()
+    root=Path(tempfile.mkdtemp(prefix='xel-run225-normal-c-',dir=parent))
+    try:
+        try:yield root
+        finally:os.chdir(prior)
+    except BaseException:
+        print('Fixture teardown incomplete. Retaining generated backing for disposable runner teardown.',flush=True)
+        raise
+    else:shutil.rmtree(root)
+
+
 def main(evidence,pair=None,scale_case=None,packaged=None):
     require(os.geteuid()==0 and os.environ.get('CI')=='true' and os.environ.get('GITHUB_ACTIONS')=='true'
             and os.environ.get('RUNNER_ENVIRONMENT')=='github-hosted','Dedicated disposable GitHub runner only')
@@ -267,8 +286,8 @@ def main(evidence,pair=None,scale_case=None,packaged=None):
         for directory in (PROFILE.parent.parent,PROFILE.parent,SOCKET.parent):
             directory.mkdir(mode=0o755)
             cleanup.callback(directory.rmdir)
-        with tempfile.TemporaryDirectory(prefix='xel-run225-normal-c-',dir='/run') as temp:
-            base=Path(temp);base.chmod(0o755)
+        with fixture_root() as base:
+            base.chmod(0o755)
             modules=base/'code';modules.mkdir(mode=0o755)
             shutil.copytree(Path(__file__).resolve().parents[1]/'xel_importer',modules/'xel_importer',ignore=shutil.ignore_patterns('__pycache__'))
             for name in ('lab_run225_profile.py','lab_run225_package.py','lab_run225_scale.py','lab_run225_inventory_scale.py','lab_run225_simultaneous.py','run225_paired.py','qualify_run18_rsync.py','lab_run225_dplus_mount.py','test_dplus_hotplug.py','lab_run225_c_browser.py','lab_run225_cifs.py','lab_reviewed_loop.py','lab_operator_browser.py','browser_smoke.py'):

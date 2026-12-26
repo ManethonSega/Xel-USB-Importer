@@ -232,6 +232,7 @@ def launch(image,credentials,uid,gid,params,remote,env):
     except BaseException:
         abandon(name)
         raise
+    crashed=False
     try:
         info,=json.loads(docker('inspect',container))
         conf=info['HostConfig']
@@ -245,18 +246,23 @@ def launch(image,credentials,uid,gid,params,remote,env):
         subprocess.run([sys.executable,'-B',str(Path.cwd()/'lab_run225_package.py'),str(params),origin],
             input=json.dumps(credentials),text=True,user=uid,group=gid,extra_groups=[],
             pass_fds=(remote.fileno(),),env=env,check=True,timeout=240)
+        if row['case']=='crash':
+            # Verified disposable web container only. Helpers and workers stay live.
+            assert info['Name']=='/'+name and info['Id']==container
+            docker('kill',container)
+            crashed=True
     except BaseException:
         print(docker('logs','--tail','50',container)[-4000:],flush=True)
         raise
     finally:
         try:
-            docker('stop','--time','30',container)
+            if not crashed:docker('stop','--time','30',container)
             code=int(docker('inspect','--format','{{.State.ExitCode}}',container))
             docker('rm',container)
         except BaseException:
             abandon(container)
             raise
-        assert code in (0,143),code
+        assert code in ((137,) if crashed else (0,143)),code
     print('PASS: packaged HTTPS D+ web',row['case'],image,flush=True)
 
 
@@ -269,4 +275,5 @@ if __name__=='__main__':
     uri=(Path(params['state'])/'state.sqlite').as_uri()+'?mode=ro'
     db=SimpleNamespace(connect=lambda:contextlib.closing(sqlite3.connect(uri,uri=True)))
     app=SimpleNamespace(state=SimpleNamespace(db=db))
-    exercise(sys.argv[2],json.load(sys.stdin),params,app)
+    outcome=exercise(sys.argv[2],json.load(sys.stdin),params,app)
+    if params['case']=='crash':assert outcome=='interrupt-live-app'

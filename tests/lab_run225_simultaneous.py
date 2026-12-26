@@ -36,7 +36,7 @@ def exercise(origin,passwords,params,app):
     with socket.socket(fileno=params['sync']) as sync,sync_playwright() as pw:
         sync.settimeout(75)
         browser=pw.chromium.launch()
-        viewport={'width':390,'height':844} if params['case']=='midcopy' else {'width':1366,'height':920}
+        viewport={'width':390,'height':844} if params['case'] in ('midcopy','crash','recovery') else {'width':1366,'height':920}
         page=browser.new_context(ignore_https_errors=True,viewport=viewport).new_page()
         page.goto(origin)
         for key,value in [('username','operator'),('password',passwords['operator'])]:
@@ -48,6 +48,41 @@ def exercise(origin,passwords,params,app):
                 headers={'origin':origin,'x-xel-request':'1'},timeout=60000)
             assert (response.status in (403,409) if deny else response.ok),(path,response.status,response.text())
             return response.json()
+        if params['case']=='recovery':
+            from browser_smoke import navigate
+            from playwright.sync_api import expect
+            job=params['paused']
+            report=page.request.get(origin+'/api/imports/'+job).json()
+            assert report['reviewed_import'] and report['state']=='interrupted'
+            assert report['held_reservation_bytes']>0 and report['verified_files']==0
+            assert not any(e['kind']=='mounted-released' for e in report['events'])
+            with app.state.db.connect() as conn:
+                row=conn.execute("""SELECT r.bytes,c.attached FROM jobs j
+                    JOIN reservations r ON r.job_id=j.id JOIN connections c ON c.id=j.connection_id
+                    JOIN connection_details d ON d.connection_id=c.id
+                    JOIN source_quarantine q ON q.device_id=d.device_id WHERE j.id=?""",(job,)).fetchone()
+                assert row and tuple(row)==(report['held_reservation_bytes'],0)
+                assert not conn.execute('SELECT 1 FROM source_grants').fetchone()
+                rows=conn.execute("""SELECT dest_path,source_sha256,staged_sha256 FROM import_plan_entries
+                    WHERE job_id=? AND kind='file' AND status='published'""",(job,)).fetchall()
+                assert 0<len(rows)<params['burst_count']
+                for path,source,staged in rows:
+                    volume,*names=json.loads(path)
+                    assert volume=='volume-01' and names and all(n not in ('','.','..') and '/' not in n for n in names)
+                    target=Path(params['root'])/params['slots'][0]['name']/volume/Path(*names)
+                    assert source==staged==hashlib.sha256(target.read_bytes()).hexdigest()
+            navigate(page,'history-panel')
+            card=page.locator(f'#jobs [data-job-id="{job}"]')
+            expect(card).to_have_attribute('data-state','interrupted')
+            expect(card.get_by_role('button',name=re.compile('Resume|Retry'))).to_have_count(0)
+            card.get_by_role('button',name='View report',exact=True).click()
+            expect(page.locator('#report-summary')).to_contain_text('Release unconfirmed')
+            post('imports/'+job+'/resume',dict(connection=report['source_connection']),True)
+            post('jobs/'+job+'/retry',dict(name='no-retry',connection=report['source_connection']),True)
+            page.screenshot(path=str(Path(params['evidence'])/'crash-recovery.png'))
+            browser.close()
+            print('PASS: restart without profile, quarantined source, retained reservation, no stale retry, published hashes',len(rows),flush=True)
+            return
         rows=page.request.get(origin+'/api/sources').json()['sources']
         sources={s['port']:s['id'] for s in rows if s.get('reviewed_c_import')}
         assert len(rows)==len(sources)==len(params['slots']),rows
@@ -85,10 +120,13 @@ def exercise(origin,passwords,params,app):
             expect(page.locator('#jobs [data-state="running"][data-operation="import"]')).to_have_count(2,timeout=15000)
             page.screenshot(path=str(Path(params['evidence'])/(params['case']+'-overlap.png')))
         sync.sendall(b'continue')
-        if params['case']=='midcopy':
+        if params['case'] in ('midcopy','crash'):
             job=params['paused']
             card=page.locator(f'#jobs [data-job-id="{job}"]')
             expect(card.locator('.mounted-progress')).to_contain_text(re.compile(r'· [1-9][0-9]* of '),timeout=75000)
+            if params['case']=='crash':
+                browser.close()
+                return 'interrupt-live-app'
             page.screenshot(path=str(Path(params['evidence'])/'published-before-stop.png'))
             started=time.monotonic()
             card.get_by_role('button',name='Stop and keep files',exact=True).click()
@@ -266,16 +304,16 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
     paused=None;previous=None
     journal_dir=case_root/'journal';journal_dir.mkdir(mode=0o700)
     JournalStore(journal_dir).initialize()
-    for case in ('dual','cancel','pause','midcopy','withdraw','reconnected'):
+    for case in ('dual','cancel','pause','midcopy','withdraw','reconnected','crash'):
         images,hashes,expected=originals
-        if case=='midcopy':
+        if case in ('midcopy','crash'):
             images=[burst_image,images[1]]
             hashes=[hashlib.sha256(burst_image.read_bytes()).digest(),hashes[1]]
             expected=[burst,expected[1]]
         journal=JournalStore(journal_dir)
         assert not journal.load().entries
         restart=case!='dual'
-        count=1 if case=='reconnected' else 2
+        count=1 if case in ('reconnected','crash') else 2
         area=case_root/case;area.mkdir(mode=0o755)
         with ExitStack() as stack:
             for folder in (PROFILE.parent,DYNAMIC_SOCKET.parent.parent,DYNAMIC_SOCKET.parent.parent/'slots'):
@@ -304,7 +342,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                     previous=req.generation
                 name=f'dplus-{case}-{i}'
                 job=uuid.uuid4().hex
-                if case in ('pause','cancel','midcopy','withdraw') and i==0:paused=job
+                if case in ('pause','cancel','midcopy','withdraw','crash') and i==0:paused=job
                 slots.append(dict(port=req.port,job=job,name=name,selected=bool(i)))
                 row=dict(version=1,purpose='disposable-dplus-browser',request=req.row(),epoch=uuid.uuid4().hex,
                          operator=1,expires=time.time()+600,root='root',parts=[],parent=parent,image=None)
@@ -356,14 +394,20 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
             if image_id is not None:
                 start=offline_launcher(image_id,state,mount,uid,gid,tuple(s['job'] for s in slots))
                 stack.enter_context(patch.object(mounted_session,'start_consumer',start))
+            def run_browser(fault=False):
+                if image_id is not None:
+                    launch(image_id,credentials,uid,gid,params,remote,env)
+                else:
+                    child=subprocess.run([sys.executable,'-B',str(Path.cwd()/'lab_run225_c_browser.py'),'--child',str(params)],
+                        user=uid,group=gid,extra_groups=[],pass_fds=(remote.fileno(),),env=env,timeout=240)
+                    assert child.returncode==(75 if fault else 0),child.returncode
             with ThreadPoolExecutor(max_workers=count) as pool:
                 results=[pool.submit(fn,*args) for fn,*args in tasks]
                 try:
-                    if image_id is not None:
-                        launch(image_id,credentials,uid,gid,params,remote,env)
-                    else:
-                        subprocess.run([sys.executable,'-B',str(Path.cwd()/'lab_run225_c_browser.py'),'--child',str(params)],
-                            user=uid,group=gid,extra_groups=[],pass_fds=(remote.fileno(),),env=env,check=True,timeout=240)
+                    run_browser(case=='crash')
+                    if case=='crash':
+                        # The peer, not the harness, must detect the lost client and reap.
+                        results[0].result(timeout=40)
                 finally:
                     barrier.abort()
                     for channel,result in zip(channels,results):
@@ -371,7 +415,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                         result.result(timeout=40)
             for i,slot in enumerate(slots):
                 output=share/slot['name']
-                if case=='midcopy' and i==0:
+                if case in ('midcopy','crash') and i==0:
                     published=output/'volume-01'
                     partial={p.relative_to(published).as_posix():(p.stat().st_ino,p.read_bytes())
                              for p in published.rglob('*') if p.is_file()}
@@ -394,8 +438,16 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                 status=controller.refresh()
                 assert binding.slot not in status['active'] and not status['blocked'],status
             assert not journal.load().entries
-            if case=='reconnected':
+            if case=='crash':
                 assert controller.disable()==dict(enabled=False,active=(),blocked=())
+                resources.close()
+                assert not PROFILE.exists()
+                params.write_text(json.dumps(dict(json.loads(params.read_text()),case='recovery')))
+                run_browser()
+                assert partial=={p.relative_to(published).as_posix():(p.stat().st_ino,p.read_bytes())
+                                 for p in published.rglob('*') if p.is_file()}
+                assert not (share/'no-retry').exists()
+                assert hashes[0]==hashlib.sha256(images[0].read_bytes()).digest()
         print('PASS: D+ ordinary simultaneous lab',case,'independent outputs, exclusive reopen and unchanged source hashes',flush=True)
     with supervisor_session(JournalStore(journal_dir),backend) as stopped:
         assert stopped.status()==dict(enabled=False,active=(),blocked=())
