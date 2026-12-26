@@ -12,6 +12,7 @@ import json
 import os
 import stat
 
+from .job_grant import before_write
 from . import storage
 from .importer import CHUNK, ImportDenied, file_fd, publication_stamp, rename_exclusive
 
@@ -55,8 +56,9 @@ def publish_staged_file(store,ordinal,attempt,source_fd,stage_name,parents,autho
     separate reconciler. Never delete or overwrite a conflicting artifact.
     The caller must serialize this job and guarantee exclusive stage writers.
     """
-    def check():
-        if authorized() is not True:raise ImportDenied('Publication authorization changed')
+    def check(*, force=False):
+        if (before_write(authorized) if force else authorized()) is not True:
+            raise ImportDenied('Publication authorization changed')
 
     check()
     page=store.page(ordinal-1,1)
@@ -101,7 +103,7 @@ def publish_staged_file(store,ordinal,attempt,source_fd,stage_name,parents,autho
                     if publication_stamp(current)!=staged_stamp or publication_stamp(source_fd)!=source_stamp:
                         raise ImportDenied('Source or stage changed before publication')
                     store.advance(ordinal,'verified','publishing',attempt)
-                    check()
+                    check(force=True)
                     if publication_stamp(current)!=staged_stamp or publication_stamp(source_fd)!=source_stamp:
                         raise ImportDenied('Source or stage changed at publication')
                     rename_exclusive(fresh_stage,stage_name,fresh_dest,dest_name)
@@ -116,7 +118,7 @@ def publish_staged_file(store,ordinal,attempt,source_fd,stage_name,parents,autho
                                 publication_stamp(final)!=final_stamp or publication_stamp(source_fd)!=source_stamp):
                             raise ImportDenied('Published file differs from verified stage')
                         with parents() as (last_stage,last_dest):
-                            check()
+                            check(force=True)
                             if _parents(last_stage,last_dest)!=pinned:
                                 raise ImportDenied('Destination changed after publication')
                             last=file_fd(last_dest,dest_name)

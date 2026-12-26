@@ -9,6 +9,7 @@ import contextlib
 import os
 import stat
 
+from .job_grant import before_write
 from . import storage
 from .devices import SourceDenied
 from .importer import descend,file_fd,identity
@@ -18,8 +19,8 @@ from .rsync_import import _raw_path,source_entry,stage_page
 from .verified_publish import publish_staged_file
 
 
-def _check(authorized):
-    if authorized() is not True:raise SourceDenied('Mounted import authorization revoked')
+def _check(authorized,*,force=False):
+    if (before_write(authorized) if force else authorized()) is not True:raise SourceDenied('Mounted import authorization revoked')
 
 
 def _private(fd):
@@ -98,6 +99,7 @@ def publish_page(store,source_root,stage_root,dest_root,volume,after,authorized)
                     try:
                         if identity(fd)!=(row['stage_dev'],row['stage_ino']):
                             raise SourceDenied('Stage identity changed before timestamp preservation')
+                        _check(authorized,force=True)
                         _set_mtime(fd,row)
                     finally:os.close(fd)
                 publish_staged_file(store,ordinal,attempt,source,names[-1],parents,authorized)
@@ -113,11 +115,12 @@ def publish_page(store,source_root,stage_root,dest_root,volume,after,authorized)
                     store.advance(ordinal,'verified','publishing',attempt)
                     _check(authorized)
                     with source_entry(source_root,row,volume):pass
+                    _check(authorized,force=True)
                     os.mkdir(names[-1],mode=0o700,dir_fd=dest)
                     with descend(dest,(names[-1],)) as published:
                         output=_private(published)[:2]
                         os.fsync(published);os.fsync(dest)
-                        _check(authorized)
+                        _check(authorized,force=True)
                         # Reopen the acknowledged parent chain and newly
                         # created directory before recording its identity.
                         with parents() as (_,fresh),descend(fresh,(names[-1],)) as observed:
@@ -143,6 +146,7 @@ def _finish_directories(store,source_root,dest_root,volume,authorized):
                 with source_entry(source_root,row,volume),_published_descend(store,dest_root,volume,names,authorized) as fd:
                     if _private(fd)[:2]!=(row['output_dev'],row['output_ino']):
                         raise SourceDenied('Published directory was replaced')
+                    _check(authorized,force=True)
                     _set_mtime(fd,row);os.fsync(fd)
         if page['next'] is None:break
         cursor=page['next']
@@ -172,6 +176,7 @@ def run_mounted_import(store,source_root,stage_root,dest_root,volume,selected,au
         if page_gate is not None and page_gate(store.page(cursor,MAX_PAGE)['entries']) is not True:
             raise SourceDenied('Insufficient unreserved space for next batch')
         name=f'batch-{cursor}'
+        _check(authorized,force=True)
         os.mkdir(name,mode=0o700,dir_fd=stage_root)
         with descend(stage_root,(name,)) as batch:
             staged=stage_page(store,source_root,batch,volume,cursor,authorized,fixture=fixture,mount_evidence=mount_evidence)

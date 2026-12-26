@@ -11,6 +11,7 @@ import select
 import sys
 from pathlib import Path
 
+from .job_grant import JobGrant, before_write
 from . import storage
 from .db import Database
 from .devices import SourceDenied
@@ -118,7 +119,7 @@ def project_verified(engine,row,store,authorized):
                 (status,item['output_dev'],item['output_ino'],digest,item['mtime_ns'],item['atime_ns'],
                  job,path,item['kind'],item['bytes']))
             if updated.rowcount!=1:raise SourceDenied('Queued inventory changed during copy')
-        if verified!=row['estimated_bytes'] or not authorized():
+        if verified!=row['estimated_bytes'] or not before_write(authorized):
             raise SourceDenied('Verified total or job authority changed')
         if conn.execute("SELECT 1 FROM import_entries WHERE job_id=? AND status='pending'",(job,)).fetchone():
             raise SourceDenied('Incomplete verified inventory')
@@ -148,10 +149,9 @@ def consume(db,source,pipe,config,view):
         with engine._dirs(row) as (output,staging),engine._tracked_dir(row,output,(VOLUME,)) as volume:
             held=row['reserved_bytes']
             block=os.fstatvfs(staging).f_frsize
-            def authorized():
+            def live():
                 if select.select([pipe],[],[],0)[0]:return False
                 checkpoint(db,job)
-                verify_mount_view(source,view)
                 with db.connect() as conn:
                     conn.execute('BEGIN')
                     require_unlimited(conn)
@@ -165,17 +165,23 @@ def consume(db,source,pipe,config,view):
                         return False
                     require_source_clear(conn,current['device_id'])
                     if storage.grant_snapshot(conn,uid,row['root_id'])!=grant:return False
+                return not select.select([pipe],[],[],0)[0]
+
+            def walk():
+                verify_mount_view(source,view)
+                with db.connect() as conn:
                     space=engine._capacity(conn,staging,job)
                     if space['free_bytes']<space['minimum_free_bytes']+space['reserved_bytes']:return False
                 with engine._dirs(row) as (out,work),engine._tracked_dir(row,out,(VOLUME,)) as folder:
                     if identity(folder)!=identity(volume) or identity(work)!=identity(staging):return False
                 return not select.select([pipe],[],[],0)[0]
 
+            authorized=JobGrant(live,walk)
             store=ManifestStore(db,uid,job,1,config['generation'],config['digest'],authorized)
             def page_gate(rows):
                 needed=batch_space(rows,block)
                 with db.connect() as conn:
-                    return authorized() and engine._capacity(conn,staging,job)['usable_bytes']>=needed
+                    return before_write(authorized) and engine._capacity(conn,staging,job)['usable_bytes']>=needed
             def reserve(size,count):
                 nonlocal held
                 reconcile_entries(engine._rows(job),entries(store))
@@ -185,7 +191,7 @@ def consume(db,source,pipe,config,view):
                     needed+=batch_space(page['entries'],block)
                     if page['next'] is None:break
                     cursor=page['next']
-                if size!=row['estimated_bytes'] or held<size or not authorized():return False
+                if size!=row['estimated_bytes'] or held<size or not before_write(authorized):return False
                 with db.connect() as conn:
                     conn.execute('BEGIN IMMEDIATE')
                     require_unlimited(conn)

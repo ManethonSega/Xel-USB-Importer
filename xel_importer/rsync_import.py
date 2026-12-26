@@ -15,6 +15,7 @@ import stat
 import subprocess
 import time
 
+from .job_grant import before_write
 from . import storage
 from .devices import SourceDenied
 from .engine_identity import checked_tool
@@ -105,7 +106,7 @@ def _run_rsync(root_fd,stage_fd,listing,authorized,timeout,diagnostic=None):
         fcntl.fcntl(source_list,F_ADD_SEALS,SEALS)
         if fcntl.fcntl(source_list,F_GET_SEALS)&SEALS!=SEALS:
             raise SourceDenied('Batch path list is not sealed')
-        _check(authorized)
+        if before_write(authorized) is not True:raise SourceDenied('Staged copy authorization revoked')
         command=[tool,'--dirs','--no-recursive','--relative','--times','--no-links','--no-specials',
                  '--no-devices','--no-perms','--no-owner','--no-group','--from0',
                  '--files-from=-','--',
