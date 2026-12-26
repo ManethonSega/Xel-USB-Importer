@@ -14,7 +14,7 @@ from xel_importer.mount_view import MountView
 
 
 def main():
-    fd,lease,path,mode,generation,scope,filesystem,view,namespace,output,kind=sys.argv[1:]
+    fd,lease,path,mode,generation,scope,filesystem,view,namespace,output,kind,workload=sys.argv[1:]
     fd,lease=int(fd),int(lease);base=Path(path)
     status=dict(line.split(':',1) for line in Path('/proc/self/status').read_text().splitlines() if ':' in line)
     assert os.geteuid()==65534 and status['NoNewPrivs'].strip()=='1'
@@ -28,7 +28,8 @@ def main():
         conn.execute("INSERT INTO jobs VALUES('disposable',1,NULL,NULL,'[]','import','queued',1,'pending')")
     store=ManifestStore(db,1,'disposable',1,generation,scope,authorized)
     output=Path(output)
-    assert kind in ('local','cifs')
+    assert kind in ('local','cifs') and workload in ('fixture','run18-33')
+    assert workload!='run18-33' or (mode=='whole' and filesystem=='ext4')
     if kind=='cifs':
         from xel_importer.storage import mount_id
         with open('/proc/self/mountinfo') as stream:
@@ -46,7 +47,8 @@ def main():
         # Independent private disposable capacity ceiling; no global or SMB
         # reservation claim. The lab owns the stage/archive exclusively.
         free=os.fstatvfs(destfd)
-        return 0<size<=1024*1024 and 0<count<=64 and free.f_bavail*free.f_frsize>=size+1024*1024
+        ceiling,max_count=(40*1024*1024,100) if workload=='run18-33' else (1024*1024,64)
+        return 0<size<=ceiling and 0<count<=max_count and free.f_bavail*free.f_frsize>=size+1024*1024
     try:
         selected=None if mode=='whole' else (((b'selected',b'keep.txt'),(b'selected',b'empty')) if filesystem=='ext4' else ((b'sample.txt',),))
         start=time.monotonic_ns()

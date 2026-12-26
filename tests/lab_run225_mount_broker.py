@@ -37,6 +37,7 @@ from xel_importer.mount_view import MountView,mount_view,verify_mount_view
 from xel_importer.native_process import NativeReleaseUnconfirmed
 from xel_importer.native_reader import Slice,seal_image
 from lab_run225_cifs import cifs
+from qualify_run18_rsync import prepare as prepare_run18,manifest as independent_manifest
 from lab_run225_slice_mapping import (RSYNC_DIRS,RSYNC_FILES,RSYNC_MTIMES,denied_exclusive,
                                      generate_filesystem,read_record,require)
 
@@ -126,15 +127,25 @@ finally:reader.close()
 
 
 class Trial:
-    def __init__(self,base,method,sector,filesystem='ext4'):
+    def __init__(self,base,method,sector,filesystem='ext4',workload='fixture'):
         self.base=base;self.method=method;self.sector=sector;self.filesystem=filesystem
+        self.workload=workload;self.benchmark_manifest=None
         label=method.replace('+','plus')+'-'+filesystem
         self.source_fd=self.directory=self.process=self.channel=None
         self.loop=None;self.mapping=None
         self.file=base/('source-'+label+'.img')
         self.root=base/('broker-'+label)
         self.root.mkdir(mode=0o700)
-        payload,_=generate_filesystem(base,label,filesystem)
+        if workload=='run18-33':
+            require(filesystem=='ext4' and sector==512,'Exact original workload filesystem required')
+            corpus=base/'run18-corpus';corpus.mkdir()
+            prepare_run18(corpus)
+            self.benchmark_manifest=json.loads((corpus/'expected.json').read_text())
+            require(sum(row[0]=='file' for row in self.benchmark_manifest.values())==33,'Original corpus file count differs')
+            payload=(corpus/'source.img').read_bytes()
+        else:
+            require(workload=='fixture','Unknown generated workload')
+            payload,_=generate_filesystem(base,label,filesystem)
         prefix=bytearray(sector*2048);prefix[510:512]=b'\x55\xaa'
         struct.pack_into('<B3xB3xII',prefix,446,0,{'ext4':0x83,'fat16':0x06,'fat32':0x0c,'exfat':0x07,'ntfs':0x07}[filesystem],len(prefix)//sector,len(payload)//sector)
         content=bytes(prefix)+payload+b'S'*sector*4
@@ -252,8 +263,8 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
                     '--reuid=65534','--regid=65534','--clear-groups','--bounding-set=-all','--inh-caps=-all',
                     '--ambient-caps=-all','--no-new-privs',sys.executable,'-B',
                     str(Path(__file__).with_name('lab_run225_mounted_import.py').resolve()),str(self.directory),
-                    str(lease),str(base),mode,record_token(self.record),scope,self.filesystem,json.dumps(self.mapping['view']),os.readlink('/proc/self/ns/mnt'),str(output),kind],pass_fds=(self.directory,lease),
-                    capture_output=True,timeout=60,env={'PATH':'/usr/sbin:/usr/bin:/bin','PYTHONPATH':os.getcwd(),'LC_ALL':'C'})
+                    str(lease),str(base),mode,record_token(self.record),scope,self.filesystem,json.dumps(self.mapping['view']),os.readlink('/proc/self/ns/mnt'),str(output),kind,self.workload],pass_fds=(self.directory,lease),
+                    capture_output=True,timeout=180 if self.benchmark_manifest is not None else 60,env={'PATH':'/usr/sbin:/usr/bin:/bin','PYTHONPATH':os.getcwd(),'LC_ALL':'C'})
             finally:os.close(lease);os.close(keep)
             if result.returncode!=0:
                 print('RUN225_MOUNTED_CASE_FAILURE '+json.dumps({'method_fixture':self.method,'filesystem':self.filesystem,
@@ -267,6 +278,18 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
                     print('Failed manifest:',conn.execute('SELECT dest_path,kind,status FROM import_plan_entries').fetchall(),flush=True)
             require(result.returncode==0,'Unprivileged mounted import failed: '+repr(result.stderr))
             print(result.stdout.decode().strip(),flush=True)
+            if self.benchmark_manifest is not None:
+                require(mode=='whole','Original benchmark requires whole volume')
+                expected=self.benchmark_manifest
+                require(independent_manifest(oracle/'archive')==expected,'Original corpus server-side manifest differs')
+                files={p:r[2] for p,r in expected.items() if r[0]=='file'}
+                self.check_manifest_db(base,output,oracle,files)
+                verify_fd(self.source_fd,self.record);denied_exclusive(self.loop)
+                print('RUN225_ORIGINAL_CORPUS '+json.dumps({'method_fixture':self.method,'filesystem':self.filesystem,
+                    'destination':kind,'verified_files':len(files),'verified_bytes':sum(r[1] for r in expected.values() if r[0]=='file'),
+                    'elapsed_to_oracle_seconds':(time.monotonic_ns()-start)/1e9,
+                    'scope':'mounted fixture only; child launch through independent oracle; excludes broker setup/release'},sort_keys=True),flush=True)
+                return
             files=({p:b for p,b in RSYNC_FILES.items() if '\n' not in p} if mode=='whole' else
                    {'selected/keep.txt':RSYNC_FILES['selected/keep.txt']})
             dirs=set(RSYNC_DIRS if mode=='whole' else ('selected','selected/empty'))
@@ -286,24 +309,30 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
                 else:raise RuntimeError('Unexpected published object')
             expected={p:hashlib.sha256(b).hexdigest() for p,b in files.items()}
             require(actual_files==expected and actual_dirs==dirs,'Independent archive manifest mismatch')
-            with sqlite3.connect(base/'state'/'state.sqlite') as conn:
-                conn.row_factory=sqlite3.Row
-                entries=conn.execute('SELECT * FROM import_plan_entries').fetchall()
-                require(all(row['status']==('skipped' if row['kind']=='excluded' else 'published') for row in entries),
-                        'Unexpected persisted manifest completion state')
-                for row in entries:
-                    if row['kind']=='file':
-                        name='/'.join(json.loads(row['dest_path'])[1:]);st=(output/'archive'/name).stat()
-                        require(row['source_sha256']==row['staged_sha256']==expected[name] and
-                                (row['output_dev'],row['output_ino'])==(st.st_dev,st.st_ino),
-                                'Persisted hash or publication inode mismatch')
-            require(not any(p.is_file() for p in (oracle/'stage').rglob('*')),'Transferred source payload retained in stage')
+            self.check_manifest_db(base,output,oracle,expected)
             verify_fd(self.source_fd,self.record);denied_exclusive(self.loop)
             print('RUN225_MOUNTED_CASE '+json.dumps({'method_fixture':self.method,'filesystem':self.filesystem,
                 'sector':self.sector,'destination':kind,'selection':mode,'verified_files':len(files),
                 'verified_bytes':sum(len(v) for v in files.values()),'elapsed_to_oracle_seconds':(time.monotonic_ns()-start)/1e9,
                 'scope':'child launch through independent oracle; excludes shared broker setup/release'},sort_keys=True),flush=True)
             print(f'PASS: {kind} {self.method} {self.filesystem} {self.sector} {mode}: independent {len(files)} hashes, {len(dirs)} directories, exact known mtimes, no excluded entry leakage',flush=True)
+
+    def check_manifest_db(self,base,output,oracle,expected):
+        with sqlite3.connect(base/'state'/'state.sqlite') as conn:
+            conn.row_factory=sqlite3.Row
+            entries=conn.execute('SELECT * FROM import_plan_entries').fetchall()
+            require(all(row['status']==('skipped' if row['kind']=='excluded' else 'published') for row in entries),
+                    'Unexpected persisted manifest completion state')
+            found=set()
+            for row in entries:
+                if row['kind']=='file':
+                    name='/'.join(json.loads(row['dest_path'])[1:]);st=(output/'archive'/name).stat()
+                    require(row['source_sha256']==row['staged_sha256']==expected[name] and
+                            (row['output_dev'],row['output_ino'])==(st.st_dev,st.st_ino),
+                            'Persisted hash or publication inode mismatch')
+                    found.add(name)
+            require(found==set(expected),'Persisted manifest file set differs')
+        require(not any(p.is_file() for p in (oracle/'stage').rglob('*')),'Transferred source payload retained in stage')
 
     def release(self,*,crash=False):
         if self.directory is not None:os.close(self.directory);self.directory=None
@@ -411,6 +440,44 @@ def main():
             for trial in trials:trial.finish()
 
 
+def benchmark():
+    require(os.environ.get('CI')=='true' and os.environ.get('GITHUB_ACTIONS')=='true' and os.geteuid()==0,
+            'Dedicated disposable CI only')
+    failures=[]
+    with tempfile.TemporaryDirectory(prefix='xel-run225-bench-',dir='/run') as temp,cifs(c_profile_scope=True) as share:
+        base=Path(temp)
+        for rep in range(2):
+            for method in (('C','D+') if rep==0 else ('D+','C')):
+                for kind in (('local','cifs') if rep==0 else ('cifs','local')):
+                    area=base/f'{rep}-{method.replace("+","plus")}-{kind}';area.mkdir()
+                    trial=None;begin=None;status='failed'
+                    try:
+                        trial=Trial(area,method,512,workload='run18-33')
+                        begin=time.monotonic()
+                        trial.start()
+                        trial.import_files('whole',share if kind=='cifs' else None)
+                        trial.release()
+                        status='verified'
+                    except Exception as exc:
+                        failures.append((rep,method,kind,repr(exc)))
+                        print('RUN225_BENCH_ERROR '+repr(failures[-1]),flush=True)
+                    finally:
+                        try:
+                            if trial is not None:
+                                # Source hash and confirmed detach are part of the gate.
+                                trial.finish()
+                        except BaseException:
+                            status='cleanup-unconfirmed'
+                            raise
+                        finally:
+                            print('RUN225_BENCH_TRIAL '+json.dumps(dict(repetition=rep,method_fixture=method,destination=kind,
+                                workload='run18-original-33',engine='mounted-rsync-fixture',status=status,
+                                elapsed_mount_to_release_and_source_oracle_seconds=None if begin is None else time.monotonic()-begin,
+                                cache='uncontrolled; independent generated source; not a scored comparison'),sort_keys=True),flush=True)
+    require(not failures,'Original corpus mounted benchmark failures: '+repr(failures))
+
+
 if __name__=='__main__':
     if sys.argv[1:2]==['--broker']:child(sys.argv[2:])
+    elif sys.argv[1:]==['--benchmark']:benchmark()
     else:main()
