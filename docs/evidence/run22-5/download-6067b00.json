@@ -1,0 +1,39 @@
+{
+  "scope": "Development-only GitHub Actions artifact, byte consistency and build provenance",
+  "revision": "6067b00d051cb27e8d3bec4974982dd4c98e38ff",
+  "run": 51978131024,
+  "artifact_url": "https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51978131024/artifacts/17924392438",
+  "artifact_sha256": "9f7156d3beb8a6212377ec00575abf37450aa8afa2680d76d9774eda6eac8b04",
+  "artifact_bytes": 261092722,
+  "receipt_sha256": "f32996370e2e09a3bbfd8d888a22da1f81c8739c156e5046978a0ecea97986a1",
+  "config": {
+    ".config.tar.gz": 46,
+    ".c-config.tar.gz": 33,
+    ".dplus-disabled.tar.gz": 32
+  },
+  "manifest": {
+    "schema": 2,
+    "qualification": "development-only",
+    "platform": "linux/amd64",
+    "image_id": "sha256:af82c6c0b7c4ed97af9146bf2300684687fb937da4e19a903f05bbda191bab3b",
+    "base_image": "python@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64",
+    "source_revision": "6067b00d051cb27e8d3bec4974982dd4c98e38ff",
+    "archive": {
+      "name": "xel-dev-linux-amd64.tar",
+      "bytes": 730511872,
+      "sha256": "af6bf6283ad528103409f78d2ba274deeeec049570c875caef74d5b654d46d4a"
+    },
+    "dependency_inventory_sha256": "3c12cbea90a59aa0fda73d53eba67cab13a374829c01f8d938acc5a2e798989b",
+    "configuration_sha256": "6e820f93e2519b90428ab7d999155265ca9e002f33be22c54cfa98faa6328379",
+    "c_configuration_sha256": "61d4e2ff739ac801a364ed188492933c04111cecf32aabf82c4d6452cd260b36",
+    "dplus_disabled_sha256": "37d3361544104224838667ed86795606df0e3a0c3589477d498337bc20f6024e"
+  },
+  "layers": 53,
+  "user": "10001:10001",
+  "image_sources": 74,
+  "executables": {
+    "/usr/sbin/blkid": "74741a0f13530b81b21d6c834ac8d5ca3b08487aa6c943b61f5d3be47c04e436",
+    "/usr/bin/rsync": "1611710224a308eb2debca6d89c52b627fd90b5814f63b8a129fc1dba3587c41",
+    "/usr/local/bin/xel-fs-reader": "14c5c76e9b5381f4c3e46566e436ad5e9882f06cb16a16fba8a9d0188845e406"
+  }
+}

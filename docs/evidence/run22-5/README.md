@@ -54,6 +54,20 @@ The [45 screenshot artifact](https://github.com/ManethonSega/Xel-USB-Importer/ac
 
 The host-side test launcher and generated observations remain outside the web image. Tool checks inside the image do not prove the installed host has the same blkid. The ordinary installation, reboot and exact final independent review remain open even if the packaged test jobs pass.
 
+### Offline archive consistency on 6067b00
+
+[Hosted regression](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51978131024/job/160708120819) passed 710 tests of 712. The VHDX probe and confined FFmpeg derivative test skipped because their tools were unavailable. Four original verified queue trials took 13.240091, 13.255714, 13.140283 and 13.109434 seconds. The managed ddrescue interruption test resumed a retained map and verified the complete image. This is separate from resuming a file import.
+
+[Build](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51978131024/job/160708120309) and [development artifact](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51978131024/artifacts/17924392438). The [download receipt](download-6067b00.json) records the artifact, tar, image and companion digests. The GitHub ZIP contained seven files and matched its reported SHA-256. A separate local comparison matched all 53 layer digests and all 74 Python and static files against the GitHub source tree. The three configuration archives matched 46, 33 and 32 entries respectively, including repeated files across archives. An independent reviewer checked the exact archive, configuration member lists, image labels and the two locked executables. The registered user is 10001:10001.
+
+The [read-only audit](../../../tests/audit_run225_archive.py) runs without Docker in a checkout with the same application, companion files and build recipe. Supply the manifest digest from the trusted build output independently. With the tar and six companion files together and the tar path in ARCHIVE, run the following command at repository root.
+
+```sh
+PYTHONPATH=. python tests/audit_run225_archive.py "$ARCHIVE" 6067b00d051cb27e8d3bec4974982dd4c98e38ff f32996370e2e09a3bbfd8d888a22da1f81c8739c156e5046978a0ecea97986a1
+```
+
+The first scripted comparison rejected the older blkid in the base layer. The corrected audit verifies every layer digest and compares visible files in image order. The pinned layer replaces that base executable. The audit also checks the native reader against the recorded inventory, the complete configuration member sets and the image revision, base and qualification labels. The actual audit and 16 focused audit, offline-host and performance-evidence tests passed. This checks consistency of a trusted artifact. It does not authenticate a publisher or run a service.
+
 ## Concurrent imports, recovery and package boundaries, 26 December 2026
 
 **Work branch only. T01 through T03 accepted.** The installed multi-device service, fresh grants outside the disposable profile, complete Q01 through Q09 matrix, performance scoring and exact final package decision remain open. No original media, active promotion or physical authorization.
