@@ -14,8 +14,55 @@ from xel_importer.mount_view import MountView
 from lab_run225_inventory_scale import memory_sample,PAYLOAD_WORKLOADS
 
 
+def copy_control(reader,stage,listing,authorized,timeout):
+    """Single-page, whole-tree DirectoryReader control for the 33-file test."""
+    from xel_importer.devices import SourceDenied
+    from xel_importer.importer import descend,CHUNK
+    deadline=time.monotonic()+timeout
+    def check():
+        if authorized() is not True or time.monotonic()>=deadline:
+            raise SourceDenied('Directory control stopped')
+    check()
+    items={}
+    for entry in reader.inventory():
+        check()
+        if entry['kind'] not in ('file','dir') or len(items)>=256:
+            raise SourceDenied('Unexpected diagnostic inventory')
+        items[b'/'.join(map(os.fsencode,entry['path']))]=entry
+    paths=listing.split(b'\0')
+    if paths[-1]!=b'' or len(paths)!=len(items)+1 or set(paths[:-1])!=set(items):
+        raise SourceDenied('Diagnostic batch differs from inventory')
+    for raw in sorted(items,key=lambda path:(path.count(b'/'),path)):
+        check()
+        row=items[raw]
+        path=row['path']
+        with descend(stage,path[:-1]) as parent:
+            if row['kind']=='dir':
+                os.mkdir(path[-1],mode=0o700,dir_fd=parent)
+                continue
+            fd=os.open(path[-1],os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW|os.O_WRONLY,0o600,dir_fd=parent)
+            try:
+                offset=0
+                while offset<row['bytes']:
+                    check()
+                    amount=min(CHUNK,row['bytes']-offset)
+                    data=memoryview(reader.read(path,offset,amount))
+                    if len(data)!=amount:raise SourceDenied('Short control read')
+                    check()
+                    while data:
+                        written=os.write(fd,data)
+                        if written<=0:raise SourceDenied('Short control write')
+                        data=data[written:]
+                    offset+=amount
+                check()
+                if reader.read(path,offset,1):raise SourceDenied('Unexpected trailing data')
+            finally:os.close(fd)
+    check()
+
+
 def main():
-    fd,lease,path,mode,generation,scope,filesystem,view,namespace,output,kind,workload=sys.argv[1:]
+    fd,lease,path,mode,generation,scope,filesystem,view,namespace,output,kind,workload,engine=sys.argv[1:]
+    assert engine=='rsync' or (engine=='directory' and workload=='run18-33')
     fd,lease=int(fd),int(lease);base=Path(path)
     status=dict(line.split(':',1) for line in Path('/proc/self/status').read_text().splitlines() if ':' in line)
     assert os.geteuid()==65534 and status['NoNewPrivs'].strip()=='1'
@@ -57,7 +104,24 @@ def main():
     try:
         selected=None if mode=='whole' else (((b'selected',b'keep.txt'),(b'selected',b'empty')) if filesystem=='ext4' else ((b'sample.txt',),))
         memory_before=memory_sample();start=time.monotonic_ns()
-        result=run_mounted_import(store,fd,stagefd,destfd,'volume-01',selected,authorized,reserve,filesystem=filesystem,mount_evidence=MountView(**json.loads(view)))
+        pin=MountView(**json.loads(view))
+        def transfer():
+            return run_mounted_import(store,fd,stagefd,destfd,'volume-01',selected,authorized,reserve,
+                                      filesystem=filesystem,mount_evidence=pin)
+        if engine=='directory':
+            import contextlib
+            from unittest.mock import patch
+            from xel_importer.source_tree import DirectoryReader
+            def control(source,stage,listing,current,timeout,diagnostic):
+                assert source==fd and diagnostic is None
+                with contextlib.closing(DirectoryReader(fd,block_protected=True,driver_qualified=True,mount_evidence=pin)) as reader:
+                    copy_control(reader,stage,listing,current,timeout)
+            # Only the staging implementation differs. This private process
+            # never sends an rsync receipt to the application or its queue.
+            with patch('xel_importer.rsync_import._run_rsync',side_effect=control) as copier:
+                result=transfer()
+                assert copier.call_count==1
+        else:result=transfer()
         elapsed=(time.monotonic_ns()-start)/1e9
         own=resource.getrusage(resource.RUSAGE_SELF)
         children=resource.getrusage(resource.RUSAGE_CHILDREN)
@@ -65,7 +129,7 @@ def main():
         # ordinary method acquisition, or a scored comparison against TSK.
         print('RUN225_MOUNTED_TELEMETRY '+json.dumps({
             'filesystem':filesystem,'destination':kind,'selection':mode,
-            'engine':'mounted-rsync-fixture','elapsed_seconds':elapsed,
+            'engine':'mounted-'+engine+'-fixture','elapsed_seconds':elapsed,
             'verified_logical_bytes':result['logical_bytes'],'inventory_entries':result['count'],
             'verified_mib_per_second':result['logical_bytes']/1048576/elapsed,
             'consumer_cpu_seconds':own.ru_utime+own.ru_stime,
@@ -73,7 +137,7 @@ def main():
             'consumer_memory_before':memory_before,'consumer_memory_after':memory_sample(),
             'largest_reaped_child_ru_maxrss_kib_may_include_pre_exec_peak':children.ru_maxrss,
             'scope':'fixture process only, not scored performance'},sort_keys=True),flush=True)
-        print(f'PASS: {kind} {mode} actual mounted manifest, rsync staging and verified publication: {result}',flush=True)
+        print(f'PASS: {kind} {mode} actual mounted manifest, {engine} staging and verified publication: {result}',flush=True)
     finally:os.close(stagefd);os.close(destfd);os.close(fd);os.close(lease)
 
 

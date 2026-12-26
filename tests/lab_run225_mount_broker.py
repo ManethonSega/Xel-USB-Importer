@@ -316,7 +316,7 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
         require(result.returncode==0,'Unprivileged reader failed: '+repr(result.stderr))
         print(result.stdout.decode().strip(),flush=True)
 
-    def import_files(self,mode,share=None):
+    def import_files(self,mode,share=None,engine='rsync'):
         require(self.process.poll() is None,'Broker terminated before import')
         if self.workload=='payload-dense-over4gib':
             dense=os.stat('dense.bin',dir_fd=self.directory,follow_symlinks=False)
@@ -343,7 +343,7 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
                     '--reuid=65534','--regid=65534','--clear-groups','--bounding-set=-all','--inh-caps=-all',
                     '--ambient-caps=-all','--no-new-privs',sys.executable,'-B',
                     str(Path(__file__).with_name('lab_run225_mounted_import.py').resolve()),str(self.directory),
-                    str(lease),str(base),mode,record_token(self.record),scope,self.filesystem,json.dumps(self.mapping['view']),os.readlink('/proc/self/ns/mnt'),str(output),kind,self.workload],(self.directory,lease),revoke,timeout=1200 if self.workload in PAYLOAD_WORKLOADS else 180 if self.benchmark_manifest is not None else 60,env={'PATH':'/usr/sbin:/usr/bin:/bin','PYTHONPATH':os.getcwd(),'LC_ALL':'C'})
+                    str(lease),str(base),mode,record_token(self.record),scope,self.filesystem,json.dumps(self.mapping['view']),os.readlink('/proc/self/ns/mnt'),str(output),kind,self.workload,engine],(self.directory,lease),revoke,timeout=1200 if self.workload in PAYLOAD_WORKLOADS else 180 if self.benchmark_manifest is not None else 60,env={'PATH':'/usr/sbin:/usr/bin:/bin','PYTHONPATH':os.getcwd(),'LC_ALL':'C'})
             finally:os.close(lease);revoke()
             if result.returncode!=0:
                 print('RUN225_MOUNTED_CASE_FAILURE '+json.dumps({'method_fixture':self.method,'filesystem':self.filesystem,
@@ -376,7 +376,7 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
                 self.check_manifest_db(base,output,oracle,files)
                 verify_fd(self.source_fd,self.record);denied_exclusive(self.loop)
                 print('RUN225_ORIGINAL_CORPUS '+json.dumps({'method_fixture':self.method,'filesystem':self.filesystem,'workload':self.workload,
-                    'destination':kind,'verified_files':len(files),'verified_bytes':sum(r[1] for r in expected.values() if r[0]=='file'),
+                    'engine':engine,'destination':kind,'verified_files':len(files),'verified_bytes':sum(r[1] for r in expected.values() if r[0]=='file'),
                     'elapsed_to_oracle_seconds':(time.monotonic_ns()-start)/1e9,
                     'scope':'mounted fixture only; child launch through independent oracle; excludes broker setup/release'},sort_keys=True),flush=True)
                 return
@@ -672,7 +672,8 @@ def benchmark():
                         trial=Trial(area,method,512,workload='run18-33')
                         begin=time.monotonic()
                         trial.start()
-                        trial.import_files('whole',share if kind=='cifs' else None)
+                        for engine in (('rsync','directory') if rep==0 else ('directory','rsync')):
+                            trial.import_files('whole',share if kind=='cifs' else None,engine=engine)
                         trial.release()
                         status='verified'
                     except Exception as exc:
@@ -688,7 +689,7 @@ def benchmark():
                             raise
                         finally:
                             print('RUN225_BENCH_TRIAL '+json.dumps(dict(repetition=rep,method_fixture=method,destination=kind,
-                                workload='run18-original-33',engine='mounted-rsync-fixture',status=status,
+                                workload='run18-original-33',engine='paired-directory-and-rsync-fixture',status=status,
                                 elapsed_mount_to_release_and_source_oracle_seconds=None if begin is None else time.monotonic()-begin,
                                 cache='uncontrolled; independent generated source; not a scored comparison'),sort_keys=True),flush=True)
     require(not failures,'Original corpus mounted benchmark failures: '+repr(failures))
