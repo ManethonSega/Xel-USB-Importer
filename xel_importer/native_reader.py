@@ -445,8 +445,12 @@ class PersistentReadSession:
                 sel.register(p.stdout,selectors.EVENT_READ,"output")
                 if self.channel:sel.register(self.parent,selectors.EVENT_READ,"broker")
                 while len(out)<goal or pending:
-                    self._check(deadline)
-                    for key,events in sel.select(.05):
+                    ready=sel.select(.05)
+                    if not ready:self._check(deadline)
+                    for key,events in ready:
+                        # Recheck after each wait. For a broker request reserve()
+                        # independently authorizes before fetching any bytes.
+                        if key.data!="broker" or events&selectors.EVENT_WRITE:self._check(deadline)
                         if key.data=="input":
                             try:n=os.write(p.stdin.fileno(),pending)
                             except BlockingIOError:continue
@@ -458,6 +462,10 @@ class PersistentReadSession:
                             try:sel.get_key(self.parent)
                             except KeyError as exc:raise SourceDenied("Native stream broker closed") from exc
                             self._check(deadline)
+                            # Deliver the newly authorized bytes immediately if
+                            # possible. A partial write retains write interest.
+                            if events&selectors.EVENT_READ and self.channel.response:
+                                self.channel.ready(sel,selectors.EVENT_WRITE,reserve)
                         else:
                             if pending:raise SourceDenied("Unsolicited native stream response")
                             try:data=os.read(p.stdout.fileno(),min(1<<20,goal-len(out)+1))

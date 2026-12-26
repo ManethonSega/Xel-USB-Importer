@@ -113,6 +113,36 @@ class PersistentReaderTests(unittest.TestCase):
         self.reader=PersistentReadSession(src,Slice(0,512),lambda:self.allowed)
         self.addCleanup(self.reader.close);self.reader.start()
 
+    def test_broker_rechecks_before_immediate_nonblocking_send(self):
+        self.broker_session()
+        original=self.reader.channel.source.read
+        def withdraw(*args):
+            data=original(*args)
+            self.allowed=False
+            return data
+        calls=[]
+        send=self.reader.channel.ready
+        def observe(selector,events,reserve):
+            if events&selectors.EVENT_WRITE:calls.append('write')
+            return send(selector,events,reserve)
+        with patch.object(self.reader.channel.source,'read',side_effect=withdraw), \
+                patch.object(self.reader.channel,'ready',side_effect=observe):
+            with self.assertRaises(SourceDenied):self.reader.read(95,0,10,10)
+        self.assertEqual(calls,[])
+        self.assertIsNone(self.reader.process)
+
+    def test_ready_broker_reply_avoids_extra_selector_turn(self):
+        self.broker_session()
+        received=[]
+        select=selectors.DefaultSelector.select
+        def turns(selector,timeout=None):
+            events=select(selector,timeout)
+            received.extend(events)
+            return events
+        with patch.object(selectors.DefaultSelector,'select',turns):
+            self.assertEqual(self.reader.read(95,0,10,10),b'a'*10)
+        self.assertFalse(any(key.data=='broker' and mask&selectors.EVENT_WRITE for key,mask in received))
+
     def test_actual_verified_socket_broker_split_request(self):
         self.broker_session()
         self.assertEqual(self.reader.read(95,0,10,10),b"a"*10)
