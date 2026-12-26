@@ -17,6 +17,9 @@ name: Run 22.5 candidate offline package checkpoint
 # private helpers before and after independent reload, including mobile stop.
 # Ninth checkpoint: run the per-job mounted queue in a second, network-none
 # container of the exact offline image, using its manifest-verified rsync.
+# Tenth checkpoint: test the saved supervisor preference, uncertain-slot
+# ownership, durable receipt issuance, pinned helper startup, late reader
+# denial and supervised OCI handoff with independent reload.
 # No timer and no promotion. Work branch results are development evidence.
 on:
   push:
