@@ -1,0 +1,60 @@
+"""Opt-in disposable guest authority with automatic one-use import receipts."""
+import contextlib
+import os
+import threading
+
+from . import c_authority
+from .c_profile import PROFILE
+from .devices import SourceDenied
+from .review_session import guest_review, retire_orphan
+
+
+class GuestAdmission:
+    def __init__(self, authority):
+        targets = authority.config.destinations
+        if (len(targets) != 1 or len(targets[0].operators) != 1 or not authority.journal
+                or not authority.mounted_layout or not authority.mounted_layout.automatic):
+            raise SourceDenied('One configured operator, CIFS archive and mounted guest required')
+        self.authority = authority
+        self.target = targets[0]
+        self.operator = self.target.operators[0]
+        self.lock = threading.Lock()
+        self.session = contextlib.ExitStack()
+        self.review = None
+        self.closed = False
+        retire_orphan(PROFILE, self.clear)
+
+    def clear(self):
+        a = self.authority
+        with a.lock:
+            return (a.journal.healthy() and not a.journal.restart_blocked
+                    and not a.journal.holders and not a.leases)
+
+    def refresh(self, *, name=None):
+        with self.lock:
+            if self.closed:
+                return
+            a = self.authority
+            with a.lock:
+                observed = {cid: r for cid, r in a.current.items() if r.eligible and r.read_only}
+            if self.review is not None:
+                if self.review.epoch in observed:
+                    return
+                self.session.close()
+                self.review = None
+            if len(observed) != 1 or not self.clear():
+                return
+            cid = next(iter(observed))
+            self.review = self.session.enter_context(
+                guest_review(a, cid, self.target, self.operator, name or 'USB-' + cid[:16]))
+
+    def close(self):
+        with self.lock:
+            self.closed = True
+            self.session.close()
+
+
+if __name__ == '__main__':
+    if not os.environ.get('XEL_C_DISPOSABLE_MOUNT_STATE'):
+        raise SourceDenied('Explicit disposable mounted configuration required')
+    c_authority.serve(admission_factory=GuestAdmission)

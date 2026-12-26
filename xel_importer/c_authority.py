@@ -753,17 +753,17 @@ def probe(path=SOCKET, *, expected_uid=0):
     return result
 
 
-def serve():
+def serve(*,admission_factory=None):
     if not guest_guard():raise SourceDenied("Requires an isolated disposable VM with automount services masked")
     config=AuthorityConfig.load(); policy=GuestPolicy.load()
     statefd=_state_directory()
     try:
         with AuthorityJournal(statefd) as journal:
-            _serve(config,policy,journal)
+            _serve(config,policy,journal,admission_factory=admission_factory)
     finally:os.close(statefd)
 
 
-def _serve(config,policy,journal):
+def _serve(config,policy,journal,*,admission_factory=None):
     inventory=LinuxInventory(policy,mountinfo=Path("/proc/1/mountinfo"))
     monitor=KernelMonitor()
     from .c_profile import PROFILE, CDeploymentGrantBroker, CMountedLayout
@@ -782,6 +782,7 @@ def _serve(config,policy,journal):
     if not stat.S_ISDIR(parent.st_mode) or parent.st_uid!=0 or parent.st_mode&0o022:
         raise SourceDenied("Untrusted authority socket directory")
     os.umask(0o077)
+    admission=admission_factory(authority) if admission_factory is not None else None
     server=Server(SOCKET,authority)
     stopped=threading.Event()
     previous={}
@@ -795,14 +796,21 @@ def _serve(config,policy,journal):
         def poll():
             while not stopped.is_set():
                 authority.refresh()
+                if admission is not None:
+                    try:admission.refresh()
+                    except Exception:
+                        shutdown(None,None)
+                        return
                 stopped.wait(.5)
         thread=threading.Thread(target=poll,daemon=True);thread.start()
         server.serve_forever(.25)
     finally:
         stopped.set()
-        try:authority.stop()
+        try:
+            if admission is not None:admission.close()
         finally:
-            server.server_close();monitor.close()
+            try:authority.stop()
+            finally:server.server_close();monitor.close()
             SOCKET.unlink(missing_ok=True)
             for sig,old in previous.items():signal.signal(sig,old)
 

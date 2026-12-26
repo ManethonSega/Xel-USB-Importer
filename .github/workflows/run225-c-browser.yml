@@ -8,6 +8,8 @@ on:
     paths:
       - '.github/workflows/run225-c-browser.yml'
       - 'tests/lab_run225_c_browser.py'
+      - 'tests/lab_run225_service.py'
+      - 'deployment/c/xel-c-mounted.conf.example'
       - 'tests/lab_run225_dplus_mount.py'
       - 'tests/lab_run225_simultaneous.py'
       - 'xel_importer/generation_control.py'
@@ -70,6 +72,8 @@ jobs:
           done
           gcc -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wl,-z,relro,-z,now -o /tmp/xel-fs-reader xel_importer/native/reader.c -ltsk -lseccomp
           sudo install -o root -g root -m 0555 /tmp/xel-fs-reader /usr/local/bin/xel-fs-reader
+      - name: Verify the disposable guest launcher drops its capabilities
+        run: python tests/lab_run225_service.py
       - name: Actual ordinary C and D+ browser full, selected and operator-revoked fixtures
         run: |
           set -o pipefail

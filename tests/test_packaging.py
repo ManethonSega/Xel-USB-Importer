@@ -57,6 +57,11 @@ class PackagingTests(unittest.TestCase):
     def build(self):
         r=self.invoke("build_bundle.sh");self.assertEqual(r.returncode,0,r.stderr);return r
 
+    def test_service_modules_are_explicit_and_complete(self):
+        manifest=ROOT/'deployment/standalone/import_service_modules.txt'
+        self.assertEqual(manifest.read_text().splitlines(),
+                         sorted('xel_importer/'+p.name for p in (ROOT/'xel_importer').glob('*.py')))
+
     def test_run21_preview_tools_are_not_falsely_reported_missing(self):
         report={name:{"status":"blocked"} for name in ("ffmpeg","ffprobe","raw-identify","dcraw_emu")}
         old=qualify.shutil.which
@@ -151,6 +156,9 @@ class PackagingTests(unittest.TestCase):
             self.assertIn("xel_importer/c_authority.py",archive.getnames())
             self.assertIn("xel_importer/import_grants.py",archive.getnames())
             self.assertIn("deployment/c/xel-c-authority.service.example",archive.getnames())
+            self.assertIn("deployment/c/xel-c-mounted.conf.example",archive.getnames())
+            self.assertIn("xel_importer/c_mounted_service.py",archive.getnames())
+            self.assertIn("xel_importer/review_session.py",archive.getnames())
         with tarfile.open(str(self.output)+".dplus-disabled.tar.gz") as archive:
             self.assertIn("xel_importer/dplus_authority.py",archive.getnames())
             self.assertIn("deployment/dplus/static-policy.example.json",archive.getnames())

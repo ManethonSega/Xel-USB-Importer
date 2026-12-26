@@ -1,0 +1,13 @@
+# Only for the disposable guest. Replace the base private-state placeholder
+# with /var/lib/xel-importer before combining these files. All host paths
+# must already exist and the guest authority must verify its configured CIFS.
+services:
+  web:
+    volumes:
+      - /var/lib/xel-importer:/var/lib/xel-importer:rw
+      - /mnt/xel-archive:/mnt/xel-archive:rw
+      - /run/xel-importer-authority:/run/xel-importer-authority:ro
+      - /etc/xel-importer/c-source-policy.json:/etc/xel-importer/c-source-policy.json:ro
+      - /etc/xel-importer/c-review:/etc/xel-importer/c-review:ro
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

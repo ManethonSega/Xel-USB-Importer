@@ -234,7 +234,16 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
                 reviews=contextlib.ExitStack()
                 server=None;thread=None;process=None
                 try:
-                    review=reviews.enter_context(guest_review(authority,cid,config.destinations[0],1,name))
+                    if mounted:
+                        from xel_importer.c_mounted_service import GuestAdmission
+                        admission=GuestAdmission(authority)
+                        reviews.callback(admission.close)
+                        admission.refresh(name=name)
+                        review=admission.review
+                        admission.refresh()
+                        require(review is not None and admission.review==review,'Guest review rotated unexpectedly')
+                    else:
+                        review=reviews.enter_context(guest_review(authority,cid,config.destinations[0],1,name))
                     preflight,job=review.preflight,review.job
                     server=Server(SOCKET,authority);os.chown(SOCKET,0,gid);SOCKET.chmod(0o660)
                     thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()

@@ -5,6 +5,7 @@ web service cannot publish a review or choose its receipts. Existing files,
 including stale ones, are never replaced.
 """
 import contextlib
+import fcntl
 import json
 import os
 import secrets
@@ -42,6 +43,7 @@ def publish_document(path, row, group):
         # Keep the original descriptor open until withdrawal so that inode
         # reuse cannot make a replacement look like our own publication.
         with tempfile.NamedTemporaryFile(dir=path.parent, prefix='.review-') as draft:
+            fcntl.flock(draft.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
             draft.write(payload)
             draft.flush()
             os.fchown(draft.fileno(), -1, group)
@@ -58,6 +60,36 @@ def publish_document(path, row, group):
                 os.fsync(folder)
     finally:
         os.close(folder)
+
+
+def retire_orphan(path, released):
+    """Withdraw only our dead publisher's alias. Preserve the underlying evidence."""
+    require_parent(path)
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except FileNotFoundError:
+        return
+    try:
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
+                or info.st_mode & 0o022 or info.st_nlink != 2):
+            raise SourceDenied('Unrecognized review retained')
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise SourceDenied('Review still in use') from exc
+        markers = [p for p in path.parent.glob('.review-*') if os.path.samestat(info, p.lstat())]
+        if (len(markers) != 1 or released() is not True
+                or not os.path.samestat(path.lstat(), info) or not os.path.samestat(markers[0].lstat(), info)):
+            raise SourceDenied('Cannot independently confirm prior review release')
+        parent = os.open(path.parent, storage.DIR_FLAGS)
+        try:
+            path.unlink()
+            os.fsync(parent)
+        finally:
+            os.close(parent)
+    finally:
+        os.close(fd)
 
 
 def destination_pin(target, operator):
@@ -110,6 +142,8 @@ def slot_reviews(controller, assignments, target, operator):
     epoch = controller.toggle
     if not current():
         raise SourceDenied('Unconfirmed slot or outstanding ownership')
+    retire_orphan(D_PROFILE, lambda: current() and not controller.ownership.held
+                  and not controller.workers.active and not controller.status()['blocked'])
     with publish_document(D_PROFILE, document, 0):
         if (DeploymentReview.load() != expected or destination_pin(target, operator) != parent
                 or not current()):

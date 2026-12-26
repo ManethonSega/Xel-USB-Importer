@@ -1,0 +1,11 @@
+# Optional systemd drop-in for a disposable guest with one configured operator.
+# The separate guest authority is the only service with these privileges.
+# The base unit, guest guard, protected media and private holder state still apply.
+[Service]
+ExecStart=
+ExecStart=/usr/bin/python3 -m xel_importer.c_mounted_service
+Environment=XEL_C_DISPOSABLE_MOUNT_STATE=/var/lib/xel-importer XEL_REQUIRE_TOOL_MANIFEST=1
+CapabilityBoundingSet=
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_SETUID CAP_SETGID CAP_DAC_READ_SEARCH CAP_CHOWN CAP_KILL CAP_SETPCAP
+ReadWritePaths=/etc/xel-importer/c-review /var/lib/xel-importer /mnt/xel-archive
+ExecStartPre=/usr/bin/install -d -o root -g root -m 0700 /run/xel-importer-authority/mounts
