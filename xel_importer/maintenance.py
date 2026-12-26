@@ -99,7 +99,8 @@ def _invalidate(conn,reason):
     conn.execute("UPDATE images SET status='index interrupted' WHERE status='indexing'")
     conn.execute("""UPDATE job_controls SET request=NULL,finished=?,speed=NULL,stage='interrupted',queue_reason=?
                     WHERE job_id IN (SELECT id FROM jobs WHERE state='interrupted') AND finished IS NULL""",(now,reason))
-    conn.execute("DELETE FROM reservations")
+    from .db import release_reservations
+    release_reservations(conn)
     conn.execute("INSERT INTO maintenance_events(kind,created,detail) VALUES(?,?,?)",("revalidation",now,reason))
 
 def restore(state,source,*,rollback_exact=False):

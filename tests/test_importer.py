@@ -366,6 +366,39 @@ class ImportTests(unittest.TestCase):
         self.engine.run(job)
         self.assertEqual(self.engine.report(1,job)["state"],"completed")
 
+    def test_unconfirmed_mounted_cancel_switch_and_restore(self):
+        from xel_importer.jobs import finish_state
+        from xel_importer.maintenance import switch_mode,restore
+        self.db.bind_mode("C")
+        job=self.prepare()
+        with self.db.connect() as conn:
+            conn.execute("UPDATE jobs SET state='running' WHERE id=?",(job,))
+            conn.execute("INSERT OR REPLACE INTO job_controls(job_id,queue_order,request) VALUES(?,1,'cancel')",(job,))
+            self.engine._event(conn,job,'mounted-open','Independent worker admitted')
+            state,detail=finish_state(conn,job,'interrupted','Release unconfirmed')
+            self.assertEqual(state,'interrupted')
+            self.assertIn('unconfirmed',detail.lower())
+            conn.execute("UPDATE jobs SET state=?,detail=? WHERE id=?",(state,detail,job))
+        with self.db.connect() as conn:
+            from xel_importer.jobs import source_release_unconfirmed
+            self.assertTrue(source_release_unconfirmed(conn,self.a.device))
+        with patch.object(self.engine,'_source_preview',side_effect=AssertionError('premature source preview')):
+            with self.assertRaisesRegex(ImportDenied,'release unconfirmed'):
+                self.engine.resume(1,job,self.a.id)
+        report=self.engine.report(1,job)
+        self.assertGreater(report['held_reservation_bytes'],0)
+        area=tempfile.TemporaryDirectory()
+        self.addCleanup(area.cleanup)
+        backup=Path(area.name)/'prior-mode'
+        switch_mode(self.db,'C','D+',backup)
+        restored=Path(area.name)/'restored'
+        restore(restored,backup)
+        for db in (self.db,Database(restored)):
+            db.recover()
+            with db.connect() as conn:
+                self.assertEqual(conn.execute('SELECT bytes FROM reservations WHERE job_id=?',(job,)).fetchone()[0],
+                                 report['held_reservation_bytes'])
+
     def test_restart_preserves_unconfirmed_mounted_reservation(self):
         job=self.prepare()
         with self.db.connect() as conn:

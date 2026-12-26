@@ -382,6 +382,12 @@ async function openReport(job){
   for(const [label,value] of [["State",r.state],["Details",r.detail],["Destination",r.destination_parts.join(" / ")],["Verified",fmtBytes(r.bytes_verified)+" · "+r.verified_files+" files"],["Selection",r.selection===null?"All accessible volumes":JSON.stringify(r.selection)],["Retained staging",r.retained_staging]]){
     const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value;q("report-summary").append(dt,dd);
   }
+  if(r.held_reservation_bytes!==undefined){
+    const dt=document.createElement("dt"),dd=document.createElement("dd");
+    dt.textContent="Release unconfirmed";
+    dd.textContent=fmtBytes(r.held_reservation_bytes)+" reserved. Independent review required before reuse.";
+    q("report-summary").append(dt,dd);
+  }
   for(const entry of r.mounted_manifest||[]){
     const dt=document.createElement("dt"),dd=document.createElement("dd");
     dt.textContent="Mounted manifest "+entry.revision;

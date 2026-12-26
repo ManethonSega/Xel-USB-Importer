@@ -81,3 +81,17 @@ class QueueMountTests(unittest.TestCase):
         for code in (0,20):confirm_consumer(code)
         for code in (None,1,21,-9,127):
             with self.assertRaises(NativeReleaseUnconfirmed):confirm_consumer(code)
+
+    def test_operator_and_grant_denials_after_clean_unwind(self):
+        from xel_importer.queue_mount import consumer_result
+        from xel_importer.importer import ImportDenied
+        from xel_importer.storage import StorageDenied
+        from xel_importer.native_process import NativeReleaseUnconfirmed
+        def fail(exc):
+            def run():raise exc
+            return run
+        for reason in ('pause','cancel'):
+            self.assertEqual(consumer_result(fail(ImportDenied(reason))),20)
+        self.assertEqual(consumer_result(fail(StorageDenied('revoked'))),20)
+        self.assertEqual(consumer_result(fail(NativeReleaseUnconfirmed('unreaped'))),21)
+        with self.assertRaises(RuntimeError):consumer_result(fail(RuntimeError('unknown')))

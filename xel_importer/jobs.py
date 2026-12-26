@@ -51,7 +51,13 @@ def checkpoint(db,j):
 
 def finish_state(conn,j,state,detail):
     row=conn.execute("SELECT request FROM job_controls WHERE job_id=?",(j,)).fetchone()
-    if state=="interrupted" and row and row[0]=="cancel":
+    from .db import mounted_pending
+    if mounted_pending(conn,j):
+        conn.execute("""INSERT OR IGNORE INTO source_quarantine(device_id,reason,created)
+            SELECT cd.device_id,'Unconfirmed mounted exit',? FROM jobs j
+            JOIN connection_details cd ON cd.connection_id=j.connection_id WHERE j.id=?""",(time.time(),j))
+        state,detail="interrupted","Mounted release unconfirmed. Reservation retained for independent review."
+    elif state=="interrupted" and row and row[0]=="cancel":
         state,detail="cancelled","Cancelled at a safe checkpoint; partial output retained"
     conn.execute("UPDATE job_controls SET finished=?,stage=?,speed=NULL,request=NULL,queue_reason=NULL WHERE job_id=?",(time.time(),state,j))
     return state,detail

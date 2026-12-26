@@ -763,6 +763,9 @@ class ImportEngine:
     def resume(self,uid,job,connection):
         row=self._owned(uid,job)
         if row["state"]!="interrupted":raise ImportDenied("Only interrupted imports can resume")
+        from .db import mounted_pending
+        with self.db.connect() as conn:
+            if mounted_pending(conn,job):raise ImportDenied("Mounted release unconfirmed. Independent review required.")
         with self._source_preview(uid,connection):
             c,_,_=self.adapter.inspect(connection,uid)
         if not self.adapter.confidence(c) or (c.medium,c.fingerprint)!=(row["medium_id"],row["fingerprint"]):
@@ -778,6 +781,7 @@ class ImportEngine:
                 conn.execute("BEGIN IMMEDIATE")
                 if conn.execute("SELECT state FROM jobs WHERE id=?",(job,)).fetchone()[0]!="interrupted":
                     raise ImportDenied("Job state changed")
+                if mounted_pending(conn,job):raise ImportDenied("Mounted release unconfirmed. Independent review required.")
                 from .jobs import require_source_clear
                 require_source_clear(conn,c.device)
                 if not self.manager and conn.execute("""SELECT 1 FROM jobs JOIN connection_details cd ON jobs.connection_id=cd.connection_id
@@ -796,6 +800,11 @@ class ImportEngine:
         with self.db.connect() as conn:
             issues=[dict(r) for r in conn.execute("SELECT path,severity,detail FROM import_issues WHERE job_id=? ORDER BY id",(job,))]
             events=[dict(r) for r in conn.execute("SELECT kind,detail,created FROM events WHERE job_id=? ORDER BY id",(job,))]
+            from .db import mounted_pending
+            held=None
+            if row["state"]=="interrupted" and mounted_pending(conn,job):
+                reservation=conn.execute('SELECT bytes FROM reservations WHERE job_id=?',(job,)).fetchone()
+                held=reservation[0] if reservation else 0
             retained=[dict(r) for r in conn.execute("""SELECT revision,status,kind,COUNT(*) AS entries,
                 SUM(bytes) AS logical_bytes FROM import_plan_entries WHERE job_id=?
                 GROUP BY revision,status,kind ORDER BY revision,status,kind""",(job,))]
@@ -806,4 +815,5 @@ class ImportEngine:
                 "estimated_bytes":row["estimated_bytes"],"bytes_verified":row["bytes_verified"],
                 "verified_files":sum(e["kind"]=="file" and e["status"]=="verified" for e in entries),
                 "verified_directories":sum(e["kind"]=="dir" and e["status"]=="verified" for e in entries),
-                "entries":entries,"issues":issues,"events":events,**({"mounted_manifest":retained} if retained else {})}
+                "entries":entries,"issues":issues,"events":events,
+                **({"held_reservation_bytes":held} if held is not None else {}),**({"mounted_manifest":retained} if retained else {})}

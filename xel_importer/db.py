@@ -8,6 +8,12 @@ import stat
 import time
 from pathlib import Path
 
+def mounted_pending(conn,job):
+    row=conn.execute("""SELECT kind FROM events WHERE job_id=?
+        AND kind IN ('mounted-open','mounted-released') ORDER BY id DESC LIMIT 1""",(job,)).fetchone()
+    return row is not None and row[0]=='mounted-open'
+
+
 def release_reservations(conn,job=None):
     """Retain the reservation across restart until the mounted peer confirms exit."""
     conn.execute("""DELETE FROM reservations WHERE

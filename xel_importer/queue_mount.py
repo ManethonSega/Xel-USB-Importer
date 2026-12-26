@@ -203,6 +203,18 @@ def consume(db,source,pipe,config,view):
     finally:engine.shutdown()
 
 
+def consumer_result(run):
+    from .importer import ImportDenied
+    from .native_process import NativeReleaseUnconfirmed
+    try:
+        run()
+    except NativeReleaseUnconfirmed:
+        return 21
+    except (ImportDenied,storage.StorageDenied,SourceDenied):
+        return 20
+    return 0
+
+
 if __name__=='__main__':
     status=dict(line.split(':',1) for line in Path('/proc/self/status').read_text().splitlines() if ':' in line)
     if os.geteuid()==0 or status['NoNewPrivs'].strip()!='1' or any(
@@ -210,11 +222,4 @@ if __name__=='__main__':
         raise SourceDenied('Capability-free worker required')
     source,pipe=map(int,sys.argv[1:3])
     config=json.loads(sys.argv[3])
-    from .native_process import NativeReleaseUnconfirmed
-    try:
-        consume(Database(Path(config['state'])),source,pipe,config,MountView(**config['view']))
-    except NativeReleaseUnconfirmed:
-        sys.exit(21)
-    except SourceDenied as exc:
-        print(str(exc),file=sys.stderr)
-        sys.exit(20)
+    sys.exit(consumer_result(lambda:consume(Database(Path(config['state'])),source,pipe,config,MountView(**config['view']))))
