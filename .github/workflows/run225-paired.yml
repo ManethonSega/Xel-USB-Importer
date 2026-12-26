@@ -1,5 +1,5 @@
 name: Run 22.5 paired HTTPS import diagnostics
-# Repeat with paginated inventories and release reports using the original trial order, grants and deadlines.
+# Repeat after integrating C authority dispatch. Keep original trial order, grants and deadlines.
 on:
   push:
     branches: ['feature/run22-5-truenas-import-work']

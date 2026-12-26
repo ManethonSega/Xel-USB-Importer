@@ -35,6 +35,8 @@ name: Run 22.5 candidate offline package checkpoint
 # Fifteenth checkpoint: load supervisor, broker and helper Python from the
 # exact verified image. Check clean boot preferences and per-file publication
 # receipts across all three views after web loss. No host reader recompilation.
+# Sixteenth checkpoint: requalify parallel loop claims, independently
+# reviewed C dispatch, and fresh D+ discovery before renewed approval.
 # No timer and no promotion. Work branch results are development evidence.
 on:
   push:

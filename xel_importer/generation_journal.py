@@ -26,6 +26,10 @@ MAX_BYTES=2*1024*1024
 MAX_RETIRED=8192
 
 
+class ObservationRefused(SourceDenied):
+    """One host candidate was denied before mutation of the trusted journal."""
+
+
 def unique_pairs(items):
     result={}
     for key,value in items:
@@ -244,14 +248,14 @@ class JournalStore:
         with self._locked() as fd:
             prior,retired=self._read(fd)
             if request.generation in retired:
-                raise SourceDenied('Retired host generation')
+                raise ObservationRefused('Retired host generation')
             for entry in prior.entries:
                 if entry.request==request:return entry
                 if entry.request.host_name==request.host_name:
-                    raise SourceDenied('Host name awaiting exact release')
+                    raise ObservationRefused('Host name awaiting exact release')
             used={entry.slot for entry in prior.entries}
             slot=next((n for n in range(SLOTS) if n not in used),None)
-            if slot is None:raise SourceDenied('No free generation slot')
+            if slot is None:raise ObservationRefused('No free generation slot')
             binding=GenerationBinding(slot,request)
             self._write(fd,GenerationJournal(prior.boot_id,(*prior.entries,binding)),retired)
             return binding

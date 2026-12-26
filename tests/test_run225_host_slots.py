@@ -92,6 +92,90 @@ class HostEvents(unittest.TestCase):
                 self.assertEqual(manager.status(),dict(enabled=True,active=(),blocked=()))
                 self.protect.assert_not_called()
 
+    def test_restart_skips_changed_middle_source_and_keeps_both_neighbors(self):
+        a=self.disks['sdb']
+        self.disks['sdd']=replace(a,host_name='sdd',port='usb1/4',diskseq=100,dev=(8,48),
+            sysfs_path=a.sysfs_path.replace('1-2','1-4').replace('/sdb','/sdd'))
+        reader=self.observe.side_effect
+        seen=[]
+        def changed(node,*args,**kw):
+            row=reader(node,*args,**kw)
+            if node=='/dev/sdc':
+                seen.append(node)
+                row['diskseq']+=len(seen)
+            return row
+        self.observe.side_effect=changed
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            store=JournalStore(root,expected_uid=root.stat().st_uid)
+            store.initialize()
+            with host.supervised_session(store,lambda b:self.fail('Unexpected worker')) as manager:
+                manager.enable()
+            with patch.object(host,'protected_candidates',return_value=('sdb','sdc','sdd')), \
+                    host.supervised_session(store,lambda b:self.fail('Unexpected worker')) as manager:
+                self.assertEqual(len(seen),2)
+                self.assertEqual([b.request.host_name for b in store.load().entries],['sdb','sdd'])
+                self.assertEqual(manager.status(),dict(enabled=True,active=(),blocked=()))
+                self.protect.assert_not_called()
+
+    def test_restart_slot_exhaustion_preserves_accepted_device(self):
+        self.manager.enable()
+        with patch.object(host,'protected_candidates',return_value=('sdb','sdc')), \
+                patch('xel_importer.generation_journal.SLOTS',1):
+            accepted=host.supervised_rediscover(self.manager)
+            self.assertEqual([b.request.host_name for b,_ in accepted],['sdb'])
+            self.assertEqual(self.store.load().entries,(accepted[0][0],))
+
+    def test_restart_global_failure_is_not_an_individual_observation_denial(self):
+        self.manager.enable()
+        for error in (SourceDenied('changed ownership'),OSError('full ledger'),
+                      FileNotFoundError('missing journal'),RuntimeError('unexpected global failure')):
+            with patch.object(host,'protected_candidates',return_value=('sdb','sdc')), \
+                    patch.object(self.store,'attach',side_effect=error),self.assertRaises(type(error)):
+                host.supervised_rediscover(self.manager)
+
+    def test_restart_skips_retired_disk_without_reusing_its_grant(self):
+        self.manager.enable()
+        old,_=host.supervised_add(self.manager,'/dev/sdb')
+        self.manager.refresh()
+        self.manager.withdraw(old.slot,old.request.generation)
+        self.manager.refresh()
+        with patch.object(host,'protected_candidates',return_value=('sdb','sdc')):
+            accepted=host.supervised_rediscover(self.manager)
+            self.assertEqual([b.request.host_name for b,_ in accepted],['sdc'])
+            self.assertNotEqual(accepted[0][0].request.generation,old.request.generation)
+
+    def test_restart_host_policy_change_is_global(self):
+        self.manager.enable()
+        changed=dict(self.config,destinations={'lab':[9]})
+        with patch.object(host,'protected_candidates',return_value=('sdb','sdc')), \
+                patch.object(host,'policy',side_effect=[self.config,changed]),self.assertRaises(SourceDenied):
+            host.supervised_rediscover(self.manager)
+        self.assertFalse(self.store.load().entries)
+
+    def test_loss_of_mount_swap_or_pool_evidence_aborts_all_discovery(self):
+        self.manager.enable()
+        self.observe.side_effect=lambda *a,**kw:host.exclusion_inventory()
+        for key in ('used_devices','zpool_members'):
+            for error in (RuntimeError('invalid'),FileNotFoundError('missing'),ValueError('bad metadata')):
+                with patch.object(host,'protected_candidates',return_value=('sdb','sdc')), \
+                        patch.object(host,'used_devices',return_value=set()), \
+                        patch.object(host,'zpool_members',return_value=set()), \
+                        patch.object(host,key,side_effect=error),self.assertRaises(host.InventoryUnavailable):
+                    host.supervised_rediscover(self.manager)
+                self.assertFalse(self.store.load().entries)
+
+    def test_failure_to_query_zpool_cannot_mean_no_members(self):
+        from types import SimpleNamespace
+        for code,out,err,valid in ((1,'','no pools available',True),(0,'no pools available','',True),
+                                   (1,'','permission denied',False),(0,'','',False),
+                                   (0,'unexpected','',False),(1,'/dev/sdb1','failed',False)):
+            with patch.object(host.shutil,'which',return_value='/usr/sbin/zpool'), \
+                    patch.object(host.subprocess,'run',return_value=SimpleNamespace(returncode=code,stdout=out,stderr=err)):
+                if valid:self.assertEqual(host.zpool_members(),set())
+                else:
+                    with self.assertRaises(RuntimeError):host.zpool_members()
+
     def test_old_scan_cannot_cross_disable_and_reenable(self):
         self.manager.enable()
         old=self.manager.toggle

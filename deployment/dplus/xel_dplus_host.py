@@ -173,9 +173,17 @@ def zpool_members():
     result = subprocess.run([binary, "status", "-P"], capture_output=True, text=True,
                             timeout=10, env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"})
     # No imported pool is an acceptable empty set; malformed output is not.
-    if result.returncode not in (0, 1) or len(result.stdout) > 1024 * 1024:
+    err=getattr(result,'stderr','')
+    if len(result.stdout)+len(err)>1024*1024:
+        fail("Oversized pool inventory")
+    if result.returncode in (0,1) and (result.stdout.strip(),err.strip()) in (
+            ('no pools available',''),('','no pools available')):
+        return set()
+    if result.returncode!=0 or err.strip():
         fail("Cannot inventory ZFS pool members")
     paths = set(re.findall(r"(?:^|\s)(/dev/[A-Za-z0-9._/-]+)(?=\s|$)", result.stdout, re.MULTILINE))
+    if not paths:
+        fail("Missing ZFS member identities")
     members = set()
     for path in paths:
         st = os.stat(path)
@@ -183,6 +191,17 @@ def zpool_members():
             fail("ZFS member is not a block device")
         members.add((os.major(st.st_rdev), os.minor(st.st_rdev)))
     return members
+
+
+class InventoryUnavailable(RuntimeError):
+    """Stop the complete admission scan if host exclusion evidence is lost."""
+
+
+def exclusion_inventory():
+    try:
+        return used_devices(),zpool_members()
+    except (OSError,ValueError,RuntimeError,subprocess.SubprocessError) as exc:
+        raise InventoryUnavailable('Host exclusion inventory unavailable') from exc
 
 
 def controller_and_port(path):
@@ -257,10 +276,9 @@ def observe(node, config, protect=True, expected=None, *, require_protected=Fals
         fail("Device number outside Docker cgroup policy")
     if number(sysfs / "removable", 1) != 1:
         fail("Device is not kernel-removable")
-    used = used_devices()
+    used,pool = exclusion_inventory()
     in_use = dev in used or any((sysfs / "holders").iterdir())
     partitions = []
-    pool = zpool_members()
     for entry in sysfs.iterdir():
         if not (entry / "partition").exists():
             continue
@@ -413,9 +431,16 @@ def supervised_add(manager, node, *, expected_toggle=None):
     def snapshot():
         config=policy()
         approved=HostHotplugPolicy.parse(config)
-        row=observe(node,config,protect=False,require_protected=True)
+        from xel_importer.generation_journal import ObservationRefused
+        try:
+            row=observe(node,config,protect=False,require_protected=True)
+            if row['host_name']!=Path(node).name:fail('Changed host observation')
+        except InventoryUnavailable:
+            raise
+        except (FileNotFoundError,RuntimeError,ValueError) as exc:
+            if expected_toggle is None:raise
+            raise ObservationRefused('Ineligible or departed D+ disk') from exc
         docker_guard(config,row['dev'][0])
-        if row['host_name']!=Path(node).name:fail('Changed host observation')
         partitions=tuple(Partition(part['number'],tuple(part['dev']),part['size'],part['read_only'])
                          for part in row['partitions'])
         device=DeviceSnapshot(row['host_name'],row['sysfs_path'],row['controller'],tuple(row['dev']),
@@ -454,6 +479,7 @@ def supervised_rediscover(manager):
                 or manager.status()['blocked'] or manager.status()['active']):
             fail('Clean enabled supervisor required for rediscovery')
         epoch=manager.toggle
+    from xel_importer.generation_journal import ObservationRefused
     accepted=[]
     for name in protected_candidates():
         with manager.lock:
@@ -463,12 +489,15 @@ def supervised_rediscover(manager):
         # checks as a hotplug add. Never consume a saved worker grant here.
         try:
             accepted.append(supervised_add(manager,'/dev/'+name,expected_toggle=epoch))
-        except (FileNotFoundError,RuntimeError,ValueError):
+        except ObservationRefused:
             # Ineligible or departed media cannot authorize another slot.
             # Do not suppress a changed journal or ownership failure.
             manager.ownership.require_open()
             manager.journal.load()
             print('D+ restart observation refused for',name,file=sys.stderr)
+    with manager.lock:
+        if manager.toggle!=epoch:fail('D+ preference changed during rediscovery')
+        manager.ownership.require_open()
     return tuple(accepted)
 
 

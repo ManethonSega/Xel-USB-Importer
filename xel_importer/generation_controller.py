@@ -15,7 +15,7 @@ from threading import RLock
 
 from .devices import SourceDenied
 from .dplus_generations import GenerationSet
-from .generation_journal import JournalStore, SUPERVISOR, unique_pairs
+from .generation_journal import JournalStore, ObservationRefused, SUPERVISOR, unique_pairs
 
 
 class GenerationController:
@@ -94,10 +94,12 @@ class GenerationController:
         request,authority=admit(policy,device)
         with self.lock:
             if permitted()!=epoch:raise SourceDenied('D+ enable state changed')
-        if observe()!=(policy,device):raise SourceDenied('D+ device or host policy changed')
+        second_policy,second_device=observe()
+        if second_policy!=policy:raise SourceDenied('D+ host policy changed')
+        if second_device!=device:raise ObservationRefused('D+ device changed')
         with self.lock:
             if permitted()!=epoch:raise SourceDenied('D+ enable state changed')
-            if request.generation in self.workers.retired:raise SourceDenied('Withdrawn host generation')
+            if request.generation in self.workers.retired:raise ObservationRefused('Withdrawn host generation')
             binding=self.journal.attach(policy,device)
             if binding.request!=request:raise SourceDenied('Host generation changed')
             return binding,authority
