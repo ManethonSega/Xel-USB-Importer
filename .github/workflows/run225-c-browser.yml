@@ -64,7 +64,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p evidence/c-profile-browser
-          sudo env CI=true GITHUB_ACTIONS=true RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT"             PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/xel-browser" PYTHONPATH="$PWD/tests:$PWD"             PATH="/usr/local/bin:/usr/bin:/bin" "$(command -v python)" -B tests/lab_run225_c_browser.py             "$PWD/evidence/c-profile-browser" 2>&1 | tee evidence/c-profile-browser.txt
+          sudo env CI=true GITHUB_ACTIONS=true RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT"             PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/xel-browser" PYTHONPATH="$PWD/tests:$PWD"             PATH="/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" "$(command -v python)" -B tests/lab_run225_c_browser.py             "$PWD/evidence/c-profile-browser" 2>&1 | tee evidence/c-profile-browser.txt
       - name: Retain fixture output and browser screenshots
         if: always()
         uses: actions/upload-artifact@v4
