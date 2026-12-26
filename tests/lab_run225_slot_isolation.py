@@ -5,6 +5,7 @@ observer supplies synthetic USB topology but exact actual loop dev/diskseq
 identity; this is not ordinary host-rule or packaged authority acceptance.
 """
 import hashlib
+import signal
 import os
 from pathlib import Path
 from dataclasses import replace
@@ -186,6 +187,38 @@ def main():
             journal.remove(0,fresh.binding.request.generation)
             require(renewed.refresh()['active']==() and journal.load().entries==(),'Replacement release unconfirmed')
             print('PASS: same modeled LUN fresh generation, new worker, exclusive read and exact retirement',flush=True)
+            # Lose a real helper process with its exclusive read still active.
+            # A signal is never a clean exit receipt. A separate supervisor
+            # must recheck the alias and prove release for this generation.
+            fault_dir=base/'helper-loss';fault_dir.mkdir()
+            lost=Fixture(fault_dir,0,a,config);fixtures.append(lost)
+            require(journal.attach(config,lost.observation)==lost.binding,'Lost helper admission failed')
+            def loss_factory(binding):
+                backend=SlotBackend(base,lost,right);history.append(backend);return backend
+            owner=GenerationController(journal,loss_factory)
+            require(owner.enable()['active']==(0,),'Missing generated helper')
+            dead=history[-1]
+            dead.command('read',lost.payload.hex())
+            dead.process.kill()
+            require(dead.process.wait(timeout=10)==-signal.SIGKILL,'Missing exact helper exit')
+            dead.process.stdout.close()
+            generation=lost.binding.request.generation
+            journal.remove(0,generation)
+            require(owner.refresh()['blocked']==(0,),'Abrupt helper exit must remain blocked')
+            dead.check_node(lost.binding)
+            dead.node.unlink()
+            replacement=GenerationController(JournalStore(journal_root),loss_factory)
+            require(replacement.refresh()['blocked']==(0,),'A missing alias is insufficient')
+            def released(binding):
+                lost.check(lost.binding)
+                if (binding.request.generation!=generation or dead.process.poll()!=-signal.SIGKILL
+                        or os.path.lexists(dead.node)):return False
+                fd=os.open(lost.loop,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW)
+                try:return os.pread(fd,512,0)==lost.payload
+                finally:os.close(fd)
+            require(replacement.reconcile_removed(0,generation,released)['blocked']==()
+                    and not journal.load().entries,'Independent release proof rejected')
+            print('PASS: killed read-only helper retained its exact slot until independent exclusive reopen',flush=True)
         finally:
             for backend in reversed(history):backend.emergency_cleanup()
             for fixture in fixtures:fixture.finish()
