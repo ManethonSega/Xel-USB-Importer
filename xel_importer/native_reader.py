@@ -416,10 +416,13 @@ class PersistentReadSession:
             if child is not None:child.close()
 
     def _check(self,deadline,*,verify=False):
-        if self.closed or self.process is None or self.process.poll() is not None or not self.authorized():
+        process=self.process
+        if self.closed or process is None or process.poll() is not None or not self.authorized():
             raise SourceDenied("Native stream closed, exited or revoked")
         if verify and _stream(self.source):self.source.check()
-        if time.monotonic()>deadline:raise SourceDenied("Native stream deadline exceeded")
+        if self.closed or self.process is not process or process.poll() is not None:
+            raise SourceDenied("Native stream exited during authorization")
+        if time.monotonic()>=deadline:raise SourceDenied("Native stream deadline exceeded")
 
     def needs_rotation(self):
         return (self.count>=self.BUDGET or

@@ -3,6 +3,7 @@
 Use only the locally verified archive identity. The browser, generated loop
 fixtures, helper and restricted mount supervisor stay outside the web image.
 """
+import array
 import json
 from pathlib import Path
 import os
@@ -16,6 +17,8 @@ import uuid
 
 from xel_importer.dplus_authority import DYNAMIC_SOCKET
 from xel_importer.dplus_profile import PROFILE
+from xel_importer.devices import SourceDenied
+from xel_importer.native_process import NativeReleaseUnconfirmed
 
 SEED=r"""
 import json,os,stat,subprocess,sys
@@ -88,6 +91,28 @@ runpy.run_module('xel_importer.queue_mount',run_name='__main__')
 """
 
 
+def handoff(peer,data,directory,read,authorized):
+    rights=array.array('i',[directory,read])
+    if authorized() is not True:
+        raise SourceDenied('Review withdrawn during worker startup')
+    if peer.sendmsg([data],[(socket.SOL_SOCKET,socket.SCM_RIGHTS,rights)])!=len(data):
+        raise NativeReleaseUnconfirmed('Incomplete worker handoff')
+
+
+def abandon(container):
+    # Unique disposable OCI ID, or the private generated name when create
+    # failed before returning the ID. Logging cannot prevent cleanup.
+    if not re.fullmatch(r'(?:[a-f0-9]{64}|xel-225-(?:worker|browser)-[a-f0-9]{32})',container):
+        raise NativeReleaseUnconfirmed('Unidentified lab container')
+    try:
+        try:print(docker('logs','--tail','30',container,timeout=5)[-4000:],flush=True)
+        except (OSError,subprocess.SubprocessError):pass
+    finally:
+        try:docker('rm','--force',container)
+        except (OSError,subprocess.SubprocessError) as exc:
+            raise NativeReleaseUnconfirmed('Lab container removal unconfirmed') from exc
+
+
 class ContainerProcess:
     """Require independent OCI exit evidence before acknowledging release."""
     def __init__(self,container):
@@ -103,14 +128,19 @@ class ContainerProcess:
     def wait(self,timeout):
         if self.returncode is not None:return self.returncode
         out,_=self.waiter.communicate(timeout=timeout)
-        info,=json.loads(docker('inspect',self.container))
-        status=info['State']
-        ok=(self.waiter.returncode==0 and status['Status']=='exited' and status['Pid']==0
-            and not status['OOMKilled'] and not status['Error'] and out.strip()==str(status['ExitCode']))
-        code=status['ExitCode'] if ok else 21
-        if code not in (0,20):print(docker('logs','--tail','30',self.container)[-4000:],flush=True)
-        if status['Running']:self.kill()
-        docker('rm',self.container)
+        try:
+            info,=json.loads(docker('inspect',self.container))
+            status=info['State']
+            ok=(self.waiter.returncode==0 and status['Status']=='exited' and status['Pid']==0
+                and not status['Running'] and not status['OOMKilled'] and not status['Error']
+                and out.strip()==str(status['ExitCode']))
+            code=status['ExitCode'] if ok else 21
+            if code not in (0,20):abandon(self.container)
+            else:docker('rm',self.container)
+        except BaseException as exc:
+            self.returncode=21
+            try:abandon(self.container)
+            finally:raise NativeReleaseUnconfirmed('Worker exit evidence incomplete') from exc
         self.returncode=code
         print('Packaged network-none queue worker exit',code,flush=True)
         return code
@@ -120,12 +150,11 @@ class ContainerProcess:
 
 
 def offline_launcher(image,state,mount,writer,group,jobs):
-    import array
     import struct
     import tempfile
-    from xel_importer.native_process import NativeReleaseUnconfirmed
     verify_image(image)
-    def start(args,env,uid,gid,directory,read,payload):
+    def start(args,env,uid,gid,directory,read,payload,authorized):
+        if authorized() is not True:raise SourceDenied("Approval withdrawn before OCI startup")
         assert (uid,gid)==(writer,group) and min(uid,gid)>0
         assert payload['job'] in jobs and (payload['state'],payload['root_path'])==(str(state),str(mount))
         assert mount.is_mount() and mount.parent.name.startswith('xel-run225-cifs-')
@@ -139,16 +168,18 @@ def offline_launcher(image,state,mount,writer,group,jobs):
             listener.bind(str(address))
             os.chown(address,0,gid);os.chmod(address,0o660)
             listener.listen(1);listener.settimeout(20)
-            container=docker('create','--pull','never','--network','none','--read-only',
-                '--cap-drop','ALL','--security-opt','no-new-privileges','--user',f'{uid}:{gid}',
-                '--pids-limit','32','--memory','512m','--cpus','1',
-                '--tmpfs','/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777',
-                '--mount',f'type=bind,src={state},dst=/var/lib/xel-importer',
-                '--mount',f'type=bind,src={mount},dst={mount}',
-                '--mount',f'type=bind,src={path},dst=/run/xel-handoff,readonly',
-                '--entrypoint','python',image,'-B','-c',WORKER)
-            assert re.fullmatch('[a-f0-9]{64}',container)
+            container='xel-225-worker-'+uuid.uuid4().hex
             try:
+                created=docker('create','--name',container,'--pull','never','--network','none','--read-only',
+                    '--cap-drop','ALL','--security-opt','no-new-privileges','--user',f'{uid}:{gid}',
+                    '--pids-limit','32','--memory','512m','--cpus','1',
+                    '--tmpfs','/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777',
+                    '--mount',f'type=bind,src={state},dst=/var/lib/xel-importer',
+                    '--mount',f'type=bind,src={mount},dst={mount}',
+                    '--mount',f'type=bind,src={path},dst=/run/xel-handoff,readonly',
+                    '--entrypoint','python',image,'-B','-c',WORKER)
+                assert re.fullmatch('[a-f0-9]{64}',created)
+                container=created
                 docker('start',container)
                 with listener.accept()[0] as peer:
                     peer.settimeout(5)
@@ -159,14 +190,13 @@ def offline_launcher(image,state,mount,writer,group,jobs):
                     assert conf['CapDrop']==['ALL'] and not conf['Devices'] and not conf['DeviceCgroupRules']
                     actual=struct.unpack('3i',peer.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
                     assert actual==(info['State']['Pid'],uid,gid)
-                    rights=array.array('i',[directory,read])
-                    if peer.sendmsg([data],[(socket.SOL_SOCKET,socket.SCM_RIGHTS,rights)])!=len(data):
-                        raise RuntimeError('Incomplete worker handoff')
+                    handoff(peer,data,directory,read,authorized)
                 return ContainerProcess(container)
+            except SourceDenied:
+                abandon(container)
+                raise
             except BaseException as exc:
-                try:
-                    docker('logs','--tail','30',container)
-                    docker('rm','--force',container)
+                try:abandon(container)
                 finally:raise NativeReleaseUnconfirmed('Packaged consumer startup unconfirmed') from exc
     return start
 
@@ -194,10 +224,14 @@ def launch(image,credentials,uid,gid,params,remote,env):
     origin=f'https://127.0.0.1:{port}'
     name='xel-225-browser-'+uuid.uuid4().hex
     # Match the existing packaged D+ browser fixture, bound only to loopback.
-    container=docker(*args,'-d','--network','host','--name',name,image,'serve','--mode','D+',
-        '--origin',origin,'--bind','127.0.0.1','--cert','/var/lib/xel-importer/cert.pem',
-        '--key','/var/lib/xel-importer/key.pem')
-    assert re.fullmatch('[a-f0-9]{64}',container)
+    try:
+        container=docker(*args,'-d','--network','host','--name',name,image,'serve','--mode','D+',
+            '--origin',origin,'--bind','127.0.0.1','--cert','/var/lib/xel-importer/cert.pem',
+            '--key','/var/lib/xel-importer/key.pem')
+        assert re.fullmatch('[a-f0-9]{64}',container)
+    except BaseException:
+        abandon(name)
+        raise
     try:
         info,=json.loads(docker('inspect',container))
         conf=info['HostConfig']
@@ -215,9 +249,13 @@ def launch(image,credentials,uid,gid,params,remote,env):
         print(docker('logs','--tail','50',container)[-4000:],flush=True)
         raise
     finally:
-        docker('stop','--time','30',container)
-        code=int(docker('inspect','--format','{{.State.ExitCode}}',container))
-        docker('rm',container)
+        try:
+            docker('stop','--time','30',container)
+            code=int(docker('inspect','--format','{{.State.ExitCode}}',container))
+            docker('rm',container)
+        except BaseException:
+            abandon(container)
+            raise
         assert code in (0,143),code
     print('PASS: packaged HTTPS D+ web',row['case'],image,flush=True)
 

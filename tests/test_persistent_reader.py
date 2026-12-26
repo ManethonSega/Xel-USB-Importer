@@ -57,6 +57,17 @@ class PersistentReaderTests(unittest.TestCase):
         self.reader=PersistentReadSession(self.fd,Slice(0,4096),lambda:self.allowed)
         self.addCleanup(self.reader.close);self.reader.start()
 
+    def test_parser_exit_during_final_authorization_cannot_deliver(self):
+        import time
+        def approve():
+            self.reader.process.stdin.close()
+            self.reader.process.wait(timeout=3)
+            return True
+        self.reader.authorized=approve
+        with self.assertRaises(SourceDenied):
+            self.reader._check(time.monotonic()+5,verify=True)
+        self.reader.close(abort=True)
+
     def test_multiple_reads_one_process(self):
         pid=self.reader.process.pid
         for offset in (0,10,20):
