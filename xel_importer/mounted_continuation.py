@@ -1,14 +1,14 @@
 """One independently authorized successor to a released, partial mounted job."""
+import contextlib
 import hashlib
 import json
 import os
-import stat
 
 from .db import mounted_pending
 from .devices import SourceDenied
-from .importer import ImportDenied, decode, descend, encode, file_fd, identity
+from .importer import ImportDenied, decode, descend, encode, file_fd, identity, publication_stamp
 from .job_grant import before_write
-from .manifest_store import canonical, checked_digest
+from .manifest_store import MAX_PAGE, canonical, checked_digest
 from .rsync_import import source_entry
 from .verified_publish import _hash_exact
 
@@ -18,18 +18,29 @@ def candidate(conn,uid,grant,parts,name,selection,parent,entries):
     rows=conn.execute("""SELECT i.*,j.id FROM imports i JOIN jobs j ON i.job_id=j.id
         WHERE j.user_id=? AND j.state='interrupted' AND i.root_identity=?
         AND i.destination_parts=? AND i.destination_name=? AND i.selection=?
-        AND i.parent_device=? AND i.parent_inode=?""",
+        AND i.parent_device=? AND i.parent_inode=? ORDER BY j.rowid""",
         (uid,json.dumps(grant,sort_keys=True),encode(parts),name,json.dumps(selection),*parent)).fetchall()
-    if len(rows)!=1:return None
-    old=dict(rows[0])
+    old=None
+    lineage=[]
+    for row in rows:
+        job=row['id']
+        if (not row['output_inode'] or mounted_pending(conn,job)
+                or conn.execute('SELECT 1 FROM reservations WHERE job_id=?',(job,)).fetchone()
+                or conn.execute("SELECT 1 FROM events WHERE job_id=? AND kind='mounted-rsync'",(job,)).fetchone()):
+            return None
+        links=[r[0] for r in conn.execute("SELECT detail FROM events WHERE job_id=? AND kind='continued-from'",(job,))]
+        if links!=([old['id']] if old else []):return None
+        if old and (row['output_device'],row['output_inode'])!=(old['output_device'],old['output_inode']):return None
+        kinds=[r[0] for r in conn.execute("""SELECT kind FROM events WHERE job_id=?
+            AND kind IN ('mounted-open','mounted-content','mounted-released') ORDER BY id""",(job,))]
+        lineage.append(job)
+        if kinds==['mounted-open','mounted-content','mounted-released']:
+            old=dict(row)
+        elif not old or kinds not in ([],['mounted-open','mounted-released']):
+            return None
+    if not old:return None
+    old['lineage']=frozenset(lineage)
     job=old['id']
-    if (not old['output_inode'] or mounted_pending(conn,job)
-            or conn.execute('SELECT 1 FROM reservations WHERE job_id=?',(job,)).fetchone()
-            or conn.execute("SELECT 1 FROM events WHERE job_id=? AND kind IN ('mounted-rsync','continued-from')",(job,)).fetchone()):
-        return None
-    kinds=[r[0] for r in conn.execute("""SELECT kind FROM events WHERE job_id=?
-        AND kind IN ('mounted-open','mounted-content','mounted-released') ORDER BY id""",(job,))]
-    if kinds!=['mounted-open','mounted-content','mounted-released']:return None
     if not conn.execute("""SELECT 1 FROM import_plan_entries WHERE job_id=? AND kind='file'
             AND status='published' LIMIT 1""",(job,)).fetchone():return None
     previous={decode(e['path']):(e['kind'],e['bytes'],e['mtime_ns']) for e in conn.execute(
@@ -66,12 +77,31 @@ def content_proof(store,source,route):
     return digest.hexdigest()
 
 
+@contextlib.contextmanager
+def old_batch(store,prior,ordinal,path):
+    from .importer import ImportEngine
+    from .mounted_import import _private
+    engine=ImportEngine(store.db,None)
+    try:
+        job=engine._owned(store.user,prior)
+        with engine._dirs(job) as (_,stage):
+            batch=f'batch-{(ordinal-1)//MAX_PAGE*MAX_PAGE}'
+            with descend(stage,(batch,*path[:-1])) as folder:
+                _private(folder)
+                try:os.stat(path[-1],dir_fd=folder,follow_symlinks=False)
+                except FileNotFoundError:pass
+                else:raise SourceDenied('Uncertain retained stage still present')
+                yield folder
+    finally:engine.shutdown()
+
+
 def restore(store,prior,source,dest,route,proof):
     """Revalidate all retained bytes before marking any as already published."""
     from .queue_mount import entries
     from .mounted_import import _private
     receipts=[]
-    retained=set()
+    retained={}
+    uncertain={}
     with store.db.connect() as conn:
         old=conn.execute("""SELECT e.detail FROM events e JOIN jobs j ON j.id=e.job_id
             WHERE e.job_id=? AND e.kind='mounted-content' AND j.user_id=? AND j.state='interrupted'""",
@@ -94,7 +124,7 @@ def restore(store,prior,source,dest,route,proof):
                     except FileNotFoundError:continue
                 if row['kind']!='file':raise SourceDenied('Unknown directory after interrupted publication')
                 output=(row['stage_dev'],row['stage_ino'])
-            retained.add(path)
+            retained[path]=output
             checksum=None
             if row['kind']=='dir':
                 with descend(dest,path) as folder:
@@ -104,14 +134,21 @@ def restore(store,prior,source,dest,route,proof):
                 with source_entry(source,item,item['volume']) as original,descend(dest,path[:-1]) as parent:
                     fd=file_fd(parent,path[-1])
                     try:
+                        stamp=publication_stamp(fd)
+                        source_stamp=publication_stamp(original)
                         if (identity(fd)!=output or output!=(row['stage_dev'],row['stage_ino'])
                                 or os.fstat(fd).st_mtime_ns!=item['mtime_ns'] or checksum!=row['staged_sha256']
                                 or _hash_exact(fd,row['bytes'],store._authorize)!=checksum
-                                or _hash_exact(original,row['bytes'],store._authorize)!=checksum):
+                                or _hash_exact(original,row['bytes'],store._authorize)!=checksum
+                                or stamp!=publication_stamp(fd) or source_stamp!=publication_stamp(original)):
                             raise SourceDenied('Retained bytes, timestamp or identity changed')
+                        retained[path]=stamp
                         if row['status']=='publishing':
-                            os.fsync(fd)
-                            os.fsync(parent)
+                            with old_batch(store,prior,row['ordinal'],path) as staged:
+                                os.fsync(fd)
+                                os.fsync(staged)
+                                os.fsync(parent)
+                                uncertain[path]=(row['ordinal'],identity(staged),identity(parent))
                     finally:os.close(fd)
             receipts.append((row['stage_dev'],row['stage_ino'],*output,checksum,checksum,item['ordinal']))
     def walk(fd,prefix):
@@ -119,9 +156,20 @@ def restore(store,prior,source,dest,route,proof):
         for name in os.listdir(fd):
             path=prefix+(name,)
             if path not in retained:raise SourceDenied('Unrecognized retained output')
-            retained.remove(path)
-            if stat.S_ISDIR(os.stat(name,dir_fd=fd,follow_symlinks=False).st_mode):
-                with descend(fd,(name,)) as child:walk(child,path)
+            expected=retained.pop(path)
+            if len(expected)==2:
+                with descend(fd,(name,)) as child:
+                    if _private(child)[:2]!=expected:raise SourceDenied('Retained directory replaced')
+                    walk(child,path)
+            else:
+                if path in uncertain:
+                    ordinal,batch,parent=uncertain[path]
+                    with old_batch(store,prior,ordinal,path) as staged:
+                        if identity(staged)!=batch or identity(fd)!=parent:raise SourceDenied('Recovery parents changed')
+                fresh=file_fd(fd,name)
+                try:
+                    if publication_stamp(fresh)!=expected:raise SourceDenied('Retained output replaced')
+                finally:os.close(fresh)
     walk(dest,())
     if retained or not receipts:raise SourceDenied('Missing retained output')
     with store.db.connect() as conn:

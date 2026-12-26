@@ -24,8 +24,13 @@ def require(ok):
     if not ok:raise SourceDenied('D+ slot identity, authorization or release changed')
 
 
+def validate_receipts(review,consumed):
+    _,preview,job=review.import_review
+    require(consumed in ([],[preview],sorted([preview,job])))
+
+
 @contextmanager
-def peer(binding,policy,uid,gid,review):
+def peer(binding,policy,uid,gid,review,owner):
     with ExitStack() as stack:
         from .dplus_authority import DplusPolicy
         from .dplus_generations import GenerationBinding
@@ -33,8 +38,8 @@ def peer(binding,policy,uid,gid,review):
                 and uid>0 and gid>0 and uid!=binding.uid and gid!=binding.gid
                 and DplusPolicy.parse(policy).matches(binding.request.record()))
         folder=binding.socket_path.parent
-        owner=folder.parent.lstat()
-        require(stat.S_ISDIR(owner.st_mode) and owner.st_uid==0 and not owner.st_mode&0o022)
+        parent_stat=folder.parent.lstat()
+        require(stat.S_ISDIR(parent_stat.st_mode) and parent_stat.st_uid==0 and not parent_stat.st_mode&0o022)
         folder.mkdir(mode=0o755)
         stack.callback(folder.rmdir)
         os.chown(folder,binding.uid,binding.gid)
@@ -68,8 +73,9 @@ def peer(binding,policy,uid,gid,review):
             yield channel,proc,node,signal
             receipts,_=proc.communicate('stop\n',timeout=15)
             consumed=json.loads(receipts)
-            require(proc.returncode==0 and isinstance(consumed,list)
-                    and consumed==sorted(review.import_review[1:]))
+            require(proc.returncode==0)
+            validate_receipts(review,consumed)
+            owner.receipts=consumed
         finally:
             if proc.poll() is None:
                 proc.kill()
@@ -81,6 +87,7 @@ class PeerBackend:
         self.slot=slot
         self.policy=policy
         self.uid=uid;self.gid=gid
+        self.receipts=None
         self.resources=cleanup.enter_context(ExitStack())
         self.stopped=False
 
@@ -89,7 +96,7 @@ class PeerBackend:
 
     def create(self,binding):
         self.validate(binding)
-        self.channel,self.process,self.node,self.signal=self.resources.enter_context(peer(binding,self.policy,self.uid,self.gid,self.slot.review))
+        self.channel,self.process,self.node,self.signal=self.resources.enter_context(peer(binding,self.policy,self.uid,self.gid,self.slot.review,self))
         require(guarded_node(self.node,binding))
 
     def serve(self,state,private,target):

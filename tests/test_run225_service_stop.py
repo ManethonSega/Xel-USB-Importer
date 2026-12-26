@@ -29,6 +29,37 @@ class ServiceStopTests(unittest.TestCase):
             db.execute("UPDATE job_controls SET request=?",(action,))
             self.assertIsNone(active_reservation(db,'j',1,'c'))
 
+    def test_reconnected_guest_suggests_same_folder_without_reusing_epoch(self):
+        from xel_importer.c_mounted_service import suggested_name
+        from types import SimpleNamespace
+        record=SimpleNamespace(port='left',model='sample',serial_hint=None,size=1024,sector=512,diskseq=1)
+        name=suggested_name(record)
+        record.diskseq+=1
+        self.assertEqual(name,suggested_name(record))
+        record.port='right'
+        self.assertNotEqual(name,suggested_name(record))
+
+    def test_release_discards_only_one_late_view_and_requires_receipt(self):
+        import array,os
+        from xel_importer.mounted_session import release_receipt
+        for reply,expected in [(b'released',True),(b'partial',False)]:
+            with open('/dev/null','rb') as fd:
+                a,b=socket.socketpair(socket.AF_UNIX,socket.SOCK_SEQPACKET)
+                with a,b:
+                    b.sendmsg([b'{}'],[(socket.SOL_SOCKET,socket.SCM_RIGHTS,array.array('i',[fd.fileno()]))])
+                    b.send(reply)
+                    before=len(os.listdir('/proc/self/fd'))
+                    self.assertIs(release_receipt(a,True),expected)
+                    self.assertEqual(len(os.listdir('/proc/self/fd')),before)
+
+    def test_legal_receipts_on_idle_disable_and_preview_withdrawal(self):
+        from xel_importer.dplus_peer import validate_receipts
+        review=Mock(import_review=('folder','p','j'))
+        for receipts in ([],['p'],['j','p']):
+            validate_receipts(review,receipts)
+        for receipts in (['j'],['p','p'],['other'],['j','p','other']):
+            with self.assertRaises(SourceDenied):validate_receipts(review,receipts)
+
     def test_withdraw_before_broker_ready(self):
         a,b=socket.socketpair(socket.AF_UNIX,socket.SOCK_SEQPACKET)
         with a,b,patch('xel_importer.mounted_session.receive_view') as receive:

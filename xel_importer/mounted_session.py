@@ -91,6 +91,25 @@ def receive_view(channel):
         for fd in item:os.close(fd)
 
 
+def release_receipt(channel,allow_pending):
+    # Cancellation can race with the single view sent by this broker. Discard
+    # its descriptor first, then require a separate release acknowledgement.
+    for _ in range(2 if allow_pending else 1):
+        data,control,flags,_=channel.recvmsg(1024,socket.CMSG_SPACE(4),socket.MSG_CMSG_CLOEXEC)
+        fds=array.array('i')
+        try:
+            for level,kind,payload in control:
+                if (level,kind)!=(socket.SOL_SOCKET,socket.SCM_RIGHTS):return False
+                fds.frombytes(payload)
+            if flags&(socket.MSG_CTRUNC|socket.MSG_TRUNC):return False
+            if not fds:return data==b'released'
+            if not allow_pending or len(fds)!=1 or not data.startswith(b'{'):return False
+            allow_pending=False
+        finally:
+            for fd in fds:os.close(fd)
+    return False
+
+
 def confirm_consumer(code):
     # 20 means a handled denial after unwinding the rsync process group.
     # A signal, unexpected exit or unconfirmed child exit cannot prove release.
@@ -173,7 +192,7 @@ def _one_volume(fd,record,request,root,config,uid,gid,authorized):
                         consumer.kill();consumer.wait(timeout=10)
                         raise NativeReleaseUnconfirmed('Mounted worker required forced termination')
                 channel.send(b'release')
-                confirmed=channel.recv(128)==b'released' and service.wait(timeout=10)==0
+                confirmed=release_receipt(channel,directory is None) and service.wait(timeout=10)==0
                 if consumer is not None:confirm_consumer(consumer.returncode)
             finally:
                 if service.poll() is None:

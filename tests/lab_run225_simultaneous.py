@@ -501,6 +501,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                 print('Enabled supervisor restarted with freshly validated slots',result['active'],flush=True)
             assert result['active']==tuple(range(count)) and not result['blocked'],result
             active_slots=tuple(controller.workers.backends[b.slot].slot for b,_ in profile.entries)
+            workers=dict(controller.workers.backends)
             tasks=[];channels=[]
             for binding,review in profile.entries:
                 i=binding.slot
@@ -586,6 +587,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                 controller.withdraw(binding.slot,binding.request.generation)
                 status=controller.refresh()
                 assert binding.slot not in status['active'] and not status['blocked'],status
+                assert workers[binding.slot].receipts==sorted(review.import_review[1:])
             assert not journal.load().entries
             if case in ('dual','active-disable','mid-disable'):
                 resources.close()

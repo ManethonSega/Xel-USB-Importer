@@ -2,11 +2,21 @@
 import contextlib
 import os
 import threading
+import time
+import hashlib
+import json
 
 from . import c_authority
 from .c_profile import PROFILE
 from .devices import SourceDenied
 from .review_session import guest_review, retire_orphan
+
+
+def suggested_name(record):
+    # A stable folder suggestion only. The continuation path independently
+    # requires matching contents and retained identities after fresh approval.
+    material=[record.port,record.model,record.serial_hint,record.size,record.sector]
+    return 'USB-'+hashlib.sha256(json.dumps(material).encode()).hexdigest()[:20]
 
 
 class GuestAdmission:
@@ -38,15 +48,18 @@ class GuestAdmission:
             with a.lock:
                 observed = {cid: r for cid, r in a.current.items() if r.eligible and r.read_only}
             if self.review is not None:
+                with a.lock:
+                    consumed=(self.review.epoch,self.review.job) in a.consumed
                 if self.review.epoch in observed:
-                    return
+                    if not consumed and time.time()<self.review.expires:return
+                    if not self.clear():return
                 self.session.close()
                 self.review = None
             if len(observed) != 1 or not self.clear():
                 return
             cid = next(iter(observed))
             self.review = self.session.enter_context(
-                guest_review(a, cid, self.target, self.operator, name or 'USB-' + cid[:16]))
+                guest_review(a, cid, self.target, self.operator, name or suggested_name(observed[cid])))
 
     def close(self):
         with self.lock:

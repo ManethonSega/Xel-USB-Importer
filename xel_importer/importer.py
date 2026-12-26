@@ -263,10 +263,11 @@ class ImportEngine:
                 "usable_bytes":max(0,free-floor-other),"quota":"Not independently known; filesystem available space and write errors enforced"}
 
     def _path_conflict(self,conn,root,parts,name,parent_id,exclude=None):
+        single=None if type(exclude) is frozenset else exclude
         proposed=PurePosixPath(root["path"],*parts,name).parts
         for row in conn.execute("""SELECT archive_tasks.*,roots.path AS root_path FROM archive_tasks
                                  JOIN jobs ON job_id=jobs.id JOIN roots ON root_id=roots.id
-                                 WHERE (? IS NULL OR job_id<>?)""",(exclude,exclude)):
+                                 WHERE (? IS NULL OR job_id<>?)""",(single,single)):
             existing=PurePosixPath(row["root_path"],*json.loads(row["parent_parts"]),row["name"]).parts
             if path_prefix(existing,proposed) or path_prefix(proposed,existing):
                 raise ImportDenied("Destination overlaps an image or recovery output")
@@ -274,9 +275,13 @@ class ImportEngine:
                 raise ImportDenied("Destination conflicts with an image or recovery output")
         for row in conn.execute("""SELECT imports.*,roots.path AS root_path FROM imports
                                  JOIN jobs ON job_id=jobs.id JOIN roots ON root_id=roots.id
-                                 WHERE (? IS NULL OR job_id<>?)""",(exclude,exclude)):
+                                 WHERE (? IS NULL OR job_id<>?)""",(single,single)):
             existing=PurePosixPath(row["root_path"],*json.loads(row["destination_parts"]),row["destination_name"]).parts
             stage=PurePosixPath(row["root_path"],*json.loads(row["destination_parts"]),row["stage_name"]).parts
+            if type(exclude) is frozenset and row["job_id"] in exclude and proposed==existing:
+                if path_prefix(stage,proposed) or path_prefix(proposed,stage):
+                    raise ImportDenied("Continuation overlaps a retained staging folder")
+                continue
             if any(path_prefix(a,b) or path_prefix(b,a) for a,b in [(existing,proposed),(stage,proposed)]):
                 raise ImportDenied("Destination overlaps an existing import or retained staging folder")
             if (row["parent_device"],row["parent_inode"])==parent_id and path_key(row["destination_name"])==path_key(name):
@@ -317,7 +322,7 @@ class ImportEngine:
                     if getattr(self.adapter,"require_expiring_intent",False):
                         from .mounted_continuation import candidate
                         prior=candidate(conn,uid,grant,parts,name,selection,identity(fd),entries)
-                    self._path_conflict(conn,grant,parts,name,identity(fd),prior['id'] if prior else None)
+                    self._path_conflict(conn,grant,parts,name,identity(fd),prior['lineage'] if prior else None)
                     if prior:
                         with descend(fd,(name,)) as output:self._check_identity(prior,'output',output)
                     elif self._existing(fd,name):raise ImportDenied("Destination already exists; choose a new folder")
@@ -373,7 +378,7 @@ class ImportEngine:
                 if reviewed_plan is not None:
                     from .mounted_continuation import candidate, inherit
                     prior=candidate(conn,uid,grant,parts,name,selection,parent_id,entries)
-                self._path_conflict(conn,grant,parts,name,parent_id,prior['id'] if prior else None)
+                self._path_conflict(conn,grant,parts,name,parent_id,prior['lineage'] if prior else None)
                 if prior:
                     with descend(fd,(name,)) as output:self._check_identity(prior,'output',output)
                 if (not prior and self._existing(fd,name)) or self._existing(fd,stage):

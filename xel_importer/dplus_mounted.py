@@ -134,6 +134,11 @@ class ReviewedSlot:
         if not self._claim.acquire(blocking=False):
             raise SourceDenied('D+ slot transfer already claimed')
         try:
-            serve_once(channel,pid,self.binding.uid,record,request,private_root,config,writer,self.current)
+            # The operator may leave a device idle before selecting files.
+            # Only a complete, queued claim starts the transfer deadline.
+            while self.current():
+                if select.select([channel],[],[],.25)[0]:
+                    serve_once(channel,pid,self.binding.uid,record,request,private_root,config,writer,self.current)
+                    return
         finally:
             self.revoke()
