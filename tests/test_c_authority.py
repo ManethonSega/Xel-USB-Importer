@@ -305,6 +305,52 @@ class CAuthorityTests(unittest.TestCase):
             with self.assertRaises(SourceDenied):worker._receive(2,time.monotonic()+2)
             with self.assertRaises(SourceDenied):worker._receive(MAX_READ+1,time.monotonic()+2)
 
+    def test_worker_denies_full_reply_after_deadline_or_slow_final_check(self):
+        from xel_importer.protected_worker import ProtectedWorker, MAX_READ, REPLY
+        import threading
+        for slow in ('select','receive','final'):
+            with self.subTest(slow=slow),patch('xel_importer.protected_worker.time.monotonic') as clock, \
+                    patch('xel_importer.protected_worker.selectors.DefaultSelector') as selector:
+                worker=object.__new__(ProtectedWorker)
+                worker.channel=Mock()
+                worker.lock=threading.RLock()
+                worker.record=Mock(size=MAX_READ)
+                worker.timeout=.05
+                worker.close=Mock()
+                clock.return_value=0
+                def active():
+                    if slow=='final' and worker.channel.recv.call_count==2:clock.return_value=.08
+                    return True
+                worker._active=active
+                def ready(timeout):
+                    if slow=='select' and worker.channel.recv.call_count:clock.return_value=.08
+                    return [True]
+                selector.return_value.__enter__.return_value.select.side_effect=ready
+                def receive(size):
+                    if size==REPLY.size:return REPLY.pack(MAX_READ)
+                    if slow=='receive':clock.return_value=.08
+                    return b'x'*size
+                worker.channel.recv.side_effect=receive
+                with self.assertRaises(SourceDenied):worker.read(0,MAX_READ)
+                worker.close.assert_called_once()
+
+    def test_stop_or_exit_during_independent_check_denies_reply(self):
+        from xel_importer.protected_worker import ProtectedWorker
+        from xel_importer.c_source import LeaseChecks
+        import threading
+        for reason in ('exit','stop'):
+            worker=object.__new__(ProtectedWorker)
+            worker.record=record()
+            worker.stop=threading.Event()
+            worker.process=Mock()
+            worker.process.poll.return_value=None
+            def permitted(_):
+                if reason=='exit':worker.process.poll.return_value=0
+                else:worker.stop.set()
+                return LeaseChecks(True,True,True,True,True)
+            worker.authorized=permitted
+            self.assertFalse(worker._active())
+
     def test_worker_start_exception_reaps_created_child(self):
         from xel_importer.protected_worker import ProtectedWorker
         from xel_importer.c_source import LeaseChecks

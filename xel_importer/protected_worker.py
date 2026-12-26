@@ -93,7 +93,8 @@ class ProtectedWorker:
         try:
             try:
                 # The OS may clamp this hint below the maximum frame size.
-                child.setsockopt(socket.SOL_SOCKET,socket.SO_SNDBUF,MAX_READ+REPLY.size)
+                try:child.setsockopt(socket.SOL_SOCKET,socket.SO_SNDBUF,MAX_READ+REPLY.size)
+                except OSError:pass  # Optional buffer hint, partial replies remain supported.
                 self.process=subprocess.Popen([sys.executable,"-m","xel_importer.protected_worker",str(fd),str(child.fileno()),str(os.getpid()),str(os.getuid()),
                     *map(str,(*record.dev,record.diskseq,record.size,record.sector))],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
                     stderr=None if lab_stderr else subprocess.DEVNULL,pass_fds=(fd,child.fileno()),start_new_session=True,**credentials)
@@ -126,7 +127,10 @@ class ProtectedWorker:
         return self.release_event.wait(timeout)
 
     def _active(self):
-        return not self.stop.is_set() and self.process is not None and self.process.poll() is None and _allowed(self.authorized,self.record)
+        process=self.process
+        return (not self.stop.is_set() and process is not None and process.poll() is None
+                and _allowed(self.authorized,self.record) and self.process is process
+                and process.poll() is None and not self.stop.is_set())
 
     @property
     def released(self):
@@ -140,9 +144,13 @@ class ProtectedWorker:
         with selectors.DefaultSelector() as selector:
             selector.register(self.channel,selectors.EVENT_READ)
             while len(out)<n:
-                if not self._active() or time.monotonic()>deadline:raise SourceDenied("Source authorization, worker or read deadline lost")
-                if not selector.select(.1):continue
+                if not self._active():raise SourceDenied("Source authorization or worker lost")
+                remaining=deadline-time.monotonic()
+                if remaining<=0:raise SourceDenied("Source read deadline lost")
+                if not selector.select(min(.1,remaining)):continue
+                if time.monotonic()>=deadline:raise SourceDenied("Source read deadline lost")
                 data=self.channel.recv(n-len(out))
+                if time.monotonic()>=deadline:raise SourceDenied("Source read deadline lost")
                 if not data:raise SourceDenied("Source worker terminated")
                 out.extend(data)
         return bytes(out)
@@ -159,7 +167,7 @@ class ProtectedWorker:
                 size,=REPLY.unpack(self._receive(REPLY.size,deadline))
                 if size!=length:raise SourceDenied("Unexpected worker response")
                 payload=self._receive(size,deadline)
-                if not self._active():raise SourceDenied("Worker authorization revoked")
+                if not self._active() or time.monotonic()>=deadline:raise SourceDenied("Worker authorization or deadline lost")
                 return payload
             except (OSError,SourceDenied):
                 self.close()
