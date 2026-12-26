@@ -849,24 +849,31 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                 receipt=review_receipt(payload.plan_id,uid,payload.connection,payload.root,
                                        payload.parts,payload.name,payload.selection)
                 with db.connect() as conn:
-                    prior=conn.execute('''SELECT j.id FROM jobs j JOIN events e ON e.job_id=j.id
-                        WHERE j.user_id=? AND j.connection_id=? AND j.root_id=? AND j.operation='import'
+                    prior=conn.execute('''SELECT j.id,ctl.job_id FROM jobs j JOIN events e ON e.job_id=j.id
+                        LEFT JOIN job_controls ctl ON ctl.job_id=j.id WHERE j.user_id=? AND j.connection_id=? AND j.root_id=? AND j.operation='import'
                         AND e.kind='reviewed-plan' AND e.detail=? LIMIT 2''',
                         (uid,payload.connection,payload.root,receipt)).fetchall()
                 if len(prior)>1:raise ImportDenied("Ambiguous import receipt")
-                if prior:return {"job":prior[0][0]}
+                if prior:
+                    if prior[0][1] is None:raise ImportDenied("Job registration incomplete. Check the report.")
+                    return {"job":prior[0][0]}
             refresh_c_review()
             refresh_dplus_review()
             opts=schedule(payload)
             reviewed=app.state.reviewed_import
             job_id=None
+            plan=payload.plan_id
             if reviewed is not None:
                 if opts["not_before"] is not None:raise ImportDenied("Disposable reviewed imports must start without scheduling")
                 job_id=reviewed.reviewed_job_for(payload.connection,uid,payload.root,payload.parts,payload.name,payload.selection)
-            elif payload.plan_id is not None:raise ImportDenied("Reviewed plan unavailable. Preview again.")
+                route=reviewed.choose(payload.connection) if isinstance(reviewed,ReviewedImports) else reviewed
+                # A legacy start still needs the latest live preview on this
+                # exact route and goes through the same atomic registration.
+                plan=route.require_plan(plan)
+            elif plan is not None:raise ImportDenied("Reviewed plan unavailable. Preview again.")
             job=app.state.imports.prepare(uid,payload.connection,payload.root,payload.parts,payload.name,payload.selection,
-                                          reviewed_job=job_id,reviewed_plan=payload.plan_id)
-            app.state.imports.submit(job,**opts)
+                                          reviewed_job=job_id,reviewed_plan=plan)
+            if plan is None:app.state.imports.submit(job,**opts)
             return {"job":job}
 
     @app.get("/api/imports/{job}")

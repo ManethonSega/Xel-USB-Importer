@@ -314,7 +314,7 @@ class ImportEngine:
             return self._bound(connection).prepare(uid,connection,root,parts,name,selection,
                 reviewed_job=reviewed_job,reviewed_plan=reviewed_plan)
         if reviewed_plan is not None:
-            if reviewed_job is None or not getattr(self.adapter,'require_expiring_intent',False):
+            if self.manager is None or reviewed_job is None or not getattr(self.adapter,'require_expiring_intent',False):
                 raise ImportDenied("No active reviewed plan")
             self.adapter.require_plan(reviewed_plan)
         validate=getattr(self.adapter,"validate_request",None)
@@ -336,7 +336,8 @@ class ImportEngine:
             parent_id=identity(fd)
             reviewed=getattr(self.adapter,"require_expiring_intent",False)
             scope=self.adapter.lock if reviewed else contextlib.nullcontext()
-            with scope,self.db.connect() as conn:
+            queue_lock=self.manager.lock if reviewed_plan is not None else contextlib.nullcontext()
+            with queue_lock,scope,self.db.connect() as conn:
                 conn.execute("BEGIN IMMEDIATE")
                 self._path_conflict(conn,grant,parts,name,parent_id)
                 if self._existing(fd,name) or self._existing(fd,stage):
@@ -366,6 +367,9 @@ class ImportEngine:
                 if reviewed_job is not None:self._event(conn,job,"reviewed-import","One-use reviewed import admission")
                 if reviewed_plan is not None:
                     self._event(conn,job,"reviewed-plan",review_receipt(reviewed_plan,uid,connection,root,parts,name,selection))
+                    self.manager._register(conn,job)
+                    self.adapter.require_plan(reviewed_plan)
+            if reviewed_plan is not None:self.manager.wake.set()
         return job
 
     @staticmethod

@@ -301,6 +301,7 @@ class CProfileTests(unittest.TestCase):
                 token,expiry=adapter._preview_plan
                 adapter._preview_plan=(token,time.monotonic()-1)
                 self.assertEqual(client.post('/api/imports',json=dict(req,plan_id=first)).status_code,403)
+                self.assertEqual(client.post('/api/imports',json=req).status_code,403)
                 adapter._preview_plan=(token,expiry)
                 second=client.post('/api/imports/preflight',json=req).json()['plan_id']
                 self.assertNotEqual(first,second)
@@ -308,6 +309,13 @@ class CProfileTests(unittest.TestCase):
                             dict(req,plan_id=second,parts=[]),dict(req,plan_id='0'*64)):
                     self.assertIn(client.post('/api/imports',json=bad).status_code,(403,409))
                 confirmed=dict(req,plan_id=second)
+                from xel_importer.importer import ImportDenied
+                def unavailable(*args,**kwargs):raise ImportDenied('Simulated queue outage')
+                with patch.object(app.state.jobs,'_register',side_effect=unavailable):
+                    self.assertEqual(client.post('/api/imports',json=confirmed).status_code,409)
+                with app.state.db.connect() as conn:
+                    for table in ('jobs','reservations','job_controls','events'):
+                        self.assertEqual(conn.execute('SELECT COUNT(*) FROM '+table).fetchone()[0],0)
                 result=client.post('/api/imports',json=confirmed)
                 self.assertEqual(result.status_code,202,result.text)
                 self.assertEqual(result.json(),{'job':'import-job'})
@@ -329,6 +337,24 @@ class CProfileTests(unittest.TestCase):
                 self.assertEqual((target/'output'/'volume-01'/'DOCS'/'é.txt').read_bytes(),payload)
                 self.assertFalse((target/'output'/'volume-01'/'excluded.txt').exists())
                 self.assertEqual(client.post('/api/imports',json=req).status_code,403)
+
+            # A historical receipt can return an owned job ID without an
+            # active profile. It cannot issue new grants or requeue the job.
+            restarted=create_app(base/'state','C',origin)
+            with restarted.state.db.connect() as conn:
+                conn.execute("INSERT INTO users VALUES(2,'other',?)",(auth.password_hash(password),))
+            with (patch.object(CAdapter,'from_guest',side_effect=lambda db:CAdapter(db)),
+                  patch.object(CDeploymentReview,'load',side_effect=FileNotFoundError),
+                  TestClient(restarted,base_url=origin,headers={'origin':origin,'x-xel-request':'1'}) as client):
+                for username in ('other','fixture'):
+                    self.assertEqual(client.post('/api/login',json={'username':username,'password':password}).status_code,200)
+                    result=client.post('/api/imports',json=confirmed)
+                    if username=='other':self.assertIn(result.status_code,(403,409))
+                    else:self.assertEqual(result.json(),{'job':'import-job'})
+                with restarted.state.db.connect() as conn:
+                    self.assertEqual([tuple(r) for r in conn.execute('SELECT id,state FROM jobs')],[('import-job','completed')])
+                    self.assertFalse(conn.execute('SELECT 1 FROM source_grants').fetchone())
+                    self.assertFalse(conn.execute('SELECT 1 FROM reservations').fetchone())
 
     def test_companion_receipt_cannot_be_rebound_after_preflight_release(self):
         worker=self.authority.acquire(self.cid,'preview',1,'archive')

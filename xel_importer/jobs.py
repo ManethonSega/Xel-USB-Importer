@@ -101,25 +101,31 @@ class JobManager:
         with self.lock,self.db.connect() as conn:
             if self.stopping:raise RuntimeError("Service is stopping")
             conn.execute("BEGIN IMMEDIATE")
-            row=conn.execute("SELECT state FROM jobs WHERE id=?",(j,)).fetchone()
-            if not row or row[0]!="queued":raise ImportDenied("Only queued jobs may be submitted")
-            prefs_data=performance.settings(self.db)
-            rank=conn.execute("SELECT COALESCE(MAX(queue_order),0)+1 FROM job_controls").fetchone()[0]
-            if prefs_data["priority"]!="background":
-                edge=conn.execute("""SELECT MIN(queue_order) FROM job_controls JOIN jobs ON jobs.id=job_id
-                    WHERE state='queued' AND ( ?='high' OR json_extract(settings,'$.priority')='background')""",
-                    (prefs_data["priority"],)).fetchone()[0]
-                if edge is not None:
-                    rank=edge
-                    conn.execute("UPDATE job_controls SET queue_order=queue_order+1 WHERE queue_order>=?",(rank,))
-            prefs=json.dumps(prefs_data)
-            conn.execute("""INSERT INTO job_controls(job_id,queue_order,not_before,local_time,timezone,settings,retry_of)
-                            VALUES(?,?,?,?,?,?,?) ON CONFLICT(job_id) DO UPDATE SET queue_order=excluded.queue_order,
-                            not_before=excluded.not_before,local_time=excluded.local_time,timezone=excluded.timezone,
-                            settings=excluded.settings,started=NULL,finished=NULL,request=NULL,speed=NULL,
-                            progress_at=NULL,queue_reason=NULL,stage='queued'""",(j,rank,not_before,local_time,timezone,prefs,retry_of))
+            self._register(conn,j,not_before=not_before,local_time=local_time,timezone=timezone,retry_of=retry_of)
         self.wake.set()
         return j
+
+    def _register(self,conn,j,*,not_before=None,local_time=None,timezone=None,retry_of=None):
+        # Caller holds the queue lock and a write transaction. New reviewed
+        # submissions also create the job, reservation and receipt in it.
+        if self.stopping or not conn.in_transaction:raise ImportDenied("Queue unavailable")
+        row=conn.execute("SELECT state FROM jobs WHERE id=?",(j,)).fetchone()
+        if not row or row[0]!="queued":raise ImportDenied("Only queued jobs may be submitted")
+        prefs_data=performance.settings(self.db)
+        rank=conn.execute("SELECT COALESCE(MAX(queue_order),0)+1 FROM job_controls").fetchone()[0]
+        if prefs_data["priority"]!="background":
+            edge=conn.execute("""SELECT MIN(queue_order) FROM job_controls JOIN jobs ON jobs.id=job_id
+                WHERE state='queued' AND ( ?='high' OR json_extract(settings,'$.priority')='background')""",
+                (prefs_data["priority"],)).fetchone()[0]
+            if edge is not None:
+                rank=edge
+                conn.execute("UPDATE job_controls SET queue_order=queue_order+1 WHERE queue_order>=?",(rank,))
+        prefs=json.dumps(prefs_data)
+        conn.execute("""INSERT INTO job_controls(job_id,queue_order,not_before,local_time,timezone,settings,retry_of)
+                        VALUES(?,?,?,?,?,?,?) ON CONFLICT(job_id) DO UPDATE SET queue_order=excluded.queue_order,
+                        not_before=excluded.not_before,local_time=excluded.local_time,timezone=excluded.timezone,
+                        settings=excluded.settings,started=NULL,finished=NULL,request=NULL,speed=NULL,
+                        progress_at=NULL,queue_reason=NULL,stage='queued'""",(j,rank,not_before,local_time,timezone,prefs,retry_of))
 
     def _loop(self):
         while not self.stopping:

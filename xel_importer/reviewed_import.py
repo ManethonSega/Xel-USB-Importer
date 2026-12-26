@@ -191,9 +191,10 @@ class ReviewedImportAdapter:
         # The token selects an existing preflight. It cannot grant access,
         # choose a job ID, or survive replacement of this reviewed adapter.
         with self.lock:
-            if (self._preview_plan is None or not secrets.compare_digest(plan_id,self._preview_plan[0])
+            if (self._preview_plan is None or (plan_id is not None and not secrets.compare_digest(plan_id,self._preview_plan[0]))
                     or time.monotonic()>=self._preview_plan[1]):
                 raise SourceDenied('Preview expired or superseded. Preview this import again.')
+            return self._preview_plan[0]
 
     def _require_unused_job(self,conn):
         if conn.execute("SELECT 1 FROM jobs WHERE id=?",(self.import_job,)).fetchone():
@@ -208,6 +209,7 @@ class ReviewedImportAdapter:
         with self.lock:
             if not self.require_expiring_intent:raise SourceDenied("Reviewed operator scope required")
             self.validate_request(cid,uid,root,parts,name)
+            self.require_plan(None)  # Legacy submissions also need a live preview.
             if self._preview_selection!=json.dumps(selection) or self.lease is not None:
                 raise SourceDenied("Complete preflight for this exact selection")
             with self.db.connect() as conn:
@@ -217,6 +219,7 @@ class ReviewedImportAdapter:
     def authorize_admission(self,conn,selection):
         """Recheck approval on the same database transaction that reserves the job."""
         cid=self.connection.id
+        self.require_plan(None)
         if (self._preview_selection!=json.dumps(selection) or self._intent_stamp is None
                 or self._intent(conn)!=self._intent_stamp
                 or not conn.execute("SELECT 1 FROM connections WHERE id=? AND attached=1",(cid,)).fetchone()
