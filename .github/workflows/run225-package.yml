@@ -26,6 +26,9 @@ name: Run 22.5 candidate offline package checkpoint
 # Twelfth checkpoint: verify one-job lost-response handling, supervisor
 # controls before copy and during publication, exact removal, bounded
 # staging transactions, per-job publication rate and broker identity.
+# Thirteenth checkpoint: fresh 98-file import after a partial stop,
+# scoped paged inventory and mobile selection, exact review at admission,
+# release reporting and the supervisor control read deadline.
 # No timer and no promotion. Work branch results are development evidence.
 on:
   push:

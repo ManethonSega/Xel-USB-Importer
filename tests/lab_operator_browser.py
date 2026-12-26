@@ -121,11 +121,14 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
             page.locator('#login button').click()
             page.locator("#workspace").wait_for(state="visible")
 
-        headers = {"origin":origin, "x-xel-request":"1"}
+        # These direct permission probes precede a slow UI inventory.
+        # Close their transport so the injected lost reply cannot inherit
+        # an idle probe socket. Keep both real browser submissions unchanged.
+        headers = {"origin":origin, "x-xel-request":"1","connection":"close"}
         request = {"connection":cid,"root":"root","name":name,"selection":None}
         login(operator,"operator")
         if cid is None:
-            observations=operator.request.get(origin+"/api/sources").json()["sources"]
+            observations=operator.request.get(origin+"/api/sources",headers={"connection":"close"}).json()["sources"]
             source,=observations
             assert source["reviewed_c_import"]
             request["connection"]=source["id"]
