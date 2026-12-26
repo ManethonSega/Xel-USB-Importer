@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import select
 import signal
+import stat
 import subprocess
 import sys
 import threading
@@ -214,6 +215,77 @@ def _check_destination_payload(data):
     if set(row)!={'path','source','parts','root_identity','parent'}:raise SourceDenied('Invalid destination scope')
     _parent({'kind':'cifs','path':row['path'],'source':row['source']},tuple(row['parts']),
             _identity(row['root_identity']),_identity(row['parent']))
+
+
+@dataclass(frozen=True)
+class CMountedLayout:
+    """Optional disposable guest launcher. No paths come from the web peer."""
+    state: Path
+    private: Path
+    writer: tuple
+    pins: tuple
+
+    @staticmethod
+    def identities(state,private,uid):
+        pins=[]
+        for path,owner in ((state,uid),(private,0)):
+            for parent in path.parents:
+                st=parent.lstat()
+                if not stat.S_ISDIR(st.st_mode) or st.st_uid!=0 or st.st_mode&0o022:
+                    raise SourceDenied('Untrusted C deployment ancestor')
+            st=path.lstat()
+            if not stat.S_ISDIR(st.st_mode) or st.st_uid!=owner or stat.S_IMODE(st.st_mode)!=0o700:
+                raise SourceDenied('Private C deployment directory required')
+            pins.append((st.st_dev,st.st_ino))
+        if pins[0]==pins[1]:raise SourceDenied('Separate C deployment directories required')
+        return tuple(pins)
+
+    @classmethod
+    def load(cls,config,profile_mode):
+        value=os.environ.get('XEL_C_DISPOSABLE_EXT4_STATE')
+        if value is None:return None
+        state=Path(value)
+        if (not profile_mode or not state.is_absolute() or '..' in state.parts
+                or str(state)!=value or min(config.peer_uid,config.peer_gid)<=0):
+            raise SourceDenied('Explicit private C deployment and profile required')
+        private=SOCKET.parent/'mounts'
+        pins=cls.identities(state,private,config.peer_uid)
+        return cls(state,private,(config.peer_uid,config.peer_gid),pins)
+
+    def verify(self):
+        if self.identities(self.state,self.private,self.writer[0])!=self.pins:
+            raise SourceDenied('C deployment directory changed')
+
+    def reviewed_worker(self,broker,claim,record,native):
+        if type(broker) is not CDeploymentGrantBroker or self.writer!=(broker.config.peer_uid,broker.config.peer_gid):
+            raise SourceDenied('Independent C deployment broker required')
+        self.verify()
+        with broker.lock:
+            if broker.checks(claim)!=(True,True):raise SourceDenied('Independent C receipt revoked')
+            _,review=broker.issued[claim.job]
+            if review.observation!=record_token(record):raise SourceDenied('C observation changed')
+            if claim.job==review.preflight:return native
+            if (claim.job!=review.job or record.partitions or not record.eligible or not record.read_only
+                    or broker.issued.get(review.preflight,(None,None))[1]!=review):
+                raise SourceDenied('Reviewed whole-volume C import required')
+        from .mount_worker import MountRequest
+        from .native_reader import Slice
+        from .dplus_hotplug import current_boot_id
+        request=MountRequest('C',review.observation,current_boot_id(),Slice(0,record.size,record.sector),'ext4')
+        config=dict(state=str(self.state),epoch=review.epoch,job=review.job,root=review.root,
+                    operator=review.operator,parts=list(review.parts),name=review.name,root_path=review.root_path,
+                    parent=list(review.parent),share=review.source)
+
+        def open_worker(r,checks,**credentials):
+            from .c_source import read_only_open
+            from .mounted_session import MountedProtectedWorker
+            if r!=record or not checks(r).allowed():raise SourceDenied('Independent C worker denied')
+            fd=read_only_open(r)
+            try:
+                return MountedProtectedWorker(fd,r,checks,request=request,config=config,root=self.private,
+                                              writer=self.writer,**credentials)
+            finally:os.close(fd)
+        return open_worker
 
 
 class CDeploymentGrantBroker:

@@ -1,7 +1,7 @@
 """Option C guest-only acquisition candidate for disposable qualification.
 
 Root owns the controller and local policy. The web service never receives an
-open descriptor. This independent socket protocol is not wired to HTTP jobs.
+open descriptor. Only the reviewed peer may request a scoped import.
 No source paths, mount commands or writable operations are accepted over IPC.
 """
 import base64
@@ -438,7 +438,8 @@ class Authority:
     """Independent gate and lease lifecycle. No raw FD is returned to a client."""
     def __init__(self, config, inventory, monitor, *, guard, policy_current, ticket,
                  destination, protect=protect_record, worker_factory=ProtectedWorker.open,
-                 clock=time.time, grant_broker=None, journal=None):
+                 clock=time.time, grant_broker=None, journal=None, mounted_layout=None):
+        self.mounted_layout=mounted_layout
         self.grant_broker=grant_broker
         self.journal=journal
         self.config=config; self.inventory=inventory; self.monitor=monitor
@@ -574,7 +575,11 @@ class Authority:
             self.consumed.add((cid,job))
         opening=checking=recorded=False
         try:
-            authorized=lambda r:self._checks(cid,r,claim)
+            layout=self.mounted_layout
+            def authorized(r):
+                result=self._checks(cid,r,claim)
+                if layout is not None:layout.verify()
+                return result
             with self.lock:
                 # The destination check can start a persistent peer process.
                 # Journal its reservation before that process may exist, not
@@ -584,11 +589,14 @@ class Authority:
                     self.journal.reserve(cid,record);recorded=True
                 checking=True
             if not authorized(record).allowed():raise SourceDenied("Independent authority gates denied")
+            factory=self.worker_factory
+            if layout is not None:
+                factory=layout.reviewed_worker(self.grant_broker,claim,record,factory)
             with self.lock:
                 if self.stopped or self.current.get(cid)!=record:raise SourceDenied("Source changed in admission")
                 opening=True
-            worker=self.worker_factory(record,authorized,timeout=10,
-                                       worker_uid=self.config.worker_uid,worker_gid=self.config.worker_gid)
+            worker=factory(record,authorized,timeout=10,
+                           worker_uid=self.config.worker_uid,worker_gid=self.config.worker_gid)
             with self.lock:self.leases[cid]=worker
             if not authorized(record).allowed():
                 self.release(cid,worker)
@@ -758,7 +766,7 @@ def serve():
 def _serve(config,policy,journal):
     inventory=LinuxInventory(policy,mountinfo=Path("/proc/1/mountinfo"))
     monitor=KernelMonitor()
-    from .c_profile import PROFILE, CDeploymentGrantBroker
+    from .c_profile import PROFILE, CDeploymentGrantBroker, CMountedLayout
     # Administrator opts into this disposable workflow by provisioning the
     # trusted profile directory before service startup. Missing/invalid
     # profiles in this mode never fall back to a legacy ticket.
@@ -767,7 +775,8 @@ def _serve(config,policy,journal):
     authority=Authority(config,inventory,monitor,guard=guest_guard,
         policy_current=lambda:AuthorityConfig.load()==config and GuestPolicy.load()==policy
             and (profile_mode or not os.path.lexists(PROFILE.parent)),
-        ticket=lambda:trusted_json(TICKET),destination=destination_hint,journal=journal,grant_broker=broker)
+        ticket=lambda:trusted_json(TICKET),destination=destination_hint,journal=journal,grant_broker=broker,
+        mounted_layout=CMountedLayout.load(config,profile_mode))
     # Never unlink a path we did not create. systemd owns the runtime directory.
     parent=SOCKET.parent.lstat()
     if not stat.S_ISDIR(parent.st_mode) or parent.st_uid!=0 or parent.st_mode&0o022:

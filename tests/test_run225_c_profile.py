@@ -43,6 +43,74 @@ class CProfileTests(unittest.TestCase):
                                             writer_current=lambda profile,root,uid,gid:True)
         self.authority.grant_broker=self.broker
 
+    def test_mounted_dispatch_needs_profile_and_admin_opt_in(self):
+        from xel_importer.c_profile import CMountedLayout
+        with patch.dict(os.environ,{},clear=True):
+            self.assertIsNone(CMountedLayout.load(self.fixture.config,True))
+            os.environ['XEL_C_DISPOSABLE_EXT4_STATE']='/var/lib/xel-importer'
+            with self.assertRaises(SourceDenied):CMountedLayout.load(self.fixture.config,False)
+            os.environ['XEL_C_DISPOSABLE_EXT4_STATE']='relative'
+            with self.assertRaises(SourceDenied):CMountedLayout.load(self.fixture.config,True)
+
+    def test_mounted_paths_reject_shared_foreign_and_linked_directories(self):
+        from xel_importer.c_profile import CMountedLayout
+        state=Path('/state/app')
+        private=Path('/run/guest/mounts')
+        def info(uid,kind,mode,node):
+            return SimpleNamespace(st_uid=uid,st_mode=kind|mode,st_dev=1,st_ino=node)
+        root=info(0,stat.S_IFDIR,0o755,1)
+        valid={state:info(123,stat.S_IFDIR,0o700,2),private:info(0,stat.S_IFDIR,0o700,3)}
+        with patch.object(Path,'lstat',lambda path:valid.get(path,root)):
+            self.assertEqual(CMountedLayout.identities(state,private,123),((1,2),(1,3)))
+            for path,bad in ((state,info(124,stat.S_IFDIR,0o700,2)),
+                             (state,info(123,stat.S_IFLNK,0o700,2)),
+                             (private,info(0,stat.S_IFDIR,0o750,3)),
+                             (private,info(0,stat.S_IFDIR,0o700,2)),
+                             (private.parent,info(0,stat.S_IFDIR,0o777,4)),
+                             (state.parent,info(123,stat.S_IFDIR,0o700,4))):
+                with patch.dict(valid,{path:bad}),self.assertRaises(SourceDenied):
+                    CMountedLayout.identities(state,private,123)
+
+    def test_mounted_dispatch_uses_paired_job_and_reviewed_writer(self):
+        from xel_importer.c_profile import CMountedLayout
+        config=self.fixture.config
+        with patch.object(CMountedLayout,'identities',return_value=('state','private')) as pins, \
+                patch.dict(os.environ,XEL_C_DISPOSABLE_EXT4_STATE='/var/lib/xel-importer'), \
+                patch('xel_importer.c_source.read_only_open',side_effect=lambda r:os.open('/dev/null',os.O_RDONLY)) as opened, \
+                patch('xel_importer.mounted_session.MountedProtectedWorker',side_effect=lambda fd,r,checks,**kw:test_c_authority.FixtureWorker(r,checks,**kw)) as mounted:
+            a=self.authority
+            a.mounted_layout=CMountedLayout.load(config,True)
+            pre=a.acquire(self.cid,'preview',1,'archive')
+            a.release(self.cid,pre)
+            mounted.assert_not_called()
+            opened.assert_not_called()
+            work=a.acquire(self.cid,'import-job',1,'archive')
+            opened.assert_called_once_with(self.record)
+            kw=mounted.call_args.kwargs
+            self.assertEqual(kw['writer'],(config.peer_uid,config.peer_gid))
+            self.assertEqual(kw['config'],dict(state='/var/lib/xel-importer',epoch=self.cid,job='import-job',
+                root='archive',operator=1,parts=['folder'],name='output',root_path='/mnt/xel',
+                parent=[1,3],share='//nas/archive'))
+            self.assertEqual(kw['request'].generation,record_token(self.record))
+            self.assertEqual(kw['request'].filesystem,'ext4')
+            pins.return_value=('different','private')
+            with self.assertRaises(SourceDenied):work.read(0,1)
+            a.release(self.cid,work)
+
+    def test_mounted_dispatch_refuses_replaced_private_state_before_open(self):
+        from xel_importer.c_profile import CMountedLayout
+        with patch.object(CMountedLayout,'identities',return_value=(1,2)) as pins, \
+                patch.dict(os.environ,XEL_C_DISPOSABLE_EXT4_STATE='/var/lib/xel-importer'), \
+                patch('xel_importer.c_source.read_only_open') as opened:
+            a=self.authority
+            a.mounted_layout=CMountedLayout.load(self.fixture.config,True)
+            pre=a.acquire(self.cid,'preview',1,'archive')
+            a.release(self.cid,pre)
+            pins.return_value=(1,3)
+            with self.assertRaises(SourceDenied):a.acquire(self.cid,'import-job',1,'archive')
+            opened.assert_not_called()
+            self.assertFalse(a.leases)
+
     def test_writer_close_does_not_confirm_unreaped_process(self):
         checker=ScopedWriterChecker.__new__(ScopedWriterChecker)
         checker.closed=checker.failed=False

@@ -200,32 +200,35 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
             def changed(self):return False
         config=AuthorityConfig(uid,gid,65533,65533,(Destination('root',str(mount),'//127.0.0.1/archive',(1,)),))
         require(uid!=65533 and gid!=65533,'Separate lab worker credentials required')
-        def factory(r,checks,timeout,**credentials):
-            require(current() and checks(r).allowed(),'Independent scope denied')
+        from xel_importer.c_profile import CMountedLayout
+        def open_fixture(r):
+            require(r==record and current(),'Independent scope denied')
             fd=os.open(node,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
             try:
                 verify_fd(fd,r)
-                if mounted and job in broker.issued:
-                    from xel_importer.mounted_session import MountedProtectedWorker
-                    from xel_importer.mount_worker import MountRequest
-                    from xel_importer.native_reader import Slice
-                    from xel_importer.dplus_hotplug import current_boot_id
-                    route=MountRequest('C',record_token(r),current_boot_id(),Slice(0,r.size,r.sector),'ext4')
-                    target=area/'private';target.mkdir(mode=0o700)
-                    settings=dict(state=str(state),epoch=cid,job=job,root='root',operator=1,parts=[],name=name,
-                                  root_path=str(mount),parent=identity,share='//127.0.0.1/archive')
-                    return MountedProtectedWorker(fd,r,checks,request=route,config=settings,root=target,
-                                                  writer=(uid,gid),timeout=timeout,lab_stderr=True,**credentials)
-                return ProtectedWorker(fd,r,checks,timeout,lab_stderr=True,**credentials)
+                return fd
+            except BaseException:
+                os.close(fd)
+                raise
+        def factory(r,checks,timeout,**credentials):
+            require(checks(r).allowed(),'Independent scope denied')
+            fd=open_fixture(r)
+            try:return ProtectedWorker(fd,r,checks,timeout,lab_stderr=True,**credentials)
             finally:os.close(fd)
         journal_dir=area/'journal';journal_dir.mkdir(mode=0o700)
         journal_fd=os.open(journal_dir,storage.DIR_FLAGS)
         try:
             AuthorityJournal.initialize(journal_fd)
-            with AuthorityJournal(journal_fd) as journal:
+            # The generated loop substitutes only for a guest sd device. The
+            # authority selects the mounted engine from its paired review.
+            with AuthorityJournal(journal_fd) as journal, patch('xel_importer.c_source.read_only_open',open_fixture):
+                require('XEL_C_DISPOSABLE_EXT4_STATE' not in os.environ,'Unexpected inherited mounted state')
+                with patch.dict(os.environ,{'XEL_C_DISPOSABLE_EXT4_STATE':str(state)} if mounted else {}):
+                    layout=CMountedLayout.load(config,PROFILE.parent.exists())
+                require((layout is not None)==mounted,'Wrong C deployment mode')
                 broker=CDeploymentGrantBroker(config)
                 authority=Authority(config,Inventory(),Monitor(),guard=current,policy_current=current,ticket=lambda:{},
-                    destination=lambda *a:False,worker_factory=factory,journal=journal,grant_broker=broker)
+                    destination=lambda *a:False,worker_factory=factory,journal=journal,grant_broker=broker,mounted_layout=layout)
                 cid=authority.status()['sources'][0]['connection'];preflight,job=uuid.uuid4().hex,uuid.uuid4().hex
                 st=mount.stat();identity=[st.st_dev,st.st_ino]
                 row=dict(version=1,purpose='disposable-c-browser',epoch=cid,observation=record_token(record),
@@ -317,6 +320,9 @@ def main(evidence,pair=None,scale_case=None,packaged=None):
         for directory in (PROFILE.parent.parent,PROFILE.parent,SOCKET.parent):
             directory.mkdir(mode=0o755)
             cleanup.callback(directory.rmdir)
+        private=SOCKET.parent/'mounts'
+        private.mkdir(mode=0o700)
+        cleanup.callback(private.rmdir)
         with fixture_root() as base:
             base.chmod(0o755)
             modules=base/'code';modules.mkdir(mode=0o755)

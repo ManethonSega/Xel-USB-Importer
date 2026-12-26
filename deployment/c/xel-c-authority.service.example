@@ -13,6 +13,11 @@ Group=root
 WorkingDirectory=/opt/xel-c-authority
 ExecStart=/usr/bin/python3 -m xel_importer.c_authority serve
 Environment=PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/xel-c-authority
+# Mounted ext4 qualification is opt-in and limited to a separately reviewed
+# disposable guest. Leave disabled here. It requires the exact private peer
+# state, root-only runtime mounts directory, paired C profile and verified
+# broker/consumer runtime. This unit is not qualified for that deployment.
+# No additional capabilities or writable paths are granted by this example.
 UnsetEnvironment=PYTHONHOME PYTHONSTARTUP LD_PRELOAD LD_LIBRARY_PATH
 RuntimeDirectory=xel-importer-authority
 RuntimeDirectoryMode=0755
