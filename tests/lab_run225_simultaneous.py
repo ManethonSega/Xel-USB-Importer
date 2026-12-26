@@ -164,9 +164,10 @@ def exercise(origin,passwords,params,app):
                 expect(screen.locator('#import-source option')).to_have_count(2)
                 screen.locator('#import-source').select_option(cid)
                 expect(screen.locator('#import-source option:checked')).to_contain_text(slot['port'])
-                screen.locator('#import-name').fill(slot['name'])
                 screen.locator('#once').click()
                 expect(screen.locator('#device-info')).to_contain_text('once')
+                expect(screen.locator('#import-name')).to_have_value(slot['name'])
+                expect(screen.locator('#import-name')).not_to_be_editable()
                 screen.locator('#inventory').click()
                 expect(screen.locator('#selection')).to_contain_text('études.txt',timeout=30000)
                 if slot['selected']:

@@ -174,12 +174,18 @@ function renderDevice(){
   q("volumes").replaceChildren();
   q("device-info").textContent=d?[d.model,d.port,d.native_sample?"Read-only sealed image":(d.serial||"No serial"),fmtBytes(d.size)+" in volumes",d.authorization,(d.reviewed_c_imaging_pending?"Pending independent resume intent":(d.reviewed_c_import||d.reviewed_c_imaging)?"Disposable reviewed source":d.busy?"Worker active":"Safe to release sample")].join(" · "):reviewedPhysical?"No reviewed source":"No connected samples";
   const allowed=d&&["once","remembered"].includes(d.authorization);
+  const folder=q("import-name");
+  if(d?.reviewed_c_import||folder.readOnly){
+    const approved=allowed&&d?.reviewed_c_import?d.reviewed_folder||"":"";
+    folder.readOnly=!!d?.reviewed_c_import;
+    if(folder.value!==approved){folder.value=approved;targetText();}
+  }
   const readReady=allowed&&!sourceDecisionPending;
   q("once").hidden=!!allowed||d?.authorization==="blocked";
   q("remember").hidden=q("once").hidden||reviewedPhysical;
   for(const id of ["release","reconnect-a","reconnect-b"])q(id).hidden=reviewedPhysical;
   q("unblock").hidden=d?.authorization!=="blocked";
-  q("approval-hint").textContent=sourceDecisionPending?"Updating source permission…":d?.reviewed_c_import?(allowed?"Choose the approved destination and enter a new folder name before loading files.":"Choose Allow once to record intent for this attachment."):!d?"Connect a source under Device controls.":d.authorization==="blocked"?"Unblock this sample to request access.":d.native_sample&&pageId!=="import-panel"?"This sample supports file import only. Choose a whole-disk sample.":allowed?"Read access approved.":"Choose Allow once to read this sample for one job.";
+  q("approval-hint").textContent=sourceDecisionPending?"Updating source permission…":d?.reviewed_c_import?(allowed?"Choose the approved destination. The import folder is filled in when you have access.":"Choose Allow once to record intent for this attachment."):!d?"Connect a source under Device controls.":d.authorization==="blocked"?"Unblock this sample to request access.":d.native_sample&&pageId!=="import-panel"?"This sample supports file import only. Choose a whole-disk sample.":allowed?"Read access approved.":"Choose Allow once to read this sample for one job.";
   for(const id of ["import-source","refresh-sources","reconnect-a","reconnect-b","native-source"])q(id).disabled=sourceDecisionPending;
   q("once").disabled=sourceDecisionPending||!d||d.authorization==="blocked";
   q("remember").disabled=sourceDecisionPending||!d||!d.recognition_reliable||d.authorization==="blocked";
@@ -187,7 +193,7 @@ function renderDevice(){
   q("unblock").disabled=sourceDecisionPending||!d||d.authorization!=="blocked";
   q("revoke").disabled=sourceDecisionPending||!d;
   q("release").disabled=sourceDecisionPending||!d||d.busy;
-  q("inventory").disabled=q("preview").disabled=!readReady||(reviewedPhysical&&!d?.reviewed_c_import);
+  q("inventory").disabled=q("preview").disabled=!readReady||(reviewedPhysical&&!d?.reviewed_folder);
   q("image-preview").disabled=!readReady||!!d?.native_sample||(reviewedPhysical&&!d?.reviewed_c_imaging);
   const review=reviewedPhysical&&d?.reviewed_c_imaging;
   q("image-retries").disabled=!!review;
@@ -480,7 +486,10 @@ async function openReport(job){
   if(reviewedJob&&["interrupted","cancelled","failed"].includes(r.state)&&r.held_reservation_bytes===undefined){
     const dt=document.createElement("dt"),dd=document.createElement("dd");
     dt.textContent="Retained output";
-    dd.textContent="Keep the existing folder. Obtain a fresh independent review and operator approval for a new import into a different folder.";
+    dd.textContent="Keep the existing folder. A new attempt needs a fresh independent review and operator approval. "+
+      (r.state==="interrupted"&&r.mounted_manifest?.length
+        ?"Reconnect the same drive and confirm the same selection and destination. Xel checks eligible single-volume imports and continues in place only if the source and retained files match."
+        :"Keep the previous output separate. A new copy needs a different folder.");
     q("report-summary").append(dt,dd);
   }
   for(const entry of r.mounted_manifest||[]){
@@ -647,8 +656,8 @@ async function refreshJobsOnce(){
         q("device-info").textContent=[actual.model,actual.port,actual.serial||"No serial",fmtBytes(actual.size)+" in volumes",actual.authorization,actual.busy?"Worker active":"Safe to release"].join(" · ");
         q("release").disabled=sourceDecisionPending||actual.busy;
       }
-      if(previous.authorization!==actual.authorization||previous.reviewed_c_import!==actual.reviewed_c_import)clearInventory();
-      if(previous.authorization!==actual.authorization||previous.busy!==actual.busy||previous.reviewed_c_imaging!==actual.reviewed_c_imaging||previous.reviewed_c_imaging_pending!==actual.reviewed_c_imaging_pending||previous.reviewed_c_import!==actual.reviewed_c_import){invalidatePreview();renderDevice();}
+      if(previous.authorization!==actual.authorization||previous.reviewed_c_import!==actual.reviewed_c_import||previous.reviewed_folder!==actual.reviewed_folder)clearInventory();
+      if(previous.authorization!==actual.authorization||previous.busy!==actual.busy||previous.reviewed_c_imaging!==actual.reviewed_c_imaging||previous.reviewed_c_imaging_pending!==actual.reviewed_c_imaging_pending||previous.reviewed_c_import!==actual.reviewed_c_import||previous.reviewed_folder!==actual.reviewed_folder){invalidatePreview();renderDevice();}
     }
   }
   homeDrives(currentSources);

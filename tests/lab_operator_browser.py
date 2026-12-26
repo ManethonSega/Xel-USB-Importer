@@ -155,11 +155,13 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
 
         operator.reload()
         navigate(operator,"import-panel")
-        operator.locator("#import-name").fill(name)
+        expect(operator.locator("#import-name")).to_have_value("")
         assert operator.request.post(origin+"/api/imports/inventory",headers=headers,data=request).status==403
         operator.locator("#once").click()
         expect(operator.locator("#device-info")).to_contain_text("once")
         assert operator.request.post(origin+"/api/imports/inventory",headers=headers,data={**request,"name":"different"}).status==403
+        expect(operator.locator("#import-name")).to_have_value(name)
+        expect(operator.locator("#import-name")).not_to_be_editable()
         comparison=parameters.get('comparison',False)
         scale=parameters.get('scale')
         gpt=case in ('gpt','gpt-selected')

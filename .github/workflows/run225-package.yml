@@ -42,6 +42,7 @@ name: Run 22.5 candidate offline package checkpoint
 # No timer and no promotion. Work branch results are development evidence.
 # Joint matrix milestone with renewal during active native controls.
 # Mixed GPT selection, exFAT user names, peer drain and archive sidecar audit.
+# Installed CLI lifecycle and approved per-source folder selection without typing.
 on:
   push:
     branches:

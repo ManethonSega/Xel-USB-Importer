@@ -363,9 +363,11 @@ class CProfileTests(unittest.TestCase):
                 self.assertFalse(sources["live_usb"])
                 source,=sources["sources"]
                 self.assertTrue(source["reviewed_c_import"])
+                self.assertNotIn("reviewed_folder",source)
                 req={"connection":source["id"],"root":"archive","parts":["folder"],"name":"output"}
                 self.assertEqual(client.post("/api/imports/inventory",json=req).status_code,403)
                 self.assertEqual(client.post("/api/sources/decision",json={"connection":source["id"],"decision":"once"}).status_code,200)
+                self.assertNotIn("reviewed_folder",client.get("/api/sources").json()["sources"][0])
                 current[0]=None
                 self.assertEqual(client.post("/api/imports/inventory",json=req).status_code,409)
                 current[0]=self.review
@@ -429,7 +431,9 @@ class CProfileTests(unittest.TestCase):
                   TestClient(app,base_url=origin,headers={'origin':origin,'x-xel-request':'1'}) as client):
                 self.assertEqual(client.post('/api/login',json={'username':'fixture','password':password}).status_code,200)
                 source,=client.get('/api/sources').json()['sources']
+                self.assertNotIn('reviewed_folder',source)
                 self.assertEqual(client.post('/api/sources/decision',json={'connection':source['id'],'decision':'once'}).status_code,200)
+                self.assertEqual(client.get('/api/sources').json()['sources'][0]['reviewed_folder'],'output')
                 req={'connection':source['id'],'root':'archive','parts':['folder'],'name':'output',
                      'selection':[['volume-01','DOCS']]}
                 adapter=app.state.reviewed_import

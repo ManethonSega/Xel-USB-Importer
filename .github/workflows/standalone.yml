@@ -266,6 +266,10 @@ jobs:
           mkdir -p evidence
           set -o pipefail
           sh deployment/standalone/verify_bundle.sh dist/xel-dev-linux-amd64.tar 2>&1 | tee evidence/reload.txt
+      - name: Start installed companion commands without any devices and exercise persisted D+ control
+        env:
+          BUILD_MANIFEST: ${{ needs.build.outputs.manifest_digest }}
+        run: PYTHONPATH=. python3 tests/lab_run225_installed.py dist/xel-dev-linux-amd64.tar "$GITHUB_SHA" "$BUILD_MANIFEST"
       - name: Install verified runtime in isolated offline Linux guest-shaped lab
         run: |
           set -o pipefail

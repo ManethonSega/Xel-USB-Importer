@@ -275,7 +275,7 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as s:
                     if domain is not None:
                         assert operator.request.post(origin+route,headers=headers,data={**request,"capture_domain":None}).status==403
                     if is_import:
-                        operator.locator("#import-name").fill(name)
+                        expect(operator.locator("#import-name")).to_have_value(name)
                         operator.locator("#inventory").click()
                         expect(operator.locator("#selection")).to_contain_text("HELLO.TXT",timeout=60000)
                         if case=="import-selected":

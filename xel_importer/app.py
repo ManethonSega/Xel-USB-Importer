@@ -693,8 +693,19 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             reviewed=app.state.reviewed_import
             if reviewed is not None and reviewed.operator==uid:
                 for source in observations:
-                    if (source["id"] in reviewed.routes if isinstance(reviewed,ReviewedImports)
-                            else source["id"]==reviewed.connection.id):source["reviewed_c_import"]=True
+                    route = reviewed.routes.get(source["id"]) if isinstance(reviewed, ReviewedImports) else reviewed
+                    if route is None or source["id"] != route.connection.id:
+                        continue
+                    source["reviewed_c_import"] = True
+                    # A display hint only. The queue still checks the exact
+                    # connection, operator, destination, selection and grant.
+                    if source["authorization"] == "once":
+                        try:
+                            with db.connect() as conn:
+                                storage.grant_snapshot(conn, uid, route.root)
+                        except storage.StorageDenied:
+                            continue
+                        source["reviewed_folder"] = route.name
             active=active_image_review()
             image=active or app.state.dplus_pending_image
             if image is not None and image.operator==uid:
