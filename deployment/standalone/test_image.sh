@@ -55,6 +55,7 @@ run -m unittest --verbose test_recovery_scan
 run -m unittest --verbose test_c_authority
 run -m unittest --verbose test_dplus_authority
 # Exercise actual bundled rsync, reaping, credential and publication contracts on both runners.
+run -m unittest --verbose test_run225_generation_control test_run225_manifest_pages test_run225_mount_broker
 run -m unittest --verbose test_run225_multi test_run225_worker_scope test_run225_queue_mount test_run225_verified_publish test_run225_publish_recovery test_run225_mounted_import test_importer.ImportTests.test_restart_preserves_unconfirmed_mounted_reservation test_importer.ImportTests.test_unconfirmed_mounted_cancel_switch_and_restore test_importer.ImportTests.test_reviewed_import_history_outlives_profile_and_refuses_generic_resume
 # The candidate's independent review and durable journal checks must also
 # execute from the loaded offline runtime. HTTP client-only tests stay in CI.

@@ -26,49 +26,10 @@ from xel_importer.dplus_profile import DeploymentReview,PROFILE
 from xel_importer.dplus_mounted import ReviewedSlot
 from xel_importer.generation_journal import JournalStore
 from xel_importer.generation_controller import supervisor_session
+from xel_importer.generation_control import control_socket
 from lab_run225_dplus_mount import route
 from lab_reviewed_loop import browser_fixture,browser_manifest,BROWSER_FILES
 from test_dplus_hotplug import source,policy_row
-
-
-@contextmanager
-def control_socket(controller,uid,gid):
-    """Use the ordinary root-owned D+ manager socket on an isolated runner."""
-    import socketserver
-    import struct
-    from xel_importer.dplus_hotplug import MANAGER_SOCKET
-    from xel_importer.generation_journal import unique_pairs
-    from xel_importer.devices import SourceDenied
-    assert min(uid,gid)>0 and os.geteuid()==0
-    class Handler(socketserver.StreamRequestHandler):
-        def handle(self):
-            self.request.settimeout(3)
-            pid,peer,_=struct.unpack('3i',self.request.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
-            if peer!=uid or pid<=1:return
-            try:
-                raw=self.rfile.readline(4097)
-                if len(raw)>4096 or not raw.endswith(b'\n'):raise ValueError()
-                row=json.loads(raw,object_pairs_hook=unique_pairs)
-                result=dict(ok=True,**controller.control(row))
-            except (SourceDenied,OSError,RuntimeError,ValueError,TypeError):
-                result=dict(ok=False)
-            self.wfile.write(json.dumps(result).encode()+b'\n')
-    with ExitStack() as stack:
-        folder=MANAGER_SOCKET.parent
-        folder.mkdir(mode=0o755)
-        stack.callback(folder.rmdir)
-        server=socketserver.UnixStreamServer(str(MANAGER_SOCKET),Handler)
-        stack.callback(MANAGER_SOCKET.unlink)
-        stack.enter_context(server)
-        os.chown(MANAGER_SOCKET,0,gid)
-        MANAGER_SOCKET.chmod(0o660)
-        thread=threading.Thread(target=server.serve_forever,args=(.05,),daemon=True)
-        thread.start()
-        try:yield
-        finally:
-            server.shutdown()
-            thread.join(5)
-            assert not thread.is_alive()
 
 
 def exercise(origin,passwords,params,app):
