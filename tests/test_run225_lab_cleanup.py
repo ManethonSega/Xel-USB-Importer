@@ -28,10 +28,22 @@ class CleanupTest(unittest.TestCase):
             self.assertEqual(Path.cwd(),before)
             self.assertFalse(root.exists())
 
+    def test_inactive_slot_cannot_create_or_serve(self):
+        from contextlib import ExitStack
+        from unittest.mock import Mock
+        from xel_importer.devices import SourceDenied
+        from xel_importer.dplus_peer import PeerBackend
+        slot=Mock()
+        slot.current.return_value=False
+        with ExitStack() as cleanup:
+            worker=PeerBackend(slot,None,1,1,cleanup)
+            with self.assertRaises(SourceDenied):worker.create(slot.binding)
+            with self.assertRaises(SourceDenied):worker.serve(None,None,None)
+
     def test_only_confirmed_stop_can_skip_probe_on_removal_retry(self):
         from contextlib import ExitStack
         from unittest.mock import Mock,patch
-        from lab_run225_simultaneous import PeerBackend
+        from xel_importer.dplus_peer import PeerBackend
         slot=Mock()
         slot.current.return_value=False
         with ExitStack() as cleanup,patch('xel_importer.c_authority.probe') as probe:

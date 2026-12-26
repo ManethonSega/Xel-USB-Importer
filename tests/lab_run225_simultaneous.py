@@ -27,7 +27,7 @@ from xel_importer.dplus_mounted import ReviewedSlot
 from xel_importer.generation_journal import JournalStore
 from xel_importer.generation_controller import supervisor_session
 from xel_importer.generation_control import control_socket
-from lab_run225_dplus_mount import route
+from xel_importer.dplus_peer import PeerBackend
 from lab_reviewed_loop import browser_fixture,browser_manifest,BROWSER_FILES
 from test_dplus_hotplug import source,policy_row
 
@@ -375,101 +375,6 @@ def attachment(image,index,controller):
         subprocess.run(['losetup','--detach',str(loop)],check=True,timeout=10)
 
 
-@contextmanager
-def peer(binding,policy,uid,gid,review):
-    with ExitStack() as stack:
-        folder=binding.socket_path.parent
-        folder.mkdir(mode=0o755)
-        stack.callback(folder.rmdir)
-        os.chown(folder,binding.uid,binding.gid)
-        alias=Path(stack.enter_context(tempfile.TemporaryDirectory(prefix='xel-disposable-slot-',dir='/tmp')))
-        alias.chmod(0o711)
-        node=alias/binding.node
-        os.mknod(node,stat.S_IFBLK|0o440,os.makedev(*binding.request.dev))
-        os.chown(node,0,binding.gid)
-        channel,remote=socket.socketpair(socket.AF_UNIX,socket.SOCK_SEQPACKET)
-        stack.enter_context(channel);stack.enter_context(remote)
-        channel.setsockopt(socket.SOL_SOCKET,socket.SO_PASSCRED,1)
-        channel.settimeout(140)
-        read,write=os.pipe2(os.O_CLOEXEC)
-        signal=stack.enter_context(os.fdopen(write,'wb',buffering=0))
-        guard=stack.enter_context(os.fdopen(read,'rb',buffering=0))
-        command=['/usr/bin/setpriv','--no-new-privs','--bounding-set=-all','--inh-caps=-all','--ambient-caps=-all',
-                 '--clear-groups',f'--reuid={binding.uid}',f'--regid={binding.gid}',sys.executable,'-B',
-                 '-m','xel_importer.dplus_slot',str(remote.fileno()),str(node),json.dumps(policy),
-                 str(uid),str(binding.slot),str(guard.fileno())]
-        proc=subprocess.Popen(command,pass_fds=(remote.fileno(),guard.fileno()),stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
-        guard.close()
-        remote.close()
-        stack.callback(binding.socket_path.unlink,missing_ok=True)
-        try:
-            channel.sendall(review.slot_pin(binding.slot))
-            assert select.select([proc.stdout],[],[],20)[0] and proc.stdout.readline()=='ready\n'
-            os.chown(binding.socket_path,binding.uid,gid);binding.socket_path.chmod(0o660)
-            yield channel,proc,node,signal
-            receipts,_=proc.communicate('stop\n',timeout=15)
-            assert proc.returncode==0 and json.loads(receipts)==sorted(review.import_review[1:])
-        finally:
-            if proc.poll() is None:proc.kill();proc.wait(timeout=10)
-
-
-class PeerBackend:
-    def __init__(self,slot,policy,uid,gid,cleanup):
-        self.slot=slot
-        self.policy=policy
-        self.uid=uid;self.gid=gid
-        self.resources=cleanup.enter_context(ExitStack())
-        self.stopped=False
-
-    def validate(self,binding):
-        assert self.slot.binding==binding and self.slot.current()
-
-    def create(self,binding):
-        self.validate(binding)
-        self.channel,self.process,self.node,self.signal=self.resources.enter_context(peer(binding,self.policy,self.uid,self.gid,self.slot.review))
-        actual=self.node.lstat()
-        assert stat.S_ISBLK(actual.st_mode) and actual.st_rdev==os.makedev(*binding.request.dev)
-        assert actual.st_uid==0 and actual.st_gid==binding.gid and stat.S_IMODE(actual.st_mode)==0o440
-
-    def start(self,binding):
-        self.validate(binding)
-        assert self.process.poll() is None
-
-    def revoke(self):
-        self.slot.revoke()
-        if hasattr(self,'signal'):self.signal.close()
-
-    def stop(self,binding):
-        assert self.slot.binding==binding and not self.slot.current()
-        if self.stopped:
-            assert self.process.returncode==0
-            return
-        from xel_importer.c_authority import probe
-        # The process and its socket are deliberately still present. The
-        # native authority must deny observation before shutdown can succeed.
-        deadline=time.monotonic()+10
-        while True:
-            status=probe(binding.socket_path,expected_uid=binding.uid)
-            assert status['state']=='blocked' and status['protected']==0,status
-            if status['busy']==0:break
-            assert time.monotonic()<deadline,status
-            time.sleep(.05)
-        print('PASS: still-live helper denied source after slot revocation',binding.slot,flush=True)
-        self.resources.close()
-        assert self.process.returncode==0
-        self.stopped=True
-
-    def remove(self,binding):
-        from xel_importer.c_source import verify_fd
-        assert self.slot.binding==binding and not self.node.exists() and not binding.socket_path.exists()
-        record=binding.request.record()
-        node=Path(record.path).name
-        assert re.fullmatch('loop[0-9]+',node)
-        fd=os.open('/dev/'+node,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_NONBLOCK|os.O_CLOEXEC)
-        try:verify_fd(fd,record)
-        finally:os.close(fd)
-
-
 def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
     if image_id is not None:
         from lab_run225_package import launch,offline_launcher
@@ -594,13 +499,10 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
             for binding,review in profile.entries:
                 i=binding.slot
                 worker=controller.workers.backends[i]
-                channel,proc=worker.channel,worker.process
                 private=area/str(i);private.mkdir(mode=0o700)
                 rec=binding.request.record()
-                settings=dict(state=str(state),epoch=review.epoch,job=slots[i]['job'],root='root',operator=1,parts=[],
-                    name=slots[i]['name'],root_path=str(mount),parent=parent,share='//127.0.0.1/archive')
-                tasks.append((worker.slot.serve,channel,proc.pid,route(rec),private,settings,(uid,gid)))
-                channels.append(channel)
+                tasks.append((worker.serve,state,private,target))
+                channels.append(worker.channel)
             params=area/'parameters.json'
             params.write_text(json.dumps(dict(record=asdict(rec),root=str(mount),state=str(state),owned_image=str(images[0]),
                 case=case,evidence=str(evidence),mounted=True,mode='D+',slots=slots,sync=remote.fileno(),restart=restart,
