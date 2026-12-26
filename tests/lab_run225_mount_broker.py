@@ -39,7 +39,7 @@ from xel_importer.native_process import NativeReleaseUnconfirmed
 from xel_importer.native_reader import Slice,seal_image
 from lab_run225_cifs import cifs
 from qualify_run18_rsync import prepare as prepare_run18,manifest as independent_manifest
-from lab_run225_inventory_scale import WORKLOADS,prepare as prepare_scale,filename,relative_parent
+from lab_run225_inventory_scale import WORKLOADS,prepare as prepare_scale,file_path,directories
 from lab_run225_slice_mapping import (RSYNC_DIRS,RSYNC_FILES,RSYNC_MTIMES,denied_exclusive,
                                      generate_filesystem,read_record,require)
 
@@ -349,8 +349,8 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
             print(result.stdout.decode().strip(),flush=True)
             # Root observer independently checks every persisted path, not
             # just a count or the child's aggregate. No unbounded row list.
-            files,depth=WORKLOADS[self.workload];parts=relative_parent(self.workload)
-            dirs={parts[:i] for i in range(1,len(parts)+1)}
+            files,depth=WORKLOADS[self.workload]
+            dirs=directories(self.workload)
             count=text_bytes=0
             with sqlite3.connect(base/'state'/'state.sqlite') as conn:
                 for raw,dest,kind,size,status in conn.execute(
@@ -361,7 +361,7 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
                     if kind=='dir':
                         require(path in dirs,'Unexpected directory in scale inventory');dirs.remove(path)
                     else:
-                        require(kind=='file' and path==(*parts,filename(self.workload,count)),'Missing, duplicate or wrong scale file path')
+                        require(kind=='file' and path==file_path(self.workload,count),'Missing, duplicate or wrong scale file path')
                         count+=1
                         text_bytes+=len('/'.join(path).encode('utf-8'))+1
             require(count==files and not dirs,'Independent scale inventory count differs')

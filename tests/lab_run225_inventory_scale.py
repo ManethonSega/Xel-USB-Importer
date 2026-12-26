@@ -17,13 +17,27 @@ from xel_importer.manifest_store import ManifestStore,MAX_PAGE
 from xel_importer.mounted_inventory import scan_manifest
 from xel_importer.mount_view import MountView
 
-WORKLOADS={'inventory-100001':(100000,1),'inventory-long-listing':(40000,4)}
+WORKLOADS={'inventory-100001':(99900,101),'inventory-long-listing':(40000,44)}
 
 
 def relative_parent(workload):
-    _,depth=WORKLOADS[workload]
     if workload=='inventory-100001':return ('files',)
-    return tuple(f'folder-{n:02}-'+('x'*190) for n in range(depth))
+    return tuple(f'folder-{n:02}-'+('x'*190) for n in range(4))
+
+
+def file_path(workload,n):
+    per_bucket=999 if workload=='inventory-100001' else 1000
+    return (*relative_parent(workload),f'bucket-{n//per_bucket:03}',filename(workload,n))
+
+
+def directories(workload):
+    files,total=WORKLOADS[workload]
+    parents=relative_parent(workload)
+    result={parents[:i] for i in range(1,len(parents)+1)}
+    per_bucket=999 if workload=='inventory-100001' else 1000
+    result.update((*parents,f'bucket-{n//per_bucket:03}') for n in range(0,files,per_bucket))
+    assert len(result)==total
+    return result
 
 
 def filename(workload,n):
@@ -34,9 +48,10 @@ def filename(workload,n):
 def prepare(area,workload):
     files,depth=WORKLOADS[workload]
     tree=area/'scale-tree';tree.mkdir()
-    parent=tree.joinpath(*relative_parent(workload));parent.mkdir(parents=True)
+    for parts in sorted(directories(workload),key=lambda parts:(len(parts),parts)):
+        tree.joinpath(*parts).mkdir()
     for n in range(files):
-        with (parent/filename(workload,n)).open('xb'):pass
+        with tree.joinpath(*file_path(workload,n)).open('xb'):pass
     image=area/'scale.img'
     with image.open('xb') as f:f.truncate(256*1024*1024)
     subprocess.run(['mkfs.ext4','-q','-F','-N',str(files+1000),'-d',str(tree),str(image)],check=True,timeout=120)
