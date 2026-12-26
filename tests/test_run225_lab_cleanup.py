@@ -27,3 +27,29 @@ class CleanupTest(unittest.TestCase):
                 os.chdir(root)
             self.assertEqual(Path.cwd(),before)
             self.assertFalse(root.exists())
+
+    def test_only_confirmed_stop_can_skip_probe_on_removal_retry(self):
+        from contextlib import ExitStack
+        from unittest.mock import Mock,patch
+        from lab_run225_simultaneous import PeerBackend
+        slot=Mock()
+        slot.current.return_value=False
+        with ExitStack() as cleanup,patch('xel_importer.c_authority.probe') as probe:
+            backend=PeerBackend(slot,None,1,1,cleanup)
+            backend.process=Mock(returncode=0)
+            backend.resources=Mock()
+            probe.side_effect=OSError('missing socket')
+            with self.assertRaises(OSError):backend.stop(slot.binding)
+            self.assertFalse(backend.stopped)
+            probe.side_effect=None
+            probe.return_value=dict(state='blocked',protected=0,busy=0)
+            backend.resources.close.side_effect=OSError('unconfirmed')
+            with self.assertRaises(OSError):backend.stop(slot.binding)
+            self.assertFalse(backend.stopped)
+            backend.resources.close.side_effect=None
+            backend.stop(slot.binding)
+            probe.side_effect=AssertionError('already stopped')
+            backend.stop(slot.binding)
+            self.assertTrue(backend.stopped)
+            self.assertEqual(probe.call_count,3)
+            self.assertEqual(backend.resources.close.call_count,2)

@@ -110,7 +110,7 @@ def exercise(origin,passwords,params,app):
             assert not page.request.get(origin+'/api/sources').json()['sources']
             with app.state.db.connect() as conn:
                 assert not conn.execute('SELECT 1 FROM source_grants').fetchone()
-            admin.screenshot(path=str(Path(params['evidence'])/('enabled.png' if enable else 'disabled.png')))
+            admin.screenshot(path=str(Path(params['evidence'])/(params['slots'][0]['name']+('-enabled.png' if enable else '-disabled.png'))))
             admin.close()
             print('PASS: administrator toggle, operator denied, no source grants issued, enabled',enable,flush=True)
         if params['case']=='enable':
@@ -195,7 +195,8 @@ def exercise(origin,passwords,params,app):
         if len(params['slots'])==2:
             expect(page.locator('#jobs [data-state="running"][data-operation="import"]')).to_have_count(2,timeout=15000)
             page.screenshot(path=str(Path(params['evidence'])/(params['case']+'-overlap.png')))
-        sync.sendall(b'continue')
+        if params['case']=='active-disable':toggle(False)
+        else:sync.sendall(b'continue')
         if params['case'] in ('midcopy','crash'):
             job=params['paused']
             card=page.locator(f'#jobs [data-job-id="{job}"]')
@@ -214,7 +215,7 @@ def exercise(origin,passwords,params,app):
                 if report['state'] not in ('running','queued'):break
                 assert time.monotonic()<deadline,report['state']
                 time.sleep(.25)
-            paused=params['pause'] and job==params['paused']
+            paused=params['case']=='active-disable' or (params['pause'] and job==params['paused'])
             stopped='cancelled' if params['case']=='cancel' else 'interrupted'
             assert report['state']==(stopped if paused else 'completed'),(report.get('detail'),report['issues'])
             kinds=[e['kind'] for e in report['events']]
@@ -327,6 +328,7 @@ class PeerBackend:
         self.policy=policy
         self.uid=uid;self.gid=gid
         self.resources=cleanup.enter_context(ExitStack())
+        self.stopped=False
 
     def validate(self,binding):
         assert self.slot.binding==binding and self.slot.current()
@@ -348,14 +350,23 @@ class PeerBackend:
 
     def stop(self,binding):
         assert self.slot.binding==binding and not self.slot.current()
+        if self.stopped:
+            assert self.process.returncode==0
+            return
         from xel_importer.c_authority import probe
         # The process and its socket are deliberately still present. The
         # native authority must deny observation before shutdown can succeed.
-        status=probe(binding.socket_path,expected_uid=binding.uid)
-        assert status['state']=='blocked' and status['protected']==0,status
+        deadline=time.monotonic()+10
+        while True:
+            status=probe(binding.socket_path,expected_uid=binding.uid)
+            assert status['state']=='blocked' and status['protected']==0,status
+            if status['busy']==0:break
+            assert time.monotonic()<deadline,status
+            time.sleep(.05)
         print('PASS: still-live helper denied source after slot revocation',binding.slot,flush=True)
         self.resources.close()
         assert self.process.returncode==0
+        self.stopped=True
 
     def remove(self,binding):
         from xel_importer.c_source import verify_fd
@@ -393,7 +404,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
     paused=None;previous=None
     journal_dir=case_root/'journal';journal_dir.mkdir(mode=0o700)
     JournalStore(journal_dir).initialize()
-    for case in ('dual','cancel','pause','midcopy','withdraw','reconnected','crash'):
+    for case in ('dual','cancel','pause','midcopy','withdraw','reconnected','active-disable','crash'):
         images,hashes,expected=originals
         if case in ('midcopy','crash'):
             images=[burst_image,images[1]]
@@ -446,7 +457,11 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
             local.settimeout(35)
             def overlap():
                 local.sendall(b'mounted')
-                assert local.recv(32)==b'continue'
+                if case=='active-disable':
+                    # Wait for both supervisor revocations, independently of
+                    # the manager lock held during synchronous Disable.
+                    assert all(slot.withdrawn.wait(timeout=30) for slot in active_slots)
+                else:assert local.recv(32)==b'continue'
                 if case=='withdraw':
                     # Model a host removal while both private mounts are live.
                     # Retain the generated backing until exclusive reopen proves exit.
@@ -464,6 +479,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
             if restart:
                 print('Enabled supervisor restarted with freshly validated slots',result['active'],flush=True)
             assert result['active']==tuple(range(count)) and not result['blocked'],result
+            active_slots=tuple(controller.workers.backends[b.slot].slot for b,_ in profile.entries)
             tasks=[];channels=[]
             for binding,review in profile.entries:
                 i=binding.slot
@@ -520,7 +536,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                              for p in published.rglob('*') if p.is_file()}
                     assert 0<len(partial)<len(burst)
                     assert all(payload==burst[key] for key,(_,payload) in partial.items())
-                elif case in ('pause','cancel','withdraw') and i==0:
+                elif case=='active-disable' or (case in ('pause','cancel','withdraw') and i==0):
                     assert output.is_dir() and not any(p.is_file() for p in output.rglob('*'))
                     retained=output.stat().st_ino
                 else:
@@ -532,7 +548,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                                  for p in published.rglob('*') if p.is_file()}
                 prior=share/'dplus-withdraw-0'
                 assert prior.stat().st_ino==retained and not any(p.is_file() for p in prior.rglob('*'))
-            if case=='dual':
+            if case in ('dual','active-disable'):
                 assert controller.status()==dict(enabled=False,active=(),blocked=())
                 assert all(not binding.socket_path.exists() for binding,_ in profile.entries)
             for binding,review in profile.entries:
@@ -540,7 +556,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                 status=controller.refresh()
                 assert binding.slot not in status['active'] and not status['blocked'],status
             assert not journal.load().entries
-            if case=='dual':
+            if case in ('dual','active-disable'):
                 resources.close()
                 assert not PROFILE.exists()
                 params.write_text(json.dumps(dict(json.loads(params.read_text()),case='enable',restart=True)))
