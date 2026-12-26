@@ -95,14 +95,26 @@ def browse(params):
             while not server.started and time.monotonic()<deadline and thread.is_alive():time.sleep(.05)
             require(server.started,'Normal C HTTPS app startup failed')
             source,=app.state.adapter.discover()
-            exercise_browser(origin,cert,root,'browser-'+params['case'],passwords,params,source.id,ready,proceed)
+            exercise_browser(origin,cert,root,params['name'],passwords,params,source.id,ready,proceed)
+            if params['mounted']:
+                with app.state.db.connect() as conn:
+                    job=params['job']
+                    require(conn.execute("SELECT COUNT(*) FROM events WHERE job_id=? AND kind='mounted-rsync'",(job,)).fetchone()[0]==1,'Missing real queue transfer evidence')
+                    rows=conn.execute("SELECT * FROM import_plan_entries WHERE job_id=? AND kind='file'",(job,)).fetchall()
+                    require(len(rows)==(1 if params['case']=='selected' else 2) and all(
+                        r['status']=='published' and r['source_sha256']==r['staged_sha256'] and
+                        r['stage_ino']==r['output_ino'] for r in rows),'Mounted manifest publication evidence differs')
+                    require(not conn.execute('SELECT 1 FROM reservations WHERE job_id=?',(job,)).fetchone(),'Queue reservation not retired')
+                print('PASS: ordinary reserved mounted-rsync job, independent published manifest and release',flush=True)
         finally:
             proceed.set();server.should_exit=True;thread.join(30)
             require(not thread.is_alive(),'Normal C HTTPS app did not stop')
 
 
-def trial(base,mount,share,case,uid,gid,evidence):
-    area=base/case;area.mkdir(mode=0o755)
+def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False):
+    key=('mounted-' if mounted else '')+case
+    name='browser-'+key
+    area=base/key;area.mkdir(mode=0o755)
     state=area/'state';state.mkdir(mode=0o700);os.chown(state,uid,gid)
     image=area/'fresh-source.img';browser_fixture(area,image);image.chmod(0o600)
     expected=hashlib.sha256(image.read_bytes()).hexdigest()
@@ -128,7 +140,19 @@ def trial(base,mount,share,case,uid,gid,evidence):
             require(current() and checks(r).allowed(),'Independent scope denied')
             fd=os.open(node,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
             try:
-                verify_fd(fd,r);return ProtectedWorker(fd,r,checks,timeout,lab_stderr=True,**credentials)
+                verify_fd(fd,r)
+                if mounted and job in broker.issued:
+                    from xel_importer.mounted_session import MountedProtectedWorker
+                    from xel_importer.mount_worker import MountRequest
+                    from xel_importer.native_reader import Slice
+                    from xel_importer.dplus_hotplug import current_boot_id
+                    route=MountRequest('C',record_token(r),current_boot_id(),Slice(0,r.size,r.sector),'ext4')
+                    target=area/'private';target.mkdir(mode=0o700)
+                    settings=dict(state=str(state),epoch=cid,job=job,root='root',operator=1,parts=[],name=name,
+                                  root_path=str(mount),parent=identity,share='//127.0.0.1/archive')
+                    return MountedProtectedWorker(fd,r,checks,request=route,config=settings,root=target,
+                                                  writer=(uid,gid),timeout=timeout,lab_stderr=True,**credentials)
+                return ProtectedWorker(fd,r,checks,timeout,lab_stderr=True,**credentials)
             finally:os.close(fd)
         journal_dir=area/'journal';journal_dir.mkdir(mode=0o700)
         journal_fd=os.open(journal_dir,storage.DIR_FLAGS)
@@ -142,7 +166,7 @@ def trial(base,mount,share,case,uid,gid,evidence):
                 st=mount.stat();identity=[st.st_dev,st.st_ino]
                 row=dict(version=1,purpose='disposable-c-browser',epoch=cid,observation=record_token(record),
                          operator=1,expires=time.time()+600,root='root',root_path=str(mount),source='//127.0.0.1/archive',
-                         root_identity=identity,parts=[],parent=identity,name='browser-'+case,preflight=preflight,job=job)
+                         root_identity=identity,parts=[],parent=identity,name=name,preflight=preflight,job=job)
                 profile=PROFILE.with_name('pending.json');server=None;thread=None;process=None
                 try:
                     with profile.open('x') as out:
@@ -151,7 +175,7 @@ def trial(base,mount,share,case,uid,gid,evidence):
                     server=Server(SOCKET,authority);os.chown(SOCKET,0,gid);SOCKET.chmod(0o660)
                     thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
                     params=area/'parameters.json';params.write_text(json.dumps(dict(record=asdict(record),root=str(mount),
-                        state=str(state),owned_image=str(image),case=case,evidence=str(evidence),job=job)))
+                        state=str(state),owned_image=str(image),case=case,evidence=str(evidence),job=job,mounted=mounted,name=name)))
                     params.chmod(0o644)
                     env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1','HOME':pwd.getpwuid(uid).pw_dir}
                     begin=time.monotonic()
@@ -163,8 +187,8 @@ def trial(base,mount,share,case,uid,gid,evidence):
                     require(process.returncode==0,'Normal C browser failed: '+stderr)
                     require(not authority.leases and not journal.holders,'Reviewed C holder not released')
                     require({(cid,preflight),(cid,job)}<=authority.consumed,'Both independent receipts must be consumed')
-                    browser_manifest(share/('browser-'+case),case)
-                    print(f'PASS: normal C app with actual root profile, peer reader, CIFS server oracle, {case}; elapsed {time.monotonic()-begin:.3f}s',flush=True)
+                    browser_manifest(share/name,case)
+                    print(f'PASS: normal C app with actual root profile, peer reader, CIFS server oracle, {key}; elapsed {time.monotonic()-begin:.3f}s',flush=True)
                 finally:
                     if process is not None and process.poll() is None:
                         try:os.killpg(process.pid,signal.SIGKILL)
@@ -209,6 +233,8 @@ def main(evidence):
             # All worker identities can traverse the root-owned immutable code.
             os.chdir(modules);os.environ['PYTHONPATH']=str(modules)
             with cifs(c_profile_scope=True,writer=(uid,gid)) as (mount,share):
+                for case in ('full','selected'):
+                    trial(base,mount,share,case,uid,gid,evidence,mounted=True)
                 for case in ('full','selected','revoked'):
                     trial(base,mount,share,case,uid,gid,evidence)
 

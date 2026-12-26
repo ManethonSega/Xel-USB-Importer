@@ -9,6 +9,8 @@ on:
       - '.github/workflows/run225-c-browser.yml'
       - 'tests/lab_run225_c_browser.py'
       - 'tests/lab_run225_cifs.py'
+      - 'xel_importer/mounted_session.py'
+      - 'xel_importer/queue_mount.py'
       - 'xel_importer/c_profile.py'
       - 'xel_importer/c_authority.py'
       - 'xel_importer/c_client.py'
@@ -49,7 +51,7 @@ jobs:
           python -m pip check
           PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/xel-browser" python -m playwright install --with-deps chromium
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends e2fsprogs samba cifs-utils libtsk-dev libseccomp-dev
+          sudo apt-get install -y --no-install-recommends e2fsprogs rsync util-linux samba cifs-utils libtsk-dev libseccomp-dev
           sudo systemctl stop smbd.service nmbd.service || true
           for unit in udisks2.service autofs.service; do
             state=$(systemctl show --property=LoadState --value "$unit" || true)

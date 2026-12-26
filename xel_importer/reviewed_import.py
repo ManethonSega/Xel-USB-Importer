@@ -289,6 +289,21 @@ class ReviewedImportAdapter:
             if self.reader is None or self.lease!=lease:raise SourceDenied("Reviewed import lease unavailable")
             self.reader.fd.check()
 
+    def mounted_transfer(self,row,lease):
+        from .queue_mount import scope_digest
+        from .native_reader import AuthorityStream, Slice
+        with self.lock:
+            self.assert_active(row["connection_id"],lease)
+            fd=self.reader.fd
+            if not isinstance(fd,AuthorityStream) or not fd.reader.mounted:return None
+            if (not self.require_expiring_intent or not self.uses_registry_observation
+                    or self._preview_selection!=row["selection"] or len(self.volumes)!=1
+                    or self.volumes[0].filesystem!="ext4" or self.volumes[0].status!="readable"
+                    or self.volumes[0].slice!=Slice(0,self.record.size,self.record.sector)):
+                raise SourceDenied("Mounted runtime requires a single reviewed ext4 volume")
+            digest=scope_digest(row,record_token(self.record),self._intent_stamp)
+            return lambda:fd.reader.mounted_import(digest)
+
     def read_file(self,cid,lease,volume,path,offset,length):
         with self.lock:
             self.assert_active(cid,lease)

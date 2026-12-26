@@ -687,11 +687,26 @@ class ImportEngine:
             lease=reviewed(row,destination) if reviewed else (opener(c.id,row["user_id"],destination) if opener else self.adapter.open_readonly(c.id,row["user_id"]))
             stage(self.db,job,"copying and verifying")
             row=self._init_folders(row,lease)
-            for entry in sorted((e for e in self._rows(job) if e["status"]!="skipped"),
-                                key=lambda e:(e["kind"]!="dir",len(decode(e["path"])),decode(e["path"]))):
-                path=decode(entry["path"])
-                if entry["kind"]=="dir":self._directory(row,entry,lease)
-                else:self._copy(row,entry,lease)
+            mounted=getattr(self.adapter,"mounted_transfer",None)
+            transfer=mounted(row,lease) if callable(mounted) else None
+            if transfer is not None:
+                # The worker must compare the complete mounted inventory
+                # with the reserved plan before any payload can be copied.
+                entries=self._rows(job)
+                roots=[e for e in entries if decode(e["path"])==("volume-01",) and e["kind"]=="dir"]
+                if len(roots)!=1 or any(e["status"]!="pending" for e in entries):
+                    raise ImportDenied("Fresh reviewed volume required for mounted transfer")
+                self._directory(row,roots[0],lease)
+                transfer()
+                with self.db.connect() as conn:
+                    if not conn.execute("SELECT 1 FROM events WHERE job_id=? AND kind='mounted-rsync'",(job,)).fetchone():
+                        raise ImportDenied("Mounted verification receipt unavailable")
+            else:
+                for entry in sorted((e for e in self._rows(job) if e["status"]!="skipped"),
+                                    key=lambda e:(e["kind"]!="dir",len(decode(e["path"])),decode(e["path"]))):
+                    path=decode(entry["path"])
+                    if entry["kind"]=="dir":self._directory(row,entry,lease)
+                    else:self._copy(row,entry,lease)
             path=()
             self._check(row,lease)
             with self.db.connect() as conn:

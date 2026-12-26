@@ -1,0 +1,174 @@
+"""One independently authorized mounted volume in an ordinary reserved import.
+
+Only the consumer process receives a mounted directory. The web queue keeps
+the original reviewed lease, existing destination verification and final state
+transition. No destination paths or mount options come from a worker request.
+"""
+import hashlib
+import json
+import os
+import select
+import sys
+from pathlib import Path
+
+from . import storage
+from .db import Database
+from .devices import SourceDenied
+from .importer import ImportEngine, decode, encode, identity
+from .jobs import checkpoint, progress, require_source_clear, stage
+from .manifest_store import ManifestStore, canonical, checked_digest
+from .mount_view import MountView, verify_mount_view
+from .mounted_import import run_mounted_import
+from .reviewed_import import current_operator_intent
+
+VOLUME='volume-01'
+FIELDS=('id','user_id','connection_id','root_id','destination_parts','destination_name',
+        'stage_name','selection','medium_id','fingerprint','parent_device','parent_inode',
+        'root_identity','reserved_bytes','estimated_bytes','output_device','output_inode',
+        'stage_device','stage_inode')
+
+
+def scope_digest(row,generation,stamp):
+    data=[checked_digest(generation),stamp,[row[key] for key in FIELDS]]
+    return hashlib.sha256(canonical(data).encode()).hexdigest()
+
+
+def choose_paths(selection):
+    if selection is None or selection==[[VOLUME]]:return None
+    if type(selection) is not list or not selection:raise SourceDenied('Empty mounted selection')
+    result=[]
+    for path in selection:
+        if type(path) is not list or len(path)<2 or path[0]!=VOLUME:
+            raise SourceDenied('Mounted selection spans unsupported volumes')
+        try:result.append(tuple(storage.component(part).encode('utf-8') for part in path[1:]))
+        except (UnicodeError,TypeError,storage.StorageDenied) as exc:
+            raise SourceDenied('Unqualified mounted path') from exc
+    return tuple(result)
+
+
+def reconcile_entries(queue,manifest):
+    expected={}
+    for entry in queue:
+        path=decode(entry['path'])
+        if path==(VOLUME,) and entry['kind']=='dir' and entry['status']=='created':continue
+        if (len(path)<2 or path[0]!=VOLUME or entry['status']!='pending'
+                or entry['kind'] not in ('file','dir') or path in expected):
+            raise SourceDenied('Unqualified queued inventory')
+        expected[path]=(entry['kind'],entry['bytes'])
+    for item in manifest:
+        if item['kind']=='excluded':
+            if item['status']=='skipped' and item['detail'].startswith('Unselected '):continue
+            raise SourceDenied('Mounted selection contains an unqualified entry')
+        if (item['volume']!=VOLUME or item['status']!='planned'
+                or expected.pop(decode(item['dest_path']),None)!=(item['kind'],item['bytes'])):
+            raise SourceDenied('Mounted tree differs from reviewed inventory')
+    if expected:raise SourceDenied('Mounted tree is missing reviewed entries')
+
+
+def entries(store):
+    cursor=0
+    while True:
+        page=store.page(cursor)
+        if page['state']!='sealed':raise SourceDenied('Unsealed mounted plan')
+        yield from page['entries']
+        if page['next'] is None:return
+        cursor=page['next']
+
+
+def project_verified(engine,row,store,authorized):
+    """Project committed manifest proofs into the existing job report atomically."""
+    job=row['id']
+    with engine.db.connect() as conn:
+        conn.execute('BEGIN IMMEDIATE')
+        verified=0
+        for item in entries(store):
+            if item['kind']=='excluded' and item['status']=='skipped':continue
+            if item['status']!='published':raise SourceDenied('Incomplete mounted publication')
+            path=encode(decode(item['dest_path']))
+            status='created'
+            digest=None
+            if item['kind']=='file':
+                status='verified'
+                digest=checked_digest(item['source_sha256'])
+                if digest!=item['staged_sha256']:raise SourceDenied('Mounted verification hashes differ')
+                verified+=item['bytes']
+                conn.execute('INSERT INTO manifests VALUES(?,?,?,?,1)',(job,path,item['bytes'],digest))
+            updated=conn.execute("""UPDATE import_entries SET status=?,device=?,inode=?,expected_hash=?,
+                mtime_ns=?,atime_ns=? WHERE job_id=? AND path=? AND kind=? AND bytes=? AND status='pending'""",
+                (status,item['output_dev'],item['output_ino'],digest,item['mtime_ns'],item['atime_ns'],
+                 job,path,item['kind'],item['bytes']))
+            if updated.rowcount!=1:raise SourceDenied('Queued inventory changed during copy')
+        if verified!=row['estimated_bytes'] or not authorized():
+            raise SourceDenied('Verified total or job authority changed')
+        if conn.execute("SELECT 1 FROM import_entries WHERE job_id=? AND status='pending'",(job,)).fetchone():
+            raise SourceDenied('Incomplete verified inventory')
+        conn.execute('UPDATE imports SET bytes_verified=? WHERE job_id=?',(verified,job))
+        progress(conn,job,verified,'releasing mounted source')
+        engine._event(conn,job,'mounted-rsync','Verified mounted rsync publication')
+
+
+def consume(db,source,pipe,config,view):
+    engine=ImportEngine(db,None)
+    try:
+        job=config['job']
+        row=engine._record(job)
+        uid,cid=row['user_id'],row['connection_id']
+        if (uid,row['root_id'],decode(row['destination_parts']),row['destination_name'],
+            row['parent_device'],row['parent_inode'])!=(config['operator'],config['root'],tuple(config['parts']),
+            config['name'],*config['parent']):
+            raise SourceDenied('Worker destination differs from independent review')
+        grant=json.loads(row['root_identity'])
+        if (grant['kind'],grant['path'],grant['source'])!=('cifs',config['root_path'],config['share']):
+            raise SourceDenied('Unexpected worker destination mount')
+        with db.connect() as conn:
+            stamp=current_operator_intent(conn,uid,cid)
+        if not stamp or scope_digest(row,config['generation'],stamp)!=config['digest']:
+            raise SourceDenied('Independent job scope changed')
+        selected=choose_paths(json.loads(row['selection']))
+        with engine._dirs(row) as (output,staging),engine._tracked_dir(row,output,(VOLUME,)) as volume:
+            def authorized():
+                if select.select([pipe],[],[],0)[0]:return False
+                checkpoint(db,job)
+                verify_mount_view(source,view)
+                with db.connect() as conn:
+                    conn.execute('BEGIN')
+                    current=conn.execute("""SELECT j.state,r.bytes,r.root_id,d.device_id FROM jobs j
+                        JOIN reservations r ON r.job_id=j.id JOIN connections c ON c.id=j.connection_id
+                        JOIN connection_details d ON d.connection_id=c.id WHERE j.id=? AND j.user_id=?
+                        AND j.connection_id=? AND c.attached=1 AND j.operation='import'""",(job,uid,cid)).fetchone()
+                    if (not current or tuple(current[:3])!=('running',row['reserved_bytes'],row['root_id'])
+                            or current_operator_intent(conn,uid,cid)!=stamp
+                            or conn.execute('SELECT 1 FROM connection_blocks WHERE user_id=? AND connection_id=?',(uid,cid)).fetchone()):
+                        return False
+                    require_source_clear(conn,current['device_id'])
+                    if storage.grant_snapshot(conn,uid,row['root_id'])!=grant:return False
+                    space=engine._capacity(conn,staging,job)
+                    if space['free_bytes']<space['minimum_free_bytes']+space['reserved_bytes']:return False
+                with engine._dirs(row) as (out,work),engine._tracked_dir(row,out,(VOLUME,)) as folder:
+                    if identity(folder)!=identity(volume) or identity(work)!=identity(staging):return False
+                return not select.select([pipe],[],[],0)[0]
+
+            store=ManifestStore(db,uid,job,1,config['generation'],config['digest'],authorized)
+            def reserve(size,count):
+                reconcile_entries(engine._rows(job),entries(store))
+                with db.connect() as conn:
+                    capacity=engine._capacity(conn,staging,job)
+                if (size!=row['estimated_bytes'] or row['reserved_bytes']<size
+                        or capacity['usable_bytes']<row['reserved_bytes'] or not authorized()):return False
+                stage(db,job,'copying and verifying mounted files')
+                return True
+            stage(db,job,'scanning mounted source')
+            run_mounted_import(store,source,staging,volume,VOLUME,selected,authorized,reserve,
+                               filesystem=config['filesystem'],mount_evidence=view)
+            project_verified(engine,row,store,authorized)
+    finally:engine.shutdown()
+
+
+if __name__=='__main__':
+    status=dict(line.split(':',1) for line in Path('/proc/self/status').read_text().splitlines() if ':' in line)
+    if os.geteuid()==0 or status['NoNewPrivs'].strip()!='1' or any(
+            int(status[k],16) for k in ('CapEff','CapPrm','CapBnd','CapInh','CapAmb')):
+        raise SourceDenied('Capability-free worker required')
+    source,pipe=map(int,sys.argv[1:3])
+    config=json.loads(sys.argv[3])
+    consume(Database(Path(config['state'])),source,pipe,config,MountView(**config['view']))

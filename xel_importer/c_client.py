@@ -49,8 +49,9 @@ class QualificationReader:
                 raise SourceDenied("No unique independently reviewed source epoch")
             self._check()
             acquire_attempted=True
-            self._request({"op":"acquire-capture" if self.capture else "acquire","connection":matches[0]["connection"],"job":job,
+            grant=self._request({"op":"acquire-capture" if self.capture else "acquire","connection":matches[0]["connection"],"job":job,
                            "operator":operator,"destination":destination})
+            self.mounted=grant.get("mounted") is True and not self.capture
             self._check()
         except (OSError,ValueError,TypeError,KeyError,AttributeError,SourceDenied) as exc:
             # After sending an acquisition claim, a lost response or revocation
@@ -111,6 +112,28 @@ class QualificationReader:
             except (OSError,ValueError,TypeError,KeyError,SourceDenied) as exc:
                 self._disconnect()
                 raise SourceDenied("Source interrupted; preserve partial output") from exc
+
+    def mounted_import(self,digest):
+        with self.lock:
+            if not self.mounted or self._release_only:raise SourceDenied("No reviewed mounted job")
+            self.mounted=False
+            self._check_between_requests()
+            try:
+                self.sock.sendall(json.dumps({"op":"mounted-import","digest":digest}).encode()+b"\n")
+                deadline=time.monotonic()+1260
+                while not select.select([self.sock],[],[],.1)[0]:
+                    self._check()
+                    if time.monotonic()>deadline:raise SourceDenied("Mounted import deadline expired")
+                raw=self.stream.readline(1025)
+                if not raw.endswith(b"\n"):raise SourceDenied("Incomplete transfer receipt")
+                result=json.loads(raw)
+            except (OSError,ValueError,TypeError,SourceDenied) as exc:
+                self._disconnect()
+                raise AuthorityReleaseUnconfirmed("Mounted transfer release unconfirmed") from exc
+            if result!={"ok":True,"published":True}:
+                self._release_only=True
+                raise SourceDenied("Mounted transfer interrupted")
+            self._check_between_requests()
 
     def capture_pass(self,output,mapping,offset,length,retry,authorized):
         from .dplus_capture import send_fds, WINDOW

@@ -1,0 +1,174 @@
+"""One disposable, independently provisioned mounted import session.
+
+The trusted launcher pins all source and destination identities. The only
+application input is the digest of its already reserved queue row. The
+broker sees no archive, the file consumer receives no block descriptor,
+and neither descriptor is sent to the web peer.
+"""
+import array
+import json
+import os
+import select
+import socket
+import stat
+import subprocess
+import sys
+import time
+from dataclasses import asdict
+from pathlib import Path
+
+from .c_source import BlockIdentity, verify_fd
+from .devices import SourceDenied
+from .dplus_hotplug import current_boot_id
+from .manifest_store import checked_digest
+from .mount_view import mount_view, MountView, verify_mount_view
+from .mount_worker import MountRequest, scoped_mount
+from .native_process import NativeReleaseUnconfirmed
+from .native_reader import Slice
+from .protected_worker import ProtectedWorker
+
+
+def broker(fd,control,root):
+    """Fixed inherited channel from the separate trusted root launcher."""
+    import struct
+    channel=socket.socket(fileno=control)
+    pid,uid,_=struct.unpack('3i',channel.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
+    if uid!=0 or pid!=os.getppid():raise SourceDenied('Untrusted mount supervisor')
+    data=json.loads(channel.recv(65536))
+    row=data['record']
+    row['dev']=tuple(row['dev'])
+    if row['partitions']:raise SourceDenied('Single independently reviewed volume required')
+    row['partitions']=()
+    record=BlockIdentity(**row)
+    req=MountRequest(data['method'],data['generation'],data['boot'],Slice(**data['scope']),data['filesystem'])
+    def current():return not select.select([channel],[],[],0)[0]
+    with scoped_mount(fd,record,req,current,root,probe_tool='/usr/sbin/blkid') as (directory,mapping,check):
+        check()
+        channel.sendmsg([json.dumps(asdict(mount_view(directory))).encode()],
+                        [(socket.SOL_SOCKET,socket.SCM_RIGHTS,array.array('i',[directory]))])
+        if channel.recv(16)!=b'release':raise SourceDenied('Mount supervisor disconnected')
+        check()
+    os.close(fd)
+    channel.send(b'released')
+
+
+def receive_view(channel):
+    item=array.array('i')
+    data,anc,flags,_=channel.recvmsg(1024,socket.CMSG_SPACE(item.itemsize),socket.MSG_CMSG_CLOEXEC)
+    try:
+        for level,kind,payload in anc:
+            if (level,kind)!=(socket.SOL_SOCKET,socket.SCM_RIGHTS):raise SourceDenied('Unknown control data')
+            item.frombytes(payload)
+        if flags&(socket.MSG_CTRUNC|socket.MSG_TRUNC) or len(item)!=1:
+            raise SourceDenied('One complete private directory required')
+        view=MountView(**json.loads(data))
+        verify_mount_view(item[0],view)
+        return item.pop(),view
+    finally:
+        for fd in item:os.close(fd)
+
+
+def supervise(fd,record,request,root,config,uid,gid,authorized):
+    """Run only in the trusted disposable host supervisor, never a web worker."""
+    if (os.geteuid()!=0 or min(uid,gid)<=0 or not authorized()
+            or request.method not in ('C','D+') or request.filesystem!='ext4'
+            or request.boot_id!=current_boot_id() or request.scope!=Slice(0,record.size,record.sector)):
+        raise SourceDenied('Unqualified supervisor or mounted scope')
+    verify_fd(fd,record)
+    env={'LC_ALL':'C','PATH':'/usr/sbin:/usr/bin:/bin','PYTHONDONTWRITEBYTECODE':'1'}
+    if os.environ.get('XEL_REQUIRE_TOOL_MANIFEST')=='1':env['XEL_REQUIRE_TOOL_MANIFEST']='1'
+    channel,remote=socket.socketpair(socket.AF_UNIX,socket.SOCK_SEQPACKET)
+    args=['/usr/bin/setpriv','--no-new-privs','--inh-caps=-all','--ambient-caps=-all','--pdeathsig','KILL']
+    with channel,remote:
+        service=subprocess.Popen([*args,'--bounding-set=-all,+sys_admin',sys.executable,'-B','-m',
+            'xel_importer.mounted_session',str(fd),str(remote.fileno()),str(root)],env=env,
+            stdin=subprocess.DEVNULL,pass_fds=(fd,remote.fileno()))
+        remote.close()
+        directory=consumer=read=write=None
+        confirmed=False
+        try:
+            channel.settimeout(35)
+            channel.send(json.dumps(dict(record=asdict(record),method=request.method,generation=request.generation,
+                boot=request.boot_id,scope=asdict(request.scope),filesystem=request.filesystem)).encode())
+            directory,view=receive_view(channel)
+            if not authorized():raise SourceDenied('Source withdrawn before mounted transfer')
+            read,write=os.pipe2(os.O_CLOEXEC)
+            payload=dict(config,generation=request.generation,view=asdict(view),filesystem=request.filesystem)
+            consumer=subprocess.Popen([*args,'--bounding-set=-all','--clear-groups',f'--reuid={uid}',f'--regid={gid}',
+                sys.executable,'-B','-m','xel_importer.queue_mount',str(directory),str(read),json.dumps(payload)],
+                pass_fds=(directory,read),stdin=subprocess.DEVNULL,env=env)
+            os.close(read);read=None
+            deadline=time.monotonic()+1200
+            while consumer.poll() is None:
+                if service.poll() is not None or not authorized() or time.monotonic()>deadline:
+                    raise SourceDenied('Mounted import lease or deadline lost')
+                time.sleep(.05)
+            if consumer.returncode!=0 or not authorized():raise SourceDenied('Mounted consumer stopped')
+        finally:
+            if write is not None:os.close(write)
+            if read is not None:os.close(read)
+            if directory is not None:os.close(directory)
+            try:
+                if consumer is not None:
+                    try:consumer.wait(timeout=30)
+                    except subprocess.TimeoutExpired:
+                        consumer.kill();consumer.wait(timeout=10)
+                        raise NativeReleaseUnconfirmed('Mounted worker required forced termination')
+                channel.send(b'release')
+                confirmed=channel.recv(128)==b'released' and service.wait(timeout=10)==0
+            finally:
+                if service.poll() is None:
+                    service.kill();service.wait(timeout=10)
+                if not confirmed:raise NativeReleaseUnconfirmed('Independent mount release unconfirmed')
+
+
+class MountedProtectedWorker(ProtectedWorker):
+    """Keep the original exclusive descriptor through confirmed broker exit."""
+    def __init__(self,fd,record,authorized,*,request,config,root,writer,**kwargs):
+        self._mounted_fd=os.dup(fd)
+        self._uncertain=False
+        self._used=False
+        self._request=request
+        self._config=dict(config)
+        self._root=root
+        self._writer=writer
+        try:super().__init__(fd,record,authorized,**kwargs)
+        except BaseException:
+            if self._mounted_fd is not None:os.close(self._mounted_fd);self._mounted_fd=None
+            raise
+
+    def accepts(self,cid,job,operator,destination):
+        c=self._config
+        return (cid,job,operator,destination)==(c['epoch'],c['job'],c['operator'],c['root'])
+
+    def transfer(self,digest,connected):
+        with self.lock:
+            if self._used or not self._active():raise SourceDenied('Mounted receipt already used or expired')
+            self._used=True
+            try:
+                supervise(self._mounted_fd,self.record,self._request,self._root,
+                          dict(self._config,digest=checked_digest(digest)),*self._writer,
+                          lambda:self._active() and connected())
+            except NativeReleaseUnconfirmed:
+                self._uncertain=True
+                raise
+
+    def close(self):
+        self.stop.set()
+        with self.lock:
+            if self._uncertain:raise NativeReleaseUnconfirmed('Mounted holder requires independent reconciliation')
+            super().close()
+            if self._mounted_fd is not None:
+                fd,self._mounted_fd=self._mounted_fd,None
+                try:os.close(fd)
+                except OSError as exc:
+                    self._uncertain=True
+                    raise NativeReleaseUnconfirmed('Mounted lease close unconfirmed') from exc
+
+    @property
+    def released(self):
+        return not self._uncertain and self._mounted_fd is None and super().released
+
+
+if __name__=='__main__':
+    broker(int(sys.argv[1]),int(sys.argv[2]),Path(sys.argv[3]))

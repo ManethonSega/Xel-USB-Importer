@@ -638,7 +638,7 @@ class Handler(socketserver.StreamRequestHandler):
         authority=self.server.authority
         _,uid,_=struct.unpack("3i",self.request.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
         if uid not in (0,authority.config.peer_uid):return
-        worker=None; cid=None
+        worker=None; cid=None; mounted=False
         try:
             while True:
                 data=self.rfile.readline(MAX_REQUEST+1)
@@ -657,7 +657,17 @@ class Handler(socketserver.StreamRequestHandler):
                     factory=authority.acquire if op=="acquire" else getattr(authority,"acquire_capture",None)
                     if not callable(factory):raise SourceDenied("Acquisition operation denied")
                     worker=factory(cid,req["job"],req["operator"],req["destination"])
-                    _send(self.wfile,{"ok":True})
+                    from .mounted_session import MountedProtectedWorker
+                    mounted=(op=="acquire" and type(worker) is MountedProtectedWorker
+                             and worker.accepts(cid,req["job"],req["operator"],req["destination"]))
+                    _send(self.wfile,{"ok":True,"mounted":True} if mounted else {"ok":True})
+                elif op=="mounted-import" and set(req)=={"op","digest"} and mounted and worker is not None:
+                    mounted=False
+                    try:
+                        worker.transfer(req["digest"],lambda:not select.select([self.request],[],[],0)[0])
+                    except (SourceDenied,OSError,ValueError):
+                        _send(self.wfile,{"ok":False})
+                    else:_send(self.wfile,{"ok":True,"published":True})
                 elif op=="capture-pass" and set(req)=={"op","offset","length","retry"} and worker is not None and callable(getattr(worker,"capture_pass",None)):
                     from .dplus_capture import receive_fds
                     _send(self.wfile,{"ok":True,"ready":True})
