@@ -7,6 +7,7 @@ The labels C/D+ describe separate inherited-lease laboratory cases, not the
 ordinary deployed acquisition routes.
 """
 import array
+import contextlib
 import errno
 import hashlib
 import json
@@ -39,7 +40,7 @@ from xel_importer.native_process import NativeReleaseUnconfirmed
 from xel_importer.native_reader import Slice,seal_image
 from lab_run225_cifs import cifs
 from qualify_run18_rsync import prepare as prepare_run18,manifest as independent_manifest,digest as independent_digest
-from lab_run225_inventory_scale import WORKLOADS,prepare as prepare_scale,file_path,directories
+from lab_run225_inventory_scale import WORKLOADS,prepare as prepare_scale,file_path,directories,PAYLOAD_WORKLOADS,prepare_payload
 from lab_run225_slice_mapping import (RSYNC_DIRS,RSYNC_FILES,RSYNC_MTIMES,denied_exclusive,
                                      generate_filesystem,read_record,require)
 
@@ -59,7 +60,8 @@ def receive_fd(channel):
                 raise RuntimeError('Unexpected broker ancillary data')
             values=array.array('i');values.frombytes(data[:len(data)-len(data)%values.itemsize]);fds.extend(values)
         require(not flags&(socket.MSG_TRUNC|socket.MSG_CTRUNC) and len(fds)==1,'Expected one broker directory FD')
-        return fds.pop(),json.loads(raw)
+        metadata=json.loads(raw)
+        return fds.pop(),metadata
     finally:
         for fd in fds:os.close(fd)
 
@@ -148,6 +150,41 @@ def build_partition_image(payload,output,sector,filesystem):
     return Slice(len(prefix),size,sector),digest.hexdigest()
 
 
+@contextlib.contextmanager
+def generated_workspace(prefix,dir):
+    """Keep generated evidence if the enclosed operation cannot confirm exit."""
+    path=tempfile.mkdtemp(prefix=prefix,dir=dir)
+    try:yield path
+    except BaseException:
+        print('Retained generated workspace after failed qualification:',path,flush=True)
+        raise
+    else:shutil.rmtree(path)
+
+
+def run_consumer(argv,fds,revoke,timeout,env):
+    """Cooperatively revoke before terminating a consumer with rsync children."""
+    process=subprocess.Popen(argv,pass_fds=fds,stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env)
+    try:
+        try:out,err=process.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired as exc:
+            revoke()
+            try:out,err=process.communicate(timeout=30)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                try:process.communicate(timeout=10)
+                except subprocess.TimeoutExpired as last:raise NativeReleaseUnconfirmed('Consumer exit unconfirmed') from last
+                raise NativeReleaseUnconfirmed('Consumer required forced stop; independent mapping release required') from exc
+            raise RuntimeError(f'Consumer deadline expired; revoked and exited ({process.returncode})') from exc
+        return subprocess.CompletedProcess(argv,process.returncode,out,err)
+    finally:
+        if process.poll() is None:
+            revoke()
+            try:process.communicate(timeout=30)
+            except subprocess.TimeoutExpired:
+                process.kill();process.communicate(timeout=10)
+        process.stdout.close();process.stderr.close()
+
+
 class Trial:
     def __init__(self,base,method,sector,filesystem='ext4',workload='fixture'):
         self.base=base;self.method=method;self.sector=sector;self.filesystem=filesystem
@@ -171,10 +208,17 @@ class Trial:
         elif workload in WORKLOADS:
             require(filesystem=='ext4' and sector==512,'Exact generated scale source required')
             payload=prepare_scale(base,workload)
+        elif workload in PAYLOAD_WORKLOADS:
+            require(filesystem=='ext4' and sector==512,'Exact generated payload workload required')
+            payload,self.benchmark_manifest=prepare_payload(base,workload)
         else:
             require(workload=='fixture','Unknown generated workload')
             payload,_=generate_filesystem(base,label,filesystem,as_path=True)
         self.scope,self.expected=build_partition_image(payload,self.file,sector,filesystem)
+        if workload in PAYLOAD_WORKLOADS:
+            # Only disposable generated inputs; the independent file manifest
+            # and sealed wrapped source are retained for the whole trial.
+            payload.unlink();shutil.rmtree(base/'payload-tree')
         loop=subprocess.check_output(['losetup','--find','--show','--read-only','--sector-size',str(sector),
                                       str(self.file)],text=True,timeout=15).strip()
         require(re.fullmatch(r'/dev/loop[0-9]+',loop) is not None,'Unexpected disposable loop name')
@@ -274,7 +318,11 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
 
     def import_files(self,mode,share=None):
         require(self.process.poll() is None,'Broker terminated before import')
-        with tempfile.TemporaryDirectory(prefix='xel-run225-import-',dir='/run') as temp:
+        if self.workload=='payload-dense-over4gib':
+            dense=os.stat('dense.bin',dir_fd=self.directory,follow_symlinks=False)
+            require(stat.S_ISREG(dense.st_mode) and dense.st_size>4*1024**3 and dense.st_blocks*512>=dense.st_size,
+                    'Actual mounted dense input geometry differs')
+        with generated_workspace('xel-run225-import-', '/mnt' if self.workload in PAYLOAD_WORKLOADS else '/run') as temp:
             base=Path(temp);os.chown(base,65534,65534);base.chmod(0o700)
             kind='cifs' if share is not None else 'local'
             output=oracle=base
@@ -285,36 +333,49 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
                 oracle=server/name
                 require(oracle.is_dir(),'CIFS output not present on independent server')
             lease,keep=os.pipe2(os.O_CLOEXEC)
+            def revoke():
+                nonlocal keep
+                if keep is not None:os.close(keep);keep=None
             scope=hashlib.sha256(json.dumps(asdict(self.scope),sort_keys=True).encode()).hexdigest()
             start=time.monotonic_ns()
             try:
-                result=subprocess.run(['/usr/bin/setpriv',
+                result=run_consumer(['/usr/bin/setpriv',
                     '--reuid=65534','--regid=65534','--clear-groups','--bounding-set=-all','--inh-caps=-all',
                     '--ambient-caps=-all','--no-new-privs',sys.executable,'-B',
                     str(Path(__file__).with_name('lab_run225_mounted_import.py').resolve()),str(self.directory),
-                    str(lease),str(base),mode,record_token(self.record),scope,self.filesystem,json.dumps(self.mapping['view']),os.readlink('/proc/self/ns/mnt'),str(output),kind,self.workload],pass_fds=(self.directory,lease),
-                    capture_output=True,timeout=180 if self.benchmark_manifest is not None else 60,env={'PATH':'/usr/sbin:/usr/bin:/bin','PYTHONPATH':os.getcwd(),'LC_ALL':'C'})
-            finally:os.close(lease);os.close(keep)
+                    str(lease),str(base),mode,record_token(self.record),scope,self.filesystem,json.dumps(self.mapping['view']),os.readlink('/proc/self/ns/mnt'),str(output),kind,self.workload],(self.directory,lease),revoke,timeout=1200 if self.workload in PAYLOAD_WORKLOADS else 180 if self.benchmark_manifest is not None else 60,env={'PATH':'/usr/sbin:/usr/bin:/bin','PYTHONPATH':os.getcwd(),'LC_ALL':'C'})
+            finally:os.close(lease);revoke()
             if result.returncode!=0:
                 print('RUN225_MOUNTED_CASE_FAILURE '+json.dumps({'method_fixture':self.method,'filesystem':self.filesystem,
                     'sector':self.sector,'destination':kind,'selection':mode,'elapsed_seconds':(time.monotonic_ns()-start)/1e9,
                     'returncode':result.returncode},sort_keys=True),flush=True)
                 # Generated fixture names only; distinguish stale client
                 # enumeration from missing server-side content.
-                print('Failed stage server tree:',sorted(str(p.relative_to(oracle)) for p in oracle.rglob('*')),flush=True)
-                print('Failed stage client tree:',sorted(str(p.relative_to(output)) for p in output.rglob('*')),flush=True)
+                for observation,root in (('server',oracle),('client',output)):
+                    entries=(str(p.relative_to(root)) for p in root.rglob('*'))
+                    sample=[];count=0
+                    for item in entries:
+                        if len(sample)<24:sample.append(item)
+                        count+=1
+                    print('Failed stage tree:',observation,count,sample,flush=True)
                 with sqlite3.connect(base/'state'/'state.sqlite') as conn:
-                    print('Failed manifest:',conn.execute('SELECT dest_path,kind,status FROM import_plan_entries').fetchall(),flush=True)
+                    print('Failed manifest counts:',conn.execute('SELECT kind,status,COUNT(*) FROM import_plan_entries GROUP BY kind,status').fetchall(),flush=True)
+                    print('Failed manifest sample:',conn.execute('SELECT dest_path,kind,status FROM import_plan_entries ORDER BY ordinal LIMIT 24').fetchall(),flush=True)
+            if result.returncode<0 or b'NativeReleaseUnconfirmed' in result.stderr:
+                raise NativeReleaseUnconfirmed('Mounted consumer release unconfirmed: '+repr(result.stderr))
             require(result.returncode==0,'Unprivileged mounted import failed: '+repr(result.stderr))
             print(result.stdout.decode().strip(),flush=True)
             if self.benchmark_manifest is not None:
-                require(mode=='whole','Original benchmark requires whole volume')
+                require(mode=='whole','Generated benchmark requires whole volume')
                 expected=self.benchmark_manifest
-                require(independent_manifest(oracle/'archive')==expected,'Original corpus server-side manifest differs')
+                require(independent_manifest(oracle/'archive')==expected,'Generated corpus server-side manifest differs')
+                if self.workload=='payload-dense-over4gib':
+                    dense=(oracle/'archive'/'dense.bin').stat()
+                    require(dense.st_size>4*1024**3 and dense.st_blocks*512>=dense.st_size,'Dense large-file output geometry differs')
                 files={p:r[2] for p,r in expected.items() if r[0]=='file'}
                 self.check_manifest_db(base,output,oracle,files)
                 verify_fd(self.source_fd,self.record);denied_exclusive(self.loop)
-                print('RUN225_ORIGINAL_CORPUS '+json.dumps({'method_fixture':self.method,'filesystem':self.filesystem,
+                print('RUN225_ORIGINAL_CORPUS '+json.dumps({'method_fixture':self.method,'filesystem':self.filesystem,'workload':self.workload,
                     'destination':kind,'verified_files':len(files),'verified_bytes':sum(r[1] for r in expected.values() if r[0]=='file'),
                     'elapsed_to_oracle_seconds':(time.monotonic_ns()-start)/1e9,
                     'scope':'mounted fixture only; child launch through independent oracle; excludes broker setup/release'},sort_keys=True),flush=True)
@@ -487,18 +548,27 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
             require(self.channel.recv(128)==b'released','Broker release unconfirmed')
             require(self.process.wait(timeout=10)==0,'Broker release exit mismatch')
         self.channel.close();self.channel=None
+        self.confirm_mapping_gone()
+        verify_fd(self.source_fd,self.record);denied_exclusive(self.loop)
+        print(f'PASS: {self.method} independent scoped mapping release after {"SIGKILL" if crash else "revocation"}, source lease retained',flush=True)
+
+    def confirm_mapping_gone(self):
+        if self.mapping is None:return
         sys=Path('/sys/class/block')/self.mapping['name']/'loop'/'backing_file'
         deadline=time.monotonic()+5
         while sys.exists() and time.monotonic()<deadline:time.sleep(.05)
-        require(not sys.exists(),'Observer could not confirm released scoped mapping')
-        verify_fd(self.source_fd,self.record);denied_exclusive(self.loop)
-        print(f'PASS: {self.method} independent scoped mapping release after {"SIGKILL" if crash else "revocation"}, source lease retained',flush=True)
+        if sys.exists():raise NativeReleaseUnconfirmed('Observer could not confirm released scoped mapping')
 
     def finish(self):
         if self.directory is not None:os.close(self.directory);self.directory=None
         if self.channel is not None:self.channel.close();self.channel=None
         if self.process is not None and self.process.poll() is None:
-            self.process.kill();self.process.wait(timeout=10)
+            try:self.process.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                self.process.kill();self.process.wait(timeout=10)
+        # Never release the original exclusive source or mark cleanup if the
+        # detached consumer may still hold its private scoped mapping.
+        self.confirm_mapping_gone()
         if self.source_fd is not None:os.close(self.source_fd);self.source_fd=None
         if self.loop is not None:
             self.check_owned()
@@ -621,7 +691,7 @@ def benchmark():
     require(not failures,'Original corpus mounted benchmark failures: '+repr(failures))
 
 
-def scale_inventory():
+def disk_workspace(required_bytes,required_inodes):
     require(os.environ.get('CI')=='true' and os.environ.get('GITHUB_ACTIONS')=='true' and os.geteuid()==0,
             'Dedicated disposable CI only')
     parent=Path('/mnt')
@@ -634,8 +704,13 @@ def scale_inventory():
                 'Scale lab requires an independently identified disk-backed workspace')
     finally:os.close(fd)
     require(stat.S_ISDIR(st.st_mode) and st.st_uid==0 and not st.st_mode&0o022
-            and space.f_bavail*space.f_frsize>=3*1024**3 and space.f_favail>=150000,
+            and space.f_bavail*space.f_frsize>=required_bytes and space.f_favail>=required_inodes,
             'Insufficient trusted disk-backed space or inodes for isolated scale lab')
+    return parent
+
+
+def scale_inventory():
+    parent=disk_workspace(3*1024**3,150000)
     for workload,method in (('inventory-100001','C'),('inventory-long-listing','D+')):
         with tempfile.TemporaryDirectory(prefix='xel-run225-scale-',dir=parent) as temp:
             trial=Trial(Path(temp),method,512,workload=workload)
@@ -644,8 +719,54 @@ def scale_inventory():
             finally:trial.finish()
 
 
+def payload_scale(workload):
+    files,dirs,total,image_bytes=PAYLOAD_WORKLOADS[workload]
+    # Peak construction: generated payload, original image and wrapped image.
+    # Then delete only those generated inputs and retain source plus output.
+    parent=disk_workspace(total+2*image_bytes+2*1024**3,max(5000,3*(files+dirs)))
+    failures=[]
+    for method,kind in (('C','local'),('D+','cifs')):
+        disk_workspace(total+2*image_bytes+2*1024**3,max(5000,3*(files+dirs)))
+        trial=None;begin=None;status='failed';cleanup_attempted=False
+        def cleanup_trial():
+            nonlocal status,cleanup_attempted
+            if trial is None or cleanup_attempted:return
+            cleanup_attempted=True
+            try:trial.finish()
+            except BaseException:
+                status='cleanup-unconfirmed';raise
+        with generated_workspace('xel-run225-payload-',parent) as temp:
+            try:
+                trial=Trial(Path(temp),method,512,workload=workload)
+                if kind=='local':
+                    begin=time.monotonic()
+                    trial.start();trial.import_files('whole');trial.release()
+                else:
+                    with cifs(disk_backed=True) as share:
+                        # Begin after separate server setup, as in the
+                        # original corpus trial; mount/cleanup included.
+                        begin=time.monotonic()
+                        try:trial.start();trial.import_files('whole',share);trial.release()
+                        finally:cleanup_trial() # verified source/mapping cleanup before SMB teardown
+                status='verified'
+            except Exception as exc:
+                failures.append((method,kind,repr(exc)))
+                print('RUN225_PAYLOAD_FAILURE '+repr(failures[-1]),flush=True)
+                if status=='cleanup-unconfirmed':raise
+                if isinstance(exc,NativeReleaseUnconfirmed):
+                    status='consumer-release-unconfirmed';raise
+            finally:
+                try:cleanup_trial()
+                finally:
+                    print('RUN225_PAYLOAD_TRIAL '+json.dumps(dict(workload=workload,method_fixture=method,destination=kind,
+                        files=files,logical_bytes=total,status=status,elapsed_mount_to_release_and_source_oracle_seconds=None if begin is None else time.monotonic()-begin,
+                        scope='diagnostic mounted fixture; methods/destinations differ; not scored'),sort_keys=True),flush=True)
+    require(not failures,'Generated payload fixture failures: '+repr(failures))
+
+
 if __name__=='__main__':
     if sys.argv[1:2]==['--broker']:child(sys.argv[2:])
     elif sys.argv[1:]==['--benchmark']:benchmark()
     elif sys.argv[1:]==['--scale-inventory']:scale_inventory()
+    elif len(sys.argv)==3 and sys.argv[1]=='--payload-scale':payload_scale(sys.argv[2])
     else:main()

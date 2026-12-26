@@ -1,0 +1,67 @@
+name: Run 22.5 generated payload scale diagnostics
+# Explicit development checkpoint only; no schedule or promotion.
+on:
+  push:
+    branches:
+      - 'feature/run22-5-truenas-import-work'
+    paths:
+      - '.github/workflows/run225-payload-scale.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  payload:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        workload: [payload-10000-small, payload-mixed-1gib, payload-dense-over4gib]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare disposable hosted lab and exclude automounters
+        run: |
+          set -eu
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends e2fsprogs util-linux rsync samba cifs-utils
+          sudo systemctl stop smbd.service nmbd.service || true
+          for unit in udisks2.service autofs.service; do
+            state=$(systemctl show --property=LoadState --value "$unit" || true)
+            if [ "$state" != not-found ]; then
+              sudo systemctl mask --runtime --now "$unit"
+              sudo systemctl reset-failed "$unit" || true
+            fi
+            systemctl show --property=LoadState --property=ActiveState "$unit" || true
+          done
+          df -h /mnt
+          df -i /mnt
+      - name: Actual generated ext4 mounted payload and independent local/CIFS oracle
+        run: |
+          set -euo pipefail
+          code=$(sudo mktemp -d /run/xel-run225-payload-code-XXXXXX)
+          sudo mkdir "$code/tests"
+          sudo cp -R xel_importer "$code/"
+          for file in lab_run225_mount_broker.py lab_run225_slice_mapping.py lab_run225_mounted_import.py lab_run225_inventory_scale.py lab_run225_cifs.py qualify_run18_rsync.py; do
+            sudo cp "tests/$file" "$code/tests/"
+          done
+          sudo chown -R root:root "$code"
+          sudo find "$code" -type d -exec chmod 0555 {} +
+          sudo find "$code" -type f -exec chmod 0444 {} +
+          diff -qr xel_importer "$code/xel_importer"
+          for file in lab_run225_mount_broker.py lab_run225_slice_mapping.py lab_run225_mounted_import.py lab_run225_inventory_scale.py lab_run225_cifs.py qualify_run18_rsync.py; do
+            cmp "tests/$file" "$code/tests/$file"
+          done
+          (cd "$code" && sudo env CI=true GITHUB_ACTIONS=true PYTHONPATH="$code/tests:$code" /usr/bin/python3 -B tests/lab_run225_mount_broker.py --payload-scale '${{ matrix.workload }}') 2>&1 | tee payload-evidence.txt
+      - name: Preserve diagnostic outcomes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: run225-payload-${{ matrix.workload }}-${{ github.sha }}
+          path: payload-evidence.txt
+          if-no-files-found: warn
+          retention-days: 14

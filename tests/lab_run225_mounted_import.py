@@ -11,7 +11,7 @@ from xel_importer.db import Database
 from xel_importer.manifest_store import ManifestStore
 from xel_importer.mounted_import import run_mounted_import
 from xel_importer.mount_view import MountView
-from lab_run225_inventory_scale import memory_sample
+from lab_run225_inventory_scale import memory_sample,PAYLOAD_WORKLOADS
 
 
 def main():
@@ -29,8 +29,8 @@ def main():
         conn.execute("INSERT INTO jobs VALUES('disposable',1,NULL,NULL,'[]','import','queued',1,'pending')")
     store=ManifestStore(db,1,'disposable',1,generation,scope,authorized)
     output=Path(output)
-    assert kind in ('local','cifs') and workload in ('fixture','run18-33')
-    assert workload!='run18-33' or (mode=='whole' and filesystem=='ext4')
+    assert kind in ('local','cifs') and workload in ('fixture','run18-33',*PAYLOAD_WORKLOADS)
+    assert workload=='fixture' or (mode=='whole' and filesystem=='ext4')
     if kind=='cifs':
         from xel_importer.storage import mount_id
         with open('/proc/self/mountinfo') as stream:
@@ -49,6 +49,10 @@ def main():
         # reservation claim. The lab owns the stage/archive exclusively.
         free=os.fstatvfs(destfd)
         ceiling,max_count=(40*1024*1024,100) if workload=='run18-33' else (1024*1024,64)
+        if workload in PAYLOAD_WORKLOADS:
+            files,dirs,total,_=PAYLOAD_WORKLOADS[workload]
+            if (size,count)!=(total,files+dirs):return False
+            ceiling,max_count=total,files+dirs
         return 0<size<=ceiling and 0<count<=max_count and free.f_bavail*free.f_frsize>=size+1024*1024
     try:
         selected=None if mode=='whole' else (((b'selected',b'keep.txt'),(b'selected',b'empty')) if filesystem=='ext4' else ((b'sample.txt',),))

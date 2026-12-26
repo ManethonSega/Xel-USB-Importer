@@ -20,7 +20,8 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
   - [x] Exploratory actual nested read-only loop mapping from pinned exclusive FD (512/4096 sectors), exact edges, write refusal, confirmed mapping cleanup and unchanged source on disposable hosted runner. No runtime grant or actual C/D+ mount acceptance.
   - [x] Exploratory actual private ext4 mount and scoped blkid on both sector sizes; read-only flags, unprivileged bytes, write refusal, initial namespace hidden, explicit cleanup and forced isolated child crash release passed. Runtime integration, actual C/D+ independence and service crash/revocation remain open.
   - [x] Actual private FAT16, FAT32, exFAT and NTFS mount feasibility at 512 bytes; ext4 512/4096 normal and crash gates repeated successfully. D+ host-visible mapping isolation and runtime authority remain open.
-  - [x] Candidate ordinary C app/service profile admission, distinct paired one-use receipts, exact independent authority epoch/record and rewalked CIFS parent. Narrow adversarial review passed after companion-receipt, ancestry and malformed JSON regressions. Real guest/browser and mounted-engine integration remain open.
+  - [x] Candidate ordinary C app/service profile admission, distinct paired one-use receipts, exact independent authority epoch/record and rewalked CIFS parent. Narrow adversarial review passed after companion-receipt, ancestry and malformed JSON regressions. Real guest USB and mounted-engine integration remain open.
+  - [x] Actual standard C app HTTPS fixture full desktop, selected mobile and timed operator revocation, actual peer native reader and independent SMB bytes. Exact `74dc416` repeated 3/3; generated loop/guest guard, not ordinary mounted engine or real USB.
 - [ ] T06 Generalize D+ to independent device generations, multiple partitions and selective removal.
   - [x] Controlled baseline: existing host add refuses a second distinct generation before mutation; singleton mapper would stop A to start B. Versioned independent journal/worker architecture proposed and approved for disposable lab implementation.
   - [x] Approved v2 independent generation control-plane model, strict identities/default-off, per-slot release and all-read revocation, five focused tests and 26 hotplug regressions passed. Actual host journal and independent workers remain open.
@@ -41,6 +42,7 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
   - [x] Approved additive SQLite v15 plan/entry storage, checked states, raw names, identities and hashes; two RED/GREEN tests, private v14 backup/rollback, five Run 21 and six Run 5 tests passed. Paged API and runtime integration remain open.
   - [x] Bounded manifest pages and keyset cursor, normalized destination collision rollback, owner/generation/scope checks, digest seal, CAS attempt states and matched hashes/stage identity; two focused and two schema tests passed. No source/copy integration in that slice.
   - [x] Streaming mounted-source inventory, selected ancestry and explicit exclusions, excluded sibling collision refusal, source stamps, 600-file/80-level fixture and multiple pages. Real native timezone and paged API still open.
+  - [x] Actual 100001-entry and distinct 40044-entry/41880000-byte path workloads, every ordinal/raw/destination path independently checked, max 256 rows/page; current-mm peak 25892/29904 KiB. No native TSK serialized listing/HTTP or filesystem-specific precision qualification.
 - [ ] T09 Port the actual import sequence and run confined rsync for whole and selected trees.
   - [x] Actual fixed local rsync from the disposable verified private ext4 mount, separate whole/selected NUL manifests (5/2 files), empty dirs, newline name, no sibling/link/special leakage and independent hashes at both sector sizes. Runtime dependency, authorization, confinement and actual C/D+ remain open.
   - [x] Actual distinct pre-format whole-second timestamps for the ext4 fixture, independently matched for mounted source and both whole/selected staged directory/file readback on both sectors. No SMB or complete metadata qualification.
@@ -53,14 +55,19 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
 - [ ] T11 Exercise cancellation, interrupted imports, fresh reviewed resume, orphan cleanup and quarantine.
   - [x] Six disposable local tests of fresh-review confirmation of exact retained published output after missed acknowledgement. Changed bytes/inode/source, revocation and remaining stage fail closed. No process or runtime fresh-grant integration in that slice.
   - [x] Real rsync cancellation and process-group reaping; retained interrupted stage and original plan, fresh separate reviewed disposable revision passed with no deletion or change to old evidence. Partial publication, restart, quarantine and real grants remain open.
+  - [x] Actual same-held-mount CIFS lost-ack publication confirmation or tampered-byte refusal, four generated cases and independent oracle, fresh capability-free process without rewriting. Remount/replug or ordinary partial-job recovery not qualified.
+  - [x] Existing ordinary packaged D+ TSK/native imaging pause/resume and cancel repeated in independent offline reload exact `2f38a64`. Local further observed-withdrawal/same-CID fresh-review correction independently reviewed; exact enhanced browser/package pending `74dc416`. No process restart or replug acceptance.
 - [ ] **Checkpoint** Verified publication and interruption evidence complete.
 
 - [ ] T12 Connect preflight, automatic routing, idempotent submission and reporting to existing endpoints.
 - [ ] T13 Verify desktop and mobile multi-drive workflow, speed, ETA and terminal outcomes.
 - [ ] T14 Run Q01 through Q09 and compare end-to-end performance for C and D+ independently.
+  - [x] Eight original 33-file/33579034-byte mounted diagnostic trials, exact hashes and release, local 1.026–1.064 s / SMB 2.022–2.053 s. Not ordinary matched route scoring.
+  - [ ] Dedicated generated 10000 small files, mixed 1GiB, dense 4097MiB mounted diagnostic hosted matrix requested; no result/scored acceptance yet.
 - [ ] **Checkpoint** Operator workflow and measured speed targets evaluated.
 
 - [ ] T15 Build and independently reload the actual offline package and repeat qualification.
+  - [x] Preceding exact `2f38a64` release-shaped candidate passed full regression, runtime build, independent archive reload/offline guest installation and all six normal packaged D+ cases repeated. Existing TSK/ddrescue only; latest recovery correction and actual mounted-port package remain open.
 - [ ] T16 Complete the review and evidence record, update the ledgers and hand off to Run 23.
 - [ ] **Checkpoint** Final package and release decision recorded with no implied physical approval.
 

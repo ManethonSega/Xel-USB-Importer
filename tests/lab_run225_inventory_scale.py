@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import resource
+import random
 import select
 import subprocess
 import sys
@@ -18,6 +19,55 @@ from xel_importer.mounted_inventory import scan_manifest
 from xel_importer.mount_view import MountView
 
 WORKLOADS={'inventory-100001':(99900,101),'inventory-long-listing':(40000,44)}
+
+# Distinct generated payload axes. The two method labels use the same mounted
+# fixture engine, not ordinary method-specific acquisitions or scored trials.
+MIB=1024**2
+PAYLOAD_WORKLOADS={
+    'payload-10000-small':(10000,100,10000*1024,64*MIB),
+    'payload-mixed-1gib':(1038,3,1024*MIB,1280*MIB),
+    'payload-dense-over4gib':(1,0,4097*MIB,4608*MIB),
+}
+
+
+def payload_specs(workload):
+    if workload=='payload-10000-small':
+        for n in range(10000):yield (f'bucket-{n//100:03}',f'file-{n:05}.bin'),1024
+    elif workload=='payload-mixed-1gib':
+        for n in range(2):yield ('large',f'large-{n}.bin'),256*MIB
+        for n in range(4):yield ('medium',f'medium-64-{n}.bin'),64*MIB
+        for n in range(8):yield ('medium',f'medium-31-{n}.bin'),31*MIB
+        for n in range(1024):yield ('small',f'small-{n:04}.bin'),8*1024
+    elif workload=='payload-dense-over4gib':yield ('dense.bin',),4097*MIB
+    else:raise ValueError('Unknown generated payload workload')
+
+
+def prepare_payload(base,workload):
+    from qualify_run18_rsync import manifest as independent_manifest
+    files,dirs,total,image_bytes=PAYLOAD_WORKLOADS[workload]
+    tree=base/'payload-tree';tree.mkdir()
+    rng=random.Random('xel-run225-'+workload)
+    observed=count=0
+    for parts,size in payload_specs(workload):
+        path=tree.joinpath(*parts);path.parent.mkdir(parents=True,exist_ok=True)
+        with path.open('xb') as f:
+            remaining=size
+            while remaining:
+                n=min(MIB,remaining);f.write(rng.randbytes(n));remaining-=n
+            if size>4*1024**3:f.flush();os.fsync(f.fileno())
+        st=path.stat()
+        assert st.st_size==size,'Generated payload size differs'
+        if size>4*1024**3:assert st.st_blocks*512>=size,'Source large payload must be genuinely dense'
+        count+=1;observed+=size
+    assert (count,observed)==(files,total)
+    for path in tree.rglob('*'):os.utime(path,(1700000000,1700000000))
+    manifest=independent_manifest(tree)
+    assert len(manifest)==files+dirs and sum(row[1] for row in manifest.values() if row[0]=='file')==total
+    image=base/'payload.img'
+    with image.open('xb') as f:f.truncate(image_bytes)
+    subprocess.run(['mkfs.ext4','-q','-F','-m','0','-b','4096','-N',str(files+1000),'-d',str(tree),str(image)],check=True,timeout=240)
+    subprocess.run(['debugfs','-w','-R','rmdir lost+found',str(image)],check=True,timeout=30,capture_output=True)
+    return image,manifest
 
 
 def relative_parent(workload):

@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import pwd
 import secrets
+import shutil
 import signal
 import socket
 import subprocess
@@ -17,7 +18,7 @@ def run(args):
     subprocess.run(args,check=True,timeout=30)
 
 @contextlib.contextmanager
-def cifs(*,c_profile_scope=False,writer=None):
+def cifs(*,c_profile_scope=False,writer=None,disk_backed=False):
     if os.geteuid()!=0 or os.environ.get("GITHUB_ACTIONS")!="true" or os.environ.get("CI")!="true":
         raise RuntimeError("Dedicated disposable CI only")
     user=pwd.getpwnam(os.environ["SUDO_USER"])
@@ -26,21 +27,37 @@ def cifs(*,c_profile_scope=False,writer=None):
         raise RuntimeError("Only the generated lab's unprivileged runner may be the browser writer")
     uid,gid=writer or (65534,65534)
     with contextlib.ExitStack() as stack:
-        folder=stack.enter_context(tempfile.TemporaryDirectory(prefix="xel-run225-cifs-",dir="/run"))
-        base=Path(folder);base.chmod(0o711)
+        mounted=False;mount=None
+        def mount_remains():
+            if mount is None:return False
+            try:
+                target=str(mount)
+                return any(row.split()[4]==target or row.split()[4].startswith(target+'/')
+                           for row in Path('/proc/self/mountinfo').read_text().splitlines())
+            except (OSError,ValueError,IndexError):return True
+        def clean_generated(path):
+            if mounted or mount_remains():
+                print('REFUSE recursive fixture cleanup: CIFS release unconfirmed',flush=True)
+                return
+            shutil.rmtree(path)
+        base=Path(tempfile.mkdtemp(prefix="xel-run225-cifs-",dir="/run"));base.chmod(0o711)
+        stack.callback(clean_generated,base)
         share=base/"export"
         # The independent C checker opens each ancestor as the non-root
         # writer. Keep Samba private data in the original protected /run
         # directory, and use a separate readable /mnt ancestor containing
         # only the generated destination and non-secret scope profile.
-        if c_profile_scope:
-            public=Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="xel-run225-cifs-",dir="/mnt")))
+        if c_profile_scope or disk_backed:
+            public=Path(tempfile.mkdtemp(prefix="xel-run225-cifs-",dir="/mnt"))
+            stack.callback(clean_generated,public)
             public.chmod(0o755)
             mount=public/"mount"
+            if disk_backed:share=public/"export"
         else:mount=base/"mount"
         mount.mkdir(mode=0o700)
-        for name in ("export","private","state","cache","locks","run","rpc","winbind"):
+        for name in ("private","state","cache","locks","run","rpc","winbind"):
             (base/name).mkdir(mode=0o700)
+        share.mkdir(mode=0o700)
         os.chown(share,user.pw_uid,user.pw_gid)
         with socket.socket() as sock:
             sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
@@ -123,7 +140,10 @@ finally:os.close(root)
             raise
         finally:
             try:
-                if mounted:run(["umount",str(mount)])
+                if mounted:
+                    run(["umount",str(mount)])
+                    if mount_remains():raise RuntimeError("CIFS mount release unconfirmed")
+                    mounted=False
             finally:
                 if daemon.poll() is None:os.killpg(daemon.pid,signal.SIGTERM)
                 daemon.wait(timeout=15)
