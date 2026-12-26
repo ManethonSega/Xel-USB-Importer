@@ -333,7 +333,7 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
 
     def inventory_scale(self):
         require(self.workload in WORKLOADS and self.process.poll() is None,'Live generated scale broker required')
-        with tempfile.TemporaryDirectory(prefix='xel-run225-scale-inventory-',dir='/run') as temp:
+        with tempfile.TemporaryDirectory(prefix='xel-run225-scale-inventory-',dir='/mnt') as temp:
             base=Path(temp);os.chown(base,65534,65534);base.chmod(0o700)
             scope=hashlib.sha256(json.dumps(asdict(self.scope),sort_keys=True).encode()).hexdigest()
             lease,keep=os.pipe2(os.O_CLOEXEC)
@@ -361,7 +361,7 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
                     if kind=='dir':
                         require(path in dirs,'Unexpected directory in scale inventory');dirs.remove(path)
                     else:
-                        require(kind=='file' and path==(*parts,filename(count)),'Missing, duplicate or wrong scale file path')
+                        require(kind=='file' and path==(*parts,filename(self.workload,count)),'Missing, duplicate or wrong scale file path')
                         count+=1
                         text_bytes+=len('/'.join(path).encode('utf-8'))+1
             require(count==files and not dirs,'Independent scale inventory count differs')
@@ -609,8 +609,20 @@ def benchmark():
 def scale_inventory():
     require(os.environ.get('CI')=='true' and os.environ.get('GITHUB_ACTIONS')=='true' and os.geteuid()==0,
             'Dedicated disposable CI only')
+    parent=Path('/mnt')
+    st=parent.lstat();space=os.statvfs(parent)
+    fd=os.open(parent,storage.DIR_FLAGS)
+    try:
+        matching=[line for line in Path('/proc/self/mountinfo').read_text().splitlines()
+                  if int(line.split()[0])==storage.mount_id(fd)]
+        require(len(matching)==1 and matching[0].split(' - ')[1].split()[0] in ('ext4','xfs','btrfs'),
+                'Scale lab requires an independently identified disk-backed workspace')
+    finally:os.close(fd)
+    require(stat.S_ISDIR(st.st_mode) and st.st_uid==0 and not st.st_mode&0o022
+            and space.f_bavail*space.f_frsize>=3*1024**3 and space.f_favail>=150000,
+            'Insufficient trusted disk-backed space or inodes for isolated scale lab')
     for workload,method in (('inventory-100001','C'),('inventory-long-listing','D+')):
-        with tempfile.TemporaryDirectory(prefix='xel-run225-scale-',dir='/run') as temp:
+        with tempfile.TemporaryDirectory(prefix='xel-run225-scale-',dir=parent) as temp:
             trial=Trial(Path(temp),method,512,workload=workload)
             try:
                 trial.start();trial.inventory_scale();trial.release()

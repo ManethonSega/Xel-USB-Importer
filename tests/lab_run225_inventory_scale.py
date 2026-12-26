@@ -22,10 +22,12 @@ WORKLOADS={'inventory-100001':(100000,1),'inventory-long-listing':(40000,4)}
 
 def relative_parent(workload):
     _,depth=WORKLOADS[workload]
+    if workload=='inventory-100001':return ('files',)
     return tuple(f'folder-{n:02}-'+('x'*190) for n in range(depth))
 
 
-def filename(n):
+def filename(workload,n):
+    if workload=='inventory-100001':return f'file-{n:06}.txt'
     return f'file-{n:06}-'+('f'*215)+'.txt'
 
 
@@ -34,7 +36,7 @@ def prepare(area,workload):
     tree=area/'scale-tree';tree.mkdir()
     parent=tree.joinpath(*relative_parent(workload));parent.mkdir(parents=True)
     for n in range(files):
-        with (parent/filename(n)).open('xb'):pass
+        with (parent/filename(workload,n)).open('xb'):pass
     image=area/'scale.img'
     with image.open('xb') as f:f.truncate(256*1024*1024)
     subprocess.run(['mkfs.ext4','-q','-F','-N',str(files+1000),'-d',str(tree),str(image)],check=True,timeout=120)
@@ -66,9 +68,13 @@ def main():
         while True:
             page=store.page(cursor,MAX_PAGE)
             assert page['state']=='sealed' and page['count']==files+depth
-            count+=len(page['entries']);pages+=1;maximum=max(maximum,len(page['entries']))
+            assert page['entries'] and len(page['entries'])<=MAX_PAGE
+            for row in page['entries']:
+                count+=1
+                assert row['ordinal']==count
+            pages+=1;maximum=max(maximum,len(page['entries']))
             if page['next'] is None:break
-            assert cursor<page['next'];cursor=page['next']
+            assert cursor<page['next']==count;cursor=page['next']
         assert count==files+depth and maximum<=MAX_PAGE
         print('RUN225_INVENTORY_SCALE '+json.dumps(dict(workload=workload,count=count,scan_seconds=scan,
             page_seconds=time.monotonic()-begin,pages=pages,max_page=maximum,
