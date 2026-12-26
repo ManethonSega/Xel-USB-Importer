@@ -320,7 +320,16 @@ def main(evidence,pair=None,scale_case=None,packaged=None):
         with fixture_root() as base:
             base.chmod(0o755)
             modules=base/'code';modules.mkdir(mode=0o755)
-            shutil.copytree(Path(__file__).resolve().parents[1]/'xel_importer',modules/'xel_importer',ignore=shutil.ignore_patterns('__pycache__'))
+            runtime=Path(auth.__file__).resolve().parent
+            if packaged is not None:
+                staged=Path(os.environ['XEL_LAB_OFFLINE_ROOT'])/'xel_importer'
+                require(runtime==staged and runtime!=Path(__file__).resolve().parents[1]/'xel_importer',
+                        'Refusing host code outside the staged offline image')
+                from xel_importer import generation_controller, dplus_mounted, mount_worker, c_authority
+                for unit in (generation_controller,dplus_mounted,mount_worker,c_authority):
+                    require(Path(unit.__file__).resolve().parent==runtime,'Unexpected supervisor module')
+                print('PASS: C and D+ broker, supervisor and peer sources come from the offline image',flush=True)
+            shutil.copytree(runtime,modules/'xel_importer',ignore=shutil.ignore_patterns('__pycache__'))
             for name in ('lab_run225_profile.py','lab_run225_package.py','lab_run225_scale.py','lab_run225_inventory_scale.py','lab_run225_simultaneous.py','run225_paired.py','qualify_run18_rsync.py','lab_run225_dplus_mount.py','test_dplus_hotplug.py','lab_run225_c_browser.py','lab_run225_cifs.py','lab_reviewed_loop.py','lab_operator_browser.py','browser_smoke.py'):
                 shutil.copyfile(Path(__file__).with_name(name),modules/name)
             # All worker identities can traverse the root-owned immutable code.

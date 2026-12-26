@@ -32,6 +32,9 @@ name: Run 22.5 candidate offline package checkpoint
 # Fourteenth checkpoint: verify source revision and build manifest before reload,
 # queue three reviewed imports across two worker slots and exercise concurrent
 # desktop and mobile starts including port and release evidence.
+# Fifteenth checkpoint: load supervisor, broker and helper Python from the
+# exact verified image. Check clean boot preferences and per-file publication
+# receipts across all three views after web loss. No host reader recompilation.
 # No timer and no promotion. Work branch results are development evidence.
 on:
   push:
