@@ -1,6 +1,6 @@
 ## Active extension before Run 23
 
-**Run 22.5, 26 December 2026.** 13/16 implementation tasks accepted (T01 through T13). [Current evidence and remaining work](evidence/run22-5/private-server.md). C and D+ passed whole and selected mixed GPT imports. The operator browser now fills in the authorized folder per drive. Matching single-volume continuation requires fresh approval. Balanced workload scoring, the exact offline build and the release decision remain open. Disposable systems only.
+**Run 22.5, 26 December 2026.** 14/16 implementation tasks accepted (T01 through T14). [Current evidence and remaining work](evidence/run22-5/private-server.md). Both methods passed all four paired comparisons on each workload. The installed D+ control test passed. Independent offline reload and final release acceptance remain open. Disposable systems only.
 
 
 [Run 22.5](RUN_22_5.md) ports the two historical TrueNAS import modules and tests verified accelerated copying for C and D+. It retains the [main benchmark failure](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51587565634/job/159444653293) as a required baseline. Implementation is under way on the work branch. Run 22.3 and 22.4 keep their historical results.

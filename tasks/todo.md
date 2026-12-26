@@ -1,6 +1,6 @@
 ## Run 22.5 implementation checklist
 
-**Run 22.5, 26 December 2026.** 13/16 implementation tasks accepted (T01 through T13). [Current evidence and remaining work](../docs/evidence/run22-5/private-server.md). C and D+ passed whole and selected mixed GPT imports. The operator browser now fills in the authorized folder per drive. Matching single-volume continuation requires fresh approval. Balanced workload scoring, the exact offline build and the release decision remain open. Disposable systems only.
+**Run 22.5, 26 December 2026.** 14/16 implementation tasks accepted (T01 through T14). [Current evidence and remaining work](../docs/evidence/run22-5/private-server.md). Both methods passed all four paired comparisons on each workload. The installed D+ control test passed. Independent offline reload and final release acceptance remain open. Disposable systems only.
 
 
 [Detailed design](../docs/RUN_22_5.md) · [Dependencies and proof per task](../docs/RUN_22_5.md#ordered-implementation-work) · [Qualification](../docs/RUN_22_5.md#qualification-contract)
@@ -81,7 +81,7 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
   - [x] The [post-crash report](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51974975634/job/160698172129) matched six published files in the browser, JSON and CSV against retained bytes.
   - [x] Two views in one operator session started full and selected imports. Mobile history showed distinct USB ports. The restart report showed incomplete verification and retained capacity.
   - [x] Mobile C and D+ paged selection crossed 264 entries, filtered the intended folder and excluded all unselected siblings.
-- [ ] T14 Run Q01 through Q09 and compare end-to-end performance for C and D+ independently.
+- [x] T14 Run Q01 through Q09 and compare end-to-end performance for C and D+ independently.
   - [x] [All eight small benchmark pairs](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51978130967) passed on 6067b00. The full audit remains incomplete on both methods.
   - [x] [Paired scale controls](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51968146340) recorded all failures and unchanged source hashes. Both 10,000-file routes timed out for both methods. No scale speedup claim.
   - [x] [Ordinary paired measurements](../docs/evidence/run22-5/https-metrics.json) include timed-out controls. Mixed and dense transfers verified individually. The 10,000-file ordinary cases missed their deadlines.
@@ -89,7 +89,7 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
   - [x] Generated mixed 1 GiB and dense 4097 MiB independent local/CIFS mounted fixture trials passed on exact `6c50f74`; mount-to-source-oracle 29.787/34.123 s and 37.533/35.697 s respectively. Not matched ordinary route scoring.
   - [x] Actual 10000-small-file fixture: 191.962 s local / 330.395 s SMB, independent hashes/mtime and exact release, all three diagnostic jobs passed. No ordinary matched-route score.
   - [x] Corrected `c3da66a` 202/202 focused, full independent 40+4+8+2 mounted/scale repeat and 20 exact release/source-hash oracles passed.
-- [ ] **Checkpoint** Operator workflow and measured speed targets evaluated.
+- [x] **Checkpoint** Operator workflow and measured speed targets evaluated.
 
 - [ ] T15 Build and independently reload the actual offline package and repeat qualification.
   - [x] [Independent offline reload on 6067b00](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51978131024/job/160714716417) repeated both mounted C cases and all 12 D+ lab cases. The separate archive audit checked 53 layers, 74 application files and the three configuration archives.
