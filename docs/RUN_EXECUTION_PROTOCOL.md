@@ -2,6 +2,16 @@
 
 Applies to Runs 17-24 **and every inserted corrective run**. Requested by Sega on 19 December 2026. [Active plan](REMAINING_RUNS.md) · [Component matrix](OPEN_SOURCE_INTEGRATION.md) · [strict acceptance](REQUIREMENTS.md) · [hardware H checks](ACCEPTANCE.md).
 
+## Private server verification for Run 22.5
+
+Approved on 26 December 2026. This section takes precedence over older cadence and approval wording for Run 22.5. Keep all sixteen tasks. Work continuously through integration, transfer, recovery, measurement and release. A task may close when its own deliverables and dependencies pass. Count earlier matching evidence once. Do not equate development archive success with an installed feature.
+
+* Use focused behavioral tests as changes land. Batch related work. Rebuild and independently reload the full offline package at release qualification or after a material correction to the candidate. A documentation change alone needs no package rebuild.
+* Keep one consolidated independent review, including the fixes for its findings. A distinct second model is optional, even on critical changes. User permission for a material new privilege, dependency or destructive action remains separate.
+* Optimize around a job-specific grant. Permit automatic renewal of an unchanged live scope after fresh validation. Never extend a lost or revoked grant. Monitor withdrawal, stop on a changed device or destination, and recheck before publication. No handwritten per-job configuration in the ordinary workflow.
+* Mandatory checks cover read-only source access, boot, pool and app disk exclusions, authenticated destination access, space, no overwrite, independent content verification, safe cancellation, exact release and identity on reconnect. Keep failure evidence and test interruptions on disposable media. A fresh copy cannot count as a resumed transfer.
+* Defer enterprise directory federation and multi-tenant administration to later deployment planning. Ordinary local user permissions, changed ACLs, revoked access, blocked shares and server-side write failures remain in scope. No unsupported production or hardware claims.
+
 ## Verification cadence from Run 19 onward
 
 Sega approved this cadence on 21 December 2026 for Run 19, subsequent runs and their corrections. It governs frequency wherever older checklists or handoffs differ. All original acceptance criteria, release restrictions and F/E/OSS/H evidence remain required.
