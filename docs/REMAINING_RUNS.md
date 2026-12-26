@@ -1,9 +1,9 @@
-## Proposed extension before Run 23
+## Active extension before Run 23
 
-**Run 22.5, 26 December 2026.** Three of sixteen tasks accepted. The [generated lab](evidence/run22-5/README.md) verified three queued D+ imports across two live mounts, concurrent desktop and mobile submissions, crash quarantine, and a fresh import that preserved prior files. Clean boot preference retention is simulated. The 33-file benchmark passed all eight pairs. The ordinary 10,000-file imports timed out on both C and D+. Installed multi-device operation, in-place recovery, large-workload qualification, final reviews and offline acceptance remain open. No production deployment or promotion.
+**Run 22.5, 26 December 2026.** Three of sixteen tasks accepted. The [disposable lab](evidence/run22-5/README.md) demonstrated two concurrent D+ imports, a queued third drive, selective interruption and a fresh import that preserved earlier files. The reviewed C authority now selects the mounted worker in opt-in ext4 tests. The 10,000-file HTTPS cases timed out for both methods. The installed services, in-place recovery, broader filesystem support, performance, critical review and final offline acceptance remain open. No production deployment or promotion.
 
 
-[Run 22.5](RUN_22_5.md) would port the two historical TrueNAS import modules and qualify verified accelerated copying for C and D+. It retains the [main benchmark failure](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51587565634/job/159444653293) as a required baseline. Implementation is under way on the work branch. Run 22.3 and 22.4 keep their historical results.
+[Run 22.5](RUN_22_5.md) ports the two historical TrueNAS import modules and tests verified accelerated copying for C and D+. It retains the [main benchmark failure](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51587565634/job/159444653293) as a required baseline. Implementation is under way on the work branch. Run 22.3 and 22.4 keep their historical results.
 
 ## Run 22 software and disposable-lab exit · 24 December 2026
 
@@ -203,7 +203,7 @@ SMART, streaming TSK and measured Rsync decision.
 
 ## Run 22.5 | Direct TrueNAS import and verified rsync
 
-One proposed scope extension with [16 ordered tasks and separate C/D+ acceptance](RUN_22_5.md). Maintain per-disk authorization and exclusive release. Prove real rsync execution, verified bytes, multi-volume and concurrent drive handling, metadata reporting, interruption, realistic performance and offline deployment. The existing conditional 22A contingency remains distinct.
+One active scope extension with [16 ordered tasks and separate C/D+ acceptance](RUN_22_5.md). Maintain per-disk authorization and exclusive release. Prove real rsync execution, verified bytes, multi-volume and concurrent drive handling, metadata reporting, interruption, realistic performance and offline deployment. The existing conditional 22A contingency remains distinct.
 
 ## Run 23: Standalone installation, dependency qualification and migration
 
@@ -233,7 +233,7 @@ Additional skills: shipping-and-launch, security-and-hardening, debugging-and-er
 
 ## Where to start
 
-Review [proposed Run 22.5](RUN_22_5.md) before the Run 23 package freeze. Start authorized work from the current verified main revision, recording the outstanding main benchmark failure. Read [NEXT_ACTION](NEXT_ACTION.md), [Run 22 final report](RUN_22.md), [mandatory run protocol](RUN_EXECUTION_PROTOCOL.md), [component execution matrix](OPEN_SOURCE_INTEGRATION.md), and [living task checklist](../tasks/todo.md). Before coding, confirm the dependency and safety gates. Run 23 has not started; neither physical method is qualified. Apply the revised verification cadence. Historical interim statuses below are superseded by the recorded exact lab exits.
+Resume [Run 22.5](RUN_22_5.md) on the existing work branch before the Run 23 package freeze. Preserve the baseline failure, T02 qualification and the independent review findings. Read [NEXT_ACTION](NEXT_ACTION.md), [Run 22 final report](RUN_22.md), [mandatory run protocol](RUN_EXECUTION_PROTOCOL.md), [component execution matrix](OPEN_SOURCE_INTEGRATION.md), and [living task checklist](../tasks/todo.md). Before coding, confirm the dependency and safety gates. Run 23 has not started; neither physical method is qualified. Apply the revised verification cadence. Historical interim statuses below are superseded by the recorded exact lab exits.
 
 <details>
 <summary>Historical Run 17 and Run 18 interim handoffs</summary>

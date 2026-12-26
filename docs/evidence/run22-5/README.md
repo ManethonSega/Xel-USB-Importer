@@ -1,5 +1,59 @@
 # Run 22.5 evidence
 
+## Reviewed acquisition and rediscovery, 26 December 2026
+
+**Decision for [6067b00](https://github.com/ManethonSega/Xel-USB-Importer/commit/6067b00d051cb27e8d3bec4974982dd4c98e38ff). Keep the candidate on the work branch.** Three of sixteen tasks are accepted. T04 through T16 remain open. No original media, production systems or physical test results are included. Results below supersede earlier status notes only within their tested scope.
+
+### Failures, corrections and independent review
+
+1. **Competing mounts.** On [8af3e50](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51975739586/job/160700561014) a free loop number became occupied before the second worker could claim it. Teardown declined to detach an unconfirmed mapping. Five new regression cases failed before implementation. [c1c3395](https://github.com/ManethonSega/Xel-USB-Importer/commit/c1c33957c314be3819fb1e0f644fdb6f104e7aef) validates the candidate, checks the source again and treats only successful atomic configuration as ownership. It retries an occupied candidate at most eight attempts in total. The losing worker closes only its own descriptor. A release check may still conservatively quarantine an immediately reused loop name. All 13 focused tests passed independently. The [broker](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51976916880) and [concurrent browser replay](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51976916861/job/160704282693) passed. This exercises real concurrency without asserting that the kernel repeated the same collision.
+2. **C worker selection.** The consolidated review identified a mounted-worker factory that existed only in the browser fixture. [bbfdd12](https://github.com/ManethonSega/Xel-USB-Importer/commit/bbfdd12ec2cc798acba990d562156a8286b049ad) moved selection into the authority. The optional disposable guest layout checks private state and broker roots, the writer identity, an exact paired preflight and job, and an eligible read-only whole volume. Default service behavior remains native. The fixture still supplies the generated device opener and guest observations. [Full and selected HTTPS imports](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51977360795/job/160705695326) passed. Independent review passed 22 profile tests and 23 of 24 authority tests with one local socket skip. The service example has no added capabilities or writable paths. Its installed environment remains unqualified.
+3. **D+ restart.** [d2465e5](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51977704373/job/160706769451) started discovery before issuing fresh slot reviews. The generated startup callback rediscovered three devices for the queue case and one on reconnection. Disabled startup did not scan. Host enumeration is separately tested against controlled observations. A changed middle disk originally aborted startup after the first was recorded. The next review identified an overly broad exception handler for global inventory failures. Both defects were reproduced. The correction distinguishes per-device refusals from lost mount, swap and ZFS evidence, a changed host policy, preference changes, and journal or ownership errors. There were 119 focused passes and 79 independently rerun passes. Real pool topologies, physical USB events, reboot and the installed host rule remain outside this result.
+4. **Review disposition.** The independent consolidated review of the 152-file change through `8af3e50` against `e6b653d` requested changes. The same reviewer independently checked the above corrections. The current review covers correctness, authorization and release, installation boundaries, maintainability of separate test launchers and the failed performance criteria. It does not provide a distinct-model opinion for these critical changes. The earlier Fusion disposition for T02 retains its narrow scope. No overall approval or promotion.
+
+### Reproducible checks
+
+The [focused hosted job](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51978130916/job/160708119695) passed 319 tests across seven commands. Local `python -m unittest discover -s tests -v` ran 712 tests in 228.810 seconds with 686 passes and 26 skips for missing native tools, filesystem utilities or Unix socket binding. Local dependency consistency, Python compilation, shell syntax, JavaScript syntax, progress isolation, stale browser reply checks and whitespace checks passed. The two time measurements below have different boundaries. Stop time ends at the operator report. The later retained-file count comes from the independently checked server tree after shutdown and can include a file already in flight.
+
+### Acceptance by test group
+
+| Group | Evidence on generated media | Required to close |
+| --- | --- | --- |
+| Q01 | Standalone filesystem fixtures and ordinary full and selected ext4 copies | Installed per-volume detection and transfer across all listed filesystems and layouts |
+| Q02 | Scoped probe and refusal tests | Operator-facing reasons and eligible next actions on both ordinary routes |
+| Q03 | Two concurrent D+ mounts, third job queued, cancellation and selective withdrawal | Two partitions on a drive, controller and dock scenarios, installed multi-device operation |
+| Q04 | Bounded mounted pages and observed modification times | Large native inventory without full materialization, raw names, locale and timestamp ambiguity in the ordinary workflow |
+| Q05 | CIFS byte oracle, authorization and no-replace checks | Complete quota, disconnect, ACL and changed-output matrix on C and D+ |
+| Q06 | Fresh 98-file import preserves prior files. Crash leaves old work quarantined | Fresh independent review for retained work, restart at each publication state and continuation after verified identity matches |
+| Q07 | Mobile and desktop, stopped switch, simulated clean boot preference changes | Actual installed supervisor across reboot, rediscovery and recovery from nonempty or uncertain shutdown |
+| Q08 | Native imaging regression and combined NIST recovery evidence | Repeat the complete imaging and recovery matrix against the final installed revision |
+| Q09 | Pinned tools, guarded mount denials and native route checks | Explicit per-volume choice, eligibility and preflight-only fallback under each injected fault |
+
+The remaining C and D+ grant flows depend on independent provisioning. Import review expires within 900 seconds and there is no qualified long-job renewal. Retained reviewed imports deliberately refuse ordinary in-place resume. A successful fresh import to another folder cannot qualify restoration of an interrupted attempt. The standard D+ installer still starts the single-device manager. The candidate multi-device host entry point is in-process only.
+
+### Small workload and unresolved scale results
+
+The [eight paired jobs](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51978130967) at `6067b00` verified every one of the 16 transfers, each with 33 files and 33,579,034 bytes. Both methods used four pairs, alternating route order and pre-read versus eviction-advised data. [Raw metrics](https-metrics.json) retain the earlier successes and failures, launch-to-oracle time, source hashes and resource readings. The largest observed pair-scope memory peak was 705,093,632 bytes. The counter covers the scope, not an individual engine.
+
+| Method | Median TSK | Median mounted rsync | Worst TSK | Worst mounted rsync |
+| --- | ---: | ---: | ---: | ---: |
+| C | 74.36 s | 26.33 s | 105.32 s | 37.44 s |
+| D+ | 71.48 s | 25.35 s | 91.29 s | 37.42 s |
+
+The `paired` audit passed for C and D+. Each TSK set had one observation over 90 seconds. This comparison is distinct from T02's original queue gate. The `all` audits correctly reported `INCOMPLETE Failed or empty scale trial`. Retain the [scale matrix](scale-metrics.json) at `16c588d` and the [unscored profile](#unscored-256-file-profile). There is no balanced scale result on this revision. Both 10,000-file routes previously timed out on both methods. No estimate for 12 TB follows from the small workload.
+
+### Browser and archive evidence
+
+The [ordinary HTTPS job](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51978130919/job/160708119775) on `6067b00` passed 12 D+ scenarios and both C and D+ full and selected ext4 paths. Eleven enabled restarts initiated observation before the next reviews. Two independent mounts overlapped and a third job waited until release. A mobile stop took 0.359 seconds to reach the report. The later fresh import verified all 98 files and preserved the 11 prior files. A separate application crash left seven published files matching the independent server tree, browser, JSON and CSV. Startup retained the reservation, marked verification incomplete and refused a stale retry. The selection test crossed the 264-entry page boundary on both routes.
+
+The [45 screenshot artifact](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51978130919/artifacts/17924490330) was checked against SHA-256 `c685827bac7f20e1725b049d503b53104242dab6b615fee13c9328bcbebf7297`. Spot checks covered separate mobile controls for usb1/2 and usb1/3, ongoing publication, retained crash state and selected C publication. The selected C report verified one 26-byte file, excluded 262 entries and confirmed release. Its singular file count still uses plural wording. GitHub evidence retention is limited to 14 days.
+
+* [Thirteenth reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51970937662/job/160692322656) matched the build image. This revision predates manifest transfer comparison.
+* [Fourteenth reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51973215223/job/160702222898) matched the build image and manifest. Independent reload preserved four files during a fresh import. A separate crash retained five files.
+* [Fifteenth build](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51975739599/job/160700560755) and [regression](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51975739599/job/160700560404) passed. Two of 691 regression tests were skipped for unavailable qemu-img and confined FFmpeg. The image supplied the Python modules and static assets for all 74 checked members. Three executable identities were verified. Eleven prior files survived a fresh import. Seven receipts survived a separate crash. This revision also had the independent simultaneous browser failure described above.
+
+The host-side test launcher and generated observations remain outside the web image. Tool checks inside the image do not prove the installed host has the same blkid. The ordinary installation, reboot and exact final independent review remain open even if the packaged test jobs pass.
+
 ## Concurrent imports, recovery and package boundaries, 26 December 2026
 
 **Work branch only. T01 through T03 accepted.** The installed multi-device service, fresh grants outside the disposable profile, complete Q01 through Q09 matrix, performance scoring and exact final package decision remain open. No original media, active promotion or physical authorization.

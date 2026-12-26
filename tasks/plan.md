@@ -1,8 +1,8 @@
-# Proposed Run 22.5 | TrueNAS SCALE 22.12 disk import
+# Run 22.5 in progress | TrueNAS SCALE 22.12 disk import
 
 [Implementation plan and architecture decisions](../docs/RUN_22_5.md) · [Task checklist](todo.md#run-225-implementation-checklist)
 
-The proposed extension covers both C and D+ before Run 23. T01 to T03 establish performance and provenance, T04 to T07 address device and mount isolation, T08 to T11 cover verified file transfer and interruption, T12 to T14 connect the browser and benchmark, and T15 to T16 qualify the package and handoff. No work has started. The previous execution records follow unchanged.
+This extension covers both C and D+ before Run 23. T01 to T03 establish performance and provenance, T04 to T07 address device and mount isolation, T08 to T11 cover verified file transfer and interruption, T12 to T14 connect the browser and benchmark, and T15 to T16 qualify the package and handoff. T01 through T03 are accepted. T04 through T16 remain open. The [live results and independent findings](../docs/evidence/run22-5/README.md) separate generated media, the installed services, matched performance trials and offline acceptance. The earlier execution records follow unchanged.
 
 # Run 20 execution record and closure (21 December 2026)
 

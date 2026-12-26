@@ -1,6 +1,16 @@
 # Requirements and acceptance register
 
-**25 December 2026 · Run 22.5:** T02 passed exact hosted checks but remains review-blocked. T04's [classification-only slice](evidence/run22-5/README.md#t04-classification-only-slice) does not establish live detection, mount or copy eligibility on C or D+. No F/E/OSS status changes; H01–H12 remain unperformed for both methods.
+**26 December 2026, Run 22.5.** T01 through T03 passed, including T02 independent re-review and the exact offline reload. [Run 22.5 evidence](evidence/run22-5/README.md) documents generated C and D+ workflows. Strict totals remain 4 S / 40 P / 0 M. E01 through E10 and OSS01 through OSS16 remain in scope. H01 through H12 remain unperformed for each method.
+
+| Requirements reviewed | Additional development evidence | Remaining acceptance work |
+| --- | --- | --- |
+| F05 through F09, F34 through F36 | Paired grants, read-only broker and independent D+ slot admission | Installed service discovery, source identity, per-volume routing and independent permissions |
+| F10 through F13, F37 | Whole and selected ext4 copies, separate SMB oracle and no-replace writer | Multi-volume workflows, metadata and collision matrix, interrupted publication |
+| F22 through F27, F40 | Two overlapping D+ mounts, queued third job, exact withdrawal, previous publication receipts | Reliable reviewed continuation, truthful status at every fault boundary and dependent jobs |
+| F29, F41 through F43 | Recorded workload costs and failures, isolated diagnostics | Balanced scale comparisons under both resource limits and independently qualified fallback |
+| F31 through F33, F44 | Archive build and clean load, stopped deployment switch in a disposable lab | Installed C and multi-drive D+ supervisor, restart and offline acceptance on the final revision |
+
+All other F rows retain their existing evidence and classification. Earlier records follow.
 
 **22 December 2026** · [Run 21 implementation and decision record](RUN_21.md). F23/F27/F28/F39 have new ordinary saved-image software paths, but strict F and physical H classifications do not change before exact hosted acceptance and later C/D+ and target qualification. E01 to E10 now have explicit partial/blocked/proposed dispositions. Earlier dated checkpoints retain their original scope.
 

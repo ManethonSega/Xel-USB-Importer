@@ -1,6 +1,6 @@
 # Acceptance on the Lenovo
 
-**Run 22.5, 26 December 2026.** Three of sixteen tasks accepted. The [generated lab](evidence/run22-5/README.md) verified three queued D+ imports across two live mounts, concurrent desktop and mobile submissions, crash quarantine, and a fresh import that preserved prior files. Clean boot preference retention is simulated. The 33-file benchmark passed all eight pairs. The ordinary 10,000-file imports timed out on both C and D+. Installed multi-device operation, in-place recovery, large-workload qualification, final reviews and offline acceptance remain open. No production deployment or promotion.
+**Run 22.5, 26 December 2026.** Three of sixteen tasks accepted. The [disposable lab](evidence/run22-5/README.md) demonstrated two concurrent D+ imports, a queued third drive, selective interruption and a fresh import that preserved earlier files. The reviewed C authority now selects the mounted worker in opt-in ext4 tests. The 10,000-file HTTPS cases timed out for both methods. The installed services, in-place recovery, broader filesystem support, performance, critical review and final offline acceptance remain open. No production deployment or promotion.
 
 
 **22 December 2026** · [Run 20 integration decision and test evidence](RUN_20_ACCEPTANCE.md). This software update preserves the 44 requirement classifications and both physical test registers. Earlier dated checkpoints retain their original scope.
