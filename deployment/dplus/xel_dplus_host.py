@@ -236,7 +236,7 @@ def safe_model(value):
     return "".join(ch for ch in value if ch.isprintable())[:100] or "USB storage"
 
 
-def observe(node, config, protect=True, expected=None):
+def observe(node, config, protect=True, expected=None, *, require_protected=False):
     path = Path(node)
     if path.parent != Path("/dev") or not NODE.fullmatch(path.name):
         fail("Only kernel sd disk nodes are accepted")
@@ -290,7 +290,7 @@ def observe(node, config, protect=True, expected=None):
     for part in partitions:
         part["read_only"] = number(sysfs / (path.name + str(part["number"])) / "ro", 1) == 1
         refreshed.append(part)
-    if protect and (not ro or any(not p["read_only"] for p in refreshed)):
+    if (protect or require_protected) and (not ro or any(not p["read_only"] for p in refreshed)):
         fail("Disk and partitions are not read-only")
     try:
         model = safe_model(text(sysfs / "device/model"))
@@ -396,6 +396,33 @@ def docker_guard(config, major):
             or rules != expected_rules or f"b {major}:* rm" not in rules
             or host.get("Devices") or any(b.startswith("/dev:") or ":/dev:" in b for b in binds)):
         fail("D+ helper security contract mismatch")
+
+
+def supervised_add(manager, node):
+    """In-process disposable v2 supervisor only. No CLI or installer switch.
+
+    Reuse all host exclusions. This adapter may only observe an already
+    protected disk. It cannot change block flags, mint an operator grant,
+    publish a legacy ticket or select a service account.
+    """
+    from xel_importer.c_source import Partition
+    from xel_importer.dplus_hotplug import HostHotplugPolicy, DeviceSnapshot
+    from xel_importer.generation_controller import GenerationController
+    if type(manager) is not GenerationController or not NODE.fullmatch(Path(node).name) or Path(node).parent!=Path('/dev'):
+        fail('Expected a supervised USB disk observation')
+    def snapshot():
+        config=policy()
+        approved=HostHotplugPolicy.parse(config)
+        row=observe(node,config,protect=False,require_protected=True)
+        docker_guard(config,row['dev'][0])
+        if row['host_name']!=Path(node).name:fail('Changed host observation')
+        partitions=tuple(Partition(part['number'],tuple(part['dev']),part['size'],part['read_only'])
+                         for part in row['partitions'])
+        device=DeviceSnapshot(row['host_name'],row['sysfs_path'],row['controller'],tuple(row['dev']),
+            row['diskseq'],row['size'],row['sector'],row['port'],row['model'],row['serial_hint'],
+            read_only=True,removable=True,usb_mass_storage=True,in_use=False,pool_member=False,partitions=partitions)
+        return approved,device
+    return manager.attach_host(snapshot)
 
 
 def add(node):

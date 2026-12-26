@@ -24,6 +24,7 @@ class GenerationController:
         if not isinstance(journal,JournalStore):raise TypeError('Private generation journal required')
         self.journal=journal;self.workers=GenerationSet(backend_factory,ownership=ownership);self.lock=RLock()
         self.pending=set()
+        self.toggle=0
 
     def enable(self):
         with self.lock:
@@ -32,14 +33,54 @@ class GenerationController:
             except BaseException:
                 self.workers.disable()
                 raise
+            self.toggle+=1
             self.workers.enable();return self.refresh()
 
     def disable(self):
         with self.lock:
+            self.toggle+=1
             try:
                 if self.ownership:self.ownership.preference(False)
             finally:self.workers.disable()
             return self.refresh()
+
+    def attach_host(self,observe):
+        """Accept two matching trusted host observations. No worker grant here.
+
+        The operator can disable during a slow host scan. Never hold the
+        manager lock across host queries and never admit across a toggle.
+        """
+        from .dplus_hotplug import admit
+        def permitted():
+            if not self.ownership or not self.workers.enabled or not self.ownership.enabled:
+                raise SourceDenied('Supervised D+ admission disabled')
+            try:self.ownership.require_open()
+            except BaseException:
+                self.workers.disable()
+                raise
+            return self.toggle
+        with self.lock:epoch=permitted()
+        policy,device=observe()
+        request,authority=admit(policy,device)
+        with self.lock:
+            if permitted()!=epoch:raise SourceDenied('D+ enable state changed')
+        if observe()!=(policy,device):raise SourceDenied('D+ device or host policy changed')
+        with self.lock:
+            if permitted()!=epoch:raise SourceDenied('D+ enable state changed')
+            binding=self.journal.attach(policy,device)
+            if binding.request!=request:raise SourceDenied('Host generation changed')
+            return binding,authority
+
+    def withdraw(self,slot,generation):
+        # Record withdrawal before waiting for a worker. The import callback
+        # can observe this even while a peer or a mount operation is blocked.
+        with self.lock:
+            if not self.ownership:raise SourceDenied('Supervised removal required')
+            try:self.ownership.require_open()
+            except BaseException:
+                self.workers.disable()
+                raise
+            self.journal.remove(slot,generation)
 
     def reconcile_removed(self,slot,generation,verify_release):
         """Trusted supervisor only. Never infer release from a missing process.

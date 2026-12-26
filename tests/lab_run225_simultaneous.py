@@ -21,7 +21,7 @@ import uuid
 
 from xel_importer import mounted_session
 from xel_importer.dplus_authority import DYNAMIC_SOCKET
-from xel_importer.dplus_hotplug import HostHotplugPolicy,admit
+from xel_importer.dplus_hotplug import HostHotplugPolicy
 from xel_importer.dplus_profile import DeploymentReview,PROFILE
 from xel_importer.dplus_mounted import ReviewedSlot
 from xel_importer.generation_journal import JournalStore
@@ -130,7 +130,7 @@ def exercise(origin,passwords,params,app):
 
 
 @contextmanager
-def attachment(image,index,journal):
+def attachment(image,index,controller):
     from lab_run225_c_browser import observed
     loop=Path(subprocess.check_output(['losetup','--find','--show','--read-only',str(image)],
                                     text=True,timeout=10).strip())
@@ -141,12 +141,15 @@ def attachment(image,index,journal):
         assert owned()
         port='usb1/'+str(2+index)
         host=HostHotplugPolicy.parse(policy_row(allowed_ports=[port],allowed_majors=[7],destinations={'root':[1]}))
-        device=source(host_name=['sdb','sdc'][index],port=port,sysfs_path=str(path),
-            dev=tuple(map(int,(path/'dev').read_text().split(':'))),diskseq=int((path/'diskseq').read_text()),
-            size=int((path/'size').read_text())*512,sector=int((path/'queue/logical_block_size').read_text()))
-        req,policy=admit(host,device)
-        assigned=journal.attach(host,device)
-        assert assigned.slot==index and assigned.request==req
+        def snapshot():
+            assert owned() and (path/'ro').read_text().strip()=='1'
+            device=source(host_name=['sdb','sdc'][index],port=port,sysfs_path=str(path),
+                dev=tuple(map(int,(path/'dev').read_text().split(':'))),diskseq=int((path/'diskseq').read_text()),
+                size=int((path/'size').read_text())*512,sector=int((path/'queue/logical_block_size').read_text()))
+            return host,device
+        assigned,policy=controller.attach_host(snapshot)
+        req=assigned.request
+        assert assigned.slot==index
         assert req.size==image.stat().st_size and observed(req.record(),image)
         yield req,policy
         assert observed(req.record(),image)
@@ -269,9 +272,19 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                 folder.mkdir(mode=0o755)
                 stack.callback(folder.rmdir)
             rows=[];policies=[];slots=[]
+            def backend(binding):
+                review=dict(profile.entries)[binding]
+                slot=ReviewedSlot(journal,binding,review,lambda:observed(binding.request.record(),images[binding.slot]))
+                return PeerBackend(slot,policies[binding.slot],uid,gid,stack)
+            controller=stack.enter_context(supervisor_session(journal,backend))
+            result=controller.status()
+            if not restart:
+                assert result==dict(enabled=False,active=(),blocked=())
+                result=controller.enable()
+            assert result==dict(enabled=True,active=(),blocked=())
             parent=[mount.stat().st_dev,mount.stat().st_ino]
             for i in range(count):
-                req,policy=stack.enter_context(attachment(images[i],i,journal))
+                req,policy=stack.enter_context(attachment(images[i],i,controller))
                 if i==0:
                     assert req.generation!=previous
                     previous=req.generation
@@ -295,7 +308,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                 if case=='withdraw':
                     # Model a host removal while both private mounts are live.
                     # Retain the generated backing until exclusive reopen proves exit.
-                    journal.remove(0,profile.entries[0][0].request.generation)
+                    controller.withdraw(0,profile.entries[0][0].request.generation)
                 print('Confirmed simultaneous private read-only mount count',count,case,flush=True)
             barrier=threading.Barrier(count,action=overlap,timeout=45)
             original=mounted_session.receive_view
@@ -305,17 +318,8 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                 except BaseException:os.close(fd);raise
                 return fd,pin
             stack.enter_context(patch.object(mounted_session,'receive_view',view))
-            def backend(binding):
-                review=dict(profile.entries)[binding]
-                slot=ReviewedSlot(journal,binding,review,lambda:observed(binding.request.record(),images[binding.slot]))
-                return PeerBackend(slot,policies[binding.slot],uid,gid,stack)
-            controller=stack.enter_context(supervisor_session(journal,backend))
-            result=controller.status()
-            if not restart:
-                assert result==dict(enabled=False,active=(),blocked=())
-                result=controller.enable()
-            else:
-                assert result['enabled']
+            result=controller.refresh()
+            if restart:
                 print('Enabled supervisor restarted with freshly validated slots',result['active'],flush=True)
             assert result['active']==tuple(range(count)) and not result['blocked'],result
             tasks=[];channels=[]
@@ -372,7 +376,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                 prior=share/'dplus-withdraw-0'
                 assert prior.stat().st_ino==retained and not any(p.is_file() for p in prior.rglob('*'))
             for binding,review in profile.entries:
-                journal.remove(binding.slot,binding.request.generation)
+                controller.withdraw(binding.slot,binding.request.generation)
                 status=controller.refresh()
                 assert binding.slot not in status['active'] and not status['blocked'],status
             assert not journal.load().entries
