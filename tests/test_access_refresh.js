@@ -59,3 +59,24 @@ function approve(){return card().children[2].children[0];}
   assert.equal(rendered.length,2);
   console.log("PASS: saved-image click refreshes exact identity, refuses missing records and ignores stale responses.");
 })().catch(err=>{console.error(err);process.exitCode=1;});
+
+// The same source can receive a new folder or lose its destination grant.
+// Exercise the same refresh a user invokes with Refresh devices.
+(async()=>{
+  const base={id:"attached",authorization:"once",reviewed_c_import:true,reviewed_folder:"A"};
+  let next=base,clears=0;
+  const control={value:base.id};
+  const scope=vm.createContext({deviceList:[base],q:()=>control,api:async()=>({sources:[next]}),
+    reviewedPhysical:true,options:()=>{},driveLabel:()=>"",renderDevice:()=>{},invalidatePreview:()=>{},
+    clearInventory:()=>{clears++},homeDrives:()=>{},refreshRegistry:async()=>{}});
+  const get=(first,last)=>code.slice(code.indexOf(first),code.indexOf(last,code.indexOf(first)));
+  vm.runInContext(get('function selectedDevice()', 'function renderDevice()')+
+                  get('async function refreshSources()', 'function importSources(')+
+                  get('function importSources(', '\n}')+'\n}',scope);
+  const reload=()=>vm.runInContext("refreshSources()",scope);
+  await reload();assert.equal(clears,0);
+  next={...base,reviewed_folder:"B"};await reload();assert.equal(clears,1);
+  next={...base,reviewed_folder:undefined};await reload();assert.equal(clears,2);
+  next={...next,reviewed_c_import:false};await reload();assert.equal(clears,3);
+  console.log("PASS: manual refresh clears old inventory on approved folder or grant changes.");
+})().catch(err=>{console.error(err);process.exitCode=1;});

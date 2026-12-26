@@ -446,6 +446,9 @@ class CProfileTests(unittest.TestCase):
                 result=client.post('/api/imports/inventory',json=req)
                 self.assertEqual(result.status_code,200,result.text)
                 full=result.json()
+                self.assertIsNotNone(adapter.grant)
+                with patch.object(adapter,'grant',dict(adapter.grant,grant_revocation=999)):
+                    self.assertNotIn('reviewed_folder',client.get('/api/sources').json()['sources'][0])
                 def page(**params):
                     return client.post('/api/imports/inventory',json={**req,'page_size':2,**params})
                 self.assertEqual(page(cursor='f'*64).status_code,403)

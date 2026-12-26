@@ -9,5 +9,5 @@ services:
       - /run/xel-importer-authority:/run/xel-importer-authority:ro
       - /etc/xel-importer/c-source-policy.json:/etc/xel-importer/c-source-policy.json:ro
       - /etc/xel-importer/c-review:/etc/xel-importer/c-review:ro
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
+    # Inherit cap_drop and security_opt from the required base web service.
+    # Compose appends security_opt and rejects duplicate entries.

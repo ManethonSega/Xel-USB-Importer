@@ -169,6 +169,10 @@ function driveLabel(label,port){
   return [label||"Saved image",port].filter(Boolean).join(" · ");
 }
 function selectedDevice(){return deviceList.find(d=>d.id===q("import-source").value);}
+function sourceScopeChanged(prior,current){
+  return prior?.id!==current?.id||prior?.authorization!==current?.authorization||
+         prior?.reviewed_c_import!==current?.reviewed_c_import||prior?.reviewed_folder!==current?.reviewed_folder;
+}
 function renderDevice(){
   const d=selectedDevice();
   q("volumes").replaceChildren();
@@ -259,7 +263,7 @@ async function refreshSources(){
   const choices=reviewedPhysical?deviceList.map(d=>({...d,label:driveLabel(d.label,d.port)})):deviceList;
   options(q("import-source"),choices,"label","id");
   if(deviceList.some(d=>d.id===old))q("import-source").value=old;
-  if(prior?.id!==selectedDevice()?.id||prior?.authorization!==selectedDevice()?.authorization)clearInventory();
+  if(sourceScopeChanged(prior,selectedDevice()))clearInventory();
   renderDevice();invalidatePreview();homeDrives(deviceList);
   await refreshRegistry();
 }
@@ -656,8 +660,8 @@ async function refreshJobsOnce(){
         q("device-info").textContent=[actual.model,actual.port,actual.serial||"No serial",fmtBytes(actual.size)+" in volumes",actual.authorization,actual.busy?"Worker active":"Safe to release"].join(" · ");
         q("release").disabled=sourceDecisionPending||actual.busy;
       }
-      if(previous.authorization!==actual.authorization||previous.reviewed_c_import!==actual.reviewed_c_import||previous.reviewed_folder!==actual.reviewed_folder)clearInventory();
-      if(previous.authorization!==actual.authorization||previous.busy!==actual.busy||previous.reviewed_c_imaging!==actual.reviewed_c_imaging||previous.reviewed_c_imaging_pending!==actual.reviewed_c_imaging_pending||previous.reviewed_c_import!==actual.reviewed_c_import||previous.reviewed_folder!==actual.reviewed_folder){invalidatePreview();renderDevice();}
+      if(sourceScopeChanged(previous,actual))clearInventory();
+      if(sourceScopeChanged(previous,actual)||previous.busy!==actual.busy||previous.reviewed_c_imaging!==actual.reviewed_c_imaging||previous.reviewed_c_imaging_pending!==actual.reviewed_c_imaging_pending){invalidatePreview();renderDevice();}
     }
   }
   homeDrives(currentSources);

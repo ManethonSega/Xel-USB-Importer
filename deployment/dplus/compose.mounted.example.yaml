@@ -8,5 +8,5 @@ services:
       - /mnt/xel-archive:/mnt/xel-archive:rw
       - /run/xel-dplus:/run/xel-dplus:ro
       - /etc/xel-dplus-review:/etc/xel-dplus-review:ro
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
+    # Inherit cap_drop and security_opt from the required base web service.
+    # Compose appends security_opt and rejects duplicate entries.

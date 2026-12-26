@@ -155,8 +155,15 @@ jobs:
           docker compose -f deployment/c/compose.example.yaml config -q
           docker compose -f deployment/c/compose.example.yaml -f deployment/c/authority-compose.override.example.yaml config -q
           docker compose -f deployment/dplus/compose.example.yaml config -q
-          docker compose -f deployment/dplus/compose.example.yaml -f deployment/dplus/compose.mounted.example.yaml config -q
-          docker compose -f deployment/c/compose.example.yaml -f deployment/c/compose.mounted.example.yaml config -q
+          set -o pipefail
+          for method in c dplus; do
+            docker compose -f deployment/$method/compose.example.yaml -f deployment/$method/compose.mounted.example.yaml config --format json |
+              python3 -c 'import json,sys
+          web=json.load(sys.stdin)["services"]["web"]
+          assert web["cap_drop"]==["ALL"] and [item.replace("=",":") for item in web["security_opt"]]==["no-new-privileges:true"]
+          assert web["user"]=="10001:10001" and not web.get("devices") and not web.get("privileged")
+          assert any(v["target"]=="/mnt/xel-archive" for v in web["volumes"])'
+          done
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

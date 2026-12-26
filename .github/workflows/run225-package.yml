@@ -43,6 +43,7 @@ name: Run 22.5 candidate offline package checkpoint
 # Joint matrix milestone with renewal during active native controls.
 # Mixed GPT selection, exFAT user names, peer drain and archive sidecar audit.
 # Installed CLI lifecycle and approved per-source folder selection without typing.
+# Check the merged web restrictions and reset inventory after a changed folder.
 on:
   push:
     branches:
