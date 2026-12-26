@@ -47,7 +47,12 @@ def helper(fd,node,policy,peer,mounted,slot=None):
     config=replace(DplusPolicy.parse(policy),peer_uid=peer)
     record=review.request.record()
     assert config.matches(record)
-    broker=DeploymentGrantBroker(PROFILE,config,None,None,binding=binding)
+    if binding is not None:
+        channel.settimeout(15)
+        if channel.recv(33)!=review.slot_pin(binding.slot):
+            raise RuntimeError('Startup review differs from independent supervisor')
+        channel.settimeout(None)
+    broker=DeploymentGrantBroker(PROFILE,config,None,None,binding=binding,slot_review=review if binding else None)
     name,preflight,job=review.import_review
     class Inventory:
         def scan(self):return [record]

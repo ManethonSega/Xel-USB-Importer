@@ -94,6 +94,15 @@ class DeploymentReview:
             return MultiReview.parse(row)
         return cls.parse(row)
 
+    def slot_pin(self,slot):
+        from dataclasses import asdict
+        import hashlib
+        import json
+        if not self.import_review or self.image_review:
+            raise SourceDenied('Slot requires an independent import-only review')
+        return hashlib.sha256(json.dumps([slot,asdict(self)],sort_keys=True,
+            separators=(',',':'),allow_nan=False).encode()).digest()
+
     def receipts(self):
         # A retained-image resume uses a new receipt, not the old job ID.
         jobs=set(self.import_review[1:] if self.import_review else ())
@@ -161,15 +170,21 @@ class DeploymentGrantBroker:
     The presence of an invalid profile never falls back to those files.
     A granted job pins the complete profile until its lease is released.
     """
-    def __init__(self, path, config, source_ticket, destination_ticket, *, binding=None):
+    def __init__(self, path, config, source_ticket, destination_ticket, *, binding=None,slot_review=None):
+        if binding is not None or slot_review is not None:
+            from .dplus_generations import GenerationBinding
+            if (type(binding) is not GenerationBinding or type(slot_review) is not DeploymentReview
+                    or binding.request!=slot_review.request or not slot_review.import_review or slot_review.image_review):
+                raise SourceDenied('Exact startup review required for slot helper')
         self.binding=binding
+        self.slot_review=slot_review
         self.path = path
         self.config = config
         self.source_ticket = source_ticket
         self.destination_ticket = destination_ticket
         self.issued = {}
         self.revoked=set()
-        self.pinned=None
+        self.pinned=slot_review
         self.profile_seen = False
         self.lock = threading.RLock()
 
@@ -186,7 +201,7 @@ class DeploymentGrantBroker:
                 if type(self.binding) is not GenerationBinding or type(profile) is not MultiReview:
                     raise SourceDenied('D+ slot profile required')
                 profile=next((r for b,r in profile.entries if b==self.binding),None)
-                if profile is None:raise SourceDenied('D+ generation no longer reviewed')
+                if profile!=self.slot_review:raise SourceDenied('D+ slot review changed or withdrawn')
             elif type(profile) is not DeploymentReview:
                 raise SourceDenied('Dedicated slot helper required')
         except FileNotFoundError:

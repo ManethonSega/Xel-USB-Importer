@@ -151,10 +151,30 @@ class MultiTests(unittest.TestCase):
             b.revoke()
             self.assertFalse(b.current())
 
+    def test_slot_helper_cannot_follow_replaced_profile_or_revive(self):
+        row,policy=envelope()
+        binding,review=load(row).entries[0]
+        with patch('xel_importer.dplus_profile.trusted_json',return_value=row):
+            broker=DeploymentGrantBroker(Path('/unused'),policy,None,None,binding=binding,slot_review=review)
+            old=broker.issue(review.epoch,'a'*32,1,'root',policy.peer_uid)
+            self.assertEqual(broker.checks(old),(True,True))
+            row['slots'][1]['review']['import']['name']='other-destination'
+            self.assertEqual(broker.checks(old),(True,True))
+            scope=row['slots'][0]['review']['import']
+            scope.update(preflight='1'*32,job='2'*32)
+            with self.assertRaises(SourceDenied):
+                broker.issue(review.epoch,'1'*32,1,'root',policy.peer_uid)
+            scope.update(preflight='a'*32,job='b'*32)
+            self.assertEqual(broker.checks(old),(False,False))
+            with self.assertRaises(SourceDenied):
+                broker.issue(review.epoch,'b'*32,1,'root',policy.peer_uid)
+        with self.assertRaises(SourceDenied):
+            DeploymentGrantBroker(Path('/unused'),policy,None,None,binding=binding)
+
     def test_helpers_cannot_select_peer_or_reuse_single_profile(self):
         row,policy=envelope()
         binding,review=load(row).entries[0]
-        broker=DeploymentGrantBroker(Path('/unused'),policy,None,None,binding=binding)
+        broker=DeploymentGrantBroker(Path('/unused'),policy,None,None,binding=binding,slot_review=review)
         with patch('xel_importer.dplus_profile.trusted_json',return_value=row):
             self.assertEqual(broker._current(),review)
             other=row['slots'][1]['review']

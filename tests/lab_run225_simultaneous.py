@@ -156,7 +156,7 @@ def attachment(image,index,journal):
 
 
 @contextmanager
-def peer(binding,policy,uid,gid):
+def peer(binding,policy,uid,gid,review):
     with ExitStack() as stack:
         folder=binding.socket_path.parent
         folder.mkdir(mode=0o755)
@@ -179,6 +179,7 @@ def peer(binding,policy,uid,gid):
         remote.close()
         stack.callback(binding.socket_path.unlink,missing_ok=True)
         try:
+            channel.sendall(review.slot_pin(binding.slot))
             assert select.select([proc.stdout],[],[],20)[0] and proc.stdout.readline()=='ready\n'
             os.chown(binding.socket_path,binding.uid,gid);binding.socket_path.chmod(0o660)
             yield channel,proc,node
@@ -200,7 +201,7 @@ class PeerBackend:
 
     def create(self,binding):
         self.validate(binding)
-        self.channel,self.process,self.node=self.resources.enter_context(peer(binding,self.policy,self.uid,self.gid))
+        self.channel,self.process,self.node=self.resources.enter_context(peer(binding,self.policy,self.uid,self.gid,self.slot.review))
         actual=self.node.lstat()
         assert stat.S_ISBLK(actual.st_mode) and actual.st_rdev==os.makedev(*binding.request.dev)
         assert actual.st_uid==0 and actual.st_gid==binding.gid and stat.S_IMODE(actual.st_mode)==0o440
