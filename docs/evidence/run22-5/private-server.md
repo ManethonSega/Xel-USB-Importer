@@ -1,6 +1,6 @@
 # Run 22.5 private server candidate, 26 December 2026
 
-Work branch only. The [earlier evidence](README.md) records T01 to T03 and the historical development builds. Each result here applies to its linked revision. The approved protocol uses focused tests, one consolidated independent review and a final package milestone.
+The work branch records the evidence. The [earlier evidence](README.md) records T01 to T03 and the historical development builds. Each result here applies to its linked revision. The approved protocol uses focused tests, one consolidated independent review and a final package milestone.
 
 ## Implementation decisions
 
@@ -108,3 +108,11 @@ The [1 CPU / 2 GiB measurements](https://github.com/ManethonSega/Xel-USB-Importe
 | Q07 | Disabled-by-default controls, enabled and disabled persistence, supervisor and browser restarts and stopped switching are lab-only. See the package results for the tested build. |
 | Q08 | Verified imaging, stopped map, retries, overlap, preserved recovery modes and [combined recovery](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52008438500/job/160804877215) matched the 712-byte Botein.txt on the 1,073,742,336-byte image. SHA-256 `ff736588517912e854040ac0616ffe966f6cb915fc1fce5247579ac3e6f7d2db`. This is a content match. Deletion history remains unknown. |
 | Q09 | The probe, broker and offline tests require known tools, allowed drivers, valid output and confirmed release. Native use is independently qualified before copying. A failed transfer cannot change engines mid-job. |
+
+## T15 independent package acceptance
+
+Revision `6345d24b4e4c1516bb636abcdfe9e0e47847985a` passed the [checkpoint build](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52008438500/job/160804877215) and [independent reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52008438500/job/160815914188). The [checkpoint receipt](offline-checkpoint.json) binds the build manifest, archive, image, inventory, 83 application files and the three configuration packages. The reload verified both locked tools, the native reader, notices and matching service modules.
+
+* A fresh runner installed the guest offline, checked TLS, login, resource limits and tools, restarted the service and retained state after uninstall. The C companion rejected a non-VM. The separate virtual lab exercised guest services and emulated USB. The installed D+ command started disabled, accepted Enable, restarted enabled, accepted Disable and restarted disabled without recreating the journal. This command test used no devices and no capabilities.
+* Both packaged application paths passed whole and selected GPT imports with the four filesystems and an independent SMB oracle. D+ also passed simultaneous imports, the queued third job, live withdrawal, operator stop and web loss. Two reconnections preserved 85 and 37 previously published inodes out of 322 each. The same package denied a live switch and allowed a stopped D+ to C to D+ change with backups and revalidation.
+* The tests use generated loop media, test USB observations and an isolated CIFS export. They do not prove physical hotplug or a bare TrueNAS installation. Use the reviewed deployment profiles only in a prepared disposable lab. A physical installation still needs the target-side prerequisites, driver validation and disk protection in the installation and hardware runs.

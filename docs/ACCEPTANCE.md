@@ -1,6 +1,6 @@
 # Acceptance on the Lenovo
 
-**Run 22.5, 26 December 2026.** 14/16 implementation tasks accepted (T01 through T14). [Current evidence and remaining work](evidence/run22-5/private-server.md). Both methods passed all four paired comparisons on each workload. The installed D+ control test passed. Independent offline reload and final release acceptance remain open. Disposable systems only.
+**Run 22.5, 26 December 2026.** 15/16 implementation tasks accepted (T01 through T15). [Current evidence and remaining work](evidence/run22-5/private-server.md). The 6345d24 checkpoint passed installation, independent archive reload and both mounted browser workflows. Candidate CI and final release decision remain open. Disposable systems only.
 
 
 **22 December 2026** · [Run 20 integration decision and test evidence](RUN_20_ACCEPTANCE.md). This software update preserves the 44 requirement classifications and both physical test registers. Earlier dated checkpoints retain their original scope.

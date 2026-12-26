@@ -1,6 +1,6 @@
 ## Run 22.5 implementation checklist
 
-**Run 22.5, 26 December 2026.** 14/16 implementation tasks accepted (T01 through T14). [Current evidence and remaining work](../docs/evidence/run22-5/private-server.md). Both methods passed all four paired comparisons on each workload. The installed D+ control test passed. Independent offline reload and final release acceptance remain open. Disposable systems only.
+**Run 22.5, 26 December 2026.** 15/16 implementation tasks accepted (T01 through T15). [Current evidence and remaining work](../docs/evidence/run22-5/private-server.md). The 6345d24 checkpoint passed installation, independent archive reload and both mounted browser workflows. Candidate CI and final release decision remain open. Disposable systems only.
 
 
 [Detailed design](../docs/RUN_22_5.md) · [Dependencies and proof per task](../docs/RUN_22_5.md#ordered-implementation-work) · [Qualification](../docs/RUN_22_5.md#qualification-contract)
@@ -91,9 +91,9 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
   - [x] Corrected `c3da66a` 202/202 focused, full independent 40+4+8+2 mounted/scale repeat and 20 exact release/source-hash oracles passed.
 - [x] **Checkpoint** Operator workflow and measured speed targets evaluated.
 
-- [ ] T15 Build and independently reload the actual offline package and repeat qualification.
+- [x] T15 Build and independently reload the actual offline package and repeat qualification.
   - [x] [Independent offline reload on 6067b00](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51978131024/job/160714716417) repeated both mounted C cases and all 12 D+ lab cases. The separate archive audit checked 53 layers, 74 application files and the three configuration archives.
-  - [ ] Repeat on the ordinary installed service paths with complete prerequisite coverage and release review.
+  - [x] Repeat on the ordinary installed service paths with complete prerequisite coverage and release review.
   - [x] The [thirteenth independent reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51970937662/job/160692322656) matched the build. Subsequent archives require source and manifest receipts.
   - [x] The twelfth archive independently reloaded with the same image digest. The new build receipt also checks revision and manifest before loading. See the [archive record](../docs/evidence/run22-5/README.md#offline-checkpoint-results).
   - [x] Preceding exact `2f38a64` release-shaped candidate passed full regression, runtime build, independent archive reload/offline guest installation and all six normal packaged D+ cases repeated. Existing TSK/ddrescue only; latest recovery correction and actual mounted-port package remain open.
