@@ -5840,5 +5840,2095 @@
         ]
       }
     ]
+  },
+  {
+    "run": 52004092150,
+    "revision": "75f9316",
+    "url": "https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52004092150",
+    "jobs": [
+      {
+        "job_id": 160790920078,
+        "job": "scale (C, pair2-payload-dense-over4gib)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 4296015872,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 550.047957,
+              "rbytes": 25834692608,
+              "wbytes": 4337414144
+            },
+            "files": 1,
+            "files_per_s": 0.0018006996236354803,
+            "launch_through_oracle_s": 585.462384279,
+            "legs": 2,
+            "memory_after_fixture": 4294889472,
+            "memory_before_trial": 42389504,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 45804,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "mounted": false,
+            "order": 1,
+            "qualification_pair": 2,
+            "route": "tsk",
+            "sample": "dense.bin",
+            "scope_peak_bytes": 4295479296,
+            "seconds": 555.339706231,
+            "source_sha256": "92c6710cc8ef4b0642e1a5dae887c2a093c9fca8a5c12d4c0ea35d8a82159cdd",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1,
+            "verified_mib_s": 7.377466358034563,
+            "workload": "payload-dense-over4gib"
+          },
+          {
+            "bytes": 4296015872,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 75.98876399999995,
+              "rbytes": 60170241024,
+              "wbytes": 4327645184
+            },
+            "files": 1,
+            "files_per_s": 0.007620483620019871,
+            "launch_through_oracle_s": 163.08981246999997,
+            "legs": 2,
+            "memory_after_fixture": 4293812224,
+            "memory_before_trial": 56782848,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 116397,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 5
+            },
+            "method": "C",
+            "mounted": true,
+            "order": 2,
+            "qualification_pair": 2,
+            "route": "rsync",
+            "sample": "dense.bin",
+            "scope_peak_bytes": 4295524352,
+            "seconds": 131.22526730100003,
+            "source_sha256": "92c6710cc8ef4b0642e1a5dae887c2a093c9fca8a5c12d4c0ea35d8a82159cdd",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1,
+            "verified_mib_s": 31.221121391221413,
+            "workload": "payload-dense-over4gib"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 135.563,
+            "entries": {
+              "published": 1
+            },
+            "progress_bytes": 4296015872,
+            "stage": "completed",
+            "state": "completed"
+          }
+        ],
+        "complete_series": "checkpoints-52004092150.json"
+      },
+      {
+        "job_id": 160790920326,
+        "job": "scale (C, pair2-payload-10000-small)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 10240000,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 1764.124315,
+              "rbytes": 223760384,
+              "wbytes": 274608128
+            },
+            "files": 10000,
+            "files_per_s": 5.468001257745848,
+            "launch_through_oracle_s": 1837.5302775600003,
+            "legs": 2,
+            "memory_after_fixture": 127791104,
+            "memory_before_trial": 59351040,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "mounted": false,
+            "order": 1,
+            "qualification_pair": 2,
+            "route": "tsk",
+            "sample": "file-00000.bin",
+            "scope_peak_bytes": 898994176,
+            "seconds": 1828.821817814,
+            "source_sha256": "2816acc11d5fb6abaa613576653514ae5b9a81c19ec5b719876605a413a3ff5a",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 10000,
+            "verified_mib_s": 0.00533984497826743,
+            "workload": "payload-10000-small"
+          },
+          {
+            "bytes": 10240000,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 203.36821800000007,
+              "rbytes": 186651648,
+              "wbytes": 100179968
+            },
+            "files": 10000,
+            "files_per_s": 51.72247114791626,
+            "launch_through_oracle_s": 199.96736648999968,
+            "legs": 2,
+            "memory_after_fixture": 266829824,
+            "memory_before_trial": 200790016,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "mounted": true,
+            "order": 2,
+            "qualification_pair": 2,
+            "route": "rsync",
+            "sample": "file-00000.bin",
+            "scope_peak_bytes": 1034027008,
+            "seconds": 193.33956359900003,
+            "source_sha256": "2816acc11d5fb6abaa613576653514ae5b9a81c19ec5b719876605a413a3ff5a",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 10000,
+            "verified_mib_s": 0.05051022573038697,
+            "workload": "payload-10000-small"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 197.507,
+            "entries": {
+              "published": 10100
+            },
+            "progress_bytes": 10240000,
+            "stage": "completed",
+            "state": "completed"
+          }
+        ],
+        "complete_series": "checkpoints-52004092150.json"
+      },
+      {
+        "job_id": 160790920364,
+        "job": "scale (C, pair3-payload-10000-small)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 10240000,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 199.913194,
+              "rbytes": 181572608,
+              "wbytes": 100929536
+            },
+            "files": 10000,
+            "files_per_s": 51.78352196658112,
+            "launch_through_oracle_s": 201.017928805,
+            "legs": 2,
+            "memory_after_fixture": 127721472,
+            "memory_before_trial": 127721472,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "mounted": true,
+            "order": 1,
+            "qualification_pair": 3,
+            "route": "rsync",
+            "sample": "file-00000.bin",
+            "scope_peak_bytes": 983654400,
+            "seconds": 193.11162354799995,
+            "source_sha256": "388838373d90db624d27ff2ed85cb95c16aa065887f258c0b6d18ff8f6acfade",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 10000,
+            "verified_mib_s": 0.050569845670489375,
+            "workload": "payload-10000-small"
+          },
+          {
+            "bytes": 10240000,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 1716.5302060000001,
+              "rbytes": 54128640,
+              "wbytes": 264511488
+            },
+            "files": 10000,
+            "files_per_s": 5.978436908945776,
+            "launch_through_oracle_s": 1678.5480104589997,
+            "legs": 2,
+            "memory_after_fixture": 297418752,
+            "memory_before_trial": 297418752,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "mounted": false,
+            "order": 2,
+            "qualification_pair": 3,
+            "route": "tsk",
+            "sample": "file-00000.bin",
+            "scope_peak_bytes": 1024434176,
+            "seconds": 1672.6780180679998,
+            "source_sha256": "388838373d90db624d27ff2ed85cb95c16aa065887f258c0b6d18ff8f6acfade",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 10000,
+            "verified_mib_s": 0.005838317293892359,
+            "workload": "payload-10000-small"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 1676.899,
+            "entries": {},
+            "progress_bytes": 10240000,
+            "stage": "completed",
+            "state": "completed"
+          }
+        ],
+        "complete_series": "checkpoints-52004092150.json"
+      },
+      {
+        "job_id": 160790920372,
+        "job": "scale (C, pair1-payload-dense-over4gib)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 4296015872,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 78.02734699999999,
+              "rbytes": 58746078208,
+              "wbytes": 4326739968
+            },
+            "files": 1,
+            "files_per_s": 0.008681379406328385,
+            "launch_through_oracle_s": 149.12098734300002,
+            "legs": 2,
+            "memory_after_fixture": 4294615040,
+            "memory_before_trial": 42373120,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 77442,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "mounted": true,
+            "order": 1,
+            "qualification_pair": 1,
+            "route": "rsync",
+            "sample": "dense.bin",
+            "scope_peak_bytes": 4295614464,
+            "seconds": 115.18906768100001,
+            "source_sha256": "6c83d112aac7d00b38d94708725d23c10428f925a146c426ecea978161b3db61",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1,
+            "verified_mib_s": 35.56761142772739,
+            "workload": "payload-dense-over4gib"
+          },
+          {
+            "bytes": 4296015872,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 571.9687759999999,
+              "rbytes": 25794969600,
+              "wbytes": 4353142784
+            },
+            "files": 1,
+            "files_per_s": 0.0017384795776947402,
+            "launch_through_oracle_s": 609.2246115380001,
+            "legs": 2,
+            "memory_after_fixture": 4294246400,
+            "memory_before_trial": 430510080,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 112833,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "mounted": false,
+            "order": 2,
+            "qualification_pair": 1,
+            "route": "tsk",
+            "sample": "dense.bin",
+            "scope_peak_bytes": 4295614464,
+            "seconds": 575.215270188,
+            "source_sha256": "6c83d112aac7d00b38d94708725d23c10428f925a146c426ecea978161b3db61",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1,
+            "verified_mib_s": 7.12255082981535,
+            "workload": "payload-dense-over4gib"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 579.725,
+            "entries": {},
+            "progress_bytes": 4296015872,
+            "stage": "completed",
+            "state": "completed"
+          }
+        ],
+        "complete_series": "checkpoints-52004092150.json"
+      },
+      {
+        "job_id": 160790920373,
+        "job": "scale (C, pair3-payload-dense-over4gib)",
+        "conclusion": "failure",
+        "records": [
+          {
+            "bytes": 4296015872,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 5.321263000000002,
+              "rbytes": 44212224,
+              "wbytes": 307200
+            },
+            "files": 1,
+            "launch_through_oracle_s": 6.62071425900001,
+            "legs": 2,
+            "memory_after_fixture": 4294725632,
+            "memory_before_trial": 4294725632,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 19913,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "order": 1,
+            "qualification_pair": 3,
+            "route": "rsync",
+            "sample": "dense.bin",
+            "scope_peak_bytes": 4294979584,
+            "source_sha256": "3b80cfcad4a26dca09dcf4ee0296b05caaa23c0a1025553856071a477d3e5981",
+            "source_unchanged": true,
+            "status": "failed",
+            "workload": "payload-dense-over4gib"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 4.662,
+            "state": "before-job"
+          }
+        ],
+        "complete_series": "checkpoints-52004092150.json"
+      },
+      {
+        "job_id": 160790920411,
+        "job": "scale (D+, pair1-payload-10000-small)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 10240000,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 209.986339,
+              "rbytes": 269153280,
+              "wbytes": 100143104
+            },
+            "files": 10000,
+            "files_per_s": 51.2076471925252,
+            "launch_through_oracle_s": 203.88713699599998,
+            "legs": 2,
+            "memory_after_fixture": 127614976,
+            "memory_before_trial": 59441152,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "mounted": true,
+            "order": 1,
+            "qualification_pair": 1,
+            "route": "rsync",
+            "sample": "file-00000.bin",
+            "scope_peak_bytes": 1018384384,
+            "seconds": 195.283332632,
+            "source_sha256": "aa25733680a81620465649a2693c3fe3a593fd55ffd9825def9c501c9aa5559c",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 10000,
+            "verified_mib_s": 0.05000746796145039,
+            "workload": "payload-10000-small"
+          },
+          {
+            "bytes": 10240000,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 1599.509918,
+              "rbytes": 141316096,
+              "wbytes": 276312064
+            },
+            "files": 10000,
+            "files_per_s": 7.0451127834789995,
+            "launch_through_oracle_s": 1425.934613172,
+            "legs": 2,
+            "memory_after_fixture": 293679104,
+            "memory_before_trial": 227618816,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "mounted": false,
+            "order": 2,
+            "qualification_pair": 1,
+            "route": "tsk",
+            "sample": "file-00000.bin",
+            "scope_peak_bytes": 1018384384,
+            "seconds": 1419.423692329,
+            "source_sha256": "aa25733680a81620465649a2693c3fe3a593fd55ffd9825def9c501c9aa5559c",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 10000,
+            "verified_mib_s": 0.0068799929526162104,
+            "workload": "payload-10000-small"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 1423.736,
+            "entries": {},
+            "progress_bytes": 10240000,
+            "stage": "completed",
+            "state": "completed"
+          }
+        ],
+        "complete_series": "checkpoints-52004092150.json"
+      },
+      {
+        "job_id": 160790920413,
+        "job": "scale (D+, pair0-payload-10000-small)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 10240000,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 2990.3822170000003,
+              "rbytes": 100290560,
+              "wbytes": 167084032
+            },
+            "files": 10000,
+            "files_per_s": 3.823690949580932,
+            "launch_through_oracle_s": 2623.6951949540003,
+            "legs": 2,
+            "memory_after_fixture": 127979520,
+            "memory_before_trial": 127979520,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "mounted": false,
+            "order": 1,
+            "qualification_pair": 0,
+            "route": "tsk",
+            "sample": "file-00000.bin",
+            "scope_peak_bytes": 959053824,
+            "seconds": 2615.274124363,
+            "source_sha256": "6df8d4595b6812d40d321444f051aca49cd6fa1d68be7114ebf14545db9f36b0",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 10000,
+            "verified_mib_s": 0.003734073192950129,
+            "workload": "payload-10000-small"
+          },
+          {
+            "bytes": 10240000,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 492.7269970000002,
+              "rbytes": 102032384,
+              "wbytes": 82399232
+            },
+            "files": 10000,
+            "files_per_s": 23.601863150114337,
+            "launch_through_oracle_s": 431.895510114,
+            "legs": 2,
+            "memory_after_fixture": 268836864,
+            "memory_before_trial": 268836864,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "mounted": true,
+            "order": 2,
+            "qualification_pair": 0,
+            "route": "rsync",
+            "sample": "file-00000.bin",
+            "scope_peak_bytes": 1107845120,
+            "seconds": 423.6953640649999,
+            "source_sha256": "6df8d4595b6812d40d321444f051aca49cd6fa1d68be7114ebf14545db9f36b0",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 10000,
+            "verified_mib_s": 0.023048694482533532,
+            "workload": "payload-10000-small"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 428.328,
+            "entries": {
+              "published": 10100
+            },
+            "progress_bytes": 10240000,
+            "stage": "completed",
+            "state": "completed"
+          }
+        ],
+        "complete_series": "checkpoints-52004092150.json"
+      },
+      {
+        "job_id": 160790920442,
+        "job": "scale (C, pair0-payload-mixed-1gib)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 1073741824,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 596.3070090000001,
+              "rbytes": 1130307584,
+              "wbytes": 1112338432
+            },
+            "files": 1038,
+            "files_per_s": 1.8362446779724146,
+            "launch_through_oracle_s": 573.9285149080001,
+            "legs": 2,
+            "memory_after_fixture": 1419509760,
+            "memory_before_trial": 1419509760,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "mounted": false,
+            "order": 1,
+            "qualification_pair": 0,
+            "route": "tsk",
+            "sample": "large-0.bin",
+            "scope_peak_bytes": 4029804544,
+            "seconds": 565.284143476,
+            "source_sha256": "0b77f8cf365212051de82798a45534a3cd38dd9ad81e940282736fec8fce5231",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1038,
+            "verified_mib_s": 1.811478372103808,
+            "workload": "payload-mixed-1gib"
+          },
+          {
+            "bytes": 1073741824,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 75.48062700000003,
+              "rbytes": 4517422080,
+              "wbytes": 772968448
+            },
+            "files": 1038,
+            "files_per_s": 17.508140806235907,
+            "launch_through_oracle_s": 67.69013081100002,
+            "legs": 2,
+            "memory_after_fixture": 2583293952,
+            "memory_before_trial": 2583293952,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 2213,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "mounted": true,
+            "order": 2,
+            "qualification_pair": 0,
+            "route": "rsync",
+            "sample": "large-0.bin",
+            "scope_peak_bytes": 4295036928,
+            "seconds": 59.28670619500008,
+            "source_sha256": "0b77f8cf365212051de82798a45534a3cd38dd9ad81e940282736fec8fce5231",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1038,
+            "verified_mib_s": 17.27200017879149,
+            "workload": "payload-mixed-1gib"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 63.878,
+            "entries": {
+              "published": 1041
+            },
+            "progress_bytes": 1073741824,
+            "stage": "completed",
+            "state": "completed"
+          }
+        ],
+        "complete_series": "checkpoints-52004092150.json"
+      },
+      {
+        "job_id": 160790920467,
+        "job": "scale (C, pair1-payload-10000-small)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 10240000,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 201.613151,
+              "rbytes": 268858368,
+              "wbytes": 101429248
+            },
+            "files": 10000,
+            "files_per_s": 51.73820780864565,
+            "launch_through_oracle_s": 202.28781078599997,
+            "legs": 2,
+            "memory_after_fixture": 127455232,
+            "memory_before_trial": 59281408,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "mounted": true,
+            "order": 1,
+            "qualification_pair": 1,
+            "route": "rsync",
+            "sample": "file-00000.bin",
+            "scope_peak_bytes": 932917248,
+            "seconds": 193.280757559,
+            "source_sha256": "ee470edc0f90c7afd929a2a8c8ac0de2ec873a2463692f3a590f9db39f9767ba",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 10000,
+            "verified_mib_s": 0.050525593563130515,
+            "workload": "payload-10000-small"
+          },
+          {
+            "bytes": 10240000,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 1808.195328,
+              "rbytes": 141316096,
+              "wbytes": 297234432
+            },
+            "files": 10000,
+            "files_per_s": 5.2225329879747315,
+            "launch_through_oracle_s": 1921.330925397,
+            "legs": 2,
+            "memory_after_fixture": 294416384,
+            "memory_before_trial": 228376576,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "mounted": false,
+            "order": 2,
+            "qualification_pair": 1,
+            "route": "tsk",
+            "sample": "file-00000.bin",
+            "scope_peak_bytes": 993722368,
+            "seconds": 1914.7796716699997,
+            "source_sha256": "ee470edc0f90c7afd929a2a8c8ac0de2ec873a2463692f3a590f9db39f9767ba",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 10000,
+            "verified_mib_s": 0.005100129871069074,
+            "workload": "payload-10000-small"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 1918.941,
+            "entries": {},
+            "progress_bytes": 10240000,
+            "stage": "completed",
+            "state": "completed"
+          }
+        ],
+        "complete_series": "checkpoints-52004092150.json"
+      },
+      {
+        "job_id": 160790920489,
+        "job": "scale (D+, pair0-payload-mixed-1gib)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 1073741824,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 453.61368899999997,
+              "rbytes": 1130307584,
+              "wbytes": 1108365312
+            },
+            "files": 1038,
+            "files_per_s": 2.6387776977679116,
+            "launch_through_oracle_s": 402.26118703799966,
+            "legs": 2,
+            "memory_after_fixture": 1419919360,
+            "memory_before_trial": 1419919360,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "mounted": false,
+            "order": 1,
+            "qualification_pair": 0,
+            "route": "tsk",
+            "sample": "large-0.bin",
+            "scope_peak_bytes": 4043923456,
+            "seconds": 393.3639430400003,
+            "source_sha256": "f5d7ccd515a62056fa697e2be41603ee94f178b22d843ccbf9d1f7aab4367b64",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1038,
+            "verified_mib_s": 2.603187247123643,
+            "workload": "payload-mixed-1gib"
+          },
+          {
+            "bytes": 1073741824,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 73.80280099999999,
+              "rbytes": 5148419072,
+              "wbytes": 1096744960
+            },
+            "files": 1038,
+            "files_per_s": 17.467649178792193,
+            "launch_through_oracle_s": 67.88401387099975,
+            "legs": 2,
+            "memory_after_fixture": 2580791296,
+            "memory_before_trial": 2580791296,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 2671,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "mounted": true,
+            "order": 2,
+            "qualification_pair": 0,
+            "route": "rsync",
+            "sample": "large-0.bin",
+            "scope_peak_bytes": 4296073216,
+            "seconds": 59.42413826700022,
+            "source_sha256": "f5d7ccd515a62056fa697e2be41603ee94f178b22d843ccbf9d1f7aab4367b64",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1038,
+            "verified_mib_s": 17.232054681197692,
+            "workload": "payload-mixed-1gib"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 64.024,
+            "entries": {
+              "published": 1041
+            },
+            "progress_bytes": 1073741824,
+            "stage": "completed",
+            "state": "completed"
+          }
+        ],
+        "complete_series": "checkpoints-52004092150.json"
+      },
+      {
+        "job_id": 160790920499,
+        "job": "scale (D+, pair2-payload-10000-small)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 10240000,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 1548.568342,
+              "rbytes": 223588352,
+              "wbytes": 252772352
+            },
+            "files": 10000,
+            "files_per_s": 7.242645814928134,
+            "launch_through_oracle_s": 1389.5846921799998,
+            "legs": 2,
+            "memory_after_fixture": 127672320,
+            "memory_before_trial": 59232256,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "mounted": false,
+            "order": 1,
+            "qualification_pair": 2,
+            "route": "tsk",
+            "sample": "file-00000.bin",
+            "scope_peak_bytes": 896331776,
+            "seconds": 1380.71089703,
+            "source_sha256": "70aa36f15429d00229e18c403288227cb1bcb588635579b24a38d061a80d8360",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 10000,
+            "verified_mib_s": 0.007072896303640756,
+            "workload": "payload-10000-small"
+          },
+          {
+            "bytes": 10240000,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 210.76411900000016,
+              "rbytes": 186815488,
+              "wbytes": 105385984
+            },
+            "files": 10000,
+            "files_per_s": 51.07670734693113,
+            "launch_through_oracle_s": 202.699012906,
+            "legs": 2,
+            "memory_after_fixture": 264118272,
+            "memory_before_trial": 198078464,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "mounted": true,
+            "order": 2,
+            "qualification_pair": 2,
+            "route": "rsync",
+            "sample": "file-00000.bin",
+            "scope_peak_bytes": 1056784384,
+            "seconds": 195.7839594489999,
+            "source_sha256": "70aa36f15429d00229e18c403288227cb1bcb588635579b24a38d061a80d8360",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 10000,
+            "verified_mib_s": 0.04987959701848743,
+            "workload": "payload-10000-small"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 200.03,
+            "entries": {
+              "published": 10100
+            },
+            "progress_bytes": 10240000,
+            "stage": "completed",
+            "state": "completed"
+          }
+        ],
+        "complete_series": "checkpoints-52004092150.json"
+      },
+      {
+        "job_id": 160790920527,
+        "job": "scale (C, pair0-payload-10000-small)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 10240000,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 1755.995015,
+              "rbytes": 136572928,
+              "wbytes": 264400896
+            },
+            "files": 10000,
+            "files_per_s": 5.513314912518008,
+            "launch_through_oracle_s": 1822.235320218,
+            "legs": 2,
+            "memory_after_fixture": 127537152,
+            "memory_before_trial": 127537152,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "mounted": false,
+            "order": 1,
+            "qualification_pair": 0,
+            "route": "tsk",
+            "sample": "file-00000.bin",
+            "scope_peak_bytes": 923779072,
+            "seconds": 1813.790824336,
+            "source_sha256": "4ed23577a4baf83076253c369ff3e1e0b8debc68b83629509279d175bb5bc02c",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 10000,
+            "verified_mib_s": 0.005384096594255867,
+            "workload": "payload-10000-small"
+          },
+          {
+            "bytes": 10240000,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 201.310471,
+              "rbytes": 99292160,
+              "wbytes": 106930176
+            },
+            "files": 10000,
+            "files_per_s": 51.78882246334451,
+            "launch_through_oracle_s": 199.1232580950002,
+            "legs": 2,
+            "memory_after_fixture": 269324288,
+            "memory_before_trial": 269324288,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "mounted": true,
+            "order": 2,
+            "qualification_pair": 0,
+            "route": "rsync",
+            "sample": "file-00000.bin",
+            "scope_peak_bytes": 1060184064,
+            "seconds": 193.09185890599997,
+            "source_sha256": "4ed23577a4baf83076253c369ff3e1e0b8debc68b83629509279d175bb5bc02c",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 10000,
+            "verified_mib_s": 0.05057502193685987,
+            "workload": "payload-10000-small"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 197.318,
+            "entries": {
+              "published": 10100
+            },
+            "progress_bytes": 10240000,
+            "stage": "completed",
+            "state": "completed"
+          }
+        ],
+        "complete_series": "checkpoints-52004092150.json"
+      },
+      {
+        "job_id": 160790920533,
+        "job": "scale (D+, pair3-payload-10000-small)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 10240000,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 356.41092100000003,
+              "rbytes": 138142720,
+              "wbytes": 76754944
+            },
+            "files": 10000,
+            "files_per_s": 31.42283982007187,
+            "launch_through_oracle_s": 325.36592374,
+            "legs": 2,
+            "memory_after_fixture": 127774720,
+            "memory_before_trial": 127774720,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "mounted": true,
+            "order": 1,
+            "qualification_pair": 3,
+            "route": "rsync",
+            "sample": "file-00000.bin",
+            "scope_peak_bytes": 1036480512,
+            "seconds": 318.239855381,
+            "source_sha256": "78a7774bb32f1e176bfc51b5131965603395892d740862b05f535badbe7a2335",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 10000,
+            "verified_mib_s": 0.030686367011788937,
+            "workload": "payload-10000-small"
+          },
+          {
+            "bytes": 10240000,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 2115.995992,
+              "rbytes": 54128640,
+              "wbytes": 154353664
+            },
+            "files": 10000,
+            "files_per_s": 5.204494442720486,
+            "launch_through_oracle_s": 1928.2141628000002,
+            "legs": 2,
+            "memory_after_fixture": 294989824,
+            "memory_before_trial": 294989824,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "mounted": false,
+            "order": 2,
+            "qualification_pair": 3,
+            "route": "tsk",
+            "sample": "file-00000.bin",
+            "scope_peak_bytes": 1038082048,
+            "seconds": 1921.416212479,
+            "source_sha256": "78a7774bb32f1e176bfc51b5131965603395892d740862b05f535badbe7a2335",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 10000,
+            "verified_mib_s": 0.005082514104219224,
+            "workload": "payload-10000-small"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 1925.781,
+            "entries": {},
+            "progress_bytes": 10240000,
+            "stage": "completed",
+            "state": "completed"
+          }
+        ],
+        "complete_series": "checkpoints-52004092150.json"
+      },
+      {
+        "job_id": 160790920538,
+        "job": "scale (C, pair0-payload-dense-over4gib)",
+        "conclusion": "failure",
+        "records": [
+          {
+            "bytes": 4296015872,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 4.323618000000003,
+              "rbytes": 42221568,
+              "wbytes": 307200
+            },
+            "files": 1,
+            "launch_through_oracle_s": 6.488195476999977,
+            "legs": 2,
+            "memory_after_fixture": 4294447104,
+            "memory_before_trial": 4294447104,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 19921,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "order": 1,
+            "qualification_pair": 0,
+            "route": "tsk",
+            "sample": "dense.bin",
+            "scope_peak_bytes": 4294967296,
+            "source_sha256": "3bd8b18816c142653dfa443dca63717527c2c8816df8328e590cce729cfb1037",
+            "source_unchanged": true,
+            "status": "failed",
+            "workload": "payload-dense-over4gib"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 4.557,
+            "state": "before-job"
+          }
+        ],
+        "complete_series": "checkpoints-52004092150.json"
+      },
+      {
+        "job_id": 160790920540,
+        "job": "scale (C, pair1-payload-mixed-1gib)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 1073741824,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 60.068138000000005,
+              "rbytes": 7160648704,
+              "wbytes": 1096159232
+            },
+            "files": 1038,
+            "files_per_s": 18.707792927990504,
+            "launch_through_oracle_s": 63.082030294000006,
+            "legs": 2,
+            "memory_after_fixture": 1419517952,
+            "memory_before_trial": 45658112,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 3292,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "mounted": true,
+            "order": 1,
+            "qualification_pair": 1,
+            "route": "rsync",
+            "sample": "large-0.bin",
+            "scope_peak_bytes": 4295098368,
+            "seconds": 55.48489894000001,
+            "source_sha256": "532536f2c7db2920bf7ee6f3da616e93976fefe1bc50b8a128dc44470b541e86",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1038,
+            "verified_mib_s": 18.45547202144728,
+            "workload": "payload-mixed-1gib"
+          },
+          {
+            "bytes": 1073741824,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 438.751855,
+              "rbytes": 2157576192,
+              "wbytes": 1114406912
+            },
+            "files": 1038,
+            "files_per_s": 2.362571914312672,
+            "launch_through_oracle_s": 447.14672352800005,
+            "legs": 2,
+            "memory_after_fixture": 2495950848,
+            "memory_before_trial": 1154842624,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 3747,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "mounted": false,
+            "order": 2,
+            "qualification_pair": 1,
+            "route": "tsk",
+            "sample": "large-0.bin",
+            "scope_peak_bytes": 4295098368,
+            "seconds": 439.3517055340001,
+            "source_sha256": "532536f2c7db2920bf7ee6f3da616e93976fefe1bc50b8a128dc44470b541e86",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1038,
+            "verified_mib_s": 2.330706782520401,
+            "workload": "payload-mixed-1gib"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 443.689,
+            "entries": {},
+            "progress_bytes": 1073741824,
+            "stage": "completed",
+            "state": "completed"
+          }
+        ],
+        "complete_series": "checkpoints-52004092150.json"
+      },
+      {
+        "job_id": 160790920546,
+        "job": "scale (C, pair2-payload-mixed-1gib)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 1073741824,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 593.5813939999999,
+              "rbytes": 2204618752,
+              "wbytes": 1110994944
+            },
+            "files": 1038,
+            "files_per_s": 1.876027297969847,
+            "launch_through_oracle_s": 562.5803444410001,
+            "legs": 2,
+            "memory_after_fixture": 1419636736,
+            "memory_before_trial": 45510656,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "mounted": false,
+            "order": 1,
+            "qualification_pair": 2,
+            "route": "tsk",
+            "sample": "large-0.bin",
+            "scope_peak_bytes": 3746402304,
+            "seconds": 553.296852942,
+            "source_sha256": "6cb591bd0b84bb7792d85c278706fa197fc10dbc876acb63ed53a5023883f37e",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1038,
+            "verified_mib_s": 1.8507244249721804,
+            "workload": "payload-mixed-1gib"
+          },
+          {
+            "bytes": 1073741824,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 75.677503,
+              "rbytes": 3406377984,
+              "wbytes": 1100058624
+            },
+            "files": 1038,
+            "files_per_s": 16.93477235866224,
+            "launch_through_oracle_s": 69.73741215900009,
+            "legs": 2,
+            "memory_after_fixture": 2552844288,
+            "memory_before_trial": 1211469824,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 1682,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "mounted": true,
+            "order": 2,
+            "qualification_pair": 2,
+            "route": "rsync",
+            "sample": "large-0.bin",
+            "scope_peak_bytes": 4295090176,
+            "seconds": 61.294003722999946,
+            "source_sha256": "6cb591bd0b84bb7792d85c278706fa197fc10dbc876acb63ed53a5023883f37e",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1038,
+            "verified_mib_s": 16.706365024345025,
+            "workload": "payload-mixed-1gib"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 65.862,
+            "entries": {
+              "published": 1041
+            },
+            "progress_bytes": 1073741824,
+            "stage": "completed",
+            "state": "completed"
+          }
+        ],
+        "complete_series": "checkpoints-52004092150.json"
+      },
+      {
+        "job_id": 160790920576,
+        "job": "scale (D+, pair1-payload-mixed-1gib)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 1073741824,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 74.231699,
+              "rbytes": 3444671488,
+              "wbytes": 1099657216
+            },
+            "files": 1038,
+            "files_per_s": 17.47259369871857,
+            "launch_through_oracle_s": 68.33762386199999,
+            "legs": 2,
+            "memory_after_fixture": 1419689984,
+            "memory_before_trial": 45830144,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 605,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "mounted": true,
+            "order": 1,
+            "qualification_pair": 1,
+            "route": "rsync",
+            "sample": "large-0.bin",
+            "scope_peak_bytes": 4295077888,
+            "seconds": 59.407321998000015,
+            "source_sha256": "9da885b7450cd5a01119570cb57615f2b50fd37874068691f45ae3ee7df266f5",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1038,
+            "verified_mib_s": 17.23693251203065,
+            "workload": "payload-mixed-1gib"
+          },
+          {
+            "bytes": 1073741824,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 460.27055099999995,
+              "rbytes": 2511966208,
+              "wbytes": 1113980928
+            },
+            "files": 1038,
+            "files_per_s": 2.6113891519588677,
+            "launch_through_oracle_s": 406.0412877240001,
+            "legs": 2,
+            "memory_after_fixture": 2511867904,
+            "memory_before_trial": 1174065152,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 1003,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "mounted": false,
+            "order": 2,
+            "qualification_pair": 1,
+            "route": "tsk",
+            "sample": "large-0.bin",
+            "scope_peak_bytes": 4295077888,
+            "seconds": 397.48958872000003,
+            "source_sha256": "9da885b7450cd5a01119570cb57615f2b50fd37874068691f45ae3ee7df266f5",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1038,
+            "verified_mib_s": 2.576168103666552,
+            "workload": "payload-mixed-1gib"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 402.086,
+            "entries": {},
+            "progress_bytes": 1073741824,
+            "stage": "completed",
+            "state": "completed"
+          }
+        ],
+        "complete_series": "checkpoints-52004092150.json"
+      },
+      {
+        "job_id": 160790920598,
+        "job": "scale (D+, pair3-payload-mixed-1gib)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 1073741824,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 38.161018,
+              "rbytes": 3901993984,
+              "wbytes": 1027379200
+            },
+            "files": 1038,
+            "files_per_s": 32.755561897384375,
+            "launch_through_oracle_s": 42.48781449799999,
+            "legs": 2,
+            "memory_after_fixture": 1419636736,
+            "memory_before_trial": 1419636736,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 1032,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "mounted": true,
+            "order": 1,
+            "qualification_pair": 3,
+            "route": "rsync",
+            "sample": "large-0.bin",
+            "scope_peak_bytes": 4295057408,
+            "seconds": 31.68927473299999,
+            "source_sha256": "7564494d7a7bd48e9f9c6e9826e808a1261296179c1ad17eefbc7c17333017fc",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1038,
+            "verified_mib_s": 32.313772045203855,
+            "workload": "payload-mixed-1gib"
+          },
+          {
+            "bytes": 1073741824,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 251.87380699999997,
+              "rbytes": 1881669632,
+              "wbytes": 2291101696
+            },
+            "files": 1038,
+            "files_per_s": 4.7097387564506255,
+            "launch_through_oracle_s": 227.89604946599997,
+            "legs": 2,
+            "memory_after_fixture": 2561667072,
+            "memory_before_trial": 2561667072,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 1450,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "mounted": false,
+            "order": 2,
+            "qualification_pair": 3,
+            "route": "tsk",
+            "sample": "large-0.bin",
+            "scope_peak_bytes": 4295057408,
+            "seconds": 220.39438993899998,
+            "source_sha256": "7564494d7a7bd48e9f9c6e9826e808a1261296179c1ad17eefbc7c17333017fc",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1038,
+            "verified_mib_s": 4.646216268406012,
+            "workload": "payload-mixed-1gib"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 224.579,
+            "entries": {},
+            "progress_bytes": 1073741824,
+            "stage": "completed",
+            "state": "completed"
+          }
+        ],
+        "complete_series": "checkpoints-52004092150.json"
+      },
+      {
+        "job_id": 160790920604,
+        "job": "scale (D+, pair2-payload-mixed-1gib)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 1073741824,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 244.808417,
+              "rbytes": 3311816704,
+              "wbytes": 2181685248
+            },
+            "files": 1038,
+            "files_per_s": 4.813895014807949,
+            "launch_through_oracle_s": 225.54282589699997,
+            "legs": 2,
+            "memory_after_fixture": 1419890688,
+            "memory_before_trial": 47362048,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 0,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "mounted": false,
+            "order": 1,
+            "qualification_pair": 2,
+            "route": "tsk",
+            "sample": "large-0.bin",
+            "scope_peak_bytes": 3738783744,
+            "seconds": 215.62580754400003,
+            "source_sha256": "c4bf5bab9759bb5a8aa4627a554bba6a1900571e4f5214c6c24952507f58a31f",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1038,
+            "verified_mib_s": 4.748967721737322,
+            "workload": "payload-mixed-1gib"
+          },
+          {
+            "bytes": 1073741824,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 37.89506499999999,
+              "rbytes": 10076013568,
+              "wbytes": 1107316736
+            },
+            "files": 1038,
+            "files_per_s": 32.73718392708166,
+            "launch_through_oracle_s": 39.081369198000004,
+            "legs": 2,
+            "memory_after_fixture": 2549678080,
+            "memory_before_trial": 1208569856,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 4607,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "mounted": true,
+            "order": 2,
+            "qualification_pair": 2,
+            "route": "rsync",
+            "sample": "large-0.bin",
+            "scope_peak_bytes": 4295106560,
+            "seconds": 31.707064428999956,
+            "source_sha256": "c4bf5bab9759bb5a8aa4627a554bba6a1900571e4f5214c6c24952507f58a31f",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1038,
+            "verified_mib_s": 32.29564194733297,
+            "workload": "payload-mixed-1gib"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 35.912,
+            "entries": {
+              "published": 1041
+            },
+            "progress_bytes": 1073741824,
+            "stage": "completed",
+            "state": "completed"
+          }
+        ],
+        "complete_series": "checkpoints-52004092150.json"
+      },
+      {
+        "job_id": 160790920626,
+        "job": "scale (C, pair3-payload-mixed-1gib)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 1073741824,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 78.432471,
+              "rbytes": 3015029760,
+              "wbytes": 957534208
+            },
+            "files": 1038,
+            "files_per_s": 16.41040269534745,
+            "launch_through_oracle_s": 73.28731511900003,
+            "legs": 2,
+            "memory_after_fixture": 1419681792,
+            "memory_before_trial": 1419681792,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 1032,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "mounted": true,
+            "order": 1,
+            "qualification_pair": 3,
+            "route": "rsync",
+            "sample": "large-0.bin",
+            "scope_peak_bytes": 4295094272,
+            "seconds": 63.25256115100001,
+            "source_sha256": "160eab048e84abb52434cd5683cc981f8a989e70a1d77ec23f9fa9a6fe840536",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1038,
+            "verified_mib_s": 16.189067784234865,
+            "workload": "payload-mixed-1gib"
+          },
+          {
+            "bytes": 1073741824,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 615.869111,
+              "rbytes": 1491255296,
+              "wbytes": 1252679680
+            },
+            "files": 1038,
+            "files_per_s": 1.7910086603671873,
+            "launch_through_oracle_s": 588.0208360130001,
+            "legs": 2,
+            "memory_after_fixture": 2559823872,
+            "memory_before_trial": 2559823872,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 1643,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "C",
+            "mounted": false,
+            "order": 2,
+            "qualification_pair": 3,
+            "route": "tsk",
+            "sample": "large-0.bin",
+            "scope_peak_bytes": 4295094272,
+            "seconds": 579.561686646,
+            "source_sha256": "160eab048e84abb52434cd5683cc981f8a989e70a1d77ec23f9fa9a6fe840536",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1038,
+            "verified_mib_s": 1.7668524741965315,
+            "workload": "payload-mixed-1gib"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 584.144,
+            "entries": {},
+            "progress_bytes": 1073741824,
+            "stage": "completed",
+            "state": "completed"
+          }
+        ],
+        "complete_series": "checkpoints-52004092150.json"
+      },
+      {
+        "job_id": 160790922392,
+        "job": "scale (D+, pair0-payload-dense-over4gib)",
+        "conclusion": "failure",
+        "records": [
+          {
+            "bytes": 4296015872,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 5.941305000000007,
+              "rbytes": 44212224,
+              "wbytes": 303104
+            },
+            "files": 1,
+            "launch_through_oracle_s": 7.397114044999995,
+            "legs": 2,
+            "memory_after_fixture": 4294926336,
+            "memory_before_trial": 4294926336,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 19929,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "order": 1,
+            "qualification_pair": 0,
+            "route": "tsk",
+            "sample": "dense.bin",
+            "scope_peak_bytes": 4294967296,
+            "source_sha256": "c2d08979c45703a08a0862640562dab42ae600b98a2fdbe6c9c7849375600a9d",
+            "source_unchanged": true,
+            "status": "failed",
+            "workload": "payload-dense-over4gib"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 5.244,
+            "state": "before-job"
+          }
+        ],
+        "complete_series": "checkpoints-52004092150.json"
+      },
+      {
+        "job_id": 160790922493,
+        "job": "scale (D+, pair2-payload-dense-over4gib)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 4296015872,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 496.83958899999993,
+              "rbytes": 25852796928,
+              "wbytes": 4338302976
+            },
+            "files": 1,
+            "files_per_s": 0.002305788625442383,
+            "launch_through_oracle_s": 475.55860047399995,
+            "legs": 2,
+            "memory_after_fixture": 4294283264,
+            "memory_before_trial": 42565632,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 45393,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "mounted": false,
+            "order": 1,
+            "qualification_pair": 2,
+            "route": "tsk",
+            "sample": "dense.bin",
+            "scope_peak_bytes": 4295184384,
+            "seconds": 433.6910976859999,
+            "source_sha256": "af3c1ce7837b37b3c98a6f173155dba0393e3354a3f9a496748b3db34b9c6a01",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1,
+            "verified_mib_s": 9.446815998437444,
+            "workload": "payload-dense-over4gib"
+          },
+          {
+            "bytes": 4296015872,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 94.57181100000003,
+              "rbytes": 60227195904,
+              "wbytes": 4327165952
+            },
+            "files": 1,
+            "files_per_s": 0.007601213517416733,
+            "launch_through_oracle_s": 173.47806224600004,
+            "legs": 2,
+            "memory_after_fixture": 4294225920,
+            "memory_before_trial": 55881728,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 102984,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "mounted": true,
+            "order": 2,
+            "qualification_pair": 2,
+            "route": "rsync",
+            "sample": "dense.bin",
+            "scope_peak_bytes": 4295196672,
+            "seconds": 131.55794107199995,
+            "source_sha256": "af3c1ce7837b37b3c98a6f173155dba0393e3354a3f9a496748b3db34b9c6a01",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1,
+            "verified_mib_s": 31.142171780856355,
+            "workload": "payload-dense-over4gib"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 136.165,
+            "entries": {
+              "published": 1
+            },
+            "progress_bytes": 4296015872,
+            "stage": "completed",
+            "state": "completed"
+          }
+        ],
+        "complete_series": "checkpoints-52004092150.json"
+      },
+      {
+        "job_id": 160790922513,
+        "job": "scale (D+, pair1-payload-dense-over4gib)",
+        "conclusion": "success",
+        "records": [
+          {
+            "bytes": 4296015872,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 61.67642200000001,
+              "rbytes": 60209890304,
+              "wbytes": 4325507072
+            },
+            "files": 1,
+            "files_per_s": 0.011409784273773718,
+            "launch_through_oracle_s": 114.65309258100024,
+            "legs": 2,
+            "memory_after_fixture": 4294397952,
+            "memory_before_trial": 42418176,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 81349,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "mounted": true,
+            "order": 1,
+            "qualification_pair": 1,
+            "route": "rsync",
+            "sample": "dense.bin",
+            "scope_peak_bytes": 4295262208,
+            "seconds": 87.64407599700007,
+            "source_sha256": "125df65991c2c4fc6751013c5e75f6f8c5a3ad20b2fb7850e8c7a35e7df1d3f6",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1,
+            "verified_mib_s": 46.74588616965092,
+            "workload": "payload-dense-over4gib"
+          },
+          {
+            "bytes": 4296015872,
+            "cache": "eviction-advised",
+            "delta": {
+              "cpu_s": 358.607354,
+              "rbytes": 25795006464,
+              "wbytes": 4349173760
+            },
+            "files": 1,
+            "files_per_s": 0.00315275373378909,
+            "launch_through_oracle_s": 343.87437340500037,
+            "legs": 2,
+            "memory_after_fixture": 4294467584,
+            "memory_before_trial": 54292480,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 117017,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "mounted": false,
+            "order": 2,
+            "qualification_pair": 1,
+            "route": "tsk",
+            "sample": "dense.bin",
+            "scope_peak_bytes": 4295262208,
+            "seconds": 317.1830356690007,
+            "source_sha256": "125df65991c2c4fc6751013c5e75f6f8c5a3ad20b2fb7850e8c7a35e7df1d3f6",
+            "source_unchanged": true,
+            "status": "verified",
+            "verified_files": 1,
+            "verified_mib_s": 12.916832047333902,
+            "workload": "payload-dense-over4gib"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 321.43,
+            "entries": {},
+            "progress_bytes": 4296015872,
+            "stage": "completed",
+            "state": "completed"
+          }
+        ],
+        "complete_series": "checkpoints-52004092150.json"
+      },
+      {
+        "job_id": 160790922563,
+        "job": "scale (D+, dual-eco)",
+        "conclusion": "success",
+        "records": [
+          {
+            "seconds": 264.444539822,
+            "peak": 657063936,
+            "delta": {
+              "cpu_s": 227.863779
+            }
+          }
+        ],
+        "checkpoints": []
+      },
+      {
+        "job_id": 160790922564,
+        "job": "scale (D+, pair3-payload-dense-over4gib)",
+        "conclusion": "failure",
+        "records": [
+          {
+            "bytes": 4296015872,
+            "cache": "pre-read",
+            "delta": {
+              "cpu_s": 3.767171999999995,
+              "rbytes": 42221568,
+              "wbytes": 303104
+            },
+            "files": 1,
+            "launch_through_oracle_s": 6.8802908399999865,
+            "legs": 2,
+            "memory_after_fixture": 4294766592,
+            "memory_before_trial": 4294766592,
+            "memory_events": {
+              "high": 0,
+              "low": 0,
+              "max": 19941,
+              "oom": 0,
+              "oom_group_kill": 0,
+              "oom_kill": 0,
+              "sock_throttled": 0
+            },
+            "method": "D+",
+            "order": 1,
+            "qualification_pair": 3,
+            "route": "rsync",
+            "sample": "dense.bin",
+            "scope_peak_bytes": 4294967296,
+            "source_sha256": "7782bf70ac346439b9226f4fa81e90fb99aad7eb33d31209f3608fb92d66fbc4",
+            "source_unchanged": true,
+            "status": "failed",
+            "workload": "payload-dense-over4gib"
+          }
+        ],
+        "checkpoints": [
+          {
+            "elapsed_s": 5.364,
+            "state": "before-job"
+          }
+        ],
+        "complete_series": "checkpoints-52004092150.json"
+      }
+    ]
   }
 ]
