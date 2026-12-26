@@ -33,7 +33,7 @@ def current_operator_intent(conn,operator,cid):
 
 
 class ReviewedImportAdapter:
-    def __init__(self,db,record,connection,operator,root,parts,name,preflight_job,import_job,*,socket_path,authority_uid,source_current,require_expiring_intent=False,parent_pin=None):
+    def __init__(self,db,record,connection,operator,root,parts,name,preflight_job,import_job,*,socket_path,authority_uid,source_current,require_expiring_intent=False,parent_pin=None,c_deployment_review=None):
         if (not record.eligible or not record.read_only or preflight_job==import_job
                 or not TOKEN.fullmatch(preflight_job) or not TOKEN.fullmatch(import_job)):
             raise SourceDenied("Disposable reviewed source and distinct job IDs required")
@@ -42,6 +42,7 @@ class ReviewedImportAdapter:
         self.preflight_job=preflight_job;self.import_job=import_job
         self.socket_path=socket_path;self.authority_uid=authority_uid
         self.source_current=source_current
+        self.c_deployment_review=c_deployment_review
         # Private lab composition only, not a CLI, environment or HTTP option.
         # Existing independently reviewed harnesses retain their exact prior path.
         if type(require_expiring_intent) is not bool:raise SourceDenied("Invalid operator intent policy")
@@ -52,8 +53,18 @@ class ReviewedImportAdapter:
         if self.uses_registry_observation:
             from .dplus_authority import DYNAMIC_SOCKET, HELPER_UID
             from pathlib import Path
-            approved=(record.reason=="LAB_ONLY" or (record.reason=="DOCKER_HOTPLUG_AUTHORIZED"
-                and record.name=="sdz" and Path(socket_path)==DYNAMIC_SOCKET and authority_uid==HELPER_UID))
+            from .c_authority import SOCKET
+            from .c_profile import CDeploymentReview
+            c_review=(type(c_deployment_review) is CDeploymentReview
+                and record.reason=="TARGET_QUALIFICATION_REQUIRED" and Path(socket_path)==SOCKET and authority_uid==0
+                and c_deployment_review.observation==record_token(record)
+                and (c_deployment_review.operator,c_deployment_review.root,c_deployment_review.parts,
+                     c_deployment_review.name,c_deployment_review.preflight,c_deployment_review.job)
+                    ==(operator,root,self.parts,self.name,preflight_job,import_job)
+                and parent_pin is not None and c_deployment_review.parent==parent_pin[0])
+            approved=(c_review if c_deployment_review is not None else
+                (record.reason=="LAB_ONLY" or (record.reason=="DOCKER_HOTPLUG_AUTHORIZED"
+                and record.name=="sdz" and Path(socket_path)==DYNAMIC_SOCKET and authority_uid==HELPER_UID)))
             if (not require_expiring_intent or parent_pin is None or not approved
                     or connection.port!=record.port or connection.size!=record.size or not connection.read_only
                     or connection.reliable or connection.protected_system_disk):
@@ -62,7 +73,8 @@ class ReviewedImportAdapter:
             self.parent,self.mount=parent_pin
             self.grant=None
             return
-        if parent_pin is not None:raise SourceDenied("Only an existing observation accepts a destination pin")
+        if parent_pin is not None or c_deployment_review is not None:
+            raise SourceDenied("Only an existing observation accepts a destination pin or C review")
         self.connection=Connection(connection,"reviewed-"+connection,"Disposable authority source",record.port,
                                    record.size,True,True,False,"reviewed-"+str(record.dev),record.model,None,
                                    record_token(record),False)
@@ -86,7 +98,7 @@ class ReviewedImportAdapter:
                     or (cid,uid,root,tuple(parts),name)!=(self.connection.id,self.operator,self.root,self.parts,self.name)):
                 raise SourceDenied("Exact unbound reviewed operator scope required")
             with self.db.connect() as conn:stamp=self._intent(conn)
-            if stamp is None:
+            if stamp is None or self.c_deployment_review is not None and not self.c_deployment_review.authority_current():
                 raise SourceDenied("Current source intent and destination grant required")
             grant=self.grant
             if grant is None:
@@ -135,7 +147,9 @@ class ReviewedImportAdapter:
             return False
 
     def _scope(self,cid,uid):
-        if (cid,uid)!=(self.connection.id,self.operator) or not self._local():
+        if ((cid,uid)!=(self.connection.id,self.operator) or not self._local()
+                or self.c_deployment_review is not None and self.lease is None
+                and not self.c_deployment_review.authority_current()):
             raise SourceDenied("Reviewed connection or local permission unavailable")
 
     def allow_destination(self,cid,grant):
@@ -190,7 +204,8 @@ class ReviewedImportAdapter:
     def _open(self,job,allowed):
         try:
             client=QualificationReader(self.record,job,self.operator,self.root,lambda r:r==self.record and allowed(),
-                                       path=self.socket_path,expected_uid=self.authority_uid)
+                                       path=self.socket_path,expected_uid=self.authority_uid,
+                                       expected_connection=self.c_deployment_review.epoch if self.c_deployment_review else None)
         except AuthorityReleaseUnconfirmed as exc:
             raise NativeReleaseUnconfirmed("Authority acquisition release unconfirmed") from exc
         try:return ImageReader.authority(client,allowed)

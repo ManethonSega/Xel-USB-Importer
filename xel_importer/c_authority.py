@@ -200,7 +200,16 @@ def trusted_json(path):
         if not stat.S_ISREG(st.st_mode) or st.st_uid != 0 or st.st_mode & 0o022 or st.st_size > 32768:
             raise SourceDenied("Untrusted authority file")
         with os.fdopen(fd, "r", encoding="utf-8", closefd=False) as file:
-            return json.loads(file.read(32769))
+            raw=file.read(32769)
+            if len(raw)>32768:raise SourceDenied("Oversized authority file")
+            def unique(pairs):
+                result={}
+                for key,value in pairs:
+                    if key in result:raise SourceDenied("Duplicate authority field")
+                    result[key]=value
+                return result
+            try:return json.loads(raw,object_pairs_hook=unique)
+            except RecursionError as exc:raise ValueError('Authority JSON nesting exceeds bound') from exc
     finally:
         os.close(fd)
 
@@ -511,7 +520,11 @@ class Authority:
             approved,receipt=(self.grant_broker.checks(claim) if self.grant_broker else
                               (Ticket.parse(self.ticket(),self.clock())==claim,True))
             root=next((r for r in self.config.destinations if r.id==claim.destination and claim.operator in r.operators),None)
-            destination=bool(receipt and root and self.destination(root,self.config.peer_uid,self.config.peer_gid))
+            if self.grant_broker and hasattr(self.grant_broker,"destination_allowed"):
+                destination=bool(receipt and root and self.grant_broker.destination_allowed(
+                    claim,root,self.config.peer_uid,self.config.peer_gid))
+            else:
+                destination=bool(receipt and root and self.destination(root,self.config.peer_uid,self.config.peer_gid))
             if self.grant_broker:
                 a,d=self.grant_broker.checks(claim);approved=approved and a;destination=destination and d
             else:approved=approved and Ticket.parse(self.ticket(),self.clock())==claim
@@ -542,8 +555,12 @@ class Authority:
             if (self.stopped or record is None or not record.eligible
                 or self._busy(record) or (cid,job) in self.consumed):
                 raise SourceDenied("Source or ticket unavailable")
-            try: claim=(self.grant_broker.issue(cid,job,operator,destination,self.config.peer_uid)
-                        if self.grant_broker else Ticket.parse(self.ticket(),self.clock()))
+            try:
+                if self.grant_broker and hasattr(self.grant_broker,"issue_record"):
+                    claim=self.grant_broker.issue_record(cid,job,operator,destination,self.config.peer_uid,record)
+                else:
+                    claim=(self.grant_broker.issue(cid,job,operator,destination,self.config.peer_uid)
+                           if self.grant_broker else Ticket.parse(self.ticket(),self.clock()))
             except Exception as exc:raise SourceDenied("Independent local ticket required") from exc
             if (claim.connection,claim.job,claim.operator,claim.destination)!=(cid,job,operator,destination):
                 raise SourceDenied("Source or ticket unavailable")
@@ -706,9 +723,16 @@ def serve():
 def _serve(config,policy,journal):
     inventory=LinuxInventory(policy,mountinfo=Path("/proc/1/mountinfo"))
     monitor=KernelMonitor()
+    from .c_profile import PROFILE, CDeploymentGrantBroker
+    # Administrator opts into this disposable workflow by provisioning the
+    # trusted profile directory before service startup. Missing/invalid
+    # profiles in this mode never fall back to a legacy ticket.
+    profile_mode=os.path.lexists(PROFILE.parent)
+    broker=CDeploymentGrantBroker(config) if profile_mode else None
     authority=Authority(config,inventory,monitor,guard=guest_guard,
-        policy_current=lambda:AuthorityConfig.load()==config and GuestPolicy.load()==policy,
-        ticket=lambda:trusted_json(TICKET),destination=destination_hint,journal=journal)
+        policy_current=lambda:AuthorityConfig.load()==config and GuestPolicy.load()==policy
+            and (profile_mode or not os.path.lexists(PROFILE.parent)),
+        ticket=lambda:trusted_json(TICKET),destination=destination_hint,journal=journal,grant_broker=broker)
     # Never unlink a path we did not create. systemd owns the runtime directory.
     parent=SOCKET.parent.lstat()
     if not stat.S_ISDIR(parent.st_mode) or parent.st_uid!=0 or parent.st_mode&0o022:

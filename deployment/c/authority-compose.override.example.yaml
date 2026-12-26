@@ -1,8 +1,11 @@
-# Optional connection inside the dedicated guest. The current web UI uses status only.
-# The private protocol also permits an independently issued disposable ticket.
+# Optional connection inside the dedicated guest. Status is available by default.
+# For a separately approved disposable C review, also mount the supervisor-owned
+# profile directory read-only (not the JSON file, to observe atomic replacement).
+# Do not create the directory or uncomment the mount on an ordinary unreviewed host.
 # The separate privileged service is not started by Compose.
 services:
   web:
     volumes:
       - /run/xel-importer-authority:/run/xel-importer-authority:ro
       - /etc/xel-importer/c-source-policy.json:/etc/xel-importer/c-source-policy.json:ro
+      # - /etc/xel-importer/c-review:/etc/xel-importer/c-review:ro

@@ -128,6 +128,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='xel-run225-slot-') as name:
         base=Path(name);base.chmod(0o711);journal_root=base/'journal';journal_root.mkdir(mode=0o700)
         journal=JournalStore(journal_root);fixtures=[];backends={};history=[]
+        journal.initialize()
         try:
             for i,topology in enumerate((a,b)):
                 fixture=Fixture(base,i,topology,config);fixtures.append(fixture);journal.reserve(fixture.binding)

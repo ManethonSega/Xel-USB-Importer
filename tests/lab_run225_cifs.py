@@ -17,12 +17,14 @@ def run(args):
     subprocess.run(args,check=True,timeout=30)
 
 @contextlib.contextmanager
-def cifs():
+def cifs(*,c_profile_scope=False):
     if os.geteuid()!=0 or os.environ.get("GITHUB_ACTIONS")!="true" or os.environ.get("CI")!="true":
         raise RuntimeError("Dedicated disposable CI only")
     user=pwd.getpwnam(os.environ["SUDO_USER"])
     if user.pw_uid==0:raise RuntimeError("Unprivileged Samba backing user required")
-    with tempfile.TemporaryDirectory(prefix="xel-run225-cifs-",dir="/run") as folder:
+    # The ordinary C authority intentionally accepts only exact /mnt roots.
+    # This optional generated test root remains private to the hosted lab.
+    with tempfile.TemporaryDirectory(prefix="xel-run225-cifs-",dir="/mnt" if c_profile_scope else "/run") as folder:
         base=Path(folder);base.chmod(0o711)
         share=base/"export";mount=base/"mount"
         for name in ("export","mount","private","state","cache","locks","run","rpc","winbind"):

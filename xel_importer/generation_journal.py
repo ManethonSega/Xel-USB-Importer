@@ -19,6 +19,7 @@ from .dplus_hotplug import current_boot_id, removal_request, DIGEST
 JOURNAL='generations.json'
 LOCK='generations.lock'
 MAX_BYTES=2*1024*1024
+MAX_RETIRED=8192
 
 
 def unique_pairs(items):
@@ -35,18 +36,26 @@ class JournalStore:
         self.uid=expected_uid
 
     @contextlib.contextmanager
-    def _locked(self):
+    def _locked(self,*,initialize=False):
         fd=os.open(self.root,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
         lock=None
         try:
             st=os.fstat(fd)
             if not stat.S_ISDIR(st.st_mode) or st.st_uid!=self.uid or st.st_mode&0o077:
                 raise SourceDenied('Journal directory not private')
-            lock=os.open(LOCK,os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK,0o600,dir_fd=fd)
+            # Only explicit initialization of an empty private directory
+            # may create the lock. A lost lock or journal on restart is an
+            # unknown reservation, not implicitly a new empty journal.
+            if initialize and os.listdir(fd):
+                raise SourceDenied('Generation journal already initialized or directory not empty')
+            flags=os.O_RDWR|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK
+            if initialize:flags|=os.O_CREAT|os.O_EXCL
+            lock=os.open(LOCK,flags,0o600,dir_fd=fd)
             info=os.fstat(lock)
             if not stat.S_ISREG(info.st_mode) or info.st_uid!=self.uid or info.st_nlink!=1 or info.st_mode&0o077:
                 raise SourceDenied('Invalid journal lock')
             fcntl.flock(lock,fcntl.LOCK_EX)
+            if initialize:os.fsync(fd)
             yield fd
         finally:
             if lock is not None:os.close(lock)
@@ -55,15 +64,23 @@ class JournalStore:
     def _read(self,fd):
         boot=current_boot_id()
         try:source=os.open(JOURNAL,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK,dir_fd=fd)
-        except FileNotFoundError:return GenerationJournal(boot,())
+        except FileNotFoundError as exc:raise SourceDenied('Missing initialized generation journal') from exc
         try:
             info=os.fstat(source)
             if not stat.S_ISREG(info.st_mode) or info.st_uid!=self.uid or info.st_nlink!=1 or info.st_mode&0o077 or info.st_size>MAX_BYTES:
                 raise SourceDenied('Untrusted journal file')
             with os.fdopen(source,'rb',closefd=False) as handle: raw=handle.read(MAX_BYTES+1)
             if len(raw)>MAX_BYTES:raise SourceDenied('Journal exceeds read bound')
-            try:return GenerationJournal.parse(json.loads(raw,object_pairs_hook=unique_pairs),current_boot=boot)
-            except (ValueError,TypeError) as exc:raise SourceDenied('Invalid or stale generation journal') from exc
+            try:
+                row=json.loads(raw,object_pairs_hook=unique_pairs)
+                if type(row) is not dict or set(row)!={'version','boot_id','entries','retired'}:
+                    raise ValueError('Durable retirement state required')
+                retired=row.pop('retired')
+                journal=GenerationJournal.parse(row,current_boot=boot)
+                if len(raw)+3*sum(b.request.action=='add' for b in journal.entries)>MAX_BYTES:
+                    raise ValueError('Insufficient journal removal headroom')
+                return journal,self._retired(journal,retired)
+            except (ValueError,TypeError,RecursionError) as exc:raise SourceDenied('Invalid or stale generation journal') from exc
         finally:os.close(source)
 
     @staticmethod
@@ -71,12 +88,28 @@ class JournalStore:
         return {'version':2,'boot_id':journal.boot_id,'entries':[
             {'slot':b.slot,'request':b.request.row()} for b in journal.entries]}
 
-    def _write(self,fd,journal):
+    @staticmethod
+    def _retired(journal,values):
+        if (type(values) is not list or len(values)>MAX_RETIRED
+                or any(type(v) is not str or not DIGEST.fullmatch(v) for v in values)
+                or len(set(values))!=len(values)
+                or len(values)+len(journal.entries)>MAX_RETIRED
+                or any(b.request.generation in values for b in journal.entries)):
+            raise ValueError('Invalid or conflicting retired generations')
+        return frozenset(values)
+
+    def _write(self,fd,journal,retired):
         row=self._row(journal)
-        try:checked=GenerationJournal.parse(row,current_boot=current_boot_id())
+        try:
+            checked=GenerationJournal.parse(row,current_boot=current_boot_id())
+            row=self._row(checked)
+            row['retired']=sorted(self._retired(checked,sorted(retired)))
         except (ValueError,TypeError) as exc:raise SourceDenied('Conflicting generation journal') from exc
-        raw=(json.dumps(self._row(checked),sort_keys=True,separators=(',',':'))+'\n').encode()
-        if len(raw)>MAX_BYTES:raise SourceDenied('Journal exceeds write bound')
+        raw=(json.dumps(row,sort_keys=True,separators=(',',':'))+'\n').encode()
+        # Reserve enough bytes for every add -> remove transition. A full
+        # ledger must never strand a holder just because its removal is longer.
+        if len(raw)+3*sum(b.request.action=='add' for b in checked.entries)>MAX_BYTES:
+            raise SourceDenied('Journal exceeds write or removal headroom bound')
         name='.journal-'+uuid.uuid4().hex
         out=os.open(name,os.O_CREAT|os.O_EXCL|os.O_WRONLY|os.O_NOFOLLOW|os.O_CLOEXEC,0o600,dir_fd=fd)
         try:
@@ -89,18 +122,27 @@ class JournalStore:
             try:os.unlink(name,dir_fd=fd)
             except FileNotFoundError:pass
 
+    def initialize(self):
+        """One-time trusted setup only. Never repair missing/corrupt state."""
+        with self._locked(initialize=True) as fd:
+            self._write(fd,GenerationJournal(current_boot_id(),()),frozenset())
+
     def load(self):
-        with self._locked() as fd:return self._read(fd)
+        with self._locked() as fd:return self._read(fd)[0]
 
     def reserve(self,binding):
         if type(binding) is not GenerationBinding or binding.request.action!='add':
             raise SourceDenied('Expected validated addition')
         with self._locked() as fd:
-            prior=self._read(fd)
+            prior,retired=self._read(fd)
+            if binding.request.generation in retired:
+                raise SourceDenied('Acknowledged generation cannot be reserved again')
             for entry in prior.entries:
                 if entry==binding:return
                 if entry.slot==binding.slot:raise SourceDenied('Generation slot occupied until exact release')
-            self._write(fd,GenerationJournal(prior.boot_id,(*prior.entries,binding)))
+            if len(retired)+len(prior.entries)>=MAX_RETIRED:
+                raise SourceDenied('Retirement ledger full; independent reconciliation required')
+            self._write(fd,GenerationJournal(prior.boot_id,(*prior.entries,binding)),retired)
 
     @staticmethod
     def _identity(slot,generation):
@@ -110,7 +152,7 @@ class JournalStore:
     def remove(self,slot,generation):
         self._identity(slot,generation)
         with self._locked() as fd:
-            prior=self._read(fd);entries=[]
+            prior,retired=self._read(fd);entries=[]
             matched=False
             for binding in prior.entries:
                 if binding.slot==slot and binding.request.generation==generation:
@@ -119,15 +161,15 @@ class JournalStore:
                         binding=GenerationBinding(slot,removal_request(binding.request,binding.request.host_name))
                 entries.append(binding)
             if not matched:raise SourceDenied('Removal does not match generation')
-            self._write(fd,GenerationJournal(prior.boot_id,tuple(entries)))
+            self._write(fd,GenerationJournal(prior.boot_id,tuple(entries)),retired)
 
     def acknowledge(self,slot,generation,boot):
         """Apply an independently confirmed exact teardown receipt, not a grant."""
         self._identity(slot,generation)
         with self._locked() as fd:
-            prior=self._read(fd)
+            prior,retired=self._read(fd)
             if boot!=prior.boot_id:raise SourceDenied('Stale release acknowledgement')
             entries=tuple(b for b in prior.entries if not
                           (b.slot==slot and b.request.generation==generation and b.request.action=='remove'))
             if len(entries)!=len(prior.entries)-1:raise SourceDenied('Unconfirmed or mismatched release')
-            self._write(fd,GenerationJournal(prior.boot_id,entries))
+            self._write(fd,GenerationJournal(prior.boot_id,entries),retired|{generation})

@@ -54,6 +54,20 @@ run -m unittest --verbose test_run15
 run -m unittest --verbose test_recovery_scan
 run -m unittest --verbose test_c_authority
 run -m unittest --verbose test_dplus_authority
+# The candidate's independent review and durable journal checks must also
+# execute from the loaded offline runtime. HTTP client-only tests stay in CI.
+run -m unittest --verbose \
+  test_run225_dplus_generations test_run225_generation_journal test_run225_generation_controller \
+  test_run225_c_profile.CProfileTests.test_strict_scope \
+  test_run225_c_profile.CProfileTests.test_normal_authority_issues_both_receipts_and_denies_replay \
+  test_run225_c_profile.CProfileTests.test_profile_epoch_and_digest_not_interchangeable \
+  test_run225_c_profile.CProfileTests.test_profile_revocation_and_writer_denial_never_revive \
+  test_run225_c_profile.CProfileTests.test_companion_receipt_cannot_be_rebound_after_preflight_release \
+  test_run225_c_profile.CProfileTests.test_missing_profile_between_receipts_is_sticky \
+  test_run225_c_profile.CProfileTests.test_malformed_nested_json_between_receipts_is_sticky \
+  test_run225_c_profile.CProfileTests.test_import_cannot_be_issued_before_preflight \
+  test_run225_c_profile.CProfileTests.test_parent_rewalk_detects_rename_during_authority_check \
+  test_run225_c_profile.CProfileTests.test_wrong_parent_denied_before_open
 # Keep developer HTTP test-client dependencies out of the offline runtime.
 # The normal HTTP tests run in the locked regression and the actual packaged
 # HTTPS/CIFS browser runs independently on build and reload runners.

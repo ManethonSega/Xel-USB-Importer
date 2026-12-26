@@ -24,9 +24,10 @@ import subprocess
 import sys
 import tempfile
 import time
-from dataclasses import asdict
+from dataclasses import asdict,replace
 
-from xel_importer.c_authority import record_token
+from xel_importer.c_authority import Destination,record_token,trusted_json
+from xel_importer.c_profile import CDeploymentReview,checked_destination
 from xel_importer.c_source import BlockIdentity, verify_fd
 from xel_importer.devices import SourceDenied
 from xel_importer.dplus_hotplug import current_boot_id
@@ -245,6 +246,7 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
                 require(oracle.is_dir(),'CIFS output not present on independent server')
             lease,keep=os.pipe2(os.O_CLOEXEC)
             scope=hashlib.sha256(json.dumps(asdict(self.scope),sort_keys=True).encode()).hexdigest()
+            start=time.monotonic_ns()
             try:
                 result=subprocess.run(['/usr/bin/setpriv',
                     '--reuid=65534','--regid=65534','--clear-groups','--bounding-set=-all','--inh-caps=-all',
@@ -254,6 +256,9 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
                     capture_output=True,timeout=60,env={'PATH':'/usr/sbin:/usr/bin:/bin','PYTHONPATH':os.getcwd(),'LC_ALL':'C'})
             finally:os.close(lease);os.close(keep)
             if result.returncode!=0:
+                print('RUN225_MOUNTED_CASE_FAILURE '+json.dumps({'method_fixture':self.method,'filesystem':self.filesystem,
+                    'sector':self.sector,'destination':kind,'selection':mode,'elapsed_seconds':(time.monotonic_ns()-start)/1e9,
+                    'returncode':result.returncode},sort_keys=True),flush=True)
                 # Generated fixture names only; distinguish stale client
                 # enumeration from missing server-side content.
                 print('Failed stage server tree:',sorted(str(p.relative_to(oracle)) for p in oracle.rglob('*')),flush=True)
@@ -294,6 +299,10 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
                                 'Persisted hash or publication inode mismatch')
             require(not any(p.is_file() for p in (oracle/'stage').rglob('*')),'Transferred source payload retained in stage')
             verify_fd(self.source_fd,self.record);denied_exclusive(self.loop)
+            print('RUN225_MOUNTED_CASE '+json.dumps({'method_fixture':self.method,'filesystem':self.filesystem,
+                'sector':self.sector,'destination':kind,'selection':mode,'verified_files':len(files),
+                'verified_bytes':sum(len(v) for v in files.values()),'elapsed_to_oracle_seconds':(time.monotonic_ns()-start)/1e9,
+                'scope':'child launch through independent oracle; excludes shared broker setup/release'},sort_keys=True),flush=True)
             print(f'PASS: {kind} {self.method} {self.filesystem} {self.sector} {mode}: independent {len(files)} hashes, {len(dirs)} directories, exact known mtimes, no excluded entry leakage',flush=True)
 
     def release(self,*,crash=False):
@@ -333,6 +342,37 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
             print(f'PASS: {self.method} source exclusive lease released/reacquired, original bytes unchanged',flush=True)
 
 
+def check_c_destination(share,record):
+    # Real mounted CIFS, independent writer child under peer UID/GID, and
+    # actual root-owned JSON. No ordinary guest inventory/HTTPS claim.
+    mount,server=share
+    parent=mount/'c-profile-target';parent.mkdir(mode=0o700)
+    def identity(path):
+        st=path.stat();return [st.st_dev,st.st_ino]
+    row=dict(version=1,purpose='disposable-c-browser',epoch='a'*32,
+             observation=record_token(record),operator=1,expires=time.time()+180,root='archive',
+             root_path=str(mount),source='//127.0.0.1/archive',root_identity=identity(mount),
+             parts=['c-profile-target'],parent=identity(parent),name='output',preflight='preview',job='import')
+    path=mount.parent/'c-profile.json'
+    path.write_text(json.dumps(row));path.chmod(0o644)
+    review=CDeploymentReview.parse(trusted_json(path))
+    root=Destination('archive',str(mount),'//127.0.0.1/archive',(1,))
+    require(checked_destination(review,root,65534,65534),'Actual C independent CIFS writer rejected valid target')
+    require(not checked_destination(review,root,65533,65533),'Wrong writer unexpectedly authorized')
+    require(not checked_destination(replace(review,parent=(0,1)),root,65534,65534),'Wrong parent authorized')
+    require(not checked_destination(replace(review,root_identity=(0,1)),root,65534,65534),'Wrong root authorized')
+    wrong='//127.0.0.1/not-archive'
+    require(not checked_destination(replace(review,source=wrong),replace(root,source=wrong),65534,65534),'Wrong share authorized')
+    # Replace the named directory on the independent server without touching
+    # any user data. The old inode is still retained under the moved name.
+    prior=(server/'c-profile-target').stat()
+    (server/'c-profile-target').rename(server/'c-profile-target-moved')
+    (server/'c-profile-target').mkdir(mode=0o700)
+    os.chown(server/'c-profile-target',prior.st_uid,prior.st_gid)
+    require(not checked_destination(review,root,65534,65534),'Replaced exact CIFS parent authorized')
+    print('PASS: actual root-owned C profile and independent nonroot CIFS writer, wrong UID/root/share/parent and server-side replacement denied',flush=True)
+
+
 def main():
     require(os.environ.get('CI')=='true' and os.environ.get('GITHUB_ACTIONS')=='true' and os.geteuid()==0,
             'Dedicated disposable CI only')
@@ -340,9 +380,11 @@ def main():
     with tempfile.TemporaryDirectory(prefix='xel-run225-brokers-',dir='/run') as temp:
         base=Path(temp)
         try:
-            with cifs() as share:
+            with cifs(c_profile_scope=True) as share:
                 for method,sector in (('C',512),('D+',4096)):
-                    trial=Trial(base,method,sector);trials.append(trial);trial.start();trial.read()
+                    trial=Trial(base,method,sector);trials.append(trial)
+                    if method=='C':check_c_destination(share,trial.record)
+                    trial.start();trial.read()
                     trial.import_files('whole');trial.import_files('selected')
                     trial.import_files('whole',share);trial.import_files('selected',share)
                 trials[0].release()

@@ -95,6 +95,7 @@ COPY tests/test_recovery_scan.py ./test_recovery_scan.py
 COPY tests/test_c_authority.py ./test_c_authority.py
 COPY tests/test_dplus_authority.py ./test_dplus_authority.py
 COPY tests/test_dplus_profile.py tests/test_dplus_hotplug.py tests/test_dplus_capture.py ./
+COPY tests/test_run225_c_profile.py tests/test_run225_dplus_generations.py tests/test_run225_generation_journal.py tests/test_run225_generation_controller.py ./
 COPY deployment/standalone/qualify_c.py ./qualify_c.py
 COPY deployment/c/host_preflight.py deployment/c/source-policy.example.json ./c-preflight/
 COPY deployment/standalone/offline_smoke.py ./offline_smoke.py

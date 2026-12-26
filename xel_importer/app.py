@@ -184,6 +184,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         raise ValueError("HTTPS required outside loopback development")
     db = Database(state)
     limiter = threading.Lock()
+    review_lock = threading.RLock()
     failed = {}
     client_attempts = {}
     dummy = auth.password_hash(secrets.token_hex(16))
@@ -196,6 +197,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             app.state.reviewed_import=None
             app.state.reviewed_image=None
             app.state.deployment_profile=None
+            app.state.c_revoked_receipts=set()
             if reviewed_lab is None:
                 app.state.adapter = DemoAdapter(db) if mode=="demo" else CAdapter.from_guest(db) if mode=="C" else DplusAdapter()
             else:
@@ -337,12 +339,43 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         response.delete_cookie(COOKIE,path="/",secure=secure,httponly=True,samesite="strict")
         return {"ok":True}
 
+    def refresh_c_review():
+        if mode!="C" or reviewed_lab is not None:return
+        from .c_profile import CDeploymentReview
+        manager=app.state.jobs
+        with review_lock,manager.lock:
+            if manager.active or manager.preview_source or manager.preview_image or manager.scanning:return
+            with db.connect() as conn:
+                if conn.execute("SELECT 1 FROM jobs WHERE state IN ('queued','running') LIMIT 1").fetchone():return
+
+            def clear():
+                old=app.state.deployment_profile
+                if old is not None:
+                    app.state.c_revoked_receipts.update((old.preflight,old.job))
+                app.state.reviewed_import=None
+                app.state.imports.adapter=app.state.adapter
+                app.state.deployment_profile=None
+            try:
+                profile=CDeploymentReview.load()
+                if profile==app.state.deployment_profile:
+                    if not profile.authority_current():clear()
+                    return
+                clear()
+                revoked=app.state.c_revoked_receipts
+                if len(revoked)>=512 or profile.preflight in revoked or profile.job in revoked:return
+                imp=profile.compose(db,app.state.adapter)
+            except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied,ImportDenied):
+                clear();return
+            app.state.reviewed_import=imp
+            app.state.imports.adapter=imp
+            app.state.deployment_profile=profile
+
     def refresh_dplus_review():
         if mode!="D+" or reviewed_lab is not None:return
         # The web process can only consume a root-owned review. Adapter
         # replacement is permitted only with no queued or active work/preview.
         manager=app.state.jobs
-        with manager.lock:
+        with review_lock,manager.lock:
             if manager.active or manager.preview_source or manager.preview_image or manager.scanning:return
             with db.connect() as conn:
                 if conn.execute("SELECT 1 FROM jobs WHERE state IN ('queued','running') LIMIT 1").fetchone():return
@@ -393,6 +426,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     @app.get("/api/setup")
     def setup(request: Request):
         uid=operator(request)
+        refresh_c_review()
         refresh_dplus_review()
         with db.connect() as conn:
             roots=[dict(r) for r in conn.execute("SELECT roots.id,label FROM roots JOIN root_grants ON roots.id=root_id WHERE user_id=?",(uid,))]
@@ -479,6 +513,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     @app.get("/api/sources")
     def sources(request: Request):
         uid=operator(request)
+        refresh_c_review()
         refresh_dplus_review()
         adapter=app.state.adapter
         if isinstance(adapter,CAdapter):
@@ -591,20 +626,26 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     @app.post("/api/imports/preflight")
     def import_preflight(payload: ImportRequest,request: Request):
         uid=operator(request)
-        reviewed=app.state.reviewed_import
-        if reviewed is not None:
-            if payload.local_time is not None or payload.timezone is not None:
-                raise ImportDenied("Disposable reviewed imports must start without scheduling")
-            reviewed.bind_preview_scope(payload.connection,uid,payload.root,payload.parts,payload.name)
-        return app.state.imports.preview(uid,payload.connection,payload.root,payload.parts,payload.name,payload.selection)
+        with review_lock:
+            refresh_c_review()
+            refresh_dplus_review()
+            reviewed=app.state.reviewed_import
+            if reviewed is not None:
+                if payload.local_time is not None or payload.timezone is not None:
+                    raise ImportDenied("Disposable reviewed imports must start without scheduling")
+                reviewed.bind_preview_scope(payload.connection,uid,payload.root,payload.parts,payload.name)
+            return app.state.imports.preview(uid,payload.connection,payload.root,payload.parts,payload.name,payload.selection)
 
     @app.post("/api/imports/inventory")
     def reviewed_inventory(payload: ImportRequest,request: Request):
         uid=operator(request)
-        reviewed=app.state.reviewed_import
-        if reviewed is None:raise ImportDenied("Disposable reviewed import unavailable")
-        reviewed.bind_preview_scope(payload.connection,uid,payload.root,payload.parts,payload.name)
-        return app.state.imports.inventory(uid,payload.connection)
+        with review_lock:
+            refresh_c_review()
+            refresh_dplus_review()
+            reviewed=app.state.reviewed_import
+            if reviewed is None:raise ImportDenied("Disposable reviewed import unavailable")
+            reviewed.bind_preview_scope(payload.connection,uid,payload.root,payload.parts,payload.name)
+            return app.state.imports.inventory(uid,payload.connection)
 
     def schedule(payload):
         return {"not_before":schedule_time(payload.local_time,payload.timezone),
@@ -613,15 +654,18 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     @app.post("/api/imports",status_code=202)
     def import_start(payload: ImportRequest,request: Request):
         uid=operator(request)
-        opts=schedule(payload)
-        reviewed=app.state.reviewed_import
-        job_id=None
-        if reviewed is not None:
-            if opts["not_before"] is not None:raise ImportDenied("Disposable reviewed imports must start without scheduling")
-            job_id=reviewed.reviewed_job_for(payload.connection,uid,payload.root,payload.parts,payload.name,payload.selection)
-        job=app.state.imports.prepare(uid,payload.connection,payload.root,payload.parts,payload.name,payload.selection,reviewed_job=job_id)
-        app.state.imports.submit(job,**opts)
-        return {"job":job}
+        with review_lock:
+            refresh_c_review()
+            refresh_dplus_review()
+            opts=schedule(payload)
+            reviewed=app.state.reviewed_import
+            job_id=None
+            if reviewed is not None:
+                if opts["not_before"] is not None:raise ImportDenied("Disposable reviewed imports must start without scheduling")
+                job_id=reviewed.reviewed_job_for(payload.connection,uid,payload.root,payload.parts,payload.name,payload.selection)
+            job=app.state.imports.prepare(uid,payload.connection,payload.root,payload.parts,payload.name,payload.selection,reviewed_job=job_id)
+            app.state.imports.submit(job,**opts)
+            return {"job":job}
 
     @app.get("/api/imports/{job}")
     def import_report(job: str,request: Request):
@@ -808,6 +852,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     def image_resume(j: str,payload: ImageResume,request: Request):
         engine=app.state.archives
         uid=operator(request)
+        refresh_c_review()
         refresh_dplus_review()
         with app.state.jobs.lock:
             row=engine.image(uid,j);task=engine._task(j)

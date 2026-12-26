@@ -17,6 +17,7 @@ class GenerationControllerTests(unittest.TestCase):
     def setUp(self):
         folder=tempfile.TemporaryDirectory();self.addCleanup(folder.cleanup);root=Path(folder.name)
         self.journal=JournalStore(root,expected_uid=root.stat().st_uid)
+        self.journal.initialize()
         a=source();b=replace(a,host_name='sdc',sysfs_path=a.sysfs_path.replace('1-2','1-3').replace('/sdb','/sdc'),dev=(8,32),diskseq=92,port='usb1/3')
         config=HostHotplugPolicy.parse(policy_row(allowed_ports=['auto']))
         self.a=GenerationBinding(0,admit(config,a)[0]);self.b=GenerationBinding(1,admit(config,b)[0])
@@ -81,5 +82,5 @@ class GenerationControllerTests(unittest.TestCase):
         self.manager.enable();self.manager.disable()
         self.journal.remove(0,self.a.request.generation)
         self.manager.refresh();self.assertEqual(self.journal.load().entries,(self.b,))
-        self.journal.reserve(self.a)
-        status=self.manager.enable();self.assertEqual(status['active'],(1,));self.assertEqual(status['blocked'],(0,))
+        with self.assertRaises(SourceDenied):self.journal.reserve(self.a)
+        status=self.manager.enable();self.assertEqual(status['active'],(1,));self.assertEqual(status['blocked'],())

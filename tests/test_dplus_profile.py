@@ -74,6 +74,11 @@ class ProfileTests(unittest.TestCase):
                     with patch.object(DeploymentReview,"load",return_value=DeploymentReview.parse(row)), \
                          patch.object(DeploymentReview,"parent_pin",return_value=((1,2),1)), \
                          patch("xel_importer.dplus_adapter._ReviewedDynamicObservation.epoch",return_value="f"*32):
+                        # Direct authenticated import calls must refresh the
+                        # independent profile without a preceding setup GET.
+                        denied=client.post("/api/imports/inventory",headers=headers,json={"connection":"unreviewed","root":"root","name":"import"})
+                        self.assertEqual(denied.status_code,403)
+                        self.assertIsNotNone(app.state.reviewed_import)
                         setup=client.get("/api/setup").json()
                         self.assertTrue(setup["reviewed_c_import"] and setup["reviewed_c_imaging"])
                         self.assertFalse(setup["live_usb"])

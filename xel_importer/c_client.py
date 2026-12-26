@@ -22,7 +22,7 @@ class AuthorityReleaseUnconfirmed(SourceDenied):
     """An acquisition claim may still have an independently owned holder."""
 
 class QualificationReader:
-    def __init__(self, record, job, operator, destination, authorized, *, path=SOCKET, expected_uid=0, capture=False):
+    def __init__(self, record, job, operator, destination, authorized, *, path=SOCKET, expected_uid=0, capture=False, expected_connection=None):
         self.capture=capture is True
         self.record=record
         self.authorized=authorized
@@ -44,7 +44,9 @@ class QualificationReader:
             if status.get("state") not in ("disposable-qualification","docker-hotplug") or status.get("qualified") is not False:
                 raise SourceDenied("Authority unavailable for disposable qualification")
             matches=[r for r in status["sources"] if r.get("observation")==record_token(record) and r.get("read_only") is True]
-            if len(matches)!=1:raise SourceDenied("No unique independently observed source")
+            if (len(matches)!=1 or expected_connection is not None
+                    and matches[0].get("connection")!=expected_connection):
+                raise SourceDenied("No unique independently reviewed source epoch")
             self._check()
             acquire_attempted=True
             self._request({"op":"acquire-capture" if self.capture else "acquire","connection":matches[0]["connection"],"job":job,

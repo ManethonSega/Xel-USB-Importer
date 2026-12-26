@@ -3,6 +3,8 @@ import json
 import os
 from pathlib import Path
 import select
+import resource
+import time
 import sys
 
 from xel_importer.db import Database
@@ -47,7 +49,23 @@ def main():
         return 0<size<=1024*1024 and 0<count<=64 and free.f_bavail*free.f_frsize>=size+1024*1024
     try:
         selected=None if mode=='whole' else (((b'selected',b'keep.txt'),(b'selected',b'empty')) if filesystem=='ext4' else ((b'sample.txt',),))
+        start=time.monotonic_ns()
         result=run_mounted_import(store,fd,stagefd,destfd,'volume-01',selected,authorized,reserve,filesystem=filesystem,mount_evidence=MountView(**json.loads(view)))
+        elapsed=(time.monotonic_ns()-start)/1e9
+        own=resource.getrusage(resource.RUSAGE_SELF)
+        children=resource.getrusage(resource.RUSAGE_CHILDREN)
+        # Process scope only, not aggregate concurrent memory, cache control,
+        # ordinary method acquisition, or a scored comparison against TSK.
+        print('RUN225_MOUNTED_TELEMETRY '+json.dumps({
+            'filesystem':filesystem,'destination':kind,'selection':mode,
+            'engine':'mounted-rsync-fixture','elapsed_seconds':elapsed,
+            'verified_logical_bytes':result['logical_bytes'],'inventory_entries':result['count'],
+            'verified_mib_per_second':result['logical_bytes']/1048576/elapsed,
+            'consumer_cpu_seconds':own.ru_utime+own.ru_stime,
+            'reaped_children_cpu_seconds':children.ru_utime+children.ru_stime,
+            'consumer_peak_rss_kib':own.ru_maxrss,
+            'largest_reaped_child_peak_rss_kib':children.ru_maxrss,
+            'scope':'fixture process only, not scored performance'},sort_keys=True),flush=True)
         print(f'PASS: {kind} {mode} actual mounted manifest, rsync staging and verified publication: {result}',flush=True)
     finally:os.close(stagefd);os.close(destfd);os.close(fd);os.close(lease)
 

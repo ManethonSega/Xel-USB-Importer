@@ -14,6 +14,10 @@ on:
       - 'xel_importer/generation_controller.py'
       - 'xel_importer/dplus_hotplug.py'
       - 'xel_importer/c_authority.py'
+      - 'xel_importer/c_profile.py'
+      - 'xel_importer/c_client.py'
+      - 'xel_importer/reviewed_import.py'
+      - 'xel_importer/app.py'
       - 'xel_importer/manifest_store.py'
       - 'xel_importer/mounted_inventory.py'
       - 'xel_importer/mount_view.py'
@@ -61,6 +65,8 @@ jobs:
             python -m unittest discover -s tests -p 'test_c_authority.py' -v
             python -m unittest discover -s tests -p 'test_dplus_authority.py' -v
             python -m unittest discover -s tests -p 'test_run14.py' -v
+            python -m unittest discover -s tests -p 'test_run18_operator_scope.py' -v
+            python -m unittest discover -s tests -p 'test_dplus_profile.py' -v
           ) 2>&1 | tee probe-evidence.txt
       - name: Retain probe test output
         if: always()

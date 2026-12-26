@@ -1,0 +1,228 @@
+"""Independent, root-owned disposable C deployment review.
+
+The browser cannot create a profile, choose a raw device, or issue receipts.
+A single review binds both preflight and import to the independent authority
+epoch and observation, operator and exact destination. No production enablement.
+"""
+from dataclasses import dataclass
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import threading
+import time
+
+from . import storage
+from .c_authority import CID, TOKEN, Destination, Ticket, SOCKET, _command, admin_status, record_token, trusted_json
+from .devices import SourceDenied
+
+PROFILE = Path('/etc/xel-importer/c-review/profile.json')
+
+
+def _identity(value):
+    if (type(value) is not list or len(value)!=2 or any(type(n) is not int or not 0<=n<2**63 for n in value)
+            or not value[1]):
+        raise ValueError('Exact destination identity required')
+    return tuple(value)
+
+
+def _parent(root,parts,root_identity,parent):
+    """Check the exact CIFS mount and parent as the caller's OS identity."""
+    def walk():
+        fd=storage.absolute_directory(root['path'])
+        try:
+            storage.validate_root(fd,root)
+            st=os.fstat(fd)
+            if (st.st_dev,st.st_ino)!=root_identity:
+                raise SourceDenied('Independent destination root changed')
+            mid=storage.mount_id(fd)
+            for part in parts:
+                child=os.open(storage.component(part),storage.DIR_FLAGS,dir_fd=fd)
+                os.close(fd);fd=child
+                if storage.mount_id(fd)!=mid:raise SourceDenied('Nested destination mount denied')
+            st=os.fstat(fd)
+            if (st.st_dev,st.st_ino)!=parent:raise SourceDenied('Independent destination parent changed')
+            if not os.access(f'/proc/self/fd/{fd}',os.W_OK|os.X_OK,effective_ids=True):
+                raise SourceDenied('Independent destination access denied')
+            return parent,mid
+        finally:os.close(fd)
+    first=walk()
+    # Detect a changed named destination, not merely an old pinned descriptor.
+    # This is not an atomic namespace lock: the SMB server must confine writes.
+    if walk()!=first:raise SourceDenied('Independent destination mount changed')
+    return first
+
+
+@dataclass(frozen=True)
+class CDeploymentReview:
+    epoch: str
+    observation: str
+    operator: int
+    expires: float
+    root: str
+    root_path: str
+    source: str
+    root_identity: tuple
+    parts: tuple
+    parent: tuple
+    name: str
+    preflight: str
+    job: str
+
+    @classmethod
+    def parse(cls,row):
+        fields={'version','purpose','epoch','observation','operator','expires','root','root_path','source',
+                'root_identity','parts','parent','name','preflight','job'}
+        if (type(row) is not dict or set(row)!=fields or type(row['version']) is not int
+                or row['version']!=1 or row['purpose']!='disposable-c-browser'):
+            raise ValueError('Invalid disposable C profile')
+        epoch,observation,operator,expires,root,path,source,parts,preflight,job=(
+            row[k] for k in ('epoch','observation','operator','expires','root','root_path','source',
+                             'parts','preflight','job'))
+        if (not isinstance(epoch,str) or not CID.fullmatch(epoch)
+                or not isinstance(observation,str) or not re.fullmatch(r'[0-9a-f]{64}',observation)
+                or type(operator) is not int or not 0<operator<2**31
+                or type(expires) not in (int,float) or not time.time()<expires<=time.time()+900
+                or type(parts) is not list or len(parts)>512
+                or any(not isinstance(j,str) or not TOKEN.fullmatch(j) for j in (preflight,job))
+                or preflight==job):
+            raise ValueError('Malformed or expired C review')
+        Destination.parse({'id':root,'path':path,'source':source,'operators':[operator]})
+        return cls(epoch,observation,operator,float(expires),root,path,source,_identity(row['root_identity']),
+                   tuple(storage.component(part) for part in parts),_identity(row['parent']),
+                   storage.component(row['name']),preflight,job)
+
+    @classmethod
+    def load(cls):
+        return cls.parse(trusted_json(PROFILE))
+
+    def ticket(self,cid,job,operator,root,observation):
+        if ((cid,operator,root,observation)!=(self.epoch,self.operator,self.root,self.observation)
+                or job not in (self.preflight,self.job)):
+            raise SourceDenied('Exact independent C review required')
+        return Ticket.parse(dict(connection=cid,job=job,operator=operator,destination=root,expires=self.expires),time.time())
+
+    def configured(self,root):
+        return ((root.id,root.path,root.source)==(self.root,self.root_path,self.source)
+                and self.operator in root.operators)
+
+    def authority_current(self):
+        try:
+            status=admin_status()
+            if status.get('state')!='disposable-qualification' or status.get('qualified') is not False:return False
+            matches=[r for r in status['sources'] if r.get('observation')==self.observation and r.get('read_only') is True]
+            return len(matches)==1 and matches[0].get('connection')==self.epoch
+        except (OSError,ValueError,TypeError,KeyError,AttributeError,SourceDenied):return False
+
+    def parent_pin(self,db):
+        with db.connect() as conn:
+            row=conn.execute('SELECT * FROM roots WHERE id=?',(self.root,)).fetchone()
+        if row is None or (row['kind'],row['path'],row['source'])!=('cifs',self.root_path,self.source):
+            raise SourceDenied('Independent CIFS destination differs from registered root')
+        return _parent(row,self.parts,self.root_identity,self.parent)
+
+    def compose(self,db,adapter):
+        from .reviewed_import import ReviewedImportAdapter
+        with adapter.lock:
+            adapter._refresh()
+            matches=[(c,r) for c,r in adapter.active.values() if r.eligible and r.read_only
+                     and r.reason=='TARGET_QUALIFICATION_REQUIRED' and record_token(r)==self.observation]
+            if len(matches)!=1 or not self.authority_current():
+                raise SourceDenied('Exact independent C observation unavailable')
+            source,record=matches[0]
+            pin=self.parent_pin(db)
+        revoked=threading.Event()
+        def current(r):
+            if revoked.is_set():return False
+            try:
+                if time.time()>=self.expires or self.load()!=self:
+                    revoked.set();return False
+                with adapter.lock:
+                    adapter._refresh()
+                    valid=adapter.active.get(source.id)==(source,r) and r==record
+                if not valid:revoked.set()
+                return valid
+            except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied):
+                revoked.set();return False
+        return ReviewedImportAdapter(db,record,source,self.operator,self.root,self.parts,self.name,
+            self.preflight,self.job,socket_path=SOCKET,authority_uid=0,source_current=current,
+            require_expiring_intent=True,parent_pin=pin,c_deployment_review=self)
+
+
+def checked_destination(review,root,uid,gid):
+    if not review.configured(root):return False
+    payload=json.dumps(dict(path=root.path,source=root.source,parts=review.parts,
+                            root_identity=review.root_identity,parent=review.parent))
+    result=_command([sys.executable,'-m','xel_importer.c_profile','check-destination'],
+                    input=payload,user=uid,group=gid,extra_groups=[])
+    return result.returncode==0
+
+
+class CDeploymentGrantBroker:
+    """Exact one-use receipts in configured profile mode; never legacy fallback."""
+    def __init__(self,config,*,loader=CDeploymentReview.load,writer_current=checked_destination):
+        self.config=config;self.loader=loader;self.writer_current=writer_current
+        self.lock=threading.RLock();self.issued={};self.revoked=set();self.pinned=None
+
+    def _current(self):
+        # Both receipts belong to one immutable review, including the idle
+        # period between preflight release and import acquisition.
+        try:
+            profile=self.loader()
+        except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied):
+            if self.pinned:self.revoked.update((self.pinned.preflight,self.pinned.job))
+            raise
+        if self.pinned is not None and profile!=self.pinned:
+            self.revoked.update((self.pinned.preflight,self.pinned.job))
+        return profile
+
+    def issue_record(self,cid,job,operator,root,peer_uid,record):
+        with self.lock:
+            if (peer_uid!=self.config.peer_uid or job in self.issued or job in self.revoked
+                    or len(self.issued)>=256 or not record.eligible or not record.read_only):
+                raise SourceDenied('Independent C receipt unavailable')
+            profile=self._current()
+            if (job in self.revoked or profile.preflight in self.revoked
+                    or profile.job in self.revoked
+                    or job==profile.job and self.issued.get(profile.preflight,(None,None))[1]!=profile):
+                raise SourceDenied('Independent companion receipt revoked or missing')
+            claim=profile.ticket(cid,job,operator,root,record_token(record))
+            destination=next((d for d in self.config.destinations if profile.configured(d)),None)
+            if destination is None:raise SourceDenied('Independent destination scope denied')
+            self.pinned=profile
+            self.issued[job]=(claim,profile)
+            return claim
+
+    def checks(self,claim):
+        with self.lock:
+            try:
+                expected,profile=self.issued[claim.job]
+                valid=(claim==expected and claim.job not in self.revoked and time.time()<claim.expires
+                       and self._current()==profile)
+            except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied):valid=False
+            if not valid:
+                pinned=self.issued.get(claim.job)
+                if pinned is not None:self.revoked.update((pinned[1].preflight,pinned[1].job))
+            return valid,valid
+
+    def destination_allowed(self,claim,root,uid,gid):
+        with self.lock:
+            if self.checks(claim)!=(True,True):return False
+            _,profile=self.issued[claim.job]
+            try:valid=(profile.configured(root) and self.writer_current(profile,root,uid,gid) is True)
+            except Exception:valid=False
+            if not valid:self.revoked.update((profile.preflight,profile.job))
+            return valid and self.checks(claim)==(True,True)
+
+
+if __name__=='__main__':
+    try:
+        if sys.argv[1:]!=['check-destination']:raise SourceDenied('Internal destination check required')
+        data=sys.stdin.read(32769)
+        if len(data)>32768:raise SourceDenied('Oversized destination scope')
+        row=json.loads(data)
+        if set(row)!={'path','source','parts','root_identity','parent'}:raise SourceDenied('Invalid destination scope')
+        _parent({'kind':'cifs','path':row['path'],'source':row['source']},tuple(row['parts']),
+                _identity(row['root_identity']),_identity(row['parent']))
+    except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied):sys.exit(2)
