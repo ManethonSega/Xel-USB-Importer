@@ -26,6 +26,7 @@ import tempfile
 import time
 from dataclasses import asdict,replace
 
+from xel_importer import storage
 from xel_importer.c_authority import Destination,record_token,trusted_json
 from xel_importer.c_profile import CDeploymentReview,ScopedWriterChecker,checked_destination
 from xel_importer.c_source import BlockIdentity, verify_fd
@@ -141,8 +142,11 @@ class Trial:
             corpus=base/'run18-corpus';corpus.mkdir()
             prepare_run18(corpus)
             self.benchmark_manifest=json.loads((corpus/'expected.json').read_text())
-            require(sum(row[0]=='file' for row in self.benchmark_manifest.values())==33,'Original corpus file count differs')
+            require(sum(row[0]=='file' for row in self.benchmark_manifest.values())==33 and
+                    sum(row[1] for row in self.benchmark_manifest.values() if row[0]=='file')==33579034,
+                    'Original corpus file count or logical byte size differs')
             payload=(corpus/'source.img').read_bytes()
+            require(hashlib.sha256(payload).hexdigest()==(corpus/'image.sha256').read_text(),'Original image digest differs')
         else:
             require(workload=='fixture','Unknown generated workload')
             payload,_=generate_filesystem(base,label,filesystem)
@@ -155,11 +159,17 @@ class Trial:
                                       str(self.file)],text=True,timeout=15).strip()
         require(re.fullmatch(r'/dev/loop[0-9]+',loop) is not None,'Unexpected disposable loop name')
         self.loop=Path(loop)
-        self.check_owned()
-        self.record=read_record(self.loop,'Generated R22.5 source '+method)
-        self.scope=Slice(len(prefix),len(payload),sector)
-        self.source_fd=os.open(self.loop,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
-        verify_fd(self.source_fd,self.record)
+        try:
+            self.check_owned()
+            self.record=read_record(self.loop,'Generated R22.5 source '+method)
+            self.scope=Slice(len(prefix),len(payload),sector)
+            self.source_fd=os.open(self.loop,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
+            verify_fd(self.source_fd,self.record)
+        except BaseException:
+            if self.source_fd is not None:os.close(self.source_fd);self.source_fd=None
+            self.check_owned() # do not detach an unowned or changed loop
+            subprocess.run(['losetup','--detach',str(self.loop)],check=True,timeout=10)
+            raise
 
     def check_owned(self):
         require((Path('/sys/class/block')/self.loop.name/'loop'/'backing_file').read_text().strip()==str(self.file),
@@ -317,6 +327,74 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
                 'scope':'child launch through independent oracle; excludes shared broker setup/release'},sort_keys=True),flush=True)
             print(f'PASS: {kind} {self.method} {self.filesystem} {self.sector} {mode}: independent {len(files)} hashes, {len(dirs)} directories, exact known mtimes, no excluded entry leakage',flush=True)
 
+    def recovery_case(self,share,tamper):
+        require(self.filesystem=='ext4' and self.process.poll() is None,'Live generated ext4 broker required')
+        with tempfile.TemporaryDirectory(prefix='xel-run225-reconcile-',dir='/run') as temp:
+            base=Path(temp);os.chown(base,65534,65534);base.chmod(0o700)
+            mount,server=share
+            output=mount/base.name;output.mkdir(mode=0o700);oracle=server/base.name
+            scope=hashlib.sha256(json.dumps(asdict(self.scope),sort_keys=True).encode()).hexdigest()
+            def current():
+                require(self.process.poll() is None,'Mounted generation broker exited during recovery')
+                verify_fd(self.source_fd,self.record);denied_exclusive(self.loop)
+                verify_mount_view(self.directory,MountView(**self.mapping['view']))
+            def invoke(phase,pins):
+                current()
+                lease,keep=os.pipe2(os.O_CLOEXEC)
+                try:
+                    result=subprocess.run(['/usr/bin/setpriv','--reuid=65534','--regid=65534','--clear-groups',
+                        '--bounding-set=-all','--inh-caps=-all','--ambient-caps=-all','--no-new-privs',sys.executable,'-B',
+                        str(Path(__file__).with_name('lab_run225_mounted_recovery.py').resolve()),phase,str(self.directory),
+                        str(lease),str(base),record_token(self.record),scope,json.dumps(self.mapping['view']),
+                        os.readlink('/proc/self/ns/mnt'),str(output),json.dumps(pins)],pass_fds=(self.directory,lease),
+                        capture_output=True,timeout=60,env={'PATH':'/usr/sbin:/usr/bin:/bin','PYTHONPATH':os.getcwd(),'LC_ALL':'C'})
+                finally:os.close(lease);os.close(keep)
+                current()
+                return result
+            def pin(path):
+                fd=os.open(path,storage.DIR_FLAGS)
+                try:
+                    st=os.fstat(fd)
+                    require(st.st_uid==65534 and not st.st_mode&0o077,'Private generated recovery directory required')
+                    return st.st_dev,st.st_ino,storage.mount_id(fd)
+                finally:os.close(fd)
+            def state():
+                with sqlite3.connect(base/'state'/'state.sqlite') as conn:
+                    row,=conn.execute("SELECT status,source_sha256,staged_sha256,attempt,stage_dev,stage_ino,output_dev,output_ino FROM import_plan_entries WHERE kind='file'").fetchall()
+                    scope_row,=conn.execute("SELECT source_generation,scope_digest,state FROM import_plans").fetchall()
+                    require(scope_row==(record_token(self.record),scope,'sealed'),'Persisted generation/scope changed')
+                return row
+            first=invoke('stage',[])
+            require(first.returncode==0,'Actual recovery staging failed: '+repr(first.stderr))
+            pins=[pin(output/'batch-0'),pin(output/'archive')]
+            crashed=invoke('crash',pins)
+            require(crashed.returncode==73,'Expected lost acknowledgement process exit: '+repr(crashed.stderr))
+            expected=RSYNC_FILES['sample.txt'];digest=hashlib.sha256(expected).hexdigest()
+            final=oracle/'archive'/'sample.txt'
+            retained=state()
+            require(retained[:3]==('publishing',digest,digest) and retained[3]==1
+                    and retained[6:]==(None,None) and final.read_bytes()==expected
+                    and not (oracle/'batch-0'/'sample.txt').exists(),'Independent interrupted publication evidence differs')
+            before=final.stat().st_ino
+            client=(output/'archive'/'sample.txt').stat()
+            require(retained[4:6]==(client.st_dev,client.st_ino),'Retained published output not original stage inode')
+            if tamper:final.write_bytes(b'X'+expected[1:])
+            result=invoke('reconcile',pins)
+            if tamper:
+                require(result.returncode!=0 and b'Fresh source/output verification failed' in result.stderr,
+                        'Changed retained output did not fail exact rehash: '+repr(result.stderr))
+                require(state()==retained and final.read_bytes()==b'X'+expected[1:],
+                        'Failed reconciliation changed retained artifact or status')
+            else:
+                require(result.returncode==0,'Fresh exact acknowledgement failed: '+repr(result.stderr))
+                require(state()==('published',*retained[1:6],client.st_dev,client.st_ino) and final.read_bytes()==expected,
+                        'Resumed publication status or independent bytes differ')
+            require(final.stat().st_ino==before and pin(output/'batch-0')==pins[0] and pin(output/'archive')==pins[1]
+                    and not (oracle/'batch-0'/'sample.txt').exists(),
+                    'Recovery replaced retained identity or recreated staging output')
+            verify_fd(self.source_fd,self.record);denied_exclusive(self.loop)
+            print(f'PASS: {self.method} real CIFS lost acknowledgement, separate fresh process; '+('tampered output retained and denied' if tamper else 'exact output rehashed and acknowledged without rewrite'),flush=True)
+
     def check_manifest_db(self,base,output,oracle,expected):
         with sqlite3.connect(base/'state'/'state.sqlite') as conn:
             conn.row_factory=sqlite3.Row
@@ -425,6 +503,7 @@ def main():
                     trial.start();trial.read()
                     trial.import_files('whole');trial.import_files('selected')
                     trial.import_files('whole',share);trial.import_files('selected',share)
+                    trial.recovery_case(share,False);trial.recovery_case(share,True)
                 trials[0].release()
                 trials[1].read()  # A release must not disturb B's held mapping.
                 trials[1].release(crash=True)
