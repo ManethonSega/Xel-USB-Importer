@@ -71,7 +71,7 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
 - [ ] T15 Build and independently reload the actual offline package and repeat qualification.
   - [x] Preceding exact `2f38a64` release-shaped candidate passed full regression, runtime build, independent archive reload/offline guest installation and all six normal packaged D+ cases repeated. Existing TSK/ddrescue only; latest recovery correction and actual mounted-port package remain open.
 - [ ] T16 Complete the review and evidence record, update the ledgers and hand off to Run 23.
-  - [x] Separate-model reviews reproduced C holder/checker ownership and D+ direct renewal intent/retained-state defects. Corrections and regression tests passed locally (93/95, two environment socket skips); narrow independent re-review passed. Full exact corrected runtime/ordinary route and final review remain open.
+  - [x] Separate-model reviews reproduced C holder/checker ownership and D+ direct renewal intent/retained-state defects. Corrections and regression tests passed locally (93/95, two environment socket skips); narrow independent and separate-model re-review passed. Exact `fdb1614` 206/206 hosted focused, 3/3 C HTTPS and full mounted/scale repeat passed; exact latest package/D+ browser and ordinary mounted route/final review remain open.
 - [ ] **Checkpoint** Final package and release decision recorded with no implied physical approval.
 
 # Run 22 software/disposable-lab exit (24 December 2026)
