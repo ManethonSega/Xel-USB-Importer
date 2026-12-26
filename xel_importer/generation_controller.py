@@ -27,7 +27,11 @@ class GenerationController:
 
     def enable(self):
         with self.lock:
-            if self.ownership:self.ownership.preference(True)
+            try:
+                if self.ownership:self.ownership.preference(True)
+            except BaseException:
+                self.workers.disable()
+                raise
             self.workers.enable();return self.refresh()
 
     def disable(self):
@@ -63,11 +67,13 @@ class GenerationController:
 
     def refresh(self):
         with self.lock:
-            if self.ownership:self.ownership.require_open()
-            try:journal=self.journal.load()
+            try:
+                if self.ownership:self.ownership.require_open()
+                journal=self.journal.load()
             except BaseException:
                 # Missing/malformed trusted observation never proves release.
-                self.workers.invalidate_events(True)
+                if self.ownership:self.workers.disable()
+                else:self.workers.invalidate_events(True)
                 raise
             entries={entry.slot:entry for entry in journal.entries}
             # Missing or replaced an active record without a matching remove
@@ -147,8 +153,15 @@ class _Ownership:
             raise SourceDenied('Missing or invalid D+ supervisor record') from exc
 
     def require_open(self):
-        if self.fd is None or not os.path.samestat(os.fstat(self.fd),self.journal.root.lstat()):
-            raise SourceDenied('Supervisor session closed or journal replaced')
+        try:
+            if self.fd is None or not os.path.samestat(os.fstat(self.fd),self.journal.root.lstat()):
+                raise SourceDenied('Supervisor session closed or journal replaced')
+            # Validate the actual private file and every retained generation
+            # again before admission, refresh or an atomic state replacement.
+            current=_Ownership(self.journal,self.fd)
+            if (self.enabled,self.held)!=(current.enabled,current.held):
+                raise SourceDenied('D+ supervisor state changed outside this session')
+        except OSError as exc:raise SourceDenied('Supervisor directory unavailable') from exc
 
     def _save(self,enabled,held):
         self.require_open()

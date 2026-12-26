@@ -103,6 +103,36 @@ class MultiTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):registry.set_enabled(False)
             finally:registry.shutdown()
 
+    def test_restarting_helper_needs_fresh_epoch_and_both_receipts(self):
+        from xel_importer.generation_journal import JournalStore
+        from xel_importer.dplus_mounted import ReviewedSlot
+        row,_=envelope()
+        reviews=load(row)
+        binding,review=reviews.entries[0]
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            journal=JournalStore(root,expected_uid=root.stat().st_uid)
+            journal.initialize()
+            journal.reserve(binding)
+            def issue():
+                current=load(row)
+                restarted=JournalStore(root,expected_uid=root.stat().st_uid)
+                with patch.object(DeploymentReview,'load',return_value=current):
+                    slot=ReviewedSlot(restarted,binding,current.entries[0][1],lambda:True)
+                    slot.revoke()
+            issue()
+            with self.assertRaises(SourceDenied):issue()
+            data=row['slots'][0]['review']
+            data['epoch']='1'*32
+            with self.assertRaises(SourceDenied):issue()
+            data['import']['preflight']='2'*32
+            with self.assertRaises(SourceDenied):issue()
+            data['import']['job']='3'*32
+            issue()
+            data['epoch']='4'*32
+            data['import'].update(preflight='b'*32,job='5'*32)
+            with self.assertRaises(SourceDenied):issue()
+
     def test_generation_removal_stops_only_its_mounted_supervision(self):
         from xel_importer.generation_journal import JournalStore
         from xel_importer.dplus_mounted import ReviewedSlot

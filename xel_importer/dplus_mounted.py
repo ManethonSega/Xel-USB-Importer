@@ -100,6 +100,9 @@ class ReviewedSlot:
         self.observed=observed
         self.withdrawn=Event()
         self._claim=Lock()
+        if not self.current():raise SourceDenied('D+ review not current before helper launch')
+        self.journal.issue_review(binding,review)
+        if not self.current():raise SourceDenied('D+ review withdrawn during receipt issuance')
 
     def revoke(self):
         self.withdrawn.set()

@@ -6,6 +6,7 @@ acknowledges a process directly or trusts a browser-provided receipt.
 """
 import contextlib
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -19,6 +20,7 @@ from .dplus_hotplug import current_boot_id, removal_request, DIGEST
 JOURNAL='generations.json'
 LOCK='generations.lock'
 SUPERVISOR='supervisor.json'
+RECEIPTS='issued.json'
 MAX_BYTES=2*1024*1024
 MAX_RETIRED=8192
 
@@ -130,11 +132,42 @@ class JournalStore:
     def initialize(self):
         """One-time trusted setup only. Never repair missing/corrupt state."""
         with self._locked(initialize=True) as fd:
+            self._replace(fd,RECEIPTS,b'[]\n')
             self._replace(fd,SUPERVISOR,b'{"version":1,"enabled":false,"held":{}}\n')
             self._write(fd,GenerationJournal(current_boot_id(),()),frozenset())
 
     def load(self):
         with self._locked() as fd:return self._read(fd)[0]
+
+    def issue_review(self,binding,review):
+        # Consume all three identifiers together before a new helper ever
+        # opens its socket. A failed launch requires fresh approval as well.
+        from .dplus_profile import DeploymentReview
+        if (type(binding) is not GenerationBinding or type(review) is not DeploymentReview
+                or binding.request!=review.request or binding.request.action!='add'
+                or not review.import_review or review.image_review):
+            raise SourceDenied('Invalid D+ review binding')
+        tokens={hashlib.sha256(token.encode()).hexdigest()
+                for token in (review.epoch,*review.import_review[1:])}
+        if len(tokens)!=3:raise SourceDenied('Distinct D+ review identifiers required')
+        with self._locked() as fd:
+            if binding not in self._read(fd)[0].entries:raise SourceDenied('Unobserved D+ generation')
+            try:
+                src=os.open(RECEIPTS,os.O_NOFOLLOW|os.O_NONBLOCK|os.O_RDONLY|os.O_CLOEXEC,dir_fd=fd)
+                with os.fdopen(src,'rb') as handle:
+                    st=os.fstat(src)
+                    if (not stat.S_ISREG(st.st_mode) or st.st_uid!=self.uid or st.st_nlink!=1
+                            or st.st_size>MAX_BYTES or st.st_mode&0o077):
+                        raise SourceDenied('Untrusted D+ issuance history')
+                    data=handle.read(MAX_BYTES+1)
+                issued=json.loads(data)
+                if (len(data)>MAX_BYTES or type(issued) is not list or len(issued)%3
+                        or len(issued)+3>3*MAX_RETIRED or any(type(t) is not str or not DIGEST.fullmatch(t) for t in issued)
+                        or len(issued)!=len(set(issued)) or not tokens.isdisjoint(issued)):
+                    raise SourceDenied('Invalid, exhausted or reused D+ review')
+            except (OSError,ValueError,TypeError,RecursionError) as exc:
+                raise SourceDenied('Missing or unreadable D+ issuance history') from exc
+            self._replace(fd,RECEIPTS,json.dumps(issued+sorted(tokens)).encode())
 
     def attach(self,policy,observation):
         """Allocate once per validated host generation, including concurrent events."""

@@ -170,6 +170,31 @@ class GenerationControllerTests(unittest.TestCase):
             for slot in (0,1):self.assertIn(('revoke',slot),self.events)
             manager.disable()
 
+    def test_missing_live_state_cannot_be_recreated_by_enable(self):
+        with self.session() as manager:
+            path=self.journal.root/'supervisor.json'
+            path.unlink()
+            with self.assertRaises(SourceDenied):manager.enable()
+            self.assertFalse(path.exists())
+            self.assertFalse(self.events)
+
+    def test_loss_of_trusted_root_revokes_all_active_slots(self):
+        import shutil
+        root=self.journal.root
+        with tempfile.TemporaryDirectory() as sibling:
+            prior=Path(sibling)/'old'
+            session=self.session()
+            manager=session.__enter__()
+            try:
+                manager.enable()
+                root.rename(prior)
+                shutil.copytree(prior,root)
+                with self.assertRaises(SourceDenied):manager.refresh()
+                self.assertFalse(manager.status()['active'])
+                for slot in (0,1):self.assertIn(('revoke',slot),self.events)
+            finally:
+                with self.assertRaises(SourceDenied):session.__exit__(None,None,None)
+
     def test_invalid_preference_never_starts_workers(self):
         path=self.journal.root/'supervisor.json'
         path.write_text('{"enabled":true,"enabled":false,"held":{}}')
