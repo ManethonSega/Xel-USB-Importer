@@ -2,12 +2,49 @@
 import json
 import os
 from pathlib import Path
+import contextlib
 import tempfile
+import threading
 import time
 
 from lab_run225_inventory_scale import prepare_payload,PAYLOAD_WORKLOADS,payload_specs
 from qualify_run18_rsync import advise_cold,digest
 from run225_paired import counters
+
+
+def snapshot(db,job):
+    # No names, tokens or file contents in diagnostics. Observe one database
+    # snapshot and release it before the next browser poll or disk operation.
+    with db.connect() as conn:
+        conn.execute('BEGIN')
+        phase=conn.execute('''SELECT j.state,c.stage FROM jobs j
+            JOIN job_controls c ON c.job_id=j.id WHERE j.id=?''',(job,)).fetchone()
+        if phase is None:return dict(state='before-job')
+        counts=conn.execute('''SELECT status,COUNT(*) FROM import_plan_entries
+            WHERE job_id=? AND revision=1 GROUP BY status''',(job,)).fetchall()
+        return dict(state=phase[0],stage=phase[1],entries=dict(counts))
+
+
+@contextlib.contextmanager
+def observe_progress(db,job):
+    start=time.monotonic()
+    stop=threading.Event()
+    def report():
+        try:
+            row=snapshot(db,job)
+        except Exception as exc:
+            row=dict(observation_error=type(exc).__name__)
+        row['elapsed_s']=round(time.monotonic()-start,3)
+        print('RUN225_SCALE_CHECKPOINT',json.dumps(row,sort_keys=True),flush=True)
+    def sample():
+        while not stop.wait(45):report()
+    thread=threading.Thread(target=sample,daemon=True)
+    thread.start()
+    try:yield
+    finally:
+        stop.set()
+        thread.join(timeout=8)
+        report()
 
 
 def eco_counters():

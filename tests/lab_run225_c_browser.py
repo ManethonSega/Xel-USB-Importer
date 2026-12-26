@@ -120,7 +120,12 @@ def browse(params):
                     # Only this disposable web process exits without lifespan shutdown.
                     os._exit(75)
                 return outcome
-            exercise_browser(origin,cert,root,params['name'],passwords,params,cid,ready,proceed)
+            monitor=contextlib.nullcontext()
+            if params.get('scale'):
+                from lab_run225_scale import observe_progress
+                monitor=observe_progress(app.state.db,params['job'])
+            with monitor:
+                exercise_browser(origin,cert,root,params['name'],passwords,params,cid,ready,proceed)
             if params['mounted']:
                 with app.state.db.connect() as conn:
                     job=params['job']
