@@ -15,6 +15,8 @@ name: Run 22.5 candidate offline package checkpoint
 # legacy quarantine, app diagnostics and native reader regression after 44ee63c.
 # Eighth checkpoint: boot the archive web image with two simultaneous
 # private helpers before and after independent reload, including mobile stop.
+# Ninth checkpoint: run the per-job mounted queue in a second, network-none
+# container of the exact offline image, using its manifest-verified rsync.
 # No timer and no promotion. Work branch results are development evidence.
 on:
   push:

@@ -5,7 +5,7 @@ test "$RUNNER_ENVIRONMENT" = github-hosted
 test "$GITHUB_ACTIONS" = true
 image="$(python3 deployment/standalone/bundle_metadata.py verify dist/xel-dev-linux-amd64.tar)"
 sudo apt-get update
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends e2fsprogs rsync util-linux libtsk-dev libseccomp-dev
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends e2fsprogs util-linux libtsk-dev libseccomp-dev
 sudo systemctl stop smbd.service nmbd.service || true
 for unit in udisks2.service autofs.service; do
   state=$(systemctl show --property=LoadState --value "$unit" || true)

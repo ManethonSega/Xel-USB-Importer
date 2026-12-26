@@ -229,7 +229,7 @@ class PeerBackend:
 
 def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
     if image_id is not None:
-        from lab_run225_package import launch
+        from lab_run225_package import launch,offline_launcher
         import secrets
         credentials={actor:secrets.token_urlsafe(24) for actor in ('operator','administrator')}
     from lab_run225_c_browser import observed
@@ -329,6 +329,9 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                 pause=case in ('pause','cancel','midcopy','withdraw'),paused=paused,burst_count=len(burst))))
             params.chmod(0o644)
             env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1','HOME':pwd.getpwuid(uid).pw_dir}
+            if image_id is not None:
+                start=offline_launcher(image_id,state,mount,uid,gid,tuple(s['job'] for s in slots))
+                stack.enter_context(patch.object(mounted_session,'start_consumer',start))
             with ThreadPoolExecutor(max_workers=count) as pool:
                 results=[pool.submit(fn,*args) for fn,*args in tasks]
                 try:

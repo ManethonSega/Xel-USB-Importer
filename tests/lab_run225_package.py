@@ -61,6 +61,116 @@ def verify_image(image):
     assert info['Config']['Labels']['org.opencontainers.image.revision']==revision
 
 
+# The bootstrap receives two descriptors from the disposable root supervisor.
+# It runs the unmodified queue entry point shipped inside the archive.
+WORKER=r"""
+import array,json,os,runpy,socket,stat,struct,sys
+from xel_importer.engine_identity import checked_tool
+assert os.geteuid()>0 and os.environ['XEL_REQUIRE_TOOL_MANIFEST']=='1'
+assert checked_tool('rsync')=='/usr/bin/rsync'
+with socket.socket(socket.AF_UNIX,socket.SOCK_SEQPACKET) as peer:
+    peer.settimeout(20)
+    peer.connect('/run/xel-handoff/control')
+    assert struct.unpack('3i',peer.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))[1]==0
+    fds=array.array('i')
+    data,control,flags,_=peer.recvmsg(65536,socket.CMSG_SPACE(2*fds.itemsize),socket.MSG_CMSG_CLOEXEC)
+    assert not flags&(socket.MSG_TRUNC|socket.MSG_CTRUNC)
+    for level,kind,payload in control:
+        assert (level,kind)==(socket.SOL_SOCKET,socket.SCM_RIGHTS)
+        fds.frombytes(payload)
+    source,stop=fds
+    assert stat.S_ISDIR(os.fstat(source).st_mode) and stat.S_ISFIFO(os.fstat(stop).st_mode)
+    assert not os.get_inheritable(source) and not os.get_inheritable(stop)
+    row=json.loads(data)
+    assert row['state']=='/var/lib/xel-importer'
+    sys.argv=['queue_mount',str(source),str(stop),data.decode()]
+runpy.run_module('xel_importer.queue_mount',run_name='__main__')
+"""
+
+
+class ContainerProcess:
+    """Require independent OCI exit evidence before acknowledging release."""
+    def __init__(self,container):
+        self.container=container
+        self.returncode=None
+        self.waiter=subprocess.Popen(['docker','wait',container],stdout=subprocess.PIPE,text=True)
+
+    def poll(self):
+        if self.returncode is not None:return self.returncode
+        if self.waiter.poll() is None:return None
+        return self.wait(5)
+
+    def wait(self,timeout):
+        if self.returncode is not None:return self.returncode
+        out,_=self.waiter.communicate(timeout=timeout)
+        info,=json.loads(docker('inspect',self.container))
+        status=info['State']
+        ok=(self.waiter.returncode==0 and status['Status']=='exited' and status['Pid']==0
+            and not status['OOMKilled'] and not status['Error'] and out.strip()==str(status['ExitCode']))
+        code=status['ExitCode'] if ok else 21
+        if code not in (0,20):print(docker('logs','--tail','30',self.container)[-4000:],flush=True)
+        if status['Running']:self.kill()
+        docker('rm',self.container)
+        self.returncode=code
+        print('Packaged network-none queue worker exit',code,flush=True)
+        return code
+
+    def kill(self):
+        docker('kill',self.container)
+
+
+def offline_launcher(image,state,mount,writer,group,jobs):
+    import array
+    import struct
+    import tempfile
+    from xel_importer.native_process import NativeReleaseUnconfirmed
+    verify_image(image)
+    def start(args,env,uid,gid,directory,read,payload):
+        assert (uid,gid)==(writer,group) and min(uid,gid)>0
+        assert payload['job'] in jobs and (payload['state'],payload['root_path'])==(str(state),str(mount))
+        assert mount.is_mount() and mount.parent.name.startswith('xel-run225-cifs-')
+        assert state.is_dir() and state.stat().st_uid==uid
+        data=json.dumps(dict(payload,state='/var/lib/xel-importer')).encode()
+        assert len(data)<=65536
+        with tempfile.TemporaryDirectory(dir='/run',prefix='xel-handoff-') as path, \
+                socket.socket(socket.AF_UNIX,socket.SOCK_SEQPACKET) as listener:
+            address=Path(path)/'control'
+            os.chmod(path,0o711)
+            listener.bind(str(address))
+            os.chown(address,0,gid);os.chmod(address,0o660)
+            listener.listen(1);listener.settimeout(20)
+            container=docker('create','--pull','never','--network','none','--read-only',
+                '--cap-drop','ALL','--security-opt','no-new-privileges','--user',f'{uid}:{gid}',
+                '--pids-limit','32','--memory','512m','--cpus','1',
+                '--tmpfs','/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777',
+                '--mount',f'type=bind,src={state},dst=/var/lib/xel-importer',
+                '--mount',f'type=bind,src={mount},dst={mount}',
+                '--mount',f'type=bind,src={path},dst=/run/xel-handoff,readonly',
+                '--entrypoint','python',image,'-B','-c',WORKER)
+            assert re.fullmatch('[a-f0-9]{64}',container)
+            try:
+                docker('start',container)
+                with listener.accept()[0] as peer:
+                    peer.settimeout(5)
+                    info,=json.loads(docker('inspect',container))
+                    conf=info['HostConfig']
+                    assert info['Image']==image and info['State']['Running'] and info['State']['Pid']>1
+                    assert conf['NetworkMode']=='none' and conf['ReadonlyRootfs'] and not conf['Privileged']
+                    assert conf['CapDrop']==['ALL'] and not conf['Devices'] and not conf['DeviceCgroupRules']
+                    actual=struct.unpack('3i',peer.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
+                    assert actual==(info['State']['Pid'],uid,gid)
+                    rights=array.array('i',[directory,read])
+                    if peer.sendmsg([data],[(socket.SOL_SOCKET,socket.SCM_RIGHTS,rights)])!=len(data):
+                        raise RuntimeError('Incomplete worker handoff')
+                return ContainerProcess(container)
+            except BaseException as exc:
+                try:
+                    docker('logs','--tail','30',container)
+                    docker('rm','--force',container)
+                finally:raise NativeReleaseUnconfirmed('Packaged consumer startup unconfirmed') from exc
+    return start
+
+
 def launch(image,credentials,uid,gid,params,remote,env):
     verify_image(image)
     row=json.loads(params.read_text())

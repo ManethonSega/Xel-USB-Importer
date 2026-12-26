@@ -74,6 +74,13 @@ def confirm_consumer(code):
         raise NativeReleaseUnconfirmed('Mounted consumer cleanup unconfirmed')
 
 
+def start_consumer(args,env,uid,gid,directory,read,payload):
+    # Fixed local launcher. Independent of web requests and helper messages.
+    return subprocess.Popen([*args,'--bounding-set=-all','--clear-groups',f'--reuid={uid}',f'--regid={gid}',
+                sys.executable,'-B','-m','xel_importer.queue_mount',str(directory),str(read),json.dumps(payload)],
+                pass_fds=(directory,read),stdin=subprocess.DEVNULL,env=env)
+
+
 def supervise(fd,record,request,root,config,uid,gid,authorized):
     """Run only in the trusted disposable host supervisor, never a web worker."""
     if (os.geteuid()!=0 or min(uid,gid)<=0 or not authorized()
@@ -100,9 +107,7 @@ def supervise(fd,record,request,root,config,uid,gid,authorized):
             if not authorized():raise SourceDenied('Source withdrawn before mounted transfer')
             read,write=os.pipe2(os.O_CLOEXEC)
             payload=dict(config,generation=request.generation,view=asdict(view),filesystem=request.filesystem)
-            consumer=subprocess.Popen([*args,'--bounding-set=-all','--clear-groups',f'--reuid={uid}',f'--regid={gid}',
-                sys.executable,'-B','-m','xel_importer.queue_mount',str(directory),str(read),json.dumps(payload)],
-                pass_fds=(directory,read),stdin=subprocess.DEVNULL,env=env)
+            consumer=start_consumer(args,env,uid,gid,directory,read,payload)
             os.close(read);read=None
             deadline=time.monotonic()+1200
             while consumer.poll() is None:
