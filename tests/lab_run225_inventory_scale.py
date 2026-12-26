@@ -59,6 +59,17 @@ def prepare(area,workload):
     return image
 
 
+def memory_sample():
+    """Track the current executive-image memory high water, not inherited rusage."""
+    fields=dict(line.split(':',1) for line in Path('/proc/self/status').read_text().splitlines() if ':' in line)
+    def kib(key):
+        value,unit=fields[key].split()
+        assert unit=='kB' and value.isdecimal()
+        return int(value)
+    return {'vmhwm_kib':kib('VmHWM'),'vmrss_kib':kib('VmRSS'),
+            'ru_maxrss_kib_may_include_parent_pre_exec_peak':resource.getrusage(resource.RUSAGE_SELF).ru_maxrss}
+
+
 def main():
     raw_source,raw_lease,base,generation,scope,raw_view,namespace,workload=sys.argv[1:]
     source,lease=int(raw_source),int(raw_lease);base=Path(base)
@@ -74,10 +85,10 @@ def main():
         conn.execute("INSERT INTO jobs VALUES('scale-inventory',1,NULL,NULL,'[]','import','queued',1,'pending')")
     store=ManifestStore(db,1,'scale-inventory',1,generation,scope,authorized)
     try:
-        begin=time.monotonic()
+        memory_before=memory_sample();begin=time.monotonic()
         result=scan_manifest(store,source,'volume-01',None,authorized,filesystem='ext4',
                              mount_evidence=MountView(**json.loads(raw_view)))
-        scan=time.monotonic()-begin
+        scan=time.monotonic()-begin;memory_after_scan=memory_sample()
         assert result['logical_bytes']==0 and result['count']==files+depth
         begin=time.monotonic();cursor=0;count=pages=maximum=0
         while True:
@@ -93,7 +104,7 @@ def main():
         assert count==files+depth and maximum<=MAX_PAGE
         print('RUN225_INVENTORY_SCALE '+json.dumps(dict(workload=workload,count=count,scan_seconds=scan,
             page_seconds=time.monotonic()-begin,pages=pages,max_page=maximum,
-            consumer_peak_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
+            memory_before_scan=memory_before,memory_after_scan=memory_after_scan,memory_after_paging=memory_sample(),
             scope='private mounted metadata-only source; no TSK or HTTP response'),sort_keys=True),flush=True)
     finally:os.close(source);os.close(lease)
 

@@ -38,7 +38,7 @@ from xel_importer.mount_view import MountView,mount_view,verify_mount_view
 from xel_importer.native_process import NativeReleaseUnconfirmed
 from xel_importer.native_reader import Slice,seal_image
 from lab_run225_cifs import cifs
-from qualify_run18_rsync import prepare as prepare_run18,manifest as independent_manifest
+from qualify_run18_rsync import prepare as prepare_run18,manifest as independent_manifest,digest as independent_digest
 from lab_run225_inventory_scale import WORKLOADS,prepare as prepare_scale,file_path,directories
 from lab_run225_slice_mapping import (RSYNC_DIRS,RSYNC_FILES,RSYNC_MTIMES,denied_exclusive,
                                      generate_filesystem,read_record,require)
@@ -128,6 +128,26 @@ finally:reader.close()
 """
 
 
+def build_partition_image(payload,output,sector,filesystem):
+    """Stream a generated regular fixture into the exact guarded MBR image."""
+    size=payload.stat().st_size
+    require(size>0 and size%sector==0 and size//sector<2**32,'Invalid fixture partition geometry')
+    prefix=bytearray(sector*2048);prefix[510:512]=b'\x55\xaa'
+    struct.pack_into('<B3xB3xII',prefix,446,0,{'ext4':0x83,'fat16':0x06,'fat32':0x0c,'exfat':0x07,'ntfs':0x07}[filesystem],len(prefix)//sector,size//sector)
+    digest=hashlib.sha256();copied=0
+    with payload.open('rb') as src, output.open('xb') as dest:
+        dest.write(prefix);digest.update(prefix)
+        while block:=src.read(1024*1024):
+            copied+=len(block);require(copied<=size,'Fixture grew during wrapping')
+            dest.write(block);digest.update(block)
+        require(copied==size,'Fixture size changed during wrapping')
+        suffix=b'S'*sector*4
+        dest.write(suffix);digest.update(suffix)
+    output.chmod(0o400)
+    require(independent_digest(output)==digest.hexdigest(),'Wrapped fixture differs on independent readback')
+    return Slice(len(prefix),size,sector),digest.hexdigest()
+
+
 class Trial:
     def __init__(self,base,method,sector,filesystem='ext4',workload='fixture'):
         self.base=base;self.method=method;self.sector=sector;self.filesystem=filesystem
@@ -146,19 +166,15 @@ class Trial:
             require(sum(row[0]=='file' for row in self.benchmark_manifest.values())==33 and
                     sum(row[1] for row in self.benchmark_manifest.values() if row[0]=='file')==33579034,
                     'Original corpus file count or logical byte size differs')
-            payload=(corpus/'source.img').read_bytes()
-            require(hashlib.sha256(payload).hexdigest()==(corpus/'image.sha256').read_text(),'Original image digest differs')
+            payload=corpus/'source.img'
+            require(independent_digest(payload)==(corpus/'image.sha256').read_text(),'Original image digest differs')
         elif workload in WORKLOADS:
             require(filesystem=='ext4' and sector==512,'Exact generated scale source required')
-            payload=prepare_scale(base,workload).read_bytes()
+            payload=prepare_scale(base,workload)
         else:
             require(workload=='fixture','Unknown generated workload')
-            payload,_=generate_filesystem(base,label,filesystem)
-        prefix=bytearray(sector*2048);prefix[510:512]=b'\x55\xaa'
-        struct.pack_into('<B3xB3xII',prefix,446,0,{'ext4':0x83,'fat16':0x06,'fat32':0x0c,'exfat':0x07,'ntfs':0x07}[filesystem],len(prefix)//sector,len(payload)//sector)
-        content=bytes(prefix)+payload+b'S'*sector*4
-        self.file.write_bytes(content);self.file.chmod(0o400)
-        self.expected=hashlib.sha256(content).hexdigest()
+            payload,_=generate_filesystem(base,label,filesystem,as_path=True)
+        self.scope,self.expected=build_partition_image(payload,self.file,sector,filesystem)
         loop=subprocess.check_output(['losetup','--find','--show','--read-only','--sector-size',str(sector),
                                       str(self.file)],text=True,timeout=15).strip()
         require(re.fullmatch(r'/dev/loop[0-9]+',loop) is not None,'Unexpected disposable loop name')
@@ -166,7 +182,6 @@ class Trial:
         try:
             self.check_owned()
             self.record=read_record(self.loop,'Generated R22.5 source '+method)
-            self.scope=Slice(len(prefix),len(payload),sector)
             self.source_fd=os.open(self.loop,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
             verify_fd(self.source_fd,self.record)
         except BaseException:
@@ -495,7 +510,7 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
                 require(digest.hexdigest()==self.expected,'Generated source hash changed')
             finally:os.close(fd)
             subprocess.run(['losetup','--detach',str(self.loop)],check=True,timeout=10)
-            require(hashlib.sha256(self.file.read_bytes()).hexdigest()==self.expected,'Backing file changed')
+            require(independent_digest(self.file)==self.expected,'Backing file changed')
             print(f'PASS: {self.method} source exclusive lease released/reacquired, original bytes unchanged',flush=True)
 
 

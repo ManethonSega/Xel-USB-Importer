@@ -11,6 +11,7 @@ from xel_importer.db import Database
 from xel_importer.manifest_store import ManifestStore
 from xel_importer.mounted_import import run_mounted_import
 from xel_importer.mount_view import MountView
+from lab_run225_inventory_scale import memory_sample
 
 
 def main():
@@ -51,7 +52,7 @@ def main():
         return 0<size<=ceiling and 0<count<=max_count and free.f_bavail*free.f_frsize>=size+1024*1024
     try:
         selected=None if mode=='whole' else (((b'selected',b'keep.txt'),(b'selected',b'empty')) if filesystem=='ext4' else ((b'sample.txt',),))
-        start=time.monotonic_ns()
+        memory_before=memory_sample();start=time.monotonic_ns()
         result=run_mounted_import(store,fd,stagefd,destfd,'volume-01',selected,authorized,reserve,filesystem=filesystem,mount_evidence=MountView(**json.loads(view)))
         elapsed=(time.monotonic_ns()-start)/1e9
         own=resource.getrusage(resource.RUSAGE_SELF)
@@ -65,8 +66,8 @@ def main():
             'verified_mib_per_second':result['logical_bytes']/1048576/elapsed,
             'consumer_cpu_seconds':own.ru_utime+own.ru_stime,
             'reaped_children_cpu_seconds':children.ru_utime+children.ru_stime,
-            'consumer_peak_rss_kib':own.ru_maxrss,
-            'largest_reaped_child_peak_rss_kib':children.ru_maxrss,
+            'consumer_memory_before':memory_before,'consumer_memory_after':memory_sample(),
+            'largest_reaped_child_ru_maxrss_kib_may_include_pre_exec_peak':children.ru_maxrss,
             'scope':'fixture process only, not scored performance'},sort_keys=True),flush=True)
         print(f'PASS: {kind} {mode} actual mounted manifest, rsync staging and verified publication: {result}',flush=True)
     finally:os.close(stagefd);os.close(destfd);os.close(fd);os.close(lease)

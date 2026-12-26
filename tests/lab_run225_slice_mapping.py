@@ -332,7 +332,7 @@ def crash_mapping(source_fd, source, source_node, payload, offset, sector, mount
     print(f'PASS: SIGKILL of genuine mounted private namespace, observed autoclear and retained original exclusive lease, sector={sector}', flush=True)
 
 
-def generate_filesystem(base, label, filesystem):
+def generate_filesystem(base, label, filesystem, *, as_path=False):
     """Format a new regular fixture; exFAT population mounts only that test copy RW."""
     expected = b'Xel known mounted fixture bytes\n'
     tree = base / f'tree-{label}'; tree.mkdir(mode=0o755)
@@ -376,7 +376,7 @@ def generate_filesystem(base, label, filesystem):
                 require(not (backing_sys / 'loop' / 'backing_file').exists(), 'ExFAT population mapping release unconfirmed')
     else:
         raise RuntimeError('Unexpected fixture family')
-    return fs.read_bytes(), expected
+    return (fs if as_path else fs.read_bytes()), expected
 
 
 def trial(base, sector, *, ext4=False, crash=False, family=None):
