@@ -41,11 +41,51 @@ with db.connect() as c:
         c.execute('INSERT INTO users VALUES(?,?,?)',(uid,name,password_hash(passwords[name])))
     c.execute("INSERT INTO user_roles VALUES(2,'admin')")
     c.execute("INSERT INTO roots VALUES('root','Scoped CIFS lab',?,'cifs','//127.0.0.1/archive',?,?)",(mount,st.st_dev,st.st_ino))
-    c.execute("INSERT INTO root_grants VALUES(1,'root')")
+    if sys.argv[2]=="D+":c.execute("INSERT INTO root_grants VALUES(1,'root')")
     c.execute('UPDATE import_settings SET min_free_bytes=0')
 subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-subj','/CN=127.0.0.1',
                 '-addext','subjectAltName=IP:127.0.0.1','-days','1','-keyout',str(state/'key.pem'),
                 '-out',str(state/'cert.pem')],check=True,capture_output=True)
+"""
+
+
+def observed_loop(record,image):
+    from lab_run225_c_browser import observed
+    return observed(SimpleNamespace(**record),Path(image))
+
+
+def guest_observation(record,image):
+    name=record['name']
+    if (not re.fullmatch('loop[0-9]+',name) or record['path']!='/sys/devices/virtual/block/'+name
+            or record['dev']!=[7,int(name[4:])] or record['partitions']!=[]
+            or record['read_only'] is not True or record['eligible'] is not True
+            or record['reason']!='TARGET_QUALIFICATION_REQUIRED' or not observed_loop(record,image)):
+        raise ValueError('Disposable read-only generated loop required')
+    return record
+
+
+# Only the guest inventory is simulated. The external C authority continues
+# checking ownership, disk sequence, read-only status and the reviewed peer.
+GUEST=r"""
+import json,os,sys,stat,uvicorn
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+from xel_importer.c_source import BlockIdentity
+from xel_importer.c_adapter import CAdapter
+from xel_importer.app import create_app
+assert os.geteuid()>0 and not any(stat.S_ISBLK(p.lstat().st_mode) for p in Path('/dev').iterdir())
+data=json.loads(sys.argv[1])
+data['dev']=tuple(data['dev'])
+data['partitions']=()
+record=BlockIdentity(**data)
+def guest(db):
+    return CAdapter(db,SimpleNamespace(policy=SimpleNamespace(ports={record.port}),scan=lambda:[record]))
+state=Path('/var/lib/xel-importer')
+with patch.object(CAdapter,'from_guest',side_effect=guest):
+    app=create_app(state,'C',sys.argv[2])
+    uvicorn.run(app,host='127.0.0.1',port=int(sys.argv[3]),ssl_keyfile=str(state/'key.pem'),
+                ssl_certfile=str(state/'cert.pem'),log_level='warning')
 """
 
 
@@ -207,7 +247,17 @@ def launch(image,credentials,uid,gid,params,remote,env):
     mount=Path(row['root']);state=Path(row['state'])
     assert min(uid,gid)>0 and state.is_dir() and state.stat().st_uid==uid
     assert mount.is_mount() and mount.parent.name.startswith('xel-run225-cifs-')
+    method=row.get('mode','D+')
+    assert method in ('C','D+')
     runtime=DYNAMIC_SOCKET.parent.parent
+    profile_root=PROFILE.parent
+    if method=='C':
+        from xel_importer.c_profile import PROFILE as guest_profile
+        from xel_importer.c_authority import SOCKET
+        assert row['case'] in ('full','selected') and row['mounted'] and not row['restart']
+        observation=guest_observation(row['record'],row['owned_image'])
+        runtime=SOCKET.parent
+        profile_root=guest_profile.parent
     args=['run','--pull','never','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges',
           '--user',f'{uid}:{gid}','--pids-limit','128','--memory','1g','--cpus','2',
           '--tmpfs','/tmp:rw,noexec,nosuid,nodev,size=128m,mode=1777',
@@ -215,9 +265,9 @@ def launch(image,credentials,uid,gid,params,remote,env):
           '--mount',f'type=bind,src={state},dst=/var/lib/xel-importer',
           '--mount',f'type=bind,src={mount},dst={mount}',
           '--mount',f'type=bind,src={runtime},dst={runtime},readonly',
-          '--mount',f'type=bind,src={PROFILE.parent},dst={PROFILE.parent},readonly']
+          '--mount',f'type=bind,src={profile_root},dst={profile_root},readonly']
     if not row['restart']:
-        docker(*args,'--rm','-i','--network','none','--entrypoint','python',image,'-c',SEED,str(mount),
+        docker(*args,'--rm','-i','--network','none','--entrypoint','python',image,'-c',SEED,str(mount),method,
                data=json.dumps(credentials))
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
@@ -225,9 +275,13 @@ def launch(image,credentials,uid,gid,params,remote,env):
     name='xel-225-browser-'+uuid.uuid4().hex
     # Match the existing packaged D+ browser fixture, bound only to loopback.
     try:
-        container=docker(*args,'-d','--network','host','--name',name,image,'serve','--mode','D+',
-            '--origin',origin,'--bind','127.0.0.1','--cert','/var/lib/xel-importer/cert.pem',
-            '--key','/var/lib/xel-importer/key.pem')
+        web=[*args,'-d','--network','host','--name',name]
+        if method=='C':
+            container=docker(*web,'--entrypoint','python',image,'-B','-c',GUEST,json.dumps(observation),origin,str(port))
+        else:
+            container=docker(*web,image,'serve','--mode','D+',
+                '--origin',origin,'--bind','127.0.0.1','--cert','/var/lib/xel-importer/cert.pem',
+                '--key','/var/lib/xel-importer/key.pem')
         assert re.fullmatch('[a-f0-9]{64}',container)
     except BaseException:
         abandon(name)
@@ -245,7 +299,7 @@ def launch(image,credentials,uid,gid,params,remote,env):
         else:raise RuntimeError('Packaged HTTPS app did not start')
         subprocess.run([sys.executable,'-B',str(Path.cwd()/'lab_run225_package.py'),str(params),origin],
             input=json.dumps(credentials),text=True,user=uid,group=gid,extra_groups=[],
-            pass_fds=(remote.fileno(),),env=env,check=True,timeout=240)
+            pass_fds=() if remote is None else (remote.fileno(),),env=env,check=True,timeout=240)
         if row['case']=='crash':
             # Verified disposable web container only. Helpers and workers stay live.
             assert info['Name']=='/'+name and info['Id']==container
@@ -263,7 +317,7 @@ def launch(image,credentials,uid,gid,params,remote,env):
             abandon(container)
             raise
         assert code in ((137,) if crashed else (0,143)),code
-    print('PASS: packaged HTTPS D+ web',row['case'],image,flush=True)
+    print('PASS: packaged HTTPS',method,'web',row['case'],image,flush=True)
 
 
 if __name__=='__main__':
@@ -275,5 +329,21 @@ if __name__=='__main__':
     uri=(Path(params['state'])/'state.sqlite').as_uri()+'?mode=ro'
     db=SimpleNamespace(connect=lambda:contextlib.closing(sqlite3.connect(uri,uri=True)))
     app=SimpleNamespace(state=SimpleNamespace(db=db))
-    outcome=exercise(sys.argv[2],json.load(sys.stdin),params,app)
-    if params['case']=='crash':assert outcome=='interrupt-live-app'
+    passwords=json.load(sys.stdin)
+    if params.get('mode')=='C':
+        from lab_operator_browser import exercise_browser
+        import threading
+        exercise_browser(sys.argv[2],Path(params['state'])/'cert.pem',Path(params['root']),params['name'],
+                         passwords,params,None,threading.Event(),threading.Event())
+        with db.connect() as conn:
+            job=params['job']
+            for kind in ('mounted-open','mounted-rsync','mounted-released'):
+                assert conn.execute("SELECT COUNT(*) FROM events WHERE job_id=? AND kind=?",(job,kind)).fetchone()[0]==1
+            assert not conn.execute('SELECT 1 FROM reservations').fetchone()
+            rows=conn.execute("""SELECT status,source_sha256,staged_sha256,stage_ino,output_ino
+                               FROM import_plan_entries WHERE job_id=? AND kind='file'""",(job,)).fetchall()
+            assert len(rows)==(1 if params['case']=='selected' else 2)
+            assert all(status=='published' and a and a==b and c and c==d for status,a,b,c,d in rows)
+    else:
+        outcome=exercise(sys.argv[2],passwords,params,app)
+        if params['case']=='crash':assert outcome=='interrupt-live-app'

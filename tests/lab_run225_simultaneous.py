@@ -52,6 +52,7 @@ def exercise(origin,passwords,params,app):
             from browser_smoke import navigate
             from playwright.sync_api import expect
             job=params['paused']
+            assert not page.request.get(origin+'/api/sources').json()['sources']
             report=page.request.get(origin+'/api/imports/'+job).json()
             assert report['reviewed_import'] and report['state']=='interrupted'
             assert report['held_reservation_bytes']>0 and report['verified_files']==0
@@ -408,6 +409,15 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                     if case=='crash':
                         # The peer, not the harness, must detect the lost client and reap.
                         results[0].result(timeout=40)
+                        from xel_importer.c_authority import probe
+                        holder=profile.entries[0][0]
+                        deadline=time.monotonic()+10
+                        while True:
+                            status=probe(holder.socket_path,expected_uid=holder.uid)
+                            if status['protected']==1 and status['busy']==0:break
+                            assert time.monotonic()<deadline,status
+                            time.sleep(.05)
+                        print('PASS: independent helper reports no live lease after web loss',flush=True)
                 finally:
                     barrier.abort()
                     for channel,result in zip(channels,results):

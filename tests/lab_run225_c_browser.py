@@ -135,7 +135,7 @@ def browse(params):
             require(not thread.is_alive(),'Normal C HTTPS app did not stop')
 
 
-def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,bench=None,scale=None):
+def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,bench=None,scale=None,packaged=None):
     key=('dplus-' if dplus else '')+('mounted-' if mounted else '')+case
     name='browser-'+key
     area=base/key;area.mkdir(mode=0o755)
@@ -228,12 +228,21 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
                     params.chmod(0o644)
                     env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1','HOME':pwd.getpwuid(uid).pw_dir}
                     begin=time.monotonic()
-                    process=subprocess.Popen([sys.executable,'-B',str(Path.cwd()/'lab_run225_c_browser.py'),'--child',str(params)],
-                        user=uid,group=gid,extra_groups=[],env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
-                        text=True,start_new_session=True)
-                    stdout,stderr=process.communicate(timeout=580 if scale else 250)
-                    print(stdout,end='',flush=True)
-                    require(process.returncode==0,'Normal C browser failed: '+stderr)
+                    if packaged is not None:
+                        from lab_run225_package import launch,offline_launcher
+                        from xel_importer import mounted_session
+                        params.write_text(json.dumps(dict(json.loads(params.read_text()),mode='C',restart=False)))
+                        credentials={actor:secrets.token_urlsafe(24) for actor in ('operator','administrator')}
+                        start=offline_launcher(packaged,state,mount,uid,gid,(job,))
+                        with patch.object(mounted_session,'start_consumer',start):
+                            launch(packaged,credentials,uid,gid,params,None,env)
+                    else:
+                        process=subprocess.Popen([sys.executable,'-B',str(Path.cwd()/'lab_run225_c_browser.py'),'--child',str(params)],
+                            user=uid,group=gid,extra_groups=[],env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
+                            text=True,start_new_session=True)
+                        stdout,stderr=process.communicate(timeout=580 if scale else 250)
+                        print(stdout,end='',flush=True)
+                        require(process.returncode==0,'Normal C browser failed: '+stderr)
                     require(not authority.leases and not journal.holders,'Reviewed C holder not released')
                     require({(cid,preflight),(cid,job)}<=authority.consumed,'Both independent receipts must be consumed')
                     verify()
@@ -297,7 +306,10 @@ def main(evidence,pair=None,scale_case=None,packaged=None):
             with cifs(c_profile_scope=True,writer=(uid,gid),disk_backed=bool(scale_case)) as (mount,share):
                 if packaged is not None:
                     from lab_run225_simultaneous import simultaneous
-                    return simultaneous(base,mount,share,uid,gid,evidence,image_id=packaged)
+                    simultaneous(base,mount,share,uid,gid,evidence,image_id=packaged)
+                    for case in ('full','selected'):
+                        trial(base,mount,share,case,uid,gid,evidence,mounted=True,packaged=packaged)
+                    return
                 if scale_case:
                     from lab_run225_scale import run
                     return run(trial,base,mount,share,uid,gid,evidence,*scale_case)

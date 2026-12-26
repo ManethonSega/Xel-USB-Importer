@@ -56,3 +56,14 @@ class OfflineWorkerTests(unittest.TestCase):
             self.assertEqual(proc.wait(3),20)
             self.assertEqual(proc.wait(3),20)
             self.assertEqual(cli.call_count,2)
+
+    def test_guest_observation_requires_owned_disposable_loop(self):
+        record=dict(name='loop92',path='/sys/devices/virtual/block/loop92',dev=[7,92],diskseq=6,
+                    read_only=True,eligible=True,partitions=[],reason='TARGET_QUALIFICATION_REQUIRED')
+        with patch.object(lab,'observed_loop',return_value=True):
+            self.assertEqual(lab.guest_observation(record,'synthetic.img'),record)
+            for mutation in [dict(name='sda'),dict(dev=[8,0]),dict(path='/dev/sda'),
+                             dict(dev=[7,2]),dict(read_only=False),dict(partitions=[1])]:
+                with self.assertRaises(ValueError):lab.guest_observation({**record,**mutation},'synthetic.img')
+        with patch.object(lab,'observed_loop',return_value=False):
+            with self.assertRaises(ValueError):lab.guest_observation(record,'synthetic.img')

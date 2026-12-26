@@ -20,6 +20,9 @@ name: Run 22.5 candidate offline package checkpoint
 # Tenth checkpoint: test the saved supervisor preference, uncertain-slot
 # ownership, durable receipt issuance, pinned helper startup, late reader
 # denial and supervised OCI handoff with independent reload.
+# Eleventh checkpoint: abrupt web loss during D+ publication and independent
+# remount-free restart checks, plus packaged C full and selected imports
+# with generated guest observations and the offline archive's consumer.
 # No timer and no promotion. Work branch results are development evidence.
 on:
   push:
