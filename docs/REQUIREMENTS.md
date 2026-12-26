@@ -4,11 +4,11 @@
 
 | Requirements reviewed | Additional development evidence | Remaining acceptance work |
 | --- | --- | --- |
-| F05 through F09, F34 through F36 | Paired grants, read-only broker and independent D+ slot admission | Installed service discovery, source identity, per-volume routing and independent permissions |
-| F10 through F13, F37 | Whole and selected ext4 copies, separate SMB oracle and no-replace writer | Multi-volume workflows, metadata and collision matrix, interrupted publication |
-| F22 through F27, F40 | Two overlapping D+ mounts, queued third job, exact withdrawal, previous publication receipts | Reliable reviewed continuation, truthful status at every fault boundary and dependent jobs |
-| F29, F41 through F43 | Recorded workload costs and failures, isolated diagnostics | Balanced scale comparisons under both resource limits and independently qualified fallback |
-| F31 through F33, F44 | Archive build and clean load, stopped deployment switch in a disposable lab | Installed C and multi-drive D+ supervisor, restart and offline acceptance on the final revision |
+| F05 through F09, F34 through F36 | Protected C guest source, per-generation D+ workers, live grants, GPT and MBR routing | Confirm real controller identity, port topology, kernel drivers and exclusions on disposable hardware. |
+| F10 through F13, F37 | Whole and selected imports, independent SMB hashes, no replacement, names, precision and collision checks | Verify production destination ACLs and time behavior. ACLs, ownership and alternate streams are outside this copy mode. |
+| F22 through F27, F40 | Two overlapping D+ drives, queued third job, cancellation, retained receipts, reviewed continuation on a matching single volume | Physical disconnect and power-loss trials. Multi-volume continuation stays unavailable. |
+| F29, F41 through F43 | All 24 workload pairs and eight smaller pairs, 1 CPU and 2 CPU resource trials, separate native and mounted controls | Measure the Lenovo, pool, actual dock and sustained transfer rate by workload. |
+| F31 through F33, F44 | Exact offline archive checks, clean reload, installed command lifecycle and supported rollback paths | Run 23 installer and migration freeze, Run 24 physical validation. |
 
 All other F rows retain their existing evidence and classification. Earlier records follow.
 

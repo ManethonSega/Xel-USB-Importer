@@ -1,9 +1,9 @@
-## Active extension before Run 23
+## Completed extension before Run 23
 
-**Run 22.5, 26 December 2026.** 15/16 implementation tasks accepted (T01 through T15). [Current evidence and remaining work](evidence/run22-5/private-server.md). The 6345d24 checkpoint passed installation, independent archive reload and both mounted browser workflows. Candidate CI and final release decision remain open. Disposable systems only.
+**Run 22.5, 26 December 2026.** 16/16 implementation tasks accepted (T01 through T16). [Final evidence and limits](evidence/run22-5/private-server.md). C and D+ passed the software and disposable-lab gate at [6345d24](https://github.com/ManethonSega/Xel-USB-Importer/tree/6345d24b4e4c1516bb636abcdfe9e0e47847985a). Both offline builds passed independent reload. Run 23 has not started. Physical hardware and original media remain unapproved.
 
 
-[Run 22.5](RUN_22_5.md) ports the two historical TrueNAS import modules and tests verified accelerated copying for C and D+. It retains the [main benchmark failure](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51587565634/job/159444653293) as a required baseline. Implementation is under way on the work branch. Run 22.3 and 22.4 keep their historical results.
+[Run 22.5](RUN_22_5.md) ports the two historical TrueNAS import modules and tests verified accelerated copying for C and D+. It retains the [main benchmark failure](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51587565634/job/159444653293) as a required baseline. The active implementation is at 6345d24 and the work branch holds the final evidence. Run 22.3 and 22.4 keep their historical results.
 
 ## Run 22 software and disposable-lab exit · 24 December 2026
 
@@ -203,7 +203,7 @@ SMART, streaming TSK and measured Rsync decision.
 
 ## Run 22.5 | Direct TrueNAS import and verified rsync
 
-One active scope extension with [16 ordered tasks and separate C/D+ acceptance](RUN_22_5.md). Maintain per-disk authorization and exclusive release. Prove real rsync execution, verified bytes, multi-volume and concurrent drive handling, metadata reporting, interruption, realistic performance and offline deployment. The existing conditional 22A contingency remains distinct.
+All [16 tasks and separate C and D+ decisions](RUN_22_5.md) passed for the generated lab. The existing conditional 22A contingency remains distinct.
 
 ## Run 23: Standalone installation, dependency qualification and migration
 
@@ -233,7 +233,7 @@ Additional skills: shipping-and-launch, security-and-hardening, debugging-and-er
 
 ## Where to start
 
-Resume [Run 22.5](RUN_22_5.md) on the existing work branch before the Run 23 package freeze. Preserve the baseline failure, T02 qualification and the independent review findings. Read [NEXT_ACTION](NEXT_ACTION.md), [Run 22 final report](RUN_22.md), [mandatory run protocol](RUN_EXECUTION_PROTOCOL.md), [component execution matrix](OPEN_SOURCE_INTEGRATION.md), and [living task checklist](../tasks/todo.md). Before coding, confirm the dependency and safety gates. Run 23 has not started; neither physical method is qualified. Apply the revised verification cadence. Historical interim statuses below are superseded by the recorded exact lab exits.
+Read the [Run 23 handoff](NEXT_ACTION.md#run-23-handoff) and [Run 22.5 decision](evidence/run22-5/private-server.md#t16-release-decision). Preserve baseline failures and the independent review record. Run 23 has not started. Both physical methods remain unqualified.
 
 <details>
 <summary>Historical Run 17 and Run 18 interim handoffs</summary>

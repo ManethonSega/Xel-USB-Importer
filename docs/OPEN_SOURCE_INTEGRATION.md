@@ -1,6 +1,6 @@
-## Run 22.5 source port in development
+## Run 22.5 source port and engine decision
 
-[Pinned sources and adaptation record](RUN_22_5.md#direct-source-port-and-provenance) cover both TrueNAS SCALE 22.12 modules. On the work branch, the offline candidate includes verified util-linux blkid for filesystem probing and OSS05 rsync for private staging. The Xel writer independently verifies files and publishes without overwriting existing output. The [performance comparison and limitations](evidence/run22-5/README.md) do not yet justify automatic selection. Retain OSS01 for imaging, OSS02 for native reads and the pinned Unearth recovery integration. No production adoption.
+[Pinned sources and adaptation record](RUN_22_5.md#direct-source-port-and-provenance) cover both TrueNAS SCALE 22.12 modules. The disposable C and D+ profiles use the locked util-linux blkid for bounded detection and OSS05 rsync for private staging. The Xel writer independently verifies files and publishes without overwriting existing output. The [paired workload results](evidence/run22-5/private-server.md#t14-performance-decision) support automatic selection on eligible disposable volumes. OSS01 remains the imaging engine and OSS02 remains the native reader and independent preflight path. Keep the pinned Unearth recovery integration separate. The package retains its development designation.
 
 ## Run 20 integration · 22 December 2026
 

@@ -1,7 +1,17 @@
-# Current work | Run 22.5
+# Run 22.5 complete | Run 23 awaits instruction
 
-**Run 22.5, 26 December 2026.** 15/16 implementation tasks accepted (T01 through T15). [Current evidence and remaining work](evidence/run22-5/private-server.md). The 6345d24 checkpoint passed installation, independent archive reload and both mounted browser workflows. Candidate CI and final release decision remain open. Disposable systems only.
+**Run 22.5, 26 December 2026.** 16/16 implementation tasks accepted (T01 through T16). [Final evidence and limits](evidence/run22-5/private-server.md). C and D+ passed the software and disposable-lab gate at [6345d24](https://github.com/ManethonSega/Xel-USB-Importer/tree/6345d24b4e4c1516bb636abcdfe9e0e47847985a). Both offline builds passed independent reload. Run 23 has not started. Physical hardware and original media remain unapproved.
 
+
+## Run 23 handoff
+
+The next task, when requested, is the Run 23 installation and migration freeze. Start from the exact qualified [implementation](https://github.com/ManethonSega/Xel-USB-Importer/tree/6345d24b4e4c1516bb636abcdfe9e0e47847985a) and the [evidence record](evidence/run22-5/private-server.md). Retain the dependency inventory, checksums, notices, service defaults and examples. Package the guest and host prerequisites for offline setup. Keep the broker separate from the web app. Use a stopped backup, schema migration and verified restore before enabling acquisition. Retain the earlier package for a stopped rollback. Preserve reports, partial files, device journals and image maps.
+
+The first hardware step belongs to Run 24, using expendable test drives. Check both dock slots, physical disconnect, actual TrueNAS protection and destination ACLs. No system, application or pool disk may be a source. No original media are authorized.
+
+## Historical checkpoints before release qualification
+
+The entries below refer to their respective builds. Use the current status above.
 
 **Earlier qualification handoff at 6067b00.** Use the [review findings](evidence/run22-5/README.md) and [6067b00 tests](https://github.com/ManethonSega/Xel-USB-Importer/commit/6067b00d051cb27e8d3bec4974982dd4c98e38ff). Verify installed service wiring separately from fixture entry points. The existing D+ installer still starts the single-device manager. The C service example has no additional capabilities or state write paths. Use only disposable, independently authorized media. Preserve timeouts in the [scale matrix](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51968146340) and [unscored profile](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51973461944). Require fresh authorization and re-verification of retained outputs before any in-place continuation. Repeat all gates on a final revision.
 

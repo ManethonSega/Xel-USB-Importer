@@ -1,6 +1,6 @@
 ## Run 22.5 implementation checklist
 
-**Run 22.5, 26 December 2026.** 15/16 implementation tasks accepted (T01 through T15). [Current evidence and remaining work](../docs/evidence/run22-5/private-server.md). The 6345d24 checkpoint passed installation, independent archive reload and both mounted browser workflows. Candidate CI and final release decision remain open. Disposable systems only.
+**Run 22.5, 26 December 2026.** 16/16 implementation tasks accepted (T01 through T16). [Final evidence and limits](../docs/evidence/run22-5/private-server.md). C and D+ passed the software and disposable-lab gate at [6345d24](https://github.com/ManethonSega/Xel-USB-Importer/tree/6345d24b4e4c1516bb636abcdfe9e0e47847985a). Both offline builds passed independent reload. Run 23 has not started. Physical hardware and original media remain unapproved.
 
 
 [Detailed design](../docs/RUN_22_5.md) · [Dependencies and proof per task](../docs/RUN_22_5.md#ordered-implementation-work) · [Qualification](../docs/RUN_22_5.md#qualification-contract)
@@ -97,10 +97,10 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
   - [x] The [thirteenth independent reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51970937662/job/160692322656) matched the build. Subsequent archives require source and manifest receipts.
   - [x] The twelfth archive independently reloaded with the same image digest. The new build receipt also checks revision and manifest before loading. See the [archive record](../docs/evidence/run22-5/README.md#offline-checkpoint-results).
   - [x] Preceding exact `2f38a64` release-shaped candidate passed full regression, runtime build, independent archive reload/offline guest installation and all six normal packaged D+ cases repeated. Existing TSK/ddrescue only; latest recovery correction and actual mounted-port package remain open.
-- [ ] T16 Complete the review and evidence record, update the ledgers and hand off to Run 23.
+- [x] T16 Complete the review and evidence record, update the ledgers and hand off to Run 23.
   - [x] Consolidated independent review requested changes. Follow-up review passed the loop retry, C dispatch and D+ discovery corrections in isolation. Additional model input is optional under the revised protocol. Consolidated review findings still need resolution.
   - [x] Separate-model reviews reproduced C holder/checker ownership and D+ direct renewal intent/retained-state defects. Corrections and regression tests passed locally (93/95, two environment socket skips); narrow independent and separate-model re-review passed. Exact `fdb1614` 206/206 hosted focused, 3/3 C HTTPS and full mounted/scale repeat passed; exact latest package/D+ browser and ordinary mounted route/final review remain open.
-- [ ] **Checkpoint** Final package and release decision recorded with no implied physical approval.
+- [x] **Checkpoint** Final package and release decision recorded with no implied physical approval.
 
 # Run 22 software/disposable-lab exit (24 December 2026)
 

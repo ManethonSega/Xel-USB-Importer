@@ -1,4 +1,6 @@
-# Run 22.5 private server candidate, 26 December 2026
+# Run 22.5 private server qualification, 26 December 2026
+
+**16/16 accepted for software and disposable lab use.** [Final decision and package](#t16-release-decision) · [Measured performance](#t14-performance-decision) · [Browser evidence](#t13-operator-acceptance)
 
 The work branch records the evidence. The [earlier evidence](README.md) records T01 to T03 and the historical development builds. Each result here applies to its linked revision. The approved protocol uses focused tests, one consolidated independent review and a final package milestone.
 
@@ -116,3 +118,26 @@ Revision `6345d24b4e4c1516bb636abcdfe9e0e47847985a` passed the [checkpoint build
 * A fresh runner installed the guest offline, checked TLS, login, resource limits and tools, restarted the service and retained state after uninstall. The C companion rejected a non-VM. The separate virtual lab exercised guest services and emulated USB. The installed D+ command started disabled, accepted Enable, restarted enabled, accepted Disable and restarted disabled without recreating the journal. This command test used no devices and no capabilities.
 * Both packaged application paths passed whole and selected GPT imports with the four filesystems and an independent SMB oracle. D+ also passed simultaneous imports, the queued third job, live withdrawal, operator stop and web loss. Two reconnections preserved 85 and 37 previously published inodes out of 322 each. The same package denied a live switch and allowed a stopped D+ to C to D+ change with backups and revalidation.
 * The tests use generated loop media, test USB observations and an isolated CIFS export. They do not prove physical hotplug or a bare TrueNAS installation. Use the reviewed deployment profiles only in a prepared disposable lab. A physical installation still needs the target-side prerequisites, driver validation and disk protection in the installation and hardware runs.
+
+## T16 release decision
+
+**Accept C and D+ for the prepared disposable lab.** The active and candidate refs point to `6345d24b4e4c1516bb636abcdfe9e0e47847985a`. The [standalone workflow](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52011508712) and [virtual laboratory](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52011508735) passed all six jobs. The work branch adds test evidence and the handoff. Main was unchanged. No production service was installed.
+
+| Method | Accepted behavior | Limits |
+| --- | --- | --- |
+| C | Guest authority, automatic scope for one approved device, full and selected multi-partition imports, private read-only mount, verified publication and release. | One eligible guest source per automatic admission. Keep the existing guest guard. The systemd launcher drops privileges before the worker starts. |
+| D+ | Disabled by default, persistent operator control, independent device generations, simultaneous transfers, queued work, interrupted publication and reviewed continuation. | The host admits already protected removable media in groups. New arrivals wait for group retirement. Unknown release retains the reservation. |
+| Both | Prefer verified mounted rsync for eligible FAT16, FAT32, exFAT, NTFS and ext4 volumes. Preserve the native route when separately eligible. | No repair, forced mount or automatic downgrade after a copy error. Continuation requires fresh approval and a matching single volume, destination, selection and verified retained files. No unattended resume after arbitrary hardware loss. |
+
+The consolidated independent review approved 6345d24 after the worker-drain, authorization, release, retained-output and browser refresh fixes. The independent oracles cover bytes and source integrity. The final local suite ran 777 cases, 750 passed and 27 skipped for environment limitations. The hosted regression passed 775 with the two optional cases subsequently passing in the dedicated runner. The UI tests also passed with the revised operator scope. No separate second-model signature was required by the approved simplified protocol.
+
+### Exact offline bundle
+
+[Candidate artifact](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52011508712/artifacts/17937638422) · [Build job](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52011508712/job/160814752417) · [Independent reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52011508712/job/160825416258) · [Full receipt](offline-candidate.json)
+
+* GitHub ZIP digest `sha256:d9a53cb932aa9d16fc2ff763acba99a38073807fe673506a4ebb5e0d516e307e`. Scheduled expiry 2027-01-02T21:59:29Z.
+* Inner `xel-dev-linux-amd64.tar` is 729662976 bytes. SHA-256 `a71435624b3cc1472bb731c1e7aa389264d75a8d45aa42470379a787536c2289`.
+* Image `sha256:5676e2b56b6af6627f681316a1608a0342aebb615ee2c5b5b4bea9fd74bc923d`. Build and clean-runner manifest SHA-256 `bc4487389db6340a2af0acbbabe4d6348ba70693dcda889e476ec85b0ecd9a9e`.
+* The candidate reload repeated four-volume GPT whole and selected tests on both routes, service controls, guest lifecycle, stopped switch and concurrent workers. Two 322-file continuations retained 24 and 85 published inodes respectively. The earlier checkpoint and the final candidate are separate builds of the same revision. The archive, image and companion digests differ. Use one complete matched set. Both builds matched their own independent reload and had the same native reader and dependency inventory digests.
+
+The release remains a development build. Run 23 receives the [installer and migration handoff](../../NEXT_ACTION.md#run-23-handoff). Run 24 retains physical tests H01 through H12 on spare drives. The F01 through F44, E01 through E10 and OSS01 through OSS16 registers continue separately. Completion here does not promote the application to physical or production acceptance.

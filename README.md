@@ -6,9 +6,24 @@ Offline USB file import, disk imaging and data recovery manager for **TrueNAS Co
 
 **Run 22.3 and 22.4 complete for documented software and disposable-lab scope · 24 December 2026 · Development build 0.21.0**
 
-## Run 22.5 in development for C and D+
+## Run 22.5 complete for C and D+ in the disposable lab
 
-**Run 22.5, 26 December 2026.** 15/16 implementation tasks accepted (T01 through T15). [Current evidence and remaining work](docs/evidence/run22-5/private-server.md). The 6345d24 checkpoint passed installation, independent archive reload and both mounted browser workflows. Candidate CI and final release decision remain open. Disposable systems only.
+**Run 22.5, 26 December 2026.** 16/16 implementation tasks accepted (T01 through T16). [Final evidence and limits](docs/evidence/run22-5/private-server.md). C and D+ passed the software and disposable-lab gate at [6345d24](https://github.com/ManethonSega/Xel-USB-Importer/tree/6345d24b4e4c1516bb636abcdfe9e0e47847985a). Both offline builds passed independent reload. Run 23 has not started. Physical hardware and original media remain unapproved.
+
+[Candidate offline bundle](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52011508712/artifacts/17937638422) · [SHA-256 and build receipt](docs/evidence/run22-5/offline-candidate.json) · [Standalone results](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52011508712) · [Virtual labs](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52011508735)
+
+GitHub retains this development archive until 2 January 2027 at 21:59 UTC. It requires the prepared disposable service environment. The active branch points at the exact tested implementation. This work branch adds the final evidence.
+
+### How the tested import works
+
+1. Use the configured C guest or enable D+ in Settings. D+ starts disabled and remembers the choice. Only eligible, read-only media can appear.
+2. Select a drive and choose **Allow once**. Xel fills in the approved folder after it confirms your destination access.
+3. Choose all accessible volumes or select files and folders. Review the destination, space and exclusions before starting. The verified writer never replaces existing output.
+4. If interrupted, check the report. Reconnect the same drive, approve it and confirm the same selection and destination. Xel continues an eligible single-volume import after verifying the source, prior files and release. It blocks reuse if it cannot confirm the match.
+
+[Operator screenshots](docs/evidence/run22-5/browser) · [Measured performance](docs/evidence/run22-5/private-server.md#t14-performance-decision) · [Deployment limits](docs/evidence/run22-5/private-server.md#t15-independent-package-acceptance)
+
+### Earlier Run 22.5 development checkpoints
 
 [Browser evidence](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51978130919) on `6067b00` includes a 98-file fresh import with 11 prior files preserved and a separate crash with seven verifiable receipts. [Four matched comparisons per method](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51978130967) on the 33-file tree measured median mounted rsync times of 26.33 seconds for C and 25.35 seconds for D+. Native TSK medians were 74.36 and 71.48 seconds respectively. These measurements do not establish large-workload performance.
 

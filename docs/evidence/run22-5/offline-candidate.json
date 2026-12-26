@@ -1,0 +1,45 @@
+{
+  "revision": "6345d24b4e4c1516bb636abcdfe9e0e47847985a",
+  "run": 52011508712,
+  "job": 160825416258,
+  "artifact": {
+    "id": 17937638422,
+    "name": "unqualified-development-bundle-6345d24b4e4c1516bb636abcdfe9e0e47847985a",
+    "zip_digest": "sha256:d9a53cb932aa9d16fc2ff763acba99a38073807fe673506a4ebb5e0d516e307e",
+    "expires_at": "2027-01-02T21:59:29Z"
+  },
+  "audit": {
+    "application_files": 83,
+    "configuration_files": {
+      ".c-config.tar.gz": 103,
+      ".config.tar.gz": 46,
+      ".dplus-disabled.tar.gz": 99
+    },
+    "image_id": "sha256:5676e2b56b6af6627f681316a1608a0342aebb615ee2c5b5b4bea9fd74bc923d",
+    "layers": 53,
+    "locked_executables": [
+      "/usr/bin/rsync",
+      "/usr/sbin/blkid"
+    ],
+    "manifest_sha256": "bc4487389db6340a2af0acbbabe4d6348ba70693dcda889e476ec85b0ecd9a9e",
+    "native_reader_sha256": "7bddcc654cd85bf25cb34bbb4442570e30c87f64e96269f065b941d1466d8c00",
+    "revision": "6345d24b4e4c1516bb636abcdfe9e0e47847985a"
+  },
+  "manifest": {
+    "archive": {
+      "bytes": 729662976,
+      "name": "xel-dev-linux-amd64.tar",
+      "sha256": "a71435624b3cc1472bb731c1e7aa389264d75a8d45aa42470379a787536c2289"
+    },
+    "base_image": "python@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64",
+    "c_configuration_sha256": "d7471c7ebc77c172d03004ef24037009847ed6d19c2cd32874caea6e16cd6776",
+    "configuration_sha256": "404e883c8598eb3881d3b2fd6b5c8f576ace4dab8889e41c2cbef3a191e37ca1",
+    "dependency_inventory_sha256": "0d6b2a21322b338cf51e303a58c886e41ce98c556342749f019fe6687e7ebc71",
+    "dplus_disabled_sha256": "6fcbaa40927328ca87081682a247d09578505d6238f9981c339c85aad02caa2b",
+    "image_id": "sha256:5676e2b56b6af6627f681316a1608a0342aebb615ee2c5b5b4bea9fd74bc923d",
+    "platform": "linux/amd64",
+    "qualification": "development-only",
+    "schema": 2,
+    "source_revision": "6345d24b4e4c1516bb636abcdfe9e0e47847985a"
+  }
+}
