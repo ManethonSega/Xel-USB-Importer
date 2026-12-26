@@ -112,7 +112,7 @@ def run(area,mount,uid,gid,record,current,state,name,web):
         local.setsockopt(socket.SOL_SOCKET,socket.SO_PASSCRED,1)
         local.settimeout(240)
         command=['/usr/bin/setpriv','--no-new-privs','--bounding-set=-all','--inh-caps=-all','--ambient-caps=-all',
-                 '--clear-groups','--reuid=10002','--regid=11002',sys.executable,'-B',__file__,
+                 '--clear-groups','--reuid=10002','--regid=11002',sys.executable,'-B',str(Path.cwd()/'lab_run225_dplus_mount.py'),
                  str(remote.fileno()),str(node),json.dumps(policy),str(uid)]
         proc=subprocess.Popen(command,pass_fds=(remote.fileno(),),stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
         remote.close()
