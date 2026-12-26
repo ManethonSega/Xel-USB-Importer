@@ -378,12 +378,17 @@ fd=int(sys.argv[1]); print(ntfs_mount_marker(fd,Slice(0,int(sys.argv[2]),int(sys
             before=final.stat().st_ino
             client=(output/'archive'/'sample.txt').stat()
             require(retained[4:6]==(client.st_dev,client.st_ino),'Retained published output not original stage inode')
-            if tamper:final.write_bytes(b'X'+expected[1:])
+            altered=bytes([expected[0]^0xff])+expected[1:]
+            if tamper:
+                with final.open('r+b') as out:
+                    out.write(altered);out.flush();os.fsync(out.fileno())
+                require(final.read_bytes()==altered and hashlib.sha256(altered).hexdigest()!=digest,
+                        'Independent tamper injection changed no bytes')
             result=invoke('reconcile',pins)
             if tamper:
                 require(result.returncode!=0 and b'Fresh source/output verification failed' in result.stderr,
                         'Changed retained output did not fail exact rehash: '+repr(result.stderr))
-                require(state()==retained and final.read_bytes()==b'X'+expected[1:],
+                require(state()==retained and final.read_bytes()==altered,
                         'Failed reconciliation changed retained artifact or status')
             else:
                 require(result.returncode==0,'Fresh exact acknowledgement failed: '+repr(result.stderr))
