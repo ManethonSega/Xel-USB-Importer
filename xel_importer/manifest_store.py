@@ -213,7 +213,8 @@ class ManifestStore:
         """One atomic staging checkpoint per bounded private rsync batch.
 
         Each tuple is (ordinal, expected attempt, observed stage identity).
-        No filesystem operations, hashing, or publication in this transaction.
+        Authorization rechecks the live filesystem. No staged file writes,
+        payload hashing or publication occur in this transaction.
         The claim commits before launch. The receipt commits only after the
         independent stage walk. Any mismatch rolls the whole checkpoint back.
         """

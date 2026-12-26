@@ -21,6 +21,8 @@ def main(reference):
     # Package full gate requires its independent executable manifest too.
     if os.environ.get('XEL_REQUIRE_TOOL_MANIFEST')=='1':
         from xel_importer.engine_identity import checked_tool
+        from xel_importer.mount_worker import verified_probe_tool
+        verified_probe_tool('/usr/sbin/blkid')
         for path in binaries:
             if checked_tool(Path(path).name)!=path: raise RuntimeError('Packaged tool path mismatch')
     with tempfile.TemporaryDirectory(prefix='xel-run225-tool-') as temp:

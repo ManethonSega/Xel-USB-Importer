@@ -206,6 +206,19 @@ def _mount_row(target):
 
 
 
+def verified_probe_tool(path):
+    """Use the fixed launcher path and enforce the archive identity policy."""
+    from .engine_identity import status
+    if type(path) is not str or path not in ('/usr/sbin/blkid','/usr/bin/blkid'):
+        raise SourceDenied('Fixed blkid executable required')
+    result=status('blkid',path)
+    if result!='matches' and not (result=='not recorded' and os.environ.get('XEL_REQUIRE_TOOL_MANIFEST')!='1'):
+        raise SourceDenied('Missing or mismatched blkid identity')
+    if not os.access(path,os.X_OK) or not stat.S_ISREG(os.stat(path).st_mode):
+        raise SourceDenied('Missing blkid executable')
+    return path
+
+
 @contextlib.contextmanager
 def scoped_mount(source_fd,record,request,authorized,root,*,probe_tool,ntfs_lab_evidence=None):
     """Private, lab-only scoped mount, exposing only a directory descriptor.
@@ -216,6 +229,7 @@ def scoped_mount(source_fd,record,request,authorized,root,*,probe_tool,ntfs_lab_
     release receipt. No caller path is ever passed as the mount source.
     """
     _require_broker_process()
+    verified_probe_tool(probe_tool)
     scope=validate_scope(source_fd,record,request,authorized)
     require_automounters_excluded()
     _private_namespace()
@@ -264,9 +278,7 @@ def scoped_mount(source_fd,record,request,authorized,root,*,probe_tool,ntfs_lab_
         read_fd=os.open(node,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
         check_mapping()
         require_automounters_excluded()
-        if probe_tool not in ('/usr/sbin/blkid','/usr/bin/blkid'):
-            raise SourceDenied('Fixed blkid executable required')
-        result=subprocess.run([probe_tool,'--probe','--offset','0','--size',str(scope.length),
+        result=subprocess.run([verified_probe_tool(probe_tool),'--probe','--offset','0','--size',str(scope.length),
                                '--output','export','--match-tag','TYPE','--match-tag','VERSION',
                                f'/proc/self/fd/{read_fd}'],pass_fds=(read_fd,),capture_output=True,
                               timeout=10,env={'LC_ALL':'C','PATH':'/usr/bin:/bin'})

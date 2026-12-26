@@ -26,6 +26,28 @@ class BrokerContractTests(unittest.TestCase):
         self.request=MountRequest('C',record_token(self.record),current_boot_id(),Slice(4*512,8*512),'ext4')
         self.allowed=True
 
+    def test_packaged_probe_requires_fixed_manifest_executable_before_scope(self):
+        from xel_importer.mount_worker import scoped_mount,verified_probe_tool
+        import stat
+        tool='/usr/sbin/blkid'
+        with patch.dict(os.environ,XEL_REQUIRE_TOOL_MANIFEST='1'), \
+                patch('xel_importer.engine_identity.status') as status, \
+                patch('xel_importer.mount_worker._require_broker_process'), \
+                patch('xel_importer.mount_worker.validate_scope') as scope:
+            for outcome in ('not recorded','missing','unavailable','mismatch'):
+                status.return_value=outcome
+                with self.assertRaises(SourceDenied),scoped_mount(None,None,None,None,None,probe_tool=tool):pass
+            scope.assert_not_called()
+            status.return_value='matches'
+            with self.assertRaises(SourceDenied):verified_probe_tool('/tmp/blkid')
+            with patch('os.access',return_value=False):
+                with self.assertRaises(SourceDenied):verified_probe_tool(tool)
+            with patch('os.access',return_value=True),patch('os.stat') as check:
+                check.return_value.st_mode=stat.S_IFDIR
+                with self.assertRaises(SourceDenied):verified_probe_tool(tool)
+                check.return_value.st_mode=stat.S_IFREG
+                self.assertEqual(verified_probe_tool(tool),tool)
+
     def test_exact_independently_parsed_scope(self):
         with patch('xel_importer.mount_worker.verify_fd') as proof:
             self.assertEqual(validate_scope(self.file.fileno(),self.record,self.request,lambda:self.allowed),
