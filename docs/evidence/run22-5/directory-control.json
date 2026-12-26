@@ -1,0 +1,182 @@
+{
+  "job": "https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51965517039/job/160668248985",
+  "revision": "c42702b",
+  "records": [
+    {
+      "destination": "local",
+      "elapsed_to_oracle_seconds": 1.254071175,
+      "engine": "rsync",
+      "filesystem": "ext4",
+      "method_fixture": "C",
+      "scope": "mounted fixture only; child launch through independent oracle; excludes broker setup/release",
+      "verified_bytes": 33579034,
+      "verified_files": 33,
+      "workload": "run18-33"
+    },
+    {
+      "destination": "local",
+      "elapsed_to_oracle_seconds": 1.231879161,
+      "engine": "directory",
+      "filesystem": "ext4",
+      "method_fixture": "C",
+      "scope": "mounted fixture only; child launch through independent oracle; excludes broker setup/release",
+      "verified_bytes": 33579034,
+      "verified_files": 33,
+      "workload": "run18-33"
+    },
+    {
+      "destination": "cifs",
+      "elapsed_to_oracle_seconds": 3.209814263,
+      "engine": "rsync",
+      "filesystem": "ext4",
+      "method_fixture": "C",
+      "scope": "mounted fixture only; child launch through independent oracle; excludes broker setup/release",
+      "verified_bytes": 33579034,
+      "verified_files": 33,
+      "workload": "run18-33"
+    },
+    {
+      "destination": "cifs",
+      "elapsed_to_oracle_seconds": 2.861734121,
+      "engine": "directory",
+      "filesystem": "ext4",
+      "method_fixture": "C",
+      "scope": "mounted fixture only; child launch through independent oracle; excludes broker setup/release",
+      "verified_bytes": 33579034,
+      "verified_files": 33,
+      "workload": "run18-33"
+    },
+    {
+      "destination": "local",
+      "elapsed_to_oracle_seconds": 1.256691349,
+      "engine": "rsync",
+      "filesystem": "ext4",
+      "method_fixture": "D+",
+      "scope": "mounted fixture only; child launch through independent oracle; excludes broker setup/release",
+      "verified_bytes": 33579034,
+      "verified_files": 33,
+      "workload": "run18-33"
+    },
+    {
+      "destination": "local",
+      "elapsed_to_oracle_seconds": 1.223584306,
+      "engine": "directory",
+      "filesystem": "ext4",
+      "method_fixture": "D+",
+      "scope": "mounted fixture only; child launch through independent oracle; excludes broker setup/release",
+      "verified_bytes": 33579034,
+      "verified_files": 33,
+      "workload": "run18-33"
+    },
+    {
+      "destination": "cifs",
+      "elapsed_to_oracle_seconds": 3.186230309,
+      "engine": "rsync",
+      "filesystem": "ext4",
+      "method_fixture": "D+",
+      "scope": "mounted fixture only; child launch through independent oracle; excludes broker setup/release",
+      "verified_bytes": 33579034,
+      "verified_files": 33,
+      "workload": "run18-33"
+    },
+    {
+      "destination": "cifs",
+      "elapsed_to_oracle_seconds": 2.858998148,
+      "engine": "directory",
+      "filesystem": "ext4",
+      "method_fixture": "D+",
+      "scope": "mounted fixture only; child launch through independent oracle; excludes broker setup/release",
+      "verified_bytes": 33579034,
+      "verified_files": 33,
+      "workload": "run18-33"
+    },
+    {
+      "destination": "cifs",
+      "elapsed_to_oracle_seconds": 2.859944487,
+      "engine": "directory",
+      "filesystem": "ext4",
+      "method_fixture": "D+",
+      "scope": "mounted fixture only; child launch through independent oracle; excludes broker setup/release",
+      "verified_bytes": 33579034,
+      "verified_files": 33,
+      "workload": "run18-33"
+    },
+    {
+      "destination": "cifs",
+      "elapsed_to_oracle_seconds": 3.165605061,
+      "engine": "rsync",
+      "filesystem": "ext4",
+      "method_fixture": "D+",
+      "scope": "mounted fixture only; child launch through independent oracle; excludes broker setup/release",
+      "verified_bytes": 33579034,
+      "verified_files": 33,
+      "workload": "run18-33"
+    },
+    {
+      "destination": "local",
+      "elapsed_to_oracle_seconds": 1.248166367,
+      "engine": "directory",
+      "filesystem": "ext4",
+      "method_fixture": "D+",
+      "scope": "mounted fixture only; child launch through independent oracle; excludes broker setup/release",
+      "verified_bytes": 33579034,
+      "verified_files": 33,
+      "workload": "run18-33"
+    },
+    {
+      "destination": "local",
+      "elapsed_to_oracle_seconds": 1.253014743,
+      "engine": "rsync",
+      "filesystem": "ext4",
+      "method_fixture": "D+",
+      "scope": "mounted fixture only; child launch through independent oracle; excludes broker setup/release",
+      "verified_bytes": 33579034,
+      "verified_files": 33,
+      "workload": "run18-33"
+    },
+    {
+      "destination": "cifs",
+      "elapsed_to_oracle_seconds": 2.876946472,
+      "engine": "directory",
+      "filesystem": "ext4",
+      "method_fixture": "C",
+      "scope": "mounted fixture only; child launch through independent oracle; excludes broker setup/release",
+      "verified_bytes": 33579034,
+      "verified_files": 33,
+      "workload": "run18-33"
+    },
+    {
+      "destination": "cifs",
+      "elapsed_to_oracle_seconds": 3.134733266,
+      "engine": "rsync",
+      "filesystem": "ext4",
+      "method_fixture": "C",
+      "scope": "mounted fixture only; child launch through independent oracle; excludes broker setup/release",
+      "verified_bytes": 33579034,
+      "verified_files": 33,
+      "workload": "run18-33"
+    },
+    {
+      "destination": "local",
+      "elapsed_to_oracle_seconds": 1.246792695,
+      "engine": "directory",
+      "filesystem": "ext4",
+      "method_fixture": "C",
+      "scope": "mounted fixture only; child launch through independent oracle; excludes broker setup/release",
+      "verified_bytes": 33579034,
+      "verified_files": 33,
+      "workload": "run18-33"
+    },
+    {
+      "destination": "local",
+      "elapsed_to_oracle_seconds": 1.24557759,
+      "engine": "rsync",
+      "filesystem": "ext4",
+      "method_fixture": "C",
+      "scope": "mounted fixture only; child launch through independent oracle; excludes broker setup/release",
+      "verified_bytes": 33579034,
+      "verified_files": 33,
+      "workload": "run18-33"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 ## Run 22.5 implementation checklist
 
-**Run 22.5, 26 December 2026.** Three of sixteen tasks accepted. [Concurrent D+ imports, interruption and offline evidence](../docs/evidence/run22-5/README.md) now cover two live mounts, a mobile stop after publication and a fresh reviewed job after reconnection. The installed multi-device service, performance qualification, final review and offline acceptance remain open. Earlier notes refer to their individual revisions.
+**Run 22.5, 26 December 2026.** Three of sixteen tasks accepted. [Concurrent D+ imports, interruption and offline evidence](../docs/evidence/run22-5/README.md) now cover two live mounts, mobile stop, crash recovery with quarantine, a new reviewed import after reconnection and one-job recovery after a lost start response. All eight 33-file benchmark pairs passed on `26cc93a`. Both 10,000-file trials missed the deadline. The installed multi-device service, performance qualification, final review and offline acceptance remain open. Earlier notes refer to their individual revisions.
 
 
 [Detailed proposed design](../docs/RUN_22_5.md) · [Dependencies and proof per task](../docs/RUN_22_5.md#ordered-implementation-work) · [Qualification](../docs/RUN_22_5.md#qualification-contract)
