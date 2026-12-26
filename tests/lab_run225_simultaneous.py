@@ -76,7 +76,7 @@ def exercise(origin,passwords,params,app):
     with socket.socket(fileno=params['sync']) as sync,sync_playwright() as pw:
         sync.settimeout(75)
         browser=pw.chromium.launch()
-        viewport={'width':390,'height':844} if params['case'] in ('midcopy','crash','recovery') else {'width':1366,'height':920}
+        viewport={'width':390,'height':844} if params['case'] in ('midcopy','mid-disable','crash','recovery') else {'width':1366,'height':920}
         page=browser.new_context(ignore_https_errors=True,viewport=viewport).new_page()
         page.goto(origin)
         for key,value in [('username','operator'),('password',passwords['operator'])]:
@@ -197,16 +197,17 @@ def exercise(origin,passwords,params,app):
             page.screenshot(path=str(Path(params['evidence'])/(params['case']+'-overlap.png')))
         if params['case']=='active-disable':toggle(False)
         else:sync.sendall(b'continue')
-        if params['case'] in ('midcopy','crash'):
+        if params['case'] in ('midcopy','mid-disable','crash'):
             job=params['paused']
             card=page.locator(f'#jobs [data-job-id="{job}"]')
             expect(card.locator('.mounted-progress')).to_contain_text(re.compile(r'· [1-9][0-9]* of '),timeout=75000)
             if params['case']=='crash':
                 browser.close()
                 return 'interrupt-live-app'
-            page.screenshot(path=str(Path(params['evidence'])/'published-before-stop.png'))
+            page.screenshot(path=str(Path(params['evidence'])/(params['case']+'-published-before-stop.png')))
             started=time.monotonic()
-            card.get_by_role('button',name='Stop and keep files',exact=True).click()
+            if params['case']=='mid-disable':toggle(False)
+            else:card.get_by_role('button',name='Stop and keep files',exact=True).click()
         for slot in params['slots']:
             job=slot['job']
             deadline=time.monotonic()+120
@@ -220,7 +221,7 @@ def exercise(origin,passwords,params,app):
             assert report['state']==(stopped if paused else 'completed'),(report.get('detail'),report['issues'])
             kinds=[e['kind'] for e in report['events']]
             assert 'mounted-open' in kinds and 'mounted-released' in kinds,kinds
-            if paused and params['case']=='midcopy':
+            if paused and params['case'] in ('midcopy','mid-disable'):
                 confirmed=sum(r['entries'] for r in report['mounted_manifest']
                               if r['kind']=='file' and r['status']=='published')
                 assert 0<confirmed<params['burst_count'],confirmed
@@ -234,7 +235,12 @@ def exercise(origin,passwords,params,app):
                     assert volume=='volume-01' and names and all(n not in ('','.','..') and '/' not in n for n in names)
                     target=Path(params['root'])/slot['name']/volume/Path(*names)
                     assert source==staged==hashlib.sha256(target.read_bytes()).hexdigest()
-                print('PASS: published before mobile stop',confirmed,'stop to report seconds',time.monotonic()-started,flush=True)
+                elapsed=time.monotonic()-started
+                if params['case']=='mid-disable':
+                    card.get_by_role('button',name='View report',exact=True).click()
+                    expect(page.locator('#report-summary')).to_contain_text('Retained output')
+                    print('PASS: mobile admin disable after publication',confirmed,'including admin login seconds',elapsed,flush=True)
+                else:print('PASS: published before mobile stop',confirmed,'stop to report seconds',elapsed,flush=True)
             if not paused:
                 assert kinds.count('mounted-rsync')==1 and report['verified_files']==(1 if slot['selected'] else 2)
             with app.state.db.connect() as conn:
@@ -404,16 +410,16 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
     paused=None;previous=None
     journal_dir=case_root/'journal';journal_dir.mkdir(mode=0o700)
     JournalStore(journal_dir).initialize()
-    for case in ('dual','cancel','pause','midcopy','withdraw','reconnected','active-disable','crash'):
+    for case in ('dual','cancel','pause','midcopy','withdraw','reconnected','active-disable','mid-disable','crash'):
         images,hashes,expected=originals
-        if case in ('midcopy','crash'):
+        if case in ('midcopy','mid-disable','crash'):
             images=[burst_image,images[1]]
             hashes=[hashlib.sha256(burst_image.read_bytes()).digest(),hashes[1]]
             expected=[burst,expected[1]]
         journal=JournalStore(journal_dir)
         assert not journal.load().entries
         restart=case!='dual'
-        count=1 if case in ('reconnected','crash') else 2
+        count=1 if case in ('reconnected','mid-disable','crash') else 2
         area=case_root/case;area.mkdir(mode=0o755)
         with ExitStack() as stack:
             for folder in (PROFILE.parent,DYNAMIC_SOCKET.parent.parent,DYNAMIC_SOCKET.parent.parent/'slots'):
@@ -443,7 +449,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                     previous=req.generation
                 name=f'dplus-{case}-{i}'
                 job=uuid.uuid4().hex
-                if case in ('pause','cancel','midcopy','withdraw','crash') and i==0:paused=job
+                if case in ('pause','cancel','midcopy','mid-disable','withdraw','crash') and i==0:paused=job
                 slots.append(dict(port=req.port,job=job,name=name,selected=bool(i)))
                 row=dict(version=1,purpose='disposable-dplus-browser',request=req.row(),epoch=uuid.uuid4().hex,
                          operator=1,expires=time.time()+600,root='root',parts=[],parent=parent,image=None)
@@ -494,7 +500,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
             params=area/'parameters.json'
             params.write_text(json.dumps(dict(record=asdict(rec),root=str(mount),state=str(state),owned_image=str(images[0]),
                 case=case,evidence=str(evidence),mounted=True,mode='D+',slots=slots,sync=remote.fileno(),restart=restart,
-                pause=case in ('pause','cancel','midcopy','withdraw'),paused=paused,burst_count=len(burst))))
+                pause=case in ('pause','cancel','midcopy','mid-disable','withdraw'),paused=paused,burst_count=len(burst))))
             params.chmod(0o644)
             env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1','HOME':pwd.getpwuid(uid).pw_dir}
             if image_id is not None:
@@ -530,7 +536,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                         result.result(timeout=40)
             for i,slot in enumerate(slots):
                 output=share/slot['name']
-                if case in ('midcopy','crash') and i==0:
+                if case in ('midcopy','mid-disable','crash') and i==0:
                     published=output/'volume-01'
                     partial={p.relative_to(published).as_posix():(p.stat().st_ino,p.read_bytes())
                              for p in published.rglob('*') if p.is_file()}
@@ -548,7 +554,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                                  for p in published.rglob('*') if p.is_file()}
                 prior=share/'dplus-withdraw-0'
                 assert prior.stat().st_ino==retained and not any(p.is_file() for p in prior.rglob('*'))
-            if case in ('dual','active-disable'):
+            if case in ('dual','active-disable','mid-disable'):
                 assert controller.status()==dict(enabled=False,active=(),blocked=())
                 assert all(not binding.socket_path.exists() for binding,_ in profile.entries)
             for binding,review in profile.entries:
@@ -556,7 +562,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                 status=controller.refresh()
                 assert binding.slot not in status['active'] and not status['blocked'],status
             assert not journal.load().entries
-            if case in ('dual','active-disable'):
+            if case in ('dual','active-disable','mid-disable'):
                 resources.close()
                 assert not PROFILE.exists()
                 params.write_text(json.dumps(dict(json.loads(params.read_text()),case='enable',restart=True)))

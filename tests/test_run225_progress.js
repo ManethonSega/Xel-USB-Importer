@@ -1,0 +1,34 @@
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const code=fs.readFileSync("xel_importer/static/app.js","utf8");
+const first=code.indexOf("const publicationSamples="),end=code.indexOf("let jobsRefresh=",first);
+assert(first>0&&end>first);
+const estimate=vm.runInNewContext(code.slice(first,end)+"\npublicationEstimate");
+function sample(id,t,n,extra={},revision=1){
+  return estimate({id,operation:"import",state:"running",stage:"verifying and publishing mounted files",
+    estimated_bytes:10000,mounted_progress:{revision,bytes:n,files:10,published:Math.floor(n/1000)},...extra},t);
+}
+for(let i=0;i<3;i++){
+  assert.equal(sample("A",2000*i,1000*i),null);
+  assert.equal(sample("B",2000*i,0),null);
+}
+const result=sample("A",6000,3000);
+assert.equal(result.rate,500);
+assert.equal(result.seconds,14);
+assert.equal(sample("B",6000,4000),null);
+assert.equal(sample("A",8000,3000),null);
+for(const [i,change] of [{request:"pause"},{stage:"releasing mounted source"},{state:"interrupted"},
+  {operation:"image"},{estimated_bytes:null},{estimated_bytes:4000},{mounted_progress:null}].entries()){
+  for(let k=0;k<4;k++)sample(i,2000*k,1000*k);
+  assert.equal(sample(i,8000,4000,change),null);
+  assert.equal(sample(i,10000,5000),null);
+}
+for(const id of ["revision","gap","clock","regression","unstable"]){
+  for(let k=0;k<4;k++)sample(id,2000*k,1000*k);
+}
+assert.equal(sample("revision",8000,4000,{},2),null);
+assert.equal(sample("gap",14000,5000),null);
+assert.equal(sample("clock",3000,4000),null);
+assert.equal(sample("regression",8000,500),null);
+assert.equal(sample("unstable",8000,9000),null);
+console.log("PASS: publication rates are isolated by job, stable, bounded and reset on interruption.");

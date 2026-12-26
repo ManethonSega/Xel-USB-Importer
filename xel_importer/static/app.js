@@ -12,6 +12,7 @@ function status(message,error=false){
 q("dismiss").onclick=()=>status("");
 function signedOut(){
   loggedIn=ready=false;
+  publicationSamples.clear();
   q("workspace").hidden=q("logout").hidden=q("page-location").hidden=q("menu").hidden=true;
   q("login-panel").hidden=false;q("load-failed").hidden=true;
   document.title="Xel USB Importer";
@@ -430,6 +431,36 @@ q("resume").onclick=()=>run(async()=>{
   const id=currentReport.id;await api("imports/"+encodeURIComponent(id)+"/resume",{connection:q("import-source").value});
   await refreshJobs();await refreshSources();await openReport(id);status("Resume queued");
 });
+// Publication includes independent readback. This estimates only remaining
+// publication, never raw USB traffic, release, or final job completion.
+const publicationSamples=new Map();
+function publicationEstimate(j,now){
+  const m=j.mounted_progress,total=j.estimated_bytes;
+  const clear=()=>{publicationSamples.delete(j.id);return null;};
+  if(!m||j.state!=="running"||j.operation!=="import"||j.request||
+     j.stage!=="verifying and publishing mounted files"||
+     !Number.isSafeInteger(total)||!Number.isSafeInteger(m.bytes)||m.bytes<0||
+     m.bytes>=total||m.published>=m.files||!Number.isFinite(now))return clear();
+  const next={at:now,bytes:m.bytes,count:m.published,total,revision:m.revision};
+  const samples=publicationSamples.get(j.id)||[],last=samples.at(-1);
+  if(!last||last.total!==total||last.revision!==m.revision||now<=last.at||
+     now-last.at>5000||m.bytes<last.bytes||m.published<last.count){
+    publicationSamples.set(j.id,[next]);return null;
+  }
+  if(now-last.at>=1000){
+    samples.push(next);
+    if(samples.length>6)samples.shift();
+  }
+  const first=samples[0],end=samples.at(-1),elapsed=end.at-first.at;
+  if(samples.length<4||elapsed<6000)return null;
+  const rate=1000*(end.bytes-first.bytes)/elapsed;
+  if(!(rate>0))return null;
+  for(let i=1;i<samples.length;i++){
+    const a=samples[i-1],b=samples[i],speed=1000*(b.bytes-a.bytes)/(b.at-a.at);
+    if(speed<rate*0.5||speed>rate*1.5)return null;
+  }
+  return {rate,seconds:Math.ceil((total-m.bytes)/rate)};
+}
 let jobsRefresh=null;
 function refreshJobs(){
   if(!jobsRefresh)jobsRefresh=refreshJobsOnce().finally(()=>{jobsRefresh=null;});
@@ -439,7 +470,10 @@ async function refreshJobsOnce(){
   const jobs=await api("jobs");
   const fragment=document.createDocumentFragment(),oldRows=new Map([...q("jobs").children].map(row=>[row.dataset.jobId,row]));
   const alerts=[];
+  const now=performance.now(),seen=new Set(jobs.map(j=>j.id));
+  for(const id of publicationSamples.keys())if(!seen.has(id))publicationSamples.delete(id);
   for(const j of jobs){
+    const estimate=publicationEstimate(j,now);
     const li=document.createElement("li"),detail=document.createElement("div"),state=document.createElement("strong");
     li.dataset.jobId=j.id;li.dataset.state=j.state;li.dataset.operation=j.operation;
     state.className="report-status";state.textContent=j.state+" · "+j.operation+" · ";detail.append(state,document.createTextNode(j.detail||j.operation));li.append(detail);
@@ -456,7 +490,7 @@ async function refreshJobsOnce(){
         line.textContent="Mounted rsync · "+m.published+" of "+m.files+" files published · "+m.pending+" awaiting publication";
         li.append(line);
       }
-      const info=document.createElement("p");info.className="hint";info.textContent=[live?j.stage:null,!live?null:j.speed==null?"Rate unknown":fmtBytes(j.speed)+"/s "+j.work_label,j.elapsed_seconds==null?"Not started":Math.round(j.elapsed_seconds)+" s elapsed",!live?null:j.eta_seconds==null?"ETA unknown":"Hash phase ≈ "+Math.ceil(j.eta_seconds)+" s remaining",j.errors?j.errors+" recorded errors":null,j.queue_reason,j.request?"Requested: "+j.request:null,j.local_time?j.local_time+" "+j.timezone:null].filter(Boolean).join(" · ");li.append(info);
+      const info=document.createElement("p");info.className="hint";info.textContent=[live?j.stage:null,!live?null:estimate?fmtBytes(Math.round(estimate.rate))+"/s published":j.speed==null?"Rate unknown":fmtBytes(j.speed)+"/s "+j.work_label,j.elapsed_seconds==null?"Not started":Math.round(j.elapsed_seconds)+" s elapsed",!live?null:estimate?"Publication ≈ "+estimate.seconds+" s remaining":j.eta_seconds==null?"ETA unknown":"Hash phase ≈ "+Math.ceil(j.eta_seconds)+" s remaining",j.errors?j.errors+" recorded errors":null,j.queue_reason,j.request?"Requested: "+j.request:null,j.local_time?j.local_time+" "+j.timezone:null].filter(Boolean).join(" · ");li.append(info);
       if(j.native_io?.active_native_processes){const io=document.createElement("p");io.className="hint";io.textContent="Live native children: "+j.native_io.active_native_processes+" · kernel read/write counters "+fmtBytes(j.native_io.read_bytes)+" / "+fmtBytes(j.native_io.write_bytes)+" (not USB speed)";li.append(io);}
       const actions=document.createElement("div");actions.className="actions";
       const add=(name,fn)=>{const b=document.createElement("button");b.className="secondary";b.textContent=name;b.onclick=()=>run(fn);actions.append(b);};
@@ -544,10 +578,11 @@ async function refreshJobsOnce(){
     ["Observed job work rates",jobs.some(j=>j.speed!=null)?Object.entries(jobs.filter(j=>j.speed!=null).reduce((a,j)=>(a[j.work_label]=(a[j.work_label]||0)+j.speed,a),{})).map(([k,v])=>fmtBytes(v)+"/s "+k).join(" · "):"Unknown"],["Available for jobs",free||"Unavailable"],
     ["Kernel CPU ceiling",scope.kernel.cpu??"Unverified"],["Kernel memory used",fmtBytes(scope.kernel.memory_used)]]);
 }
+document.addEventListener("visibilitychange",()=>publicationSamples.clear());
 // The server owns the queue. Keep polling independent of the current view.
 setInterval(()=>{
   if(loggedIn&&!q("workspace").hidden&&!document.hidden){
-    refreshJobs().then(()=>q("connection").hidden=true).catch(()=>q("connection").hidden=false);
+    refreshJobs().then(()=>q("connection").hidden=true).catch(()=>{publicationSamples.clear();q("connection").hidden=false;});
   }
 },2000);
 
