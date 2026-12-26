@@ -73,6 +73,11 @@ run -m unittest --verbose \
 # HTTPS/CIFS browser runs independently on build and reload runners.
 run -m unittest --verbose \
   test_dplus_profile.ProfileTests.test_exact_profile_and_claim_revocation \
+  test_dplus_profile.ProfileTests.test_initial_and_resume_profile_digest_scope_is_canonical \
+  test_dplus_profile.ProfileTests.test_exact_paired_import_receipts_succeed \
+  test_dplus_profile.ProfileTests.test_import_requires_preflight_and_revocation_sticks_between_leases \
+  test_dplus_profile.ProfileTests.test_new_independent_imaging_resume_receipt_is_not_old_receipt_replay \
+  test_dplus_profile.ProfileTests.test_invalid_profile_cannot_revive_legacy_ticket \
   test_dplus_capture.NativeDplusCaptureTests.test_descriptor_protocol_only_receives_regular_output_map_and_cancel \
   test_dplus_capture.NativeDplusCaptureTests.test_dynamic_registry_new_authority_epoch_invalidates_operator_grant \
   test_dplus_capture.NativeDplusCaptureTests.test_native_pass_copies_only_newly_rescued_bytes \

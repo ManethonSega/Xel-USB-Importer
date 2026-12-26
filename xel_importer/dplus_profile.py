@@ -39,7 +39,7 @@ class DeploymentReview:
         if not isinstance(row, dict) or set(row) != {
             "version", "purpose", "request", "epoch", "operator", "root",
             "parts", "parent", "import", "image", "expires",
-        } or row["version"] != 1 or row["purpose"] != "disposable-dplus-browser":
+        } or type(row["version"]) is not int or row["version"] != 1 or row["purpose"] != "disposable-dplus-browser":
             raise ValueError("Invalid reviewed D+ deployment profile")
         request = HotplugRequest.parse(row["request"])
         if request.action != "add":
@@ -52,7 +52,7 @@ class DeploymentReview:
                 or not isinstance(root, str) or not TOKEN.fullmatch(root)
                 or not isinstance(parts, list) or len(parts) > 512
                 or not isinstance(parent, list) or len(parent) != 2
-                or any(type(n) is not int or n < 0 for n in parent)):
+                or any(type(n) is not int or not 0 <= n < 2**63 for n in parent) or not parent[1]):
             raise ValueError("Invalid reviewed deployment scope")
         parts = tuple(storage.component(p) for p in parts)
         imp = row["import"]
@@ -77,6 +77,8 @@ class DeploymentReview:
                 raise ValueError("Invalid reviewed native read rate")
             attempt = CaptureAttempt(img["job"], img["receipt"], img["image_hash"], img["map_hash"],
                                      tuple(img["domain"]) if img["domain"] is not None else None)
+            if (attempt.receipt==attempt.job)!=(attempt.image_hash is None):
+                raise ValueError("Initial receipt or distinct retained-file digests required")
             img = (storage.component(img["name"]), attempt, img["source_hash"], img["retries"])
         if imp is None and img is None:
             raise ValueError("Independent job review required")
@@ -87,6 +89,12 @@ class DeploymentReview:
     @classmethod
     def load(cls, path=None):
         return cls.parse(trusted_json(PROFILE if path is None else path))
+
+    def receipts(self):
+        # A retained-image resume uses a new receipt, not the old job ID.
+        jobs=set(self.import_review[1:] if self.import_review else ())
+        if self.image_review:jobs.add(self.image_review[1].receipt)
+        return frozenset(jobs)
 
     def ticket(self, connection, job, operator, root, observation, *, capture=False):
         jobs = ({self.image_review[1].receipt} if self.image_review else set()) if capture else set(self.import_review[1:] if self.import_review else ())
@@ -155,51 +163,85 @@ class DeploymentGrantBroker:
         self.source_ticket = source_ticket
         self.destination_ticket = destination_ticket
         self.issued = {}
+        self.revoked=set()
+        self.pinned=None
         self.profile_seen = False
         self.lock = threading.RLock()
+
+    def _revoke(self, profile, job=None):
+        if profile is not None:self.revoked.update(profile.receipts())
+        elif job is not None:self.revoked.add(job)
+
+    def _current(self):
+        try:
+            profile=DeploymentReview.load(self.path)
+        except FileNotFoundError:
+            if self.profile_seen or self.path.parent.exists():
+                self.profile_seen=True
+                self._revoke(self.pinned)
+                raise SourceDenied("Deployment profile unavailable or revoked")
+            return None
+        except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied):
+            self.profile_seen=True
+            self._revoke(self.pinned)
+            raise
+        self.profile_seen=True
+        if self.pinned is not None and profile!=self.pinned:self._revoke(self.pinned)
+        return profile
 
     def issue(self, connection, job, operator, root, peer_uid, *, capture=False):
         if peer_uid != self.config.peer_uid:
             raise SourceDenied("Unexpected deployment peer")
         with self.lock:
-            if job in self.issued or len(self.issued) >= 256:
-                raise SourceDenied("Deployment receipt already consumed")
-            try:
-                profile = DeploymentReview.load(self.path)
-            except FileNotFoundError:
-                if self.profile_seen or self.path.parent.exists():raise SourceDenied("Deployment profile unavailable or revoked")
-                profile = None
+            if job in self.issued or job in self.revoked or len(self.issued) >= 256:
+                raise SourceDenied("Deployment receipt already consumed or revoked")
+            profile=self._current()
             if profile is None:
                 ticket = Ticket.parse(self.source_ticket(), time.time())
                 if (ticket.connection,ticket.job,ticket.operator,ticket.destination) != (connection,job,operator,root) or Ticket.parse(self.destination_ticket(),time.time()) != ticket:
                     raise SourceDenied("Independent receipts required")
             else:
-                self.profile_seen = True
+                if job in self.revoked:
+                    raise SourceDenied("Deployment receipt revoked")
+                if not capture and profile.import_review:
+                    _,preflight,worker=profile.import_review
+                    if preflight in self.revoked or worker in self.revoked or (job==worker
+                            and self.issued.get(preflight,(None,None,None))[1]!=profile):
+                        raise SourceDenied("Exact companion preview unavailable or revoked")
                 ticket = profile.ticket(connection,job,operator,root,self.config.observation,capture=capture)
             if not self.config.permits(ticket):
                 raise SourceDenied("Independent destination policy denied")
+            self.pinned=profile
             self.issued[job] = (ticket, profile, capture)
             return ticket
 
     def checks(self, claim):
-        try:
-            with self.lock:
-                ticket, profile, capture = self.issued[claim.job]
-                if ticket != claim or not time.time() < claim.expires or not self.config.permits(claim):
-                    return False,False
-                if profile is None:
-                    return (Ticket.parse(self.source_ticket(),time.time()) == claim,
-                            Ticket.parse(self.destination_ticket(),time.time()) == claim)
-                current = DeploymentReview.load(self.path)
-                valid = current == profile and current.ticket(claim.connection,claim.job,claim.operator,claim.destination,self.config.observation,capture=capture) == claim
-                return valid,valid
-        except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied):
-            return False,False
+        with self.lock:
+            issued=self.issued.get(claim.job)
+            if issued is None:return False,False
+            ticket,profile,capture=issued
+            try:
+                valid=(ticket==claim and claim.job not in self.revoked
+                       and time.time()<claim.expires and self.config.permits(claim))
+                if valid:
+                    current=self._current()
+                    if profile is None:
+                        valid=(current is None and Ticket.parse(self.source_ticket(),time.time())==claim
+                               and Ticket.parse(self.destination_ticket(),time.time())==claim)
+                    else:
+                        valid=(current==profile and claim.job not in self.revoked
+                               and current.ticket(claim.connection,claim.job,claim.operator,claim.destination,
+                                                  self.config.observation,capture=capture)==claim)
+            except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied):
+                valid=False
+            if not valid:self._revoke(profile,claim.job)
+            return valid,valid
 
     def capture_scope(self, job, review):
         """Intersect the independently owned native pin with the issued review."""
         with self.lock:
-            _, profile, capture = self.issued[job]
+            claim, profile, capture = self.issued[job]
+            if self.checks(claim)!=(True,True):raise SourceDenied("Independent capture receipt revoked")
             if not capture:
                 raise SourceDenied("Import receipt cannot authorize native capture")
             if profile is None:

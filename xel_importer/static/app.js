@@ -168,7 +168,7 @@ function selectedDevice(){return deviceList.find(d=>d.id===q("import-source").va
 function renderDevice(){
   const d=selectedDevice();
   q("volumes").replaceChildren();
-  q("device-info").textContent=d?[d.model,d.port,d.native_sample?"Read-only sealed image":(d.serial||"No serial"),fmtBytes(d.size)+" in volumes",d.authorization,(d.reviewed_c_import||d.reviewed_c_imaging)?"Disposable reviewed source":d.busy?"Worker active":"Safe to release sample"].join(" · "):reviewedPhysical?"No reviewed source":"No connected samples";
+  q("device-info").textContent=d?[d.model,d.port,d.native_sample?"Read-only sealed image":(d.serial||"No serial"),fmtBytes(d.size)+" in volumes",d.authorization,(d.reviewed_c_imaging_pending?"Pending independent resume intent":(d.reviewed_c_import||d.reviewed_c_imaging)?"Disposable reviewed source":d.busy?"Worker active":"Safe to release sample")].join(" · "):reviewedPhysical?"No reviewed source":"No connected samples";
   const allowed=d&&["once","remembered"].includes(d.authorization);
   const readReady=allowed&&!sourceDecisionPending;
   q("once").hidden=!!allowed||d?.authorization==="blocked";
@@ -190,7 +190,7 @@ function renderDevice(){
   if(review)q("image-retries").value=String(d.reviewed_retry_budget??0);
   for(const id of ["image-chain","image-schedule"]){q(id).disabled=!!review;if(review)q(id).value="";}
   diskInventory(d);
-  q("image-compare").disabled=!readReady||!!d?.native_sample||d?.busy;
+  q("image-compare").disabled=!readReady||!!d?.native_sample||d?.busy||!!d?.reviewed_c_imaging_pending;
   updateResume();
   invalidateImage();
   if(d)for(const v of d.volumes)item(q("volumes"),v.label+" · "+v.filesystem+" · "+fmtBytes(v.bytes)+" · "+v.reason,v.status);
@@ -239,7 +239,7 @@ async function refreshSources(){
   await refreshRegistry();
 }
 function importSources(data){
-  return data.candidate_only?data.sources.filter(source=>source.reviewed_c_import||source.reviewed_c_imaging):data.sources;
+  return data.candidate_only?data.sources.filter(source=>source.reviewed_c_import||source.reviewed_c_imaging||source.reviewed_c_imaging_pending):data.sources;
 }
 const physicalReasons={
   PORT_NOT_APPROVED:"Port not approved. Ask the administrator to review guest port policy.",
@@ -488,11 +488,11 @@ async function refreshJobsOnce(){
   else {
     deviceList=currentSources;
     if(actual){
-      if(!actual.reviewed_c_import&&!actual.reviewed_c_imaging){
+      if(!actual.reviewed_c_import&&!actual.reviewed_c_imaging&&!actual.reviewed_c_imaging_pending){
         q("device-info").textContent=[actual.model,actual.port,actual.serial||"No serial",fmtBytes(actual.size)+" in volumes",actual.authorization,actual.busy?"Worker active":"Safe to release"].join(" · ");
         q("release").disabled=sourceDecisionPending||actual.busy;
       }
-      if(previous.authorization!==actual.authorization||previous.busy!==actual.busy){invalidatePreview();renderDevice();}
+      if(previous.authorization!==actual.authorization||previous.busy!==actual.busy||previous.reviewed_c_imaging!==actual.reviewed_c_imaging||previous.reviewed_c_imaging_pending!==actual.reviewed_c_imaging_pending||previous.reviewed_c_import!==actual.reviewed_c_import){invalidatePreview();renderDevice();}
     }
   }
   homeDrives(currentSources);
@@ -1231,16 +1231,16 @@ async function refresh(){
     const setup=await api("setup");
     loggedIn=true;
     currentMode=setup.mode;
-    reviewedPhysical=currentMode==="C"||(currentMode==="D+"&&(setup.reviewed_c_import||setup.reviewed_c_imaging));
+    reviewedPhysical=currentMode==="C"||(currentMode==="D+"&&(setup.reviewed_c_import||setup.reviewed_c_imaging||setup.reviewed_c_imaging_pending));
     renderSetup(setup);
     q("registry-panel").hidden=q("devices-nav").hidden=currentMode==="D+"&&!reviewedPhysical;
     q("physical-inventory").hidden=!reviewedPhysical;
-    for(const id of ["imaging-nav","image-panel"])q(id).hidden=!(setup.synthetic_test||setup.reviewed_c_imaging);
+    for(const id of ["imaging-nav","image-panel"])q(id).hidden=!(setup.synthetic_test||setup.reviewed_c_imaging||setup.reviewed_c_imaging_pending);
     for(const id of ["import-nav","import-panel"])q(id).hidden=!(setup.synthetic_test||setup.reviewed_c_import);
     q("import-schedule").closest("details").hidden=setup.reviewed_c_import;
     q("library-panel").hidden=false;
     q("native-source").hidden=!setup.native_sample;
-    if(setup.synthetic_test||setup.reviewed_c_import||setup.reviewed_c_imaging){
+    if(setup.synthetic_test||setup.reviewed_c_import||setup.reviewed_c_imaging||setup.reviewed_c_imaging_pending){
       await refreshSources();
       q("floor").value=setup.minimum_free_bytes/2**30;
     }
@@ -1440,7 +1440,7 @@ function showSetupError(){
 }
 q("try-again").onclick=()=>location.reload();
 function enableWorkspace(setup){
-  q("home-image").hidden=!(setup.synthetic_test||setup.reviewed_c_imaging);
+  q("home-image").hidden=!(setup.synthetic_test||setup.reviewed_c_imaging||setup.reviewed_c_imaging_pending);
   q("home-import").hidden=!(setup.synthetic_test||setup.reviewed_c_import);
   q("home-devices").closest(".panel").hidden=setup.mode==="D+";
   q("drive-heading").textContent=setup.synthetic_test?"Sample drives":"Device access";

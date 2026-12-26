@@ -256,6 +256,10 @@ class ReviewedImageAdapter:
             raise
         finally:self.lease=None
 
+class ReviewedImageIntentPending(SourceDenied):
+    """Exact stopped retained job exists but fresh independent intent is absent."""
+
+
 def renew_reviewed_image(manager,previous,fresh):
     """Trusted in-process lab review only; never called by an HTTP handler.
 
@@ -291,10 +295,15 @@ def renew_reviewed_image(manager,previous,fresh):
                 or row["inode"] is None or row["connection_id"]!=previous.connection.id
                 or fresh.reviewed_retries<row["retries"] or row["status"]=="partial" and fresh.reviewed_retries<=row["retries"]):
             raise SourceDenied("Retained stopped job and bounded cumulative retry review required")
-        fresh.bind_preview_scope(fresh.connection.id,fresh.operator,fresh.root,fresh.parts,fresh.name,
-                                 fresh.reviewed_retries,fresh.attempt.domain)
-        if fresh._intent_stamp==previous._intent_stamp or fresh.grant!=previous.grant:
-            raise SourceDenied("New operator intent for unchanged destination required")
+        try:
+            fresh.bind_preview_scope(fresh.connection.id,fresh.operator,fresh.root,fresh.parts,fresh.name,
+                                     fresh.reviewed_retries,fresh.attempt.domain)
+        except (SourceDenied,storage.StorageDenied) as exc:
+            raise ReviewedImageIntentPending("Fresh operator intent and destination grant required") from exc
+        if fresh.grant!=previous.grant:
+            raise SourceDenied("Retained destination grant changed")
+        if fresh._intent_stamp==previous._intent_stamp:
+            raise ReviewedImageIntentPending("New operator intent for unchanged destination required")
         manager.archives.adapter=fresh
         return fresh
 

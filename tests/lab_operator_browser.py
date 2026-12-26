@@ -150,7 +150,14 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
         operator.locator("#once").click()
         expect(operator.locator("#device-info")).to_contain_text("once")
         assert operator.request.post(origin+"/api/imports/inventory",headers=headers,data={**request,"name":"different"}).status==403
-        operator.locator("#inventory").click()
+        with operator.expect_response(lambda r:r.url==origin+"/api/imports/inventory"
+                                      and r.request.method=="POST",timeout=60000) as response:
+            operator.locator("#inventory").click()
+        result=response.value
+        assert result.ok,result.text()
+        inventory=result.json()
+        assert any(v["status"]=="readable" for v in inventory["volumes"]),inventory["volumes"]
+        assert any(e["path"][-1]=="études.txt" for e in inventory["entries"]),inventory["volumes"]
         expect(operator.locator("#selection")).to_contain_text("études.txt", timeout=60000)
         if case=="selected":
             operator.locator("#all-files").uncheck()

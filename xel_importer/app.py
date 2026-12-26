@@ -28,7 +28,7 @@ from .native_demo import DemoAdapter
 from .c_adapter import CAdapter
 from .importer import ImportEngine, ImportDenied
 from .reviewed_import import ReviewedImportAdapter
-from .reviewed_imaging import ReviewedImageAdapter, renew_reviewed_image
+from .reviewed_imaging import ReviewedImageAdapter, ReviewedImageIntentPending, renew_reviewed_image
 from .imaging import ArchiveEngine, NATIVE_ENGINES
 from . import performance, diagnostics, telemetry, recovery_scan, recovery_catalog, media_preview
 from .jobs import JobManager, schedule_time, csv_report
@@ -198,6 +198,9 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             app.state.reviewed_image=None
             app.state.deployment_profile=None
             app.state.c_revoked_receipts=set()
+            app.state.dplus_revoked_receipts=set()
+            app.state.dplus_pending_image=None
+            app.state.dplus_pending_profile=None
             if reviewed_lab is None:
                 app.state.adapter = DemoAdapter(db) if mode=="demo" else CAdapter.from_guest(db) if mode=="C" else DplusAdapter()
             else:
@@ -380,7 +383,10 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             with db.connect() as conn:
                 if conn.execute("SELECT 1 FROM jobs WHERE state IN ('queued','running') LIMIT 1").fetchone():return
 
+            revoked=app.state.dplus_revoked_receipts
             def clear_review():
+                old_profile=app.state.deployment_profile
+                if old_profile is not None:revoked.update(old_profile.receipts())
                 old=app.state.adapter
                 if isinstance(old,DplusReviewedRegistry):old.shutdown()
                 app.state.adapter=DplusAdapter()
@@ -389,12 +395,30 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                 app.state.reviewed_import=None
                 app.state.reviewed_image=None
                 app.state.deployment_profile=None
+                app.state.dplus_pending_image=None
+                app.state.dplus_pending_profile=None
 
+            pending=app.state.dplus_pending_profile
+            app.state.dplus_pending_image=None
+            app.state.dplus_pending_profile=None
             try:profile=DeploymentReview.load()
             except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied):
+                if pending is not None:revoked.update(pending.receipts())
                 if app.state.deployment_profile is not None:clear_review()
                 return
-            if profile==app.state.deployment_profile:return
+            if pending is not None and pending!=profile:revoked.update(pending.receipts())
+            old_profile=app.state.deployment_profile
+            if profile==old_profile:
+                imp=app.state.reviewed_import;img=app.state.reviewed_image
+                if (imp is not None and {imp.preflight_job,imp.import_job}&revoked
+                        or img is not None and img.attempt.receipt in revoked):clear_review()
+                return
+            if old_profile is not None:
+                revoked.update(old_profile.receipts())
+                # Keep the paused image adapter only for private renewal.
+                # Old import receipts must never reach another admission.
+                app.state.reviewed_import=None
+                app.state.imports.adapter=app.state.adapter
             previous=app.state.reviewed_image
             # A paused image must preserve the exact registry and old adapter
             # until a fresh independent retained-file review and operator
@@ -404,11 +428,27 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                       and profile.image_review[1].receipt!=previous.attempt.receipt)
             try:
                 if renewing:
+                    if profile.image_review[1].receipt in revoked or len(revoked)>=768:return
+                    app.state.dplus_pending_profile=profile
                     _,_,fresh=profile.compose(db,app.state.adapter)
-                    app.state.reviewed_image=renew_reviewed_image(manager,previous,fresh)
+                    # The pending adapter describes the new review only, for
+                    # the operator to renew intent. It cannot admit any job.
+                    try:app.state.reviewed_image=renew_reviewed_image(manager,previous,fresh)
+                    except ReviewedImageIntentPending:
+                        app.state.dplus_pending_image=fresh
+                        app.state.dplus_pending_profile=profile
+                        return
+                    # The prior import companion receipts cannot be revived
+                    # by changing the independent retained-image review.
+                    app.state.reviewed_import=None
+                    app.state.imports.adapter=app.state.adapter
                     app.state.deployment_profile=profile
+                    app.state.dplus_pending_profile=None
                     return
                 if profile.image_review is not None and profile.image_review[1].receipt!=profile.image_review[1].job:
+                    return
+                if profile.receipts()&revoked or len(revoked)>=768:
+                    if old_profile is not None:clear_review()
                     return
                 registry,imp,img=profile.compose(db)
                 if app.state.deployment_profile is not None:clear_review()
@@ -422,6 +462,16 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied,ImportDenied):
                 if not renewing and app.state.deployment_profile is not None:clear_review()
                 return
+
+    def active_image_review():
+        image=app.state.reviewed_image
+        if image is not None and image.attempt.receipt not in app.state.dplus_revoked_receipts:
+            return image
+        return None
+
+    def require_current_image_review():
+        if app.state.reviewed_image is not None and active_image_review() is None:
+            raise ImportDenied("Fresh independent retained image review and operator intent required")
 
     @app.get("/api/setup")
     def setup(request: Request):
@@ -444,12 +494,15 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             floor=conn.execute("SELECT min_free_bytes FROM import_settings WHERE id=1").fetchone()[0]
         for r in roots:
             if r["available"]:r["usable_bytes"]=max(0,r["free_bytes"]-reserved-floor)
+        image_review=active_image_review()
+        pending_image=app.state.dplus_pending_image
         return {"mode":mode,"live_usb":False,"reason":"Manual activation is available as a request in Settings. Physical USB access and production workers are not qualified.",
                 "roots":roots,"reserved_bytes":reserved,"minimum_free_bytes":floor,"tools":{tool:bool(shutil.which(tool)) for tool in TOOLS},
                 "schema":schema,"cpu_count":os.cpu_count(),"memory_bytes":os.sysconf("SC_PHYS_PAGES")*os.sysconf("SC_PAGE_SIZE"),
                 "synthetic_test":mode=="demo","native_sample":mode=="demo" and bool(shutil.which("xel-fs-reader")),
                 "reviewed_c_import":app.state.reviewed_import is not None and app.state.reviewed_import.operator==uid,
-                "reviewed_c_imaging":app.state.reviewed_image is not None and app.state.reviewed_image.operator==uid,
+                "reviewed_c_imaging":image_review is not None and image_review.operator==uid,
+                "reviewed_c_imaging_pending":pending_image is not None and pending_image.operator==uid,
                 "transport":"https" if secure else "loopback development"}
 
     @app.get("/api/diagnostics")
@@ -522,11 +575,13 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             if reviewed is not None and reviewed.operator==uid:
                 for source in observations:
                     if source["id"]==reviewed.connection.id:source["reviewed_c_import"]=True
-            image=app.state.reviewed_image
+            active=active_image_review()
+            image=active or app.state.dplus_pending_image
             if image is not None and image.operator==uid:
                 for source in observations:
                     if source["id"]==image.connection.id:
-                        source["reviewed_c_imaging"]=True
+                        source["reviewed_c_imaging"]=active is not None
+                        source["reviewed_c_imaging_pending"]=active is None
                         source["reviewed_capture_domain"]=image.attempt.domain
                         source["reviewed_retry_budget"]=image.reviewed_retries
                         source["reviewed_resume_job"]=image.attempt.job if image.attempt.receipt!=image.attempt.job else None
@@ -686,6 +741,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
 
 
     def image_review_scope(payload,uid):
+        require_current_image_review()
         reviewed=app.state.reviewed_image
         if reviewed is None:
             if payload.capture_domain is not None:raise ImportDenied("Selected acquisition requires independent review")
@@ -699,20 +755,25 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     @app.post("/api/images/preflight")
     def image_preview(payload: ImageRequest,request: Request):
         uid=operator(request)
-        reviewed=image_review_scope(payload,uid)
-        result=app.state.archives.preview(uid,payload.connection,payload.root,payload.parts,payload.name,
-                                         reviewed_job=reviewed.attempt.job if reviewed else None)
-        if reviewed is not None:reviewed.record_preview(payload.retries,payload.capture_domain)
-        return result
+        with review_lock:
+            refresh_dplus_review()
+            reviewed=image_review_scope(payload,uid)
+            result=app.state.archives.preview(uid,payload.connection,payload.root,payload.parts,payload.name,
+                                             reviewed_job=reviewed.attempt.job if reviewed else None)
+            if reviewed is not None:reviewed.record_preview(payload.retries,payload.capture_domain)
+            return result
 
     @app.post("/api/images",status_code=202)
     def image_start(payload: ImageRequest,request: Request):
-        engine=app.state.archives;uid=operator(request)
-        reviewed=image_review_scope(payload,uid);opts=schedule(payload)
-        j=engine.prepare(uid,payload.connection,payload.root,payload.parts,payload.name,payload.retries,payload.chain,
-                         reviewed_job=reviewed.attempt.job if reviewed else None)
-        engine.submit(j,**opts)
-        return {"job":j,"image":j}
+        uid=operator(request)
+        with review_lock:
+            refresh_dplus_review()
+            engine=app.state.archives
+            reviewed=image_review_scope(payload,uid);opts=schedule(payload)
+            j=engine.prepare(uid,payload.connection,payload.root,payload.parts,payload.name,payload.retries,payload.chain,
+                             reviewed_job=reviewed.attempt.job if reviewed else None)
+            engine.submit(j,**opts)
+            return {"job":j,"image":j}
 
     @app.get("/api/images")
     def image_library(request: Request,q: str=""):
@@ -840,9 +901,12 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     @app.post("/api/images/{j}/compare")
     def image_compare(j: str,payload: CompareImage,request: Request):
         uid=operator(request)
-        with app.state.jobs.lock:
-            if app.state.jobs.active:raise ImportDenied("Wait for active work before comparing an original source")
-            return app.state.archives.compare(uid,j,payload.connection,payload.confirmed)
+        with review_lock:
+            refresh_dplus_review()
+            require_current_image_review()
+            with app.state.jobs.lock:
+                if app.state.jobs.active:raise ImportDenied("Wait for active work before comparing an original source")
+                return app.state.archives.compare(uid,j,payload.connection,payload.confirmed)
 
     @app.post("/api/images/{j}/stop")
     def image_stop(j: str,request: Request):
@@ -850,24 +914,26 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
 
     @app.post("/api/images/{j}/resume",status_code=202)
     def image_resume(j: str,payload: ImageResume,request: Request):
-        engine=app.state.archives
         uid=operator(request)
-        refresh_c_review()
-        refresh_dplus_review()
-        with app.state.jobs.lock:
-            row=engine.image(uid,j);task=engine._task(j)
-            if task["state"] in ("queued","running") and task["connection_id"]==payload.connection and row["retries"]==payload.retries:return {"job":j}
-            if j in app.state.jobs.active:raise ImportDenied("Worker is still releasing its source; retry shortly")
-            reviewed=app.state.reviewed_image
-            if reviewed is not None:
-                if reviewed.attempt.job!=j or reviewed.attempt.receipt==j:
-                    raise ImportDenied("Fresh independent retained image review required")
-                reviewed.bind_preview_scope(payload.connection,uid,task["root_id"],json.loads(task["parent_parts"]),
-                                            task["name"],payload.retries,reviewed.attempt.domain)
-            engine.resume(uid,j,payload.connection,payload.retries,
-                          reviewed_attempt=reviewed.attempt.receipt if reviewed else None)
-            engine.submit(j)
-        return {"job":j}
+        with review_lock:
+            refresh_c_review()
+            refresh_dplus_review()
+            engine=app.state.archives
+            with app.state.jobs.lock:
+                row=engine.image(uid,j);task=engine._task(j)
+                if task["state"] in ("queued","running") and task["connection_id"]==payload.connection and row["retries"]==payload.retries:return {"job":j}
+                if j in app.state.jobs.active:raise ImportDenied("Worker is still releasing its source; retry shortly")
+                require_current_image_review()
+                reviewed=app.state.reviewed_image
+                if reviewed is not None:
+                    if reviewed.attempt.job!=j or reviewed.attempt.receipt==j:
+                        raise ImportDenied("Fresh independent retained image review required")
+                    reviewed.bind_preview_scope(payload.connection,uid,task["root_id"],json.loads(task["parent_parts"]),
+                                                task["name"],payload.retries,reviewed.attempt.domain)
+                engine.resume(uid,j,payload.connection,payload.retries,
+                              reviewed_attempt=reviewed.attempt.receipt if reviewed else None)
+                engine.submit(j)
+            return {"job":j}
 
     @app.post("/api/images/{j}/recover",status_code=202)
     def image_recover(j: str,payload: RecoverImage,request: Request):
