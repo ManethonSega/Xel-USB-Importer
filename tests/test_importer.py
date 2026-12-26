@@ -366,6 +366,21 @@ class ImportTests(unittest.TestCase):
         self.engine.run(job)
         self.assertEqual(self.engine.report(1,job)["state"],"completed")
 
+    def test_restart_preserves_unconfirmed_mounted_reservation(self):
+        job=self.prepare()
+        with self.db.connect() as conn:
+            conn.execute("UPDATE jobs SET state='running' WHERE id=?",(job,))
+            self.engine._event(conn,job,'mounted-open','Independent worker admitted')
+        self.db.recover()
+        self.db.recover()
+        with self.db.connect() as conn:
+            self.assertTrue(conn.execute('SELECT bytes FROM reservations WHERE job_id=?',(job,)).fetchone())
+            self.assertTrue(conn.execute('SELECT 1 FROM source_quarantine WHERE device_id=?',(self.a.device,)).fetchone())
+            self.engine._event(conn,job,'mounted-released','Independent release confirmed')
+        self.db.recover()
+        with self.db.connect() as conn:
+            self.assertFalse(conn.execute('SELECT bytes FROM reservations WHERE job_id=?',(job,)).fetchone())
+
     def test_restart_recovers_queued_job_and_releases_reservation(self):
         job=self.prepare()
         self.db.recover()

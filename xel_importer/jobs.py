@@ -219,7 +219,8 @@ class JobManager:
         conn.execute("UPDATE images SET status=?,chain_state=CASE WHEN chain IS NULL THEN NULL ELSE ? END WHERE job_id=?",(state,"review required",j))
         conn.execute("UPDATE images SET chain_state=? WHERE chain_job=?",("recovery "+state,j))
         conn.execute("UPDATE images SET status='index interrupted' WHERE status='indexing' AND id IN (SELECT image_id FROM archive_tasks WHERE job_id=? AND mode='register')",(j,))
-        conn.execute("DELETE FROM reservations WHERE job_id=?",(j,))
+        from .db import release_reservations
+        release_reservations(conn,j)
         conn.execute("INSERT INTO events(job_id,kind,detail,created) VALUES(?,?,?,?)",(j,state,detail,time.time()))
 
     def action(self,uid,j,action):

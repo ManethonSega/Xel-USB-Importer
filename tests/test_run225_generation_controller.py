@@ -84,3 +84,32 @@ class GenerationControllerTests(unittest.TestCase):
         self.manager.refresh();self.assertEqual(self.journal.load().entries,(self.b,))
         with self.assertRaises(SourceDenied):self.journal.reserve(self.a)
         status=self.manager.enable();self.assertEqual(status['active'],(1,));self.assertEqual(status['blocked'],())
+
+    def test_exact_release_after_restart_and_new_generation_only(self):
+        self.journal.remove(0,self.a.request.generation)
+        self.assertEqual(self.manager.enable()['blocked'],(0,))
+        original_b=self.backends[1]
+        with self.assertRaises(SourceDenied):
+            self.manager.reconcile_removed(0,self.b.request.generation,lambda b:True)
+        with self.assertRaises(SourceDenied):
+            self.manager.reconcile_removed(0,self.a.request.generation,lambda b:False)
+        self.assertEqual(self.manager.status()['blocked'],(0,))
+        def confirmed(binding):
+            return (binding.request.action=='remove' and binding.slot==0 and
+                    binding.request.generation==self.a.request.generation)
+        self.assertEqual(self.manager.reconcile_removed(0,self.a.request.generation,confirmed)['blocked'],())
+        config=HostHotplugPolicy.parse(policy_row(allowed_ports=['auto']))
+        with self.assertRaises(SourceDenied):self.journal.attach(config,source())
+        replacement=self.journal.attach(config,source(diskseq=94))
+        self.assertEqual(replacement.slot,0)
+        self.assertNotEqual(replacement.request.generation,self.a.request.generation)
+        self.assertEqual(self.manager.refresh()['active'],(0,1))
+        self.assertIs(self.backends[1],original_b)
+        self.assertNotIn(('stop',1),self.events)
+
+    def test_no_external_release_when_live_backend_is_uncertain(self):
+        self.manager.enable();self.backends[0].fail_stop=True
+        self.journal.remove(0,self.a.request.generation);self.manager.refresh()
+        with self.assertRaises(SourceDenied):
+            self.manager.reconcile_removed(0,self.a.request.generation,lambda b:True)
+        self.assertEqual(self.manager.status()['blocked'],(0,))

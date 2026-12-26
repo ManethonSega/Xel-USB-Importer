@@ -58,6 +58,7 @@ class Fixture:
         self.dev=(os.major(self.loop.stat().st_rdev),os.minor(self.loop.stat().st_rdev))
         self.diskseq=int((self.sysfs/'diskseq').read_text())
         record=replace(topology,dev=self.dev,diskseq=self.diskseq,size=self.file.stat().st_size)
+        self.observation=record
         self.binding=GenerationBinding(slot,admit(config,record)[0]);self.check(self.binding)
     def check(self,binding):
         require(binding==self.binding,'Fixture binding mismatch')
@@ -131,7 +132,8 @@ def main():
         journal.initialize()
         try:
             for i,topology in enumerate((a,b)):
-                fixture=Fixture(base,i,topology,config);fixtures.append(fixture);journal.reserve(fixture.binding)
+                fixture=Fixture(base,i,topology,config);fixtures.append(fixture)
+                require(journal.attach(config,fixture.observation)==fixture.binding,'Atomic host admission mismatch')
             def factory(binding):
                 backend=SlotBackend(base,fixtures[binding.slot],fixtures[1-binding.slot]);history.append(backend);backends[binding.slot]=backend
                 return backend
@@ -153,9 +155,37 @@ def main():
             require(journal.load().entries==(right.binding,),'Disable lost attached generation')
             require(manager.enable()['active']==(1,) and backends[1].process is not old,'Enable did not create fresh B worker')
             backends[1].command('read',right.payload.hex())
+            # Lose manager state after teardown, before acknowledging the
+            # persisted remove. A restarted manager cannot infer release.
+            prior=backends[1]
             journal.remove(1,right.binding.request.generation)
-            require(manager.refresh()['active']==() and journal.load().entries==(),'Exact final release unconfirmed')
-            print('PASS: Disable reaps B; Enable independently revalidates attached generation and starts fresh worker; final journal ack exact',flush=True)
+            prior.stop(right.binding);prior.remove(right.binding)
+            restarted=GenerationController(JournalStore(journal_root),factory)
+            require(restarted.refresh()['blocked']==(1,),'Restart forgot pending teardown')
+            def proved(binding):
+                right.check(right.binding)
+                if (binding.request.generation!=right.binding.request.generation or prior.process.poll()!=0
+                        or os.path.lexists(prior.node)):return False
+                fd=os.open(right.loop,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW)
+                try:return os.pread(fd,512,0)==right.payload
+                finally:os.close(fd)
+            require(restarted.reconcile_removed(1,right.binding.request.generation,proved)['blocked']==()
+                    and journal.load().entries==(),'Restart failed confirmed release')
+            print('PASS: Disable reaps B; Enable starts a fresh worker; restart after teardown requires exact independent confirmation',flush=True)
+            # Same modeled LUN, different real kernel generation. Keep the
+            # previous sources owned and untouched through the trial.
+            fresh_dir=base/'fresh';fresh_dir.mkdir()
+            fresh=Fixture(fresh_dir,0,a,config);fixtures.append(fresh)
+            require(fresh.binding.request.generation!=left.binding.request.generation,'Replacement reused a generation')
+            require(journal.attach(config,fresh.observation)==fresh.binding,'Reconnection failed')
+            def fresh_factory(binding):
+                backend=SlotBackend(base,fresh,right);history.append(backend);return backend
+            renewed=GenerationController(journal,fresh_factory)
+            require(renewed.refresh()['active']==() and renewed.enable()['active']==(0,),'Reconnection did not revalidate')
+            history[-1].command('read',fresh.payload.hex())
+            journal.remove(0,fresh.binding.request.generation)
+            require(renewed.refresh()['active']==() and journal.load().entries==(),'Replacement release unconfirmed')
+            print('PASS: same modeled LUN fresh generation, new worker, exclusive read and exact retirement',flush=True)
         finally:
             for backend in reversed(history):backend.emergency_cleanup()
             for fixture in fixtures:fixture.finish()

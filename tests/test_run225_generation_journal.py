@@ -124,3 +124,18 @@ class DurableJournalTests(unittest.TestCase):
         self.assertEqual(len(self.store.load().entries),1)
         path=self.root/'generations.json';path.chmod(0o666)
         with self.assertRaises(SourceDenied):self.store.load()
+
+    def test_atomic_slot_assignment_duplicate_events_and_admission(self):
+        config=HostHotplugPolicy.parse(policy_row(allowed_ports=['auto']))
+        other=source(host_name='sdc',sysfs_path=source().sysfs_path.replace('1-2','1-3').replace('/sdb','/sdc'),
+                     dev=(8,32),diskseq=92,port='usb1/3')
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            result=list(pool.map(lambda s:self.store.attach(config,s),[source(),other]*4))
+        self.assertEqual(len(set(result)),2)
+        self.assertEqual({entry.slot for entry in result},{0,1})
+        for change in (dict(pool_member=True),dict(in_use=True),dict(read_only=False)):
+            with self.assertRaises(ValueError):self.store.attach(config,source(**change))
+        old=result[0]
+        self.store.remove(old.slot,old.request.generation)
+        with self.assertRaises(SourceDenied):self.store.attach(config,source())
+        with self.assertRaises(SourceDenied):self.store.attach(config,source(diskseq=94))

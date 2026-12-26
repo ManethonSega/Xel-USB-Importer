@@ -130,6 +130,25 @@ class JournalStore:
     def load(self):
         with self._locked() as fd:return self._read(fd)[0]
 
+    def attach(self,policy,observation):
+        """Allocate once per validated host generation, including concurrent events."""
+        from .dplus_hotplug import admit
+        request,_=admit(policy,observation)
+        with self._locked() as fd:
+            prior,retired=self._read(fd)
+            if request.generation in retired:
+                raise SourceDenied('Retired host generation')
+            for entry in prior.entries:
+                if entry.request==request:return entry
+                if entry.request.host_name==request.host_name:
+                    raise SourceDenied('Host name awaiting exact release')
+            used={entry.slot for entry in prior.entries}
+            slot=next((n for n in range(SLOTS) if n not in used),None)
+            if slot is None:raise SourceDenied('No free generation slot')
+            binding=GenerationBinding(slot,request)
+            self._write(fd,GenerationJournal(prior.boot_id,(*prior.entries,binding)),retired)
+            return binding
+
     def reserve(self,binding):
         if type(binding) is not GenerationBinding or binding.request.action!='add':
             raise SourceDenied('Expected validated addition')

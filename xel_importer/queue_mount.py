@@ -210,4 +210,11 @@ if __name__=='__main__':
         raise SourceDenied('Capability-free worker required')
     source,pipe=map(int,sys.argv[1:3])
     config=json.loads(sys.argv[3])
-    consume(Database(Path(config['state'])),source,pipe,config,MountView(**config['view']))
+    from .native_process import NativeReleaseUnconfirmed
+    try:
+        consume(Database(Path(config['state'])),source,pipe,config,MountView(**config['view']))
+    except NativeReleaseUnconfirmed:
+        sys.exit(21)
+    except SourceDenied as exc:
+        print(str(exc),file=sys.stderr)
+        sys.exit(20)

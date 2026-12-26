@@ -74,3 +74,10 @@ class QueueMountTests(unittest.TestCase):
                 self.assertFalse(os.get_inheritable(fd))
                 self.assertEqual(os.fstat(fd).st_ino,os.fstat(f.fileno()).st_ino)
             finally:os.close(fd)
+
+    def test_only_confirmed_consumer_exit_allows_release(self):
+        from xel_importer.mounted_session import confirm_consumer
+        from xel_importer.native_process import NativeReleaseUnconfirmed
+        for code in (0,20):confirm_consumer(code)
+        for code in (None,1,21,-9,127):
+            with self.assertRaises(NativeReleaseUnconfirmed):confirm_consumer(code)

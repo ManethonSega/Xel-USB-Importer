@@ -8,6 +8,15 @@ import stat
 import time
 from pathlib import Path
 
+def release_reservations(conn,job=None):
+    """Retain the reservation across restart until the mounted peer confirms exit."""
+    conn.execute("""DELETE FROM reservations WHERE
+        ((? IS NULL AND job_id IN (SELECT id FROM jobs WHERE state NOT IN ('queued','running'))) OR job_id=?)
+        AND NOT EXISTS (SELECT 1 FROM events e WHERE e.job_id=reservations.job_id AND e.kind='mounted-open'
+            AND NOT EXISTS (SELECT 1 FROM events closed WHERE closed.job_id=e.job_id
+                            AND closed.kind='mounted-released' AND closed.id>e.id))""",(job,job))
+
+
 MIGRATIONS = (
     """
     CREATE TABLE users(id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL);
@@ -413,7 +422,13 @@ class Database:
                        queue_reason=CASE WHEN not_before IS NOT NULL THEN 'Schedule held after restart; review and resume explicitly'
                                          ELSE 'Service restarted; review before resuming' END
                        WHERE job_id IN(SELECT id FROM jobs WHERE state='interrupted') AND finished IS NULL""",(time.time(),))
-            db.execute("DELETE FROM reservations WHERE job_id IN (SELECT id FROM jobs WHERE state NOT IN ('queued','running'))")
+            db.execute("""INSERT OR IGNORE INTO source_quarantine(device_id,reason,created)
+                       SELECT cd.device_id,'Mounted restart, verify worker exit and retained outputs',?
+                       FROM events e JOIN jobs j ON j.id=e.job_id JOIN connection_details cd ON cd.connection_id=j.connection_id
+                       WHERE e.kind='mounted-open' AND NOT EXISTS (
+                           SELECT 1 FROM events closed WHERE closed.job_id=e.job_id
+                           AND closed.kind='mounted-released' AND closed.id>e.id)""",(time.time(),))
+            release_reservations(db)
             db.execute("UPDATE connections SET attached=0")
             db.execute("DELETE FROM source_grants")
             db.execute("DELETE FROM sessions WHERE expires<=?", (time.time(),))

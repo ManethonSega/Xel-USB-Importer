@@ -654,7 +654,7 @@ class ImportEngine:
             conn.execute("UPDATE import_entries SET status='verified' WHERE job_id=? AND kind='dir' AND status='created'",(row["id"],))
 
     def run(self,job):
-        lease=None;row=self._record(job);path=()
+        lease=None;row=self._record(job);path=();mounted_open=False
         with self.db.connect() as conn:
             changed=conn.execute("UPDATE jobs SET state='running',detail='Checking approved source' WHERE id=? AND state='queued'",(job,)).rowcount
         if changed!=1:return
@@ -697,6 +697,9 @@ class ImportEngine:
                 if len(roots)!=1 or any(e["status"]!="pending" for e in entries):
                     raise ImportDenied("Fresh reviewed volume required for mounted transfer")
                 self._directory(row,roots[0],lease)
+                with self.db.connect() as conn:
+                    self._event(conn,job,'mounted-open','Independent mounted worker admitted')
+                mounted_open=True
                 transfer()
                 with self.db.connect() as conn:
                     if not conn.execute("SELECT 1 FROM events WHERE job_id=? AND kind='mounted-rsync'",(job,)).fetchone():
@@ -721,6 +724,9 @@ class ImportEngine:
         finally:
             try:
                 if lease is not None:self.adapter.close(row["connection_id"],lease)
+                if mounted_open:
+                    with self.db.connect() as conn:
+                        self._event(conn,job,'mounted-released','Independent release confirmed')
             except Exception:
                 state="interrupted";detail="Worker source release could not be confirmed"
                 from .jobs import quarantine_source
@@ -744,7 +750,8 @@ class ImportEngine:
                             state="interrupted";detail=str(exc)
                 from .jobs import finish_state
                 state,detail=finish_state(conn,job,state,detail)
-                conn.execute("DELETE FROM reservations WHERE job_id=?",(job,))
+                from .db import release_reservations
+                release_reservations(conn,job)
                 conn.execute("UPDATE jobs SET state=?,detail=? WHERE id=?",(state,detail,job))
                 self._event(conn,job,state,detail)
 

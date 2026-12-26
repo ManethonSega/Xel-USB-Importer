@@ -82,3 +82,7 @@ tests/**
 !tests/test_run225_dplus_generations.py
 !tests/test_run225_generation_journal.py
 !tests/test_run225_generation_controller.py
+!tests/test_run225_queue_mount.py
+!tests/test_run225_verified_publish.py
+!tests/test_run225_publish_recovery.py
+!tests/test_run225_mounted_import.py

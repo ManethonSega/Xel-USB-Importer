@@ -27,6 +27,29 @@ class GenerationController:
         with self.lock:
             self.workers.disable();return self.refresh()
 
+    def reconcile_removed(self,slot,generation,verify_release):
+        """Trusted supervisor only. Never infer release from a missing process.
+
+        The caller must independently verify the old worker exit, exact alias
+        removal and absence of surviving holders for this specific generation.
+        A live or uncertain local backend must finish its own teardown.
+        """
+        with self.lock:
+            self.journal._identity(slot,generation)
+            prior=self.journal.load()
+            binding=next((b for b in prior.entries if b.slot==slot),None)
+            if (binding is None or binding.request.action!='remove'
+                    or binding.request.generation!=generation
+                    or slot in self.workers.active or slot in self.workers.blocked
+                    or slot in self.workers.backends or slot not in self.pending):
+                raise SourceDenied('Only a pending removal without a local backend can be reconciled')
+            if verify_release(binding) is not True:
+                raise SourceDenied('Independent exact release required')
+            self.journal.acknowledge(slot,generation,prior.boot_id)
+            self.workers.retired.add(generation)
+            self.pending.discard(slot)
+            return self.status()
+
     def refresh(self):
         with self.lock:
             try:journal=self.journal.load()

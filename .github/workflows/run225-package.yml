@@ -8,6 +8,8 @@ name: Run 22.5 candidate offline package checkpoint
 # authority receipt denial and fresh independently reviewed same-CID resume.
 # Fourth exact checkpoint: second-model C checker release and direct D+
 # paused renewal isolation, including actual browser-context supersession.
+# Fifth checkpoint: ordinary queue bridge, mounted manifest and lost-release
+# reservation tests, actual bundled rsync and restart-aware generation tests.
 # No timer and no promotion. Work branch results are development evidence.
 on:
   push:

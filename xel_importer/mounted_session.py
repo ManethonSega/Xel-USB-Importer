@@ -67,6 +67,13 @@ def receive_view(channel):
         for fd in item:os.close(fd)
 
 
+def confirm_consumer(code):
+    # 20 means a handled denial after unwinding the rsync process group.
+    # A signal, unexpected exit or unconfirmed child exit cannot prove release.
+    if code not in (0,20):
+        raise NativeReleaseUnconfirmed('Mounted consumer cleanup unconfirmed')
+
+
 def supervise(fd,record,request,root,config,uid,gid,authorized):
     """Run only in the trusted disposable host supervisor, never a web worker."""
     if (os.geteuid()!=0 or min(uid,gid)<=0 or not authorized()
@@ -115,6 +122,7 @@ def supervise(fd,record,request,root,config,uid,gid,authorized):
                         raise NativeReleaseUnconfirmed('Mounted worker required forced termination')
                 channel.send(b'release')
                 confirmed=channel.recv(128)==b'released' and service.wait(timeout=10)==0
+                if consumer is not None:confirm_consumer(consumer.returncode)
             finally:
                 if service.poll() is None:
                     service.kill();service.wait(timeout=10)
