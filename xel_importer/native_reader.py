@@ -547,6 +547,7 @@ def _exfat_metadata(source,name,inode):
     # display name as TSK's allocated system structures.
     code={"$ALLOC_BITMAP":0x81,"$UPCASE_TABLE":0x82,"$VOLUME_GUID":0xa0,
           "$TEX_FAT":0xa1,"$ACCESS_CONTROL_TABLE":0xe2,"$EMPTY_VOLUME_LABEL":0x83}.get(name)
+    if name.endswith(" (Volume Label Entry)"):code=0x83
     if code is None:return False
     fd,scope=source
     if scope.length<512 or scope.start<0 or inode<3:
@@ -560,7 +561,9 @@ def _exfat_metadata(source,name,inode):
         raise SourceDenied("exFAT directory record outside partition")
     entry=_pread(fd,32,scope.start+offset)
     if len(entry)!=32:raise SourceDenied("Incomplete exFAT directory record")
-    return entry[0]==code
+    # The high bit denotes an in-use slot. TSK may also report the
+    # formatter's reserved, unused GUID entry in an allocated directory.
+    return (entry[0]&0x7f)==(code&0x7f)
 
 
 def parse_listing(data,*,source=None):
@@ -584,7 +587,7 @@ def parse_listing(data,*,source=None):
             kind=kind.decode("ascii");size=int(size)
             if kind not in ("file","dir","link","special","unreadable","deleted") or not 0<=size<2**63 or kind not in ("file","deleted") and size:
                 raise ValueError("Invalid entry")
-            if (source is not None and fs=="exfat" and int(parent)==0 and kind=="file"
+            if (source is not None and fs=="exfat" and int(parent)==0 and kind in ("file","unreadable","deleted")
                     and _exfat_metadata(source,name,int(inode))):
                 continue
             path=(*directory[int(parent)],name)

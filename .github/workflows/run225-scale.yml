@@ -19,7 +19,6 @@ jobs:
       fail-fast: false
       max-parallel: 10
       matrix:
-        method: ['C', 'D+']
         workload:
           - pair0-payload-10000-small
           - pair1-payload-10000-small
@@ -33,6 +32,7 @@ jobs:
           - pair1-payload-dense-over4gib
           - pair2-payload-dense-over4gib
           - pair3-payload-dense-over4gib
+        method: ['C', 'D+']
         include:
           - method: 'D+'
             workload: dual-eco
@@ -72,7 +72,9 @@ jobs:
           cpu=200
           memory=4
           if [ "$WORKLOAD" = dual-eco ]; then cpu=100; memory=2; fi
-          sudo systemd-run --scope --quiet -p CPUQuota="${cpu}%" -p MemoryMax="${memory}G" -p IOAccounting=yes \
+          # Begin cache reclaim before the hard ceiling. Keep the original
+          # CPU, hard memory and peak acceptance limits on both engines.
+          sudo systemd-run --scope --quiet -p CPUQuota="${cpu}%" -p MemoryHigh="$((memory*768))M" -p MemoryMax="${memory}G" -p IOAccounting=yes \
             env CI=true GITHUB_ACTIONS=true RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" \
             SUDO_USER="$(id -un)" SUDO_UID="$(id -u)" SUDO_GID="$(id -g)" \
             PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/xel-browser" PYTHONPATH="$PWD/tests:$PWD" \

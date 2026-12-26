@@ -52,6 +52,7 @@ def eco_counters():
     group=Path('/sys/fs/cgroup')/path.lstrip('/')
     quota,period=map(int,(group/'cpu.max').read_text().split())
     assert quota==period and int((group/'memory.max').read_text())==2*2**30
+    assert int((group/'memory.high').read_text())==1536*2**20
     cpu=dict(line.split() for line in (group/'cpu.stat').read_text().splitlines())
     return dict(cpu_s=int(cpu['usage_usec'])/1e6),int((group/'memory.peak').read_text())
 
@@ -109,6 +110,11 @@ def run(trial,base,mount,share,uid,gid,evidence,method,workload):
             advise_cold(image)
             row['cache']='eviction-advised'
         row['memory_before_trial']=limits()['memory_used']
+        if pair is not None:
+            scope,=[line[3:] for line in Path('/proc/self/cgroup').read_text().splitlines() if line.startswith('0::')]
+            group=Path('/sys/fs/cgroup')/scope.lstrip('/')
+            row['memory_high_bytes']=int((group/'memory.high').read_text())
+            assert row['memory_high_bytes']==3*2**30
         before,_=counters()
         start=time.monotonic()
         try:
@@ -126,6 +132,8 @@ def run(trial,base,mount,share,uid,gid,evidence,method,workload):
             row['scope_peak_bytes']=peak
             row['memory_events']=limits()['memory_events']
             row['delta']={k:after[k]-before[k] for k in before}
+            row['read_amplification']=row['delta'].get('rbytes',0)/size
+            row['write_amplification']=row['delta'].get('wbytes',0)/size
             row['source_unchanged']=digest(image)==expected_hash
             if not row['source_unchanged']:row['status']='failed'
             print('RUN225_SCALE',json.dumps(row,sort_keys=True),flush=True)

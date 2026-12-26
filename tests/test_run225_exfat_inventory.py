@@ -30,6 +30,11 @@ class ExfatListing(unittest.TestCase):
                 self.assertEqual(self.listing([0x81,0x82,0xa0]+[0x85]*3,names*2,sector=sector),
                                  [((s,),6+i) for i,s in enumerate(names)])
 
+    def test_unused_guid_slot_and_volume_label_are_not_ordinary_files(self):
+        names=['$VOLUME_GUID','ARCHIVE (Volume Label Entry)']
+        self.assertEqual(self.listing([0x20,0x83,0x85,0x85],names*2),
+                         [((names[0],),5),((names[1],),6)])
+
     def test_unknown_type_or_wrong_name_cannot_be_hidden(self):
         self.assertEqual(self.listing([0x82,0x81],['$ALLOC_BITMAP','normal']),[(('$ALLOC_BITMAP',),3),(('normal',),4)])
 

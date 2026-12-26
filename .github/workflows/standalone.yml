@@ -260,6 +260,7 @@ jobs:
           test -n "$BUILD_MANIFEST"
           test "$BUILD_MANIFEST" = "$actual"
           echo "Matched build manifest SHA-256 $actual"
+          PYTHONPATH=. python3 tests/audit_run225_archive.py dist/xel-dev-linux-amd64.tar "$GITHUB_SHA" "$BUILD_MANIFEST"
       - name: Confirm checksum, load on clean runner, rerun native and app checks
         run: |
           mkdir -p evidence
