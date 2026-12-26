@@ -44,6 +44,33 @@ class GenerationController:
             finally:self.workers.disable()
             return self.refresh()
 
+    def control(self,row):
+        """Status and global preference only, from the authenticated manager peer."""
+        with self.lock:
+            if not self.ownership:raise SourceDenied('Independent D+ supervisor required')
+            if type(row) is not dict:raise SourceDenied('Invalid supervisor request')
+            if (set(row)=={'op','enabled'} and row['op'] in ('set-enabled','slots-set-enabled')
+                    and type(row['enabled']) is bool):
+                if not row['enabled']:
+                    self.disable()
+                elif not self.workers.enabled:
+                    # An old add record cannot grant a new worker on a web
+                    # request. Require the host to reconcile it first.
+                    if self.status()['blocked'] or self.journal.load().entries:
+                        raise SourceDenied('Fresh host observation required before enabling')
+                    self.enable()
+            elif row not in ({'op':'status'},{'op':'slots-status'}):
+                raise SourceDenied('Invalid supervisor request')
+            try:self.ownership.require_open()
+            except BaseException:
+                self.workers.disable()
+                raise
+            status=self.status()
+            active=bool(status['active'] or status['blocked'])
+            state=('blocked' if status['blocked'] else 'disabled' if not status['enabled']
+                   else 'active' if active else 'waiting')
+            return dict(protocol='generation-v2',enabled=status['enabled'],state=state,active=active)
+
     def attach_host(self,observe):
         """Accept two matching trusted host observations. No worker grant here.
 

@@ -96,6 +96,17 @@ class SlotInventory:
         return [r for r,o in self.observers.items() if o.epoch()==o.required_epoch]
 
 
+def slot_control(row):
+    from .dplus_hotplug import manager_request
+    try:
+        result=manager_request(row)
+        if (result.get('protocol')=='generation-v2' and result.get('state') in ('active','blocked','disabled','waiting')
+                and type(result.get('enabled')) is bool and type(result.get('active')) is bool):
+            return result
+    except (OSError,ValueError,TypeError,SourceDenied):pass
+    raise RuntimeError('Independent slot supervisor unavailable')
+
+
 class SlotRegistry(DplusReviewedRegistry):
     def __init__(self,db,entries):
         CAdapter.__init__(self,db,SlotInventory(entries))
@@ -106,13 +117,17 @@ class SlotRegistry(DplusReviewedRegistry):
             if refresh:self._refresh()
             count=len(self.active)
             ports=len(self.inventory.policy.ports) if self.inventory else 0
-            return dict(adapter='Disposable D+ reviewed slots',state='reviewed-slots',
-                enabled=bool(count),active_mapping=bool(count),candidates=count,
+            try:manager=slot_control({'op':'slots-status'})
+            except RuntimeError:
+                manager=dict(state='reviewed-slots',enabled=bool(count),active=bool(count))
+            return dict(adapter='Disposable D+ reviewed slots',state=manager['state'],reviewed_slots=True,
+                enabled=manager['enabled'],active_mapping=manager['active'],candidates=count,
                 configured_ports=ports,eligible_hints=count,
                 authority=dict(state='reviewed-slots',protected=count,qualified=False))
 
     def set_enabled(self,value):
-        raise RuntimeError('Disposable reviewed slots are controlled by their independent supervisor')
+        if type(value) is not bool:raise ValueError('Boolean D+ preference required')
+        return slot_control({'op':'slots-set-enabled','enabled':value})
 
     def replace(self,entries):
         with self.lock:

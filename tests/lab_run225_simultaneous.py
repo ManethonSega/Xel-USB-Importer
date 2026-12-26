@@ -31,6 +31,46 @@ from lab_reviewed_loop import browser_fixture,browser_manifest,BROWSER_FILES
 from test_dplus_hotplug import source,policy_row
 
 
+@contextmanager
+def control_socket(controller,uid,gid):
+    """Use the ordinary root-owned D+ manager socket on an isolated runner."""
+    import socketserver
+    import struct
+    from xel_importer.dplus_hotplug import MANAGER_SOCKET
+    from xel_importer.generation_journal import unique_pairs
+    from xel_importer.devices import SourceDenied
+    assert min(uid,gid)>0 and os.geteuid()==0
+    class Handler(socketserver.StreamRequestHandler):
+        def handle(self):
+            self.request.settimeout(3)
+            pid,peer,_=struct.unpack('3i',self.request.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
+            if peer!=uid or pid<=1:return
+            try:
+                raw=self.rfile.readline(4097)
+                if len(raw)>4096 or not raw.endswith(b'\n'):raise ValueError()
+                row=json.loads(raw,object_pairs_hook=unique_pairs)
+                result=dict(ok=True,**controller.control(row))
+            except (SourceDenied,OSError,RuntimeError,ValueError,TypeError):
+                result=dict(ok=False)
+            self.wfile.write(json.dumps(result).encode()+b'\n')
+    with ExitStack() as stack:
+        folder=MANAGER_SOCKET.parent
+        folder.mkdir(mode=0o755)
+        stack.callback(folder.rmdir)
+        server=socketserver.UnixStreamServer(str(MANAGER_SOCKET),Handler)
+        stack.callback(MANAGER_SOCKET.unlink)
+        stack.enter_context(server)
+        os.chown(MANAGER_SOCKET,0,gid)
+        MANAGER_SOCKET.chmod(0o660)
+        thread=threading.Thread(target=server.serve_forever,args=(.05,),daemon=True)
+        thread.start()
+        try:yield
+        finally:
+            server.shutdown()
+            thread.join(5)
+            assert not thread.is_alive()
+
+
 def exercise(origin,passwords,params,app):
     from playwright.sync_api import sync_playwright
     with socket.socket(fileno=params['sync']) as sync,sync_playwright() as pw:
@@ -48,6 +88,35 @@ def exercise(origin,passwords,params,app):
                 headers={'origin':origin,'x-xel-request':'1'},timeout=60000)
             assert (response.status in (403,409) if deny else response.ok),(path,response.status,response.text())
             return response.json()
+        def toggle(enable):
+            from browser_smoke import navigate
+            from playwright.sync_api import expect
+            post('activation',dict(requested=enable),True)
+            admin=browser.new_context(ignore_https_errors=True,viewport=viewport).new_page()
+            admin.goto(origin)
+            admin.locator('#login [name="username"]').fill('administrator')
+            admin.locator('#login [name="password"]').fill(passwords['administrator'])
+            admin.locator('#login button').click()
+            admin.locator('#workspace').wait_for(state='visible')
+            navigate(admin,'settings-panel')
+            button=admin.locator('#dplus-toggle')
+            expect(button).to_have_text('Enable D+' if enable else 'Disable D+',timeout=30000)
+            with admin.expect_response(lambda r:r.url==origin+'/api/activation' and r.request.method=='POST',timeout=30000) as response:
+                button.click()
+            assert response.value.ok,response.value.text()
+            status=response.value.json()
+            assert status['effective'] is enable and status['requested'] is enable and not status['release_unconfirmed'],status
+            expect(button).to_have_text('Disable D+' if enable else 'Enable D+',timeout=30000)
+            assert not page.request.get(origin+'/api/sources').json()['sources']
+            with app.state.db.connect() as conn:
+                assert not conn.execute('SELECT 1 FROM source_grants').fetchone()
+            admin.screenshot(path=str(Path(params['evidence'])/('enabled.png' if enable else 'disabled.png')))
+            admin.close()
+            print('PASS: administrator toggle, operator denied, no source grants issued, enabled',enable,flush=True)
+        if params['case']=='enable':
+            toggle(True)
+            browser.close()
+            return
         if params['case']=='recovery':
             from browser_smoke import navigate
             from playwright.sync_api import expect
@@ -171,6 +240,7 @@ def exercise(origin,passwords,params,app):
                 assert not conn.execute('SELECT 1 FROM reservations WHERE job_id=?',(job,)).fetchone()
                 assert not conn.execute('SELECT 1 FROM source_quarantine').fetchone()
         page.screenshot(path=str(Path(params['evidence'])/(params['case']+'.png')))
+        if params['case']=='dual':toggle(False)
         browser.close()
 
 
@@ -336,6 +406,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                 slot=ReviewedSlot(journal,binding,review,lambda:observed(binding.request.record(),images[binding.slot]))
                 return PeerBackend(slot,policies[binding.slot],uid,gid,resources)
             controller=stack.enter_context(supervisor_session(journal,backend))
+            stack.enter_context(control_socket(controller,uid,gid))
             result=controller.status()
             if not restart:
                 assert result==dict(enabled=False,active=(),blocked=())
@@ -449,11 +520,20 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                                  for p in published.rglob('*') if p.is_file()}
                 prior=share/'dplus-withdraw-0'
                 assert prior.stat().st_ino==retained and not any(p.is_file() for p in prior.rglob('*'))
+            if case=='dual':
+                assert controller.status()==dict(enabled=False,active=(),blocked=())
+                assert all(not binding.socket_path.exists() for binding,_ in profile.entries)
             for binding,review in profile.entries:
                 controller.withdraw(binding.slot,binding.request.generation)
                 status=controller.refresh()
                 assert binding.slot not in status['active'] and not status['blocked'],status
             assert not journal.load().entries
+            if case=='dual':
+                resources.close()
+                assert not PROFILE.exists()
+                params.write_text(json.dumps(dict(json.loads(params.read_text()),case='enable',restart=True)))
+                run_browser()
+                assert controller.status()==dict(enabled=True,active=(),blocked=())
             if case=='crash':
                 assert controller.disable()==dict(enabled=False,active=(),blocked=())
                 resources.close()

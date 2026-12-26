@@ -27,6 +27,31 @@ class GenerationControllerTests(unittest.TestCase):
             backend=Backend(self.events,binding.slot);self.backends[binding.slot]=backend;return backend
         self.factory=factory;self.manager=GenerationController(self.journal,factory)
 
+    def test_administrator_protocol_revokes_both_and_retains_uncertain_release(self):
+        from xel_importer.generation_controller import supervisor_session
+        with supervisor_session(self.journal,self.factory) as controller:
+            self.assertEqual(controller.control({'op':'status'})['state'],'disabled')
+            for invalid in ({'op':'set-enabled','enabled':1},{'op':'status','device':'sdb'},
+                            {'op':'slots-set-enabled','enabled':True,'slot':1},{'op':'release'}):
+                with self.assertRaises(SourceDenied):controller.control(invalid)
+            self.assertFalse(controller.status()['enabled'])
+            controller.enable()
+            self.assertEqual(controller.control({'op':'slots-status'}),
+                dict(protocol='generation-v2',enabled=True,state='active',active=True))
+            self.backends[0].fail_stop=True
+            result=controller.control({'op':'slots-set-enabled','enabled':False})
+            self.assertEqual(result,dict(protocol='generation-v2',enabled=False,state='blocked',active=True))
+            self.assertEqual(controller.status()['blocked'],(0,))
+            self.assertEqual(controller.status()['active'],())
+            with self.assertRaises(SourceDenied):controller.control({'op':'set-enabled','enabled':True})
+            self.backends[0].fail_stop=False
+            self.assertEqual(controller.control({'op':'set-enabled','enabled':False})['state'],'disabled')
+            with self.assertRaises(SourceDenied):controller.control({'op':'set-enabled','enabled':True})
+            for item in (self.a,self.b):
+                controller.withdraw(item.slot,item.request.generation)
+                controller.refresh()
+            self.assertEqual(controller.control({'op':'set-enabled','enabled':True})['state'],'waiting')
+
     def test_default_off_and_exact_ack_selective_release(self):
         self.assertEqual(self.manager.refresh()['active'],());self.assertEqual(self.events,[])
         self.assertEqual(self.manager.enable()['active'],(0,1))

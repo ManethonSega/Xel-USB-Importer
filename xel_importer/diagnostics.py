@@ -20,13 +20,14 @@ def activation(db,mode,adapter=None):
         manager=inventory.get("state","unavailable")
         authority=inventory.get("authority",{"state":"unavailable","protected":0})
         pending_release = not enabled and inventory.get("active_mapping") is True
-        if manager=='reviewed-slots':
+        slots=manager=='reviewed-slots' or inventory.get('reviewed_slots') is True
+        if slots:
             # The live socket count cannot attest to release of earlier holders.
             with db.connect() as conn:
-                pending_release=bool(conn.execute(
+                pending_release=pending_release or manager=='blocked' or bool(conn.execute(
                     "SELECT 1 FROM source_quarantine WHERE device_id LIKE 'c-reader-%' LIMIT 1").fetchone())
         protected=authority.get("protected",0)
-        multiple=(manager=="reviewed-slots" and type(protected) is int and protected>1)
+        multiple=(slots and type(protected) is int and protected>1)
         return {"requested":bool(row[0]),"effective":enabled,"mode":mode,
                 "state":manager,"release_unconfirmed":pending_release,
                 "checks":[
@@ -41,7 +42,7 @@ def activation(db,mode,adapter=None):
                     {"id":"destination","passed":False,
                      "detail":"Real TrueNAS destination permissions and physical jobs still require target qualification."}],
                 "note":("A source release is unconfirmed. Keep affected media attached for independent review."
-                        if manager=='reviewed-slots' and pending_release else
+                        if slots and pending_release else
                         "Disposable slots are supervised independently. Connection loss does not confirm release."
                         if manager=='reviewed-slots' else
                         "D+ is blocked: source release is unconfirmed. Keep the device attached and retry disable."
