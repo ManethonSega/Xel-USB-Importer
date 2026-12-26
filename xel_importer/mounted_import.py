@@ -68,7 +68,7 @@ def _set_mtime(fd,row):
         raise SourceDenied('Destination did not preserve observed mtime')
 
 
-def publish_page(store,source_root,stage_root,dest_root,volume,after,authorized):
+def publish_page(store,source_root,stage_root,dest_root,volume,after,authorized,retained=frozenset()):
     """Publish the staged bounded page, without replacing an archive entry."""
     roots=_output_roots(stage_root,dest_root)
     page=store.page(after,MAX_PAGE)
@@ -78,6 +78,7 @@ def publish_page(store,source_root,stage_root,dest_root,volume,after,authorized)
         _check(authorized)
         if row['volume']!=volume:raise SourceDenied('Unexpected volume in publication page')
         if row['kind']=='excluded' and row['status']=='skipped':continue
+        if row['ordinal'] in retained and row['status']=='published':continue
         if row['kind'] not in ('dir','file') or row['status']!='staged':
             raise SourceDenied('Exact staged entry required')
         _,names=_raw_path(row,volume)
@@ -154,7 +155,7 @@ def _finish_directories(store,source_root,dest_root,volume,authorized):
 
 
 def run_mounted_import(store,source_root,stage_root,dest_root,volume,selected,authorized,reserve,
-                       *,fixture=False,filesystem=None,mount_evidence=None,page_gate=None):
+                       *,fixture=False,filesystem=None,mount_evidence=None,page_gate=None,route=None,prior=None):
     """One new reviewed volume; retained stage and durable intent on failure.
 
     reserve is an independent caller-owned capacity/reservation gate. The
@@ -162,7 +163,9 @@ def run_mounted_import(store,source_root,stage_root,dest_root,volume,selected,au
     during verification. Fixture=True is only for local disposable unit tests.
     """
     _check(authorized);_output_roots(stage_root,dest_root)
-    _empty(stage_root);_empty(dest_root)
+    _empty(stage_root)
+    if not prior:_empty(dest_root)
+    elif not route:raise SourceDenied('No continuation scope')
     source=identity(source_root)
     if source in (identity(stage_root),identity(dest_root)):
         raise SourceDenied('Source and output must be distinct')
@@ -170,6 +173,17 @@ def run_mounted_import(store,source_root,stage_root,dest_root,volume,selected,au
     _check(authorized)
     if reserve(plan['logical_bytes'],plan['count']) is not True:
         raise SourceDenied('Independent import capacity reservation required')
+    retained=frozenset()
+    if route:
+        from .mounted_continuation import content_proof, restore
+        from .importer import ImportEngine
+        proof=content_proof(store,source_root,route)
+        if prior:retained=restore(store,prior,source_root,dest_root,route,proof)
+        with store.db.connect() as conn:
+            conn.execute('BEGIN IMMEDIATE')
+            store._plan(conn,'sealed')
+            ImportEngine._event(conn,store.job,'mounted-content',proof)
+            if prior:ImportEngine._event(conn,store.job,'revalidated',str(len(retained)))
     cursor=count=0
     while True:
         _check(authorized)
@@ -179,8 +193,8 @@ def run_mounted_import(store,source_root,stage_root,dest_root,volume,selected,au
         _check(authorized,force=True)
         os.mkdir(name,mode=0o700,dir_fd=stage_root)
         with descend(stage_root,(name,)) as batch:
-            staged=stage_page(store,source_root,batch,volume,cursor,authorized,fixture=fixture,mount_evidence=mount_evidence)
-            published=publish_page(store,source_root,batch,dest_root,volume,cursor,authorized)
+            staged=stage_page(store,source_root,batch,volume,cursor,authorized,fixture=fixture,mount_evidence=mount_evidence,retained=retained)
+            published=publish_page(store,source_root,batch,dest_root,volume,cursor,authorized,retained)
             if staged['next']!=published['next'] or staged['staged']!=published['published']:
                 raise SourceDenied('Staging and publication page disagree')
             count+=published['published']

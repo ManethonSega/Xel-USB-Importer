@@ -42,6 +42,7 @@ xel_importer/media_preview.py
 xel_importer/mount_cleanliness.py
 xel_importer/mount_view.py
 xel_importer/mount_worker.py
+xel_importer/mounted_continuation.py
 xel_importer/mounted_import.py
 xel_importer/mounted_inventory.py
 xel_importer/mounted_session.py

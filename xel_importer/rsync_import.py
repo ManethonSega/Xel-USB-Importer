@@ -195,7 +195,7 @@ def _verify_stage(stage_fd,expected,authorized):
     return observed
 
 
-def stage_page(store,root_fd,stage_fd,volume,after,authorized,*,fixture=False,timeout=120,fixture_diagnostic=None,mount_evidence=None):
+def stage_page(store,root_fd,stage_fd,volume,after,authorized,*,fixture=False,timeout=120,fixture_diagnostic=None,mount_evidence=None,retained=frozenset()):
     """Stage a single sealed bounded page into a new private empty directory."""
     if fixture_diagnostic is not None and not fixture:
         raise SourceDenied('Diagnostics are restricted to generated fixtures')
@@ -215,7 +215,7 @@ def stage_page(store,root_fd,stage_fd,volume,after,authorized,*,fixture=False,ti
         if next(entries,None) is not None:raise SourceDenied('Stage must be new and empty')
     page=store.page(after,MAX_PAGE)
     if page['state']!='sealed':raise SourceDenied('Sealed manifest required')
-    chosen,listing,expected=batch_list(page['entries'],volume)
+    chosen,listing,expected=batch_list([row for row in page['entries'] if row['ordinal'] not in retained],volume)
     if not chosen:return {'next':page['next'],'staged':0}
     for row in chosen:
         _check(authorized)

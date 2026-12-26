@@ -312,16 +312,22 @@ class ImportEngine:
                 previous=conn.execute("""SELECT jobs.id,jobs.state FROM imports JOIN jobs ON jobs.id=job_id
                     JOIN root_grants ON root_grants.root_id=jobs.root_id AND root_grants.user_id=jobs.user_id
                     WHERE jobs.user_id=? AND imports.medium_id=? AND imports.fingerprint=? ORDER BY jobs.created DESC LIMIT 50""",(uid,c.medium,c.fingerprint)).fetchall()
+                prior=None
                 try:
-                    self._path_conflict(conn,grant,parts,name,identity(fd))
-                    if self._existing(fd,name):raise ImportDenied("Destination already exists; choose a new folder")
+                    if getattr(self.adapter,"require_expiring_intent",False):
+                        from .mounted_continuation import candidate
+                        prior=candidate(conn,uid,grant,parts,name,selection,identity(fd),entries)
+                    self._path_conflict(conn,grant,parts,name,identity(fd),prior['id'] if prior else None)
+                    if prior:
+                        with descend(fd,(name,)) as output:self._check_identity(prior,'output',output)
+                    elif self._existing(fd,name):raise ImportDenied("Destination already exists; choose a new folder")
                 except ImportDenied as exc:conflict=str(exc)
             can_start=required<=capacity["usable_bytes"] and not conflict and bool(entries)
             plan=None
             if getattr(self.adapter,"require_expiring_intent",False):
                 if can_start:plan=self.adapter.record_preview(selection)
                 else:self.adapter.check_deployment_review()
-            return {**({"plan_id":plan} if plan else {}),"connection":c.id,"root":grant["label"],"destination":str(PurePosixPath(grant["path"],*parts,name)),
+            return {**({"continuation":prior["id"]} if prior else {}),**({"plan_id":plan} if plan else {}),"connection":c.id,"root":grant["label"],"destination":str(PurePosixPath(grant["path"],*parts,name)),
                     "selection":selection,"volumes":volumes,"files":sum(e["kind"]=="file" and e["status"]!="skipped" for e in entries),
                     "directories":sum(e["kind"]=="dir" and e["status"]!="skipped" for e in entries),
                     "bytes":sum(e["bytes"] for e in entries if e["status"]!="skipped"),
@@ -363,8 +369,14 @@ class ImportEngine:
             queue_lock=self.manager.lock if reviewed_plan is not None else contextlib.nullcontext()
             with queue_lock,scope,self.db.connect() as conn:
                 conn.execute("BEGIN IMMEDIATE")
-                self._path_conflict(conn,grant,parts,name,parent_id)
-                if self._existing(fd,name) or self._existing(fd,stage):
+                prior=None
+                if reviewed_plan is not None:
+                    from .mounted_continuation import candidate, inherit
+                    prior=candidate(conn,uid,grant,parts,name,selection,parent_id,entries)
+                self._path_conflict(conn,grant,parts,name,parent_id,prior['id'] if prior else None)
+                if prior:
+                    with descend(fd,(name,)) as output:self._check_identity(prior,'output',output)
+                if (not prior and self._existing(fd,name)) or self._existing(fd,stage):
                     raise ImportDenied("Destination or staging folder already exists")
                 if required>self._capacity(conn,fd)["usable_bytes"]:
                     raise ImportDenied("Insufficient unreserved capacity or free-space floor")
@@ -387,6 +399,9 @@ class ImportEngine:
                 for e in entries:
                     conn.execute("""INSERT INTO import_entries(job_id,path,kind,bytes,mtime_ns,atime_ns,status,detail)
                                  VALUES (?,?,?,?,?,?,?,?)""",(job,encode(e["path"]),e["kind"],e["bytes"],e["mtime_ns"],e["atime_ns"],e["status"],e["detail"]))
+                if prior:
+                    inherit(conn,job,prior)
+                    self._event(conn,job,"continued-from",prior['id'])
                 for issue in issues:self._issue(conn,job,issue["path"],issue["severity"],issue["detail"])
                 self._event(conn,job,"queued","Destination and source reservation accepted")
                 if reviewed_job is not None:self._event(conn,job,"reviewed-import","One-use reviewed import admission")
@@ -768,6 +783,10 @@ class ImportEngine:
             row=self._init_folders(row,lease)
             mounted=getattr(self.adapter,"mounted_transfer",None)
             transfer=mounted(row,lease) if callable(mounted) else None
+            if transfer is None and row['output_inode'] is not None:
+                with self.db.connect() as conn:
+                    if conn.execute("SELECT 1 FROM events WHERE job_id=? AND kind='continued-from'",(job,)).fetchone():
+                        raise ImportDenied('Mounted continuation requires a fresh mounted worker')
             if transfer is not None:
                 # The worker must compare the complete mounted inventory
                 # with the reserved plan before any payload can be copied.
@@ -775,7 +794,14 @@ class ImportEngine:
                 roots=[e for e in entries if len(decode(e["path"]))==1 and e["kind"]=="dir"]
                 if not 1<=len(roots)<=128 or any(e["status"]!="pending" for e in entries):
                     raise ImportDenied("Fresh reviewed volume required for mounted transfer")
-                for root in roots:self._directory(row,root,lease)
+                for root in roots:
+                    self._directory(row,root,lease)
+                    if root['inode'] is not None:
+                        with self.db.connect() as conn:
+                            updated=conn.execute("""UPDATE import_entries SET status='created'
+                                WHERE job_id=? AND path=? AND status='pending' AND device=? AND inode=?""",
+                                (job,root['path'],root['device'],root['inode']))
+                            if updated.rowcount!=1:raise ImportDenied('Retained volume changed')
                 with self.db.connect() as conn:
                     self._event(conn,job,'mounted-open','Independent mounted worker admitted')
                 mounted_open=True

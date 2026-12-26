@@ -420,6 +420,11 @@ q("preview").onclick=()=>run(async()=>{
   if(epoch!==importPreviewEpoch||JSON.stringify(body)!==JSON.stringify(requestBody()))return;
   const el=q("preflight"),heading=document.createElement("strong"),list=document.createElement("ul");
   heading.textContent=p.can_start?"Ready to import":"Needs attention";el.append(heading,list);
+  if(p.can_start&&p.continuation){
+    const note=document.createElement("p");
+    note.textContent="Continue the interrupted import in this folder. Xel will check the selected source contents and verify the saved files again before copying the rest.";
+    el.append(note);
+  }
   reviewTarget("preflight",body);item(list,p.destination);
   item(list,p.files+" files · "+p.directories+" directories",fmtBytes(p.bytes));
   item(list,"Estimated allocation",fmtBytes(p.estimated_allocation_bytes));

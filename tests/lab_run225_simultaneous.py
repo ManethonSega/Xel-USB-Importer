@@ -135,7 +135,7 @@ def exercise(origin,passwords,params,app):
         requests=[]
         screens=[]
         previous_cursor=None
-        if params['case'] in ('reconnected','fresh-copy'):
+        if params['case'] in ('reconnected','fresh-copy','continue'):
             with app.state.db.connect() as conn:
                 old=conn.execute('SELECT connection_id,state FROM jobs WHERE id=?',(params['paused'],)).fetchone()
                 assert old[1]=='interrupted' and old[0] not in sources.values()
@@ -197,7 +197,8 @@ def exercise(origin,passwords,params,app):
             else:post('imports/inventory',req)
             if slot['selected']:req['selection']=[['volume-01','DOCS']]
             preview=post('imports/preflight',req)
-            assert preview['can_start'] and re.fullmatch('[a-f0-9]{64}',preview['plan_id'])
+            assert preview['can_start'] and re.fullmatch('[a-f0-9]{64}',preview['plan_id']),preview.get('conflict')
+            if params['case']=='continue':assert preview['continuation']==params['paused']
             requests.append(dict(req,plan_id=preview['plan_id']))
         if len(requests)==2:
             assert requests[0]['plan_id']!=requests[1]['plan_id']
@@ -297,8 +298,13 @@ def exercise(origin,passwords,params,app):
                     print('PASS: mobile admin disable after publication',confirmed,'including admin login seconds',elapsed,flush=True)
                 else:print('PASS: published before mobile stop',confirmed,'stop to report seconds',elapsed,flush=True)
             if not paused:
-                total=params['burst_count'] if params['case']=='fresh-copy' else 1 if slot['selected'] else 2
+                total=params['burst_count'] if params['case'] in ('fresh-copy','continue') else 1 if slot['selected'] else 2
                 assert kinds.count('mounted-rsync')==1 and report['verified_files']==total
+                if params['case']=='continue':
+                    assert 'continued-from' in kinds and 'revalidated' in kinds
+                    old=page.request.get(origin+'/api/imports/'+params['paused']).json()
+                    assert old['state']=='interrupted' and old['source_connection']!=report['source_connection']
+                    assert old['destination_parts']==report['destination_parts']
                 if params['case']=='fresh-copy':
                     old=page.request.get(origin+'/api/imports/'+params['paused']).json()
                     assert old['state']=='interrupted' and old['source_connection']!=report['source_connection']
@@ -400,16 +406,16 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
     paused=None;previous=None
     journal_dir=case_root/'journal';journal_dir.mkdir(mode=0o700)
     JournalStore(journal_dir).initialize()
-    for case in ('dual','queue','ui-dual','cancel','pause','midcopy','fresh-copy','withdraw','reconnected','active-disable','mid-disable','crash'):
+    for case in ('dual','queue','ui-dual','cancel','pause','midcopy','fresh-copy','continue','withdraw','reconnected','active-disable','mid-disable','crash'):
         images,hashes,expected=originals
-        if case in ('midcopy','fresh-copy','mid-disable','crash'):
+        if case in ('midcopy','fresh-copy','continue','mid-disable','crash'):
             images=[burst_image,images[1]]
             hashes=[hashlib.sha256(burst_image.read_bytes()).digest(),hashes[1]]
             expected=[burst,expected[1]]
         journal=JournalStore(journal_dir)
         assert not journal.load().entries
         restart=case!='dual'
-        count=1 if case in ('reconnected','fresh-copy','mid-disable','crash') else 3 if case=='queue' else 2
+        count=1 if case in ('reconnected','fresh-copy','continue','mid-disable','crash') else 3 if case=='queue' else 2
         area=case_root/case;area.mkdir(mode=0o755)
         with ExitStack() as stack:
             for folder in (PROFILE.parent,DYNAMIC_SOCKET.parent.parent,DYNAMIC_SOCKET.parent.parent/'slots'):
@@ -447,7 +453,7 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                 if i==0:
                     assert req.generation!=previous
                     previous=req.generation
-                name=f'dplus-{case}-{i}'
+                name='dplus-midcopy-0' if case=='continue' else f'dplus-{case}-{i}'
                 policies.append(policy)
                 rows.append((req,name))
             from xel_importer.c_authority import Destination
@@ -555,6 +561,12 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
                     with patch.dict(BROWSER_FILES,expected[i]):
                         browser_manifest(output,'selected' if i else 'full')
                 assert hashes[i]==hashlib.sha256(images[i].read_bytes()).digest()
+            if case=='continue':
+                assert all((published/key).stat().st_ino==ino and (published/key).read_bytes()==data
+                           for key,(ino,data) in partial.items())
+                print('PASS: new generation continued in place, unchanged inodes',len(partial),'of',len(burst),flush=True)
+                partial={p.relative_to(published).as_posix():(p.stat().st_ino,p.read_bytes())
+                         for p in published.rglob('*') if p.is_file()}
             if case in ('reconnected','fresh-copy'):
                 assert not (share/'refused-stale-retry').exists()
                 assert partial=={p.relative_to(published).as_posix():(p.stat().st_ino,p.read_bytes())

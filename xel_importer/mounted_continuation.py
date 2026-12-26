@@ -1,0 +1,138 @@
+"""One independently authorized successor to a released, partial mounted job."""
+import hashlib
+import json
+import os
+import stat
+
+from .db import mounted_pending
+from .devices import SourceDenied
+from .importer import ImportDenied, decode, descend, encode, file_fd, identity
+from .job_grant import before_write
+from .manifest_store import canonical, checked_digest
+from .rsync_import import source_entry
+from .verified_publish import _hash_exact
+
+
+def candidate(conn,uid,grant,parts,name,selection,parent,entries):
+    """Match only the same reviewed destination. No lookup by USB serial."""
+    rows=conn.execute("""SELECT i.*,j.id FROM imports i JOIN jobs j ON i.job_id=j.id
+        WHERE j.user_id=? AND j.state='interrupted' AND i.root_identity=?
+        AND i.destination_parts=? AND i.destination_name=? AND i.selection=?
+        AND i.parent_device=? AND i.parent_inode=?""",
+        (uid,json.dumps(grant,sort_keys=True),encode(parts),name,json.dumps(selection),*parent)).fetchall()
+    if len(rows)!=1:return None
+    old=dict(rows[0])
+    job=old['id']
+    if (not old['output_inode'] or mounted_pending(conn,job)
+            or conn.execute('SELECT 1 FROM reservations WHERE job_id=?',(job,)).fetchone()
+            or conn.execute("SELECT 1 FROM events WHERE job_id=? AND kind IN ('mounted-rsync','continued-from')",(job,)).fetchone()):
+        return None
+    kinds=[r[0] for r in conn.execute("""SELECT kind FROM events WHERE job_id=?
+        AND kind IN ('mounted-open','mounted-content','mounted-released') ORDER BY id""",(job,))]
+    if kinds!=['mounted-open','mounted-content','mounted-released']:return None
+    if not conn.execute("""SELECT 1 FROM import_plan_entries WHERE job_id=? AND kind='file'
+            AND status='published' LIMIT 1""",(job,)).fetchone():return None
+    previous={decode(e['path']):(e['kind'],e['bytes'],e['mtime_ns']) for e in conn.execute(
+        'SELECT * FROM import_entries WHERE job_id=?',(job,))}
+    if previous!={tuple(e['path']):(e['kind'],e['bytes'],e['mtime_ns']) for e in entries}:return None
+    roots=[path for path in previous if len(path)==1]
+    if len(roots)!=1:return None
+    folder=conn.execute("""SELECT device,inode FROM import_entries WHERE job_id=? AND path=?
+        AND kind='dir' AND status='created'""",(job,encode(roots[0]))).fetchone()
+    if not folder or not folder[1]:return None
+    old['folder']=(encode(roots[0]),*folder)
+    return old
+
+
+def inherit(conn,job,old):
+    conn.execute('UPDATE imports SET output_device=?,output_inode=? WHERE job_id=?',
+                 (old['output_device'],old['output_inode'],job))
+    path,device,inode=old['folder']
+    result=conn.execute("""UPDATE import_entries SET device=?,inode=?
+        WHERE job_id=? AND path=? AND kind='dir' AND status='pending'""",(device,inode,job,path))
+    if result.rowcount!=1:raise ImportDenied('Interrupted volume changed')
+
+
+def content_proof(store,source,route):
+    """Hash the selected tree, independent of temporary Linux device numbers."""
+    from .queue_mount import entries
+    digest=hashlib.sha256(canonical(route).encode())
+    for item in entries(store):
+        if item['kind']=='excluded':continue
+        with source_entry(source,item,item['volume']) as fd:
+            checksum=_hash_exact(fd,item['bytes'],store._authorize) if item['kind']=='file' else None
+        values=[item[k] for k in ('raw_path','dest_path','kind','bytes','mtime_ns')]
+        digest.update(canonical([*values,checksum]).encode())
+    return digest.hexdigest()
+
+
+def restore(store,prior,source,dest,route,proof):
+    """Revalidate all retained bytes before marking any as already published."""
+    from .queue_mount import entries
+    from .mounted_import import _private
+    receipts=[]
+    retained=set()
+    with store.db.connect() as conn:
+        old=conn.execute("""SELECT e.detail FROM events e JOIN jobs j ON j.id=e.job_id
+            WHERE e.job_id=? AND e.kind='mounted-content' AND j.user_id=? AND j.state='interrupted'""",
+            (prior,store.user)).fetchall()
+        if len(old)!=1 or old[0][0]!=proof or mounted_pending(conn,prior):
+            raise SourceDenied('Source content changed or prior release unconfirmed')
+        for item in entries(store):
+            if item['kind']=='excluded':continue
+            row=conn.execute("""SELECT e.* FROM import_plan_entries e JOIN import_plans p
+                ON e.job_id=p.job_id AND e.revision=p.revision WHERE e.job_id=? AND e.revision=?
+                AND p.state='sealed' AND e.dest_path=?""",(prior,store.rev,item['dest_path'])).fetchone()
+            if not row or any(row[k]!=item[k] for k in ('kind','bytes','raw_path','volume','mtime_ns')):
+                raise SourceDenied('Different prior mounted plan')
+            if row['status'] not in ('publishing','published'):continue
+            path=decode(item['dest_path'])[1:]
+            output=(row['output_dev'],row['output_ino'])
+            if row['status']=='publishing':
+                with descend(dest,path[:-1]) as folder:
+                    try:os.stat(path[-1],dir_fd=folder,follow_symlinks=False)
+                    except FileNotFoundError:continue
+                if row['kind']!='file':raise SourceDenied('Unknown directory after interrupted publication')
+                output=(row['stage_dev'],row['stage_ino'])
+            retained.add(path)
+            checksum=None
+            if row['kind']=='dir':
+                with descend(dest,path) as folder:
+                    if _private(folder)[:2]!=output:raise SourceDenied('Retained directory changed')
+            else:
+                checksum=checked_digest(row['source_sha256'])
+                with source_entry(source,item,item['volume']) as original,descend(dest,path[:-1]) as parent:
+                    fd=file_fd(parent,path[-1])
+                    try:
+                        if (identity(fd)!=output or output!=(row['stage_dev'],row['stage_ino'])
+                                or os.fstat(fd).st_mtime_ns!=item['mtime_ns'] or checksum!=row['staged_sha256']
+                                or _hash_exact(fd,row['bytes'],store._authorize)!=checksum
+                                or _hash_exact(original,row['bytes'],store._authorize)!=checksum):
+                            raise SourceDenied('Retained bytes, timestamp or identity changed')
+                        if row['status']=='publishing':
+                            os.fsync(fd)
+                            os.fsync(parent)
+                    finally:os.close(fd)
+            receipts.append((row['stage_dev'],row['stage_ino'],*output,checksum,checksum,item['ordinal']))
+    def walk(fd,prefix):
+        store._authorize()
+        for name in os.listdir(fd):
+            path=prefix+(name,)
+            if path not in retained:raise SourceDenied('Unrecognized retained output')
+            retained.remove(path)
+            if stat.S_ISDIR(os.stat(name,dir_fd=fd,follow_symlinks=False).st_mode):
+                with descend(fd,(name,)) as child:walk(child,path)
+    walk(dest,())
+    if retained or not receipts:raise SourceDenied('Missing retained output')
+    with store.db.connect() as conn:
+        conn.execute('BEGIN IMMEDIATE')
+        store._plan(conn,'sealed')
+        if not before_write(store.authorized):raise SourceDenied('Continuation authorization withdrawn')
+        for receipt in receipts:
+            changed=conn.execute("""UPDATE import_plan_entries SET status='published',attempt=1,
+                stage_dev=?,stage_ino=?,output_dev=?,output_ino=?,source_sha256=?,staged_sha256=?
+                WHERE ordinal=? AND job_id=? AND revision=? AND status='planned' AND attempt=0""",
+                (*receipt,store.job,store.rev))
+            if changed.rowcount!=1:raise SourceDenied('Stale continuation')
+        store._authorize()
+    return frozenset(r[-1] for r in receipts)
