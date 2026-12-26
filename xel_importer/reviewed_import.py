@@ -36,7 +36,7 @@ def current_operator_intent(conn,operator,cid):
 class ReviewedImportAdapter:
     def __init__(self,db,record,connection,operator,root,parts,name,preflight_job,import_job,*,socket_path,authority_uid,source_current,require_expiring_intent=False,parent_pin=None,c_deployment_review=None,slot=None):
         self.slot=slot
-        self.dplus_inventory_review=None if slot is None else slot[1]
+        self.dplus_deployment_review=None if slot is None else slot[1]
         if (not record.eligible or not record.read_only or preflight_job==import_job
                 or not TOKEN.fullmatch(preflight_job) or not TOKEN.fullmatch(import_job)):
             raise SourceDenied("Disposable reviewed source and distinct job IDs required")
@@ -126,6 +126,7 @@ class ReviewedImportAdapter:
     def bind_preview_scope(self,cid,uid,root,parts,name):
         """Bind existing independent grants once at the exact operator preflight."""
         with self.lock:
+            self.check_deployment_review()
             if self._intent_stamp is None:
                 self.bind_operator_intent(cid,uid,root,parts,name)
             else:
@@ -175,6 +176,7 @@ class ReviewedImportAdapter:
 
     def validate_request(self,cid,uid,root,parts,name):
         self._scope(cid,uid)
+        self.check_deployment_review()
         if (root,tuple(parts),name)!=(self.root,self.parts,self.name):
             raise SourceDenied("Destination differs from independently reviewed job")
 
@@ -185,6 +187,7 @@ class ReviewedImportAdapter:
                 raise SourceDenied("Current reviewed preflight required")
             with self.db.connect() as conn:
                 self._require_unused_job(conn)
+            self.check_deployment_review()
             self._preview_selection=json.dumps(selection)
             self._preview_plan=(secrets.token_hex(32),time.monotonic()+300)
             return self._preview_plan[0]
@@ -193,6 +196,7 @@ class ReviewedImportAdapter:
         # The token selects an existing preflight. It cannot grant access,
         # choose a job ID, or survive replacement of this reviewed adapter.
         with self.lock:
+            self.check_deployment_review()
             if (self._preview_plan is None or (plan_id is not None and not secrets.compare_digest(plan_id,self._preview_plan[0]))
                     or time.monotonic()>=self._preview_plan[1]):
                 raise SourceDenied('Preview expired or superseded. Preview this import again.')
@@ -251,34 +255,34 @@ class ReviewedImportAdapter:
             conn.execute("INSERT INTO source_events(connection_id,user_id,kind,detail,created) VALUES(?,?,?,?,?)",
                          (self.connection.id,self.operator,kind,self.preflight_job,time.time()))
 
-    def check_inventory_review(self):
+    def check_deployment_review(self):
         # The registry can stay pinned while a peer job runs. Its observation
         # alone does not establish that this slot still has a current review.
-        expected=self.dplus_inventory_review
+        expected=self.dplus_deployment_review
         if expected is None:return
         from .dplus_profile import DeploymentReview
         from .dplus_multi import MultiReview
         try:
             profile=DeploymentReview.load()
         except (OSError,ValueError,TypeError,KeyError,storage.StorageDenied) as exc:
-            raise SourceDenied('Current D+ inventory review unavailable') from exc
+            raise SourceDenied('Current D+ import review unavailable') from exc
         current=(profile==expected if self.slot is None else
                  type(profile) is MultiReview and self.slot in profile.entries)
         if not current or not time.time()<expected.expires:
-            raise SourceDenied('D+ inventory review changed or expired')
+            raise SourceDenied('D+ import review changed or expired')
 
     def finish_inventory(self,cid,uid):
         self._scope(cid,uid)
-        self.check_inventory_review()
-        if not self._local() or (self.dplus_inventory_review is not None
-                and not time.time()<self.dplus_inventory_review.expires):
+        self.check_deployment_review()
+        if not self._local() or (self.dplus_deployment_review is not None
+                and not time.time()<self.dplus_deployment_review.expires):
             raise SourceDenied('Inventory permission changed during observation')
 
     def inventory_page(self,cid,uid,limit,cursor):
         """Page the immutable native listing. A cursor can never open a reader."""
         with self.lock:
             self._scope(cid,uid)
-            self.check_inventory_review()
+            self.check_deployment_review()
             if type(limit) is not int or not 1<=limit<=256 or self.lease is not None:
                 raise SourceDenied('Invalid or busy inventory page')
             if cursor is None:

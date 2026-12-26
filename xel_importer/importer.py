@@ -238,7 +238,7 @@ class ImportEngine:
     def _inventory(self,uid,connection):
         from .reviewed_import import ReviewedImportAdapter
         reviewed=isinstance(self.adapter,ReviewedImportAdapter)
-        if reviewed:self.adapter.check_inventory_review()
+        if reviewed:self.adapter.check_deployment_review()
         c,volumes,readable=self.adapter.inspect(connection,uid)
         result=[]
         for v in readable:
@@ -311,8 +311,9 @@ class ImportEngine:
                 except ImportDenied as exc:conflict=str(exc)
             can_start=required<=capacity["usable_bytes"] and not conflict and bool(entries)
             plan=None
-            if can_start and getattr(self.adapter,"require_expiring_intent",False):
-                plan=self.adapter.record_preview(selection)
+            if getattr(self.adapter,"require_expiring_intent",False):
+                if can_start:plan=self.adapter.record_preview(selection)
+                else:self.adapter.check_deployment_review()
             return {**({"plan_id":plan} if plan else {}),"connection":c.id,"root":grant["label"],"destination":str(PurePosixPath(grant["path"],*parts,name)),
                     "selection":selection,"volumes":volumes,"files":sum(e["kind"]=="file" and e["status"]!="skipped" for e in entries),
                     "directories":sum(e["kind"]=="dir" and e["status"]!="skipped" for e in entries),

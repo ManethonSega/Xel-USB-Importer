@@ -837,7 +837,6 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             reviewed=app.state.reviewed_import
             if reviewed is None:raise ImportDenied("Disposable reviewed import unavailable")
             adapter=reviewed.choose(payload.connection) if isinstance(reviewed,ReviewedImports) else reviewed
-            adapter.check_inventory_review()
             if payload.cursor is not None:
                 if payload.page_size is None:raise ImportDenied('Page size required with cursor')
                 adapter.validate_request(payload.connection,uid,payload.root,payload.parts,payload.name)

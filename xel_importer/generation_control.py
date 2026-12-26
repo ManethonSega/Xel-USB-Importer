@@ -11,11 +11,30 @@ import socketserver
 import stat
 import struct
 import threading
+import time
 
 from .devices import SourceDenied
 from .dplus_hotplug import MANAGER_SOCKET
 from .generation_controller import GenerationController
 from .generation_journal import unique_pairs
+
+
+def _read_request(peer):
+    # A synchronous administrative listener needs a deadline for the
+    # whole request. Fragmented messages share the same three seconds.
+    deadline=time.monotonic()+3
+    data=bytearray()
+    while len(data)<4096:
+        remaining=deadline-time.monotonic()
+        if remaining<=0:raise TimeoutError('Incomplete manager request')
+        peer.settimeout(remaining)
+        chunk=peer.recv(4096-len(data))
+        if not chunk:break
+        data.extend(chunk)
+        if b'\n' in chunk:
+            if time.monotonic()>=deadline:raise TimeoutError('Late manager request')
+            return bytes(data)
+    raise ValueError('Incomplete or oversized manager request')
 
 
 def _dispatch(manager,uid,credentials,raw):
@@ -55,10 +74,12 @@ def control_socket(controller,uid,gid):
             try:
                 credentials=struct.unpack('3i',self.request.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
                 if credentials[1]!=uid or credentials[0]<=1:return
-                result=_dispatch(controller,uid,credentials,self.rfile.readline(4097))
+                result=_dispatch(controller,uid,credentials,_read_request(self.request))
             except (SourceDenied,OSError,RuntimeError,ValueError,TypeError):
                 result=dict(ok=False)
-            try:self.wfile.write(json.dumps(result).encode()+b'\n')
+            try:
+                self.request.settimeout(3)
+                self.wfile.write(json.dumps(result).encode()+b'\n')
             except OSError:pass
 
     with contextlib.ExitStack() as stack:

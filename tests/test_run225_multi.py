@@ -44,11 +44,27 @@ class MultiTests(unittest.TestCase):
                 changed=replace(profile_set,entries=((binding,replace(review,expires=review.expires-1)),peer.slot))
                 for current in (changed,replace(profile_set,entries=(peer.slot,))):
                     with patch.object(DeploymentReview,'load',return_value=current):
-                        peer.check_inventory_review()
-                        with self.assertRaises(SourceDenied):first.check_inventory_review()
+                        peer.check_deployment_review()
+                        with self.assertRaises(SourceDenied):first.check_deployment_review()
                 with (patch.object(DeploymentReview,'load',return_value=profile_set),
                       patch('time.time',return_value=review.expires)):
-                    with self.assertRaises(SourceDenied):first.check_inventory_review()
+                    with self.assertRaises(SourceDenied):first.check_deployment_review()
+                with patch.object(DeploymentReview,'load',return_value=changed),patch.object(first,'bind_operator_intent') as bind:
+                    with self.assertRaises(SourceDenied):
+                        first.bind_preview_scope(first.connection.id,1,first.root,first.parts,first.name)
+                    bind.assert_not_called()
+                first.preflight_used=True
+                first.volumes=()
+                with patch.object(first,'_local',return_value=True):
+                    with patch.object(DeploymentReview,'load',return_value=changed):
+                        with self.assertRaises(SourceDenied):first.record_preview(None)
+                        self.assertIsNone(first._preview_plan)
+                    with patch.object(DeploymentReview,'load',return_value=profile_set):
+                        plan=first.record_preview(None)
+                        self.assertEqual(first.require_plan(plan),plan)
+                    with patch.object(DeploymentReview,'load',return_value=changed):
+                        with self.assertRaises(SourceDenied):first.require_plan(plan)
+                        with self.assertRaises(SourceDenied):first.require_plan(None)
                 with (patch.object(DeploymentReview,'load',side_effect=[profile_set,changed]),
                       patch.object(first,'_scope'),patch.object(first,'_local',return_value=True),
                       patch.object(first,'inspect',return_value=(first.connection,[],[]))):

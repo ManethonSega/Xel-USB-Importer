@@ -155,7 +155,7 @@ class DeploymentReview:
             if self.import_review:
                 name, preflight, job = self.import_review
                 imp = registry.reviewed_import(source, self.operator, self.root, self.parts, name, preflight, job, pin)
-                imp.dplus_inventory_review=self
+                imp.dplus_deployment_review=self
             if self.image_review:
                 name, attempt, digest, retries = self.image_review
                 img = registry.reviewed_image(source, self.operator, self.root, self.parts, name, attempt, digest, pin, retries)
