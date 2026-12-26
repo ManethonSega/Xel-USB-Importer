@@ -195,7 +195,7 @@ function renderDevice(){
   updateResume();
   invalidateImage();
   if(d)for(const v of d.volumes)item(q("volumes"),v.label+" · "+v.filesystem+" · "+fmtBytes(v.bytes)+" · "+v.reason,v.status);
-  if(!allowed){inventoryRows=[];selectedPaths.clear();renderSelection();}
+  if(!allowed)clearInventory();
 }
 let sourcePath=[];
 q("source-filter").oninput=renderSelection;
@@ -244,12 +244,12 @@ function importScope(){
   q("import-scope").textContent=q("all-files").checked?"All accessible files are included. Clear the checkbox to choose individual items.":selectedPaths.size+" paths selected. Folders include their contents.";
 }
 async function refreshSources(){
-  const old=q("import-source").value,data=await api("sources");
+  const old=q("import-source").value,prior=selectedDevice(),data=await api("sources");
   deviceList=importSources(data);
   options(q("source"),deviceList,"label","id");
   options(q("import-source"),deviceList,"label","id");
   if(deviceList.some(d=>d.id===old))q("import-source").value=old;
-  else {inventoryRows=[];selectedPaths.clear();renderSelection();}
+  if(prior?.id!==selectedDevice()?.id||prior?.authorization!==selectedDevice()?.authorization)clearInventory();
   renderDevice();invalidatePreview();homeDrives(deviceList);
   await refreshRegistry();
 }
@@ -292,7 +292,7 @@ function renderPhysical(data){
     actions.className="actions";
     for(const [decision,label,disabled] of [["once","Record approval intent",!d.source_eligible_hint||d.authorization==="blocked"||d.authorization==="once"],["block","Block connection",d.authorization==="blocked"],["unblock","Unblock connection",d.authorization!=="blocked"],["revoke","Revoke intent",d.authorization!=="once"]]){
       const button=document.createElement("button");button.className="secondary";button.textContent=label;button.disabled=disabled;
-      button.onclick=()=>run(async()=>{button.disabled=true;try{await api("sources/decision",{connection:d.id,decision});await refreshPhysical(true);status("Connection permission updated. Acquisition remains blocked.");}finally{button.disabled=disabled;}});
+      button.onclick=()=>run(async()=>{button.disabled=true;try{if(selectedDevice()?.id===d.id){await chooseDecision(decision);await refreshPhysical(true);return;}await api("sources/decision",{connection:d.id,decision});await refreshPhysical(true);status("Connection permission updated. Acquisition remains blocked.");}finally{button.disabled=disabled;}});
       actions.append(button);
     }
     li.append(actions);list.append(li);
@@ -325,19 +325,22 @@ q("registry-label-form").onsubmit=e=>{
     finally{button.disabled=!registryRows.length;}
   });
 };
+function clearInventory(){
+  inventoryRequest++;inventoryRows=[];selectedPaths.clear();renderSelection();
+}
 async function chooseDecision(decision){
   const d=selectedDevice();if(!d||sourceDecisionPending)return;
   // Keep the source controls gated until BOTH the permission POST and the
   // registry refresh settle. The source-list update alone must not enable an
   // action whose feedback would then be overwritten by this older request.
-  sourceDecisionPending=true;invalidatePreview();renderDevice();
+  sourceDecisionPending=true;clearInventory();invalidatePreview();renderDevice();
   try{await api("sources/decision",{connection:d.id,decision});await refreshSources();}
   finally{sourceDecisionPending=false;renderDevice();}
   status("Source permission updated");
 }
 for(const action of ["once","remember","block","unblock","revoke"])q(action).onclick=()=>run(()=>chooseDecision(action));
 q("refresh-sources").onclick=()=>run(refreshSources);
-q("import-source").onchange=()=>{inventoryRequest++;inventoryRows=[];selectedPaths.clear();renderSelection();renderDevice();invalidatePreview();};
+q("import-source").onchange=()=>{clearInventory();renderDevice();invalidatePreview();};
 q("release").onclick=()=>run(async()=>{await api("sources/release",{connection:q("import-source").value});await refreshSources();status("Sample safely released");});
 for(const [id,fixture] of [["reconnect-a","fixture-a"],["reconnect-b","fixture-b"]])q(id).onclick=()=>run(async()=>{await api("demo/reconnect",{connection:fixture});await refreshSources();status("Sample reconnected");});
 async function reviewedListing(body,current){
@@ -365,13 +368,20 @@ async function reviewedListing(body,current){
 }
 let inventoryRequest=0;
 q("inventory").onclick=()=>run(async()=>{
+  if(sourceDecisionPending)return;
   if(reviewedPhysical)requireName("import-name");
   const sequence=++inventoryRequest,body=reviewedPhysical?requestBody():null;
   if(body)invalidatePreview();
-  const current=()=>loggedIn&&sequence===inventoryRequest&&reviewedPhysical&&
+  const current=()=>loggedIn&&!sourceDecisionPending&&sequence===inventoryRequest&&reviewedPhysical&&
     JSON.stringify(body)===JSON.stringify(requestBody());
-  const data=body?await reviewedListing(body,current):await api("sources/"+encodeURIComponent(q("import-source").value)+"/inventory");
-  if(!data||sequence!==inventoryRequest)return;
+  let data;
+  try{
+    data=body?await reviewedListing(body,current):await api("sources/"+encodeURIComponent(q("import-source").value)+"/inventory");
+  }catch(error){
+    if(sourceDecisionPending||sequence!==inventoryRequest||(body&&!current()))return;
+    clearInventory();throw error;
+  }
+  if(!data||sourceDecisionPending||sequence!==inventoryRequest||(body&&!current()))return;
   const selectedSource=selectedDevice();
   if(!selectedSource||selectedSource.id!==data.connection||!["once","remembered"].includes(selectedSource.authorization))return;
   selectedSource.volumes=data.volumes;sourcePath=[];renderDevice();
@@ -604,6 +614,7 @@ async function refreshJobsOnce(){
         q("device-info").textContent=[actual.model,actual.port,actual.serial||"No serial",fmtBytes(actual.size)+" in volumes",actual.authorization,actual.busy?"Worker active":"Safe to release"].join(" · ");
         q("release").disabled=sourceDecisionPending||actual.busy;
       }
+      if(previous.authorization!==actual.authorization||previous.reviewed_c_import!==actual.reviewed_c_import)clearInventory();
       if(previous.authorization!==actual.authorization||previous.busy!==actual.busy||previous.reviewed_c_imaging!==actual.reviewed_c_imaging||previous.reviewed_c_imaging_pending!==actual.reviewed_c_imaging_pending||previous.reviewed_c_import!==actual.reviewed_c_import){invalidatePreview();renderDevice();}
     }
   }

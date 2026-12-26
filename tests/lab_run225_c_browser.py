@@ -147,7 +147,12 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
     area=base/key;area.mkdir(mode=0o755)
     state=area/'state';state.mkdir(mode=0o700);os.chown(state,uid,gid)
     if bench is None:
-        image=area/'fresh-source.img';browser_fixture(area,image);image.chmod(0o600)
+        image=area/'fresh-source.img'
+        from lab_reviewed_loop import BROWSER_FILES
+        siblings=({f'excluded-{i:03}.txt':str(i).encode() for i in range(260)}
+                  if mounted and case=='selected' else {})
+        with patch.dict(BROWSER_FILES,siblings):browser_fixture(area,image)
+        image.chmod(0o600)
         expected=digest(image)
         def verify():browser_manifest(share/name,case)
     else:

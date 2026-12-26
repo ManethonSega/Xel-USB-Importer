@@ -136,7 +136,7 @@ def exercise(origin,passwords,params,app):
             if params['case']=='fresh-copy':
                 # New authorization must not make the old job resumable.
                 post('imports/'+params['paused']+'/resume',dict(connection=cid),True)
-                post('imports/'+params['paused']+'/retry',dict(name='refused-stale-retry',connection=cid),True)
+                post('jobs/'+params['paused']+'/retry',dict(name='refused-stale-retry',connection=cid),True)
                 post('imports/inventory',dict(req,name='dplus-midcopy-0'),True)
             if params['case']=='dual':
                 if previous_cursor:

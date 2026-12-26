@@ -167,7 +167,17 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
         assert result.ok,result.text()
         inventory=result.json()
         assert any(v["status"]=="readable" for v in inventory["volumes"]),inventory["volumes"]
-        if scale and inventory.get("entry_count",0)+len(inventory["volumes"])>256:
+        if case=="selected" and parameters.get("mounted"):
+            assert inventory["entry_count"]>256 and len(inventory["entries"])==256 and inventory["next_cursor"]
+            selection=operator.locator("#selection")
+            expect(selection.locator('input')).to_have_count(256,timeout=60000)
+            selection.get_by_role("button",name="Next entries",exact=True).click()
+            expect(selection.locator('input')).to_have_count(inventory["entry_count"]+len(inventory["volumes"])-256)
+            selection.get_by_role("button",name="Previous entries",exact=True).click()
+            expect(selection.locator('input')).to_have_count(256)
+            operator.locator("#source-filter").fill("DOCS")
+            print("PASS: reviewed selection crossed page boundary",inventory["entry_count"],flush=True)
+        elif scale and inventory.get("entry_count",0)+len(inventory["volumes"])>256:
             expect(operator.locator("#source-browser")).to_be_visible(timeout=60000)
             operator.locator("#source-filter").fill(sample)
         else:assert any(e["path"][-1]==sample for e in inventory["entries"]),inventory["volumes"]

@@ -31,6 +31,32 @@ def load(row):
 
 
 class MultiTests(unittest.TestCase):
+    def test_inventory_rechecks_slot_while_peer_keeps_registry_pinned(self):
+        from dataclasses import replace
+        profile_set=load(envelope()[0])
+        with tempfile.TemporaryDirectory() as folder,patch.object(DeploymentReview,'parent_pin',return_value=((1,2),3)),patch.object(
+                _ReviewedDynamicObservation,'_observe_epoch',lambda o:o.required_epoch):
+            db=Database(Path(folder))
+            registry,imports,_=profile_set.compose(db)
+            try:
+                first,peer=imports.routes.values()
+                binding,review=first.slot
+                changed=replace(profile_set,entries=((binding,replace(review,expires=review.expires-1)),peer.slot))
+                for current in (changed,replace(profile_set,entries=(peer.slot,))):
+                    with patch.object(DeploymentReview,'load',return_value=current):
+                        peer.check_inventory_review()
+                        with self.assertRaises(SourceDenied):first.check_inventory_review()
+                with (patch.object(DeploymentReview,'load',return_value=profile_set),
+                      patch('time.time',return_value=review.expires)):
+                    with self.assertRaises(SourceDenied):first.check_inventory_review()
+                with (patch.object(DeploymentReview,'load',side_effect=[profile_set,changed]),
+                      patch.object(first,'_scope'),patch.object(first,'_local',return_value=True),
+                      patch.object(first,'inspect',return_value=(first.connection,[],[]))):
+                    first.volumes=()
+                    with self.assertRaises(SourceDenied):first.inventory_page(first.connection.id,1,2,None)
+                    self.assertIsNone(first._inventory_page)
+            finally:registry.shutdown()
+
     def test_conflicts_denied(self):
         for key in ('slot','request','epoch','name','preflight','job','image','operator','path'):
             row,_=envelope()

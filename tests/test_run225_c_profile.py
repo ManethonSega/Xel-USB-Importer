@@ -238,6 +238,12 @@ class CProfileTests(unittest.TestCase):
                 opened.assert_not_called()
 
     def test_standard_http_app_completes_exact_selected_job(self):
+        self._selected_job()
+
+    def test_revoke_during_final_observation_suppresses_last_page(self):
+        self._selected_job(revoke=True)
+
+    def _selected_job(self,revoke=False):
         # Controlled bytes and local destination classification only. The
         # actual authority/CIFS/browser fixture qualification is separate.
         from fastapi.testclient import TestClient
@@ -290,6 +296,13 @@ class CProfileTests(unittest.TestCase):
                 self.assertEqual(client.post('/api/sources/decision',json={'connection':source['id'],'decision':'once'}).status_code,200)
                 req={'connection':source['id'],'root':'archive','parts':['folder'],'name':'output',
                      'selection':[['volume-01','DOCS']]}
+                adapter=app.state.reviewed_import
+                if not revoke:
+                    self.assertIsNone(adapter._intent_stamp)
+                    invalid=client.post('/api/imports/inventory',json=dict(req,page_size=2,cursor='f'*64))
+                    self.assertEqual(invalid.status_code,403)
+                    self.assertIsNone(adapter._intent_stamp)
+                    self.assertEqual(receipts,[])
                 result=client.post('/api/imports/inventory',json=req)
                 self.assertEqual(result.status_code,200,result.text)
                 full=result.json()
@@ -303,6 +316,27 @@ class CProfileTests(unittest.TestCase):
                 cursor=first['next_cursor']
                 self.assertEqual(page(cursor=cursor,page_size=1).status_code,403)
                 self.assertIn(page(cursor=cursor,name='wrong').status_code,(403,409))
+                if revoke:
+                    seen=[]
+                    inspect=adapter.inspect
+                    def observed(*args):
+                        data=inspect(*args)
+                        seen.append('read')
+                        return data
+                    def check():
+                        if seen==['read']:
+                            app.state.adapter.decide(source['id'],1,'revoke')
+                            seen.append('revoked')
+                        return True
+                    prior=adapter._inventory_page
+                    with (patch.object(adapter,'inspect',side_effect=observed),
+                          patch.object(CDeploymentReview,'authority_current',side_effect=check)):
+                        response=page(cursor=cursor)
+                    self.assertEqual(seen,['read','revoked'])
+                    self.assertEqual(response.status_code,403)
+                    self.assertNotIn('entries',response.json())
+                    self.assertIs(adapter._inventory_page,prior)
+                    return
                 last=page(cursor=cursor).json()
                 self.assertEqual(last,page(cursor=cursor).json())
                 self.assertEqual(first['inventory_revision'],last['inventory_revision'])

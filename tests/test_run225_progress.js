@@ -52,3 +52,30 @@ const page=(from,length,next)=>({connection:"one",inventory_revision:"rev",entry
   }
   console.log("PASS: reviewed pages reject stale, missing, repeated and cross-source entries.");
 })().catch(error=>{console.error(error);process.exitCode=1;});
+
+(async()=>{
+  const elements={},q=id=>elements[id]??={};
+  const source={id:"one",authorization:"once"},messages=[];
+  let release,fail;
+  const context=vm.createContext({q,loggedIn:true,reviewedPhysical:true,selectedPaths:new Map(),
+    selectedDevice:()=>source,run:fn=>fn(),requestBody:()=>body,requireName:()=>{},sourceDecisionPending:false,
+    refreshSources:async()=>{},invalidatePreview:()=>{},renderSelection:()=>{},renderDevice:()=>{},
+    status:msg=>messages.push(msg),inventoryRows:[],sourcePath:[],
+    api:async(path,params)=>{
+      if(path==="sources/decision"){source.authorization=params.decision;return;}
+      assert.equal(path,"imports/inventory");
+      return new Promise((resolve,reject)=>{release=resolve;fail=reject;});
+    }});
+  vm.runInContext(code.slice(code.indexOf("function clearInventory("),code.indexOf('q("all-files").onchange=')),context);
+  for(const staleError of [false,true]){
+    const pending=q("inventory").onclick();
+    await q("revoke").onclick();
+    await q("once").onclick();
+    if(staleError)fail(new Error("obsolete response"));
+    else release({...page(1,1,null),entry_count:1});
+    await pending;
+    assert.equal(context.inventoryRows.length,0);
+    assert.equal(messages.at(-1),"Source permission updated");
+  }
+  console.log("PASS: renewed permission discards old inventory replies and errors.");
+})().catch(error=>{console.error(error);process.exitCode=1;});

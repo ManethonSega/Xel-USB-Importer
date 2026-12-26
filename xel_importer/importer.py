@@ -236,10 +236,14 @@ class ImportEngine:
             return self._inventory(uid,connection)
 
     def _inventory(self,uid,connection):
+        from .reviewed_import import ReviewedImportAdapter
+        reviewed=isinstance(self.adapter,ReviewedImportAdapter)
+        if reviewed:self.adapter.check_inventory_review()
         c,volumes,readable=self.adapter.inspect(connection,uid)
         result=[]
         for v in readable:
             result.extend({"path":[v.id,*e.path],"kind":e.kind,"bytes":e.size,"mtime_ns":e.mtime_ns} for e in v.entries)
+        if reviewed:self.adapter.finish_inventory(connection,uid)
         return {"connection":c.id,"volumes":volumes,"entries":result,
                 "selection_default":"all readable volumes and entries"}
 

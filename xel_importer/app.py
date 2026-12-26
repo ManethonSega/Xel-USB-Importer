@@ -836,10 +836,15 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             refresh_dplus_review()
             reviewed=app.state.reviewed_import
             if reviewed is None:raise ImportDenied("Disposable reviewed import unavailable")
-            reviewed.bind_preview_scope(payload.connection,uid,payload.root,payload.parts,payload.name)
+            adapter=reviewed.choose(payload.connection) if isinstance(reviewed,ReviewedImports) else reviewed
+            adapter.check_inventory_review()
+            if payload.cursor is not None:
+                if payload.page_size is None:raise ImportDenied('Page size required with cursor')
+                adapter.validate_request(payload.connection,uid,payload.root,payload.parts,payload.name)
+            else:
+                adapter.bind_preview_scope(payload.connection,uid,payload.root,payload.parts,payload.name)
             if payload.page_size is not None:
                 return app.state.imports.inventory_page(uid,payload.connection,payload.page_size,payload.cursor)
-            if payload.cursor is not None:raise ImportDenied('Page size required with cursor')
             return app.state.imports.inventory(uid,payload.connection)
 
     def schedule(payload):
