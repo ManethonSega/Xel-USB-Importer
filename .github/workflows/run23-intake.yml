@@ -32,6 +32,11 @@ jobs:
           python3 tests/run23_distributor.py
           # Connected intake only. Simulate updates in a disposable copy, never start Xel.
           docker run --pull=never --rm --user 0:0 --entrypoint sh "$image" -ec 'apt-get update -o APT::Update::Error-Mode=any && apt-get -s upgrade' | tee evidence/available.txt
+      - name: Record published wheel and public CVE assessment metadata
+        run: |
+          curl -fsSL --retry 3 https://pypi.org/pypi/pip/json -o /tmp/pip.json
+          python3 -c 'import json; d=json.load(open("/tmp/pip.json")); print(d["info"]["version"],[(r["filename"],r["digests"]["sha256"]) for r in d["urls"]],len(d["vulnerabilities"]))'
+          python3 tests/run23_distributor.py --ratings
       - uses: actions/upload-artifact@v4
         if: always()
         with:

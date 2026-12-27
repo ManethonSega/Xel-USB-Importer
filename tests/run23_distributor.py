@@ -59,3 +59,29 @@ if __name__ == "__main__":
                       fetch("https://pypi.org/pypi/pip/25.0.1/json"))
     Path("evidence/distributor.json").write_text(json.dumps(dict(inputs=hashes, matches=matches)))
     print(Counter((m["status"], m.get("urgency")) for m in matches))
+
+if __name__ == "__main__" and "--ratings" in __import__("sys").argv:
+    import concurrent.futures
+    import re
+    def rating(cve):
+        if not re.fullmatch(r"CVE-[0-9]{4}-[0-9]{4,}", cve):
+            raise ValueError(cve)
+        year, number = cve.split("-")[1:]
+        path = f"{year}/{number[:-3]}xxx/{cve}.json"
+        try:
+            with urllib.request.urlopen("https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/" + path, timeout=12) as result:
+                data = json.load(result)
+            if data["cveMetadata"]["cveId"] != cve:
+                raise ValueError("Unexpected record")
+            containers = data["containers"]
+            scores = [metric[k]["baseScore"] for source in [containers["cna"], *containers.get("adp", [])]
+                      for metric in source.get("metrics", []) for k in metric if k.startswith("cvssV")
+                      and "baseScore" in metric[k]]
+            return cve, max(scores, default=None)
+        except (OSError, KeyError, ValueError):
+            return cve, None
+
+    with concurrent.futures.ThreadPoolExecutor(5) as pool:
+        scores = dict(pool.map(rating, sorted({r["advisory"][7:] for r in matches if r["advisory"].startswith("DEBIAN-CVE-")})))
+    Path("evidence/ratings.json").write_text(json.dumps(scores))
+    print("Ratings", len(scores), "unknown", sum(n is None for n in scores.values()))
