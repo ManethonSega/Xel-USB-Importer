@@ -16,9 +16,13 @@ def main():
     subprocess.run([sys.executable,"-m","PyInstaller","--noconfirm","--clean","--onedir",
                     "--name","XelDesktop","--distpath",str(work),"--workpath",str(work/"build"),
                     "--specpath",str(work),"--paths",str(root),str(base/"launch.py")],check=True,cwd=root)
+    subprocess.run([sys.executable,"-m","PyInstaller","--noconfirm","--clean","--onedir",
+                    "--name","XelDeviceAuthority","--distpath",str(work),"--workpath",str(work/"build"),
+                    "--specpath",str(work),"--paths",str(root),str(base/"launch_authority.py")],check=True,cwd=root)
     bundle=work/"package"
     bundle.mkdir()
     shutil.copytree(work/"XelDesktop",bundle/"XelDesktop")
+    shutil.copytree(work/"XelDeviceAuthority",bundle/"XelDeviceAuthority")
     installer="install-windows.ps1" if os.name=="nt" else "install-linux.sh"
     shutil.copy2(base/installer,bundle/installer)
     shutil.copy2(base/"README.md",bundle/"README.md")
@@ -37,7 +41,7 @@ def main():
                     shutil.copy2(p,dest)
     (bundle/"runtime.json").write_text(json.dumps({"revision":os.environ.get("GITHUB_SHA","local"),
        "platform":sys.platform,"python":sys.version,"pytsk3":d.version,
-       "build_tool":importlib.metadata.version("pyinstaller"),"physical_usb":"disabled",
+       "build_tool":importlib.metadata.version("pyinstaller"),"physical_usb":"optional_authority_development_not_hardware_qualified",
        "parser_source":"https://pypi.org/project/pytsk3/20261210/"},indent=2)+"\n")
     output=shutil.make_archive(str(work/"XelDesktop-dev"),"zip" if os.name=="nt" else "gztar",bundle)
     h=hashlib.sha256()

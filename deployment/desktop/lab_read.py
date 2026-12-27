@@ -4,8 +4,13 @@ import hashlib
 import os
 from pathlib import Path
 import sys
+import subprocess
+import tempfile
+import json
 import pytsk3 as tsk
 from xel_desktop.block_reader import ProtectedBlock
+from xel_desktop.native_authority import linux_geometry, linux_set_readonly, windows_geometry, windows_set_readonly, windows_handle
+from xel_desktop.live import Authority, Broker, Source
 from xel_desktop.reader import volumes, walk, content
 
 
@@ -32,14 +37,35 @@ def marker(source, name, data, deleted=False):
     source.check()
 
 
-def linux(device, backing):
+def job_journey(source,expected_sha):
+    authority=Authority();authority.publish(Source('hosted-generated','Hosted disposable disk',source))
+    broker=Broker(authority).start()
+    try:
+        with tempfile.TemporaryDirectory(prefix='xel-ordinary-',dir=os.environ['RUNNER_TEMP']) as tmp:
+            opts={}
+            if os.name!='nt' and os.geteuid()==0:
+                import pwd
+                account=pwd.getpwnam(os.environ['SUDO_USER'])
+                os.chown(tmp,account.pw_uid,account.pw_gid)
+                opts.update(user=account.pw_uid,group=account.pw_gid,extra_groups=[])
+            result=subprocess.run([sys.executable,'-m','deployment.desktop.lab_live_job',tmp,expected_sha],input=json.dumps(broker.receipt)+'\n',text=True,check=True,timeout=300,**opts)
+    finally:broker.close()
+
+
+def digest(source):
+    h=hashlib.sha256()
+    for pos in range(0,source.length,1024*1024):h.update(source.read_at(pos,min(1024*1024,source.length-pos)))
+    return h.hexdigest()
+
+
+def linux(device, backing, protect=False):
     p = Path(device)
     b = Path(backing).resolve(strict=True)
     root = Path(os.environ['RUNNER_TEMP']).resolve(strict=True)
     assert p.parent == Path('/dev') and p.name.startswith('loop') and p.name[4:].isdigit()
     assert b.is_relative_to(root) and b.parent.name.startswith('xel-loop-')
     st = b.stat()
-    fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    fd = os.open(p, os.O_RDONLY | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC)
     try:
         d = os.fstat(fd)
         link = Path('/sys/dev/block') / f'{os.major(d.st_rdev)}:{os.minor(d.st_rdev)}' / 'loop/backing_file'
@@ -47,6 +73,8 @@ def linux(device, backing):
             assert Path(link.read_text().strip()) == b
             now = b.stat()
             assert (now.st_dev, now.st_ino, now.st_size) == (st.st_dev, st.st_ino, st.st_size)
+        if protect:
+            linux_set_readonly(fd,linux_geometry(fd),identity);print("PASS native Linux automatic read-only mutation on generated loop");return
         source = ProtectedBlock(fd, identity)
         marker(source, 'HELLO.TXT', b'Saved on fixture-a\n')
         # The FAT fixture's deleted name loses its leading character. Match
@@ -62,10 +90,11 @@ def linux(device, backing):
         assert b'Deleted but still recoverable on fixture-a\n' in candidates
         assert hashlib.sha256(source.read_at(0,source.length)).hexdigest() == hashlib.sha256(whole_disk('fixture-a')).hexdigest()
         print('PASS direct protected Linux block read, allocated-file extraction, deleted-candidate extraction and unchanged sector digest')
+        expected=digest(source);job_journey(source,expected);assert digest(source)==expected
     finally:os.close(fd)
 
 
-def windows(number, length):
+def windows(number, length, protect=False):
     # The parent script creates a unique VHD and verifies exact association,
     # geometry, non-system status and read-only state before and after this.
     from ctypes import wintypes as w
@@ -73,6 +102,15 @@ def windows(number, length):
     k.CreateFileW.argtypes = [w.LPCWSTR,w.DWORD,w.DWORD,ctypes.c_void_p,w.DWORD,w.DWORD,w.HANDLE]
     k.CreateFileW.restype = w.HANDLE
     k.CloseHandle.argtypes = [w.HANDLE];k.CloseHandle.restype = w.BOOL
+    if protect:
+        handle,close=windows_handle(r'\\.\PhysicalDrive'+str(number),True)
+        try:
+            geom=windows_geometry(handle)
+            assert geom[:3]==(number,length,15),geom
+            windows_set_readonly(handle,geom,lambda:None)
+            print('PASS native Windows automatic read-only mutation on generated VHD')
+        finally:close()
+        return
     handle = k.CreateFileW(r'\\.\PhysicalDrive' + str(number), 0x80000000, 3, None, 3, 0, None)
     if handle == ctypes.c_void_p(-1).value:raise ctypes.WinError(ctypes.get_last_error())
     try:
@@ -109,10 +147,11 @@ def windows(number, length):
                     except (RuntimeError,OSError):pass
         assert recovered, 'Known deleted NTFS candidate bytes not recovered' 
         print('PASS direct protected Windows VHD block read, allocated-file and deleted-candidate extraction through TSK')
+        expected=digest(source);job_journey(source,expected);assert digest(source)==expected
     finally:k.CloseHandle(handle)
 
 
 if __name__ == '__main__':
     assert os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('RUNNER_ENVIRONMENT') == 'github-hosted'
-    if os.name == 'nt':windows(int(sys.argv[1]), int(sys.argv[2]))
-    else:linux(sys.argv[1], sys.argv[2])
+    if os.name == 'nt':windows(int(sys.argv[1]), int(sys.argv[2]), '--protect' in sys.argv)
+    else:linux(sys.argv[1], sys.argv[2], '--protect' in sys.argv)

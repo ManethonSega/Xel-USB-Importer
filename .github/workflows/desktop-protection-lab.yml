@@ -7,6 +7,10 @@ on:
       - 'deployment/desktop/lab_read.py'
       - 'xel_desktop/block_reader.py'
       - 'xel_desktop/reader.py'
+      - 'xel_desktop/native_authority.py'
+      - 'xel_desktop/live.py'
+      - 'xel_desktop/jobs.py'
+      - 'deployment/desktop/lab_live_job.py'
       - '.github/workflows/desktop-protection-lab.yml'
   workflow_dispatch:
 permissions:
@@ -14,7 +18,7 @@ permissions:
 jobs:
   windows-generated-disk:
     runs-on: windows-2025
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,7 +34,7 @@ jobs:
         run: ./deployment/desktop/lab_windows_protection.ps1
   linux-generated-loop:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -49,7 +53,7 @@ jobs:
           work="$(mktemp -d "$RUNNER_TEMP/xel-loop-XXXXXXXX")"
           python -c 'from xel_importer.raw_fixture import whole_disk; import sys; open(sys.argv[1], "xb").write(whole_disk("fixture-a"))' "$work/medium.raw"
           hash="$(sha256sum "$work/medium.raw")"
-          loop="$(sudo losetup --find --show --read-only "$work/medium.raw")"
+          loop="$(sudo losetup --find --show "$work/medium.raw")"
           cleanup() {
             if test "$(sudo losetup --noheadings -O BACK-FILE "$loop" | xargs)" = "$work/medium.raw"; then
               sudo losetup --detach "$loop"
@@ -57,6 +61,8 @@ jobs:
           }
           trap cleanup EXIT
           test "$(sudo losetup --noheadings -O BACK-FILE "$loop" | xargs)" = "$work/medium.raw"
+          export PYTHONPATH="$PWD"
+          sudo --preserve-env=RUNNER_TEMP,RUNNER_ENVIRONMENT,GITHUB_ACTIONS,PYTHONPATH "$(command -v python)" -m deployment.desktop.lab_read "$loop" "$work/medium.raw" --protect
           test "$(sudo blockdev --getro "$loop")" = 1
           if printf y | sudo dd of="$loop" bs=1 count=1 conv=notrunc status=none; then
             echo "Unexpected writable loop device" >&2

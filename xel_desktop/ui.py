@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import time
 import tkinter as tk
-from tkinter import ttk, filedialog, messagebox
+from tkinter import ttk, filedialog, messagebox, simpledialog
 
 from .jobs import Workspace
 from .runtime import start_worker
@@ -22,14 +22,14 @@ class Desktop:
         style.configure("Treeview",rowheight=27)
         outer=ttk.Frame(root,padding=16);outer.pack(fill="both",expand=True)
         ttk.Label(outer,text="Xel USB Importer",style="Title.TLabel").pack(anchor="w")
-        ttk.Label(outer,text="Desktop development build · Saved images only · Physical USB access is disabled").pack(anchor="w",pady=(2,10))
+        ttk.Label(outer,text="Desktop development build · Saved images and approved protected sources").pack(anchor="w",pady=(2,10))
         bar=ttk.Frame(outer);bar.pack(fill="x")
         ttk.Button(bar,text="Add saved raw image",command=self.add).pack(side="left")
         self.images=ttk.Combobox(bar,state="readonly",width=58)
         self.images.pack(side="left",padx=8,fill="x",expand=True)
         self.images.bind("<<ComboboxSelected>>",lambda _:self.select_image())
         ttk.Button(bar,text="Index image",command=self.index).pack(side="left")
-        ttk.Button(bar,text="USB status",command=self.usb).pack(side="left",padx=(4,0))
+        ttk.Button(bar,text="Protected USB",command=self.usb).pack(side="left",padx=(4,0))
         self.status=tk.StringVar(value="Choose a disposable test image to begin.")
         ttk.Label(outer,textvariable=self.status,wraplength=950).pack(anchor="w",pady=8)
         nav=ttk.Frame(outer);nav.pack(fill="x")
@@ -52,7 +52,7 @@ class Desktop:
         actions=ttk.Frame(outer);actions.pack(fill="x",pady=(8,8))
         for label,fn in [("Import all files",lambda:self.submit("files",False)),
                          ("Export selection",lambda:self.submit({0:"files",1:"deleted",2:"signature"}[self.category],True)),
-                         ("Copy complete raw image",lambda:self.submit("image",False))]:
+                         ("Create complete disk image",lambda:self.submit("image",False))]:
             ttk.Button(actions,text=label,command=fn).pack(side="left",padx=(0,6))
         ttk.Label(actions,text="Delay (minutes)").pack(side="left",padx=(8,4))
         self.delay=tk.StringVar(value="0");ttk.Spinbox(actions,from_=0,to=1440,width=6,textvariable=self.delay).pack(side="left")
@@ -106,7 +106,7 @@ class Desktop:
         index=self.images.current()
         if index>=0:
             self.image=self.registered[index]["id"]
-            self.status.set("Image registered. Index it to browse folders.")
+            self.status.set("Source registered. Index it to browse folders.")
             self.set_view(0)
 
     def index(self):
@@ -123,13 +123,34 @@ class Desktop:
                                   self.status.set("Signature candidates: completeness and original names unknown.")))
 
     def usb(self):
-        from .devices import inventory
+        from .live import list_sources, ClientSession
+        target=self.w.state/"device-authority.json"
+        if not target.exists():
+            value=simpledialog.askstring("Connect device authority", "Enter the local connection receipt from the separately installed device authority. This does not grant administrator access.",show="*",parent=self.root)
+            if not value:return
+            def configure():
+                receipt=json.loads(value)
+                session=ClientSession(receipt)
+                try:session.request({"op":"list"})
+                finally:session.close()
+                with open(target,"x",encoding="ascii") as f:json.dump(receipt,f)
+            try:configure()
+            except Exception as exc:messagebox.showerror("Xel",str(exc),parent=self.root);return
         def display(rows):
-            summary="\n".join(f"{r['name']} | {r['size']:,} bytes | "+("reported read-only" if r['readonly'] else "reported writable")
-                              for r in rows) or "No USB disks observed."
-            self.status.set("USB discovery only. Physical access remains disabled.")
-            messagebox.showinfo("USB status",summary+"\n\nNo source can be opened or changed by this development build.",parent=self.root)
-        self.async_work("Checking connected USB disk metadata…",inventory,display)
+            if not rows:
+                self.status.set("No approved and verified read-only source is available.");return
+            dialog=tk.Toplevel(self.root);dialog.title("Verified read-only sources");dialog.transient(self.root)
+            ttk.Label(dialog,text="Select an approved protected source to register. Earlier changes before protection are unknown.",wraplength=550).pack(padx=12,pady=8)
+            listing=tk.Listbox(dialog,width=75,height=min(10,len(rows)),exportselection=False)
+            for row in rows:listing.insert("end",f"{row['label']} | {row['length']:,} bytes | Read-only verified")
+            listing.pack(padx=12,pady=8);listing.selection_set(0)
+            def choose():
+                if not listing.curselection():return
+                key=rows[listing.curselection()[0]]["key"]
+                dialog.destroy()
+                self.async_work("Verifying the complete protected baseline…",lambda:self.w.register_live(key),self.refresh_images)
+            ttk.Button(dialog,text="Register source",command=choose).pack(pady=8)
+        self.async_work("Checking approved read-only sources…",lambda:list_sources(self.w.state),display)
 
     def set_view(self,category):
         self.category=category;self.parent=();self.after=0;self.search.set("");self.show()

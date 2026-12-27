@@ -61,7 +61,21 @@ def coordinate(workspace,*,idle_timeout=0):
             # process vanished may continue from the durable publication intent.
             children={k:p for k,p in children.items() if p.poll() is None}
             with workspace.connect() as c:
-                candidates=list(c.execute("SELECT id,status,due FROM jobs WHERE status IN ('queued','running') ORDER BY due,id"))
+                candidates=list(c.execute("SELECT id,status,due,image FROM jobs WHERE status IN ('queued','running','waiting-source') ORDER BY due,id"))
+            # A disconnected source waits without spawning a worker repeatedly.
+            # Reopen still checks the exact baseline before any retained output.
+            waiting=[r for r in candidates if r["status"]=="waiting-source" and r["due"]<=time.time()]
+            if waiting:
+                try:
+                    from .live import list_sources
+                    available={r["key"] for r in list_sources(workspace.state)}
+                except (OSError,ValueError,RuntimeError,EOFError):available=set()
+                with workspace.connect() as c:
+                    for row in waiting:
+                        source=workspace.live_source(row["image"])
+                        if source and source["source_key"] in available:
+                            c.execute("UPDATE jobs SET status='queued',due=? WHERE id=? AND status='waiting-source'",(time.time(),row["id"]))
+                        else:c.execute("UPDATE jobs SET due=? WHERE id=? AND status='waiting-source'",(time.time()+5,row["id"]))
             active=set(children)
             stopping=stop.exists()
             for row in candidates:

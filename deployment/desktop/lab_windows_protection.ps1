@@ -52,7 +52,8 @@ try {
     if ($disk.IsReadOnly) { throw 'Expected initial writable generated VHD' }
     # This is the intended Windows post-mount mechanism, bound exclusively
     # to the generated disk object. No writable source is accepted by Xel.
-    Set-Disk -InputObject $disk -IsReadOnly $true -ErrorAction Stop
+    python -m deployment.desktop.lab_read $disk.Number $disk.Size --protect
+    if ($LASTEXITCODE -ne 0) { throw "Native protective attribute operation failed" }
     $protected = Assert-XelLabDisk
     if (-not $protected.IsReadOnly) { throw 'Disk did not report read-only' }
     $recheck = Get-Partition -DiskNumber $protected.Number -PartitionNumber $partition.PartitionNumber

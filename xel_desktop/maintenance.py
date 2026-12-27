@@ -63,6 +63,6 @@ def restore(source,target):
         if c.execute("PRAGMA integrity_check").fetchone()[0]!="ok":
             raise paths.Denied("Backup database invalid")
         # Never resume restored work before the operator's fresh review.
-        c.execute("UPDATE jobs SET status='paused',message='Restored backup. Review source and destination before resuming.' WHERE status IN ('queued','running','interrupted')")
+        c.execute("UPDATE jobs SET status='paused',message='Restored backup. Review source and destination before resuming.' WHERE status IN ('queued','running','interrupted','waiting-source')")
         c.execute("UPDATE images SET status='incomplete' WHERE status='indexing'")
     return Workspace(target)

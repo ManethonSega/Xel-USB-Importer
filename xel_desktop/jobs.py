@@ -13,7 +13,7 @@ import sqlite3
 import time
 import uuid
 
-from . import paths, reader
+from . import paths, reader, live
 from .paths import Denied
 
 def dump(value):
@@ -26,6 +26,9 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS images(
  id TEXT PRIMARY KEY, path TEXT NOT NULL, stamp TEXT NOT NULL, sha TEXT NOT NULL,
  status TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS live_sources(
+ image TEXT PRIMARY KEY, source_key TEXT NOT NULL, generation TEXT NOT NULL,
+ protected_since REAL NOT NULL, label TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS entries(
  id INTEGER PRIMARY KEY, image TEXT NOT NULL, path TEXT NOT NULL, parent TEXT NOT NULL,
  volume INTEGER NOT NULL, offset INTEGER NOT NULL, inode INTEGER NOT NULL,
@@ -83,6 +86,24 @@ class Workspace:
             c.execute("INSERT INTO images VALUES(?,?,?,?,?)",(key,p,dump(st),digest,"registered"))
         return key
 
+    def register_live(self, source_key):
+        """Pin a separately granted medium to a whole-source baseline digest."""
+        with live.opened(self.state, source_key) as f:
+            digest=paths.hash_handle(f)
+            f.check()
+            info=dict(f.info)
+        stamp=["protected-block",source_key,info["length"],info["sector"]]
+        with self.connect() as c:
+            row=c.execute("SELECT images.id FROM images JOIN live_sources ON live_sources.image=images.id WHERE source_key=? AND sha=? AND stamp=?",(source_key,digest,dump(stamp))).fetchone()
+            if row:return row[0]
+            key=uid()
+            c.execute("INSERT INTO images VALUES(?,?,?,?,?)",(key,"Protected USB: "+info["label"],dump(stamp),digest,"registered"))
+            c.execute("INSERT INTO live_sources VALUES(?,?,?,?,?)",(key,source_key,info["generation"],info["protected_since"],info["label"]))
+        return key
+
+    def live_source(self,key):
+        with self.connect() as c:return c.execute("SELECT * FROM live_sources WHERE image=?",(key,)).fetchone()
+
     def image(self,key):
         with self.connect() as c:
             row=c.execute("SELECT * FROM images WHERE id=?",(key,)).fetchone()
@@ -93,6 +114,21 @@ class Workspace:
     @contextlib.contextmanager
     def open_image(self,key):
         image=self.image(key)
+        source=self.live_source(key)
+        if source:
+            with live.opened(self.state,source["source_key"]) as f:
+                expected=json.loads(image["stamp"])
+                if ["protected-block",f.info["key"],f.length,f.info["sector"]]!=expected or paths.hash_handle(f)!=image["sha"]:
+                    raise Denied("Connected medium differs from the registered protected baseline")
+                try:yield f
+                except BaseException:
+                    f.check()  # classify a withdrawn source, even if TSK wrapped the error
+                    raise
+                f.check()
+                if paths.hash_handle(f)!=image["sha"]:raise Denied("Connected medium changed during work")
+                f.check()
+                with self.connect() as c:c.execute("UPDATE live_sources SET generation=?,protected_since=? WHERE image=?",(f.info["generation"],f.info["protected_since"],key))
+            return
         with paths.read_file(image["path"],json.loads(image["stamp"])) as f:
             if paths.hash_handle(f)!=image["sha"]:
                 raise Denied("Image digest differs from its registration")
@@ -295,7 +331,7 @@ class Workspace:
             return dict(c.execute("SELECT status,count(*) FROM items WHERE job=? GROUP BY status",(key,)).fetchall())
 
     def control(self,key,action):
-        allowed={"pause":("running","queued"),"cancel":("running","queued","paused","interrupted"),
+        allowed={"pause":("running","queued","waiting-source"),"cancel":("running","queued","paused","interrupted","waiting-source"),
                  "resume":("paused","interrupted")}
         result={"pause":"paused","cancel":"cancelled","resume":"queued"}
         if action not in allowed:raise Denied("Unknown control")
@@ -354,8 +390,9 @@ class Workspace:
                 c.execute("UPDATE jobs SET status=? WHERE id=? AND status='running'",(outcome,key))
         except BaseException as exc:
             with self.connect() as c:
-                c.execute("UPDATE jobs SET status='interrupted',message=? WHERE id=? AND status='running'",
-                          (str(exc)[:500],key))
+                next_status="waiting-source" if isinstance(exc,live.SourceUnavailable) and self.live_source(job["image"]) else "interrupted"
+                c.execute("UPDATE jobs SET status=?,message=?,due=CASE WHEN ?='waiting-source' THEN ? ELSE due END WHERE id=? AND status='running'",
+                          (next_status,str(exc)[:500],next_status,time.time()+5,key))
             raise
 
     def copy_item(self,job,row,blocks,hook):
@@ -415,5 +452,10 @@ class Workspace:
         if job["mode"] in ("signature","deleted"):
             job["meaning"]="Exported bytes checked. Original path, deletion, intactness and completeness may be uncertain."
         elif job["mode"]=="image":
-            job["meaning"]="Verified copy of a saved regular file. Original physical sector coverage is not established by this job."
+            job["meaning"]="Verified complete protected raw block copy; unreadable sectors prevent a verified result." if self.live_source(job["image"]) else "Verified copy of a saved regular file. Original physical sector coverage is not established by this job."
+        source=self.live_source(job["image"])
+        if source:
+            job["protected_source"]={k:source[k] for k in ("label","generation","protected_since")}
+            job["source_baseline_sha256"]=self.image(job["image"])["sha"]
+            job["earlier_changes"]="Unknown before protection"
         return job
