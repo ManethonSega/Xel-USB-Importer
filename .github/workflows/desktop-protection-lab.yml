@@ -1,0 +1,49 @@
+name: Run W and L isolated operating-system protection trials
+on:
+  push:
+    branches: ['feature/option-w-native-windows']
+    paths:
+      - 'deployment/desktop/lab_windows_protection.ps1'
+      - '.github/workflows/desktop-protection-lab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-generated-disk:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Post-mount disk attribute on generated VHD only
+        shell: pwsh
+        run: ./deployment/desktop/lab_windows_protection.ps1
+  linux-generated-loop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Independent read-only loop block denial
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          work="$(mktemp -d "$RUNNER_TEMP/xel-loop-XXXXXXXX")"
+          truncate -s 64M "$work/medium.raw"
+          printf xel-disposable | dd of="$work/medium.raw" conv=notrunc status=none
+          hash="$(sha256sum "$work/medium.raw")"
+          loop="$(sudo losetup --find --show --read-only "$work/medium.raw")"
+          cleanup() {
+            if test "$(sudo losetup --noheadings -O BACK-FILE "$loop" | xargs)" = "$work/medium.raw"; then
+              sudo losetup --detach "$loop"
+            fi
+          }
+          trap cleanup EXIT
+          test "$(sudo losetup --noheadings -O BACK-FILE "$loop" | xargs)" = "$work/medium.raw"
+          test "$(sudo blockdev --getro "$loop")" = 1
+          if printf y | sudo dd of="$loop" bs=1 count=1 conv=notrunc status=none; then
+            echo "Unexpected writable loop device" >&2
+            exit 1
+          fi
+          test "$hash" = "$(sha256sum "$work/medium.raw")"
+          echo "PASS: read-only generated loop rejected an independent write and retained its original hash"
