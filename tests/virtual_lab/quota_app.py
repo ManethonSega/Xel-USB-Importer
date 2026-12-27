@@ -173,11 +173,62 @@ def image_case(db,root,state,mode):
         native.run=original_run
         imports.shutdown();broker.close()
 
+def recovery_case(db,root,state,mode):
+    """Stop at a real saved-image write while the second client changes storage."""
+    from unittest.mock import patch
+    from xel_importer import imaging, recovery_scan
+    db.bind_mode("C" if mode.endswith("-C") else "D+")
+    adapter=DemoAdapter(db)
+    imports=ImportEngine(db,adapter)
+    engine=ArchiveEngine(db,adapter,imports)
+    try:
+        png=raw_fixture.png()
+        source=root/(mode+".img")
+        data=(bytes(512)+png).ljust(1024**2,b"\0")
+        with source.open("xb") as out:
+            out.write(data)
+            out.flush()
+            os.fsync(out.fileno())
+        key=engine.register(1,"root",[],source.name,mode,[])
+        from xel_importer.jobs import JobManager
+        jobs=JobManager(db,imports,engine)
+        service=recovery_scan.ScanService(engine,jobs)
+        try:
+            service.request(1,key,"start")
+            service.thread.join(25)
+            scan=service.request(1,key,"status")
+            assert not scan["running"] and not scan["error"],scan
+            entry,=scan["entries"]
+        finally:
+            service.shutdown()
+            jobs.shutdown()
+        job=engine.prepare_recovery(1,key,"root",[],mode,"carve",[entry["id"]])
+        original=imaging.write_all
+        def admitted(fd,payload,offset):
+            assert payload==png and offset==0
+            rendezvous(state)
+            original(fd,payload,offset)
+        with patch.object(imaging,"write_all",admitted):
+            engine.run_recovery(job)
+        report=engine.report(1,job)
+        assert data==source.read_bytes()
+        final=root/mode/entry["path"][0]
+        if "-control-" in mode:
+            assert report["state"]=="completed" and final.read_bytes()==png,report
+        else:
+            assert_interrupted(db,job,report)
+            assert not report["entries"] and not final.exists(),report
+        print("PASS: saved image intact, recovery result and independent output agree",mode,flush=True)
+    finally:
+        imports.shutdown()
+
+
 def main(root,state,mode):
     if os.geteuid()==0 or root.name not in ("client1","client1-scoped","client1-mid") or not root.parent.name.startswith("xel-zfs-ci-") or state.parent!=root.parent:
         raise RuntimeError("Only non-root disposable quota lab worker")
     db=db_setup(state,root)
-    if mode in ("image","image-control","image-payload","scope-image"):image_case(db,root,state,mode)
+    if mode.startswith("restore-"):recovery_case(db,root,state,mode)
+    elif mode in ("image","image-control","image-payload","scope-image"):image_case(db,root,state,mode)
     elif mode in ("positive","import","rename","revoke","disconnect","dataset-import","revoke-write","disconnect-write","competing","scope-import"):import_case(db,root,state,mode)
     else:raise RuntimeError("Unexpected qualification mode")
 

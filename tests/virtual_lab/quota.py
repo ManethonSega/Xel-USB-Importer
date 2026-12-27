@@ -252,7 +252,11 @@ read only = yes
         run("setfacl","-m",f"u:{two}:rwx",a/"rename-origin")
         (a/"rename-origin"/"sentinel.txt").write_bytes(b"untouched")
         os.chmod(a/"rename-origin"/"sentinel.txt",0o644)
-        for mode in ("positive","image-control","import","image","image-payload","dataset-import","competing","revoke","revoke-write","scope-import","scope-image","rename","disconnect-write","disconnect"):
+        modes=("positive","image-control","import","image","image-payload","dataset-import","competing","revoke","revoke-write","scope-import","scope-image","rename","disconnect-write","disconnect")
+        if sys.argv[1:]==["--recovery"]:
+            modes=[f"restore-{action}-{method}" for method in ("C","Dplus")
+                   for action in ("control","quota","acl","move")]
+        for mode in modes:
             state=base/("app-"+mode);state.mkdir(mode=0o700);os.chown(state,uid,gid)
             proc=subprocess.Popen([sys.executable,"-u",str(repo/"tests/virtual_lab/quota_app.py"),str(scoped_client if mode.startswith("scope-") else mid_client if mode=="disconnect-write" else m1),str(state),mode],
                                   env=env,user=uid,group=gid,extra_groups=[],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
@@ -263,7 +267,7 @@ read only = yes
                         out,err=proc.communicate();raise RuntimeError("App lab stopped before admitted checkpoint: "+out+err)
                     if time.monotonic()>deadline:raise RuntimeError("App lab checkpoint timed out")
                     time.sleep(.025)
-                if mode in ("import","image","image-payload"):
+                if mode in ("import","image","image-payload") or mode.startswith("restore-quota-"):
                     # Actual quota changes after preflight and after the
                     # app reached its write boundary; another server client
                     # can still allocate data while this account is denied.
@@ -274,6 +278,12 @@ read only = yes
                     client("import pathlib,sys; pathlib.Path(sys.argv[1]).write_bytes(b'allowed other client')",m2/("compete-"+mode+".txt"))
                     assert (a/("compete-"+mode+".txt")).stat().st_uid==u2
                     print(json.dumps({"scenario":mode,"quota_denial":witness,"pool_free":int(output("zpool","list","-Hp","-o","free",pool))}),flush=True)
+                elif mode.startswith("restore-acl-"):
+                    assert (a/mode).stat().st_uid==u1
+                    (a/mode).chmod(0o500)
+                elif mode.startswith("restore-move-"):
+                    client("import pathlib,sys; p=pathlib.Path(sys.argv[1]); p.rename(p.with_name(p.name+'-old')); p.mkdir(); (p/'marker').write_bytes(b'preserved')",m2/mode)
+                    run("setfacl","-m",f"u:{one}:rwx",a/mode)
                 elif mode=="dataset-import":
                     # No user limit reached; another real client fills the
                     # dataset at the admitted application payload boundary.
@@ -338,7 +348,18 @@ else:raise AssertionError('unauthorized write succeeded')
                 (state/"continue").touch()
                 out,err=proc.communicate(timeout=150);print(out,end="",flush=True)
                 if proc.returncode:raise RuntimeError("Quota app lab failure: "+err)
-                if mode=="positive":
+                if mode.startswith("restore-"):
+                    from xel_importer.raw_fixture import png
+                    out=a/mode
+                    if "-control-" in mode:
+                        payload,=out.iterdir()
+                        assert payload.read_bytes()==png()
+                    elif "-move-" in mode:
+                        assert list(out.iterdir())==[out/"marker"] and (out/"marker").read_bytes()==b"preserved"
+                        assert all(f.name.startswith(".xel-partial-") for f in (a/(mode+"-old")).iterdir())
+                    else:
+                        assert all(f.name.startswith(".xel-partial-") for f in out.iterdir())
+                elif mode=="positive":
                     assert (a/"positive-import"/"volume-01"/"DOCS"/"HELLO.TXT").read_bytes()==b"Saved on fixture-a\n"
                 elif mode=="image-control":
                     from xel_importer.raw_fixture import whole_disk
@@ -378,7 +399,7 @@ else:raise AssertionError('unauthorized write succeeded')
                     assert (m1/"fallback-sentinel").read_bytes()==b"local only"
             finally:
                 if proc.poll() is None:proc.kill();proc.wait(timeout=10)
-                if mode in ("import","image","image-payload"):
+                if mode in ("import","image","image-payload") or mode.startswith("restore-quota-"):
                     run("zfs","set",f"userquota@{u1}=48M",pool+"/allowed")
                 if mode=="dataset-import":
                     run("zfs","set","quota=96M",pool+"/allowed")
