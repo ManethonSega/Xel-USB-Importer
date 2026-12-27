@@ -2,7 +2,7 @@
 
 ## Decision on 27 December 2026
 
-**Core workflow passed on C and D+ in prepared disposable labs. Software release is on hold.** All seven jobs for [435233c](https://github.com/ManethonSega/Xel-USB-Importer/tree/435233ca34391e8b2f1cae3c62c0f797469664da) succeeded. The separate ordinary-profile job also passed. No runtime or installer file changed between that candidate and the supplemental tests. Main remains at the pre-run baseline. No server, original drive or physical qualification was used.
+**The five actions passed on C and D+ in prepared disposable labs. Software release is on hold.** The [latest candidate](https://github.com/ManethonSega/Xel-USB-Importer/tree/addf3178a92f2617f6131840b8cb452362ede82e) updates the recovery and preview programs and corrects two interruption paths. See [installation and handover](installation.md), [advisory assessment](applicability.md) and [setup procedure](../../RUN_23_SETUP.md). Earlier results remain scoped to their respective builds. No server, original drive or physical qualification was used.
 
 | Operator action | C | D+ | Independent reference |
 | --- | --- | --- | --- |
@@ -42,7 +42,18 @@ Expected Actions jobs are standalone regression, build and independent reload (i
 
 The task matrix in [Run 23](../../RUN_23.md) governs closure. Use focused tests before candidate qualification, independent known bytes and a consolidated review. Do not mix builds or use original disks.
 
-## Candidate and corrections
+### Execution record
+
+| Practice | Application and evidence |
+| --- | --- |
+| using-agent-skills, context-engineering, planning-and-task-breakdown, spec-driven-development, constraint-driven-development | Reconciled the [scope](../../REQUIREMENTS.md#core-workflow) and [task dependencies](../../RUN_23.md) with the operator decisions before evaluating the evidence. Preserved H01 through H12 for each method. |
+| source-driven-development, security-and-hardening, doubt-driven-development | Compared [upstream fixes](applicability.md), actual packaged versions, loader evidence, signed upgrade simulation and release hashes. |
+| incremental-implementation, test-driven-development, debugging-and-error-recovery, code-simplification | Reproduced the virtual disk and late directory issues in the [guest tests](../../../tests/test_run6.py) and [release tests](../../../tests/test_run225_service_stop.py). Reused shared inventory reconciliation. |
+| api-and-interface-design, frontend-ui-engineering, browser-testing-with-devtools, observability-and-instrumentation | Tested the HTTPS API, administrator control, actual setup screens, denied states and redaction in the [browser](../../../tests/lab_operator_browser.py) and [installation](../../../tests/lab_run23_install.py) drivers. |
+| performance-optimization, deprecation-and-migration | Repeated the [large scan](#recovery-scale). Checked preserved state on [upgrade and rollback](#t05-migration-and-rollback). |
+| code-review-and-quality, git-workflow-and-versioning, documentation-and-adrs, ci-cd-and-automation, shipping-and-launch, verification-before-completion | Used a consolidated review, separate application and test revisions, independent archive checks and a [setup and rollback procedure](../../RUN_23_SETUP.md). |
+
+## Original candidate and corrections
 
 The [software under test](https://github.com/ManethonSega/Xel-USB-Importer/tree/435233ca34391e8b2f1cae3c62c0f797469664da) has tree `dbda723338bbb380bedb370bd1b83aa3f8d72d77`. Changes to this evidence record are separate from that runtime.
 
@@ -102,11 +113,11 @@ Retain the [upstream register](../../OPEN_SOURCE_INTEGRATION.md) and [format dec
 
 E01 and E03 gain explorer navigation and persistent scan pages. Native search still restarts after interruption. E02 and E06 keep the bounded preview and ordinary media evidence. E04 and E05 remain limited by acquisition qualification, damaged media, filesystem support and the native output budget. On 27 December 2026 the owner deferred advanced APFS, HFS+ and ReFS recovery under E05, plus BitLocker unlocking and VHD, VHDX and DMG under E07. Keep the historical evaluations and exclude those deferred items from release scoring. E08 and the excluded portions of E06 and E09 are out of scope. E10 retains local browser and local session evidence, without assuming portability of a running scan. The six excluded capabilities are absent from acceptance scoring.
 
-## Hosted qualification
+## Hosted qualification of 435233c
 
 [D+ packaged trial on 52837a9](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52108747119/job/161126580800) passed the two-volume detached round trip and independent extracted and carved byte comparisons. The C timeout prevented the reload for that revision.
 
-### Current candidate
+### Original candidate
 
 [Standalone qualification](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52111018650) · [Virtual laboratory](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52111018583) · [Format integration](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52111018618)
 
@@ -137,6 +148,8 @@ The [development archive](https://github.com/ManethonSega/Xel-USB-Importer/actio
 The dependency inventory digest matches [the Run 22.5 receipt](../run22-5/offline-automatic.json). The CycloneDX 1.5 inventory has 468 components. The [tool lock](../../../deployment/standalone/run225-tool-lock.json) ties rsync 3.5.0+ds1-0+deb12u1 and util-linux 2.38.1-5+deb12u4 to source and executable digests. The installed inventory includes gddrescue 1.27-1, Sleuth Kit 4.11.1+dfsg-1+b1, TestDisk and PhotoRec 7.1-5+nmu1, FFmpeg 7:5.1.9-0+deb12u1 and libraw20 0.20.2-2.1+deb12u2. Keep the [component and license register](../../RUN_16_COMPONENTS.md), [notice and distribution instructions](../../../deployment/standalone/README.md) and source records with any candidate. No production redistribution was tested.
 
 ### Advisory decision
+
+The following was the initial decision on 435233c. See [subsequent corrections](installation.md) and [current exposure review](applicability.md).
 
 [Raw build evidence](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52111018650/artifacts/17977384418) and the [grouped index](advisory-index.json) preserve the public version query. The [build-only check](../../../tests/audit_run23_dependencies.py) submitted 369 public package versions and returned 869 advisory identifiers against 90 package versions, comprising 857 Debian matches and 12 PyPI matches. Versions in build tools and transitive libraries are included. These are potential matches, not a count of confirmed defects in Xel. The check is not a severity or reachability analysis. Private source files, SBOM, images and filenames were not submitted.
 

@@ -1,5 +1,7 @@
 ## Run 23 decisions, 27 December 2026
 
+Run 23 updates the OSS03 and OSS04 recovery tools to [TestDisk and PhotoRec 7.2](../deployment/standalone/run23-ntfs.sh) with statically linked NTFS 2026.12.17. OSS11 and OSS12 use [pinned preview sources](../deployment/standalone/run23-media.sh). Keep the source archives, notices and [component review](evidence/run23/applicability.md) with the matching installation.
+
 The [current scope](REQUIREMENTS.md#core-workflow) defers the additional E05 filesystems and E07 formats. The deferral changes no read-only, authorization, destination, verification or release requirement. Keep OSS09 and OSS10 in the evaluation lab. The approved OSS11 and OSS12 update uses a [source build](../deployment/standalone/run23-media.sh) with offline integrity checks. The application cannot fetch codecs or drivers at startup.
 
 ## Run 22.5 source port and engine decision

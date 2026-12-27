@@ -17,11 +17,11 @@ After releasing the drive, open the saved image in the image library. Browse its
 
 [Core workflow and acceptance criteria](docs/REQUIREMENTS.md#core-workflow) · [Current recovery limits](docs/RECOVERY.md#limits-of-this-build)
 
-## Run 23 | File Explorer and large images
+## Run 23 | File Explorer, large images and offline setup
 
-**Lab result.** C and D+ each browsed and copied both volumes, captured the same disk, and recovered files after disconnection. The build, clean reload and all four automatic continuation cases passed. Clean installation with real source access and dependency review remain open. [Results and release decision](docs/evidence/run23/README.md#decision-on-27-december-2026).
+C and D+ each browsed and copied both volumes of a test drive, imaged the same drive, released it and recovered files from the saved image. [Qualification results](docs/evidence/run23/README.md) separate those browser tests from the [clean installations and handovers](docs/evidence/run23/installation.md). C now distinguishes the mount broker's unrelated virtual disks from a changed USB drive. When an import pauses during mount setup, the broker requires the supervisor to close any directory handle in transit before unmounting.
 
-[Tested code](https://github.com/ManethonSega/Xel-USB-Importer/tree/435233ca34391e8b2f1cae3c62c0f797469664da) · [Qualification](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52111018650) · [Package receipt](docs/evidence/run23/receipt.json) · [Advisory review](docs/evidence/run23/README.md#advisory-decision)
+[Candidate source](https://github.com/ManethonSega/Xel-USB-Importer/tree/addf3178a92f2617f6131840b8cb452362ede82e) · [Qualification](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52132418938) · [Advisory review](docs/evidence/run23/applicability.md)
 
 [Connected drive](docs/evidence/run23/run23-connected.png) · [Saved image](docs/evidence/run23/run23-saved.png) · [Offline setup and rollback](docs/RUN_23_SETUP.md)
 
@@ -34,6 +34,8 @@ The verified reader can address offsets above 4 TiB. PhotoRec now reads large sa
 **What the tests cover.** The [Run 23 record](docs/evidence/run23/README.md) includes actual saved-image scans of 1 GiB and 8 GiB plus one sector, a verified 81 MiB export and a separate sparse high-offset read. The two-volume browser workflow uses 136 MiB of disposable data. None of these trials used your server.
 
 **Scale and recovery limits.** A sparse high-offset test does not measure a full multi-terabyte scan. Native output, memory, integrity and free-space checks still apply. Some fragmented or overwritten files cannot be recovered. See the [recovery guide](docs/RECOVERY.md#limits-of-this-build) and [C and D+ test record](docs/evidence/run23/README.md) before using a development package.
+
+**Package updates.** TestDisk and PhotoRec 7.2 use the NTFS 2026.12.17 library. Preview tools use FFmpeg 9.1 and a pinned LibRaw build. The archive carries source hashes, notices and build instructions. The Linux VM, Docker, scoped NAS mount, certificate and policy for the selected method are external prerequisites. D+ starts disabled. Switching methods requires stopped workers, a backup and fresh port and destination checks.
 
 ## Run 22.5 for C and D+
 

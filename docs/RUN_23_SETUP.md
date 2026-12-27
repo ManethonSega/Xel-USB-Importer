@@ -8,6 +8,24 @@ Use the exact source revision and matching development archive, inventory, check
 2. Check the trusted manifest digest independently, verify the archive with `deployment/standalone/bundle_metadata.py verify`, then use the [guest installation commands](INSTALL_0_10.md#2-transfer-and-verify) with `--mode C` or `--mode D+`. Use a new output file. The installer loads locally, verifies the image ID and creates an unprivileged web service with no device mapping. Keep D+ off while checking setup. The original guide describes the older C package.
 3. Initialize the local account only for new state, grant the exact test share, start with pulls disabled, sign in over HTTPS and open **Setup guide**. Check accounts, destination, CPU and memory read-back, tool fingerprints, available state space and the sample result. Unverified physical protection must remain blocked. A clean service login does not authorize hardware access. See the [isolated browser trials](evidence/run23/README.md) for the separate acquisition profiles.
 
+### Clean setup for the private test LAN
+
+Use the [installation trials](evidence/run23/installation.md) for the scope of the tests. Keep the web process at UID 10001, with the read-only container filesystem, all capabilities dropped and no device mapping. Give the profile only the reviewed socket paths. The default generated file is device-free. The tested host and guest adapters require separate configuration and fail closed when no review is available.
+
+On an empty installation, run the following in the directory containing the generated Compose file. Substitute the actual approved SMB export. Enter passwords at the prompts. Keep the operator and administrator accounts separate.
+
+```sh
+docker compose -f install.json run --rm --no-deps web create-user --username operator
+docker compose -f install.json run --rm --no-deps web create-user --username administrator
+docker compose -f install.json run --rm --no-deps web set-admin --username administrator
+docker compose -f install.json run --rm --no-deps web grant-share --id archive --label "Test archive" --mount /archive --source //test-server/archive
+docker compose -f install.json up -d --no-build --pull never
+```
+
+These are the default service paths. A mounted import profile must have the same absolute destination path, share source, operator and root ID on each side. The clean test uses a generated mount path and root ID `root` throughout. Do not combine a profile with the default path unless those values agree.
+
+Open the HTTPS origin without a certificate warning. Before approval, check that the destination is blocked. Request the exact folder and use the administrator account to approve only that root. Repeat the setup guide. Check all six steps, including the resource limits and the tool identities. D+ starts disabled. Confirm that only the administrator can change this setting. A missing read-only observation, changed port or unavailable inventory must not become a usable source. An unknown SMART result cannot establish drive health.
+
 ## Change modes or upgrade
 
 Stop intake and the service, disable device access and verify all workers have exited. Keep the old host helper or guest detached until the handover is complete. Use the private state owner account. The commands below run in the corresponding service environment with a separate private, writable backup mount. The ordinary web UI has no mode switch.

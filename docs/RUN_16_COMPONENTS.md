@@ -1,5 +1,7 @@
 # Run 16 component map and reuse decision register
 
+Run 23 updates the OSS03 and OSS04 recovery tools to [TestDisk and PhotoRec 7.2](../deployment/standalone/run23-ntfs.sh) with statically linked NTFS 2026.12.17. OSS11 and OSS12 use [pinned preview sources](../deployment/standalone/run23-media.sh). Keep the source archives, notices and [component review](evidence/run23/applicability.md) with the matching installation.
+
 [Run 16](RUN_16.md) · [Original requirements](REQUIREMENTS.md) · [Independent post-Run-15 audit](POST_RUN_15_OPEN_ENDED_AUDIT.md) · [Active successor plan](REMAINING_RUNS.md) · [Component execution matrix](OPEN_SOURCE_INTEGRATION.md)
 
 **Principle:** Use a maintained engine's supported API, executable or library rather than copy its implementation into an unmaintained fork. Integrate once with Xel's policy boundary and UI. Native CLI is not a sandbox and open source is not equivalent to safe. Retain the proven C/D+ contracts, sealed/bounded reads, least privilege, authorized publication, immutable evidence, job controls and offline app. No wholesale import of another application or its root service. No new runtime third-party binaries added here. References support evaluation, not acceptance.
