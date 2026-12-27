@@ -83,6 +83,32 @@ class Upgrade(unittest.TestCase):
 
 class Paging(unittest.TestCase):
     setUp = _Base.setUp
+    def test_reuse_handles_across_reads_but_recheck_current_grants(self):
+        # The same two MiB scan and its export must not reopen SQLite on
+        # every authorization probe. Keep concurrent revocation observable.
+        with patch.object(sqlite3,"connect",wraps=sqlite3.connect) as connections:
+            self.service.request(1,self.key,"start")
+            self.service.thread.join(20)
+            result=self.service.request(1,self.key,"status")
+            self.assertFalse(result["running"])
+            self.assertFalse(result["error"])
+            scan_opens=connections.call_count
+            entry=result["entries"][0]
+            job=self.engine.prepare_recovery(1,self.key,"root",[],"single","carve",[entry["id"]])
+            connections.reset_mock()
+            self.engine.run_recovery(job)
+            export_opens=connections.call_count
+        self.assertEqual(self.engine.report(1,job)["state"],"completed")
+        self.assertLess(export_opens,10)
+        self.assertLess(scan_opens,40)
+        job=self.engine.prepare_recovery(1,self.key,"root",[],"denied","carve",[entry["id"]])
+        with self.db.connect() as c:
+            c.execute("DELETE FROM root_grants")
+        self.engine.run_recovery(job)
+        self.assertFalse((self.root/"denied").exists())
+        with self.db.connect() as c:
+            self.assertNotEqual(c.execute("SELECT state FROM jobs WHERE id=?",(job,)).fetchone()[0],"completed")
+
     def test_many_matches_restart_last_page_and_recover(self):
         data = (b"%PDF-abc%%EOF"*5001).ljust(1024**2,b"\0")
         (self.root/"many.img").write_bytes(data)

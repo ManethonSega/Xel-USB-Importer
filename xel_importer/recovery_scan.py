@@ -552,7 +552,7 @@ class ScanService:
         key = image["id"]
         try:
             def live():return json.dumps(storage.granted_root(self.engine.db,uid,image["root_id"]),sort_keys=True)==grant
-            with self.jobs.large_preview(key, scanning=True), self.engine._saved_reader(uid, image, live) as reader:
+            with self.engine.db.worker_connections(), self.jobs.large_preview(key, scanning=True), self.engine._saved_reader(uid, image, live) as reader:
                 state = load(self.engine, image)
                 while state["offset"] < image["size"] and not self.stop.is_set():
                     prior_state=json.dumps(state,sort_keys=True)

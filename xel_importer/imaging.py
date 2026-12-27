@@ -1532,6 +1532,12 @@ class ArchiveEngine:
                         with self._recovery_directory(j,sub,known_dirs):pass
 
     def run_recovery(self,j):
+        # Reuse thread-private SQLite handles, never rows or grant decisions.
+        # Each connect() still verifies the state inode and ends its transaction.
+        with self.db.worker_connections():
+            return self._run_recovery(j)
+
+    def _run_recovery(self,j):
         with self.db.connect() as conn:
             changed=conn.execute("UPDATE jobs SET state='running',detail='Reading saved image' WHERE id=? AND state='queued'",(j,)).rowcount
         if not changed:return

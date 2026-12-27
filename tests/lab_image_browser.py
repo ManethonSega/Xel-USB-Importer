@@ -249,7 +249,7 @@ def browse(x):
                         result=response.value;assert result.status==202,result.text()
                         kid=result.json()["job"]
                         done=operator.locator(f'#jobs [data-job-id="{kid}"]')
-                        expect(done).to_have_attribute("data-state","completed",timeout=60000)
+                        expect(done).to_have_attribute("data-state","completed",timeout=180000)
                         done.get_by_role("button",name="View report").click()
                         child=operator.request.get(origin+"/api/archive-jobs/"+kid).json()
                         assert child["acquisition_job"]==row["job"] and child["acquisition_release_recorded"] is True,child

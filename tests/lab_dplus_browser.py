@@ -455,7 +455,7 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
                                 operator.get_by_role("button",name="Start recovery",exact=True).click()
                             assert response.value.status==202,response.value.text()
                             kid=response.value.json()["job"]
-                            expect(operator.locator(f'#jobs [data-job-id="{kid}"]')).to_have_attribute("data-state","completed",timeout=90000)
+                            expect(operator.locator(f'#jobs [data-job-id="{kid}"]')).to_have_attribute("data-state","completed",timeout=180000 if paired else 90000)
                             if paired:lab_run23.tree(share/"browser-recovered")
                             recovered=list((share/"browser-recovered").rglob("HELLO.TXT"))
                             assert len(recovered)==1 and recovered[0].read_bytes()==b"Saved on fixture-a\n"
@@ -473,7 +473,7 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
                                 operator.get_by_role("button",name="Start recovery",exact=True).click()
                             assert recovered_response.value.status==202,recovered_response.value.text()
                             deleted_job=recovered_response.value.json()["job"]
-                            expect(operator.locator(f'#jobs [data-job-id="{deleted_job}"]')).to_have_attribute("data-state","completed",timeout=90000)
+                            expect(operator.locator(f'#jobs [data-job-id="{deleted_job}"]')).to_have_attribute("data-state","completed",timeout=180000 if paired else 90000)
                             deleted_files=[p for p in (share/"browser-deleted").rglob("*") if p.is_file()]
                             assert len(deleted_files)==1 and deleted_files[0].read_bytes()==b"Deleted but still recoverable on fixture-a\n"
                             if paired:

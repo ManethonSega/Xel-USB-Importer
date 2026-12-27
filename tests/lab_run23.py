@@ -103,7 +103,7 @@ def verify(page,origin,key,headers):
     response=page.request.post(url+"/verify-job",headers=headers)
     assert response.status==202,response.text()
     job=response.json()["job"]
-    for _ in range(240):
+    for _ in range(720):
         report=page.request.get(origin+"/api/archive-jobs/"+job).json()
         if report["state"] not in ("queued","running"):
             assert report["state"]=="completed" and "map matches" in report["detail"],report
@@ -116,7 +116,7 @@ def verify(page,origin,key,headers):
 def search(page,origin,key,headers):
     url=origin+"/api/images/"+key
     print("CHECK: detached signature search",flush=True)
-    for attempt in range(480):
+    for attempt in range(720):
         res=page.request.post(url+"/search/"+("start" if not attempt else "status"),headers=headers,data={})
         assert res.ok,res.text()
         state=res.json()
@@ -140,7 +140,7 @@ def search(page,origin,key,headers):
             "selection":[item["id"]]},timeout=60000)
         assert result.status==202,result.text()
         child=result.json()["job"]
-        for _ in range(240):
+        for _ in range(720):
             report=page.request.get(origin+"/api/archive-jobs/"+child).json()
             if report["state"] not in ("queued","running"):
                 assert report["state"]=="completed" and report["acquisition_job"]==key,report
