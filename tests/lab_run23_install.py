@@ -44,6 +44,7 @@ def tls_pair(area, env):
     home.mkdir(mode=0o700)
     os.chown(home,10001,10001)
     env["HOME"] = str(home)
+    env["NODE_EXTRA_CA_CERTS"] = str(tls/"ca.pem")
     # Chromium uses a user-local NSS database. Never change host trust.
     for location in (".pki/nssdb",".local/share/pki/nssdb"):
         path = home/location

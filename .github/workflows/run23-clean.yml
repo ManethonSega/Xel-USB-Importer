@@ -17,6 +17,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CANDIDATE }}
+          path: candidate
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
@@ -49,6 +54,10 @@ jobs:
         run: |
           set -euo pipefail
           bundle="$PWD/dist/xel-dev-linux-amd64.tar"
+          # The test drivers can change. All packaged inputs come from the candidate.
+          cp -a tests/. candidate/tests/
+          output="$PWD/evidence"
+          cd candidate
           PYTHONPATH=. python3 tests/audit_run225_archive.py "$bundle" "$CANDIDATE" "$MANIFEST"
           image=$(python3 deployment/standalone/bundle_metadata.py verify "$bundle")
           docker load -i "$bundle"
@@ -56,8 +65,8 @@ jobs:
             SUDO_USER=xellab SUDO_UID=10001 SUDO_GID=10001 XEL_CLEAN_BUNDLE="$bundle" \
             PLAYWRIGHT_BROWSERS_PATH=/opt/xel-browser PYTHONPATH="$PWD/tests:$PWD" \
             PATH="/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" "$(command -v python)" -B tests/lab_run225_offline_host.py \
-            /opt/installed "$image" 2>&1 | tee evidence/install.txt
-          cp -a /opt/installed evidence/
+            /opt/installed "$image" 2>&1 | tee "$output/install.txt"
+          cp -a /opt/installed "$output/"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
