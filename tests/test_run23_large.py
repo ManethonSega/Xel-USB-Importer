@@ -12,6 +12,16 @@ class LargeInventory(unittest.TestCase):
         self.assertEqual(entries[100000].path,('file-100001',))
         self.assertEqual(entries[-1].inode,100001)
         self.assertEqual(len(entries[99999:100003]),2)
+        from types import SimpleNamespace
+        from xel_importer.inventory_pages import browse
+        volume=SimpleNamespace(id='volume-01',entries=entries)
+        query=SimpleNamespace(offset=99840,folder=['volume-01'],term='',sort='path',recursive=True,revision='r')
+        page=browse([volume],query)
+        self.assertEqual((page['total'],page['entries'][-1]['path']),(n,['volume-01','file-100001']))
+        query.offset=0
+        query.term='FILE-100001'
+        self.assertEqual(browse([volume],query)['total'],1)
+        self.assertIsNone(entries.find(('file-100001'+chr(0),),None))
         for bad in (data[:-1],data.replace(b'END\t100001',b'END\t100000'),
                     data.replace(b'file-100001'.hex().encode(),b'file-000001'.hex().encode())):
             with self.assertRaises(SourceDenied):parse_listing(bad)

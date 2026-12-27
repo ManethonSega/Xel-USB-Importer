@@ -24,10 +24,11 @@ from .devices import SourceDenied
 CHUNK = 1024 * 1024
 FILE_READ = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK
 
-def review_receipt(plan_id,uid,connection,root,parts,name,selection):
+def review_receipt(plan_id,uid,connection,root,parts,name,selection,local_time=None,timezone=None):
     # Persist only a digest. A retry can recover a job identifier, never
     # recreate a reservation or independently authorize another transfer.
     scope=['reviewed-import-v1',plan_id,uid,connection,root,list(parts),name,selection]
+    if local_time is not None or timezone is not None:scope.extend([local_time,timezone])
     return hashlib.sha256(json.dumps(scope,separators=(',',':'),ensure_ascii=True).encode('ascii')).hexdigest()
 
 
@@ -167,6 +168,7 @@ class ImportEngine:
 
     def _plan_entries(self,uid,connection,selection,name_limit,*,inventory=None):
         c,volumes,readable=self.adapter.inspect(connection,uid) if inventory is None else inventory
+        from .inventory_pages import Pages,PlanRows
         by_volume={v.id:v for v in readable}
         info={v["id"]:v for v in volumes}
         selected=None if selection is None else [tuple(p) for p in selection]
@@ -175,9 +177,13 @@ class ImportEngine:
         if selected is not None:
             missing=set(selected)-{(v['id'],) for v in volumes}
             for v in readable:
-                if missing:missing.difference_update((v.id,*e.path) for e in v.entries)
+                if isinstance(v.entries,Pages):
+                    missing={p for p in missing if not p or p[0]!=v.id or v.entries.find(p[1:],None) is None}
+                elif missing:missing.difference_update((v.id,*e.path) for e in v.entries)
             if missing:raise ImportDenied("Selection is unknown or changed; refresh the inventory")
-        entries=[];issues=[]
+        large=any(isinstance(v.entries,Pages) for v in readable)
+        entries=PlanRows() if large else []
+        issues=PlanRows() if large else []
         for vid,vinfo in info.items():
             relevant=[p for p in selected or [] if p and p[0]==vid]
             if selected is not None and not relevant:continue
@@ -186,6 +192,40 @@ class ImportEngine:
                                ("; imaging candidate, unavailable until Run 3 and hardware qualification" if vinfo["image_candidate"] else "")})
                 continue
             volume=by_volume[vid]
+            if isinstance(volume.entries,Pages):
+                try:portable_name(vid,name_limit)
+                except storage.StorageDenied as exc:
+                    issues.append({"path":[vid],"severity":"error","detail":str(exc)})
+                    continue
+                chosen={p[1:] for p in relevant}
+                ancestors={p[:depth] for p in chosen for depth in range(1,len(p))}
+                entries.append(dict(path=[vid],kind='dir',bytes=0,mtime_ns=None,atime_ns=None,status='pending',detail=''))
+                # Parent-first BLOB order keeps only the current ancestry live.
+                blocked=None
+                warned=False
+                for e,collision in volume.entries.planned(chosen):
+                    path=e.path
+                    if chosen and path not in ancestors and not any(path[:i] in chosen for i in range(len(path)+1)):
+                        continue
+                    reason=''
+                    if blocked and path[:len(blocked)]==blocked:
+                        reason='Ancestor cannot be reproduced safely'
+                    else:
+                        blocked=None
+                        if collision:reason='Case or Unicode normalization collision; name preserved in report'
+                        elif e.kind not in ('file','dir'):reason='Unsupported link or special entry; never followed'
+                        else:
+                            try:portable_name(path[-1],name_limit)
+                            except (storage.StorageDenied,UnicodeError) as exc:reason=str(exc)
+                        if reason and e.kind=='dir':blocked=path
+                    target=[vid,*path]
+                    entries.append(dict(path=target,kind=e.kind,bytes=e.size,mtime_ns=e.mtime_ns,
+                                        atime_ns=e.atime_ns,status='skipped' if reason else 'pending',detail=reason))
+                    if reason:issues.append(dict(path=target,severity='error',detail=reason))
+                    if e.note and not warned:
+                        issues.append(dict(path=[vid],severity='warning',detail=e.note))
+                        warned=True
+                continue
             rows={e.path:e for e in volume.entries}
             if len(rows)!=len(volume.entries):
                 issues.append({"path":[vid],"severity":"error","detail":"Duplicate source paths; volume refused"})
@@ -233,15 +273,18 @@ class ImportEngine:
                 if reason:issues.append({"path":entry["path"],"severity":"error","detail":reason})
                 if e.note:issues.append({"path":entry["path"],"severity":"warning","detail":e.note})
         issues.append({"path":[],"severity":"warning","detail":"Ownership, ACLs, creation times, alternate streams and extended attributes are not reproduced by this reader. File access and modification times are attempted. Verification catches copy-path errors; it is not an independent ZFS scrub or a cache-bypassing disk check."})
+        if large:
+            entries.seal()
+            issues.seal()
         return c,volumes,entries,issues
 
-    def inventory_page(self,uid,connection,limit,cursor):
+    def inventory_page(self,uid,connection,limit,cursor,window=None):
         from .reviewed_import import ReviewedImports,ReviewedImportAdapter
         engine=self._bound(connection) if isinstance(self.adapter,ReviewedImports) else self
         if not isinstance(engine.adapter,ReviewedImportAdapter):
             raise ImportDenied('Independent inventory review required')
         with engine._source_preview(uid,connection):
-            return engine.adapter.inventory_page(connection,uid,limit,cursor)
+            return engine.adapter.inventory_page(connection,uid,limit,cursor,window)
 
     def inventory(self,uid,connection):
         from .reviewed_import import ReviewedImports
@@ -342,6 +385,8 @@ class ImportEngine:
                     elif self._existing(fd,name):raise ImportDenied("Destination already exists; choose a new folder")
                 except ImportDenied as exc:conflict=str(exc)
             can_start=required<=capacity["usable_bytes"] and not conflict and bool(entries)
+            if hasattr(issues,"first_page"):
+                issues=issues.first_page()
             plan=None
             if getattr(self.adapter,"require_expiring_intent",False):
                 if can_start:plan=self.adapter.record_preview(selection)
@@ -353,11 +398,11 @@ class ImportEngine:
                     "estimated_allocation_bytes":required,"capacity":capacity,"conflict":conflict,
                     "issues":issues,"previous_imports":[dict(r) for r in previous],"can_start":can_start}
 
-    def prepare(self,uid,connection,root,parts,name,selection,*,reviewed_job=None,reviewed_plan=None):
+    def prepare(self,uid,connection,root,parts,name,selection,*,reviewed_job=None,reviewed_plan=None,start_options=None):
         from .reviewed_import import ReviewedImports
         if isinstance(self.adapter,ReviewedImports):
             return self._bound(connection).prepare(uid,connection,root,parts,name,selection,
-                reviewed_job=reviewed_job,reviewed_plan=reviewed_plan)
+                reviewed_job=reviewed_job,reviewed_plan=reviewed_plan,start_options=start_options)
         if reviewed_plan is not None:
             if self.manager is None or reviewed_job is None or not getattr(self.adapter,'require_expiring_intent',False):
                 raise ImportDenied("No active reviewed plan")
@@ -430,8 +475,13 @@ class ImportEngine:
                 self._event(conn,job,"queued","Destination and source reservation accepted")
                 if reviewed_job is not None:self._event(conn,job,"reviewed-import","One-use reviewed import admission")
                 if reviewed_plan is not None:
-                    self._event(conn,job,"reviewed-plan",review_receipt(reviewed_plan,uid,connection,root,parts,name,selection))
-                    self.manager._register(conn,job)
+                    opts=start_options or {}
+                    stamp=(opts.get("local_time"),opts.get("timezone"))
+                    if stamp!=self.adapter.preview_start:
+                        raise ImportDenied("Scheduled start differs from the preview")
+                    self.adapter.check_start_time(opts.get("not_before"))
+                    self._event(conn,job,"reviewed-plan",review_receipt(reviewed_plan,uid,connection,root,parts,name,selection,*stamp))
+                    self.manager._register(conn,job,**opts)
                     self.adapter.require_plan(reviewed_plan)
             if reviewed_plan is not None:self.manager.wake.set()
         return job
@@ -681,27 +731,45 @@ class ImportEngine:
             self._verified(row,entry,digest)
 
     def _finish_inventory(self,row,lease):
-        expected={decode(e["path"]):e for e in self._rows(row["id"]) if e["status"]!="skipped"}
-        actual=set();stamps={}
+        from .inventory_pages import scratch
+        with contextlib.closing(scratch()) as index:
+            index.execute("""CREATE TABLE expected(path TEXT PRIMARY KEY, parent TEXT, depth INTEGER,
+                directory INTEGER, entry TEXT, seen INTEGER DEFAULT 0, stamp TEXT)""")
+            index.execute("CREATE INDEX children ON expected(parent)")
+            with self.db.connect() as conn:
+                for e in conn.execute("SELECT * FROM import_entries WHERE job_id=? AND status!='skipped'",(row["id"],)):
+                    path=decode(e["path"])
+                    index.execute("INSERT INTO expected(path,parent,depth,directory,entry) VALUES(?,?,?,?,?)",
+                                  (encode(path),encode(path[:-1]),len(path),e['kind']=='dir',json.dumps(dict(e))))
+            self._verify_tree(row,lease,index)
+
+    def _verify_tree(self,row,lease,index):
         def check():
             from .jobs import checkpoint
             checkpoint(self.db,row["id"])
             if lease is not None:self.adapter.assert_active(row["connection_id"],lease)
             with self._dirs(row):pass
         with self._dirs(row) as (out,_):
-            stack=[()]
-            while stack:
-                path=stack.pop()
+            # Visit the root, then each directory already observed in its
+            # parent. Never descend into a missing or unexpected directory.
+            folders=index.execute("""SELECT '[]',0 UNION ALL
+                SELECT path,depth FROM expected WHERE directory ORDER BY 2""")
+            for raw,depth in folders:
+                if depth and not index.execute('SELECT seen FROM expected WHERE path=?',(raw,)).fetchone()[0]:continue
+                path=decode(raw)
                 check()
-                with self._tracked_dir(row,out,path) as fd:
-                    for name in os.listdir(fd):
-                        sub=(*path,name);actual.add(sub)
-                        e=expected.get(sub)
+                with self._tracked_dir(row,out,path) as fd, os.scandir(fd) as listing:
+                    for item in listing:
+                        name=item.name
+                        sub=(*path,name)
+                        saved=index.execute("UPDATE expected SET seen=1 WHERE path=? AND seen=0 RETURNING entry",
+                                            (encode(sub),)).fetchone()
+                        e=json.loads(saved[0]) if saved else None
                         if e is None:raise ImportDenied("Unexpected destination entry: "+encode(sub))
                         st=os.stat(name,dir_fd=fd,follow_symlinks=False)
                         if (st.st_dev,st.st_ino)!=(e["device"],e["inode"]):
                             raise ImportDenied("Destination entry identity differs: "+encode(sub))
-                        if e["kind"]=="dir" and stat.S_ISDIR(st.st_mode):stack.append(sub)
+                        if e["kind"]=="dir" and stat.S_ISDIR(st.st_mode):continue
                         elif e["kind"]=="file" and stat.S_ISREG(st.st_mode):
                             # Final recheck catches changes after publication, not a second source pass.
                             child=file_fd(fd,name)
@@ -723,37 +791,41 @@ class ImportEngine:
                                     raise ImportDenied("Final destination file identity or attributes changed across metadata close: "+encode(sub))
                                 if before[:2]!=(e["device"],e["inode"]) or self._hash_destination(child,check)!=(e["bytes"],e["expected_hash"]) or publication_stamp(child)!=before:
                                     raise ImportDenied("Final destination checksum or identity mismatch: "+encode(sub))
-                                stamps[sub]=before
+                                index.execute("UPDATE expected SET stamp=? WHERE path=?",(json.dumps(before),encode(sub)))
                             finally:os.close(child)
                         else:raise ImportDenied("Destination entry type differs: "+encode(sub))
-            if actual!=set(expected):
-                raise ImportDenied("Missing destination entries: "+json.dumps([list(p) for p in sorted(set(expected)-actual)],ensure_ascii=False))
-            # Directory timestamps must be set after creating descendants.
-            for path in sorted((p for p,e in expected.items() if e["kind"]=="dir"),key=len,reverse=True):
-                with self._tracked_dir(row,out,path) as child:
-                    self._times(row,expected[path],child)
+            missing=index.execute('SELECT path FROM expected WHERE seen=0 LIMIT 1').fetchone()
+            if missing:raise ImportDenied("Missing destination entries: "+missing[0])
+            for raw,entry in index.execute("SELECT path,entry FROM expected WHERE directory ORDER BY depth DESC"):
+                with self._tracked_dir(row,out,decode(raw)) as child:
+                    self._times(row,json.loads(entry),child)
                     os.fsync(child)
-        # A later file read can overlap mutation of an earlier file. Reopen
-        # all named directories and check the observed inventory/stamps again.
-        children={p:set() for p,e in expected.items() if e["kind"]=="dir"};children[()]=set()
-        for p in expected:children[p[:-1]].add(p[-1])
-        for path,names in children.items():
+        # Reopen every named directory after hashing. Check membership in
+        # both directions, including duplicate names from a changing listing.
+        for raw, in index.execute("SELECT '[]' UNION ALL SELECT path FROM expected WHERE directory"):
+            path=decode(raw)
             check()
-            with self._dirs(row) as (fresh,_),self._tracked_dir(row,fresh,path) as folder:
-                if set(os.listdir(folder))!=names:raise ImportDenied("Final destination inventory changed")
-                for name in names:
+            with self._dirs(row) as (fresh,_),self._tracked_dir(row,fresh,path) as folder,os.scandir(folder) as listing:
+                for item in listing:
+                    name=item.name
                     sub=(*path,name)
-                    if sub in stamps:
+                    saved=index.execute("UPDATE expected SET seen=2 WHERE path=? AND seen=1 RETURNING stamp",
+                                        (encode(sub),)).fetchone()
+                    if not saved:raise ImportDenied("Final destination inventory changed")
+                    if saved[0] is not None:
+                        stamp=tuple(json.loads(saved[0]))
                         fd=file_fd(folder,name)
                         try:
                             current=publication_stamp(fd)
-                            if current!=stamps[sub]:
+                            if current!=stamp:
                                 fields=("device","inode","size","mtime","ctime","mode","nlink")
-                                changed=", ".join(k for k,a,b in zip(fields,stamps[sub],current) if a!=b)
+                                changed=", ".join(k for k,a,b in zip(fields,stamp,current) if a!=b)
                                 raise ImportDenied("Final destination file changed: "+encode(sub)+" ("+changed+")")
                         finally:os.close(fd)
                     else:
                         with self._tracked_dir(row,fresh,sub):pass
+                if index.execute("SELECT 1 FROM expected WHERE parent=? AND seen!=2 LIMIT 1",(raw,)).fetchone():
+                    raise ImportDenied("Final destination inventory changed")
         check()
         with self.db.connect() as conn:
             conn.execute("UPDATE import_entries SET status='verified' WHERE job_id=? AND kind='dir' AND status='created'",(row["id"],))
@@ -828,9 +900,11 @@ class ImportEngine:
             if transfer is not None:
                 # The worker must compare the complete mounted inventory
                 # with the reserved plan before any payload can be copied.
-                entries=self._rows(job)
-                roots=[e for e in entries if len(decode(e["path"]))==1 and e["kind"]=="dir"]
-                if not 1<=len(roots)<=128 or any(e["status"]!="pending" for e in entries):
+                with self.db.connect() as conn:
+                    roots=[dict(e) for e in conn.execute("""SELECT * FROM import_entries WHERE job_id=?
+                        AND kind='dir' AND json_array_length(path)=1 LIMIT 129""",(job,))]
+                    unready=conn.execute("SELECT 1 FROM import_entries WHERE job_id=? AND status!='pending' LIMIT 1",(job,)).fetchone()
+                if not 1<=len(roots)<=128 or unready:
                     raise ImportDenied("Fresh reviewed volume required for mounted transfer")
                 for root in roots:
                     self._directory(row,root,lease)

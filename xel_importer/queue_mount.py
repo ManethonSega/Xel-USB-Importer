@@ -276,20 +276,42 @@ def consume(db,source,pipe,config,view):
                     return before_write(authorized) and engine._capacity(conn,staging,job)['usable_bytes']>=needed
             def reserve(size,count):
                 nonlocal held
-                queue=engine._rows(job)
-                current=[e for e in queue if decode(e['path'])[0]==vid]
-                reconcile_entries(current,entries(store),vid)
-                others=[e for e in queue if decode(e['path'])[0]!=vid and e['status']=='pending']
+                # Both tables have unique destination paths. Match each manifest
+                # row by the queue key and check cardinality without two full maps.
+                other_need=total=matched=expected=prior_credit=0
+                with db.connect() as conn:
+                    for e in conn.execute('SELECT path,kind,status,bytes FROM import_entries WHERE job_id=?',(job,)):
+                        path=decode(e['path'])
+                        if path[0]!=vid:
+                            if e['status']=='pending':
+                                other_need+=estimate((e,),block)+block-credit.get(path,0)
+                            continue
+                        prior_credit+=credit.get(path,0)
+                        if path==(vid,) and e['kind']=='dir' and e['status']=='created':continue
+                        if len(path)<2 or e['status']!='pending' or e['kind'] not in ('file','dir'):
+                            raise SourceDenied('Unqualified queued inventory')
+                        expected+=1
+                        if e['kind']=='file':total+=e['bytes']
+                    for item in entries(store):
+                        if item['kind']=='excluded':
+                            if item['status']=='skipped' and item['detail'].startswith('Unselected '):continue
+                            raise SourceDenied('Mounted selection contains an unqualified entry')
+                        if (item['volume']!=vid or item['status']!='planned' or decode(item['dest_path'])[0]!=vid
+                                or not conn.execute("""SELECT 1 FROM import_entries WHERE job_id=? AND path=?
+                                    AND status='pending' AND kind=? AND bytes=?""",
+                                    (job,encode(decode(item['dest_path'])),item['kind'],item['bytes'])).fetchone()):
+                            raise SourceDenied('Mounted tree differs from reviewed inventory')
+                        matched+=1
+                    if matched!=expected:raise SourceDenied('Mounted tree is missing reviewed entries')
                 needed=cursor=0
                 while True:
                     page=store.page(cursor)
                     needed+=page_space(page['entries'])
                     if page['next'] is None:break
                     cursor=page['next']
-                if others:needed+=estimate(others,block)+block*len(others)
-                needed-=sum(credit.get(decode(e['path']),0) for e in others)
-                remaining=size-sum(credit.get(decode(e['path']),0) for e in current)
-                if (size!=sum(e['bytes'] for e in current if e['kind']=='file') or held<remaining
+                needed+=other_need
+                remaining=size-prior_credit
+                if (size!=total or held<remaining
                         or remaining<0 or needed<0 or not before_write(authorized)):return False
                 with db.connect() as conn:
                     conn.execute('BEGIN IMMEDIATE')

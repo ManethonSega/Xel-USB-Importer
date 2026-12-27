@@ -761,6 +761,19 @@ class ImageReader:
             length=s.length, source_size=size, sector=s.sector,
             authorized=self.authorized)) for s in scopes)
 
+    def _index_grant(self):
+        # Parsing can take longer than the peer's 15-second idle timeout.
+        # Use the existing authenticated check, never extend the approval.
+        last=time.monotonic()
+        def valid():
+            nonlocal last
+            if not self.authorized():return False
+            if isinstance(self.fd,AuthorityStream) and time.monotonic()-last>=3:
+                self.fd.check()
+                last=time.monotonic()
+            return True
+        return valid
+
     def inventory(self):
         self._close_session()
         self.deleted={};self.deleted_volumes={}
@@ -775,7 +788,7 @@ class ImageReader:
             if flag:
                 result.append(NativeVolume(vid,vid,"unknown",(),s,s.length,*flag));continue
             try:
-                fs,entries=parse_listing(_run(self.fd,s,["list"],self.authorized,MAX_LIST),source=(self.fd,s),authorized=self.authorized)
+                fs,entries=parse_listing(_run(self.fd,s,["list"],self.authorized,MAX_LIST),source=(self.fd,s),authorized=self._index_grant())
                 if recovered and fs!="fat16":raise SourceDenied("Recovered candidate filesystem differs")
                 result.append(NativeVolume(vid,vid,fs,entries,s,s.length,reason=(
                     "Recovered FAT16 candidate; original partition table unknown; sealed read-only parser" if recovered else
@@ -810,10 +823,10 @@ class ImageReader:
                 continue
             try:
                 if v.status=="readable" and v.filesystem=="ntfs":
-                    fs="ntfs";entries=parse_ntfs_deleted(_run(self.fd,v.slice,["deleted-ntfs"],self.authorized,MAX_LIST),authorized=self.authorized)
+                    fs="ntfs";entries=parse_ntfs_deleted(_run(self.fd,v.slice,["deleted-ntfs"],self.authorized,MAX_LIST),authorized=self._index_grant())
                 else:
                     command="deleted-exfat" if v.status=="readable" and v.filesystem=="exfat" else "deleted"
-                    fs,entries=parse_listing(_run(self.fd,v.slice,[command],self.authorized,MAX_LIST),authorized=self.authorized)
+                    fs,entries=parse_listing(_run(self.fd,v.slice,[command],self.authorized,MAX_LIST),authorized=self._index_grant())
             except SourceDenied as exc:
                 if isinstance(exc,NativeReleaseUnconfirmed):
                     self.native_release_unconfirmed=True

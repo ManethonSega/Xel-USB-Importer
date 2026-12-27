@@ -1,6 +1,9 @@
 """Private temporary indexes for large native listings. No application DB migration."""
 import contextlib
 import io
+import hashlib
+import json
+import unicodedata
 import os
 import sqlite3
 import tempfile
@@ -94,16 +97,20 @@ class Pages(Sequence):
     """Ordered immutable entries after seal. Maintain indexed lookup across pages."""
     def __init__(self,note,ntfs=False):
         self.db=scratch()
+        self.db.create_function('fold_path',2,lambda p,n:'/'.join(p.decode().split('\0')[n:]).casefold())
+        self.db.create_function('leaf',1,lambda p:p.decode().split('\0')[-1].casefold())
         self.note=note
         self.ntfs=ntfs
         self.db.execute('''CREATE TABLE items(
             n INTEGER PRIMARY KEY, source_id INTEGER, path BLOB, kind TEXT, bytes INTEGER,
             mtime INTEGER, atime INTEGER, inode INTEGER, attr INTEGER, seq INTEGER,
-            stream TEXT, uncertain INTEGER, UNIQUE(path,stream))''')
+            stream TEXT, uncertain INTEGER, folded BLOB, depth INTEGER, UNIQUE(path,stream))''')
         if ntfs:
             self.db.execute('CREATE UNIQUE INDEX attr_key ON items(inode,seq,attr)')
         else:
+            self.db.execute("CREATE INDEX sibling_names ON items(folded)")
             self.db.execute("CREATE UNIQUE INDEX directories ON items(source_id) WHERE kind='dir'")
+        self.digest=hashlib.sha256()
         self.count=0
         self.last=(0,())
 
@@ -127,9 +134,15 @@ class Pages(Sequence):
             prior=self.db.execute('SELECT inode,seq FROM items WHERE path=? LIMIT 1',(path,)).fetchone()
             if prior and prior!=(e.inode,e.sequence):raise ValueError('Ambiguous NTFS path')
         self.count+=1
-        self.db.execute('INSERT INTO items VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
+        # The tuple comparison at dispatch must not leave the reader idle
+        # for another full walk. Hash every field in parser order.
+        self.digest.update(json.dumps([e.path,e.kind,e.size,e.mtime_ns,e.atime_ns,e.inode,
+                                      e.note,e.attribute_id,e.sequence,e.stream_name,e.path_uncertain],
+                                     ensure_ascii=False,separators=(',',':')).encode('utf-8'))
+        folded=key((*e.path[:-1],unicodedata.normalize("NFC",e.path[-1]).casefold()))
+        self.db.execute('INSERT INTO items VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
             (self.count,ident,path,e.kind,e.size,e.mtime_ns,e.atime_ns,e.inode,
-             e.attribute_id,e.sequence,e.stream_name or '',e.path_uncertain))
+             e.attribute_id,e.sequence,e.stream_name or '',e.path_uncertain,folded,len(e.path)))
         if self.count%8192==0 and space(private_storage())<=0:
             raise SourceDenied('Insufficient private space for inventory')
 
@@ -142,7 +155,7 @@ class Pages(Sequence):
 
     def entry(self,row):
         from .native_reader import NativeEntry
-        _,_,path,kind,size,m,a,inode,attr,seq,stream,uncertain=row
+        _,_,path,kind,size,m,a,inode,attr,seq,stream,uncertain,_,_=row
         return NativeEntry(tuple(path.decode().split('\0')),kind,size,m,a,inode,
                            self.note,attr,seq,stream or None,bool(uncertain))
 
@@ -161,11 +174,119 @@ class Pages(Sequence):
         return self.entry(self.db.execute('SELECT * FROM items WHERE n=?',(index+1,)).fetchone())
 
     def find(self,path,attribute):
+        if not path or any(type(c) is not str or chr(0) in c for c in path):return None
         row=self.db.execute('SELECT * FROM items WHERE path=? AND attr IS ?',
                             (key(path),attribute)).fetchone()
         return self.entry(row) if row else None
 
+    def planned(self,chosen):
+        """Emit selected paths with ancestors, checking even unselected siblings."""
+        clauses=[]
+        params=[]
+        if chosen and () not in chosen and len(chosen)<=64:
+            exact=set()
+            for parts in chosen:
+                exact.update(key(parts[:i]) for i in range(1,len(parts)+1))
+                prefix=key(parts)
+                clauses.append('(a.path>=? AND a.path<?)')
+                params.extend((prefix+b'\0',prefix+b'\1'))
+            clauses.append('a.path IN ('+','.join('?'*len(exact))+')')
+            params.extend(exact)
+        query="""SELECT a.*,EXISTS(SELECT 1 FROM items b WHERE b.folded=a.folded AND b.n!=a.n)
+                 FROM items a"""
+        if clauses:query+=' WHERE '+' OR '.join(clauses)
+        for row in self.db.execute(query+' ORDER BY a.path',params):
+            yield self.entry(row[:-1]),bool(row[-1])
+
     def __eq__(self,other):
         if self is other:return True
         if not isinstance(other,Sequence) or len(self)!=len(other):return False
+        if isinstance(other,Pages):return self.digest.digest()==other.digest.digest()
         return all(a==b for a,b in zip(self,other,strict=True))
+
+
+def browse(volumes,window):
+    """Page within each volume. Keep volume boundaries and stable tie breakers."""
+    folder=window.folder
+    if any(not c or '\0' in c for c in folder):raise SourceDenied('Invalid folder')
+    term=window.term.casefold()
+    skip=window.offset
+    result=[]
+    total=0
+    for v in volumes:
+        if folder and folder[0]!=v.id:continue
+        if not folder and term in v.id.casefold():
+            total+=1
+            if skip:skip-=1
+            elif len(result)<256:result.append(dict(path=[v.id],kind='volume',bytes=v.size))
+        if not folder and not window.recursive:continue
+        prefix=tuple(folder[1:])
+        limit=256-len(result)
+        if isinstance(v.entries,Pages):
+            db=v.entries.db
+            clauses=[]
+            params=[]
+            if prefix:
+                start=key(prefix)
+                clauses.append('path>=? AND path<?')
+                params.extend((start+b'\0',start+b'\1'))
+            if not window.recursive:
+                clauses.append('depth=?')
+                params.append(len(prefix)+1)
+            if term:
+                clauses.append('instr(fold_path(path,?),?)>0')
+                params.extend((len(prefix),term))
+            where=' WHERE '+' AND '.join(clauses) if clauses else ''
+            count=db.execute('SELECT count(*) FROM items'+where,params).fetchone()[0]
+            order={'name':'leaf(path),path','size':'bytes DESC,path','path':'path'}[window.sort]
+            page=() if not limit or skip>=count else (
+                v.entries.entry(row) for row in db.execute(
+                    'SELECT * FROM items'+where+' ORDER BY '+order+' LIMIT ? OFFSET ?',(*params,limit,skip)))
+        else:
+            local=[e for e in v.entries if len(e.path)>len(prefix) and e.path[:len(prefix)]==prefix
+                and (window.recursive or len(e.path)==len(prefix)+1)
+                and term in '/'.join(e.path[len(prefix):]).casefold()]
+            local.sort(key=lambda e: (e.path[-1].casefold() if window.sort=='name'
+                       else -e.size if window.sort=='size' else 0,e.path))
+            count=len(local)
+            page=local[skip:skip+limit]
+        for e in page:
+            result.append(dict(path=[v.id,*e.path],kind=e.kind,bytes=e.size,mtime_ns=e.mtime_ns))
+        total+=count
+        skip=max(0,skip-count)
+    return dict(entries=result,total=total,offset=window.offset,inventory_revision=window.revision)
+
+
+class PlanRows:
+    """Replay a preview for estimation and transactional queue admission."""
+    def __init__(self):
+        self.db=scratch()
+        self.db.execute('CREATE TABLE plan(n INTEGER PRIMARY KEY,payload TEXT NOT NULL)')
+        self.count=0
+
+    def append(self,row):
+        self.db.execute('INSERT INTO plan(payload) VALUES(?)',
+                        (json.dumps(row,ensure_ascii=False,separators=(',',':')),))
+        self.count+=1
+        if self.count%8192==0 and space(private_storage())<=0:
+            raise SourceDenied('Insufficient private space for import plan')
+
+    def seal(self):
+        self.db.commit()
+        self.db.execute('PRAGMA query_only=ON')
+
+    def __iter__(self):
+        for row, in self.db.execute('SELECT payload FROM plan ORDER BY n'):
+            yield json.loads(row)
+
+    def first_page(self):
+        import itertools
+        rows=list(itertools.islice(self,256))
+        if self.count>len(rows):
+            rows.append(dict(path=[],severity='warning',detail=f'{self.count-len(rows)} additional issues. The full import record keeps each path.'))
+        return rows
+
+    def __len__(self):return self.count
+
+    def __del__(self):
+        if hasattr(self,'db'):self.db.close()

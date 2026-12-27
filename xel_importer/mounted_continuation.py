@@ -39,12 +39,16 @@ def candidate(conn,uid,grant,parts,name,selection,parent,entries):
     if not old:return None
     old['lineage']=frozenset(lineage)
     old['credit']=sum(published_sizes(conn,lineage).values())
-    previous={decode(e['path']):(e['kind'],e['bytes']) for e in conn.execute(
-        'SELECT * FROM import_entries WHERE job_id=?',(job,))}
-    if previous!={tuple(e['path']):(e['kind'],e['bytes']) for e in entries}:return None
-    # Projection replaces native timestamps with mounted timestamps. Compare
-    # the original inventory digest, never the projected times, on reconnect.
-    roots=[path for path in previous if len(path)==1]
+    if conn.execute("SELECT COUNT(*) FROM import_entries WHERE job_id=?",(job,)).fetchone()[0]!=len(entries):
+        return None
+    roots=[]
+    # Fresh plans contain unique paths. Match the original kind and size.
+    # Projection can replace timestamps. The inventory digest checks those.
+    for e in entries:
+        path=tuple(e['path'])
+        if not conn.execute("SELECT 1 FROM import_entries WHERE job_id=? AND path=? AND kind=? AND bytes=?",
+                            (job,encode(path),e['kind'],e['bytes'])).fetchone():return None
+        if len(path)==1:roots.append(path)
     if not 1<=len(roots)<=128:return None
     old['folders']=[]
     for root in roots:

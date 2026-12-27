@@ -214,13 +214,31 @@ function renderDevice(){
   if(!allowed)clearInventory();
 }
 let sourcePath=[];
+let largeInventory=null,windowRequest=0,searchDelay;
+async function loadWindow(view,window,request){
+  try{
+    const page=await api("imports/inventory",{...view.body,page_size:256,window});
+    if(view!==largeInventory||request!==windowRequest)return;
+    if(page.inventory_revision!==view.revision||page.offset!==window.offset||
+       !Number.isSafeInteger(page.total)||page.total<0||!Array.isArray(page.entries)||
+       page.entries.length!==Math.min(256,Math.max(0,page.total-page.offset)))
+      throw new Error("Inventory changed. Reload the contents.");
+    renderSelection(page.offset,page);
+  }catch(error){
+    if(view!==largeInventory||request!==windowRequest)return;
+    clearInventory();invalidatePreview();throw error;
+  }
+}
 q("source-filter").oninput=renderSelection;
 q("source-sort").onchange=q("source-view").onchange=renderSelection;
 function openSource(path){
   sourcePath=path;q("source-filter").value="";q("source-view").value="folder";renderSelection();
 }
 q("source-up").onclick=()=>openSource(sourcePath.slice(0,-1));
-function renderSelection(offset=0){
+function renderSelection(offset=0,pageData=null){
+  const request=++windowRequest;
+  clearTimeout(searchDelay);
+  if(!inventoryRows.length)largeInventory=null;
   if(!Number.isInteger(offset))offset=0;
   q("source-browser").hidden=!inventoryRows.length;
   if(!inventoryRows.length){sourcePath=[];q("source-filter").value="";q("source-view").value="all";}
@@ -230,22 +248,31 @@ function renderSelection(offset=0){
   q("selection").replaceChildren();importScope();
   const all=q("all-files").checked;
   const folder=q("source-view").value==="folder"&&!term;
-  const rows=inventoryRows.filter(({path})=>
+  if(largeInventory&&!pageData){
+    const view=largeInventory;
+    const window={revision:view.revision,offset,folder:sourcePath,term,recursive:!folder,sort:q("source-sort").value};
+    q("source-count").textContent="Loading entries…";
+    searchDelay=setTimeout(()=>run(()=>loadWindow(view,window,request)),term?250:0);
+    return;
+  }
+  const rows=pageData?pageData.entries:inventoryRows.filter(({path})=>
     path.length>sourcePath.length&&sourcePath.every((part,i)=>path[i]===part)&&
     (!folder||path.length===sourcePath.length+1)&&
     (!term||path.slice(sourcePath.length).join("/").toLocaleLowerCase().includes(term)));
   const sort=q("source-sort").value;
+  if(!pageData){
   if(sort==="size")rows.sort((a,b)=>b.bytes-a.bytes);
   else if(sort==="name")rows.sort((a,b)=>a.path.at(-1).localeCompare(b.path.at(-1)));
   else rows.sort((a,b)=>Number(a.kind==="file")-Number(b.kind==="file")||a.path.join("/").localeCompare(b.path.join("/")));
-  const end=Math.min(offset+256,rows.length);
-  q("source-count").textContent=rows.length?(offset+1)+" to "+end+" of "+rows.length+(term?" matching paths":" entries"):
+  }
+  const count=pageData?pageData.total:rows.length,end=Math.min(offset+256,count);
+  q("source-count").textContent=count?(offset+1)+" to "+end+" of "+count+(term?" matching paths":" entries"):
     term?"No matching paths":"This folder is empty";
   function page(label,next){
     const li=document.createElement("li");li.append(actionButton(label,()=>renderSelection(next)));q("selection").append(li);
   }
   if(offset)page("Previous entries",offset-256);
-  for(const entry of rows.slice(offset,end)){
+  for(const entry of pageData?rows:rows.slice(offset,end)){
     const key=JSON.stringify(entry.path),li=document.createElement("li"),label=document.createElement("label"),cb=document.createElement("input"),txt=document.createElement("span");
     cb.type="checkbox";cb.checked=all||selectedPaths.has(key);
     cb.onchange=()=>{
@@ -261,7 +288,7 @@ function renderSelection(offset=0){
     }
     q("selection").append(li);
   }
-  if(end<rows.length)page("Next entries",end);
+  if(end<count)page("Next entries",end);
 }
 function importScope(){
   q("import-scope").textContent=q("all-files").checked?"All accessible files are included. Clear the checkbox to choose individual items.":selectedPaths.size+" paths selected. Folders include their contents.";
@@ -382,6 +409,8 @@ async function reviewedListing(body,current){
        page.entries.some((e,i)=>e.id!==entries.length+i+1)||
        page.next_cursor!==null&&(!/^[a-f0-9]{64}$/.test(page.next_cursor)||page.entries.length!==256))
       throw new Error("Inventory changed. Reload the contents.");
+    if(count>4096&&page.next_cursor)
+      return {connection:body.connection,volumes,entries:[],view:{body,revision}};
     entries.push(...page.entries);
     cursor=page.next_cursor;
     if(entries.length>count||cursor&&entries.length>=count)
@@ -412,6 +441,7 @@ q("inventory").onclick=()=>run(async()=>{
   selectedSource.volumes=data.volumes;
   if(body)delete selectedSource.direct_scan;
   sourcePath=[];renderDevice();
+  largeInventory=data.view||null;
   inventoryRows=[...data.volumes.map(v=>({path:[v.id],kind:"volume",bytes:v.bytes})),...data.entries];
   selectedPaths.clear();renderSelection();invalidatePreview();status("Approved contents loaded");
 });
@@ -420,7 +450,7 @@ q("all-files").onchange=()=>{
   if(!q("all-files").checked&&!inventoryRows.length)q("inventory").click();
 };
 q("import-name").oninput=targetText;
-q("import-schedule").oninput=invalidatePreview;
+q("import-schedule").oninput=()=>invalidatePreview();
 q("save-floor").onclick=()=>run(async()=>{
   const n=Number(q("floor").value);
   if(!Number.isFinite(n)||n<0)throw new Error("Enter a nonnegative amount");
@@ -431,7 +461,7 @@ q("save-floor").onclick=()=>run(async()=>{
 });
 function requestBody(){
   return {connection:q("import-source").value,root:selected,parts:[...parts],name:q("import-name").value,
-          selection:q("all-files").checked?null:[...selectedPaths.values()],...(reviewedPhysical?{}:scheduled("import-schedule"))};
+          selection:q("all-files").checked?null:[...selectedPaths.values()],...scheduled("import-schedule")};
 }
 q("scan-connected").onclick=()=>run(async()=>{
   const drive=selectedDevice();
@@ -483,6 +513,7 @@ q("start").onclick=()=>run(async()=>{
     if(!body.plan_id||!(error instanceof TypeError||error instanceof SyntaxError))throw error;
     await api("imports",body);
   }
+  q("import-schedule").value="";
   jobSubmitted("Import submitted. You may close the browser.");
   await refreshJobs();await refreshSources();
 });
@@ -1472,7 +1503,7 @@ async function refresh(){
     q("physical-inventory").hidden=!reviewedPhysical;
     for(const id of ["imaging-nav","image-panel"])q(id).hidden=!(setup.synthetic_test||setup.reviewed_c_imaging||setup.reviewed_c_imaging_pending);
     for(const id of ["import-nav","import-panel"])q(id).hidden=!(setup.synthetic_test||setup.reviewed_c_import);
-    q("import-schedule").closest("details").hidden=setup.reviewed_c_import;
+    q("drive-start-note").hidden=!setup.reviewed_c_import;
     q("library-panel").hidden=false;
     q("native-source").hidden=!setup.native_sample;
     if(setup.synthetic_test||setup.reviewed_c_import||setup.reviewed_c_imaging||setup.reviewed_c_imaging_pending){

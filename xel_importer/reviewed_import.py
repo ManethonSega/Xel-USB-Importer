@@ -73,6 +73,7 @@ class ReviewedImportAdapter:
         self._preview_selection=None
         self._preview_volumes=None
         self._preview_plan=None
+        self.preview_start=(None,None)
         self._inventory_page=None
         self.uses_registry_observation=type(connection) is Connection
         self._renewal=ExitStack()
@@ -211,6 +212,12 @@ class ReviewedImportAdapter:
         if (root,tuple(parts),name)!=(self.root,self.parts,self.name):
             raise SourceDenied("Destination differs from independently reviewed job")
 
+    def check_start_time(self,due):
+        if due is None:return
+        review=self.c_deployment_review or self.dplus_deployment_review
+        if not review or not self._intent_stamp or due>=min(self._intent_stamp[0],review.expires):
+            raise SourceDenied('Choose a start before the current drive approval expires, or approve it closer to the start time.')
+
     def record_preview(self,selection):
         """Record a successful operator preview separately from source inventory."""
         with self.lock:
@@ -219,6 +226,7 @@ class ReviewedImportAdapter:
             with self.db.connect() as conn:
                 self._require_unused_job(conn)
             self.check_deployment_review()
+            self.preview_start=(None,None)
             self._preview_selection=json.dumps(selection)
             self._preview_volumes=self.volumes
             self._preview_plan=(secrets.token_hex(32),time.monotonic()+300)
@@ -341,7 +349,7 @@ class ReviewedImportAdapter:
                 and not time.time()<self.dplus_deployment_review.expires):
             raise SourceDenied('Inventory permission changed during observation')
 
-    def inventory_page(self,cid,uid,limit,cursor):
+    def inventory_page(self,cid,uid,limit,cursor,window=None):
         """Page the immutable native listing. A cursor can never open a reader."""
         with self.lock:
             self._check_preview_owner()
@@ -349,10 +357,22 @@ class ReviewedImportAdapter:
             self.check_deployment_review()
             if type(limit) is not int or not 1<=limit<=256 or self.lease is not None:
                 raise SourceDenied('Invalid or busy inventory page')
+            if window is not None:
+                from .inventory_pages import browse
+                prior=self._inventory_page
+                if (prior is None or prior[0] is not self.volumes or self.volumes is None
+                        or prior[1]!=limit or window.revision!=prior[2] or time.monotonic()>=prior[3]):
+                    raise SourceDenied('Expired or superseded inventory. Reload the contents.')
+                _,_,readable=self.inspect(cid,uid)
+                result=browse(readable,window)
+                self.finish_inventory(cid,uid)
+                if self.volumes is not prior[0] or time.monotonic()>=prior[3]:
+                    raise SourceDenied('Inventory changed. Reload the contents.')
+                return result
             if cursor is None:
                 offset=0
                 revision=secrets.token_hex(16)
-                expires=time.monotonic()+300
+                expires=None
             else:
                 prior=self._inventory_page
                 if (prior is None or prior[0] is not self.volumes or self.volumes is None
@@ -362,6 +382,7 @@ class ReviewedImportAdapter:
                 offset=prior[4][cursor]
                 revision,expires=prior[2:4]
             connection,volumes,readable=self.inspect(cid,uid)
+            if expires is None:expires=time.monotonic()+300
             total=sum(len(v.entries) for v in readable)
             for info,v in zip(volumes,self.volumes,strict=True):
                 info.update(offset_bytes=v.slice.start,sector_bytes=v.slice.sector)

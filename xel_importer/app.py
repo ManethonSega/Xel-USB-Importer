@@ -86,7 +86,16 @@ class ImportRequest(Scheduled):
     name: str = Field(min_length=1,max_length=255)
     selection: list[list[str]] | None = None
 
+class InventoryWindow(Body):
+    revision: str = Field(pattern='^[0-9a-f]{32}$')
+    offset: StrictInt = Field(ge=0,le=2**53-1)
+    folder: list[str] = Field(max_length=1024)
+    term: str = Field(max_length=512)
+    recursive: bool
+    sort: str = Field(pattern='^(path|name|size)$')
+
 class InventoryRequest(ImportRequest):
+    window: InventoryWindow | None = None
     page_size: StrictInt | None = Field(default=None,ge=1,le=256)
     cursor: str | None = Field(default=None,pattern='^[0-9a-f]{64}$')
 
@@ -890,10 +899,13 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             refresh_dplus_review()
             reviewed=app.state.reviewed_import
             if reviewed is not None:
-                if payload.local_time is not None or payload.timezone is not None:
-                    raise ImportDenied("Disposable reviewed imports must start without scheduling")
                 reviewed.bind_preview_scope(payload.connection,uid,payload.root,payload.parts,payload.name)
-            return app.state.imports.preview(uid,payload.connection,payload.root,payload.parts,payload.name,payload.selection)
+                route=reviewed.choose(payload.connection) if isinstance(reviewed,ReviewedImports) else reviewed
+                route.check_start_time(schedule(payload)["not_before"])
+            result=app.state.imports.preview(uid,payload.connection,payload.root,payload.parts,payload.name,payload.selection)
+            if reviewed is not None and result.get('plan_id'):
+                route.preview_start=(payload.local_time,payload.timezone)
+            return result
 
     @app.post("/api/imports/inventory")
     def reviewed_inventory(payload: InventoryRequest,request: Request):
@@ -904,13 +916,15 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             reviewed=app.state.reviewed_import
             if reviewed is None:raise ImportDenied("Disposable reviewed import unavailable")
             adapter=reviewed.choose(payload.connection) if isinstance(reviewed,ReviewedImports) else reviewed
-            if payload.cursor is not None:
+            if payload.window is not None and (payload.cursor is not None or payload.page_size!=256):
+                raise ImportDenied('Invalid browser page')
+            if payload.cursor is not None or payload.window is not None:
                 if payload.page_size is None:raise ImportDenied('Page size required with cursor')
                 adapter.validate_request(payload.connection,uid,payload.root,payload.parts,payload.name)
             else:
                 adapter.bind_preview_scope(payload.connection,uid,payload.root,payload.parts,payload.name)
             if payload.page_size is not None:
-                return app.state.imports.inventory_page(uid,payload.connection,payload.page_size,payload.cursor)
+                return app.state.imports.inventory_page(uid,payload.connection,payload.page_size,payload.cursor,payload.window)
             return app.state.imports.inventory(uid,payload.connection)
 
     def schedule(payload):
@@ -922,10 +936,8 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         uid=operator(request)
         with review_lock:
             if payload.plan_id is not None:
-                if payload.local_time is not None or payload.timezone is not None:
-                    raise ImportDenied("A reviewed plan cannot be scheduled")
                 receipt=review_receipt(payload.plan_id,uid,payload.connection,payload.root,
-                                       payload.parts,payload.name,payload.selection)
+                                       payload.parts,payload.name,payload.selection,payload.local_time,payload.timezone)
                 with db.connect() as conn:
                     prior=conn.execute('''SELECT j.id,ctl.job_id FROM jobs j JOIN events e ON e.job_id=j.id
                         LEFT JOIN job_controls ctl ON ctl.job_id=j.id WHERE j.user_id=? AND j.connection_id=? AND j.root_id=? AND j.operation='import'
@@ -942,15 +954,17 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             job_id=None
             plan=payload.plan_id
             if reviewed is not None:
-                if opts["not_before"] is not None:raise ImportDenied("Disposable reviewed imports must start without scheduling")
                 job_id=reviewed.reviewed_job_for(payload.connection,uid,payload.root,payload.parts,payload.name,payload.selection)
                 route=reviewed.choose(payload.connection) if isinstance(reviewed,ReviewedImports) else reviewed
                 # A legacy start still needs the latest live preview on this
                 # exact route and goes through the same atomic registration.
                 plan=route.require_plan(plan)
+                if route.preview_start!=(payload.local_time,payload.timezone):
+                    raise ImportDenied("Start time changed. Preview the import again.")
+                route.check_start_time(opts["not_before"])
             elif plan is not None:raise ImportDenied("Reviewed plan unavailable. Preview again.")
             job=app.state.imports.prepare(uid,payload.connection,payload.root,payload.parts,payload.name,payload.selection,
-                                          reviewed_job=job_id,reviewed_plan=plan)
+                                          reviewed_job=job_id,reviewed_plan=plan,start_options=opts if plan and opts["not_before"] is not None else None)
             if plan is None:app.state.imports.submit(job,**opts)
             return {"job":job}
 

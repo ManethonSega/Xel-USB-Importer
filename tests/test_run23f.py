@@ -147,6 +147,42 @@ class ParallelImports(unittest.TestCase):
                     self.assertEqual((dest/'keep').read_bytes(),data)
                     self.assertEqual((dest/'extra').exists(),name=='import')
                     if name=='import':self.assertEqual((dest/'extra').read_bytes(),data)
+    def test_scheduled_permission_loss(self):
+        from datetime import datetime,timezone
+        calls=[]
+        def opened(adapter,job,allowed):
+            calls.append(job)
+            entry=NativeEntry(('keep',),'file',3,None,None,1)
+            volume=NativeVolume('volume-01','Volume','ext4',(entry,),Slice(0,adapter.record.size),adapter.record.size)
+            return SimpleNamespace(inventory=lambda:(volume,),close=lambda:None)
+        for method in ('C','D+'):
+            with self.subTest(method=method),tempfile.TemporaryDirectory() as folder:
+                output=Path(folder)/'archive'
+                output.mkdir()
+                calls.clear()
+                with installed(method,output,opened) as (client,reqs):
+                    due=datetime.fromtimestamp(time.time()+4,timezone.utc).isoformat()
+                    request=dict(reqs['import'],local_time=due,timezone='UTC')
+                    plan=client.post('/api/imports/preflight',json=request)
+                    self.assertTrue(plan.is_success,plan.text)
+                    request['plan_id']=plan.json()['plan_id']
+                    immediate=dict(request,local_time=None,timezone=None)
+                    self.assertFalse(client.post('/api/imports',json=immediate).is_success)
+                    start=client.post('/api/imports',json=request)
+                    self.assertEqual(start.status_code,202,start.text)
+                    self.assertEqual(start.json(),client.post('/api/imports',json=request).json())
+                    job=start.json()['job']
+                    self.assertEqual(client.get('/api/imports/'+job).json()['state'],'queued')
+                    denied=client.post('/api/sources/decision',json=dict(connection=request['connection'],decision='revoke'))
+                    self.assertTrue(denied.is_success,denied.text)
+                    for _ in range(90):
+                        report=client.get('/api/imports/'+job).json()
+                        if report.get('state') not in ('running','queued'):break
+                        time.sleep(.1)
+                    self.assertIn(report.get('state'),('interrupted','cancelled','failed'),report)
+                    self.assertEqual(len(calls),1)
+                    self.assertFalse(list(output.iterdir()))
+
     def test_guest(self):self.exercise('C')
     def test_container(self):self.exercise('D+')
 
