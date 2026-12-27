@@ -73,6 +73,33 @@ class ServiceStopTests(unittest.TestCase):
                     self.assertIs(release_receipt(a,True),expected)
                     self.assertEqual(len(os.listdir('/proc/self/fd')),before)
 
+    def test_pending_view_closed_before_broker_may_unmount(self):
+        import array, os
+        from xel_importer.mounted_session import release_receipt
+        a,b=socket.socketpair(socket.AF_UNIX,socket.SOCK_SEQPACKET)
+        with a,b:
+            a.settimeout(2)
+            b.settimeout(2)
+            reader,writer=os.pipe()
+            with os.fdopen(reader,"rb") as stream, os.fdopen(writer,"wb") as out:
+                b.sendmsg([b'{}'],[(socket.SOL_SOCKET,socket.SCM_RIGHTS,array.array('i',[out.fileno()]))])
+                out.close()
+                os.set_blocking(reader,False)
+                self.assertIsNone(stream.read(1))
+                # The queued right is the only remaining writer. The broker
+                # must receive proof it closed before returning the final ack.
+                class Endpoint:
+                    def recvmsg(inner,*args):
+                        if inner.received:
+                            self.assertEqual(stream.read(1),b'')
+                            self.assertEqual(b.recv(32),b'drained')
+                            b.send(b'released')
+                        inner.received=True
+                        return a.recvmsg(*args)
+                    received=False
+                    send=a.send
+                self.assertTrue(release_receipt(Endpoint(),True))
+
     def test_legal_receipts_on_idle_disable_and_preview_withdrawal(self):
         from xel_importer.dplus_peer import validate_receipts
         review=Mock(import_review=('folder','p','j'))

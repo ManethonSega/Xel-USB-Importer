@@ -1,0 +1,23 @@
+name: Run 23 scoped release contract
+on:
+  push:
+    branches: ['feature/run23-work']
+    paths:
+      - '.github/workflows/run23-release.yml'
+      - 'tests/test_run225_service_stop.py'
+      - 'xel_importer/mounted_session.py'
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-browser.lock
+      - run: PYTHONPATH=tests:. python -m unittest -v test_run225_service_stop test_run225_mount_broker test_run225_automatic test_run6 test_c_authority test_run23_updates
