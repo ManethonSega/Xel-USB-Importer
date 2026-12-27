@@ -79,7 +79,18 @@ def windows(number, length):
         source = ProtectedBlock(handle, lambda: None)
         assert source.identity[1] == number and source.length == length
         marker(source, 'known.txt', b'Xel disposable marker')
-        marker(source, 'lost.txt', b'Xel deleted candidate on generated Windows disk', deleted=True)
+        # NTFS can discard the original name even while an unallocated MFT
+        # record and its resident content remain. Assert exact candidate bytes,
+        # not a filename that the filesystem may no longer establish.
+        expected = b'Xel deleted candidate on generated Windows disk'
+        recovered = False
+        for _, _, _, fs in volumes(LabImage(source)):
+            if fs is None:continue
+            for path, kind, size, inode, gone, problem in walk(fs, ()):
+                if gone and kind == 'file' and not problem and size == len(expected):
+                    if b''.join(content(fs, inode, size)) == expected:
+                        recovered = True
+        assert recovered, 'Known deleted NTFS candidate bytes not recovered' 
         print('PASS direct protected Windows VHD block read, allocated-file and deleted-candidate extraction through TSK')
     finally:k.CloseHandle(handle)
 

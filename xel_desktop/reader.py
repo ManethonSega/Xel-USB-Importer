@@ -75,7 +75,23 @@ def walk(fs, prefix):
         name=raw.decode("utf-8","surrogateescape")
         meta=info.meta
         if meta and meta.type in (tsk.TSK_FS_META_TYPE_VIRT,tsk.TSK_FS_META_TYPE_VIRT_DIR):
-            continue  # synthetic TSK controls, not on-disk files
+            # Never include synthetic controls in the allocated-file tree.
+            # NTFS may lose the directory entry while retaining unallocated
+            # MFT records. TSK exposes these via its virtual orphan directory.
+            if (not parent[len(prefix):] and meta.type==tsk.TSK_FS_META_TYPE_VIRT_DIR
+                    and int(fs.info.ftype)==int(tsk.TSK_FS_TYPE_NTFS)
+                    and raw==b"$OrphanFiles"):
+                for orphan in fs.open_dir(inode=int(meta.addr)):
+                    oi=orphan.info
+                    om=oi.meta
+                    if (not om or om.type!=tsk.TSK_FS_META_TYPE_REG or
+                            not om.flags & tsk.TSK_FS_META_FLAG_UNALLOC or
+                            om.flags & tsk.TSK_FS_META_FLAG_ALLOC or int(om.size)<0):
+                        continue
+                    # The original path cannot be established. Use a unique
+                    # inode-based label; the exported content is a candidate.
+                    yield (*parent,"$XelDeletedOrphans",f"candidate-{int(om.addr)}.bin"),"file",int(om.size),int(om.addr),True,""
+            continue
         path=(*parent,name)
         deleted=bool(info.name.flags & tsk.TSK_FS_NAME_FLAG_UNALLOC)
         kind="unreadable"
