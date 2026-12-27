@@ -292,6 +292,21 @@ assert len(rows)==1 and rows[0].eligible and str(rows[0].diskseq)==sys.argv[1],r
 print('PASS: packaged C policy, inventory, kernel monitor and exact read-only generation')
 """
             print(docker("exec",container,"python","-c",inspection,str(row["record"]["diskseq"])),flush=True)
+            observer="""
+from xel_importer.c_source import KernelMonitor
+import time,select,re
+monitor=KernelMonitor()
+print('Independent C kernel observer active',flush=True)
+for _ in range(120):
+    if not select.select([monitor.sock],[],[],3)[0]:continue
+    events=monitor.changed()
+    if events is True:print('Uncertain block event',flush=True)
+    elif events:
+        for path,kind in events:
+            label=path if re.fullmatch('/devices/virtual/block/loop[0-9]+',path) else 'other'
+            print('Observed block event',kind,label,flush=True)
+"""
+            subprocess.Popen(["docker","exec",container,"python","-u","-c",observer])
         context=ssl.create_default_context(cafile=str(tls/"ca.pem"))
         for _ in range(75):
             try:

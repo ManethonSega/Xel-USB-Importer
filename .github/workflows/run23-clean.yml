@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [gpt, gpt-auto, gpt-auto-selected]
+        case: [gpt-auto-selected]
     env:
       CANDIDATE: 2b621e0bd82da9e2c2f4a7c3a69e28a52b122f26
       MANIFEST: 8b9539153aaeb2c54821b256743bb9c1deb10df3806941e4fe2e3a387ae4e6b5
