@@ -6,6 +6,7 @@ on:
       - 'deployment/desktop/lab_windows_protection.ps1'
       - 'deployment/desktop/lab_read.py'
       - 'xel_desktop/block_reader.py'
+      - 'xel_desktop/reader.py'
       - '.github/workflows/desktop-protection-lab.yml'
   workflow_dispatch:
 permissions:
