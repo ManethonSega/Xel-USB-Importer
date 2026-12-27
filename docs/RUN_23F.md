@@ -65,7 +65,7 @@ Use three complete user journeys, each once in C and once in D+. That gives **si
 
 ## Project references
 
-[Run 23 plan](https://github.com/ManethonSega/Xel-USB-Importer/blob/feature/run23-work/docs/RUN_23.md) · [Existing results and remaining gaps](https://github.com/ManethonSega/Xel-USB-Importer/blob/feature/run23-work/docs/evidence/run23/README.md#software-reassessment) · [Original requirements](https://github.com/ManethonSega/Xel-USB-Importer/blob/feature/run23-work/docs/REQUIREMENTS.md) · [Physical test plan](https://github.com/ManethonSega/Xel-USB-Importer/blob/feature/run23-work/docs/RUN_24.md)
+[Run 23 plan](RUN_23.md) · [Final software results](evidence/run23/release.md) · [Original requirements](REQUIREMENTS.md) · [Physical test plan](RUN_24.md)
 
 ## T07 and T08 follow-through
 

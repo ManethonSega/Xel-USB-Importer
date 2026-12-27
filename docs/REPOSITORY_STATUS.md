@@ -1,6 +1,14 @@
-## Run 23, 27 December 2026
+## Run 23 consolidation, 27 December 2026
 
-[Run 23 software decision](evidence/run23/release.md) covers commit `cd90b59` on `feature/run23`. Supporting tests, README and acceptance records are on `feature/run23-work`. Production inputs match the recorded package. Main and physical installations remain unchanged.
+The application, tests, installation files and [software acceptance evidence](evidence/run23/release.md) are together on `main`. The [tested revision](https://github.com/ManethonSega/Xel-USB-Importer/tree/cd90b59b56345b90d4ee087db2741bc2c75d329c) and [package receipt](evidence/run23/receipt-cd90b59.json) identify the exact offline build. The documentation and screenshot changes leave the application and deployment files unchanged.
+
+| Branch before consolidation | Last commit | Commits outside the combined history |
+| --- | --- | ---: |
+| `main` | [37d922b](https://github.com/ManethonSega/Xel-USB-Importer/commit/37d922bd4ceedfcd991ceab18d23a12b58917661) | 0 |
+| `feature/run23` | [cd90b59](https://github.com/ManethonSega/Xel-USB-Importer/commit/cd90b59b56345b90d4ee087db2741bc2c75d329c) | 0 |
+| `feature/run23-work` | [772884b](https://github.com/ManethonSega/Xel-USB-Importer/commit/772884b2b94eeb53d8859cfca89b0bfb5313eca9) | 0 |
+
+The combined branch included [69 commits beyond the previous main](https://github.com/ManethonSega/Xel-USB-Importer/compare/37d922bd4ceedfcd991ceab18d23a12b58917661...772884b2b94eeb53d8859cfca89b0bfb5313eca9) and [three beyond the tested revision](https://github.com/ManethonSega/Xel-USB-Importer/compare/cd90b59b56345b90d4ee087db2741bc2c75d329c...772884b2b94eeb53d8859cfca89b0bfb5313eca9). All comparisons use commit IDs so the links survive branch cleanup. Run 24 remains a separate physical trial.
 
 ## Branch cleanup before Run 23, 27 December 2026
 
