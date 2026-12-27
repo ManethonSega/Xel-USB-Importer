@@ -42,9 +42,11 @@ The corrected matrix [52181161677](https://github.com/ManethonSega/Xel-USB-Impor
 
 ## Latest regression snapshot
 
-- [Desktop matrix 52183559520](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52183559520) builds at reader revision `585cd31` passed six grouped tests each on both Windows and Linux. The independent Windows reinstallation passed; the Linux reinstallation was still queued at the evidence check. The previous fully completed paired matrix remains [52181894847](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52181894847).
-- [Latest scale repeat 52183559497](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52183559497) generated its corpus successfully; native reads were still in progress or queued. Both native reads passed on the preceding tested revision in 52181894890.
+- [Desktop matrix 52183559520](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52183559520) builds at reader revision `585cd31` passed six grouped tests each on both Windows and Linux. Both independent reinstallation jobs passed, verified their exact archive checksums, ran the packaged workflow and opened the installed window. All four jobs passed. The earlier fully completed paired matrix is [52181894847](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52181894847).
+- [Latest scale repeat 52183559497](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52183559497) passed all three jobs. Both native readers again indexed 1,000,001 allocated rows (including the root volume), traversed the 600-level tree and confirmed known sample bytes and unchanged source digests. Latest million-corpus times: 19.95 seconds on Linux, 160.64 seconds on Windows. The earlier repeat is 52181894890.
 - Existing C/D+ code and deployment files are unchanged. [Python/browser regression 52182506614](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52182506614) passed that job; its bundled runtime job was still active. [Virtual laboratory 52182506539](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52182506539) passed all three jobs, including actual virtual USB, CIFS and file-backed ZFS/SMB. `main` remains `f2e98c8a675d007983cade3589dd436b70e7eca1`.
+
+The exact tested development archives are listed under the [latest paired desktop run](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52183559520#artifacts). These unsigned packages are for disposable-image testing only, not qualified releases. GitHub artifact downloads have limited retention.
 
 ## Release boundary
 

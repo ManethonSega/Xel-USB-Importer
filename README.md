@@ -4,6 +4,8 @@
 >
 > [Desktop plan](docs/RUN_W.md) · [Development installation](deployment/desktop/README.md) · [Current evidence and remaining work](docs/evidence/run-w/STATUS.md)
 >
+> [Desktop build and fresh installation results](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52183559520) · [Large filesystem results](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52183559497) · [Protected virtual-device recovery results](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52183584254)
+>
 > The shared native desktop candidate uses one Windows/Linux codebase and separate offline installation packages. Both hosted systems passed the saved-image workflows and independent reinstallation, plus one-million-entry and 600-level filesystem traversal. Operating-system read-only protection and exact deleted-file extraction directly from generated virtual disks were demonstrated on both Windows and Linux. **Physical source acquisition remains disabled in the installed application.** Automatic protection, direct physical-device workflows and full release qualification are unfinished. Use only disposable test images. The C and D+ instructions below remain the qualified software baseline.
 
 ## Existing C and D+ software
