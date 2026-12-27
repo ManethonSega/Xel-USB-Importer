@@ -1,6 +1,6 @@
 ## Run 23, 27 December 2026
 
-[Run 23](evidence/run23/README.md) uses feature/run23 for qualification and feature/run23-work for its supporting record. The runtime at 435233c passed all seven CI jobs. The work branch adds verification and documentation only. Main is preserved while the release gates remain open.
+[Run 23 software decision](evidence/run23/release.md) covers commit `cd90b59` on `feature/run23`. Supporting tests, README and acceptance records are on `feature/run23-work`. Production inputs match the recorded package. Main and physical installations remain unchanged.
 
 ## Branch cleanup before Run 23, 27 December 2026
 

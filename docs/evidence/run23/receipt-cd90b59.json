@@ -1,0 +1,52 @@
+{
+  "revision": "cd90b59b56345b90d4ee087db2741bc2c75d329c",
+  "run": 52161693904,
+  "job": 161295887203,
+  "artifact": {
+    "id": 17997599340,
+    "name": "unqualified-development-bundle-cd90b59b56345b90d4ee087db2741bc2c75d329c",
+    "expires_at": "2027-01-03T20:09:27Z",
+    "zip_digest": "sha256:6ea9dedc9d756c645aa5ac3248d6b21a71e56b8082f9a1ba5ce0422335e95a96"
+  },
+  "manifest_sha256": "ec96886bc54b23ed69d223a69dba5923d43ec43c5b4b66329fd3ef97a6fc4487",
+  "manifest": {
+    "schema": 2,
+    "qualification": "development-only",
+    "platform": "linux/amd64",
+    "image_id": "sha256:ad2d258dde0742fbcb38ed7674aa19fafa2efd690a6fcb38d8340c647ffef17a",
+    "base_image": "python@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64",
+    "source_revision": "cd90b59b56345b90d4ee087db2741bc2c75d329c",
+    "archive": {
+      "name": "xel-dev-linux-amd64.tar",
+      "bytes": 351558144,
+      "sha256": "f5755c5635207edfe7700a82b1ddc5438fef2559895a9d7d70e9ef73567184f4"
+    },
+    "dependency_inventory_sha256": "4fb56dd5550587097d8cefd66d31ced39a81f29811a8ac0ca1e6d49d9f10f217",
+    "configuration_sha256": "1372a22fdf70aca9f9a87f8b450e604dd3b7de4737b6179dca584cd194bce8e9",
+    "c_configuration_sha256": "b1eabdeca3434645172f827993e313ea847e6c2ec30e88e0506bdff6c6bf7645",
+    "dplus_disabled_sha256": "827f11deba9355095aa9ec8da14313baa19de44b638e0fdb2c82782e913c2560"
+  },
+  "configuration_files": {
+    ".c-config.tar.gz": 106,
+    ".config.tar.gz": 46,
+    ".dplus-disabled.tar.gz": 102
+  },
+  "independent_audit_job": 161305835286,
+  "audit": {
+    "application_files": 86,
+    "configuration_files": {
+      ".c-config.tar.gz": 106,
+      ".config.tar.gz": 46,
+      ".dplus-disabled.tar.gz": 102
+    },
+    "image_id": "sha256:ad2d258dde0742fbcb38ed7674aa19fafa2efd690a6fcb38d8340c647ffef17a",
+    "layers": 59,
+    "locked_executables": [
+      "/usr/bin/rsync",
+      "/usr/sbin/blkid"
+    ],
+    "manifest_sha256": "ec96886bc54b23ed69d223a69dba5923d43ec43c5b4b66329fd3ef97a6fc4487",
+    "native_reader_sha256": "509a9175ff29591fb8fff01128824f0b816b2ea9893ea6db2e52476fc6411c50",
+    "revision": "cd90b59b56345b90d4ee087db2741bc2c75d329c"
+  }
+}

@@ -2,7 +2,11 @@
 
 This record covers the packaged Linux amd64 programs, private HTTPS service and generated read-only USB and saved raw-image paths. It excludes a public deployment, arbitrary host administration tools and the physical TrueNAS installation. Keep a stopped verified backup and the prior matching archive. Do not treat files found on USB media as application backups.
 
-The [current archive review](installation.md#exact-archive-and-advisories) repeats the fix checks on addf317. The [current result set](advisories-addf317.json) includes the complete list of remaining identifiers, scores and package relationships. No approval to use the physical server is implied.
+The [cd90b59 archive review](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52164793187/job/161305834416) rechecked the packaged tools and loaders. The [current result set](advisories-cd90b59.json) has the same 40 source groups, package versions, loader mappings, individual advisory records and scores as addf317. The application adds no new executable or dynamically selected tool. The index is private, receives application-generated rows and uses parameterized values. Its search modes map to fixed queries. The path walk still uses the confined TSK reader. The private-workflow assessment below therefore applies to this candidate.
+
+The 283 records include 279 open distributor entries and four undetermined entries. Of these, 87 have base scores at least 7, 168 have lower scores and 28 lack a score. None has been shown to expose a critical or high defect in this specific offline configuration. This conclusion is conditional on the restricted inputs, installed versions and isolation below. The unassigned Python library and unknown scores are recorded uncertainties. Reassess before changing tools, deployment privileges, the network boundary or accepted inputs.
+
+The [earlier archive review](installation.md#exact-archive-and-advisories) repeats the fix checks on addf317. The [earlier result set](advisories-addf317.json) includes the complete list of remaining identifiers, scores and package relationships. No approval to use the physical server is implied.
 
 ## Evidence and risk decisions
 

@@ -6,7 +6,7 @@
 **Prior verification.** [Archive, setup, handover and interrupted imports](../docs/evidence/run23/installation.md) cover both methods. Preserve the [earlier package hashes](../docs/evidence/run23/receipt-addf317.json), previous failures and [remaining distributor records](../docs/evidence/run23/applicability.md).
 
 
-[Run 23](../docs/evidence/run23/README.md) has six tasks accepted. T07 and T08 remain open. All five prepared-lab workflows passed on both methods. Run 24 is unstarted. Apply the [current operator scope](../docs/REQUIREMENTS.md#core-workflow) to all earlier extension entries. The six excluded comparison items are neither pending nor accepted work. Apply the same task-level acceptance and one review per parent to any corrections.
+[Run 23 software acceptance](../docs/evidence/run23/release.md) closes T01 through T08. The hardware checks remain separate. C and D+ each have 0 of 12 physical checks performed. Keep original media disconnected.
 
 ## Run 22.5 automatic continuation, 27 December 2026
 
@@ -531,7 +531,7 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 - [ ] Physical TrueNAS/Lenovo H01 to H12 remain Run 24 work. Do not use original media.
 
 ### Run 23: Standalone installation, dependency qualification and migration
-- [ ] Follow through on the [large-source and software release checks](../docs/RUN_23F.md#t07-and-t08-follow-through) for C and D+.
+- [x] Remove the fixed native inventory count and listing byte limits. Verify large directories, scheduling, recovery and release on C and D+.
 
 [Task matrix and acceptance criteria](../docs/RUN_23.md#task-matrix). Link each result once. Check a box only when its dependencies and observations pass.
 
@@ -542,8 +542,8 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 - [x] T05 Prove upgrade, transactional migration, failed backup refusal, restore and rollback. See [disposable state results](../docs/evidence/run23/README.md#t05-migration-and-rollback).
 - [x] T06 Prove stopped administrator handover in both directions and reject unsafe switches.
 - [x] Run 23F completed the three software journeys per method at the [recorded sizes](../docs/evidence/run23/run23f.md). Retain the strict release checks below.
-- [ ] T07 Verify drive browsing, NAS copy, whole-disk imaging, then detached browsing, extraction and scanning of that image. Qualify the exact release with full CI and independent offline reload.
-- [ ] T08 Close the consolidated review and strict audit, record the decision and hand off the immutable package.
+- [x] T07 [Installed journeys, exact package, regression and offline reload](../docs/evidence/run23/release.md).
+- [x] T08 [Consolidated review, original requirements and handover](../docs/evidence/run23/software.md).
 
 ### Run 24: Physical Lenovo/TrueNAS qualification
 

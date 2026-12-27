@@ -1,0 +1,367 @@
+{
+  "source": "cd90b59b56345b90d4ee087db2741bc2c75d329c",
+  "manifest": "ec96886bc54b23ed69d223a69dba5923d43ec43c5b4b66329fd3ef97a6fc4487",
+  "trials": [
+    {
+      "run": 52164793324,
+      "job": 161305835286,
+      "driver": "059c5d6531595c93bd46f67f22148651d31c8c3c",
+      "case": "gpt-auto",
+      "method": "D+",
+      "conclusion": "success",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17998435638,
+        "sha256": "sha256:702f023543bff7e405ea225aa1cd8be8e59db6fb83a8c3498c8763c56f9677e1",
+        "expires_at": "2027-03-27T20:10:20Z"
+      },
+      "observations": [
+        "PASS: image reader, blkid, rsync, host modules and assets matched 86 sha256:ad2d258dde0742fbcb38ed7674aa19fafa2efd690a6fcb38d8340c647ffef17a",
+        "PASS: offline image NTFS inspector accepted generated corpus and refused invalid bytes",
+        "PASS: C and D+ broker, supervisor and peer sources come from the offline image",
+        "PASS: actual CIFS no-replace conflict; independent server bytes preserved",
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: D+ capability-free authority, HTTPS, server oracle, exclusive reopen, dplus-mounted-gpt-auto; elapsed 30.585s",
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: automatic four-volume continuation, original inodes retained dplus-mounted-gpt-auto",
+        "PASS: D+ capability-free authority, HTTPS, server oracle, exclusive reopen, dplus-mounted-gpt-auto; elapsed 31.559s"
+      ]
+    },
+    {
+      "run": 52164793324,
+      "job": 161305835337,
+      "driver": "059c5d6531595c93bd46f67f22148651d31c8c3c",
+      "case": "connected",
+      "method": "C",
+      "conclusion": "success",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17998555960,
+        "sha256": "sha256:f6cf798e5c4e0c065dd6daaaba52be9a0d574fdaff0d59bfacf9fdbd820eeaa1",
+        "expires_at": "2027-03-27T20:10:20Z"
+      },
+      "observations": [
+        "PASS: image reader, blkid, rsync, host modules and assets matched 86 sha256:ad2d258dde0742fbcb38ed7674aa19fafa2efd690a6fcb38d8340c647ffef17a",
+        "PASS: offline image NTFS inspector accepted generated corpus and refused invalid bytes",
+        "PASS: C and D+ broker, supervisor and peer sources come from the offline image",
+        "PASS: actual CIFS no-replace conflict; independent server bytes preserved",
+        "PASS: standard guest entry point, read-only generated USB metadata and real event monitor required",
+        "PASS: packaged C policy, inventory, kernel monitor and exact read-only generation",
+        "PASS: direct scan scheduled through the signed-in browser",
+        "PASS: installed HTTPS outcomes with browser closed C connected",
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: installed C connected independent server comparison, original hashes, exclusive reopen"
+      ]
+    },
+    {
+      "run": 52164793324,
+      "job": 161305835354,
+      "driver": "059c5d6531595c93bd46f67f22148651d31c8c3c",
+      "case": "gpt",
+      "method": "D+",
+      "conclusion": "success",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17996689783,
+        "sha256": "sha256:c1999ad40f41b07ad84c29de0b5ba136efd7204734d8e327621be25119209ecf",
+        "expires_at": "2027-03-27T20:10:20Z"
+      },
+      "observations": [
+        "PASS: installed C companion loads verified tools and refuses a non-VM",
+        "PASS: installed D+ CLI, disabled default, Enable, restart, Disable, restart, journal retained",
+        "PASS: image reader, blkid, rsync, host modules and assets matched 86 sha256:ad2d258dde0742fbcb38ed7674aa19fafa2efd690a6fcb38d8340c647ffef17a",
+        "PASS: offline image NTFS inspector accepted generated corpus and refused invalid bytes",
+        "PASS: C and D+ broker, supervisor and peer sources come from the offline image",
+        "PASS: actual CIFS no-replace conflict; independent server bytes preserved",
+        "PASS: installed HTTPS helper state False change True",
+        "PASS: installed HTTPS helper state True change False",
+        "PASS: installed HTTPS helper state False change None",
+        "PASS: verified resources, packaged versions, identity, denied access and redaction",
+        "PASS: installed D+ CLI, disabled default, Enable, restart, Disable, restart, journal retained",
+        "PASS: GPT FAT16 FAT32 exFAT NTFS HTTPS checked every selected hash browser-dplus-mounted-gpt",
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: fresh port and missing read-only denials, mounted or in-use system storage excluded C",
+        "PASS: missing share and tools block readiness with redacted diagnostics C",
+        "PASS: fresh port and missing read-only denials, mounted or in-use system storage excluded D+",
+        "PASS: missing share and tools block readiness with redacted diagnostics D+",
+        "PASS: stopped D+ C D+ private owner, backup, root review, grants invalidated, rollback",
+        "PASS: D+ capability-free authority, HTTPS, server oracle, exclusive reopen, dplus-mounted-gpt; elapsed 77.005s"
+      ]
+    },
+    {
+      "run": 52164793324,
+      "job": 161305835363,
+      "driver": "059c5d6531595c93bd46f67f22148651d31c8c3c",
+      "case": "connected",
+      "method": "D+",
+      "conclusion": "success",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17997933660,
+        "sha256": "sha256:3757a55159c241eba899decd26cd1c6c415db7731cfd11bd422d82e7b4e76545",
+        "expires_at": "2027-03-27T20:10:20Z"
+      },
+      "observations": [
+        "PASS: image reader, blkid, rsync, host modules and assets matched 86 sha256:ad2d258dde0742fbcb38ed7674aa19fafa2efd690a6fcb38d8340c647ffef17a",
+        "PASS: offline image NTFS inspector accepted generated corpus and refused invalid bytes",
+        "PASS: C and D+ broker, supervisor and peer sources come from the offline image",
+        "PASS: actual CIFS no-replace conflict; independent server bytes preserved",
+        "PASS: direct scan scheduled through the signed-in browser",
+        "PASS: installed HTTPS outcomes with browser closed D+ connected",
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: installed D+ connected independent server comparison, original hashes, exclusive reopen"
+      ]
+    },
+    {
+      "run": 52164793324,
+      "job": 161305834994,
+      "driver": "059c5d6531595c93bd46f67f22148651d31c8c3c",
+      "case": "two",
+      "method": "C",
+      "conclusion": "success",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17998172724,
+        "sha256": "sha256:87dcfeec53e93ae9e5f836d15ef69eaf5fac8766bda99894ad9ab5cbaed65621",
+        "expires_at": "2027-03-27T20:10:20Z"
+      },
+      "observations": [
+        "PASS: image reader, blkid, rsync, host modules and assets matched 86 sha256:ad2d258dde0742fbcb38ed7674aa19fafa2efd690a6fcb38d8340c647ffef17a",
+        "PASS: offline image NTFS inspector accepted generated corpus and refused invalid bytes",
+        "PASS: C and D+ broker, supervisor and peer sources come from the offline image",
+        "PASS: actual CIFS no-replace conflict; independent server bytes preserved",
+        "PASS: standard guest entry point, read-only generated USB metadata and real event monitor required",
+        "PASS: packaged C policy, inventory, kernel monitor and exact read-only generation",
+        "PASS: concurrent workers, aggregate kernel limits 2 CPU / 1 GiB, combined current bytes 15400960",
+        "Observed peer files when first source stopped 4 of 193",
+        "PASS: installed HTTPS outcomes with browser closed C two",
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: peer finished all 193 selected files across interruption on first drive",
+        "PASS: standard guest entry point, read-only generated USB metadata and real event monitor required",
+        "PASS: packaged C policy, inventory, kernel monitor and exact read-only generation",
+        "PASS: equal-size replacement held on original port without resuming or requesting a decision",
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: standard guest entry point, read-only generated USB metadata and real event monitor required",
+        "PASS: packaged C policy, inventory, kernel monitor and exact read-only generation",
+        "PASS: returned drive continued without a browser session or new approval",
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: installed C two independent server comparison, original hashes, exclusive reopen"
+      ]
+    },
+    {
+      "run": 52164793324,
+      "job": 161305835222,
+      "driver": "059c5d6531595c93bd46f67f22148651d31c8c3c",
+      "case": "gpt-auto",
+      "method": "C",
+      "conclusion": "success",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17998132702,
+        "sha256": "sha256:0eac18fc468b025d61c43866d60e9feae58b25fe56b1731482313c28367341fe",
+        "expires_at": "2027-03-27T20:10:20Z"
+      },
+      "observations": [
+        "PASS: image reader, blkid, rsync, host modules and assets matched 86 sha256:ad2d258dde0742fbcb38ed7674aa19fafa2efd690a6fcb38d8340c647ffef17a",
+        "PASS: offline image NTFS inspector accepted generated corpus and refused invalid bytes",
+        "PASS: C and D+ broker, supervisor and peer sources come from the offline image",
+        "PASS: actual CIFS no-replace conflict; independent server bytes preserved",
+        "PASS: VM guard and automount exclusions",
+        "PASS: standard guest entry point, read-only generated USB metadata and real event monitor required",
+        "PASS: packaged C policy, inventory, kernel monitor and exact read-only generation",
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: C app with actual root profile, peer reader, CIFS oracle, exclusive reopen and source hash, mounted-gpt-auto; elapsed 49.963s",
+        "PASS: VM guard and automount exclusions",
+        "PASS: standard guest entry point, read-only generated USB metadata and real event monitor required",
+        "PASS: packaged C policy, inventory, kernel monitor and exact read-only generation",
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: automatic four-volume continuation, original inodes retained mounted-gpt-auto",
+        "PASS: C app with actual root profile, peer reader, CIFS oracle, exclusive reopen and source hash, mounted-gpt-auto; elapsed 51.556s"
+      ]
+    },
+    {
+      "run": 52164793324,
+      "job": 161305835249,
+      "driver": "059c5d6531595c93bd46f67f22148651d31c8c3c",
+      "case": "gpt",
+      "method": "C",
+      "conclusion": "success",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17998191486,
+        "sha256": "sha256:466411519cf554644040b16253c7058b3815800d79cade6f33bf80e3fc21482c",
+        "expires_at": "2027-03-27T20:10:20Z"
+      },
+      "observations": [
+        "PASS: installed C companion loads verified tools and refuses a non-VM",
+        "PASS: installed D+ CLI, disabled default, Enable, restart, Disable, restart, journal retained",
+        "PASS: image reader, blkid, rsync, host modules and assets matched 86 sha256:ad2d258dde0742fbcb38ed7674aa19fafa2efd690a6fcb38d8340c647ffef17a",
+        "PASS: offline image NTFS inspector accepted generated corpus and refused invalid bytes",
+        "PASS: C and D+ broker, supervisor and peer sources come from the offline image",
+        "PASS: actual CIFS no-replace conflict; independent server bytes preserved",
+        "PASS: VM guard and automount exclusions",
+        "PASS: standard guest entry point, read-only generated USB metadata and real event monitor required",
+        "PASS: packaged C policy, inventory, kernel monitor and exact read-only generation",
+        "PASS: verified resources, packaged versions, identity, denied access and redaction",
+        "PASS: GPT FAT16 FAT32 exFAT NTFS HTTPS checked every selected hash browser-mounted-gpt",
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: fresh port and missing read-only denials, mounted or in-use system storage excluded D+",
+        "PASS: missing share and tools block readiness with redacted diagnostics D+",
+        "PASS: fresh port and missing read-only denials, mounted or in-use system storage excluded C",
+        "PASS: missing share and tools block readiness with redacted diagnostics C",
+        "PASS: stopped C D+ C private owner, backup, root review, grants invalidated, rollback",
+        "PASS: C app with actual root profile, peer reader, CIFS oracle, exclusive reopen and source hash, mounted-gpt; elapsed 102.874s"
+      ]
+    },
+    {
+      "run": 52164793324,
+      "job": 161305835320,
+      "driver": "059c5d6531595c93bd46f67f22148651d31c8c3c",
+      "case": "gpt-auto-selected",
+      "method": "D+",
+      "conclusion": "success",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17998256346,
+        "sha256": "sha256:42b8989fdfbd63e68d8528dcaf5aa76cffed9d95bdb241afc12636003aa0595e",
+        "expires_at": "2027-03-27T20:10:20Z"
+      },
+      "observations": [
+        "PASS: image reader, blkid, rsync, host modules and assets matched 86 sha256:ad2d258dde0742fbcb38ed7674aa19fafa2efd690a6fcb38d8340c647ffef17a",
+        "PASS: offline image NTFS inspector accepted generated corpus and refused invalid bytes",
+        "PASS: C and D+ broker, supervisor and peer sources come from the offline image",
+        "PASS: actual CIFS no-replace conflict; independent server bytes preserved",
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: D+ capability-free authority, HTTPS, server oracle, exclusive reopen, dplus-mounted-gpt-auto-selected; elapsed 46.647s",
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: automatic four-volume continuation, original inodes retained dplus-mounted-gpt-auto-selected",
+        "PASS: D+ capability-free authority, HTTPS, server oracle, exclusive reopen, dplus-mounted-gpt-auto-selected; elapsed 45.564s"
+      ]
+    },
+    {
+      "run": 52164793324,
+      "job": 161305835476,
+      "driver": "059c5d6531595c93bd46f67f22148651d31c8c3c",
+      "case": "gpt-auto-selected",
+      "method": "C",
+      "conclusion": "success",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17997563844,
+        "sha256": "sha256:a67e4c1186b745a58422deae085924e7c70a090580730109a93e13273ed2ea25",
+        "expires_at": "2027-03-27T20:10:20Z"
+      },
+      "observations": [
+        "PASS: image reader, blkid, rsync, host modules and assets matched 86 sha256:ad2d258dde0742fbcb38ed7674aa19fafa2efd690a6fcb38d8340c647ffef17a",
+        "PASS: offline image NTFS inspector accepted generated corpus and refused invalid bytes",
+        "PASS: C and D+ broker, supervisor and peer sources come from the offline image",
+        "PASS: actual CIFS no-replace conflict; independent server bytes preserved",
+        "PASS: VM guard and automount exclusions",
+        "PASS: standard guest entry point, read-only generated USB metadata and real event monitor required",
+        "PASS: packaged C policy, inventory, kernel monitor and exact read-only generation",
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: C app with actual root profile, peer reader, CIFS oracle, exclusive reopen and source hash, mounted-gpt-auto-selected; elapsed 64.725s",
+        "PASS: VM guard and automount exclusions",
+        "PASS: standard guest entry point, read-only generated USB metadata and real event monitor required",
+        "PASS: packaged C policy, inventory, kernel monitor and exact read-only generation",
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: automatic four-volume continuation, original inodes retained mounted-gpt-auto-selected",
+        "PASS: C app with actual root profile, peer reader, CIFS oracle, exclusive reopen and source hash, mounted-gpt-auto-selected; elapsed 67.659s"
+      ]
+    },
+    {
+      "run": 52164793324,
+      "job": 161305835511,
+      "driver": "059c5d6531595c93bd46f67f22148651d31c8c3c",
+      "case": "two",
+      "method": "D+",
+      "conclusion": "success",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17996989188,
+        "sha256": "sha256:f0ac2b48dd9edbb8c95f346e120dff4dda6d0d8a962baad7a47c53ac75b0b6ec",
+        "expires_at": "2027-03-27T20:10:20Z"
+      },
+      "observations": [
+        "PASS: image reader, blkid, rsync, host modules and assets matched 86 sha256:ad2d258dde0742fbcb38ed7674aa19fafa2efd690a6fcb38d8340c647ffef17a",
+        "PASS: offline image NTFS inspector accepted generated corpus and refused invalid bytes",
+        "PASS: C and D+ broker, supervisor and peer sources come from the offline image",
+        "PASS: actual CIFS no-replace conflict; independent server bytes preserved",
+        "PASS: concurrent workers, aggregate kernel limits 2 CPU / 1 GiB, combined current bytes 15765504",
+        "Observed peer files when first source stopped 3 of 193",
+        "PASS: installed HTTPS outcomes with browser closed D+ two",
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: peer finished all 193 selected files across interruption on first drive",
+        "PASS: equal-size replacement held on original port without resuming or requesting a decision",
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: returned drive continued without a browser session or new approval",
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: installed D+ two independent server comparison, original hashes, exclusive reopen"
+      ]
+    },
+    {
+      "run": 52164793324,
+      "job": 161305835293,
+      "driver": "059c5d6531595c93bd46f67f22148651d31c8c3c",
+      "case": "pressure",
+      "method": "C",
+      "conclusion": "success",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17998577577,
+        "sha256": "sha256:b008bf6a72963e7728d2b902dba37e776f82985b9446cd9d9bdcf79f09c4eda6",
+        "expires_at": "2027-03-27T20:10:20Z"
+      },
+      "observations": [
+        "PASS: image reader, blkid, rsync, host modules and assets matched 86 sha256:ad2d258dde0742fbcb38ed7674aa19fafa2efd690a6fcb38d8340c647ffef17a",
+        "PASS: offline image NTFS inspector accepted generated corpus and refused invalid bytes",
+        "PASS: C and D+ broker, supervisor and peer sources come from the offline image",
+        "PASS: actual CIFS no-replace conflict; independent server bytes preserved",
+        "PASS: standard guest entry point, read-only generated USB metadata and real event monitor required",
+        "PASS: packaged C policy, inventory, kernel monitor and exact read-only generation",
+        "PASS: installed inventory, tail search and browser selection 1000422 seconds 96.15674793100001",
+        "PASS: approved future start queued without early output",
+        "Observed 110 receipt-backed 110 in-flight at withdrawal 0",
+        "PASS: existing path refused, incomplete report matches published files {'verified_files': 0, 'retained_files': 110, 'remaining_files': 211, 'skipped_entries': 0, 'errors': 0}",
+        "PASS: installed HTTPS outcomes with browser closed C pressure",
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: standard guest entry point, read-only generated USB metadata and real event monitor required",
+        "PASS: packaged C policy, inventory, kernel monitor and exact read-only generation",
+        "PASS: returned drive continued without a browser session or new approval",
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: selected 321 files including 4296015872 bytes and depth 100, every hash matched",
+        "PASS: installed C pressure independent server comparison, original hashes, exclusive reopen"
+      ]
+    },
+    {
+      "run": 52164793324,
+      "job": 161305835395,
+      "driver": "059c5d6531595c93bd46f67f22148651d31c8c3c",
+      "case": "pressure",
+      "method": "D+",
+      "conclusion": "success",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17998925050,
+        "sha256": "sha256:28872f65ebe30d73571cd4d848d8d17293f1d38f60a438fc5903932d68c137d9",
+        "expires_at": "2027-03-27T20:10:20Z"
+      },
+      "observations": [
+        "PASS: image reader, blkid, rsync, host modules and assets matched 86 sha256:ad2d258dde0742fbcb38ed7674aa19fafa2efd690a6fcb38d8340c647ffef17a",
+        "PASS: offline image NTFS inspector accepted generated corpus and refused invalid bytes",
+        "PASS: C and D+ broker, supervisor and peer sources come from the offline image",
+        "PASS: actual CIFS no-replace conflict; independent server bytes preserved",
+        "PASS: installed inventory, tail search and browser selection 1000422 seconds 88.37106746400002",
+        "PASS: approved future start queued without early output",
+        "Observed 38 receipt-backed 37 in-flight at withdrawal 1",
+        "PASS: existing path refused, incomplete report matches published files {'verified_files': 0, 'retained_files': 37, 'remaining_files': 284, 'skipped_entries': 0, 'errors': 0}",
+        "PASS: installed HTTPS outcomes with browser closed D+ pressure",
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: returned drive continued without a browser session or new approval",
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: selected 321 files including 4296015872 bytes and depth 100, every hash matched",
+        "PASS: installed D+ pressure independent server comparison, original hashes, exclusive reopen"
+      ]
+    }
+  ]
+}

@@ -4,7 +4,7 @@
 
 Xel USB Importer for TrueNAS 25.10 on the Lenovo x3650 M5
 
-**Six lab journeys passed at the measured sizes.** [Results, tested limits and release decision](evidence/run23/run23f.md)
+[Run 23 software decision](evidence/run23/release.md) covers the original journeys on C and D+, followed by large-source verification and the remaining T07 and T08 requirements. See the [earlier measurements](evidence/run23/run23f.md).
 
 ## What success looks like
 
@@ -59,7 +59,7 @@ Use three complete user journeys, each once in C and once in D+. That gives **si
 
 **T08, software decision.** Reconcile the results with the original requirements. Update the setup instructions, README and known limitations. State whether the exact package is ready for physical trials. Six successful journeys alone cannot waive outstanding requirements.
 
-**Scope boundaries.** Scheduling is outside this proposed work list. Its original status remains unchanged pending a separate decision. Previously deferred items remain BitLocker unlocking, VHD, VHDX, DMG and advanced APFS, HFS+ and ReFS recovery.
+**Scope boundaries.** The original Run 23F plan left scheduling open. The subsequent instruction to complete T07 and T08 includes scheduling. [Owner deferrals and exclusions](REQUIREMENTS.md#core-workflow) are unchanged.
 
 **Run 24, physical trials.** Use disposable drives on separate actual USB ports, first in C and then in D+. Confirm simultaneous transfers, reconnection, real throughput and large-disk behavior on the Lenovo server before using personal data. Physical work and deployment are separate from this software run.
 

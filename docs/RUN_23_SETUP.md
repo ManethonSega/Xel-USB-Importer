@@ -1,14 +1,20 @@
 # Run 23 | Installation and recovery on disposable systems
 
-Use the exact source revision and matching development archive, inventory, checksum, manifest and configuration companions listed in the [qualification record](evidence/run23/README.md). Never mix revisions. Keep the prior archive, matching configuration and a verified pre-upgrade backup. Do not use original devices.
+Use the exact source revision and matching development archive, inventory, checksum, manifest and configuration companions listed in the [qualification record](evidence/run23/release.md). Never mix revisions. Keep the prior archive, matching configuration and a verified pre-upgrade backup. Do not use original devices.
 
 ## Two drives on separate ports
 
-Use the [Run 23F receipt](evidence/run23/receipt-e7be86a.json) only with its matching companions. The [software decision](evidence/run23/run23f.md) records which parts of setup were tested. These instructions assume an isolated lab with disposable data.
+Use the [Run 23 receipt](evidence/run23/receipt-cd90b59.json) only with its matching companions. The [software decision](evidence/run23/release.md) records which parts of setup were tested. These instructions assume an isolated lab with disposable data.
 
 * **C, virtual machine.** Use two ports belonging to the USB controller assigned to this guest. Include both ports in the guest policy. Keep automount off. The guest service issues an independent read permission for each drive. It owns `profile.json` and `profile-2.json`. Never duplicate these files by hand.
 * **D+, container.** Install the matching disabled host helper and port policy. Enable it from the administrator's settings when ready. Each drive gets its own slot. Keep device access out of the web container.
 * **Both methods.** Exclude the operating system, application and storage disks. Confirm the two approved port labels, a different output folder per drive, free space and permission to save there. Use a single method at a time. No dock is needed. If a drive disappears, return the original one and check its job in History. An unresolved release requires independent clearance. Never use a fresh permission to bypass a hold.
+
+## Plan space for large transfers
+
+Allow private writable space for the index, queue, reports and backup as well as enough space on the share for the selected data and temporary files. The browser only displays a page at a time. An incomplete listing, expired review or interrupted transfer needs attention before you rely on the results. Do not clear the state directory to make room. Preserve the prior installation and the independent archive backup.
+
+For a first disposable trial, compare a known file on each drive with the copy. Then check the selected folder and exclusions in the job report. If the source returns after an interruption, wait for the identity and output checks. A stop request or permission withdrawal must keep the original job stopped.
 
 ## Offline service
 
@@ -18,7 +24,7 @@ Use the [Run 23F receipt](evidence/run23/receipt-e7be86a.json) only with its mat
 
 ### Clean setup for the private test LAN
 
-Use the [installation trials](evidence/run23/installation.md) for the scope of the tests. Keep the web process at UID 10001, with the read-only container filesystem, all capabilities dropped and no device mapping. Give the profile only the reviewed socket paths. The default generated file is device-free. The tested host and guest adapters require separate configuration and fail closed when no review is available.
+Use the [installation trials](evidence/run23/installation-cd90b59.json) for the scope of the tests. Keep the web process at UID 10001, with the read-only container filesystem, all capabilities dropped and no device mapping. Give the profile only the reviewed socket paths. The default generated file is device-free. The tested host and guest adapters require separate configuration and fail closed when no review is available.
 
 On an empty installation, run the following in the directory containing the generated Compose file. Substitute the actual approved SMB export. Enter passwords at the prompts. Keep the operator and administrator accounts separate.
 

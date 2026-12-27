@@ -1,0 +1,2442 @@
+{
+  "revision": "cd90b59b56345b90d4ee087db2741bc2c75d329c",
+  "image": "sha256:ad2d258dde0742fbcb38ed7674aa19fafa2efd690a6fcb38d8340c647ffef17a",
+  "query_versions": 229,
+  "media_commits": {
+    "ntfs-3g": "54f904ce9ac2abcbc357bc67cebc9eb521f34279",
+    "testdisk": "281be432dd79121e08e0898887a9ee1f30fb3e96",
+    "ffmpeg": "74e4393595cf2b5857f0da925c4e0dd74ea306e5",
+    "libraw-bin": "a8f6488f4403ea3bd8d7ec6b16e904b2e82b89b3"
+  },
+  "source_hashes": {
+    "https://security-tracker.debian.org/tracker/data/json": "2f9b3df12ab0bb7564475ff87321b061a159a89846a69ff1d7da392462761625"
+  },
+  "evidence_sha256": {
+    "available.txt": "aa072c684dd33388a5ab6d4e1a1b457966b081d3058bb236b670edb7c1523aff",
+    "distributor.json": "8b815ec94e91ae5399119727037bb5d7688d77bc8bd2892ec1ff8a6718c8d299",
+    "loader.txt": "347e84ca2f3fdc5da05ed35bcfe8f46b0a9061602787a99aad51ee27fa6a17a8",
+    "missing.txt": "a98c51107fdf2b276e4ba7440ef85ef684ef2f0208fffbd45683eec028ce680b",
+    "ntfs-lineage.txt": "fa77d97eb278d1ad6f3eac12d54fe38c5bfcc71a5199cecec0fc2320d22fe33a",
+    "owners.txt": "87a1a63911a2194fd690978ccaaf2ed8321f6e44d6df95b8ab5e2f009b23c640",
+    "packages.tsv": "347526bb7bb9d6ec42b9171527d9c73acc46142fa2c7817224f6ea5b6a0a11c3",
+    "ratings.json": "ab56df4bf367739c93ae7f7bdfdb894f8445ff7f245324577d56e99fe43a568d",
+    "run23-advisories.json": "fdcb74bfa906e706618ef97352a17831be5afee214fc5b13ed8565fd36cebbb8",
+    "source-check.txt": "d897b8d915793c09e62b4d0102c3fd9c4634edcb30ad0491b4c9868073cd7449",
+    "version-index.json": "6d7b78fbe32946ea8b189dee66bc8c3965a4a3aae7a72e4cbd414992528ac1ee"
+  },
+  "summary": {
+    "open": 279,
+    "score >= 7": 87,
+    "score < 7": 168,
+    "unknown score": 28,
+    "undetermined": 4
+  },
+  "unmapped_libraries": [
+    "libpython3.12.so.1.0"
+  ],
+  "columns": [
+    "identifier",
+    "distributor_status",
+    "fixed_version",
+    "max_reported_cvss_base_or_null"
+  ],
+  "scope": "Loader evidence covers tool manifest and Python standard shared modules. A load does not establish a call, and a missing load cannot exclude runtime loading or static code. See installation.md.",
+  "packages": {
+    "acl": {
+      "version": "2.3.1-3",
+      "binaries": {
+        "libacl1": "2.3.1-3"
+      },
+      "loader": {
+        "libacl1": [
+          "rsync"
+        ]
+      },
+      "records": [
+        [
+          "DEBIAN-CVE-2026-54369",
+          "open",
+          null,
+          8.4
+        ],
+        [
+          "DEBIAN-CVE-2026-54370",
+          "open",
+          null,
+          7.2
+        ]
+      ]
+    },
+    "afflib": {
+      "version": "3.7.20-1",
+      "binaries": {
+        "libafflib0v5": "3.7.20-1"
+      },
+      "loader": {
+        "libafflib0v5": [
+          "fls",
+          "icat",
+          "mmls",
+          "xel-fs-reader"
+        ]
+      },
+      "records": [
+        [
+          "DEBIAN-CVE-2026-119601",
+          "open",
+          null,
+          6.9
+        ]
+      ]
+    },
+    "apt": {
+      "version": "2.6.2",
+      "binaries": {
+        "apt": "2.6.2",
+        "libapt-pkg6.0": "2.6.2"
+      },
+      "loader": {},
+      "records": [
+        [
+          "DEBIAN-CVE-2011-3374",
+          "open",
+          null,
+          null
+        ]
+      ]
+    },
+    "attr": {
+      "version": "1:2.5.1-4",
+      "binaries": {
+        "libattr1": "1:2.5.1-4"
+      },
+      "loader": {},
+      "records": [
+        [
+          "DEBIAN-CVE-2026-54371",
+          "open",
+          null,
+          8.4
+        ]
+      ]
+    },
+    "bzip2": {
+      "version": "1.0.8-5",
+      "binaries": {
+        "libbz2-1.0": "1.0.8-5+b1"
+      },
+      "loader": {
+        "libbz2-1.0": [
+          "_bz2"
+        ]
+      },
+      "records": [
+        [
+          "DEBIAN-CVE-2026-42250",
+          "open",
+          null,
+          4.8
+        ]
+      ]
+    },
+    "coreutils": {
+      "version": "9.1-1",
+      "binaries": {
+        "coreutils": "9.1-1"
+      },
+      "loader": {},
+      "records": [
+        [
+          "DEBIAN-CVE-2016-2781",
+          "open",
+          null,
+          4.6
+        ],
+        [
+          "DEBIAN-CVE-2017-18018",
+          "open",
+          null,
+          7.1
+        ],
+        [
+          "DEBIAN-CVE-2025-5278",
+          "open",
+          null,
+          4.4
+        ],
+        [
+          "DEBIAN-CVE-2026-56391",
+          "open",
+          null,
+          4.6
+        ],
+        [
+          "DEBIAN-CVE-2026-56392",
+          "open",
+          null,
+          1.8
+        ]
+      ]
+    },
+    "curl": {
+      "version": "7.88.1-10+deb12u15",
+      "binaries": {
+        "libcurl4": "7.88.1-10+deb12u15"
+      },
+      "loader": {
+        "libcurl4": [
+          "fls",
+          "icat",
+          "mmls",
+          "xel-fs-reader"
+        ]
+      },
+      "records": [
+        [
+          "DEBIAN-CVE-2024-2379",
+          "open",
+          null,
+          6.3
+        ],
+        [
+          "DEBIAN-CVE-2025-0725",
+          "open",
+          null,
+          7.3
+        ],
+        [
+          "DEBIAN-CVE-2025-10966",
+          "open",
+          null,
+          4.3
+        ],
+        [
+          "DEBIAN-CVE-2025-14017",
+          "open",
+          null,
+          6.3
+        ],
+        [
+          "DEBIAN-CVE-2025-15079",
+          "open",
+          null,
+          5.3
+        ],
+        [
+          "DEBIAN-CVE-2025-15224",
+          "open",
+          null,
+          3.1
+        ],
+        [
+          "DEBIAN-CVE-2026-10536",
+          "open",
+          null,
+          9.8
+        ],
+        [
+          "DEBIAN-CVE-2026-107928",
+          "open",
+          null,
+          8.1
+        ],
+        [
+          "DEBIAN-CVE-2026-111482",
+          "open",
+          null,
+          5.3
+        ],
+        [
+          "DEBIAN-CVE-2026-111951",
+          "open",
+          null,
+          7.5
+        ],
+        [
+          "DEBIAN-CVE-2026-115528",
+          "open",
+          null,
+          7.5
+        ],
+        [
+          "DEBIAN-CVE-2026-11856",
+          "open",
+          null,
+          9.8
+        ],
+        [
+          "DEBIAN-CVE-2026-12064",
+          "open",
+          null,
+          7.5
+        ],
+        [
+          "DEBIAN-CVE-2026-124334",
+          "open",
+          null,
+          7.5
+        ],
+        [
+          "DEBIAN-CVE-2026-13608",
+          "open",
+          null,
+          7.4
+        ],
+        [
+          "DEBIAN-CVE-2026-18924",
+          "open",
+          null,
+          9.1
+        ],
+        [
+          "DEBIAN-CVE-2026-1965",
+          "open",
+          null,
+          6.5
+        ],
+        [
+          "DEBIAN-CVE-2026-19931",
+          "open",
+          null,
+          9.8
+        ],
+        [
+          "DEBIAN-CVE-2026-4873",
+          "open",
+          null,
+          5.9
+        ],
+        [
+          "DEBIAN-CVE-2026-5545",
+          "open",
+          null,
+          6.5
+        ],
+        [
+          "DEBIAN-CVE-2026-6253",
+          "open",
+          null,
+          5.9
+        ],
+        [
+          "DEBIAN-CVE-2026-6276",
+          "open",
+          null,
+          7.5
+        ],
+        [
+          "DEBIAN-CVE-2026-6429",
+          "open",
+          null,
+          5.3
+        ],
+        [
+          "DEBIAN-CVE-2026-80230",
+          "open",
+          null,
+          7.5
+        ],
+        [
+          "DEBIAN-CVE-2026-82209",
+          "open",
+          null,
+          8.2
+        ],
+        [
+          "DEBIAN-CVE-2026-8286",
+          "open",
+          null,
+          8.1
+        ],
+        [
+          "DEBIAN-CVE-2026-8458",
+          "open",
+          null,
+          6.5
+        ],
+        [
+          "DEBIAN-CVE-2026-86409",
+          "open",
+          null,
+          8.1
+        ],
+        [
+          "DEBIAN-CVE-2026-86410",
+          "open",
+          null,
+          8.1
+        ],
+        [
+          "DEBIAN-CVE-2026-86414",
+          "open",
+          null,
+          9.1
+        ],
+        [
+          "DEBIAN-CVE-2026-87862",
+          "open",
+          null,
+          8.1
+        ],
+        [
+          "DEBIAN-CVE-2026-87863",
+          "open",
+          null,
+          8.1
+        ],
+        [
+          "DEBIAN-CVE-2026-87864",
+          "open",
+          null,
+          8.1
+        ],
+        [
+          "DEBIAN-CVE-2026-87865",
+          "open",
+          null,
+          7.4
+        ],
+        [
+          "DEBIAN-CVE-2026-87866",
+          "open",
+          null,
+          9.1
+        ],
+        [
+          "DEBIAN-CVE-2026-8924",
+          "open",
+          null,
+          9.1
+        ],
+        [
+          "DEBIAN-CVE-2026-8926",
+          "open",
+          null,
+          9.1
+        ],
+        [
+          "DEBIAN-CVE-2026-8927",
+          "open",
+          null,
+          9.1
+        ],
+        [
+          "DEBIAN-CVE-2026-8932",
+          "open",
+          null,
+          7.5
+        ],
+        [
+          "DEBIAN-CVE-2026-92388",
+          "open",
+          null,
+          9.1
+        ],
+        [
+          "DEBIAN-CVE-2026-92389",
+          "open",
+          null,
+          8.1
+        ],
+        [
+          "DEBIAN-CVE-2026-92390",
+          "open",
+          null,
+          7.5
+        ],
+        [
+          "DEBIAN-CVE-2026-92391",
+          "open",
+          null,
+          7.5
+        ],
+        [
+          "DEBIAN-CVE-2026-94266",
+          "open",
+          null,
+          7.5
+        ],
+        [
+          "DEBIAN-CVE-2026-9547",
+          "open",
+          null,
+          7.4
+        ]
+      ]
+    },
+    "cyrus-sasl2": {
+      "version": "2.1.28+dfsg-10+deb12u1",
+      "binaries": {
+        "libsasl2-2": "2.1.28+dfsg-10+deb12u1",
+        "libsasl2-modules-db": "2.1.28+dfsg-10+deb12u1"
+      },
+      "loader": {
+        "libsasl2-2": [
+          "fls",
+          "icat",
+          "mmls",
+          "xel-fs-reader"
+        ]
+      },
+      "records": [
+        [
+          "DEBIAN-CVE-2026-129483",
+          "open",
+          null,
+          9.3
+        ]
+      ]
+    },
+    "dash": {
+      "version": "0.5.12-2",
+      "binaries": {
+        "dash": "0.5.12-2"
+      },
+      "loader": {},
+      "records": [
+        [
+          "DEBIAN-CVE-2026-102473",
+          "open",
+          null,
+          5.5
+        ],
+        [
+          "DEBIAN-CVE-2026-102474",
+          "open",
+          null,
+          4
+        ]
+      ]
+    },
+    "diffutils": {
+      "version": "1:3.8-4",
+      "binaries": {
+        "diffutils": "1:3.8-4"
+      },
+      "loader": {},
+      "records": [
+        [
+          "DEBIAN-CVE-2026-53910",
+          "open",
+          null,
+          2.1
+        ]
+      ]
+    },
+    "dpkg": {
+      "version": "1.21.23",
+      "binaries": {
+        "dpkg": "1.21.23"
+      },
+      "loader": {},
+      "records": [
+        [
+          "DEBIAN-CVE-2026-91094",
+          "open",
+          null,
+          5.5
+        ]
+      ]
+    },
+    "expat": {
+      "version": "2.5.0-1+deb12u6",
+      "binaries": {
+        "libexpat1": "2.5.0-1+deb12u6"
+      },
+      "loader": {
+        "libexpat1": [
+          "fls",
+          "icat",
+          "mmls",
+          "xel-fs-reader"
+        ]
+      },
+      "records": [
+        [
+          "DEBIAN-CVE-2023-52426",
+          "open",
+          null,
+          5.5
+        ],
+        [
+          "DEBIAN-CVE-2025-66382",
+          "open",
+          null,
+          2.9
+        ],
+        [
+          "DEBIAN-CVE-2026-139881",
+          "open",
+          null,
+          6.3
+        ]
+      ]
+    },
+    "gcc-12": {
+      "version": "12.2.0-14+deb12u1",
+      "binaries": {
+        "gcc-12-base": "12.2.0-14+deb12u1",
+        "libgcc-s1": "12.2.0-14+deb12u1",
+        "libstdc++6": "12.2.0-14+deb12u1"
+      },
+      "loader": {
+        "libgcc-s1": [
+          "dcraw_emu",
+          "ddrescue",
+          "ddrescuelog",
+          "fls",
+          "icat",
+          "mmls",
+          "raw-identify",
+          "unearth",
+          "xel-fs-reader"
+        ],
+        "libstdc++6": [
+          "dcraw_emu",
+          "ddrescue",
+          "ddrescuelog",
+          "fls",
+          "icat",
+          "mmls",
+          "raw-identify",
+          "xel-fs-reader"
+        ]
+      },
+      "records": [
+        [
+          "DEBIAN-CVE-2022-27943",
+          "open",
+          null,
+          5.5
+        ],
+        [
+          "DEBIAN-CVE-2026-102010",
+          "open",
+          null,
+          7
+        ],
+        [
+          "DEBIAN-CVE-2026-114690",
+          "open",
+          null,
+          6.2
+        ],
+        [
+          "DEBIAN-CVE-2026-114691",
+          "open",
+          null,
+          5.9
+        ],
+        [
+          "DEBIAN-CVE-2026-115456",
+          "open",
+          null,
+          3.7
+        ],
+        [
+          "DEBIAN-CVE-2026-125709",
+          "open",
+          null,
+          4.2
+        ],
+        [
+          "DEBIAN-CVE-2026-95619",
+          "open",
+          null,
+          7.7
+        ]
+      ]
+    },
+    "glibc": {
+      "version": "2.36-9+deb12u15",
+      "binaries": {
+        "libc-bin": "2.36-9+deb12u15",
+        "libc6": "2.36-9+deb12u15"
+      },
+      "loader": {
+        "libc6": [
+          "_asyncio",
+          "_bisect",
+          "_blake2",
+          "_bz2",
+          "_codecs_cn",
+          "_codecs_hk",
+          "_codecs_iso2022",
+          "_codecs_jp",
+          "_codecs_kr",
+          "_codecs_tw",
+          "_crypt",
+          "_csv",
+          "_ctypes",
+          "_ctypes_test",
+          "_curses",
+          "_curses_panel",
+          "_datetime",
+          "_dbm",
+          "_decimal",
+          "_elementtree",
+          "_gdbm",
+          "_hashlib",
+          "_json",
+          "_lsprof",
+          "_lzma",
+          "_md5",
+          "_multibytecodec",
+          "_multiprocessing",
+          "_opcode",
+          "_pickle",
+          "_posixshmem",
+          "_posixsubprocess",
+          "_queue",
+          "_random",
+          "_sha1",
+          "_sha2",
+          "_sha3",
+          "_socket",
+          "_sqlite3",
+          "_ssl",
+          "_statistics",
+          "_struct",
+          "_testbuffer",
+          "_testcapi",
+          "_testclinic",
+          "_testinternalcapi",
+          "_testmultiphase",
+          "_testsinglephase",
+          "_tkinter",
+          "_uuid",
+          "_xxinterpchannels",
+          "_xxsubinterpreters",
+          "_xxtestfuzz",
+          "_zoneinfo",
+          "array",
+          "audioop",
+          "binascii",
+          "blkid",
+          "cmath",
+          "dcraw_emu",
+          "ddrescue",
+          "ddrescuelog",
+          "fcntl",
+          "ffmpeg",
+          "ffprobe",
+          "fls",
+          "grp",
+          "icat",
+          "math",
+          "mmap",
+          "mmls",
+          "nis",
+          "openssl",
+          "ossaudiodev",
+          "photorec",
+          "pyexpat",
+          "python",
+          "raw-identify",
+          "readline",
+          "resource",
+          "rsync",
+          "select",
+          "spwd",
+          "syslog",
+          "termios",
+          "testdisk",
+          "unearth",
+          "unicodedata",
+          "xel-fs-reader",
+          "xxlimited",
+          "xxlimited_35",
+          "xxsubtype",
+          "zlib"
+        ]
+      },
+      "records": [
+        [
+          "DEBIAN-CVE-2010-4756",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2018-20796",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2019-1010022",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2019-1010023",
+          "open",
+          null,
+          5.4
+        ],
+        [
+          "DEBIAN-CVE-2019-1010024",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2019-1010025",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2019-9192",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2026-100290",
+          "open",
+          null,
+          3.7
+        ],
+        [
+          "DEBIAN-CVE-2026-121757",
+          "open",
+          null,
+          5.9
+        ],
+        [
+          "DEBIAN-CVE-2026-124024",
+          "open",
+          null,
+          5.9
+        ],
+        [
+          "DEBIAN-CVE-2026-145112",
+          "open",
+          null,
+          3.7
+        ],
+        [
+          "DEBIAN-CVE-2026-146837",
+          "open",
+          null,
+          7
+        ],
+        [
+          "DEBIAN-CVE-2026-146838",
+          "open",
+          null,
+          7.4
+        ],
+        [
+          "DEBIAN-CVE-2026-148716",
+          "open",
+          null,
+          3.1
+        ],
+        [
+          "DEBIAN-CVE-2026-18374",
+          "open",
+          null,
+          4.9
+        ],
+        [
+          "DEBIAN-CVE-2026-19499",
+          "open",
+          null,
+          7.7
+        ],
+        [
+          "DEBIAN-CVE-2026-19542",
+          "open",
+          null,
+          5.6
+        ],
+        [
+          "DEBIAN-CVE-2026-5435",
+          "open",
+          null,
+          7.3
+        ],
+        [
+          "DEBIAN-CVE-2026-5450",
+          "open",
+          null,
+          9.8
+        ],
+        [
+          "DEBIAN-CVE-2026-5928",
+          "open",
+          null,
+          7.5
+        ],
+        [
+          "DEBIAN-CVE-2026-6238",
+          "open",
+          null,
+          6.5
+        ],
+        [
+          "DEBIAN-CVE-2026-6368",
+          "open",
+          null,
+          2.1
+        ],
+        [
+          "DEBIAN-CVE-2026-6791",
+          "open",
+          null,
+          6.6
+        ],
+        [
+          "DEBIAN-CVE-2026-77117",
+          "open",
+          null,
+          5.9
+        ],
+        [
+          "DEBIAN-CVE-2026-80489",
+          "open",
+          null,
+          5.9
+        ],
+        [
+          "DEBIAN-CVE-2026-84243",
+          "open",
+          null,
+          7
+        ],
+        [
+          "DEBIAN-CVE-2026-8674",
+          "open",
+          null,
+          5.3
+        ],
+        [
+          "DEBIAN-CVE-2026-86805",
+          "open",
+          null,
+          6.3
+        ],
+        [
+          "DEBIAN-CVE-2026-89092",
+          "open",
+          null,
+          4.2
+        ],
+        [
+          "DEBIAN-CVE-2026-95818",
+          "open",
+          null,
+          3.6
+        ],
+        [
+          "DEBIAN-CVE-2026-97399",
+          "open",
+          null,
+          3.7
+        ]
+      ]
+    },
+    "gnupg2": {
+      "version": "2.2.40-1.1+deb12u2",
+      "binaries": {
+        "gpgv": "2.2.40-1.1+deb12u2"
+      },
+      "loader": {},
+      "records": [
+        [
+          "DEBIAN-CVE-2022-3219",
+          "open",
+          null,
+          3.3
+        ],
+        [
+          "DEBIAN-CVE-2025-30258",
+          "open",
+          null,
+          2.7
+        ],
+        [
+          "DEBIAN-CVE-2025-68972",
+          "open",
+          null,
+          5.9
+        ],
+        [
+          "DEBIAN-CVE-2026-105712",
+          "open",
+          null,
+          3.6
+        ],
+        [
+          "DEBIAN-CVE-2026-57062",
+          "open",
+          null,
+          2.9
+        ]
+      ]
+    },
+    "gnutls28": {
+      "version": "3.7.9-2+deb12u7",
+      "binaries": {
+        "libgnutls30": "3.7.9-2+deb12u7"
+      },
+      "loader": {
+        "libgnutls30": [
+          "fls",
+          "icat",
+          "mmls",
+          "xel-fs-reader"
+        ]
+      },
+      "records": [
+        [
+          "DEBIAN-CVE-2011-3389",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2026-127039",
+          "open",
+          null,
+          5.9
+        ],
+        [
+          "DEBIAN-CVE-2026-127040",
+          "open",
+          null,
+          5.9
+        ],
+        [
+          "DEBIAN-CVE-2026-127231",
+          "open",
+          null,
+          5.9
+        ],
+        [
+          "DEBIAN-CVE-2026-67693",
+          "open",
+          null,
+          3.7
+        ],
+        [
+          "DEBIAN-CVE-2026-88647",
+          "open",
+          null,
+          6.5
+        ],
+        [
+          "DEBIAN-CVE-2026-88648",
+          "open",
+          null,
+          3.7
+        ],
+        [
+          "DEBIAN-CVE-2026-95184",
+          "open",
+          null,
+          5.9
+        ],
+        [
+          "DEBIAN-CVE-2026-95210",
+          "open",
+          null,
+          4.8
+        ]
+      ]
+    },
+    "gzip": {
+      "version": "1.12-1",
+      "binaries": {
+        "gzip": "1.12-1"
+      },
+      "loader": {},
+      "records": [
+        [
+          "DEBIAN-CVE-2026-41991",
+          "open",
+          null,
+          2
+        ],
+        [
+          "DEBIAN-CVE-2026-41992",
+          "open",
+          null,
+          6.9
+        ]
+      ]
+    },
+    "krb5": {
+      "version": "1.20.1-2+deb12u5",
+      "binaries": {
+        "libgssapi-krb5-2": "1.20.1-2+deb12u5",
+        "libk5crypto3": "1.20.1-2+deb12u5",
+        "libkrb5-3": "1.20.1-2+deb12u5",
+        "libkrb5support0": "1.20.1-2+deb12u5"
+      },
+      "loader": {
+        "libgssapi-krb5-2": [
+          "fls",
+          "icat",
+          "mmls",
+          "nis",
+          "xel-fs-reader"
+        ],
+        "libk5crypto3": [
+          "fls",
+          "icat",
+          "mmls",
+          "nis",
+          "xel-fs-reader"
+        ],
+        "libkrb5-3": [
+          "fls",
+          "icat",
+          "mmls",
+          "nis",
+          "xel-fs-reader"
+        ],
+        "libkrb5support0": [
+          "fls",
+          "icat",
+          "mmls",
+          "nis",
+          "xel-fs-reader"
+        ]
+      },
+      "records": [
+        [
+          "DEBIAN-CVE-2018-5709",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2024-26458",
+          "open",
+          null,
+          5.3
+        ],
+        [
+          "DEBIAN-CVE-2024-26461",
+          "open",
+          null,
+          7.5
+        ],
+        [
+          "DEBIAN-CVE-2026-107364",
+          "open",
+          null,
+          6.8
+        ],
+        [
+          "DEBIAN-CVE-2026-107708",
+          "open",
+          null,
+          6.9
+        ],
+        [
+          "DEBIAN-CVE-2026-107778",
+          "open",
+          null,
+          7.1
+        ],
+        [
+          "DEBIAN-CVE-2026-107884",
+          "open",
+          null,
+          4.1
+        ],
+        [
+          "DEBIAN-CVE-2026-111423",
+          "open",
+          null,
+          8.2
+        ],
+        [
+          "DEBIAN-CVE-2026-112314",
+          "open",
+          null,
+          7.5
+        ],
+        [
+          "DEBIAN-CVE-2026-112315",
+          "open",
+          null,
+          5.3
+        ],
+        [
+          "DEBIAN-CVE-2026-112316",
+          "open",
+          null,
+          6.5
+        ],
+        [
+          "DEBIAN-CVE-2026-112317",
+          "open",
+          null,
+          5.3
+        ],
+        [
+          "DEBIAN-CVE-2026-112318",
+          "open",
+          null,
+          6.5
+        ],
+        [
+          "DEBIAN-CVE-2026-112319",
+          "open",
+          null,
+          6.5
+        ],
+        [
+          "DEBIAN-CVE-2026-112320",
+          "open",
+          null,
+          7.5
+        ],
+        [
+          "DEBIAN-CVE-2026-112321",
+          "open",
+          null,
+          7.5
+        ],
+        [
+          "DEBIAN-CVE-2026-112322",
+          "open",
+          null,
+          7.5
+        ],
+        [
+          "DEBIAN-CVE-2026-112323",
+          "open",
+          null,
+          7.5
+        ],
+        [
+          "DEBIAN-CVE-2026-118380",
+          "open",
+          null,
+          4.7
+        ],
+        [
+          "DEBIAN-CVE-2026-11850",
+          "open",
+          null,
+          5
+        ],
+        [
+          "DEBIAN-CVE-2026-119079",
+          "open",
+          null,
+          7.5
+        ],
+        [
+          "DEBIAN-CVE-2026-131917",
+          "open",
+          null,
+          5.3
+        ],
+        [
+          "DEBIAN-CVE-2026-131918",
+          "open",
+          null,
+          5.3
+        ],
+        [
+          "DEBIAN-CVE-2026-137717",
+          "open",
+          null,
+          8.6
+        ],
+        [
+          "DEBIAN-CVE-2026-138338",
+          "open",
+          null,
+          5.3
+        ],
+        [
+          "DEBIAN-CVE-2026-144713",
+          "open",
+          null,
+          8.2
+        ],
+        [
+          "DEBIAN-CVE-2026-144714",
+          "open",
+          null,
+          8.6
+        ],
+        [
+          "DEBIAN-CVE-2026-144715",
+          "open",
+          null,
+          8
+        ],
+        [
+          "DEBIAN-CVE-2026-144716",
+          "open",
+          null,
+          6.3
+        ],
+        [
+          "DEBIAN-CVE-2026-71199",
+          "open",
+          null,
+          5.3
+        ],
+        [
+          "DEBIAN-CVE-2026-71200",
+          "open",
+          null,
+          6.3
+        ]
+      ]
+    },
+    "libdate-manip-perl": {
+      "version": "6.91-1",
+      "binaries": {
+        "libdate-manip-perl": "6.91-1"
+      },
+      "loader": {},
+      "records": [
+        [
+          "DEBIAN-CVE-2026-60074",
+          "open",
+          null,
+          7.5
+        ],
+        [
+          "DEBIAN-CVE-2026-60075",
+          "open",
+          null,
+          7.5
+        ]
+      ]
+    },
+    "libewf": {
+      "version": "20140813-1",
+      "binaries": {
+        "libewf2": "20140813-1+b1"
+      },
+      "loader": {
+        "libewf2": [
+          "fls",
+          "icat",
+          "mmls",
+          "xel-fs-reader"
+        ]
+      },
+      "records": [
+        [
+          "DEBIAN-CVE-2026-111159",
+          "undetermined",
+          null,
+          6.9
+        ]
+      ]
+    },
+    "libgcrypt20": {
+      "version": "1.10.1-3+deb12u1",
+      "binaries": {
+        "libgcrypt20": "1.10.1-3+deb12u1"
+      },
+      "loader": {},
+      "records": [
+        [
+          "DEBIAN-CVE-2018-6829",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2024-2236",
+          "open",
+          null,
+          5.9
+        ]
+      ]
+    },
+    "libtasn1-6": {
+      "version": "4.19.0-2+deb12u1",
+      "binaries": {
+        "libtasn1-6": "4.19.0-2+deb12u1"
+      },
+      "loader": {
+        "libtasn1-6": [
+          "fls",
+          "icat",
+          "mmls",
+          "xel-fs-reader"
+        ]
+      },
+      "records": [
+        [
+          "DEBIAN-CVE-2025-13151",
+          "open",
+          null,
+          7.5
+        ]
+      ]
+    },
+    "libtirpc": {
+      "version": "1.3.3+ds-1",
+      "binaries": {
+        "libtirpc-common": "1.3.3+ds-1",
+        "libtirpc3": "1.3.3+ds-1"
+      },
+      "loader": {
+        "libtirpc3": [
+          "nis"
+        ]
+      },
+      "records": [
+        [
+          "DEBIAN-CVE-2026-104357",
+          "open",
+          null,
+          4.8
+        ],
+        [
+          "DEBIAN-CVE-2026-141999",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2026-85231",
+          "open",
+          null,
+          6.5
+        ],
+        [
+          "DEBIAN-CVE-2026-85977",
+          "open",
+          null,
+          5.3
+        ]
+      ]
+    },
+    "libvmdk": {
+      "version": "20200926-2",
+      "binaries": {
+        "libvmdk1": "20200926-2+b2"
+      },
+      "loader": {
+        "libvmdk1": [
+          "fls",
+          "icat",
+          "mmls",
+          "xel-fs-reader"
+        ]
+      },
+      "records": [
+        [
+          "DEBIAN-CVE-2026-123268",
+          "open",
+          null,
+          5.1
+        ],
+        [
+          "DEBIAN-CVE-2026-123269",
+          "open",
+          null,
+          4.8
+        ]
+      ]
+    },
+    "ncurses": {
+      "version": "6.4-4",
+      "binaries": {
+        "libncursesw6": "6.4-4",
+        "libtinfo6": "6.4-4",
+        "ncurses-base": "6.4-4",
+        "ncurses-bin": "6.4-4"
+      },
+      "loader": {
+        "libncursesw6": [
+          "_curses",
+          "_curses_panel",
+          "photorec",
+          "testdisk"
+        ],
+        "libtinfo6": [
+          "_curses",
+          "_curses_panel",
+          "photorec",
+          "readline",
+          "testdisk"
+        ]
+      },
+      "records": [
+        [
+          "DEBIAN-CVE-2023-50495",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2025-6141",
+          "open",
+          null,
+          4.8
+        ],
+        [
+          "DEBIAN-CVE-2025-69720",
+          "open",
+          null,
+          9.8
+        ]
+      ]
+    },
+    "nghttp2": {
+      "version": "1.52.0-1+deb12u3",
+      "binaries": {
+        "libnghttp2-14": "1.52.0-1+deb12u3"
+      },
+      "loader": {
+        "libnghttp2-14": [
+          "fls",
+          "icat",
+          "mmls",
+          "xel-fs-reader"
+        ]
+      },
+      "records": [
+        [
+          "DEBIAN-CVE-2026-58055",
+          "open",
+          null,
+          6.3
+        ]
+      ]
+    },
+    "openldap": {
+      "version": "2.5.13+dfsg-5",
+      "binaries": {
+        "libldap-2.5-0": "2.5.13+dfsg-5"
+      },
+      "loader": {
+        "libldap-2.5-0": [
+          "fls",
+          "icat",
+          "mmls",
+          "xel-fs-reader"
+        ]
+      },
+      "records": [
+        [
+          "DEBIAN-CVE-2015-3276",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2017-14159",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2017-17740",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2020-15719",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2023-2953",
+          "open",
+          null,
+          7.5
+        ],
+        [
+          "DEBIAN-CVE-2026-22185",
+          "open",
+          null,
+          4.6
+        ]
+      ]
+    },
+    "openssl": {
+      "version": "3.0.22-1~deb12u2",
+      "binaries": {
+        "libssl3": "3.0.22-1~deb12u2",
+        "openssl": "3.0.22-1~deb12u2"
+      },
+      "loader": {
+        "libssl3": [
+          "_hashlib",
+          "_ssl",
+          "fls",
+          "icat",
+          "mmls",
+          "openssl",
+          "rsync",
+          "xel-fs-reader"
+        ]
+      },
+      "records": [
+        [
+          "DEBIAN-CVE-2025-27587",
+          "open",
+          null,
+          5.3
+        ],
+        [
+          "DEBIAN-CVE-2026-107493",
+          "open",
+          null,
+          7.7
+        ],
+        [
+          "DEBIAN-CVE-2026-107496",
+          "open",
+          null,
+          7.5
+        ],
+        [
+          "DEBIAN-CVE-2026-120664",
+          "open",
+          null,
+          7.5
+        ],
+        [
+          "DEBIAN-CVE-2026-120666",
+          "open",
+          null,
+          6.5
+        ],
+        [
+          "DEBIAN-CVE-2026-121481",
+          "open",
+          null,
+          5.9
+        ],
+        [
+          "DEBIAN-CVE-2026-84786",
+          "open",
+          null,
+          7.5
+        ],
+        [
+          "DEBIAN-CVE-2026-95690",
+          "open",
+          null,
+          5.3
+        ]
+      ]
+    },
+    "p11-kit": {
+      "version": "0.24.1-2",
+      "binaries": {
+        "libp11-kit0": "0.24.1-2"
+      },
+      "loader": {
+        "libp11-kit0": [
+          "fls",
+          "icat",
+          "mmls",
+          "xel-fs-reader"
+        ]
+      },
+      "records": [
+        [
+          "DEBIAN-CVE-2026-13757",
+          "open",
+          null,
+          6.2
+        ],
+        [
+          "DEBIAN-CVE-2026-18938",
+          "open",
+          null,
+          6.2
+        ]
+      ]
+    },
+    "pam": {
+      "version": "1.5.2-6+deb12u3",
+      "binaries": {
+        "libpam-modules": "1.5.2-6+deb12u3",
+        "libpam-modules-bin": "1.5.2-6+deb12u3",
+        "libpam-runtime": "1.5.2-6+deb12u3",
+        "libpam0g": "1.5.2-6+deb12u3"
+      },
+      "loader": {},
+      "records": [
+        [
+          "DEBIAN-CVE-2024-10041",
+          "open",
+          null,
+          4.7
+        ],
+        [
+          "DEBIAN-CVE-2025-8941",
+          "undetermined",
+          null,
+          7.8
+        ],
+        [
+          "DEBIAN-CVE-2026-137898",
+          "open",
+          null,
+          7.3
+        ],
+        [
+          "DEBIAN-CVE-2026-54411",
+          "open",
+          null,
+          6.9
+        ]
+      ]
+    },
+    "perl": {
+      "version": "5.36.0-7+deb12u4",
+      "binaries": {
+        "libperl5.36": "5.36.0-7+deb12u4",
+        "perl": "5.36.0-7+deb12u4",
+        "perl-base": "5.36.0-7+deb12u4",
+        "perl-modules-5.36": "5.36.0-7+deb12u4"
+      },
+      "loader": {},
+      "records": [
+        [
+          "DEBIAN-CVE-2011-4116",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2023-31486",
+          "open",
+          null,
+          8.1
+        ],
+        [
+          "DEBIAN-CVE-2026-139841",
+          "open",
+          null,
+          5.5
+        ],
+        [
+          "DEBIAN-CVE-2026-139842",
+          "open",
+          null,
+          6.2
+        ],
+        [
+          "DEBIAN-CVE-2026-139843",
+          "open",
+          null,
+          5.5
+        ],
+        [
+          "DEBIAN-CVE-2026-139845",
+          "open",
+          null,
+          5.5
+        ],
+        [
+          "DEBIAN-CVE-2026-148636",
+          "open",
+          null,
+          7.5
+        ],
+        [
+          "DEBIAN-CVE-2026-151128",
+          "open",
+          null,
+          9.8
+        ],
+        [
+          "DEBIAN-CVE-2026-151129",
+          "open",
+          null,
+          9.1
+        ],
+        [
+          "DEBIAN-CVE-2026-15534",
+          "open",
+          null,
+          5.7
+        ],
+        [
+          "DEBIAN-CVE-2026-40558",
+          "open",
+          null,
+          5.3
+        ],
+        [
+          "DEBIAN-CVE-2026-82560",
+          "open",
+          null,
+          7.5
+        ],
+        [
+          "DEBIAN-CVE-2026-9538",
+          "open",
+          null,
+          7.5
+        ]
+      ]
+    },
+    "popt": {
+      "version": "1.19+dfsg-1",
+      "binaries": {
+        "libpopt0": "1.19+dfsg-1"
+      },
+      "loader": {
+        "libpopt0": [
+          "rsync"
+        ]
+      },
+      "records": [
+        [
+          "DEBIAN-CVE-2026-18739",
+          "open",
+          null,
+          2.5
+        ],
+        [
+          "DEBIAN-CVE-2026-18743",
+          "open",
+          null,
+          2.5
+        ],
+        [
+          "DEBIAN-CVE-2026-18839",
+          "open",
+          null,
+          2.2
+        ]
+      ]
+    },
+    "rtmpdump": {
+      "version": "2.4+20151223.gitfa8646d.1-2",
+      "binaries": {
+        "librtmp1": "2.4+20151223.gitfa8646d.1-2+b2"
+      },
+      "loader": {
+        "librtmp1": [
+          "fls",
+          "icat",
+          "mmls",
+          "xel-fs-reader"
+        ]
+      },
+      "records": [
+        [
+          "DEBIAN-CVE-2026-112060",
+          "undetermined",
+          null,
+          6.4
+        ],
+        [
+          "DEBIAN-CVE-2026-112061",
+          "undetermined",
+          null,
+          5.3
+        ]
+      ]
+    },
+    "shadow": {
+      "version": "1:4.13.1+dfsg1-0+deb12u1",
+      "binaries": {
+        "login": "1:4.13.1+dfsg1-0+deb12u1",
+        "passwd": "1:4.13.1+dfsg1-0+deb12u1"
+      },
+      "loader": {},
+      "records": [
+        [
+          "DEBIAN-CVE-2007-5686",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2024-56433",
+          "open",
+          null,
+          3.6
+        ]
+      ]
+    },
+    "sleuthkit": {
+      "version": "4.11.1+dfsg-1",
+      "binaries": {
+        "libtsk19": "4.11.1+dfsg-1+b1",
+        "sleuthkit": "4.11.1+dfsg-1+b1"
+      },
+      "loader": {
+        "libtsk19": [
+          "fls",
+          "icat",
+          "mmls",
+          "xel-fs-reader"
+        ]
+      },
+      "records": [
+        [
+          "DEBIAN-CVE-2018-11737",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2018-11738",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2018-11739",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2018-11740",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2019-14531",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2019-14532",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2026-120453",
+          "open",
+          null,
+          4.8
+        ],
+        [
+          "DEBIAN-CVE-2026-120454",
+          "open",
+          null,
+          6.8
+        ],
+        [
+          "DEBIAN-CVE-2026-40024",
+          "open",
+          null,
+          8.4
+        ],
+        [
+          "DEBIAN-CVE-2026-40025",
+          "open",
+          null,
+          4.8
+        ],
+        [
+          "DEBIAN-CVE-2026-40026",
+          "open",
+          null,
+          4.8
+        ]
+      ]
+    },
+    "sqlite3": {
+      "version": "3.40.1-2+deb12u2",
+      "binaries": {
+        "libsqlite3-0": "3.40.1-2+deb12u2"
+      },
+      "loader": {
+        "libsqlite3-0": [
+          "_sqlite3",
+          "fls",
+          "icat",
+          "mmls",
+          "xel-fs-reader"
+        ]
+      },
+      "records": [
+        [
+          "DEBIAN-CVE-2021-45346",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2025-29088",
+          "open",
+          null,
+          5.6
+        ],
+        [
+          "DEBIAN-CVE-2025-70873",
+          "open",
+          null,
+          7.5
+        ],
+        [
+          "DEBIAN-CVE-2025-7458",
+          "open",
+          null,
+          6.9
+        ],
+        [
+          "DEBIAN-CVE-2026-11822",
+          "open",
+          null,
+          6.8
+        ],
+        [
+          "DEBIAN-CVE-2026-11824",
+          "open",
+          null,
+          8.5
+        ],
+        [
+          "DEBIAN-CVE-2026-119371",
+          "open",
+          null,
+          6.8
+        ],
+        [
+          "DEBIAN-CVE-2026-119372",
+          "open",
+          null,
+          6.8
+        ],
+        [
+          "DEBIAN-CVE-2026-119373",
+          "open",
+          null,
+          8.5
+        ],
+        [
+          "DEBIAN-CVE-2026-119375",
+          "open",
+          null,
+          6.8
+        ],
+        [
+          "DEBIAN-CVE-2026-119376",
+          "open",
+          null,
+          6.8
+        ],
+        [
+          "DEBIAN-CVE-2026-119377",
+          "open",
+          null,
+          2.5
+        ],
+        [
+          "DEBIAN-CVE-2026-119378",
+          "open",
+          null,
+          6.8
+        ],
+        [
+          "DEBIAN-CVE-2026-119379",
+          "open",
+          null,
+          8.5
+        ],
+        [
+          "DEBIAN-CVE-2026-119586",
+          "open",
+          null,
+          8.5
+        ],
+        [
+          "DEBIAN-CVE-2026-119591",
+          "open",
+          null,
+          6.8
+        ],
+        [
+          "DEBIAN-CVE-2026-145576",
+          "open",
+          null,
+          4.8
+        ],
+        [
+          "DEBIAN-CVE-2026-145577",
+          "open",
+          null,
+          2.5
+        ],
+        [
+          "DEBIAN-CVE-2026-152923",
+          "open",
+          null,
+          4.8
+        ],
+        [
+          "DEBIAN-CVE-2026-154739",
+          "open",
+          null,
+          8.5
+        ],
+        [
+          "DEBIAN-CVE-2026-154740",
+          "open",
+          null,
+          8.5
+        ],
+        [
+          "DEBIAN-CVE-2026-154741",
+          "open",
+          null,
+          4.8
+        ],
+        [
+          "DEBIAN-CVE-2026-154742",
+          "open",
+          null,
+          4.8
+        ],
+        [
+          "DEBIAN-CVE-2026-156327",
+          "open",
+          null,
+          6.8
+        ],
+        [
+          "DEBIAN-CVE-2026-156328",
+          "open",
+          null,
+          6.8
+        ],
+        [
+          "DEBIAN-CVE-2026-156329",
+          "open",
+          null,
+          6.8
+        ],
+        [
+          "DEBIAN-CVE-2026-156330",
+          "open",
+          null,
+          4.8
+        ],
+        [
+          "DEBIAN-CVE-2026-156331",
+          "open",
+          null,
+          4.8
+        ],
+        [
+          "DEBIAN-CVE-2026-156332",
+          "open",
+          null,
+          6.9
+        ],
+        [
+          "DEBIAN-CVE-2026-156333",
+          "open",
+          null,
+          4.8
+        ],
+        [
+          "DEBIAN-CVE-2026-156334",
+          "open",
+          null,
+          6.8
+        ],
+        [
+          "DEBIAN-CVE-2026-156335",
+          "open",
+          null,
+          6.9
+        ],
+        [
+          "DEBIAN-CVE-2026-159445",
+          "open",
+          null,
+          6.8
+        ],
+        [
+          "DEBIAN-CVE-2026-159446",
+          "open",
+          null,
+          4.8
+        ],
+        [
+          "DEBIAN-CVE-2026-159447",
+          "open",
+          null,
+          6.8
+        ],
+        [
+          "DEBIAN-CVE-2026-159448",
+          "open",
+          null,
+          6.8
+        ],
+        [
+          "DEBIAN-CVE-2026-159449",
+          "open",
+          null,
+          6.8
+        ],
+        [
+          "DEBIAN-CVE-2026-159450",
+          "open",
+          null,
+          6.9
+        ],
+        [
+          "DEBIAN-CVE-2026-159451",
+          "open",
+          null,
+          6.8
+        ],
+        [
+          "DEBIAN-CVE-2026-159452",
+          "open",
+          null,
+          8.5
+        ],
+        [
+          "DEBIAN-CVE-2026-159453",
+          "open",
+          null,
+          5.7
+        ],
+        [
+          "DEBIAN-CVE-2026-159454",
+          "open",
+          null,
+          6.8
+        ],
+        [
+          "DEBIAN-CVE-2026-159455",
+          "open",
+          null,
+          4.8
+        ],
+        [
+          "DEBIAN-CVE-2026-159456",
+          "open",
+          null,
+          6.9
+        ],
+        [
+          "DEBIAN-CVE-2026-159457",
+          "open",
+          null,
+          6.9
+        ],
+        [
+          "DEBIAN-CVE-2026-159458",
+          "open",
+          null,
+          6.9
+        ],
+        [
+          "DEBIAN-CVE-2026-159459",
+          "open",
+          null,
+          6.9
+        ],
+        [
+          "DEBIAN-CVE-2026-159460",
+          "open",
+          null,
+          6.8
+        ],
+        [
+          "DEBIAN-CVE-2026-159502",
+          "open",
+          null,
+          6.8
+        ],
+        [
+          "DEBIAN-CVE-2026-159503",
+          "open",
+          null,
+          5.8
+        ],
+        [
+          "DEBIAN-CVE-2026-159504",
+          "open",
+          null,
+          6.8
+        ],
+        [
+          "DEBIAN-CVE-2026-50812",
+          "open",
+          null,
+          5.5
+        ],
+        [
+          "DEBIAN-CVE-2026-50813",
+          "open",
+          null,
+          6.1
+        ]
+      ]
+    },
+    "systemd": {
+      "version": "252.39-1~deb12u2",
+      "binaries": {
+        "libsystemd0": "252.39-1~deb12u2",
+        "libudev1": "252.39-1~deb12u2"
+      },
+      "loader": {},
+      "records": [
+        [
+          "DEBIAN-CVE-2013-4392",
+          "open",
+          null,
+          5
+        ],
+        [
+          "DEBIAN-CVE-2023-31437",
+          "open",
+          null,
+          5.3
+        ],
+        [
+          "DEBIAN-CVE-2023-31438",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2023-31439",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2026-15059",
+          "open",
+          null,
+          5.5
+        ],
+        [
+          "DEBIAN-CVE-2026-16742",
+          "open",
+          null,
+          6.7
+        ]
+      ]
+    },
+    "tar": {
+      "version": "1.34+dfsg-1.2+deb12u1",
+      "binaries": {
+        "tar": "1.34+dfsg-1.2+deb12u1"
+      },
+      "loader": {},
+      "records": [
+        [
+          "DEBIAN-CVE-2005-2541",
+          "open",
+          null,
+          null
+        ],
+        [
+          "DEBIAN-CVE-2026-18477",
+          "open",
+          null,
+          4.4
+        ],
+        [
+          "DEBIAN-CVE-2026-18508",
+          "open",
+          null,
+          4.4
+        ],
+        [
+          "DEBIAN-CVE-2026-5704",
+          "open",
+          null,
+          5
+        ]
+      ]
+    },
+    "util-linux": {
+      "version": "2.38.1-5+deb12u4",
+      "binaries": {
+        "bsdutils": "1:2.38.1-5+deb12u4",
+        "libblkid1": "2.38.1-5+deb12u4",
+        "libmount1": "2.38.1-5+deb12u4",
+        "libsmartcols1": "2.38.1-5+deb12u4",
+        "libuuid1": "2.38.1-5+deb12u4",
+        "mount": "2.38.1-5+deb12u4",
+        "util-linux": "2.38.1-5+deb12u4",
+        "util-linux-extra": "2.38.1-5+deb12u4"
+      },
+      "loader": {
+        "libblkid1": [
+          "blkid"
+        ],
+        "libuuid1": [
+          "_uuid"
+        ]
+      },
+      "records": [
+        [
+          "DEBIAN-CVE-2022-0563",
+          "open",
+          null,
+          5.5
+        ],
+        [
+          "DEBIAN-CVE-2025-14104",
+          "open",
+          null,
+          6.1
+        ],
+        [
+          "DEBIAN-CVE-2026-3184",
+          "open",
+          null,
+          3.7
+        ]
+      ]
+    },
+    "zlib": {
+      "version": "1:1.2.13.dfsg-1+deb12u1",
+      "binaries": {
+        "zlib1g": "1:1.2.13.dfsg-1+deb12u1"
+      },
+      "loader": {
+        "zlib1g": [
+          "binascii",
+          "dcraw_emu",
+          "ffmpeg",
+          "ffprobe",
+          "fls",
+          "icat",
+          "mmls",
+          "photorec",
+          "raw-identify",
+          "rsync",
+          "xel-fs-reader",
+          "zlib"
+        ]
+      },
+      "records": [
+        [
+          "DEBIAN-CVE-2023-45853",
+          "open",
+          null,
+          8.8
+        ]
+      ]
+    }
+  }
+}

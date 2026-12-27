@@ -1,8 +1,8 @@
-# Run 23 | Core lab workflows passed, software release on hold
+# Run 23 complete in software | Run 24 on hold
 
-T01 through T06 passed. Review the [remaining software criteria](evidence/run23/README.md#software-reassessment) for T07 before T08. Use the [Run 23F decision](evidence/run23/run23f.md) and [matching package receipt](evidence/run23/receipt-e7be86a.json). Preserve [addf317](evidence/run23/receipt-addf317.json) as the previous development package. Keep [distributor findings](evidence/run23/applicability.md) under review. [Installation tests](evidence/run23/installation.md) and [setup and rollback](RUN_23_SETUP.md) cover disposable systems. Never mix the earlier 435233c archive or configuration with this build.
+[Run 23 software decision](evidence/run23/release.md) · [package receipt](evidence/run23/receipt-cd90b59.json) · [Physical checklist](RUN_24.md). The hardware checks remain separate. C and D+ each have 0 of 12 physical checks performed. Keep original media disconnected. No automatic deployment, branch merge or scheduled follow-up.
 
-For the next software correction, concentrate on taking a very large native directory listing through the entire installed workflow and revalidating it after interruption. Preserve the reader limits until the replacement handles large listings within bounded memory. Check the actual helper and disk exclusions separately from the prepared USB records. F39 remains open. No Run 24 work has started.
+Before an authorized trial, obtain the exact archived bundle and companions, verify their hashes against the receipt and confirm an independent backup and isolated destination. Follow the [setup instructions](RUN_23_SETUP.md). Do not substitute a rebuilt image for the recorded one.
 
 ## Earlier records
 

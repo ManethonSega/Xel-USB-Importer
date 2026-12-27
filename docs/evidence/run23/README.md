@@ -1,8 +1,10 @@
 # Run 23 software qualification
 
-**Latest assessment.** [Run 23F results, exact package and decision](run23f.md) supersede earlier measurements only where stated. T01 through T06 retain their original evidence.
+**Current decision.** [Software qualification and exact package](release.md) · [44 requirements](software.md) · [Installation evidence](installation-cd90b59.json). All eight software tasks passed. The hardware checks remain separate. C and D+ each have 0 of 12 physical checks performed. Keep original media disconnected.
 
 ## Decision on 27 December 2026
+
+The initial package and limitations below are historical. The [final decision](release.md) supersedes the earlier hold.
 
 **The five actions passed on C and D+ in prepared disposable labs. Software release is on hold.** The [initial installation candidate](https://github.com/ManethonSega/Xel-USB-Importer/tree/addf3178a92f2617f6131840b8cb452362ede82e) updates the recovery and preview programs and corrects two interruption paths. See [installation and handover](installation.md), [advisory assessment](applicability.md) and [setup procedure](../../RUN_23_SETUP.md). Earlier results remain scoped to their respective builds. No server, original drive or physical qualification was used.
 
@@ -14,9 +16,9 @@
 | Detach, reopen, browse and extract | [Pass](run23-saved.png) | [Pass](dplus-saved.png) | Complete tree and a separate one-file extraction. No sibling leaked into the selection |
 | Recover deleted and unnamed bytes | Pass | Pass | Deleted text from FAT metadata and signature at 134 MiB. Both exports checked independently and saved image hash unchanged |
 
-**Current qualification.** All nine application jobs on [addf317](https://github.com/ManethonSega/Xel-USB-Importer/tree/addf3178a92f2617f6131840b8cb452362ede82e) passed, including [independent reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52132418938/job/161216342118). The separate [installation matrix](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52136881593) passed eight of eight trials. The [source checks](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52136881570) verified the dependency corrections. [Exact inputs and results](installation.md#candidate-addf317) supersede earlier application and installation trials. The original software register still requires more than the five operator actions.
+**Earlier qualification.** The [installation history](installation.md) records the first clean packages.
 
-**Task register.** 6 of 8 tasks meet every listed dependency and observation. This is separate from the five workflow tests. Strict software assessment remains 4 S, 40 P and 0 M. Run 24 remains unstarted at C 0/12 and D+ 0/12.
+**Task register.** T01 through T06 retain their supporting history. The final package repeats installation, interrupted transfers and handover.
 
 | Task | Result | Closure basis or specific missing proof |
 | --- | --- | --- |
@@ -26,8 +28,8 @@
 | T04 | Accepted | [Installed D+](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52136881593/job/161216449037) with disabled helper, administrator changes across restarts and a separate restricted generated peer on the same state. The web service received no device or capabilities. |
 | T05 | Accepted | [Disposable migration, recovery and rollback](#t05-migration-and-rollback) |
 | T06 | Accepted | [Both installed handovers](installation.md#clean-installation-and-handover). Live state and wrong owner denied. Fresh port and root checks, previous mode refused, state preserved and exact rollback verified. |
-| T07 | Open | [Run 23F](run23f.md) adds two-drive, connected-scan and capacity evidence to the five actions. Clean installs and handover passed. The [full software register](#software-reassessment) includes additional functionality beyond the five actions. No waiver of these requirements is assumed. |
-| T08 | Open | [Hold decision recorded](run23f.md#t08--release-decision). Consolidated review and corrections completed. The archive identifies the tested development candidate. Release handoff requires T07. |
+| T07 | Accepted | [Installed software, archive and independent reload](release.md) |
+| T08 | Accepted | [Review, release and handover](release.md) and [full register](software.md) |
 
 ## T01 intake, 27 December 2026
 
@@ -88,6 +90,8 @@ The initial handover accepted a worker without a release. The corrected switch c
 * The [operator guide](../../RECOVERY.md#limits-of-this-build) explains remaining worker, output, filesystem and format restrictions. Digest storage grows with image size. A 4 MiB chunk requires a 32-byte digest, about 8 MiB per TiB in a single SQLite value. Large-image turnaround and the host's maximum practical catalog size remain unmeasured. There is no unlimited recovery guarantee.
 
 ## Software reassessment
+
+The [final register](software.md) supersedes the historical gap table below.
 
 Treat the [original specification](../../Xel_USB_Importer_Functional_Specification.md) as the acceptance criteria. The [historical per-ID audit](../../POST_RUN_15_OPEN_ENDED_AUDIT.md) identifies the original findings. The current [scope](../../REQUIREMENTS.md#core-workflow) overrides comparisons. No additional strict promotions are claimed. **4 S, 40 P, 0 M** measures the breadth of verified obligations, not a percent-complete estimate.
 

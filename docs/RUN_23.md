@@ -1,10 +1,10 @@
 # Run 23 | Offline installation, dependencies and migration
 
-**T01 through T06 accepted. T07 and T08 remain open.** [Package, installation and handover](evidence/run23/installation.md) · [Task evidence](evidence/run23/README.md). This is one parent run with eight tasks. The original 23.1 through 23.4 labels identify scope, not separate runs. Use [private server acceptance](RUN_EXECUTION_PROTOCOL.md#private-server-acceptance-after-run-225). The goal is a single release of the application that can be installed, upgraded, restored and switched offline in both C and D+.
+**Eight of eight tasks accepted for software.** [Run 23 software decision](evidence/run23/release.md) · [all 44 software requirements](evidence/run23/software.md) · [Original task evidence](evidence/run23/README.md). The hardware checks remain separate. C and D+ each have 0 of 12 physical checks performed. Keep original media disconnected.
 
 **Deferred for this release.** BitLocker unlocking, VHD, VHDX and DMG files, and advanced recovery on APFS, HFS+ and ReFS. The decision retains connected-drive browsing, verified NAS copies, whole-disk imaging, Xel raw-image browsing and deleted-file recovery. All data protection checks still apply.
 
-See the [Run 23F decision and open checks](evidence/run23/run23f.md) for the latest candidate.
+Use the [package receipt](evidence/run23/receipt-cd90b59.json) with its matching companions for any authorized physical trial. The [first Run 23F result](evidence/run23/run23f.md) is retained for comparison.
 
 ## Starting evidence
 

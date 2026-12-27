@@ -2,7 +2,7 @@
 
 Xel imports files, creates disk images and recovers data offline on **TrueNAS Community Edition 25.10**. The browser controls work on the server. You can close it while an import runs.
 
-> **Development build for prepared disposable labs only.** Physical USB, the Lenovo server and original media have not been qualified. Six of eight Run 23 tasks passed. Software release remains on hold. Run 24 covers hardware.
+> **Run 23 software tests passed for C and D+.** The [tested package](docs/evidence/run23/release.md) is ready for controlled trials with disposable drives. The Lenovo server and real USB ports still need Run 24. Keep original drives disconnected.
 
 ## Choose what to save
 
@@ -17,11 +17,11 @@ After releasing the drive, open the saved image in the image library. Browse its
 
 [Core workflow and acceptance criteria](docs/REQUIREMENTS.md#core-workflow) · [Current recovery limits](docs/RECOVERY.md#limits-of-this-build)
 
-## Run 23F | Two USB drives and connected recovery
+## Run 23 | Two drives, large folders and deleted files
 
-[C and D+ results and release decision](docs/evidence/run23/run23f.md) · [Test plan](docs/RUN_23F.md) · [Setup and rollback](docs/RUN_23_SETUP.md) · [Exact package](docs/evidence/run23/receipt-e7be86a.json)
+[Software results](docs/evidence/run23/release.md) · [All 44 requirements](docs/evidence/run23/software.md) · [Setup and rollback](docs/RUN_23_SETUP.md) · [Package identifiers](docs/evidence/run23/receipt-cd90b59.json)
 
-**All six lab walkthroughs passed at the tested sizes.** Both installations handled two simultaneous imports, refused a same-size substitute and resumed with the original drive. Both recovered the known deleted sample and finished a 321-file transfer after space was restored. The wider release checks remain open.
+**C** runs the app in a virtual machine. **D+** runs it in a container with a separate service that controls drive access. Both support two independent drives on separate USB ports. Each job has its own progress and output folder.
 
 Use disposable drives only. For each drive, choose **Scan connected drive** first if you need deleted files. Browsing uses the same one-time read permission. If you have already browsed, wait for a fresh review or scan a saved image.
 
@@ -31,7 +31,23 @@ Use disposable drives only. For each drive, choose **Scan connected drive** firs
 * The direct scan looks for deleted records on readable FAT16, FAT32, exFAT and NTFS volumes. It saves possible matches under numbered names in a new server folder. The report links these names to the recovered metadata. Verification checks the saved bytes. The original deleted file may already have been damaged or overwritten. If an interrupted scan saved its drive checks and confirmed release, a fresh matching review can restart it in a separate folder. Stop automatic continuation in History to cancel the restart. Earlier results stay in place.
 * **Check the report** before disconnecting a source. Review failed, skipped and outstanding items. A file can appear in the destination just before its final check. Treat it as unfinished until verified. Preserve existing files when a name conflicts. Correct missing permissions or disk space before continuing.
 
-**Large folders.** The app displays up to 256 entries at a time. The native reader still has a limit of 100,000 listed entries per volume and a 32 MiB listing budget. A separate million-record test used a generated list. If the reader stops, treat the source as incomplete and keep your originals.
+### Large folders and reports
+
+The 100,000-entry cutoff and the 32 MiB total listing cutoff have been removed from the native file browser. Xel indexes large lists in private temporary storage. It shows 256 entries at a time. Search covers the full list, including files beyond the first page. Keep **Import all accessible volumes and files** checked to copy the whole accessible tree. Clear it to select specific folders or files.
+
+The reader found all 1,000,000 entries on a generated test drive. A separate read reached a file 600 folders deep. On both installations, a second test browsed 1,000,422 entries and copied a selected folder containing 321 files, including one over 4 GB. Every file matched after an interruption. The [test record](docs/evidence/run23/release.md) distinguishes what was listed, queued, copied and verified. Disk space, time, permissions, name lengths and filesystem rules still matter. If a listing fails, keep the original and check the reported cause.
+
+For large jobs, open the report for the totals and download the complete CSV, JSON or text record for individual paths. A retained file has a saved record from an interrupted job. Xel checks it again before crediting it to a completed transfer.
+
+[Selecting a folder on the million-entry drive](docs/evidence/run23/cd90b59-large-selection.png) · [Checking recovery before imaging](docs/evidence/run23/cd90b59-after-imaging.png) · [Browsing the saved image](docs/evidence/run23/cd90b59-saved-image.png)
+
+### Start later or recover after imaging
+
+* To delay a file import or a connected scan, open **Schedule and free space** and choose a local start time while the current drive approval is valid (up to 15 minutes). Leave the drive connected. A change to the source, permissions or available space can prevent the job from starting. Check **Jobs** after a missed start. Leave the time blank to start immediately.
+* For a complete image, open **Retries, recovery and schedule** and choose **Recover deleted metadata** under **After acquisition**. Review the destination, then start imaging. Xel checks the saved image and waits for confirmed release of the original before running linked recovery. If coverage is incomplete or there is too little space, review the report before continuing. A selected range cannot start this automatic recovery.
+* To move an interrupted Xel signature search, stop the service and follow the [backup and restore instructions](docs/RUN_23_SETUP.md). Keep the original saved image available. Restore the private application state, review the archive location, then reopen the search. Some external scanners require a fresh attempt.
+
+[Earlier Run 23F measurements](docs/evidence/run23/run23f.md) document the first two-drive tests and the limits that prompted these changes.
 
 ## Earlier Run 23 package (addf317) | File Explorer, large images and offline setup
 

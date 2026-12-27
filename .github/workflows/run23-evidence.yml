@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     env:
-      CANDIDATE: e7be86a3725abb53c1f9e171378b5dd1e4539ab5
+      CANDIDATE: cd90b59b56345b90d4ee087db2741bc2c75d329c
     steps:
       - uses: actions/checkout@v4
         with:
@@ -20,25 +20,25 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 52147845749
+          run-id: 52161693904
           name: regression-evidence-${{ env.CANDIDATE }}
           path: checked/regression
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 52147845749
+          run-id: 52161693904
           name: build-evidence-${{ env.CANDIDATE }}
           path: checked/build
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 52147845749
+          run-id: 52161693904
           name: reload-evidence-${{ env.CANDIDATE }}
           path: checked/reload
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 52147826325
+          run-id: 52161691225
           name: run225-normal-c-browser-${{ env.CANDIDATE }}
           path: checked/ordinary
       - name: Compare package inputs, screenshot coverage and documentation targets
@@ -49,7 +49,7 @@ jobs:
           python3 - <<'PY'
           import json, struct, hashlib, subprocess, re, os, zlib
           from pathlib import Path
-          for name, old in [('regression',17985307573),('build',17986981269),('reload',17987817515),('ordinary',17985758745)]:
+          for name, old in [('regression',17991773874),('build',17992881781),('reload',17993243507),('ordinary',17991891523)]:
               root=Path('checked')/name
               ref=json.loads(Path(f'docs/evidence/run23/gallery-{old}.json').read_bytes())['images']
               images={}

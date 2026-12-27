@@ -1,5 +1,7 @@
 # Run 23F | C and D+ software decision
 
+**Historical package e7be86a.** The [later verification and decision](release.md) supersede the limits and hold recorded here. Keep this record for comparison.
+
 **27 December 2026. Prepared, disposable software labs only.** [Original walkthroughs](../../RUN_23F.md) · [Tested revision e7be86a](https://github.com/ManethonSega/Xel-USB-Importer/tree/e7be86a3725abb53c1f9e171378b5dd1e4539ab5) · [Package receipt](receipt-e7be86a.json) · [Setup and recovery](../../RUN_23_SETUP.md)
 
 ## T07 | What the tests established
