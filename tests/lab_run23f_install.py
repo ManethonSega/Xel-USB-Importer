@@ -25,6 +25,19 @@ def browser(origin,passwords,params):
         assert not passwords
         job=params['jobs'][0]['job']
         with sqlite3.connect((Path(params['state'])/'state.sqlite').as_uri()+'?mode=ro',uri=True) as db:
+            if params.get('substitute_for'):
+                original=params['substitute_for']
+                until=time.monotonic()+70
+                while time.monotonic()<until:
+                    if db.execute("SELECT 1 FROM events WHERE job_id=? AND kind='continuation-held'",(original,)).fetchone():
+                        break
+                    time.sleep(.25)
+                else:raise AssertionError('No explicit refusal for replacement on the same port')
+                assert not db.execute("SELECT 1 FROM jobs WHERE id=?",(job,)).fetchone()
+                assert db.execute("SELECT state FROM jobs WHERE id=?",(original,)).fetchone()==('interrupted',)
+                assert db.execute("SELECT COUNT(*) FROM source_events WHERE kind='once'").fetchone()[0]==2
+                print('PASS: equal-size replacement held on original port without resuming or requesting a decision',flush=True)
+                return
             until=time.monotonic()+(380 if pressure else 175)
             while time.monotonic()<until:
                 row=db.execute('SELECT state,detail FROM jobs WHERE id=?',(job,)).fetchone()
@@ -299,12 +312,13 @@ def container(area,state,images,target,uid,gid):
         service.start()
         with service.serve(state,area) as results:
             yield sorted(rows,key=lambda r:r['port'])
-            for task in results:task.result(timeout=30)
+            if area.name!='substitute':
+                for task in results:task.result(timeout=30)
         workers=dict(service.workers)
         service.retire()
         for binding,review in profile.entries:
             _,preview,job=review.import_review
-            expected=[preview] if area.name=='connected' else sorted((preview,job))
+            expected=[preview] if area.name in ('connected','substitute') else sorted((preview,job))
             assert workers[binding.slot].receipts==expected
         assert not manager.status()['blocked'] and not journal.load().entries
 
@@ -401,6 +415,31 @@ def exercise(base,mount,share,uid,gid,evidence,packaged,case,method):
             assert {p.name:p.read_bytes() for p in folder.iterdir()}=={
                 'candidate-00000001.bin':b'Deleted but still recoverable on fixture-a\n'}
             assert not (share/rows[0]['name']).exists()
+    if case=='two':
+        # Reuse the port and reported geometry, change the contents. The
+        # monitor must reject this inventory and preserve the original job.
+        area=base/'substitute'
+        area.mkdir(mode=0o755)
+        swap=area/'different.img'
+        with swap.open('xb') as f:f.truncate(images[0].stat().st_size)
+        subprocess.run(['mkfs.ext4','-q','-F',str(swap)],check=True,timeout=40)
+        swap.chmod(0o400)
+        def digest(path):
+            with path.open('rb') as f:return hashlib.file_digest(f,'sha256').digest()
+        before=digest(swap)
+        files={p:(p.stat().st_ino,digest(p)) for p in share.rglob('*') if p.is_file()}
+        with supervisor(area,state,[swap],target,uid,gid) as replacements:
+            assert replacements[0]['name']==rows[0]['name']
+            params=area/'parameters.json'
+            params.write_text(json.dumps(dict(record=replacements[0]['record'],root=str(mount),state=str(state),
+                case=case,evidence=str(evidence),mounted=True,mode=mode,jobs=replacements,restart=True,
+                substitute_for=rows[0]['job'])))
+            params.chmod(0o644)
+            start=offline_launcher(packaged,state,mount,uid,gid,(replacements[0]['job'],))
+            with patch.object(mounted_session,'start_consumer',start):
+                launch(packaged,{},uid,gid,params,None,dict(env))
+        assert digest(swap)==before
+        assert files=={p:(p.stat().st_ino,digest(p)) for p in share.rglob('*') if p.is_file()}
     if case in ('two','pressure'):
         area=base/'returned'
         area.mkdir(mode=0o755)
