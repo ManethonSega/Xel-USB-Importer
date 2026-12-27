@@ -71,7 +71,7 @@ def automatic_trial(app,params,origin,passwords):
             client.post('/api/login',json=dict(username='operator',password=passwords['operator'])).raise_for_status()
             source,=client.get('/api/sources').raise_for_status().json()['sources']
             client.post('/api/sources/decision',json=dict(connection=source['id'],decision='once')).raise_for_status()
-            selection=None if params['mode']=='C' else [[f'volume-{i:02}','$ALLOC_BITMAP' if i==3 else 'sample.txt'] for i in range(1,5)]
+            selection=None if params['case']=='gpt-auto' else [[f'volume-{i:02}','$ALLOC_BITMAP' if i==3 else 'sample.txt'] for i in range(1,5)]
             req=dict(connection=source['id'],root='root',parts=[],name=params['name'],selection=selection)
             plan=client.post('/api/imports/preflight',json=req).raise_for_status().json()
             assert client.post('/api/imports',json=dict(req,plan_id=plan['plan_id'])).raise_for_status().json()==dict(job=job)
@@ -146,7 +146,7 @@ def browse(params):
             if params.get('mode','C')=='C':
                 source,=app.state.adapter.discover()
                 cid=source.id
-            if params['case']=='gpt-auto':
+            if params['case'] in ('gpt-auto','gpt-auto-selected'):
                 return automatic_trial(app,params,origin,passwords)
             if params.get('slots'):
                 from lab_run225_simultaneous import exercise
@@ -284,14 +284,14 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
                     item=root/vid/k
                     require(not item.is_symlink() and item.read_bytes()==(b'second:'+v if n==2 else v),'Wrong partition payload')
             require(names==target,'Partition selection leaked a sibling or omitted entries')
-    elif case=='gpt-auto':
+    elif case in ('gpt-auto','gpt-auto-selected'):
         if reconnect:image,families,expected,kept=reconnect
         else:
             image,families=mixed_disk(area)
             expected=digest(image)
         def verify():
             if reconnect:
-                check_mixed(share/name,families,dplus)
+                check_mixed(share/name,families,case=='gpt-auto-selected')
                 assert kept and all(p.stat().st_ino==ino for p,ino in kept.items())
                 print('PASS: automatic four-volume continuation, original inodes retained',key,flush=True)
     elif case in ('gpt','gpt-selected'):
@@ -436,9 +436,9 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
     finally:
         if owned():subprocess.run(['losetup','--detach',str(node)],check=True,timeout=10)
         else:raise RuntimeError('Refusing to detach changed loop')
-        if case=='gpt-auto' and not reconnect and sys.exc_info()[0] is None:
+        if case in ('gpt-auto','gpt-auto-selected') and not reconnect and sys.exc_info()[0] is None:
             kept={p:p.stat().st_ino for p in (share/name/'volume-01').iterdir() if p.is_file()}
-            assert len(kept)==(1 if dplus else 2)
+            assert len(kept)==(1 if case=='gpt-auto-selected' else 2)
             trial(base,mount,share,case,uid,gid,evidence,mounted=True,dplus=dplus,
                   reconnect=(image,families,expected,kept))
 
@@ -509,9 +509,11 @@ def main(evidence,pair=None,scale_case=None,packaged=None):
                                 if not args[4]['proof_only'] and not faults:
                                     faults.append(True)
                                     raise SourceDenied('Simulated interruption after verified volume')
-                            with patch.object(mounted_session,'_one_volume',cut_after_first):
-                                trial(base,mount,share,'gpt-auto',uid,gid,evidence,mounted=True,dplus=direct)
-                            assert faults
+                            for auto_case in ('gpt-auto','gpt-auto-selected'):
+                                faults.clear()
+                                with patch.object(mounted_session,'_one_volume',cut_after_first):
+                                    trial(base,mount,share,auto_case,uid,gid,evidence,mounted=True,dplus=direct)
+                                assert faults
                         for case in ('gpt','gpt-selected'):
                             trial(base,mount,share,case,uid,gid,evidence,mounted=True,dplus=direct,packaged=packaged)
                 if packaged is not None:

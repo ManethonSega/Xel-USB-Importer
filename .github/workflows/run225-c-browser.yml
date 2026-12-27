@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - 'feature/run22-5-truenas-import-work'
+      - 'feature/run23-work'
     paths:
       - '.github/workflows/run225-c-browser.yml'
       - 'tests/lab_run225_c_browser.py'
@@ -45,7 +46,7 @@ permissions:
 jobs:
   normal-c-browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 28
     steps:
       - uses: actions/checkout@v4
         with:
