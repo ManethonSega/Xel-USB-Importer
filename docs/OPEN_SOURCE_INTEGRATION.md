@@ -1,3 +1,7 @@
+## Run 23 decisions, 27 December 2026
+
+The [current scope](REQUIREMENTS.md#core-workflow) defers the additional E05 filesystems and E07 formats. The deferral changes no read-only, authorization, destination, verification or release requirement. Keep OSS09 and OSS10 in the evaluation lab. The approved OSS11 and OSS12 update uses a [source build](../deployment/standalone/run23-media.sh) with offline integrity checks. The application cannot fetch codecs or drivers at startup.
+
 ## Run 22.5 source port and engine decision
 
 [Pinned sources and adaptation record](RUN_22_5.md#direct-source-port-and-provenance) cover both TrueNAS SCALE 22.12 modules. The disposable C and D+ profiles use the locked util-linux blkid for bounded detection and OSS05 rsync for private staging. The Xel writer independently verifies files and publishes without overwriting existing output. The [paired workload results](evidence/run22-5/private-server.md#t14-performance-decision) support automatic selection on eligible disposable volumes. OSS01 remains the imaging engine and OSS02 remains the native reader and independent preflight path. Keep the pinned Unearth recovery integration separate. The package retains its development designation.
@@ -91,9 +95,9 @@ Use the [current operator scope](REQUIREMENTS.md#core-workflow). The [earlier co
 | E02 | Thumbnails, text/image/RAW/media preview, bounded hex, video/audio validation | 21; LibRaw/FFmpeg supported formats, scoped derivative tests; unsupported explicit |
 | E03 | Durable saved/resumable scan, real progress/browse during scan, recovery during scan if safe, portable/interoperable session format | 20/21; restart, same-image concurrency/immutability, export/rebind exact identity; cross-platform compatibility only Xel-defined portable format, no proprietary sessions |
 | E04 | Byte-to-byte full/partial backup, bad sectors, retries, SMART monitoring/health notices, image-first | 18/19/22; prove map coverage, lifetime retries and unknown health; physical H |
-| E05 | Metadata/deep/free-space scans, formatted/lost partitions, FAT/exFAT/NTFS/ext/HFS+/APFS/ReFS and reconstruction limits | 20/21; independent known examples by filesystem/scope, verified recovered content, not universal |
+| E05 | Metadata, deep and free-space scans, formatted or lost partitions and reconstruction limits on FAT, exFAT, NTFS and ext | Compare supported scopes with independent samples. Advanced APFS, HFS+ and ReFS recovery deferred by the owner on 27 December 2026. |
 | E06 | Ordinary photo and video file recovery, supported previews and validation | Check recovered bytes independently. Fragmented video reconstruction and video repair are excluded. |
-| E07 | BitLocker with owner key, VHD/VHDX/DMG, virtual disk/result browsing or mount | 21; libyal/guestfs actual isolated RO format samples; web browser equivalent if mounting unsafe only with user decision, no host mount/raw writes |
+| E07 | BitLocker unlocking and VHD, VHDX and DMG access deferred by the owner on 27 December 2026 | Evaluation evidence only. Keep Xel raw-image browsing, extraction and recovery in the release checks. |
 | E08 | Out of scope | RAID reconstruction, Windows Storage Spaces recovery and remote SSH recovery are excluded. The NAS remains an authorized destination. |
 | E09 | Time Machine recovery is excluded | Other mobile and desktop utility comparisons remain separate from browsing local drives and raw disk images. |
 | E10 | Cross-platform use (browser) and portable Xel scan session, no proprietary software license or proprietary session replication | 21/23; desktop/mobile browser offline and exact portable format verified with restore; explicit user agreement if a proprietary-specific feature has no equivalent |

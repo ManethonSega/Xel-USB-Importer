@@ -13,6 +13,8 @@ Browse a connected drive read-only, much like a file explorer. Open a volume and
 
 After releasing the drive, open the saved image in the image library. Browse its folders and copy files out, or scan the image for lost or deleted files. Save recovered files separately. Recovery depends on which data survived.
 
+**Deferred for this release.** BitLocker unlocking, VHD, VHDX and DMG files, and advanced recovery on APFS, HFS+ and ReFS. The decision retains connected-drive browsing, verified NAS copies, whole-disk imaging, Xel raw-image browsing and deleted-file recovery. All data protection checks still apply.
+
 [Core workflow and acceptance criteria](docs/REQUIREMENTS.md#core-workflow) · [Current recovery limits](docs/RECOVERY.md#limits-of-this-build)
 
 ## Run 23 | File Explorer and large images

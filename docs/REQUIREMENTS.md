@@ -14,6 +14,8 @@
 
 A normal file copy saves accessible files. Choose a full image when later deleted-file recovery matters. The image preserves sectors that can still be read. Overwritten data may be unrecoverable.
 
+**Deferred for this release.** BitLocker unlocking, VHD, VHDX and DMG files, and advanced recovery on APFS, HFS+ and ReFS. The decision retains connected-drive browsing, verified NAS copies, whole-disk imaging, Xel raw-image browsing and deleted-file recovery. All data protection checks still apply.
+
 **Out of scope.** RAID reconstruction, Windows Storage Spaces recovery, fragmented video reconstruction, video repair, remote SSH recovery and Time Machine recovery were incorrectly attributed to the operator in earlier comparisons. Exclude all six from implementation plans, gap counts, future proposals and release decisions. This does not affect the RAIDZ2 NAS destination, copying or recovering ordinary video files, or reading a saved disk image.
 
 The [extension register](OPEN_SOURCE_INTEGRATION.md#extended-recovery-scope-not-in-the-original-count) retains historical IDs for traceability. This decision supersedes conflicting descriptions in older reports. The original 44 requirements, protection checks and separate physical qualifications are unchanged.

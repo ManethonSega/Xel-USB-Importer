@@ -2,6 +2,8 @@
 
 **Prepared-lab workflows passed. Release on hold, T01 and T05 accepted.** [Task evidence](evidence/run23/README.md). This is one parent run with eight tasks. The original 23.1 through 23.4 labels identify scope, not separate runs. Use [private server acceptance](RUN_EXECUTION_PROTOCOL.md#private-server-acceptance-after-run-225). The goal is a single release of the application that can be installed, upgraded, restored and switched offline in both C and D+.
 
+**Deferred for this release.** BitLocker unlocking, VHD, VHDX and DMG files, and advanced recovery on APFS, HFS+ and ReFS. The decision retains connected-drive browsing, verified NAS copies, whole-disk imaging, Xel raw-image browsing and deleted-file recovery. All data protection checks still apply.
+
 ## Starting evidence
 
 Start from current main. Compare with [7b46192](https://github.com/ManethonSega/Xel-USB-Importer/commit/7b461924170fc047ec7cd1bbaf43aaea4cdf2216), the consolidated [22.5 implementation and tests](evidence/run22-5/automatic-continuation.md) and its [package receipt](evidence/run22-5/offline-automatic.json). The latter identifies the tested `f7f6034` archive. Never mix files from different builds. Keep the [earlier measurements](evidence/run22-5/private-server.md#t14-performance-decision) limited to their recorded workloads and revisions.
