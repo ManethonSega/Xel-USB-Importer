@@ -31,7 +31,16 @@ Both scheduled transfers stayed queued until due. We raised the space reserve du
 * The [regression job](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52161693904/job/161295887649) ran 835 tests, with 833 passing and two tool-dependent skips. The [integration job](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52161693879/job/161295886944) passed all 12 tests including those exact two with the required tools. The format probe remains evaluation-only. Desktop and mobile browser checks covered 1280 by 900 and 390 by 844.
 * The [virtual lab](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52161693934) covered emulated USB, ZFS quotas, actual SMB permissions and mount loss. The [first guest attempt](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52161693934/job/161295887816) timed out in the service crash exercise and refused access. The [same-revision retry](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52161693934/job/161299474106) passed the process and system service crash paths, quarantine, fresh review and unchanged backing files. No timeout or release check was weakened. [Additional storage and portable scan evidence](software.md#storage-and-scan-evidence) covers both modes.
 * [Exact dependency intake](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52164793187) reproduced the prior package advisory register. See [remaining risks and assumptions](applicability.md). The decision applies to a restricted private lab. It does not certify the underlying host, open a public service or clear all outstanding distributor findings.
-* The new screenshots show [large-source selection](cd90b59-large-selection.png), [linked recovery](cd90b59-after-imaging.png) and the [detached image](cd90b59-saved-image.png). See the [gallery cross-check](../../../.github/workflows/run23-evidence.yml).
+* The new screenshots show [large-source selection](cd90b59-large-selection.png), [linked recovery](cd90b59-after-imaging.png) and the [detached image](cd90b59-saved-image.png). The [gallery check](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52167304509/job/161313944665) verified 334 PNGs, local documentation targets and unchanged application and deployment files against cd90b59.
+
+| Capture set | Files | Dimensions changed since e7be86a | Byte-identical |
+| --- | ---: | ---: | ---: |
+| [Regression](gallery-17996344239.json) | 142 | 6 | 91 |
+| [Build](gallery-17997616991.json) | 64 | 9 | 17 |
+| [Independent reload](gallery-17998507374.json) | 64 | 4 | 21 |
+| [Ordinary service](gallery-17997069306.json) | 64 | 12 | 9 |
+
+Every previous capture name is present. The ordinary set preserves all [64 Run 22.5 views](../run22-5/browser/automatic-gallery.json). Changes include the import selection and scheduling controls, preflight panels and concurrent progress displays. Captures contain generated job details and live timings, so matching filenames do not imply identical pixels. The three linked screenshots were inspected directly. The large-drive screenshot is additional installation evidence from the C trial.
 
 ## Corrections and review
 
