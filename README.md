@@ -1,29 +1,43 @@
 # Xel USB Importer
 
-Offline USB file import, disk imaging and data recovery manager for **TrueNAS Community Edition 25.10**. Designed to preserve original media, keep work inside the server and let the local browser supervise independently authorized jobs.
+Xel imports files, creates disk images and recovers data offline on **TrueNAS Community Edition 25.10**. The browser controls work on the server. You can close it while an import runs.
 
-> **Development only: NO-GO for original media or production.** Run 22 passed its documented software and disposable-lab gate. Both physical access methods remain unqualified. Do not connect original data or activate physical acquisition.
+> **Development build for prepared disposable labs only.** Physical USB, the Lenovo server and original media have not been qualified. Run 23 covers installation and migration. Run 24 covers hardware.
 
-**Run 22.3 and 22.4 complete for documented software and disposable-lab scope · 24 December 2026 · Development build 0.21.0**
+## Run 22.5 for C and D+
 
-## Run 22.5 complete for C and D+ in the disposable lab
+**Automatic continuation is on by default for mounted file imports.** One approval covers the selected files across one or more volumes of the same drive. After an unexpected interruption, reconnect it to the same port or dock slot. Xel checks the drive, selection, destination and saved files, then continues in the original folder. You do not need to sign in again, repeat **Allow once** or rebuild the selection.
 
-**Run 22.5, 26 December 2026.** 16/16 implementation tasks accepted (T01 through T16). [Final evidence and limits](docs/evidence/run22-5/private-server.md). C and D+ passed the software and disposable-lab gate at [6345d24](https://github.com/ManethonSega/Xel-USB-Importer/tree/6345d24b4e4c1516bb636abcdfe9e0e47847985a). Both offline builds passed independent reload. Run 23 has not started. Physical hardware and original media remain unapproved.
+### Start and continue an import
 
-[Candidate offline bundle](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52011508712/artifacts/17937638422) · [SHA-256 and build receipt](docs/evidence/run22-5/offline-candidate.json) · [Standalone results](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52011508712) · [Virtual labs](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52011508735)
+1. Use the configured C guest or enable D+ in Settings. D+ starts disabled and remembers your choice. Automatic continuation never switches D+ on.
+2. Open **Import files**, select the drive and choose **Allow once**. Use an authorized destination. Xel fills in the assigned import folder.
+3. Keep **Import all accessible volumes and files** checked, or browse and select files and folders across partitions. Choose **Preview import**, review free space and exclusions, then choose **Start verified import**.
+4. Open **Jobs** to follow progress and view reports. If the drive disconnects after the initial content checks, return it to the same slot. Xel verifies completed files, copies missing files and continues to volumes it had not reached. A partially copied file can be copied again. Verified files keep their original destination identities.
 
-GitHub retains this development archive until 2 January 2027 at 21:59 UTC. It requires the prepared disposable service environment. The active branch points at the exact tested implementation. This work branch adds the final evidence.
+**To stop**, use **Stop and keep files** or **Cancel** while the job runs. While disconnected, use **Jobs → Stop automatic continuation**. A deliberate stop stays in effect. Revoking access or disabling D+ also prevents unattended restart.
 
-### How the tested import works
+**When Xel waits**, check the job report. It needs a fresh read-only connection, proof that the old worker released the device, the original selection and an unchanged authorized folder. It holds the transfer if the initial checks never finished, the contents changed or release cannot be confirmed. Existing output stays in place. This behavior applies to new mounted file imports. Disk imaging and saved-image recovery keep their own controls.
 
-1. Use the configured C guest or enable D+ in Settings. D+ starts disabled and remembers the choice. Only eligible, read-only media can appear.
-2. Select a drive and choose **Allow once**. Xel fills in the approved folder after it confirms your destination access.
-3. Choose all accessible volumes or select files and folders. Review the destination, space and exclusions before starting. The verified writer never replaces existing output.
-4. If interrupted, check the report. Reconnect the same drive, approve it and confirm the same selection and destination. Xel continues an eligible single-volume import after verifying the source, prior files and release. It blocks reuse if it cannot confirm the match.
+### What changed in Run 22.5
 
-[Operator screenshots](docs/evidence/run22-5/browser) · [Measured performance](docs/evidence/run22-5/private-server.md#t14-performance-decision) · [Deployment limits](docs/evidence/run22-5/private-server.md#t15-independent-package-acceptance)
+| Area | Behavior |
+| --- | --- |
+| Source detection | The port of the TrueNAS SCALE 22.12 import workflow uses offline `blkid` and partition checks for FAT16, FAT32, exFAT, NTFS and ext4. Unsafe or ambiguous mounts are refused. |
+| C and D+ | C uses a guest with a dedicated USB controller. D+ tracks each attachment separately and can run two independent imports while a third waits. A separate service mounts only authorized partitions read-only. |
+| Selection and names | A paged inventory supports whole drives and selections across volumes. Xel preserves folder structure and records original names, timestamp precision, exclusions and collisions. |
+| Copy and verification | The bundled `rsync` copies into staging. Xel checks SHA-256 against the source before publishing without replacement. The native TSK path remains available for separately eligible imports. |
+| Progress and recovery | The Jobs page shows published files, progress, stops and linked attempts. Xel checks every selected volume before writing and rechecks saved output before reuse. This adds source reads, especially on large drives. |
+| Offline distribution | The package includes locked tools, checksums, license notices and the service modules. Independent reload checks the archive on a clean runner. |
 
-### Earlier Run 22.5 development checkpoints
+[Automatic continuation tests and limits](docs/evidence/run22-5/automatic-continuation.md) · [Jobs screenshot](docs/evidence/run22-5/browser/automatic-jobs.png) · [Run 22.5 plan](docs/RUN_22_5.md) · [Original 16 tasks](docs/evidence/run22-5/private-server.md) · [Earlier performance measurements](docs/evidence/run22-5/private-server.md#t14-performance-decision)
+
+[Tested implementation](https://github.com/ManethonSega/Xel-USB-Importer/tree/f7f6034109c93a7ede3f17ac97b2b59a72db71e5) · [Development bundle](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52083750922/artifacts/17965973983) · [Build and independent reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52083750922) · [Package receipt](docs/evidence/run22-5/offline-automatic.json)
+
+<details>
+<summary>Earlier Run 22.5 development checkpoints</summary>
+
+These results apply only to the listed revisions. The [26 December package](docs/evidence/run22-5/offline-candidate.json) at `6345d24` predates automatic multi-volume continuation.
 
 [Browser evidence](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51978130919) on `6067b00` includes a 98-file fresh import with 11 prior files preserved and a separate crash with seven verifiable receipts. [Four matched comparisons per method](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51978130967) on the 33-file tree measured median mounted rsync times of 26.33 seconds for C and 25.35 seconds for D+. Native TSK medians were 74.36 and 71.48 seconds respectively. These measurements do not establish large-workload performance.
 
@@ -54,6 +68,8 @@ The [exact hosted focused regression](https://github.com/ManethonSega/Xel-USB-Im
 **Corrected repeat:** exact `c3da66a` [202/202 focused hosted tests](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51933477263) and [complete mounted/scale repeat](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51933477260) passed with confirmed release. The exact `74dc416` [runtime build](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51931843909/job/160562408306) passed all six normal packaged D+ cases, including enhanced review-withdrawal/same-CID renewal and pause/resume. Full regression subsequently passed; independent offline reload was still pending at the next checkpoint. No ordinary mounted-route acceptance.
 
 **Further review and qualification:** [all three generated payload diagnostics](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51932895083) passed, including 10,000 files in 191.962 s local and 330.395 s CIFS. This measures disposable mounted fixture throughput, not the ordinary deployment comparison. Separate-model reviews identified additional C checker exit/ownership and direct D+ renewal intent defects. Reproduced and corrected; combined local 93 passes/2 environment skips, final narrow independent reviews passed. The next actual package includes those corrections and direct supersession browser coverage. [Detailed evidence](docs/evidence/run22-5/README.md#critical-second-model-review-and-further-runtime-correction). Still 3/16 accepted. The [exact corrected `fdb1614` focused hosted suite](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51934468733) passed 206/206 without skips. The [fourth package checkpoint](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51934468736), [C browser](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51934468922) and [mount repeat](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51934468682) were initiated. C browser and mount repeat passed on the exact candidate (3/3 desktop/mobile/withdrawal cases, 40 mounted copies, 4 publication recovery cases, 8 original corpus trials, 2 scale inventories and confirmed release); broader local regression 562/588 pass (26 environment/tool skips, zero failures); fourth package build/reload remains separate.
+
+</details>
 
 ## Run 22 qualified D+ software and disposable-lab scope
 
@@ -87,7 +103,7 @@ The [Run 21 record](docs/RUN_21.md) covers persistent catalog search, saved sess
 
 | Area | Verified development scope |
 | --- | --- |
-| USB discovery and file import | Run 18: scoped Option C authority, native TSK allocated-file import, full/selected trees, independent server manifests and safe interruption on disposable C/SMB lab sources. SMART may be unknown. |
+| USB discovery and file import | C and D+ support verified mounted imports, automatic continuation and separately authorized native TSK imports in disposable labs. SMART may be unknown. |
 | Disk imaging | Run 19: GNU ddrescue, exact full/selected images beyond 4 GiB, validated map coverage, retained partial output, durable checkpoints and bounded lifetime retries. |
 | Jobs and resource controls | Independent source leases, shared queue and concurrency, tested CPU/RAM envelopes and measured guest block-device I/O cap; no global USB/SMB bandwidth claim. |
 | Recovery | Run 20: actual sealed/chunk-verified multi-volume browse and extraction; bounded FAT, NTFS (ADS), exFAT deleted metadata; confined PhotoRec whole and FAT16 free-space and non-writing TestDisk FAT16 discovery on bounded saved images; selected verified output and explicit provenance. |
@@ -132,7 +148,8 @@ Historical development build 0.15.0 gallery, using generated media only. See the
 | 19 | [Imaging and parallel acquisition laboratory exit](docs/RUN_19.md#run-19-disposable-lab-exit-and-remaining-safety-constraints) |
 | 20 | Complete for the [documented lab scope](docs/RUN_20_ACCEPTANCE.md), including the optional Unearth extension and Pause/Resume fix |
 | 21 | Complete for the [documented software and disposable-lab scope](docs/RUN_21.md) |
-| 22 | Prior dynamic full/selected TSK import hosted pass; refreshed restart, helper-native imaging and private browser candidate; final parity, CI and 22.4 open |
+| 22 | C and D+ software and disposable lab qualification completed through 22.4 |
+| 22.5 | [TrueNAS import port and automatic multi-volume continuation](docs/evidence/run22-5/automatic-continuation.md) for both methods |
 | 23 | Standalone installation, dependency qualification and migration |
 | 24 | Physical Lenovo/TrueNAS qualification |
 

@@ -1,6 +1,6 @@
 # Acceptance on the Lenovo
 
-**Run 22.5, 26 December 2026.** 16/16 implementation tasks accepted (T01 through T16). [Final evidence and limits](evidence/run22-5/private-server.md). C and D+ passed the software and disposable-lab gate at [6345d24](https://github.com/ManethonSega/Xel-USB-Importer/tree/6345d24b4e4c1516bb636abcdfe9e0e47847985a). Both offline builds passed independent reload. Run 23 has not started. Physical hardware and original media remain unapproved.
+**27 December 2026.** [Automatic continuation](evidence/run22-5/automatic-continuation.md) covers single and multiple volume imports in C and D+ after one operator decision. The [original 16 tasks](evidence/run22-5/private-server.md) were accepted on 26 December. The updated implementation at [f7f6034](https://github.com/ManethonSega/Xel-USB-Importer/tree/f7f6034109c93a7ede3f17ac97b2b59a72db71e5) remains limited to software and disposable labs. No physical or production acceptance. Run 23 awaits instruction.
 
 
 **22 December 2026** · [Run 20 integration decision and test evidence](RUN_20_ACCEPTANCE.md). This software update preserves the 44 requirement classifications and both physical test registers. Earlier dated checkpoints retain their original scope.

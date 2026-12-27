@@ -1,9 +1,9 @@
 ## Completed extension before Run 23
 
-**Run 22.5, 26 December 2026.** 16/16 implementation tasks accepted (T01 through T16). [Final evidence and limits](evidence/run22-5/private-server.md). C and D+ passed the software and disposable-lab gate at [6345d24](https://github.com/ManethonSega/Xel-USB-Importer/tree/6345d24b4e4c1516bb636abcdfe9e0e47847985a). Both offline builds passed independent reload. Run 23 has not started. Physical hardware and original media remain unapproved.
+**27 December 2026.** [Automatic continuation](evidence/run22-5/automatic-continuation.md) covers single and multiple volume imports in C and D+ after one operator decision. The [original 16 tasks](evidence/run22-5/private-server.md) were accepted on 26 December. The updated implementation at [f7f6034](https://github.com/ManethonSega/Xel-USB-Importer/tree/f7f6034109c93a7ede3f17ac97b2b59a72db71e5) remains limited to software and disposable labs. No physical or production acceptance. Run 23 awaits instruction.
 
 
-[Run 22.5](RUN_22_5.md) ports the two historical TrueNAS import modules and tests verified accelerated copying for C and D+. It retains the [main benchmark failure](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51587565634/job/159444653293) as a required baseline. The active implementation is at 6345d24 and the work branch holds the final evidence. Run 22.3 and 22.4 keep their historical results.
+[Run 22.5](RUN_22_5.md) ports the two historical TrueNAS import modules and tests verified accelerated copying for C and D+. It retains the [main benchmark failure](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/51587565634/job/159444653293) as a required baseline. The implementation and evidence are consolidated in main. Run 22.3 and 22.4 keep their historical results.
 
 ## Run 22 software and disposable-lab exit · 24 December 2026
 

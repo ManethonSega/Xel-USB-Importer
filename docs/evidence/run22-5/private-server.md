@@ -1,5 +1,7 @@
 # Run 22.5 private server qualification, 26 December 2026
 
+[27 December follow-up](automatic-continuation.md) adds automatic multi-volume continuation for C and D+. The single-volume restriction and package links below refer to earlier revisions.
+
 **16/16 accepted for software and disposable lab use.** [Final decision and package](#t16-release-decision) · [Measured performance](#t14-performance-decision) · [Browser evidence](#t13-operator-acceptance)
 
 The work branch records the evidence. The [earlier evidence](README.md) records T01 to T03 and the historical development builds. Each result here applies to its linked revision. The approved protocol uses focused tests, one consolidated independent review and a final package milestone.

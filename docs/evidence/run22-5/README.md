@@ -1,5 +1,7 @@
 # Run 22.5 evidence
 
+[27 December follow-up](automatic-continuation.md) adds automatic multi-volume continuation for C and D+. The single-volume restriction and package links below refer to earlier revisions.
+
 ## Reviewed acquisition and rediscovery, 26 December 2026
 
 **Decision for [6067b00](https://github.com/ManethonSega/Xel-USB-Importer/commit/6067b00d051cb27e8d3bec4974982dd4c98e38ff). Keep the candidate on the work branch.** Three of sixteen tasks are accepted. T04 through T16 remain open. No original media, production systems or physical test results are included. Results below supersede earlier status notes only within their tested scope.

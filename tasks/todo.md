@@ -1,10 +1,11 @@
 ## Run 22.5 automatic continuation, 27 December 2026
 
-The operator requested automatic continuation by default for C and D+ and consolidation into main. Start from 6ad0ee8. Preserve the 6345d24 qualification as historical evidence.
+[Implementation and qualification record](../docs/evidence/run22-5/automatic-continuation.md) · Baseline `6ad0ee8` · Tested implementation `f7f6034`
 
-1. Exercise per-volume receipts on generated trees, including partial, complete and untouched volumes, a second interruption, swapped input and altered output. Keep the existing manifest schema.
-2. Bind one initial operator decision to the exact job scope. Rediscover under fresh supervisor receipts without a browser. Deny a changed scope, explicit stop, revocation, ambiguous ownership or uncertain release. Keep D+ off by default and imaging separate.
-3. Run focused unittest cases, browser and package tests, review the cumulative change and verify commit ancestry before consolidation. Preserve all history and physical test restrictions.
+- [x] Record per-volume content before publication and reuse only verified output. Cover complete, partial and untouched volumes, two interruptions and altered data.
+- [x] Reuse one operator decision under a fresh job-specific authorization in C and D+. Exercise stop, cancellation, revocation and release checks. Keep imaging separate and D+ disabled by default.
+- [x] Exercise the ordinary HTTPS service, browser, virtual USB, SMB, package and independent reload. Record the review findings and test results. Preserve the previous package receipt.
+- [x] Check branch ancestry and include all feature history in main. Preserve the physical test gates and leave Run 23 unstarted.
 
 ## Run 22.5 implementation checklist
 

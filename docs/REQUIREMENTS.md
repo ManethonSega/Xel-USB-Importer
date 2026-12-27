@@ -1,12 +1,12 @@
 # Requirements and acceptance register
 
-**26 December 2026, Run 22.5.** [Current Run 22.5 evidence](evidence/run22-5/private-server.md) documents generated C and D+ workflows. Strict totals remain 4 S / 40 P / 0 M. E01 through E10 and OSS01 through OSS16 remain in scope. H01 through H12 remain unperformed for each method.
+**27 December 2026, Run 22.5.** [Current Run 22.5 evidence](evidence/run22-5/automatic-continuation.md) documents generated C and D+ workflows. Strict totals remain 4 S / 40 P / 0 M. E01 through E10 and OSS01 through OSS16 remain in scope. H01 through H12 remain unperformed for each method.
 
 | Requirements reviewed | Additional development evidence | Remaining acceptance work |
 | --- | --- | --- |
 | F05 through F09, F34 through F36 | Protected C guest source, per-generation D+ workers, live grants, GPT and MBR routing | Confirm real controller identity, port topology, kernel drivers and exclusions on disposable hardware. |
 | F10 through F13, F37 | Whole and selected imports, independent SMB hashes, no replacement, names, precision and collision checks | Verify production destination ACLs and time behavior. ACLs, ownership and alternate streams are outside this copy mode. |
-| F22 through F27, F40 | Two overlapping D+ drives, queued third job, cancellation, retained receipts, reviewed continuation on a matching single volume | Physical disconnect and power-loss trials. Multi-volume continuation stays unavailable. |
+| F22 through F27, F40 | Two overlapping D+ drives, queued third job, cancellation, retained receipts, automatic continuation of matching single and multi-volume C and D+ file imports | Physical disconnect, replacement media, controller and power-loss trials. |
 | F29, F41 through F43 | All 24 workload pairs and eight smaller pairs, 1 CPU and 2 CPU resource trials, separate native and mounted controls | Measure the Lenovo, pool, actual dock and sustained transfer rate by workload. |
 | F31 through F33, F44 | Exact offline archive checks, clean reload, installed command lifecycle and supported rollback paths | Run 23 installer and migration freeze, Run 24 physical validation. |
 

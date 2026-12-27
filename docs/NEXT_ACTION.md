@@ -1,11 +1,11 @@
 # Run 22.5 complete | Run 23 awaits instruction
 
-**Run 22.5, 26 December 2026.** 16/16 implementation tasks accepted (T01 through T16). [Final evidence and limits](evidence/run22-5/private-server.md). C and D+ passed the software and disposable-lab gate at [6345d24](https://github.com/ManethonSega/Xel-USB-Importer/tree/6345d24b4e4c1516bb636abcdfe9e0e47847985a). Both offline builds passed independent reload. Run 23 has not started. Physical hardware and original media remain unapproved.
+**27 December 2026.** [Automatic continuation](evidence/run22-5/automatic-continuation.md) covers single and multiple volume imports in C and D+ after one operator decision. The [original 16 tasks](evidence/run22-5/private-server.md) were accepted on 26 December. The updated implementation at [f7f6034](https://github.com/ManethonSega/Xel-USB-Importer/tree/f7f6034109c93a7ede3f17ac97b2b59a72db71e5) remains limited to software and disposable labs. No physical or production acceptance. Run 23 awaits instruction.
 
 
 ## Run 23 handoff
 
-The next task, when requested, is the Run 23 installation and migration freeze. Start from the exact qualified [implementation](https://github.com/ManethonSega/Xel-USB-Importer/tree/6345d24b4e4c1516bb636abcdfe9e0e47847985a) and the [evidence record](evidence/run22-5/private-server.md). Retain the dependency inventory, checksums, notices, service defaults and examples. Package the guest and host prerequisites for offline setup. Keep the broker separate from the web app. Use a stopped backup, schema migration and verified restore before enabling acquisition. Retain the earlier package for a stopped rollback. Preserve reports, partial files, device journals and image maps.
+The next task, when requested, is the Run 23 installation and migration freeze. Start from the exact qualified [implementation](https://github.com/ManethonSega/Xel-USB-Importer/tree/f7f6034109c93a7ede3f17ac97b2b59a72db71e5) and the [evidence record](evidence/run22-5/automatic-continuation.md). Retain the dependency inventory, checksums, notices, service defaults and examples. Package the guest and host prerequisites for offline setup. Keep the broker separate from the web app. Use a stopped backup, schema migration and verified restore before enabling acquisition. Retain the earlier package for a stopped rollback. Preserve reports, partial files, device journals and image maps.
 
 The first hardware step belongs to Run 24, using expendable test drives. Check both dock slots, physical disconnect, actual TrueNAS protection and destination ACLs. No system, application or pool disk may be a source. No original media are authorized.
 

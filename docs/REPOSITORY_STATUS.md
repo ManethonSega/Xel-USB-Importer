@@ -1,4 +1,8 @@
-## Current branch state · 23 December 2026
+## Run 22.5 consolidation, 27 December 2026
+
+The [implementation](https://github.com/ManethonSega/Xel-USB-Importer/tree/f7f6034109c93a7ede3f17ac97b2b59a72db71e5) includes the history of the Run 22 D+ feasibility branch, the Run 22.5 active, candidate and work branches and the previous main tip `e6b653d`. Main receives the implementation and [evidence](evidence/run22-5/automatic-continuation.md) by fast-forward. Existing feature refs are retained. The earlier branch counts below are historical.
+
+## Previous branch state · 23 December 2026
 
 `main` is the repository's sole branch. Before deletion, all six feature refs were compared directly with `main`; each had zero unique commits and zero unique files. The refs were therefore redundant, not unmerged work. Their commits remain reachable through `main` and the immutable commit links below.
 
