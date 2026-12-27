@@ -1,0 +1,27 @@
+name: Run 23 media source intake
+on:
+  push:
+    branches: ['feature/run23-work']
+    paths: ['.github/workflows/run23-media.yml', 'deployment/standalone/run23-media.sh']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Identify upstream stable releases, immutable revisions and source digests
+        run: |
+          set -euo pipefail
+          for repo in FFmpeg/FFmpeg LibRaw/LibRaw; do
+            git ls-remote --tags "https://github.com/$repo.git" > /tmp/refs
+            sed -nE 's|^.*refs/tags/(n?[0-9]+\.[0-9]+(\.[0-9]+)?)$|\1|p' /tmp/refs | sort -V | tail -6
+            tag=$(sed -nE 's|^.*refs/tags/(n?[0-9]+\.[0-9]+(\.[0-9]+)?)$|\1|p' /tmp/refs | sort -V | tail -1)
+            grep -F "refs/tags/$tag" /tmp/refs | head -5
+            curl -fsSL --retry 3 "https://codeload.github.com/$repo/tar.gz/refs/tags/$tag" -o /tmp/source.tar.gz
+            sha256sum /tmp/source.tar.gz
+          done
+          curl -fsSL --retry 3 https://ffmpeg.org/releases/ | grep -Eo 'ffmpeg-[0-9]+\.[0-9]+(\.[0-9]+)?.tar.xz"' | sort -Vu |tail -6
