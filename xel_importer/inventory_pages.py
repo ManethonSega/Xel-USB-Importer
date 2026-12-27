@@ -34,7 +34,12 @@ def private_storage():
 
 def space(directory):
     st = os.statvfs(directory or tempfile.gettempdir())
-    return st.f_bavail * st.f_frsize - RESERVE
+    # Keep the full safety margin on the persistent state volume. A
+    # confined worker may have only a 16 or 64 MiB disposable tmpfs.
+    # Reserve at least 4 MiB there, and at least a quarter up to 64 MiB.
+    capacity = st.f_blocks * st.f_frsize
+    reserve = RESERVE if directory else min(RESERVE, max(4 * 1024**2, capacity // 4))
+    return st.f_bavail * st.f_frsize - reserve
 
 
 def spool():

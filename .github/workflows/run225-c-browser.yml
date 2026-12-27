@@ -33,6 +33,7 @@ on:
       - 'xel_importer/importer.py'
       - 'xel_importer/jobs.py'
       - 'xel_importer/native_reader.py'
+      - 'xel_importer/inventory_pages.py'
       - 'xel_importer/native/reader.c'
       - 'xel_importer/static/**'
       - 'tests/lab_operator_browser.py'

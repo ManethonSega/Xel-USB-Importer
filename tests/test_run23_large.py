@@ -32,3 +32,16 @@ class LargeInventory(unittest.TestCase):
             b'%d\t%d\t%d\tdir\t0\t1\t1\t64\n'%(i,i-1,i+1) for i in range(1,n+1)
         )+b'END\t1200\n'
         self.assertEqual(parse_listing(data)[1][-1].path,('d',)*n)
+
+    def test_confined_worker_verification(self):
+        # The device-only client has a read-only root and a 64 MiB private tmpfs.
+        from xel_importer import inventory_pages as pages
+        from contextlib import closing
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        stats=SimpleNamespace(f_frsize=4096,f_blocks=16384,f_bavail=16000)
+        with patch.object(pages,'private_storage',return_value=None),patch.object(pages.os,'statvfs',return_value=stats):
+            with closing(pages.scratch()) as index:
+                self.assertGreater(index.execute('PRAGMA max_page_count').fetchone()[0],0)
+            stats.f_bavail=100
+            with self.assertRaises(SourceDenied):pages.scratch()

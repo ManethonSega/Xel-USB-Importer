@@ -2,7 +2,7 @@ name: Run 23 native million-entry workflow
 on:
   push:
     branches: ['feature/run23-work']
-    paths: ['.github/workflows/run23-large.yml', 'tests/lab_run23_native_scale.py']
+    paths: ['.github/workflows/run23-large.yml', 'tests/lab_run23_native_scale.py', 'xel_importer/inventory_pages.py']
 permissions:
   contents: read
 jobs:
