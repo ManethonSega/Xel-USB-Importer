@@ -310,6 +310,10 @@ print('PASS: packaged C policy, inventory, kernel monitor and exact read-only ge
             input=json.dumps(credentials),text=True,user=uid,group=gid,extra_groups=[],env=env,check=True,timeout=240)
         print("PASS: installed",mode,"verified LAN certificate, live handover refused, no devices or capabilities",flush=True)
     except BaseException:
+        with sqlite3.connect((state/"state.sqlite").as_uri()+"?mode=ro",uri=True) as db:
+            print("Observation events",db.execute("SELECT kind, COUNT(*) FROM source_events GROUP BY kind").fetchall(),flush=True)
+            print("Connection status",db.execute("SELECT attached, COUNT(*) FROM connections GROUP BY attached").fetchall(),flush=True)
+            print("Job outcomes",db.execute("SELECT state, COUNT(*) FROM jobs GROUP BY state").fetchall(),flush=True)
         print(run(*compose,"logs","--tail","20","web")[-1600:],flush=True)
         raise
     finally:
