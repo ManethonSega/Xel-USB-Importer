@@ -185,6 +185,44 @@ class SourceProviderTests(unittest.TestCase):
         before=step()
         self.assertNotEqual(step(frozenset({mapping}),replace(drive,read_only=False,eligible=False)),before)
 
+    def test_guest_keeps_grant_across_bounded_loop_churn_during_rescan(self):
+        db=Database(self.base/"state")
+        with db.connect() as c:
+            c.execute("INSERT INTO users VALUES (1,'xel',?)",(password_hash("fixture-only-password"),))
+        monitor=Mock()
+        monitor.changed.return_value=False
+        inv=Mock(sysfs=self.fx.sys,policy=self.fx.policy)
+        inv.scan.return_value=self.fx.inv.scan()
+        adapter=CAdapter(db,inv,monitor)
+        self.addCleanup(adapter.shutdown)
+        source,=adapter.discover()
+        adapter.decide(source.id,1,"once")
+        mapping=frozenset({("/devices/virtual/block/loop1","disk")})
+        inv.scan.reset_mock()
+        monitor.changed.side_effect=[False,mapping,mapping,mapping,False]
+        self.assertEqual([s.id for s in adapter.discover()],[source.id])
+        self.assertEqual(inv.scan.call_count,4)
+        monitor.changed.side_effect=None
+        self.assertEqual(adapter.describe(source.id,1)["authorization"],"once")
+        for uncertain in (True,frozenset({("/devices/unknown","disk")}),mapping):
+            monitor.changed.side_effect=[False,mapping,uncertain]+[mapping]*8
+            self.assertEqual(adapter.discover(),[])
+            monitor.changed.side_effect=None
+            fresh,=adapter.discover()
+            self.assertNotEqual(fresh.id,source.id)
+            self.assertEqual(adapter.describe(fresh.id,1)["authorization"],"ask")
+
+    def test_guest_never_reuses_a_transiently_changed_observation(self):
+        from xel_importer.c_source import finish_inventory
+        disk,=self.fx.inv.scan()
+        loop=frozenset({("/devices/virtual/block/loop1","disk")})
+        for altered in ([],[replace(disk,read_only=False)],[replace(disk,diskseq=disk.diskseq+1)]):
+            monitor,inventory=Mock(),Mock()
+            monitor.changed.side_effect=[loop,loop,False]
+            inventory.scan.side_effect=[altered,[disk]]
+            with self.assertRaises(SourceDenied):
+                finish_inventory(inventory,monitor,[disk],False)
+
     def test_same_port_luns_are_not_independent(self):
         tracker=ConnectionTracker()
         [a]=self.fx.inv.scan()

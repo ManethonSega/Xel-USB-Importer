@@ -265,6 +265,36 @@ def block_event(data):
         return True
 
 
+def _independent_loop(path, kind, records):
+    if kind != "disk" or not isinstance(path, str):
+        return False
+    loop = re.fullmatch(r"/devices/virtual/block/loop(0|[1-9][0-9]{0,4})", path)
+    if not loop or int(loop[1]) >= 65536:
+        return False
+    dev = (7, int(loop[1]))
+    return all(r.dev != dev and all(p.dev != dev for p in r.partitions) for r in records)
+
+
+def finish_inventory(inventory, monitor, records, events):
+    """Require a quiet scan. Only disjoint broker loop events may extend the retry."""
+    for attempt in range(5):
+        more = monitor.changed()
+        if more is False:
+            return records, events
+        events = merge_events(events, more)
+        only_loops = isinstance(events, frozenset) and bool(events) and all(
+            _independent_loop(path, kind, records) for path, kind in events)
+        if attempt and not only_loops:
+            raise SourceDenied("Inventory changed during reconciliation")
+        if attempt == 4:
+            break
+        fresh = inventory.scan()
+        if only_loops and fresh != records:
+            raise SourceDenied("USB inventory changed during loop events")
+        records = fresh
+    raise SourceDenied("Inventory did not settle")
+
+
 class ConnectionTracker:
     """Opaque per-observation ids; any state or epoch change invalidates approval."""
     def __init__(self):
@@ -304,12 +334,8 @@ class ConnectionTracker:
                 # disk. It is not a USB disk or a partition of one. Reconcile
                 # the fresh inventory below, retaining only unchanged epochs.
                 # Never exempt an observed device, alias, or an unknown path.
-                if kind=="disk" and not matches:
-                    loop=re.fullmatch(r"/devices/virtual/block/loop(0|[1-9][0-9]{0,4})",path)
-                    if loop and int(loop[1])<65536:
-                        dev=(7,int(loop[1]))
-                        if all(r.dev!=dev and all(p.dev!=dev for p in r.partitions) for r in known):
-                            continue
+                if not matches and _independent_loop(path,kind,known):
+                    continue
                 if len(matches)!=1:
                     invalidate=True;break
                 invalid_paths.update(matches)

@@ -25,7 +25,7 @@ import time
 import uuid
 
 from . import storage
-from .c_source import (GuestPolicy, LinuxInventory, ConnectionTracker, KernelMonitor, merge_events,
+from .c_source import (GuestPolicy, LinuxInventory, ConnectionTracker, KernelMonitor, finish_inventory,
                        LeaseChecks, protect_fd, verify_identity, NODE)
 from .devices import SourceDenied
 from .protected_worker import ProtectedWorker, MAX_READ
@@ -486,11 +486,7 @@ class Authority:
                 records=self.inventory.scan()
                 if len(self.protection_attempts)>4096:raise SourceDenied("Protection history exceeds bound; review and restart")
                 try:
-                    more=self.monitor.changed()
-                    if more:
-                        changed=merge_events(changed,more)
-                        records=self.inventory.scan()
-                        if self.monitor.changed():raise SourceDenied("Inventory changed during scan")
+                    records,changed=finish_inventory(self.inventory,self.monitor,records,changed)
                 except Exception:
                     self.failed_monitor=True
                     raise

@@ -12,7 +12,7 @@ import time
 
 from .devices import Connection, DisabledAdapter, SourceDenied
 from .smart_health import unavailable_health
-from .c_source import GuestPolicy, LinuxInventory, ConnectionTracker, KernelMonitor, merge_events
+from .c_source import GuestPolicy, LinuxInventory, ConnectionTracker, KernelMonitor, finish_inventory
 from .c_authority import probe
 from .c_client import QualificationReader
 from . import storage
@@ -63,13 +63,8 @@ class CAdapter(DisabledAdapter):
                     if self.monitor is not None:
                         invalid=self.monitor.changed()
                     records=self.inventory.scan()
-                    # Merge events during scan and repeat the inventory; uncertainty invalidates all.
-                    more=self.monitor.changed() if self.monitor is not None else False
-                    if more:
-                        invalid=merge_events(invalid,more)
-                        records=self.inventory.scan()
-                        if self.monitor.changed():
-                            raise SourceDenied("Inventory changed during reconciliation")
+                    if self.monitor is not None:
+                        records,invalid=finish_inventory(self.inventory,self.monitor,records,invalid)
                     self.health="METADATA_ONLY"
                 pairs,removed=self.tracker.reconcile(records,events=invalid,sysfs=self.inventory.sysfs if invalid and invalid is not True else Path("/sys"))
             except (OSError,ValueError,SourceDenied,RuntimeError,TypeError,AttributeError):

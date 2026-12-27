@@ -146,6 +146,21 @@ class CAuthorityTests(unittest.TestCase):
         self.assertEqual(self.authority.status()["state"],"blocked")
         self.authority.release(nextid,worker)
 
+    def test_guest_authority_rescans_bounded_loop_burst_during_lease(self):
+        temp=tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.inventory.sysfs=Path(temp.name)
+        self.inventory.scan.return_value=[record(path=temp.name+"/devices/disposable")]
+        cid=self.issue()
+        worker=self.acquire(cid)
+        loop=frozenset({("/devices/virtual/block/loop27","disk")})
+        self.monitor.changed.side_effect=[False,loop,loop,False]
+        self.authority.status()
+        self.monitor.changed.side_effect=None
+        self.assertIn(cid,self.authority.current)
+        self.assertEqual(worker.read(1,4),b"xxxx")
+        self.authority.release(cid,worker)
+
     def test_unrelated_block_removal_preserves_active_connection(self):
         tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
         self.inventory.sysfs=Path(tmp.name)
