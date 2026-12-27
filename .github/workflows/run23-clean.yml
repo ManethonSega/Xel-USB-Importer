@@ -57,10 +57,19 @@ jobs:
           # The test drivers can change. All packaged inputs come from the candidate.
           cp -a tests/. candidate/tests/
           output="$PWD/evidence"
+          {
+            uname -srmo
+            docker version --format '{{.Server.Version}}'
+            docker compose version
+            python -V
+            dpkg-query -W cifs-utils samba libnss3-tools e2fsprogs util-linux fdisk dosfstools mtools exfatprogs ntfs-3g openssl
+            sha256sum "$(command -v docker)" "$(command -v openssl)" "$(command -v python)" "$(command -v blkid)"
+          } > "$output/lab-host.txt"
           cd candidate
           PYTHONPATH=. python3 tests/audit_run225_archive.py "$bundle" "$CANDIDATE" "$MANIFEST"
           image=$(python3 deployment/standalone/bundle_metadata.py verify "$bundle")
           docker load -i "$bundle"
+          PYTHONPATH=. python3 tests/lab_run225_installed.py "$bundle" "$CANDIDATE" "$MANIFEST" | tee "$output/companions.txt"
           sudo env CI=true GITHUB_ACTIONS=true RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_SHA="$CANDIDATE" \
             SUDO_USER=xellab SUDO_UID=10001 SUDO_GID=10001 XEL_CLEAN_BUNDLE="$bundle" \
             PLAYWRIGHT_BROWSERS_PATH=/opt/xel-browser PYTHONPATH="$PWD/tests:$PWD" \

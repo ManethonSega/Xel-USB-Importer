@@ -35,7 +35,7 @@ def tls_pair(area, env):
     run("openssl","req","-newkey","rsa:2048","-nodes","-subj","/CN="+ADDRESS,
         "-keyout",tls/"server.key","-out",area/"leaf.csr")
     extensions = area/"leaf.ext"
-    extensions.write_text("basicConstraints=CA:FALSE\nsubjectAltName=IP:"+ADDRESS+"\nextendedKeyUsage=serverAuth\n")
+    extensions.write_text("basicConstraints=CA:FALSE\nsubjectAltName=IP:"+ADDRESS+",IP:127.0.0.1\nextendedKeyUsage=serverAuth\n")
     run("openssl","x509","-req","-in",area/"leaf.csr","-CA",tls/"ca.pem","-CAkey",area/"ca.key",
         "-set_serial","17","-days","1","-extfile",extensions,"-out",tls/"server.pem")
     os.chown(tls/"server.key",10001,10001)
@@ -61,6 +61,41 @@ def snapshot(state):
                 for name in ("users","user_roles","roots","root_grants","jobs","imports","import_plan_entries")}
 
 
+def check_stopped(state,mode):
+    with sqlite3.connect((state/"state.sqlite").as_uri()+"?mode=ro",uri=True) as db:
+        assert db.execute("SELECT mode, activation_requested FROM deployment").fetchone()==(mode,0)
+        for table in ("sessions","source_grants","reservations"):
+            assert not db.execute("SELECT 1 FROM "+table).fetchone()
+        assert db.execute("SELECT root_id FROM root_review").fetchall()==[("root",)]
+        assert not db.execute("SELECT 1 FROM connections WHERE attached").fetchone()
+
+
+def recheck_port(mode):
+    # These imports resolve to the verified offline modules and generated observations.
+    import tempfile
+    if mode=="C":
+        from test_run6 import SysfsFixture
+        with tempfile.TemporaryDirectory() as directory:
+            fixture=SysfsFixture(Path(directory))
+            assert fixture.inv.scan()[0].eligible
+            (fixture.device/"devpath").write_text("5")
+            denied,=fixture.inv.scan()
+            assert not denied.eligible and denied.reason=="PORT_NOT_APPROVED"
+            (fixture.device/"devpath").write_text("2")
+            (fixture.disk/"ro").write_text("0")
+            assert fixture.inv.scan()[0].reason=="BLOCK_READ_ONLY_REQUIRED"
+    else:
+        from test_dplus_hotplug import policy_row,source
+        from xel_importer.dplus_hotplug import HostHotplugPolicy,admit
+        policy=HostHotplugPolicy.parse(policy_row())
+        admit(policy,source())
+        for changed in (source(port="usb1/5"),source(read_only=False),source(pool_member=True)):
+            try:admit(policy,changed)
+            except ValueError:continue
+            raise AssertionError("Changed D+ observation admitted")
+    print("PASS: fresh port and missing read-only denials",mode,flush=True)
+
+
 def handover(cli, state, first):
     before = snapshot(state)
     assert len(before["jobs"]) == 1
@@ -69,17 +104,17 @@ def handover(cli, state, first):
         args = ["switch-mode","--from-mode",old,"--to-mode",new,"--backup-to","/backup/"+old]
         cli(*args,uid=10003,refusal="State directory must be owned")
         cli(*args)
-        with sqlite3.connect((state/"state.sqlite").as_uri()+"?mode=ro",uri=True) as db:
-            assert db.execute("SELECT mode, activation_requested FROM deployment").fetchone()==(new,0)
-            for table in ("sessions","source_grants","reservations"):
-                assert not db.execute("SELECT 1 FROM "+table).fetchone()
-            assert db.execute("SELECT 1 FROM root_review").fetchone()
+        check_stopped(state,new)
+        recheck_port(new)
+        cli("serve","--mode",old,"--origin","https://127.0.0.1:8765","--cert","/tls/server.pem","--key","/tls/server.key",refusal="Deployment mode differs",timeout=12)
         cli("review-root","--id","root")
+        cli(verify_mode=new)
         assert snapshot(state)==before
     rollback = state.parent/"rollback"
     rollback.mkdir(mode=0o700)
     os.chown(rollback,10001,10001)
     cli("restore","--from-backup","/backup/"+first,"--rollback-exact",target=rollback)
+    check_stopped(rollback,first)
     assert snapshot(rollback)==before
     print("PASS: stopped",first,second,first,"private owner, backup, root review, grants invalidated, rollback",flush=True)
 
@@ -141,10 +176,46 @@ def launch(image, credentials, uid, gid, params, remote, env):
     backup=area/"backups"
     backup.mkdir(mode=0o700)
     os.chown(backup,uid,gid)
-    def cli(*command,uid=10001,target=state,**kwargs):
+    def cli(*command,uid=10001,target=state,verify_mode=None,**kwargs):
+        if verify_mode:
+            port="8765"
+            c=docker("run","-d","--network=none","--pull=never","--read-only","--cap-drop=ALL",
+                     "--security-opt=no-new-privileges","--user","10001:10001","--tmpfs","/tmp:rw,noexec,nosuid,nodev",
+                     "-v",f"{tls}:/tls:ro","-v",f"{target}:{STATE}","-v",f"{mount}:{mount}",image,
+                     "serve","--mode",verify_mode,"--origin","https://127.0.0.1:"+port,
+                     "--cert","/tls/server.pem","--key","/tls/server.key")
+            try:
+                # The destination mode is deliberately device-free during the ownership check.
+                probe="""
+import sys,ssl,time,urllib.request
+url='https://127.0.0.1:8765'
+ctx=ssl.create_default_context(cafile='/tls/ca.pem')
+for i in range(60):
+    try:
+        assert urllib.request.urlopen(url,context=ctx,timeout=2).status==200
+        break
+    except OSError:time.sleep(.2)
+else:raise RuntimeError('No restart')
+from pathlib import Path
+from xel_importer.db import Database
+from xel_importer.diagnostics import report
+db=Database(Path('/var/lib/xel-importer'))
+with db.connect() as conn:
+    assert conn.execute('SELECT mode FROM deployment').fetchone()[0]==sys.argv[1]
+    assert not conn.execute('SELECT 1 FROM connections WHERE attached').fetchone()
+    assert not conn.execute('SELECT 1 FROM source_grants').fetchone()
+health=report(db,1,sys.argv[1],False)
+assert health['destinations']['available']==1 and not health['activation']['effective']
+"""
+                docker("exec",c,"python","-c",probe,verify_mode)
+            finally:
+                docker("stop","--time","20",c)
+                docker("rm",c)
+            return
+
         return run("docker","run","-i","--rm","--network=none","--pull=never","--read-only","--cap-drop=ALL",
                    "--security-opt=no-new-privileges","--user",f"{uid}:{uid}","--tmpfs","/tmp:rw,noexec,nosuid,nodev",
-                   "-v",f"{target}:{STATE}","-v",f"{mount}:{mount}","-v",f"{backup}:/backup",image,*command,**kwargs)
+                   "-v",f"{tls}:/tls:ro","-v",f"{target}:{STATE}","-v",f"{mount}:{mount}","-v",f"{backup}:/backup",image,*command,**kwargs)
     for name in ("operator","administrator"):
         cli("create-user","--username",name,data=(credentials[name]+"\n")*2)
     cli("set-admin","--username","administrator")
