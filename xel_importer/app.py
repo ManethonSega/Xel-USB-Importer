@@ -710,6 +710,12 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                     if route is None or source["id"] != route.connection.id:
                         continue
                     source["reviewed_c_import"] = True
+                    if route.automatic_parent:
+                        with db.connect() as conn:
+                            if route.automatic_owner is not None or conn.execute(
+                                    "SELECT 1 FROM jobs WHERE id=? AND user_id=? AND state IN ('queued','running')",
+                                    (route.import_job,uid)).fetchone():
+                                source["automatic_continuation"] = True
                     # A display hint only. The queue still checks the exact
                     # connection, operator, destination, selection and grant.
                     if source["authorization"] == "once":

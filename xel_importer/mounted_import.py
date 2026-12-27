@@ -168,7 +168,7 @@ def run_mounted_import(store,source_root,stage_root,dest_root,volume,selected,au
         raise SourceDenied('Independent import capacity reservation required')
     retained=frozenset()
     if route:
-        from .mounted_continuation import content_proof, prior_volume, restore
+        from .mounted_continuation import content_proof, mark_ready, prior_volume, restore
         from .importer import ImportEngine
         proof=content_proof(store,source_root,route)
         if multiple:
@@ -187,8 +187,7 @@ def run_mounted_import(store,source_root,stage_root,dest_root,volume,selected,au
             conn.execute('BEGIN IMMEDIATE')
             store._plan(conn,'sealed')
             ImportEngine._event(conn,store.job,kind,proof)
-            if not multiple and not prior:
-                ImportEngine._event(conn,store.job,'resume-ready','Selected volume content recorded')
+            if not multiple:mark_ready(conn,store.job)
             if prior:ImportEngine._event(conn,store.job,'revalidated',str(len(retained)))
     cursor=count=0
     while True:

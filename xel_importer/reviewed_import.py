@@ -52,6 +52,7 @@ def current_operator_intent(conn,operator,cid,*,job=None,admitted=None):
 
 class ReviewedImportAdapter:
     def __init__(self,db,record,connection,operator,root,parts,name,preflight_job,import_job,*,socket_path,authority_uid,source_current,require_expiring_intent=False,parent_pin=None,c_deployment_review=None,slot=None):
+        self.automatic_owner=None
         self.automatic_parent=None
         self.slot=slot
         self.dplus_deployment_review=None if slot is None else slot[1]

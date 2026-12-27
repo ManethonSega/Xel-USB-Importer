@@ -80,3 +80,25 @@ function approve(){return card().children[2].children[0];}
   next={...next,reviewed_c_import:false};await reload();assert.equal(clears,3);
   console.log("PASS: manual refresh clears old inventory on approved folder or grant changes.");
 })().catch(err=>{console.error(err);process.exitCode=1;});
+
+// A scoped successor does not need (or grant) another source approval.
+{
+  const elements=new Map();
+  const control=id=>{if(!elements.has(id))elements.set(id,new Element(id));return elements.get(id);};
+  const source={id:"drive",reviewed_c_import:true,authorization:"unknown",volumes:[]};
+  const ctx=vm.createContext({q:control,selectedDevice:()=>source,reviewedPhysical:true,
+    sourceDecisionPending:false,fmtBytes:String,diskInventory(){},updateResume(){},
+    invalidateImage(){},clearInventory(){},targetText(){}});
+  vm.runInContext(code.slice(code.indexOf("function sourceScopeChanged("),code.indexOf("let sourcePath=[];")),ctx);
+  ctx.renderDevice();
+  assert.equal(control("once").hidden,false);
+  const old={...source};
+  source.automatic_continuation=true;
+  assert.equal(ctx.sourceScopeChanged(old,source),true);
+  ctx.renderDevice();
+  assert.equal(control("once").hidden,true);
+  assert.match(control("approval-hint").textContent,/automatically/);
+  assert.equal(control("inventory").disabled,true);
+  assert.equal(control("revoke").disabled,false);
+  console.log("PASS: continuing imports hide duplicate approval and retain revoke.");
+}

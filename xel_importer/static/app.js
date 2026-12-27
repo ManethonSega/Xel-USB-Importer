@@ -171,6 +171,7 @@ function driveLabel(label,port){
 function selectedDevice(){return deviceList.find(d=>d.id===q("import-source").value);}
 function sourceScopeChanged(prior,current){
   return prior?.id!==current?.id||prior?.authorization!==current?.authorization||
+         prior?.automatic_continuation!==current?.automatic_continuation||
          prior?.reviewed_c_import!==current?.reviewed_c_import||prior?.reviewed_folder!==current?.reviewed_folder;
 }
 function renderDevice(){
@@ -185,11 +186,11 @@ function renderDevice(){
     if(folder.value!==approved){folder.value=approved;targetText();}
   }
   const readReady=allowed&&!sourceDecisionPending;
-  q("once").hidden=!!allowed||d?.authorization==="blocked";
+  q("once").hidden=!!allowed||!!d?.automatic_continuation||d?.authorization==="blocked";
   q("remember").hidden=q("once").hidden||reviewedPhysical;
   for(const id of ["release","reconnect-a","reconnect-b"])q(id).hidden=reviewedPhysical;
   q("unblock").hidden=d?.authorization!=="blocked";
-  q("approval-hint").textContent=sourceDecisionPending?"Updating source permission…":d?.reviewed_c_import?(allowed?"Choose the approved destination. The import folder is filled in when you have access.":"Choose Allow once. An interrupted file import can continue automatically when the same drive returns."):!d?"Connect a source under Device controls.":d.authorization==="blocked"?"Unblock this sample to request access.":d.native_sample&&pageId!=="import-panel"?"This sample supports file import only. Choose a whole-disk sample.":allowed?"Read access approved.":"Choose Allow once to read this sample for one job.";
+  q("approval-hint").textContent=sourceDecisionPending?"Updating source permission…":d?.automatic_continuation?"Continuing the original import automatically. Follow progress in History.":d?.reviewed_c_import?(allowed?"Choose the approved destination. The import folder is filled in when you have access.":"Choose Allow once. An interrupted file import can continue automatically when the same drive returns."):!d?"Connect a source under Device controls.":d.authorization==="blocked"?"Unblock this sample to request access.":d.native_sample&&pageId!=="import-panel"?"This sample supports file import only. Choose a whole-disk sample.":allowed?"Read access approved.":"Choose Allow once to read this sample for one job.";
   for(const id of ["import-source","refresh-sources","reconnect-a","reconnect-b","native-source"])q(id).disabled=sourceDecisionPending;
   q("once").disabled=sourceDecisionPending||!d||d.authorization==="blocked";
   q("remember").disabled=sourceDecisionPending||!d||!d.recognition_reliable||d.authorization==="blocked";
@@ -669,7 +670,7 @@ async function refreshJobsOnce(){
     }
   }
   homeDrives(currentSources);
-  const waiting=currentSources.filter(d=>!["once","remembered"].includes(d.authorization));
+  const waiting=currentSources.filter(d=>!d.automatic_continuation&&!["once","remembered"].includes(d.authorization));
   q("alerts").replaceChildren();for(const [msg,state] of alerts.slice(0,8))item(q("alerts"),msg,state);
   for(const d of waiting)item(q("alerts"),d.label+(d.authorization==="blocked"?" · blocked":" · waiting for approval"),d.authorization);
   const scope=await api("performance");renderEffective(scope);
@@ -1590,7 +1591,7 @@ function updateLocations(){
 }
 function homeDrives(list){
   const container=q("home-drives");
-  const sig=JSON.stringify(list.map(d=>[d.id,d.label,d.size,d.authorization,d.busy,d.port]));
+  const sig=JSON.stringify(list.map(d=>[d.id,d.label,d.size,d.authorization,d.busy,d.port,d.automatic_continuation]));
   if(container.dataset.state===sig)return;
   container.dataset.state=sig;container.replaceChildren();
   if(!list.length){item(container,reviewedPhysical?"Open Devices to review discovery and protection.":"No sample drives connected.");return;}
@@ -1599,7 +1600,7 @@ function homeDrives(list){
     label.textContent=d.label;sub.textContent=d.port+" · "+fmtBytes(d.size)+" in volumes";
     meta.append(label,sub);li.append(icon("drive"),meta);
     const permission=document.createElement("span");
-    permission.textContent=d.busy?"In use":({once:"Allowed once",remembered:"Approved",blocked:"Blocked"})[d.authorization]||"Needs approval";
+    permission.textContent=d.automatic_continuation?"Continuing import":d.busy?"In use":({once:"Allowed once",remembered:"Approved",blocked:"Blocked"})[d.authorization]||"Needs approval";
     permission.className="permission";li.append(permission);
     const b=document.createElement("button"),imaging=reviewedPhysical&&!d.reviewed_c_import&&d.reviewed_c_imaging;
     b.className="secondary";b.textContent=imaging?"Create disk image":"Import files";

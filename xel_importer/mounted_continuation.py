@@ -160,6 +160,13 @@ def bind_volume(store,source,route,volume,selected,filesystem,view,prior,*,fixtu
         ImportEngine._event(conn,store.job,kind,proof)
 
 
+def mark_ready(conn,job):
+    """A deliberate restart earns its own eligibility after full verification."""
+    from .importer import ImportEngine
+    if not conn.execute("SELECT 1 FROM events WHERE job_id=? AND kind='resume-ready'",(job,)).fetchone():
+        ImportEngine._event(conn,job,'resume-ready','All selected volume contents recorded')
+
+
 def require_proof(store,job,kind,proof):
     with store.db.connect() as conn:
         rows=conn.execute('SELECT detail FROM events WHERE job_id=? AND kind=?',(job,kind)).fetchall()

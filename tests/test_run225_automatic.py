@@ -29,7 +29,7 @@ class VolumeRecovery(unittest.TestCase):
                 (src/name).write_bytes((name+str(i)).encode())
             (self.base/f'out{i}').mkdir(mode=0o700)
 
-    def transfer(self,job,i,prior=None,cut=False):
+    def transfer(self,job,i,prior=None,cut=False,*,multiple=True):
         stage=self.base/f'{job}-{i}'
         stage.mkdir(mode=0o700)
         fds=[]
@@ -40,7 +40,7 @@ class VolumeRecovery(unittest.TestCase):
         store=ManifestStore(self.db,1,job,i,'a'*64,'b'*64,lambda:True)
         from xel_importer.verified_publish import publish_staged_file
         from xel_importer.mounted_continuation import bind_volume
-        bind_volume(store,fds[0],[i,'ext4',i*8192,8192,512],f'volume-{i:02}',None,'ext4',None,prior,fixture=True)
+        if multiple:bind_volume(store,fds[0],[i,'ext4',i*8192,8192,512],f'volume-{i:02}',None,'ext4',None,prior,fixture=True)
         def publish(*args,**kwargs):
             publish_staged_file(*args,**kwargs)
             if cut:raise SourceDenied('simulated disconnect')
@@ -50,13 +50,25 @@ class VolumeRecovery(unittest.TestCase):
                 if name:shutil.copy2(f'/proc/self/fd/{src}/'+name.decode(),f'/proc/self/fd/{dest}/'+name.decode())
         with patch('xel_importer.rsync_import._run_rsync',copy),patch('xel_importer.mounted_import.publish_staged_file',publish):
             return run_mounted_import(store,*fds,f'volume-{i:02}',None,lambda:True,lambda *_:True,
-                fixture=True,route=[i,'ext4',i*8192,8192,512],prior=prior,multiple=True)
+                fixture=True,route=[i,'ext4',i*8192,8192,512],prior=prior,multiple=multiple)
 
     def interrupt(self,job,successor):
         with self.db.connect() as conn:
             conn.execute("UPDATE jobs SET state='interrupted' WHERE id=?",(job,))
             for j,kind,detail in [(job,'mounted-released',''),(successor,'continued-from',job)]:
                 conn.execute("INSERT INTO events(job_id,kind,detail,created) VALUES(?,?,?,1)",(j,kind,detail))
+
+    def test_explicit_restart_is_eligible_for_the_next_interruption(self):
+        from xel_importer.auto_resume import waiting
+        with self.assertRaises(SourceDenied):self.transfer('one',1,cut=True,multiple=False)
+        self.interrupt('one','two')
+        with self.db.connect() as conn:
+            conn.execute("INSERT INTO events(job_id,kind,detail,created) VALUES('one','control','stop',1)")
+        with self.assertRaises(SourceDenied):self.transfer('two',1,'one',cut=True,multiple=False)
+        with self.db.connect() as conn:
+            conn.execute("UPDATE jobs SET state='interrupted' WHERE id='two'")
+            self.assertFalse(waiting(conn,'one'))
+            self.assertTrue(waiting(conn,'two'))
 
     def test_completed_partial_and_new_volume_across_two_reconnects(self):
         from xel_importer.mounted_continuation import bind_volume
