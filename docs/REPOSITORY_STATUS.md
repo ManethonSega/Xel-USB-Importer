@@ -1,6 +1,6 @@
 ## Run 23, 27 December 2026
 
-[Run 23](evidence/run23/README.md) uses feature/run23 for qualification and feature/run23-work for its supporting record. The previous main is preserved pending the software decision.
+[Run 23](evidence/run23/README.md) uses feature/run23 for qualification and feature/run23-work for its supporting record. The runtime at 435233c passed all seven CI jobs. The work branch adds verification and documentation only. Main is preserved while the release gates remain open.
 
 ## Branch cleanup before Run 23, 27 December 2026
 

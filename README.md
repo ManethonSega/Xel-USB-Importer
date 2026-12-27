@@ -2,7 +2,7 @@
 
 Xel imports files, creates disk images and recovers data offline on **TrueNAS Community Edition 25.10**. The browser controls work on the server. You can close it while an import runs.
 
-> **Development build for prepared disposable labs only.** Physical USB, the Lenovo server and original media have not been qualified. Run 23 is in software qualification. Run 24 covers hardware.
+> **Development build for prepared disposable labs only.** Physical USB, the Lenovo server and original media have not been qualified. Run 23 passed its prepared-lab workflows. Software release remains on hold. Run 24 covers hardware.
 
 ## Choose what to save
 
@@ -16,6 +16,8 @@ After releasing the drive, open the saved image in the image library. Browse its
 [Core workflow and acceptance criteria](docs/REQUIREMENTS.md#core-workflow) · [Current recovery limits](docs/RECOVERY.md#limits-of-this-build)
 
 ## Run 23 | File Explorer and large images
+
+**Lab result.** C and D+ each browsed and copied both volumes, captured the same disk, and recovered files after disconnection. The build, clean reload and all four automatic continuation cases passed. Clean installation with real source access and dependency review remain open. [Results and release decision](docs/evidence/run23/README.md#decision-on-27-december-2026).
 
 [Tested code](https://github.com/ManethonSega/Xel-USB-Importer/tree/435233ca34391e8b2f1cae3c62c0f797469664da) · [Qualification](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52111018650) · [Package receipt](docs/evidence/run23/receipt.json) · [Advisory review](docs/evidence/run23/README.md#advisory-decision)
 

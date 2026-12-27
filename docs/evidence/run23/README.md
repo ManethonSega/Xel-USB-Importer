@@ -1,5 +1,30 @@
 # Run 23 software qualification
 
+## Decision on 27 December 2026
+
+**Core workflow passed on C and D+ in prepared disposable labs. Software release is on hold.** All seven jobs for [435233c](https://github.com/ManethonSega/Xel-USB-Importer/tree/435233ca34391e8b2f1cae3c62c0f797469664da) succeeded. The separate ordinary-profile job also passed. No runtime or installer file changed between that candidate and the supplemental tests. Main remains at the pre-run baseline. No server, original drive or physical qualification was used.
+
+| Operator action | C | D+ | Independent reference |
+| --- | --- | --- | --- |
+| Browse the attached volume and nested folder | [Pass](run23-connected.png) | [Pass](dplus-connected.png) | Second volume, DOCS, OTHER.TXT, 19 bytes, return to root |
+| Copy all accessible files to the SMB destination | Pass | Pass | Both file paths, exact bytes and empty directories |
+| Create a complete image on the same read-only loop | Pass | Pass | 142,606,336 bytes including the partition table, full coverage, independent whole-image hash, map validation and confirmed release |
+| Detach, reopen, browse and extract | [Pass](run23-saved.png) | [Pass](dplus-saved.png) | Complete tree and a separate one-file extraction. No sibling leaked into the selection |
+| Recover deleted and unnamed bytes | Pass | Pass | Deleted text from FAT metadata and signature at 134 MiB. Both exports checked independently and saved image hash unchanged |
+
+**Task register.** 2 of 8 tasks meet every listed dependency and observation. This is separate from the five workflow tests. Strict software assessment remains 4 S, 40 P and 0 M. Run 24 remains unstarted at C 0/12 and D+ 0/12.
+
+| Task | Result | Closure basis or specific missing proof |
+| --- | --- | --- |
+| T01 | Accepted | [Intake](#t01-intake-27-december-2026) and [scope reconciliation](#software-reassessment) |
+| T02 | Open | Archive, inventory and tamper checks passed. [Advisories](#advisory-decision) still require applicability and severity review. External host and guest prerequisites are not fully frozen or supplied offline. |
+| T03 | Open | C trusted loopback TLS and clean service restart passed. The installed C companion refuses a non-VM. The approved-port, trusted LAN wizard and known-byte import still need to run together in a fresh guest after T02. |
+| T04 | Open | D+ trusted loopback TLS and disabled helper lifecycle passed. The installed web service and dynamic device trials used separate environments. Repeat with the approved host configuration and scoped share together after T02. |
+| T05 | Accepted | [Disposable migration, recovery and rollback](#t05-migration-and-rollback) |
+| T06 | Open | Stopped handover, live denial, changed root and rollback passed. Need the clean T03 and T04 deployments and proof of exclusive ownership, fresh port checks and non-administrator refusal across that transition. |
+| T07 | Open | All five actions, candidate jobs, independent reload and supplementary continuation passed within the scopes below. The clean installation chain, T06 and the [strict register](#software-reassessment) remain open. |
+| T08 | Open | Independent review, corrections, evidence and gallery recorded. T07 is incomplete, so no release package has been handed to Run 24. |
+
 ## T01 intake, 27 December 2026
 
 Accepted for intake. Main 37d922b differs from consolidation 7b46192 and tested f7f6034 only in documentation and planning. [Baseline receipt](../run22-5/offline-automatic.json) is historical. Keep the [failed attempts and qualifications](../run22-5/automatic-continuation.md) with their original revisions. No hardware evidence is inherited.
@@ -96,6 +121,14 @@ The browser drives grant requests, folder navigation, full import, capture, allo
 [D+ build and browser evidence](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52111018650/job/161133813735) passed the same disk hash, release, detached image, selection and signature assertions. See the [D+ source](dplus-connected.png) and [D+ image](dplus-saved.png). The [build gallery](gallery-17977384418.json) contains 46 mounted-profile captures and 18 dynamic D+ captures, including six added for Run 23. The packaged trials include full and selected GPT FAT16, FAT32, exFAT and NTFS imports, simultaneous D+ operations, mid-job disable, crash recovery, uncertain release and original backing hashes. The ordinary packaged D+ test also denied live switching, then switched D+ to C to D+ offline with separate backups.
 
 [Virtual USB](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52111018583/job/161133813335), [ZFS](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52111018583/job/161133813700), [CIFS](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52111018583/job/161133813717) and [format integration](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52111018618/job/161133813737) passed. Keep the virtual USB fault trial separate from the two-volume loopback browser trials.
+
+### Independent reload and continuity
+
+The [independent reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52111018650/job/161141853725) matched the receipt and repeated the native and application checks. The C companion denied a non-VM. The installed D+ helper started disabled, retained the enabled preference through restart and stayed off after disable and another restart. Both device-free Compose installations passed trusted HTTPS login, tool fingerprints, CPU and memory read-back, restart and state retention after removal. Their physical setup indicator remained blocked. The separate D+ workflow repeated the complete detached trial and stopped handover. Both packaged GPT routes and the D+ crash and simultaneous-slot tests ran successfully on reload. [Reload gallery](gallery-17979216781.json).
+
+The [supplemental profile job](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52113822398/job/161142694855) at [ed8da86](https://github.com/ManethonSega/Xel-USB-Importer/commit/ed8da867f5367e9fd3c0a3da14abbef4d0da4593) changed only the test and workflow trigger. It passed C whole, C selected, D+ whole and D+ selected automatic returns. In each case the test interrupted after the first verified volume, reconnected with a fresh process, and required the original output identities and all four volume checks without a second sign-in or approval. These return cases use authenticated API requests and the ordinary service. They are separate from the Playwright interaction cases and did not load the packaged image.
+
+The [ordinary gallery](gallery-17979191720.json) matches all 64 [earlier filenames](../run22-5/browser/automatic-gallery.json). No view was dropped or added in this comparison. Nineteen captures changed dimensions, including 15 preflight views with the explorer controls and four live progress views. Seven were byte-identical. Dynamic status, layout and timing prevent using PNG identity as a functional pass criterion. The separate packaged gallery skips 18 ordinary profile views by design. The supplemental job includes them.
 
 ## Package and dependencies
 
