@@ -184,9 +184,10 @@ def windows_geometry(h):
 def windows_set_readonly(h,expected,verify):
     same(windows_geometry(h),expected);verify()
     k,w=_windows_api();n=w.DWORD()
-    # SET_DISK_ATTRIBUTES: Version = sizeof(GET_DISK_ATTRIBUTES) (16),
-    # Persist=TRUE, Attributes=READ_ONLY, Mask=READ_ONLY, reserved zero.
-    value=struct.pack('<IB3xQQ16x',16,1,2,2)
+    # The Windows hosted VHD trial rejected Version=16 with ERROR_INVALID_PARAMETER.
+    # Use the actual SET_DISK_ATTRIBUTES input size; no fallback or mutation
+    # of other attributes. Persist=TRUE, READ_ONLY value and mask only.
+    value=struct.pack('<IB3xQQ16x',40,1,2,2)
     buf=ctypes.create_string_buffer(value)
     if not k.DeviceIoControl(h,0x7c0f4,buf,len(value),None,0,ctypes.byref(n),None):raise ctypes.WinError(ctypes.get_last_error())
     same(windows_geometry(h),expected);verify()
@@ -276,7 +277,7 @@ $ErrorActionPreference='Stop'
 $trusted=@('S-1-5-18','S-1-5-32-544')
 foreach($p in @($env:XEL_AUTHORITY_POLICY, (Split-Path -Parent $env:XEL_AUTHORITY_POLICY))){
  $acl=Get-Acl -LiteralPath $p
- $owner=(New-Object System.Security.Principal.NTAccount($acl.Owner)).Translate([System.Security.Principal.SecurityIdentifier]).Value
+ $owner=$acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value
  if($owner -notin $trusted){throw 'Authority ACL owner not administrator or SYSTEM'}
  foreach($r in $acl.Access){
   $sid=$r.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value
