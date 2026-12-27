@@ -299,10 +299,10 @@ class ReviewedImportAdapter:
             return walk
         return JobGrant(lambda:self._read_live(destination is not None),walk)
 
-    def _open(self,job,allowed):
+    def _open(self,job,allowed,*,scan=False):
         try:
             client=QualificationReader(self.record,job,self.operator,self.root,lambda r:r==self.record and allowed(),
-                                       path=self.socket_path,expected_uid=self.authority_uid,
+                                       path=self.socket_path,expected_uid=self.authority_uid,**({"scan":True} if scan else {}),
                                        expected_connection=self.c_deployment_review.epoch if self.c_deployment_review else
                                        self.slot[1].epoch if self.slot else None)
         except AuthorityReleaseUnconfirmed as exc:

@@ -88,6 +88,24 @@ def serve_once(channel,pid,uid,record,request,root,config,writer,authorized):
     return digest
 
 
+def scan_notice(channel,pid,binding,review,phase):
+    # This pre-existing private SOCK_SEQPACKET pair accepts notices only
+    # from the pinned unprivileged peer. No descriptor is expected.
+    packet,control,flags,_=channel.recvmsg(37,socket.CMSG_SPACE(12),socket.MSG_CMSG_CLOEXEC)
+    credentials=[]
+    for level,kind,data in control:
+        if (level,kind)==(socket.SOL_SOCKET,socket.SCM_RIGHTS):
+            fds=array.array('i')
+            fds.frombytes(data)
+            for fd in fds:os.close(fd)
+            raise SourceDenied('Unexpected scan descriptor')
+        if (level,kind)==(socket.SOL_SOCKET,socket.SCM_CREDENTIALS):
+            credentials.append(struct.unpack('3i',data)[:2])
+    if (flags&(socket.MSG_TRUNC|socket.MSG_CTRUNC) or credentials!=[(pid,binding.uid)]
+            or packet!=phase+review.slot_pin(binding.slot)):
+        raise SourceDenied('Invalid scan notice')
+
+
 class ReviewedSlot:
     """One generation's independent lifetime during supervised D+ transfers."""
     def __init__(self,journal,binding,review,observed):
@@ -149,6 +167,15 @@ class ReviewedSlot:
                 if self.withdrawn.is_set():return
                 if ready:
                     from .active_transfer import transfer_scope,pulse
+                    if r.recovery_folder and len(channel.recv(38,socket.MSG_PEEK))==37:
+                        scan_notice(channel,pid,self.binding,r,b'start')
+                        with transfer_scope(r,scan=True):
+                            while self.current():
+                                if select.select([channel],[],[],.5)[0]:
+                                    scan_notice(channel,pid,self.binding,r,b'close')
+                                    return
+                                pulse(r)
+                        return
                     def live():
                         if not self.current():return False
                         pulse(self.review)

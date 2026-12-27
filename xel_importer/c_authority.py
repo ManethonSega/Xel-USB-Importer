@@ -449,6 +449,7 @@ class Authority:
         self.current={}; self.leases={}; self.lease_records={}; self.health="starting"; self.stopped=False
         self.failed_monitor=False; self.protection_attempts=set(); self.consumed=set()
         self.mounted_releases={}
+        self.scan_releases=set()
 
     def refresh(self):
         with self.lock:
@@ -625,6 +626,8 @@ class Authority:
                 if self.journal is not None:self.journal.clear_confirmed(cid)
                 self.leases.pop(cid,None);self.lease_records.pop(cid,None)
                 # Record only after exact worker, writer and journal teardown.
+                if getattr(worker,'scan_receipt',None):
+                    self.scan_releases.add(worker.scan_receipt)
                 key=getattr(worker,'guest_release_key',None)
                 if key and self.journal is not None:
                     self.mounted_releases[key]=cid
@@ -676,18 +679,30 @@ class Handler(socketserver.StreamRequestHandler):
                                   and authority.journal is not None and authority.journal.healthy()
                                   and epoch not in authority.journal.holders)
                     _send(self.wfile,dict(ok=True,key=key,epoch=epoch,released=released))
-                elif uid==authority.config.peer_uid and op in ("acquire","acquire-capture") and set(req)=={"op","connection","job","operator","destination"} and worker is None:
+                elif uid==authority.config.peer_uid and op in ("acquire","acquire-capture","acquire-scan") and set(req)=={"op","connection","job","operator","destination"} and worker is None:
                     if (not isinstance(req["connection"],str) or not CID.fullmatch(req["connection"])
                         or not isinstance(req["job"],str) or not TOKEN.fullmatch(req["job"])
                         or type(req["operator"]) is not int or req["operator"]<=0
                         or not isinstance(req["destination"],str) or not TOKEN.fullmatch(req["destination"])):
                         raise SourceDenied("Invalid acquisition claim")
                     cid=req["connection"]
-                    factory=authority.acquire if op=="acquire" else getattr(authority,"acquire_capture",None)
+                    factory=authority.acquire if op in ("acquire","acquire-scan") else getattr(authority,"acquire_capture",None)
                     if not callable(factory):raise SourceDenied("Acquisition operation denied")
                     worker=factory(cid,req["job"],req["operator"],req["destination"])
                     mounted=False
-                    if op=="acquire" and callable(getattr(worker,"transfer",None)):
+                    if op=='acquire-scan':
+                        from .active_transfer import native_review,transfer_scope,pulse
+                        native=native_review(getattr(authority,'grant_broker',None),cid,req['job'],
+                                             req['operator'],req['destination'],scan=True)
+                        if not native or callable(getattr(worker,'transfer',None)):
+                            raise SourceDenied('Independent recovery review required')
+                        renewal.enter_context(transfer_scope(native,scan=True))
+                        if type(authority) is Authority:
+                            worker.scan_receipt=(cid,req['job'])
+                        if hasattr(authority,'scan_notice'):
+                            authority.scan_notice(b'start')
+                            renewal.callback(authority.scan_notice,b'close')
+                    elif op=="acquire" and callable(getattr(worker,"transfer",None)):
                         from .mounted_session import MountedProtectedWorker
                         if type(worker) is not MountedProtectedWorker or not worker.accepts(
                                 cid,req["job"],req["operator"],req["destination"]):

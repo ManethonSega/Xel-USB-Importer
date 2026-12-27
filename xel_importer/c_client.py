@@ -37,7 +37,7 @@ class AuthorityReleaseUnconfirmed(SourceDenied):
     """An acquisition claim may still have an independently owned holder."""
 
 class QualificationReader:
-    def __init__(self, record, job, operator, destination, authorized, *, path=SOCKET, expected_uid=0, capture=False, expected_connection=None):
+    def __init__(self, record, job, operator, destination, authorized, *, path=SOCKET, expected_uid=0, capture=False, expected_connection=None, scan=False):
         self.capture=capture is True
         self.record=record
         self.authorized=authorized
@@ -64,7 +64,7 @@ class QualificationReader:
                 raise SourceDenied("No unique independently reviewed source epoch")
             self._check()
             acquire_attempted=True
-            grant=self._request({"op":"acquire-capture" if self.capture else "acquire","connection":matches[0]["connection"],"job":job,
+            grant=self._request({"op":"acquire-capture" if self.capture else "acquire-scan" if scan else "acquire","connection":matches[0]["connection"],"job":job,
                            "operator":operator,"destination":destination})
             self.mounted=grant.get("mounted") is True and not self.capture
             self._check()

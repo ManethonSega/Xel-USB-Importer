@@ -172,7 +172,7 @@ function selectedDevice(){return deviceList.find(d=>d.id===q("import-source").va
 function sourceScopeChanged(prior,current){
   return prior?.id!==current?.id||prior?.authorization!==current?.authorization||
          prior?.automatic_continuation!==current?.automatic_continuation||
-         prior?.direct_scan!==current?.direct_scan||prior?.reviewed_c_import!==current?.reviewed_c_import||prior?.reviewed_folder!==current?.reviewed_folder;
+         prior?.reviewed_c_import!==current?.reviewed_c_import||prior?.reviewed_folder!==current?.reviewed_folder;
 }
 function renderDevice(){
   const d=selectedDevice();
@@ -409,7 +409,9 @@ q("inventory").onclick=()=>run(async()=>{
   if(!data||sourceDecisionPending||sequence!==inventoryRequest||(body&&!current()))return;
   const selectedSource=selectedDevice();
   if(!selectedSource||selectedSource.id!==data.connection||!["once","remembered"].includes(selectedSource.authorization))return;
-  selectedSource.volumes=data.volumes;sourcePath=[];renderDevice();
+  selectedSource.volumes=data.volumes;
+  if(body)delete selectedSource.direct_scan;
+  sourcePath=[];renderDevice();
   inventoryRows=[...data.volumes.map(v=>({path:[v.id],kind:"volume",bytes:v.bytes})),...data.entries];
   selectedPaths.clear();renderSelection();invalidatePreview();status("Approved contents loaded");
 });
@@ -699,6 +701,12 @@ async function refreshJobsOnce(){
       if(!actual.reviewed_c_import&&!actual.reviewed_c_imaging&&!actual.reviewed_c_imaging_pending){
         q("device-info").textContent=[actual.model,actual.port,actual.serial||"No serial",fmtBytes(actual.size)+" in volumes",actual.authorization,actual.busy?"Worker active":"Safe to release"].join(" · ");
         q("release").disabled=sourceDecisionPending||actual.busy;
+      }
+      // Consuming the one-use scan choice during Browse does not change
+      // the selected source. Keep its freshly loaded file list and preview.
+      if(previous.direct_scan!==actual.direct_scan){
+        q("scan-connected").hidden=q("connected-hint").hidden=!actual.direct_scan;
+        q("scan-connected").disabled=sourceDecisionPending||!actual.direct_scan;
       }
       if(sourceScopeChanged(previous,actual))clearInventory();
       if(sourceScopeChanged(previous,actual)||previous.busy!==actual.busy||previous.reviewed_c_imaging!==actual.reviewed_c_imaging||previous.reviewed_c_imaging_pending!==actual.reviewed_c_imaging_pending){invalidatePreview();renderDevice();}

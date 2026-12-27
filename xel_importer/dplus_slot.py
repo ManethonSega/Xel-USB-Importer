@@ -54,6 +54,12 @@ def worker_kind(review, record, job):
 
 
 class SlotAuthority(DplusAuthority):
+    def scan_notice(self,phase):
+        broker=self.grant_broker
+        packet=phase+broker.slot_review.slot_pin(broker.binding.slot)
+        if self.channel.send(packet)!=len(packet):
+            raise SourceDenied('Unconfirmed scan notice')
+
     def acquire(self, cid, job, operator, destination):
         def factory(record, checks, timeout):
             review = self.grant_broker.slot_review

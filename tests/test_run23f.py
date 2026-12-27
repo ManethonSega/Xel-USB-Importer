@@ -57,6 +57,7 @@ def installed(method, output, reader, *, returning=False):
                 row.update(recovery_folder='lost'+str(i),root='root',parts=[],parent=list(pin[0]),root_identity=list(pin[0]),
                            name=['import','other'][i],job=['b','d'][i]*32,preflight=['a','c'][i]*32)
                 if returning and i==0:row.update(epoch='7'*32,preflight='8'*32,job='9'*32,recovery_folder='resume')
+                if returning=='substitute' and i==0:row.update(epoch='4'*32,preflight='5'*32,job='6'*32,recovery_folder='substitute')
                 profiles.append(CDeploymentReview.parse(row))
             inv=SimpleNamespace(policy=SimpleNamespace(ports={r.port for r in records}),scan=lambda:records)
             use(patch.object(CAdapter,'from_guest',side_effect=lambda db:CAdapter(db,inv)))
@@ -72,6 +73,9 @@ def installed(method, output, reader, *, returning=False):
                 r=row['slots'][0]['review']
                 r.update(epoch='7'*32,recovery_folder='resume')
                 r['import'].update(preflight='8'*32,job='9'*32)
+                if returning=='substitute':
+                    r.update(epoch='4'*32,recovery_folder='substitute')
+                    r['import'].update(preflight='5'*32,job='6'*32)
             review=test_run225_multi.load(row)
             use(patch.object(DeploymentReview,'load',return_value=review))
             use(patch.object(DeploymentReview,'parent_pin',return_value=pin))
@@ -158,7 +162,8 @@ class ConnectedRecovery(unittest.TestCase):
         expected=b'Deleted but still recoverable on fixture-a\n'
         before=hashlib.sha256(disk).digest()
         readers=[]
-        def opened(adapter,job,allowed):
+        def opened(adapter,job,allowed,*,scan=False):
+            self.assertTrue(scan)
             self.assertEqual(adapter.preflight_job,job)
             channel=QualificationReader.__new__(QualificationReader)
             channel.record=adapter.record
@@ -167,7 +172,8 @@ class ConnectedRecovery(unittest.TestCase):
                 if not allowed():raise SourceDenied('Revoked during recovery')
             def read(offset,length):
                 check()
-                return disk[offset:offset+length]
+                data=disk[offset:offset+length]
+                return bytes([data[0]^1])+data[1:] if job=='5'*32 and offset==0 and data else data
             channel.check=check
             channel.read=read
             channel.close=lambda:True
@@ -218,6 +224,15 @@ class ConnectedRecovery(unittest.TestCase):
             self.assertEqual(report.get('state'),'interrupted',report)
             self.assertEqual((dest/'candidate-00000001.bin').read_bytes(),expected)
             first.close()
+            with installed(method,output,opened,returning='substitute') as (wrong,_):
+                for _ in range(150):
+                    with wrong.app.state.db.connect() as conn:
+                        probe=conn.execute("SELECT state,detail FROM jobs WHERE id=?",('6'*32,)).fetchone()
+                    if probe and probe[0]=='interrupted':break
+                    time.sleep(.1)
+                self.assertIsNotNone(probe)
+                self.assertIn('signature changed',probe[1])
+                self.assertFalse((output/'substitute').exists())
             client,_=stack.enter_context(installed(method,output,opened,returning=True))
             for _ in range(220):
                 with client.app.state.db.connect() as conn:
@@ -232,7 +247,7 @@ class ConnectedRecovery(unittest.TestCase):
             self.assertEqual(report['candidates'],1)
             self.assertEqual((dest/'candidate-00000001.bin').read_bytes(),expected)
             self.assertEqual((output/'preserved'/'keep').read_bytes(),b'unrelated')
-            self.assertEqual(len(readers),2)
+            self.assertEqual(len(readers),3)
             self.assertEqual(hashlib.sha256(disk).digest(),before)
             self.assertFalse(list(output.rglob('*.img')))
             if native:

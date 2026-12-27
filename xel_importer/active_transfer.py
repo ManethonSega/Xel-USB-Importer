@@ -1,4 +1,4 @@
-"""Short, process-local renewal for an already admitted file import.
+"""Short, process-local renewal for an admitted import or connected scan.
 
 No ticket issuer uses this to admit a job. Initial preflight, one-use acquisition
 and job start still require unexpired receipts. Nothing survives process exit.
@@ -18,7 +18,7 @@ def job_id(review):
     return review.job if hasattr(review,'job') else review.import_review[2]
 
 
-def native_review(broker,cid,job,operator,root):
+def native_review(broker,cid,job,operator,root,*,scan=False):
     # A legacy ticket, preview, capture or combined image permission cannot
     # roll over into a long-running file import.
     if broker is None:return None
@@ -31,9 +31,13 @@ def native_review(broker,cid,job,operator,root):
         claim,review=item[:2]
         if (review is None or getattr(review,'image_review',None) or
                 (claim.connection,claim.job,claim.operator,claim.destination)!=(cid,job,operator,root)
-                or job_id(review)!=job or review.epoch!=cid):
+                or review.epoch!=cid):
             return None
-        return review
+        if scan:
+            if not review.recovery_folder:return None
+            receipt=review.preflight if hasattr(review,'preflight') else review.import_review[1]
+            return review if receipt==job else None
+        return review if job_id(review)==job else None
 
 
 def _live(job):
@@ -49,6 +53,12 @@ def active(review):
     with _lock:
         item=_live(job_id(review))
         return item is not None and item[0]==review
+
+
+def scanning(review):
+    with _lock:
+        item=_live(job_id(review))
+        return item is not None and item[0]==review and item[3] is True
 
 
 def pulse(review):
@@ -72,7 +82,7 @@ def preserve_intent(operator,cid,expiry):
 
 
 @contextmanager
-def transfer_scope(review, intent=None):
+def transfer_scope(review, intent=None, *, scan=False):
     if review is None:
         yield
         return
@@ -81,7 +91,7 @@ def transfer_scope(review, intent=None):
         if (getattr(review,'image_review',None) or not time.time()<review.expires
                 or _live(job) is not None or intent is not None and not time.time()<intent[2][0]):
             raise SourceDenied('Expired or duplicate mounted transfer')
-        item=[review,time.monotonic()+GAP,intent]
+        item=[review,time.monotonic()+GAP,intent,scan]
         _operations[job]=item
     try:yield
     finally:

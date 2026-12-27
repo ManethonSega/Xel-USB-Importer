@@ -95,6 +95,7 @@ class MountedService:
         import time
         from .dplus_generations import SLOTS
         running={}
+        unresolved=[]
         manager=self.controller
         next_scan=time.monotonic()+2
         with ThreadPoolExecutor(max_workers=SLOTS) as pool:
@@ -107,16 +108,18 @@ class MountedService:
                 while running and not stopping.wait(.5) and manager.status()['enabled']:
                     for b,(worker,task) in list(running.items()):
                         if not task.done():continue
-                        task.result()
+                        # A lost holder blocks its own slot and all new
+                        # admissions. Let unrelated healthy workers drain.
+                        if task.exception() is not None:unresolved.append(b.slot)
                         manager.withdraw(b.slot,b.request.generation)
                         status=manager.refresh()
                         if b.slot in status['blocked'] or b.slot in status['active']:
-                            raise SourceDenied('Unconfirmed D+ slot release')
+                            unresolved.append(b.slot)
                         del running[b]
                         del self.policies[b]
                     if not running:break
                     check([(b,w) for b,(w,_) in running.items()])
-                    if time.monotonic()<next_scan:continue
+                    if unresolved or time.monotonic()<next_scan:continue
                     next_scan=time.monotonic()+2
                     fresh=tuple(discover(manager,tuple(running)))
                     if not fresh:continue
@@ -134,6 +137,7 @@ class MountedService:
                         try:worker.channel.shutdown(socket.SHUT_RDWR)
                         except OSError:pass
                 for _,task in running.values():task.result(timeout=40)
+        if unresolved:raise SourceDenied('D+ slot needs independent release review')
 
     def retire(self):
         for binding, _ in self.profile.entries:

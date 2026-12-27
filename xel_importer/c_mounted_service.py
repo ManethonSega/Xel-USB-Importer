@@ -57,7 +57,8 @@ class GuestAdmission:
                 for slot,(review,session) in self.slots.items():
                     cid = review.epoch
                     if cid not in observed or (not a._busy(observed[cid]) and
-                            ((cid,review.job) in a.consumed or time.time() >= review.expires)):
+                            ((cid,review.job) in a.consumed or (cid,review.preflight) in a.scan_releases
+                             or time.time() >= review.expires)):
                         retire.append(slot)
             for slot in retire:
                 self.slots.pop(slot)[1].close()

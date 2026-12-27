@@ -8,7 +8,7 @@ from pathlib import Path
 import os
 import re
 import time
-from .active_transfer import active as running_review
+from .active_transfer import active as running_review, scanning
 import threading
 from dataclasses import dataclass
 
@@ -262,7 +262,8 @@ class DeploymentGrantBroker:
             ticket,profile,capture=issued
             try:
                 ongoing=(not capture and profile is not None and profile.import_review is not None
-                         and claim.job==profile.import_review[2] and running_review(profile))
+                         and (claim.job==profile.import_review[2] and running_review(profile) and not scanning(profile)
+                              or claim.job==profile.import_review[1] and scanning(profile)))
                 valid=(ticket==claim and claim.job not in self.revoked
                        and (time.time()<claim.expires or ongoing) and self.config.permits(claim))
                 if valid:

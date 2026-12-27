@@ -17,7 +17,7 @@ import subprocess
 import sys
 import threading
 import time
-from .active_transfer import active as running_review
+from .active_transfer import active as running_review, scanning
 
 from . import storage
 from .c_authority import CID, TOKEN, Destination, Ticket, SOCKET, _command, admin_status, record_token, trusted_json
@@ -451,7 +451,8 @@ class CDeploymentGrantBroker:
             try:
                 expected,profile=self.issued[claim.job]
                 valid=(not self.closed and claim==expected and claim.job not in self.revoked and (time.time()<claim.expires
-                       or claim.job==profile.job and running_review(profile)) and self._current(claim.connection)==profile)
+                       or claim.job==profile.job and running_review(profile) and not scanning(profile)
+                       or claim.job==profile.preflight and scanning(profile)) and self._current(claim.connection)==profile)
             except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied):valid=False
             if not valid:
                 pinned=self.issued.get(claim.job)

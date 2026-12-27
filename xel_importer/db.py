@@ -511,6 +511,15 @@ class Database:
                            SELECT 1 FROM source_events closed WHERE closed.connection_id=e.connection_id
                            AND closed.user_id=e.user_id AND closed.detail=e.detail AND closed.id>e.id
                            AND closed.kind='reviewed-preflight-released')""",(time.time(),))
+            # Never infer holder release from a process restart.
+            db.execute("""INSERT INTO events(job_id,kind,detail,created)
+                       SELECT j.id,'resume-ready','Matching drive review required after service restart',?
+                       FROM jobs j JOIN connection_details d ON d.connection_id=j.connection_id
+                       WHERE j.operation='direct' AND j.state='running'
+                       AND EXISTS (SELECT 1 FROM events e WHERE e.job_id=j.id AND e.kind='scan-proof')
+                       AND NOT EXISTS (SELECT 1 FROM source_quarantine q WHERE q.device_id=d.device_id)
+                       AND NOT EXISTS (SELECT 1 FROM events e WHERE e.job_id=j.id AND
+                           e.kind IN ('control','resume-disabled','resume-ready'))""",(time.time(),))
             db.execute("""INSERT INTO events(job_id,kind,detail,created)
                        SELECT id,'interrupted','Service restarted',? FROM jobs WHERE state IN ('running','queued')""", (time.time(),))
             db.execute("UPDATE jobs SET state='interrupted',detail='Service restarted. Check the report before continuing.' WHERE state IN ('running','queued')")

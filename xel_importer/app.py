@@ -746,7 +746,8 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                             source["reviewed_folder"] = route.name
                             if not route.preflight_used and not route.automatic_parent:
                                 from .direct_recovery import recovery_folder
-                                source["direct_scan"]=recovery_folder(route)
+                                scan_folder=recovery_folder(route)
+                                if scan_folder:source["direct_scan"]=scan_folder
             active=active_image_review()
             image=active or app.state.dplus_pending_image
             if image is not None and image.operator==uid:

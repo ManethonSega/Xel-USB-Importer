@@ -53,7 +53,7 @@ def restart_candidate(conn,route,grant):
         (uid,route.connection.device)).fetchone()
     if (not row or row['state']!='interrupted' or row['connection_id']==cid
             or row['detail']!=scope_key(route,grant) or not waiting(conn,row['id'])):return
-    prior=conn.execute("""SELECT detail FROM events WHERE job_id=? AND kind='scan-proof'""",
+    prior=conn.execute("""SELECT detail FROM events WHERE job_id=? AND kind='scan-proof' ORDER BY id DESC LIMIT 1""",
                        (row['id'],)).fetchone()
     if not prior:return
     proof=json.loads(prior[0])
@@ -135,6 +135,9 @@ def submit(engine, uid, payload, *, prior=None):
                     if not waiting(conn,prior[0]):raise SourceDenied('Restart withdrawn')
                     engine._event(conn,job,'continued-from',prior[0])
                     engine._event(conn,job,'scan-expected',prior[1])
+                    # The prior identity remains authoritative if a lookalike
+                    # disconnects or fails revalidation before this scan starts.
+                    engine._event(conn,job,'scan-proof',json.dumps(dict(digest=prior[1],decision=route._intent_stamp[1])))
                     engine._event(conn,job,'automatic-continuation','Restarting in a separate recovery folder')
                 engine._event(conn,job,'scan-scope',scope_key(route,grant))
                 manager._register(conn,job)
@@ -150,7 +153,13 @@ def protected_reader(route):
     reader=None
     try:
         try:
-            reader=route._open(route.preflight_job,route._read_grant(lambda grant,fd:True))
+            from .active_transfer import pulse
+            grant=route._read_grant(lambda grant,fd:True)
+            def authorized():
+                if not grant():return False
+                pulse(route.c_deployment_review or route.dplus_deployment_review)
+                return True
+            reader=route._open(route.preflight_job,authorized,scan=True)
         except NativeReleaseUnconfirmed:
             raise
         except SourceDenied:
@@ -216,6 +225,23 @@ def scan(engine,route,reader):
     folder=recovery_folder(route)
     db=route.db
     job=route.import_job
+    # Record the disk signature before either potentially long enumeration.
+    # An interrupted initial enumeration can only restart from this evidence.
+    head=hashlib.sha256()
+    size=reader.fd.size
+    for offset in sorted({0,max(0,size-4096),*((size*i//8)//4096*4096 for i in range(1,8))}):
+        block=reader.fd.read(offset,min(4096,size-offset))
+        if len(block)!=min(4096,size-offset):raise SourceDenied('Incomplete drive identity check')
+        head.update(encode([offset,len(block)]).encode())
+        head.update(block)
+    signature=head.hexdigest()
+    with db.connect() as conn:
+        conn.execute('BEGIN IMMEDIATE')
+        expected=conn.execute("SELECT detail FROM events WHERE job_id=? AND kind='scan-expected'",(job,)).fetchone()
+        if expected and expected[0].split('/')[0]!=signature:
+            raise SourceDenied('Source signature changed. Waiting for the original drive.')
+        if not expected:
+            engine._event(conn,job,'scan-proof',json.dumps(dict(digest=signature,decision=route._intent_stamp[1])))
     volumes=reader.inventory()
     if not volumes or any(v.status!='readable' or v.filesystem not in
             ('fat16','fat32','ntfs','exfat') for v in volumes):
@@ -225,9 +251,7 @@ def scan(engine,route,reader):
     # Check partition headers, independent source ranges, and the complete
     # metadata inventory before publishing anything under a successor.
     proof=hashlib.sha256()
-    size=reader.fd.size
-    for offset in sorted({0,max(0,size-4096),*((size*i//8)//4096*4096 for i in range(1,8)),
-                          *(v.slice.start for v in volumes)}):
+    for offset in sorted({v.slice.start for v in volumes}):
         block=reader.fd.read(offset,min(4096,size-offset))
         if len(block)!=min(4096,size-offset):raise SourceDenied('Incomplete drive identity check')
         proof.update(encode([offset,len(block)]).encode())
@@ -237,7 +261,7 @@ def scan(engine,route,reader):
         for entry in itertools.chain(volume.entries,entries.get(volume.id,())):
             proof.update(encode([entry.path,entry.kind,entry.size,entry.inode,entry.mtime_ns,
                                  entry.sequence,entry.attribute_id]).encode())
-    fingerprint=proof.hexdigest()
+    fingerprint=signature+'/'+proof.hexdigest()
     with storage.directory(db,route.operator,route.root,route.parts) as (grant,parent):
         if (grant!=route.grant or identity(parent)!=route.parent or storage.mount_id(parent)!=route.mount
                 or not route._local()):
@@ -245,7 +269,7 @@ def scan(engine,route,reader):
         with db.connect() as conn:
             conn.execute('BEGIN IMMEDIATE')
             expected=conn.execute("SELECT detail FROM events WHERE job_id=? AND kind='scan-expected'",(job,)).fetchone()
-            if expected and expected[0]!=fingerprint:
+            if expected and expected[0] not in (signature,fingerprint):
                 raise SourceDenied('Drive data changed. Existing recovery results preserved.')
             engine._event(conn,job,'scan-proof',json.dumps(dict(digest=fingerprint,decision=route._intent_stamp[1])))
             engine._event(conn,job,'candidates',str(count))
@@ -313,7 +337,10 @@ def run(engine,job):
         if path[-1]!=recovery_folder(route):raise SourceDenied('Recovery folder changed')
         route.validate_request(row['connection_id'],row['user_id'],row['root_id'],path[:-1],route.name)
         jobs.checkpoint(db,job)
-        with protected_reader(route) as reader:
+        from .active_transfer import transfer_scope
+        review=route.c_deployment_review or route.dplus_deployment_review
+        intent=(route.operator,route.connection.id,route._intent_stamp)
+        with transfer_scope(review,intent,scan=True),protected_reader(route) as reader:
             count=scan(engine,route,reader)
         jobs.checkpoint(db,job)
         state='completed'
