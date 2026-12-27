@@ -278,6 +278,20 @@ assert health['destinations']['available']==1 and not health['activation']['effe
         host=info["HostConfig"]
         assert info["Image"]==image and host["ReadonlyRootfs"] and not host["Privileged"] and not host["Devices"]
         assert not host["DeviceCgroupRules"] and host["CapDrop"]==["ALL"] and not host["PortBindings"]
+        if mode=="C":
+            inspection="""
+from xel_importer.c_source import GuestPolicy,LinuxInventory,KernelMonitor
+from pathlib import Path
+import sys
+policy=GuestPolicy.load()
+monitor=KernelMonitor()
+inventory=LinuxInventory(policy)
+print('Guest swap entries',len(Path('/proc/swaps').read_text().splitlines())-1,flush=True)
+rows=inventory.scan()
+assert len(rows)==1 and rows[0].eligible and str(rows[0].diskseq)==sys.argv[1],rows
+print('PASS: packaged C policy, inventory, kernel monitor and exact read-only generation')
+"""
+            print(docker("exec",container,"python","-c",inspection,str(row["record"]["diskseq"])),flush=True)
         context=ssl.create_default_context(cafile=str(tls/"ca.pem"))
         for _ in range(75):
             try:
