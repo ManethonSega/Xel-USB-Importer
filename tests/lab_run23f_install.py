@@ -122,8 +122,39 @@ def browser(origin,passwords,params):
                 time.sleep(.15)
             assert report['state']=='interrupted' and lowered,(report['state'],report['detail'])
             summary=report['transfer_summary']
-            n=sum(path.is_file() for path in conflict.rglob('*'))
-            assert summary['retained_files']==n and summary['remaining_files']==321-n and 0<n<321,(summary,n)
+            # A rename may be visible before the fsync and final receipt.
+            # Check every byte independently. Only a pinned, unfinished
+            # publication may be visible without being credited as retained.
+            import sqlite3
+            existing={p.relative_to(conflict).as_posix():p for p in conflict.rglob('*') if p.is_file()}
+            expected={'volume-01/file-%03d.txt'%n:str(n).encode() for n in range(320)}
+            expected['volume-01/'+'d/'*100+'nested']=b'deep'
+            assert 0<len(existing)<321
+            assert all(p.read_bytes()==expected[key] for key,p in existing.items())
+            reported={'/'.join(e['path']):e['publication']['sha256']
+                      for e in report['entries'] if e['kind']=='file' and 'publication' in e}
+            assert reported.keys()<=existing.keys()
+            assert all(hashlib.sha256(existing[k].read_bytes()).hexdigest()==v for k,v in reported.items())
+            with sqlite3.connect((Path(params['state'])/'state.sqlite').as_uri()+'?mode=ro',uri=True) as db:
+                records=db.execute('SELECT dest_path,status,stage_dev,stage_ino,source_sha256,staged_sha256 FROM import_plan_entries WHERE job_id=? AND kind=?',
+                                   (rows[0]['job'],'file')).fetchall()
+            assert len(records)==321
+            durable=set()
+            pending=set()
+            for raw,status,dev,ino,source,staged in records:
+                key='/'.join(json.loads(raw))
+                if status=='published':durable.add(key)
+                if status=='publishing' and key in existing:
+                    p=existing[key]
+                    assert (p.stat().st_dev,p.stat().st_ino)==(dev,ino)
+                    assert source==staged==hashlib.sha256(p.read_bytes()).hexdigest()
+                    pending.add(key)
+            assert durable==set(reported) and set(existing)==durable|pending
+            assert len(pending)<=1
+            n=len(durable)
+            assert summary['verified_files']==0 and summary['retained_files']==n
+            assert summary['remaining_files']==321-n and 0<n<321,(summary,n)
+            print('Observed',len(existing),'receipt-backed',n,'in-flight at withdrawal',len(pending),flush=True)
             assert prior.read_bytes()==b'existing bytes'
             floor(old)
             print('PASS: existing path refused, incomplete report matches published files',summary,flush=True)

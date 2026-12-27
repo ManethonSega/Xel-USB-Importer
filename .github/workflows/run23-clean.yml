@@ -13,10 +13,8 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      matrix:
-        case: [two, connected, pressure, gpt, gpt-auto, gpt-auto-selected]
-        method: [C, Dplus]
-        trial: [""]
+      # Retry only affected journeys on this push. Future runs retain the full matrix.
+      matrix: ${{ fromJSON(github.event.before == '316f7ceef36a6231efe66865bb049b4acebb13f8' && '{"include":[{"case":"pressure","method":"C","trial":""}]}' || '{"case":["two","connected","pressure","gpt","gpt-auto","gpt-auto-selected"],"method":["C","Dplus"],"trial":[""]}') }}
     env:
       CANDIDATE: e7be86a3725abb53c1f9e171378b5dd1e4539ab5
       MANIFEST: b0a62592a28ad6836058efa8e3547c90504186d9ddf4a1c08c8ab8bbad8daacc
