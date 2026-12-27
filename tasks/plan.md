@@ -1,3 +1,7 @@
+## Run 23 execution
+
+[Baseline and proof obligations](../docs/evidence/run23/README.md). Run focused unittest checks for package integrity and migration first, then test large saved-image reads, signature checkpoints, native confinement and folder navigation. Run both packaged workflows on the exact candidate before release.
+
 ## After Run 22.5 | Design decision, 27 December 2026
 
 Apply the [private server method](../docs/RUN_EXECUTION_PROTOCOL.md#private-server-acceptance-after-run-225) to [Run 23](../docs/RUN_23.md) and [Run 24](../docs/RUN_24.md). Accept each task once its dependencies and direct evidence pass. Continue independent work. Reserve the full build and independent reload for the exact release or a material correction. Use the same frozen package for target checks.

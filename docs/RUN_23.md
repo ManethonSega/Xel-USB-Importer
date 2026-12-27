@@ -1,6 +1,6 @@
 # Run 23 | Offline installation, dependencies and migration
 
-**Planned. No tasks accepted.** This is one parent run with eight tasks. The original 23.1 through 23.4 labels identify scope, not separate runs. Use [private server acceptance](RUN_EXECUTION_PROTOCOL.md#private-server-acceptance-after-run-225). The goal is a single release of the application that can be installed, upgraded, restored and switched offline in both C and D+.
+**In progress.** [Task evidence](evidence/run23/README.md). This is one parent run with eight tasks. The original 23.1 through 23.4 labels identify scope, not separate runs. Use [private server acceptance](RUN_EXECUTION_PROTOCOL.md#private-server-acceptance-after-run-225). The goal is a single release of the application that can be installed, upgraded, restored and switched offline in both C and D+.
 
 ## Starting evidence
 
