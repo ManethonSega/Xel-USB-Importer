@@ -1,6 +1,6 @@
 # Run 23 | Core lab workflows passed, software release on hold
 
-[Qualification record](evidence/run23/README.md). Preserve candidate 435233c and its [receipt](evidence/run23/receipt.json). Continue with T02 advisory applicability and offline host prerequisites, then integrate the trusted installation, port checks, share, operator workflow and stopped handover in each clean environment. Reuse unchanged results only within their verified scope. [Setup and rollback](RUN_23_SETUP.md). Do not start the physical run.
+T01 through T06 passed. Review the [remaining software criteria](evidence/run23/README.md#software-reassessment) for T07 before T08. Preserve [addf317](evidence/run23/receipt-addf317.json) as the current development package. Keep [distributor findings](evidence/run23/applicability.md) under review. [Installation tests](evidence/run23/installation.md) and [setup and rollback](RUN_23_SETUP.md) cover disposable systems. Never mix the earlier 435233c archive or configuration with this build.
 
 **27 December 2026.** [Automatic continuation](evidence/run22-5/automatic-continuation.md) covers single and multiple volume imports in C and D+ after one operator decision. The [original 16 tasks](evidence/run22-5/private-server.md) were accepted on 26 December. The updated implementation at [f7f6034](https://github.com/ManethonSega/Xel-USB-Importer/tree/f7f6034109c93a7ede3f17ac97b2b59a72db71e5) remains limited to software and disposable labs. No physical or production acceptance. [Run 23 evidence and open checks](evidence/run23/README.md).
 

@@ -2,7 +2,7 @@
 
 Xel imports files, creates disk images and recovers data offline on **TrueNAS Community Edition 25.10**. The browser controls work on the server. You can close it while an import runs.
 
-> **Development build for prepared disposable labs only.** Physical USB, the Lenovo server and original media have not been qualified. Run 23 passed its prepared-lab workflows. Software release remains on hold. Run 24 covers hardware.
+> **Development build for prepared disposable labs only.** Physical USB, the Lenovo server and original media have not been qualified. Six of eight Run 23 tasks passed. Software release remains on hold. Run 24 covers hardware.
 
 ## Choose what to save
 
@@ -21,7 +21,7 @@ After releasing the drive, open the saved image in the image library. Browse its
 
 C and D+ each browsed and copied both volumes of a test drive, imaged the same drive, released it and recovered files from the saved image. [Qualification results](docs/evidence/run23/README.md) separate those browser tests from the [clean installations and handovers](docs/evidence/run23/installation.md). C now distinguishes the mount broker's unrelated virtual disks from a changed USB drive. When an import pauses during mount setup, the broker requires the supervisor to close any directory handle in transit before unmounting.
 
-[Candidate source](https://github.com/ManethonSega/Xel-USB-Importer/tree/addf3178a92f2617f6131840b8cb452362ede82e) · [Qualification](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52132418938) · [Advisory review](docs/evidence/run23/applicability.md)
+[Candidate source](https://github.com/ManethonSega/Xel-USB-Importer/tree/addf3178a92f2617f6131840b8cb452362ede82e) · [Qualification](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52132418938) · [Package receipt](docs/evidence/run23/receipt-addf317.json) · [Advisory review](docs/evidence/run23/applicability.md)
 
 [Connected drive](docs/evidence/run23/run23-connected.png) · [Saved image](docs/evidence/run23/run23-saved.png) · [Offline setup and rollback](docs/RUN_23_SETUP.md)
 
@@ -34,6 +34,8 @@ The verified reader can address offsets above 4 TiB. PhotoRec now reads large sa
 **What the tests cover.** The [Run 23 record](docs/evidence/run23/README.md) includes actual saved-image scans of 1 GiB and 8 GiB plus one sector, a verified 81 MiB export and a separate sparse high-offset read. The two-volume browser workflow uses 136 MiB of disposable data. None of these trials used your server.
 
 **Scale and recovery limits.** A sparse high-offset test does not measure a full multi-terabyte scan. Native output, memory, integrity and free-space checks still apply. Some fragmented or overwritten files cannot be recovered. See the [recovery guide](docs/RECOVERY.md#limits-of-this-build) and [C and D+ test record](docs/evidence/run23/README.md) before using a development package.
+
+**Clean installation.** C and D+ each passed the trusted LAN setup, a verified four-volume copy and a stopped switch to the other method and back. The tests used generated drives, Linux VMs and a private SMB export. See the [remaining software requirements](docs/evidence/run23/README.md#software-reassessment).
 
 **Package updates.** TestDisk and PhotoRec 7.2 use the NTFS 2026.12.17 library. Preview tools use FFmpeg 9.1 and a pinned LibRaw build. The archive carries source hashes, notices and build instructions. The Linux VM, Docker, scoped NAS mount, certificate and policy for the selected method are external prerequisites. D+ starts disabled. Switching methods requires stopped workers, a backup and fresh port and destination checks.
 

@@ -22,7 +22,7 @@ The [extension register](OPEN_SOURCE_INTEGRATION.md#extended-recovery-scope-not-
 
 ## Recorded acceptance
 
-**Run 23, 27 December 2026.** [Five operator actions](evidence/run23/README.md#decision-on-27-december-2026) passed in prepared C and D+ labs. All seven candidate jobs and four supplemental continuation cases passed. [Strict reassessment](evidence/run23/README.md#software-reassessment) retains 4 S, 40 P and 0 M pending the complete installation and software proof.
+**Run 23, 27 December 2026.** [Five operator actions](evidence/run23/README.md#decision-on-27-december-2026) passed in prepared C and D+ labs. T01 through T06 passed, including [clean setup and stopped transfer in both directions](evidence/run23/installation.md). [Strict reassessment](evidence/run23/README.md#software-reassessment) retains 4 S, 40 P and 0 M pending the wider software proof.
 
 **27 December 2026, Run 22.5.** [Current Run 22.5 evidence](evidence/run22-5/automatic-continuation.md) documents generated C and D+ workflows. Strict totals remain 4 S / 40 P / 0 M. E01 through E10 record the scope decisions above. OSS01 through OSS16 retain their component decisions. H01 through H12 remain unperformed for each method.
 

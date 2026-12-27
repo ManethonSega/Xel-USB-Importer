@@ -12,18 +12,18 @@
 | Detach, reopen, browse and extract | [Pass](run23-saved.png) | [Pass](dplus-saved.png) | Complete tree and a separate one-file extraction. No sibling leaked into the selection |
 | Recover deleted and unnamed bytes | Pass | Pass | Deleted text from FAT metadata and signature at 134 MiB. Both exports checked independently and saved image hash unchanged |
 
-**Task register.** 2 of 8 tasks meet every listed dependency and observation. This is separate from the five workflow tests. Strict software assessment remains 4 S, 40 P and 0 M. Run 24 remains unstarted at C 0/12 and D+ 0/12.
+**Task register.** 6 of 8 tasks meet every listed dependency and observation. This is separate from the five workflow tests. Strict software assessment remains 4 S, 40 P and 0 M. Run 24 remains unstarted at C 0/12 and D+ 0/12.
 
 | Task | Result | Closure basis or specific missing proof |
 | --- | --- | --- |
 | T01 | Accepted | [Intake](#t01-intake-27-december-2026) and [scope reconciliation](#software-reassessment) |
-| T02 | Open | Archive, inventory and tamper checks passed. [Advisories](#advisory-decision) still require applicability and severity review. External host and guest prerequisites are not fully frozen or supplied offline. |
-| T03 | Open | C trusted loopback TLS and clean service restart passed. The installed C companion refuses a non-VM. The approved-port, trusted LAN wizard and known-byte import still need to run together in a fresh guest after T02. |
-| T04 | Open | D+ trusted loopback TLS and disabled helper lifecycle passed. The installed web service and dynamic device trials used separate environments. Repeat with the approved host configuration and scoped share together after T02. |
+| T02 | Accepted | [Exact archive](receipt-addf317.json), verified sources, signed update simulation and [advisory assessment](applicability.md). Retain the distributor records and maintain external platform prerequisites separately. |
+| T03 | Accepted | [Installed C](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52136881593/job/161216449143) with the normal guest web entry point, generated USB observations, trusted LAN wizard, missing prerequisites, exact server bytes and confirmed release. |
+| T04 | Accepted | [Installed D+](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52136881593/job/161216449037) with disabled helper, administrator changes across restarts and a separate restricted generated peer on the same state. The web service received no device or capabilities. |
 | T05 | Accepted | [Disposable migration, recovery and rollback](#t05-migration-and-rollback) |
-| T06 | Open | Stopped handover, live denial, changed root and rollback passed. Need the clean T03 and T04 deployments and proof of exclusive ownership, fresh port checks and non-administrator refusal across that transition. |
-| T07 | Open | All five actions, candidate jobs, independent reload and supplementary continuation passed within the scopes below. The clean installation chain, T06 and the [strict register](#software-reassessment) remain open. |
-| T08 | Open | Independent review, corrections, evidence and gallery recorded. T07 is incomplete, so no release package has been handed to Run 24. |
+| T06 | Accepted | [Both installed handovers](installation.md#clean-installation-and-handover). Live state and wrong owner denied. Fresh port and root checks, previous mode refused, state preserved and exact rollback verified. |
+| T07 | Open | Five actions passed in the prepared environments. Clean installs and handover passed. The [full software register](#software-reassessment) includes additional functionality beyond the five actions. No waiver of these requirements is assumed. |
+| T08 | Open | Consolidated review and corrections completed. The archive identifies the tested development candidate. Release handoff requires T07. |
 
 ## T01 intake, 27 December 2026
 
@@ -90,8 +90,8 @@ Treat the [original specification](../../Xel_USB_Importer_Functional_Specificati
 | IDs | Latest evidence and outstanding software proof |
 | --- | --- |
 | F01, F30, F38, F41 | Retain S for offline assets, retention, duplicate awareness and resource profiles. No automatic cleanup or duplicate merge was introduced. |
-| F02, F42 | Setup checks a completed verified sample, private state and tools. The trust, resource and no-device smoke tests are separate from the authorized acquisition profiles. A fresh approved-port inventory and trusted LAN wizard-to-copy test in the same installation remain open. |
-| F03, F04, F36 | User and administrator grants and scoped CIFS browsing are tested. The isolated profiles use predefined roots. Need an end-to-end server-side grant change, moved-folder refusal and root revalidation on both installed methods. |
+| F02, F42 | The installed LAN wizard led to a verified import. Generated peer and port checks cannot prove the wizard provisions and reports every external host service or offers a complete guided hardware test import. |
+| F03, F04, F36 | Installed grant requests and post-switch root revalidation passed on both methods. Repeat mid-publication server-side rights withdrawal and moved-folder refusal across installed writers. |
 | F05, F06, F07 | Generated device events, kernel read-only checks and releases cannot prove the clean installer supplies the boot, app and pool inventory or owns all automount and port state. |
 | F08, F10, F11, F37 | The two-volume reference is FAT16. Other supported formats, hidden names and deep trees have separate tests. The native tree has depth and entry limits. The full and selected workflow still needs a single installation across those layouts. |
 | F09, F12, F13 | Compare independent CIFS results and failure tests. Repeat permission withdrawal, exhausted quota and destination-replacement faults across all installed writers including image and recovery output. |
@@ -105,11 +105,11 @@ Treat the [original specification](../../Xel_USB_Importer_Functional_Specificati
 | F31, F32, F33 | Shared offline image, method-specific companions and stopped switching exist. Clean end-to-end provisioning of both source environments and exclusive transfer of device ownership remain separate from loop tests. |
 | F34, F35 | Physical registry confidence, repeated device recognition, remembered authorization and withdrawal on changed slots need a complete installed lifecycle. |
 | F39, F40 | Scheduled work and detached manual recovery with parent linkage are separate tests. No proof of the complete scheduled or chained workflow through interrupted acquisition on both methods. |
-| F43, F44 | Fail-closed checks, stopped schema rollback and retained-file comparisons improved. Need integrated helper/configuration rollback, post-switch changed-port refusal and recovery of a previously interrupted installed job without stale authorization. |
+| F43, F44 | The installed switch refused changed port observations and stale authorization. Rollback restored the application state. The external helper configuration and recovery of an interrupted imaging job after a complete platform rollback still need integration evidence. |
 
 ### Components and operating scope
 
-Retain the [upstream register](../../OPEN_SOURCE_INTEGRATION.md) and [format decisions](../../RUN_21.md#candidate-engine-decision-matrix). OSS01 to OSS05 cover ddrescue, TSK, PhotoRec, TestDisk and rsync. The new windows are internal to the broker. OSS06 and OSS07 retain the automount exclusion and restricted SMART policy. Unknown health stays unknown. OSS08 is local FTS5 with paged signature records. OSS09 and OSS10 remain evaluation-only. OSS11 and OSS12 retain confined preview roles. OSS13 through OSS16 remain design references. No new runtime dependency or web privilege was added.
+Retain the [upstream register](../../OPEN_SOURCE_INTEGRATION.md) and [format decisions](../../RUN_21.md#candidate-engine-decision-matrix). OSS01 to OSS05 cover ddrescue, TSK, PhotoRec, TestDisk and rsync. The new windows are internal to the broker. OSS06 and OSS07 retain the automount exclusion and restricted SMART policy. Unknown health stays unknown. OSS08 is local FTS5 with paged signature records. OSS09 and OSS10 remain evaluation-only. OSS11 and OSS12 retain confined preview roles. OSS13 through OSS16 remain design references. Approved replacement builds retain the same tool roles. The old NTFS shared library is replaced by a statically linked copy in the recovery tools. Web privileges are unchanged.
 
 E01 and E03 gain explorer navigation and persistent scan pages. Native search still restarts after interruption. E02 and E06 keep the bounded preview and ordinary media evidence. E04 and E05 remain limited by acquisition qualification, damaged media, filesystem support and the native output budget. On 27 December 2026 the owner deferred advanced APFS, HFS+ and ReFS recovery under E05, plus BitLocker unlocking and VHD, VHDX and DMG under E07. Keep the historical evaluations and exclude those deferred items from release scoring. E08 and the excluded portions of E06 and E09 are out of scope. E10 retains local browser and local session evidence, without assuming portability of a running scan. The six excluded capabilities are absent from acceptance scoring.
 

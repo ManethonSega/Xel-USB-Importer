@@ -2,6 +2,32 @@
 
 The test target is an empty installation on a prepared, isolated Linux amd64 VM. The web service operates without device mappings, mount privileges or runtime downloads. A private USB controller, operating system, Docker, Compose, scoped CIFS mount, approved host policy, TLS trust and isolated source authority remain external prerequisites. No test used the Lenovo, original disks, an existing pool or production credentials.
 
+## Candidate addf317
+
+[Application revision](https://github.com/ManethonSega/Xel-USB-Importer/tree/addf3178a92f2617f6131840b8cb452362ede82e) · [Receipt and companion hashes](receipt-addf317.json) · [Temporary development archive](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52132418938/artifacts/17986129553) · [Test drivers](https://github.com/ManethonSega/Xel-USB-Importer/commit/9bbf754daa2d08e46565537ad59e5ddb5409afbd)
+
+**Eight of eight clean installation trials passed.** Independent verification of all eight proof ZIPs checked their GitHub digests, host inventories, observed passing operations and release evidence. [Host versions, tool fingerprints, file digests and case checks](installation-addf317.json) distinguish the offline application from the separately provisioned operating system. The application archive is labeled development-only. Its temporary download expires on 3 January 2027. Preserve its matching configuration, checksums and inventory. No hardware handoff is authorized by this record.
+
+| Installed scenario | C | D+ |
+| --- | --- | --- |
+| New setup, denied access, verified copy, stopped handover and rollback | [Passed](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52136881593/job/161216449143) | [Passed](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52136881593/job/161216449037) |
+| Full import interrupted after first volume | [Passed](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52136881593/job/161216449153) | [Passed](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52136881593/job/161216448707) |
+| Selected import interrupted after first volume | [Passed](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52136881593/job/161216449109), [repeat 2](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52136881593/job/161216449086), [repeat 3](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52136881593/job/161216449105) | [Passed](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52136881593/job/161216449071) |
+
+All repeats used separate runners. They revalidated all four volumes, kept previously published files and finished without another operator decision. A matching file import can continue after interruption. Revocation, explicit stop, an unverifiable source or destination, or unconfirmed release still block automatic continuation.
+
+The [build](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52132418938/job/161202148503) passed the multi-volume GPT reader, confined PhotoRec whole and free-space tests, missing FAT16 TestDisk partition, LibRaw and FFmpeg previews, full and selected four-volume imports in each method and the simultaneous D+ pause, cancellation and crash cases. The [regression](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52132418938/job/161202148997) ran 822 tests. 820 passed, with two skips for qemu-img and confined FFmpeg. The [separate format job](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52132418978/job/161202148868) passed all 12, including both paths. The [USB, ZFS and CIFS jobs](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52132418816) passed all three. Checks included source revocation, absent share, quota loss, moved parent, process termination and quarantine. The [ordinary browser fixture](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52132319819/job/161201839061) passed all four automatic continuation cases and the earlier D+ pause failure. On the two-volume reference drive the C regression and packaged D+ browser each produced image SHA-256 `6b533ff3d4db119cc162294aa419c528ef3dec52c5683bdf7fa41d7e6ebf4f61`. Each detached the source before opening the image.
+
+### Exact archive and advisories
+
+The downloaded ZIP, 351,475,712-byte tar, deployment manifest, inventory, general configuration, guest package and disabled D+ companion all matched the [receipt](receipt-addf317.json). The audit counted 46 general, 104 C and 100 D+ regular configuration files. CycloneDX 1.5 listed 275 components. The manifest digest is `81b73a7283ae195bb2e3327986fc4582652eb8239e33358cf2ceb161bdd003aa`.
+
+The [source and distributor check](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52136881570/job/161216448263) verified the four archived sources, every NTFS patch in the [exposure review](applicability.md) and the absence of pending Debian upgrades. [Downloaded distributor evidence](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52136881570/artifacts/17985978994) matched SHA-256 `479c65e37dd7c9d3ecd9a6a61922b07b8e2ab12b16f6b024354f8e9e78ffafde`. An independent second comparison against the receipt reproduced [the exact records](advisories-addf317.json). The query covered 229 public versions and four source commits. The remaining 283 matches in 40 Debian sources include 279 open and four undetermined. The fresh CVE List lookup returned 87 at least 7 including 15 at least 9, 168 lower scores and the same 28 missing scores discussed in the review. No high or critical issue was identified as reachable in this specific configuration. These counts describe the source package advisories. They are not a guarantee of safety. Keep the 283 records under review, including the unscored issues.
+
+### Browser captures
+
+Each screenshot below was decoded after matching the evidence ZIP digest. Compared with 435233c, all 142 [regression filenames](gallery-17985307573.json) matched, 91 byte for byte and three with changed dimensions. All 64 [build filenames](gallery-17986981269.json) matched, 20 byte for byte and two with changed dimensions. All 64 [ordinary browser filenames](gallery-17985758745.json) matched, seven byte for byte and five with changed dimensions. Compared separately with Run 22.5, 15 preflight screens and one cancellation view changed dimensions. These include the new explorer controls and variable live status. Behavior is checked by browser assertions and independent file comparisons.
+
 ## Corrective history
 
 | Observation | Correction and retest |

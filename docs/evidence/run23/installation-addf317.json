@@ -1,0 +1,240 @@
+{
+  "drivers": "9bbf754daa2d08e46565537ad59e5ddb5409afbd",
+  "hosts": {
+    "38ae84c547822eb258dfb81c4e06fdf1f6b4e1d8f2057ab02d74a4a304d9b552": [
+      "Linux 7.0.0-1020-azure x86_64 GNU/Linux",
+      "28.0.4",
+      "Docker Compose version v2.38.2",
+      "Python 3.12.16",
+      "cifs-utils\t2:7.0-2ubuntu0.6",
+      "dosfstools\t4.2-1.1build1",
+      "e2fsprogs\t1.47.0-2.4~exp1ubuntu4.1",
+      "exfatprogs\t1.2.2-1build1",
+      "fdisk\t2.39.3-9ubuntu6.7",
+      "libnss3-tools\t2:3.98-1ubuntu0.3",
+      "mtools\t4.0.43-1build1",
+      "ntfs-3g\t1:2022.10.3-1.2ubuntu3.2",
+      "openssl\t3.0.13-0ubuntu3.16",
+      "samba\t2:4.19.5+dfsg-4ubuntu9.12",
+      "util-linux\t2.39.3-9ubuntu6.7",
+      "6435ff9214bf8e0931078fb0980809728cac0a54a526d4f28a26d3e48132b58d  /usr/bin/docker",
+      "b4f547c0f16272d1cc7f870330a6f2c243710c335e7a99c734ff7a0c6fdb2503  /usr/bin/openssl",
+      "a9daa2903823e8bc0ce562bcf07be5a9ae27cf5d9d6dccf492438f0a310c0982  /opt/hostedtoolcache/Python/3.12.16/x64/bin/python",
+      "684ede79273567764a8bc69c5a0d785e850ac5b9c6da766596ed590c56259c4d  /usr/sbin/blkid",
+      "Guest swap inventory empty, no swap devices exposed"
+    ],
+    "6eea88b477926cebb362707f24273201bdf814a2d34acbde836356c3b18f0f25": [
+      "Linux 7.0.0-1020-azure x86_64 GNU/Linux",
+      "28.0.4",
+      "Docker Compose version v2.38.2",
+      "Python 3.12.16",
+      "cifs-utils\t2:7.0-2ubuntu0.6",
+      "dosfstools\t4.2-1.1build1",
+      "e2fsprogs\t1.47.0-2.4~exp1ubuntu4.1",
+      "exfatprogs\t1.2.2-1build1",
+      "fdisk\t2.39.3-9ubuntu6.7",
+      "libnss3-tools\t2:3.98-1ubuntu0.3",
+      "mtools\t4.0.43-1build1",
+      "ntfs-3g\t1:2022.10.3-1.2ubuntu3.2",
+      "openssl\t3.0.13-0ubuntu3.16",
+      "samba\t2:4.19.5+dfsg-4ubuntu9.12",
+      "util-linux\t2.39.3-9ubuntu6.7",
+      "6435ff9214bf8e0931078fb0980809728cac0a54a526d4f28a26d3e48132b58d  /usr/bin/docker",
+      "b4f547c0f16272d1cc7f870330a6f2c243710c335e7a99c734ff7a0c6fdb2503  /usr/bin/openssl",
+      "a9daa2903823e8bc0ce562bcf07be5a9ae27cf5d9d6dccf492438f0a310c0982  /opt/hostedtoolcache/Python/3.12.16/x64/bin/python",
+      "684ede79273567764a8bc69c5a0d785e850ac5b9c6da766596ed590c56259c4d  /usr/sbin/blkid"
+    ],
+    "7097b2b796fa69bb617fda726edbf2d3ec06053782fae9b9c3348cc8b0a582cc": [
+      "Linux 7.0.0-1018-aws x86_64 GNU/Linux",
+      "28.0.4",
+      "Docker Compose version v2.38.2",
+      "Python 3.12.16",
+      "cifs-utils\t2:7.0-2ubuntu0.6",
+      "dosfstools\t4.2-1.1build1",
+      "e2fsprogs\t1.47.0-2.4~exp1ubuntu4.1",
+      "exfatprogs\t1.2.2-1build1",
+      "fdisk\t2.39.3-9ubuntu6.7",
+      "libnss3-tools\t2:3.98-1ubuntu0.3",
+      "mtools\t4.0.43-1build1",
+      "ntfs-3g\t1:2022.10.3-1.2ubuntu3.2",
+      "openssl\t3.0.13-0ubuntu3.16",
+      "samba\t2:4.19.5+dfsg-4ubuntu9.12",
+      "util-linux\t2.39.3-9ubuntu6.7",
+      "6435ff9214bf8e0931078fb0980809728cac0a54a526d4f28a26d3e48132b58d  /usr/bin/docker",
+      "b4f547c0f16272d1cc7f870330a6f2c243710c335e7a99c734ff7a0c6fdb2503  /usr/bin/openssl",
+      "a9daa2903823e8bc0ce562bcf07be5a9ae27cf5d9d6dccf492438f0a310c0982  /opt/hostedtoolcache/Python/3.12.16/x64/bin/python",
+      "684ede79273567764a8bc69c5a0d785e850ac5b9c6da766596ed590c56259c4d  /usr/sbin/blkid"
+    ],
+    "9878f5b1ed1ce16e54b299d56bfab4ad91870066c496bdc2775f68a4b4bc9f38": [
+      "Linux 7.0.0-1018-aws x86_64 GNU/Linux",
+      "28.0.4",
+      "Docker Compose version v2.38.2",
+      "Python 3.12.16",
+      "cifs-utils\t2:7.0-2ubuntu0.6",
+      "dosfstools\t4.2-1.1build1",
+      "e2fsprogs\t1.47.0-2.4~exp1ubuntu4.1",
+      "exfatprogs\t1.2.2-1build1",
+      "fdisk\t2.39.3-9ubuntu6.7",
+      "libnss3-tools\t2:3.98-1ubuntu0.3",
+      "mtools\t4.0.43-1build1",
+      "ntfs-3g\t1:2022.10.3-1.2ubuntu3.2",
+      "openssl\t3.0.13-0ubuntu3.16",
+      "samba\t2:4.19.5+dfsg-4ubuntu9.12",
+      "util-linux\t2.39.3-9ubuntu6.7",
+      "6435ff9214bf8e0931078fb0980809728cac0a54a526d4f28a26d3e48132b58d  /usr/bin/docker",
+      "b4f547c0f16272d1cc7f870330a6f2c243710c335e7a99c734ff7a0c6fdb2503  /usr/bin/openssl",
+      "a9daa2903823e8bc0ce562bcf07be5a9ae27cf5d9d6dccf492438f0a310c0982  /opt/hostedtoolcache/Python/3.12.16/x64/bin/python",
+      "684ede79273567764a8bc69c5a0d785e850ac5b9c6da766596ed590c56259c4d  /usr/sbin/blkid",
+      "Guest swap inventory empty, no swap devices exposed"
+    ]
+  },
+  "image": "sha256:ef90bdb1a8a1d869efe46146a9591a98931d32ac0cdfbea073a4827e566c1af1",
+  "jobs": {
+    "C-gpt": {
+      "artifact": 17986158790,
+      "checked": [
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "exclusive reopen",
+        "PASS: packaged C policy, inventory, kernel monitor and exact read-only generation",
+        "PASS: VM guard and automount exclusions",
+        "PASS: verified resources, packaged versions, identity, denied access and redaction",
+        "PASS: GPT FAT16 FAT32 exFAT NTFS HTTPS checked every selected hash",
+        "PASS: stopped C D+ C private owner, backup, root review, grants invalidated, rollback",
+        "PASS: fresh port and missing read-only denials C",
+        "PASS: missing share and tools block readiness with redacted diagnostics C",
+        "PASS: fresh port and missing read-only denials D+",
+        "PASS: missing share and tools block readiness with redacted diagnostics D+"
+      ],
+      "evidence": {
+        "companions.txt": "69411f27be6c9ec8e28f6f0a583f36083750930a0486fb03d57874b659d5eb4f",
+        "install.txt": "d29543388205010b92d5eaddc53320cd8f14c1666308287a891b3aed5c59323d",
+        "installed/browser-mounted-gpt-preflight.png": "f4e1183e00f4a45919a0ad948c527b1f4077502fb84ad284478b77ea0c0fa279",
+        "installed/browser-mounted-gpt-report.png": "302797f615026a473d927b92785c91f458d39afbc64826622c9a44031ac9f0b7",
+        "lab-host.txt": "38ae84c547822eb258dfb81c4e06fdf1f6b4e1d8f2057ab02d74a4a304d9b552"
+      },
+      "job": 161216449143,
+      "zip_digest": "sha256:2e5fef65834320285657a6c5d46d8528ae34d60ed46e3929d6414e567d2fe490"
+    },
+    "C-gpt-auto": {
+      "artifact": 17986329081,
+      "checked": [
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "exclusive reopen",
+        "PASS: packaged C policy, inventory, kernel monitor and exact read-only generation",
+        "PASS: VM guard and automount exclusions",
+        "PASS: automatic four-volume continuation, original inodes retained"
+      ],
+      "evidence": {
+        "install.txt": "f8941c53bf694ba746b606d874ce5ed9d629e58d0c6ea2f85f29c7f8b2846203",
+        "lab-host.txt": "9878f5b1ed1ce16e54b299d56bfab4ad91870066c496bdc2775f68a4b4bc9f38"
+      },
+      "job": 161216449153,
+      "zip_digest": "sha256:064313d3242530470063dfb8922861532bf163cbbd4f6e0e401a05d8c63901ed"
+    },
+    "C-gpt-auto-selected": {
+      "artifact": 17986707870,
+      "checked": [
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "exclusive reopen",
+        "PASS: packaged C policy, inventory, kernel monitor and exact read-only generation",
+        "PASS: VM guard and automount exclusions",
+        "PASS: automatic four-volume continuation, original inodes retained"
+      ],
+      "evidence": {
+        "install.txt": "69f68a95f23017e60ff1795bda5ea0491e2b380d7e3e61db5672d5e67d5965b6",
+        "lab-host.txt": "38ae84c547822eb258dfb81c4e06fdf1f6b4e1d8f2057ab02d74a4a304d9b552"
+      },
+      "job": 161216449109,
+      "zip_digest": "sha256:43b896348364b5177939a35bae162c95d21c7cb1e3077c9a1b0336aabd7729b5"
+    },
+    "C-gpt-auto-selected-repeat2": {
+      "artifact": 17987461659,
+      "checked": [
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "exclusive reopen",
+        "PASS: packaged C policy, inventory, kernel monitor and exact read-only generation",
+        "PASS: VM guard and automount exclusions",
+        "PASS: automatic four-volume continuation, original inodes retained"
+      ],
+      "evidence": {
+        "install.txt": "137a1b25a82e4c76b04794312ebef63b8b0f457ba56a183f6e880865683299c9",
+        "lab-host.txt": "38ae84c547822eb258dfb81c4e06fdf1f6b4e1d8f2057ab02d74a4a304d9b552"
+      },
+      "job": 161216449086,
+      "zip_digest": "sha256:c0b374154ec6a295481b5c74d5f16542bccb65e08ab72c9272c669770bf98175"
+    },
+    "C-gpt-auto-selected-repeat3": {
+      "artifact": 17985979445,
+      "checked": [
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "exclusive reopen",
+        "PASS: packaged C policy, inventory, kernel monitor and exact read-only generation",
+        "PASS: VM guard and automount exclusions",
+        "PASS: automatic four-volume continuation, original inodes retained"
+      ],
+      "evidence": {
+        "install.txt": "6e67011fdc2a850cb5bf619dcc5fdc2c7b568f2fbd36e172104d8fe57ff4121d",
+        "lab-host.txt": "38ae84c547822eb258dfb81c4e06fdf1f6b4e1d8f2057ab02d74a4a304d9b552"
+      },
+      "job": 161216449105,
+      "zip_digest": "sha256:7c8823850b15fdcd629250418bad937c0d74b283fb9e9bf76cd0d5cb48732d20"
+    },
+    "Dplus-gpt": {
+      "artifact": 17987271173,
+      "checked": [
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "exclusive reopen",
+        "PASS: verified resources, packaged versions, identity, denied access and redaction",
+        "PASS: GPT FAT16 FAT32 exFAT NTFS HTTPS checked every selected hash",
+        "PASS: stopped D+ C D+ private owner, backup, root review, grants invalidated, rollback",
+        "PASS: fresh port and missing read-only denials C",
+        "PASS: missing share and tools block readiness with redacted diagnostics C",
+        "PASS: fresh port and missing read-only denials D+",
+        "PASS: missing share and tools block readiness with redacted diagnostics D+",
+        "PASS: installed HTTPS helper state False change True",
+        "PASS: installed HTTPS helper state True change False",
+        "PASS: installed HTTPS helper state False change None"
+      ],
+      "evidence": {
+        "companions.txt": "69411f27be6c9ec8e28f6f0a583f36083750930a0486fb03d57874b659d5eb4f",
+        "install.txt": "90491208a391f5deb501e50a6210883aa8ffb1ce1c9d085b7f7aba0dc91bc492",
+        "installed/browser-dplus-mounted-gpt-preflight.png": "49936108a62b143a78fafc8b1c1387f41a2111d7497db7ade5e6b10b96024165",
+        "installed/browser-dplus-mounted-gpt-report.png": "5bae979a646771125b7c4a8f76db57f590cd4f85271a91ea6c5c8d126229a9c6",
+        "lab-host.txt": "7097b2b796fa69bb617fda726edbf2d3ec06053782fae9b9c3348cc8b0a582cc"
+      },
+      "job": 161216449037,
+      "zip_digest": "sha256:d670868203204a53c3effbc681896e02fcca9613e7727ac4140f3d4f719bc1e6"
+    },
+    "Dplus-gpt-auto": {
+      "artifact": 17987340863,
+      "checked": [
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "exclusive reopen",
+        "PASS: automatic four-volume continuation, original inodes retained"
+      ],
+      "evidence": {
+        "install.txt": "921ba16664ec9afe059f8f6e716f8a0037fad425165003b7a67bd4b0431661ce",
+        "lab-host.txt": "6eea88b477926cebb362707f24273201bdf814a2d34acbde836356c3b18f0f25"
+      },
+      "job": 161216448707,
+      "zip_digest": "sha256:b514469f24070529134788a03332faab768192a9121067d5f11000e3d67946e5"
+    },
+    "Dplus-gpt-auto-selected": {
+      "artifact": 17987207914,
+      "checked": [
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "exclusive reopen",
+        "PASS: automatic four-volume continuation, original inodes retained"
+      ],
+      "evidence": {
+        "install.txt": "f9326df88167e1800036dae32ef1e50b1400bf1c0334817080acb8a1edb0bb03",
+        "lab-host.txt": "6eea88b477926cebb362707f24273201bdf814a2d34acbde836356c3b18f0f25"
+      },
+      "job": 161216449071,
+      "zip_digest": "sha256:9c717f4cf3aae1c6a599f9784218ea80d11d7567fceb0d8634c737ca8583cdfd"
+    }
+  },
+  "manifest": "81b73a7283ae195bb2e3327986fc4582652eb8239e33358cf2ceb161bdd003aa",
+  "revision": "addf3178a92f2617f6131840b8cb452362ede82e",
+  "run": 52136881593
+}

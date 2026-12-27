@@ -2,6 +2,8 @@
 
 This record covers the packaged Linux amd64 programs, private HTTPS service and generated read-only USB and saved raw-image paths. It excludes a public deployment, arbitrary host administration tools and the physical TrueNAS installation. Keep a stopped verified backup and the prior matching archive. Do not treat files found on USB media as application backups.
 
+The [current archive review](installation.md#exact-archive-and-advisories) repeats the fix checks on addf317. The [current result set](advisories-addf317.json) includes the complete list of remaining identifiers, scores and package relationships. No approval to use the physical server is implied.
+
 ## Evidence and risk decisions
 
 The [package recipe](../../../deployment/standalone/run23-media.sh) builds FFmpeg 9.1 with local inputs and pinned LibRaw containing [the correction](https://github.com/LibRaw/LibRaw/commit/42f89c165763272a5482a254c446337f8048e0df). The [recovery recipe](../../../deployment/standalone/run23-ntfs.sh) builds TestDisk and PhotoRec 7.2 against NTFS 2026.12.17. Runtime downloads are disabled. Keep their source archives, checksums, license files and build recipes together with the inventory. Older packages, including the distribution NTFS library, must not be copied over the new binaries.

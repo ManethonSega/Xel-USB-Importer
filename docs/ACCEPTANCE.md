@@ -1,5 +1,7 @@
 # Acceptance on the Lenovo
 
+[Clean installation and handover](evidence/run23/installation.md) used isolated VMs and generated sources. These results leave all H rows unperformed. Follow the [Run 24 entry checks](RUN_24.md) before any target work.
+
 **27 December 2026.** [Automatic continuation](evidence/run22-5/automatic-continuation.md) covers single and multiple volume imports in C and D+ after one operator decision. The [original 16 tasks](evidence/run22-5/private-server.md) were accepted on 26 December. The updated implementation at [f7f6034](https://github.com/ManethonSega/Xel-USB-Importer/tree/f7f6034109c93a7ede3f17ac97b2b59a72db71e5) remains limited to software and disposable labs. No physical or production acceptance. Run 23 awaits instruction.
 
 

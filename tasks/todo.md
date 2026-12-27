@@ -1,10 +1,10 @@
 ## Remaining work after Run 22.5
 
 [Run 23 checklist](#run-23-standalone-installation-dependency-qualification-and-migration) · [Run 24 checklist](#run-24-physical-lenovotruenas-qualification) · [Acceptance rules](../docs/RUN_EXECUTION_PROTOCOL.md#private-server-acceptance-after-run-225)
-**Current correction plan.** Reconcile distributor patches against installed binaries, verify the replacement archive and retain the prior backup. Pair installed TLS, account, wizard and server-side byte checks. Exercise denied, live, stopped and rollback transitions. Reassess the exact candidate before handover.
+**Latest verification.** [Archive, setup, handover and interrupted imports](../docs/evidence/run23/installation.md) cover both methods. Preserve the [current package hashes](../docs/evidence/run23/receipt-addf317.json), previous failures and [remaining distributor records](../docs/evidence/run23/applicability.md).
 
 
-[Run 23](../docs/evidence/run23/README.md) has two tasks accepted and six open. All five prepared-lab workflows passed on both methods. Run 24 is unstarted. Apply the [current operator scope](../docs/REQUIREMENTS.md#core-workflow) to all earlier extension entries. The six excluded comparison items are neither pending nor accepted work. Apply the same task-level acceptance and one review per parent to any corrections.
+[Run 23](../docs/evidence/run23/README.md) has six tasks accepted. T07 and T08 remain open. All five prepared-lab workflows passed on both methods. Run 24 is unstarted. Apply the [current operator scope](../docs/REQUIREMENTS.md#core-workflow) to all earlier extension entries. The six excluded comparison items are neither pending nor accepted work. Apply the same task-level acceptance and one review per parent to any corrections.
 
 ## Run 22.5 automatic continuation, 27 December 2026
 
@@ -533,11 +533,11 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 [Task matrix and acceptance criteria](../docs/RUN_23.md#task-matrix). Link each result once. Check a box only when its dependencies and observations pass.
 
 - [x] T01 Map baseline evidence, gaps, audit findings and required CI steps.
-- [ ] T02 Verify pinned tools, offline prerequisites, notices, SBOM, source obligations, advisories and failure handling.
-- [ ] T03 Prove clean C setup, wizard, diagnostics, denied access and a known-byte import.
-- [ ] T04 Prove clean D+ setup, wizard, diagnostics, helper controls and a known-byte import.
+- [x] T02 Verify pinned tools, offline prerequisites, notices, SBOM, source obligations, advisories and failure handling.
+- [x] T03 Prove clean C setup, wizard, diagnostics, denied access and a known-byte import.
+- [x] T04 Prove clean D+ setup, wizard, diagnostics, helper controls and a known-byte import.
 - [x] T05 Prove upgrade, transactional migration, failed backup refusal, restore and rollback. See [disposable state results](../docs/evidence/run23/README.md#t05-migration-and-rollback).
-- [ ] T06 Prove stopped administrator handover in both directions and reject unsafe switches.
+- [x] T06 Prove stopped administrator handover in both directions and reject unsafe switches.
 - [ ] T07 Verify drive browsing, NAS copy, whole-disk imaging, then detached browsing, extraction and scanning of that image. Qualify the exact release with full CI and independent offline reload.
 - [ ] T08 Close the consolidated review and strict audit, record the decision and hand off the immutable package.
 
