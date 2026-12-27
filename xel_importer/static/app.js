@@ -190,7 +190,7 @@ function renderDevice(){
   q("remember").hidden=q("once").hidden||reviewedPhysical;
   for(const id of ["release","reconnect-a","reconnect-b"])q(id).hidden=reviewedPhysical;
   q("unblock").hidden=d?.authorization!=="blocked";
-  q("approval-hint").textContent=sourceDecisionPending?"Updating source permission…":d?.automatic_continuation?"Continuing the original import automatically. Follow progress in History.":d?.reviewed_c_import?(allowed?"Choose the approved destination. The import folder is filled in when you have access.":"Choose Allow once. An interrupted file import can continue automatically when the same drive returns."):!d?"Connect a source under Device controls.":d.authorization==="blocked"?"Unblock this sample to request access.":d.native_sample&&pageId!=="import-panel"?"This sample supports file import only. Choose a whole-disk sample.":allowed?"Read access approved.":"Choose Allow once to read this sample for one job.";
+  q("approval-hint").textContent=sourceDecisionPending?"Updating source permission…":d?.automatic_continuation?"Continuing the original import automatically. Follow progress in Jobs.":d?.reviewed_c_import?(allowed?"Choose the approved destination. The import folder is filled in when you have access.":"Choose Allow once. An interrupted file import can continue automatically when the same drive returns."):!d?"Connect a source under Device controls.":d.authorization==="blocked"?"Unblock this sample to request access.":d.native_sample&&pageId!=="import-panel"?"This sample supports file import only. Choose a whole-disk sample.":allowed?"Read access approved.":"Choose Allow once to read this sample for one job.";
   for(const id of ["import-source","refresh-sources","reconnect-a","reconnect-b","native-source"])q(id).disabled=sourceDecisionPending;
   q("once").disabled=sourceDecisionPending||!d||d.authorization==="blocked";
   q("remember").disabled=sourceDecisionPending||!d||!d.recognition_reliable||d.authorization==="blocked";
@@ -495,8 +495,8 @@ async function openReport(job){
     const auto=r.state==="interrupted"&&kinds.has("resume-ready")&&kinds.has("mounted-released")&&
       !["control","resume-disabled","mounted-rsync","continuation-held"].some(k=>kinds.has(k));
     const successor=r.events?.find(e=>e.kind==="continued-by");
-    dd.textContent=successor?"See the next attempt in History ("+successor.detail+").":auto
-      ?"Reconnect the same drive in the same port. Xel automatically checks the original volumes, selection, destination and retained files before continuing. Check History for the next attempt."
+    dd.textContent=successor?"See the next attempt in Jobs ("+successor.detail+").":auto
+      ?"Reconnect the same drive in the same port. Xel automatically checks the original volumes, selection, destination and retained files before continuing. Check Jobs for the next attempt."
       :"Keep the existing folder. Automatic continuation is on hold. Check the report before starting another copy.";
     q("report-summary").append(dt,dd);
   }

@@ -102,3 +102,8 @@ function approve(){return card().children[2].children[0];}
   assert.equal(control("revoke").disabled,false);
   console.log("PASS: continuing imports hide duplicate approval and retain revoke.");
 }
+
+const jobsHelp=fs.readFileSync("xel_importer/static/index.html","utf8").split('id="history-panel"')[1].split('<form')[0];
+assert.match(jobsHelp,/automatically/i);
+assert.match(jobsHelp,/selected volumes/i);
+assert.doesNotMatch(jobsHelp,/single volume|approve .* again/i);
