@@ -6,12 +6,12 @@ Release qualification still requires an OS confinement boundary for untrusted me
 import json
 import os
 import pytsk3 as tsk
-from .paths import Denied, file_stamp, component
+from .paths import Denied, handle_stamp, component
 
 class Image(tsk.Img_Info):
     def __init__(self, handle):
         self.handle = handle
-        self.identity = file_stamp(os.fstat(handle.fileno()))
+        self.identity = handle_stamp(handle)
         self.length = self.identity[2]
         super().__init__(url="", type=tsk.TSK_IMG_TYPE_EXTERNAL)
     def get_size(self):
@@ -20,7 +20,7 @@ class Image(tsk.Img_Info):
         if (offset < 0 or size < 0 or offset > self.length or
                 size > self.length-offset):
             raise Denied("Read outside the reviewed image")
-        if file_stamp(os.fstat(self.handle.fileno())) != self.identity:
+        if handle_stamp(self.handle) != self.identity:
             raise Denied("Source image changed")
         self.handle.seek(offset)
         return self.handle.read(size)

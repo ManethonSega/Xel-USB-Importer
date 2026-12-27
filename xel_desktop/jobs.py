@@ -72,7 +72,7 @@ class Workspace:
     def register(self,path):
         p=str(Path(path).absolute())
         with paths.read_file(p) as f:
-            st=paths.file_stamp(os.fstat(f.fileno()))
+            st=paths.handle_stamp(f)
             digest=paths.hash_handle(f)
         key=uid()
         with self.connect() as c:
@@ -360,7 +360,7 @@ class Workspace:
         stage=Path(job["output"])/"staging"/paths.component(row["stage_name"] or (str(n)+"-"+uid()+".partial"))
         def verify(path,digest,identity):
             with paths.read_file(path) as f:
-                if paths.stamp(os.fstat(f.fileno()))!=json.loads(identity):
+                if paths.handle_identity(f)!=json.loads(identity):
                     raise Denied("Published or staged file identity changed")
                 if os.fstat(f.fileno()).st_size!=row["size"] or paths.hash_handle(f)!=digest:
                     raise Denied("Published or staged file verification failed")
@@ -392,7 +392,7 @@ class Workspace:
                     if length>row["size"]:raise Denied("Overlong source")
                     out.write(block);h.update(block)
                 out.flush();os.fsync(out.fileno())
-                identity=dump(paths.stamp(os.fstat(out.fileno())))
+                identity=dump(paths.handle_identity(out))
             if length!=row["size"]:raise Denied("Incomplete copy")
             digest=h.hexdigest()
             verify(stage,digest,identity)

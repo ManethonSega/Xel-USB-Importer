@@ -34,8 +34,23 @@ def directory(path):
     return p
 
 def directory_stamp(path):
-    p = directory(path)
+    p=directory(path)
+    if os.name=="nt":
+        from .winfiles import dir_identity
+        return dir_identity(p)
     return stamp(p.lstat())
+
+def handle_stamp(stream):
+    if os.name=="nt":
+        from .winfiles import fd_stamp
+        return fd_stamp(stream)
+    return file_stamp(os.fstat(stream.fileno()))
+
+def handle_identity(stream):
+    if os.name=="nt":
+        from .winfiles import fd_identity
+        return fd_identity(stream)
+    return stamp(os.fstat(stream.fileno()))
 
 def component(s):
     if (not isinstance(s, str) or not s or s in (".", "..") or
@@ -64,6 +79,20 @@ def read_file(path, expected=None):
     initial = ordinary(p.lstat())
     if not stat.S_ISREG(initial.st_mode):
         raise Denied("Only regular saved image files are supported")
+    if os.name=="nt":
+        from .winfiles import file
+        with file(p) as f:
+            before=handle_stamp(f)
+            if expected is not None and before!=expected:
+                raise Denied("Image identity or metadata changed")
+            yield f
+            if handle_stamp(f)!=before:
+                raise Denied("Image changed during read")
+            directory(p.parent)
+            with file(p) as current:
+                if handle_stamp(current)!=before:
+                    raise Denied("Image path changed during read")
+        return
     fd = os.open(p, os.O_RDONLY | getattr(os,"O_BINARY",0) |
                  getattr(os,"O_NOFOLLOW",0) | getattr(os,"O_NONBLOCK",0))
     with os.fdopen(fd,"rb") as f:
