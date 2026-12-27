@@ -34,10 +34,11 @@ class DeploymentReview:
     import_review: tuple | None
     image_review: tuple | None
     image_rate: int | None
+    recovery_folder: str | None = None
 
     @classmethod
     def parse(cls, row, *, include_expired=False):
-        if not isinstance(row, dict) or set(row) != {
+        if not isinstance(row, dict) or set(row)-{"recovery_folder"} != {
             "version", "purpose", "request", "epoch", "operator", "root",
             "parts", "parent", "import", "image", "expires",
         } or type(row["version"]) is not int or row["version"] != 1 or row["purpose"] != "disposable-dplus-browser":
@@ -85,7 +86,10 @@ class DeploymentReview:
             raise ValueError("Independent job review required")
         if imp and img and (imp[0] == img[0] or {imp[1], imp[2]} & {img[1].job, img[1].receipt}):
             raise ValueError("Independent jobs must not collide")
-        result=cls(request, epoch, operator, float(expires), root, parts, tuple(parent), imp, img, rate)
+        folder=storage.component(row["recovery_folder"]) if "recovery_folder" in row else None
+        if folder and (not imp or img or folder.casefold()==imp[0].casefold()):
+            raise ValueError('Separate recovery output and import-only review required')
+        result=cls(request, epoch, operator, float(expires), root, parts, tuple(parent), imp, img, rate, folder)
         if not include_expired and time.time()>=expires and not running_review(result):
             raise ValueError('Expired D+ review')
         return result
@@ -104,7 +108,9 @@ class DeploymentReview:
         import json
         if not self.import_review or self.image_review:
             raise SourceDenied('Slot requires an independent import-only review')
-        return hashlib.sha256(json.dumps([slot,asdict(self)],sort_keys=True,
+        data=asdict(self)
+        if self.recovery_folder is None:data.pop("recovery_folder")
+        return hashlib.sha256(json.dumps([slot,data],sort_keys=True,
             separators=(',',':'),allow_nan=False).encode()).digest()
 
     def receipts(self):

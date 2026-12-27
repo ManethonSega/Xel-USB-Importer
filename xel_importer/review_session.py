@@ -15,7 +15,7 @@ import time
 
 from . import storage
 from .c_authority import Authority, Destination, record_token
-from .c_profile import CDeploymentReview, PROFILE as C_PROFILE
+from .c_profile import CDeploymentReview, PROFILE_PATHS
 from .devices import SourceDenied
 from .dplus_authority import DplusPolicy
 from .dplus_multi import MultiReview
@@ -117,6 +117,7 @@ def slot_document(assignments, operator, root, parent):
                    root=root, parts=[], parent=parent, image=None)
         row['import'] = dict(name=storage.component(name), preflight=secrets.token_hex(16),
                              job=secrets.token_hex(16))
+        row['recovery_folder']='Recovered-'+secrets.token_hex(12)
         entries.append(dict(slot=binding.slot, review=row))
     result = dict(version=2, purpose='disposable-dplus-imports', slots=entries)
     MultiReview.parse(result)
@@ -152,7 +153,7 @@ def slot_reviews(controller, assignments, target, operator):
 
 
 @contextlib.contextmanager
-def guest_review(authority, cid, target, operator, name):
+def guest_review(authority, cid, target, operator, name, *, slot=0):
     if type(authority) is not Authority or target not in authority.config.destinations:
         raise SourceDenied('Independent guest authority required')
     parent = destination_pin(target, operator)
@@ -165,10 +166,11 @@ def guest_review(authority, cid, target, operator, name):
                operator=operator, expires=time.time()+900, root=target.id, root_path=target.path,
                source=target.source, root_identity=parent, parts=[], parent=parent,
                name=storage.component(name), preflight=secrets.token_hex(16), job=secrets.token_hex(16))
+    row['recovery_folder']='Recovered-'+secrets.token_hex(12)
     expected = CDeploymentReview.parse(row)
-    with publish_document(C_PROFILE, row, authority.config.peer_gid):
+    with publish_document(PROFILE_PATHS[slot], row, authority.config.peer_gid):
         authority.refresh()
-        if (CDeploymentReview.load() != expected or destination_pin(target, operator) != parent
+        if (expected not in CDeploymentReview.available() or destination_pin(target, operator) != parent
                 or authority.current.get(cid) != record):
             raise SourceDenied('Guest scope changed during admission')
         yield expected

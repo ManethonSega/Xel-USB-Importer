@@ -552,12 +552,13 @@ class ReviewedImports:
         from types import MappingProxyType
         self.operator=adapters[0].operator
         self.routes=MappingProxyType({a.connection.id:a for a in adapters})
-        if len(self.routes)!=len(adapters) or any(type(a) is not ReviewedImportAdapter
-                or a.operator!=self.operator or a.slot is None for a in adapters):
-            raise SourceDenied('Distinct reviewed D+ routes required')
+        guest=all(a.c_deployment_review is not None and a.slot is None for a in adapters)
+        if (len(self.routes)!=len(adapters) or any(type(a) is not ReviewedImportAdapter
+                or a.operator!=self.operator or not guest and a.slot is None for a in adapters)):
+            raise SourceDenied('Distinct reviewed routes for one installation required')
 
     def choose(self,cid):
-        if cid not in self.routes:raise SourceDenied('No reviewed D+ slot for this connection')
+        if cid not in self.routes:raise SourceDenied('No reviewed slot for this connection')
         return self.routes[cid]
 
     def bind_preview_scope(self,cid,*args):return self.choose(cid).bind_preview_scope(cid,*args)

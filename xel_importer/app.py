@@ -49,6 +49,10 @@ class Folder(Body):
     root: str = Field(max_length=128)
     parts: list[str] = Field(default_factory=list,max_length=512)
     name: str = Field(max_length=255)
+class DirectScan(Folder):
+    connection: str = Field(max_length=128)
+    confirm_healthy: bool = Field(strict=True)
+
 class AccessRequest(Body):
     path: str = Field(min_length=1,max_length=2048)
 class DestinationReview(Body):
@@ -367,47 +371,61 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
 
     def refresh_c_review():
         if mode!="C" or reviewed_lab is not None:return
-        from .c_profile import CDeploymentReview
         manager=app.state.jobs
         with review_lock,manager.lock:
-            if manager.active or manager.preview_source or manager.preview_image or manager.scanning:return
+            if manager.preview_source or manager.preview_image or manager.scanning:return
             with db.connect() as conn:
-                if conn.execute("SELECT 1 FROM jobs WHERE state IN ('queued','running') LIMIT 1").fetchone():return
+                busy={r[0] for r in conn.execute("SELECT connection_id FROM jobs WHERE state IN ('queued','running')")}
 
             from .mounted_continuation import recover_released
             recover_released(db,waiting_only=True,method='C')
 
-            def clear():
-                old=app.state.deployment_profile
-                if old is not None:
-                    app.state.c_revoked_receipts.update((old.preflight,old.job))
-                app.state.reviewed_import=None
-                app.state.imports.adapter=app.state.adapter
-                app.state.deployment_profile=None
-            try:
-                profile=CDeploymentReview.load()
-                if profile==app.state.deployment_profile:
-                    if not profile.authority_current():clear()
-                    return
-                clear()
-                revoked=app.state.c_revoked_receipts
-                if len(revoked)>=512 or profile.preflight in revoked or profile.job in revoked:return
-                imp=profile.compose(db,app.state.adapter)
-            except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied,ImportDenied):
-                clear();return
-            app.state.reviewed_import=imp
-            app.state.imports.adapter=imp
-            app.state.deployment_profile=profile
+            from .c_profile import guest_routes
+            routes=guest_routes(db,app.state.adapter,app.state.reviewed_import,
+                                app.state.c_revoked_receipts)
+            if busy:
+                before=app.state.reviewed_import
+                def pinned(obj):
+                    if obj is None:return {}
+                    return obj.routes if isinstance(obj,ReviewedImports) else {obj.connection.id:obj}
+                prior=pinned(before)
+                updated=pinned(routes)
+                if any(c not in prior or updated.get(c) is not prior[c] for c in busy):return
+            app.state.imports.adapter=routes or app.state.adapter
+            app.state.reviewed_import=routes
+            app.state.deployment_profile=getattr(routes,'c_deployment_review',None)
 
     def refresh_dplus_review():
         if mode!="D+" or reviewed_lab is not None:return
-        # The web process can only consume a root-owned review. Adapter
-        # replacement is permitted only with no queued or active work/preview.
+        # A busy registry may refresh only unrelated slots while retaining
+        # every queued and running source and its exact approval object.
         manager=app.state.jobs
         with review_lock,manager.lock:
-            if manager.active or manager.preview_source or manager.preview_image or manager.scanning:return
+            if manager.preview_source or manager.preview_image or manager.scanning:return
             with db.connect() as conn:
-                if conn.execute("SELECT 1 FROM jobs WHERE state IN ('queued','running') LIMIT 1").fetchone():return
+                busy={r[0] for r in conn.execute("SELECT connection_id FROM jobs WHERE state IN ('queued','running')")}
+            if busy or manager.active:
+                from .dplus_multi import MultiReview
+                prior=app.state.reviewed_import
+                old=app.state.deployment_profile
+                if not isinstance(prior,ReviewedImports) or type(old) is not MultiReview:return
+                try:
+                    fresh=DeploymentReview.load()
+                    if type(fresh) is not MultiReview or fresh==old:return
+                    if any(c not in prior.routes or prior.routes[c].slot not in fresh.entries for c in busy):return
+                    if any(a.connection.device in {v[0] for v in manager.active.values()}
+                           and a.slot not in fresh.entries for a in prior.routes.values()):return
+                    retained={t for pair in old.entries if pair in fresh.entries for t in pair[1].receipts()}
+                    revoked=app.state.dplus_revoked_receipts
+                    revoked.update(old.receipts()-retained)
+                    if fresh.receipts()&revoked or len(revoked)>=768:return
+                    _,updated,_=fresh.compose(db,app.state.adapter,prior)
+                    if any(updated.routes.get(c) is not prior.routes[c] for c in busy):return
+                    app.state.reviewed_import=app.state.imports.adapter=updated
+                    app.state.deployment_profile=fresh
+                except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied,ImportDenied):
+                    return
+                return
 
             from .mounted_continuation import recover_released
             recover_released(db,waiting_only=True)
@@ -617,7 +635,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                     r["available"]=True
                     r["free_bytes"]=os.fstatvfs(fd).f_bavail*os.fstatvfs(fd).f_frsize
                     r["writable_hint"]=os.access(f"/proc/self/fd/{fd}",os.W_OK)
-            except storage.StorageDenied:
+            except (OSError,storage.StorageDenied):
                 r["available"]=False
         with db.connect() as conn:
             schema=conn.execute("PRAGMA user_version").fetchone()[0]
@@ -725,6 +743,9 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                             continue
                         if route.grant is None or route.grant == grant:
                             source["reviewed_folder"] = route.name
+                            if not route.preflight_used and not route.automatic_parent:
+                                from .direct_recovery import recovery_folder
+                                source["direct_scan"]=recovery_folder(route)
             active=active_image_review()
             image=active or app.state.dplus_pending_image
             if image is not None and image.operator==uid:
@@ -849,6 +870,15 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             conn.execute("UPDATE import_settings SET min_free_bytes=? WHERE id=1",(payload.min_free_bytes,))
             record_settings_change(conn,uid,"space",before,{"min_free_bytes":payload.min_free_bytes})
         return {"min_free_bytes":payload.min_free_bytes}
+
+    @app.post("/api/recovery/connected",status_code=202)
+    def scan_connected(payload: DirectScan,request: Request):
+        from .direct_recovery import submit
+        uid=operator(request)
+        with review_lock:
+            refresh_c_review()
+            refresh_dplus_review()
+            return {"job":submit(app.state.imports,uid,payload)}
 
     @app.post("/api/imports/preflight")
     def import_preflight(payload: ImportRequest,request: Request):
@@ -1249,6 +1279,9 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                         d["bytes_verified"]=None;d["errors"]=None
                     # Checkpoint rate is not a continuous source throughput measurement.
                     d["speed"]=None
+                if d['operation']=='direct':
+                    d['work_label']='saved candidate bytes'
+                    d['bytes_verified']=conn.execute('SELECT COALESCE(SUM(bytes),0) FROM manifests WHERE job_id=? AND verified=1',(d['id'],)).fetchone()[0]
                 d["work_bytes"]=d["bytes_verified"]
                 if d['operation']=='import':
                     from .db import reviewed_import_history
@@ -1276,6 +1309,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                     "Partial or failed: review report" if d["state"]=="failed" else
                     "Review required: "+d["detail"] if d["state"]=="interrupted" else
                     "Cancelled; retained output" if d["state"]=="cancelled" else d["queue_reason"])
+                if d["operation"]=="direct" and d["state"]=="completed":d["alert"]=d["detail"]
                 result.append(d)
             return result
 
@@ -1325,17 +1359,22 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         uid=operator(request);row=owned_job(uid,j)
         if row["operation"]=="import":report=app.state.imports.report(uid,j)
         elif row["operation"] in ("image","recovery","register","verify"):report=app.state.archives.report(uid,j)
-        elif row["operation"]=="sample":
+        elif row["operation"] in ("sample","direct"):
             with db.connect() as conn:
                 manifest=[dict(m) for m in conn.execute("SELECT relative_path,bytes,sha256,verified FROM manifests WHERE job_id=?",(j,))]
                 events=[dict(e) for e in conn.execute("SELECT kind,detail,created FROM events WHERE job_id=? ORDER BY id",(j,))]
             entries=[{"path":report_path(m["relative_path"],legacy_sample=True),"bytes":m["bytes"],
                       "sha256":m["sha256"],"status":"verified" if m["verified"] else "mismatch"}
                      for m in manifest]
-            report={"id":j,"state":row["state"],"detail":row["detail"],"operation":"sample",
+            report={"id":j,"state":row["state"],"detail":row["detail"],"operation":row["operation"],
                     "destination":[row["root_id"],*report_path(row["relative_path"],legacy_sample=True)],
                     "entries":entries,"events":events,"verified_files":sum(e["status"]=="verified" for e in entries),
                     "bytes_verified":sum(e["bytes"] for e in entries if e["status"]=="verified")}
+            if row["operation"]=="direct":
+                report["candidates"]=next((int(e["detail"]) for e in events if e["kind"]=="candidates"),None)
+                report["saved_files"]=len(entries)
+                report["warning"]="Output bytes checked. Original deleted contents may have been overwritten."
+                for e in entries:e["status"]="possible deleted file"
         else:raise ImportDenied("No detailed report for this operation")
         with db.connect() as conn:
             control=conn.execute("SELECT * FROM job_controls WHERE job_id=?",(j,)).fetchone()

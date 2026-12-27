@@ -152,7 +152,7 @@ class JobManager:
                 for row in rows:
                     j=row["id"]
                     if j in self.active:continue
-                    device=row["device_id"];deep=row["mode"]=="deep";saved=row["saved_id"]
+                    device=row["device_id"];deep=row["mode"]=="deep" or row["operation"]=="direct";saved=row["saved_id"]
                     reason=None
                     if row["not_before"] is not None and row["not_before"]>time.time():reason="Scheduled start"
                     elif device and (device==self.preview_source or any(a[0]==device for a in self.active.values())):reason="Waiting for physical source"
@@ -225,6 +225,9 @@ class JobManager:
         try:
             with telemetry.worker_scope(j):
                 if operation=="import":self.imports.run(j)
+                elif operation=="direct":
+                    from .direct_recovery import run
+                    run(self.imports,j)
                 elif operation=="image":self.archives.run_image(j)
                 elif operation in ("register","verify"):self.archives.run_catalog(j)
                 else:self.archives.run_recovery(j)

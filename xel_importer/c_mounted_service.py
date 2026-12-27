@@ -7,7 +7,7 @@ import hashlib
 import json
 
 from . import c_authority
-from .c_profile import PROFILE
+from .c_profile import PROFILE_PATHS
 from .devices import SourceDenied
 from .review_session import guest_review, retire_orphan
 
@@ -29,10 +29,14 @@ class GuestAdmission:
         self.target = targets[0]
         self.operator = self.target.operators[0]
         self.lock = threading.Lock()
-        self.session = contextlib.ExitStack()
-        self.review = None
+        self.slots = {}
         self.closed = False
-        retire_orphan(PROFILE, self.clear)
+        for path in PROFILE_PATHS:
+            retire_orphan(path, self.clear)
+
+    @property
+    def review(self):
+        return self.slots[0][0] if 0 in self.slots else None
 
     def clear(self):
         a = self.authority
@@ -47,24 +51,45 @@ class GuestAdmission:
             a = self.authority
             with a.lock:
                 observed = {cid: r for cid, r in a.current.items() if r.eligible and r.read_only}
-            if self.review is not None:
+                if not a.journal.healthy() or a.journal.restart_blocked:
+                    observed = {}
+                retire = []
+                for slot,(review,session) in self.slots.items():
+                    cid = review.epoch
+                    if cid not in observed or (not a._busy(observed[cid]) and
+                            ((cid,review.job) in a.consumed or time.time() >= review.expires)):
+                        retire.append(slot)
+            for slot in retire:
+                self.slots.pop(slot)[1].close()
+            claimed = {r.epoch for r,_ in self.slots.values()}
+            for cid,record in sorted(observed.items(), key=lambda item:item[1].port):
+                if cid in claimed:
+                    continue
                 with a.lock:
-                    consumed=(self.review.epoch,self.review.job) in a.consumed
-                if self.review.epoch in observed:
-                    if not consumed and time.time()<self.review.expires:return
-                    if not self.clear():return
-                self.session.close()
-                self.review = None
-            if len(observed) != 1 or not self.clear():
-                return
-            cid = next(iter(observed))
-            self.review = self.session.enter_context(
-                guest_review(a, cid, self.target, self.operator, name or suggested_name(observed[cid])))
+                    if a._busy(record):
+                        continue
+                slot = next((i for i in range(len(PROFILE_PATHS)) if i not in self.slots), None)
+                if slot is None:
+                    break
+                folder = name if name and len(observed)==1 else suggested_name(record)
+                session = contextlib.ExitStack()
+                try:
+                    review = session.enter_context(guest_review(a,cid,self.target,self.operator,folder,slot=slot))
+                except SourceDenied:
+                    with a.lock:
+                        if (a.health=='disposable-qualification' and a.journal.healthy()
+                                and not a.journal.restart_blocked
+                                and (a.current.get(cid)!=record or a._busy(record))):
+                            continue
+                    raise
+                self.slots[slot]=(review,session)
 
     def close(self):
-        with self.lock:
+        with self.lock, contextlib.ExitStack() as cleanup:
             self.closed = True
-            self.session.close()
+            for _,session in self.slots.values():
+                cleanup.callback(session.close)
+            self.slots.clear()
 
 
 if __name__ == '__main__':

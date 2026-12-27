@@ -34,11 +34,11 @@ class MultiReview:
             if review.image_review is not None or not review.import_review:
                 raise ValueError('Import-only slot required')
             operators.add(review.operator)
-            output=(review.parent,review.import_review[0].casefold())
+            folders={(review.parent,name.casefold()) for name in (review.import_review[0],review.recovery_folder) if name}
             ids={review.epoch,*review.receipts()}
-            if len(operators)!=1 or len(ids)!=3 or ids&tokens or output in outputs:
+            if len(operators)!=1 or len(ids)!=3 or ids&tokens or folders&outputs:
                 raise ValueError('Distinct receipts, epochs and outputs required for one operator')
-            outputs.add(output);tokens.update(ids)
+            outputs.update(folders);tokens.update(ids)
             reviews[item['slot']]=review
             entries.append(dict(slot=item['slot'],request=review.request.row()))
         boot=current_boot_id()

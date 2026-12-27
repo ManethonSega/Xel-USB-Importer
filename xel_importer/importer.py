@@ -172,10 +172,11 @@ class ImportEngine:
         selected=None if selection is None else [tuple(p) for p in selection]
         if selected is not None and not selected:
             raise ImportDenied("Select at least one folder, file or volume")
-        available={(v["id"],) for v in volumes}
-        available.update((v.id,*e.path) for v in readable for e in v.entries)
-        if selected is not None and any(p not in available for p in selected):
-            raise ImportDenied("Selection is unknown or changed; refresh the inventory")
+        if selected is not None:
+            missing=set(selected)-{(v['id'],) for v in volumes}
+            for v in readable:
+                if missing:missing.difference_update((v.id,*e.path) for e in v.entries)
+            if missing:raise ImportDenied("Selection is unknown or changed; refresh the inventory")
         entries=[];issues=[]
         for vid,vinfo in info.items():
             relevant=[p for p in selected or [] if p and p[0]==vid]
@@ -189,18 +190,24 @@ class ImportEngine:
             if len(rows)!=len(volume.entries):
                 issues.append({"path":[vid],"severity":"error","detail":"Duplicate source paths; volume refused"})
                 continue
-            included={path for path in rows if selected is None or any(
-                path_prefix(p,(vid,*path)) or path_prefix((vid,*path),p) for p in relevant)}
+            chosen={p[1:] for p in relevant}
+            ancestors={p[:depth] for p in chosen for depth in range(1,len(p))}
+            def included(path):
+                return (selected is None or path in ancestors
+                        or any(path[:depth] in chosen for depth in range(len(path)+1)))
             # Detect collisions among all source siblings, including those outside selection.
-            groups=defaultdict(list)
+            groups={};collisions=set()
             for path in rows:
-                if path:groups[(path[:-1],path_key(path[-1]))].append(path)
-            collisions={p for group in groups.values() if len(group)>1 for p in group}
+                if not path:continue
+                previous=groups.setdefault((path[:-1],path_key(path[-1])),path)
+                if previous!=path:collisions.update((previous,path))
+            del groups
             bad={}
-            for path in sorted(rows,key=lambda x:(len(x),x)):
+            ordered=sorted(rows,key=lambda x:(len(x),x))
+            for path in ordered:
                 e=rows[path]
                 reason=None
-                if not path or any(path_prefix(p,path) for p in bad):
+                if not path or path[:-1] in bad:
                     reason="Ancestor cannot be reproduced safely"
                 elif len(path)>1 and (path[:-1] not in rows or rows[path[:-1]].kind!="dir"):
                     reason="Source directory inventory is inconsistent"
@@ -217,7 +224,8 @@ class ImportEngine:
                 issues.append({"path":[vid],"severity":"error","detail":str(exc)})
                 continue
             entries.append({"path":[vid],"kind":"dir","bytes":0,"mtime_ns":None,"atime_ns":None,"status":"pending","detail":""})
-            for path in sorted(included,key=lambda x:(len(x),x)):
+            for path in ordered:
+                if not included(path):continue
                 e=rows[path];reason=bad.get(path,"")
                 entry={"path":[vid,*path],"kind":e.kind,"bytes":e.size,"mtime_ns":e.mtime_ns,
                        "atime_ns":e.atime_ns,"status":"skipped" if reason else "pending","detail":reason}
@@ -265,6 +273,11 @@ class ImportEngine:
     def _path_conflict(self,conn,root,parts,name,parent_id,exclude=None):
         single=None if type(exclude) is frozenset else exclude
         proposed=PurePosixPath(root["path"],*parts,name).parts
+        for row in conn.execute("""SELECT jobs.relative_path,roots.path FROM jobs
+                                    JOIN roots ON roots.id=jobs.root_id WHERE jobs.operation='direct'"""):
+            existing=PurePosixPath(row['path'],*decode(row['relative_path'])).parts
+            if path_prefix(existing,proposed) or path_prefix(proposed,existing):
+                raise ImportDenied("Destination overlaps a connected-drive recovery")
         for row in conn.execute("""SELECT archive_tasks.*,roots.path AS root_path FROM archive_tasks
                                  JOIN jobs ON job_id=jobs.id JOIN roots ON root_id=roots.id
                                  WHERE (? IS NULL OR job_id<>?)""",(single,single)):
@@ -971,7 +984,15 @@ class ImportEngine:
         for item in entries+issues:item["path"]=list(decode(item["path"]))
         if storage.granted_root(self.db,uid,row["root_id"])!=grant:
             raise storage.StorageDenied("Destination permission changed while loading report")
-        return {"id":job,"state":row["state"],"detail":row["detail"],"medium":row["medium_id"],
+        files=[e for e in entries if e['kind']=='file']
+        verified=sum(e['status']=='verified' for e in files)
+        published=sum('publication' in e and e['status']!='verified' for e in files)
+        skipped=sum(e['status']=='skipped' for e in entries)
+        failures=sum(e['severity']=='error' for e in issues)
+        remaining=sum(e['status'] not in ('verified','skipped') and 'publication' not in e for e in files)
+        return {"transfer_summary":{"verified_files":verified,"retained_files":published,
+                    "remaining_files":remaining,"skipped_entries":skipped,"errors":failures},
+                "id":job,"state":row["state"],"detail":row["detail"],"medium":row["medium_id"],
                 "source_connection":row["connection_id"],"selection":json.loads(row["selection"]),"destination_root":row["root_id"],
                 "destination_parts":[*decode(row["destination_parts"]),row["destination_name"]],"retained_staging":row["stage_name"],
                 "estimated_bytes":row["estimated_bytes"],"bytes_verified":row["bytes_verified"],

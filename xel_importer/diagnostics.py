@@ -203,11 +203,19 @@ def report(db,uid,mode,secure,adapter=None):
     inventory=adapter.summary() if adapter is not None else None
     def step(title,status,detail,link):
         return {"title":title,"status":status,"detail":detail,"link":link}
+    ports=(inventory or {}).get("configured_ports",0)
+    candidates=(inventory or {}).get("candidates",0)
+    port_help=(f"{ports} configured ports, {candidates} observed drives. "
+               + ("Connect test drives on separate approved ports. " if ports>=2 else
+                  "Configure two separate USB ports for parallel testing. "))
+    share_help=(f"{available} accessible destinations, {writable_hint} writable indications. "
+                + (f"Least available space after reservations: {min(usable)//2**20} MiB. " if usable
+                   else "Check the mounted share and your folder permission. "))
     setup=[
-      step("Deployment and USB protection","Blocked","Mode "+mode+". No physical acquisition authority is qualified. Keep originals disconnected.","activation-panel"),
+      step("Deployment and USB protection","Blocked","Mode "+mode+". "+port_help+"Physical access is unverified. Keep originals disconnected.","activation-panel"),
       step("HTTPS and local account","Review" if secure else "Blocked","Signed in over HTTPS. Confirm CA recognition on every browser independently." if secure else "Loopback development HTTP only. Install a trusted local certificate before LAN use.","diagnostics-panel"),
       step("SSD application state","Ready" if state_private and state_free is not None and state_free>=64*2**20 else "Review","Private state and free space checked. SSD placement and backups require administrator confirmation.","diagnostics-panel"),
-      step("Archive share and permission","Review" if available and writable_hint and usable and min(usable)>0 else "Blocked","Review authorized RAIDZ2 dataset, exact CIFS mount and scoped account. A write hint is not ACL qualification.","destinations"),
+      step("Archive share and permission","Review" if available and writable_hint and usable and min(usable)>0 else "Blocked",share_help+"Preview an import to check actual write access.","destinations"),
       step("CPU, memory and bundled tools","Blocked" if not all(present.values()) or any(v in ("mismatch","unavailable") for v in integrity.values()) else "Ready" if resources["hard_limits_match"] and all(v=="matches" for v in integrity.values()) else "Review","Compare requested versus enforced limits and tool fingerprints. Restart after stopped administrator changes.","settings-panel"),
       step("Disposable sample and reports","Review" if sample else "Pending","A setup sample passed read-back verification. Review its report before proceeding." if sample else "Run the sample in demo mode. For C and D+, check the disposable import report in History.","sample-panel" if mode=="demo" else "history-panel")]
     return {"format":1,"version":__version__,"mode":mode,"transport":"https" if secure else "local development",

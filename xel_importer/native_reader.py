@@ -762,7 +762,7 @@ class ImageReader:
         A dirty/flagged volume is not retried. A failed allocated inventory
         is not promoted to readable because a candidate scan succeeds.
         """
-        if isinstance(self.fd,AuthorityStream):raise SourceDenied("Live deleted-file recovery is not qualified")
+        if isinstance(self.fd,AuthorityStream) and getattr(self,"direct_channel",None) is not self.fd:raise SourceDenied("Direct scan approval required")
         self._close_session()
         self.deleted={};self.deleted_volumes={}
         for v in self.volumes:
@@ -793,7 +793,7 @@ class ImageReader:
         return self.deleted
 
     def read(self,volume,path,offset,length,deleted=False,attribute_id=None):
-        if deleted and isinstance(self.fd,AuthorityStream):raise SourceDenied("Live deleted-file recovery is not qualified")
+        if deleted and isinstance(self.fd,AuthorityStream) and getattr(self,"direct_channel",None) is not self.fd:raise SourceDenied("Direct scan approval required")
         if self.fd is None or type(offset) is not int or type(length) is not int or offset<0 or not 0<=length<=1048576:
             raise SourceDenied("Invalid native file read")
         v=self.deleted_volumes.get(volume) if deleted else next((v for v in self.volumes if v.id==volume and v.status=="readable"),None)

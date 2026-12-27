@@ -199,6 +199,8 @@ function renderDevice(){
   q("revoke").disabled=sourceDecisionPending||!d;
   q("release").disabled=sourceDecisionPending||!d||d.busy;
   q("inventory").disabled=q("preview").disabled=!readReady||(reviewedPhysical&&!d?.reviewed_folder);
+  q("scan-connected").hidden=q("connected-hint").hidden=!d?.direct_scan;
+  q("scan-connected").disabled=!readReady||!d?.reviewed_folder;
   q("image-preview").disabled=!readReady||!!d?.native_sample||(reviewedPhysical&&!d?.reviewed_c_imaging);
   const review=reviewedPhysical&&d?.reviewed_c_imaging;
   q("image-retries").disabled=!!review;
@@ -398,6 +400,7 @@ q("inventory").onclick=()=>run(async()=>{
     JSON.stringify(body)===JSON.stringify(requestBody());
   let data;
   try{
+    if(body)q("scan-connected").hidden=q("connected-hint").hidden=true;
     data=body?await reviewedListing(body,current):await api("sources/"+encodeURIComponent(q("import-source").value)+"/inventory");
   }catch(error){
     if(sourceDecisionPending||sequence!==inventoryRequest||(body&&!current()))return;
@@ -428,6 +431,21 @@ function requestBody(){
   return {connection:q("import-source").value,root:selected,parts:[...parts],name:q("import-name").value,
           selection:q("all-files").checked?null:[...selectedPaths.values()],...(reviewedPhysical?{}:scheduled("import-schedule"))};
 }
+q("scan-connected").onclick=()=>run(async()=>{
+  const drive=selectedDevice();
+  if(!drive?.direct_scan||sourceDecisionPending)throw new Error("Refresh the drive list and select a fresh drive.");
+  const {connection,root,parts}=requestBody(),name=drive.direct_scan;
+  if(!root||!name)throw new Error("Choose the approved server folder first.");
+  const message="Scan "+drive.model+" on "+drive.port+" for deleted files? Confirm this is a healthy test drive. Xel will read it without writing and save possible matches in "+[root,...parts,name].join(" / ")+".";
+  if(!confirm(message))return;
+  invalidatePreview();
+  q("scan-connected").disabled=true;
+  try{
+    await api("recovery/connected",{connection,root,parts,name,confirm_healthy:true});
+    jobSubmitted("Drive scan submitted. Check the report for saved candidates.");
+    await refreshJobs();
+  }finally{await refreshSources();}
+});
 q("preview").onclick=()=>run(async()=>{
   invalidatePreview();const epoch=importPreviewEpoch,body=requestBody();
   requireName("import-name");
@@ -476,6 +494,9 @@ async function openReport(job){
   for(const [label,value] of [
     ["State",r.state],["Details",r.detail],["Destination",r.destination_parts.join(" / ")],
     [incomplete?"Verification":"Verified",verification],
+    ...(r.transfer_summary?[["Retained files to recheck",r.transfer_summary.retained_files],
+      ["Files remaining",r.transfer_summary.remaining_files],["Skipped entries",r.transfer_summary.skipped_entries],
+      ["Errors",r.transfer_summary.errors]]:[]),
     ["Selection",r.selection===null?"All accessible volumes":JSON.stringify(r.selection)],
     ["Retained staging",r.retained_staging]
   ]){
@@ -528,8 +549,15 @@ async function openReport(job){
 async function openSampleReport(job){
   const r=await api("jobs/"+encodeURIComponent(job)+"/report");
   currentReport=null;q("report-panel").hidden=false;
-  fields(q("report-summary"),[["State",r.state],["Details",r.detail],["Destination",r.destination.join(" / ")],["Verified",fmtBytes(r.bytes_verified)+" · "+r.verified_files+" files"]]);
+  fields(q("report-summary"),[["State",r.state],["Details",r.detail],["Destination",r.destination.join(" / ")],[r.operation==="direct"?"Saved candidates":"Verified",fmtBytes(r.bytes_verified)+" · "+r.verified_files+" files"]]);
   q("report-issues").replaceChildren();q("report-entries").replaceChildren();
+  if(r.operation==="direct"){
+    item(q("report-issues"),r.warning);
+    for(const event of r.events.filter(e=>e.kind==="candidate")){
+      const [file,...source]=JSON.parse(event.detail);
+      item(q("report-issues"),source.join(" / ")+" → "+file);
+    }
+  }
   for(const entry of r.entries)item(q("report-entries"),entry.path.join(" / ")+" · SHA-256 "+entry.sha256,entry.status);
   q("resume").hidden=true;go("report-panel");
 }
@@ -587,8 +615,8 @@ async function refreshJobsOnce(){
     state.className="report-status";state.textContent=j.state+" · "+j.operation+" · ";
     const phase=j.state==="running"&&j.reviewed_import&&j.stage;
     detail.append(state,document.createTextNode(phase||j.detail||j.operation));li.append(detail);
-    if(["import","image","recovery","register","verify"].includes(j.operation)){
-      const target=document.createElement("p");target.textContent=driveLabel(j.source_label,j.reviewed_import?j.source_port:null)+" → "+[j.root_id,...j.destination].join(" / ");
+    if(["import","image","recovery","register","verify","direct"].includes(j.operation)){
+      const target=document.createElement("p");target.textContent=driveLabel(j.source_label,j.reviewed_import||j.operation==="direct"?j.source_port:null)+" → "+[j.root_id,...j.destination].join(" / ");
       li.append(target);
       const progress=document.createElement("progress");if(j.estimated_bytes!==null&&j.work_bytes!=null){progress.max=Math.max(1,j.estimated_bytes);progress.value=j.work_bytes;}else if(j.work_bytes==null&&j.operation==="image"){progress.removeAttribute("value");}else if(j.state!=="running"){progress.max=1;progress.value=j.state==="completed"?1:0;}
       progress.setAttribute("aria-label",j.work_label+" bytes");
@@ -604,7 +632,7 @@ async function refreshJobsOnce(){
       if(j.native_io?.active_native_processes){const io=document.createElement("p");io.className="hint";io.textContent="Live native children: "+j.native_io.active_native_processes+" · kernel read/write counters "+fmtBytes(j.native_io.read_bytes)+" / "+fmtBytes(j.native_io.write_bytes)+" (not USB speed)";li.append(io);}
       const actions=document.createElement("div");actions.className="actions";
       const add=(name,fn)=>{const b=document.createElement("button");b.className="secondary";b.textContent=name;b.onclick=()=>run(fn);actions.append(b);};
-      add("View report",()=>j.operation==="import"?openReport(j.id):openArchiveReport(j.id));
+      add("View report",()=>j.operation==="import"?openReport(j.id):j.operation==="direct"?openSampleReport(j.id):openArchiveReport(j.id));
       for(const type of ["json","csv","text"]){const a=document.createElement("a");a.href="/api/jobs/"+j.id+"/report?format="+type;a.download="xel-"+j.id+"."+type;a.textContent=type.toUpperCase()+" report";actions.append(a);}
       const action=async a=>{await api("jobs/"+j.id+"/action",{action:a});await refreshJobs();};
       const disposableImport=(reviewedPhysical||j.reviewed_import)&&j.operation==="import";
@@ -613,7 +641,7 @@ async function refreshJobsOnce(){
       if(j.state==="queued"){add("Move first",()=>action("first"));add("Move last",()=>action("last"));}
       if(["queued","running"].includes(j.state)){
         if(!j.request){
-          if(!disposableImport)add("Pause",()=>action("pause"));
+          if(!disposableImport&&j.operation!=="direct")add("Pause",()=>action("pause"));
           else add("Stop and keep files",()=>action("pause"));
           add("Cancel",async()=>{if(confirm("Cancel this job? Partial output will be retained."))await action("cancel");});
         }

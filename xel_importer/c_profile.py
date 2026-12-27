@@ -26,6 +26,9 @@ from .devices import SourceDenied
 PROFILE = Path('/etc/xel-importer/c-review/profile.json')
 
 
+PROFILE_PATHS = (PROFILE, PROFILE.with_name('profile-2.json'))
+
+
 def _identity(value):
     if (type(value) is not list or len(value)!=2 or any(type(n) is not int or not 0<=n<2**63 for n in value)
             or not value[1]):
@@ -76,12 +79,13 @@ class CDeploymentReview:
     name: str
     preflight: str
     job: str
+    recovery_folder: str | None = None
 
     @classmethod
     def parse(cls,row):
         fields={'version','purpose','epoch','observation','operator','expires','root','root_path','source',
                 'root_identity','parts','parent','name','preflight','job'}
-        if (type(row) is not dict or set(row)!=fields or type(row['version']) is not int
+        if (type(row) is not dict or set(row) not in (fields,fields|{'recovery_folder'}) or type(row['version']) is not int
                 or row['version']!=1 or row['purpose']!='disposable-c-browser'):
             raise ValueError('Invalid disposable C profile')
         epoch,observation,operator,expires,root,path,source,parts,preflight,job=(
@@ -98,13 +102,36 @@ class CDeploymentReview:
         Destination.parse({'id':root,'path':path,'source':source,'operators':[operator]})
         result=cls(epoch,observation,operator,float(expires),root,path,source,_identity(row['root_identity']),
                    tuple(storage.component(part) for part in parts),_identity(row['parent']),
-                   storage.component(row['name']),preflight,job)
+                   storage.component(row['name']),preflight,job,
+                   storage.component(row['recovery_folder']) if 'recovery_folder' in row else None)
+        if result.recovery_folder and result.name.casefold()==result.recovery_folder.casefold():
+            raise ValueError('Recovery must use a separate folder')
         if time.time()>=expires and not running_review(result):raise ValueError('Expired C review')
         return result
 
     @classmethod
     def load(cls):
         return cls.parse(trusted_json(PROFILE))
+
+    @classmethod
+    def available(cls):
+        # Independent aliases, so a reconnect cannot replace another drive's
+        # active receipt. Each alias has the original root ownership checks.
+        profiles=[]
+        for i,path in enumerate(PROFILE_PATHS):
+            try:
+                profile=cls.load() if i==0 else cls.parse(trusted_json(path))
+            except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied):
+                continue
+            profiles.append(profile)
+        outputs=[(p.parent,n.casefold()) for p in profiles for n in (p.name,p.recovery_folder) if n]
+        if (len({p.epoch for p in profiles})!=len(profiles)
+                or len({p.observation for p in profiles})!=len(profiles)
+                or len(set(outputs))!=len(outputs)
+                or len({t for p in profiles for t in (p.preflight,p.job)})!=2*len(profiles)
+                or len({p.operator for p in profiles})>1):
+            raise SourceDenied('Conflicting guest source reviews')
+        return tuple(profiles)
 
     def ticket(self,cid,job,operator,root,observation):
         if ((cid,operator,root,observation)!=(self.epoch,self.operator,self.root,self.observation)
@@ -145,7 +172,7 @@ class CDeploymentReview:
         def current(r):
             if revoked.is_set():return False
             try:
-                if (time.time()>=self.expires and not running_review(self)) or self.load()!=self:
+                if (time.time()>=self.expires and not running_review(self)) or self not in self.available():
                     revoked.set();return False
                 with adapter.lock:
                     adapter._refresh()
@@ -157,6 +184,28 @@ class CDeploymentReview:
         return ReviewedImportAdapter(db,record,source,self.operator,self.root,self.parts,self.name,
             self.preflight,self.job,socket_path=SOCKET,authority_uid=0,source_current=current,
             require_expiring_intent=True,parent_pin=pin,c_deployment_review=self)
+
+
+def guest_routes(db,adapter,previous,revoked):
+    """Retain the exact preflight object when its neighbour comes or goes."""
+    from .reviewed_import import ReviewedImports
+    from .importer import ImportDenied
+    old=previous.routes.values() if isinstance(previous,ReviewedImports) else ([previous] if previous else [])
+    by_review={a.c_deployment_review:a for a in old}
+    try:
+        current=tuple(p for p in CDeploymentReview.available() if p.authority_current())
+    except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied):
+        current=()
+    for profile in by_review:
+        if profile not in current:revoked.update((profile.preflight,profile.job))
+    routes=[]
+    for profile in current:
+        if len(revoked)>=512 or {profile.preflight,profile.job}&revoked:continue
+        try:routes.append(by_review.get(profile) or profile.compose(db,adapter))
+        except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied,ImportDenied):
+            continue
+    if not routes:return None
+    return routes[0] if len(routes)==1 else ReviewedImports(routes)
 
 
 def checked_destination(review,root,uid,gid):
@@ -298,18 +347,30 @@ class CMountedLayout:
 
 class CDeploymentGrantBroker:
     """Exact one-use receipts in configured profile mode; never legacy fallback."""
-    def __init__(self,config,*,loader=CDeploymentReview.load,writer_current=None):
+    def __init__(self,config,*,loader=None,writer_current=None):
         self.config=config;self.loader=loader;self.writer_current=writer_current
         self.lock=threading.RLock();self.issued={};self.revoked=set();self.pinned=None
+        self.profiles={};self.checkers={}
         self.writer=None;self.writer_scope=None;self.closed=False
 
     def close(self):
         with self.lock:
             self.closed=True
-            self._close_writer()
+            try:self._close_writer()
+            finally:
+                for cid in tuple(self.checkers):self._release_checker(cid)
+
+    def _release_checker(self,cid):
+        pair=self.checkers.pop(cid,None)
+        if pair:
+            try:pair[1].close()
+            except (OSError,subprocess.SubprocessError) as exc:
+                self.closed=True
+                raise SourceDenied('Guest writer release unconfirmed') from exc
 
     def release_writer(self,cid):
         with self.lock:
+            self._release_checker(cid)
             # Supersession may already have started a checker for another
             # independent source. Only its owning connection may reap it.
             if self.writer_scope is not None and self.writer_scope[0].epoch==cid:
@@ -327,6 +388,13 @@ class CDeploymentGrantBroker:
         if self.closed:return False
         if self.writer_current is not None:return self.writer_current(profile,root,uid,gid) is True
         scope=(profile,root,uid,gid)
+        if self.loader is None:
+            cid=profile.epoch
+            if cid in self.checkers and self.checkers[cid][0]!=scope:self._release_checker(cid)
+            if cid not in self.checkers:self.checkers[cid]=(scope,ScopedWriterChecker(*scope))
+            if self.checkers[cid][1].check():return True
+            self._release_checker(cid)
+            return False
         if self.writer_scope!=scope:
             self._close_writer()
             self.writer=ScopedWriterChecker(*scope);self.writer_scope=scope
@@ -334,7 +402,19 @@ class CDeploymentGrantBroker:
         self._close_writer()
         return False
 
-    def _current(self):
+    def _current(self,cid):
+        if self.loader is None:
+            current=None
+            try:
+                current=next((p for p in CDeploymentReview.available() if p.epoch==cid),None)
+            finally:
+                old=self.profiles.get(cid)
+                if old is not None and current!=old:
+                    self.revoked.update((old.preflight,old.job))
+                    self._release_checker(cid)
+                    del self.profiles[cid]
+            if current is None:raise SourceDenied('Guest review withdrawn')
+            return current
         # Both receipts belong to one immutable review, including the idle
         # period between preflight release and import acquisition.
         try:
@@ -353,7 +433,7 @@ class CDeploymentGrantBroker:
             if (self.closed or peer_uid!=self.config.peer_uid or job in self.issued or job in self.revoked
                     or len(self.issued)>=256 or not record.eligible or not record.read_only):
                 raise SourceDenied('Independent C receipt unavailable')
-            profile=self._current()
+            profile=self._current(cid)
             if (job in self.revoked or profile.preflight in self.revoked
                     or profile.job in self.revoked
                     or job==profile.job and self.issued.get(profile.preflight,(None,None))[1]!=profile):
@@ -362,6 +442,7 @@ class CDeploymentGrantBroker:
             destination=next((d for d in self.config.destinations if profile.configured(d)),None)
             if destination is None:raise SourceDenied('Independent destination scope denied')
             self.pinned=profile
+            if self.loader is None:self.profiles[cid]=profile
             self.issued[job]=(claim,profile)
             return claim
 
@@ -370,7 +451,7 @@ class CDeploymentGrantBroker:
             try:
                 expected,profile=self.issued[claim.job]
                 valid=(not self.closed and claim==expected and claim.job not in self.revoked and (time.time()<claim.expires
-                       or claim.job==profile.job and running_review(profile)) and self._current()==profile)
+                       or claim.job==profile.job and running_review(profile)) and self._current(claim.connection)==profile)
             except (OSError,ValueError,TypeError,KeyError,SourceDenied,storage.StorageDenied):valid=False
             if not valid:
                 pinned=self.issued.get(claim.job)

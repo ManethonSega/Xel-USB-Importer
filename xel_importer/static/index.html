@@ -77,6 +77,8 @@
 <div class="actions"><button id="revoke" class="secondary">Revoke</button><button id="block" class="secondary">Block</button><button id="release" class="secondary">Release sample</button></div>
 <div class="actions"><button id="reconnect-a" class="secondary">Reconnect A</button><button id="reconnect-b" class="secondary">Reconnect B</button></div></details></div><ul id="volumes" class="checks"></ul>
 <button id="inventory" class="secondary">Browse approved contents</button>
+<button type="button" class="secondary" id="scan-connected" hidden>Scan connected drive</button>
+<p class="hint" id="connected-hint" hidden>For healthy test drives only. Choose this before browsing. Saves possible deleted files separately without a full image. If a drive is failing, create a disk image first.</p>
 <label class="toggle"><input id="all-files" type="checkbox" checked> Import all accessible volumes and files</label><div id="source-browser" hidden><div id="source-path" class="path"></div><div class="result-tools">
 <label>Filter source files<input type="search" id="source-filter" placeholder="Search below this location"></label>
 <label>Source view<select id="source-view"><option value="all">All paths</option><option value="folder">Folder contents</option></select></label>

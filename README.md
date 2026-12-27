@@ -17,6 +17,16 @@ After releasing the drive, open the saved image in the image library. Browse its
 
 [Core workflow and acceptance criteria](docs/REQUIREMENTS.md#core-workflow) · [Current recovery limits](docs/RECOVERY.md#limits-of-this-build)
 
+## Run 23F | Two USB drives and connected recovery
+
+**Software candidate.** See the [walkthroughs and acceptance rules](docs/RUN_23F.md). The previous package receipt below covers the earlier build only.
+
+* **Two drives.** Use separate USB ports. No dock is needed. In C, give the virtual machine access to both ports. In D+, enable the installed access helper. Each source needs its own independent review and destination. C accepts a second trusted profile named `profile-2.json` beside `profile.json`. D+ uses separate reviewed slots. Browse each drive, select what to copy and start each import. Check each job separately.
+* **If a drive disconnects**, leave the other job running. Return the original drive. Automatic continuation requires a matching source, selection, destination and current permissions. A different drive on the same port cannot take over. A deliberate pause or cancellation stays in effect.
+* **To recover deleted files without imaging**, use a healthy test drive. Under **Import files**, choose the drive and select **Scan connected drive** before browsing. Confirm the drive and output folder. This consumes a fresh review with a separate approved `recovery_folder`. If unavailable, renew the review or use a saved image. For a failing source, image first.
+* The direct scan looks for deleted records on readable FAT16, FAT32, exFAT and NTFS volumes. It saves possible matches under numbered names in a new server folder. The report links these names to the recovered metadata. Verification checks the saved bytes. The original deleted file may already have been damaged or overwritten. Keep incomplete output separate after an interruption.
+* **Check the report** before disconnecting a source. Review failed, skipped and outstanding items. Preserve existing files when a name conflicts. Correct missing permissions or disk space before continuing.
+
 ## Run 23 | File Explorer, large images and offline setup
 
 C and D+ each browsed and copied both volumes of a test drive, imaged the same drive, released it and recovered files from the saved image. [Qualification results](docs/evidence/run23/README.md) separate those browser tests from the [clean installations and handovers](docs/evidence/run23/installation.md). C now distinguishes the mount broker's unrelated virtual disks from a changed USB drive. When an import pauses during mount setup, the broker requires the supervisor to close any directory handle in transit before unmounting.
