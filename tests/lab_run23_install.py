@@ -11,7 +11,7 @@ import urllib.request
 import uuid
 
 from lab_run225_installed import install
-from lab_run225_package import GUEST, docker, guest_observation, verify_image
+from lab_run225_package import docker, verify_image
 
 STATE = "/var/lib/xel-importer"
 ADDRESS = "172.29.233.10"
@@ -120,6 +120,25 @@ def handover(cli, state, first):
     print("PASS: stopped",first,second,first,"private owner, backup, root review, grants invalidated, rollback",flush=True)
 
 
+def usb_observation(area,loop):
+    """Model only USB ancestry. Geometry, generation and RO come from the owned loop."""
+    from dataclasses import replace
+    from test_run6 import SysfsFixture
+    assert loop.dev[0]==7 and loop.read_only and loop.eligible and not loop.partitions
+    fixture=SysfsFixture(area/"inventory")
+    for key,value in {"dev":"%d:%d"%loop.dev,"diskseq":loop.diskseq,"size":loop.size//512,
+                      "queue/logical_block_size":loop.sector}.items():
+        (fixture.disk/key).write_text(str(value))
+    link=fixture.block/"sda"
+    assert link.is_symlink() and link.resolve()==fixture.disk
+    link.unlink()
+    link.symlink_to(os.path.relpath(fixture.disk,fixture.block))
+    row,=fixture.inv.scan()
+    assert (row.dev,row.diskseq,row.size,row.sector,row.read_only,row.eligible)==(
+        loop.dev,loop.diskseq,loop.size,loop.sector,True,True)
+    return replace(row,path=str(Path("/sys")/fixture.disk.relative_to(fixture.sys)))
+
+
 def launch(image, credentials, uid, gid, params, remote, env):
     from xel_importer.dplus_authority import DYNAMIC_SOCKET
     from xel_importer.dplus_profile import PROFILE
@@ -154,20 +173,16 @@ def launch(image, credentials, uid, gid, params, remote, env):
         service["volumes"].append(dict(type="bind",source=str(src),target=str(dst),read_only=True,
                                        bind={"create_host_path":False}))
     if mode=="C":
-        obs=guest_observation(row["record"],row["owned_image"])
-        assert obs["port"]=="usb1/2"
+        assert row["record"]["port"]=="usb1/2" and row["record"]["read_only"]
+        for sub in ("class/block","devices"):
+            readonly(area/"inventory/sys"/sub,Path("/sys")/sub)
         policy=area/"policy.json"
         policy.write_text(json.dumps(dict(controller="0000:00:14.0",ports=["usb1/2"])))
         readonly(policy,"/etc/xel-importer/c-source-policy.json")
         readonly(SOCKET.parent,SOCKET.parent)
         readonly(guest_profile.parent,guest_profile.parent)
-        # Reuse the packaged loop observation adapter. The policy comes from a root-owned file.
-        guest=GUEST.replace("return CAdapter(db,SimpleNamespace(policy=SimpleNamespace(ports={record.port}),scan=lambda:[record]))",
-            "from xel_importer.c_source import GuestPolicy\n    policy=GuestPolicy.load()\n    assert record.port in policy.ports\n    return CAdapter(db,SimpleNamespace(policy=policy,scan=lambda:[record]))")
-        assert "GuestPolicy.load()" in guest
-        guest=guest.replace("127.0.0.1","0.0.0.0").replace("state/'key.pem'","Path('/tls/server.key')").replace("state/'cert.pem'","Path('/tls/server.pem')")
-        service["entrypoint"]=["python","-B","-c",guest]
-        service["command"]=[json.dumps(obs),ORIGIN,"8765"]
+        assert "entrypoint" not in service and service["command"][:3]==["serve","--mode","C"]
+        print("PASS: standard guest entry point, read-only generated USB metadata and real event monitor required",flush=True)
     else:
         readonly(DYNAMIC_SOCKET.parent.parent,DYNAMIC_SOCKET.parent.parent)
         readonly(PROFILE.parent,PROFILE.parent)

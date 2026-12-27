@@ -338,7 +338,15 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
             int((sysfs/'queue/logical_block_size').read_text()),'usb1/2' if clean else 'lab-only','Disposable C loop',
             'lab-only',(),True,True,'TARGET_QUALIFICATION_REQUIRED')
         require(record.size==image.stat().st_size and observed(record,image),'Source fixture mismatch')
-        def current():return observed(record,image)
+        raw=record
+        if clean and not dplus:
+            from lab_run23_install import usb_observation
+            from xel_importer.c_authority import guest_guard_report
+            guard=guest_guard_report()
+            require(guard["ok"],"Guest prerequisites "+str(guard))
+            record=usb_observation(area,raw)
+            print("PASS: VM guard and automount exclusions",flush=True)
+        def current():return observed(raw,image)
         if dplus:
             from lab_run225_dplus_mount import run
             cli=None

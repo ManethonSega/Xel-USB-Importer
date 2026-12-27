@@ -42,13 +42,19 @@ jobs:
           PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/xel-browser" python -m playwright install --with-deps chromium
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends samba cifs-utils fdisk dosfstools mtools exfatprogs ntfs-3g libnss3-tools
           sudo systemctl stop smbd.service nmbd.service || true
-          for unit in udisks2.service autofs.service; do
-            if [ "$(systemctl show --property=LoadState --value "$unit" || true)" != not-found ]; then
-              sudo systemctl mask --runtime --now "$unit"
-              sudo systemctl reset-failed "$unit" || true
-            fi
-          done
           test "$RUNNER_ENVIRONMENT" = github-hosted
+          systemd-detect-virt --vm
+          for unit in udisks2.service autofs.service; do
+            sudo systemctl mask --now "$unit"
+            sudo systemctl reset-failed "$unit" || true
+          done
+          unit=proc-sys-fs-binfmt_misc.automount
+          if systemctl is-active --quiet "$unit"; then
+            test "$(systemctl show -p Where --value "$unit")" = /proc/sys/fs/binfmt_misc
+            test "$(systemctl show -p Type --value proc-sys-fs-binfmt_misc.mount)" = binfmt_misc
+            test -z "$(systemctl show -p DropInPaths --value "$unit")"
+            sudo systemctl mask --now "$unit"
+          fi
           sudo groupadd --gid 10001 xellab
           sudo useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin xellab
           mkdir evidence; sudo install -d -o 10001 -g 10001 -m 755 /opt/installed
