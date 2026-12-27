@@ -100,6 +100,24 @@ class ServiceStopTests(unittest.TestCase):
                     send=a.send
                 self.assertTrue(release_receipt(Endpoint(),True))
 
+    def test_broker_requires_close_confirmation_only_for_a_late_view(self):
+        from xel_importer.mounted_session import _await_release, NativeReleaseUnconfirmed
+        channel=Mock()
+        channel.recv.return_value=b'release'
+        _await_release(channel)
+        self.assertEqual(channel.recv.call_count,1)
+        with patch("xel_importer.mounted_session.select.select",return_value=([channel],[],[])):
+            channel.recv.side_effect=[b'cancel',b'drained']
+            _await_release(channel)
+            for stale in (b'',b'partial',b'release',b'drained-extra'):
+                channel.recv.side_effect=[b'cancel',stale]
+                with self.assertRaises(NativeReleaseUnconfirmed):
+                    _await_release(channel)
+        with patch("xel_importer.mounted_session.select.select",return_value=([],[],[])):
+            channel.recv.side_effect=[b'cancel']
+            with self.assertRaises(NativeReleaseUnconfirmed):
+                _await_release(channel)
+
     def test_legal_receipts_on_idle_disable_and_preview_withdrawal(self):
         from xel_importer.dplus_peer import validate_receipts
         review=Mock(import_review=('folder','p','j'))

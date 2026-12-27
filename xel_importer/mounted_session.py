@@ -30,6 +30,18 @@ from .native_reader import Slice
 from .protected_worker import ProtectedWorker
 
 
+def _await_release(channel):
+    """The broker must keep its mount while a sent directory is in transit."""
+    message=channel.recv(32)
+    if message==b'cancel':
+        # The supervisor stopped waiting before it received the descriptor.
+        # Do not attempt unmount until the pending right has been closed.
+        if not select.select([channel],[],[],10)[0] or channel.recv(32)!=b'drained':
+            raise NativeReleaseUnconfirmed('Pending directory close unconfirmed')
+    elif message!=b'release':
+        raise SourceDenied('Mount supervisor disconnected')
+
+
 def broker(fd,control,root):
     """Fixed inherited channel from the separate trusted root launcher."""
     import struct
@@ -51,21 +63,21 @@ def broker(fd,control,root):
             channel.sendmsg([json.dumps(asdict(mount_view(directory))).encode()],
                             [(socket.SOL_SOCKET,socket.SCM_RIGHTS,array.array('i',[directory]))])
             sent=True
-            if channel.recv(16)!=b'release':raise SourceDenied('Mount supervisor disconnected')
+            _await_release(channel)
             check()
     except NativeReleaseUnconfirmed:
         raise
     except SourceDenied:
         # A stop during probing reaches here only after scoped_mount unwinds.
         # Never acknowledge ambiguous release or an unexpected disconnect.
-        if sent or current() or channel.recv(16)!=b'release':
+        if sent or current() or channel.recv(32)!=b'cancel':
             raise
     os.close(fd)
     channel.send(b'released')
 
 
 def wait_view(channel,authorized):
-    # The supervisor's finally sends the release frame even before a view
+    # The supervisor's finally sends the cancel frame even before a view
     # exists. Its presence makes the broker's current() immediately false.
     deadline=time.monotonic()+35
     while authorized() is True and time.monotonic()<deadline:
@@ -108,6 +120,8 @@ def release_receipt(channel,allow_pending):
             allow_pending=False
         finally:
             for fd in fds:os.close(fd)
+        # Only the single validated late view reaches this point.
+        if channel.send(b'drained')!=7:return False
     return False
 
 
@@ -203,7 +217,7 @@ def _one_volume(fd,record,request,root,config,uid,gid,authorized):
                     except subprocess.TimeoutExpired:
                         consumer.kill();consumer.wait(timeout=10)
                         raise NativeReleaseUnconfirmed('Mounted worker required forced termination')
-                channel.send(b'release')
+                channel.send(b'cancel' if directory is None else b'release')
                 confirmed=release_receipt(channel,directory is None) and service.wait(timeout=10)==0
                 if consumer is not None:confirm_consumer(consumer.returncode)
             finally:
