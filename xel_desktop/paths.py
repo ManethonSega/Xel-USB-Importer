@@ -126,3 +126,20 @@ def sync_directory(path):
             os.fsync(fd)
         finally:
             os.close(fd)
+
+@contextlib.contextmanager
+def resume_stage(path, expected):
+    """Writable handle ONLY for an existing app-created private stage, never source."""
+    p=Path(path);directory(p.parent)
+    if not stat.S_ISREG(ordinary(p.lstat()).st_mode):raise Denied("Invalid staging file")
+    if os.name=="nt":
+        from .winfiles import stage_file
+        with stage_file(p) as f:
+            if handle_identity(f)!=expected:raise Denied("Staging file identity changed")
+            yield f
+        return
+    fd=os.open(p,os.O_RDWR|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
+    with os.fdopen(fd,"r+b") as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode) or handle_identity(f)!=expected or stamp(ordinary(p.lstat()))!=expected:
+            raise Denied("Staging file identity changed")
+        yield f

@@ -35,6 +35,11 @@ class LiveWorkflow(unittest.TestCase):
                 a,b=Fixture('fixture-a'),Fixture('fixture-b')
                 authority.publish(Source('a','fixture-a',a));authority.publish(Source('b','fixture-b',b))
                 ia,ib=ws.register_live('a'),ws.register_live('b')
+                scan=ws.submit(ia,out,"scan",due=time.time()+300)
+                ws.run(scan);self.assertEqual(ws.job(scan)["status"],"queued")
+                with ws.connect() as c:c.execute("UPDATE jobs SET due=0 WHERE id=?",(scan,))
+                ws.run(scan);self.assertEqual(ws.job(scan)["status"],"completed")
+                self.assertGreater(ws.report(scan)["candidate_counts"].get(1,0),0)
                 ws.index(ia);ws.index(ib)
                 j,k=ws.submit(ia,out),ws.submit(ib,out)
                 def withdraw(_):authority.withdraw('a')
@@ -58,15 +63,39 @@ class LiveWorkflow(unittest.TestCase):
                 candidates=[r for r in ws.page(ia,deleted=1) if r['kind']=='file' and not r['problem']]
                 rec=ws.submit(ia,out,'deleted',[r['id'] for r in candidates]);ws.run(rec)
                 self.assertIn(b'Deleted but still recoverable on fixture-a\n',[p.read_bytes() for p in (Path(ws.job(rec)['output'])/'files').glob('*.bin')])
-                image=ws.submit(ia,out,'image');ws.run(image)
-                self.assertEqual(hashlib.sha256((Path(ws.job(image)['output'])/'files/disk.raw').read_bytes()).digest(),hashlib.sha256(a.data).digest())
+                image=ws.submit(ia,out,'image')
+                # Force one durable checkpoint, then a loss of the authority.
+                # Resume must retain the exact stage and verify its prefix.
+                from unittest.mock import patch
+                checkpoint=ws._raw_checkpoint
+                def cut(job,offset,length,sha):
+                    checkpoint(job,offset,length,sha)
+                    authority.withdraw('a')
+                with patch('xel_desktop.jobs.IMAGE_CHECKPOINT',1024*1024):
+                    with patch.object(ws,'_raw_checkpoint',side_effect=cut):
+                        with self.assertRaises(RuntimeError):ws.run(image)
+                    self.assertEqual(ws.job(image)['status'],'waiting-source')
+                    with ws.connect() as c:m=c.execute('SELECT * FROM image_maps WHERE job=?',(image,)).fetchone()
+                    stage=Path(ws.job(image)['output'])/'staging'/m['stage_name'];raw_inode=stage.stat().st_ino
+                    self.assertEqual(stage.stat().st_size,1024*1024)
+                    authority.publish(Source('a','returned original',a))
+                    with ws.connect() as c:c.execute("UPDATE jobs SET due=0 WHERE id=?",(image,))
+                    coordinate(ws,idle_timeout=1)
+                    self.assertEqual(ws.job(image)['status'],'verified')
+                    final=Path(ws.job(image)['output'])/'files/disk.raw'
+                    self.assertEqual(final.stat().st_ino,raw_inode)
+                    self.assertEqual(hashlib.sha256(final.read_bytes()).digest(),hashlib.sha256(a.data).digest())
                 # The local peer cannot ask the privileged side to open paths,
                 # write data or broaden its own scope.
                 unauthorized=ClientSession(broker.receipt)
                 try:
                     with self.assertRaises(SourceUnavailable):unauthorized.request({'op':'write','path':'/dev/sda'})
                 finally:unauthorized.close()
-                authority.withdraw('a')
+                from xel_desktop.live import release_source,list_sources
+                for _ in range(10):
+                    try:release_source(ws.state,'a');break
+                    except SourceUnavailable:time.sleep(.1)
+                self.assertNotIn('a',[s['key'] for s in list_sources(ws.state)])
                 self.assertEqual(ws.report(image)['earlier_changes'],'Unknown before protection')
             finally:broker.close()
 

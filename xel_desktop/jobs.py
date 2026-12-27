@@ -22,6 +22,8 @@ def dump(value):
 def uid():
     return uuid.uuid4().hex
 
+IMAGE_CHECKPOINT=16*1024*1024
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS images(
  id TEXT PRIMARY KEY, path TEXT NOT NULL, stamp TEXT NOT NULL, sha TEXT NOT NULL,
@@ -44,6 +46,11 @@ CREATE TABLE IF NOT EXISTS items(
  kind TEXT NOT NULL, size INTEGER NOT NULL, problem TEXT NOT NULL,
  status TEXT NOT NULL, digest TEXT, staged_stamp TEXT, stage_name TEXT,
  PRIMARY KEY(job,ordinal), UNIQUE(job,path));
+CREATE TABLE IF NOT EXISTS image_maps(
+ job TEXT PRIMARY KEY, stage_name TEXT NOT NULL, stamp TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS image_chunks(
+ job TEXT NOT NULL, offset INTEGER NOT NULL, length INTEGER NOT NULL, sha TEXT NOT NULL,
+ PRIMARY KEY(job,offset));
 CREATE TABLE IF NOT EXISTS scans(
  image TEXT PRIMARY KEY, checkpoint TEXT NOT NULL, status TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS directories(
@@ -136,14 +143,14 @@ class Workspace:
             if paths.hash_handle(f)!=image["sha"]:
                 raise Denied("Image digest changed before completion")
 
-    def index(self,key):
+    def index(self,key,guard=lambda:None):
         from .runtime import lock
         if key!=self.image(key)["id"]:raise Denied("Unknown image")
         with lock(self.state/(key+".index.lock")) as acquired:
             if not acquired:raise Denied("Inventory already running")
-            return self._index(key)
+            return self._index(key,guard)
 
-    def _index(self,key):
+    def _index(self,key,guard):
         with self.connect() as c:
             row=c.execute("SELECT status FROM images WHERE id=?",(key,)).fetchone()
             if row is None:
@@ -163,13 +170,14 @@ class Workspace:
             with self.open_image(key) as f:
                 image=reader.Image(f)
                 for ident,offset,length,fs in reader.volumes(image):
-                    prefix=("volume-"+str(ident),)
+                    guard();prefix=("volume-"+str(ident),)
                     add(ident,offset,prefix,"dir",0,-1,False,
                         "" if fs is not None else "Unreadable or unsupported volume")
                     if fs is not None:
                         for path,kind,size,inode,deleted,problem in reader.walk(fs,prefix):
+                            if not batch:guard()
                             add(ident,offset,path,kind,size,inode,deleted,problem)
-                self._insert(batch)
+                guard();self._insert(batch)
             with self.connect() as c:
                 c.execute("UPDATE images SET status='indexed' WHERE id=?",(key,))
         except BaseException:
@@ -183,14 +191,14 @@ class Workspace:
                 c.executemany("INSERT INTO entries(image,path,parent,volume,offset,inode,kind,size,deleted,problem) VALUES(?,?,?,?,?,?,?,?,?,?)",batch)
             batch.clear()
 
-    def scan_signatures(self,key):
+    def scan_signatures(self,key,guard=lambda:None):
         from .runtime import lock
         if key!=self.image(key)["id"]:raise Denied("Unknown image")
         with lock(self.state/(key+".scan.lock")) as acquired:
             if not acquired:raise Denied("Signature scan already running")
-            return self._scan_signatures(key)
+            return self._scan_signatures(key,guard)
 
-    def _scan_signatures(self,key):
+    def _scan_signatures(self,key,guard):
         """Persist the Run 23 contiguous candidate scan checkpoint per image."""
         from . import signatures
         if self.image(key)["status"]!="indexed":
@@ -203,7 +211,7 @@ class Workspace:
         with self.open_image(key) as f:
             image=reader.Image(f)
             while state["offset"]<image.length:
-                hits=signatures.advance(image,state)
+                guard();hits=signatures.advance(image,state)
                 with self.connect() as c:
                     for kind,start,end in hits:
                         rel=[f"found-{start:012x}.{kind}"]
@@ -228,10 +236,10 @@ class Workspace:
 
     def submit(self,image,root,mode="files",selection=(),due=None):
         """Reserve a fresh job tree. Existing files are never a job destination."""
-        if mode not in ("files","deleted","signature","image"):
+        if mode not in ("files","deleted","signature","image","scan"):
             raise Denied("Unknown job type")
         src=self.image(image)
-        if mode!="image" and src["status"]!="indexed":
+        if mode not in ("image","scan") and src["status"]!="indexed":
             raise Denied("Index the entire image before creating a job")
         root=paths.directory(Path(root).absolute())
         rootstamp=paths.directory_stamp(root)
@@ -249,7 +257,9 @@ class Workspace:
                  mode,"queued",float(due if due is not None else time.time()),""))
             c.execute("INSERT INTO directories VALUES(?,?,?)",
                       (job,"[]",dump(paths.directory_stamp(output/"files"))))
-            if mode=="image":
+            if mode=="scan":
+                c.execute("INSERT INTO items VALUES(?,?,?,?,?,?,?,?,?,?,?)",(job,1,None,dump(["scan-catalog"]),"scan",0,"","pending",None,None,None))
+            elif mode=="image":
                 c.execute("INSERT INTO items VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                           (job,1,None,dump(["disk.raw"]),"file",json.loads(src["stamp"])[2],"","pending",None,None,None))
             else:
@@ -347,6 +357,13 @@ class Workspace:
                 return
         job=self.job(key)
         try:
+            if job["mode"]=="scan":
+                self.index(job["image"],lambda:self.check(job))
+                self.scan_signatures(job["image"],lambda:self.check(job))
+                self.check(job)
+                self._update(key,1,"scanned")
+                with self.connect() as c:c.execute("UPDATE jobs SET status='completed' WHERE id=? AND status='running'",(key,))
+                return
             with self.open_image(job["image"]) as f:
                 image=reader.Image(f)
                 filesystems={}
@@ -382,7 +399,9 @@ class Workspace:
                                 if off not in filesystems:
                                     filesystems[off]=reader.tsk.FS_Info(image,offset=off)
                                 yield from reader.content(filesystems[off],row["inode"],row["size"])
-                        self.copy_item(job,row,blocks,after_publish)
+                        if job["mode"]=="image" and row["status"] not in ("publishing","verified"):
+                            self.copy_raw(job,row,f,after_publish)
+                        else:self.copy_item(job,row,blocks,after_publish)
             self.check(job)
             status=self.status(key)
             outcome="incomplete" if status.get("excluded") else "verified"
@@ -394,6 +413,74 @@ class Workspace:
                 c.execute("UPDATE jobs SET status=?,message=?,due=CASE WHEN ?='waiting-source' THEN ? ELSE due END WHERE id=? AND status='running'",
                           (next_status,str(exc)[:500],next_status,time.time()+5,key))
             raise
+
+    def _raw_checkpoint(self,key,offset,length,sha):
+        with self.connect() as c:c.execute("INSERT INTO image_chunks VALUES(?,?,?,?)",(key,offset,length,sha))
+
+    def copy_raw(self,job,row,source,hook):
+        """Resume a healthy image into its verified private stage, without
+        truncating retained bytes or replacing a published result. A bad sector
+        still interrupts this healthy-copy mode; no synthetic zero coverage.
+        """
+        key=job["id"];size=row["size"];parent=self.folder(job,[]);target=parent/"disk.raw"
+        if target.exists() or target.is_symlink():raise Denied("Existing output will not be overwritten")
+        with self.connect() as c:m=c.execute("SELECT * FROM image_maps WHERE job=?",(key,)).fetchone()
+        if m is None:
+            name="raw-"+uid()+".partial";stage=Path(job["output"])/"staging"/name
+            with stage.open("xb") as f:
+                f.flush();os.fsync(f.fileno());stamp=dump(paths.handle_identity(f))
+            paths.sync_directory(stage.parent)
+            with self.connect() as c:c.execute("INSERT INTO image_maps VALUES(?,?,?)",(key,name,stamp))
+        else:name=m["stage_name"];stamp=m["stamp"];stage=Path(job["output"])/"staging"/paths.component(name)
+        self.check(job)
+        with paths.resume_stage(stage,json.loads(stamp)) as f:
+            count=os.fstat(f.fileno()).st_size
+            if count>size:raise Denied("Staged raw image exceeds the source")
+            pos=0
+            # Verify each durable chunk against its recorded digest before any
+            # continuation. Memory stays bounded even for very large disks.
+            with self.connect() as c:
+                for chunk in c.execute("SELECT * FROM image_chunks WHERE job=? ORDER BY offset",(key,)):
+                    self.check(job)
+                    n=chunk["length"]
+                    if chunk["offset"]!=pos or n<=0 or n>IMAGE_CHECKPOINT or pos+n>count:raise Denied("Raw image map is inconsistent")
+                    h=hashlib.sha256();left=n
+                    while left:
+                        data=f.read(min(left,paths.CHUNK))
+                        if not data:raise Denied("Retained raw image truncated")
+                        h.update(data);left-=len(data)
+                    if h.hexdigest()!=chunk["sha"]:raise Denied("Retained raw image verification failed")
+                    pos+=n
+            # A crash can leave bytes after the last committed checkpoint.
+            # Accept them only after an exact reread of the protected source,
+            # then fsync and commit. Never truncate even an uncommitted tail.
+            source.seek(pos)
+            while pos<count:
+                n=min(IMAGE_CHECKPOINT,count-pos);left=n;h=hashlib.sha256()
+                while left:
+                    self.check(job);part=f.read(min(left,paths.CHUNK))
+                    if not part or part!=source.read(len(part)):raise Denied("Uncommitted raw bytes differ from source")
+                    h.update(part);left-=len(part)
+                f.flush();os.fsync(f.fileno());self._raw_checkpoint(key,pos,n,h.hexdigest());pos+=n
+            if shutil.disk_usage(parent).free<size-pos:raise Denied("Not enough destination space")
+            while pos<size:
+                self.check(job);n=min(IMAGE_CHECKPOINT,size-pos);left=n;h=hashlib.sha256()
+                while left:
+                    self.check(job);part=source.read(min(left,paths.CHUNK))
+                    if not part:raise Denied("Incomplete raw read")
+                    f.write(part);h.update(part);left-=len(part)
+                f.flush();os.fsync(f.fileno());self._raw_checkpoint(key,pos,n,h.hexdigest());pos+=n
+            digest=paths.hash_handle(f)
+            if digest!=self.image(job["image"])["sha"]:raise Denied("Raw image digest differs from approved source baseline")
+        self.check(job);self.folder(job,[])
+        with paths.read_file(stage) as staged:
+            if paths.handle_identity(staged)!=json.loads(stamp) or os.fstat(staged.fileno()).st_size!=size or paths.hash_handle(staged)!=digest:
+                raise Denied("Verified raw stage changed before publication")
+        self._update(key,row["ordinal"],"publishing",digest,stamp,name)
+        paths.publish(stage,target);paths.sync_directory(parent)
+        if hook:hook(row["ordinal"])
+        revised=dict(row,status="publishing",digest=digest,staged_stamp=stamp,stage_name=name)
+        self.copy_item(job,revised,lambda:(),None)
 
     def copy_item(self,job,row,blocks,hook):
         key=job["id"];n=row["ordinal"]; rel=json.loads(row["path"])
@@ -449,7 +536,14 @@ class Workspace:
     def report(self,key):
         job=dict(self.job(key))
         job["counts"]=self.status(key)
-        if job["mode"] in ("signature","deleted"):
+        if job["mode"]=="image":
+            with self.connect() as c:job["checkpointed_bytes"]=c.execute("SELECT COALESCE(SUM(length),0) FROM image_chunks WHERE job=?",(key,)).fetchone()[0]
+        if job["mode"]=="scan":
+            with self.connect() as c:
+                job["candidate_counts"]=dict(c.execute("SELECT deleted,count(*) FROM entries WHERE image=? AND deleted!=0 GROUP BY deleted",(job["image"],)).fetchall())
+                job["inventory_notices"]=c.execute("SELECT count(*) FROM entries WHERE image=? AND problem!=''",(job["image"],)).fetchone()[0]
+            job["meaning"]="Catalog scan only. Candidates and original names are not guaranteed intact; export selected records separately."
+        if job["mode"] in ("signature","deleted"): 
             job["meaning"]="Exported bytes checked. Original path, deletion, intactness and completeness may be uncertain."
         elif job["mode"]=="image":
             job["meaning"]="Verified complete protected raw block copy; unreadable sectors prevent a verified result." if self.live_source(job["image"]) else "Verified copy of a saved regular file. Original physical sector coverage is not established by this job."

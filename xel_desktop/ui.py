@@ -52,7 +52,7 @@ class Desktop:
         actions=ttk.Frame(outer);actions.pack(fill="x",pady=(8,8))
         for label,fn in [("Import all files",lambda:self.submit("files",False)),
                          ("Export selection",lambda:self.submit({0:"files",1:"deleted",2:"signature"}[self.category],True)),
-                         ("Create complete disk image",lambda:self.submit("image",False))]:
+                         ("Create complete disk image",lambda:self.submit("image",False)),("Schedule scan",lambda:self.submit("scan",False))]:
             ttk.Button(actions,text=label,command=fn).pack(side="left",padx=(0,6))
         ttk.Label(actions,text="Delay (minutes)").pack(side="left",padx=(8,4))
         self.delay=tk.StringVar(value="0");ttk.Spinbox(actions,from_=0,to=1440,width=6,textvariable=self.delay).pack(side="left")
@@ -123,7 +123,7 @@ class Desktop:
                                   self.status.set("Signature candidates: completeness and original names unknown.")))
 
     def usb(self):
-        from .live import list_sources, ClientSession
+        from .live import list_sources, ClientSession, release_source
         target=self.w.state/"device-authority.json"
         if not target.exists():
             value=simpledialog.askstring("Connect device authority", "Enter the local connection receipt from the separately installed device authority. This does not grant administrator access.",show="*",parent=self.root)
@@ -149,7 +149,19 @@ class Desktop:
                 key=rows[listing.curselection()[0]]["key"]
                 dialog.destroy()
                 self.async_work("Verifying the complete protected baseline…",lambda:self.w.register_live(key),self.refresh_images)
-            ttk.Button(dialog,text="Register source",command=choose).pack(pady=8)
+            def release():
+                if not listing.curselection():return
+                key=rows[listing.curselection()[0]]["key"]
+                with self.w.connect() as c:
+                    active=c.execute("SELECT 1 FROM jobs JOIN live_sources ON jobs.image=live_sources.image WHERE source_key=? AND jobs.status IN ('queued','running','waiting-source') LIMIT 1",(key,)).fetchone()
+                if active:
+                    messagebox.showwarning("Xel","Pause or cancel the source's active jobs before release.",parent=dialog);return
+                try:release_source(self.w.state,key)
+                except Exception as exc:messagebox.showerror("Xel",str(exc),parent=dialog);return
+                dialog.destroy();self.status.set("Xel released its source handle. Use the operating system's safe removal action. Read-only protection is not cleared.")
+            buttons=ttk.Frame(dialog);buttons.pack(pady=8)
+            ttk.Button(buttons,text="Register source",command=choose).pack(side="left",padx=4)
+            ttk.Button(buttons,text="Release Xel access",command=release).pack(side="left",padx=4)
         self.async_work("Checking approved read-only sources…",lambda:list_sources(self.w.state),display)
 
     def set_view(self,category):

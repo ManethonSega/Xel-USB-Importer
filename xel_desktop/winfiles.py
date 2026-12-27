@@ -50,15 +50,16 @@ def full_stamp(handle):
         raise ctypes.WinError(ctypes.get_last_error())
     return [*i,length.value,a.write,a.change]
 
-def open_handle(path,*,directory=False):
+def open_handle(path,*,directory=False,stage=False):
     p=os.fspath(path)
     if p.startswith(("\\\\.\\","\\\\?\\")) or not os.path.isabs(p):
         raise Denied("Device or non-absolute path is unavailable")
     # Use a normal filesystem path only. This namespace is constructed from
     # a reviewed ordinary path to preserve long filenames.
     extended=("\\\\?\\UNC\\"+p[2:]) if p.startswith("\\\\") else ("\\\\?\\"+p)
-    access=0x80 if directory else 0x80000000
-    sharing=0x7 if directory else 0x1  # saved-image reads exclude writers and deletes
+    if directory and stage:raise Denied("Not a staging file")
+    access=0x80 if directory else 0xc0000000 if stage else 0x80000000
+    sharing=0x7 if directory else 0 if stage else 0x1  # saved-image reads exclude writers and deletes
     handle=K.CreateFileW(extended,access,sharing,None,3,0x00200000|(0x02000000 if directory else 0),None)
     if handle==ctypes.c_void_p(-1).value:
         raise ctypes.WinError(ctypes.get_last_error())
@@ -75,6 +76,13 @@ def file(path):
         K.CloseHandle(handle);raise
     with os.fdopen(fd,"rb") as stream:
         yield stream
+
+@contextlib.contextmanager
+def stage_file(path):
+    handle=open_handle(path,stage=True)
+    try:fd=msvcrt.open_osfhandle(handle,os.O_RDWR|os.O_BINARY)
+    except BaseException:K.CloseHandle(handle);raise
+    with os.fdopen(fd,"r+b") as stream:yield stream
 
 def fd_identity(stream):
     return identity(msvcrt.get_osfhandle(stream.fileno()))

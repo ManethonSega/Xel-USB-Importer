@@ -37,8 +37,9 @@ def marker(source, name, data, deleted=False):
     source.check()
 
 
-def job_journey(source,expected_sha):
+def job_journey(source,expected_sha,second=None):
     authority=Authority();authority.publish(Source('hosted-generated','Hosted disposable disk',source))
+    if second:authority.publish(Source('hosted-second','Second hosted disposable disk',second))
     broker=Broker(authority).start()
     try:
         with tempfile.TemporaryDirectory(prefix='xel-ordinary-',dir=os.environ['RUNNER_TEMP']) as tmp:
@@ -58,7 +59,7 @@ def digest(source):
     return h.hexdigest()
 
 
-def linux(device, backing, protect=False):
+def linux(device, backing, protect=False, second_args=()):
     p = Path(device)
     b = Path(backing).resolve(strict=True)
     root = Path(os.environ['RUNNER_TEMP']).resolve(strict=True)
@@ -90,11 +91,23 @@ def linux(device, backing, protect=False):
         assert b'Deleted but still recoverable on fixture-a\n' in candidates
         assert hashlib.sha256(source.read_at(0,source.length)).hexdigest() == hashlib.sha256(whole_disk('fixture-a')).hexdigest()
         print('PASS direct protected Linux block read, allocated-file extraction, deleted-candidate extraction and unchanged sector digest')
-        expected=digest(source);job_journey(source,expected);assert digest(source)==expected
+        expected=digest(source)
+        if second_args:
+            device2,backing2=map(Path,second_args)
+            assert device2!=p and backing2!=b and device2.parent==Path('/dev') and device2.name.startswith('loop') and device2.name[4:].isdigit()
+            assert backing2.resolve(strict=True).is_relative_to(root) and backing2.parent==b.parent
+            fd2=os.open(device2,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC)
+            try:
+                s2=os.fstat(fd2);link2=Path('/sys/dev/block')/f'{os.major(s2.st_rdev)}:{os.minor(s2.st_rdev)}'/'loop/backing_file'
+                def check2():assert Path(link2.read_text().strip())==backing2.resolve(strict=True)
+                source2=ProtectedBlock(fd2,check2);sha2=digest(source2);job_journey(source,expected,source2);assert digest(source2)==sha2
+            finally:os.close(fd2)
+        else:job_journey(source,expected)
+        assert digest(source)==expected
     finally:os.close(fd)
 
 
-def windows(number, length, volume):
+def windows(number, length, volume, second_args=()):
     # The parent script creates a unique VHD and verifies exact association,
     # geometry, non-system status and read-only state before and after this.
     from ctypes import wintypes as w
@@ -138,11 +151,21 @@ def windows(number, length, volume):
                     except (RuntimeError,OSError):pass
         assert recovered, 'Known deleted NTFS candidate bytes not recovered' 
         print('PASS direct protected Windows VHD block read, allocated-file and deleted-candidate extraction through TSK')
-        expected=digest(source);job_journey(source,expected);assert digest(source)==expected
+        expected=digest(source)
+        if second_args:
+            num2,length2,volume2=second_args;num2=int(num2);length2=int(length2)
+            assert num2!=number
+            handle2,close2=windows_handle(r'\\.\PhysicalDrive'+str(num2))
+            try:
+                source2=ProtectedBlock(handle2,lambda:windows_volume_readonly(volume2));assert source2.identity[1]==num2 and source2.length==length2
+                sha2=digest(source2);job_journey(source,expected,source2);assert digest(source2)==sha2
+            finally:close2()
+        else:job_journey(source,expected)
+        assert digest(source)==expected
     finally:k.CloseHandle(handle)
 
 
 if __name__ == '__main__':
     assert os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('RUNNER_ENVIRONMENT') == 'github-hosted'
-    if os.name == 'nt':windows(int(sys.argv[1]), int(sys.argv[2]), sys.argv[3])
-    else:linux(sys.argv[1], sys.argv[2], '--protect' in sys.argv)
+    if os.name == 'nt':windows(int(sys.argv[1]), int(sys.argv[2]), sys.argv[3], sys.argv[4:])
+    else:linux(sys.argv[1], sys.argv[2], '--protect' in sys.argv, () if '--protect' in sys.argv else sys.argv[3:])

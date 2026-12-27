@@ -37,7 +37,7 @@ def decode(blob):
 
 
 class Source:
-    def __init__(self, identity, label, block):
+    def __init__(self, identity, label, block, closer=None):
         if not isinstance(identity, str) or not identity or len(identity)>256:
             raise Denied('Invalid source identity')
         self.key = identity
@@ -46,6 +46,8 @@ class Source:
         self.generation = secrets.token_hex(16)
         self.lock = threading.RLock()
         self.available = True
+        self.closer=closer
+        self.users=0
         self.since = time.time()
 
     def check(self):
@@ -61,25 +63,38 @@ class Source:
     def retire(self):
         with self.lock:
             self.available=False
+            if self.closer:
+                close,self.closer=self.closer,None
+                close()
 
 
 class Authority:
     """In-memory grant registry; grant only from trusted device monitoring code."""
     def __init__(self):
         self.sources={}
+        self.released=set()
         self.lock=threading.RLock()
 
     def publish(self, source):
         source.check()
         with self.lock:
-            if source.key in self.sources:
-                raise Denied('Duplicate or ambiguous medium identity')
+            if source.key in self.sources or source.key in self.released:
+                raise Denied('Duplicate or released medium identity')
             self.sources[source.key]=source
 
     def withdraw(self, key):
         with self.lock:
             source=self.sources.pop(key,None)
         if source:source.retire()
+
+    def release(self,key):
+        with self.lock:
+            source=self.sources.get(key)
+            if not source:raise Denied('Source unavailable')
+            with source.lock:
+                if source.users:raise Denied('Source still in use')
+                self.released.add(key);self.sources.pop(key)
+                source.retire()
 
     def list(self):
         with self.lock: sources=list(self.sources.values())
@@ -129,6 +144,7 @@ class Broker:
         self.listener.close()
 
     def _serve(self, conn):
+        bound=None;registered=False
         try:
             # Mutual challenge-response with the locally provisioned secret.
             # Use explicit bounded frames, so an unauthenticated peer cannot
@@ -140,7 +156,6 @@ class Broker:
             answer=conn.recv_bytes(64)
             if len(answer)!=64 or not hmac.compare_digest(answer[:32], hmac.digest(self.secret,b'client'+challenge+answer[32:], 'sha256')):return
             conn.send_bytes(hmac.digest(self.secret,b'server'+challenge+answer[32:], 'sha256'))
-            bound=None
             while conn.poll(30):
                 request=decode(conn.recv_bytes(MAX_REQUEST))
                 if not isinstance(request,dict):raise Denied('Invalid authority request')
@@ -149,7 +164,11 @@ class Broker:
                     conn.send_bytes(encode({'sources':self.authority.list()}))
                 elif op=='open' and set(request)=={'op','key'} and bound is None and isinstance(request['key'],str):
                     bound=self.authority.get(request['key'])
-                    with bound.lock:conn.send_bytes(encode({'source':bound.info()}))
+                    with bound.lock:
+                        info=bound.info();bound.users+=1;registered=True
+                        conn.send_bytes(encode({'source':info}))
+                elif op=='release' and set(request)=={'op','key'} and bound is None and isinstance(request['key'],str):
+                    self.authority.release(request['key']);conn.send_bytes(b'ok')
                 elif op=='check' and set(request)=={'op'} and bound:
                     with bound.lock:bound.check();conn.send_bytes(b'ok')
                 elif op=='read' and set(request)=={'op','offset','size'} and bound:
@@ -166,6 +185,8 @@ class Broker:
         except (OSError,EOFError,ValueError,TypeError,RuntimeError):
             pass  # fail closed: no partial bytes or authority changes on failure
         finally:
+            if registered:
+                with bound.lock:bound.users-=1
             conn.close();self.slots.release()
 
 
@@ -210,6 +231,13 @@ def receipt(state):
 def list_sources(state):
     session=ClientSession(receipt(state))
     try:return decode(session.request({'op':'list'}))['sources']
+    finally:session.close()
+
+
+def release_source(state,key):
+    session=ClientSession(receipt(state))
+    try:
+        if session.request({'op':'release','key':key},2)!=b'ok':raise Denied('Source release not confirmed')
     finally:session.close()
 
 

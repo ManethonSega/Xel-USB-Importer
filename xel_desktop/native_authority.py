@@ -198,11 +198,11 @@ $ErrorActionPreference='Stop'
 $pages=@(Get-CimInstance Win32_PageFileUsage | ForEach-Object {$_.Name.Substring(0,2)})
 @(
 Get-Disk | Where-Object {$_.BusType -eq 'USB'} | ForEach-Object {
- $d=$_; $p=@(Get-Partition -DiskNumber $d.Number -ErrorAction Stop); $volumes=@()
- $excluded=($d.IsBoot -or $d.IsSystem -or $d.IsClustered -or $d.IsOffline -or ($d.PartitionStyle -eq 'RAW'))
+ $d=$_; $p=@(); if($d.PartitionStyle -ne 'RAW'){$p=@(Get-Partition -DiskNumber $d.Number -ErrorAction Stop)}; $volumes=@()
+ $excluded=($d.IsBoot -or $d.IsSystem -or $d.IsClustered -or $d.IsOffline)
  foreach($part in $p){
   if($part.IsBoot -or $part.IsSystem -or ($part.DriveLetter -and (([string]$part.DriveLetter+':') -in $pages))){$excluded=$true}
-  foreach($access in $part.AccessPaths){if($access -match '^\\\\\?\\Volume\{[0-9a-fA-F-]+\}\\$'){$volumes+=,[string]$access};if($access -notmatch '^[A-Za-z]:\\$' -and $access -notmatch '^\\\\\?\\Volume\{[0-9a-fA-F-]+\}\\$'){$excluded=$true}}
+  foreach($access in $part.AccessPaths){if($access -match '^[A-Za-z]:\\$' -or $access -match '^\\\\\?\\Volume\{[0-9a-fA-F-]+\}\\$'){$volumes+=,[string]$access};if($access -notmatch '^[A-Za-z]:\\$' -and $access -notmatch '^\\\\\?\\Volume\{[0-9a-fA-F-]+\}\\$'){$excluded=$true}}
  }
  [PSCustomObject]@{port=[string]$d.Location;serial=([string]$d.SerialNumber).Trim();unique=[string]$d.UniqueId;path=[string]$d.Path;number=[int]$d.Number;size=[uint64]$d.Size;label=[string]$d.FriendlyName;excluded=[bool]$excluded;readonly=[bool]$d.IsReadOnly;volumes=@($volumes)}
 }
@@ -267,7 +267,7 @@ $r=[Console]::In.ReadLine() | ConvertFrom-Json
 $d=@(Get-Disk | Where-Object { $_.Path -ceq $r.path -and $_.Location -ceq $r.port -and ([string]$_.SerialNumber).Trim() -ceq $r.serial -and $_.UniqueId -ceq $r.unique -and $_.Number -eq $r.number -and $_.Size -eq $r.size -and $_.BusType -eq 'USB' })
 if($d.Count -ne 1 -or $d[0].IsBoot -or $d[0].IsSystem -or $d[0].IsClustered -or $d[0].IsOffline){throw 'Source object unavailable'}
 $pages=@(Get-CimInstance Win32_PageFileUsage | ForEach-Object {$_.Name.Substring(0,2)})
-foreach($p in @(Get-Partition -DiskNumber $d[0].Number)){
+foreach($p in $(if($d[0].PartitionStyle -ne 'RAW'){@(Get-Partition -DiskNumber $d[0].Number)}else{@()})){
  if($p.IsSystem -or $p.IsBoot -or ($p.DriveLetter -and (([string]$p.DriveLetter+':') -in $pages))){throw 'System source refused'}
  foreach($a in $p.AccessPaths){if($a -notmatch '^[A-Za-z]:\\$' -and $a -notmatch '^\\\\\?\\Volume\{[0-9a-fA-F-]+\}\\$'){throw 'Mounted directory excluded'}}
 }
@@ -313,30 +313,33 @@ class Monitor:
     def refresh(self):
         try:
             if os.name!='nt':require_linux_enabled()
-            observed=rows()
-        except (OSError,ValueError,RuntimeError,subprocess.SubprocessError):observed=[]
+            observed=rows();complete=True
+        except (OSError,ValueError,RuntimeError,subprocess.SubprocessError):observed=[];complete=False
         accepted={}
         for r in observed:
             if (r['port'],r['serial']) not in self.approved or r.get('excluded'):continue
             if sum(x['serial']==r['serial'] or x['port']==r['port'] for x in observed)!=1:continue
             accepted[source_key(r)]=r
-        for key,(old,source,close) in list(self.active.items()):
+        with self.authority.lock:
+            # Explicitly released sources stay held until the authority is deliberately restarted.
+            held=set(self.authority.released)
+        for key,(old,source) in list(self.active.items()):
             try:
                 same(identity(old),identity(accepted[key]));source.check()
             except (KeyError,OSError,RuntimeError):
-                self.authority.withdraw(key);close();del self.active[key]
+                self.authority.withdraw(key);source.retire();del self.active[key]
         for key,row in accepted.items():
-            if key in self.active:continue
+            if key in self.active or key in held:continue
             try:
                 block,close=(windows_open(row) if os.name=='nt' else linux_open(row))
                 try:
-                    source=Source(key,row['label'],block);self.authority.publish(source)
+                    source=Source(key,row['label'],block,closer=close);self.authority.publish(source)
                 except BaseException:close();raise
-                self.active[key]=(row,source,close)
+                self.active[key]=(row,source)
             except (OSError,RuntimeError,ValueError,subprocess.SubprocessError) as exc:
                 print('Source unavailable:',type(exc).__name__,str(exc)[:160],flush=True)
     def close(self):
-        for key,(_,_,close) in list(self.active.items()):self.authority.withdraw(key);close()
+        for key,(_,source) in list(self.active.items()):self.authority.withdraw(key);source.retire()
         self.active.clear()
 
 

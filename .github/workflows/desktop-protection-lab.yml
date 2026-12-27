@@ -52,23 +52,33 @@ jobs:
           test "$RUNNER_ENVIRONMENT" = github-hosted
           work="$(mktemp -d "$RUNNER_TEMP/xel-loop-XXXXXXXX")"
           python -c 'from xel_importer.raw_fixture import whole_disk; import sys; open(sys.argv[1], "xb").write(whole_disk("fixture-a"))' "$work/medium.raw"
+          python -c 'from xel_importer.raw_fixture import whole_disk; import sys; open(sys.argv[1], "xb").write(whole_disk("fixture-b"))' "$work/second.raw"
           hash="$(sha256sum "$work/medium.raw")"
+          hash2="$(sha256sum "$work/second.raw")"
           loop="$(sudo losetup --find --show "$work/medium.raw")"
+          loop2=""
           cleanup() {
+            if test -n "$loop2" && test "$(sudo losetup --noheadings -O BACK-FILE "$loop2" | xargs)" = "$work/second.raw"; then sudo losetup --detach "$loop2"; fi
             if test "$(sudo losetup --noheadings -O BACK-FILE "$loop" | xargs)" = "$work/medium.raw"; then
               sudo losetup --detach "$loop"
             fi
           }
           trap cleanup EXIT
+          loop2="$(sudo losetup --find --show "$work/second.raw")"
+          test "$loop" != "$loop2"
+          test "$(sudo losetup --noheadings -O BACK-FILE "$loop2" | xargs)" = "$work/second.raw"
           test "$(sudo losetup --noheadings -O BACK-FILE "$loop" | xargs)" = "$work/medium.raw"
           export PYTHONPATH="$PWD"
           sudo --preserve-env=RUNNER_TEMP,RUNNER_ENVIRONMENT,GITHUB_ACTIONS,PYTHONPATH "$(command -v python)" -m deployment.desktop.lab_read "$loop" "$work/medium.raw" --protect
+          sudo --preserve-env=RUNNER_TEMP,RUNNER_ENVIRONMENT,GITHUB_ACTIONS,PYTHONPATH "$(command -v python)" -m deployment.desktop.lab_read "$loop2" "$work/second.raw" --protect
+          test "$(sudo blockdev --getro "$loop2")" = 1
           test "$(sudo blockdev --getro "$loop")" = 1
           if printf y | sudo dd of="$loop" bs=1 count=1 conv=notrunc status=none; then
             echo "Unexpected writable loop device" >&2
             exit 1
           fi
           export PYTHONPATH="$PWD"
-          sudo --preserve-env=RUNNER_TEMP,RUNNER_ENVIRONMENT,GITHUB_ACTIONS,PYTHONPATH "$(command -v python)" -m deployment.desktop.lab_read "$loop" "$work/medium.raw"
+          sudo --preserve-env=RUNNER_TEMP,RUNNER_ENVIRONMENT,GITHUB_ACTIONS,PYTHONPATH "$(command -v python)" -m deployment.desktop.lab_read "$loop" "$work/medium.raw" "$loop2" "$work/second.raw"
+          test "$hash2" = "$(sha256sum "$work/second.raw")"
           test "$hash" = "$(sha256sum "$work/medium.raw")"
           echo "PASS: read-only generated loop rejected an independent write and retained its original hash"
