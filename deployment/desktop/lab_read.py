@@ -9,7 +9,7 @@ import tempfile
 import json
 import pytsk3 as tsk
 from xel_desktop.block_reader import ProtectedBlock
-from xel_desktop.native_authority import linux_geometry, linux_set_readonly, windows_geometry, windows_set_readonly, windows_handle
+from xel_desktop.native_authority import linux_geometry, linux_set_readonly, windows_geometry, windows_volume_readonly, windows_handle
 from xel_desktop.live import Authority, Broker, Source
 from xel_desktop.reader import volumes, walk, content
 
@@ -94,7 +94,7 @@ def linux(device, backing, protect=False):
     finally:os.close(fd)
 
 
-def windows(number, length, protect=False):
+def windows(number, length, volume):
     # The parent script creates a unique VHD and verifies exact association,
     # geometry, non-system status and read-only state before and after this.
     from ctypes import wintypes as w
@@ -102,19 +102,10 @@ def windows(number, length, protect=False):
     k.CreateFileW.argtypes = [w.LPCWSTR,w.DWORD,w.DWORD,ctypes.c_void_p,w.DWORD,w.DWORD,w.HANDLE]
     k.CreateFileW.restype = w.HANDLE
     k.CloseHandle.argtypes = [w.HANDLE];k.CloseHandle.restype = w.BOOL
-    if protect:
-        handle,close=windows_handle(r'\\.\PhysicalDrive'+str(number),True)
-        try:
-            geom=windows_geometry(handle)
-            assert geom[:3]==(number,length,15),geom
-            windows_set_readonly(handle,geom,lambda:None)
-            print('PASS native Windows automatic read-only mutation on generated VHD')
-        finally:close()
-        return
     handle = k.CreateFileW(r'\\.\PhysicalDrive' + str(number), 0x80000000, 3, None, 3, 0, None)
     if handle == ctypes.c_void_p(-1).value:raise ctypes.WinError(ctypes.get_last_error())
     try:
-        source = ProtectedBlock(handle, lambda: None)
+        source = ProtectedBlock(handle, lambda: windows_volume_readonly(volume))
         assert source.identity[1] == number and source.length == length
         marker(source, 'known.txt', b'Xel disposable marker')
         # NTFS can discard the original name even while an unallocated MFT
@@ -153,5 +144,5 @@ def windows(number, length, protect=False):
 
 if __name__ == '__main__':
     assert os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('RUNNER_ENVIRONMENT') == 'github-hosted'
-    if os.name == 'nt':windows(int(sys.argv[1]), int(sys.argv[2]), '--protect' in sys.argv)
+    if os.name == 'nt':windows(int(sys.argv[1]), int(sys.argv[2]), sys.argv[3])
     else:linux(sys.argv[1], sys.argv[2], '--protect' in sys.argv)

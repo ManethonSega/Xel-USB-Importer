@@ -14,5 +14,8 @@ if [ "${XEL_NO_SHORTCUT:-0}" != 1 ]; then
     mkdir -p -- "$applications"
     case "$prefix" in *\"*|*\$*|*\`*|*\\*|*%*) echo "Installed. Start from $prefix/XelDesktop (shortcut path unsupported)."; exit 0;; esac
     (set -C; printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Xel USB Importer (development)' "Exec=\"$prefix/XelDesktop\"" 'Terminal=false' > "$applications/xel-desktop-dev.desktop") || echo "Existing shortcut preserved"
+    autostart=${XDG_CONFIG_HOME:-"$HOME/.config"}/autostart
+    mkdir -p -- "$autostart"
+    (set -C; printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Xel Desktop queue coordinator' "Exec=\"$prefix/XelDesktop\" --coordinator" 'Terminal=false' > "$autostart/xel-desktop-coordinator.desktop") || echo "Existing coordinator startup preserved"
 fi
 printf 'Installed at %s\n' "$prefix/XelDesktop"

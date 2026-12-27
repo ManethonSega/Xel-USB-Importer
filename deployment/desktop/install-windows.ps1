@@ -21,5 +21,15 @@ if (-not $NoShortcut) {
         $shortcut.WorkingDirectory = $Destination
         $shortcut.Save()
     }
+    $startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'Xel Desktop queue coordinator.lnk'
+    if (-not (Test-Path -LiteralPath $startup)) {
+        $shell = New-Object -ComObject WScript.Shell
+        $link = $shell.CreateShortcut($startup)
+        $link.TargetPath = $exe
+        $link.Arguments = '--coordinator'
+        $link.WorkingDirectory = $Destination
+        $link.WindowStyle = 7
+        $link.Save()
+    }
 }
 Write-Output "Installed at $exe"

@@ -25,6 +25,8 @@ def main():
     shutil.copytree(work/"XelDeviceAuthority",bundle/"XelDeviceAuthority")
     installer="install-windows.ps1" if os.name=="nt" else "install-linux.sh"
     shutil.copy2(base/installer,bundle/installer)
+    helper_setup="setup-windows-authority.ps1" if os.name=="nt" else "setup-linux-authority.sh"
+    shutil.copy2(base/helper_setup,bundle/helper_setup)
     shutil.copy2(base/"README.md",bundle/"README.md")
     # Include distribution license/notice and installed runtime inventory.
     shutil.copy2(root/"LICENSE",bundle/"LICENSE") if (root/"LICENSE").is_file() else None
