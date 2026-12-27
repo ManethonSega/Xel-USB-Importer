@@ -247,6 +247,13 @@ assert health['destinations']['available']==1 and not health['activation']['effe
         grant=[] if row["case"]=="gpt" else ["--user","operator"]
         cli("grant-share","--id","root","--label","Scoped CIFS lab","--mount",str(mount),
             "--source","//127.0.0.1/archive",*grant)
+    if mode=="D+" and row["case"]=="gpt":
+        from lab_run225_installed import exercise
+        base=area/"manager"
+        base.mkdir()
+        install(bundle,".dplus-disabled.tar.gz",base/"companion")
+        (base/"empty/class/block").mkdir(parents=True)
+        exercise(base,image,mode,lifecycle=DplusControl(state,tls,credentials))
     project="xel-clean-"+uuid.uuid4().hex[:12]
     compose=["docker","compose","-p",project,"-f",str(private)]
     try:
@@ -280,3 +287,62 @@ assert health['destinations']['available']==1 and not health['activation']['effe
         run(*compose,"down","--timeout","30")
     # Full handover is outside the authority context, after verified release.
     return cli
+
+
+# This is a separate capability-free phase on the same installed database.
+# No source, sockets, public port or Docker control enter the web process.
+CONTROL_CLIENT=r"""
+import json,os,ssl,subprocess,sys,time,urllib.error,urllib.request
+from pathlib import Path
+assert os.geteuid()==10001
+assert int(next(l for l in Path('/proc/self/status').read_text().splitlines() if l.startswith('CapEff:')).split()[1],16)==0
+credentials,before,after=json.load(sys.stdin)
+url='https://127.0.0.1:8765'
+context=ssl.create_default_context(cafile='/tls/ca.pem')
+def request(path,cookie=None,data=None):
+    headers={'Origin':url,'X-Xel-Request':'1','Content-Type':'application/json'}
+    if cookie:headers['Cookie']=cookie
+    body=None if data is None else json.dumps(data).encode()
+    return urllib.request.urlopen(urllib.request.Request(url+'/api/'+path,body,headers),context=context,timeout=8)
+server=subprocess.Popen([sys.executable,'-m','xel_importer','--state','/var/lib/xel-importer',
+    'serve','--mode','D+','--origin',url,'--cert','/tls/server.pem','--key','/tls/server.key'])
+try:
+    for _ in range(80):
+        if server.poll() is not None:raise RuntimeError('Installed web process exited early')
+        try:
+            if urllib.request.urlopen(url,context=context,timeout=3).status==200:break
+        except OSError:time.sleep(.1)
+    else:raise RuntimeError('No verified HTTPS response')
+    for actor in ('operator','administrator'):
+        with request('login',data=dict(username=actor,password=credentials[actor])) as r:
+            cookie=r.headers['Set-Cookie'].split(';')[0]
+        status=json.load(request('activation',cookie))
+        assert status['requested']==before and status['effective']==before
+        assert status['state']==('waiting' if before else 'disabled'),status
+        if after is None:continue
+        if actor=='operator':
+            try:request('activation',cookie,dict(requested=after))
+            except urllib.error.HTTPError as e:assert e.code==403
+            else:raise RuntimeError('Non-admin activation')
+        else:
+            changed=json.load(request('activation',cookie,dict(requested=after)))
+            assert changed['effective']==after and changed['requested']==after
+finally:
+    server.terminate()
+    assert server.wait(timeout=15) in (0,-15)
+"""
+
+
+class DplusControl:
+    def __init__(self,state,tls,credentials):
+        self.state,self.tls,self.credentials=state,tls,credentials
+
+    def mounts(self):
+        return ["--mount",f"type=bind,src={self.state},dst={STATE}",
+                "--mount",f"type=bind,src={self.tls},dst=/tls,readonly"]
+
+    def visit(self,container,before,after):
+        docker("exec","-i","--user","10001:10001","--workdir","/opt/xel-importer",
+               "-e","PYTHONPATH=/opt/xel-importer",container,"python","-B","-c",CONTROL_CLIENT,
+               data=json.dumps([self.credentials,before,after]))
+        print("PASS: installed HTTPS helper state",before,"change",after,flush=True)

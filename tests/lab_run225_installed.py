@@ -103,10 +103,14 @@ Path('/run/owned-supervisor').unlink()
 """
 
 
-def exercise(base, image, method):
+def exercise(base, image, method, *, lifecycle=None):
     import time
     container = 'xel-installed-'+uuid.uuid4().hex
-    launched = docker('run','-d','--name',container,*sandbox(base),image,'-B','-c',START)
+    options=sandbox(base)
+    if lifecycle is not None:
+        require(method=='D+' and os.environ.get('XEL_CLEAN_BUNDLE'),'Installed clean D+ only')
+        options.extend(lifecycle.mounts())
+    launched = docker('run','-d','--name',container,*options,image,'-B','-c',START)
     require(launched.stdout.strip(),'Missing container')
     def execute(*args, user='0:10001', check=True):
         return docker('exec','--user',user,container,'python','-B',*args,check=check)
@@ -136,9 +140,11 @@ def exercise(base, image, method):
             docker('exec','-d',container,'python','-B','-c',SERVICE)
             wait_for(running)
             ask('slots-status',before)
-            if after is not None:
+            if lifecycle is not None:
+                lifecycle.visit(container,before,after)
+            elif after is not None:
                 ask('slots-set-enabled',after,enabled=after)
-                ask('slots-status',after)
+            ask('slots-status',before if after is None else after)
             execute('-c',"""import os,signal
 from pathlib import Path
 pid=int(Path('/run/owned-supervisor').read_text())
