@@ -12,6 +12,8 @@
 | Detach, reopen, browse and extract | [Pass](run23-saved.png) | [Pass](dplus-saved.png) | Complete tree and a separate one-file extraction. No sibling leaked into the selection |
 | Recover deleted and unnamed bytes | Pass | Pass | Deleted text from FAT metadata and signature at 134 MiB. Both exports checked independently and saved image hash unchanged |
 
+**Current qualification.** All nine application jobs on [addf317](https://github.com/ManethonSega/Xel-USB-Importer/tree/addf3178a92f2617f6131840b8cb452362ede82e) passed, including [independent reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52132418938/job/161216342118). The separate [installation matrix](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52136881593) passed eight of eight trials. The [source checks](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52136881570) verified the dependency corrections. [Exact inputs and results](installation.md#candidate-addf317) supersede earlier application and installation trials. The original software register still requires more than the five operator actions.
+
 **Task register.** 6 of 8 tasks meet every listed dependency and observation. This is separate from the five workflow tests. Strict software assessment remains 4 S, 40 P and 0 M. Run 24 remains unstarted at C 0/12 and D+ 0/12.
 
 | Task | Result | Closure basis or specific missing proof |
@@ -53,7 +55,7 @@ The task matrix in [Run 23](../../RUN_23.md) governs closure. Use focused tests 
 | performance-optimization, deprecation-and-migration | Repeated the [large scan](#recovery-scale). Checked preserved state on [upgrade and rollback](#t05-migration-and-rollback). |
 | code-review-and-quality, git-workflow-and-versioning, documentation-and-adrs, ci-cd-and-automation, shipping-and-launch, verification-before-completion | Used a consolidated review, separate application and test revisions, independent archive checks and a [setup and rollback procedure](../../RUN_23_SETUP.md). |
 
-## Original candidate and corrections
+## Candidate and corrections
 
 The [software under test](https://github.com/ManethonSega/Xel-USB-Importer/tree/435233ca34391e8b2f1cae3c62c0f797469664da) has tree `dbda723338bbb380bedb370bd1b83aa3f8d72d77`. Changes to this evidence record are separate from that runtime.
 
@@ -113,7 +115,9 @@ Retain the [upstream register](../../OPEN_SOURCE_INTEGRATION.md) and [format dec
 
 E01 and E03 gain explorer navigation and persistent scan pages. Native search still restarts after interruption. E02 and E06 keep the bounded preview and ordinary media evidence. E04 and E05 remain limited by acquisition qualification, damaged media, filesystem support and the native output budget. On 27 December 2026 the owner deferred advanced APFS, HFS+ and ReFS recovery under E05, plus BitLocker unlocking and VHD, VHDX and DMG under E07. Keep the historical evaluations and exclude those deferred items from release scoring. E08 and the excluded portions of E06 and E09 are out of scope. E10 retains local browser and local session evidence, without assuming portability of a running scan. The six excluded capabilities are absent from acceptance scoring.
 
-## Hosted qualification of 435233c
+## Hosted qualification
+
+The results below cover the original 435233c build. See [the corrected package](installation.md#candidate-addf317) for the current checks.
 
 [D+ packaged trial on 52837a9](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52108747119/job/161126580800) passed the two-volume detached round trip and independent extracted and carved byte comparisons. The C timeout prevented the reload for that revision.
 

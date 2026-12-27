@@ -1,0 +1,80 @@
+name: Run 23 verify screenshots and records
+on:
+  push:
+    branches: ['feature/run23-work']
+    paths: ['.github/workflows/run23-evidence.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      CANDIDATE: addf3178a92f2617f6131840b8cb452362ede82e
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52132418938
+          name: regression-evidence-${{ env.CANDIDATE }}
+          path: checked/regression
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52132418938
+          name: build-evidence-${{ env.CANDIDATE }}
+          path: checked/build
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52132418938
+          name: reload-evidence-${{ env.CANDIDATE }}
+          path: checked/reload
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52132319819
+          name: run225-normal-c-browser-${{ env.CANDIDATE }}
+          path: checked/ordinary
+      - name: Compare package inputs, screenshot coverage and documentation targets
+        run: |
+          set -euo pipefail
+          git diff --exit-code "$CANDIDATE" HEAD -- deployment xel_importer
+          git diff --check "$CANDIDATE" HEAD
+          python3 - <<'PY'
+          import json, struct, hashlib, subprocess, re, os, zlib
+          from pathlib import Path
+          for name, old in [('regression',17977126973),('build',17977384418),('reload',17979216781),('ordinary',17979191720)]:
+              root=Path('checked')/name
+              ref=json.loads(Path(f'docs/evidence/run23/gallery-{old}.json').read_bytes())['images']
+              images={}
+              for f in sorted(root.rglob('*.png')):
+                  data=f.read_bytes()
+                  assert data[:8]==b'\x89PNG\r\n\x1a\n' and data[12:16]==b'IHDR'
+                  size=struct.unpack('>II',data[16:24])
+                  assert all(0<n<50000 for n in size)
+                  pos=8
+                  while pos<len(data):
+                      count=int.from_bytes(data[pos:pos+4],'big')
+                      end=pos+8+count
+                      assert zlib.crc32(data[pos+4:end])==int.from_bytes(data[end:end+4],'big')
+                      pos=end+4
+                  assert pos==len(data) and data[-8:-4]==b'IEND'
+                  path=f.relative_to(root).as_posix()
+                  images[path]=[*size,hashlib.sha256(data).hexdigest()]
+                  print('PNG_RECORD',json.dumps([name,path,images[path]]))
+              assert images and set(images)==set(ref),(name,sorted(set(images)^set(ref)))
+              print('GALLERY_CHECK',name,len(images),sum(images[k][:2]!=ref[k][:2] for k in ref),sum(images[k]==ref[k] for k in ref))
+          paths=subprocess.check_output(['git','diff','--name-only',os.environ['CANDIDATE'],'HEAD'],text=True).splitlines()
+          for f in map(Path,paths):
+              if f.suffix!='.md':continue
+              for url in re.findall(r'\]\(([^\s\)]+)\)',f.read_text()):
+                  if ':' in url or url.startswith('#'):continue
+                  assert (f.parent/url.split('#')[0].split('?')[0]).exists(),(str(f),url)
+          print("PASS: unchanged application and deployment, local document targets, screenshot coverage and PNG checksums")
+          PY
