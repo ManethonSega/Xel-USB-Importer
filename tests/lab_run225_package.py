@@ -331,7 +331,11 @@ if __name__=='__main__':
     db=SimpleNamespace(connect=lambda:contextlib.closing(sqlite3.connect(uri,uri=True)))
     app=SimpleNamespace(state=SimpleNamespace(db=db))
     passwords=json.load(sys.stdin)
-    if params.get('mode')=='C' or params['case'] in ('gpt','gpt-selected'):
+    if params.get('trusted_install') and params['case'] in ('gpt-auto','gpt-auto-selected'):
+        from lab_run225_c_browser import automatic_trial
+        assert bool(passwords) is not params["restart"]
+        automatic_trial(app,params,sys.argv[2],passwords)
+    elif params.get('mode')=='C' or params['case'] in ('gpt','gpt-selected'):
         from lab_operator_browser import exercise_browser
         import threading
         exercise_browser(sys.argv[2],Path(params['state'])/'cert.pem',Path(params['root']),params['name'],

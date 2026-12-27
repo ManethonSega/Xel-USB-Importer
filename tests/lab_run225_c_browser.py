@@ -65,8 +65,13 @@ def automatic_trial(app,params,origin,passwords):
     import httpx
     job=params['job']
     if not params['restart']:
-        with app.state.db.connect() as conn:conn.execute("INSERT INTO root_grants VALUES(1,'root')")
-        with httpx.Client(base_url=origin,verify=False,trust_env=False,timeout=60,
+        if not params.get("trusted_install"):
+            with app.state.db.connect() as conn:conn.execute("INSERT INTO root_grants VALUES(1,'root')")
+        verify=False
+        if params.get("trusted_install"):
+            import ssl
+            verify=ssl.create_default_context(cafile=os.environ["NODE_EXTRA_CA_CERTS"])
+        with httpx.Client(base_url=origin,verify=verify,trust_env=False,timeout=60,
                           headers={'origin':origin,'x-xel-request':'1'}) as client:
             client.post('/api/login',json=dict(username='operator',password=passwords['operator'])).raise_for_status()
             source,=client.get('/api/sources').raise_for_status().json()['sources']
@@ -187,7 +192,7 @@ def packaged_web(packaged,state,mount,uid,gid,params,job,env,method,case):
     if os.environ.get("XEL_CLEAN_BUNDLE"):
         from lab_run23_install import launch
     from xel_importer import mounted_session
-    params.write_text(json.dumps(dict(json.loads(params.read_text()),mode=method,restart=False)))
+    assert json.loads(params.read_text())["mode"]==method
     credentials={actor:secrets.token_urlsafe(24) for actor in ('operator','administrator')}
     start=offline_launcher(packaged,state,mount,uid,gid,(job,))
     launched=[]
@@ -197,6 +202,10 @@ def packaged_web(packaged,state,mount,uid,gid,params,job,env,method,case):
         return worker
     with patch.object(mounted_session,'start_consumer',packaged_consumer):
         cli=launch(packaged,credentials,uid,gid,params,None,env)
+    if case.startswith("gpt-auto"):
+        print("Offline consumers",method,case,len(launched),flush=True)
+        require(launched and all(worker.returncode==0 for worker in launched),"Incomplete offline continuation")
+        return cli
     require(len(launched)==(8 if case.startswith('gpt') else 1) and all(worker.returncode==0 for worker in launched),
             'Missing exact packaged consumer exit')
     return cli
@@ -247,7 +256,7 @@ def check_mixed(root,families,selected):
 def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,bench=None,scale=None,packaged=None,reconnect=None):
     clean=os.environ.get("XEL_CLEAN_BUNDLE")
     if clean:
-        assert packaged and mounted and case=="gpt"
+        assert packaged and mounted and case in ("gpt","gpt-auto","gpt-auto-selected")
         from lab_run23_install import handover
     web_timeout=7200 if scale and "qualification_pair" in scale else 580 if scale else 250
     key=('dplus-' if dplus else '')+('mounted-' if mounted else '')+case
@@ -352,7 +361,7 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
             try:verify_fd(fd,record)
             finally:os.close(fd)
             require(digest(image)==expected,'Original D+ fixture changed')
-            if clean:handover(cli,state,'D+')
+            if clean and case=="gpt":handover(cli,state,'D+')
             print(f'PASS: D+ capability-free authority, HTTPS, server oracle, exclusive reopen, {key}; elapsed {time.monotonic()-begin:.3f}s',flush=True)
             return
         class Inventory:
@@ -443,7 +452,7 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
         try:verify_fd(fd,record)
         finally:os.close(fd)
         require(digest(image)==expected,'Original fixture changed')
-        if clean:handover(cli,state,'C')
+        if clean and case=="gpt":handover(cli,state,'C')
         print(f'PASS: C app with actual root profile, peer reader, CIFS oracle, exclusive reopen and source hash, {key}; elapsed {time.monotonic()-begin:.3f}s',flush=True)
     finally:
         if owned():subprocess.run(['losetup','--detach',str(node)],check=True,timeout=10)
@@ -452,7 +461,7 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
             kept={p:p.stat().st_ino for p in (share/name/'volume-01').iterdir() if p.is_file()}
             assert len(kept)==(1 if case=='gpt-auto-selected' else 2)
             trial(base,mount,share,case,uid,gid,evidence,mounted=True,dplus=dplus,
-                  reconnect=(image,families,expected,kept))
+                  packaged=packaged,reconnect=(image,families,expected,kept))
 
 
 @contextlib.contextmanager
@@ -504,8 +513,20 @@ def main(evidence,pair=None,scale_case=None,packaged=None):
             os.chdir(modules);os.environ['PYTHONPATH']=str(modules)
             with cifs(c_profile_scope=True,writer=(uid,gid),disk_backed=bool(scale_case or os.environ.get("XEL_CLEAN_BUNDLE"))) as (mount,share):
                 if os.environ.get("XEL_CLEAN_BUNDLE"):
+                    from xel_importer import mounted_session
+                    target=os.environ.get('XEL_CLEAN_CASE','gpt')
+                    assert target in ('gpt','gpt-auto','gpt-auto-selected')
+                    original=mounted_session._one_volume
+                    def interrupt(*args):
+                        original(*args)
+                        if not args[4]['proof_only'] and not faults:
+                            faults.append(True)
+                            raise SourceDenied('Simulated interruption after verified volume')
                     for direct in (False,True):
-                        trial(base,mount,share,'gpt',uid,gid,evidence,mounted=True,dplus=direct,packaged=packaged)
+                        faults=[]
+                        with patch.object(mounted_session,'_one_volume',original if target=='gpt' else interrupt):
+                            trial(base,mount,share,target,uid,gid,evidence,mounted=True,dplus=direct,packaged=packaged)
+                        assert bool(faults)==(target!='gpt')
                     return
                 if not scale_case and not pair:
                     from xel_importer import mounted_session

@@ -109,6 +109,7 @@ def handover(cli, state, first):
         cli("serve","--mode",old,"--origin","https://127.0.0.1:8765","--cert","/tls/server.pem","--key","/tls/server.key",refusal="Deployment mode differs",timeout=12)
         cli("review-root","--id","root")
         cli(verify_mode=new)
+        cli(fault_mode=new)
         assert snapshot(state)==before
     rollback = state.parent/"rollback"
     rollback.mkdir(mode=0o700)
@@ -128,16 +129,16 @@ def launch(image, credentials, uid, gid, params, remote, env):
     assert (uid,gid)==(10001,10001) and remote is None
     row=json.loads(params.read_text())
     mode=row["mode"]
-    assert mode in ("C","D+") and row["case"]=="gpt" and row["mounted"]
+    assert mode in ("C","D+") and row["case"] in ("gpt","gpt-auto","gpt-auto-selected") and row["mounted"]
     state,mount=Path(row["state"]),Path(row["root"])
     assert mount.is_mount() and mount.parent.name.startswith("xel-run225-cifs-")
-    area=state.parent
+    area=params.parent
     bundle=Path(os.environ["XEL_CLEAN_BUNDLE"])
     install(bundle,".config.tar.gz",area/"installed")
     installer=area/"installed/deployment/standalone/guest_install.py"
     tls=tls_pair(area,env)
     config=area/"web.json"
-    assert not list(state.iterdir())
+    assert bool(list(state.iterdir()))==row["restart"]
     prepare=[sys.executable,"-B",str(installer),"--mode",mode,"--state",state,"--tls",tls,
              "--bundle",bundle,"--origin",ORIGIN,"--output",config,"--archive"]
     run(*prepare,area/"client",refusal="Archive must be an existing writable CIFS mount")
@@ -176,7 +177,28 @@ def launch(image, credentials, uid, gid, params, remote, env):
     backup=area/"backups"
     backup.mkdir(mode=0o700)
     os.chown(backup,uid,gid)
-    def cli(*command,uid=10001,target=state,verify_mode=None,**kwargs):
+    def cli(*command,uid=10001,target=state,verify_mode=None,fault_mode=None,**kwargs):
+        if fault_mode:
+            # No archive mount. The independently started process cannot locate any runtime tool.
+            diagnostic="""
+import sys,json,os
+from pathlib import Path
+from xel_importer.db import Database
+from xel_importer.diagnostics import report
+db=Database(Path('/var/lib/xel-importer'))
+os.environ["PATH"]="/missing-tools"
+result=report(db,1,sys.argv[1],True)
+assert not any(result["dependencies"].values())
+assert result["destinations"]["available"]==0
+assert all(result["setup_steps"][i]["status"]=="Blocked" for i in [3,4])
+assert {"DESTINATION_UNAVAILABLE","DEPENDENCY_DDRESCUE_MISSING"} <= {i["code"] for i in result["issues"]}
+assert all(s not in json.dumps(result) for s in ("/var/lib/xel-importer","/missing-tools","//127.0.0.1/archive",sys.argv[2]))
+"""
+            docker("run","--rm","--network=none","--pull=never","--read-only","--cap-drop=ALL",
+                   "--security-opt=no-new-privileges","--user","10001:10001","-v",f"{target}:{STATE}",
+                   "--entrypoint","python",image,"-c",diagnostic,fault_mode,str(mount))
+            print("PASS: missing share and tools block readiness with redacted diagnostics",fault_mode,flush=True)
+            return
         if verify_mode:
             port="8765"
             c=docker("run","-d","--network=none","--pull=never","--read-only","--cap-drop=ALL",
@@ -216,10 +238,15 @@ assert health['destinations']['available']==1 and not health['activation']['effe
         return run("docker","run","-i","--rm","--network=none","--pull=never","--read-only","--cap-drop=ALL",
                    "--security-opt=no-new-privileges","--user",f"{uid}:{uid}","--tmpfs","/tmp:rw,noexec,nosuid,nodev",
                    "-v",f"{tls}:/tls:ro","-v",f"{target}:{STATE}","-v",f"{mount}:{mount}","-v",f"{backup}:/backup",image,*command,**kwargs)
-    for name in ("operator","administrator"):
-        cli("create-user","--username",name,data=(credentials[name]+"\n")*2)
-    cli("set-admin","--username","administrator")
-    cli("grant-share","--id","root","--label","Scoped CIFS lab","--mount",str(mount),"--source","//127.0.0.1/archive")
+    if row["restart"]:
+        credentials={}
+    else:
+        for name in ("operator","administrator"):
+            cli("create-user","--username",name,data=(credentials[name]+"\n")*2)
+        cli("set-admin","--username","administrator")
+        grant=[] if row["case"]=="gpt" else ["--user","operator"]
+        cli("grant-share","--id","root","--label","Scoped CIFS lab","--mount",str(mount),
+            "--source","//127.0.0.1/archive",*grant)
     project="xel-clean-"+uuid.uuid4().hex[:12]
     compose=["docker","compose","-p",project,"-f",str(private)]
     try:
