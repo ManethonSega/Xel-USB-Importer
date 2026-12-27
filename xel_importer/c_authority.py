@@ -458,12 +458,12 @@ class Authority:
                     raise SourceDenied("Authority prerequisites unavailable")
                 if self.journal is not None and (self.journal.restart_blocked or not self.journal.healthy()):
                     raise SourceDenied("Independent holder-state review required")
-                forced=set()
                 try: changed=self.monitor.changed()
                 except Exception:
                     self.failed_monitor=True
                     raise
                 records=self.inventory.scan()
+                forced=self.tracker.changed_paths(records)
                 for r in records:
                     if r.read_only:self.protection_attempts.add((r.path,r.diskseq))
                     if r.reason=="BLOCK_READ_ONLY_REQUIRED":
@@ -484,6 +484,7 @@ class Authority:
                         else:
                             if self.journal is not None:self.journal.clear_confirmed(marker)
                 records=self.inventory.scan()
+                forced.update(self.tracker.changed_paths(records))
                 if len(self.protection_attempts)>4096:raise SourceDenied("Protection history exceeds bound; review and restart")
                 try:
                     records,changed=finish_inventory(self.inventory,self.monitor,records,changed)

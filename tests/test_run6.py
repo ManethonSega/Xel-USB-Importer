@@ -223,6 +223,25 @@ class SourceProviderTests(unittest.TestCase):
             with self.assertRaises(SourceDenied):
                 finish_inventory(inventory,monitor,[disk],False)
 
+    def test_guest_other_disk_event_cannot_hide_transient_loss(self):
+        db=Database(self.base/"state")
+        inv=Mock(sysfs=self.fx.sys,policy=self.fx.policy)
+        a,=self.fx.inv.scan()
+        b=replace(a,name="sdb",path=str(self.fx.disk.parent/"sdb"),dev=(8,16),
+                  port="usb1/3",reader_hint="other")
+        inv.scan.return_value=[a,b]
+        monitor=Mock()
+        monitor.changed.return_value=False
+        adapter=CAdapter(db,inv,monitor)
+        self.addCleanup(adapter.shutdown)
+        old={r.id for r in adapter.discover()}
+        b_path="/"+Path(b.path).relative_to(self.fx.sys).as_posix()
+        inv.scan.side_effect=[[b],[a,b]]
+        monitor.changed.side_effect=[False,frozenset({(b_path,"disk")}),False]
+        new={r.id for r in adapter.discover()}
+        self.assertEqual(len(new),2)
+        self.assertFalse(old & new)
+
     def test_same_port_luns_are_not_independent(self):
         tracker=ConnectionTracker()
         [a]=self.fx.inv.scan()

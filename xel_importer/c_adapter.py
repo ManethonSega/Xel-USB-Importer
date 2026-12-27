@@ -52,6 +52,7 @@ class CAdapter(DisabledAdapter):
         with self.lock:
             records=[]
             invalid=False
+            forced=set()
             try:
                 if self.inventory is None:
                     self.health="POLICY_NOT_CONFIGURED"
@@ -63,10 +64,11 @@ class CAdapter(DisabledAdapter):
                     if self.monitor is not None:
                         invalid=self.monitor.changed()
                     records=self.inventory.scan()
+                    forced=self.tracker.changed_paths(records)
                     if self.monitor is not None:
                         records,invalid=finish_inventory(self.inventory,self.monitor,records,invalid)
                     self.health="METADATA_ONLY"
-                pairs,removed=self.tracker.reconcile(records,events=invalid,sysfs=self.inventory.sysfs if invalid and invalid is not True else Path("/sys"))
+                pairs,removed=self.tracker.reconcile(records,events=invalid,forced=forced,sysfs=self.inventory.sysfs if invalid and invalid is not True else Path("/sys"))
             except (OSError,ValueError,SourceDenied,RuntimeError,TypeError,AttributeError):
                 pairs,removed=self.tracker.reconcile([],invalidate=True)
                 self.health="INVENTORY_UNAVAILABLE"

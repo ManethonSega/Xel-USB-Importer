@@ -300,6 +300,11 @@ class ConnectionTracker:
     def __init__(self):
         self.current={}
 
+    def changed_paths(self, records):
+        """Keep losses seen before protection or rescan even if a later scan matches."""
+        observed = {r.path:r for r in records}
+        return {path for path, (_, r) in self.current.items() if observed.get(path) != r}
+
     def reconcile(self, records, *, invalidate=False, events=False, sysfs=Path("/sys"), forced=()):
         old=self.current
         records=list(records)

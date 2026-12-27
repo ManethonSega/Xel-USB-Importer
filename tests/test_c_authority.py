@@ -146,6 +146,31 @@ class CAuthorityTests(unittest.TestCase):
         self.assertEqual(self.authority.status()["state"],"blocked")
         self.authority.release(nextid,worker)
 
+    def test_guest_authority_first_observation_invalidates_held_lease(self):
+        temp=tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.inventory.sysfs=Path(temp.name)
+        stable=record(path=temp.name+"/devices/disposable")
+        self.inventory.scan.return_value=[stable]
+        loop=frozenset({("/devices/virtual/block/loop27","disk")})
+        for transient in ([],[replace(stable,diskseq=13)],
+                          [replace(stable,read_only=False,eligible=False,reason="BLOCK_READ_ONLY_REQUIRED")]):
+            with self.subTest(transient=transient):
+                cid=self.issue()
+                worker=self.acquire(cid)
+                try:
+                    self.monitor.changed.side_effect=[False,loop,loop,False]
+                    self.inventory.scan.side_effect=[transient,[stable],[stable],[stable]]
+                    self.authority.status()
+                    self.monitor.changed.side_effect=None
+                    self.inventory.scan.side_effect=None
+                    with self.assertRaises(SourceDenied):
+                        worker.read(1,4)
+                    self.assertNotIn(cid,self.authority.current)
+                    self.protect.assert_not_called()
+                finally:
+                    self.authority.release(cid,worker)
+
     def test_guest_authority_rescans_bounded_loop_burst_during_lease(self):
         temp=tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
