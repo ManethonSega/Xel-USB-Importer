@@ -1,0 +1,40 @@
+name: Run 23 distributor check
+on:
+  push:
+    branches: ['feature/run23-work']
+    paths: ['.github/workflows/run23-intake.yml', 'tests/run23_distributor.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52111018650
+          name: unqualified-development-bundle-435233ca34391e8b2f1cae3c62c0f797469664da
+          path: dist
+      - name: Verify package and compare installed source and binary versions
+        run: |
+          set -euo pipefail
+          archive=dist/xel-dev-linux-amd64.tar
+          PYTHONPATH=. python3 tests/audit_run225_archive.py "$archive" 435233ca34391e8b2f1cae3c62c0f797469664da 8b8167e209b0c6ff8f6481f278768d3f06dc4c3deec3d5f4cf62d8a144fae761
+          image=$(python3 deployment/standalone/bundle_metadata.py verify "$archive")
+          docker load -i "$archive"
+          mkdir evidence
+          docker run --pull=never --rm --network=none --cap-drop=ALL --read-only --entrypoint dpkg-query "$image" -W -f='${source:Package}\t${source:Version}\t${Package}\t${Version}\n' > evidence/packages.tsv
+          python3 tests/run23_distributor.py
+          # Connected intake only. Simulate updates in a disposable copy, never start Xel.
+          docker run --pull=never --rm --user 0:0 --entrypoint sh "$image" -ec 'apt-get update -o APT::Update::Error-Mode=any && apt-get -s upgrade' | tee evidence/available.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: distributor-comparison
+          path: evidence
+          if-no-files-found: error
