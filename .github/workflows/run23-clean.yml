@@ -10,20 +10,16 @@ jobs:
   installed:
     name: installed (${{ matrix.case }}, ${{ matrix.method }})${{ matrix.trial }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        case: [gpt, gpt-auto, gpt-auto-selected]
+        case: [two, connected, pressure, gpt, gpt-auto, gpt-auto-selected]
         method: [C, Dplus]
         trial: [""]
-        # Independent machines for the prior intermittent C restart failure.
-        include:
-          - {case: gpt-auto-selected, method: C, trial: "-repeat2"}
-          - {case: gpt-auto-selected, method: C, trial: "-repeat3"}
     env:
-      CANDIDATE: addf3178a92f2617f6131840b8cb452362ede82e
-      MANIFEST: 81b73a7283ae195bb2e3327986fc4582652eb8239e33358cf2ceb161bdd003aa
+      CANDIDATE: e7be86a3725abb53c1f9e171378b5dd1e4539ab5
+      MANIFEST: b0a62592a28ad6836058efa8e3547c90504186d9ddf4a1c08c8ab8bbad8daacc
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,7 +32,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 52132418938
+          run-id: 52147845749
           name: unqualified-development-bundle-${{ env.CANDIDATE }}
           path: dist
       - uses: actions/setup-python@v5
@@ -85,6 +81,7 @@ jobs:
           cat "$output/lab-host.txt"
           cd candidate
           PYTHONPATH=. python3 tests/audit_run225_archive.py "$bundle" "$CANDIDATE" "$MANIFEST"
+          python3 -c 'import json,sys; print("RUN23F_MANIFEST", json.dumps(json.load(open(sys.argv[1]))))' "$bundle.manifest.json"
           image=$(python3 deployment/standalone/bundle_metadata.py verify "$bundle")
           docker load -i "$bundle"
           if [ "${{ matrix.case }}" = gpt ]; then PYTHONPATH=. python3 tests/lab_run225_installed.py "$bundle" "$CANDIDATE" "$MANIFEST" | tee "$output/companions.txt"; fi

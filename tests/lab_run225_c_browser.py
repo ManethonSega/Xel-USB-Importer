@@ -515,7 +515,7 @@ def main(evidence,pair=None,scale_case=None,packaged=None):
                     require(Path(unit.__file__).resolve().parent==runtime,'Unexpected supervisor module')
                 print('PASS: C and D+ broker, supervisor and peer sources come from the offline image',flush=True)
             shutil.copytree(runtime,modules/'xel_importer',ignore=shutil.ignore_patterns('__pycache__'))
-            for name in ('lab_run23.py','lab_run225_slice_mapping.py','lab_run225_profile.py','lab_run225_package.py','lab_run225_scale.py','lab_run225_inventory_scale.py','lab_run225_simultaneous.py','run225_paired.py','qualify_run18_rsync.py','lab_run225_dplus_mount.py','test_dplus_hotplug.py','lab_run225_c_browser.py','lab_run225_cifs.py','lab_reviewed_loop.py','lab_operator_browser.py','browser_smoke.py'):
+            for name in ('lab_run23f_install.py','lab_run23.py','lab_run225_slice_mapping.py','lab_run225_profile.py','lab_run225_package.py','lab_run225_scale.py','lab_run225_inventory_scale.py','lab_run225_simultaneous.py','run225_paired.py','qualify_run18_rsync.py','lab_run225_dplus_mount.py','test_dplus_hotplug.py','lab_run225_c_browser.py','lab_run225_cifs.py','lab_reviewed_loop.py','lab_operator_browser.py','browser_smoke.py'):
                 shutil.copyfile(Path(__file__).with_name(name),modules/name)
             # All worker identities can traverse the root-owned immutable code.
             os.chdir(modules);os.environ['PYTHONPATH']=str(modules)
@@ -523,6 +523,10 @@ def main(evidence,pair=None,scale_case=None,packaged=None):
                 if os.environ.get("XEL_CLEAN_BUNDLE"):
                     from xel_importer import mounted_session
                     target=os.environ.get('XEL_CLEAN_CASE','gpt')
+                    if target in ('two','connected','pressure'):
+                        from lab_run23f_install import exercise
+                        exercise(base,mount,share,uid,gid,evidence,packaged,target,os.environ['XEL_CLEAN_METHOD'])
+                        return
                     assert target in ('gpt','gpt-auto','gpt-auto-selected')
                     original=mounted_session._one_volume
                     def interrupt(*args):

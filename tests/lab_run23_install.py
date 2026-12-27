@@ -149,7 +149,7 @@ def launch(image, credentials, uid, gid, params, remote, env):
     assert (uid,gid)==(10001,10001) and remote is None
     row=json.loads(params.read_text())
     mode=row["mode"]
-    assert mode in ("C","D+") and row["case"] in ("gpt","gpt-auto","gpt-auto-selected") and row["mounted"]
+    assert mode in ("C","D+") and row["case"] in ("gpt","gpt-auto","gpt-auto-selected","two","connected","pressure") and row["mounted"]
     state,mount=Path(row["state"]),Path(row["root"])
     assert mount.is_mount() and mount.parent.name.startswith("xel-run225-cifs-")
     area=params.parent
@@ -178,7 +178,8 @@ def launch(image, credentials, uid, gid, params, remote, env):
         for sub in ("class/block","devices"):
             readonly(area/"inventory/sys"/sub,Path("/sys")/sub)
         policy=area/"policy.json"
-        policy.write_text(json.dumps(dict(controller="0000:00:14.0",ports=["usb1/2"])))
+        ports=[item["port"] for item in row["jobs"]] if row["case"] in ("two","connected","pressure") else ["usb1/2"]
+        policy.write_text(json.dumps(dict(controller="0000:00:14.0",ports=ports)))
         readonly(policy,"/etc/xel-importer/c-source-policy.json")
         readonly(SOCKET.parent,SOCKET.parent)
         readonly(guest_profile.parent,guest_profile.parent)
@@ -290,10 +291,11 @@ monitor=KernelMonitor()
 inventory=LinuxInventory(policy)
 print('Guest swap entries',len(Path('/proc/swaps').read_text().splitlines())-1,flush=True)
 rows=inventory.scan()
-assert len(rows)==1 and rows[0].eligible and str(rows[0].diskseq)==sys.argv[1],rows
+assert len(rows)==len(sys.argv)-1 and all(r.eligible for r in rows) and sorted(str(r.diskseq) for r in rows)==sorted(sys.argv[1:]),rows
 print('PASS: packaged C policy, inventory, kernel monitor and exact read-only generation')
 """
-            print(docker("exec",container,"python","-c",inspection,str(row["record"]["diskseq"])),flush=True)
+            records=[r["record"] for r in row["jobs"]] if row["case"] in ("two","connected","pressure") else [row["record"]]
+            print(docker("exec",container,"python","-c",inspection,*(str(r["diskseq"]) for r in records)),flush=True)
             observer="""
 from xel_importer.c_source import KernelMonitor
 import time,select,re
@@ -324,7 +326,7 @@ for _ in range(120):
         row["trusted_install"]=True
         params.write_text(json.dumps(row))
         subprocess.run([sys.executable,"-B",str(Path.cwd()/"lab_run225_package.py"),str(params),ORIGIN],
-            input=json.dumps(credentials),text=True,user=uid,group=gid,extra_groups=[],env=env,check=True,timeout=240)
+            input=json.dumps(credentials),text=True,user=uid,group=gid,extra_groups=[],env=env,check=True,timeout=480 if row["case"]=="pressure" else 240)
         print("PASS: installed",mode,"verified LAN certificate, live handover refused, no devices or capabilities",flush=True)
     except BaseException:
         with sqlite3.connect((state/"state.sqlite").as_uri()+"?mode=ro",uri=True) as db:
