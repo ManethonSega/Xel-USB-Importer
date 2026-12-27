@@ -40,6 +40,9 @@ try {
     $marker = $volumePath[0] + 'known.txt'
     [IO.File]::WriteAllBytes($marker,[Text.Encoding]::ASCII.GetBytes('Xel disposable marker'))
     $before = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes($marker)))
+    $lost = $volumePath[0] + 'lost.txt'
+    [IO.File]::WriteAllBytes($lost,[Text.Encoding]::ASCII.GetBytes('Xel deleted candidate on generated Windows disk'))
+    [IO.File]::Delete($lost)
     $disk = Assert-XelLabDisk
     if ($disk.IsReadOnly) { throw 'Expected initial writable generated VHD' }
     # This is the intended Windows post-mount mechanism, bound exclusively

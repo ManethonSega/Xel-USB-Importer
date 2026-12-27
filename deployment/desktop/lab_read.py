@@ -79,7 +79,8 @@ def windows(number, length):
         source = ProtectedBlock(handle, lambda: None)
         assert source.identity[1] == number and source.length == length
         marker(source, 'known.txt', b'Xel disposable marker')
-        print('PASS direct protected Windows VHD block read and known-file extraction through TSK')
+        marker(source, 'lost.txt', b'Xel deleted candidate on generated Windows disk', deleted=True)
+        print('PASS direct protected Windows VHD block read, allocated-file and deleted-candidate extraction through TSK')
     finally:k.CloseHandle(handle)
 
 
