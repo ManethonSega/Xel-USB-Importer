@@ -15,7 +15,7 @@ if [ "$1" = fetch ]; then
     cat > SHA256SUMS <<'HASH'
 0ac7c9b9806b58eda00a528dcba316a2f33d291d949438900efa811d04b051bd  ffmpeg.tar.gz
 HASH
-    sha256sum libraw.tar.gz | tee -a SHA256SUMS
+    echo "b81534ec629dad1c8582015f7e0735b717951c62867ad8660bcaa32f8e71ed04  libraw.tar.gz" >> SHA256SUMS
     sha256sum -c SHA256SUMS
     cp "$0" build.sh
     exit 0
@@ -29,8 +29,8 @@ tar xzf "$src/ffmpeg.tar.gz" -C ffmpeg --strip-components=1
     cd raw
     autoreconf -fi
     ./configure --disable-shared --enable-static --disable-openmp
-    make -s -j4
-    install -m755 raw-identify dcraw_emu "$dest/bin/"
+    make -s -j4 bin/raw-identify bin/dcraw_emu
+    install -m755 bin/raw-identify bin/dcraw_emu "$dest/bin/"
     cp LICENSE* "$src/"
 )
 (
