@@ -23,3 +23,5 @@ No test uses real storage hardware or runs a privileged device command. The new 
 ## Implementation and verification approach
 
 Use the repository's existing raw FAT fixture as independent software evidence and adapt its contiguous signature scanner. The desktop source is in xel_desktop, and the original xel_importer runtime and original deployment configurations are unchanged. The new grouped tests and separate package workflow provide new evidence without rerunning every small case during development. Follow the single parent review and complete release qualification once the device services and remaining acceptance conditions are ready. Keep the prior SHA and evidence independent of any later corrected candidate.
+
+The first GitHub desktop workflow [52181051232](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52181051232) was rejected before jobs started because the YAML plain scalar contained an unquoted colon in the pip wheel option. Changed that command to a YAML block scalar and validated parsing. The local rebuilt Linux archive passed checksum verification, a fresh user installation and the package's actual saved-image workflow self-test.
