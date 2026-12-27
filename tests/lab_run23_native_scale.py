@@ -64,19 +64,7 @@ def verify(image,buckets):
                 found[n]=1
             assert all(found)
             meta=[dict(id=volume.id,status=volume.status)]
-            _,_,plan,issues=ImportEngine._plan_entries(None,1,'known',None,255,
-                inventory=(None,meta,(volume,)))
-            assert len(plan)==1+len(rows) and all(issue['severity']!='error' for issue in issues)
-            planned=bytearray(buckets*1000)
-            for e in plan:
-                assert e['status']=='pending' and e['path'][0]==volume.id
-                if len(e['path'])==1:continue
-                _,folder,*tail=e['path']
-                idx=int(folder[1:])*1000+(int(tail[0][-8:-4])+1 if tail else 0)
-                assert not planned[idx]
-                planned[idx]=1
-            assert planned==found
-            print('PASS: complete application copy plan',len(plan),'including volume root',flush=True)
+            qualify_queue(volume,meta,buckets,found)
             i=buckets-1
             assert reader.read(volume.id,(f'd{i:04}',f'record-{i:04}-0998.txt'),0,64)==f'known:{i}'.encode()
             assert len(rows[len(rows)-3:])==3
@@ -84,6 +72,82 @@ def verify(image,buckets):
             assert hashes==b''.join(hashlib.sha256(chunk).digest() for chunk in iter(lambda:f.read(CHUNK),b''))
             print('PASS: independent full path oracle, tail read, unchanged source, entries',len(rows),
                   'parent peak KiB',resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,flush=True)
+
+
+def qualify_queue(volume,meta,buckets,found):
+    """Use a disposable approved registry entry to admit the actual native inventory.
+    Exercise the pre-copy restart boundary without claiming a completed transfer.
+    """
+    import csv
+    import io
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    from xel_importer.db import Database
+    from xel_importer.devices import SyntheticAdapter
+    from xel_importer.importer import ImportEngine
+    with tempfile.TemporaryDirectory() as work:
+        db=Database(Path(work)/'state')
+        dest=Path(work)/'archive'
+        dest.mkdir()
+        st=dest.stat()
+        with db.connect() as c:
+            c.execute("INSERT INTO users VALUES(1,'lab','fixture')")
+            c.execute("INSERT INTO roots VALUES('root','Demo',?,'demo',NULL,?,?)",(str(dest),st.st_dev,st.st_ino))
+            c.execute("INSERT INTO root_grants VALUES(1,'root')")
+            c.execute("UPDATE import_settings SET min_free_bytes=0")
+        devices=SyntheticAdapter(db)
+        drive,peer=devices.discover()
+        devices.approve(drive.id,1)
+        engine=ImportEngine(db,devices)
+        allowed=devices.inspect
+        def inspect(cid,uid):
+            source,_,_=allowed(cid,uid)
+            assert cid==drive.id and uid==1
+            return source,meta,(volume,)
+        devices.inspect=inspect
+        stop=threading.Event()
+        def other_writer():
+            samples=[]
+            while not stop.wait(.15):
+                start=time.monotonic()
+                with db.connect() as c:
+                    c.execute("INSERT INTO source_events(connection_id,user_id,kind,detail,created) VALUES(?,1,'lab-peer','test',?)",
+                              (peer.id,time.time()))
+                samples.append(time.monotonic()-start)
+            return samples
+        try:
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                peer_result=pool.submit(other_writer)
+                try:job=engine.prepare(1,drive.id,'root',[],'million',None)
+                finally:stop.set()
+                delays=peer_result.result()
+                assert delays
+                print('Peer writes',len(delays),'maximum seconds',max(delays),flush=True)
+            assert not list(dest.iterdir())
+            db.recover()
+            result=engine.report(1,job,export='csv')
+            assert result['state']=='interrupted',result['state']
+            totals=result['transfer_summary']
+            assert totals==dict(verified_files=0,retained_files=0,remaining_files=buckets*999,
+                                skipped_entries=0,errors=0),totals
+            stream,_=result.pop('_export')
+            planned=bytearray(buckets*1000)
+            roots=0
+            with io.TextIOWrapper(stream,encoding='utf-8',newline='') as f:
+                for record in csv.reader(f):
+                    if record[0]!='entry':continue
+                    path=record[1].split('/')
+                    assert record[4]=='pending' and path[0]==volume.id
+                    if len(path)==1:
+                        roots+=1
+                        continue
+                    _,folder,*tail=path
+                    idx=int(folder[1:])*1000+(int(tail[0][-8:-4])+1 if tail else 0)
+                    assert not planned[idx]
+                    planned[idx]=1
+            assert planned==found and roots==1
+            print('PASS: native plan, queued restart and complete report',len(planned)+1,totals,flush=True)
+        finally:engine.shutdown()
 
 
 if __name__=='__main__':
