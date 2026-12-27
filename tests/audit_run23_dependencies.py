@@ -62,10 +62,10 @@ def upstream(sbom, fetch=lookup):
             continue
         props = {k["name"]:k["value"] for k in item["properties"]}
         revision = props["xel:source-commit"]
-        if name not in ("ffmpeg","libraw-bin") or not re.fullmatch("[0-9a-f]{40}", revision) or name in commits:
+        if name not in ("ffmpeg","libraw-bin","testdisk","ntfs-3g") or not re.fullmatch("[0-9a-f]{40}", revision) or name in commits:
             raise ValueError("Invalid media source identity")
         commits[name] = revision
-    if set(commits) != {"ffmpeg","libraw-bin"}:
+    if set(commits) != {"ffmpeg","libraw-bin","testdisk","ntfs-3g"}:
         raise ValueError("Missing media source")
     rows = []
     for name, revision in commits.items():
@@ -91,7 +91,7 @@ def main(archive,output):
         "-W","-f=${source:Package}\\t${source:Version}\\n"],text=True)
     items=queries(sbom,sources)
     report=dict(image=manifest["image_id"],revision=manifest["source_revision"],packages=len(items),
-                status="incomplete",scope="Public Debian source, Python distributions and Cargo lock entries and two public media commits. Commit coverage depends on OSV indexing. Reachability needs review.")
+                status="incomplete",scope="Public Debian source, Python distributions and Cargo lock entries and four public source commits. Commit coverage depends on OSV indexing. Reachability needs review.")
     try:
         report["matches"]=check(items)
         report["media_commits"], source_matches = upstream(sbom)

@@ -39,6 +39,8 @@ def main():
     media=[]
     source=out.parent/"media-source"
     for package,filename,version,rev,license_name in (
+        ("ntfs-3g","ntfs.tar.gz","2026.12.17","54f904ce9ac2abcbc357bc67cebc9eb521f34279","ntfs-COPYING"),
+        ("testdisk","testdisk.tar.gz","7.2","281be432dd79121e08e0898887a9ee1f30fb3e96","testdisk-COPYING"),
         ("ffmpeg","ffmpeg.tar.gz","9.1","74e4393595cf2b5857f0da925c4e0dd74ea306e5","COPYING.LGPLv2.1"),
         ("libraw-bin","libraw.tar.gz","0.22+snapshot.a8f6488f","a8f6488f4403ea3bd8d7ec6b16e904b2e82b89b3","LICENSE.LGPL")):
         import hashlib
@@ -58,7 +60,7 @@ def main():
         purl="pkg:deb/debian/"+quote(item["name"],safe="")+"@"+quote(item["version"],safe="")+"?arch="+quote(item["architecture"],safe="")
         components.append({"type":"library","name":item["name"],"version":item["version"],"purl":purl,"bom-ref":purl})
     for item in media:
-        components.append({"type":"application","name":item["name"],"version":item["version"],
+        components.append({"type":"library" if item["name"]=="ntfs-3g" else "application","name":item["name"],"version":item["version"],
                            "bom-ref":"source-"+item["name"],
                            "properties":[{"name":"xel:source-commit","value":item["commit"]},
                                          {"name":"xel:source-sha256","value":item["sha256"]}]})

@@ -1,5 +1,15 @@
 # Standalone offline package and continuous qualification
 
+## Run 23 development package
+
+Use only the exact manifest and matching configuration files. Keep the prior archive, stopped state backup and matching helper configuration together. Treat the older version limits below as historical. The current reader accepts offsets above 4 TiB and scans large saved Xel images in sections. Resource, verification, format and output limits remain.
+
+Check the hashes of both source sets in /opt/xel-importer/media-source against SHA256SUMS and NTFS-SHA256SUMS. The image includes source, licenses and build scripts for the two preview tools and the recovery tools. TestDisk and PhotoRec include the NTFS library. The runtime has no need for the separate ntfs-3g mount command. Keep the web service unprivileged with no devices. A dedicated C guest must provide a complete mount and swap inventory. Unknown swap paths block discovery. A separate verified authority remains mandatory.
+
+A mounted file import can automatically continue across multiple volumes after a qualifying interruption. Never restart a different disk on an old grant. Review changed or revoked access and retain all unconfirmed work. Switch methods only with stopped workers, confirmed release, a verified backup and a fresh destination and port check.
+
+## Earlier package records
+
 The final operator package includes the application, Python runtime and locked
 Python dependencies, bundled web assets, GNU ddrescue, The Sleuth Kit (mmls,
 fls, icat), TestDisk, PhotoRec and their OS libraries. TrueNAS supplies the

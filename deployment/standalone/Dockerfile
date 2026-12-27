@@ -22,6 +22,15 @@ COPY deployment/standalone/run23-media.sh /build/run23-media.sh
 RUN sh /build/run23-media.sh fetch
 RUN --network=none sh /build/run23-media.sh build
 
+# Keep the NTFS parser inside the two existing recovery programs. No FUSE
+# service, mount program or kernel permission is added to the runtime.
+FROM ${BASE_IMAGE} AS recovery
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates build-essential automake libtool autoconf pkg-config zlib1g-dev libjpeg-dev libext2fs-dev uuid-dev libncurses-dev libgcrypt20-dev gettext
+WORKDIR /build
+COPY deployment/standalone/run23-ntfs.sh /build/run23-ntfs.sh
+RUN sh /build/run23-ntfs.sh fetch
+RUN --network=none sh /build/run23-ntfs.sh build
+
 FROM ${BASE_IMAGE} AS wheels
 WORKDIR /build
 COPY requirements.lock ./
@@ -67,7 +76,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libpam0g=1.5.2-6+deb12u3 libpam-runtime=1.5.2-6+deb12u3 \
     libpam-modules=1.5.2-6+deb12u3 libpam-modules-bin=1.5.2-6+deb12u3 \
     libzstd1=1.5.4+dfsg2-5+deb12u1 zlib1g=1:1.2.13.dfsg-1+deb12u1 \
-    gddrescue sleuthkit testdisk libjpeg62-turbo libstdc++6 ca-certificates openssl tzdata libseccomp2 \
+    gddrescue sleuthkit libext2fs2 libncursesw6 libuuid1 libjpeg62-turbo libstdc++6 ca-certificates openssl tzdata libseccomp2 \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /opt/xel-importer
 COPY requirements.lock ./
@@ -80,6 +89,11 @@ RUN --network=none --mount=type=bind,from=wheels,source=/wheelhouse,target=/whee
     && python -m pip install --no-cache-dir --no-index --find-links=/wheelhouse -r /opt/xel-importer/requirements.lock \
     && python -m pip check \
     && cp SHA256SUMS /opt/xel-importer/wheel-sha256.txt
+COPY --from=recovery /out/bin/ /usr/bin/
+COPY --from=recovery /out/media-source/ /opt/xel-importer/media-source/
+RUN --network=none cd media-source && sha256sum -c NTFS-SHA256SUMS \
+    && test ! -x /usr/bin/ntfs-3g && test ! -x /sbin/mount.ntfs \
+    && for tool in /usr/bin/testdisk /usr/bin/photorec; do ldd "$tool" > /tmp/linked && ! grep -Eq 'not found|libntfs' /tmp/linked && "$tool" /version || exit 1; done
 COPY --from=media /out/bin/ /usr/bin/
 COPY --from=media /out/media-source/ /opt/xel-importer/media-source/
 RUN --network=none cd media-source && sha256sum -c SHA256SUMS \

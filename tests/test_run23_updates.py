@@ -37,14 +37,14 @@ class DistributorTests(unittest.TestCase):
         import tempfile
         from unittest.mock import patch
         from xel_importer import diagnostics
-        names = {name:True for name in ("ffmpeg","ffprobe","raw-identify","dcraw_emu")}
+        names = {name:True for name in ("ffmpeg","ffprobe","raw-identify","dcraw_emu","testdisk","photorec")}
         with tempfile.TemporaryDirectory() as root:
             path=Path(root)/"inventory.json"
             with patch.object(diagnostics,"PACKAGE_INVENTORY",path):
                 path.write_text(json.dumps({"os":[],"media":[{"name":"ffmpeg","version":"9.1"},
-                                {"name":"libraw-bin","version":"0.22+snapshot.a8f6488f"}]}))
+                                {"name":"libraw-bin","version":"0.22+snapshot.a8f6488f"},{"name":"testdisk","version":"7.2"}]}))
                 versions=diagnostics.tool_versions(names)
-                self.assertEqual(["9.1","9.1","0.22+snapshot.a8f6488f","0.22+snapshot.a8f6488f"],
+                self.assertEqual(["9.1","9.1","0.22+snapshot.a8f6488f","0.22+snapshot.a8f6488f","7.2","7.2"],
                                  [versions[k] for k in names])
                 path.write_text(json.dumps({"os":[],"media":[{"name":"ffmpeg","version":"/private/media"}]}))
                 self.assertIsNone(diagnostics.tool_versions(names)["ffmpeg"])
@@ -52,13 +52,13 @@ class DistributorTests(unittest.TestCase):
     def test_upstream_commit_query_and_missing_component(self):
         from audit_run23_dependencies import upstream
         rows=[dict(name=name,properties=[dict(name="xel:source-commit",value=char*40)],
-                   **{"bom-ref":"source-"+name}) for name,char in [("ffmpeg","a"),("libraw-bin","b")]]
-        replies=iter([[{"next_page_token":"two"}],[{"vulns":[{"id":"test"}]}],[{}]])
+                   **{"bom-ref":"source-"+name}) for name,char in [("ffmpeg","a"),("libraw-bin","b"),("testdisk","c"),("ntfs-3g","d")]]
+        replies=iter([[{"next_page_token":"two"}],[{"vulns":[{"id":"test"}]}],[{}],[{}],[{}]])
         versions,matches=upstream({"components":rows},lambda _:next(replies))
-        self.assertEqual(len(versions),2)
+        self.assertEqual(len(versions),4)
         self.assertEqual(matches[0]["version"],"a"*40)
         with self.assertRaises(ValueError):
-            upstream({"components":rows[:1]},lambda _:[])
+            upstream({"components":rows[:2]},lambda _:[])
 
     def test_hash_alone_does_not_match_commit(self):
         import hashlib

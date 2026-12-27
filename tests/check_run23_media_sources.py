@@ -32,10 +32,10 @@ def check(image, queries):
                     stdout=stream,timeout=60,check=True)
             return output
         items=json.loads(read("licenses/inventory.json").read_bytes())["media"]
-        if len(items)!=2 or {i["name"]:i["commit"] for i in items}!=queries or set(queries)!={"ffmpeg","libraw-bin"}:
+        if len(items)!=4 or {i["name"]:i["commit"] for i in items}!=queries or set(queries)!={"ffmpeg","libraw-bin","testdisk","ntfs-3g"}:
             raise ValueError("Unexpected media query coverage")
         for item in items:
-            if item["source"] not in ("ffmpeg.tar.gz","libraw.tar.gz"):
+            if item["source"] not in ("ffmpeg.tar.gz","libraw.tar.gz","ntfs.tar.gz","testdisk.tar.gz"):
                 raise ValueError("Unexpected media source path")
             validate(item,read("media-source/"+item["source"]))
             print("PASS: verified archive commit and SHA-256",item["name"],item["commit"],item["sha256"])
