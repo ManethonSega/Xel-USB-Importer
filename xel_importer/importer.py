@@ -759,12 +759,17 @@ class ImportEngine:
             conn.execute("UPDATE import_entries SET status='verified' WHERE job_id=? AND kind='dir' AND status='created'",(row["id"],))
 
     def run(self,job):
-        from .reviewed_import import ReviewedImports
-        if isinstance(self.adapter,ReviewedImports):
-            return self._bound(self._record(job)["connection_id"]).run(job)
-        from .reviewed_import import ReviewedImportAdapter
-        if isinstance(self.adapter,ReviewedImportAdapter):
-            with self.db.worker_connections():return self._run(job)
+        import copy
+        from .reviewed_import import ReviewedImports, ReviewedImportAdapter
+        # A second USB arrival can replace the app's single route with a
+        # router while the first job is reading. Keep its exact lease owner.
+        route=self.adapter
+        if isinstance(route,ReviewedImports):
+            route=route.choose(self._record(job)["connection_id"])
+        if isinstance(route,ReviewedImportAdapter):
+            worker=copy.copy(self)
+            worker.adapter=route
+            with self.db.worker_connections():return worker._run(job)
         return self._run(job)
 
     def _run(self,job):

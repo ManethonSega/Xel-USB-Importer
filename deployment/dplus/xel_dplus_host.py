@@ -668,6 +668,18 @@ def mounted_service(store, target, private, stopping):
         if policy()!=pinned or mounted_target()!=target:return False
         inventory=SlotInventory(DplusPolicy.parse(service.policies[binding]),binding)
         return inventory.scan()==[binding.request.record()]
+    def additional(manager,active):
+        from xel_importer.generation_journal import ObservationRefused
+        if policy()!=pinned or mounted_target()!=target:fail('Mounted policy changed')
+        busy={b.request.host_name for b in active}
+        epoch=manager.toggle
+        for name in protected_candidates():
+            if name in busy:continue
+            try:
+                yield supervised_add(manager,'/dev/'+name,expected_toggle=epoch)
+            except ObservationRefused:
+                manager.ownership.require_open()
+                manager.journal.load()
     service=MountedService(store,10001,10001,observed)
     with service.open(discover) as manager:
         while not stopping.is_set():
@@ -684,15 +696,8 @@ def mounted_service(store, target, private, stopping):
             pending.clear()
             service.start()
             with tempfile.TemporaryDirectory(dir=private) as area:
-                with service.serve(Path('/var/lib/xel-importer'),area) as jobs:
-                    while not all(job.done() for job in jobs):
-                        if stopping.wait(.5):
-                            for worker in service.workers.values():worker.revoke()
-                            break
-                        if not manager.status()['enabled']:break
-                        active=[(b,service.workers[b.slot]) for (b,_),job
-                                in zip(service.profile.entries,jobs) if not job.done()]
-                        check_active_slots(active,pinned)
+                service.serve_live(Path('/var/lib/xel-importer'),area,stopping,additional,
+                                   lambda active:check_active_slots(active,pinned))
                 service.retire()
 
 

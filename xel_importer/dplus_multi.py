@@ -51,6 +51,12 @@ class MultiReview:
     def receipts(self):
         return frozenset(token for _,review in self.entries for token in review.receipts())
 
+    def ready_since(self,prior):
+        # The trusted document must precede helper startup. Do not poison
+        # a new observer by probing it while its socket is still being built.
+        return all(_ReviewedDynamicObservation(b.request.record(),r.epoch,binding=b).epoch()==r.epoch
+                   for b,r in self.entries if (b,r) not in prior.entries)
+
     def compose(self,db,registry=None,prior=None):
         carried={}
         if registry is None:

@@ -11,6 +11,7 @@ import os
 import secrets
 import stat
 import tempfile
+from pathlib import Path
 import time
 
 from . import storage
@@ -35,31 +36,52 @@ def require_parent(path):
 @contextlib.contextmanager
 def publish_document(path, row, group):
     require_parent(path)
-    payload = json.dumps(row, separators=(',', ':'), allow_nan=False).encode()
-    if len(payload) > 32768:
-        raise SourceDenied('Review exceeds the independent reader limit')
     folder = os.open(path.parent, storage.DIR_FLAGS)
-    try:
-        # Keep the original descriptor open until withdrawal so that inode
-        # reuse cannot make a replacement look like our own publication.
-        with tempfile.NamedTemporaryFile(dir=path.parent, prefix='.review-') as draft:
+    current = None
+    def update(document):
+        nonlocal current
+        payload = json.dumps(document, separators=(',', ':'), allow_nan=False).encode()
+        if len(payload)>32768:
+            raise SourceDenied('Review exceeds the independent reader limit')
+        draft=tempfile.NamedTemporaryFile(dir=path.parent,prefix='.review-')
+        try:
             fcntl.flock(draft.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
             draft.write(payload)
             draft.flush()
             os.fchown(draft.fileno(), -1, group)
             os.fchmod(draft.fileno(), 0o640 if group else 0o644)
             os.fsync(draft.fileno())
-            os.link(draft.name, path, follow_symlinks=False)
-            try:
-                os.fsync(folder)
-                yield
-            finally:
-                if not os.path.samestat(path.lstat(), os.fstat(draft.fileno())):
+            if current is None:
+                os.link(draft.name,path,follow_symlinks=False)
+            else:
+                # Swap only the live publisher's alias inside the trusted
+                # directory. Keep both inodes locked across the rename.
+                alias=Path(draft.name+'.next')
+                os.link(draft.name,alias,follow_symlinks=False)
+                try:
+                    if not os.path.samestat(path.lstat(),os.fstat(current.fileno())):
+                        raise SourceDenied('Review replaced during session')
+                    os.replace(alias,path)
+                finally:
+                    alias.unlink(missing_ok=True)
+            old,current=current,draft
+            if old is not None:old.close()
+            os.fsync(folder)
+        finally:
+            if current is not draft:draft.close()
+    try:
+        update(row)
+        yield update
+    finally:
+        try:
+            if current is not None:
+                if not os.path.samestat(path.lstat(),os.fstat(current.fileno())):
                     raise SourceDenied('Review replaced during session')
                 path.unlink()
                 os.fsync(folder)
-    finally:
-        os.close(folder)
+        finally:
+            if current is not None:current.close()
+            os.close(folder)
 
 
 def retire_orphan(path, released):
@@ -125,7 +147,7 @@ def slot_document(assignments, operator, root, parent):
 
 
 @contextlib.contextmanager
-def slot_reviews(controller, assignments, target, operator):
+def slot_reviews(controller, assignments, target, operator, *, updates=None):
     if type(controller) is not GenerationController or controller.ownership is None:
         raise SourceDenied('A running generation supervisor is required')
     assignments = tuple(assignments)
@@ -145,10 +167,37 @@ def slot_reviews(controller, assignments, target, operator):
         raise SourceDenied('Unconfirmed slot or outstanding ownership')
     retire_orphan(D_PROFILE, lambda: current() and not controller.ownership.held
                   and not controller.workers.active and not controller.status()['blocked'])
-    with publish_document(D_PROFILE, document, 0):
+    with publish_document(D_PROFILE, document, 0) as replace:
         if (DeploymentReview.load() != expected or destination_pin(target, operator) != parent
                 or not current()):
             raise SourceDenied('Slot scope changed during admission')
+        if updates is not None:
+            def extend(prior, new_assignments):
+                # Only a newly admitted host generation gets new receipts.
+                # Preserve all live neighbours byte for byte.
+                with controller.lock:
+                    controller.ownership.require_open()
+                    held=controller.ownership.held
+                    entries=set(controller.journal.load().entries)
+                    new={b for b,_,_ in new_assignments}
+                    retained={(b,r) for b,r in prior.entries if b in entries}
+                    if (not new or controller.toggle!=epoch or not controller.workers.enabled
+                            or not controller.ownership.enabled or controller.status()['blocked']
+                            or destination_pin(target,operator)!=parent
+                            or set(b for b,_ in retained)|new!=entries
+                            or any(b.slot in held or b.slot in controller.workers.active for b in new)
+                            or any(controller.workers.active.get(b.slot)!=b for b,_ in retained)):
+                        raise SourceDenied('D+ slot ownership changed')
+                    fresh=slot_document(new_assignments,operator,target.id,parent)
+                    keep={b.slot for b,_ in retained}
+                    fresh['slots'] += [row for row in document['slots'] if row['slot'] in keep]
+                    parsed=MultiReview.parse(fresh)
+                    if not retained.issubset(parsed.entries) or {b for b,_ in parsed.entries}!=entries:
+                        raise SourceDenied('Outstanding D+ slot changed')
+                    replace(fresh)
+                    document.update(fresh)
+                    return parsed
+            updates.append(extend)
         yield expected
 
 

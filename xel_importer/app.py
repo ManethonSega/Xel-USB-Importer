@@ -404,6 +404,8 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             if manager.preview_source or manager.preview_image or manager.scanning:return
             with db.connect() as conn:
                 busy={r[0] for r in conn.execute("SELECT connection_id FROM jobs WHERE state IN ('queued','running')")}
+            from .mounted_continuation import recover_released
+            recover_released(db,waiting_only=True)
             if busy or manager.active:
                 from .dplus_multi import MultiReview
                 prior=app.state.reviewed_import
@@ -411,7 +413,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                 if not isinstance(prior,ReviewedImports) or type(old) is not MultiReview:return
                 try:
                     fresh=DeploymentReview.load()
-                    if type(fresh) is not MultiReview or fresh==old:return
+                    if type(fresh) is not MultiReview or fresh==old or not fresh.ready_since(old):return
                     if any(c not in prior.routes or prior.routes[c].slot not in fresh.entries for c in busy):return
                     if any(a.connection.device in {v[0] for v in manager.active.values()}
                            and a.slot not in fresh.entries for a in prior.routes.values()):return
@@ -427,8 +429,6 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                     return
                 return
 
-            from .mounted_continuation import recover_released
-            recover_released(db,waiting_only=True)
             revoked=app.state.dplus_revoked_receipts
             def retained_stopped_image():
                 # Preserve a revoked context only in this live registry, never
@@ -532,6 +532,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             if isinstance(app.state.reviewed_import,ReviewedImports) and old_profile is not None:
                 from .dplus_multi import MultiReview
                 if type(profile) is MultiReview and type(old_profile) is MultiReview:
+                    if not profile.ready_since(old_profile):return
                     retained={token for pair in old_profile.entries if pair in profile.entries
                               for token in pair[1].receipts()}
                     revoked.update(old_profile.receipts()-retained)
@@ -1281,6 +1282,9 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                     d["speed"]=None
                 if d['operation']=='direct':
                     d['work_label']='saved candidate bytes'
+                    if d['state']=='interrupted':
+                        from .auto_resume import waiting
+                        if waiting(conn,d['id']):d['automatic_continuation']=True
                     d['bytes_verified']=conn.execute('SELECT COALESCE(SUM(bytes),0) FROM manifests WHERE job_id=? AND verified=1',(d['id'],)).fetchone()[0]
                 d["work_bytes"]=d["bytes_verified"]
                 if d['operation']=='import':

@@ -186,7 +186,9 @@ def monitor(stop,db,lock,refresh,state):
                 routes=current.routes.values() if isinstance(current,ReviewedImports) else (current,)
                 for adapter in routes:
                     if stop.is_set():return
-                    try:resume(state.imports,adapter)
+                    try:
+                        from .direct_recovery import restart
+                        if not restart(state.imports,adapter):resume(state.imports,adapter)
                     except (SourceDenied,ImportDenied,storage.StorageDenied,OSError,ValueError,KeyError,TypeError):
                         if getattr(adapter,'automatic_parent',None):
                             with db.connect() as conn:

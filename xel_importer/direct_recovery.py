@@ -5,6 +5,7 @@ offset, executable, candidate filename or job ID comes from the client.
 """
 import contextlib
 import hashlib
+import itertools
 import json
 import os
 import time
@@ -34,7 +35,69 @@ def recovery_folder(route):
     return getattr(review,'recovery_folder',None)
 
 
-def submit(engine, uid, payload):
+def scope_key(route,grant):
+    from .auto_resume import descriptor
+    source=descriptor(route)
+    if not source:raise SourceDenied('No independent scan source')
+    material=[source,route.root,route.parts,route.parent,route.name,grant]
+    return hashlib.sha256(json.dumps(material,sort_keys=True).encode()).hexdigest()
+
+
+def restart_candidate(conn,route,grant):
+    from .auto_resume import waiting
+    uid,cid=route.operator,route.connection.id
+    row=conn.execute("""SELECT j.id,j.connection_id,j.state,e.detail FROM jobs j
+        JOIN connection_details d ON d.connection_id=j.connection_id
+        LEFT JOIN events e ON e.job_id=j.id AND e.kind='scan-scope'
+        WHERE j.user_id=? AND d.device_id=? ORDER BY j.rowid DESC LIMIT 1""",
+        (uid,route.connection.device)).fetchone()
+    if (not row or row['state']!='interrupted' or row['connection_id']==cid
+            or row['detail']!=scope_key(route,grant) or not waiting(conn,row['id'])):return
+    prior=conn.execute("""SELECT detail FROM events WHERE job_id=? AND kind='scan-proof'""",
+                       (row['id'],)).fetchone()
+    if not prior:return
+    proof=json.loads(prior[0])
+    if not conn.execute("""SELECT 1 FROM source_events WHERE id=? AND user_id=? AND connection_id=?
+            AND (kind='once' OR (kind='auto-continue' AND detail=?))""",
+            (proof['decision'],uid,row['connection_id'],row['id'])).fetchone():return
+    if conn.execute("""SELECT 1 FROM source_events e JOIN connection_details d ON d.connection_id=e.connection_id
+            WHERE e.user_id=? AND d.device_id=? AND e.id>? AND
+            e.kind IN ('once','revoke','block','unblock','auto-continue')""",
+            (uid,route.connection.device,proof['decision'])).fetchone():return
+    if conn.execute("SELECT 1 FROM connection_blocks WHERE user_id=? AND connection_id=?",(uid,cid)).fetchone():return
+    jobs.require_source_clear(conn,route.connection.device)
+    return row['id'],proof['digest']
+
+
+def restart(engine,route):
+    # The monitor holds the application review lock. No generic drive grant
+    # is created. Only this scan may use the successor's one-use receipt.
+    if route.preflight_used or route._intent_stamp or route.automatic_parent or not recovery_folder(route):return
+    from types import SimpleNamespace
+    cid,uid=route.connection.id,route.operator
+    with engine.manager.lock,route.lock:
+        engine.manager.require_idle_source(route.connection.device)
+        with route.db.connect() as conn:
+            conn.execute('BEGIN IMMEDIATE')
+            grant=storage.grant_snapshot(conn,uid,route.root)
+            prior=restart_candidate(conn,route,grant)
+            if not prior:return
+            route._require_unused_job(conn)
+            conn.execute("""INSERT INTO source_events(connection_id,user_id,kind,detail,created)
+                       VALUES(?,?,'auto-continue',?,?)""",(cid,uid,route.import_job,time.time()))
+        try:
+            return submit(engine,uid,SimpleNamespace(connection=cid,root=route.root,parts=route.parts,
+                         name=recovery_folder(route),confirm_healthy=True),prior=prior)
+        except BaseException:
+            # Never repurpose the new intent as an unrelated import.
+            route.preflight_used=True
+            with route.db.connect() as conn:
+                conn.execute("""INSERT INTO source_events(connection_id,user_id,kind,detail,created)
+                           VALUES(?,?,'revoke',?,?)""",(cid,uid,'Scan restart refused',time.time()))
+            raise
+
+
+def submit(engine, uid, payload, *, prior=None):
     if payload.confirm_healthy is not True:
         raise ImportDenied('Confirm a healthy disposable source or use a saved image')
     cid = payload.connection
@@ -67,6 +130,13 @@ def submit(engine, uid, payload):
                 conn.execute('INSERT INTO jobs VALUES(?,?,?,?,?,?,?,?,?)',
                     (job,uid,cid,route.root,encode((*route.parts,folder)),'direct','queued',
                      time.time(),'Waiting to scan deleted files'))
+                if prior:
+                    from .auto_resume import waiting
+                    if not waiting(conn,prior[0]):raise SourceDenied('Restart withdrawn')
+                    engine._event(conn,job,'continued-from',prior[0])
+                    engine._event(conn,job,'scan-expected',prior[1])
+                    engine._event(conn,job,'automatic-continuation','Restarting in a separate recovery folder')
+                engine._event(conn,job,'scan-scope',scope_key(route,grant))
                 manager._register(conn,job)
             route.preflight_used=True
     manager.wake.set()
@@ -152,12 +222,32 @@ def scan(engine,route,reader):
         raise ImportDenied('Direct scanning needs readable FAT16, FAT32, exFAT or NTFS volumes. Use an image.')
     entries=reader.deleted_inventory()
     count=sum(map(len,entries.values()))
+    # Check partition headers, independent source ranges, and the complete
+    # metadata inventory before publishing anything under a successor.
+    proof=hashlib.sha256()
+    size=reader.fd.size
+    for offset in sorted({0,max(0,size-4096),*((size*i//8)//4096*4096 for i in range(1,8)),
+                          *(v.slice.start for v in volumes)}):
+        block=reader.fd.read(offset,min(4096,size-offset))
+        if len(block)!=min(4096,size-offset):raise SourceDenied('Incomplete drive identity check')
+        proof.update(encode([offset,len(block)]).encode())
+        proof.update(block)
+    for volume in volumes:
+        proof.update(encode([volume.id,volume.filesystem,volume.slice.start,volume.slice.length]).encode())
+        for entry in itertools.chain(volume.entries,entries.get(volume.id,())):
+            proof.update(encode([entry.path,entry.kind,entry.size,entry.inode,entry.mtime_ns,
+                                 entry.sequence,entry.attribute_id]).encode())
+    fingerprint=proof.hexdigest()
     with storage.directory(db,route.operator,route.root,route.parts) as (grant,parent):
         if (grant!=route.grant or identity(parent)!=route.parent or storage.mount_id(parent)!=route.mount
                 or not route._local()):
             raise SourceDenied('Destination changed')
         with db.connect() as conn:
             conn.execute('BEGIN IMMEDIATE')
+            expected=conn.execute("SELECT detail FROM events WHERE job_id=? AND kind='scan-expected'",(job,)).fetchone()
+            if expected and expected[0]!=fingerprint:
+                raise SourceDenied('Drive data changed. Existing recovery results preserved.')
+            engine._event(conn,job,'scan-proof',json.dumps(dict(digest=fingerprint,decision=route._intent_stamp[1])))
             engine._event(conn,job,'candidates',str(count))
             block=max(os.fstatvfs(parent).f_frsize,4096)
             total=sum(((e.size+block-1)//block+1)*block for group in entries.values() for e in group)
@@ -209,6 +299,7 @@ def scan(engine,route,reader):
 
 def run(engine,job):
     db=engine.db
+    route=None
     state='interrupted'
     detail='Scan interrupted. Preserve earlier results.'
     try:
@@ -235,4 +326,9 @@ def run(engine,job):
         conn.execute('BEGIN IMMEDIATE')
         if conn.execute('SELECT request FROM job_controls WHERE job_id=?',(job,)).fetchone()[0]:
             state,detail='interrupted','Operator stopped scan. Output retained.'
+        if (route is not None and state=='interrupted' and not conn.execute("SELECT 1 FROM events WHERE job_id=? AND kind='control'",(job,)).fetchone()
+                and conn.execute("SELECT 1 FROM events WHERE job_id=? AND kind='scan-proof'",(job,)).fetchone()
+                and not jobs.source_release_unconfirmed(conn,route.connection.device)):
+            engine._event(conn,job,'resume-ready','Waiting for fresh independent scan review')
+            detail+=' A matching drive can restart in a separate folder.'
         engine.manager._queued_stop(conn,job,state,detail)

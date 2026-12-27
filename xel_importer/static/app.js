@@ -172,7 +172,7 @@ function selectedDevice(){return deviceList.find(d=>d.id===q("import-source").va
 function sourceScopeChanged(prior,current){
   return prior?.id!==current?.id||prior?.authorization!==current?.authorization||
          prior?.automatic_continuation!==current?.automatic_continuation||
-         prior?.reviewed_c_import!==current?.reviewed_c_import||prior?.reviewed_folder!==current?.reviewed_folder;
+         prior?.direct_scan!==current?.direct_scan||prior?.reviewed_c_import!==current?.reviewed_c_import||prior?.reviewed_folder!==current?.reviewed_folder;
 }
 function renderDevice(){
   const d=selectedDevice();

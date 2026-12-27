@@ -1,6 +1,7 @@
 """Private, explicitly reviewed *disposable* native import adapter.
 
-No HTTP constructor, path-based raw access, remembered media or live recovery.
+No HTTP constructor, path-based raw access or remembered media. The separate
+connected recovery job requires an independently approved output folder.
 A trusted lab supervisor supplies both one-use job IDs, a pinned independently
 observed record and the authority socket identity. The same production queue
 and verified writer run the job, but a real target is not qualified.

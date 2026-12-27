@@ -26,7 +26,7 @@ from xel_importer.reviewed_import import ReviewedImportAdapter
 
 
 @contextlib.contextmanager
-def installed(method, output, reader):
+def installed(method, output, reader, *, returning=False):
     origin = 'https://testserver'
     app = create_app(output.parent/'state', method, origin)
     st = output.stat()
@@ -37,10 +37,10 @@ def installed(method, output, reader):
         os.close(fd)
     password = 'only-for-test-23f'
     with app.state.db.connect() as conn:
-        conn.execute("INSERT INTO users VALUES(1,'fixture',?)", (auth.password_hash(password),))
-        conn.execute("INSERT INTO roots VALUES('root','Archive',?,'cifs',?,?,?)",
+        conn.execute("INSERT OR IGNORE INTO users VALUES(1,'fixture',?)", (auth.password_hash(password),))
+        conn.execute("INSERT OR IGNORE INTO roots VALUES('root','Archive',?,'cifs',?,?,?)",
                      (str(output),'//nas/archive',*pin[0]))
-        conn.execute("INSERT INTO root_grants VALUES(1,'root')")
+        conn.execute("INSERT OR IGNORE INTO root_grants VALUES(1,'root')")
         conn.execute("UPDATE import_settings SET min_free_bytes=0 WHERE id=1")
         conn.execute("UPDATE performance SET slots=2 WHERE id=1")
     with contextlib.ExitStack() as stack:
@@ -56,6 +56,7 @@ def installed(method, output, reader):
                 row=test_run225_c_profile.profile(str(i+1)*32,rec)
                 row.update(recovery_folder='lost'+str(i),root='root',parts=[],parent=list(pin[0]),root_identity=list(pin[0]),
                            name=['import','other'][i],job=['b','d'][i]*32,preflight=['a','c'][i]*32)
+                if returning and i==0:row.update(epoch='7'*32,preflight='8'*32,job='9'*32,recovery_folder='resume')
                 profiles.append(CDeploymentReview.parse(row))
             inv=SimpleNamespace(policy=SimpleNamespace(ports={r.port for r in records}),scan=lambda:records)
             use(patch.object(CAdapter,'from_guest',side_effect=lambda db:CAdapter(db,inv)))
@@ -67,6 +68,10 @@ def installed(method, output, reader):
             for item in row['slots']:
                 item['review']['parent']=list(pin[0])
                 item['review']['recovery_folder']='lost'+str(item['slot'])
+            if returning:
+                r=row['slots'][0]['review']
+                r.update(epoch='7'*32,recovery_folder='resume')
+                r['import'].update(preflight='8'*32,job='9'*32)
             review=test_run225_multi.load(row)
             use(patch.object(DeploymentReview,'load',return_value=review))
             use(patch.object(DeploymentReview,'parent_pin',return_value=pin))
@@ -76,6 +81,9 @@ def installed(method, output, reader):
         assert result.status_code==200,result.text
         sources=client.get('/api/sources').json()['sources']
         assert len(sources)==2,sources
+        if returning:
+            yield client,{}
+            return
         for source in sources:
             res=client.post('/api/sources/decision',json={'connection':source['id'],'decision':'once'})
             assert res.status_code==200,res.text
@@ -183,7 +191,8 @@ class ConnectedRecovery(unittest.TestCase):
                 stack.enter_context(patch('xel_importer.native_reader._run',parser))
             output=Path(folder)/'archive'
             output.mkdir()
-            client,reqs=stack.enter_context(installed(method,output,opened))
+            first=stack.enter_context(contextlib.ExitStack())
+            client,reqs=first.enter_context(installed(method,output,opened))
             target='/api/recovery/connected'
             req=dict(reqs['import'],name='lost0',confirm_healthy=True)
             self.assertEqual(client.post(target,json=dict(req,confirm_healthy=False)).status_code,409)
@@ -193,6 +202,12 @@ class ConnectedRecovery(unittest.TestCase):
             self.assertEqual(client.post(target,json=req).status_code,409)
             dest.rename(output/'preserved')
             self.assertFalse(readers)
+            from xel_importer import direct_recovery
+            original=direct_recovery.export
+            def interrupted(*args):
+                original(*args)
+                raise SourceDenied('Simulated disconnection after saving one candidate')
+            first.enter_context(patch.object(direct_recovery,'export',interrupted))
             r=client.post(target,json=req)
             self.assertEqual(r.status_code,202,r.text)
             url='/api/jobs/'+r.json()['job']+'/report'
@@ -200,12 +215,24 @@ class ConnectedRecovery(unittest.TestCase):
                 report=client.get(url).json()
                 if report.get('state') not in ('running','queued'):break
                 time.sleep(.1)
+            self.assertEqual(report.get('state'),'interrupted',report)
+            self.assertEqual((dest/'candidate-00000001.bin').read_bytes(),expected)
+            first.close()
+            client,_=stack.enter_context(installed(method,output,opened,returning=True))
+            for _ in range(220):
+                with client.app.state.db.connect() as conn:
+                    row=conn.execute("SELECT state FROM jobs WHERE id=?",('9'*32,)).fetchone()
+                if row and row[0] not in ('running','queued'):break
+                time.sleep(.1)
+            report=client.get('/api/jobs/'+'9'*32+'/report').json()
             self.assertEqual(report.get('state'),'completed',report)
+            self.assertTrue(any(event['kind']=='continued-from' for event in report['events']))
+            self.assertEqual((output/'resume'/'candidate-00000001.bin').read_bytes(),expected)
             self.assertEqual(report['saved_files'],1)
             self.assertEqual(report['candidates'],1)
             self.assertEqual((dest/'candidate-00000001.bin').read_bytes(),expected)
             self.assertEqual((output/'preserved'/'keep').read_bytes(),b'unrelated')
-            self.assertEqual(len(readers),1)
+            self.assertEqual(len(readers),2)
             self.assertEqual(hashlib.sha256(disk).digest(),before)
             self.assertFalse(list(output.rglob('*.img')))
             if native:
@@ -329,3 +356,68 @@ class GuestBroker(unittest.TestCase):
             self.assertEqual(workers[1].read(0,1),b'x')
             a.release(profiles[0].epoch,workers[1])
             self.assertFalse(a.leases)
+
+
+class LiveSlots(unittest.TestCase):
+    def test_returning_disk_renews_only_its_own_host_slot(self):
+        import json
+        from test_dplus_hotplug import source,policy_row
+        from xel_importer.dplus_hotplug import HostHotplugPolicy
+        from xel_importer.dplus_service import MountedService
+        from xel_importer.generation_journal import JournalStore
+        from xel_importer.generation_controller import supervisor_session
+        with tempfile.TemporaryDirectory() as tmp,contextlib.ExitStack() as stack:
+            root=Path(tmp)
+            store=JournalStore(root,expected_uid=os.getuid())
+            store.initialize()
+            path=root/'profile.json'
+            from xel_importer.review_session import publish_document
+            stack.enter_context(patch('xel_importer.review_session.publish_document',
+                                      lambda p,row,g:publish_document(p,row,os.getgid())))
+            for key,value in [('D_PROFILE',path),('require_parent',lambda path:None),
+                              ('destination_pin',lambda t,u:[1,2])]:
+                stack.enter_context(patch('xel_importer.review_session.'+key,value))
+            stack.enter_context(patch('xel_importer.dplus_profile.trusted_json',
+                                      lambda p:json.loads(path.read_text())))
+            service=MountedService(store,10001,10001,lambda b:True)
+            service.resources=stack.enter_context(contextlib.ExitStack())
+            returned=threading.Event()
+            seen=[]
+            class Worker:
+                def __init__(self,b):
+                    self.key=b
+                    self.revoked=threading.Event()
+                def validate(self,b):assert self.key==b
+                create=start=validate
+                def revoke(self):self.revoked.set()
+                def stop(self,b):assert b==self.key and self.revoked.is_set()
+                remove=stop
+                def serve(self,state,area,target):
+                    review=DeploymentReview.load()
+                    seen.append(self.key.request.diskseq)
+                    if self.key.request.diskseq==92:
+                        while not returned.wait(.1):
+                            if self.revoked.is_set():raise AssertionError('Neighbour revoked')
+                        assert dict(review.entries)[self.key]==dict(DeploymentReview.load().entries)[self.key]
+                    if self.key.request.diskseq==93:returned.set()
+            manager=stack.enter_context(supervisor_session(store,Worker))
+            service.controller=manager
+            manager.enable()
+            policy=HostHotplugPolicy.parse(policy_row(allowed_ports=['usb1/2','usb1/3'],destinations={'root':[1]}))
+            def add(device):return manager.attach_host(lambda:(policy,device))
+            b=source(host_name='sdc',port='usb1/3',dev=(8,32),diskseq=92,
+                     sysfs_path=source().sysfs_path.replace('1-2','1-3').replace('sdb','sdc'))
+            service.admit([add(source()),add(b)],SimpleNamespace(id='root'),1)
+            service.start()
+            def discover(manager,active):
+                self.assertEqual([x.request.diskseq for x in active],[92])
+                return [add(source(diskseq=93))]
+            start=time.monotonic()
+            class Stop:
+                def wait(self,delay):
+                    time.sleep(.1)
+                    return time.monotonic()-start>8
+            service.serve_live(root,root,Stop(),discover,lambda active:None)
+            self.assertCountEqual(seen,[91,92,93])
+            service.retire()
+            self.assertFalse(store.load().entries)

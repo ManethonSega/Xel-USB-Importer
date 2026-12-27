@@ -56,7 +56,9 @@ class MountedService:
         rows = assignments(self.journal.load().entries, observations, names or {})
         self.policies = dict(observations)
         self.target = target
-        self.profile = self.resources.enter_context(slot_reviews(self.controller, rows, target, operator))
+        updates=[]
+        self.profile = self.resources.enter_context(slot_reviews(self.controller, rows, target, operator,updates=updates))
+        self.extend_review,=updates
         return self.profile
 
     def start(self):
@@ -86,6 +88,52 @@ class MountedService:
                         try:worker.channel.shutdown(socket.SHUT_RDWR)
                         except OSError:pass
                 for _, future in running:future.result(timeout=40)
+
+    def serve_live(self,state,private,stopping,discover,check):
+        """Reap each exact generation while other disks keep their own workers."""
+        import tempfile
+        import time
+        from .dplus_generations import SLOTS
+        running={}
+        manager=self.controller
+        next_scan=time.monotonic()+2
+        with ThreadPoolExecutor(max_workers=SLOTS) as pool:
+            def launch(b):
+                worker=manager.workers.backends[b.slot]
+                area=Path(tempfile.mkdtemp(dir=private))
+                running[b]=(worker,pool.submit(worker.serve,state,area,self.target))
+            try:
+                for binding,_ in self.profile.entries:launch(binding)
+                while running and not stopping.wait(.5) and manager.status()['enabled']:
+                    for b,(worker,task) in list(running.items()):
+                        if not task.done():continue
+                        task.result()
+                        manager.withdraw(b.slot,b.request.generation)
+                        status=manager.refresh()
+                        if b.slot in status['blocked'] or b.slot in status['active']:
+                            raise SourceDenied('Unconfirmed D+ slot release')
+                        del running[b]
+                        del self.policies[b]
+                    if not running:break
+                    check([(b,w) for b,(w,_) in running.items()])
+                    if time.monotonic()<next_scan:continue
+                    next_scan=time.monotonic()+2
+                    fresh=tuple(discover(manager,tuple(running)))
+                    if not fresh:continue
+                    with manager.lock:
+                        rows=assignments(manager.journal.load().entries,[*self.policies.items(),*fresh],{})
+                        added=[item for item in rows if item[0] not in running]
+                        self.profile=self.extend_review(self.profile,added)
+                        self.policies.update(fresh)
+                        self.start()
+                        for b,_ in fresh:launch(b)
+            finally:
+                for worker,task in running.values():
+                    if not task.done():
+                        worker.revoke()
+                        try:worker.channel.shutdown(socket.SHUT_RDWR)
+                        except OSError:pass
+                for _,task in running.values():task.result(timeout=40)
 
     def retire(self):
         for binding, _ in self.profile.entries:

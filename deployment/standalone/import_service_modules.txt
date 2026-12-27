@@ -16,6 +16,7 @@ xel_importer/db.py
 xel_importer/destination_access.py
 xel_importer/devices.py
 xel_importer/diagnostics.py
+xel_importer/direct_recovery.py
 xel_importer/dplus_adapter.py
 xel_importer/dplus_authority.py
 xel_importer/dplus_capture.py
