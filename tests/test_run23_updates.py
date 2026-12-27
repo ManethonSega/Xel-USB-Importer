@@ -82,3 +82,47 @@ class DistributorTests(unittest.TestCase):
         for override in (dict(image="wrong"),dict(revision="wrong"),dict(status="incomplete")):
             with self.assertRaises(ValueError):
                 grouped(dict(report,**override),"image","commit")
+
+    def test_assessment_rejects_different_image_and_missing_duplicate(self):
+        import json
+        import tempfile
+        from run23_assessment import load_evidence
+        expected = dict(revision="commit", manifest=dict(image_id="image"))
+        shared = dict(revision="commit", image="image")
+        query = dict(package=dict(name="component"), version="1", id="test")
+        match = dict(source="component", version="1", advisory="test")
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            (folder/"ratings.json").write_text("{}")
+            (folder/"run23-advisories.json").write_text(json.dumps(
+                dict(**shared, status="review required", matches=[query, query])))
+            compare = folder/"distributor.json"
+            compare.write_text(json.dumps(dict(**shared, matches=[match])))
+            with self.assertRaises(ValueError):
+                load_evidence(folder, expected)
+            compare.write_text(json.dumps(dict(**shared, matches=[match, match])))
+            self.assertEqual(len(load_evidence(folder, expected)[1]["matches"]), 2)
+            with self.assertRaises(ValueError):
+                load_evidence(folder, dict(expected, manifest=dict(image_id="changed")))
+
+    def test_assessment_requires_an_explicit_score_or_null_for_each_debian_cve(self):
+        import json
+        import tempfile
+        from run23_assessment import load_evidence
+        expected = dict(revision="commit", manifest=dict(image_id="image"))
+        shared = dict(revision="commit", image="image")
+        cve = "CVE-2026-1234"
+        query = dict(package=dict(name="component"), version="1", id="DEBIAN-"+cve)
+        match = dict(source="component", version="1", advisory="DEBIAN-"+cve)
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            (folder/"run23-advisories.json").write_text(json.dumps(
+                dict(**shared, status="review required", matches=[query])))
+            (folder/"distributor.json").write_text(json.dumps(dict(**shared, matches=[match])))
+            for scores in ({}, {cve: 8, "CVE-2026-5555": None}, {cve: True}, {cve: -1}, {cve: 11}):
+                (folder/"ratings.json").write_text(json.dumps(scores))
+                with self.assertRaises(ValueError):
+                    load_evidence(folder, expected)
+            for score in (None, 0, 7.4, 10):
+                (folder/"ratings.json").write_text(json.dumps({cve:score}))
+                self.assertEqual(load_evidence(folder, expected)[2][cve], score)

@@ -530,7 +530,8 @@ def main(evidence,pair=None,scale_case=None,packaged=None):
                         if not args[4]['proof_only'] and not faults:
                             faults.append(True)
                             raise SourceDenied('Simulated interruption after verified volume')
-                    for direct in (False,True):
+                    methods={"C":(False,),"Dplus":(True,),"both":(False,True)}
+                    for direct in methods[os.environ.get("XEL_CLEAN_METHOD","both")]:
                         faults=[]
                         with patch.object(mounted_session,'_one_volume',original if target=='gpt' else interrupt):
                             trial(base,mount,share,target,uid,gid,evidence,mounted=True,dplus=direct,packaged=packaged)

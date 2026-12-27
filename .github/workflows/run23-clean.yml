@@ -13,10 +13,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [gpt-auto-selected]
+        case: [gpt, gpt-auto, gpt-auto-selected]
+        method: [C, Dplus]
     env:
-      CANDIDATE: 2b621e0bd82da9e2c2f4a7c3a69e28a52b122f26
-      MANIFEST: 8b9539153aaeb2c54821b256743bb9c1deb10df3806941e4fe2e3a387ae4e6b5
+      CANDIDATE: af6979f9b0c2c082c0d76bc0e585ecbc3bc85c3f
+      MANIFEST: 023a7e2f856ddd95f4ae0d48e29e827bde32b496f23cae3667aad65d27f7a913
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,7 +30,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 52118702453
+          run-id: 52124123503
           name: unqualified-development-bundle-${{ env.CANDIDATE }}
           path: dist
       - uses: actions/setup-python@v5
@@ -60,7 +61,7 @@ jobs:
           mkdir evidence; sudo install -d -o 10001 -g 10001 -m 755 /opt/installed
           sudo cp -a "$RUNNER_TEMP/xel-browser" /opt/xel-browser
           sudo chmod -R a+rX /opt/xel-browser
-      - name: Verify the exact offline archive, install and check both methods
+      - name: Verify the exact archive, install and check the selected method
         run: |
           set -euo pipefail
           bundle="$PWD/dist/xel-dev-linux-amd64.tar"
@@ -80,43 +81,43 @@ jobs:
           image=$(python3 deployment/standalone/bundle_metadata.py verify "$bundle")
           docker load -i "$bundle"
           if [ "${{ matrix.case }}" = gpt ]; then PYTHONPATH=. python3 tests/lab_run225_installed.py "$bundle" "$CANDIDATE" "$MANIFEST" | tee "$output/companions.txt"; fi
-          # A dedicated guest must have no swaps hidden from the web inventory.
-          # Only the hosted VM's root swap file and zram are eligible. Never touch a physical block device.
-          test "$RUNNER_ENVIRONMENT" = github-hosted
-          systemd-detect-virt --vm
-          cat /proc/swaps
-          grep '^MemAvailable:' /proc/meminfo
-          restore_devices=()
-          restore_priorities=()
-          restore_guest_swap() {
-            local i
-            for i in "${!restore_devices[@]}"; do
-              opts=()
-              if ((restore_priorities[i] >= 0)); then opts=(-p "${restore_priorities[i]}"); fi
-              sudo swapon "${opts[@]}" "${restore_devices[i]}"
-            done
-          }
-          trap restore_guest_swap EXIT
-          set -x
-          while read -r dev kind size used priority; do
-            if [[ "$dev" = /swapfile && "$kind" = file ]]; then
-              test -f /swapfile && test ! -L /swapfile || exit 1
-              test "$(stat -c '%u:%h:%d' /swapfile)" = "0:1:$(stat -c %d /)"
-            else
-              [[ "$dev" =~ ^/dev/zram[0-9]+$ && "$kind" = partition ]] || exit 1
-              block="/sys/class/block/${dev##*/}"
-              test "$(readlink -f "$block")" = "/sys/devices/virtual/block/${dev##*/}"
-              test "$(stat -Lc '%t:%T' "$dev")" = "$(printf '%x:%x' $(tr : ' ' < "$block/dev"))"
-            fi
-            test "$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)" -gt "$((used + 4194304))"
-            sudo swapoff "$dev"
-            restore_devices+=("$dev")
-            restore_priorities+=("$priority")
-          done < <(tail -n +2 /proc/swaps)
-          test "$(wc -l < /proc/swaps)" = 1
-          set +x
-          echo "Guest swap inventory empty, no swap devices exposed" >> "$output/lab-host.txt"
-          sudo env CI=true GITHUB_ACTIONS=true RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_SHA="$CANDIDATE" \
+          if [ "${{ matrix.method }}" = C ]; then
+            # A dedicated guest must have no swaps hidden from the web inventory.
+            # Only the hosted VM's root swap file and zram are eligible. Never touch a physical block device.
+            test "$RUNNER_ENVIRONMENT" = github-hosted
+            systemd-detect-virt --vm
+            cat /proc/swaps
+            grep '^MemAvailable:' /proc/meminfo
+            restore_devices=()
+            restore_priorities=()
+            restore_guest_swap() {
+              local i
+              for i in "${!restore_devices[@]}"; do
+                opts=()
+                if ((restore_priorities[i] >= 0)); then opts=(-p "${restore_priorities[i]}"); fi
+                sudo swapon "${opts[@]}" "${restore_devices[i]}"
+              done
+            }
+            trap restore_guest_swap EXIT
+            while read -r dev kind size used priority; do
+              if [[ "$dev" = /swapfile && "$kind" = file ]]; then
+                test -f /swapfile && test ! -L /swapfile || exit 1
+                test "$(stat -c '%u:%h:%d' /swapfile)" = "0:1:$(stat -c %d /)"
+              else
+                [[ "$dev" =~ ^/dev/zram[0-9]+$ && "$kind" = partition ]] || exit 1
+                block="/sys/class/block/${dev##*/}"
+                test "$(readlink -f "$block")" = "/sys/devices/virtual/block/${dev##*/}"
+                test "$(stat -Lc '%t:%T' "$dev")" = "$(printf '%x:%x' $(tr : ' ' < "$block/dev"))"
+              fi
+              test "$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)" -gt "$((used + 4194304))"
+              sudo swapoff "$dev"
+              restore_devices+=("$dev")
+              restore_priorities+=("$priority")
+            done < <(tail -n +2 /proc/swaps)
+            test "$(wc -l < /proc/swaps)" = 1
+            echo "Guest swap inventory empty, no swap devices exposed" >> "$output/lab-host.txt"
+          fi
+          sudo env XEL_CLEAN_METHOD="${{ matrix.method }}" CI=true GITHUB_ACTIONS=true RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_SHA="$CANDIDATE" \
             SUDO_USER=xellab SUDO_UID=10001 SUDO_GID=10001 XEL_CLEAN_BUNDLE="$bundle" XEL_CLEAN_CASE="${{ matrix.case }}" \
             PLAYWRIGHT_BROWSERS_PATH=/opt/xel-browser PYTHONPATH="$PWD/tests:$PWD" \
             PATH="/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" "$(command -v python)" -B tests/lab_run225_offline_host.py \
@@ -125,6 +126,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: installed-proof-${{ matrix.case }}
+          name: installed-proof-${{ matrix.method }}-${{ matrix.case }}
           path: evidence
           if-no-files-found: warn

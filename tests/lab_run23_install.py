@@ -124,7 +124,8 @@ def usb_observation(area,loop):
     """Model only USB ancestry. Geometry, generation and RO come from the owned loop."""
     from dataclasses import replace
     from test_run6 import SysfsFixture
-    assert loop.dev[0]==7 and loop.read_only and loop.eligible and not loop.partitions
+    assert loop.name.startswith("loop") and loop.name[4:].isdecimal()
+    assert loop.dev==(7,int(loop.name[4:])) and loop.read_only and loop.eligible and not loop.partitions
     fixture=SysfsFixture(area/"inventory")
     for key,value in {"dev":"%d:%d"%loop.dev,"diskseq":loop.diskseq,"size":loop.size//512,
                       "queue/logical_block_size":loop.sector}.items():
@@ -270,6 +271,7 @@ assert health['destinations']['available']==1 and not health['activation']['effe
         (base/"empty/class/block").mkdir(parents=True)
         exercise(base,image,mode,lifecycle=DplusControl(state,tls,credentials))
     project="xel-clean-"+uuid.uuid4().hex[:12]
+    observer_process=None
     compose=["docker","compose","-p",project,"-f",str(private)]
     try:
         run(*compose,"up","-d","--no-build","--pull","never")
@@ -306,7 +308,7 @@ for _ in range(120):
             label=path if re.fullmatch('/devices/virtual/block/loop[0-9]+',path) else 'other'
             print('Observed block event',kind,label,flush=True)
 """
-            subprocess.Popen(["docker","exec",container,"python","-u","-c",observer])
+            observer_process=subprocess.Popen(["docker","exec",container,"python","-u","-c",observer])
         context=ssl.create_default_context(cafile=str(tls/"ca.pem"))
         for _ in range(75):
             try:
@@ -333,6 +335,7 @@ for _ in range(120):
         raise
     finally:
         run(*compose,"down","--timeout","30")
+        if observer_process is not None:observer_process.wait(timeout=15)
     # Full handover is outside the authority context, after verified release.
     return cli
 

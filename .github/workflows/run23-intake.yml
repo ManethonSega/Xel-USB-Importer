@@ -11,8 +11,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
-      CANDIDATE: 2b621e0bd82da9e2c2f4a7c3a69e28a52b122f26
-      MANIFEST: 8b9539153aaeb2c54821b256743bb9c1deb10df3806941e4fe2e3a387ae4e6b5
+      CANDIDATE: af6979f9b0c2c082c0d76bc0e585ecbc3bc85c3f
+      MANIFEST: 023a7e2f856ddd95f4ae0d48e29e827bde32b496f23cae3667aad65d27f7a913
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,13 +25,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 52118702453
+          run-id: 52124123503
           name: unqualified-development-bundle-${{ env.CANDIDATE }}
           path: dist
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 52118702453
+          run-id: 52124123503
           name: build-evidence-${{ env.CANDIDATE }}
           path: build
       - name: Verify the exact archive and compare the bound advisory report
@@ -75,6 +75,16 @@ jobs:
           test -s evidence/owners.txt
           cp build/run23-advisories.json evidence/
           python3 tests/check_run23_media_sources.py evidence/run23-advisories.json "$image" | tee evidence/source-check.txt
+          # Check vendor fix lineage for the exact embedded NTFS source, separately
+          # from the existence of an OSV commit result. No upstream code runs here.
+          rev=$(python3 -c 'import json;print(json.load(open("evidence/run23-advisories.json"))["media_commits"]["ntfs-3g"])')
+          test "$rev" = 54f904ce9ac2abcbc357bc67cebc9eb521f34279
+          git clone --quiet --filter=blob:none --no-checkout https://github.com/tuxera/ntfs-3g.git "$RUNNER_TEMP/ntfs-history"
+          for fix in 215f90547bc7cabb1e5af93c11a3c643c73d5fcc a767086692687708a2fde4cbbc4a3b6ed12b4228 da0d6a292daa12c279c3f6c3f3894fbb0d067cbb e555f63a03fb00572e3acf7f3f0f38d4b374ad1b 3fcf2093343eaffeb3d84417fc73ecaab3722965 2c3ad604dcdbcf9f419d5df5d3e1122a5f729ac7; do
+            git -C "$RUNNER_TEMP/ntfs-history" merge-base --is-ancestor "$fix" "$rev"
+            echo "Verified ancestor $fix of $rev"
+          done | tee evidence/ntfs-lineage.txt
+          test "$(wc -l < evidence/ntfs-lineage.txt)" = 6
           python3 tests/run23_distributor.py "$image" "$CANDIDATE"
           # Connected intake only. Simulate updates in a disposable copy, never start Xel.
           docker run --pull=never --rm --user 0:0 --entrypoint sh "$image" -ec 'apt-get update -o APT::Update::Error-Mode=any && apt-get -s upgrade' | tee evidence/available.txt
