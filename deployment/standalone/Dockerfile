@@ -18,7 +18,11 @@ RUN --network=none cargo build --locked --offline --release --bin unearth \
 FROM ${BASE_IMAGE} AS wheels
 WORKDIR /build
 COPY requirements.lock ./
-RUN python -m pip download --only-binary=:all: --dest /wheelhouse -r requirements.lock \
+# Upgrade the existing build and verification tool from one pinned wheel.
+RUN echo 'pip==26.3.1 --hash=sha256:5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb' > /build/pip.lock \
+    && python -m pip download --require-hashes --only-binary=:all: -d /wheelhouse -r /build/pip.lock \
+    && python -m pip install --no-index --find-links=/wheelhouse --require-hashes -r /build/pip.lock \
+    && python -m pip download --only-binary=:all: --dest /wheelhouse -r requirements.lock \
     && (cd /wheelhouse && sha256sum *.whl > SHA256SUMS)
 
 FROM ${BASE_IMAGE} AS native-build
@@ -51,6 +55,11 @@ LABEL org.opencontainers.image.title="Xel USB Importer" \
       org.opencontainers.image.base.name="${BASE_IMAGE}" \
       org.xel.qualification="development-only"
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    login=1:4.13.1+dfsg1-0+deb12u1 passwd=1:4.13.1+dfsg1-0+deb12u1 \
+    libc6=2.36-9+deb12u15 libc-bin=2.36-9+deb12u15 \
+    libpam0g=1.5.2-6+deb12u3 libpam-runtime=1.5.2-6+deb12u3 \
+    libpam-modules=1.5.2-6+deb12u3 libpam-modules-bin=1.5.2-6+deb12u3 \
+    libzstd1=1.5.4+dfsg2-5+deb12u1 zlib1g=1:1.2.13.dfsg-1+deb12u1 \
     gddrescue sleuthkit testdisk ffmpeg libraw-bin ca-certificates openssl tzdata libseccomp2 \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /opt/xel-importer
@@ -58,7 +67,9 @@ COPY requirements.lock ./
 # BuildKit mounts wheels into the build step rather than retaining them as an
 # extra image layer. No network is available for the installation itself.
 RUN --network=none --mount=type=bind,from=wheels,source=/wheelhouse,target=/wheelhouse,ro \
+    --mount=type=bind,from=wheels,source=/build/pip.lock,target=/tmp/pip.lock,ro \
     cd /wheelhouse && sha256sum -c SHA256SUMS \
+    && python -m pip install --no-cache-dir --no-index --find-links=/wheelhouse --require-hashes -r /tmp/pip.lock \
     && python -m pip install --no-cache-dir --no-index --find-links=/wheelhouse -r /opt/xel-importer/requirements.lock \
     && python -m pip check \
     && cp SHA256SUMS /opt/xel-importer/wheel-sha256.txt

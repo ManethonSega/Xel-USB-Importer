@@ -1,6 +1,8 @@
 ## Remaining work after Run 22.5
 
 [Run 23 checklist](#run-23-standalone-installation-dependency-qualification-and-migration) · [Run 24 checklist](#run-24-physical-lenovotruenas-qualification) · [Acceptance rules](../docs/RUN_EXECUTION_PROTOCOL.md#private-server-acceptance-after-run-225)
+**Current correction plan.** Reconcile distributor patches against installed binaries, verify the replacement archive and retain the prior backup. Pair installed TLS, account, wizard and server-side byte checks. Exercise denied, live, stopped and rollback transitions. Reassess the exact candidate before handover.
+
 
 [Run 23](../docs/evidence/run23/README.md) has two tasks accepted and six open. All five prepared-lab workflows passed on both methods. Run 24 is unstarted. Apply the [current operator scope](../docs/REQUIREMENTS.md#core-workflow) to all earlier extension entries. The six excluded comparison items are neither pending nor accepted work. Apply the same task-level acceptance and one review per parent to any corrections.
 
