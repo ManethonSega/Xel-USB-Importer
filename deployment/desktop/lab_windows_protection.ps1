@@ -61,6 +61,11 @@ try {
     if ($after -ne $before) { throw 'Disposable marker changed' }
     if (-not (Assert-XelLabDisk).IsReadOnly) { throw 'Protection no longer present' }
     Write-Output 'PASS Windows post-mount read-only attribute, independent write denial and unchanged generated marker'
+    $protected = Assert-XelLabDisk
+    python -m deployment.desktop.lab_read $protected.Number $protected.Size
+    if ($LASTEXITCODE -ne 0) { throw 'Direct protected-device reader failed' }
+    if (-not (Assert-XelLabDisk).IsReadOnly) { throw 'Protection no longer present after direct read' }
+    if ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes($marker))) -ne $before) { throw 'Marker changed during direct read' }
 } finally {
     # Release the exact VHD created by this trial. Never make it writable again.
     if (Test-Path -LiteralPath $image) {

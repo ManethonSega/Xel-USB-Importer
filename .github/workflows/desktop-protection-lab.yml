@@ -4,6 +4,8 @@ on:
     branches: ['feature/option-w-native-windows']
     paths:
       - 'deployment/desktop/lab_windows_protection.ps1'
+      - 'deployment/desktop/lab_read.py'
+      - 'xel_desktop/block_reader.py'
       - '.github/workflows/desktop-protection-lab.yml'
   workflow_dispatch:
 permissions:
@@ -16,6 +18,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install exact shared reader dependency
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r deployment/desktop/requirements.lock
       - name: Post-mount disk attribute on generated VHD only
         shell: pwsh
         run: ./deployment/desktop/lab_windows_protection.ps1
@@ -23,14 +31,22 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install exact shared reader dependency
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r deployment/desktop/requirements.lock
       - name: Independent read-only loop block denial
         shell: bash
         run: |
           set -euo pipefail
           test "$RUNNER_ENVIRONMENT" = github-hosted
           work="$(mktemp -d "$RUNNER_TEMP/xel-loop-XXXXXXXX")"
-          truncate -s 64M "$work/medium.raw"
-          printf xel-disposable | dd of="$work/medium.raw" conv=notrunc status=none
+          python -c 'from xel_importer.raw_fixture import whole_disk; import sys; open(sys.argv[1], "xb").write(whole_disk("fixture-a"))' "$work/medium.raw"
           hash="$(sha256sum "$work/medium.raw")"
           loop="$(sudo losetup --find --show --read-only "$work/medium.raw")"
           cleanup() {
@@ -45,5 +61,7 @@ jobs:
             echo "Unexpected writable loop device" >&2
             exit 1
           fi
+          export PYTHONPATH="$PWD"
+          sudo --preserve-env=RUNNER_TEMP,RUNNER_ENVIRONMENT,GITHUB_ACTIONS,PYTHONPATH "$(command -v python)" -m deployment.desktop.lab_read "$loop" "$work/medium.raw"
           test "$hash" = "$(sha256sum "$work/medium.raw")"
           echo "PASS: read-only generated loop rejected an independent write and retained its original hash"

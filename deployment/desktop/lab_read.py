@@ -1,0 +1,89 @@
+"""Hosted lab direct read of a disposable generated block device. Not an operator CLI."""
+import ctypes
+import hashlib
+import os
+from pathlib import Path
+import sys
+import pytsk3 as tsk
+from xel_desktop.block_reader import ProtectedBlock
+from xel_desktop.reader import volumes, walk, content
+
+
+class LabImage(tsk.Img_Info):
+    def __init__(self, source):
+        self.source = source
+        self.length = source.length
+        super().__init__(url='', type=tsk.TSK_IMG_TYPE_EXTERNAL)
+    def get_size(self):return self.length
+    def read(self, offset, size):return self.source.read_at(offset, size)
+    def close(self):pass
+
+
+def marker(source, name, data, deleted=False):
+    img = LabImage(source)
+    found = False
+    for number, offset, length, fs in volumes(img):
+        if fs is None:continue
+        for path, kind, size, inode, gone, problem in walk(fs, ()):
+            if path[-1].casefold() == name.casefold() and gone == deleted and kind == 'file' and not problem:
+                assert b''.join(content(fs, inode, size)) == data
+                found = True
+    assert found, (name, deleted)
+    source.check()
+
+
+def linux(device, backing):
+    p = Path(device)
+    b = Path(backing).resolve(strict=True)
+    root = Path(os.environ['RUNNER_TEMP']).resolve(strict=True)
+    assert p.parent == Path('/dev') and p.name.startswith('loop') and p.name[4:].isdigit()
+    assert b.is_relative_to(root) and b.parent.name.startswith('xel-loop-')
+    st = b.stat()
+    fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        d = os.fstat(fd)
+        link = Path('/sys/dev/block') / f'{os.major(d.st_rdev)}:{os.minor(d.st_rdev)}' / 'loop/backing_file'
+        def identity():
+            assert Path(link.read_text().strip()) == b
+            now = b.stat()
+            assert (now.st_dev, now.st_ino, now.st_size) == (st.st_dev, st.st_ino, st.st_size)
+        source = ProtectedBlock(fd, identity)
+        marker(source, 'HELLO.TXT', b'Saved on fixture-a\n')
+        # The FAT fixture's deleted name loses its leading character. Match
+        # recovered bytes rather than claiming that original name is known.
+        from xel_importer.raw_fixture import whole_disk
+        img = LabImage(source)
+        candidates = []
+        for _, _, _, fs in volumes(img):
+            if fs is None:continue
+            for path, kind, size, inode, gone, problem in walk(fs, ()):
+                if gone and kind == 'file' and not problem:
+                    candidates.append(b''.join(content(fs, inode, size)))
+        assert b'Deleted but still recoverable on fixture-a\n' in candidates
+        assert hashlib.sha256(source.read_at(0,source.length)).hexdigest() == hashlib.sha256(whole_disk('fixture-a')).hexdigest()
+        print('PASS direct protected Linux block read, allocated-file extraction, deleted-candidate extraction and unchanged sector digest')
+    finally:os.close(fd)
+
+
+def windows(number, length):
+    # The parent script creates a unique VHD and verifies exact association,
+    # geometry, non-system status and read-only state before and after this.
+    from ctypes import wintypes as w
+    k = ctypes.WinDLL('kernel32', use_last_error=True)
+    k.CreateFileW.argtypes = [w.LPCWSTR,w.DWORD,w.DWORD,ctypes.c_void_p,w.DWORD,w.DWORD,w.HANDLE]
+    k.CreateFileW.restype = w.HANDLE
+    k.CloseHandle.argtypes = [w.HANDLE];k.CloseHandle.restype = w.BOOL
+    handle = k.CreateFileW(r'\\.\PhysicalDrive' + str(number), 0x80000000, 3, None, 3, 0, None)
+    if handle == ctypes.c_void_p(-1).value:raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        source = ProtectedBlock(handle, lambda: None)
+        assert source.identity[1] == number and source.length == length
+        marker(source, 'known.txt', b'Xel disposable marker')
+        print('PASS direct protected Windows VHD block read and known-file extraction through TSK')
+    finally:k.CloseHandle(handle)
+
+
+if __name__ == '__main__':
+    assert os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('RUNNER_ENVIRONMENT') == 'github-hosted'
+    if os.name == 'nt':windows(int(sys.argv[1]), int(sys.argv[2]))
+    else:linux(sys.argv[1], sys.argv[2])
