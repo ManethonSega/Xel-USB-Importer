@@ -25,3 +25,18 @@ jobs:
             sha256sum /tmp/source.tar.gz
           done
           curl -fsSL --retry 3 https://ffmpeg.org/releases/ | grep -Eo 'ffmpeg-[0-9]+\.[0-9]+(\.[0-9]+)?.tar.xz"' | sort -Vu |tail -6
+      - name: Confirm LibRaw lineage and patch availability
+        run: |
+          set -euo pipefail
+          git clone -q https://github.com/LibRaw/LibRaw.git /tmp/raw
+          cd /tmp/raw
+          git show -s --format='%H %s' 42f89c165763272a5482a254c446337f8048e0df
+          git branch -r --contains 42f89c165763272a5482a254c446337f8048e0df
+          git describe --tags --always
+          git rev-parse HEAD
+          git log --oneline -10
+          ls | head -40
+          git diff 42f89c165763272a5482a254c446337f8048e0df^ 42f89c165763272a5482a254c446337f8048e0df > /tmp/raw.patch
+          sha256sum /tmp/raw.patch
+          git checkout --detach 0.22.3
+          git apply --check /tmp/raw.patch
