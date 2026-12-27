@@ -220,7 +220,7 @@ jobs:
           set -o pipefail
           sudo env PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 XEL_DPLUS_BROWSER=1 XEL_DPLUS_SCREENSHOTS="$PWD/evidence/dplus-browser" PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/xel-browser" "$(command -v python)" -B tests/lab_dplus_hotplug.py "xel-usb-importer:ci-${{ github.sha }}" 2>&1 | tee evidence/dplus-hotplug-lab.txt
       - name: Packaged C and D+ mounted HTTPS imports, simultaneous slots and web crash recovery
-        if: github.ref == 'refs/heads/feature/run22-5-truenas-import-work' || github.ref == 'refs/heads/feature/run22-5-truenas-import-candidate'
+        if: github.ref == 'refs/heads/feature/run22-5-truenas-import-work' || github.ref == 'refs/heads/feature/run22-5-truenas-import-candidate' || github.ref == 'refs/heads/feature/run23'
         run: bash tests/lab_run225_package.sh
       - name: Upload build evidence
         if: always()
@@ -300,7 +300,7 @@ jobs:
           image="$(python3 deployment/standalone/bundle_metadata.py verify dist/xel-dev-linux-amd64.tar)"
           sudo env PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 XEL_DPLUS_BROWSER=1 XEL_DPLUS_SCREENSHOTS="$PWD/evidence/dplus-browser" PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/xel-browser" "$(command -v python)" -B tests/lab_dplus_hotplug.py "$image" 2>&1 | tee evidence/dplus-hotplug-lab.txt
       - name: Packaged C and D+ mounted HTTPS imports, simultaneous slots and web crash recovery
-        if: github.ref == 'refs/heads/feature/run22-5-truenas-import-work' || github.ref == 'refs/heads/feature/run22-5-truenas-import-candidate'
+        if: github.ref == 'refs/heads/feature/run22-5-truenas-import-work' || github.ref == 'refs/heads/feature/run22-5-truenas-import-candidate' || github.ref == 'refs/heads/feature/run23'
         run: bash tests/lab_run225_package.sh
       - name: Upload reload evidence
         if: always()
