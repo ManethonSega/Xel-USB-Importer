@@ -298,7 +298,9 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as s:
                     else:
                         operator.locator("#image-next").click()
                         operator.locator("#image-name").fill(name)
-                        if paired:operator.locator("#image-chain").select_option("metadata")
+                        if paired:
+                            operator.locator("#disk-output summary").click()
+                            operator.locator("#image-chain").select_option("metadata")
                         operator.locator("#image-preview").click()
                         expect(operator.locator("#image-preflight")).to_contain_text("selected work")
                         capture_panel(operator,"#image-panel",evidence/(name+"-preflight.png"))

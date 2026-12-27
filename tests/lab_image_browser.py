@@ -116,7 +116,9 @@ def browse(x):
                 expect(operator.locator("#device-info")).to_contain_text("once")
                 operator.locator("#image-next").click()
                 operator.locator("#image-name").fill(row["name"])
-                if case=="full":operator.locator("#image-chain").select_option("metadata")
+                if case=="full":
+                    operator.locator("#disk-output summary").click()
+                    operator.locator("#image-chain").select_option("metadata")
                 operator.locator("#image-preview").click()
                 expect(operator.locator("#image-preflight")).to_contain_text("selected work")
                 expect(operator.locator("#image-choices")).to_contain_text("excluded" if domain else "Entire disk")
