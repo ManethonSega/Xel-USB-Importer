@@ -1,0 +1,31 @@
+"""Native desktop launcher and ordinary-user background process entry."""
+import argparse
+import multiprocessing
+from pathlib import Path
+from xel_desktop.jobs import Workspace
+from xel_desktop.runtime import coordinate, default_state, run_job
+
+def main():
+    multiprocessing.freeze_support()
+    p=argparse.ArgumentParser()
+    p.add_argument("--state",type=Path,default=default_state())
+    g=p.add_mutually_exclusive_group()
+    g.add_argument("--coordinator",action="store_true")
+    g.add_argument("--worker")
+    g.add_argument("--smoke",action="store_true")
+    g.add_argument("--self-test",action="store_true")
+    opts=p.parse_args()
+    ws=Workspace(opts.state)
+    if opts.coordinator:coordinate(ws)
+    elif opts.worker:run_job(ws,opts.worker)
+    elif opts.self_test:
+        from xel_desktop.selftest import exercise
+        exercise(ws)
+    else:
+        import tkinter as tk
+        from xel_desktop.ui import Desktop
+        root=tk.Tk();Desktop(root,ws,smoke=opts.smoke)
+        if opts.smoke:root.after(400,root.destroy)
+        root.mainloop()
+
+if __name__=="__main__":main()

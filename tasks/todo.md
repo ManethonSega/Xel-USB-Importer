@@ -1,3 +1,9 @@
+## Run W/L desktop branch
+
+[Plan](../docs/RUN_W.md) · [Evidence](../docs/evidence/run-w/STATUS.md)
+
+The Windows and Linux desktop run is in progress. Saved-image development and package qualification are separate from physical-device acceptance. No C or D+ requirements have been closed or changed by this branch.
+
 ## Remaining work after Run 22.5
 
 [Run 23 checklist](#run-23-standalone-installation-dependency-qualification-and-migration) · [Run 24 checklist](#run-24-physical-lenovotruenas-qualification) · [Acceptance rules](../docs/RUN_EXECUTION_PROTOCOL.md#private-server-acceptance-after-run-225)

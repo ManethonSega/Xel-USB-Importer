@@ -1,3 +1,9 @@
+## Run W/L desktop branch
+
+[Plan](RUN_W.md) · [Evidence](evidence/run-w/STATUS.md)
+
+The Windows and Linux desktop run is in progress. Saved-image development and package qualification are separate from physical-device acceptance. No C or D+ requirements have been closed or changed by this branch.
+
 # Run 23 complete in software | Run 24 on hold
 
 [Run 23 software decision](evidence/run23/release.md) · [package receipt](evidence/run23/receipt-cd90b59.json) · [Physical checklist](RUN_24.md). The hardware checks remain separate. C and D+ each have 0 of 12 physical checks performed. Keep original media disconnected. No automatic deployment, branch merge or scheduled follow-up.

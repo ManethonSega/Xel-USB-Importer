@@ -1,0 +1,96 @@
+name: Run W and L desktop development qualification
+
+on:
+  push:
+    branches: ['feature/option-w-native-windows']
+    paths:
+      - 'xel_desktop/**'
+      - 'deployment/desktop/**'
+      - 'tests/test_desktop_workflows.py'
+      - '.github/workflows/desktop-run-w.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux-x64
+          - os: windows-2025
+            platform: windows-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Install pinned build and parser wheels
+        run: python -m pip install --require-hashes --only-binary=:all: -r deployment/desktop/requirements.lock -r deployment/desktop/build.lock
+      - name: Six grouped saved-image software journeys
+        run: python -m unittest discover -s tests -p test_desktop_workflows.py -v
+      - name: Build separate offline package
+        run: python deployment/desktop/package.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XelDesktop-dev-${{ matrix.platform }}
+          path: |
+            desktop-dist/XelDesktop-dev.zip
+            desktop-dist/XelDesktop-dev.tar.gz
+            desktop-dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+  reinstall:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux-x64
+          - os: windows-2025
+            platform: windows-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: XelDesktop-dev-${{ matrix.platform }}
+          path: bundle
+      - name: Verify and install exact Linux archive
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd bundle
+          sha256sum --check SHA256SUMS
+          mkdir unpacked
+          tar -xzf XelDesktop-dev.tar.gz -C unpacked
+          XEL_NO_SHORTCUT=1 sh unpacked/install-linux.sh "$RUNNER_TEMP/xel-installed"
+          "$RUNNER_TEMP/xel-installed/XelDesktop" --state "$RUNNER_TEMP/xel-selftest" --self-test
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xauth
+          xvfb-run -a "$RUNNER_TEMP/xel-installed/XelDesktop" --state "$RUNNER_TEMP/xel-gui" --smoke
+      - name: Verify and install exact Windows archive
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $expected = ((Get-Content bundle/SHA256SUMS).Trim() -split '\s+')[0]
+          $actual = (Get-FileHash bundle/XelDesktop-dev.zip -Algorithm SHA256).Hash
+          if ($actual -ne $expected) { throw 'Archive hash mismatch' }
+          Expand-Archive -LiteralPath bundle/XelDesktop-dev.zip -DestinationPath bundle/unpacked
+          $dest = Join-Path $env:RUNNER_TEMP 'xel-installed'
+          & ./bundle/unpacked/install-windows.ps1 -Destination $dest -NoShortcut
+          & (Join-Path $dest 'XelDesktop.exe') --state (Join-Path $env:RUNNER_TEMP 'xel-selftest') --self-test
+          if ($LASTEXITCODE -ne 0) { throw 'Installed workflow failed' }
+          & (Join-Path $dest 'XelDesktop.exe') --state (Join-Path $env:RUNNER_TEMP 'xel-gui') --smoke
+          if ($LASTEXITCODE -ne 0) { throw 'Installed GUI failed' }

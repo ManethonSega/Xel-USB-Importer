@@ -1,0 +1,415 @@
+"""Portable durable saved-image jobs for the desktop candidate.
+
+The OS account is the trust boundary. Destinations must be explicitly chosen,
+stable private directories. No unqualified live-device access is implemented.
+"""
+import contextlib
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import sqlite3
+import time
+import uuid
+
+from . import paths, reader
+from .paths import Denied
+
+def dump(value):
+    return json.dumps(value,ensure_ascii=True,separators=(",",":"))
+
+def uid():
+    return uuid.uuid4().hex
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS images(
+ id TEXT PRIMARY KEY, path TEXT NOT NULL, stamp TEXT NOT NULL, sha TEXT NOT NULL,
+ status TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS entries(
+ id INTEGER PRIMARY KEY, image TEXT NOT NULL, path TEXT NOT NULL, parent TEXT NOT NULL,
+ volume INTEGER NOT NULL, offset INTEGER NOT NULL, inode INTEGER NOT NULL,
+ kind TEXT NOT NULL, size INTEGER NOT NULL, deleted INTEGER NOT NULL, problem TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS entry_page ON entries(image,parent,id);
+CREATE INDEX IF NOT EXISTS entry_image ON entries(image,id);
+CREATE TABLE IF NOT EXISTS jobs(
+ id TEXT PRIMARY KEY, image TEXT NOT NULL, root TEXT NOT NULL, root_stamp TEXT NOT NULL,
+ output TEXT NOT NULL, output_stamp TEXT NOT NULL, staging_stamp TEXT NOT NULL,
+ mode TEXT NOT NULL, status TEXT NOT NULL, due REAL NOT NULL, message TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS items(
+ job TEXT NOT NULL, ordinal INTEGER NOT NULL, entry INTEGER, path TEXT NOT NULL,
+ kind TEXT NOT NULL, size INTEGER NOT NULL, problem TEXT NOT NULL,
+ status TEXT NOT NULL, digest TEXT, staged_stamp TEXT, stage_name TEXT,
+ PRIMARY KEY(job,ordinal), UNIQUE(job,path));
+CREATE TABLE IF NOT EXISTS scans(
+ image TEXT PRIMARY KEY, checkpoint TEXT NOT NULL, status TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS directories(
+ job TEXT NOT NULL,path TEXT NOT NULL,stamp TEXT NOT NULL,PRIMARY KEY(job,path));
+"""
+
+class Workspace:
+    def __init__(self, state):
+        self.state=Path(state).absolute()
+        self.state.mkdir(mode=0o700,parents=True,exist_ok=True)
+        paths.directory(self.state)
+        self.db=self.state/"desktop.sqlite3"
+        if self.db.exists():
+            paths.ordinary(self.db.lstat())
+        with self.connect() as c:
+            c.executescript(SCHEMA)
+
+    @contextlib.contextmanager
+    def connect(self):
+        c=sqlite3.connect(self.db,timeout=30)
+        c.row_factory=sqlite3.Row
+        c.execute("PRAGMA synchronous=FULL")
+        try:
+            with c:
+                yield c
+        finally:
+            c.close()
+
+    def register(self,path):
+        p=str(Path(path).absolute())
+        with paths.read_file(p) as f:
+            st=paths.file_stamp(os.fstat(f.fileno()))
+            digest=paths.hash_handle(f)
+        key=uid()
+        with self.connect() as c:
+            c.execute("INSERT INTO images VALUES(?,?,?,?,?)",(key,p,dump(st),digest,"registered"))
+        return key
+
+    def image(self,key):
+        with self.connect() as c:
+            row=c.execute("SELECT * FROM images WHERE id=?",(key,)).fetchone()
+        if row is None:
+            raise Denied("Unknown image")
+        return row
+
+    @contextlib.contextmanager
+    def open_image(self,key):
+        image=self.image(key)
+        with paths.read_file(image["path"],json.loads(image["stamp"])) as f:
+            if paths.hash_handle(f)!=image["sha"]:
+                raise Denied("Image digest differs from its registration")
+            yield f
+            if paths.hash_handle(f)!=image["sha"]:
+                raise Denied("Image digest changed before completion")
+
+    def index(self,key):
+        from .runtime import lock
+        if key!=self.image(key)["id"]:raise Denied("Unknown image")
+        with lock(self.state/(key+".index.lock")) as acquired:
+            if not acquired:raise Denied("Inventory already running")
+            return self._index(key)
+
+    def _index(self,key):
+        with self.connect() as c:
+            row=c.execute("SELECT status FROM images WHERE id=?",(key,)).fetchone()
+            if row is None:
+                raise Denied("Unknown image")
+            if row[0]=="indexed":
+                return
+            c.execute("UPDATE images SET status='indexing' WHERE id=?",(key,))
+            c.execute("DELETE FROM entries WHERE image=?",(key,))
+        # Hold status until the parsed source is independently rechecked.
+        batch=[]
+        def add(volume,offset,path,kind,size,inode,deleted,problem):
+            batch.append((key,reader.path_json(path),reader.path_json(path[:-1]),
+                          volume,offset,inode,kind,size,int(deleted),problem))
+            if len(batch)>=256:
+                self._insert(batch)
+        try:
+            with self.open_image(key) as f:
+                image=reader.Image(f)
+                for ident,offset,length,fs in reader.volumes(image):
+                    prefix=("volume-"+str(ident),)
+                    add(ident,offset,prefix,"dir",0,-1,False,
+                        "" if fs is not None else "Unreadable or unsupported volume")
+                    if fs is not None:
+                        for path,kind,size,inode,deleted,problem in reader.walk(fs,prefix):
+                            add(ident,offset,path,kind,size,inode,deleted,problem)
+                self._insert(batch)
+            with self.connect() as c:
+                c.execute("UPDATE images SET status='indexed' WHERE id=?",(key,))
+        except BaseException:
+            with self.connect() as c:
+                c.execute("UPDATE images SET status='incomplete' WHERE id=?",(key,))
+            raise
+
+    def _insert(self,batch):
+        if batch:
+            with self.connect() as c:
+                c.executemany("INSERT INTO entries(image,path,parent,volume,offset,inode,kind,size,deleted,problem) VALUES(?,?,?,?,?,?,?,?,?,?)",batch)
+            batch.clear()
+
+    def scan_signatures(self,key):
+        from .runtime import lock
+        if key!=self.image(key)["id"]:raise Denied("Unknown image")
+        with lock(self.state/(key+".scan.lock")) as acquired:
+            if not acquired:raise Denied("Signature scan already running")
+            return self._scan_signatures(key)
+
+    def _scan_signatures(self,key):
+        """Persist the Run 23 contiguous candidate scan checkpoint per image."""
+        from . import signatures
+        if self.image(key)["status"]!="indexed":
+            raise Denied("Index the image first")
+        with self.connect() as c:
+            r=c.execute("SELECT * FROM scans WHERE image=?",(key,)).fetchone()
+        if r and r["status"]=="complete":
+            return
+        state=json.loads(r["checkpoint"]) if r else {"offset":0,"pending":{}}
+        with self.open_image(key) as f:
+            image=reader.Image(f)
+            while state["offset"]<image.length:
+                hits=signatures.advance(image,state)
+                with self.connect() as c:
+                    for kind,start,end in hits:
+                        rel=[f"found-{start:012x}.{kind}"]
+                        c.execute("""INSERT INTO entries(image,path,parent,volume,offset,inode,kind,size,deleted,problem)
+                             VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                            (key,dump(rel),"[]",-1,start,-1,"file",end-start,2,""))
+                    c.execute("INSERT OR REPLACE INTO scans VALUES(?,?,?)",(key,dump(state),"scanning"))
+        with self.connect() as c:
+            c.execute("INSERT OR REPLACE INTO scans VALUES(?,?,?)",(key,dump(state),"complete"))
+
+    def page(self,image,parent=(),search="",after=0,deleted=0):
+        if self.image(image)["status"]!="indexed":
+            raise Denied("Complete inventory required")
+        with self.connect() as c:
+            if search or deleted:
+                return list(c.execute("""SELECT * FROM entries WHERE image=? AND id>?
+                   AND deleted=? AND instr(lower(path),lower(?))>0 ORDER BY id LIMIT 256""",
+                   (image,after,int(deleted),search))) if search else list(c.execute(
+                   "SELECT * FROM entries WHERE image=? AND id>? AND deleted=? ORDER BY id LIMIT 256",(image,after,int(deleted))))
+            return list(c.execute("""SELECT * FROM entries WHERE image=? AND parent=? AND id>?
+                AND deleted=0 ORDER BY id LIMIT 256""",(image,reader.path_json(parent),after)))
+
+    def submit(self,image,root,mode="files",selection=(),due=None):
+        """Reserve a fresh job tree. Existing files are never a job destination."""
+        if mode not in ("files","deleted","signature","image"):
+            raise Denied("Unknown job type")
+        src=self.image(image)
+        if mode!="image" and src["status"]!="indexed":
+            raise Denied("Index the entire image before creating a job")
+        root=paths.directory(Path(root).absolute())
+        rootstamp=paths.directory_stamp(root)
+        # Disallow private application state being used as archive output.
+        if self.state==root or self.state in root.parents:
+            raise Denied("Choose a destination outside the application state")
+        job=uid()
+        output=root/("Xel-"+job)
+        outstamp=paths.mkdir_new(output)
+        staging=paths.mkdir_new(output/"staging")
+        paths.mkdir_new(output/"files")
+        with self.connect() as c:
+            c.execute("INSERT INTO jobs VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                (job,image,str(root),dump(rootstamp),str(output),dump(outstamp),dump(staging),
+                 mode,"queued",float(due if due is not None else time.time()),""))
+            c.execute("INSERT INTO directories VALUES(?,?,?)",
+                      (job,"[]",dump(paths.directory_stamp(output/"files"))))
+            if mode=="image":
+                c.execute("INSERT INTO items VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                          (job,1,None,dump(["disk.raw"]),"file",json.loads(src["stamp"])[2],"","pending",None,None,None))
+            else:
+                selected=[]
+                for x in selection:
+                    row=c.execute("SELECT * FROM entries WHERE id=? AND image=? AND deleted=?",
+                                  (x,image,{"files":0,"deleted":1,"signature":2}[mode])).fetchone()
+                    if not row:
+                        raise Denied("Selection does not belong to this image and mode")
+                    selected.append((row["id"],json.loads(row["path"]),row["kind"]))
+                if mode in ("deleted","signature") and not selected:
+                    raise Denied("Select the deleted candidates to export")
+                # A disk-backed uniqueness index identifies case/normalization collisions.
+                c.execute("CREATE TEMP TABLE keys(k TEXT PRIMARY KEY)")
+                ordinal=0
+                for e in c.execute("SELECT * FROM entries WHERE image=? AND deleted=? ORDER BY id",
+                                   (image,{"files":0,"deleted":1,"signature":2}[mode])):
+                    rel=json.loads(e["path"])
+                    if selected and not any(e["id"]==i or (k=="dir" and rel[:len(p)]==p)
+                                            for i,p,k in selected):
+                        continue
+                    problem=e["problem"]
+                    if mode=="deleted":
+                        rel=["candidate-"+str(e["id"])+".bin"]
+                        if e["kind"]!="file":
+                            problem=problem or "Deleted directory or unsupported candidate"
+                    try:
+                        for name in rel:paths.component(name)
+                        c.execute("INSERT INTO keys VALUES(?)",(paths.name_key(rel),))
+                    except (Denied,sqlite3.IntegrityError) as exc:
+                        problem=problem or "Unsafe name or case collision"
+                        rel=["unavailable-"+str(e["id"])]
+                    ordinal+=1
+                    c.execute("INSERT INTO items VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                              (job,ordinal,e["id"],dump(rel),e["kind"],e["size"],
+                               problem,"pending",None,None,None))
+                if not ordinal:
+                    raise Denied("Empty selection")
+        return job
+
+    def job(self,key):
+        with self.connect() as c:
+            j=c.execute("SELECT * FROM jobs WHERE id=?",(key,)).fetchone()
+        if j is None:raise Denied("Unknown job")
+        return j
+
+    def check(self,job):
+        root=Path(job["root"]); out=Path(job["output"])
+        if (paths.directory_stamp(root)!=json.loads(job["root_stamp"]) or
+            paths.directory_stamp(out)!=json.loads(job["output_stamp"]) or
+            paths.directory_stamp(out/"staging")!=json.loads(job["staging_stamp"])):
+            raise Denied("Destination or staging identity changed")
+        if self.job(job["id"])["status"]!="running":
+            raise Denied("Job stopped")
+
+    def folder(self,job,parts):
+        self.check(job)
+        p=Path(job["output"])/"files"
+        for i in range(len(parts)+1):
+            if i:p/=paths.component(parts[i-1])
+            key=dump(parts[:i])
+            with self.connect() as c:
+                row=c.execute("SELECT stamp FROM directories WHERE job=? AND path=?",(job["id"],key)).fetchone()
+                if row:
+                    if paths.directory_stamp(p)!=json.loads(row[0]):
+                        raise Denied("Destination subdirectory replaced")
+                else:
+                    st=paths.mkdir_new(p)
+                    c.execute("INSERT INTO directories VALUES(?,?,?)",(job["id"],key,dump(st)))
+        return p
+
+    def _update(self,key,n,status,digest=None,staged=None,stage_name=None):
+        with self.connect() as c:
+            c.execute("UPDATE items SET status=?,digest=?,staged_stamp=?,stage_name=? WHERE job=? AND ordinal=?",
+                      (status,digest,staged,stage_name,key,n))
+
+    def status(self,key):
+        with self.connect() as c:
+            return dict(c.execute("SELECT status,count(*) FROM items WHERE job=? GROUP BY status",(key,)).fetchall())
+
+    def control(self,key,action):
+        allowed={"pause":("running","queued"),"cancel":("running","queued","paused","interrupted"),
+                 "resume":("paused","interrupted")}
+        result={"pause":"paused","cancel":"cancelled","resume":"queued"}
+        if action not in allowed:raise Denied("Unknown control")
+        with self.connect() as c:
+            placeholders=",".join("?"*len(allowed[action]))
+            c.execute("UPDATE jobs SET status=? WHERE id=? AND status IN ("+placeholders+")",
+                      (result[action],key,*allowed[action]))
+
+    def run(self,key,*,after_publish=None):
+        with self.connect() as c:
+            if not c.execute("UPDATE jobs SET status='running',message='' WHERE id=? AND status='queued' AND due<=?",
+                             (key,time.time())).rowcount:
+                return
+        job=self.job(key)
+        try:
+            with self.open_image(job["image"]) as f:
+                image=reader.Image(f)
+                filesystems={}
+                # Iterate bounded pages, retain all rows on disk.
+                last=0
+                while True:
+                    with self.connect() as c:
+                        rows=list(c.execute("""SELECT items.*,entries.offset,entries.inode FROM items
+                           LEFT JOIN entries ON entries.id=items.entry
+                           WHERE job=? AND ordinal>? ORDER BY ordinal LIMIT 256""",(key,last)))
+                    if not rows:break
+                    for row in rows:
+                        last=row["ordinal"];self.check(job)
+                        if row["problem"]:
+                            self._update(key,last,"excluded");continue
+                        if row["kind"]=="dir":
+                            self.folder(job,json.loads(row["path"]))
+                            self._update(key,last,"verified");continue
+                        if row["kind"]!="file":raise Denied("Unsupported entry")
+                        def blocks():
+                            if job["mode"]=="image":
+                                f.seek(0)
+                                yield from iter(lambda:f.read(paths.CHUNK),b"")
+                            elif job["mode"]=="signature":
+                                pos=row["offset"];remaining=row["size"]
+                                while remaining:
+                                    n=min(remaining,paths.CHUNK)
+                                    b=image.read(pos,n)
+                                    if len(b)!=n:raise Denied("Incomplete signature range")
+                                    yield b;remaining-=n;pos+=n
+                            else:
+                                off=row["offset"]
+                                if off not in filesystems:
+                                    filesystems[off]=reader.tsk.FS_Info(image,offset=off)
+                                yield from reader.content(filesystems[off],row["inode"],row["size"])
+                        self.copy_item(job,row,blocks,after_publish)
+            self.check(job)
+            status=self.status(key)
+            outcome="incomplete" if status.get("excluded") else "verified"
+            with self.connect() as c:
+                c.execute("UPDATE jobs SET status=? WHERE id=? AND status='running'",(outcome,key))
+        except BaseException as exc:
+            with self.connect() as c:
+                c.execute("UPDATE jobs SET status='interrupted',message=? WHERE id=? AND status='running'",
+                          (str(exc)[:500],key))
+            raise
+
+    def copy_item(self,job,row,blocks,hook):
+        key=job["id"];n=row["ordinal"]; rel=json.loads(row["path"])
+        parent=self.folder(job,rel[:-1]);target=parent/paths.component(rel[-1])
+        stage=Path(job["output"])/"staging"/paths.component(row["stage_name"] or (str(n)+"-"+uid()+".partial"))
+        def verify(path,digest,identity):
+            with paths.read_file(path) as f:
+                if paths.stamp(os.fstat(f.fileno()))!=json.loads(identity):
+                    raise Denied("Published or staged file identity changed")
+                if os.fstat(f.fileno()).st_size!=row["size"] or paths.hash_handle(f)!=digest:
+                    raise Denied("Published or staged file verification failed")
+        if row["status"] in ("verified","publishing"):
+            digest,identity=row["digest"],row["staged_stamp"]
+            if target.exists() or target.is_symlink():
+                verify(target,digest,identity)
+            elif row["status"]=="publishing":
+                verify(stage,digest,identity)
+                self.check(job)
+                paths.publish(stage,target)
+                paths.sync_directory(parent)
+                verify(target,digest,identity)
+            else:
+                raise Denied("Previously verified output is missing")
+        else:
+            if stage.exists() or stage.is_symlink():
+                raise Denied("Staging attempt already exists")
+            if target.exists() or target.is_symlink():
+                raise Denied("Existing output will not be overwritten")
+            if shutil.disk_usage(parent).free<row["size"]:
+                raise Denied("Not enough destination space")
+            h=hashlib.sha256();length=0
+            with stage.open("xb") as out:
+                for block in blocks():
+                    self.check(job)
+                    self.folder(job,rel[:-1])
+                    length+=len(block)
+                    if length>row["size"]:raise Denied("Overlong source")
+                    out.write(block);h.update(block)
+                out.flush();os.fsync(out.fileno())
+                identity=dump(paths.stamp(os.fstat(out.fileno())))
+            if length!=row["size"]:raise Denied("Incomplete copy")
+            digest=h.hexdigest()
+            verify(stage,digest,identity)
+            # Intent precedes no-replace publication. Record exact retained stage.
+            self._update(key,n,"publishing",digest,identity,stage.name)
+            self.check(job);self.folder(job,rel[:-1])
+            paths.publish(stage,target)
+            paths.sync_directory(parent)
+            if hook:hook(n)
+            verify(target,digest,identity)
+        self._update(key,n,"verified",digest,identity,stage.name)
+
+    def report(self,key):
+        job=dict(self.job(key))
+        job["counts"]=self.status(key)
+        if job["mode"] in ("signature","deleted"):
+            job["meaning"]="Exported bytes checked. Original path, deletion, intactness and completeness may be uncertain."
+        elif job["mode"]=="image":
+            job["meaning"]="Verified copy of a saved regular file. Original physical sector coverage is not established by this job."
+        return job

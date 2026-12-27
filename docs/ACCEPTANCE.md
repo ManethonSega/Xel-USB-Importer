@@ -1,3 +1,9 @@
+## Run W/L desktop branch
+
+[Plan](RUN_W.md) · [Evidence](evidence/run-w/STATUS.md)
+
+The Windows and Linux desktop run is in progress. Saved-image development and package qualification are separate from physical-device acceptance. No C or D+ requirements have been closed or changed by this branch.
+
 # Acceptance on the Lenovo
 
 [Run 23 software decision](evidence/run23/release.md) · [package receipt](evidence/run23/receipt-cd90b59.json). The hardware checks remain separate. C and D+ each have 0 of 12 physical checks performed. Keep original media disconnected. The software gate supplies the test package. The procedures below still require physical evidence.

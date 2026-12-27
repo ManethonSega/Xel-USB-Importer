@@ -1,9 +1,10 @@
 # Xel USB Importer
 
-> **Option W · Windows desktop design**
-> [Read the Run W plan](docs/RUN_W.md) · [Drive protection](docs/RUN_W.md#how-windows-protects-the-drive-after-mounting) · [Linux desktop reuse](docs/RUN_W.md#sharing-xel-with-linux)
+> **Run W/L · Windows and Linux desktops**
 >
-> This branch contains the design for a Windows 11 application. Windows may mount a USB drive before Xel applies and verifies write protection. The plan covers what happens when protection fails and what can be verified afterward. No Windows installer is available yet.
+> [Desktop plan](docs/RUN_W.md) · [Development installation](deployment/desktop/README.md) · [Current evidence and remaining work](docs/evidence/run-w/STATUS.md)
+>
+> The shared desktop candidate uses a native window and separate offline packages. It can index saved raw images, verify copies, export deleted and signature candidates and keep durable job records. **Physical source acquisition is disabled.** This is a development candidate with incomplete release requirements. The C and D+ instructions below remain the qualified software baseline.
 
 ## Existing C and D+ software
 

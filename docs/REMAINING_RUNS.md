@@ -1,3 +1,9 @@
+## Run W/L desktop branch
+
+[Plan](RUN_W.md) · [Evidence](evidence/run-w/STATUS.md)
+
+The Windows and Linux desktop run is in progress. Saved-image development and package qualification are separate from physical-device acceptance. No C or D+ requirements have been closed or changed by this branch.
+
 ## Remaining runs after 22.5
 
 | Parent | Plan | Acceptance |
