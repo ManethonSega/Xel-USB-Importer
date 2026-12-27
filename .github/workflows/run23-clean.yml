@@ -10,14 +10,16 @@ jobs:
   installed:
     name: installed (${{ matrix.case }}, ${{ matrix.method }})${{ matrix.trial }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     strategy:
       fail-fast: false
-      # Retry only affected journeys on this push. Future runs retain the full matrix.
-      matrix: ${{ fromJSON(github.event.before == '0797f897d6871b020255e11a76b8f438cf04f468' && '{"include":[{"case":"two","method":"C","trial":""}]}' || '{"case":["two","connected","pressure","gpt","gpt-auto","gpt-auto-selected"],"method":["C","Dplus"],"trial":[""]}') }}
+      matrix:
+        case: [two, connected, pressure, gpt, gpt-auto, gpt-auto-selected]
+        method: [C, Dplus]
+        trial: [""]
     env:
-      CANDIDATE: e7be86a3725abb53c1f9e171378b5dd1e4539ab5
-      MANIFEST: b0a62592a28ad6836058efa8e3547c90504186d9ddf4a1c08c8ab8bbad8daacc
+      CANDIDATE: cd90b59b56345b90d4ee087db2741bc2c75d329c
+      MANIFEST: ec96886bc54b23ed69d223a69dba5923d43ec43c5b4b66329fd3ef97a6fc4487
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,7 +32,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 52147845749
+          run-id: 52161693904
           name: unqualified-development-bundle-${{ env.CANDIDATE }}
           path: dist
       - uses: actions/setup-python@v5

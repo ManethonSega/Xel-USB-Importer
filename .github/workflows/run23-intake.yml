@@ -11,8 +11,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
-      CANDIDATE: addf3178a92f2617f6131840b8cb452362ede82e
-      MANIFEST: 81b73a7283ae195bb2e3327986fc4582652eb8239e33358cf2ceb161bdd003aa
+      CANDIDATE: cd90b59b56345b90d4ee087db2741bc2c75d329c
+      MANIFEST: ec96886bc54b23ed69d223a69dba5923d43ec43c5b4b66329fd3ef97a6fc4487
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,13 +25,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 52132418938
+          run-id: 52161693904
           name: unqualified-development-bundle-${{ env.CANDIDATE }}
           path: dist
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 52132418938
+          run-id: 52161693904
           name: build-evidence-${{ env.CANDIDATE }}
           path: build
       - uses: actions/download-artifact@v4

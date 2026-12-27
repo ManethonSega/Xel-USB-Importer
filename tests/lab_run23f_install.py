@@ -8,6 +8,7 @@ from pathlib import Path
 import pwd
 import re
 import secrets
+import socket
 import subprocess
 import threading
 import time
@@ -38,7 +39,7 @@ def browser(origin,passwords,params):
                 assert db.execute("SELECT COUNT(*) FROM source_events WHERE kind='once'").fetchone()[0]==2
                 print('PASS: equal-size replacement held on original port without resuming or requesting a decision',flush=True)
                 return
-            until=time.monotonic()+(380 if pressure else 175)
+            until=time.monotonic()+(840 if pressure else 175)
             while time.monotonic()<until:
                 row=db.execute('SELECT state,detail FROM jobs WHERE id=?',(job,)).fetchone()
                 if row and row[0] not in ('running','queued'):break
@@ -52,7 +53,7 @@ def browser(origin,passwords,params):
         return
     with sync_playwright() as pw:
         browser=pw.chromium.launch()
-        page=browser.new_context().new_page()
+        page=browser.new_context(timezone_id="UTC").new_page()
         page.goto(origin)
         page.locator('#login [name=username]').fill('operator')
         page.locator('#login [name=password]').fill(passwords['operator'])
@@ -61,7 +62,7 @@ def browser(origin,passwords,params):
         navigate(page,'import-panel')
         def post(path,row):
             r=page.request.post(origin+'/api/'+path,data=row,
-                headers={'origin':origin,'x-xel-request':'1'},timeout=60000)
+                headers={'origin':origin,'x-xel-request':'1'},timeout=340000)
             assert r.ok,(path,r.status,r.text()[:400])
             return r.json()
         rows=params['jobs']
@@ -85,7 +86,12 @@ def browser(origin,passwords,params):
             page.locator('#once').click()
             expect(page.locator('#scan-connected')).to_be_enabled(timeout=30000)
             page.screenshot(path=str(Path(params['evidence'])/'connected.png'))
+            from datetime import datetime,timezone
+            begin=(int(time.time())//60+2)*60
+            page.get_by_text("Schedule and free space",exact=True).click()
+            page.locator("#import-schedule").fill(datetime.fromtimestamp(begin,timezone.utc).strftime("%Y-%m-%dT%H:%M"))
             def confirm(dialog):
+                assert "Scheduled for" in dialog.message
                 assert row['folder'] in dialog.message and row['port'] in dialog.message
                 dialog.accept()
             page.once('dialog',confirm)
@@ -93,20 +99,37 @@ def browser(origin,passwords,params):
                 page.locator('#scan-connected').click()
             assert result.value.ok,result.value.text()
             assert result.value.json()['job']==row['job']
+            assert time.time()<begin
+            assert page.request.get(origin+'/api/jobs/'+row['job']+'/report').json()['state']=='queued'
+            print('PASS: direct scan scheduled through the signed-in browser',flush=True)
         else:
             plans=[]
             for i,row in enumerate(rows):
                 cid=ids[row['port']]
-                post('sources/decision',dict(connection=cid,decision='once'))
                 body=dict(connection=cid,root='root',parts=[],name=row['name'],
                           selection=[['volume-01','DOCS']] if i else None)
-                listing=post('imports/inventory',dict(body,page_size=256))
                 if pressure:
-                    assert listing['entry_count']>256
-                    cursor=listing['next_cursor']
-                    while cursor:
-                        more=post('imports/inventory',dict(body,page_size=256,cursor=cursor))
-                        cursor=more['next_cursor']
+                    page.locator('#once').click()
+                    expect(page.locator('#import-name')).to_have_value(row['name'])
+                    started=time.monotonic()
+                    with page.expect_response(lambda r:r.url==origin+'/api/imports/inventory',timeout=340000) as response:
+                        page.locator('#inventory').click()
+                    r=response.value
+                    assert r.ok,(r.status,r.text()[:400])
+                    listing=r.json()
+                    assert listing['entry_count']==1000422,listing['volumes']
+                    expect(page.locator('#source-count')).to_contain_text('of 1000423',timeout=30000)
+                    page.locator('#all-files').uncheck()
+                    page.locator('#source-filter').fill('RECORD-0999-0998')
+                    expect(page.locator('#selection')).to_contain_text('record-0999-0998.txt',timeout=30000)
+                    page.locator('#source-filter').fill('selected')
+                    expect(page.locator('#source-count')).to_contain_text('of 422',timeout=30000)
+                    page.get_by_role('button',name='Open volume-01 / selected',exact=True).locator('..').locator('input').check()
+                    expect(page.locator('#import-scope')).to_contain_text('1 paths selected')
+                    page.screenshot(path=str(Path(params['evidence'])/'million.png'))
+                    body['selection']=[['volume-01','selected']]
+                    print('PASS: installed inventory, tail search and browser selection',listing['entry_count'],
+                          'seconds',time.monotonic()-started,flush=True)
                     conflict=Path(params['root'])/row['name']
                     with conflict.open('xb') as f:f.write(b'existing bytes')
                     test=post('imports/preflight',body)
@@ -114,10 +137,16 @@ def browser(origin,passwords,params):
                     prior=conflict.with_name('preserved-marker')
                     assert not prior.exists()
                     conflict.rename(prior)
+                    from datetime import datetime,timezone
+                    due=time.time()+60
+                    body.update(local_time=datetime.fromtimestamp(due,timezone.utc).isoformat(),timezone='UTC')
                 else:
+                    post('sources/decision',dict(connection=cid,decision='once'))
+                    listing=post('imports/inventory',dict(body,page_size=256))
                     assert any(e['path'][-1]==('études.txt' if i else 'sample.txt') for e in listing['entries'])
                 plan=post('imports/preflight',body)
                 assert plan['can_start'],plan
+                if pressure:assert plan['files']==321 and plan['directories']==102
                 plans.append(dict(body,plan_id=plan['plan_id']))
             # Submit both requests without making a heavy multi-volume
             # job wait behind the smaller selection's mount handoff.
@@ -125,7 +154,10 @@ def browser(origin,passwords,params):
                 assert post('imports',body)['job']==row['job']
                 print('Job admitted',row['port'],flush=True)
         if pressure:
-            until=time.monotonic()+360
+            assert time.time()<due and not conflict.exists()
+            assert page.request.get(origin+'/api/imports/'+rows[0]['job']).json()['state']=='queued'
+            print('PASS: approved future start queued without early output',flush=True)
+            until=time.monotonic()+620
             lowered=False
             while time.monotonic()<until:
                 report=page.request.get(origin+'/api/imports/'+rows[0]['job']).json()
@@ -143,14 +175,16 @@ def browser(origin,passwords,params):
             # publication may be visible without being credited as retained.
             import sqlite3
             existing={p.relative_to(conflict).as_posix():p for p in conflict.rglob('*') if p.is_file()}
-            expected={'volume-01/file-%03d.txt'%n:str(n).encode() for n in range(320)}
-            expected['volume-01/'+'d/'*100+'nested']=b'deep'
+            expected={'volume-01/selected/file-%03d.txt'%n:str(n).encode() for n in range(320)}
+            expected['volume-01/selected/'+'d/'*100+'nested']=b'deep'
             assert 0<len(existing)<321
-            assert all(p.read_bytes()==expected[key] for key,p in existing.items())
+            expected={k:hashlib.sha256(v).digest() for k,v in expected.items()}
+            expected['volume-01/selected/file-319.txt']=bytes.fromhex(params['large_digest'])
+            assert all(image_hash(p)==expected[key] for key,p in existing.items())
             reported={'/'.join(e['path']):e['publication']['sha256']
                       for e in report['entries'] if e['kind']=='file' and 'publication' in e}
             assert reported.keys()<=existing.keys()
-            assert all(hashlib.sha256(existing[k].read_bytes()).hexdigest()==v for k,v in reported.items())
+            assert all(image_hash(existing[k]).hex()==v for k,v in reported.items())
             with sqlite3.connect((Path(params['state'])/'state.sqlite').as_uri()+'?mode=ro',uri=True) as db:
                 records=db.execute('SELECT dest_path,status,stage_dev,stage_ino,source_sha256,staged_sha256 FROM import_plan_entries WHERE job_id=? AND kind=?',
                                    (rows[0]['job'],'file')).fetchall()
@@ -163,7 +197,7 @@ def browser(origin,passwords,params):
                 if status=='publishing' and key in existing:
                     p=existing[key]
                     assert (p.stat().st_dev,p.stat().st_ino)==(dev,ino)
-                    assert source==staged==hashlib.sha256(p.read_bytes()).hexdigest()
+                    assert source==staged==image_hash(p).hex()
                     pending.add(key)
             assert durable==set(reported) and set(existing)==durable|pending
             assert len(pending)<=1
@@ -326,10 +360,21 @@ def container(area,state,images,target,uid,gid):
         assert not manager.status()['blocked'] and not journal.load().entries
 
 
+def image_hash(path):
+    with path.open('rb') as f:return hashlib.file_digest(f,'sha256').digest()
+
+
 def exercise(base,mount,share,uid,gid,evidence,packaged,case,method):
     from lab_run23_install import launch
     from lab_run225_package import offline_launcher
-    from lab_reviewed_loop import browser_fixture,browser_manifest
+    from lab_reviewed_loop import browser_fixture,BROWSER_FILES
+    selected={'DOCS/études.txt':BROWSER_FILES['DOCS/études.txt']}
+    selected.update({f'DOCS/peer-{n:03}.txt':str(n).encode() for n in range(192)})
+    def verify_peer(out):
+        assert [p.name for p in out.iterdir()]==['volume-01']
+        v=out/'volume-01'
+        assert [p.name for p in v.iterdir()]==['DOCS']
+        assert {p.relative_to(v).as_posix():p.read_bytes() for p in (v/'DOCS').iterdir()}==selected
     from xel_importer import mounted_session
     from xel_importer.c_authority import Destination
     from lab_run23 import disk
@@ -351,31 +396,48 @@ def exercise(base,mount,share,uid,gid,evidence,packaged,case,method):
         image=parent/'disk.img'
         if case=='pressure':
 
-            source=parent/'tree'
-            source.mkdir()
-            for n in range(320):(source/f'file-{n:03}.txt').write_bytes(str(n).encode())
-            deep=source.joinpath(*(['d']*100))
-            deep.mkdir(parents=True)
-            (deep/'nested').write_bytes(b'deep')
-            with image.open('xb') as f:f.truncate(32*1024**2)
-            subprocess.run(['mkfs.ext4','-q','-F','-d',str(source),str(image)],check=True)
-            subprocess.run(['debugfs','-w','-R','rmdir lost+found',str(image)],check=True,capture_output=True)
-            expected={p.relative_to(source):p.read_bytes() for p in source.rglob('*') if p.is_file()}
+            import tempfile
+            with tempfile.TemporaryDirectory(dir='/var/tmp') as directory:
+                tree=Path(directory)
+                for bucket in range(1000):
+                    sub=tree/f'd{bucket:04}'
+                    sub.mkdir()
+                    for j in range(999):
+                        with (sub/f'record-{bucket:04}-{j:04}.txt').open('xb') as f:
+                            if j==998:f.write(f'known:{bucket}'.encode())
+                source=tree/'selected'
+                source.mkdir()
+                for n in range(320):(source/f'file-{n:03}.txt').write_bytes(str(n).encode())
+                deep=source.joinpath(*(['d']*100))
+                deep.mkdir(parents=True)
+                (deep/'nested').write_bytes(b'deep')
+                # Keep the source sparse, hash the full byte stream on both sides.
+                big=source/'file-319.txt'
+                with big.open('r+b') as f:
+                    f.seek(4*1024**3+1048576-4)
+                    f.write(b'TAIL')
+                with image.open('xb') as f:f.truncate(6*1024**3)
+                subprocess.run(['mkfs.ext4','-q','-F','-b','4096','-N','1050000','-d',str(tree),str(image)],check=True)
+                subprocess.run(['debugfs','-w','-R','rmdir lost+found',str(image)],check=True,capture_output=True)
+                expected={p.relative_to(source):image_hash(p) for p in source.rglob('*') if p.is_file()}
+            print('Generated disposable million-entry disk',flush=True)
         elif case=='two':
             if i==0:
                 image,families=mixed_disk(parent)
             else:
-                browser_fixture(parent,image)
+                with patch.dict(BROWSER_FILES,selected):
+                    browser_fixture(parent,image)
         else:
             image.write_bytes(disk())
         image.chmod(0o600)
         images.append(image)
-        originals.append(hashlib.sha256(image.read_bytes()).digest())
+        originals.append(image_hash(image))
     target=Destination('root',str(mount),'//127.0.0.1/archive',(1,))
     supervisor=guest if mode=='C' else container
     with supervisor(area,state,images,target,uid,gid) as rows:
         params=area/'parameters.json'
         params.write_text(json.dumps(dict(record=rows[0]['record'],root=str(mount),state=str(state),
+            large_digest=expected[Path('file-319.txt')].hex() if case=='pressure' else None,
             case=case,evidence=str(evidence),mounted=True,mode=mode,jobs=rows,restart=False)))
         params.chmod(0o644)
         credentials={actor:secrets.token_urlsafe(24) for actor in ('operator','administrator')}
@@ -387,7 +449,7 @@ def exercise(base,mount,share,uid,gid,evidence,packaged,case,method):
             # Let the real broker finish its descriptor handoff first.
             # A timeout here follows the normal received-directory release.
             config=args[6]
-            if not overlap.is_set():
+            if not config['proof_only'] and not overlap.is_set():
                 print('Independent mount ready',config['index'],config['proof_only'],flush=True)
                 barrier.wait()
             return start(*args)
@@ -396,10 +458,44 @@ def exercise(base,mount,share,uid,gid,evidence,packaged,case,method):
             publish(*args)
             config=args[4]
             if config['job']==rows[0]['job'] and not config['proof_only']:
+                # Only interrupt after observing some real publications on B.
+                peer=share/rows[1]['name']/'volume-01'/'DOCS'
+                until=time.monotonic()+35
+                while not peer.is_dir() or not any(peer.iterdir()):
+                    if time.monotonic()>=until:raise AssertionError('No peer publication')
+                    time.sleep(.05)
+                count=len(list(peer.iterdir()))
+                assert 0<count<len(selected),count
+                print('Observed peer files when first source stopped',count,'of',len(selected),flush=True)
                 raise SourceDenied('Simulated source interruption after a verified volume')
         with contextlib.ExitStack() as stack:
             stack.enter_context(patch.object(mounted_session,'start_consumer',synchronized_start if case=='two' else start))
             if case=='two':
+                # Observe kernel limits while both worker handoff sockets are live.
+                import lab_run225_package as package
+                import struct
+                original=package.handoff
+                samples={}
+                measured=threading.Event()
+                def compare():
+                    assert len(samples)==2 and len({m[0] for m in samples.values()})==2
+                    assert sum(m[1] for m in samples.values())==2
+                    assert sum(m[2] for m in samples.values())==1024**3
+                    print('PASS: concurrent workers, aggregate kernel limits 2 CPU / 1 GiB, combined current bytes',
+                          sum(m[3] for m in samples.values()),flush=True)
+                    measured.set()
+                ready=threading.Barrier(2,action=compare,timeout=12)
+                def observe(peer,data,*args):
+                    if not json.loads(data)['proof_only'] and not measured.is_set():
+                        pid,_,_=struct.unpack('3i',peer.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
+                        group=next(line[3:] for line in Path(f'/proc/{pid}/cgroup').read_text().splitlines() if line.startswith('0::'))
+                        path=Path('/sys/fs/cgroup')/group.lstrip('/')
+                        quota,period=map(int,(path/'cpu.max').read_text().split())
+                        samples[json.loads(data)['job']]=(group,quota/period,int((path/'memory.max').read_text()),
+                                                         int((path/'memory.current').read_text()))
+                        ready.wait()
+                    return original(peer,data,*args)
+                stack.enter_context(patch.object(package,'handoff',observe))
                 stack.enter_context(patch.object(mounted_session,'_one_volume',interrupt))
             launch(packaged,credentials,uid,gid,params,None,env)
         if case=='pressure':
@@ -407,10 +503,11 @@ def exercise(base,mount,share,uid,gid,evidence,packaged,case,method):
             retained={p:p.stat().st_ino for p in output.rglob('*') if p.is_file()}
             assert 0<len(retained)<321
         elif case=='two':
-            assert overlap.is_set()
+            assert overlap.is_set() and measured.is_set()
             output=share/rows[0]['name']
             other=share/rows[1]['name']
-            browser_manifest(other,'selected')
+            verify_peer(other)
+            print('PASS: peer finished all 193 selected files across interruption on first drive',flush=True)
             retained={p:p.stat().st_ino for p in (output/'volume-01').iterdir() if p.is_file()}
             assert len(retained)==2
         else:
@@ -455,12 +552,16 @@ def exercise(base,mount,share,uid,gid,evidence,packaged,case,method):
             with patch.object(mounted_session,'start_consumer',start):
                 launch(packaged,{},uid,gid,params,None,dict(env))
             if case=='pressure':
-                root=output/'volume-01'
-                assert {p.relative_to(root):p.read_bytes() for p in root.rglob('*') if p.is_file()}==expected
+                assert [p.name for p in (output/'volume-01').iterdir()]==['selected']
+                root=output/'volume-01'/'selected'
+                assert {p.relative_to(root):image_hash(p) for p in root.rglob('*') if p.is_file()}==expected
+                assert (root/'file-319.txt').stat().st_size==4296015872
+                assert len([p for p in root.rglob('*') if p.is_dir()])==100
+                print('PASS: selected 321 files including 4296015872 bytes and depth 100, every hash matched',flush=True)
                 assert (share/'preserved-marker').read_bytes()==b'existing bytes'
             else:
                 check_mixed(output,families,False)
-                browser_manifest(other,'selected')
+                verify_peer(other)
             assert all(p.stat().st_ino==ino for p,ino in retained.items())
-    assert [hashlib.sha256(p.read_bytes()).digest() for p in images]==originals
+    assert [image_hash(p) for p in images]==originals
     print('PASS: installed',mode,case,'independent server comparison, original hashes, exclusive reopen',flush=True)

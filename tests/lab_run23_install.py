@@ -77,7 +77,16 @@ def recheck_port(mode):
         from test_run6 import SysfsFixture
         with tempfile.TemporaryDirectory() as directory:
             fixture=SysfsFixture(Path(directory))
+            fixture.partition()
             assert fixture.inv.scan()[0].eligible
+            for protected in ('/','/var/lib/xel-importer','/mnt/pool'):
+                fixture.mountinfo.write_text(f"1 0 8:1 / {protected} rw - ext4 /dev/sda1 rw\n")
+                assert not fixture.inv.scan()[0].eligible
+            fixture.mountinfo.write_text("")
+            assert fixture.inv.scan()[0].eligible
+            (fixture.disk/"holders/dm-0").mkdir()
+            assert not fixture.inv.scan()[0].eligible
+            (fixture.disk/"holders/dm-0").rmdir()
             (fixture.device/"devpath").write_text("5")
             denied,=fixture.inv.scan()
             assert not denied.eligible and denied.reason=="PORT_NOT_APPROVED"
@@ -89,11 +98,11 @@ def recheck_port(mode):
         from xel_importer.dplus_hotplug import HostHotplugPolicy,admit
         policy=HostHotplugPolicy.parse(policy_row())
         admit(policy,source())
-        for changed in (source(port="usb1/5"),source(read_only=False),source(pool_member=True)):
+        for changed in (source(port="usb1/5"),source(read_only=False),source(in_use=True),source(usb_mass_storage=False),source(pool_member=True)):
             try:admit(policy,changed)
             except ValueError:continue
             raise AssertionError("Changed D+ observation admitted")
-    print("PASS: fresh port and missing read-only denials",mode,flush=True)
+    print("PASS: fresh port and missing read-only denials, mounted or in-use system storage excluded",mode,flush=True)
 
 
 def handover(cli, state, first):
@@ -326,7 +335,7 @@ for _ in range(120):
         row["trusted_install"]=True
         params.write_text(json.dumps(row))
         subprocess.run([sys.executable,"-B",str(Path.cwd()/"lab_run225_package.py"),str(params),ORIGIN],
-            input=json.dumps(credentials),text=True,user=uid,group=gid,extra_groups=[],env=env,check=True,timeout=480 if row["case"]=="pressure" else 240)
+            input=json.dumps(credentials),text=True,user=uid,group=gid,extra_groups=[],env=env,check=True,timeout=950 if row["case"]=="pressure" else 320 if row["case"]=="connected" else 240)
         print("PASS: installed",mode,"verified LAN certificate, live handover refused, no devices or capabilities",flush=True)
     except BaseException:
         with sqlite3.connect((state/"state.sqlite").as_uri()+"?mode=ro",uri=True) as db:
