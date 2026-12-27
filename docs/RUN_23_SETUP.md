@@ -2,6 +2,14 @@
 
 Use the exact source revision and matching development archive, inventory, checksum, manifest and configuration companions listed in the [qualification record](evidence/run23/README.md). Never mix revisions. Keep the prior archive, matching configuration and a verified pre-upgrade backup. Do not use original devices.
 
+## Two drives on separate ports
+
+Use the [Run 23F receipt](evidence/run23/receipt-e7be86a.json) only with its matching companions. The [software decision](evidence/run23/run23f.md) records which parts of setup were tested. These instructions assume an isolated lab with disposable data.
+
+* **C, virtual machine.** Use two ports belonging to the USB controller assigned to this guest. Include both ports in the guest policy. Keep automount off. The guest service issues an independent read permission for each drive. It owns `profile.json` and `profile-2.json`. Never duplicate these files by hand.
+* **D+, container.** Install the matching disabled host helper and port policy. Enable it from the administrator's settings when ready. Each drive gets its own slot. Keep device access out of the web container.
+* **Both methods.** Exclude the operating system, application and storage disks. Confirm the two approved port labels, a different output folder per drive, free space and permission to save there. Use a single method at a time. No dock is needed. If a drive disappears, return the original one and check its job in History. An unresolved release requires independent clearance. Never use a fresh permission to bypass a hold.
+
 ## Offline service
 
 1. Prepare an isolated Linux amd64 system, Docker Engine with Compose v2, Python, a certificate trusted by the lab client, a private persistent state directory and a scoped writable test CIFS share. Keep the host, kernel, USB policy and CIFS setup separate from the offline app image. A C guest requires an isolated controller for actual USB. D+ requires the separately packaged disabled helper and approved ports. The service smoke test uses neither.

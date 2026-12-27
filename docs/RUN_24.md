@@ -4,9 +4,9 @@
 
 ## Entry and limits
 
-[Run 23 software qualification](evidence/run23/README.md) has not authorized a physical trial. The [current receipt](evidence/run23/receipt-addf317.json) is development evidence only. Do not mix it with earlier packages or use it for the target. Keep the two method records empty until the release decision and entry conditions are met.
+[Run 23 software qualification](evidence/run23/README.md) has not authorized a physical trial. The [Run 23F receipt](evidence/run23/receipt-e7be86a.json) is development evidence only. Do not mix it with earlier packages or use it for the target. Keep the two method records empty until the release decision and entry conditions are met.
 
-Require the exact accepted Run 23 package and companion hashes, a verified independent backup, authorized access to the Lenovo x3650 M5 running TrueNAS 25.10, and an isolated quota-limited destination. Record the patch version, controller and IOMMU isolation, dock slots, drivers, approved ports and resource settings. Confirm boot, app and pool disks are excluded before allowing any source read. Use expendable USB media with known bytes, including two simultaneous sources, another queue fixture and a saved image with known recoverable samples.
+Require the exact accepted Run 23 package and companion hashes, a verified independent backup, authorized access to the Lenovo x3650 M5 running TrueNAS 25.10, and an isolated quota-limited destination. Record the patch version, controller and IOMMU isolation, drivers, separate approved USB ports and resource settings. Confirm boot, app and pool disks are excluded before allowing any source read. Use expendable USB media with known bytes, including two simultaneous sources, another queue fixture and a saved image with known recoverable samples.
 
 Use the frozen package without rebuilding it or installing new dependencies. Keep originals disconnected. Never induce faults on production storage or interrupt power. Test disconnects only with the approved disposable setup. Record the actual event separately from a simulation. If access, backup or protection is unavailable, mark the affected check BLOCKED. No virtual test can close a physical row.
 

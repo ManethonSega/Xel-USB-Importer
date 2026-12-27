@@ -4,6 +4,8 @@
 
 **Deferred for this release.** BitLocker unlocking, VHD, VHDX and DMG files, and advanced recovery on APFS, HFS+ and ReFS. The decision retains connected-drive browsing, verified NAS copies, whole-disk imaging, Xel raw-image browsing and deleted-file recovery. All data protection checks still apply.
 
+See the [Run 23F decision and open checks](evidence/run23/run23f.md) for the latest candidate.
+
 ## Starting evidence
 
 Start from current main. Compare with [7b46192](https://github.com/ManethonSega/Xel-USB-Importer/commit/7b461924170fc047ec7cd1bbaf43aaea4cdf2216), the consolidated [22.5 implementation and tests](evidence/run22-5/automatic-continuation.md) and its [package receipt](evidence/run22-5/offline-automatic.json). The latter identifies the tested `f7f6034` archive. Never mix files from different builds. Keep the [earlier measurements](evidence/run22-5/private-server.md#t14-performance-decision) limited to their recorded workloads and revisions.
@@ -38,6 +40,6 @@ Include a representative image larger than the [former 128 MiB PhotoRec and Test
 
 ## Software decision
 
-Report T01 through T08 independently from [strict requirements](REQUIREMENTS.md). The starting record is 4 S, 40 P and 0 M. Run 23 owns F02, F31, F42 and F44 directly and must reassess all earlier software obligations. Preserve the [extension and upstream decisions](OPEN_SOURCE_INTEGRATION.md). Record the exact remaining defect for every partial result. Do not silently drop coverage, including multiple-source requirements where the current C service admits only one automatic source.
+Report T01 through T08 independently from [strict requirements](REQUIREMENTS.md). The starting record is 4 S, 40 P and 0 M. Run 23 owns F02, F31, F42 and F44 directly and must reassess all earlier software obligations. Preserve the [extension and upstream decisions](OPEN_SOURCE_INTEGRATION.md). Record the exact remaining defect for every partial result. Do not silently drop coverage, including independent simultaneous imports on both C and D+.
 
 Software acceptance requires all 44 software criteria, applicable extended scope implemented and verified or explicitly resolved by Sega, all component decisions, successful candidate qualification and no unresolved critical or high reachable defect. Record other unresolved findings separately. If a check fails, keep dependent work open and continue unaffected tasks. Preserve the last verified package and backup. A software pass leaves H01 through H12 unperformed on both methods until Run 24. It does not authorize production use.

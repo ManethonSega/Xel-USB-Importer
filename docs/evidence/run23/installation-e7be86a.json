@@ -1,0 +1,311 @@
+{
+  "source": "e7be86a3725abb53c1f9e171378b5dd1e4539ab5",
+  "manifest": "b0a62592a28ad6836058efa8e3547c90504186d9ddf4a1c08c8ab8bbad8daacc",
+  "trials": [
+    {
+      "run": 52152402047,
+      "job": 161266133543,
+      "driver": "316f7ceef36a6231efe66865bb049b4acebb13f8",
+      "case": "connected",
+      "method": "D+",
+      "conclusion": "success",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17992538577,
+        "sha256": "sha256:dbd8dfeac507dda5ffc6ac287d12a2ab0e63ed07cf36caa47bfe41851fb3337b",
+        "expires_at": "2027-03-27T18:27:34Z"
+      },
+      "observations": [
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: installed D+ connected independent server comparison, original hashes, exclusive reopen"
+      ]
+    },
+    {
+      "run": 52152402047,
+      "job": 161266133857,
+      "driver": "316f7ceef36a6231efe66865bb049b4acebb13f8",
+      "case": "gpt-auto",
+      "method": "D+",
+      "conclusion": "success",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17993445830,
+        "sha256": "sha256:b3b1c1876d5190972550fe5f735b5d5f553103e7ad44552e1d6a5fdf4c5c2172",
+        "expires_at": "2027-03-27T18:27:34Z"
+      },
+      "observations": [
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: automatic four-volume continuation, original inodes retained dplus-mounted-gpt-auto"
+      ]
+    },
+    {
+      "run": 52152402047,
+      "job": 161266133859,
+      "driver": "316f7ceef36a6231efe66865bb049b4acebb13f8",
+      "case": "gpt-auto",
+      "method": "C",
+      "conclusion": "success",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17992528142,
+        "sha256": "sha256:9ee859505c8c0d964accec05d496f78157ac87cfe39accd1e0cd5f17ea7a007e",
+        "expires_at": "2027-03-27T18:27:34Z"
+      },
+      "observations": [
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: automatic four-volume continuation, original inodes retained mounted-gpt-auto"
+      ]
+    },
+    {
+      "run": 52152402047,
+      "job": 161266133868,
+      "driver": "316f7ceef36a6231efe66865bb049b4acebb13f8",
+      "case": "connected",
+      "method": "C",
+      "conclusion": "success",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17993301245,
+        "sha256": "sha256:d838fcf506685d1dd8e69e73fd0bb02fda69337cb7b8349a6f4d8f61aeb63b56",
+        "expires_at": "2027-03-27T18:27:34Z"
+      },
+      "observations": [
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: installed C connected independent server comparison, original hashes, exclusive reopen"
+      ]
+    },
+    {
+      "run": 52152402047,
+      "job": 161266133881,
+      "driver": "316f7ceef36a6231efe66865bb049b4acebb13f8",
+      "case": "pressure",
+      "method": "D+",
+      "conclusion": "success",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17992767650,
+        "sha256": "sha256:11688c523c2081f21698b744bbda8ea80cc1f4d8a2436f955885d648af1edef5",
+        "expires_at": "2027-03-27T18:27:34Z"
+      },
+      "observations": [
+        "PASS: existing path refused, incomplete report matches published files {'verified_files': 0, 'retained_files': 148, 'remaining_files': 173, 'skipped_entries': 0, 'errors': 0}",
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: returned drive continued without a browser session or new approval",
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: installed D+ pressure independent server comparison, original hashes, exclusive reopen"
+      ]
+    },
+    {
+      "run": 52152402047,
+      "job": 161266133890,
+      "driver": "316f7ceef36a6231efe66865bb049b4acebb13f8",
+      "case": "two",
+      "method": "C",
+      "conclusion": "success",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17992499690,
+        "sha256": "sha256:74a24cff695f73f9953f8726ae43820cb30bfd1913c2bcf81013a6ddb6515c94",
+        "expires_at": "2027-03-27T18:27:34Z"
+      },
+      "observations": [
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: returned drive continued without a browser session or new approval",
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: installed C two independent server comparison, original hashes, exclusive reopen"
+      ]
+    },
+    {
+      "run": 52152402047,
+      "job": 161266133900,
+      "driver": "316f7ceef36a6231efe66865bb049b4acebb13f8",
+      "case": "pressure",
+      "method": "C",
+      "conclusion": "failure",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17993410696,
+        "sha256": "sha256:34beec5fade76f4b338d0e72c25173599be0a0d63e1c4e2a59bfe96f085af942",
+        "expires_at": "2027-03-27T18:27:34Z"
+      },
+      "observations": []
+    },
+    {
+      "run": 52152402047,
+      "job": 161266133924,
+      "driver": "316f7ceef36a6231efe66865bb049b4acebb13f8",
+      "case": "gpt-auto-selected",
+      "method": "D+",
+      "conclusion": "success",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17992459602,
+        "sha256": "sha256:03ceaed755a9a95f29b8ce25645d6c4e4fec620da58a0a17a06881b6bf57d8b3",
+        "expires_at": "2027-03-27T18:27:34Z"
+      },
+      "observations": [
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: automatic four-volume continuation, original inodes retained dplus-mounted-gpt-auto-selected"
+      ]
+    },
+    {
+      "run": 52152402047,
+      "job": 161266133932,
+      "driver": "316f7ceef36a6231efe66865bb049b4acebb13f8",
+      "case": "gpt",
+      "method": "D+",
+      "conclusion": "success",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17993316704,
+        "sha256": "sha256:bdee75e77eccf4231e5f9f5b5060ca3c9e4df6bb345df51a707cbbdf881750d8",
+        "expires_at": "2027-03-27T18:27:34Z"
+      },
+      "observations": [
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: stopped D+ C D+ private owner, backup, root review, grants invalidated, rollback"
+      ]
+    },
+    {
+      "run": 52152402047,
+      "job": 161266133976,
+      "driver": "316f7ceef36a6231efe66865bb049b4acebb13f8",
+      "case": "two",
+      "method": "D+",
+      "conclusion": "success",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17992663502,
+        "sha256": "sha256:8fb6c73a2ffadd5a1e0e67e53ea8a81d6a2c9a699c97b0270d926903ad420a3e",
+        "expires_at": "2027-03-27T18:27:34Z"
+      },
+      "observations": [
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: returned drive continued without a browser session or new approval",
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: installed D+ two independent server comparison, original hashes, exclusive reopen"
+      ]
+    },
+    {
+      "run": 52152402047,
+      "job": 161266134068,
+      "driver": "316f7ceef36a6231efe66865bb049b4acebb13f8",
+      "case": "gpt",
+      "method": "C",
+      "conclusion": "success",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17993477265,
+        "sha256": "sha256:5cc349244dd3055e9e77cbcc88c1ff1a9c883e38628d201f3b6da5e942730450",
+        "expires_at": "2027-03-27T18:27:34Z"
+      },
+      "observations": [
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: stopped C D+ C private owner, backup, root review, grants invalidated, rollback"
+      ]
+    },
+    {
+      "run": 52152402047,
+      "job": 161266134072,
+      "driver": "316f7ceef36a6231efe66865bb049b4acebb13f8",
+      "case": "gpt-auto-selected",
+      "method": "C",
+      "conclusion": "success",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17993188529,
+        "sha256": "sha256:01db4b9f1dc8951129b19081a010de48c63c993e05a475a24372d97a09a0d700",
+        "expires_at": "2027-03-27T18:27:34Z"
+      },
+      "observations": [
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: automatic four-volume continuation, original inodes retained mounted-gpt-auto-selected"
+      ]
+    },
+    {
+      "run": 52152867908,
+      "job": 161267627493,
+      "driver": "8aee09f3682f15522c5a0b5c1375b24524f79638",
+      "case": "pressure",
+      "method": "C",
+      "conclusion": "success",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17993740724,
+        "sha256": "sha256:788b1aae54aeaf2e4abd21df6d978bcf388e96c33c88ce139c0ca21529397bd3",
+        "expires_at": "2027-03-27T18:31:22Z"
+      },
+      "observations": [
+        "Observed 101 receipt-backed 100 in-flight at withdrawal 1",
+        "PASS: existing path refused, incomplete report matches published files {'verified_files': 0, 'retained_files': 100, 'remaining_files': 221, 'skipped_entries': 0, 'errors': 0}",
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: returned drive continued without a browser session or new approval",
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: installed C pressure independent server comparison, original hashes, exclusive reopen"
+      ]
+    },
+    {
+      "run": 52153030839,
+      "job": 161268158109,
+      "driver": "0797f897d6871b020255e11a76b8f438cf04f468",
+      "case": "two",
+      "method": "C",
+      "conclusion": "failure",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17993622464,
+        "sha256": "sha256:005a4ca749d39e42223f91b2b0bba62e8cfd2792c3da269fd1d6cd3c91759a32",
+        "expires_at": "2027-03-27T18:32:41Z"
+      },
+      "observations": []
+    },
+    {
+      "run": 52153030839,
+      "job": 161268158502,
+      "driver": "0797f897d6871b020255e11a76b8f438cf04f468",
+      "case": "two",
+      "method": "D+",
+      "conclusion": "success",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17993307818,
+        "sha256": "sha256:5cbc552d0d4595bf57d8c051e1bee5184bae05ac6e55626fa22348cc1b4f1ede",
+        "expires_at": "2027-03-27T18:32:41Z"
+      },
+      "observations": [
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: equal-size replacement held on original port without resuming or requesting a decision",
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: returned drive continued without a browser session or new approval",
+        "PASS: installed D+ verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: installed D+ two independent server comparison, original hashes, exclusive reopen"
+      ]
+    },
+    {
+      "run": 52153634802,
+      "job": 161270118584,
+      "driver": "e9a063800e7efc31b14ad29712565c65cb95a178",
+      "case": "two",
+      "method": "C",
+      "conclusion": "success",
+      "manifest_and_zip_match": true,
+      "proof": {
+        "id": 17993886458,
+        "sha256": "sha256:01c4bcab23d69484807e1569392b8a45caeaae4be5eb860dfec642f43b058606",
+        "expires_at": "2027-03-27T18:37:39Z"
+      },
+      "observations": [
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: equal-size replacement held on original port without resuming or requesting a decision",
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: returned drive continued without a browser session or new approval",
+        "PASS: installed C verified LAN certificate, live handover refused, no devices or capabilities",
+        "PASS: installed C two independent server comparison, original hashes, exclusive reopen"
+      ]
+    }
+  ]
+}

@@ -20,7 +20,13 @@ A normal file copy saves accessible files. Choose a full image when later delete
 
 The [extension register](OPEN_SOURCE_INTEGRATION.md#extended-recovery-scope-not-in-the-original-count) retains historical IDs for traceability. This decision supersedes conflicting descriptions in older reports. The original 44 requirements, protection checks and separate physical qualifications are unchanged.
 
+## Run 23F additions
+
+Use [the three walkthroughs](RUN_23F.md#lean-test-plan) for both C and D+. Require two imports on separate ports, independent progress, return of the correct interrupted drive, a direct deleted-record scan to separate storage and a truthful incomplete report. Preserve the previous protections and the five actions above. Scheduling remains a separate outstanding F39 requirement.
+
 ## Recorded acceptance
+
+[Run 23F decision and measurements](evidence/run23/run23f.md) cover the new work against the original register. No deferred capability earns a pass.
 
 **Run 23, 27 December 2026.** [Five operator actions](evidence/run23/README.md#decision-on-27-december-2026) passed in prepared C and D+ labs. T01 through T06 passed, including [clean setup and stopped transfer in both directions](evidence/run23/installation.md). [Strict reassessment](evidence/run23/README.md#software-reassessment) retains 4 S, 40 P and 0 M pending the wider software proof.
 

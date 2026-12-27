@@ -1,7 +1,9 @@
 ## Remaining work after Run 22.5
 
 [Run 23 checklist](#run-23-standalone-installation-dependency-qualification-and-migration) · [Run 24 checklist](#run-24-physical-lenovotruenas-qualification) · [Acceptance rules](../docs/RUN_EXECUTION_PROTOCOL.md#private-server-acceptance-after-run-225)
-**Latest verification.** [Archive, setup, handover and interrupted imports](../docs/evidence/run23/installation.md) cover both methods. Preserve the [current package hashes](../docs/evidence/run23/receipt-addf317.json), previous failures and [remaining distributor records](../docs/evidence/run23/applicability.md).
+**Run 23F.** [Two-drive imports, direct scans, interrupted transfers and software decision](../docs/evidence/run23/run23f.md).
+
+**Prior verification.** [Archive, setup, handover and interrupted imports](../docs/evidence/run23/installation.md) cover both methods. Preserve the [earlier package hashes](../docs/evidence/run23/receipt-addf317.json), previous failures and [remaining distributor records](../docs/evidence/run23/applicability.md).
 
 
 [Run 23](../docs/evidence/run23/README.md) has six tasks accepted. T07 and T08 remain open. All five prepared-lab workflows passed on both methods. Run 24 is unstarted. Apply the [current operator scope](../docs/REQUIREMENTS.md#core-workflow) to all earlier extension entries. The six excluded comparison items are neither pending nor accepted work. Apply the same task-level acceptance and one review per parent to any corrections.
@@ -538,6 +540,7 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 - [x] T04 Prove clean D+ setup, wizard, diagnostics, helper controls and a known-byte import.
 - [x] T05 Prove upgrade, transactional migration, failed backup refusal, restore and rollback. See [disposable state results](../docs/evidence/run23/README.md#t05-migration-and-rollback).
 - [x] T06 Prove stopped administrator handover in both directions and reject unsafe switches.
+- [x] Run 23F completed the three software journeys per method at the [recorded sizes](../docs/evidence/run23/run23f.md). Retain the strict release checks below.
 - [ ] T07 Verify drive browsing, NAS copy, whole-disk imaging, then detached browsing, extraction and scanning of that image. Qualify the exact release with full CI and independent offline reload.
 - [ ] T08 Close the consolidated review and strict audit, record the decision and hand off the immutable package.
 

@@ -1,8 +1,10 @@
 # Run 23 software qualification
 
+**Latest assessment.** [Run 23F results, exact package and decision](run23f.md) supersede earlier measurements only where stated. T01 through T06 retain their original evidence.
+
 ## Decision on 27 December 2026
 
-**The five actions passed on C and D+ in prepared disposable labs. Software release is on hold.** The [latest candidate](https://github.com/ManethonSega/Xel-USB-Importer/tree/addf3178a92f2617f6131840b8cb452362ede82e) updates the recovery and preview programs and corrects two interruption paths. See [installation and handover](installation.md), [advisory assessment](applicability.md) and [setup procedure](../../RUN_23_SETUP.md). Earlier results remain scoped to their respective builds. No server, original drive or physical qualification was used.
+**The five actions passed on C and D+ in prepared disposable labs. Software release is on hold.** The [initial installation candidate](https://github.com/ManethonSega/Xel-USB-Importer/tree/addf3178a92f2617f6131840b8cb452362ede82e) updates the recovery and preview programs and corrects two interruption paths. See [installation and handover](installation.md), [advisory assessment](applicability.md) and [setup procedure](../../RUN_23_SETUP.md). Earlier results remain scoped to their respective builds. No server, original drive or physical qualification was used.
 
 | Operator action | C | D+ | Independent reference |
 | --- | --- | --- | --- |
@@ -24,8 +26,8 @@
 | T04 | Accepted | [Installed D+](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52136881593/job/161216449037) with disabled helper, administrator changes across restarts and a separate restricted generated peer on the same state. The web service received no device or capabilities. |
 | T05 | Accepted | [Disposable migration, recovery and rollback](#t05-migration-and-rollback) |
 | T06 | Accepted | [Both installed handovers](installation.md#clean-installation-and-handover). Live state and wrong owner denied. Fresh port and root checks, previous mode refused, state preserved and exact rollback verified. |
-| T07 | Open | Five actions passed in the prepared environments. Clean installs and handover passed. The [full software register](#software-reassessment) includes additional functionality beyond the five actions. No waiver of these requirements is assumed. |
-| T08 | Open | Consolidated review and corrections completed. The archive identifies the tested development candidate. Release handoff requires T07. |
+| T07 | Open | [Run 23F](run23f.md) adds two-drive, connected-scan and capacity evidence to the five actions. Clean installs and handover passed. The [full software register](#software-reassessment) includes additional functionality beyond the five actions. No waiver of these requirements is assumed. |
+| T08 | Open | [Hold decision recorded](run23f.md#t08--release-decision). Consolidated review and corrections completed. The archive identifies the tested development candidate. Release handoff requires T07. |
 
 ## T01 intake, 27 December 2026
 
@@ -99,8 +101,8 @@ Treat the [original specification](../../Xel_USB_Importer_Functional_Specificati
 | F09, F12, F13 | Compare independent CIFS results and failure tests. Repeat permission withdrawal, exhausted quota and destination-replacement faults across all installed writers including image and recovery output. |
 | F14, F15, F16 | Generated loops test whole, selected, interrupted and cancelled captures. A clean user installation still needs large damaged-source acquisition, retry accounting and independent retained map validation across reconnect. |
 | F17, F18 | Raw registration and verified extraction are covered. Large directories still rely on a bounded native inventory. There is no complete large-tree identity and extraction qualification across every supported layout. |
-| F19, F20, F21 | FAT deleted names, contiguous carving and limited native engines are distinct. No general free-only coverage across filesystems, full native type selection or reliable metadata reconstruction for overwritten entries. |
-| F22, F23, F24 | D+ has separate slots. Automatic C intake still admits one source. Mixed concurrent workloads, independent progress and pause/resume on all routes remain open. |
+| F19, F20, F21 | Run 23F adds direct deleted-record scanning. FAT deleted names, contiguous carving and limited native engines are distinct. No general free-only coverage across filesystems, full native type selection or reliable metadata reconstruction for overwritten entries. |
+| F22, F23, F24 | C now has two guest profiles and D+ has separate slots. See the [two-drive walkthrough](run23f.md). Mixed concurrent workloads, independent progress and pause/resume on all routes remain open. |
 | F25, F26 | Retain the [22.5 interruption matrix](../run22-5/automatic-continuation.md) for matching unchanged mounted paths only. Confirm release through the installed supervisors across loss of source, worker and service. |
 | F27, F28 | Stored reports, progress and notification tests exist. Reconcile all final outcomes, including interrupted recovery and denied publication, with the displayed alerts and exported records on the installed profiles. |
 | F29 | Enforced web limits and resource read-back do not establish an aggregate ceiling across separate host, guest, native and mounted workers under concurrent load. |

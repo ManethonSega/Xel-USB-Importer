@@ -5,7 +5,7 @@
 | [Run 23](RUN_23.md) | Eight tasks within the original installation, dependency, migration and audit scope | One reviewed software release with a verified offline package for both methods |
 | [Run 24](RUN_24.md) | Three groups of physical checks on the frozen package | H01 through H12 on C and again on D+, followed by the release decision |
 
-[Run 23 has six accepted tasks including clean setup and stopped handover. T07 and T08 remain open](evidence/run23/README.md). Run 24 is planned. Use the [core workflow and explicit exclusions](REQUIREMENTS.md#core-workflow) to decide what to implement and test. Follow the [private server acceptance rules](RUN_EXECUTION_PROTOCOL.md#private-server-acceptance-after-run-225). The plans do not start either run or change any earlier result.
+[Run 23F qualification](evidence/run23/run23f.md) records the package and remaining evidence. [Run 23 has six accepted tasks including clean setup and stopped handover. T07 and T08 remain open](evidence/run23/README.md). Run 24 is planned. Use the [core workflow and explicit exclusions](REQUIREMENTS.md#core-workflow) to decide what to implement and test. Follow the [private server acceptance rules](RUN_EXECUTION_PROTOCOL.md#private-server-acceptance-after-run-225). The plans do not start either run or change any earlier result.
 
 ## Completed extension before Run 23
 

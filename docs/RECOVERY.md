@@ -1,4 +1,12 @@
-# Find and recover files from an image
+# Find and recover files
+
+## Scan a connected test drive
+
+In **Import files**, select a healthy disposable drive by port and size, grant read access once and choose **Scan connected drive** before browsing. Check the drive and new server folder in the confirmation. The scan reads deleted records directly and writes possible matches under numbered names. Open the report to see the associated paths. A successful export proves that the saved bytes match the scan. A deleted file may already have lost some contents.
+
+If the button is unavailable, check for a fresh drive review and destination access. After a confirmed interruption, a matching review can restart a scan in a new folder. Keep earlier results. An unresolved drive release stays on hold. For damaged media, prefer whole-disk imaging first. The [Run 23F record](evidence/run23/run23f.md) distinguishes connected scans from the separate saved-image checks.
+
+## Work from a saved image
 
 [Current Run 20 acceptance](RUN_20_ACCEPTANCE.md) · [Optional ext4 search](#experimental-repaired-unearth-extension-run-20)
 
@@ -48,10 +56,10 @@ A verified output means Xel read back the bytes it wrote. A corrupt file can sti
 | Source integrity | Ordinary files with authorized root and identity checks. Small images use a sealed snapshot. Larger images require a registered chunk digest catalog. The reader uses signed 64-bit offsets. Disk space, digest metadata, database size and verification time constrain usable size. The high-offset test uses a sparse file. |
 | Search bounds | One background signature stream. SQLite persists up to 4,096 new results per transaction and resumes within a 16 MiB interval when necessary. Contiguous matches may span many checkpoints. A visible limit leaves the search incomplete. Excessive signature density stops scanning. Running time and memory have no commercial benchmark. |
 | Recognition | Header and end-marker matching or RIFF length checks. Nested markers, fragmentation, corruption and missing terminators can produce incomplete results. No general free-space-only mode. The sample free-space option only covers the bundled synthetic demonstration. |
-| Structure | Native saved-image extraction on supported FAT16, FAT32, exFAT, NTFS and ext4 fixtures, including generated multi-volume examples. Deleted names are conservative FAT-only. No general lost-partition rebuild, APFS, HFS+, ReFS or post-format tree reconstruction. |
+| Structure | Native saved-image extraction on supported FAT16, FAT32, exFAT, NTFS and ext4 fixtures, including generated multi-volume examples. The connected reader supports limited FAT, exFAT and NTFS deleted-record searches. Read the status of each volume separately. No general lost-partition rebuild, APFS, HFS+, ReFS or post-format tree reconstruction. |
 | Previews | First 4 KiB of plain UTF-8 text, bounded JPEG and PNG up to 512 KiB, 12 million pixels and 8,192 pixels per dimension. Other files use metadata or hex. Tile view loads up to eight eligible thumbnails on request. There is no full thumbnail library, media playback, camera reconstruction, video repair, professional RAW decoding or comprehensive signature database. |
 | Other storage | No RAID or Storage Spaces reconstruction, SSH discovery, mobile device acquisition, virtual filesystem mounting, Time Machine integration, DMG/VHD/VHDX conversion or BitLocker unlocking. Never enter a password or recovery key into a search or filename field. |
-| Hardware and utility features | Physical source access, device health monitoring, bad-sector controls, live drive scanning and server hardware acceptance remain open. No macOS utilities or desktop licensing are included. |
+| Hardware and utility features | Hardware acceptance on the Lenovo server remains open, including direct scans, device health and bad-sector controls. No macOS utilities or desktop licensing are included. |
 | Sessions | Search results persist for each image digest on this server. They do not use another application's session format. Queued recovery and signature scanning have separate controls. Interrupted recovery writes need a fresh output folder. |
 
 ## Development evidence

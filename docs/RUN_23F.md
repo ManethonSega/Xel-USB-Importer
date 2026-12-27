@@ -4,6 +4,8 @@
 
 Xel USB Importer for TrueNAS 25.10 on the Lenovo x3650 M5
 
+**Six lab journeys passed at the measured sizes.** [Results, tested limits and release decision](evidence/run23/run23f.md)
+
 ## What success looks like
 
 Connect a hard drive to one USB port and a second drive to another. Start both imports. If the first drive disconnects, the second keeps copying. Reconnect the original drive and Xel continues the same import automatically. Later, look for deleted files directly on a healthy drive or work from a saved copy of the entire disk.
@@ -31,7 +33,7 @@ Run 23F is one piece of work within Run 23. It covers both ways of running Xel, 
 - **Protection throughout.** Keep original drives and saved source images read-only. Exclude the server's own operating system, application and storage disks as import sources. Never replace existing output. Keep incomplete files separate. Allow safe removal only after Xel has stopped using the drive.
 - **Full server or lost access.** Keep verified work. Show the problem and remaining work. Recheck space and permissions before continuing. Never mark missing, unreadable or unverified data as a complete transfer.
 
-## Implementation order once authorized
+## Implementation order
 
 1. Extend C to accept independent drives and connect D+ to the same job controls. Give each drive separate progress, destination and recovery records.
 2. Connect those records to automatic continuation, large folder handling, copying, imaging and direct recovery. Apply the same protection rules to every output.

@@ -1,6 +1,10 @@
 # Run 23 | Core lab workflows passed, software release on hold
 
-T01 through T06 passed. Review the [remaining software criteria](evidence/run23/README.md#software-reassessment) for T07 before T08. Preserve [addf317](evidence/run23/receipt-addf317.json) as the current development package. Keep [distributor findings](evidence/run23/applicability.md) under review. [Installation tests](evidence/run23/installation.md) and [setup and rollback](RUN_23_SETUP.md) cover disposable systems. Never mix the earlier 435233c archive or configuration with this build.
+T01 through T06 passed. Review the [remaining software criteria](evidence/run23/README.md#software-reassessment) for T07 before T08. Use the [Run 23F decision](evidence/run23/run23f.md) and [matching package receipt](evidence/run23/receipt-e7be86a.json). Preserve [addf317](evidence/run23/receipt-addf317.json) as the previous development package. Keep [distributor findings](evidence/run23/applicability.md) under review. [Installation tests](evidence/run23/installation.md) and [setup and rollback](RUN_23_SETUP.md) cover disposable systems. Never mix the earlier 435233c archive or configuration with this build.
+
+For the next software correction, concentrate on taking a very large native directory listing through the entire installed workflow and revalidating it after interruption. Preserve the reader limits until the replacement handles large listings within bounded memory. Check the actual helper and disk exclusions separately from the prepared USB records. F39 remains open. No Run 24 work has started.
+
+## Earlier records
 
 **27 December 2026.** [Automatic continuation](evidence/run22-5/automatic-continuation.md) covers single and multiple volume imports in C and D+ after one operator decision. The [original 16 tasks](evidence/run22-5/private-server.md) were accepted on 26 December. The updated implementation at [f7f6034](https://github.com/ManethonSega/Xel-USB-Importer/tree/f7f6034109c93a7ede3f17ac97b2b59a72db71e5) remains limited to software and disposable labs. No physical or production acceptance. [Run 23 evidence and open checks](evidence/run23/README.md).
 
