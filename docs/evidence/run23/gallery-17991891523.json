@@ -1,0 +1,330 @@
+{
+  "artifact": 17991891523,
+  "columns": [
+    "width",
+    "height",
+    "sha256"
+  ],
+  "images": {
+    "c-profile-browser/active-disable-overlap.png": [
+      1366,
+      4993,
+      "d3cdbede0b48977aa1415106f301d500a07c27543ffe77001064876fc69c7983"
+    ],
+    "c-profile-browser/active-disable.png": [
+      1366,
+      920,
+      "57a179fb19071e7e1e540cfc25f46a4f524eb1f0cbfb0fa71978cb6d4bff227e"
+    ],
+    "c-profile-browser/browser-dplus-mounted-full-preflight.png": [
+      1070,
+      1108,
+      "c9d429046a40910fcd70b6eea28078967642bf3ea9ef97e55b920bb1116cefc7"
+    ],
+    "c-profile-browser/browser-dplus-mounted-full-report.png": [
+      1070,
+      927,
+      "10e781c957ba30796835e78cbf57c3cebe9f352e83438eee4e5b4609df285ac6"
+    ],
+    "c-profile-browser/browser-dplus-mounted-gpt-preflight.png": [
+      1070,
+      1421,
+      "0c8e1d4c57a9a5b9a2a369386cf5f1b4b23d97b86cb2e9e5ea842380e5bbdc3d"
+    ],
+    "c-profile-browser/browser-dplus-mounted-gpt-report.png": [
+      1070,
+      1658,
+      "9532eec104db2901504ac0d4ce9009e482e5234c3909045ad366af3584e2853f"
+    ],
+    "c-profile-browser/browser-dplus-mounted-gpt-selected-preflight.png": [
+      1070,
+      1401,
+      "d9517e9a68de11d52e014ad462631848c77b37bccc6d5a1f56d2f31654b87190"
+    ],
+    "c-profile-browser/browser-dplus-mounted-gpt-selected-report.png": [
+      1070,
+      1534,
+      "8feec0d4378dc3a917d7583ac855b50a4eb3427e84839f7dbc1d91442df046cf"
+    ],
+    "c-profile-browser/browser-dplus-mounted-partitions-preflight.png": [
+      1070,
+      1292,
+      "6b022b83a0e23f6ca31003d20ed0463479a7a715c0269c4b9aec0248705613c2"
+    ],
+    "c-profile-browser/browser-dplus-mounted-partitions-report.png": [
+      1070,
+      1113,
+      "ef46c863f03c6876b8ef75b6cd022fb344e84f5bf82e4f41a49dcc4087b4c4c9"
+    ],
+    "c-profile-browser/browser-dplus-mounted-second-preflight.png": [
+      1070,
+      1272,
+      "8075b2fa4e5cf4e954ce8b088a0546f6c715f33ec0a99d9a4dc7716b36d1675e"
+    ],
+    "c-profile-browser/browser-dplus-mounted-second-report.png": [
+      1070,
+      874,
+      "1f64dfb542332737beec17abf3d7792a0f099e8b9f8a43fd95a5fcb0317bd508"
+    ],
+    "c-profile-browser/browser-dplus-mounted-selected-preflight.png": [
+      366,
+      2223,
+      "a80589775788b3c4ce289efeaa76e9c8b6b44c45e1aaa7dfefef7e8611f08769"
+    ],
+    "c-profile-browser/browser-dplus-mounted-selected-report.png": [
+      366,
+      1304,
+      "eb6160561f8a0bd0820f0bbf6cc059e67fd3de3ae439327cfe99b133f3e7a2b3"
+    ],
+    "c-profile-browser/browser-full-preflight.png": [
+      1070,
+      1108,
+      "f1b059740fd251ae13c21c2784b4c05736e8f002b2c70c2ad0c214851d7d1643"
+    ],
+    "c-profile-browser/browser-full-report.png": [
+      1070,
+      833,
+      "147331da1ab3d7b46d379286c9a391d5f1f7b0a06d13755f08f47ea574d3abcb"
+    ],
+    "c-profile-browser/browser-mounted-full-preflight.png": [
+      1070,
+      1108,
+      "0cc82825e47d2aa8fcf38dcb210a6d05eb9dd69c9faed9b6b8f511b8ca1c992a"
+    ],
+    "c-profile-browser/browser-mounted-full-report.png": [
+      1070,
+      927,
+      "d6d0aa3a5be1aa276457833bf10f2994db96f396ee827c96183037982424a7ec"
+    ],
+    "c-profile-browser/browser-mounted-gpt-preflight.png": [
+      1070,
+      1421,
+      "a015ecf388b6f2b6bad32a1fb00a66c5b248871afff3c4976ecc4dcd9f84c077"
+    ],
+    "c-profile-browser/browser-mounted-gpt-report.png": [
+      1070,
+      1658,
+      "09af842d5b442deed143c897c6addeee73fa36af210ab9fbda46a960a49fb320"
+    ],
+    "c-profile-browser/browser-mounted-gpt-selected-preflight.png": [
+      1070,
+      1401,
+      "afd2b7b03c29ba51af14add140ee96835e80b833b09fe08ac8ff5ca8c121305e"
+    ],
+    "c-profile-browser/browser-mounted-gpt-selected-report.png": [
+      1070,
+      1534,
+      "7a6ca071ff8e1fc1250b9627d159d4e2046574c9982a009a7a6d33f8415a5630"
+    ],
+    "c-profile-browser/browser-mounted-partitions-preflight.png": [
+      1070,
+      1292,
+      "4ec5cdea6a69353c3780c467e3cc87985c18697efefc77f97fc8f6c645ca65ce"
+    ],
+    "c-profile-browser/browser-mounted-partitions-report.png": [
+      1070,
+      1113,
+      "4741b83ea28f7d076602063db839bdb1adbbd1226593fc7b909f8c1018c39dbc"
+    ],
+    "c-profile-browser/browser-mounted-second-preflight.png": [
+      1070,
+      1272,
+      "1bddae26a3fc105c930f56ceec44a72361f1942adc6c05463d62489784ac59c4"
+    ],
+    "c-profile-browser/browser-mounted-second-report.png": [
+      1070,
+      874,
+      "bf385b1383cac46b5a8abfb93bc841fcd49ff064c4e353889d15e8243a8ebafb"
+    ],
+    "c-profile-browser/browser-mounted-selected-preflight.png": [
+      366,
+      2244,
+      "bcdb544288d7bcece1b964cdac862da8eea77f4e5279c440798adc46982a1596"
+    ],
+    "c-profile-browser/browser-mounted-selected-report.png": [
+      366,
+      1304,
+      "9089741780c1f995dda3a6ee15a3cd841028b498c65aa7a7ceab433341412f64"
+    ],
+    "c-profile-browser/browser-revoked-preflight.png": [
+      1070,
+      1108,
+      "294ba5ee91a8a37f09b9aa12d6d232981b85cafc32392b8368f5e644e402caa2"
+    ],
+    "c-profile-browser/browser-revoked-report.png": [
+      1070,
+      954,
+      "0a2cc95db18d6f84e522244380448f72091ef26e5100131ff031da758c61698c"
+    ],
+    "c-profile-browser/browser-selected-preflight.png": [
+      366,
+      2312,
+      "4c448327c77f9ce82100ae93e3b16e8761f4334ad6615da8d98cac5669429930"
+    ],
+    "c-profile-browser/browser-selected-report.png": [
+      366,
+      1048,
+      "9f27047d3958ae0e93c3817021714d7a7ae666487e635c5ab2e8657fb997a2de"
+    ],
+    "c-profile-browser/cancel-overlap.png": [
+      1366,
+      2638,
+      "54f99f76fd34f6ed2830465378cbe14a054d4a8d2e686d099bd6d6f0d3edb0f2"
+    ],
+    "c-profile-browser/cancel.png": [
+      1366,
+      920,
+      "06dd22121b9acc28c33709619e944b1732d55dfa31c62e3b070f248bbd9d9680"
+    ],
+    "c-profile-browser/continue.png": [
+      1366,
+      920,
+      "ee4969e9b42f91e000de7025b9d4f4dc3ac153d448debda89489af83716fd002"
+    ],
+    "c-profile-browser/crash-recovery.png": [
+      390,
+      844,
+      "97810edd42fce57c0a54dcc196e871b879ac3baed9f550929415a249d6318247"
+    ],
+    "c-profile-browser/dplus-active-disable-0-disabled.png": [
+      1366,
+      920,
+      "d874d5444b4a8d196a04fd4dc21634859916cb092704486a53969cc33116bc76"
+    ],
+    "c-profile-browser/dplus-active-disable-0-enabled.png": [
+      1366,
+      920,
+      "c3382ad75e7e3e6cc2be050673cd9a83ee752215ff8d72850ca6259e151f5ec1"
+    ],
+    "c-profile-browser/dplus-dual-0-disabled.png": [
+      1366,
+      920,
+      "d874d5444b4a8d196a04fd4dc21634859916cb092704486a53969cc33116bc76"
+    ],
+    "c-profile-browser/dplus-dual-0-enabled.png": [
+      1366,
+      920,
+      "c3382ad75e7e3e6cc2be050673cd9a83ee752215ff8d72850ca6259e151f5ec1"
+    ],
+    "c-profile-browser/dplus-idle-preview-0-disabled.png": [
+      1366,
+      920,
+      "d874d5444b4a8d196a04fd4dc21634859916cb092704486a53969cc33116bc76"
+    ],
+    "c-profile-browser/dplus-idle-preview-0-enabled.png": [
+      1366,
+      920,
+      "c3382ad75e7e3e6cc2be050673cd9a83ee752215ff8d72850ca6259e151f5ec1"
+    ],
+    "c-profile-browser/dplus-mid-disable-0-disabled.png": [
+      390,
+      844,
+      "a1218cd7670c0c211742d11545c45ba89dea46b8d68e25c8af6ac5a88fe892fe"
+    ],
+    "c-profile-browser/dplus-mid-disable-0-enabled.png": [
+      1366,
+      920,
+      "c3382ad75e7e3e6cc2be050673cd9a83ee752215ff8d72850ca6259e151f5ec1"
+    ],
+    "c-profile-browser/dplus-ui-dual-0-preview.png": [
+      1366,
+      920,
+      "9e55b5ad028c9639d2ca33b98ca9350ac2c44122637b183198b47a67307b81e0"
+    ],
+    "c-profile-browser/dplus-ui-dual-1-preview.png": [
+      390,
+      844,
+      "69c257310b0787f7a67cc7b887352bedcdc79cd940e1537788d0f2635b7f4055"
+    ],
+    "c-profile-browser/dual-overlap.png": [
+      1366,
+      1098,
+      "df85b114cc33e42e9b40d78844500c1eb477785641579232834194ab8fd9d62d"
+    ],
+    "c-profile-browser/dual.png": [
+      1366,
+      920,
+      "6896a6b7043eeaabb7e21c9db23568cbdeaeb93f4cf5976315c5db4c4c45c61d"
+    ],
+    "c-profile-browser/fresh-copy.png": [
+      1366,
+      920,
+      "4e01627b614aa606d91aea2501ecfed0225a69725ef09cdf7410c82cb31db9fc"
+    ],
+    "c-profile-browser/mid-disable-published-before-stop.png": [
+      390,
+      844,
+      "8b04c92798dad780bbf4310394cc1a097e9f4f546abbd5634c3681061b336b28"
+    ],
+    "c-profile-browser/mid-disable.png": [
+      390,
+      844,
+      "9f7b795f5a22b89b6e3a35354a9866f3266148f0b0253eb450499c0d6cee940d"
+    ],
+    "c-profile-browser/midcopy-overlap.png": [
+      390,
+      4963,
+      "380a7f1f1ffb230d813713fb2848ed40613122a0a0ddbc35b80832a807d76da2"
+    ],
+    "c-profile-browser/midcopy-published-before-stop.png": [
+      390,
+      844,
+      "4cddf7a8c4c3465273617c80df83ac968c7514d44ffd2ea651902a0fb95d1e15"
+    ],
+    "c-profile-browser/midcopy.png": [
+      390,
+      844,
+      "13db46a0b39f21cd925652c1d493676a7fe0a7f338b842824d97852226b97ee8"
+    ],
+    "c-profile-browser/mobile-two-imports.png": [
+      390,
+      3215,
+      "44fc47e2f957c5cd2970bd4c5aaa3a5dde561f9439d0297cf4548f6973cf40c1"
+    ],
+    "c-profile-browser/pause-overlap.png": [
+      1366,
+      3045,
+      "ea861ba4da5cb2aa0f560056c4314dcce93994b3bc74bca129024f49bbfe0ddf"
+    ],
+    "c-profile-browser/pause.png": [
+      1366,
+      920,
+      "fba6542ba881d5dda356af5beee2a8314d502c7c3bd102d6ffe142263328a7f3"
+    ],
+    "c-profile-browser/queue-overlap.png": [
+      1366,
+      1747,
+      "99ba97285921e23061db6cd0ff664a353994e2398c86762e4055bbbcd95272ca"
+    ],
+    "c-profile-browser/queue.png": [
+      1366,
+      920,
+      "11708243fe54637c6cf6c4437b98d149616566570509204a8a8a9f07bb70036f"
+    ],
+    "c-profile-browser/reconnected.png": [
+      1366,
+      920,
+      "1ad95bdae6f818d83f3c07c24afd5f8591a657a403085df4f05594a7efd0c9bb"
+    ],
+    "c-profile-browser/ui-dual-overlap.png": [
+      1366,
+      2246,
+      "2ae248635a5990e5b8b13d15669b706aeb02af98ee030921cfbead32f17b9c9c"
+    ],
+    "c-profile-browser/ui-dual.png": [
+      1366,
+      920,
+      "508cd5d82b83f2f88ed7b41bd480269819012159c4c5af6eb272c4d35fa95bd7"
+    ],
+    "c-profile-browser/withdraw-overlap.png": [
+      1366,
+      4344,
+      "7d99213e17865437e8ae64f769b35c1e81b597b6336d06f9941d1b5c48c93e53"
+    ],
+    "c-profile-browser/withdraw.png": [
+      1366,
+      920,
+      "f7a36366d81540e7a214299b379841848f3b09117d358aa48adc15ee9d22ec0e"
+    ]
+  }
+}

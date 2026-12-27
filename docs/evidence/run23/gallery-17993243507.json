@@ -1,0 +1,330 @@
+{
+  "artifact": 17993243507,
+  "columns": [
+    "width",
+    "height",
+    "sha256"
+  ],
+  "images": {
+    "dplus-browser/browser-image-cancel-preflight.png": [
+      1070,
+      628,
+      "998f1f7aa383d2ded7568019c9d6e3001bfd9e99c43103f300e6b735c51b914e"
+    ],
+    "dplus-browser/browser-image-cancel-report.png": [
+      1070,
+      585,
+      "dba068f205f0656346e1f6184c7a599f2cfc92a50c3c93e70d5ec8a2f52d3c60"
+    ],
+    "dplus-browser/browser-image-full-preflight.png": [
+      1070,
+      628,
+      "86c28465e5985d8a8decbb9ebaed6c12822e065450add276f61911d345b68d1b"
+    ],
+    "dplus-browser/browser-image-full-report.png": [
+      1070,
+      786,
+      "bf0add79e4b1780d835438573b854154310896616a94a885f28a05b3475e89de"
+    ],
+    "dplus-browser/browser-image-pause-resume-preflight.png": [
+      1070,
+      650,
+      "86083ac0654613182158f6ef232a1beb01c0afe08627e2400482c0bdec5b19f7"
+    ],
+    "dplus-browser/browser-image-pause-resume-report.png": [
+      1070,
+      786,
+      "dcb5a713b3e68f2c9943a7657698d6737c74fc8b6552f71e8f4da6ec7dfd353a"
+    ],
+    "dplus-browser/browser-image-selected-preflight.png": [
+      366,
+      907,
+      "3a3bb6ee6ffe4f28dfa321503d544966393d9c25a6fa9bb163a9d95b74db8a94"
+    ],
+    "dplus-browser/browser-image-selected-report.png": [
+      366,
+      1126,
+      "9da164f95a80f61183a4dd1d8df1ae20b24f60acc941a4d785c237a0841b33d0"
+    ],
+    "dplus-browser/browser-import-full-preflight.png": [
+      1070,
+      1135,
+      "59a5e5315c386be6511687e8c023ae6506eee0b35407f0e7f20eb91642a279de"
+    ],
+    "dplus-browser/browser-import-full-report.png": [
+      1070,
+      995,
+      "453c7a36a5e45d1e1477ed6003c3f19defd7ab8ee5387022eec14343e2fbb2c9"
+    ],
+    "dplus-browser/browser-import-selected-preflight.png": [
+      366,
+      2511,
+      "bbc81b1e5395fc2023179004f4613414d8a225e1ee0085bae916c4ad3b07fc0a"
+    ],
+    "dplus-browser/browser-import-selected-report.png": [
+      366,
+      1249,
+      "0708c4a03cb52dd75019a7e21968642e96527e4aef5b0f4d781d697809a9d144"
+    ],
+    "dplus-browser/run23/browser-image-full-preflight.png": [
+      1070,
+      628,
+      "49b14738254d59dca1bf22e1209a8b503d5b8c2e066f95c535596c09e5178a5e"
+    ],
+    "dplus-browser/run23/browser-image-full-report.png": [
+      1070,
+      786,
+      "42c9e29e56df4111fc311a2e8089fb6ea1db5239e3465ea462317a986c73e25c"
+    ],
+    "dplus-browser/run23/browser-import-full-preflight.png": [
+      1070,
+      1362,
+      "6baa6356260da3f56480c80af4739410730dc75d1167a800b527459da87d72d1"
+    ],
+    "dplus-browser/run23/browser-import-full-report.png": [
+      1070,
+      1364,
+      "c835cf6b988209c986b49d5dab6c24af25b8281782a4c2f1f138b181d5ccbf1e"
+    ],
+    "dplus-browser/run23/run23-connected.png": [
+      1070,
+      1070,
+      "69698f290d272a98b563d1f0addadb6b0a2cbb5d8a2d214440ff960c6b2d3383"
+    ],
+    "dplus-browser/run23/run23-saved.png": [
+      1070,
+      1727,
+      "5dee46fbe88fe5bd9c49052658002dcca129effc36073b2d1c4dadafef01c434"
+    ],
+    "mounted-oci/active-disable-overlap.png": [
+      1366,
+      5043,
+      "2ffa706355e95884a966ab540f1d9ea1afbc3dca6f3b68df0a65f62a76fc4528"
+    ],
+    "mounted-oci/active-disable.png": [
+      1366,
+      920,
+      "2935f78f71e8cf632a627459cc207540f4a6bc2ae4fc03efcd60e44592a65332"
+    ],
+    "mounted-oci/browser-dplus-mounted-gpt-preflight.png": [
+      1070,
+      1421,
+      "003a1f149420e3bcc0703521df57af6b71b15f1e7fe981dfe1432876a8098f5b"
+    ],
+    "mounted-oci/browser-dplus-mounted-gpt-report.png": [
+      1070,
+      1658,
+      "25a25e45ceb9b0ca341e10f47095c50cd40838b42c20597a4be67d73fcb5740b"
+    ],
+    "mounted-oci/browser-dplus-mounted-gpt-selected-preflight.png": [
+      1070,
+      1401,
+      "05029a6298fae963c05b1db455b9f4092dba45e9ea1ce7c8a184be7592d54b55"
+    ],
+    "mounted-oci/browser-dplus-mounted-gpt-selected-report.png": [
+      1070,
+      1534,
+      "1c1f3d34defa7b1f5f75dfcb174b6f847d19336cab8f8e04c5958d9dcea1e3a2"
+    ],
+    "mounted-oci/browser-mounted-full-preflight.png": [
+      1070,
+      1108,
+      "5907017d123609a62f73726db3601d0d8601c86489d1a89944b98c0152b84263"
+    ],
+    "mounted-oci/browser-mounted-full-report.png": [
+      1070,
+      927,
+      "68b810c45064b0c3ec1fd4765902091d7737355580fd91c056e0f1c722858beb"
+    ],
+    "mounted-oci/browser-mounted-gpt-preflight.png": [
+      1070,
+      1421,
+      "557f98435d8f3a7552d5e05b4e0fbf78a9108118e73a2d5e0db48c7dfc292411"
+    ],
+    "mounted-oci/browser-mounted-gpt-report.png": [
+      1070,
+      1658,
+      "87ea3ce38a79598998efdc49020b43e5e6b0ad23fc1eb859736e3d053f8a323a"
+    ],
+    "mounted-oci/browser-mounted-gpt-selected-preflight.png": [
+      1070,
+      1401,
+      "1dcc1e07df21af8ed8507785f0a87a6441e7ad5751aec77f2c7b7c6d0e68fff0"
+    ],
+    "mounted-oci/browser-mounted-gpt-selected-report.png": [
+      1070,
+      1534,
+      "af0a25b913734dde714c83bf8658b702e67ce91c8e4a84cfbe9886de20e80255"
+    ],
+    "mounted-oci/browser-mounted-selected-preflight.png": [
+      366,
+      2244,
+      "4077a3c4c5617194a1001d5ec62cf99790e19d362c1e13580723429b1d05fe42"
+    ],
+    "mounted-oci/browser-mounted-selected-report.png": [
+      366,
+      1304,
+      "d8c5ed7d558515fb653df2a22bbf909841dda111e6fa7434efb5309f5ee30c40"
+    ],
+    "mounted-oci/cancel-overlap.png": [
+      1366,
+      2663,
+      "337b208c3fb7465f1d81fb6ff9129f1d67ef4faee94426be5f9ee611d3c653f4"
+    ],
+    "mounted-oci/cancel.png": [
+      1366,
+      920,
+      "acfaf83755b20fbd5f3e5d41249063d5610b53eecc25e5515a08759b6866f1a8"
+    ],
+    "mounted-oci/continue.png": [
+      1366,
+      920,
+      "1ac98c701d52d0651a9c57cccab2c5f917e8cf1141d07dc91ad42e6b33791138"
+    ],
+    "mounted-oci/crash-recovery.png": [
+      390,
+      844,
+      "0549496a5c532a84aae1faf0676dd76d41cf458346164a400bd61522e1ca825c"
+    ],
+    "mounted-oci/dplus-active-disable-0-disabled.png": [
+      1366,
+      920,
+      "97c10c293331e58381df267cb599bba3ba61b93cb02ce14dc77649f040efb927"
+    ],
+    "mounted-oci/dplus-active-disable-0-enabled.png": [
+      1366,
+      920,
+      "ed5e73c6f6cd2deadfe0d4d44e9c52efb6e1c508fc851ad7ec4fd829f94192c6"
+    ],
+    "mounted-oci/dplus-dual-0-disabled.png": [
+      1366,
+      920,
+      "97c10c293331e58381df267cb599bba3ba61b93cb02ce14dc77649f040efb927"
+    ],
+    "mounted-oci/dplus-dual-0-enabled.png": [
+      1366,
+      920,
+      "ed5e73c6f6cd2deadfe0d4d44e9c52efb6e1c508fc851ad7ec4fd829f94192c6"
+    ],
+    "mounted-oci/dplus-idle-preview-0-disabled.png": [
+      1366,
+      920,
+      "97c10c293331e58381df267cb599bba3ba61b93cb02ce14dc77649f040efb927"
+    ],
+    "mounted-oci/dplus-idle-preview-0-enabled.png": [
+      1366,
+      920,
+      "ed5e73c6f6cd2deadfe0d4d44e9c52efb6e1c508fc851ad7ec4fd829f94192c6"
+    ],
+    "mounted-oci/dplus-mid-disable-0-disabled.png": [
+      390,
+      844,
+      "2caac5bb4af8ef1be61466bb3cdb2997b06a12afb93bc64579443ec34a0396fd"
+    ],
+    "mounted-oci/dplus-mid-disable-0-enabled.png": [
+      1366,
+      920,
+      "ed5e73c6f6cd2deadfe0d4d44e9c52efb6e1c508fc851ad7ec4fd829f94192c6"
+    ],
+    "mounted-oci/dplus-ui-dual-0-preview.png": [
+      1366,
+      920,
+      "dcfb9c759350bb5810385eb67dc9a71726ad306903378ca6ced6d446d6515738"
+    ],
+    "mounted-oci/dplus-ui-dual-1-preview.png": [
+      390,
+      844,
+      "564a8c9d03f6bd17d4c2ef8b436881fc53ed4d45ab803f0cf7709a7f4a50550a"
+    ],
+    "mounted-oci/dual-overlap.png": [
+      1366,
+      1148,
+      "e4e4fb35fbb8d9f15286ea1feee711e1695f2bd29682e971cf86160ce4cedc6e"
+    ],
+    "mounted-oci/dual.png": [
+      1366,
+      920,
+      "4a22bf7ce2eb4c282dd28fd0894f28fb2194202215e2a90035badf3b317d5988"
+    ],
+    "mounted-oci/fresh-copy.png": [
+      1366,
+      920,
+      "35eeae7cc4ffe908560fd2d24c94e93c9a4e1b2cfe57032f05291308fe492ab2"
+    ],
+    "mounted-oci/mid-disable-published-before-stop.png": [
+      390,
+      844,
+      "0287b80315f4b38286f0a927d47db3b839d2138d0a9353880ae2c86ce44b08a8"
+    ],
+    "mounted-oci/mid-disable.png": [
+      390,
+      844,
+      "78bcb1c4c558e65da616d024838ba1b705ffacf08f86d30910c18f2a5b17c2bb"
+    ],
+    "mounted-oci/midcopy-overlap.png": [
+      390,
+      4963,
+      "3da81bab78f478f21ec0073f49e4fd5b24d7da14720f05a6775f1bc88882dac9"
+    ],
+    "mounted-oci/midcopy-published-before-stop.png": [
+      390,
+      844,
+      "e8b146c61bbcdc54d7449fe02fc4f5a8c9140a42344b489abc42864582e69df1"
+    ],
+    "mounted-oci/midcopy.png": [
+      390,
+      844,
+      "2fba278e71206546dc568d9b2257453ba685e7313c3497f632d57705b10e4b9d"
+    ],
+    "mounted-oci/mobile-two-imports.png": [
+      390,
+      3215,
+      "794761bd4556fa76d61b4be4c09f662fbb77794fdf3b8cdd1a90f46077441d48"
+    ],
+    "mounted-oci/pause-overlap.png": [
+      1366,
+      3096,
+      "b537077df68c471cfffdea6e770ba29e7da0ccd82da89a8e635d99dca9903033"
+    ],
+    "mounted-oci/pause.png": [
+      1366,
+      920,
+      "3997f2daed151043166748caecda4f9067e92870f559094fa4099155313f0d84"
+    ],
+    "mounted-oci/queue-overlap.png": [
+      1366,
+      1747,
+      "5db09e540a906bf9c57fbff7b97a3a919a299f0dc3b410ff909d8e95c416e905"
+    ],
+    "mounted-oci/queue.png": [
+      1366,
+      920,
+      "df7c241aee03c1cccfad55d01b6e4864f472d5a77a8fd49a053db866553ba02a"
+    ],
+    "mounted-oci/reconnected.png": [
+      1366,
+      920,
+      "75c686a970d93fd80af2acde069cce11c19fc151a82ae6eaec25594711657ddc"
+    ],
+    "mounted-oci/ui-dual-overlap.png": [
+      1366,
+      2297,
+      "db8d67071221fe41d735bbacdb826f6c567e1839e9dab10fcabe65a0594f3b8e"
+    ],
+    "mounted-oci/ui-dual.png": [
+      1366,
+      920,
+      "c86ac8b0781b17e06da8d673ba1ab467cbc965f2752aa2e56cd054faf8862d5c"
+    ],
+    "mounted-oci/withdraw-overlap.png": [
+      1366,
+      4394,
+      "322f8aea1e57fc140b83a57f0e7f21725cdfdd4e09bb356d47cb62a64f2b982a"
+    ],
+    "mounted-oci/withdraw.png": [
+      1366,
+      920,
+      "4b9c393b8f2ea0cb079abd583957c85080f044de952d52c56406f3bdc7a2df76"
+    ]
+  }
+}
