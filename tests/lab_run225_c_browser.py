@@ -184,6 +184,8 @@ def browse(params):
 
 def packaged_web(packaged,state,mount,uid,gid,params,job,env,method,case):
     from lab_run225_package import launch,offline_launcher
+    if os.environ.get("XEL_CLEAN_BUNDLE"):
+        from lab_run23_install import launch
     from xel_importer import mounted_session
     params.write_text(json.dumps(dict(json.loads(params.read_text()),mode=method,restart=False)))
     credentials={actor:secrets.token_urlsafe(24) for actor in ('operator','administrator')}
@@ -194,9 +196,10 @@ def packaged_web(packaged,state,mount,uid,gid,params,job,env,method,case):
         launched.append(worker)
         return worker
     with patch.object(mounted_session,'start_consumer',packaged_consumer):
-        launch(packaged,credentials,uid,gid,params,None,env)
+        cli=launch(packaged,credentials,uid,gid,params,None,env)
     require(len(launched)==(8 if case.startswith('gpt') else 1) and all(worker.returncode==0 for worker in launched),
             'Missing exact packaged consumer exit')
+    return cli
 
 
 def mixed_disk(area):
@@ -242,6 +245,10 @@ def check_mixed(root,families,selected):
 
 
 def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,bench=None,scale=None,packaged=None,reconnect=None):
+    clean=os.environ.get("XEL_CLEAN_BUNDLE")
+    if clean:
+        assert packaged and mounted and case=="gpt"
+        from lab_run23_install import handover
     web_timeout=7200 if scale and "qualification_pair" in scale else 580 if scale else 250
     key=('dplus-' if dplus else '')+('mounted-' if mounted else '')+case
     name='browser-'+key
@@ -319,20 +326,23 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
         require(owned(),'Refusing unowned loop')
         record=BlockIdentity(node.name,str(sysfs),tuple(map(int,(sysfs/'dev').read_text().split(':'))),
             int((sysfs/'diskseq').read_text()),int((sysfs/'size').read_text())*512,
-            int((sysfs/'queue/logical_block_size').read_text()),'lab-only','Disposable C loop',
+            int((sysfs/'queue/logical_block_size').read_text()),'usb1/2' if clean else 'lab-only','Disposable C loop',
             'lab-only',(),True,True,'TARGET_QUALIFICATION_REQUIRED')
         require(record.size==image.stat().st_size and observed(record,image),'Source fixture mismatch')
         def current():return observed(record,image)
         if dplus:
             from lab_run225_dplus_mount import run
+            cli=None
             def web(job):
+                nonlocal cli
                 params=area/'parameters.json'
                 params.write_text(json.dumps(dict(record=asdict(record),root=str(mount),state=str(state),
                     owned_image=str(image),case=case,evidence=str(evidence),job=job,mounted=mounted,name=name,restart=bool(reconnect),mode='D+',comparison=bench is not None,scale=scale)))
                 params.chmod(0o644)
                 env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1','HOME':pwd.getpwuid(uid).pw_dir}
                 if packaged is not None:
-                    return packaged_web(packaged,state,mount,uid,gid,params,job,env,'D+',case)
+                    cli=packaged_web(packaged,state,mount,uid,gid,params,job,env,'D+',case)
+                    return
                 subprocess.run([sys.executable,'-B',str(Path.cwd()/'lab_run225_c_browser.py'),'--child',str(params)],
                                user=uid,group=gid,extra_groups=[],env=env,check=True,timeout=web_timeout)
             begin=time.monotonic()
@@ -342,6 +352,7 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
             try:verify_fd(fd,record)
             finally:os.close(fd)
             require(digest(image)==expected,'Original D+ fixture changed')
+            if clean:handover(cli,state,'D+')
             print(f'PASS: D+ capability-free authority, HTTPS, server oracle, exclusive reopen, {key}; elapsed {time.monotonic()-begin:.3f}s',flush=True)
             return
         class Inventory:
@@ -403,7 +414,7 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
                     env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1','HOME':pwd.getpwuid(uid).pw_dir}
                     begin=time.monotonic()
                     if packaged is not None:
-                        packaged_web(packaged,state,mount,uid,gid,params,job,env,'C',case)
+                        cli=packaged_web(packaged,state,mount,uid,gid,params,job,env,'C',case)
                     else:
                         process=subprocess.Popen([sys.executable,'-B',str(Path.cwd()/'lab_run225_c_browser.py'),'--child',str(params)],
                             user=uid,group=gid,extra_groups=[],env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
@@ -432,6 +443,7 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
         try:verify_fd(fd,record)
         finally:os.close(fd)
         require(digest(image)==expected,'Original fixture changed')
+        if clean:handover(cli,state,'C')
         print(f'PASS: C app with actual root profile, peer reader, CIFS oracle, exclusive reopen and source hash, {key}; elapsed {time.monotonic()-begin:.3f}s',flush=True)
     finally:
         if owned():subprocess.run(['losetup','--detach',str(node)],check=True,timeout=10)
@@ -486,11 +498,15 @@ def main(evidence,pair=None,scale_case=None,packaged=None):
                     require(Path(unit.__file__).resolve().parent==runtime,'Unexpected supervisor module')
                 print('PASS: C and D+ broker, supervisor and peer sources come from the offline image',flush=True)
             shutil.copytree(runtime,modules/'xel_importer',ignore=shutil.ignore_patterns('__pycache__'))
-            for name in ('lab_run225_slice_mapping.py','lab_run225_profile.py','lab_run225_package.py','lab_run225_scale.py','lab_run225_inventory_scale.py','lab_run225_simultaneous.py','run225_paired.py','qualify_run18_rsync.py','lab_run225_dplus_mount.py','test_dplus_hotplug.py','lab_run225_c_browser.py','lab_run225_cifs.py','lab_reviewed_loop.py','lab_operator_browser.py','browser_smoke.py'):
+            for name in ('lab_run23.py','lab_run225_slice_mapping.py','lab_run225_profile.py','lab_run225_package.py','lab_run225_scale.py','lab_run225_inventory_scale.py','lab_run225_simultaneous.py','run225_paired.py','qualify_run18_rsync.py','lab_run225_dplus_mount.py','test_dplus_hotplug.py','lab_run225_c_browser.py','lab_run225_cifs.py','lab_reviewed_loop.py','lab_operator_browser.py','browser_smoke.py'):
                 shutil.copyfile(Path(__file__).with_name(name),modules/name)
             # All worker identities can traverse the root-owned immutable code.
             os.chdir(modules);os.environ['PYTHONPATH']=str(modules)
-            with cifs(c_profile_scope=True,writer=(uid,gid),disk_backed=bool(scale_case)) as (mount,share):
+            with cifs(c_profile_scope=True,writer=(uid,gid),disk_backed=bool(scale_case or os.environ.get("XEL_CLEAN_BUNDLE"))) as (mount,share):
+                if os.environ.get("XEL_CLEAN_BUNDLE"):
+                    for direct in (False,True):
+                        trial(base,mount,share,'gpt',uid,gid,evidence,mounted=True,dplus=direct,packaged=packaged)
+                    return
                 if not scale_case and not pair:
                     from xel_importer import mounted_session
                     original=mounted_session._one_volume

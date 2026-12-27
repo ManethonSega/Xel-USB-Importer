@@ -1,0 +1,66 @@
+name: Run 23 clean private LAN installation and handover
+on:
+  push:
+    branches: ['feature/run23-work']
+    paths: ['.github/workflows/run23-clean.yml', 'tests/lab_run23_install.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  installed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      CANDIDATE: 435233ca34391e8b2f1cae3c62c0f797469664da
+      MANIFEST: 8b8167e209b0c6ff8f6481f278768d3f06dc4c3deec3d5f4cf62d8a144fae761
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52111018650
+          name: unqualified-development-bundle-${{ env.CANDIDATE }}
+          path: dist
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare disposable runner and reference clients
+        run: |
+          set -euo pipefail
+          python -m pip install -r requirements-browser.lock
+          PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/xel-browser" python -m playwright install --with-deps chromium
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends samba cifs-utils fdisk dosfstools mtools exfatprogs ntfs-3g libnss3-tools
+          sudo systemctl stop smbd.service nmbd.service || true
+          for unit in udisks2.service autofs.service; do
+            if [ "$(systemctl show --property=LoadState --value "$unit" || true)" != not-found ]; then
+              sudo systemctl mask --runtime --now "$unit"
+              sudo systemctl reset-failed "$unit" || true
+            fi
+          done
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          sudo groupadd --gid 10001 xellab
+          sudo useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin xellab
+          mkdir evidence; sudo install -d -o 10001 -g 10001 -m 755 /opt/installed
+          sudo cp -a "$RUNNER_TEMP/xel-browser" /opt/xel-browser
+          sudo chmod -R a+rX /opt/xel-browser
+      - name: Verify the exact offline archive, install and check both methods
+        run: |
+          set -euo pipefail
+          bundle="$PWD/dist/xel-dev-linux-amd64.tar"
+          PYTHONPATH=. python3 tests/audit_run225_archive.py "$bundle" "$CANDIDATE" "$MANIFEST"
+          image=$(python3 deployment/standalone/bundle_metadata.py verify "$bundle")
+          docker load -i "$bundle"
+          sudo env CI=true GITHUB_ACTIONS=true RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_SHA="$CANDIDATE" \
+            SUDO_USER=xellab SUDO_UID=10001 SUDO_GID=10001 XEL_CLEAN_BUNDLE="$bundle" \
+            PLAYWRIGHT_BROWSERS_PATH=/opt/xel-browser PYTHONPATH="$PWD/tests:$PWD" \
+            PATH="/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" "$(command -v python)" -B tests/lab_run225_offline_host.py \
+            /opt/installed "$image" 2>&1 | tee evidence/install.txt
+          cp -a /opt/installed evidence/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installed-proof
+          path: evidence
+          if-no-files-found: warn

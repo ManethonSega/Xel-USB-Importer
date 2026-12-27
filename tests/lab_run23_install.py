@@ -1,0 +1,183 @@
+"""Fresh installed C and D+ on a private disposable LAN, generated loop and one SMB export."""
+import json
+import os
+from pathlib import Path
+import sqlite3
+import ssl
+import subprocess
+import sys
+import time
+import urllib.request
+import uuid
+
+from lab_run225_installed import install
+from lab_run225_package import GUEST, docker, guest_observation, verify_image
+
+STATE = "/var/lib/xel-importer"
+ADDRESS = "172.29.233.10"
+ORIGIN = "https://" + ADDRESS + ":8765"
+
+
+def run(*args, data="", refusal=None, timeout=90):
+    result = subprocess.run(args, input=data, capture_output=True, text=True, timeout=timeout)
+    if refusal is not None:
+        assert result.returncode and refusal in result.stderr, result.stderr[-900:]
+    elif result.returncode:
+        raise RuntimeError(result.stderr[-1600:])
+    return result.stdout.strip()
+
+
+def tls_pair(area, env):
+    tls = area / "tls"
+    tls.mkdir()
+    run("openssl","req","-x509","-newkey","rsa:2048","-nodes","-days","2","-subj","/CN=Xel disposable CA",
+        "-addext","basicConstraints=critical,CA:TRUE","-keyout",area/"ca.key","-out",tls/"ca.pem")
+    run("openssl","req","-newkey","rsa:2048","-nodes","-subj","/CN="+ADDRESS,
+        "-keyout",tls/"server.key","-out",area/"leaf.csr")
+    extensions = area/"leaf.ext"
+    extensions.write_text("basicConstraints=CA:FALSE\nsubjectAltName=IP:"+ADDRESS+"\nextendedKeyUsage=serverAuth\n")
+    run("openssl","x509","-req","-in",area/"leaf.csr","-CA",tls/"ca.pem","-CAkey",area/"ca.key",
+        "-set_serial","17","-days","1","-extfile",extensions,"-out",tls/"server.pem")
+    os.chown(tls/"server.key",10001,10001)
+    (tls/"server.key").chmod(0o600)
+    home = area/"client"
+    home.mkdir(mode=0o700)
+    os.chown(home,10001,10001)
+    env["HOME"] = str(home)
+    # Chromium uses a user-local NSS database. Never change host trust.
+    for location in (".pki/nssdb",".local/share/pki/nssdb"):
+        path = home/location
+        prefix = ["setpriv","--reuid=10001","--regid=10001","--clear-groups","--no-new-privs"]
+        run(*prefix,"mkdir","-p",path)
+        run(*prefix,"certutil","-N","--empty-password","-d","sql:"+str(path))
+        run(*prefix,"certutil","-A","-n","Disposable CA","-t","C,,","-d","sql:"+str(path),"-i",tls/"ca.pem")
+    return tls
+
+
+def snapshot(state):
+    with sqlite3.connect((state/"state.sqlite").as_uri()+"?mode=ro",uri=True) as db:
+        return {name:db.execute("SELECT * FROM "+name+" ORDER BY rowid").fetchall()
+                for name in ("users","user_roles","roots","root_grants","jobs","imports","import_plan_entries")}
+
+
+def handover(cli, state, first):
+    before = snapshot(state)
+    assert len(before["jobs"]) == 1
+    second = "D+" if first == "C" else "C"
+    for old,new in ((first,second),(second,first)):
+        args = ["switch-mode","--from-mode",old,"--to-mode",new,"--backup-to","/backup/"+old]
+        cli(*args,uid=10003,refusal="State directory must be owned")
+        cli(*args)
+        with sqlite3.connect((state/"state.sqlite").as_uri()+"?mode=ro",uri=True) as db:
+            assert db.execute("SELECT mode, activation_requested FROM deployment").fetchone()==(new,0)
+            for table in ("sessions","source_grants","reservations"):
+                assert not db.execute("SELECT 1 FROM "+table).fetchone()
+            assert db.execute("SELECT 1 FROM root_review").fetchone()
+        cli("review-root","--id","root")
+        assert snapshot(state)==before
+    rollback = state.parent/"rollback"
+    rollback.mkdir(mode=0o700)
+    os.chown(rollback,10001,10001)
+    cli("restore","--from-backup","/backup/"+first,"--rollback-exact",target=rollback)
+    assert snapshot(rollback)==before
+    print("PASS: stopped",first,second,first,"private owner, backup, root review, grants invalidated, rollback",flush=True)
+
+
+def launch(image, credentials, uid, gid, params, remote, env):
+    from xel_importer.dplus_authority import DYNAMIC_SOCKET
+    from xel_importer.dplus_profile import PROFILE
+    from xel_importer.c_authority import SOCKET
+    from xel_importer.c_profile import PROFILE as guest_profile
+    verify_image(image)
+    assert (uid,gid)==(10001,10001) and remote is None
+    row=json.loads(params.read_text())
+    mode=row["mode"]
+    assert mode in ("C","D+") and row["case"]=="gpt" and row["mounted"]
+    state,mount=Path(row["state"]),Path(row["root"])
+    assert mount.is_mount() and mount.parent.name.startswith("xel-run225-cifs-")
+    area=state.parent
+    bundle=Path(os.environ["XEL_CLEAN_BUNDLE"])
+    install(bundle,".config.tar.gz",area/"installed")
+    installer=area/"installed/deployment/standalone/guest_install.py"
+    tls=tls_pair(area,env)
+    config=area/"web.json"
+    assert not list(state.iterdir())
+    prepare=[sys.executable,"-B",str(installer),"--mode",mode,"--state",state,"--tls",tls,
+             "--bundle",bundle,"--origin",ORIGIN,"--output",config,"--archive"]
+    run(*prepare,area/"client",refusal="Archive must be an existing writable CIFS mount")
+    assert not config.exists()
+    run(*prepare,mount,timeout=160)
+    service=json.loads(config.read_text())["services"]["web"]
+    assert service["ports"]==[ADDRESS+":8765:8765"]
+    # Preserve the reviewed host mount path and use a private bridge without any published port.
+    service.pop("ports")
+    service["networks"]={"private":{"ipv4_address":ADDRESS}}
+    service["volumes"][2]["target"]=str(mount)
+    def readonly(src,dst):
+        service["volumes"].append(dict(type="bind",source=str(src),target=str(dst),read_only=True,
+                                       bind={"create_host_path":False}))
+    if mode=="C":
+        obs=guest_observation(row["record"],row["owned_image"])
+        assert obs["port"]=="usb1/2"
+        policy=area/"policy.json"
+        policy.write_text(json.dumps(dict(controller="0000:00:14.0",ports=["usb1/2"])))
+        readonly(policy,"/etc/xel-importer/c-source-policy.json")
+        readonly(SOCKET.parent,SOCKET.parent)
+        readonly(guest_profile.parent,guest_profile.parent)
+        # Reuse the packaged loop observation adapter. The policy comes from a root-owned file.
+        guest=GUEST.replace("return CAdapter(db,SimpleNamespace(policy=SimpleNamespace(ports={record.port}),scan=lambda:[record]))",
+            "from xel_importer.c_source import GuestPolicy\n    policy=GuestPolicy.load()\n    assert record.port in policy.ports\n    return CAdapter(db,SimpleNamespace(policy=policy,scan=lambda:[record]))")
+        assert "GuestPolicy.load()" in guest
+        guest=guest.replace("127.0.0.1","0.0.0.0").replace("state/'key.pem'","Path('/tls/server.key')").replace("state/'cert.pem'","Path('/tls/server.pem')")
+        service["entrypoint"]=["python","-B","-c",guest]
+        service["command"]=[json.dumps(obs),ORIGIN,"8765"]
+    else:
+        readonly(DYNAMIC_SOCKET.parent.parent,DYNAMIC_SOCKET.parent.parent)
+        readonly(PROFILE.parent,PROFILE.parent)
+    private=area/"private-lan.json"
+    private.write_text(json.dumps(dict(services={"web":service},networks={"private":{
+        "internal":True,"ipam":{"config":[{"subnet":"172.29.233.0/24"}]}}})))
+    backup=area/"backups"
+    backup.mkdir(mode=0o700)
+    os.chown(backup,uid,gid)
+    def cli(*command,uid=10001,target=state,**kwargs):
+        return run("docker","run","-i","--rm","--network=none","--pull=never","--read-only","--cap-drop=ALL",
+                   "--security-opt=no-new-privileges","--user",f"{uid}:{uid}","--tmpfs","/tmp:rw,noexec,nosuid,nodev",
+                   "-v",f"{target}:{STATE}","-v",f"{mount}:{mount}","-v",f"{backup}:/backup",image,*command,**kwargs)
+    for name in ("operator","administrator"):
+        cli("create-user","--username",name,data=(credentials[name]+"\n")*2)
+    cli("set-admin","--username","administrator")
+    cli("grant-share","--id","root","--label","Scoped CIFS lab","--mount",str(mount),"--source","//127.0.0.1/archive")
+    project="xel-clean-"+uuid.uuid4().hex[:12]
+    compose=["docker","compose","-p",project,"-f",str(private)]
+    try:
+        run(*compose,"up","-d","--no-build","--pull","never")
+        container=run(*compose,"ps","-aq","web")
+        info,=json.loads(docker("inspect",container))
+        host=info["HostConfig"]
+        assert info["Image"]==image and host["ReadonlyRootfs"] and not host["Privileged"] and not host["Devices"]
+        assert not host["DeviceCgroupRules"] and host["CapDrop"]==["ALL"] and not host["PortBindings"]
+        context=ssl.create_default_context(cafile=str(tls/"ca.pem"))
+        for _ in range(75):
+            try:
+                with urllib.request.urlopen(ORIGIN,context=context,timeout=3) as reply:
+                    assert b"Xel USB Importer" in reply.read()
+                break
+            except OSError:time.sleep(.25)
+        else:raise RuntimeError("Private HTTPS startup failed")
+        other="D+" if mode=="C" else "C"
+        cli("switch-mode","--from-mode",mode,"--to-mode",other,"--backup-to","/backup/live",
+            refusal="Another instance owns this state directory")
+        assert not (backup/"live").exists()
+        row["trusted_install"]=True
+        params.write_text(json.dumps(row))
+        subprocess.run([sys.executable,"-B",str(Path.cwd()/"lab_run225_package.py"),str(params),ORIGIN],
+            input=json.dumps(credentials),text=True,user=uid,group=gid,extra_groups=[],env=env,check=True,timeout=240)
+        print("PASS: installed",mode,"verified LAN certificate, live handover refused, no devices or capabilities",flush=True)
+    except BaseException:
+        print(run(*compose,"logs","--tail","20","web")[-1600:],flush=True)
+        raise
+    finally:
+        run(*compose,"down","--timeout","30")
+    # Full handover is outside the authority context, after verified release.
+    return cli

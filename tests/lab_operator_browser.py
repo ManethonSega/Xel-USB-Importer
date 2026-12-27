@@ -111,8 +111,9 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
     errors = []
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
-        operator = browser.new_context(ignore_https_errors=True, viewport=size).new_page()
-        admin = browser.new_context(ignore_https_errors=True, viewport=size).new_page()
+        trusted = parameters.get("trusted_install",False)
+        operator = browser.new_context(ignore_https_errors=not trusted, viewport=size).new_page()
+        admin = browser.new_context(ignore_https_errors=not trusted, viewport=size).new_page()
 
         def login(page, username):
             page.on("pageerror", lambda error: errors.append(str(error)))
@@ -128,6 +129,11 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
         headers = {"origin":origin, "x-xel-request":"1","connection":"close"}
         request = {"connection":cid,"root":"root","name":name,"selection":None}
         login(operator,"operator")
+        if trusted:
+            blocked=operator.request.get(origin+"/api/diagnostics").json()
+            assert blocked["destinations"]["available"]==0 and blocked["setup_steps"][3]["status"]=="Blocked"
+            public=json.dumps(blocked)
+            assert all(value not in public for value in [str(root),str(parameters["state"]),*passwords.values()])
         if cid is None:
             observations=operator.request.get(origin+"/api/sources",headers={"connection":"close"}).json()["sources"]
             source,=observations
@@ -154,9 +160,15 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
         expect(admin.locator("#access-grants")).to_contain_text("Scoped CIFS lab")
 
         operator.reload()
-        if case=="paired":
+        if case=="paired" or trusted:
             import lab_run23
-            lab_run23.wizard(operator,origin,"C")
+            lab_run23.wizard(operator,origin,parameters.get("mode","C"))
+            if trusted:
+                health=operator.request.get(origin+"/api/diagnostics").json()
+                assert health["resources"]["match"] and all(health["dependency_versions"].values()),health["dependency_versions"]
+                assert all(v=="matches" for v in health["tool_integrity"].values())
+                assert health["setup_steps"][4]["status"]=="Ready"
+                print("PASS: verified resources, packaged versions, identity, denied access and redaction",flush=True)
         navigate(operator,"import-panel")
         expect(operator.locator("#import-name")).to_have_value("")
         assert operator.request.post(origin+"/api/imports/inventory",headers=headers,data=request).status==403
