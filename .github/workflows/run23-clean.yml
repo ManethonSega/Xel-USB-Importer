@@ -8,6 +8,7 @@ permissions:
   actions: read
 jobs:
   installed:
+    name: installed (${{ matrix.case }}, ${{ matrix.method }})${{ matrix.trial }}
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     strategy:
@@ -15,9 +16,14 @@ jobs:
       matrix:
         case: [gpt, gpt-auto, gpt-auto-selected]
         method: [C, Dplus]
+        trial: [""]
+        # Independent machines for the prior intermittent C restart failure.
+        include:
+          - {case: gpt-auto-selected, method: C, trial: "-repeat2"}
+          - {case: gpt-auto-selected, method: C, trial: "-repeat3"}
     env:
-      CANDIDATE: af6979f9b0c2c082c0d76bc0e585ecbc3bc85c3f
-      MANIFEST: 023a7e2f856ddd95f4ae0d48e29e827bde32b496f23cae3667aad65d27f7a913
+      CANDIDATE: addf3178a92f2617f6131840b8cb452362ede82e
+      MANIFEST: 81b73a7283ae195bb2e3327986fc4582652eb8239e33358cf2ceb161bdd003aa
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,7 +36,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 52124123503
+          run-id: 52132418938
           name: unqualified-development-bundle-${{ env.CANDIDATE }}
           path: dist
       - uses: actions/setup-python@v5
@@ -76,6 +82,7 @@ jobs:
             dpkg-query -W cifs-utils samba libnss3-tools e2fsprogs util-linux fdisk dosfstools mtools exfatprogs ntfs-3g openssl
             sha256sum "$(command -v docker)" "$(command -v openssl)" "$(command -v python)" "$(command -v blkid)"
           } > "$output/lab-host.txt"
+          cat "$output/lab-host.txt"
           cd candidate
           PYTHONPATH=. python3 tests/audit_run225_archive.py "$bundle" "$CANDIDATE" "$MANIFEST"
           image=$(python3 deployment/standalone/bundle_metadata.py verify "$bundle")
@@ -126,6 +133,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: installed-proof-${{ matrix.method }}-${{ matrix.case }}
+          name: installed-proof-${{ matrix.method }}-${{ matrix.case }}${{ matrix.trial }}
           path: evidence
           if-no-files-found: warn

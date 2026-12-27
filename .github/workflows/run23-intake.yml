@@ -11,8 +11,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
-      CANDIDATE: af6979f9b0c2c082c0d76bc0e585ecbc3bc85c3f
-      MANIFEST: 023a7e2f856ddd95f4ae0d48e29e827bde32b496f23cae3667aad65d27f7a913
+      CANDIDATE: addf3178a92f2617f6131840b8cb452362ede82e
+      MANIFEST: 81b73a7283ae195bb2e3327986fc4582652eb8239e33358cf2ceb161bdd003aa
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,15 +25,21 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 52124123503
+          run-id: 52132418938
           name: unqualified-development-bundle-${{ env.CANDIDATE }}
           path: dist
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 52124123503
+          run-id: 52132418938
           name: build-evidence-${{ env.CANDIDATE }}
           path: build
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52123113201
+          name: distributor-comparison
+          path: reference
       - name: Verify the exact archive and compare the bound advisory report
         run: |
           set -euo pipefail
@@ -88,6 +94,32 @@ jobs:
           python3 tests/run23_distributor.py "$image" "$CANDIDATE"
           # Connected intake only. Simulate updates in a disposable copy, never start Xel.
           docker run --pull=never --rm --user 0:0 --entrypoint sh "$image" -ec 'apt-get update -o APT::Update::Error-Mode=any && apt-get -s upgrade' | tee evidence/available.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, sys, os, hashlib
+          sys.path.insert(0,"tests")
+          from run23_assessment import assess
+          archive = Path("dist/xel-dev-linux-amd64.tar")
+          manifest = json.loads(Path(str(archive)+".manifest.json").read_bytes())
+          print("VERIFIED_MANIFEST",json.dumps(manifest,separators=(",",":")))
+          assert manifest["source_revision"] == os.environ["CANDIDATE"]
+          baseline = json.loads(Path("reference/distributor.json").read_bytes())
+          assert baseline["revision"] == "2b621e0bd82da9e2c2f4a7c3a69e28a52b122f26"
+          scores = json.loads(Path("reference/ratings.json").read_bytes())
+          older = {(r["source"],r["version"],r["advisory"]):r for r in baseline["matches"]}
+          report = assess(Path("evidence"),dict(revision=os.environ["CANDIDATE"], manifest=manifest))
+          print("ASSESSMENT_SUMMARY",report["summary"])
+          for name,group in report["packages"].items():
+              print("SOURCE_GROUP", name, json.dumps([group["version"],group["binaries"],group["loader"]],separators=(",",":")))
+              for ident,status,fixed,score in group["records"]:
+                  prior = older.get((name,group["version"],ident))
+                  alternate=None
+                  if prior and dict(prior["binaries"])==group["binaries"] and prior["status"]==status and prior.get("fixed")==fixed:
+                      alternate=scores[ident.removeprefix("DEBIAN-")]
+                  print("ADVISORY_ROW",json.dumps([name,ident,status,fixed,score,alternate],separators=(",",":")))
+          del report["packages"]
+          print("AUDIT_DATA",json.dumps(report,separators=(",",":")))
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
