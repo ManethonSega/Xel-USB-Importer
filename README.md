@@ -1,5 +1,12 @@
 # Xel USB Importer
 
+> **Option W · Windows desktop design**
+> [Read the Run W plan](docs/RUN_W.md) · [Drive protection](docs/RUN_W.md#how-windows-protects-the-drive-after-mounting) · [Linux desktop reuse](docs/RUN_W.md#sharing-xel-with-linux)
+>
+> This branch contains the design for a Windows 11 application. Windows may mount a USB drive before Xel applies and verifies write protection. The plan covers what happens when protection fails and what can be verified afterward. No Windows installer is available yet.
+
+## Existing C and D+ software
+
 Xel copies files from USB drives to a TrueNAS server, creates whole-disk images and searches for deleted files. You control it in a browser on your local network. The server keeps working when you close the browser. Internet access is unnecessary during use.
 
 [Setup guide](docs/RUN_23_SETUP.md) · [28 screenshots](docs/screenshots/run23/README.md) · [Recovery guide](docs/RECOVERY.md) · [Run 23 results](docs/evidence/run23/release.md)
