@@ -167,10 +167,23 @@ def switch_mode(db,old,new,destination):
     if old not in MODES or new not in MODES or old==new:raise RuntimeError("Choose distinct supported deployment modes")
     with db.singleton():
         with db.connect() as c:
-            if c.execute("SELECT mode FROM deployment WHERE id=1").fetchone()[0]!=old:raise RuntimeError("Current deployment mode does not match")
-        _backup_locked(db.state,destination)
-        with db.connect() as c:
             c.execute("BEGIN IMMEDIATE")
+            if c.execute("SELECT mode FROM deployment WHERE id=1").fetchone()[0]!=old:raise RuntimeError("Current deployment mode does not match")
+            if c.execute("""SELECT 1 FROM source_events op WHERE op.kind='reviewed-preflight-start'
+                    AND NOT EXISTS (SELECT 1 FROM source_events cl WHERE cl.connection_id=op.connection_id
+                        AND cl.user_id=op.user_id AND cl.detail=op.detail
+                        AND cl.kind='reviewed-preflight-released' AND cl.id>op.id) LIMIT 1""").fetchone():
+                raise RuntimeError("Verify preflight worker release before changing deployment")
+            # A stopped web process can leave a separate mounted worker alive.
+            if c.execute("""SELECT 1 FROM events op WHERE op.kind='mounted-open'
+                    AND NOT EXISTS (SELECT 1 FROM events cl WHERE cl.job_id=op.job_id
+                        AND cl.kind='mounted-released' AND cl.id>op.id) LIMIT 1""").fetchone():
+                raise RuntimeError("Verify mounted worker release before changing deployment")
+            if c.execute("SELECT 1 FROM source_quarantine LIMIT 1").fetchone():
+                raise RuntimeError("Confirm quarantined source release before changing deployment")
+            if c.execute("SELECT 1 FROM jobs WHERE state='running' LIMIT 1").fetchone():
+                raise RuntimeError("Stop active jobs and confirm release before changing deployment")
+            _backup_locked(db.state,destination)
             _invalidate(c,"Stopped deployment change: review roots and source approvals")
             c.execute("UPDATE deployment SET mode=? WHERE id=1",(new,))
             c.execute("INSERT INTO maintenance_events(kind,created,detail) VALUES(?,?,?)",("switch",time.time(),old+" to "+new))

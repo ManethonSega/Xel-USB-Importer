@@ -445,7 +445,19 @@ def main(image,paired=False):
             assert result == [prefix_digest, "WRITE_DENIED"], result
             if paired:
                 from lab_dplus_browser import browser_cases
-                browser_cases(image,root,runtime,config,initial,loop,payload,name,paired=True)
+                def detach():
+                    nonlocal loop
+                    if ((sysfs/"loop/backing_file").read_text().strip()!=str(backing)
+                            or int((sysfs/"diskseq").read_text())!=seq):
+                        raise RuntimeError("Refusing to detach changed source")
+                    fd=os.open(loop,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_NONBLOCK)
+                    os.close(fd)
+                    run(["losetup","--detach",str(loop)])
+                    loop=None
+                    if (sysfs/"loop/backing_file").exists():
+                        raise RuntimeError("D+ source still attached")
+                browser_cases(image,root,runtime,config,initial,loop,payload,name,paired=True,detach=detach)
+                assert loop is None
                 assert hashlib.sha256(backing.read_bytes()).hexdigest()==digest
                 print("PASS: two-volume D+ browser round trip and unchanged source",digest,flush=True)
                 return

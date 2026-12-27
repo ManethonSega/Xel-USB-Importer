@@ -178,7 +178,7 @@ read only = yes
                     screenshots.mkdir(mode=0o700)
                     cache=os.environ.get("PLAYWRIGHT_BROWSERS_PATH",str(Path("~/.cache/ms-playwright").expanduser()))
                     import lab_run23
-                    browser_cases=("full","selected","revoked","acl","paired")
+                    browser_cases=("full","selected","revoked","acl")
                     for case in browser_cases:
                         result=subprocess.run(["sudo","-n","env","PYTHONPATH="+str(Path.cwd()),"PYTHONDONTWRITEBYTECODE=1",
                                                "/usr/bin/python3","-B","tests/lab_reviewed_loop.py",str(mnt),"--browser",
@@ -186,14 +186,13 @@ read only = yes
                                               capture_output=True,text=True,timeout=275)
                         print(result.stdout,end="")
                         if result.returncode:raise RuntimeError(result.stderr)
-                        if case=="paired":lab_run23.tree(share/"browser-paired")
-                        else:browser_manifest(share/("browser-"+case),case)
+                        browser_manifest(share/("browser-"+case),case)
                         print("PASS: verified exact independent Samba server manifest for browser "+case,flush=True)
                     for case in ("full","selected","pause-resume","cancel"):
                         result=subprocess.run(["sudo","-n","env","PYTHONPATH="+str(Path.cwd()),"PYTHONDONTWRITEBYTECODE=1",
                                                "/usr/bin/python3","-B","tests/lab_reviewed_imaging.py",str(mnt),"--browser",
                                                sys.executable,cache,case,str(screenshots)],
-                                              capture_output=True,text=True,timeout=230)
+                                              capture_output=True,text=True,timeout=450 if case=="full" else 230)
                         print(result.stdout,end="")
                         if result.returncode:raise RuntimeError(result.stderr)
                         payload=raw_fixture.whole_disk("fixture-a")
@@ -204,7 +203,9 @@ read only = yes
                             assert len(actual)==len(payload) and actual[:512]==payload[:512]
                         else:assert actual==expected_image
                         print("PASS: independent server-side bytes for reviewed browser imaging "+case,flush=True)
-                    expected={f"browser-{case}-{state}.png" for case in browser_cases for state in ("preflight","report")}
+                    lab_run23.tree(share/"browser-paired")
+                    lab_run23.verify_exports(share)
+                    expected={f"browser-{case}-{state}.png" for case in (*browser_cases,"paired") for state in ("preflight","report")}
                     expected.update(f"browser-image-{case}-{state}.png" for case in ("full","selected","pause-resume","cancel") for state in ("preflight","report"))
                     expected.update(("browser-recovery-full-report.png","browser-recovery-deleted-report.png"))
                     lab_run23.tree(share/"browser-recovery-full")

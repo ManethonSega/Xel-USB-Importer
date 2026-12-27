@@ -177,3 +177,97 @@ class AdvisoryTests(unittest.TestCase):
         replies=iter([[{},{"next_page_token":"next"},{}],[{"vulns":[{"id":"test"}]}]])
         self.assertEqual(check(items,lambda _:next(replies))[0]["id"],"test")
         with self.assertRaises(ValueError):check(items,lambda _:[])
+
+
+class StoppedHandover(unittest.TestCase):
+    def setUp(self):
+        from test_run10 import ArchiveTests
+        with patch.object(db,"MIGRATIONS",db.MIGRATIONS[:15]):
+            ArchiveTests.setUp(self)
+        self.partial=self.root/"unfinished.part"
+        self.partial.write_bytes(b"partial output")
+        with self.db.connect() as c:
+            c.execute("UPDATE deployment SET mode='C'")
+            c.execute("INSERT INTO sessions VALUES('old',1,9999999999)")
+            c.execute("INSERT INTO devices VALUES('dev','disk','lab','abc','port-1')")
+            c.execute("INSERT INTO media VALUES('medium','disk','abc')")
+            c.execute("INSERT INTO connections VALUES('conn','medium','port-1',1)")
+            c.execute("INSERT INTO source_grants VALUES(1,'conn')")
+            c.execute("INSERT INTO events VALUES(1,'job','completed','archive verified',1)")
+            c.execute("INSERT INTO jobs(id,user_id,root_id,relative_path,operation,state,created) VALUES('waiting',1,'root','[]','import','queued',1)")
+            c.execute("INSERT INTO job_controls(job_id,queue_order) VALUES('waiting',7)")
+            c.execute("INSERT INTO recovery_catalog VALUES(1,'i',?,'e','a.txt','a.txt','txt','file',1,NULL,0,0,'saved')",(self.digest,))
+            c.execute("UPDATE import_settings SET min_free_bytes=987654")
+
+    def snapshot(self,database):
+        with database.connect() as c:
+            rows={t:[tuple(r) for r in c.execute("SELECT * FROM "+t)] for t in
+                  ("devices","media","images","image_ranges","verified_chunks","recovery_catalog","import_settings","archive_tasks")}
+            rows["report"]=tuple(c.execute("SELECT * FROM events WHERE id=1").fetchone())
+            rows["order"]=c.execute("SELECT queue_order FROM job_controls WHERE job_id='waiting'").fetchone()[0]
+        return rows,[(p.stat().st_ino,hashlib.sha256(p.read_bytes()).digest()) for p in (self.img,self.map,self.partial)]
+
+    def test_roundtrip(self):
+        from xel_importer import maintenance,storage
+        original=self.snapshot(self.db)
+        state=self.db.state
+        maintenance.backup(state,self.base/"old")
+        for _ in range(2):
+            current=db.Database(state)
+            self.assertEqual(self.snapshot(current),original)
+        for old,new in (("C","D+"),("D+","C")):
+            with current.singleton(),self.assertRaises(RuntimeError):
+                maintenance.switch_mode(current,old,new,self.base/"live")
+            maintenance.switch_mode(current,old,new,self.base/("before-"+old))
+            current=db.Database(state)
+            current.bind_mode(new)
+            with self.assertRaises(RuntimeError):current.bind_mode(old)
+            self.assertEqual(self.snapshot(current),original)
+            with current.connect() as c:
+                self.assertEqual(c.execute("SELECT state FROM jobs WHERE id='waiting'").fetchone()[0],"interrupted")
+                for t in ("sessions","source_grants"):
+                    self.assertFalse(c.execute("SELECT * FROM "+t).fetchall())
+                self.assertEqual(c.execute("SELECT attached FROM connections").fetchone()[0],0)
+                self.assertTrue(c.execute("SELECT 1 FROM root_review").fetchone())
+        for name,mode in (("before-D+","D+"),("before-C","C"),("old","C")):
+            dest=self.base/("rollback-"+name)
+            maintenance.restore(dest,self.base/name,rollback_exact=True)
+            with sqlite3.connect(dest/"state.sqlite") as c:
+                self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0],15 if name=="old" else 16)
+            restored=db.Database(dest)
+            restored.bind_mode(mode)
+            self.assertEqual(self.snapshot(restored),original)
+            maintenance.review_root(restored,"root")
+        self.root.rename(self.base/"original")
+        self.root.mkdir()
+        with self.assertRaises(storage.StorageDenied):maintenance.review_root(current,"root")
+        with current.connect() as c:
+            self.assertTrue(c.execute("SELECT 1 FROM root_review").fetchone())
+
+    def test_unconfirmed_release(self):
+        from xel_importer import maintenance
+        current=db.Database(self.db.state)
+        with current.connect() as c:
+            c.execute("INSERT INTO events VALUES(2,'waiting','mounted-open','admitted',2)")
+        with self.assertRaisesRegex(RuntimeError,"release"):
+            maintenance.switch_mode(current,"C","D+",self.base/"unsafe")
+        current.bind_mode("C")
+        with current.connect() as c:
+            c.execute("INSERT INTO events VALUES(3,'waiting','mounted-released','closed',3)")
+            c.execute("INSERT INTO source_quarantine VALUES('dev','unconfirmed',4)")
+        with self.assertRaisesRegex(RuntimeError,"release"):
+            maintenance.switch_mode(current,"C","D+",self.base/"held")
+        with current.connect() as c:
+            c.execute("DELETE FROM source_quarantine")
+            c.execute("UPDATE jobs SET state='running' WHERE id='waiting'")
+        with self.assertRaisesRegex(RuntimeError,"release"):
+            maintenance.switch_mode(current,"C","D+",self.base/"running")
+        with current.connect() as c:
+            c.execute("UPDATE jobs SET state='interrupted' WHERE id='waiting'")
+            c.execute("INSERT INTO source_events VALUES(1,'conn',1,'reviewed-preflight-start','a',5)")
+            c.execute("INSERT INTO source_events VALUES(2,'conn',1,'reviewed-preflight-released','b',6)")
+        with self.assertRaisesRegex(RuntimeError,"release"):
+            maintenance.switch_mode(current,"C","D+",self.base/"orphan")
+        with current.connect() as c:
+            c.execute("INSERT INTO source_events VALUES(3,'conn',1,'reviewed-preflight-released','a',7)")
+        maintenance.switch_mode(current,"C","D+",self.base/"safe")

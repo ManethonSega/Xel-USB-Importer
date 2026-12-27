@@ -2,7 +2,7 @@
 
 Xel imports files, creates disk images and recovers data offline on **TrueNAS Community Edition 25.10**. The browser controls work on the server. You can close it while an import runs.
 
-> **Development build for prepared disposable labs only.** Physical USB, the Lenovo server and original media have not been qualified. Run 23 covers installation and migration. Run 24 covers hardware.
+> **Development build for prepared disposable labs only.** Physical USB, the Lenovo server and original media have not been qualified. Run 23 is in software qualification. Run 24 covers hardware.
 
 ## Choose what to save
 
@@ -14,6 +14,16 @@ Browse a connected drive read-only, much like a file explorer. Open a volume and
 After releasing the drive, open the saved image in the image library. Browse its folders and copy files out, or scan the image for lost or deleted files. Save recovered files separately. Recovery depends on which data survived.
 
 [Core workflow and acceptance criteria](docs/REQUIREMENTS.md#core-workflow) · [Current recovery limits](docs/RECOVERY.md#limits-of-this-build)
+
+## Run 23 | File Explorer and large images
+
+1. **Browse a connected drive.** In **Import files**, choose the drive and authorize read-only access. Choose **Folder contents** and open a volume. Use the folder path or **Up** to go back. Switch to **All paths** to search across the inventory. Sort by path, name or largest first.
+2. **Save to the NAS.** Leave all volumes selected for a complete file import or choose files and folders. Preview and start the verified import. To preserve deleted data too, start a separate whole-disk imaging job. Keep its map and check that all sectors were read before relying on the image.
+3. **Work without the drive.** After release, open **Images & recovery**, choose the saved image and select **Browse image**. Use **Folder contents** or **Folder tiles**, select what you want and extract it to a new folder. Use **Search for lost files** for deleted names, then **Search by signature** for unnamed content. Review candidates before saving them separately.
+
+The verified reader can address offsets above 4 TiB. PhotoRec now reads large saved images in overlapping sections. TestDisk can confirm a lost FAT16 partition beyond the old 128 MiB input boundary. Signature searches can retain more than 4,096 matches and follow contiguous files beyond 64 MiB. Use **Next matches** to review another group without losing your selection.
+
+**Scale and recovery limits.** A sparse high-offset test does not measure a full multi-terabyte scan. Native output, memory, integrity and free-space checks still apply. Some fragmented or overwritten files cannot be recovered. See the [recovery guide](docs/RECOVERY.md#limits-of-this-build) and [C and D+ test record](docs/evidence/run23/README.md) before using a development package.
 
 ## Run 22.5 for C and D+
 
@@ -135,7 +145,7 @@ The [original upstream evaluation](docs/UNEARTH_EVALUATION.md) is preserved for 
 - Build-time acquisition, locked Rust dependencies, license inventory, executable hash and exact revision checks are retained. The former revision is no longer accepted by the new runtime. Explicit experimental enablement and the existing saved-image, TSK geometry, read-only broker and verified export safeguards remain unchanged.
 - Use TSK to browse allocated files. For an eligible ext4 saved image, the optional Unearth search lists named candidates. Metadata alone yields a report. An independently supplied path, byte count and SHA-256 can verify a match. Inspection may expose overwritten bytes and labels them unverified.
 - The 712-byte NIST `Botein.txt` matched the independent reference. Metadata alone still cannot recover it reliably. [How to run the search](docs/RECOVERY.md#experimental-repaired-unearth-extension-run-20).
-- 4 TiB saved images are a design ceiling, not a tested scale guarantee. The 512 MiB selected-volume content-correlation scope and worker limits remain. Large cached exports require complete current-image revalidation; large cached preview remains refused. Physical and actual multi-TiB qualification remain open.
+- Run 23 removes the shared 4 TiB input check. The 512 MiB selected-volume content-correlation scope and worker limits remain. Large cached exports require complete current-image revalidation; large cached preview remains refused. Physical and actual multi-TiB qualification remain open.
 
 [Recovery guide](docs/RECOVERY.md#experimental-repaired-unearth-extension-run-20) · [Latest integration qualification](docs/RUN_20_ACCEPTANCE.md). Use only disposable test images.
 

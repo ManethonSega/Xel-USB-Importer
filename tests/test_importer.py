@@ -459,7 +459,11 @@ class ImportTests(unittest.TestCase):
         area=tempfile.TemporaryDirectory()
         self.addCleanup(area.cleanup)
         backup=Path(area.name)/'prior-mode'
-        switch_mode(self.db,'C','D+',backup)
+        with self.assertRaisesRegex(RuntimeError,'release'):
+            switch_mode(self.db,'C','D+',Path(area.name)/'denied')
+        self.db.bind_mode('C')
+        from xel_importer import maintenance
+        maintenance.backup(self.db.state,backup)
         restored=Path(area.name)/'restored'
         restore(restored,backup)
         for db in (self.db,Database(restored)):

@@ -137,7 +137,7 @@ def child(path):
     print("PASS: actual authority stream reused one parser across two 1 MiB frames, exact independent CIFS hash and reaped worker",flush=True)
     print("PASS: actual peer-checked C session, native parser, managed queue and CIFS verified writer",flush=True)
 
-def main(root,browser=None):
+def main(root,browser=None,*,paired=None):
     uid=int(os.environ["SUDO_UID"]);gid=int(os.environ["SUDO_GID"])
     if os.geteuid()!=0 or uid<=0 or gid<=0 or root.name!="mnt" or not root.parent.name.startswith("xel-smb-lab-") or root.parent.parent!=Path("/tmp"):
         raise RuntimeError("Run only within isolated loopback Samba lab")
@@ -160,15 +160,17 @@ def main(root,browser=None):
         env={**os.environ,"PYTHONDONTWRITEBYTECODE":"1","PATH":"/usr/local/bin:/usr/bin:/bin"}
         state=base/"state";state.mkdir(mode=0o700);os.chown(state,uid,gid)
         image=base/"fresh-source.img"
-        if browser and browser[2]=="paired":
-            import lab_run23
-            image.write_bytes(lab_run23.disk())
-        elif browser:browser_fixture(base,image)
-        else:image.write_bytes(multi_fixture())
-        image.chmod(0o600)
+        if paired is not None:
+            # Supplied in-process only by the imaging lab that just allocated it.
+            node,image=paired
+            assert browser[2]=="paired" and image.lstat().st_uid==0
+        else:
+            if browser:browser_fixture(base,image)
+            else:image.write_bytes(multi_fixture())
+            image.chmod(0o600)
+            result=subprocess.run(["losetup","--find","--show","--read-only",str(image)],capture_output=True,text=True,timeout=10,check=True)
+            node=Path(result.stdout.strip())
         digest=hashlib.sha256(image.read_bytes()).hexdigest()
-        result=subprocess.run(["losetup","--find","--show","--read-only",str(image)],capture_output=True,text=True,timeout=10,check=True)
-        node=Path(result.stdout.strip())
         if not re.fullmatch(r"/dev/loop[0-9]+",str(node)):raise RuntimeError("Unexpected loop allocation")
         sysfs=Path("/sys/class/block")/node.name
         def owned():return (sysfs/"loop/backing_file").read_text().strip()==str(image)
@@ -230,15 +232,16 @@ def main(root,browser=None):
                 finally:
                     broker.close();authority.stop();server.shutdown();server.server_close();thread.join(2)
         finally:
-            if owned():subprocess.run(["losetup","--detach",str(node)],check=True,timeout=10)
-            else:raise RuntimeError("Refuse to detach changed loop")
+            if paired is None:
+                if owned():subprocess.run(["losetup","--detach",str(node)],check=True,timeout=10)
+                else:raise RuntimeError("Refuse to detach changed loop")
         # Child-owned state directory is removed by root in this disposable lab.
 if __name__=="__main__":
     if len(sys.argv)==3 and sys.argv[1]=="--child":child(sys.argv[2])
     elif len(sys.argv)==4 and sys.argv[1]=="--writer":independent_writer(sys.argv[2],int(sys.argv[3]))
     elif len(sys.argv)==7 and sys.argv[2]=="--browser":
         root=Path(sys.argv[1]);browser=sys.argv[3:]
-        if browser[2] not in ("full","selected","revoked","acl","paired") or Path(browser[3])!=root.parent/"reviewed-browser":
+        if browser[2] not in ("full","selected","revoked","acl") or Path(browser[3])!=root.parent/"reviewed-browser":
             raise SystemExit("Require the isolated browser evidence directory and known case")
         main(root,browser)
     elif len(sys.argv)==2:main(Path(sys.argv[1]))

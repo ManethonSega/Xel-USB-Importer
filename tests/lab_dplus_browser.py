@@ -117,7 +117,7 @@ def digest(path):
     with path.open("rb") as f:return hashlib.file_digest(f,"sha256").hexdigest()
 
 
-def browser_cases(image, root, runtime, config, initial, node, payload, manager_name, paired=False):
+def browser_cases(image, root, runtime, config, initial, node, payload, manager_name, paired=False, detach=None):
     from playwright.sync_api import sync_playwright,expect
     from browser_smoke import navigate,capture_panel
     import httpx
@@ -248,7 +248,7 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as s:
                     expect(admin.locator("#import-nav" if is_import else "#imaging-nav")).to_be_hidden()
                     if paired and is_import:
                         import lab_run23
-                        lab_run23.wizard(operator,origin,"D+")
+                        assert operator.request.get(origin+"/api/diagnostics").json()["destinations"]["available"]==0
                     view="import-panel" if is_import else "image-panel"
                     navigate(operator,view)
                     headers={"Origin":origin,"X-Xel-Request":"1"}
@@ -268,7 +268,10 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as s:
                     admin.locator("#access-pending select").select_option("root")
                     admin.locator("#access-pending").get_by_role("button",name="Approve",exact=True).click()
                     expect(admin.locator("#access-grants")).to_contain_text("Scoped CIFS lab")
-                    operator.reload();navigate(operator,view)
+                    operator.reload()
+                    if paired and is_import:
+                        lab_run23.wizard(operator,origin,"D+")
+                    navigate(operator,view)
                     # Explicit renewed attachment intent; wrong destination/name denied.
                     controls=operator.locator('#source-picker details')
                     if controls.get_attribute("open") is None:controls.locator("summary").click()
@@ -421,7 +424,7 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
                             if case=="image-pause-resume":assert report["native_retry_passes_reserved"]==1,report
                             if paired:
                                 import lab_run23
-                                lab_run23.verify(operator,origin,job,headers)
+                                assert report["acquisition_release_recorded"]
                             else:
                                 verified=operator.request.post(origin+"/api/images/"+job+"/verify",headers=headers)
                                 assert verified.ok,verified.text()
@@ -437,12 +440,16 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
                             navigate(admin,"settings-panel")
                             admin.locator("#dplus-toggle").click()
                             expect(admin.locator("#activation-status")).to_contain_text("disabled",timeout=30000)
+                            if paired:
+                                detach()
+                                lab_run23.verify(operator,origin,job,headers)
                             operator.locator("#archive-report-close").click()
                             navigate(operator,"library-panel")
                             operator.get_by_role("button",name="Refresh library").click()
                             operator.locator("#image-library button").filter(has_text=name).click()
                             operator.get_by_role("button",name="Browse image").click()
                             expect(operator.locator("#recovery-entries")).to_contain_text("HELLO.TXT",timeout=30000)
+                            if paired:lab_run23.navigate_image(operator)
                             operator.get_by_label("New recovery folder").fill("browser-recovered")
                             with operator.expect_response(lambda r:r.url==origin+"/api/images/"+job+"/recover" and r.request.method=="POST") as response:
                                 operator.get_by_role("button",name="Start recovery",exact=True).click()
@@ -471,7 +478,11 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
                             assert len(deleted_files)==1 and deleted_files[0].read_bytes()==b"Deleted but still recoverable on fixture-a\n"
                             if paired:
                                 lab_run23.search(operator,origin,job,headers)
+                                lab_run23.verify_exports(share)
                                 assert digest(share/name/"disk.img")==expected
+                                assert not errors,errors
+                                print("PASS: disabled D+ and detached same loop before saved image read",flush=True)
+                                continue
                             # Same packaged state: refuse a live mode switch,
                             # then rehearse the stopped D+ -> C -> D+ transition.
                             backup=root/"browser-handoff";backup.mkdir(mode=0o700);os.chown(backup,10001,10001)

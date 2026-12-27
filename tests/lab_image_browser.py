@@ -194,6 +194,12 @@ def browse(x):
                     headers={"origin":origin,"x-xel-request":"1"}
                     if case=="full":
                         import lab_run23
+                        assert not fd_available and app.state.reviewed_image.lease is None
+                        with socket.socket(fileno=x["release_fd"]) as channel:
+                            channel.settimeout(20)
+                            channel.sendall(b"R")
+                            assert channel.recv(1)==b"D"
+                        assert not scan()
                         lab_run23.verify(operator,origin,image_id,headers)
                     else:
                         verified=operator.request.post(origin+"/api/images/"+image_id+"/verify",headers=headers)
@@ -230,6 +236,7 @@ def browse(x):
                     expect(operator.get_by_role("button",name="Browse image")).to_be_enabled()
                     operator.get_by_role("button",name="Browse image").click()
                     expect(operator.locator("#recovery-entries")).to_contain_text("HELLO.TXT",timeout=30000)
+                    lab_run23.navigate_image(operator)
                     for mode,name in (("extract","browser-recovery-full"),("metadata","browser-recovery-deleted")):
                         operator.get_by_role("combobox",name="Recovery method",exact=True).select_option(mode)
                         if mode=="metadata":

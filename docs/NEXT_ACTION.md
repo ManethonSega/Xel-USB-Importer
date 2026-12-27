@@ -1,13 +1,13 @@
-# Run 22.5 complete | Run 23 awaits instruction
+# Run 23 | Software qualification
 
-**27 December 2026.** [Automatic continuation](evidence/run22-5/automatic-continuation.md) covers single and multiple volume imports in C and D+ after one operator decision. The [original 16 tasks](evidence/run22-5/private-server.md) were accepted on 26 December. The updated implementation at [f7f6034](https://github.com/ManethonSega/Xel-USB-Importer/tree/f7f6034109c93a7ede3f17ac97b2b59a72db71e5) remains limited to software and disposable labs. No physical or production acceptance. Run 23 awaits instruction.
+**27 December 2026.** [Automatic continuation](evidence/run22-5/automatic-continuation.md) covers single and multiple volume imports in C and D+ after one operator decision. The [original 16 tasks](evidence/run22-5/private-server.md) were accepted on 26 December. The updated implementation at [f7f6034](https://github.com/ManethonSega/Xel-USB-Importer/tree/f7f6034109c93a7ede3f17ac97b2b59a72db71e5) remains limited to software and disposable labs. No physical or production acceptance. [Run 23 evidence and open checks](evidence/run23/README.md).
 
 
 ## Run 23 handoff
 
 Prioritize the [core workflow](REQUIREMENTS.md#core-workflow). For each method, follow one known drive from read-only browsing through a verified NAS copy and a separate whole-disk capture. Disconnect it and use the newly created image for browsing, extraction and deleted-file scanning. Record actual size limits at each step. The six excluded comparison items are closed scope decisions.
 
-When requested, begin [Run 23](RUN_23.md#task-matrix) with T01 on current main. Compare with [7b46192](https://github.com/ManethonSega/Xel-USB-Importer/commit/7b461924170fc047ec7cd1bbaf43aaea4cdf2216), which consolidated the implementation and evidence. Close each task on its own proof. Apply [one review per parent](RUN_EXECUTION_PROTOCOL.md#private-server-acceptance-after-run-225). Pass the exact qualified package and outstanding hardware checks to [Run 24](RUN_24.md). Neither run has started.
+[Run 23](RUN_23.md#task-matrix) began with T01 at 37d922b. Compare with [7b46192](https://github.com/ManethonSega/Xel-USB-Importer/commit/7b461924170fc047ec7cd1bbaf43aaea4cdf2216), which consolidated the implementation and evidence. Close each task on its own proof. Apply [one review per parent](RUN_EXECUTION_PROTOCOL.md#private-server-acceptance-after-run-225). Pass the exact qualified package and outstanding hardware checks to [Run 24](RUN_24.md). Run 24 has not started.
 
 Use the exact qualified [implementation](https://github.com/ManethonSega/Xel-USB-Importer/tree/f7f6034109c93a7ede3f17ac97b2b59a72db71e5) and the [evidence record](evidence/run22-5/automatic-continuation.md) as the behavior baseline. Retain the dependency inventory, checksums, notices, service defaults and examples. Package the guest and host prerequisites for offline setup. Keep the broker separate from the web app. Use a stopped backup, schema migration and verified restore before enabling acquisition. Retain the earlier package for a stopped rollback. Preserve reports, partial files, device journals and image maps.
 

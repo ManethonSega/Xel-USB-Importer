@@ -134,6 +134,20 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(len(archive_portability.build(restored,"root")["entries"]),2)
         self.assertEqual(self.img.read_bytes(),self.data)
 
+    def test_setup_requires_matching_verified_sample(self):
+        def status():
+            return diagnostics.report(self.db,1,"demo",True)["setup_steps"][-1]["status"]
+        with self.db.connect() as c:
+            c.execute("INSERT INTO jobs VALUES('ordinary',1,NULL,'root','[]','import','completed',1,'verified')")
+        self.assertEqual(status(),"Pending")
+        with self.db.connect() as c:
+            c.execute("INSERT INTO jobs VALUES('sample',1,NULL,'root','[]','sample','completed',2,'setup')")
+            c.execute("INSERT INTO manifests VALUES('sample','example',16,?,0)",("a"*64,))
+        self.assertEqual(status(),"Pending")
+        with self.db.connect() as c:
+            c.execute("UPDATE manifests SET verified=1 WHERE job_id='sample'")
+        self.assertEqual(status(),"Review")
+
     def test_diagnostics_redacted_and_blocked(self):
         result=diagnostics.report(self.db,1,"C",True)
         self.assertEqual(result["setup_steps"][0]["status"],"Blocked")

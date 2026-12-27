@@ -173,8 +173,16 @@ def main(root,revoke_second=False,browser=None):
         env={**os.environ,"PYTHONDONTWRITEBYTECODE":"1","PATH":"/usr/local/bin:/usr/bin:/bin"}
         state=base/"state";state.mkdir(mode=0o700);os.chown(state,uid,gid)
         sources=[];fds=[];aliases=[];allocated=[];proc=None;server=None;broker=None;authority=None;thread=None;renew_pair=None;renew_thread=None;renew_errors=[]
+        alias_ids={}
         def owned(node,image):
-            return (Path("/sys/class/block")/node.name/"loop/backing_file").read_text().strip()==str(image)
+            try:return (Path("/sys/class/block")/node.name/"loop/backing_file").read_text().strip()==str(image)
+            except FileNotFoundError:return False
+        def drop_alias(alias):
+            st=alias.lstat()
+            if not stat.S_ISBLK(st.st_mode) or alias_ids[alias]!=(st.st_dev,st.st_ino,st.st_rdev):
+                raise RuntimeError("Refuse to remove changed lab alias")
+            alias.unlink()
+            aliases.remove(alias)
         def current(r):
             for entry in sources:
                 if entry["record"]==r:
@@ -191,6 +199,14 @@ def main(root,revoke_second=False,browser=None):
                 node=Path(subprocess.run(["losetup","--find","--show","--read-only",str(image)],capture_output=True,text=True,timeout=10,check=True).stdout.strip())
                 if not re.fullmatch(r"/dev/loop[0-9]+",str(node)) or not owned(node,image):raise RuntimeError("Refuse to access unowned loop")
                 allocated.append((node,image))
+                if browser and browser[2]=="full":
+                    import lab_reviewed_loop
+                    try:
+                        lab_reviewed_loop.main(root,(*browser[:2],"paired",browser[3]),paired=(node,image))
+                    finally:
+                        os.chdir(modules)
+                        os.environ["PYTHONPATH"]=str(modules)
+                    assert owned(node,image) and image.read_bytes()==payload
                 sysfs=Path("/sys/class/block")/node.name;dev=tuple(map(int,(sysfs/"dev").read_text().split(":")))
                 r=BlockIdentity(node.name,str(sysfs.resolve()),dev,int((sysfs/"diskseq").read_text()),int((sysfs/"size").read_text())*512,
                   int((sysfs/"queue/logical_block_size").read_text()),"lab-"+str(n),"Disposable loop","lab-only",(),True,True,"LAB_ONLY")
@@ -200,6 +216,8 @@ def main(root,revoke_second=False,browser=None):
                 # Never alter a pre-existing /dev node or the kernel RO flag.
                 alias=Path("/dev")/("xel-run15-"+uuid.uuid4().hex)
                 os.mknod(alias,stat.S_IFBLK|0o400,os.makedev(*dev));aliases.append(alias)
+                node_info=alias.lstat()
+                alias_ids[alias]=(node_info.st_dev,node_info.st_ino,node_info.st_rdev)
                 os.chown(alias,uid,gid);alias.chmod(0o400)
                 fd=os.open(alias,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK);fds.append(fd);verify_fd(fd,r)
                 sources.append(dict(record=r,image=image,fd=fd,alias=alias,sha=hashlib.sha256(payload).hexdigest(),
@@ -280,6 +298,32 @@ def main(root,revoke_second=False,browser=None):
                         if reopened is not None:os.close(reopened)
                         parent.close()
                 renew_thread=threading.Thread(target=review_retained,daemon=True);renew_thread.start()
+            if browser and browser[2]=="full":
+                renew_pair=socket.socketpair()
+                parent,peer=renew_pair
+                info["release_fd"]=peer.fileno()
+                pass_fds+=(peer.fileno(),)
+                def disconnect():
+                    try:
+                        parent.settimeout(170)
+                        if parent.recv(1)!=b"R":raise RuntimeError("No release handshake")
+                        entry,=sources
+                        record=entry["record"]
+                        if authority.leases or not current(record):raise RuntimeError("Unsafe loop release")
+                        node,image=allocated[0]
+                        fd=os.open(node,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_NONBLOCK)
+                        try:verify_fd(fd,record)
+                        finally:os.close(fd)
+                        drop_alias(entry["alias"])
+                        if not current(record):raise RuntimeError("Loop ownership changed")
+                        subprocess.run(["losetup","--detach",str(node)],check=True,timeout=10)
+                        allocated.clear()
+                        if current(record):raise RuntimeError("Disposable source still attached")
+                        parent.sendall(b"D")
+                    except BaseException as exc:renew_errors.append(str(exc))
+                    finally:parent.close()
+                renew_thread=threading.Thread(target=disconnect,daemon=True)
+                renew_thread.start()
             params.write_text(json.dumps(info))
             params.chmod(0o644)
             proc=subprocess.Popen([python,str(modules/"lab_reviewed_imaging.py"),"--child",str(params)],cwd=modules,env=env,
@@ -292,12 +336,19 @@ def main(root,revoke_second=False,browser=None):
             if renew_thread:
                 renew_thread.join(3);assert not renew_thread.is_alive() and not renew_errors,renew_errors
                 entry,=sources
-                assert (entry["cid"],entry["renew_receipt"]) in authority.consumed
-                assert (entry["cid"],entry["conflict_preflight"]) not in authority.consumed
+                if browser[2]=="pause-resume":
+                    assert (entry["cid"],entry["renew_receipt"]) in authority.consumed
+                    assert (entry["cid"],entry["conflict_preflight"]) not in authority.consumed
             assert all((e["cid"],e["job"]) in authority.consumed for e in sources)
             assert not authority.leases,"Reviewed control still held"
             for e in sources:
-                r=e["record"];assert current(r)
+                r=e["record"]
+                if browser and browser[2]=="full":
+                    assert not allocated and not current(r)
+                    assert hashlib.sha256(e["image"].read_bytes()).hexdigest()==e["sha"]
+                    print("PASS: same C disk browsed, copied, captured and detached before recovery",e["sha"])
+                    continue
+                assert current(r)
                 fd=os.open(Path("/dev")/r.name,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
                 try:verify_fd(fd,r)
                 finally:os.close(fd)
@@ -312,7 +363,7 @@ def main(root,revoke_second=False,browser=None):
             if broker:broker.close()
             if authority:authority.stop()
             if server:server.shutdown();server.server_close();thread.join(2)
-            for alias in aliases:alias.unlink()
+            for alias in list(aliases):drop_alias(alias)
             for node,image in allocated:
                 if owned(node,image):subprocess.run(["losetup","--detach",str(node)],check=True,timeout=10)
                 else:raise RuntimeError("Refuse to detach changed loop")

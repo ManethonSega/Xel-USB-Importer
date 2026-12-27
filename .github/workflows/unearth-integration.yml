@@ -28,12 +28,12 @@ jobs:
           cargo test --manifest-path repaired-unearth/Cargo.toml --locked
           cargo build --manifest-path repaired-unearth/Cargo.toml --locked --release --bin unearth
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libtsk-dev libseccomp-dev sleuthkit e2fsprogs
+          sudo apt-get install -y --no-install-recommends libtsk-dev libseccomp-dev sleuthkit e2fsprogs testdisk
           gcc -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wl,-z,relro,-z,now -o /tmp/xel-fs-reader xel_importer/native/reader.c -ltsk -lseccomp
           sudo install -m 0755 /tmp/xel-fs-reader /usr/bin/xel-fs-reader
           sudo install -m 0755 repaired-unearth/target/release/unearth /usr/bin/unearth
           sudo mkdir -p /opt/xel-importer
-          (for binary in unearth xel-fs-reader mmls fls icat; do sha256sum "$(command -v "$binary")"; done) | sudo tee /opt/xel-importer/tool-sha256.txt
+          (for binary in unearth xel-fs-reader mmls fls icat photorec testdisk; do sha256sum "$(command -v "$binary")"; done) | sudo tee /opt/xel-importer/tool-sha256.txt
           printf '{"repository":"https://github.com/ManethonSega/Unearth","revision":"eaf4ab743142a1eaf8ec89fc6771d4b51aae9210","binary_sha256":"%s"}\n' "$(sha256sum /usr/bin/unearth | cut -d " " -f1)" | sudo tee /opt/xel-importer/unearth-provenance.json
           sha256sum repaired-unearth/Cargo.lock repaired-unearth/LICENSE /usr/bin/unearth | tee evidence/provenance.txt
           unearth --version | tee -a evidence/provenance.txt

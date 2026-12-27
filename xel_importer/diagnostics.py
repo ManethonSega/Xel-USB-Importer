@@ -165,7 +165,9 @@ def report(db,uid,mode,secure,adapter=None):
         checked=c.execute("PRAGMA user_version").fetchone()[0]
         reserved=c.execute("SELECT COALESCE(SUM(bytes),0) FROM reservations").fetchone()[0]
         floor=c.execute("SELECT min_free_bytes FROM import_settings WHERE id=1").fetchone()[0]
-        sample=c.execute("SELECT COUNT(*) FROM jobs WHERE user_id=? AND operation='import' AND state='completed'",(uid,)).fetchone()[0]
+        sample=c.execute("""SELECT 1 FROM jobs j JOIN manifests m ON j.id=m.job_id
+                            WHERE j.user_id=? AND j.operation='sample' AND j.state='completed'
+                            AND m.verified=1 AND m.bytes>0 AND length(m.sha256)=64 LIMIT 1""",(uid,)).fetchone()
         counts={state:c.execute("SELECT COUNT(*) FROM jobs WHERE user_id=? AND state=?",(uid,state)).fetchone()[0]
                 for state in ("queued","running","interrupted","completed","failed","cancelled")}
     available=0;writable_hint=0;usable=[]
@@ -206,8 +208,8 @@ def report(db,uid,mode,secure,adapter=None):
       step("HTTPS and local account","Review" if secure else "Blocked","Signed in over HTTPS. Confirm CA recognition on every browser independently." if secure else "Loopback development HTTP only. Install a trusted local certificate before LAN use.","diagnostics-panel"),
       step("SSD application state","Ready" if state_private and state_free is not None and state_free>=64*2**20 else "Review","Private state and free space checked. SSD placement and backups require administrator confirmation.","diagnostics-panel"),
       step("Archive share and permission","Review" if available and writable_hint and usable and min(usable)>0 else "Blocked","Review authorized RAIDZ2 dataset, exact CIFS mount and scoped account. A write hint is not ACL qualification.","destinations"),
-      step("CPU, memory and bundled tools","Ready" if resources["hard_limits_match"] and all(v=="matches" for v in integrity.values()) else "Review","Compare requested versus enforced limits and tool fingerprints. Restart after stopped administrator changes.","settings-panel"),
-      step("Disposable sample and reports","Review" if sample else "Pending","Completed import records exist, but actual sample verification must be reviewed." if sample else "Run a synthetic test import only in demo mode. Review its copy report before proceeding.","sample-panel" if mode=="demo" else "history-panel")]
+      step("CPU, memory and bundled tools","Blocked" if not all(present.values()) or any(v in ("mismatch","unavailable") for v in integrity.values()) else "Ready" if resources["hard_limits_match"] and all(v=="matches" for v in integrity.values()) else "Review","Compare requested versus enforced limits and tool fingerprints. Restart after stopped administrator changes.","settings-panel"),
+      step("Disposable sample and reports","Review" if sample else "Pending","A setup sample passed read-back verification. Review its report before proceeding." if sample else "Run the sample in demo mode. For C and D+, check the disposable import report in History.","sample-panel" if mode=="demo" else "history-panel")]
     return {"format":1,"version":__version__,"mode":mode,"transport":"https" if secure else "local development",
             "schema":checked,"dependencies":present,"dependency_versions":tool_versions(present),"tool_integrity":integrity,
             "resources":{"requested_cpu":resources["requested"]["cpu"],"requested_ram_gib":resources["requested"]["ram_gib"],"observed_cpu":resources["kernel"]["cpu"],"observed_memory_bytes":resources["kernel"]["memory_bytes"],"match":resources["hard_limits_match"]},

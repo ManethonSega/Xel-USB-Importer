@@ -69,6 +69,27 @@ def navigate_source(page):
     page.locator("#source-view").select_option("all")
 
 
+def navigate_image(page):
+    from playwright.sync_api import expect
+    view=page.locator("#file-view")
+    view.select_option("folder")
+    groups=page.locator("#result-groups")
+    entries=page.locator("#recovery-entries")
+    groups.get_by_role("button",name="volume-02",exact=True).click()
+    expect(entries).not_to_contain_text("OTHER.TXT")
+    groups.get_by_role("button",name="DOCS",exact=True).click()
+    expect(entries).to_contain_text("OTHER.TXT")
+    expect(entries).not_to_contain_text("HELLO.TXT")
+    view.select_option("folder-grid")
+    expect(entries).to_contain_text("19 B")
+    groups.get_by_role("button",name="Up one level",exact=True).click()
+    page.locator("#image-path").get_by_role("button",name="Image root",exact=True).click()
+    view.select_option("list")
+    expect(entries).to_contain_text("HELLO.TXT")
+    expect(entries).to_contain_text("OTHER.TXT")
+    print("PASS: saved image folder, tiles, up, root and both volume paths",flush=True)
+
+
 def verify(page,origin,key,headers):
     url=origin+"/api/images/"+key
     before=page.request.get(url+"/inspect",timeout=60000)
@@ -102,4 +123,30 @@ def search(page,origin,key,headers):
     assert preview.ok and base64.b64decode(preview.json()["data"])==TAIL
     catalog=page.request.get(url+"/catalog?reconstructed=true",timeout=60000)
     assert catalog.ok and any(e["id"]==tail["id"] for e in catalog.json()["entries"]),catalog.text()[:300]
+    source=page.request.get(url+"/inspect",timeout=60000)
+    assert source.ok,source.text()
+    selected,=[e for e in source.json()["entries"] if e["path"][-1]=="OTHER.TXT"]
+    for mode,item in (("extract",selected),("carve",tail)):
+        result=page.request.post(url+"/recover",headers=headers,data={
+            "root":"root","parts":[],"name":"run23-"+mode,"mode":mode,
+            "selection":[item["id"]]},timeout=60000)
+        assert result.status==202,result.text()
+        child=result.json()["job"]
+        for _ in range(240):
+            report=page.request.get(origin+"/api/archive-jobs/"+child).json()
+            if report["state"] not in ("queued","running"):
+                assert report["state"]=="completed" and report["acquisition_job"]==key,report
+                break
+            time.sleep(.25)
+        else:
+            raise RuntimeError("Selected saved-image export stalled")
     print("PASS: saved 136 MiB acquisition, matching signature bytes at",OFFSET,hashlib.sha256(TAIL).hexdigest(),flush=True)
+
+
+def verify_exports(share):
+    files=[p for p in (share/"run23-extract").rglob("*") if p.is_file()]
+    assert files==[share/"run23-extract"/"volume-02"/"DOCS"/"OTHER.TXT"],files
+    assert files[0].read_bytes()==b"Saved on fixture-b\n"
+    carved,=[p for p in (share/"run23-carve").rglob("*") if p.is_file()]
+    assert carved.read_bytes()==TAIL
+    print("PASS: independent CIFS comparison of selected extraction and recovered PDF signature",flush=True)
