@@ -38,6 +38,7 @@ xel_importer/generation_journal.py
 xel_importer/imaging.py
 xel_importer/import_grants.py
 xel_importer/importer.py
+xel_importer/inventory_pages.py
 xel_importer/job_grant.py
 xel_importer/jobs.py
 xel_importer/maintenance.py

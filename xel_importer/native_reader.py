@@ -9,6 +9,9 @@ import binascii
 import fcntl
 import hashlib
 import stat
+import sqlite3
+from collections.abc import Sequence
+from . import inventory_pages as pages
 import os
 from pathlib import Path
 import selectors
@@ -29,8 +32,7 @@ from .c_client import QualificationReader
 from .native_process import NativeReleaseUnconfirmed
 
 MAX_IMAGE=128*1024*1024
-MAX_LIST=32*1024*1024
-MAX_ENTRIES=100_000
+MAX_LIST=None  # Stream validated metadata separately from bounded payload reads.
 SEALS=0x0001|0x0002|0x0004|0x0008 # Linux UAPI; some CPython builds omit the symbols
 F_ADD_SEALS=getattr(fcntl,"F_ADD_SEALS",1033)
 F_GET_SEALS=getattr(fcntl,"F_GET_SEALS",1034)
@@ -60,7 +62,7 @@ class NativeVolume:
     id:str
     label:str
     filesystem:str
-    entries:tuple[NativeEntry,...]
+    entries:Sequence[NativeEntry]
     slice:Slice
     size:int
     status:str="readable"
@@ -322,12 +324,14 @@ def _run(fd,slice_,args,authorized,limit,timeout=35):
     # The binary independently verifies FD seals OR the private inherited
     # channel's peer credentials. Never hand a mutable file descriptor to TSK.
     parent_sock=child_sock=None
+    listing=bool(args) and args[0] in ("list","deleted","deleted-ntfs","deleted-exfat")
+    streaming=listing and limit is MAX_LIST
+    pending=None
     env={"LC_ALL":"C","TZ":"UTC","PATH":"/usr/bin:/bin","XEL_PARENT_PID":str(os.getpid())}
     try:
         if _stream(fd) or (type(fd) is MarkerStream and args==('mount-ntfs-state',)):
             parent_sock,child_sock=socket.socketpair(socket.AF_UNIX,socket.SOCK_STREAM)
             channel=ReadChannel(parent_sock,fd,slice_)
-            listing=bool(args) and args[0] in ("list","deleted","deleted-ntfs","deleted-exfat")
             budget=BrokerBudget(*(BROKER_LIST_LIMITS if listing else BROKER_FRAME_LIMITS))
             child_fd=child_sock.fileno();env["XEL_BROKER_SIZE"]=str(fd.size)
         else:child_fd=fd;channel=None
@@ -337,7 +341,13 @@ def _run(fd,slice_,args,authorized,limit,timeout=35):
         try:
             if child_sock is not None:child_sock.close();child_sock=None
             telemetry.attach(p)
-            output=bytearray();deadline=time.monotonic()+timeout
+            output=bytearray()
+            if streaming:
+                pending=pages.spool()
+                # Bound amplification by source geometry, time and private storage.
+                budget_out=max(32*1024**2,slice_.length*8)
+                next_check=pages.MEMORY_BYTES
+            deadline=time.monotonic()+(max(timeout,300) if streaming else timeout)
             with selectors.DefaultSelector() as sel:
                 sel.register(p.stdout,selectors.EVENT_READ,"stdout")
                 if channel:sel.register(parent_sock,selectors.EVENT_READ,"broker")
@@ -348,11 +358,24 @@ def _run(fd,slice_,args,authorized,limit,timeout=35):
                         if key.data=="broker":channel.ready(sel,events,budget.reserve);continue
                         data=os.read(p.stdout.fileno(),65536)
                         if not data:sel.unregister(p.stdout);continue
+                        if streaming:
+                            length=pending.tell()+len(data)
+                            if length>budget_out:raise SourceDenied("Native metadata exceeds source geometry budget")
+                            if length>=next_check:
+                                if pages.space(pages.private_storage())<4*1024**2:
+                                    raise SourceDenied('Insufficient private space for inventory')
+                                next_check=length+4*1024**2
+                            pending.write(data)
+                            continue
                         output.extend(data)
                         if len(output)>limit:raise SourceDenied("Native filesystem worker exceeded output bound")
                 if p.returncode!=0:raise SourceDenied("Native reader refused, damaged or unsupported filesystem")
             if _stream(fd):fd.check()
             if not authorized():raise SourceDenied("Source or destination permission revoked")
+            if streaming:
+                pending.seek(0)
+                result,pending=pending,None
+                return result
             return bytes(output)
         finally:
             if p.poll() is None:
@@ -364,6 +387,7 @@ def _run(fd,slice_,args,authorized,limit,timeout=35):
             p.stdout.close()
     except (OSError,subprocess.SubprocessError) as exc:raise SourceDenied("Native reader unavailable or cleanup failed") from exc
     finally:
+        if pending is not None:pending.close()
         if child_sock is not None:child_sock.close()
         if parent_sock is not None:parent_sock.close()
 
@@ -566,76 +590,88 @@ def _exfat_metadata(source,name,inode):
     return (entry[0]&0x7f)==(code&0x7f)
 
 
-def parse_listing(data,*,source=None):
-    lines=data.split(b"\n")
-    if len(lines)<3 or lines[-1]!=b"" or not lines[0].startswith(b"XEL1\t"):
-        raise SourceDenied("Incomplete native inventory")
-    try:fs=lines[0][5:].decode("ascii")
-    except UnicodeError as exc:raise SourceDenied("Invalid filesystem identifier") from exc
-    if fs not in ("ntfs","exfat","fat32","fat16","ext4"):raise SourceDenied("Unsupported filesystem")
-    result=[];directory={0:()};paths=set()
-    if len(lines)-3>MAX_ENTRIES:raise SourceDenied("Inventory entry limit exceeded")
+def parse_listing(data,*,source=None,authorized=lambda:True):
     try:
-        if lines[-2]!=f"END\t{len(lines)-3}".encode():raise ValueError("Missing completion marker")
-        for idx,line in enumerate(lines[1:-2],1):
-            ident,parent,inode,kind,size,mtime,atime,name=line.split(b"\t")
-            if int(ident)!=idx or int(parent) not in directory or not 0<=int(inode)<2**63:
-                raise ValueError("Invalid parent or metadata address")
-            name=binascii.unhexlify(name).decode("utf-8","strict")
-            if not name or name in (".","..") or "/" in name or "\0" in name:
-                raise ValueError("Invalid path component")
-            kind=kind.decode("ascii");size=int(size)
-            if kind not in ("file","dir","link","special","unreadable","deleted") or not 0<=size<2**63 or kind not in ("file","deleted") and size:
-                raise ValueError("Invalid entry")
-            if (source is not None and fs=="exfat" and int(parent)==0 and kind in ("file","unreadable","deleted")
-                    and _exfat_metadata(source,name,int(inode))):
-                continue
-            path=(*directory[int(parent)],name)
-            if path in paths or len(path)>512:raise ValueError("Duplicate or too-deep path")
-            paths.add(path)
-            if kind=="dir":directory[idx]=path
-            def timestamp(x):
-                value=int(x)*10**9
-                return value if 0<value<2**63 else None
-            m,a=timestamp(mtime),timestamp(atime)
-            if m is None or a is None:m=a=None
-            result.append(NativeEntry(path,kind,size,m,a,int(inode),"Filesystem timestamps have limited precision" if fs!="ext4" else ""))
-    except (ValueError,UnicodeError,OverflowError) as exc:raise SourceDenied("Native inventory is malformed or ambiguous; no silent path substitution") from exc
-    return fs,tuple(result)
+        with pages.protocol(data) as (header,records,large):
+            if not header.startswith(b"XEL1\t"):raise ValueError("Invalid native header")
+            fs=header[5:].decode("ascii")
+            if fs not in ("ntfs","exfat","fat32","fat16","ext4"):raise SourceDenied("Unsupported filesystem")
+            note="Filesystem timestamps have limited precision" if fs!="ext4" else ""
+            result=pages.Pages(note) if large else []
+            directory={0:()};paths=set()
+            for idx,line in records:
+                if idx%2048==0 and not authorized():raise SourceDenied("Inventory permission withdrawn")
+                ident,parent,inode,kind,size,mtime,atime,name=line.split(b"\t")
+                if int(ident)!=idx or (not large and int(parent) not in directory) or not 0<=int(inode)<2**63:
+                    raise ValueError("Invalid parent or metadata address")
+                name=binascii.unhexlify(name).decode("utf-8","strict")
+                if not name or name in (".","..") or "/" in name or "\0" in name:
+                    raise ValueError("Invalid path component")
+                kind=kind.decode("ascii");size=int(size)
+                if kind not in ("file","dir","link","special","unreadable","deleted") or not 0<=size<2**63 or kind not in ("file","deleted") and size:
+                    raise ValueError("Invalid entry")
+                if (source is not None and fs=="exfat" and int(parent)==0 and kind in ("file","unreadable","deleted")
+                        and _exfat_metadata(source,name,int(inode))):
+                    continue
+                base=result.parent(int(parent)) if large else directory[int(parent)]
+                path=(*base,name)
+                if path in paths or len(path)>512:raise ValueError("Duplicate or too-deep path")
+                if not large:
+                    paths.add(path)
+                    if kind=="dir":directory[idx]=path
+                def timestamp(x):
+                    value=int(x)*10**9
+                    return value if 0<value<2**63 else None
+                m,a=timestamp(mtime),timestamp(atime)
+                if m is None or a is None:m=a=None
+                entry=NativeEntry(path,kind,size,m,a,int(inode),note)
+                if large:result.append(idx,entry)
+                else:result.append(entry)
+            if not authorized():raise SourceDenied("Inventory permission withdrawn")
+            return fs,result.seal() if large else tuple(result)
+    except (ValueError,UnicodeError,OverflowError,sqlite3.Error,OSError) as exc:
+        raise SourceDenied("Native inventory is malformed, ambiguous or could not be stored") from exc
 
-def parse_ntfs_deleted(data):
+
+def parse_ntfs_deleted(data,*,authorized=lambda:True):
     """Separate strict protocol for candidate MFT paths and DATA streams."""
-    lines=data.split(b"\n")
-    if len(lines)<3 or lines[-1]!=b"" or lines[0]!=b"XELNTFS1" or len(lines)-3>MAX_ENTRIES:
-        raise SourceDenied("Incomplete deleted NTFS metadata inventory")
-    entries=[];paths=set();addresses=set();records_by_path={}
     try:
-        if lines[-2]!=f"END\t{len(lines)-3}".encode():raise ValueError("Missing completion marker")
-        def component(encoded):
-            name=binascii.unhexlify(encoded).decode("utf-8","strict")
-            if not name or name in (".","..") or any(c in name for c in ("/","\0",":")):
-                raise ValueError("Invalid metadata path component")
-            return name
-        def timestamp(raw):
-            value=int(raw)*10**9
-            return value if 0<value<2**63 else None
-        for n,line in enumerate(lines[1:-2],1):
-            ident,addr,seq,attr,size,mtime,atime,uncertain,path,stream=line.split(b"\t")
-            addr,seq,attr,size=int(addr),int(seq),int(attr),int(size)
-            if int(ident)!=n or not 16<=addr<2**63 or not 0<seq<2**32 or not 0<attr<2**16 or not 0<=size<2**63 or uncertain not in (b"0",b"1"):
-                raise ValueError("Invalid deleted NTFS address or geometry")
-            components=tuple(component(x) for x in path.split(b"/"))
-            stream_name=component(stream) if stream else None
-            if len(components)>64 or (components,stream_name) in paths or (addr,seq,attr) in addresses:
-                raise ValueError("Ambiguous deleted NTFS metadata or attribute")
-            if records_by_path.setdefault(components,(addr,seq))!=(addr,seq):
-                raise ValueError("Multiple deleted records claim the same original path")
-            paths.add((components,stream_name));addresses.add((addr,seq,attr))
-            entries.append(NativeEntry(components,"deleted",size,timestamp(mtime),timestamp(atime),addr,
-                                       "Deleted MFT candidate; original integrity unknown",attr,seq,stream_name,uncertain==b"1"))
-    except (ValueError,UnicodeError,OverflowError) as exc:
-        raise SourceDenied("Malformed or ambiguous deleted NTFS metadata") from exc
-    return tuple(entries)
+        with pages.protocol(data) as (header,records,large):
+            if header!=b"XELNTFS1":raise ValueError("Invalid NTFS header")
+            note="Deleted MFT candidate; original integrity unknown"
+            entries=pages.Pages(note,ntfs=True) if large else []
+            paths=set();addresses=set();records_by_path={}
+            def component(encoded):
+                name=binascii.unhexlify(encoded).decode("utf-8","strict")
+                if not name or name in (".","..") or any(c in name for c in ("/","\0",":")):
+                    raise ValueError("Invalid metadata path component")
+                return name
+            def timestamp(raw):
+                value=int(raw)*10**9
+                return value if 0<value<2**63 else None
+            for n,line in records:
+                if n%2048==0 and not authorized():raise SourceDenied("Inventory permission withdrawn")
+                ident,addr,seq,attr,size,mtime,atime,uncertain,path,stream=line.split(b"\t")
+                addr,seq,attr,size=int(addr),int(seq),int(attr),int(size)
+                if int(ident)!=n or not 16<=addr<2**63 or not 0<seq<2**32 or not 0<attr<2**16 or not 0<=size<2**63 or uncertain not in (b"0",b"1"):
+                    raise ValueError("Invalid deleted NTFS address or geometry")
+                components=tuple(component(x) for x in path.split(b"/"))
+                stream_name=component(stream) if stream else None
+                if len(components)>64 or (components,stream_name) in paths or (addr,seq,attr) in addresses:
+                    raise ValueError("Ambiguous deleted NTFS metadata or attribute")
+                entry=NativeEntry(components,"deleted",size,timestamp(mtime),timestamp(atime),addr,
+                                  note,attr,seq,stream_name,uncertain==b"1")
+                if large:entries.append(n,entry)
+                else:
+                    if records_by_path.setdefault(components,(addr,seq))!=(addr,seq):
+                        raise ValueError("Multiple deleted records claim the same original path")
+                    paths.add((components,stream_name));addresses.add((addr,seq,attr))
+                    entries.append(entry)
+            if not authorized():raise SourceDenied("Inventory permission withdrawn")
+            return entries.seal() if large else tuple(entries)
+    except (ValueError,UnicodeError,OverflowError,sqlite3.Error,OSError) as exc:
+        raise SourceDenied("Malformed, ambiguous or unwritable deleted NTFS metadata") from exc
+
 
 class ImageReader:
     """Exclusive bounded fixture session. Never accepts physical block devices."""
@@ -739,7 +775,7 @@ class ImageReader:
             if flag:
                 result.append(NativeVolume(vid,vid,"unknown",(),s,s.length,*flag));continue
             try:
-                fs,entries=parse_listing(_run(self.fd,s,["list"],self.authorized,MAX_LIST),source=(self.fd,s))
+                fs,entries=parse_listing(_run(self.fd,s,["list"],self.authorized,MAX_LIST),source=(self.fd,s),authorized=self.authorized)
                 if recovered and fs!="fat16":raise SourceDenied("Recovered candidate filesystem differs")
                 result.append(NativeVolume(vid,vid,fs,entries,s,s.length,reason=(
                     "Recovered FAT16 candidate; original partition table unknown; sealed read-only parser" if recovered else
@@ -774,10 +810,10 @@ class ImageReader:
                 continue
             try:
                 if v.status=="readable" and v.filesystem=="ntfs":
-                    fs="ntfs";entries=parse_ntfs_deleted(_run(self.fd,v.slice,["deleted-ntfs"],self.authorized,MAX_LIST))
+                    fs="ntfs";entries=parse_ntfs_deleted(_run(self.fd,v.slice,["deleted-ntfs"],self.authorized,MAX_LIST),authorized=self.authorized)
                 else:
                     command="deleted-exfat" if v.status=="readable" and v.filesystem=="exfat" else "deleted"
-                    fs,entries=parse_listing(_run(self.fd,v.slice,[command],self.authorized,MAX_LIST))
+                    fs,entries=parse_listing(_run(self.fd,v.slice,[command],self.authorized,MAX_LIST),authorized=self.authorized)
             except SourceDenied as exc:
                 if isinstance(exc,NativeReleaseUnconfirmed):
                     self.native_release_unconfirmed=True
@@ -788,7 +824,7 @@ class ImageReader:
                 continue
             if fs not in ("fat16","fat32","ntfs","exfat") or v.status=="readable" and fs!=v.filesystem or v.status!="readable" and fs not in ("fat16","fat32"):
                 raise SourceDenied("Deleted inventory filesystem changed")
-            self.deleted[v.id]=tuple(e for e in entries if e.kind=="deleted")
+            self.deleted[v.id]=entries if isinstance(entries,pages.Pages) and entries.ntfs else tuple(e for e in entries if e.kind=="deleted")
             self.deleted_volumes[v.id]=v
         return self.deleted
 
@@ -797,8 +833,9 @@ class ImageReader:
         if self.fd is None or type(offset) is not int or type(length) is not int or offset<0 or not 0<=length<=1048576:
             raise SourceDenied("Invalid native file read")
         v=self.deleted_volumes.get(volume) if deleted else next((v for v in self.volumes if v.id==volume and v.status=="readable"),None)
-        entry=next((e for e in (self.deleted.get(v.id,()) if deleted else v.entries)
-                    if e.path==tuple(path) and e.attribute_id==attribute_id),None) if v else None
+        values=(self.deleted.get(v.id,()) if deleted else v.entries) if v else ()
+        entry=(values.find(tuple(path),attribute_id) if isinstance(values,pages.Pages) else
+               next((e for e in values if e.path==tuple(path) and e.attribute_id==attribute_id),None))
         if not entry or entry.kind!=("deleted" if deleted else "file") or offset>entry.size:raise SourceDenied("Unlisted or nonregular native entry")
         expected=min(length,entry.size-offset)
         if self.stream_failed:raise SourceDenied("Native stream previously failed")

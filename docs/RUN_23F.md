@@ -66,3 +66,11 @@ Use three complete user journeys, each once in C and once in D+. That gives **si
 ## Project references
 
 [Run 23 plan](https://github.com/ManethonSega/Xel-USB-Importer/blob/feature/run23-work/docs/RUN_23.md) · [Existing results and remaining gaps](https://github.com/ManethonSega/Xel-USB-Importer/blob/feature/run23-work/docs/evidence/run23/README.md#software-reassessment) · [Original requirements](https://github.com/ManethonSega/Xel-USB-Importer/blob/feature/run23-work/docs/REQUIREMENTS.md) · [Physical test plan](https://github.com/ManethonSega/Xel-USB-Importer/blob/feature/run23-work/docs/RUN_24.md)
+
+## T07 and T08 follow-through
+
+Sega requested removal of the fixed 100,000-entry limit and completion of the original software gate in both methods. Start from the verified application at e7be86a and evidence at 682d1a4. Keep separate physical trials in Run 24. No waiver of the remaining obligations, new device privileges or persistent schema changes.
+
+1. Reproduce the count and oversized listing failures. Stream output into a private, bounded-memory store. Reject an incomplete trailer, duplicate paths and malformed metadata. Recheck authority, selection, capacity and original content.
+2. Run the installed workflows with real disposable filesystem inventories past the previous boundary. Compare ordered paths, final bytes, preserved output, exact missing items and interrupted jobs. Exercise setup, scheduling and access failures as part of these workflows.
+3. Reconcile the original acceptance register with the measured results. Record the exact package, independent review, clean offline reload, remaining limitations and decision. Reuse earlier unchanged coverage.

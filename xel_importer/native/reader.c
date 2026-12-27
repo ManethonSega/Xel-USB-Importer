@@ -20,11 +20,10 @@
 #include <errno.h>
 #include <signal.h>
 
-#define MAX_ENTRIES 100000
 #define MAX_DEPTH 512
 #define MAX_READ 1048576
 typedef struct { TSK_IMG_INFO base; int fd, broker; uint64_t start, length; } Slice;
-static unsigned count;
+static uint64_t count;
 static unsigned long long number(const char *s) {
     char *end; errno=0;
     if (!*s || *s<'0' || *s>'9') exit(2);
@@ -95,13 +94,12 @@ static const char *kind(TSK_FS_FILE *file) {
     if(file->meta->type==TSK_FS_META_TYPE_LNK) return "link";
     return "special";
 }
-static void visit(TSK_FS_INFO *fs, TSK_INUM_T inode, unsigned parent, TSK_INUM_T *anc, unsigned depth, int deleted, int deleted_ancestor) {
+static void visit(TSK_FS_INFO *fs, TSK_INUM_T inode, uint64_t parent, TSK_INUM_T *anc, unsigned depth, int deleted, int deleted_ancestor) {
     if(depth>=MAX_DEPTH) fail();
     for(unsigned i=0;i<depth;i++) if(anc[i]==inode) fail();
     anc[depth]=inode;
     TSK_FS_DIR *dir=tsk_fs_dir_open_meta(fs,inode); if(!dir) fail();
     size_t n=tsk_fs_dir_getsize(dir);
-    if(n>MAX_ENTRIES) fail();
     for(size_t i=0;i<n;i++) {
         TSK_FS_FILE *f=tsk_fs_dir_get(dir,i);
         if(!f || !f->name || !f->name->name) fail();
@@ -125,14 +123,14 @@ static void visit(TSK_FS_INFO *fs, TSK_INUM_T inode, unsigned parent, TSK_INUM_T
             tsk_fs_file_close(f);continue;
         }
         size_t len=strnlen(name,4097);
-        if(!len || len>4096 || ++count>MAX_ENTRIES) fail();
-        unsigned id=count;
+        if(!len || len>4096 || ++count>INT64_MAX) fail();
+        uint64_t id=count;
         const char *type=lost?"deleted":lost_dir?"dir":kind(f);
         TSK_INUM_T address=f->name->meta_addr;
         if((!strcmp(type,"file") || !strcmp(type,"deleted")) && (f->meta->size<0)) fail();
         uint64_t bytes=(!strcmp(type,"file") || !strcmp(type,"deleted"))?(uint64_t)f->meta->size:0;
         /* Names are hex encoded, so delimiters/newlines cannot forge records. */
-        printf("%u\t%u\t%" PRIu64 "\t%s\t%" PRIu64 "\t%" PRId64 "\t%" PRId64 "\t",
+        printf("%" PRIu64 "\t%" PRIu64 "\t%" PRIu64 "\t%s\t%" PRIu64 "\t%" PRId64 "\t%" PRId64 "\t",
              id,parent,(uint64_t)address,type,bytes,f->meta?(int64_t)f->meta->mtime:0,
              f->meta?(int64_t)f->meta->atime:0);
         for(size_t j=0;j<len;j++) printf("%02x",(unsigned char)name[j]);
@@ -214,8 +212,8 @@ static TSK_WALK_RET_ENUM ntfs_candidate(TSK_FS_FILE *f,void *unused) {
         const TSK_FS_ATTR *a=tsk_fs_file_attr_get_idx(f,i);
         if(!ntfs_data(a))continue;
         if(a->name && (!a->name_size || a->name_size>4097 || !component_safe(a->name,a->name_size)))continue;
-        if(++count>MAX_ENTRIES)fail();
-        printf("%u\t%" PRIu64 "\t%u\t%u\t%" PRIu64 "\t%" PRId64 "\t%" PRId64 "\t%d\t",
+        if(++count>INT64_MAX)fail();
+        printf("%" PRIu64 "\t%" PRIu64 "\t%u\t%u\t%" PRIu64 "\t%" PRId64 "\t%" PRId64 "\t%d\t",
                count,(uint64_t)f->meta->addr,f->meta->seq,a->id,(uint64_t)a->size,
                (int64_t)f->meta->mtime,(int64_t)f->meta->atime,path.uncertain);
         for(unsigned j=path.n;j>0;j--) {
@@ -238,7 +236,6 @@ static void ntfs_mount_eligibility(TSK_FS_INFO *fs) {
     TSK_FS_DIR *root=tsk_fs_dir_open_meta(fs,fs->root_inum);
     if(!root) fail();
     size_t entries=tsk_fs_dir_getsize(root);
-    if(entries>MAX_ENTRIES) fail();
     unsigned found=0;
     for(size_t i=0;i<entries;i++) {
         TSK_FS_FILE *file=tsk_fs_dir_get(root,i);
@@ -351,7 +348,7 @@ int main(int argc, char **argv) {
         puts("XELNTFS1");
         if(tsk_fs_meta_walk(fs,fs->first_inum,fs->last_inum,
                             TSK_FS_META_FLAG_UNALLOC|TSK_FS_META_FLAG_USED,ntfs_candidate,NULL))fail();
-        printf("END\t%u\n",count);
+        printf("END\t%" PRIu64 "\n",count);
     } else if(argc==11 && !strcmp(argv[5],"read-deleted-ntfs") && fs->ftype==TSK_FS_TYPE_NTFS) {
         uint64_t addr=number(argv[6]),seq=number(argv[7]),attrid=number(argv[8]),
                  off=number(argv[9]),len=number(argv[10]);
@@ -392,7 +389,7 @@ int main(int argc, char **argv) {
         printf("XEL1\t%s\n",type);
         TSK_INUM_T ancestors[MAX_DEPTH];
         visit(fs,fs->root_inum,0,ancestors,0,strcmp(argv[5],"list")!=0,0);
-        printf("END\t%u\n",count);
+        printf("END\t%" PRIu64 "\n",count);
     } else if(argc==9 && (!strcmp(argv[5],"read") || (fat && !strcmp(argv[5],"read-deleted")) || (exfat && !strcmp(argv[5],"read-deleted-exfat")))) {
         uint64_t addr=number(argv[6]), off=number(argv[7]), len=number(argv[8]);
         if(len>MAX_READ || addr<fs->first_inum || addr>fs->last_inum) fail();

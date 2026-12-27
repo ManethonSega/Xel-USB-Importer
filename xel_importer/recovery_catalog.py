@@ -28,21 +28,22 @@ def fresh(db,uid,image,source_key):
 
 def replace(db,uid,image,digest,state,source_key=None):
     entries=state.get("entries",[])
-    if type(entries) is not list or len(entries)>100000:raise ImportDenied("Recovery catalog exceeds supported size")
-    rows=[];fts=[]
-    for entry in entries:
-        path=entry.get("path")
-        if type(path) is not list or not path or any(type(p) is not str or not p or len(p)>255 for p in path):
-            raise ImportDenied("Recovery catalog path is invalid")
-        joined="/".join(path);name=path[-1];extension=PurePosixPath(name).suffix.lower().lstrip(".")[:32]
-        row=(uid,image,digest,entry["id"],joined,name,extension,entry.get("kind","file"),int(entry.get("bytes",0)),
-             entry.get("mtime_ns"),entry.get("deleted"),int(bool(entry.get("reconstructed"))),str(entry.get("note",""))[:4096])
-        rows.append(row);fts.append((uid,image,entry["id"],joined,name,row[-1]))
+    if type(entries) is not list:raise ImportDenied("Invalid recovery catalog")
+    def records():
+        for entry in entries:
+            path=entry.get("path")
+            if type(path) is not list or not path or any(type(p) is not str or not p or len(p)>255 for p in path):
+                raise ImportDenied("Recovery catalog path is invalid")
+            joined="/".join(path);name=path[-1];extension=PurePosixPath(name).suffix.lower().lstrip(".")[:32]
+            row=(uid,image,digest,entry["id"],joined,name,extension,entry.get("kind","file"),int(entry.get("bytes",0)),
+                 entry.get("mtime_ns"),entry.get("deleted"),int(bool(entry.get("reconstructed"))),str(entry.get("note",""))[:4096])
+            yield row
     with db.connect() as conn:
         conn.execute("BEGIN IMMEDIATE");_scope(conn,uid,image)
         prior=conn.execute("SELECT count(*),min(digest),max(digest) FROM recovery_catalog WHERE user_id=? AND image_id=?",(uid,image)).fetchone()
         count=state.get("scan_count",0)
-        if prior[0]==len(rows)+count and (not (rows or count) or prior[1]==prior[2]==digest):
+        if prior[0]==len(entries)+count and (not (entries or count) or prior[1]==prior[2]==digest):
+            for _ in records():pass
             conn.execute("INSERT OR REPLACE INTO recovery_catalog_refresh VALUES(?,?,?,?)",(uid,image,source_key or digest,time.time()))
             return False
         if count and shutil.disk_usage(db.state).free < 64*1024**2+count*4096:
@@ -65,8 +66,12 @@ def replace(db,uid,image,digest,state,source_key=None):
             conn.execute("""INSERT INTO recovery_catalog_fts(user_id,image_id,entry_id,path,name,note)
                           SELECT user_id,image_id,entry_id,path,name,note FROM recovery_catalog
                           WHERE user_id=? AND image_id=?""",(uid,image))
-        conn.executemany("INSERT INTO recovery_catalog VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",rows)
-        conn.executemany("INSERT INTO recovery_catalog_fts(user_id,image_id,entry_id,path,name,note) VALUES(?,?,?,?,?,?)",fts)
+        import itertools
+        stream=records()
+        while batch:=list(itertools.islice(stream,256)):
+            conn.executemany("INSERT INTO recovery_catalog VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",batch)
+            conn.executemany("INSERT INTO recovery_catalog_fts(user_id,image_id,entry_id,path,name,note) VALUES(?,?,?,?,?,?)",
+                             ((uid,image,r[3],r[4],r[5],r[-1]) for r in batch))
         conn.execute("INSERT OR REPLACE INTO recovery_catalog_refresh VALUES(?,?,?,?)",(uid,image,source_key or digest,time.time()))
     return True
 

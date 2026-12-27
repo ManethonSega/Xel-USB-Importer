@@ -531,6 +531,7 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 - [ ] Physical TrueNAS/Lenovo H01 to H12 remain Run 24 work. Do not use original media.
 
 ### Run 23: Standalone installation, dependency qualification and migration
+- [ ] Follow through on the [large-source and software release checks](../docs/RUN_23F.md#t07-and-t08-follow-through) for C and D+.
 
 [Task matrix and acceptance criteria](../docs/RUN_23.md#task-matrix). Link each result once. Check a box only when its dependencies and observations pass.
 

@@ -1,0 +1,26 @@
+name: Run 23 native million-entry workflow
+on:
+  push:
+    branches: ['feature/run23-work']
+    paths: ['.github/workflows/run23-large.yml', 'tests/lab_run23_native_scale.py']
+permissions:
+  contents: read
+jobs:
+  large:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile the confined reader and exercise a real million-entry filesystem
+        run: |
+          set -euo pipefail
+          python -m pip install -r requirements-browser.lock
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libtsk-dev libseccomp-dev e2fsprogs
+          gcc -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wl,-z,relro,-z,now -o "$RUNNER_TEMP/xel-fs-reader" xel_importer/native/reader.c -ltsk -lseccomp
+          PATH="$RUNNER_TEMP:$PATH" PYTHONPATH=. python -B tests/lab_run23_native_scale.py
