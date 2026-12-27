@@ -1,6 +1,26 @@
 # Requirements and acceptance register
 
-**27 December 2026, Run 22.5.** [Current Run 22.5 evidence](evidence/run22-5/automatic-continuation.md) documents generated C and D+ workflows. Strict totals remain 4 S / 40 P / 0 M. E01 through E10 and OSS01 through OSS16 remain in scope. H01 through H12 remain unperformed for each method.
+## Core workflow
+
+**Scope clarified on 27 December 2026.** The operator should be able to explore a connected drive, choose a verified file copy or a complete disk image, then work from the saved image without the original drive. Apply the same user-facing checks to C and D+. The following checks define how to demonstrate this workflow.
+
+| Operator action | Evidence of success | Existing requirements |
+| --- | --- | --- |
+| Browse a connected drive | Open a volume, navigate into nested folders and back, and inspect file names and sizes before starting a job. Compare the listing with a known tree. Browsing alone starts no copy or image and leaves the source unchanged. | F05 to F08, F37 |
+| Copy everything to the NAS | Copy all accessible files and folders from all supported volumes to an authorized NAS folder. Compare paths, empty folders, hidden files, counts and file hashes against the source manifest. Preserve existing output. Report every exclusion, unreadable file and mismatch. Never claim a complete copy when data is missing. | F09 to F13, F37 |
+| Create a complete disk image | Capture the entire device in a raw image, including the partition table and unallocated space. Verify disk size, full sector coverage and the saved image checksum separately. Report unreadable ranges as incomplete. | F14 to F16 |
+| Browse the saved image and copy files out | Release and disconnect the drive. Reopen that same image from the library, browse its volumes and folders, and copy selected files or folders to a separate NAS location. Compare the extracted tree and hashes with the expected files. | F17, F18 |
+| Find lost or deleted files | Scan that image using filesystem records and file signatures. Recover known test samples to a separate folder. Compare bytes with independent references, distinguish candidates from verified recoveries and report missing or damaged results. Confirm the image remains unchanged. | F19 to F21, F40 |
+
+A normal file copy saves accessible files. Choose a full image when later deleted-file recovery matters. The image preserves sectors that can still be read. Overwritten data may be unrecoverable.
+
+**Out of scope.** RAID reconstruction, Windows Storage Spaces recovery, fragmented video reconstruction, video repair, remote SSH recovery and Time Machine recovery were incorrectly attributed to the operator in earlier comparisons. Exclude all six from implementation plans, gap counts, future proposals and release decisions. This does not affect the RAIDZ2 NAS destination, copying or recovering ordinary video files, or reading a saved disk image.
+
+The [extension register](OPEN_SOURCE_INTEGRATION.md#extended-recovery-scope-not-in-the-original-count) retains historical IDs for traceability. This decision supersedes conflicting descriptions in older reports. The original 44 requirements, protection checks and separate physical qualifications are unchanged.
+
+## Recorded acceptance
+
+**27 December 2026, Run 22.5.** [Current Run 22.5 evidence](evidence/run22-5/automatic-continuation.md) documents generated C and D+ workflows. Strict totals remain 4 S / 40 P / 0 M. E01 through E10 record the scope decisions above. OSS01 through OSS16 retain their component decisions. H01 through H12 remain unperformed for each method.
 
 | Requirements reviewed | Additional development evidence | Remaining acceptance work |
 | --- | --- | --- |

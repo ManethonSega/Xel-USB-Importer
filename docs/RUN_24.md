@@ -27,6 +27,8 @@ Follow each linked procedure in full. Retain the same fixture manifests and test
 | Recovery | [H11](ACCEPTANCE.md#h11) | H03 and populated test state | Restore and rollback preserve evidence, permissions are rechecked, independent backup sample matches | Unperformed | Unperformed |
 | Recovery | [H12](ACCEPTANCE.md#h12) | Both methods available, H01 to H03 and H11 on each | Stopped administrator handover, exclusive ownership, fresh checks and rollback in each direction | Unperformed | Unperformed |
 
+For H04, H05 and H09, follow the [core workflow](REQUIREMENTS.md#core-workflow) with the same physical spare drive. Verify the source folder view and NAS copy, create a complete image, release and disconnect the drive, then browse, extract and scan that image. Record the tested size, coverage, hashes and recovery results for each method. Apply the documented scope exclusions.
+
 For H06, retain the imaging pause, resume, cancellation and map tests. Separately interrupt a mounted file import after confirmed publication. Require the original selection to finish in the same folder after reconnect, with no second approval. Check retained file identities and independent hashes. Repeat with a changed source, explicit stop or withdrawn grant and require no unattended continuation. A new copy in another folder fails the continuation check.
 
 For H12 use one round trip. Record C to D+ and D+ to C separately with the receiving method and rollback result. Keep H12 blocked if either method is unavailable. Do not count the first direction twice.

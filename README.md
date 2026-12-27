@@ -4,6 +4,17 @@ Xel imports files, creates disk images and recovers data offline on **TrueNAS Co
 
 > **Development build for prepared disposable labs only.** Physical USB, the Lenovo server and original media have not been qualified. Run 23 covers installation and migration. Run 24 covers hardware.
 
+## Choose what to save
+
+Browse a connected drive read-only, much like a file explorer. Open a volume and navigate its folders before choosing how to save it.
+
+* **Copy files to the NAS** to keep the accessible files and folder structure. You can also select individual files or folders.
+* **Create a complete disk image** if you want to look for lost or deleted files later. A full image includes unallocated space that a file copy leaves behind. Check the coverage report for unreadable sectors.
+
+After releasing the drive, open the saved image in the image library. Browse its folders and copy files out, or scan the image for lost or deleted files. Save recovered files separately. Recovery depends on which data survived.
+
+[Core workflow and acceptance criteria](docs/REQUIREMENTS.md#core-workflow) · [Current recovery limits](docs/RECOVERY.md#limits-of-this-build)
+
 ## Run 22.5 for C and D+
 
 **Automatic continuation is on by default for mounted file imports.** One approval covers the selected files across one or more volumes of the same drive. After an unexpected interruption, reconnect it to the same port or dock slot. Xel checks the drive, selection, destination and saved files, then continues in the original folder. You do not need to sign in again, repeat **Allow once** or rebuild the selection.

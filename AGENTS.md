@@ -1,5 +1,6 @@
 # Xel USB Importer development instructions
 
+- Use the [current operator scope](docs/REQUIREMENTS.md#core-workflow) for implementation, reporting and acceptance. Historical comparisons do not add requirements. Excluded items are neither gaps nor release blockers.
 - Active roadmap: [docs/REMAINING_RUNS.md](docs/REMAINING_RUNS.md). Read it and [docs/NEXT_ACTION.md](docs/NEXT_ACTION.md) before beginning any remaining run. Historical run files and scope are preserved.
 - Every run and in-between corrective run must follow [mandatory execution protocol](docs/RUN_EXECUTION_PROTOCOL.md), **actively use the Agent Skills plugin**, record actual skills and evidence, and update the next run and acceptance/task ledgers on GitHub. Start with `using-agent-skills`, load the core and run-specific skills, follow required human approval/verification steps.
 - For Runs 23 and 24 and their corrections, use [private server acceptance](docs/RUN_EXECUTION_PROTOCOL.md#private-server-acceptance-after-run-225). Close each task on its own evidence, continue independent work, review once per parent run and qualify the exact release package once. A second model is optional. Preserve separate physical evidence for C and D+. No timer or automatic successor.

@@ -83,7 +83,7 @@ All OSS01-OSS16 must have an outcome in the relevant run record. For existing to
 
 ## Extended recovery scope (not in the original count)
 
-The [post-Run-15 scope review](POST_RUN_15_OPEN_ENDED_AUDIT.md#5-extra-recovery-requirements-requested-after-the-44-item-specification) remains normative as recorded user requests; the following grouped E IDs track it without modifying F01-F44. Start from known gaps, not promises. Every open E condition requires tested implementation or a specific corrective/extension plan and Sega's explicit scope decision before being waived. Platform-specific functionality may require a different design; explain benefit, feasibility and alternatives. Do not copy commercial algorithms/branding or advertise universal parity.
+Use the [current operator scope](REQUIREMENTS.md#core-workflow). The [earlier comparison](POST_RUN_15_OPEN_ENDED_AUDIT.md#5-extra-recovery-requirements-requested-after-the-44-item-specification) is historical. A comparison entry alone establishes no user requirement. Keep E IDs for traceability. Excluded items require no implementation, tests, future run or further approval and do not count as passes or gaps.
 
 | E ID | Capability/limits to evaluate | Planned owner and gate |
 | --- | --- | --- |
@@ -92,13 +92,13 @@ The [post-Run-15 scope review](POST_RUN_15_OPEN_ENDED_AUDIT.md#5-extra-recovery-
 | E03 | Durable saved/resumable scan, real progress/browse during scan, recovery during scan if safe, portable/interoperable session format | 20/21; restart, same-image concurrency/immutability, export/rebind exact identity; cross-platform compatibility only Xel-defined portable format, no proprietary sessions |
 | E04 | Byte-to-byte full/partial backup, bad sectors, retries, SMART monitoring/health notices, image-first | 18/19/22; prove map coverage, lifetime retries and unknown health; physical H |
 | E05 | Metadata/deep/free-space scans, formatted/lost partitions, FAT/exFAT/NTFS/ext/HFS+/APFS/ReFS and reconstruction limits | 20/21; independent known examples by filesystem/scope, verified recovered content, not universal |
-| E06 | Professional RAW photo/video, fragmented camera video and video repair | 21; actual LibRaw/FFmpeg and PhotoRec results; camera-specific reconstruction separate research if no qualified open engine; user approval for change or corrective extension |
+| E06 | Ordinary photo and video file recovery, supported previews and validation | Check recovered bytes independently. Fragmented video reconstruction and video repair are excluded. |
 | E07 | BitLocker with owner key, VHD/VHDX/DMG, virtual disk/result browsing or mount | 21; libyal/guestfs actual isolated RO format samples; web browser equivalent if mounting unsafe only with user decision, no host mount/raw writes |
-| E08 | RAID 0/1/5/6/10/1E/JBOD, Storage Spaces, remote SSH sources | 21 feasibility, dedicated follow-up if needed. No import of entire target RAIDZ2 or privileged remote shell; explicit independent read-only array/sample, credential and network policy |
-| E09 | iOS/Android, Time Machine, Mac Recovery/portable, Mac installation media, protection utilities | 21 scope/feasibility decision: TrueNAS web architecture differs from desktop; any compatible read-only archive access must be tested separately. Do not silently drop requested capabilities nor add source write paths |
+| E08 | Out of scope | RAID reconstruction, Windows Storage Spaces recovery and remote SSH recovery are excluded. The NAS remains an authorized destination. |
+| E09 | Time Machine recovery is excluded | Other mobile and desktop utility comparisons remain separate from browsing local drives and raw disk images. |
 | E10 | Cross-platform use (browser) and portable Xel scan session, no proprietary software license or proprietary session replication | 21/23; desktop/mobile browser offline and exact portable format verified with restore; explicit user agreement if a proprietary-specific feature has no equivalent |
 
-**Run 21 candidate decisions, 22 December 2026.** [Exact implementation and per-engine matrix](RUN_21.md). E01/E02 gain saved-image explorer, FTS5, saved-search and bounded FFmpeg/LibRaw preview paths. E03-E06 and E10 remain partial with explicit limits. E07 is blocked for product use after candidate-only QEMU/guestfish/libyal testing. E08/E09 require the proposed Run 21E architecture decision because RAID/SSH/mobile/Time Machine add materially different multi-source, network, credential or archive authority. No E row is counted as a complete F requirement.
+**Run 21 candidate decisions, 22 December 2026.** [Exact implementation and per-engine matrix](RUN_21.md). E01/E02 gain saved-image explorer, FTS5, saved-search and bounded FFmpeg/LibRaw preview paths. E03-E06 and E10 remain partial with explicit limits. E07 is blocked for product use after candidate-only QEMU/guestfish/libyal testing. The 27 December scope clarification supersedes the Run 21E proposal. No such run is scheduled or required. No E row is counted as a complete F requirement.
 
 A proposed intermediate run for an E item needs named prerequisite, exact scope and test evidence. A mandatory original requirement must not be postponed to hide an incomplete phase; a separately agreed scope extension does not alter the original 44 count. Release signoff covers both ledgers and any explicit decisions.
 

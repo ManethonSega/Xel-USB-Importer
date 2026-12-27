@@ -2,7 +2,7 @@
 
 [Run 23 checklist](#run-23-standalone-installation-dependency-qualification-and-migration) · [Run 24 checklist](#run-24-physical-lenovotruenas-qualification) · [Acceptance rules](../docs/RUN_EXECUTION_PROTOCOL.md#private-server-acceptance-after-run-225)
 
-Both runs are unstarted. Apply the same task-level acceptance and one review per parent to any corrections.
+Both runs are unstarted. Apply the [current operator scope](../docs/REQUIREMENTS.md#core-workflow) to all earlier extension entries. The six excluded comparison items are neither pending nor accepted work. Apply the same task-level acceptance and one review per parent to any corrections.
 
 ## Run 22.5 automatic continuation, 27 December 2026
 
@@ -138,7 +138,7 @@ Execution started 24 December 2026 from plan commit `c02fc44`. Keep both deploym
 - [x] 21.2 fixed read-only QEMU/libyal candidate contracts and explicit adopt/reject decisions. No unsafe host mount or false deleted-recovery claim.
 - [x] 21.3 bounded FFmpeg/ffprobe and LibRaw derivative paths, fixed arguments, offline package inputs and malformed/resource tests.
 - [x] 21.4 distinct Xel explorer controls, server history, saved sessions and durable notifications.
-- [x] 21.5 E01 to E10 decision table, including proposed Run 21E for materially different RAID/SSH/mobile/Time Machine authority.
+- [x] 21.5 E01 to E10 comparison recorded. The former Run 21E proposal is superseded by the 27 December scope decision.
 - [x] Exact hosted integration, full regression, browser/screenshots, offline build/reload and virtual laboratory all pass on implementation `da15b02`.
 - [x] Independent exact-diff review, non-forced consolidation into `main`, and post-merge application, virtual-lab, standalone and offline-reload checks completed at `378e3bc`.
 
@@ -508,7 +508,7 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 - [x] 21.2: Evaluate libguestfs/QEMU isolated read-only saved-image access and libyal per-format candidates; adopt or reject each without a false recovery claim.
 - [x] 21.3: Qualify bounded LibRaw and FFmpeg/ffprobe derivatives with generated RAW/video, malformed media, confinement and resource limits.
 - [x] 21.4: Deliver and test the distinct Xel recovery explorer, saved searches, durable notifications, history and desktop/mobile workflow.
-- [x] 21.5: Record a concrete E01 to E10 disposition and separate Run 21E proposal for authority-expanding extras.
+- [x] 21.5: Record the E01 to E10 dispositions. See the current scope decision above.
 - [x] Verify phase exit, prior regression, exact package/CI and applicable disposable-lab evidence; retain H and extended-scope limits.
 - [x] Update successor/run plan with actual results and keep Run 22 separately authorized.
 
@@ -536,7 +536,7 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 - [ ] T04 Prove clean D+ setup, wizard, diagnostics, helper controls and a known-byte import.
 - [ ] T05 Prove upgrade, transactional migration, failed backup refusal, restore and rollback.
 - [ ] T06 Prove stopped administrator handover in both directions and reject unsafe switches.
-- [ ] T07 Qualify the exact release, including full CI and independent offline reload.
+- [ ] T07 Verify drive browsing, NAS copy, whole-disk imaging, then detached browsing, extraction and scanning of that image. Qualify the exact release with full CI and independent offline reload.
 - [ ] T08 Close the consolidated review and strict audit, record the decision and hand off the immutable package.
 
 ### Run 24: Physical Lenovo/TrueNAS qualification

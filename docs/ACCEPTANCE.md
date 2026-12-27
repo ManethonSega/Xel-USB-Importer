@@ -44,7 +44,7 @@ Record the build, selected method, TrueNAS patch version, controller, tool versi
 
 ## H04
 
-**Operator · Copy the complete tree.** Import the supplied multi-volume fixture. Compare hidden files, empty folders, multilingual names, deep nesting and supported dates with the inventory. Check the report for deliberate incompatibilities and duplicates. Repeat using a selected subtree. Existing data must survive. Run the provided mismatch test and confirm it names the affected file.
+**Operator · Copy the complete tree.** Browse the supplied multi-volume fixture read-only. Open a nested folder and return to the volume list before starting the import. Import the full fixture. Compare hidden files, empty folders, multilingual names, deep nesting and supported dates with the inventory. Check the report for deliberate incompatibilities and duplicates. Repeat using a selected subtree. Existing data must survive. Run the provided mismatch test and confirm it names the affected file.
 
 ## H05
 
@@ -66,7 +66,7 @@ For mounted file imports, also interrupt a multi-volume copy after files are pub
 
 ## H09
 
-**Operator · Recover from a saved image.** Disconnect the original test drive after release. Open the saved fixture, extract a known subtree and compare its contents. Run metadata recovery and signature scanning into separate folders. Compare against the expected recoverable samples. Confirm the image checksum remains unchanged and incomplete results require review.
+**Operator · Recover from a saved image.** Disconnect the original test drive after release. Reopen the whole-disk image created in H05 without reconnecting the test drive. Navigate volumes and nested folders, extract a known subtree to a separate NAS folder and compare its contents. Run metadata recovery and signature scanning into separate folders. Compare against the expected recoverable samples. Confirm the image checksum remains unchanged and incomplete results require review.
 
 ## H10
 

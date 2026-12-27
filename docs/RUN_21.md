@@ -38,6 +38,8 @@ The key correction is conceptual: reading allocated bytes from a VHDX or APFS co
 
 ## Extended E01 to E10 disposition
 
+**Historical evaluation.** The [27 December scope clarification](REQUIREMENTS.md#core-workflow) supersedes the earlier E06, E08 and E09 proposals below. The six excluded items are outside the roadmap and create no release dependency.
+
 | ID | Run 21 disposition |
 | --- | --- |
 | E01 | Partial. Saved-image categories, four views, filters, selection and separate authorized recovery destination exist. Physical C/D+ remains Runs 22/24. |
@@ -51,7 +53,7 @@ The key correction is conceptual: reading allocated bytes from a VHDX or APFS co
 | E09 | Proposed in Run 21E. Mobile archives and Time Machine need rights-cleared fixtures and archive-specific readers. Mac installation/protection utilities are outside the TrueNAS web application architecture. |
 | E10 | Partial. Offline responsive browser and Xel JSON saved-search state are tested. Proprietary session compatibility is not claimed. |
 
-Run 21E is a scoped proposal, not hidden completion. It requires Sega's architecture decision before implementation because RAID and SSH materially expand source authority and credential handling. It does not block the original F23/F27/F28/F39 software paths, but it does block any release claim that E08/E09 are supported.
+Run 21E was proposed during this evaluation. The proposal is closed under the current scope decision.
 
 ## Verification
 
