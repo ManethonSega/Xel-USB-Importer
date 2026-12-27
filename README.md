@@ -17,11 +17,17 @@ After releasing the drive, open the saved image in the image library. Browse its
 
 ## Run 23 | File Explorer and large images
 
-1. **Browse a connected drive.** In **Import files**, choose the drive and authorize read-only access. Choose **Folder contents** and open a volume. Use the folder path or **Up** to go back. Switch to **All paths** to search across the inventory. Sort by path, name or largest first.
+[Tested code](https://github.com/ManethonSega/Xel-USB-Importer/tree/435233ca34391e8b2f1cae3c62c0f797469664da) · [Qualification](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52111018650) · [Package receipt](docs/evidence/run23/receipt.json) · [Advisory review](docs/evidence/run23/README.md#advisory-decision)
+
+[Connected drive](docs/evidence/run23/run23-connected.png) · [Saved image](docs/evidence/run23/run23-saved.png) · [Offline setup and rollback](docs/RUN_23_SETUP.md)
+
+1. **Browse a connected drive.** In **Import files**, choose the drive and authorize read-only access. Select **Browse approved contents**. Choose **Folder contents** and open a volume. Use the folder path or **Up** to go back. Switch to **All paths** to search across the inventory. Sort by path, name or largest first.
 2. **Save to the NAS.** Leave all volumes selected for a complete file import or choose files and folders. Preview and start the verified import. To preserve deleted data too, start a separate whole-disk imaging job. Keep its map and check that all sectors were read before relying on the image.
-3. **Work without the drive.** After release, open **Images & recovery**, choose the saved image and select **Browse image**. Use **Folder contents** or **Folder tiles**, select what you want and extract it to a new folder. Use **Search for lost files** for deleted names, then **Search by signature** for unnamed content. Review candidates before saving them separately.
+3. **Work without the drive.** After release, open **Images & recovery**, choose the saved image and select **Browse image**. Use **Folder contents** or **Folder tiles**, select what you want and extract it to a new folder. For a partial export, clear **All entries for this method** before selecting items. Opening a folder or filtering the list alone leaves the broader selection intact. Use **Search for lost files** for deleted names, then **Search by signature** for unnamed content. Review candidates before saving them separately.
 
 The verified reader can address offsets above 4 TiB. PhotoRec now reads large saved images in overlapping sections. TestDisk can confirm a lost FAT16 partition beyond the old 128 MiB input boundary. Signature searches can retain more than 4,096 matches and follow contiguous files beyond 64 MiB. Use **Next matches** to review another group without losing your selection.
+
+**What the tests cover.** The [Run 23 record](docs/evidence/run23/README.md) includes actual saved-image scans of 1 GiB and 8 GiB plus one sector, a verified 81 MiB export and a separate sparse high-offset read. The two-volume browser workflow uses 136 MiB of disposable data. None of these trials used your server.
 
 **Scale and recovery limits.** A sparse high-offset test does not measure a full multi-terabyte scan. Native output, memory, integrity and free-space checks still apply. Some fragmented or overwritten files cannot be recovered. See the [recovery guide](docs/RECOVERY.md#limits-of-this-build) and [C and D+ test record](docs/evidence/run23/README.md) before using a development package.
 

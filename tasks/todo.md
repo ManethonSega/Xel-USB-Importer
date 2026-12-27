@@ -534,7 +534,7 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 - [ ] T02 Verify pinned tools, offline prerequisites, notices, SBOM, source obligations, advisories and failure handling.
 - [ ] T03 Prove clean C setup, wizard, diagnostics, denied access and a known-byte import.
 - [ ] T04 Prove clean D+ setup, wizard, diagnostics, helper controls and a known-byte import.
-- [ ] T05 Prove upgrade, transactional migration, failed backup refusal, restore and rollback.
+- [x] T05 Prove upgrade, transactional migration, failed backup refusal, restore and rollback. See [disposable state results](../docs/evidence/run23/README.md#t05-migration-and-rollback).
 - [ ] T06 Prove stopped administrator handover in both directions and reject unsafe switches.
 - [ ] T07 Verify drive browsing, NAS copy, whole-disk imaging, then detached browsing, extraction and scanning of that image. Qualify the exact release with full CI and independent offline reload.
 - [ ] T08 Close the consolidated review and strict audit, record the decision and hand off the immutable package.

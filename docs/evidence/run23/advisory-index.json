@@ -1,0 +1,1512 @@
+{
+  "source": "build-evidence artifact 17977384418/run23-advisories.json",
+  "sha256": "f59a54e737b846981f2323dfb24030509224c2d5d1a2a0bfe1e86398ce903724",
+  "status": "review required",
+  "scope": "Public Debian source, Python distributions and Cargo lock entries. Reachability needs review.",
+  "revision": "435233ca34391e8b2f1cae3c62c0f797469664da",
+  "image": "sha256:6ffb9c25306cf0700db3dbd240e59dd866fbc8640919e6eebfadb66db4ccd231",
+  "queried": 369,
+  "match_rows": 869,
+  "matched_package_versions": 90,
+  "results": [
+    {
+      "ecosystem": "Debian:12",
+      "package": "acl",
+      "version": "2.3.1-3",
+      "ids": [
+        "DEBIAN-CVE-2026-54369",
+        "DEBIAN-CVE-2026-54370"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "afflib",
+      "version": "3.7.20-1",
+      "ids": [
+        "DEBIAN-CVE-2026-119601"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "alsa-lib",
+      "version": "1.2.8-1",
+      "ids": [
+        "DEBIAN-CVE-2026-25068",
+        "DEBIAN-CVE-2026-56109",
+        "DEBIAN-CVE-2026-90781",
+        "DEBIAN-CVE-2026-96674",
+        "DEBIAN-CVE-2026-96675"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "aom",
+      "version": "3.6.0-1+deb12u3",
+      "ids": [
+        "DEBIAN-CVE-2023-39616",
+        "DEBIAN-CVE-2023-6879"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "apt",
+      "version": "2.6.2",
+      "ids": [
+        "DEBIAN-CVE-2011-3374"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "attr",
+      "version": "1:2.5.1-4",
+      "ids": [
+        "DEBIAN-CVE-2026-54371"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "bzip2",
+      "version": "1.0.8-5",
+      "ids": [
+        "DEBIAN-CVE-2026-42250"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "cairo",
+      "version": "1.16.0-7",
+      "ids": [
+        "DEBIAN-CVE-2017-7475",
+        "DEBIAN-CVE-2018-18064",
+        "DEBIAN-CVE-2019-6461",
+        "DEBIAN-CVE-2019-6462",
+        "DEBIAN-CVE-2025-50422"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "cjson",
+      "version": "1.7.15-1+deb12u4",
+      "ids": [
+        "DEBIAN-CVE-2026-16554",
+        "DEBIAN-CVE-2026-29036",
+        "DEBIAN-CVE-2026-67215",
+        "DEBIAN-CVE-2026-67216",
+        "DEBIAN-CVE-2026-67217",
+        "DEBIAN-CVE-2026-87933"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "coreutils",
+      "version": "9.1-1",
+      "ids": [
+        "DEBIAN-CVE-2016-2781",
+        "DEBIAN-CVE-2017-18018",
+        "DEBIAN-CVE-2025-5278",
+        "DEBIAN-CVE-2026-56391",
+        "DEBIAN-CVE-2026-56392"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "curl",
+      "version": "7.88.1-10+deb12u15",
+      "ids": [
+        "DEBIAN-CVE-2024-2379",
+        "DEBIAN-CVE-2025-0725",
+        "DEBIAN-CVE-2025-10966",
+        "DEBIAN-CVE-2025-14017",
+        "DEBIAN-CVE-2025-15079",
+        "DEBIAN-CVE-2025-15224",
+        "DEBIAN-CVE-2026-10536",
+        "DEBIAN-CVE-2026-107928",
+        "DEBIAN-CVE-2026-111482",
+        "DEBIAN-CVE-2026-111951",
+        "DEBIAN-CVE-2026-115528",
+        "DEBIAN-CVE-2026-11856",
+        "DEBIAN-CVE-2026-12064",
+        "DEBIAN-CVE-2026-124334",
+        "DEBIAN-CVE-2026-13608",
+        "DEBIAN-CVE-2026-18924",
+        "DEBIAN-CVE-2026-1965",
+        "DEBIAN-CVE-2026-19931",
+        "DEBIAN-CVE-2026-4873",
+        "DEBIAN-CVE-2026-5545",
+        "DEBIAN-CVE-2026-6253",
+        "DEBIAN-CVE-2026-6276",
+        "DEBIAN-CVE-2026-6429",
+        "DEBIAN-CVE-2026-80230",
+        "DEBIAN-CVE-2026-82209",
+        "DEBIAN-CVE-2026-8286",
+        "DEBIAN-CVE-2026-8458",
+        "DEBIAN-CVE-2026-86409",
+        "DEBIAN-CVE-2026-86410",
+        "DEBIAN-CVE-2026-86414",
+        "DEBIAN-CVE-2026-87862",
+        "DEBIAN-CVE-2026-87863",
+        "DEBIAN-CVE-2026-87864",
+        "DEBIAN-CVE-2026-87865",
+        "DEBIAN-CVE-2026-87866",
+        "DEBIAN-CVE-2026-8924",
+        "DEBIAN-CVE-2026-8926",
+        "DEBIAN-CVE-2026-8927",
+        "DEBIAN-CVE-2026-8932",
+        "DEBIAN-CVE-2026-92388",
+        "DEBIAN-CVE-2026-92389",
+        "DEBIAN-CVE-2026-92390",
+        "DEBIAN-CVE-2026-92391",
+        "DEBIAN-CVE-2026-94266",
+        "DEBIAN-CVE-2026-9547"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "cyrus-sasl2",
+      "version": "2.1.28+dfsg-10+deb12u1",
+      "ids": [
+        "DEBIAN-CVE-2026-129483"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "dash",
+      "version": "0.5.12-2",
+      "ids": [
+        "DEBIAN-CVE-2026-102473",
+        "DEBIAN-CVE-2026-102474"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "dav1d",
+      "version": "1.0.0-2+deb12u1",
+      "ids": [
+        "DEBIAN-CVE-2023-32570"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "dbus",
+      "version": "1.14.10-1~deb12u2",
+      "ids": [
+        "DEBIAN-CVE-2026-128885",
+        "DEBIAN-CVE-2026-129257"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "diffutils",
+      "version": "1:3.8-4",
+      "ids": [
+        "DEBIAN-CVE-2026-53910"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "dpkg",
+      "version": "1.21.23",
+      "ids": [
+        "DEBIAN-CVE-2026-91094"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "elfutils",
+      "version": "0.188-2.1",
+      "ids": [
+        "DEBIAN-CVE-2024-25260",
+        "DEBIAN-CVE-2025-1352",
+        "DEBIAN-CVE-2025-1365",
+        "DEBIAN-CVE-2025-1371",
+        "DEBIAN-CVE-2025-1372",
+        "DEBIAN-CVE-2025-1376",
+        "DEBIAN-CVE-2025-1377"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "expat",
+      "version": "2.5.0-1+deb12u6",
+      "ids": [
+        "DEBIAN-CVE-2023-52426",
+        "DEBIAN-CVE-2025-66382",
+        "DEBIAN-CVE-2026-139881"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "ffmpeg",
+      "version": "7:5.1.9-0+deb12u1",
+      "ids": [
+        "DEBIAN-CVE-2023-49528",
+        "DEBIAN-CVE-2023-6601",
+        "DEBIAN-CVE-2024-31578",
+        "DEBIAN-CVE-2024-35369",
+        "DEBIAN-CVE-2024-36615",
+        "DEBIAN-CVE-2025-10256",
+        "DEBIAN-CVE-2025-22921",
+        "DEBIAN-CVE-2025-52290",
+        "DEBIAN-CVE-2025-71475",
+        "DEBIAN-CVE-2025-71476",
+        "DEBIAN-CVE-2026-107660",
+        "DEBIAN-CVE-2026-107675",
+        "DEBIAN-CVE-2026-107676",
+        "DEBIAN-CVE-2026-107677",
+        "DEBIAN-CVE-2026-107678",
+        "DEBIAN-CVE-2026-107695",
+        "DEBIAN-CVE-2026-107696",
+        "DEBIAN-CVE-2026-107697",
+        "DEBIAN-CVE-2026-120210",
+        "DEBIAN-CVE-2026-120243",
+        "DEBIAN-CVE-2026-120244",
+        "DEBIAN-CVE-2026-120245",
+        "DEBIAN-CVE-2026-120246",
+        "DEBIAN-CVE-2026-120247",
+        "DEBIAN-CVE-2026-125064",
+        "DEBIAN-CVE-2026-125065",
+        "DEBIAN-CVE-2026-125066",
+        "DEBIAN-CVE-2026-125067",
+        "DEBIAN-CVE-2026-125068",
+        "DEBIAN-CVE-2026-125069",
+        "DEBIAN-CVE-2026-125070",
+        "DEBIAN-CVE-2026-125071",
+        "DEBIAN-CVE-2026-125072",
+        "DEBIAN-CVE-2026-125073",
+        "DEBIAN-CVE-2026-125095",
+        "DEBIAN-CVE-2026-125096",
+        "DEBIAN-CVE-2026-125097",
+        "DEBIAN-CVE-2026-125098",
+        "DEBIAN-CVE-2026-125099",
+        "DEBIAN-CVE-2026-125100",
+        "DEBIAN-CVE-2026-125101",
+        "DEBIAN-CVE-2026-125102",
+        "DEBIAN-CVE-2026-125103",
+        "DEBIAN-CVE-2026-125104",
+        "DEBIAN-CVE-2026-125170",
+        "DEBIAN-CVE-2026-125171",
+        "DEBIAN-CVE-2026-125172",
+        "DEBIAN-CVE-2026-125173",
+        "DEBIAN-CVE-2026-125174",
+        "DEBIAN-CVE-2026-125175",
+        "DEBIAN-CVE-2026-125176",
+        "DEBIAN-CVE-2026-125177",
+        "DEBIAN-CVE-2026-125178",
+        "DEBIAN-CVE-2026-125179",
+        "DEBIAN-CVE-2026-125181",
+        "DEBIAN-CVE-2026-125182",
+        "DEBIAN-CVE-2026-125183",
+        "DEBIAN-CVE-2026-125184",
+        "DEBIAN-CVE-2026-125185",
+        "DEBIAN-CVE-2026-125186",
+        "DEBIAN-CVE-2026-125187",
+        "DEBIAN-CVE-2026-125188",
+        "DEBIAN-CVE-2026-125190",
+        "DEBIAN-CVE-2026-125191",
+        "DEBIAN-CVE-2026-125192",
+        "DEBIAN-CVE-2026-125193",
+        "DEBIAN-CVE-2026-125194",
+        "DEBIAN-CVE-2026-125195",
+        "DEBIAN-CVE-2026-125197",
+        "DEBIAN-CVE-2026-125198",
+        "DEBIAN-CVE-2026-125199",
+        "DEBIAN-CVE-2026-125200",
+        "DEBIAN-CVE-2026-125201",
+        "DEBIAN-CVE-2026-125202",
+        "DEBIAN-CVE-2026-125203",
+        "DEBIAN-CVE-2026-125204",
+        "DEBIAN-CVE-2026-125205",
+        "DEBIAN-CVE-2026-125206",
+        "DEBIAN-CVE-2026-125207",
+        "DEBIAN-CVE-2026-125208",
+        "DEBIAN-CVE-2026-125209",
+        "DEBIAN-CVE-2026-125210",
+        "DEBIAN-CVE-2026-125211",
+        "DEBIAN-CVE-2026-125212",
+        "DEBIAN-CVE-2026-125213",
+        "DEBIAN-CVE-2026-125214",
+        "DEBIAN-CVE-2026-125215",
+        "DEBIAN-CVE-2026-125216",
+        "DEBIAN-CVE-2026-125217",
+        "DEBIAN-CVE-2026-125218",
+        "DEBIAN-CVE-2026-125219",
+        "DEBIAN-CVE-2026-125220",
+        "DEBIAN-CVE-2026-125221",
+        "DEBIAN-CVE-2026-125222",
+        "DEBIAN-CVE-2026-125224",
+        "DEBIAN-CVE-2026-125225",
+        "DEBIAN-CVE-2026-125226",
+        "DEBIAN-CVE-2026-125227",
+        "DEBIAN-CVE-2026-125228",
+        "DEBIAN-CVE-2026-125229",
+        "DEBIAN-CVE-2026-125230",
+        "DEBIAN-CVE-2026-125231",
+        "DEBIAN-CVE-2026-125232",
+        "DEBIAN-CVE-2026-125233",
+        "DEBIAN-CVE-2026-125234",
+        "DEBIAN-CVE-2026-125235",
+        "DEBIAN-CVE-2026-125236",
+        "DEBIAN-CVE-2026-125237",
+        "DEBIAN-CVE-2026-125238",
+        "DEBIAN-CVE-2026-125239",
+        "DEBIAN-CVE-2026-125241",
+        "DEBIAN-CVE-2026-125242",
+        "DEBIAN-CVE-2026-125243",
+        "DEBIAN-CVE-2026-125244",
+        "DEBIAN-CVE-2026-125245",
+        "DEBIAN-CVE-2026-125246",
+        "DEBIAN-CVE-2026-125247",
+        "DEBIAN-CVE-2026-125249",
+        "DEBIAN-CVE-2026-125250",
+        "DEBIAN-CVE-2026-125251",
+        "DEBIAN-CVE-2026-125252",
+        "DEBIAN-CVE-2026-125253",
+        "DEBIAN-CVE-2026-125254",
+        "DEBIAN-CVE-2026-125255",
+        "DEBIAN-CVE-2026-125256",
+        "DEBIAN-CVE-2026-125257",
+        "DEBIAN-CVE-2026-125258",
+        "DEBIAN-CVE-2026-125259",
+        "DEBIAN-CVE-2026-125260",
+        "DEBIAN-CVE-2026-125261",
+        "DEBIAN-CVE-2026-125262",
+        "DEBIAN-CVE-2026-125263",
+        "DEBIAN-CVE-2026-125264",
+        "DEBIAN-CVE-2026-125265",
+        "DEBIAN-CVE-2026-125267",
+        "DEBIAN-CVE-2026-125268",
+        "DEBIAN-CVE-2026-125269",
+        "DEBIAN-CVE-2026-125270",
+        "DEBIAN-CVE-2026-133519",
+        "DEBIAN-CVE-2026-135703",
+        "DEBIAN-CVE-2026-135704",
+        "DEBIAN-CVE-2026-135705",
+        "DEBIAN-CVE-2026-135706",
+        "DEBIAN-CVE-2026-135707",
+        "DEBIAN-CVE-2026-135709",
+        "DEBIAN-CVE-2026-135710",
+        "DEBIAN-CVE-2026-135711",
+        "DEBIAN-CVE-2026-135712",
+        "DEBIAN-CVE-2026-135713",
+        "DEBIAN-CVE-2026-135714",
+        "DEBIAN-CVE-2026-135715",
+        "DEBIAN-CVE-2026-135716",
+        "DEBIAN-CVE-2026-135718",
+        "DEBIAN-CVE-2026-135719",
+        "DEBIAN-CVE-2026-135721",
+        "DEBIAN-CVE-2026-135722",
+        "DEBIAN-CVE-2026-135723",
+        "DEBIAN-CVE-2026-135724",
+        "DEBIAN-CVE-2026-135725",
+        "DEBIAN-CVE-2026-135726",
+        "DEBIAN-CVE-2026-135727",
+        "DEBIAN-CVE-2026-135728",
+        "DEBIAN-CVE-2026-135729",
+        "DEBIAN-CVE-2026-135730",
+        "DEBIAN-CVE-2026-135731",
+        "DEBIAN-CVE-2026-135732",
+        "DEBIAN-CVE-2026-135733",
+        "DEBIAN-CVE-2026-135734",
+        "DEBIAN-CVE-2026-135735",
+        "DEBIAN-CVE-2026-135736",
+        "DEBIAN-CVE-2026-135737",
+        "DEBIAN-CVE-2026-135738",
+        "DEBIAN-CVE-2026-135739",
+        "DEBIAN-CVE-2026-135740",
+        "DEBIAN-CVE-2026-135741",
+        "DEBIAN-CVE-2026-135742",
+        "DEBIAN-CVE-2026-135743",
+        "DEBIAN-CVE-2026-135744",
+        "DEBIAN-CVE-2026-135745",
+        "DEBIAN-CVE-2026-137076",
+        "DEBIAN-CVE-2026-137905",
+        "DEBIAN-CVE-2026-137906",
+        "DEBIAN-CVE-2026-137907",
+        "DEBIAN-CVE-2026-137908",
+        "DEBIAN-CVE-2026-137909",
+        "DEBIAN-CVE-2026-137910",
+        "DEBIAN-CVE-2026-137911",
+        "DEBIAN-CVE-2026-13858",
+        "DEBIAN-CVE-2026-144455",
+        "DEBIAN-CVE-2026-144456",
+        "DEBIAN-CVE-2026-145314",
+        "DEBIAN-CVE-2026-150003",
+        "DEBIAN-CVE-2026-150646",
+        "DEBIAN-CVE-2026-151018",
+        "DEBIAN-CVE-2026-151019",
+        "DEBIAN-CVE-2026-151020",
+        "DEBIAN-CVE-2026-151021",
+        "DEBIAN-CVE-2026-151022",
+        "DEBIAN-CVE-2026-151023",
+        "DEBIAN-CVE-2026-151024",
+        "DEBIAN-CVE-2026-151025",
+        "DEBIAN-CVE-2026-151026",
+        "DEBIAN-CVE-2026-151027",
+        "DEBIAN-CVE-2026-151028",
+        "DEBIAN-CVE-2026-151029",
+        "DEBIAN-CVE-2026-151030",
+        "DEBIAN-CVE-2026-151031",
+        "DEBIAN-CVE-2026-151032",
+        "DEBIAN-CVE-2026-151033",
+        "DEBIAN-CVE-2026-151034",
+        "DEBIAN-CVE-2026-151035",
+        "DEBIAN-CVE-2026-151036",
+        "DEBIAN-CVE-2026-151037",
+        "DEBIAN-CVE-2026-151038",
+        "DEBIAN-CVE-2026-151039",
+        "DEBIAN-CVE-2026-151040",
+        "DEBIAN-CVE-2026-151041",
+        "DEBIAN-CVE-2026-151042",
+        "DEBIAN-CVE-2026-151043",
+        "DEBIAN-CVE-2026-151044",
+        "DEBIAN-CVE-2026-151045",
+        "DEBIAN-CVE-2026-154745",
+        "DEBIAN-CVE-2026-154748",
+        "DEBIAN-CVE-2026-154752",
+        "DEBIAN-CVE-2026-154754",
+        "DEBIAN-CVE-2026-154757",
+        "DEBIAN-CVE-2026-154758",
+        "DEBIAN-CVE-2026-154760",
+        "DEBIAN-CVE-2026-154761",
+        "DEBIAN-CVE-2026-154762",
+        "DEBIAN-CVE-2026-154763",
+        "DEBIAN-CVE-2026-154764",
+        "DEBIAN-CVE-2026-154765",
+        "DEBIAN-CVE-2026-154766",
+        "DEBIAN-CVE-2026-154767",
+        "DEBIAN-CVE-2026-154768",
+        "DEBIAN-CVE-2026-154770",
+        "DEBIAN-CVE-2026-155675",
+        "DEBIAN-CVE-2026-156392",
+        "DEBIAN-CVE-2026-156393",
+        "DEBIAN-CVE-2026-156394",
+        "DEBIAN-CVE-2026-156395",
+        "DEBIAN-CVE-2026-156396",
+        "DEBIAN-CVE-2026-156397",
+        "DEBIAN-CVE-2026-156398",
+        "DEBIAN-CVE-2026-156399",
+        "DEBIAN-CVE-2026-156400",
+        "DEBIAN-CVE-2026-156401",
+        "DEBIAN-CVE-2026-156402",
+        "DEBIAN-CVE-2026-156403",
+        "DEBIAN-CVE-2026-156404",
+        "DEBIAN-CVE-2026-156405",
+        "DEBIAN-CVE-2026-156406",
+        "DEBIAN-CVE-2026-156407",
+        "DEBIAN-CVE-2026-156408",
+        "DEBIAN-CVE-2026-156410",
+        "DEBIAN-CVE-2026-156411",
+        "DEBIAN-CVE-2026-156412",
+        "DEBIAN-CVE-2026-156413",
+        "DEBIAN-CVE-2026-156414",
+        "DEBIAN-CVE-2026-156415",
+        "DEBIAN-CVE-2026-156416",
+        "DEBIAN-CVE-2026-18393",
+        "DEBIAN-CVE-2026-30999",
+        "DEBIAN-CVE-2026-38347",
+        "DEBIAN-CVE-2026-38350",
+        "DEBIAN-CVE-2026-52296",
+        "DEBIAN-CVE-2026-58049",
+        "DEBIAN-CVE-2026-64830",
+        "DEBIAN-CVE-2026-64832",
+        "DEBIAN-CVE-2026-64833",
+        "DEBIAN-CVE-2026-64834",
+        "DEBIAN-CVE-2026-64835",
+        "DEBIAN-CVE-2026-65703",
+        "DEBIAN-CVE-2026-65704",
+        "DEBIAN-CVE-2026-65705",
+        "DEBIAN-CVE-2026-65706",
+        "DEBIAN-CVE-2026-66036",
+        "DEBIAN-CVE-2026-66037",
+        "DEBIAN-CVE-2026-66038",
+        "DEBIAN-CVE-2026-66039",
+        "DEBIAN-CVE-2026-66040",
+        "DEBIAN-CVE-2026-70628",
+        "DEBIAN-CVE-2026-70629",
+        "DEBIAN-CVE-2026-70630",
+        "DEBIAN-CVE-2026-70631",
+        "DEBIAN-CVE-2026-70632",
+        "DEBIAN-CVE-2026-73681",
+        "DEBIAN-CVE-2026-75141",
+        "DEBIAN-CVE-2026-75142",
+        "DEBIAN-CVE-2026-75143",
+        "DEBIAN-CVE-2026-75144",
+        "DEBIAN-CVE-2026-75146",
+        "DEBIAN-CVE-2026-8461",
+        "DEBIAN-CVE-2026-90816"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "flac",
+      "version": "1.4.2+ds-2",
+      "ids": [
+        "DEBIAN-CVE-2026-132199",
+        "DEBIAN-CVE-2026-132857",
+        "DEBIAN-CVE-2026-137081"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "freetype",
+      "version": "2.12.1+dfsg-5+deb12u4",
+      "ids": [
+        "DEBIAN-CVE-2026-95512"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "game-music-emu",
+      "version": "0.6.3-6",
+      "ids": [
+        "DEBIAN-CVE-2026-111152",
+        "DEBIAN-CVE-2026-111153",
+        "DEBIAN-CVE-2026-151647",
+        "DEBIAN-CVE-2026-151648"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "gcc-12",
+      "version": "12.2.0-14+deb12u1",
+      "ids": [
+        "DEBIAN-CVE-2022-27943",
+        "DEBIAN-CVE-2026-102010",
+        "DEBIAN-CVE-2026-114690",
+        "DEBIAN-CVE-2026-114691",
+        "DEBIAN-CVE-2026-115456",
+        "DEBIAN-CVE-2026-125709",
+        "DEBIAN-CVE-2026-95619"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "gdk-pixbuf",
+      "version": "2.42.10+dfsg-1+deb12u4",
+      "ids": [
+        "DEBIAN-CVE-2026-16768",
+        "DEBIAN-CVE-2026-18090",
+        "DEBIAN-CVE-2026-81893"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "glib2.0",
+      "version": "2.74.6-2+deb12u9",
+      "ids": [
+        "DEBIAN-CVE-2012-0039",
+        "DEBIAN-CVE-2026-113626",
+        "DEBIAN-CVE-2026-139844",
+        "DEBIAN-CVE-2026-140063",
+        "DEBIAN-CVE-2026-140124",
+        "DEBIAN-CVE-2026-15588",
+        "DEBIAN-CVE-2026-16118",
+        "DEBIAN-CVE-2026-58010",
+        "DEBIAN-CVE-2026-58011",
+        "DEBIAN-CVE-2026-58012",
+        "DEBIAN-CVE-2026-58013",
+        "DEBIAN-CVE-2026-58014",
+        "DEBIAN-CVE-2026-58015",
+        "DEBIAN-CVE-2026-58016",
+        "DEBIAN-CVE-2026-86469"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "glibc",
+      "version": "2.36-9+deb12u14",
+      "ids": [
+        "DEBIAN-CVE-2010-4756",
+        "DEBIAN-CVE-2018-20796",
+        "DEBIAN-CVE-2019-1010022",
+        "DEBIAN-CVE-2019-1010023",
+        "DEBIAN-CVE-2019-1010024",
+        "DEBIAN-CVE-2019-1010025",
+        "DEBIAN-CVE-2019-9192",
+        "DEBIAN-CVE-2026-100290",
+        "DEBIAN-CVE-2026-115819",
+        "DEBIAN-CVE-2026-121757",
+        "DEBIAN-CVE-2026-121758",
+        "DEBIAN-CVE-2026-124024",
+        "DEBIAN-CVE-2026-126765",
+        "DEBIAN-CVE-2026-136270",
+        "DEBIAN-CVE-2026-145112",
+        "DEBIAN-CVE-2026-146837",
+        "DEBIAN-CVE-2026-146838",
+        "DEBIAN-CVE-2026-148716",
+        "DEBIAN-CVE-2026-18374",
+        "DEBIAN-CVE-2026-19499",
+        "DEBIAN-CVE-2026-19542",
+        "DEBIAN-CVE-2026-5435",
+        "DEBIAN-CVE-2026-5450",
+        "DEBIAN-CVE-2026-5928",
+        "DEBIAN-CVE-2026-6238",
+        "DEBIAN-CVE-2026-6368",
+        "DEBIAN-CVE-2026-6791",
+        "DEBIAN-CVE-2026-77117",
+        "DEBIAN-CVE-2026-80489",
+        "DEBIAN-CVE-2026-84243",
+        "DEBIAN-CVE-2026-8674",
+        "DEBIAN-CVE-2026-86805",
+        "DEBIAN-CVE-2026-89092",
+        "DEBIAN-CVE-2026-95818",
+        "DEBIAN-CVE-2026-97399",
+        "DLA-4975-1"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "gnupg2",
+      "version": "2.2.40-1.1+deb12u2",
+      "ids": [
+        "DEBIAN-CVE-2022-3219",
+        "DEBIAN-CVE-2025-30258",
+        "DEBIAN-CVE-2025-68972",
+        "DEBIAN-CVE-2026-105712",
+        "DEBIAN-CVE-2026-57062"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "gnutls28",
+      "version": "3.7.9-2+deb12u7",
+      "ids": [
+        "DEBIAN-CVE-2011-3389",
+        "DEBIAN-CVE-2026-127039",
+        "DEBIAN-CVE-2026-127040",
+        "DEBIAN-CVE-2026-127231",
+        "DEBIAN-CVE-2026-67693",
+        "DEBIAN-CVE-2026-88647",
+        "DEBIAN-CVE-2026-88648",
+        "DEBIAN-CVE-2026-95184",
+        "DEBIAN-CVE-2026-95210"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "gzip",
+      "version": "1.12-1",
+      "ids": [
+        "DEBIAN-CVE-2026-41991",
+        "DEBIAN-CVE-2026-41992"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "harfbuzz",
+      "version": "6.0.0+dfsg-3",
+      "ids": [
+        "DEBIAN-CVE-2023-25193",
+        "DEBIAN-CVE-2026-22693"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "icu",
+      "version": "72.1-3+deb12u1",
+      "ids": [
+        "DEBIAN-CVE-2026-137326"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "intel-mediasdk",
+      "version": "22.5.4-1",
+      "ids": [
+        "DEBIAN-CVE-2023-22656",
+        "DEBIAN-CVE-2023-45221",
+        "DEBIAN-CVE-2023-47169",
+        "DEBIAN-CVE-2023-47282",
+        "DEBIAN-CVE-2023-48368",
+        "DEBIAN-CVE-2023-48727",
+        "DEBIAN-CVE-2024-21783",
+        "DEBIAN-CVE-2024-21808",
+        "DEBIAN-CVE-2024-28030",
+        "DEBIAN-CVE-2024-28051"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "jbigkit",
+      "version": "2.1-6.1",
+      "ids": [
+        "DEBIAN-CVE-2017-9937"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "jpeg-xl",
+      "version": "0.7.0-10+deb12u1",
+      "ids": [
+        "DEBIAN-CVE-2021-36691",
+        "DEBIAN-CVE-2025-12474",
+        "DEBIAN-CVE-2025-70103",
+        "DEBIAN-CVE-2026-52584",
+        "DEBIAN-CVE-2026-82522"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "krb5",
+      "version": "1.20.1-2+deb12u5",
+      "ids": [
+        "DEBIAN-CVE-2018-5709",
+        "DEBIAN-CVE-2024-26458",
+        "DEBIAN-CVE-2024-26461",
+        "DEBIAN-CVE-2026-107364",
+        "DEBIAN-CVE-2026-107708",
+        "DEBIAN-CVE-2026-107778",
+        "DEBIAN-CVE-2026-107884",
+        "DEBIAN-CVE-2026-111423",
+        "DEBIAN-CVE-2026-112314",
+        "DEBIAN-CVE-2026-112315",
+        "DEBIAN-CVE-2026-112316",
+        "DEBIAN-CVE-2026-112317",
+        "DEBIAN-CVE-2026-112318",
+        "DEBIAN-CVE-2026-112319",
+        "DEBIAN-CVE-2026-112320",
+        "DEBIAN-CVE-2026-112321",
+        "DEBIAN-CVE-2026-112322",
+        "DEBIAN-CVE-2026-112323",
+        "DEBIAN-CVE-2026-118380",
+        "DEBIAN-CVE-2026-11850",
+        "DEBIAN-CVE-2026-119079",
+        "DEBIAN-CVE-2026-131917",
+        "DEBIAN-CVE-2026-131918",
+        "DEBIAN-CVE-2026-137717",
+        "DEBIAN-CVE-2026-138338",
+        "DEBIAN-CVE-2026-144713",
+        "DEBIAN-CVE-2026-144714",
+        "DEBIAN-CVE-2026-144715",
+        "DEBIAN-CVE-2026-144716",
+        "DEBIAN-CVE-2026-71199",
+        "DEBIAN-CVE-2026-71200"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "lcms2",
+      "version": "2.14-2+deb12u1",
+      "ids": [
+        "DEBIAN-CVE-2025-29070"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "libass",
+      "version": "1:0.17.1-1+deb12u1",
+      "ids": [
+        "DEBIAN-CVE-2026-95127"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "libbluray",
+      "version": "1:1.3.4-1",
+      "ids": [
+        "DEBIAN-CVE-2026-112282",
+        "DEBIAN-CVE-2026-112283"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "libcaca",
+      "version": "0.99.beta20-3+deb12u1",
+      "ids": [
+        "DEBIAN-CVE-2022-0856",
+        "DEBIAN-CVE-2026-150132",
+        "DEBIAN-CVE-2026-150133",
+        "DEBIAN-CVE-2026-150134"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "libcdio",
+      "version": "2.1.0-4",
+      "ids": [
+        "DEBIAN-CVE-2026-146825"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "libdate-manip-perl",
+      "version": "6.91-1",
+      "ids": [
+        "DEBIAN-CVE-2026-60074",
+        "DEBIAN-CVE-2026-60075"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "libewf",
+      "version": "20140813-1",
+      "ids": [
+        "DEBIAN-CVE-2026-111159"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "libgcrypt20",
+      "version": "1.10.1-3+deb12u1",
+      "ids": [
+        "DEBIAN-CVE-2018-6829",
+        "DEBIAN-CVE-2024-2236"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "libglvnd",
+      "version": "1.6.0-1",
+      "ids": [
+        "DEBIAN-CVE-2023-45924"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "libpng1.6",
+      "version": "1.6.39-2+deb12u6",
+      "ids": [
+        "DEBIAN-CVE-2021-4214",
+        "DEBIAN-CVE-2025-28162",
+        "DEBIAN-CVE-2025-28164",
+        "DEBIAN-CVE-2026-3713"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "libraw",
+      "version": "0.20.2-2.1+deb12u2",
+      "ids": [
+        "DEBIAN-CVE-2020-24890",
+        "DEBIAN-CVE-2026-135177",
+        "DEBIAN-CVE-2026-150694",
+        "DEBIAN-CVE-2026-150718",
+        "DEBIAN-CVE-2026-88387"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "libsndfile",
+      "version": "1.2.0-1+deb12u1",
+      "ids": [
+        "DEBIAN-CVE-2024-50613",
+        "DEBIAN-CVE-2025-56226",
+        "DEBIAN-CVE-2026-109828",
+        "DEBIAN-CVE-2026-159355",
+        "DEBIAN-CVE-2026-159356",
+        "DEBIAN-CVE-2026-37555",
+        "DEBIAN-CVE-2026-88372",
+        "DEBIAN-CVE-2026-88386"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "libtasn1-6",
+      "version": "4.19.0-2+deb12u1",
+      "ids": [
+        "DEBIAN-CVE-2025-13151"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "libtheora",
+      "version": "1.1.1+dfsg.1-16.1+deb12u1",
+      "ids": [
+        "DEBIAN-CVE-2026-5673"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "libtirpc",
+      "version": "1.3.3+ds-1",
+      "ids": [
+        "DEBIAN-CVE-2026-104357",
+        "DEBIAN-CVE-2026-141999",
+        "DEBIAN-CVE-2026-85231",
+        "DEBIAN-CVE-2026-85977"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "libusb-1.0",
+      "version": "2:1.0.26-1",
+      "ids": [
+        "DEBIAN-CVE-2026-23679",
+        "DEBIAN-CVE-2026-47104"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "libva",
+      "version": "2.17.0-1",
+      "ids": [
+        "DEBIAN-CVE-2026-56438"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "libvmdk",
+      "version": "20200926-2",
+      "ids": [
+        "DEBIAN-CVE-2026-123268",
+        "DEBIAN-CVE-2026-123269"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "libvorbis",
+      "version": "1.3.7-1",
+      "ids": [
+        "DEBIAN-CVE-2026-137078",
+        "DEBIAN-CVE-2026-137079"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "libx11",
+      "version": "2:1.8.4-2+deb12u2",
+      "ids": [
+        "DEBIAN-CVE-2026-88806",
+        "DEBIAN-CVE-2026-94283",
+        "DEBIAN-CVE-2026-94284",
+        "DEBIAN-CVE-2026-94285"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "libxi",
+      "version": "2:1.8-1",
+      "ids": [
+        "DEBIAN-CVE-2026-109089",
+        "DEBIAN-CVE-2026-109090",
+        "DEBIAN-CVE-2026-93541",
+        "DEBIAN-CVE-2026-93542",
+        "DEBIAN-CVE-2026-93543",
+        "DEBIAN-CVE-2026-93544",
+        "DEBIAN-CVE-2026-93545",
+        "DEBIAN-CVE-2026-94281",
+        "DEBIAN-CVE-2026-94282"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "libxml2",
+      "version": "2.9.14+dfsg-1.3~deb12u6",
+      "ids": [
+        "DEBIAN-CVE-2026-11979",
+        "DEBIAN-CVE-2026-137067",
+        "DEBIAN-CVE-2026-137068",
+        "DEBIAN-CVE-2026-137069",
+        "DEBIAN-CVE-2026-137072",
+        "DEBIAN-CVE-2026-137073",
+        "DEBIAN-CVE-2026-137074",
+        "DEBIAN-CVE-2026-137075",
+        "DEBIAN-CVE-2026-137082",
+        "DEBIAN-CVE-2026-156182",
+        "DEBIAN-CVE-2026-6653",
+        "DEBIAN-CVE-2026-74860",
+        "DEBIAN-CVE-2026-76781",
+        "DEBIAN-CVE-2026-86138",
+        "DEBIAN-CVE-2026-86140",
+        "DEBIAN-CVE-2026-86142",
+        "DEBIAN-CVE-2026-86143",
+        "DEBIAN-CVE-2026-86144"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "libxrender",
+      "version": "1:0.9.10-1.1",
+      "ids": [
+        "DEBIAN-CVE-2026-88807"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "libzstd",
+      "version": "1.5.4+dfsg2-5",
+      "ids": [
+        "DEBIAN-CVE-2026-124851",
+        "DLA-4946-1"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "llvm-toolchain-15",
+      "version": "1:15.0.6-4",
+      "ids": [
+        "DEBIAN-CVE-2023-26924",
+        "DEBIAN-CVE-2023-29932",
+        "DEBIAN-CVE-2023-29933",
+        "DEBIAN-CVE-2023-29934",
+        "DEBIAN-CVE-2023-29935",
+        "DEBIAN-CVE-2023-29939",
+        "DEBIAN-CVE-2023-29941",
+        "DEBIAN-CVE-2023-29942",
+        "DEBIAN-CVE-2024-31852",
+        "DEBIAN-CVE-2024-7883"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "mbedtls",
+      "version": "2.28.3-1",
+      "ids": [
+        "DEBIAN-CVE-2018-1000520",
+        "DEBIAN-CVE-2023-43615",
+        "DEBIAN-CVE-2024-23170",
+        "DEBIAN-CVE-2024-23775",
+        "DEBIAN-CVE-2024-28755",
+        "DEBIAN-CVE-2024-28960",
+        "DEBIAN-CVE-2024-45157",
+        "DEBIAN-CVE-2025-27809",
+        "DEBIAN-CVE-2025-27810",
+        "DEBIAN-CVE-2025-47917",
+        "DEBIAN-CVE-2025-48965",
+        "DEBIAN-CVE-2025-52496",
+        "DEBIAN-CVE-2025-52497",
+        "DEBIAN-CVE-2025-54764",
+        "DEBIAN-CVE-2025-59438",
+        "DEBIAN-CVE-2025-66442",
+        "DEBIAN-CVE-2026-115488",
+        "DEBIAN-CVE-2026-115489",
+        "DEBIAN-CVE-2026-115490",
+        "DEBIAN-CVE-2026-115491",
+        "DEBIAN-CVE-2026-115492",
+        "DEBIAN-CVE-2026-115493",
+        "DEBIAN-CVE-2026-116375",
+        "DEBIAN-CVE-2026-116462",
+        "DEBIAN-CVE-2026-25832",
+        "DEBIAN-CVE-2026-25833",
+        "DEBIAN-CVE-2026-25835",
+        "DEBIAN-CVE-2026-34871",
+        "DEBIAN-CVE-2026-34872",
+        "DEBIAN-CVE-2026-34873",
+        "DEBIAN-CVE-2026-34874",
+        "DEBIAN-CVE-2026-34875",
+        "DEBIAN-CVE-2026-34876",
+        "DEBIAN-CVE-2026-34877",
+        "DEBIAN-CVE-2026-35336",
+        "DEBIAN-CVE-2026-49300",
+        "DEBIAN-CVE-2026-50579",
+        "DEBIAN-CVE-2026-50580",
+        "DEBIAN-CVE-2026-50581",
+        "DEBIAN-CVE-2026-50582",
+        "DEBIAN-CVE-2026-50583",
+        "DEBIAN-CVE-2026-50584",
+        "DEBIAN-CVE-2026-50585",
+        "DEBIAN-CVE-2026-50586",
+        "DEBIAN-CVE-2026-50587",
+        "DEBIAN-CVE-2026-50588",
+        "DEBIAN-CVE-2026-50640",
+        "DEBIAN-CVE-2026-50713",
+        "DEBIAN-CVE-2026-54435",
+        "DEBIAN-CVE-2026-54441",
+        "DEBIAN-CVE-2026-73064",
+        "DEBIAN-CVE-2026-90469",
+        "DEBIAN-CVE-2026-90470",
+        "DEBIAN-CVE-2026-90475",
+        "DEBIAN-CVE-2026-93776",
+        "DEBIAN-CVE-2026-93777",
+        "DEBIAN-CVE-2026-93831",
+        "DEBIAN-CVE-2026-93833",
+        "DEBIAN-CVE-2026-93835",
+        "DEBIAN-CVE-2026-93842",
+        "DEBIAN-CVE-2026-93843",
+        "DEBIAN-CVE-2026-93844",
+        "DEBIAN-CVE-2026-93845"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "mesa",
+      "version": "22.3.6-1+deb12u2",
+      "ids": [
+        "DEBIAN-CVE-2023-45913",
+        "DEBIAN-CVE-2023-45919",
+        "DEBIAN-CVE-2023-45922",
+        "DEBIAN-CVE-2023-45931"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "ncurses",
+      "version": "6.4-4",
+      "ids": [
+        "DEBIAN-CVE-2023-50495",
+        "DEBIAN-CVE-2025-6141",
+        "DEBIAN-CVE-2025-69720"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "nghttp2",
+      "version": "1.52.0-1+deb12u3",
+      "ids": [
+        "DEBIAN-CVE-2026-58055"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "ntfs-3g",
+      "version": "1:2022.10.3-1+deb12u4",
+      "ids": [
+        "DEBIAN-CVE-2026-138546",
+        "DEBIAN-CVE-2026-156899",
+        "DEBIAN-CVE-2026-156904",
+        "DEBIAN-CVE-2026-156906",
+        "DEBIAN-CVE-2026-156908"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "openjpeg2",
+      "version": "2.5.0-2+deb12u3",
+      "ids": [
+        "DEBIAN-CVE-2016-10505",
+        "DEBIAN-CVE-2016-9113",
+        "DEBIAN-CVE-2016-9114",
+        "DEBIAN-CVE-2016-9115",
+        "DEBIAN-CVE-2016-9116",
+        "DEBIAN-CVE-2016-9117",
+        "DEBIAN-CVE-2016-9580",
+        "DEBIAN-CVE-2016-9581",
+        "DEBIAN-CVE-2018-16376",
+        "DEBIAN-CVE-2019-6988",
+        "DEBIAN-CVE-2023-39327",
+        "DEBIAN-CVE-2023-39328",
+        "DEBIAN-CVE-2023-39329",
+        "DEBIAN-CVE-2026-107080",
+        "DEBIAN-CVE-2026-147812"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "openldap",
+      "version": "2.5.13+dfsg-5",
+      "ids": [
+        "DEBIAN-CVE-2015-3276",
+        "DEBIAN-CVE-2017-14159",
+        "DEBIAN-CVE-2017-17740",
+        "DEBIAN-CVE-2020-15719",
+        "DEBIAN-CVE-2023-2953",
+        "DEBIAN-CVE-2026-22185"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "openssl",
+      "version": "3.0.22-1~deb12u2",
+      "ids": [
+        "DEBIAN-CVE-2025-27587",
+        "DEBIAN-CVE-2026-107493",
+        "DEBIAN-CVE-2026-107496",
+        "DEBIAN-CVE-2026-120664",
+        "DEBIAN-CVE-2026-120666",
+        "DEBIAN-CVE-2026-121481",
+        "DEBIAN-CVE-2026-84786",
+        "DEBIAN-CVE-2026-95690"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "p11-kit",
+      "version": "0.24.1-2",
+      "ids": [
+        "DEBIAN-CVE-2026-13757",
+        "DEBIAN-CVE-2026-18938"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "pam",
+      "version": "1.5.2-6+deb12u2",
+      "ids": [
+        "DEBIAN-CVE-2024-10041",
+        "DEBIAN-CVE-2024-22365",
+        "DEBIAN-CVE-2025-6020",
+        "DEBIAN-CVE-2025-8941",
+        "DEBIAN-CVE-2026-137898",
+        "DEBIAN-CVE-2026-54411",
+        "DLA-4941-1"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "pango1.0",
+      "version": "1.50.12+ds-1",
+      "ids": [
+        "DEBIAN-CVE-2026-147322",
+        "DEBIAN-CVE-2026-147323"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "perl",
+      "version": "5.36.0-7+deb12u4",
+      "ids": [
+        "DEBIAN-CVE-2011-4116",
+        "DEBIAN-CVE-2023-31486",
+        "DEBIAN-CVE-2026-139841",
+        "DEBIAN-CVE-2026-139842",
+        "DEBIAN-CVE-2026-139843",
+        "DEBIAN-CVE-2026-139845",
+        "DEBIAN-CVE-2026-148636",
+        "DEBIAN-CVE-2026-151128",
+        "DEBIAN-CVE-2026-151129",
+        "DEBIAN-CVE-2026-15534",
+        "DEBIAN-CVE-2026-40558",
+        "DEBIAN-CVE-2026-82560",
+        "DEBIAN-CVE-2026-9538"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "pixman",
+      "version": "0.42.2-1",
+      "ids": [
+        "DEBIAN-CVE-2023-37769"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "pocketsphinx",
+      "version": "0.8+5prealpha+1-15",
+      "ids": [
+        "DEBIAN-CVE-2026-142205"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "popt",
+      "version": "1.19+dfsg-1",
+      "ids": [
+        "DEBIAN-CVE-2026-18739",
+        "DEBIAN-CVE-2026-18743",
+        "DEBIAN-CVE-2026-18839"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "rtmpdump",
+      "version": "2.4+20151223.gitfa8646d.1-2",
+      "ids": [
+        "DEBIAN-CVE-2026-112060",
+        "DEBIAN-CVE-2026-112061"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "shadow",
+      "version": "1:4.13+dfsg1-1+deb12u2",
+      "ids": [
+        "DEBIAN-CVE-2007-5686",
+        "DEBIAN-CVE-2024-56433",
+        "DEBIAN-CVE-2026-150246",
+        "DLA-4990-1"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "slang2",
+      "version": "2.3.3-3",
+      "ids": [
+        "DEBIAN-CVE-2023-45927",
+        "DEBIAN-CVE-2023-45929"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "sleuthkit",
+      "version": "4.11.1+dfsg-1",
+      "ids": [
+        "DEBIAN-CVE-2018-11737",
+        "DEBIAN-CVE-2018-11738",
+        "DEBIAN-CVE-2018-11739",
+        "DEBIAN-CVE-2018-11740",
+        "DEBIAN-CVE-2019-14531",
+        "DEBIAN-CVE-2019-14532",
+        "DEBIAN-CVE-2026-120453",
+        "DEBIAN-CVE-2026-120454",
+        "DEBIAN-CVE-2026-40024",
+        "DEBIAN-CVE-2026-40025",
+        "DEBIAN-CVE-2026-40026"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "speex",
+      "version": "1.2.1-2",
+      "ids": [
+        "DEBIAN-CVE-2026-116741"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "sqlite3",
+      "version": "3.40.1-2+deb12u2",
+      "ids": [
+        "DEBIAN-CVE-2021-45346",
+        "DEBIAN-CVE-2025-29088",
+        "DEBIAN-CVE-2025-70873",
+        "DEBIAN-CVE-2025-7458",
+        "DEBIAN-CVE-2026-11822",
+        "DEBIAN-CVE-2026-11824",
+        "DEBIAN-CVE-2026-119371",
+        "DEBIAN-CVE-2026-119372",
+        "DEBIAN-CVE-2026-119373",
+        "DEBIAN-CVE-2026-119375",
+        "DEBIAN-CVE-2026-119376",
+        "DEBIAN-CVE-2026-119377",
+        "DEBIAN-CVE-2026-119378",
+        "DEBIAN-CVE-2026-119379",
+        "DEBIAN-CVE-2026-119586",
+        "DEBIAN-CVE-2026-119591",
+        "DEBIAN-CVE-2026-145576",
+        "DEBIAN-CVE-2026-145577",
+        "DEBIAN-CVE-2026-152923",
+        "DEBIAN-CVE-2026-154739",
+        "DEBIAN-CVE-2026-154740",
+        "DEBIAN-CVE-2026-154741",
+        "DEBIAN-CVE-2026-154742",
+        "DEBIAN-CVE-2026-156327",
+        "DEBIAN-CVE-2026-156328",
+        "DEBIAN-CVE-2026-156329",
+        "DEBIAN-CVE-2026-156330",
+        "DEBIAN-CVE-2026-156331",
+        "DEBIAN-CVE-2026-156332",
+        "DEBIAN-CVE-2026-156333",
+        "DEBIAN-CVE-2026-156334",
+        "DEBIAN-CVE-2026-156335",
+        "DEBIAN-CVE-2026-159445",
+        "DEBIAN-CVE-2026-159446",
+        "DEBIAN-CVE-2026-159447",
+        "DEBIAN-CVE-2026-159448",
+        "DEBIAN-CVE-2026-159449",
+        "DEBIAN-CVE-2026-159450",
+        "DEBIAN-CVE-2026-159451",
+        "DEBIAN-CVE-2026-159452",
+        "DEBIAN-CVE-2026-159453",
+        "DEBIAN-CVE-2026-159454",
+        "DEBIAN-CVE-2026-159455",
+        "DEBIAN-CVE-2026-159456",
+        "DEBIAN-CVE-2026-159457",
+        "DEBIAN-CVE-2026-159458",
+        "DEBIAN-CVE-2026-159459",
+        "DEBIAN-CVE-2026-159460",
+        "DEBIAN-CVE-2026-159502",
+        "DEBIAN-CVE-2026-159503",
+        "DEBIAN-CVE-2026-159504",
+        "DEBIAN-CVE-2026-50812",
+        "DEBIAN-CVE-2026-50813"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "systemd",
+      "version": "252.39-1~deb12u2",
+      "ids": [
+        "DEBIAN-CVE-2013-4392",
+        "DEBIAN-CVE-2023-31437",
+        "DEBIAN-CVE-2023-31438",
+        "DEBIAN-CVE-2023-31439",
+        "DEBIAN-CVE-2026-15059",
+        "DEBIAN-CVE-2026-16742"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "tar",
+      "version": "1.34+dfsg-1.2+deb12u1",
+      "ids": [
+        "DEBIAN-CVE-2005-2541",
+        "DEBIAN-CVE-2026-18477",
+        "DEBIAN-CVE-2026-18508",
+        "DEBIAN-CVE-2026-5704"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "tiff",
+      "version": "4.5.0-6+deb12u5",
+      "ids": [
+        "DEBIAN-CVE-2017-16232",
+        "DEBIAN-CVE-2018-10126",
+        "DEBIAN-CVE-2022-1210",
+        "DEBIAN-CVE-2023-1916",
+        "DEBIAN-CVE-2023-3164",
+        "DEBIAN-CVE-2023-52355",
+        "DEBIAN-CVE-2023-6228",
+        "DEBIAN-CVE-2023-6277",
+        "DEBIAN-CVE-2025-61143",
+        "DEBIAN-CVE-2025-61144",
+        "DEBIAN-CVE-2025-61145",
+        "DEBIAN-CVE-2025-8176",
+        "DEBIAN-CVE-2025-8177",
+        "DEBIAN-CVE-2025-8534",
+        "DEBIAN-CVE-2025-8851",
+        "DEBIAN-CVE-2025-8961",
+        "DEBIAN-CVE-2025-9165",
+        "DEBIAN-CVE-2026-36849",
+        "DEBIAN-CVE-2026-52491",
+        "DEBIAN-CVE-2026-52492"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "util-linux",
+      "version": "2.38.1-5+deb12u4",
+      "ids": [
+        "DEBIAN-CVE-2022-0563",
+        "DEBIAN-CVE-2025-14104",
+        "DEBIAN-CVE-2026-3184"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "x264",
+      "version": "2:0.164.3095+gitbaee400-3",
+      "ids": [
+        "DEBIAN-CVE-2025-25467"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "zlib",
+      "version": "1:1.2.13.dfsg-1",
+      "ids": [
+        "DEBIAN-CVE-2023-45853",
+        "DEBIAN-CVE-2026-27171",
+        "DEBIAN-CVE-2026-85091",
+        "DLA-4951-1"
+      ]
+    },
+    {
+      "ecosystem": "Debian:12",
+      "package": "zvbi",
+      "version": "0.2.41-1+deb12u1",
+      "ids": [
+        "DEBIAN-CVE-2026-110654"
+      ]
+    },
+    {
+      "ecosystem": "PyPI",
+      "package": "pip",
+      "version": "25.0.1",
+      "ids": [
+        "GHSA-4xh5-x5gv-qwph",
+        "GHSA-58qw-9mgm-455v",
+        "GHSA-6vgw-5pg2-w6jp",
+        "GHSA-jp4c-xjxw-mgf9",
+        "GHSA-qwm4-qh6w-59xr",
+        "GHSA-wf93-45jw-7689",
+        "PYSEC-2026-1795",
+        "PYSEC-2026-1796",
+        "PYSEC-2026-196",
+        "PYSEC-2026-2875",
+        "PYSEC-2026-2876",
+        "PYSEC-2026-3721"
+      ]
+    }
+  ]
+}

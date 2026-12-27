@@ -1,0 +1,723 @@
+{
+  "artifact": 17977126973,
+  "columns": [
+    "width",
+    "height",
+    "sha256"
+  ],
+  "images": {
+    "screenshots/1280-01-sign-in.png": [
+      1280,
+      900,
+      "a3110b3875a61b4e40aaf9fdbff7c7411fd8739f0d73cfd60fe2e35f517a1d17"
+    ],
+    "screenshots/1280-02-dashboard.png": [
+      1280,
+      900,
+      "ae69b38dca5aa6d497f50a8ce6c5c400251b0028f6df9ce570571a8de0af1a1d"
+    ],
+    "screenshots/1280-03-system-checks.png": [
+      984,
+      805,
+      "417db93dd493ecb17c95e6407987a60af36786b6353ad0417c5ad6c9887b7499"
+    ],
+    "screenshots/1280-04-destinations.png": [
+      984,
+      1633,
+      "0dea8390d232f67743af3eea6619392996bf50ec1f4a7ca38d4812de4c581d0d"
+    ],
+    "screenshots/1280-05-setup-test.png": [
+      984,
+      321,
+      "c7c1b1c72438634ed16b480c8f132dbdaff4edfdbee9d25e18127eef94b39c16"
+    ],
+    "screenshots/1280-06-setup-report.png": [
+      984,
+      395,
+      "d7f2d64740dfa475d151529de73adcece56a8ec4ad22e3882e3fd019970d6447"
+    ],
+    "screenshots/1280-07-import-selection.png": [
+      984,
+      999,
+      "2cf0a51117c8e3ced6caa437ba530fe66601198e41635be7ead246edb07f4a20"
+    ],
+    "screenshots/1280-08-import-preflight.png": [
+      984,
+      1267,
+      "281743f58e82b433eb0b1ec7c2dfef717bffcd9ce38f82a081435284e90ab02e"
+    ],
+    "screenshots/1280-09-import-report.png": [
+      984,
+      850,
+      "366720f031537a27c8fded0c515371ae4e498fe895652e46168269cd2bae2cdd"
+    ],
+    "screenshots/1280-10-performance.png": [
+      984,
+      858,
+      "ef6f2c0854945dc11ad2566ce78abe8b669b975dc6e0322e1ff608290f6ee849"
+    ],
+    "screenshots/1280-11-manual-activation.png": [
+      984,
+      461,
+      "86a4e07ef8dcba9e49bafebe81e3cf0348284718ffbcb6b2586d9890dacb0ec5"
+    ],
+    "screenshots/1280-12-diagnostics.png": [
+      984,
+      1763,
+      "d4e580ff1cb9f54ddc6884c9639d4c94af2aeef25df55f1797338e31082d44df"
+    ],
+    "screenshots/1280-13-image-preflight.png": [
+      984,
+      628,
+      "1473285b0988797ac3f53f657e84a945d52e0fb563aeea000a819d2a9990e7c6"
+    ],
+    "screenshots/1280-14-library.png": [
+      984,
+      408,
+      "d67846c3e49c5570a39d3b872e68dc917ef31a4d8d55e7b7114e648ce0d3cc2b"
+    ],
+    "screenshots/1280-15-image-extraction.png": [
+      984,
+      1735,
+      "e5aaec55036d8acd35b20af8c4d40f06cb22690175543b70275477a7dc8cb0a6"
+    ],
+    "screenshots/1280-16-metadata-recovery.png": [
+      984,
+      1735,
+      "b25d8d11b445ddc81adefbf0be29ed77bd1327ed97fb4d4e67aa300b1a6a2649"
+    ],
+    "screenshots/1280-17-recovery-report.png": [
+      984,
+      783,
+      "4bd046645e04e836e454c432109a74f0101c4b2c1f678d76120bd291485f6168"
+    ],
+    "screenshots/1280-18-signature-recovery.png": [
+      984,
+      1075,
+      "9d51ce7fd66cbd774bd90cb22bc949597fe248fa63793b81ad43cbe96e543a65"
+    ],
+    "screenshots/1280-19-queue-and-scheduling.png": [
+      984,
+      666,
+      "b9521e14323fd732bde20ecde8ae4d956a09f33508a9dcc7afd360aa227786b1"
+    ],
+    "screenshots/1280-20-history.png": [
+      984,
+      1738,
+      "77086505234381050ee86eed68db87d55e499b1b0330db27434ce623b77ec83b"
+    ],
+    "screenshots/1280-21-device-registry.png": [
+      984,
+      407,
+      "8578e2410d005f30b76c153256d2711759c191e0d3fa8155359d92ccef03aa62"
+    ],
+    "screenshots/1280-22-c-registry-blocked.png": [
+      984,
+      493,
+      "12e39640d3950b1051dbf3291c57f6a6274248ba9788e5137fd13fee66a6c43a"
+    ],
+    "screenshots/1280-23-c-activation-blocked.png": [
+      984,
+      461,
+      "fed8163dd028dfa5399679997ab7495c42d8796463cb6fdce0a09ff0d8d23821"
+    ],
+    "screenshots/1280-24-c-fixture-intent.png": [
+      984,
+      683,
+      "1f9595bf7ce614b980ab740980d5936c3433de7de7b5cc929713b9724c452063"
+    ],
+    "screenshots/1280-25-c-fixture-blocked.png": [
+      984,
+      683,
+      "a312ee5dd06719ada1098a7fe42fc39b52cd537e2324a0e890eef5bc20a609e8"
+    ],
+    "screenshots/1280-26-native-import-preview.png": [
+      984,
+      1185,
+      "85616fda41fa48890bdd9e4cfd8ad0065ff7652b7e61d258fe87035fb36b3e84"
+    ],
+    "screenshots/1280-27-native-import-report.png": [
+      984,
+      911,
+      "10fc23e73e66c5a151d33bf5f6a19fae305ee531369b40de3a0f3c5f6b5be74d"
+    ],
+    "screenshots/1280-28-destination-review.png": [
+      984,
+      1633,
+      "e712656c41572413f188568b28a253fe4793c246117afa824a5a9c207527b555"
+    ],
+    "screenshots/1280-29-registered-image.png": [
+      984,
+      428,
+      "a1abef2ccfe324d7fdf4b870422fbcc8cab43fa10348e6b97b7f47f72bbdb4b6"
+    ],
+    "screenshots/1280-30-image-verify-report.png": [
+      984,
+      407,
+      "c25c66bdc43b1015c9abe350377cb7f09b2f78838b8d539178c8c8b31915f526"
+    ],
+    "screenshots/1280-31-native-saved-tree.png": [
+      984,
+      1756,
+      "acbac5988c665f68adf51ab8ebf00c3a1611977cea6382bacaa8f7ba14630806"
+    ],
+    "screenshots/1280-32-native-deleted-preview.png": [
+      984,
+      1756,
+      "45f9871975def31264c96dff24364c27847e520120183b572a09dd9e9057a90d"
+    ],
+    "screenshots/1280-33-native-deleted-report.png": [
+      984,
+      763,
+      "e3c42701d5dc4f68fd650c1ffc0a6074dd36056f7e1f1aa1443025d9a6d6d2ed"
+    ],
+    "screenshots/1280-34-large-image-geometry.png": [
+      984,
+      720,
+      "e2704471ce659ffabbf7751544a0f5288b2a99bba4e71b25f8bf53f5d9c33653"
+    ],
+    "screenshots/1280-35-large-verified-native-tree.png": [
+      984,
+      1673,
+      "6eb59abc825065d57f4ed12183181793495c6f9af267682cc2aaeecf5b19e2a5"
+    ],
+    "screenshots/1280-36-large-verified-recovery-report.png": [
+      984,
+      896,
+      "dc5795e0b8a14f1f951e38504f0870b9cca993495aaf3083feb6b543f8fd19ea"
+    ],
+    "screenshots/1280-37-import-workspace.png": [
+      1280,
+      900,
+      "cb6b85a7480ccf6e891bcd9df1474b446fe686be8230df499a264d4d6178cf65"
+    ],
+    "screenshots/1280-38-filtered-selection.png": [
+      934,
+      1165,
+      "3f1e93dc7d9f88f6f0ae90e3ba55fdcbb1a95445a9ca02d1ec067685ae9cd725"
+    ],
+    "screenshots/1280-39-active-jobs.png": [
+      1280,
+      900,
+      "1bbbfac3d0524497c1f2124c428172904140aa94e85d9d9d4218dfa73be1e3d3"
+    ],
+    "screenshots/1280-40-source-comparison.png": [
+      984,
+      897,
+      "8c945972e1d50052b71e2fb376b9db7562c0a7899e3dda06190d69033a214367"
+    ],
+    "screenshots/1280-41-split-browser.png": [
+      934,
+      568,
+      "d4ae4cbcf59d11214d470a4c6d8869118a7fec70b40aa4959ec492f45afc2f19"
+    ],
+    "screenshots/1280-42-imaging-source.png": [
+      984,
+      787,
+      "616ea8059ec4cd469865786075027b7fccd052b375c48b4422fdfb01923672b0"
+    ],
+    "screenshots/1280-43-imaging-destination.png": [
+      984,
+      575,
+      "449a98f9b4161c2bc7b887308ca726021e10e225874ac93c7849291228ca5f8f"
+    ],
+    "screenshots/1280-44-recovery-file-types.png": [
+      934,
+      1105,
+      "2a3f564aa4e298b2d4ed76aaecd48df35c6b1b2366498d4dd2c7dd17d2dc5834"
+    ],
+    "screenshots/1280-45-setup-guide.png": [
+      984,
+      613,
+      "f8cfa84c97b7f0616c24583558c3da1aa59eb521e7392c05d713953dd1c19529"
+    ],
+    "screenshots/1280-46-setup-share.png": [
+      984,
+      613,
+      "7a985d231110d3d040f43b757f7aee248676856e37d09b5b49df473458ea52ca"
+    ],
+    "screenshots/1280-47-target-acceptance.png": [
+      934,
+      787,
+      "c5f3467f123d4ca9f654e3f2e13c68658564d9fdc62f2db0f0e5042f5fd78f0a"
+    ],
+    "screenshots/1280-48-deleted-preview.png": [
+      984,
+      1735,
+      "5f2484e5e4fafbcb7b42bba9d6ce92f09344ed81d38405d49c1b38db9327a63e"
+    ],
+    "screenshots/1280-49-disk-hex.png": [
+      780,
+      734,
+      "5498829d8fce93aaae95b6852c9e386cdc8e8528b91c1b7a81e245a0de5b2fcc"
+    ],
+    "screenshots/1280-50-images-stale-permission.png": [
+      984,
+      941,
+      "9ccd76073b988e2a0c2119117eaaec5e9de18ab62729437030378fbc754a4bd8"
+    ],
+    "screenshots/1280-50-imports-stale-permission.png": [
+      984,
+      872,
+      "801365eea4994e1133423eec8e80931d9373935523f1efa3c6929284c04e96e3"
+    ],
+    "screenshots/1280-50-signature-grid.png": [
+      984,
+      1695,
+      "e23c58ff7bb1ecf1e9b152029247bb573cae129d46e3d26efb55da236a93bb0b"
+    ],
+    "screenshots/1280-51-images-stale-capacity.png": [
+      984,
+      575,
+      "d31b1456c45aa28cd9c3bebcad04b42b4fcdfeef3559248a1dede03e5f4a85ed"
+    ],
+    "screenshots/1280-51-imports-stale-capacity.png": [
+      984,
+      830,
+      "082f12c9d6223e527d8f80c07fe7a450564569a5e3a6fe97536a5144ec160ec1"
+    ],
+    "screenshots/1280-51-reconstruction-report.png": [
+      984,
+      740,
+      "ee82944f0bcd1c7f76e8a2eb7165bf618f268065baff9ac789576da2c9be4e04"
+    ],
+    "screenshots/1280-52-dplus-activation-blocked.png": [
+      984,
+      383,
+      "368a797f74bd96bd69d87bb695c4910ed8663bceb0951e01870236597ef03d37"
+    ],
+    "screenshots/1280-53-dplus-helper-fixture.png": [
+      984,
+      1912,
+      "e92799648f83502e49b78f6572d2c80c4463817bfa9f7553ba83e9540dfe83df"
+    ],
+    "screenshots/1280-58-acquisition-report.png": [
+      984,
+      786,
+      "0fc8dafec700d10f70b956451694eaf91f90eead73775cd8f31f0df394890b70"
+    ],
+    "screenshots/1280-59-saved-recovery-search.png": [
+      934,
+      1165,
+      "dd97753fffef71950c404964bbd52ff04bc2c0fe1b14bcd8b0506683611223dd"
+    ],
+    "screenshots/1280-60-history-search-notifications.png": [
+      984,
+      1099,
+      "7bc7bfa32ec343f9baf4ad3ebf07cf9774b079f2c27f9b18d6f57199dd63a6d3"
+    ],
+    "screenshots/390-01-sign-in.png": [
+      390,
+      844,
+      "112c93c3a53e7abe2a33d667c03d8a4242f62b30326733982a6cd769825a19dd"
+    ],
+    "screenshots/390-02-dashboard.png": [
+      390,
+      844,
+      "689766431892a42c4a0071c88b56d100b4b8d6b2b4e615ac5b892a140dd820e8"
+    ],
+    "screenshots/390-03-system-checks.png": [
+      366,
+      829,
+      "f0ab8e393f32c35543d5c203206427ba6cc96cb7406153b6d1264f68a9b095cf"
+    ],
+    "screenshots/390-04-destinations.png": [
+      366,
+      2064,
+      "5b6217f7b44bdf984d7b527e2fc0fce7c17f7bd60716c8ed75d2e23e0085cb0c"
+    ],
+    "screenshots/390-05-setup-test.png": [
+      366,
+      406,
+      "c1a3eead9a1314aa856ff39c509ec33c3177a999d405ba6f5b71bc0592a02c59"
+    ],
+    "screenshots/390-06-setup-report.png": [
+      366,
+      501,
+      "3f19ce989e65c44835b6c434ea9b513f027340cc1a168fef969e1ac8782bdae5"
+    ],
+    "screenshots/390-07-import-selection.png": [
+      366,
+      2035,
+      "b4513df0b27d7935b32722217858ffe555c9b0b544d46080b9ba740e479e6f74"
+    ],
+    "screenshots/390-08-import-preflight.png": [
+      366,
+      2660,
+      "c25e5af652b151fb6a2e7e4e64f81aede4a74b8c31f00c7588b11484d1612064"
+    ],
+    "screenshots/390-09-import-report.png": [
+      366,
+      1612,
+      "ab241fa2f63cc5cd5e609b80e77b6d5d79339b7ef3941cb9618e17839f2f5041"
+    ],
+    "screenshots/390-10-performance.png": [
+      366,
+      1602,
+      "78b7fb6164d5fd6bb3eb8ce4da2f9cc78b369324d288fb8a2049613eafe5da24"
+    ],
+    "screenshots/390-11-manual-activation.png": [
+      366,
+      798,
+      "9038a05f284b9cd7505c288b94cbbfda7f58cea1d35c97506aa7d5831c9af212"
+    ],
+    "screenshots/390-12-diagnostics.png": [
+      366,
+      2502,
+      "64d5d6839589e89a3e912d859e7a8617fd9eb504513d3a117e652af77598a617"
+    ],
+    "screenshots/390-13-image-preflight.png": [
+      366,
+      821,
+      "0fd1d36bb60384f1182f2311ed24b0e80d1b9daabcd41d46a725ab7c4c0981ef"
+    ],
+    "screenshots/390-14-library.png": [
+      366,
+      1015,
+      "851ceab75510105ba2fab112dd2d7512aa690b6a9514f7e0e918bd05bbb11016"
+    ],
+    "screenshots/390-15-image-extraction.png": [
+      366,
+      2876,
+      "ad18653ea9ef15a79f800c3c58e28fa020a86dd837c6ae854a305c64fe278583"
+    ],
+    "screenshots/390-16-metadata-recovery.png": [
+      366,
+      2878,
+      "63e194b5a2cc17a8df1f0314b1e7d5f880da7565fd9f1bb125c58ed1abd7ec3a"
+    ],
+    "screenshots/390-17-recovery-report.png": [
+      366,
+      1179,
+      "4a1b2ee0bde2a9ea44ecba4da76d1e55ded9fe4748dbd441c2a4595afdaaaed9"
+    ],
+    "screenshots/390-18-signature-recovery.png": [
+      366,
+      1543,
+      "b3ada9c61a13d8bf173de31832200fa6ef12c658cd94f2fd36250b90890ac8af"
+    ],
+    "screenshots/390-19-queue-and-scheduling.png": [
+      366,
+      1026,
+      "212cf77cc19d92785127bee8ae05da035531fe52f82118d591636b2983e602e0"
+    ],
+    "screenshots/390-20-history.png": [
+      366,
+      6737,
+      "8d6aa165ac7e881b6a97e65e8c8c5f9af9677c8198695c8e007a03d2389f7c92"
+    ],
+    "screenshots/390-21-device-registry.png": [
+      366,
+      849,
+      "a5a1dcc1c7a15521df5087bb326320a3b3821f645034c657a2c99d373645752e"
+    ],
+    "screenshots/390-22-c-registry-blocked.png": [
+      366,
+      881,
+      "603451684ce17c9dadfb11e20c83a79eb2553ed491636a4de06b7a13027e2cdd"
+    ],
+    "screenshots/390-23-c-activation-blocked.png": [
+      366,
+      819,
+      "7f2cccca057381bc0e85df0203c86a4464a6fca6abdfd24f41ec556a78d1d42d"
+    ],
+    "screenshots/390-24-c-fixture-intent.png": [
+      366,
+      1219,
+      "247a76358c7b4f4ab5d266b5a8c740589be7b691bd2e948e6641e6709dc0f9ef"
+    ],
+    "screenshots/390-25-c-fixture-blocked.png": [
+      366,
+      1219,
+      "b227a5b47a9a7ceb89047734348802fe16c4c124d70387ebd72cb09f77625a94"
+    ],
+    "screenshots/390-26-native-import-preview.png": [
+      366,
+      2683,
+      "3571a3094c942a6c7b402e46dcb2fcce30da25d373ddabe01bbc7643c0080da8"
+    ],
+    "screenshots/390-27-native-import-report.png": [
+      366,
+      1280,
+      "a63d3520be7078192cf76f8a7557b308758fedeb3bcc9d2952f92df15dc48d15"
+    ],
+    "screenshots/390-28-destination-review.png": [
+      366,
+      2064,
+      "271c4f1b456c743c091df0916e903fc44bc0e9a7c5a8d4374df15f6ace36096a"
+    ],
+    "screenshots/390-29-registered-image.png": [
+      366,
+      624,
+      "3d8fd0c4baf18d56097094633516a177da73d2ef30f983b1949db6021ee42be6"
+    ],
+    "screenshots/390-30-image-verify-report.png": [
+      366,
+      522,
+      "378e39b71c82e62f11c2985496ae9b4b05ac10629d91f14ff373e6ec3182511f"
+    ],
+    "screenshots/390-31-native-saved-tree.png": [
+      366,
+      3092,
+      "d5222b03ed0f8e38ec8be4cfcc1e15916484c039cfd56500bc7e8fbb6bcc8ad7"
+    ],
+    "screenshots/390-32-native-deleted-preview.png": [
+      366,
+      2937,
+      "ba3a7b0cfff263aae7de918ee1af6a8a649e2849299464c53b799a341c1742a9"
+    ],
+    "screenshots/390-33-native-deleted-report.png": [
+      366,
+      1160,
+      "3179427becc9b5b7a04ae9ad71335d88c599218aacec586f7ca5a8449bb36a90"
+    ],
+    "screenshots/390-34-large-image-geometry.png": [
+      366,
+      1024,
+      "36d2cf08ff382d7d73188d714bbfe63bc12c84e60501277e397646ddf781337b"
+    ],
+    "screenshots/390-35-large-verified-native-tree.png": [
+      366,
+      2966,
+      "cdabd0735784e109e4ba99aa0aa13a5161723a8722d1258e3b5e30c016c5362f"
+    ],
+    "screenshots/390-36-large-verified-recovery-report.png": [
+      366,
+      1236,
+      "19698b9226701b7a90eb213235c1edd87e34f69e5d837d000adaa0725a1b56a3"
+    ],
+    "screenshots/390-37-import-workspace.png": [
+      390,
+      844,
+      "2e8547a5704fa4c95c66988dd0f61acfba506928a05d1c80cf10107f81fea5e7"
+    ],
+    "screenshots/390-38-filtered-selection.png": [
+      332,
+      2090,
+      "550cbc87ce88b2c3770a6e654832319cdee6bafcd2dbc61075c850eecac1a75d"
+    ],
+    "screenshots/390-39-active-jobs.png": [
+      390,
+      844,
+      "b73861b33afb48f35dc863692d7954854dfbe05dd68e67a2c4614c80d205dca3"
+    ],
+    "screenshots/390-40-source-comparison.png": [
+      366,
+      1162,
+      "ab9df5b37cf5b73d99a9cb2d94811c239028881d359539d1c16c4e68c3b238c2"
+    ],
+    "screenshots/390-41-split-browser.png": [
+      332,
+      1298,
+      "6a9a620ad211be85c3c33659a429cb2ea4d7aa80a4fbda9a2f0ab84f6e2b5e24"
+    ],
+    "screenshots/390-42-imaging-source.png": [
+      366,
+      940,
+      "8818ba78d0a3c6f2bd87da398df2f670d615f3732b076572fb5c93a846479c71"
+    ],
+    "screenshots/390-43-imaging-destination.png": [
+      366,
+      678,
+      "637107cff104529729ca881f40be291b1deefd03c948baa14d1101b45b99cefd"
+    ],
+    "screenshots/390-44-recovery-file-types.png": [
+      332,
+      2028,
+      "8bf0d9711b9b745f1d6b6a4a68e8b34a786369e7945e44d63d517f9b8ba79448"
+    ],
+    "screenshots/390-45-setup-guide.png": [
+      366,
+      1139,
+      "1cac5683337dc33718f17314a4574b1eab80507a99155a299fc6739639e5a52c"
+    ],
+    "screenshots/390-46-setup-share.png": [
+      366,
+      1139,
+      "aba1ed36f328e46396eacd37ef7ed2a00c686b438fe8773c77c3c1161d39563d"
+    ],
+    "screenshots/390-47-target-acceptance.png": [
+      332,
+      1603,
+      "933c1ddb8d0e2d30a8d7f4c0bdfc31a03feebdd140962d39b5a59e378a7198db"
+    ],
+    "screenshots/390-48-deleted-preview.png": [
+      366,
+      3050,
+      "880370942296884255f31798e03dff8126c575e309b8b67a1003dcc7096cbf33"
+    ],
+    "screenshots/390-49-disk-hex.png": [
+      354,
+      760,
+      "2f7ee1b097d60431bb5ea48cfc45cb812a136867bb357d5dcd82889756c7bb3a"
+    ],
+    "screenshots/390-50-images-stale-permission.png": [
+      366,
+      1122,
+      "eb293b2478c1d16e2b325b7aa30f404dda8790356b345d8799597a301f1bbadc"
+    ],
+    "screenshots/390-50-imports-stale-permission.png": [
+      366,
+      1543,
+      "20a3c105a57b018e961d41482cd243846ffc25825919b3b881bd933b29c3d0b2"
+    ],
+    "screenshots/390-50-signature-grid.png": [
+      366,
+      3159,
+      "f30b3db89a95bd2e70f611fb5a652617811d7da26f73da492fba97cd41750112"
+    ],
+    "screenshots/390-51-images-stale-capacity.png": [
+      366,
+      699,
+      "54685edca21f1ad168d1d3c0d399afb0edd61bf82b034233c583162eb6d8efc4"
+    ],
+    "screenshots/390-51-imports-stale-capacity.png": [
+      366,
+      1802,
+      "49b31279c630f3a8f1352d144c9138ab50fde14cd0bce368785c01285ebef8a4"
+    ],
+    "screenshots/390-51-reconstruction-report.png": [
+      366,
+      1093,
+      "e0bb80c53c7c67f79fe86f6c5221c0e13bbb25f71fc48daed12a82d142474689"
+    ],
+    "screenshots/390-52-dplus-activation-blocked.png": [
+      366,
+      654,
+      "ff20ca26c7384b03181d5131168930c7b855b88672a1f4efa8c7d444ca405993"
+    ],
+    "screenshots/390-53-dplus-helper-fixture.png": [
+      366,
+      2823,
+      "b36df33379fc7fb890b889d42357f913f2975735b7afe58aa4fdfc6c073abc7d"
+    ],
+    "screenshots/390-58-acquisition-report.png": [
+      366,
+      988,
+      "bc2497ba6a5435a92ae4f686e1a1018a4b270304a8f7402a048355001e830553"
+    ],
+    "screenshots/390-59-saved-recovery-search.png": [
+      332,
+      2092,
+      "e46ce6ee6f0d219691855a61ffb0b9d6c31ccc85bf4fd1989ab675d1eb70f81c"
+    ],
+    "screenshots/390-60-history-search-notifications.png": [
+      366,
+      1422,
+      "4685d42d82e4e12e3a072596c9002d8ef072a86053f59bb58276248981752c1b"
+    ],
+    "screenshots/run18-c/browser-acl-preflight.png": [
+      1070,
+      1108,
+      "8671695dfe9c4045cefca35454df4717a7769bed88b54122c46d830878aab73e"
+    ],
+    "screenshots/run18-c/browser-acl-report.png": [
+      1070,
+      828,
+      "03d40e23fb391d8e24e4788638913565141c1e09b9f164f2d445aa5975480c5c"
+    ],
+    "screenshots/run18-c/browser-full-preflight.png": [
+      1070,
+      1108,
+      "7230ccaf195f5f7c29ef891fc50f178a06bd3bc098f5cec7271f564237f542b3"
+    ],
+    "screenshots/run18-c/browser-full-report.png": [
+      1070,
+      706,
+      "7316b0813d70a22f004b5b874533d94d3e72a37a9c3f6d4c67ef07a8f8607a83"
+    ],
+    "screenshots/run18-c/browser-image-cancel-preflight.png": [
+      1070,
+      628,
+      "1f8f1ec1cf17f172d7c45abb85b3952a14708af59adecdecc13e767112386856"
+    ],
+    "screenshots/run18-c/browser-image-cancel-report.png": [
+      1070,
+      585,
+      "2205c2ce9255a4755271cf6ca26f0e11df4f6092bbd2c888575ffc84c31f8fad"
+    ],
+    "screenshots/run18-c/browser-image-full-preflight.png": [
+      1070,
+      628,
+      "2385b832aa4315c0a524d0b0cc150be8c43840c0980ed343161693a693463749"
+    ],
+    "screenshots/run18-c/browser-image-full-report.png": [
+      1070,
+      786,
+      "c99af77a23aae4eba07f1ac0fa74fd0bb24ac75a385d996cebf6bb21e4b17a96"
+    ],
+    "screenshots/run18-c/browser-image-pause-resume-preflight.png": [
+      1070,
+      628,
+      "02588461668b3c35c450fb8a34ea1ab3f147cbe80fa90f46dbe8218ccef6581b"
+    ],
+    "screenshots/run18-c/browser-image-pause-resume-report.png": [
+      1070,
+      786,
+      "93b518649ec01564335301e10cfa69ec69860a71b2d40f1d418334bf2781b1f5"
+    ],
+    "screenshots/run18-c/browser-image-selected-preflight.png": [
+      366,
+      864,
+      "2fe99a34e4129d1fe1c742551f6a41ed3dada3e97cb8f5cd1a5cfde5116b394c"
+    ],
+    "screenshots/run18-c/browser-image-selected-report.png": [
+      366,
+      1126,
+      "8b276ebdb09e1bea960172780f2e021051dc1bb457be2dafe3972c1fdc90b318"
+    ],
+    "screenshots/run18-c/browser-paired-preflight.png": [
+      1070,
+      1292,
+      "70bf9980da96d9a5ee91462276220f36c3f0f42633d36d566fcd895e9e51d2aa"
+    ],
+    "screenshots/run18-c/browser-paired-report.png": [
+      1070,
+      1237,
+      "bd0ef53a21b2800c7a78670beff58dc8092e41f6f2d7794d9e625196e53cfea0"
+    ],
+    "screenshots/run18-c/browser-recovery-deleted-report.png": [
+      1070,
+      805,
+      "848d283d69512332cec308e08686e7196e6ca41d7a2f97ac6f986814ee18abd8"
+    ],
+    "screenshots/run18-c/browser-recovery-full-report.png": [
+      1070,
+      1009,
+      "aed4eedbf3c4f8d2b7252f312764f5861fa68bf9b53f40ffc341c0788c3280d7"
+    ],
+    "screenshots/run18-c/browser-revoked-preflight.png": [
+      1070,
+      1108,
+      "68f325caffa19a84f19deee9b8670e90ac95964f460421597e864562623782de"
+    ],
+    "screenshots/run18-c/browser-revoked-report.png": [
+      1070,
+      828,
+      "bedbdaf8955505aafc75deff136bef9fcc3e376ba0d45c26455d78ae44904cfe"
+    ],
+    "screenshots/run18-c/browser-selected-preflight.png": [
+      366,
+      2312,
+      "da2d4346caa9038b122e3473fe33f6e6657c6bf9b6d26ad76e3ae97548da657d"
+    ],
+    "screenshots/run18-c/browser-selected-report.png": [
+      366,
+      900,
+      "2fdad86e109226bbe8a127d35702df512bf88a10ccdc110ad7e603d8a4eaf1f3"
+    ],
+    "screenshots/run18-c/run23-connected.png": [
+      1070,
+      1000,
+      "aa103d9edd84e3631c3a2b071d49f03a8a8d0d61e37bf26e13df49a85fbfd528"
+    ],
+    "screenshots/run18-c/run23-saved.png": [
+      1070,
+      1673,
+      "71f183881059167db09b1dac135d4315baf158104fa5b954eb0d837c81ca0ef1"
+    ]
+  },
+  "revision": "435233ca34391e8b2f1cae3c62c0f797469664da",
+  "run225_comparison": null,
+  "zip_digest": "sha256:b8c13cb7007bcf4a63dda35161411859e0d90e54e98f5c28dec7dc9dc2b8ff68"
+}
