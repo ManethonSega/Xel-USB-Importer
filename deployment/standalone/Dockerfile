@@ -15,6 +15,13 @@ COPY deployment/standalone/unearth_license.py /build/unearth_license.py
 RUN --network=none cargo build --locked --offline --release --bin unearth \
     && python3 /build/unearth_license.py /build/unearth /build/rust-evidence "${RUST_IMAGE}"
 
+FROM ${BASE_IMAGE} AS media
+RUN apt-get update && apt-get install -y --no-install-recommends git curl ca-certificates build-essential automake libtool autoconf pkg-config zlib1g-dev libjpeg-dev libseccomp2
+WORKDIR /build
+COPY deployment/standalone/run23-media.sh /build/run23-media.sh
+RUN sh /build/run23-media.sh fetch
+RUN --network=none sh /build/run23-media.sh build
+
 FROM ${BASE_IMAGE} AS wheels
 WORKDIR /build
 COPY requirements.lock ./

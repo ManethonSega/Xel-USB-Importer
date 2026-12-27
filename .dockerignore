@@ -91,3 +91,4 @@ tests/**
 !tests/test_run225_mounted_import.py
 !tests/test_run225_worker_scope.py
 !tests/test_run225_multi.py
+!deployment/standalone/run23-media.sh

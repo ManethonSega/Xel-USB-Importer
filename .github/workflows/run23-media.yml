@@ -13,30 +13,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Identify upstream stable releases, immutable revisions and source digests
+      - name: Build isolated upstream media programs and test generated derivatives
         run: |
           set -euo pipefail
-          for repo in FFmpeg/FFmpeg LibRaw/LibRaw; do
-            git ls-remote --tags "https://github.com/$repo.git" > /tmp/refs
-            sed -nE 's|^.*refs/tags/(n?[0-9]+\.[0-9]+(\.[0-9]+)?)$|\1|p' /tmp/refs | sort -V | tail -6
-            tag=$(sed -nE 's|^.*refs/tags/(n?[0-9]+\.[0-9]+(\.[0-9]+)?)$|\1|p' /tmp/refs | sort -V | tail -1)
-            grep -F "refs/tags/$tag" /tmp/refs | head -5
-            curl -fsSL --retry 3 "https://codeload.github.com/$repo/tar.gz/refs/tags/$tag" -o /tmp/source.tar.gz
-            sha256sum /tmp/source.tar.gz
-          done
-          curl -fsSL --retry 3 https://ffmpeg.org/releases/ | grep -Eo 'ffmpeg-[0-9]+\.[0-9]+(\.[0-9]+)?.tar.xz"' | sort -Vu |tail -6
-      - name: Confirm LibRaw lineage and patch availability
-        run: |
-          set -euo pipefail
-          git clone -q https://github.com/LibRaw/LibRaw.git /tmp/raw
-          cd /tmp/raw
-          git show -s --format='%H %s' 42f89c165763272a5482a254c446337f8048e0df
-          git branch -r --contains 42f89c165763272a5482a254c446337f8048e0df
-          git describe --tags --always
-          git rev-parse HEAD
-          git log --oneline -10
-          ls | head -40
-          git diff 42f89c165763272a5482a254c446337f8048e0df^ 42f89c165763272a5482a254c446337f8048e0df > /tmp/raw.patch
-          sha256sum /tmp/raw.patch
-          git checkout --detach 0.22.3
-          git apply --check /tmp/raw.patch
+          docker build --target media --file deployment/standalone/Dockerfile --build-arg BASE_IMAGE=python@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 -t xel-media:lab .
+          docker run --rm --network none --read-only --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777 --user 10001:10001 --security-opt=no-new-privileges --cap-drop=ALL -v "$PWD:/reference:ro" -w /reference -e PYTHONDONTWRITEBYTECODE=1 -e PATH=/out/bin:/usr/local/bin:/usr/bin:/bin -e PYTHONPATH=/reference:tests xel-media:lab sh -ec '
+            cd /out/media-source && sha256sum -c SHA256SUMS
+            cd /reference
+            python -m unittest -v test_run21_media
+            python deployment/standalone/qualify_run21.py'
