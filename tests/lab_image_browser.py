@@ -236,7 +236,7 @@ def browse(x):
                     expect(operator.get_by_role("button",name="Browse image")).to_be_enabled()
                     operator.get_by_role("button",name="Browse image").click()
                     expect(operator.locator("#recovery-entries")).to_contain_text("HELLO.TXT",timeout=30000)
-                    lab_run23.navigate_image(operator)
+                    lab_run23.navigate_image(operator,out)
                     for mode,name in (("extract","browser-recovery-full"),("metadata","browser-recovery-deleted")):
                         operator.get_by_role("combobox",name="Recovery method",exact=True).select_option(mode)
                         if mode=="metadata":

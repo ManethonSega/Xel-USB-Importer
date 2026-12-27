@@ -331,7 +331,14 @@ def main(root,revoke_second=False,browser=None):
             if renew_pair:renew_pair[1].close()
             for fd in fds:os.close(fd)
             fds.clear()
-            out,err=proc.communicate(timeout=180);print(out,end="")
+            # The full case continues well past release to check the saved
+            # image and four independent exports. Keep live lease deadlines.
+            try:
+                out,err=proc.communicate(timeout=480 if browser and browser[2]=="full" else 180)
+            except subprocess.TimeoutExpired as exc:
+                print("Browser supervisor timed out. Last checkpoints:",(exc.stdout or b"")[-2000:],flush=True)
+                raise
+            print(out,end="",flush=True)
             if proc.returncode:raise RuntimeError(err)
             if renew_thread:
                 renew_thread.join(3);assert not renew_thread.is_alive() and not renew_errors,renew_errors

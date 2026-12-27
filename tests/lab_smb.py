@@ -192,7 +192,7 @@ read only = yes
                         result=subprocess.run(["sudo","-n","env","PYTHONPATH="+str(Path.cwd()),"PYTHONDONTWRITEBYTECODE=1",
                                                "/usr/bin/python3","-B","tests/lab_reviewed_imaging.py",str(mnt),"--browser",
                                                sys.executable,cache,case,str(screenshots)],
-                                              capture_output=True,text=True,timeout=450 if case=="full" else 230)
+                                              capture_output=True,text=True,timeout=600 if case=="full" else 230)
                         print(result.stdout,end="")
                         if result.returncode:raise RuntimeError(result.stderr)
                         payload=raw_fixture.whole_disk("fixture-a")
@@ -207,7 +207,8 @@ read only = yes
                     lab_run23.verify_exports(share)
                     expected={f"browser-{case}-{state}.png" for case in (*browser_cases,"paired") for state in ("preflight","report")}
                     expected.update(f"browser-image-{case}-{state}.png" for case in ("full","selected","pause-resume","cancel") for state in ("preflight","report"))
-                    expected.update(("browser-recovery-full-report.png","browser-recovery-deleted-report.png"))
+                    expected.update(("browser-recovery-full-report.png","browser-recovery-deleted-report.png",
+                                     "run23-connected.png","run23-saved.png"))
                     lab_run23.tree(share/"browser-recovery-full")
                     exported=share/"browser-recovery-full"/"volume-01"
                     assert (exported/"DOCS"/"HELLO.TXT").read_bytes()==b"Saved on fixture-a\n"

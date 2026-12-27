@@ -287,7 +287,7 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as s:
                         expect(operator.locator("#selection")).to_contain_text("HELLO.TXT",timeout=60000)
                         if paired:
                             import lab_run23
-                            lab_run23.navigate_source(operator)
+                            lab_run23.navigate_source(operator,evidence)
                         if case=="import-selected":
                             operator.locator("#all-files").uncheck()
                             operator.get_by_label("Folder · volume-01 / DOCS",exact=True).check()
@@ -449,7 +449,7 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
                             operator.locator("#image-library button").filter(has_text=name).click()
                             operator.get_by_role("button",name="Browse image").click()
                             expect(operator.locator("#recovery-entries")).to_contain_text("HELLO.TXT",timeout=30000)
-                            if paired:lab_run23.navigate_image(operator)
+                            if paired:lab_run23.navigate_image(operator,evidence)
                             operator.get_by_label("New recovery folder").fill("browser-recovered")
                             with operator.expect_response(lambda r:r.url==origin+"/api/images/"+job+"/recover" and r.request.method=="POST") as response:
                                 operator.get_by_role("button",name="Start recovery",exact=True).click()

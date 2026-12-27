@@ -195,7 +195,7 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
         expect(operator.locator("#selection")).to_contain_text(sample, timeout=60000)
         if case=="paired":
             import lab_run23
-            lab_run23.navigate_source(operator)
+            lab_run23.navigate_source(operator,out)
         if gpt:
             assert [(v["filesystem"],v["status"]) for v in inventory["volumes"]]==[
                 (family,"readable") for family in ("fat16","fat32","exfat","ntfs")],inventory["volumes"]

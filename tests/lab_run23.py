@@ -53,7 +53,8 @@ def wizard(page,origin,mode):
           data["resources"],data["tool_integrity"],flush=True)
 
 
-def navigate_source(page):
+def navigate_source(page,evidence):
+    from browser_smoke import capture_panel
     from playwright.sync_api import expect
     page.locator("#source-view").select_option("folder")
     listing=page.locator("#selection")
@@ -63,13 +64,15 @@ def navigate_source(page):
     listing.locator("button").filter(has_text="Open").first.click()
     expect(listing).to_contain_text("OTHER.TXT")
     expect(listing).to_contain_text("19 B")
+    capture_panel(page,"#import-panel",evidence/"run23-connected.png")
     page.locator("#source-up").click()
     page.locator("#source-path button").first.click()
     expect(page.locator("#source-up")).to_be_disabled()
     page.locator("#source-view").select_option("all")
 
 
-def navigate_image(page):
+def navigate_image(page,evidence):
+    from browser_smoke import capture_panel
     from playwright.sync_api import expect
     view=page.locator("#file-view")
     view.select_option("folder")
@@ -82,6 +85,7 @@ def navigate_image(page):
     expect(entries).not_to_contain_text("HELLO.TXT")
     view.select_option("folder-grid")
     expect(entries).to_contain_text("19 B")
+    capture_panel(page,"#image-detail-panel",evidence/"run23-saved.png")
     groups.get_by_role("button",name="Up one level",exact=True).click()
     page.locator("#image-path").get_by_role("button",name="Image root",exact=True).click()
     view.select_option("list")
@@ -92,7 +96,8 @@ def navigate_image(page):
 
 def verify(page,origin,key,headers):
     url=origin+"/api/images/"+key
-    before=page.request.get(url+"/inspect",timeout=60000)
+    print("CHECK: detached image inspection",flush=True)
+    before=page.request.get(url+"/inspect",timeout=90000)
     assert before.ok,before.text()
     assert any(e["path"][-1]=="OTHER.TXT" for e in before.json()["entries"]),before.json()["note"]
     response=page.request.post(url+"/verify-job",headers=headers)
@@ -102,6 +107,7 @@ def verify(page,origin,key,headers):
         report=page.request.get(origin+"/api/archive-jobs/"+job).json()
         if report["state"] not in ("queued","running"):
             assert report["state"]=="completed" and "map matches" in report["detail"],report
+            print("PASS: detached queued image verification",flush=True)
             return
         time.sleep(.25)
     raise RuntimeError("Queued image verification stalled")
@@ -109,7 +115,8 @@ def verify(page,origin,key,headers):
 
 def search(page,origin,key,headers):
     url=origin+"/api/images/"+key
-    for attempt in range(320):
+    print("CHECK: detached signature search",flush=True)
+    for attempt in range(480):
         res=page.request.post(url+"/search/"+("start" if not attempt else "status"),headers=headers,data={})
         assert res.ok,res.text()
         state=res.json()
@@ -127,6 +134,7 @@ def search(page,origin,key,headers):
     assert source.ok,source.text()
     selected,=[e for e in source.json()["entries"] if e["path"][-1]=="OTHER.TXT"]
     for mode,item in (("extract",selected),("carve",tail)):
+        print("CHECK: exporting one selected",mode,flush=True)
         result=page.request.post(url+"/recover",headers=headers,data={
             "root":"root","parts":[],"name":"run23-"+mode,"mode":mode,
             "selection":[item["id"]]},timeout=60000)
