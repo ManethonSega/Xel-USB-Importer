@@ -4,7 +4,7 @@
 >
 > [Desktop plan](docs/RUN_W.md) · [Development installation](deployment/desktop/README.md) · [Current evidence and remaining work](docs/evidence/run-w/STATUS.md)
 >
-> The shared desktop candidate uses a native window and separate offline packages. It can index saved raw images, verify copies, export deleted and signature candidates and keep durable job records. **Physical source acquisition is disabled.** This is a development candidate with incomplete release requirements. The C and D+ instructions below remain the qualified software baseline.
+> The shared native desktop candidate uses one Windows/Linux codebase and separate offline installation packages. Both hosted systems passed the saved-image workflows and independent reinstallation, plus one-million-entry and 600-level filesystem traversal. Operating-system read-only protection and exact deleted-file extraction directly from generated virtual disks were demonstrated on both Windows and Linux. **Physical source acquisition remains disabled in the installed application.** Automatic protection, direct physical-device workflows and full release qualification are unfinished. Use only disposable test images. The C and D+ instructions below remain the qualified software baseline.
 
 ## Existing C and D+ software
 
