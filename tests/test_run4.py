@@ -132,6 +132,32 @@ class Run4Tests(unittest.TestCase):
         retry=self.post("jobs/"+r+"/retry",{"name":"fresh"})["job"];self.terminal(retry,"completed")
         self.assertTrue((self.root/"fresh"/"_OST.TXT").is_file());self.assertFalse((self.root/"held").exists())
 
+    def test_large_report_paging_and_complete_download(self):
+        import json
+        j=self.post("imports",{"connection":self.a.id,"root":"root","name":"report"})["job"]
+        self.terminal(j,"completed")
+        with self.db.connect() as c:
+            c.executemany("INSERT INTO import_entries(job_id,path,kind,bytes,status) VALUES(?,?,'file',1,'pending')",
+                          ((j,json.dumps(["item-%05d"%n])) for n in range(2400)))
+            c.execute("UPDATE jobs SET state='interrupted' WHERE id=?",(j,))
+            total=c.execute("SELECT COUNT(*) FROM import_entries WHERE job_id=?",(j,)).fetchone()[0]
+        api="/api/imports/"+j
+        first=self.client.get(api).json()
+        self.assertEqual(len(first["entries"]),1024)
+        self.assertEqual(first["transfer_summary"]["remaining_files"],2400)
+        rows=list(first["entries"])
+        while first.get("next_offset") is not None:
+            first=self.client.get(api+"?offset="+str(first["next_offset"])).json()
+            rows.extend(first["entries"])
+        self.assertEqual(len(rows),total)
+        url="/api/jobs/"+j+"/report?format="
+        for fmt in ("json","text"):
+            data=self.client.get(url+fmt).text
+            if fmt=="text":data=data.split(chr(10),1)[1]
+            self.assertEqual(json.loads(data)["entries"],rows)
+        output=csv.reader(io.StringIO(self.client.get(url+"csv").text))
+        self.assertEqual(sum(r[0]=="entry" for r in output),total)
+
     def test_duplicate_reports_and_scope(self):
         for name in ("copy1","copy2"):
             j=self.post("imports",{"connection":self.a.id,"root":"root","name":name})["job"]

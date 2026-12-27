@@ -46,7 +46,7 @@ class ReviewedImageAdapter:
         self.parts=tuple(parts);self.name=storage.component(name);self.attempt=attempt
         self.expected_digest=expected_digest;self.source_current=source_current;self.lease_factory=lease_factory
         self.lock=threading.RLock();self.used=False;self.lease=None;self.quarantined=False
-        self.registry=registry;self._intent_stamp=None;self._preview=False;self.reviewed_retries=reviewed_retries
+        self.registry=registry;self._intent_stamp=None;self._preview=False;self.preview_chain=None;self.reviewed_retries=reviewed_retries
         if registry is not None:
             from .c_adapter import CAdapter
             from .dplus_adapter import DplusReviewedRegistry
@@ -132,11 +132,14 @@ class ReviewedImageAdapter:
                 raise SourceDenied("Current reviewed operator intent and CIFS destination required")
             self.grant=grant;self._intent_stamp=stamp
 
-    def record_preview(self,retries,domain):
+    def record_preview(self,retries,domain,chain=None):
         with self.lock:
             if (self.registry is None or retries!=self.reviewed_retries or domain!=self.attempt.domain
                     or self.attempt.receipt!=self.attempt.job or self.used or not self._local()):
                 raise SourceDenied("Current reviewed preview required")
+            if chain is not None and (chain!="metadata" or domain is not None):
+                raise SourceDenied("Only complete images can start metadata recovery")
+            self.preview_chain=chain
             self._preview=True
 
     def validate_destination_fd(self,grant,fd):

@@ -37,12 +37,12 @@ def inventory_digest(adapter,selection):
     return h.hexdigest()
 
 
-def mark_scope(conn,engine,adapter,job,selection,prior):
+def mark_scope(conn,engine,adapter,job,selection,prior,digest=None):
     key=descriptor(adapter)
     if not key:
         if prior:raise ImportDenied('Continuation requires an import-only review')
         return
-    digest=inventory_digest(adapter,selection)
+    if digest is None:digest=inventory_digest(adapter,selection)
     parent=getattr(adapter,'automatic_parent',None)
     if parent and (not prior or prior['id']!=parent or pending(conn,adapter,claimed=True)!=
                    (parent,selection,digest)):

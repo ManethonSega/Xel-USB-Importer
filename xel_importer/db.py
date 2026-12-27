@@ -398,7 +398,7 @@ class Database:
                     or st.st_uid!=os.geteuid() or st.st_mode&0o077):
                 raise RuntimeError('Worker state database changed')
         verify()
-        db=idle.pop() if idle else sqlite3.connect(self.path,timeout=5,
+        db=idle.pop() if idle else sqlite3.connect(self.path,timeout=45 if idle is not None else 5,
             factory=_WorkerConnection if idle is not None else sqlite3.Connection)
         reusable=False
         try:

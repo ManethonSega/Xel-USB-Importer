@@ -298,6 +298,7 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as s:
                     else:
                         operator.locator("#image-next").click()
                         operator.locator("#image-name").fill(name)
+                        if paired:operator.locator("#image-chain").select_option("metadata")
                         operator.locator("#image-preview").click()
                         expect(operator.locator("#image-preflight")).to_contain_text("selected work")
                         capture_panel(operator,"#image-panel",evidence/(name+"-preflight.png"))
@@ -425,6 +426,7 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
                             if paired:
                                 import lab_run23
                                 assert report["acquisition_release_recorded"]
+                                lab_run23.wait_chain(operator,origin,job)
                             else:
                                 verified=operator.request.post(origin+"/api/images/"+job+"/verify",headers=headers)
                                 assert verified.ok,verified.text()

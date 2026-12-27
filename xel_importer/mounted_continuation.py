@@ -13,7 +13,7 @@ from .rsync_import import source_entry
 from .verified_publish import _hash_exact
 
 
-def candidate(conn,uid,grant,parts,name,selection,parent,entries):
+def candidate(conn,uid,grant,parts,name,selection,parent,entries,*,staged=False):
     """Match only the same reviewed destination. No lookup by USB serial."""
     rows=conn.execute("""SELECT i.*,j.id FROM imports i JOIN jobs j ON i.job_id=j.id
         WHERE j.user_id=? AND j.state='interrupted' AND i.root_identity=?
@@ -44,7 +44,13 @@ def candidate(conn,uid,grant,parts,name,selection,parent,entries):
     roots=[]
     # Fresh plans contain unique paths. Match the original kind and size.
     # Projection can replace timestamps. The inventory digest checks those.
-    for e in entries:
+    if staged:
+        if conn.execute("""SELECT 1 FROM admission.queue a WHERE NOT EXISTS(
+            SELECT 1 FROM import_entries e WHERE e.job_id=? AND e.path=a.path AND e.kind=a.kind AND e.bytes=a.bytes)
+            LIMIT 1""",(job,)).fetchone():return None
+        roots=[decode(r[0]) for r in conn.execute(
+            "SELECT path FROM admission.queue WHERE json_array_length(path)=1 LIMIT 129")]
+    for e in (() if staged else entries):
         path=tuple(e['path'])
         if not conn.execute("SELECT 1 FROM import_entries WHERE job_id=? AND path=? AND kind=? AND bytes=?",
                             (job,encode(path),e['kind'],e['bytes'])).fetchone():return None

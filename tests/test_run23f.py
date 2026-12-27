@@ -104,6 +104,11 @@ class ParallelImports(unittest.TestCase):
             data=payload[adapter.name]
             entries=tuple(NativeEntry((name,),'file',len(data),None,None,i+1)
                           for i,name in enumerate(('keep','extra')))
+            if adapter.name=="other":
+                from xel_importer.inventory_pages import Pages
+                paged=Pages("")
+                for n,e in enumerate(entries,1):paged.append(n,e)
+                entries=paged.seal()
             class Reader:
                 def __init__(self):
                     self.fd=self
@@ -250,8 +255,11 @@ class ConnectedRecovery(unittest.TestCase):
                 original(*args)
                 raise SourceDenied('Simulated disconnection after saving one candidate')
             first.enter_context(patch.object(direct_recovery,'export',interrupted))
-            r=client.post(target,json=req)
+            from datetime import datetime,timezone
+            due=datetime.fromtimestamp(time.time()+3,timezone.utc).isoformat()
+            r=client.post(target,json=dict(req,local_time=due,timezone='UTC'))
             self.assertEqual(r.status_code,202,r.text)
+            self.assertFalse(dest.exists())
             url='/api/jobs/'+r.json()['job']+'/report'
             for _ in range(300):
                 report=client.get(url).json()

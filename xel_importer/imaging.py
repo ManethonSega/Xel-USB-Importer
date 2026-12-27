@@ -178,7 +178,9 @@ class ArchiveEngine:
         c,info=self._source(uid,connection)
         reviewed=self._reviewed(info,uid,connection,root,parts,name,reviewed_job)
         selection=info.get("capture_domain") if reviewed else None
-        if reviewed and chain:raise ImportDenied("Reviewed physical-like image chain remains gated")
+        if reviewed and (chain!=getattr(self._reviewed_adapter(connection),"preview_chain",None)
+                         or chain and (selection is not None or chain!="metadata")):
+            raise ImportDenied("Preview the same whole-image recovery choice before starting")
         j=reviewed_job or uuid.uuid4().hex;size=info["size"];sector=info["sector"];budget=self._budget(size,sector)
         with storage.directory(self.db,uid,root,parts) as (grant,fd):
             if grant["kind"]!="demo" and not (reviewed and grant["kind"]=="cifs"):raise ImportDenied("Acquisition requires an approved development or reviewed CIFS root")
@@ -718,7 +720,7 @@ class ArchiveEngine:
                 self._finish_transaction(conn,j,state,detail)
         if status=="complete" and i["chain"]:
             try:self.continue_chain(i["user_id"],j,automatic=True)
-            except (ImportDenied,storage.StorageDenied) as exc:
+            except (ImportDenied,storage.StorageDenied,SourceDenied,OSError) as exc:
                 with self.db.connect() as conn:
                     conn.execute("UPDATE images SET chain_state=? WHERE id=? AND chain_job IS NULL",("review required: "+str(exc),j))
 

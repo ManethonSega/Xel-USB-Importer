@@ -431,12 +431,20 @@ class ImportEngine:
             reviewed=getattr(self.adapter,"require_expiring_intent",False)
             scope=self.adapter.lock if reviewed else contextlib.nullcontext()
             queue_lock=self.manager.lock if reviewed_plan is not None else contextlib.nullcontext()
+            from .inventory_pages import PlanRows,stage_queue
+            staged=isinstance(entries,PlanRows)
+            resume=reviewed_plan is not None and (getattr(self.adapter,'c_deployment_review',None)
+                                                 or getattr(self.adapter,'dplus_deployment_review',None))
             with queue_lock,scope,self.db.connect() as conn:
+                if staged:stage_queue(conn,entries,issues)
+                if resume:
+                    from .auto_resume import mark_scope,inventory_digest
+                    inventory_hash=inventory_digest(self.adapter,selection)
                 conn.execute("BEGIN IMMEDIATE")
                 prior=None
                 if reviewed_plan is not None:
                     from .mounted_continuation import candidate, inherit
-                    prior=candidate(conn,uid,grant,parts,name,selection,parent_id,entries)
+                    prior=candidate(conn,uid,grant,parts,name,selection,parent_id,entries,staged=staged)
                 self._path_conflict(conn,grant,parts,name,parent_id,prior['lineage'] if prior else None)
                 if prior:
                     required=max(0,required-prior['credit'])
@@ -461,17 +469,21 @@ class ImportEngine:
                              (job,c.medium,c.fingerprint,json.dumps(selection),encode(parts),name,stage,*parent_id,
                               json.dumps(grant,sort_keys=True),bytes_total,required))
                 conn.execute("INSERT INTO reservations VALUES(?,?,?)",(job,root,required))
-                for e in entries:
+                if staged:
                     conn.execute("""INSERT INTO import_entries(job_id,path,kind,bytes,mtime_ns,atime_ns,status,detail)
-                                 VALUES (?,?,?,?,?,?,?,?)""",(job,encode(e["path"]),e["kind"],e["bytes"],e["mtime_ns"],e["atime_ns"],e["status"],e["detail"]))
-                if reviewed_plan is not None and (getattr(self.adapter,'c_deployment_review',None) or getattr(self.adapter,'dplus_deployment_review',None)):
-                    from .auto_resume import mark_scope
-                    mark_scope(conn,self,self.adapter,job,selection,prior)
+                                 SELECT ?,path,kind,bytes,mtime,atime,status,detail FROM admission.queue""",(job,))
+                    conn.execute("""INSERT INTO import_issues(job_id,path,severity,detail)
+                                 SELECT ?,path,severity,detail FROM admission.issues""",(job,))
+                else:
+                    for e in entries:
+                        conn.execute("""INSERT INTO import_entries(job_id,path,kind,bytes,mtime_ns,atime_ns,status,detail)
+                                     VALUES (?,?,?,?,?,?,?,?)""",(job,encode(e["path"]),e["kind"],e["bytes"],e["mtime_ns"],e["atime_ns"],e["status"],e["detail"]))
+                    for issue in issues:self._issue(conn,job,issue["path"],issue["severity"],issue["detail"])
+                if resume:mark_scope(conn,self,self.adapter,job,selection,prior,inventory_hash)
                 if prior:
                     inherit(conn,job,prior)
                     self._event(conn,job,"continued-from",prior['id'])
                     self._event(conn,prior['id'],'continued-by',job)
-                for issue in issues:self._issue(conn,job,issue["path"],issue["severity"],issue["detail"])
                 self._event(conn,job,"queued","Destination and source reservation accepted")
                 if reviewed_job is not None:self._event(conn,job,"reviewed-import","One-use reviewed import admission")
                 if reviewed_plan is not None:
@@ -1012,17 +1024,26 @@ class ImportEngine:
                 self._event(conn,job,"queued","Resume requested after identity checks")
         return job
 
-    def report(self,uid,job):
-        with self.db.connect() as conn:
+    def report(self,uid,job,offset=0,*,export=None):
+        from .inventory_pages import scratch,spool
+        from .jobs import csv_report
+        if type(offset) is not int or not 0<=offset<2**53:raise ImportDenied("Invalid report page")
+        limit=1024
+        with contextlib.ExitStack() as stack,self.db.connect() as conn:
             # One snapshot prevents mixing pre-crash counts with later
             # transfer or release receipts from the same job.
             conn.execute('BEGIN')
             row=conn.execute("SELECT jobs.*,imports.* FROM jobs JOIN imports ON jobs.id=imports.job_id WHERE jobs.id=? AND jobs.user_id=?",(job,uid)).fetchone()
             if row is None:raise ImportDenied("Import job is not authorized")
             grant=storage.grant_snapshot(conn,uid,row["root_id"])
-            entries=[dict(r) for r in conn.execute("SELECT * FROM import_entries WHERE job_id=?",(job,))]
-            issues=[dict(r) for r in conn.execute("SELECT path,severity,detail FROM import_issues WHERE job_id=? ORDER BY id",(job,))]
-            events=[dict(r) for r in conn.execute("SELECT kind,detail,created FROM events WHERE job_id=? ORDER BY id",(job,))]
+            tables={"entries":("import_entries","*","rowid"),
+                    "issues":("import_issues","path,severity,detail","id"),
+                    "events":("events","kind,detail,created","id")}
+            totals={k:conn.execute(f"SELECT COUNT(*) FROM {table} WHERE job_id=?",(job,)).fetchone()[0]
+                    for k,(table,_,_) in tables.items()}
+            largest=max(totals.values())
+            stream=spool() if export and largest>limit else None
+            history=None
             from .db import mounted_pending, reviewed_import_history
             reviewed=reviewed_import_history(conn,job)
             held=None
@@ -1036,7 +1057,8 @@ class ImportEngine:
                 # Historical evidence only. Do not mark the queue entry verified
                 # or permit another reader to skip independent revalidation.
                 from .manifest_store import canonical,DIGEST
-                by_path={canonical(decode(e['path'])):e for e in entries if e['kind']=='file'}
+                history=stack.enter_context(contextlib.closing(scratch()))
+                history.execute("CREATE TABLE proofs(path TEXT, bytes INTEGER, revision INTEGER, digest TEXT, PRIMARY KEY(path,bytes))")
                 for proof in conn.execute('''SELECT e.revision,e.dest_path,e.bytes,e.source_sha256
                     FROM import_plan_entries e JOIN import_plans p
                       ON e.job_id=p.job_id AND e.revision=p.revision
@@ -1045,11 +1067,48 @@ class ImportEngine:
                       AND e.stage_ino=e.output_ino AND e.output_ino>0
                       AND (p.source_generation,p.scope_digest)=(SELECT source_generation,scope_digest
                             FROM import_plans WHERE job_id=? ORDER BY revision DESC LIMIT 1)''',(job,job)):
-                    item=by_path.get(proof['dest_path'])
                     digest=proof['source_sha256']
-                    if (item and item['bytes']==proof['bytes'] and type(digest) is str
-                            and DIGEST.fullmatch(digest)):
-                        item['publication']=dict(revision=proof['revision'],sha256=digest)
+                    if type(digest) is str and DIGEST.fullmatch(digest):
+                        history.execute("INSERT OR REPLACE INTO proofs VALUES (?,?,?,?)",
+                                        (proof['dest_path'],proof['bytes'],proof['revision'],digest))
+            verified=published=skipped=remaining=directories=failures=0
+            payload={}
+            # A single read snapshot serves all totals, the requested window,
+            # and (for a download) every row. Never buffer the whole report.
+            for field,(table,columns,order) in tables.items():
+                page=payload[field]=[]
+                if stream and export!="csv":stream.write(b',"' +field.encode()+b'":[')
+                cursor=conn.execute(f"SELECT {columns} FROM {table} WHERE job_id=? ORDER BY {order}",(job,))
+                count=0
+                while batch:=cursor.fetchmany(256):
+                    items=[]
+                    for record in batch:
+                        item=dict(record)
+                        if field!="events":item["path"]=json.loads(item["path"])
+                        if field=="entries":
+                            state=item["status"]
+                            skipped+=state=="skipped"
+                            if item["kind"]=="file":
+                                if history is not None:
+                                    receipt=history.execute("SELECT revision,digest FROM proofs WHERE path=? AND bytes=?",
+                                        (canonical(item["path"]),item["bytes"])).fetchone()
+                                    if receipt:item["publication"]=dict(revision=receipt[0],sha256=receipt[1])
+                                verified+=state=="verified"
+                                published+=state!="verified" and "publication" in item
+                                remaining+=state not in ("verified","skipped") and "publication" not in item
+                            elif item["kind"]=="dir":directories+=state=="verified"
+                        elif field=="issues":failures+=item["severity"]=="error"
+                        if offset<=count<offset+limit:page.append(item)
+                        if stream:items.append(item)
+                        count+=1
+                    if stream:
+                        if export=="csv":stream.write(csv_report({field:items},section="rows").encode())
+                        else:
+                            if count>len(items):stream.write(b',')
+                            stream.write(json.dumps(items,ensure_ascii=False).encode()[1:-1])
+                if stream and export!="csv":stream.write(b']')
+            events=conn.execute("""SELECT kind FROM events WHERE job_id=? AND kind IN
+                ('mounted-open','mounted-released','mounted-rsync') ORDER BY id""",(job,)).fetchall()
         transfer=None
         for event in events:
             if event['kind']=='mounted-open':
@@ -1060,24 +1119,21 @@ class ImportEngine:
                 transfer['release']='confirmed'
             elif transfer is not None and event['kind']=='mounted-rsync' and transfer['release']!='confirmed':
                 transfer['publication_verified']=True
-        for item in entries+issues:item["path"]=list(decode(item["path"]))
         if storage.granted_root(self.db,uid,row["root_id"])!=grant:
             raise storage.StorageDenied("Destination permission changed while loading report")
-        files=[e for e in entries if e['kind']=='file']
-        verified=sum(e['status']=='verified' for e in files)
-        published=sum('publication' in e and e['status']!='verified' for e in files)
-        skipped=sum(e['status']=='skipped' for e in entries)
-        failures=sum(e['severity']=='error' for e in issues)
-        remaining=sum(e['status'] not in ('verified','skipped') and 'publication' not in e for e in files)
+        if stream:
+            stream.seek(0)
+            payload={"_export":(stream,grant)}
+        elif largest>limit or offset:
+            payload.update(offset=offset,report_counts=totals,
+                           next_offset=offset+limit if offset+limit<largest else None)
         return {"transfer_summary":{"verified_files":verified,"retained_files":published,
                     "remaining_files":remaining,"skipped_entries":skipped,"errors":failures},
                 "id":job,"state":row["state"],"detail":row["detail"],"medium":row["medium_id"],
                 "source_connection":row["connection_id"],"selection":json.loads(row["selection"]),"destination_root":row["root_id"],
                 "destination_parts":[*decode(row["destination_parts"]),row["destination_name"]],"retained_staging":row["stage_name"],
                 "estimated_bytes":row["estimated_bytes"],"bytes_verified":row["bytes_verified"],
-                "verified_files":sum(e["kind"]=="file" and e["status"]=="verified" for e in entries),
-                "verified_directories":sum(e["kind"]=="dir" and e["status"]=="verified" for e in entries),
-                "entries":entries,"issues":issues,"events":events,
+                "verified_files":verified,"verified_directories":directories,**payload,
                 **({"reviewed_import":True} if reviewed else {}),
                 **({"mounted_transfer":transfer} if transfer else {}),
                 **({"held_reservation_bytes":held} if held is not None else {}),**({"mounted_manifest":retained} if retained else {})}

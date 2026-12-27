@@ -94,6 +94,23 @@ def navigate_image(page,evidence):
     print("PASS: saved image folder, tiles, up, root and both volume paths",flush=True)
 
 
+def wait_chain(page,origin,key):
+    for _ in range(480):
+        parent=page.request.get(origin+"/api/archive-jobs/"+key).json()
+        image=parent["image"]
+        assert image["chain"]=="metadata" and parent["acquisition_release_recorded"]
+        if image["chain_job"]:
+            child=page.request.get(origin+"/api/archive-jobs/"+image["chain_job"]).json()
+            if child["state"] not in ("queued","running"):
+                assert child["state"]=="completed" and child["parent_job"]==key,child["detail"]
+                assert child["acquisition_job"]==key and child["acquisition_release_recorded"]
+                print("PASS: verified whole image, confirmed source release and linked metadata recovery",flush=True)
+                break
+        elif image["chain_state"]!="ready":raise AssertionError(image["chain_state"])
+        time.sleep(.25)
+    else:raise AssertionError("Recovery chain timed out")
+
+
 def verify(page,origin,key,headers):
     url=origin+"/api/images/"+key
     print("CHECK: detached image inspection",flush=True)

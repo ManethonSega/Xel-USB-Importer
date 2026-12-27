@@ -129,11 +129,12 @@ def entries(store):
 
 
 def project_verified(engine,row,store,authorized,final=True):
-    """Project committed manifest proofs into the existing job report atomically."""
+    """Project verified pages. Only the complete final check issues the job receipt."""
     job=row['id']
     with engine.db.connect() as conn:
         conn.execute('BEGIN IMMEDIATE')
         verified=conn.execute("SELECT COALESCE(SUM(bytes),0) FROM import_entries WHERE job_id=? AND kind='file' AND status='verified'",(job,)).fetchone()[0]
+        projected=0
         for item in entries(store):
             if item['kind']=='excluded' and item['status']=='skipped':continue
             if item['status']!='published':raise SourceDenied('Incomplete mounted publication')
@@ -154,6 +155,14 @@ def project_verified(engine,row,store,authorized,final=True):
                                 name=json.loads(item['name_evidence']),source_path_hex=json.loads(item['raw_path']))),
                  job,path,item['kind'],item['bytes']))
             if updated.rowcount!=1:raise SourceDenied('Queued inventory changed during copy')
+            projected+=1
+            if projected%256==0:
+                if verified>row['estimated_bytes'] or not before_write(authorized):
+                    raise SourceDenied('Projection no longer authorized')
+                conn.execute("UPDATE imports SET bytes_verified=? WHERE job_id=?",(verified,job))
+                conn.commit()
+                conn.execute("BEGIN IMMEDIATE")
+                store._plan(conn,'sealed')
         if verified>row['estimated_bytes'] or (final and verified!=row['estimated_bytes']) or not before_write(authorized):
             raise SourceDenied('Verified total or job authority changed')
         if final and conn.execute("SELECT 1 FROM import_entries WHERE job_id=? AND status='pending'",(job,)).fetchone():

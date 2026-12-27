@@ -97,7 +97,7 @@ def restart(engine,route):
             raise
 
 
-def submit(engine, uid, payload, *, prior=None):
+def submit(engine, uid, payload, *, prior=None,start_options=None):
     if payload.confirm_healthy is not True:
         raise ImportDenied('Confirm a healthy disposable source or use a saved image')
     cid = payload.connection
@@ -106,6 +106,8 @@ def submit(engine, uid, payload, *, prior=None):
     if not folder or folder!=payload.name:
         raise SourceDenied('No independent scan destination for this drive')
     route.bind_preview_scope(cid, uid, payload.root, payload.parts, route.name)
+    start_options=start_options or {}
+    route.check_start_time(start_options.get("not_before"))
     manager = engine.manager
     job = route.import_job
     with manager.lock, route.lock:
@@ -140,7 +142,7 @@ def submit(engine, uid, payload, *, prior=None):
                     engine._event(conn,job,'scan-proof',json.dumps(dict(digest=prior[1],decision=route._intent_stamp[1])))
                     engine._event(conn,job,'automatic-continuation','Restarting in a separate recovery folder')
                 engine._event(conn,job,'scan-scope',scope_key(route,grant))
-                manager._register(conn,job)
+                manager._register(conn,job,**start_options)
             route.preflight_used=True
     manager.wake.set()
     return job

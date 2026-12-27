@@ -293,15 +293,17 @@ class JobManager:
         with self.preview_drained:
             self.preview_drained.wait_for(lambda:not self.preview_active)
 
-def csv_report(report):
+def csv_report(report,*,section="all"):
     """Fixed schema; every potentially formula-like text cell is escaped."""
     def safe(x):
         if not isinstance(x,str):return x
         if x.lstrip().startswith(("=","+","-","@")) or x.startswith(("\t","\r","\n")):return "'"+x
         return x
     out=io.StringIO(newline="");w=csv.writer(out)
-    w.writerow(["kind","path_or_offset","bytes","sha256","status","detail"])
-    w.writerow(["summary",safe(report["id"]),"","",safe(report["state"]),safe(report["detail"])])
+    if section in ("all","header"):
+        w.writerow(["kind","path_or_offset","bytes","sha256","status","detail"])
+        w.writerow(["summary",safe(report["id"]),"","",safe(report["state"]),safe(report["detail"])])
+        if section=="header":return out.getvalue()
     for e in report.get("entries",[]):
         w.writerow(["entry",safe("/".join(e["path"])),e["bytes"],safe(e.get("sha256") or e.get("expected_hash") or ""),safe(e.get("status",e.get("kind"))),safe(e.get("detail",e.get("note","")))])
         if e.get("publication"):
@@ -315,5 +317,6 @@ def csv_report(report):
     for r in report.get("ranges",[]):
         w.writerow(["range",r["offset"],r["bytes"],safe(r.get("hash") or ""),safe(r["status"]),r["attempts"]])
     for e in report.get("events",[]):w.writerow(["event",e["created"],"","",safe(e["kind"]),safe(e["detail"])])
+    if section=="rows":return out.getvalue()
     w.writerow(["provenance","","","","",safe(json.dumps({k:v for k,v in report.items() if k not in ("entries","issues","ranges","events","duplicates")},ensure_ascii=False))])
     return out.getvalue()

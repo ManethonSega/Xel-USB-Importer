@@ -205,7 +205,12 @@ function renderDevice(){
   const review=reviewedPhysical&&d?.reviewed_c_imaging;
   q("image-retries").disabled=!!review;
   if(review)q("image-retries").value=String(d.reviewed_retry_budget??0);
-  for(const id of ["image-chain","image-schedule"]){q(id).disabled=!!review;if(review)q(id).value="";}
+  q("image-schedule").disabled=!!review;
+  if(review)q("image-schedule").value="";
+  q("image-chain").disabled=!!review&&!!d.reviewed_capture_domain;
+  const deep=q("image-chain").querySelector?.('option[value="deep"]');
+  if(deep)deep.disabled=!!review;
+  if(q("image-chain").disabled||review&&q("image-chain").value==="deep")q("image-chain").value="";
   diskInventory(d);
   q("image-compare").disabled=!readReady||!!d?.native_sample||d?.busy||!!d?.reviewed_c_imaging_pending;
   updateResume();
@@ -468,12 +473,13 @@ q("scan-connected").onclick=()=>run(async()=>{
   if(!drive?.direct_scan||sourceDecisionPending)throw new Error("Refresh the drive list and select a fresh drive.");
   const {connection,root,parts}=requestBody(),name=drive.direct_scan;
   if(!root||!name)throw new Error("Choose the approved server folder first.");
-  const message="Scan "+drive.model+" on "+drive.port+" for deleted files? Confirm this is a healthy test drive. Xel will read it without writing and save possible matches in "+[root,...parts,name].join(" / ")+".";
+  const message="Scan "+drive.model+" on "+drive.port+" for deleted files? "+startTime("import-schedule").slice(3)+". Confirm this is a healthy test drive. Xel will read it without writing and save possible matches in "+[root,...parts,name].join(" / ")+".";
   if(!confirm(message))return;
   invalidatePreview();
   q("scan-connected").disabled=true;
   try{
-    await api("recovery/connected",{connection,root,parts,name,confirm_healthy:true});
+    await api("recovery/connected",{connection,root,parts,name,confirm_healthy:true,...scheduled("import-schedule")});
+    q("import-schedule").value="";
     jobSubmitted("Drive scan submitted. Check the report for saved candidates.");
     await refreshJobs();
   }finally{await refreshSources();}
@@ -517,8 +523,8 @@ q("start").onclick=()=>run(async()=>{
   jobSubmitted("Import submitted. You may close the browser.");
   await refreshJobs();await refreshSources();
 });
-async function openReport(job){
-  const r=await api("imports/"+encodeURIComponent(job));
+async function openReport(job,offset=0){
+  const r=await api("imports/"+encodeURIComponent(job)+(offset?"?offset="+offset:""));
   currentReport=r;q("report-panel").hidden=false;q("report-summary").replaceChildren();
   const incomplete=r.mounted_transfer&&!r.mounted_transfer.publication_verified;
   const verification=incomplete
@@ -575,7 +581,13 @@ async function openReport(job){
       e.expected_hash?" · SHA-256 "+e.expected_hash:"";
     item(q("report-entries"),e.path.join(" / ")+hash,e.status);
   }
-  const full=await api("jobs/"+encodeURIComponent(job)+"/report");
+  if(r.report_counts){
+    const controls=q("report-entries");
+    item(controls,"Page "+(1+r.offset/1024)+" · "+r.report_counts.entries+" total entries. Downloads contain every page.");
+    if(r.offset)controls.append(actionButton("Previous report page",()=>run(()=>openReport(job,r.offset-1024))));
+    if(r.next_offset!==null)controls.append(actionButton("Next report page",()=>run(()=>openReport(job,r.next_offset))));
+  }
+  const full=await api("jobs/"+encodeURIComponent(job)+"/report?summary=true");
   for(const d of full.duplicates)item(q("report-issues"),"Exact duplicate, retained: "+d.path.join(" / ")+" = "+d.other_path.join(" / "),"warning");
   q("resume").hidden=r.state!=="interrupted"||reviewedJob;go("report-panel");
 }

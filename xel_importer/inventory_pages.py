@@ -26,7 +26,8 @@ def private_storage():
     except (FileNotFoundError, PermissionError):
         return None
     import stat
-    if stat.S_ISDIR(st.st_mode) and st.st_uid == os.geteuid() and not st.st_mode & 0o077:
+    if (stat.S_ISDIR(st.st_mode) and st.st_uid == os.geteuid() and not st.st_mode & 0o077
+            and os.access(path,os.W_OK|os.X_OK) and not os.statvfs(path).f_flag & os.ST_RDONLY):
         return str(path)
     return None
 
@@ -255,6 +256,24 @@ def browse(volumes,window):
         total+=count
         skip=max(0,skip-count)
     return dict(entries=result,total=total,offset=window.offset,inventory_revision=window.revision)
+
+
+def stage_queue(conn,entries,issues):
+    """Prepare a private table before taking the shared writer lock."""
+    with tempfile.TemporaryDirectory(dir=private_storage()) as tmp:
+        name=os.path.join(tmp,'admission')
+        conn.execute("ATTACH DATABASE ? AS admission",(name,))
+        conn.execute("PRAGMA admission.journal_mode=OFF")
+        conn.execute("PRAGMA admission.synchronous=OFF")
+        conn.execute("CREATE TABLE admission.queue(path TEXT PRIMARY KEY,kind,bytes,mtime,atime,status,detail) WITHOUT ROWID")
+        conn.execute("CREATE TABLE admission.issues(path,severity,detail)")
+        os.unlink(name)
+    from .importer import encode
+    conn.executemany("INSERT INTO admission.queue VALUES(?,?,?,?,?,?,?)",(
+        (encode(e["path"]),e["kind"],e["bytes"],e["mtime_ns"],e["atime_ns"],e["status"],e["detail"]) for e in entries))
+    conn.executemany("INSERT INTO admission.issues VALUES(?,?,?)",(
+        (encode(e["path"]),e["severity"],e["detail"]) for e in issues))
+    conn.commit()
 
 
 class PlanRows:

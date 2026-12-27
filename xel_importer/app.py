@@ -16,7 +16,7 @@ import uuid
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, ConfigDict, StrictInt
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -50,6 +50,8 @@ class Folder(Body):
     parts: list[str] = Field(default_factory=list,max_length=512)
     name: str = Field(max_length=255)
 class DirectScan(Folder):
+    local_time: str | None = Field(default=None,max_length=64)
+    timezone: str | None = Field(default=None,max_length=128)
     connection: str = Field(max_length=128)
     confirm_healthy: bool = Field(strict=True)
 
@@ -889,7 +891,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         with review_lock:
             refresh_c_review()
             refresh_dplus_review()
-            return {"job":submit(app.state.imports,uid,payload)}
+            return {"job":submit(app.state.imports,uid,payload,start_options=schedule(payload))}
 
     @app.post("/api/imports/preflight")
     def import_preflight(payload: ImportRequest,request: Request):
@@ -969,8 +971,8 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             return {"job":job}
 
     @app.get("/api/imports/{job}")
-    def import_report(job: str,request: Request):
-        return app.state.imports.report(operator(request),job)
+    def import_report(job: str,request: Request,offset: int=0):
+        return app.state.imports.report(operator(request),job,offset)
 
     @app.post("/api/imports/{job}/resume",status_code=202)
     def import_resume(job: str,payload: ResumeRequest,request: Request):
@@ -992,8 +994,10 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         if reviewed is None:
             if payload.capture_domain is not None:raise ImportDenied("Selected acquisition requires independent review")
             return None
-        if payload.local_time is not None or payload.timezone is not None or payload.chain is not None:
-            raise ImportDenied("Disposable reviewed imaging cannot schedule or chain recovery")
+        if payload.local_time is not None or payload.timezone is not None:
+            raise ImportDenied("Start imaging during the current drive approval")
+        if payload.chain is not None and (payload.chain!="metadata" or payload.capture_domain is not None):
+            raise ImportDenied("Automatic metadata recovery needs a complete disk image")
         reviewed.bind_preview_scope(payload.connection,uid,payload.root,payload.parts,payload.name,
                                     payload.retries,payload.capture_domain)
         return reviewed
@@ -1006,7 +1010,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             reviewed=image_review_scope(payload,uid)
             result=app.state.archives.preview(uid,payload.connection,payload.root,payload.parts,payload.name,
                                              reviewed_job=reviewed.attempt.job if reviewed else None)
-            if reviewed is not None:reviewed.record_preview(payload.retries,payload.capture_domain)
+            if reviewed is not None:reviewed.record_preview(payload.retries,payload.capture_domain,payload.chain)
             return result
 
     @app.post("/api/images",status_code=202)
@@ -1374,9 +1378,10 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         return {"job":k}
 
     @app.get("/api/jobs/{j}/report")
-    def job_report(j: str,request: Request,format: str="json"):
+    def job_report(j: str,request: Request,format: str="json",summary: bool=False):
         uid=operator(request);row=owned_job(uid,j)
-        if row["operation"]=="import":report=app.state.imports.report(uid,j)
+        if format not in ("json","csv","text"):raise ImportDenied("Unknown report format")
+        if row["operation"]=="import":report=app.state.imports.report(uid,j,export=None if summary else format)
         elif row["operation"] in ("image","recovery","register","verify"):report=app.state.archives.report(uid,j)
         elif row["operation"] in ("sample","direct"):
             with db.connect() as conn:
@@ -1411,6 +1416,22 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                               "controls":dict(control) if control else None}
         report["duplicates"]=duplicates[:1000]
         report["duplicates_truncated"]=len(duplicates)>1000
+        if "_export" in report:
+            stream,grant=report.pop("_export")
+            def chunks():
+                with stream:
+                    if format=="csv":yield csv_report(report,section="header").encode()
+                    else:
+                        if format=="text":yield (report["state"]+": "+report["detail"]+chr(10)).encode()
+                        yield json.dumps(report,ensure_ascii=False).encode()[:-1]
+                    while chunk:=stream.read(512*1024):
+                        if storage.granted_root(db,uid,row["root_id"])!=grant:
+                            raise storage.StorageDenied("Report access withdrawn")
+                        yield chunk
+                    if format=="csv":yield csv_report(report,section="footer").encode()
+                    else:yield b"}"
+            return StreamingResponse(chunks(),media_type={"json":"application/json","csv":"text/csv","text":"text/plain"}[format],
+                      headers={"Content-Disposition":f'attachment; filename="xel-{j}.{format}"'})
         if format=="json":return report
         if format=="csv":return Response(csv_report(report),media_type="text/csv",headers={"Content-Disposition":f'attachment; filename="xel-{j}.csv"'})
         if format=="text":return Response(f"{report['state']}: {report['detail']}\n"+json.dumps(report,ensure_ascii=False,indent=2),media_type="text/plain")
