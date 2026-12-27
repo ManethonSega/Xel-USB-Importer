@@ -56,7 +56,16 @@ jobs:
               ldd "$file"
             done
           ' > evidence/loader.txt
-          if grep -F 'not found' evidence/loader.txt; then exit 1; fi
+          # The slim Python image includes an optional desktop extension.
+          # Xel uses an HTTPS client. Never install a GUI to satisfy tkinter.
+          if git grep -in tkinter -- xel_importer; then exit 1; fi
+          awk '
+            /^Program / {program=$2}
+            /not found/ {
+              print program, $1
+              if (program !~ /\/_tkinter[.]cpython-[0-9]+-x86_64-linux-gnu[.]so$/ || $1 !~ /^lib(tk|tcl)8[.]6[.]so$/) exit 1
+            }
+          ' evidence/loader.txt | tee evidence/missing.txt
           docker run --pull=never --rm --network=none --cap-drop=ALL --read-only --entrypoint sh "$image" -ec '
             for package in /var/lib/dpkg/info/*.list; do
               name=${package##*/}; name=${name%.list}
