@@ -11,6 +11,8 @@ run() {
         --entrypoint python "$image" "$@"
 }
 run -m pip check
+run -c 'from importlib.metadata import version; assert version("pip")=="26.3.1"'
+run -c 'import subprocess; subprocess.run(["sha256sum","-c","SHA256SUMS"],cwd="/opt/xel-importer/media-source",check=True)'
 run /opt/xel-run225-tools/qualify_run225_tools.py /opt/xel-importer/tests/data/dftt/7-undel-ntfs.zip
 run /opt/xel-importer/qualify.py
 run /opt/xel-importer/deployment/standalone/qualify_dftt.py /opt/xel-importer/tests/data/dftt

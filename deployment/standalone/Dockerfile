@@ -67,7 +67,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libpam0g=1.5.2-6+deb12u3 libpam-runtime=1.5.2-6+deb12u3 \
     libpam-modules=1.5.2-6+deb12u3 libpam-modules-bin=1.5.2-6+deb12u3 \
     libzstd1=1.5.4+dfsg2-5+deb12u1 zlib1g=1:1.2.13.dfsg-1+deb12u1 \
-    gddrescue sleuthkit testdisk ffmpeg libraw-bin ca-certificates openssl tzdata libseccomp2 \
+    gddrescue sleuthkit testdisk libjpeg62-turbo libstdc++6 ca-certificates openssl tzdata libseccomp2 \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /opt/xel-importer
 COPY requirements.lock ./
@@ -80,6 +80,11 @@ RUN --network=none --mount=type=bind,from=wheels,source=/wheelhouse,target=/whee
     && python -m pip install --no-cache-dir --no-index --find-links=/wheelhouse -r /opt/xel-importer/requirements.lock \
     && python -m pip check \
     && cp SHA256SUMS /opt/xel-importer/wheel-sha256.txt
+COPY --from=media /out/bin/ /usr/bin/
+COPY --from=media /out/media-source/ /opt/xel-importer/media-source/
+RUN --network=none cd media-source && sha256sum -c SHA256SUMS \
+    && ffmpeg -version && ffprobe -version \
+    && for tool in /usr/bin/ffmpeg /usr/bin/ffprobe /usr/bin/raw-identify /usr/bin/dcraw_emu; do ldd "$tool" > /tmp/libs && ! grep -q 'not found' /tmp/libs || exit 1; done
 COPY xel_importer ./xel_importer
 COPY --from=native-build /build/xel-fs-reader /usr/local/bin/xel-fs-reader
 COPY --from=native-build /build/corpus ./native-corpus

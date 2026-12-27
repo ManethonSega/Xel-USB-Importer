@@ -2,6 +2,7 @@
 import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import urllib.request
@@ -53,6 +54,32 @@ def check(items,fetch=lookup):
     return results
 
 
+def upstream(sbom, fetch=lookup):
+    commits = {}
+    for item in sbom["components"]:
+        name = item["name"]
+        if item.get("bom-ref") != "source-"+name:
+            continue
+        props = {k["name"]:k["value"] for k in item["properties"]}
+        revision = props["xel:source-commit"]
+        if name not in ("ffmpeg","libraw-bin") or not re.fullmatch("[0-9a-f]{40}", revision) or name in commits:
+            raise ValueError("Invalid media source identity")
+        commits[name] = revision
+    if set(commits) != {"ffmpeg","libraw-bin"}:
+        raise ValueError("Missing media source")
+    rows = []
+    for name, revision in commits.items():
+        query = {"commit":revision}
+        while True:
+            result, = fetch([query])
+            rows.extend(dict(package=dict(ecosystem="GIT",name=name), version=revision, id=r["id"])
+                        for r in result.get("vulns",[]))
+            if not result.get("next_page_token"):
+                break
+            query["page_token"] = result["next_page_token"]
+    return commits, rows
+
+
 def main(archive,output):
     manifest=json.loads(Path(archive+".manifest.json").read_bytes())
     raw=Path(archive+".inventory.txt").read_bytes()
@@ -64,9 +91,11 @@ def main(archive,output):
         "-W","-f=${source:Package}\\t${source:Version}\\n"],text=True)
     items=queries(sbom,sources)
     report=dict(image=manifest["image_id"],revision=manifest["source_revision"],packages=len(items),
-                status="incomplete",scope="Public Debian source, Python distributions and Cargo lock entries. Reachability needs review.")
+                status="incomplete",scope="Public Debian source, Python distributions and Cargo lock entries and two public media commits. Commit coverage depends on OSV indexing. Reachability needs review.")
     try:
         report["matches"]=check(items)
+        report["media_commits"], source_matches = upstream(sbom)
+        report["matches"].extend(source_matches)
         report["status"]="review required" if report["matches"] else "no advisory returned"
     finally:
         Path(output).write_text(json.dumps(report,indent=2)+"\n")

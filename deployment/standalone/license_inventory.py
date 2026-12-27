@@ -36,7 +36,18 @@ def main():
                        "evidence":[str(p.relative_to(out)) for p in sorted(folder.iterdir())]})
     shutil.copytree(Path("/opt/xel-importer/rust-evidence"),out/"rust")
     rust=json.loads((out/"rust"/"inventory.json").read_text())
-    data={"format":1,"scope":"installed dependency inventory and available licensing evidence; not a legal review or signed SBOM",
+    media=[]
+    source=out.parent/"media-source"
+    for package,filename,version,rev,license_name in (
+        ("ffmpeg","ffmpeg.tar.gz","9.1","74e4393595cf2b5857f0da925c4e0dd74ea306e5","COPYING.LGPLv2.1"),
+        ("libraw-bin","libraw.tar.gz","0.22+snapshot.a8f6488f","a8f6488f4403ea3bd8d7ec6b16e904b2e82b89b3","LICENSE.LGPL")):
+        import hashlib
+        with (source/filename).open("rb") as stream:
+            digest=hashlib.file_digest(stream,"sha256").hexdigest()
+        shutil.copyfile(source/license_name,out/license_name)
+        media.append(dict(name=package,version=version,commit=rev,source=filename,
+                          sha256=digest,license_evidence=license_name))
+    data={"format":1,"media":media,"scope":"installed dependency inventory and available licensing evidence; not a legal review or signed SBOM",
           "os":packages,"python":python,"rust_lock_resolved":rust}
     (out/"inventory.json").write_text(json.dumps(data,indent=2)+"\n")
     # CycloneDX inventory of installed components, not signed or vulnerability-scanned.
@@ -46,6 +57,11 @@ def main():
     for item in packages:
         purl="pkg:deb/debian/"+quote(item["name"],safe="")+"@"+quote(item["version"],safe="")+"?arch="+quote(item["architecture"],safe="")
         components.append({"type":"library","name":item["name"],"version":item["version"],"purl":purl,"bom-ref":purl})
+    for item in media:
+        components.append({"type":"application","name":item["name"],"version":item["version"],
+                           "bom-ref":"source-"+item["name"],
+                           "properties":[{"name":"xel:source-commit","value":item["commit"]},
+                                         {"name":"xel:source-sha256","value":item["sha256"]}]})
     for item in python:
         purl="pkg:pypi/"+quote(item["name"].lower().replace("_","-"),safe="")+"@"+quote(item["version"],safe="")
         components.append({"type":"library","name":item["name"],"version":item["version"],"purl":purl,"bom-ref":purl})

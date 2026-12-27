@@ -123,7 +123,7 @@ def tool_versions(present):
     versions={}
     try:
         data=json.loads(PACKAGE_INVENTORY.read_text())
-        for entry in data["os"]:
+        for entry in [*data["os"], *data.get("media",[])]:
             name=entry["name"];version=entry["version"]
             if name in TOOL_PACKAGE.values() and isinstance(version,str) and re.fullmatch(r"[a-zA-Z0-9.+:~_-]{1,100}",version):
                 versions[name]=version
@@ -214,7 +214,7 @@ def report(db,uid,mode,secure,adapter=None):
             "schema":checked,"dependencies":present,"dependency_versions":tool_versions(present),"tool_integrity":integrity,
             "resources":{"requested_cpu":resources["requested"]["cpu"],"requested_ram_gib":resources["requested"]["ram_gib"],"observed_cpu":resources["kernel"]["cpu"],"observed_memory_bytes":resources["kernel"]["memory_bytes"],"match":resources["hard_limits_match"]},
             "state_storage":{"free_bytes":state_free,"private":bool(state_private)},"setup_steps":setup,
-            "version_source":"Packaged OS inventory, not runtime binary attestation",
+            "version_source":"Packaged OS and source inventory with separate executable checks",
             "source_access":{"physical_approved_ports":0,"synthetic_approved_ports":2 if mode=="demo" else 0,
                              "physical_protection":"unverified","adapter":"synthetic" if mode=="demo" else inventory["adapter"] if inventory else "disabled",
                              "inventory":inventory},
