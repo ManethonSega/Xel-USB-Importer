@@ -60,6 +60,8 @@ def volumes(image):
 def walk(fs, prefix):
     """Iterative traversal. No fixed lifetime entry count or tree depth cutoff."""
     seen={int(fs.info.root_inum)}
+    ntfs=int(fs.info.ftype)==int(tsk.TSK_FS_TYPE_NTFS)
+    named_deleted=set()
     stack=[(iter(fs.open_dir(inode=fs.info.root_inum)),tuple(prefix))]
     while stack:
         it,parent=stack[-1]
@@ -75,23 +77,7 @@ def walk(fs, prefix):
         name=raw.decode("utf-8","surrogateescape")
         meta=info.meta
         if meta and meta.type in (tsk.TSK_FS_META_TYPE_VIRT,tsk.TSK_FS_META_TYPE_VIRT_DIR):
-            # Never include synthetic controls in the allocated-file tree.
-            # NTFS may lose the directory entry while retaining unallocated
-            # MFT records. TSK exposes these via its virtual orphan directory.
-            if (not parent[len(prefix):] and meta.type==tsk.TSK_FS_META_TYPE_VIRT_DIR
-                    and int(fs.info.ftype)==int(tsk.TSK_FS_TYPE_NTFS)
-                    and raw==b"$OrphanFiles"):
-                for orphan in fs.open_dir(inode=int(meta.addr)):
-                    oi=orphan.info
-                    om=oi.meta
-                    if (not om or om.type!=tsk.TSK_FS_META_TYPE_REG or
-                            not om.flags & tsk.TSK_FS_META_FLAG_UNALLOC or
-                            om.flags & tsk.TSK_FS_META_FLAG_ALLOC or int(om.size)<0):
-                        continue
-                    # The original path cannot be established. Use a unique
-                    # inode-based label; the exported content is a candidate.
-                    yield (*parent,"$XelDeletedOrphans",f"candidate-{int(om.addr)}.bin"),"file",int(om.size),int(om.addr),True,""
-            continue
+            continue  # synthetic TSK controls, not on-disk files
         path=(*parent,name)
         deleted=bool(info.name.flags & tsk.TSK_FS_NAME_FLAG_UNALLOC)
         kind="unreadable"
@@ -127,7 +113,31 @@ def walk(fs, prefix):
                     yield path,kind,size,inum,deleted,problem
                     stack.append((children,path))
                     continue
+        if ntfs and deleted and kind=="file" and not problem:
+            named_deleted.add(inum)
         yield path,kind,size,inum,deleted,problem
+    # A removed NTFS directory entry may leave an intact unallocated MFT
+    # record without a usable name. The virtual TSK orphan listing alone is
+    # insufficient (confirmed on the generated native Windows disk). Walk
+    # the complete metadata range, retaining candidate provenance by inode.
+    if ntfs:
+        unavailable=0
+        for inode in range(int(fs.info.first_inum),int(fs.info.last_inum)+1):
+            if inode in named_deleted:continue
+            try:
+                item=fs.open_meta(inode=inode)
+                meta=item.info.meta
+                if not meta:continue
+                if (meta.type==tsk.TSK_FS_META_TYPE_REG and
+                        meta.flags & tsk.TSK_FS_META_FLAG_UNALLOC and
+                        meta.flags & tsk.TSK_FS_META_FLAG_USED and
+                        not meta.flags & tsk.TSK_FS_META_FLAG_ALLOC and int(meta.size)>=0):
+                    # No original name or path is established by this record.
+                    yield (*prefix,"$XelDeletedOrphans",f"candidate-{inode}.bin"),"file",int(meta.size),inode,True,""
+            except (OSError,RuntimeError):
+                unavailable+=1  # unused slots and unreadable records both occur
+        if unavailable:
+            yield (*prefix,"$XelDeletedOrphans","metadata-scan-notice"),"unreadable",0,-1,True,f"{unavailable} metadata slots unused or unreadable; recovery may be incomplete"
 
 def content(fs, inode, size):
     f=fs.open_meta(inode=inode)
