@@ -33,7 +33,17 @@ def verify(image,buckets):
     with image.open('rb') as f:
         hashes=b''.join(hashlib.sha256(chunk).digest() for chunk in iter(lambda:f.read(CHUNK),b''))
         with ImageReader.verified(f.fileno(),image.stat().st_size,hashes,lambda:True) as reader:
-            volume,=reader.inventory()
+            from unittest.mock import patch
+            from xel_importer.native_reader import BrokerBudget
+            from xel_importer.importer import ImportEngine
+            calls=[]
+            reserve=BrokerBudget.reserve
+            def measured(budget,length):
+                reserve(budget,length)
+                calls.append(length)
+            with patch.object(BrokerBudget,'reserve',measured):
+                volume,=reader.inventory()
+            print('Listing broker requests',len(calls),'bytes',sum(calls),flush=True)
             assert volume.status=='readable',volume.reason
             rows=volume.entries
             assert isinstance(rows,Pages) and len(rows)==buckets*1000,len(rows)
@@ -53,6 +63,20 @@ def verify(image,buckets):
                 assert not found[n]
                 found[n]=1
             assert all(found)
+            meta=[dict(id=volume.id,status=volume.status)]
+            _,_,plan,issues=ImportEngine._plan_entries(None,1,'known',None,255,
+                inventory=(None,meta,(volume,)))
+            assert len(plan)==1+len(rows) and all(issue['severity']!='error' for issue in issues)
+            planned=bytearray(buckets*1000)
+            for e in plan:
+                assert e['status']=='pending' and e['path'][0]==volume.id
+                if len(e['path'])==1:continue
+                _,folder,*tail=e['path']
+                idx=int(folder[1:])*1000+(int(tail[0][-8:-4])+1 if tail else 0)
+                assert not planned[idx]
+                planned[idx]=1
+            assert planned==found
+            print('PASS: complete application copy plan',len(plan),'including volume root',flush=True)
             i=buckets-1
             assert reader.read(volume.id,(f'd{i:04}',f'record-{i:04}-0998.txt'),0,64)==f'known:{i}'.encode()
             assert len(rows[len(rows)-3:])==3
