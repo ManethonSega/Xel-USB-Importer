@@ -1,6 +1,17 @@
+## Branch cleanup, 27 December 2026
+
+`main` is the only remaining branch. Before deletion, each of the four feature branches had zero commits outside [`main` at 2a694ba](https://github.com/ManethonSega/Xel-USB-Importer/commit/2a694bac68f788107dcb0b0ec5cefcd753155e6c). All four tips remain reachable in its history. No open pull request used these branches.
+
+| Deleted branch | Last commit | Commits ahead of main |
+| --- | --- | ---: |
+| `feature/run22-5-truenas-import-active` | [`f7f6034`](https://github.com/ManethonSega/Xel-USB-Importer/commit/f7f6034109c93a7ede3f17ac97b2b59a72db71e5) | 0 |
+| `feature/run22-5-truenas-import-candidate` | [`f7f6034`](https://github.com/ManethonSega/Xel-USB-Importer/commit/f7f6034109c93a7ede3f17ac97b2b59a72db71e5) | 0 |
+| `feature/run22-5-truenas-import-work` | [`7b46192`](https://github.com/ManethonSega/Xel-USB-Importer/commit/7b461924170fc047ec7cd1bbaf43aaea4cdf2216) | 0 |
+| `feature/run22-dplus-feasibility` | [`e6b653d`](https://github.com/ManethonSega/Xel-USB-Importer/commit/e6b653db989b8f8642d0694bc98f9c6601c05683) | 0 |
+
 ## Run 22.5 consolidation, 27 December 2026
 
-The [implementation](https://github.com/ManethonSega/Xel-USB-Importer/tree/f7f6034109c93a7ede3f17ac97b2b59a72db71e5) includes the history of the Run 22 D+ feasibility branch, the Run 22.5 active, candidate and work branches and the previous main tip `e6b653d`. Main receives the implementation and [evidence](evidence/run22-5/automatic-continuation.md) by fast-forward. Existing feature refs are retained. The earlier branch counts below are historical.
+The [implementation](https://github.com/ManethonSega/Xel-USB-Importer/tree/f7f6034109c93a7ede3f17ac97b2b59a72db71e5) includes the history of the Run 22 D+ feasibility branch, the Run 22.5 active, candidate and work branches and the previous main tip `e6b653d`. Main received the implementation and [evidence](evidence/run22-5/automatic-continuation.md) by fast-forward. The feature branches were retained at that point and removed in the cleanup above. The earlier branch counts below are historical.
 
 ## Previous branch state · 23 December 2026
 
