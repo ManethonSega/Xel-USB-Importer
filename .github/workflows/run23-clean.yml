@@ -80,6 +80,24 @@ jobs:
           image=$(python3 deployment/standalone/bundle_metadata.py verify "$bundle")
           docker load -i "$bundle"
           if [ "${{ matrix.case }}" = gpt ]; then PYTHONPATH=. python3 tests/lab_run225_installed.py "$bundle" "$CANDIDATE" "$MANIFEST" | tee "$output/companions.txt"; fi
+          # A dedicated guest must have no swaps hidden from the web inventory.
+          # Only suspend the hosted VM's in-memory swap, never a disk or a file.
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          systemd-detect-virt --vm
+          if [ "$(wc -l < /proc/swaps)" -gt 1 ]; then
+            test "$(wc -l < /proc/swaps)" = 2
+            read -r dev kind size used priority < <(tail -1 /proc/swaps)
+            test "$dev" = /dev/zram0 && test "$kind" = partition || exit 1
+            test "$(readlink -f /sys/class/block/zram0)" = /sys/devices/virtual/block/zram0
+            test "$(stat -Lc '%t:%T' "$dev")" = "$(printf '%x:%x' $(tr : ' ' < /sys/class/block/zram0/dev))"
+            test "$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)" -gt "$((used + 4194304))"
+            opts=()
+            if ((priority >= 0)); then opts=(-p "$priority"); fi
+            sudo swapoff /dev/zram0
+            trap 'sudo swapon "${opts[@]}" /dev/zram0' EXIT
+          fi
+          test "$(wc -l < /proc/swaps)" = 1
+          echo "Guest swap inventory empty, no swap devices exposed" >> "$output/lab-host.txt"
           sudo env CI=true GITHUB_ACTIONS=true RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_SHA="$CANDIDATE" \
             SUDO_USER=xellab SUDO_UID=10001 SUDO_GID=10001 XEL_CLEAN_BUNDLE="$bundle" XEL_CLEAN_CASE="${{ matrix.case }}" \
             PLAYWRIGHT_BROWSERS_PATH=/opt/xel-browser PYTHONPATH="$PWD/tests:$PWD" \
