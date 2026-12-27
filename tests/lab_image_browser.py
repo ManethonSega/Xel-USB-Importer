@@ -192,10 +192,14 @@ def browse(x):
                     if case=="pause-resume":assert report["native_retry_passes_reserved"]==1,report
                     image_id=report["image"]["id"]
                     headers={"origin":origin,"x-xel-request":"1"}
-                    verified=operator.request.post(origin+"/api/images/"+image_id+"/verify",headers=headers)
-                    assert verified.ok,verified.text()
-                    result=verified.json()
-                    assert result["matches"] and result["map_matches"] is True and result["sha256"]==report["image"]["sha256"],result
+                    if case=="full":
+                        import lab_run23
+                        lab_run23.verify(operator,origin,image_id,headers)
+                    else:
+                        verified=operator.request.post(origin+"/api/images/"+image_id+"/verify",headers=headers)
+                        assert verified.ok,verified.text()
+                        result=verified.json()
+                        assert result["matches"] and result["map_matches"] is True and result["sha256"]==report["image"]["sha256"],result
                     # Reviewed unknown-health original is never reread for an
                     # optional comparison; saved-image verification is distinct.
                     refused=operator.request.post(origin+"/api/images/"+image_id+"/compare",headers=headers,
@@ -250,6 +254,7 @@ def browse(x):
                             operator.get_by_role("button",name="Browse image").click()
                             expect(operator.locator("#recovery-controls")).to_be_visible(timeout=30000)
                     assert app.state.reviewed_image.lease is None and not fd_available
+                    lab_run23.search(operator,origin,image_id,headers)
                     print("PASS: reviewed HTTPS saved image, explicit allocated and deleted recovery, durable acquisition/release linkage")
                 if case=="selected":
                     assert not report["image"]["availability"]["eligible"],report

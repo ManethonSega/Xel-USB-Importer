@@ -28,7 +28,7 @@ class ManifestSchemaTests(unittest.TestCase):
 
     def test_exact_v14_backup_and_rollback(self):
         with self.db.connect() as conn:
-            self.assertEqual(conn.execute('PRAGMA user_version').fetchone()[0],15)
+            self.assertEqual(conn.execute('PRAGMA user_version').fetchone()[0],len(MIGRATIONS))
             self.assertEqual(conn.execute("SELECT username FROM users").fetchone()[0],'owner')
             self.assertEqual(conn.execute("SELECT count(*) FROM import_plans").fetchone()[0],0)
         backup=self.state/'migration-backups/state-v14.sqlite'

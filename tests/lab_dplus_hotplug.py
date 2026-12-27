@@ -308,7 +308,7 @@ def reviewed_images(image,root,runtime,config,initial,node,payload,manager_name)
                 (config/filename).unlink(missing_ok=True)
 
 
-def main(image):
+def main(image,paired=False):
     if os.geteuid() != 0 or not shutil.which("docker") or not shutil.which("losetup"):
         raise RuntimeError("Root Docker/loop CI runner required")
     with tempfile.TemporaryDirectory(prefix="xel-dplus-hotplug-") as folder:
@@ -317,7 +317,10 @@ def main(image):
         from xel_importer.raw_fixture import whole_disk
         payload = whole_disk("fixture-a")
         if os.environ.get("XEL_DPLUS_BROWSER")=="1":
-            payload=payload.ljust(32*1024*1024,b"\0")
+            if paired:
+                import lab_run23
+                payload=lab_run23.disk()
+            else:payload=payload.ljust(32*1024*1024,b"\0")
         backing.write_bytes(payload)
         digest = hashlib.sha256(payload).hexdigest()
         prefix_digest = hashlib.sha256(payload[:131072]).hexdigest()
@@ -440,6 +443,12 @@ def main(image):
             result = run(["docker", "exec", "--user", "10002:10001",
                           name, "python", "-c", READ]).stdout.splitlines()
             assert result == [prefix_digest, "WRITE_DENIED"], result
+            if paired:
+                from lab_dplus_browser import browser_cases
+                browser_cases(image,root,runtime,config,initial,loop,payload,name,paired=True)
+                assert hashlib.sha256(backing.read_bytes()).hexdigest()==digest
+                print("PASS: two-volume D+ browser round trip and unchanged source",digest,flush=True)
+                return
             reviewed_imports(image, root, runtime, config, initial, loop)
             reviewed_images(image,root,runtime,config,initial,loop,payload,name)
             if os.environ.get("XEL_DPLUS_BROWSER")=="1":
@@ -508,3 +517,5 @@ if __name__ == "__main__":
     if len(sys.argv) != 2:
         raise SystemExit("Supply exact local CI image")
     main(sys.argv[1])
+    if os.environ.get("XEL_DPLUS_BROWSER")=="1":
+        main(sys.argv[1],paired=True)

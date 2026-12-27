@@ -77,7 +77,11 @@
 <div class="actions"><button id="revoke" class="secondary">Revoke</button><button id="block" class="secondary">Block</button><button id="release" class="secondary">Release sample</button></div>
 <div class="actions"><button id="reconnect-a" class="secondary">Reconnect A</button><button id="reconnect-b" class="secondary">Reconnect B</button></div></details></div><ul id="volumes" class="checks"></ul>
 <button id="inventory" class="secondary">Browse approved contents</button>
-<label class="toggle"><input id="all-files" type="checkbox" checked> Import all accessible volumes and files</label><div id="source-browser" hidden><div id="source-path" class="path"></div><label>Filter source files<input type="search" id="source-filter" placeholder="Name or path"></label></div><ul id="selection" class="selection"></ul><p class="hint" id="import-scope">Select a folder to include everything inside it.</p></div>
+<label class="toggle"><input id="all-files" type="checkbox" checked> Import all accessible volumes and files</label><div id="source-browser" hidden><div id="source-path" class="path"></div><div class="result-tools">
+<label>Filter source files<input type="search" id="source-filter" placeholder="Search below this location"></label>
+<label>Source view<select id="source-view"><option value="all">All paths</option><option value="folder">Folder contents</option></select></label>
+<label>Sort source<select id="source-sort"><option value="path">Path</option><option value="name">Name</option><option value="size">Largest first</option></select></label></div>
+<div class="intro"><button class="secondary" id="source-up" type="button">Up one level</button><span id="source-count" role="status"></span></div></div><ul id="selection" class="selection"></ul><p class="hint" id="import-scope">Select a folder to include everything inside it.</p></div>
 <div><h3 data-icon="folder">Save files to</h3><div class="location"><span><small>Destination</small><strong class="chosen-path"></strong></span><button class="secondary choose-folder">Change folder</button></div><label>New import folder<input id="import-name" placeholder="Old laptop archive" maxlength="255"></label><p id="import-target"></p><details><summary>Schedule and free space</summary><label>Minimum free space (GiB)<input id="floor" type="number" min="0" step="0.25"></label><p class="hint">An administrator sets this reserve for all jobs.</p><button id="save-floor" class="secondary">Save free-space limit</button>
 <label>Schedule import (optional local time)<input id="import-schedule" type="datetime-local"></label><p class="hint schedule-zone"></p></details>
 <div id="preflight" class="summary" aria-live="polite"></div><div class="actions"><button id="preview">Preview import</button><button id="start" disabled>Start verified import</button></div></div></div></section>
@@ -121,10 +125,14 @@
 <label class="toggle"><input id="unearth-inspection" type="checkbox"> Include unverified metadata inspection bytes (may contain overwritten data)</label>
 <p class="hint">By default, ordinary metadata candidates are reported without export. References must come from an independent record; correlation is limited to eligible ext4 text files. Set options before starting; completed search history is retained.</p></details>
 <p class="hint" id="scan-guide">Try deleted names first. Signature search can find unnamed files and duplicates.</p>
-<div id="scan-overview" hidden><div class="intro"><strong id="scan-state" role="status"></strong><button class="secondary" id="scan-switch">Pause search</button></div><progress id="scan-progress" aria-label="Image search"></progress><p id="scan-stats"></p></div>
+<div id="scan-overview" hidden><div class="intro"><strong id="scan-state" role="status"></strong><button class="secondary" id="scan-switch">Pause search</button></div><progress id="scan-progress" aria-label="Image search"></progress><p id="scan-stats"></p>
+<div id="scan-pages" hidden><button type="button" class="secondary" id="scan-prev">Previous matches</button>
+<span id="scan-range" aria-live="polite"></span>
+<button type="button" class="secondary" id="scan-next">Next matches</button>
+<p>Filters and sorting apply to this group. Your selected files stay selected across groups.</p></div></div>
 <div id="recovery-controls" hidden>
 <div class="review-head"><h3 tabindex="-1" id="found-heading">Review files</h3><label for="recovery-mode">Recovery method</label><select id="recovery-mode"><option value="extract">Extract existing files</option><option value="metadata">Recover deleted files by name</option><option value="deep">Sample free-space scan</option><option value="carve">Reconstructed files</option></select></div>
-<div id="found"><div id="file-facets" aria-label="Filter by file type"></div>
+<div id="found"><div class="path" id="image-path"></div><div id="file-facets" aria-label="Filter by file type"></div>
 <div class="result-tools"><label id="recovery-search-row">Search image paths<input id="recovery-search" type="search" placeholder="File or folder name"></label>
 <label>Sort results<select id="result-sort"><option value="path">Path</option><option value="size">Largest first</option><option value="name">Name</option></select></label>
 <label>View<select id="file-view"><option value="list">Files</option><option value="grid">File tiles</option><option value="folder">Folder contents</option><option value="folder-grid">Folder tiles</option></select></label><button id="extra-filters" class="secondary" aria-expanded="false" aria-controls="extra-filter-panel">Size &amp; date</button><button class="secondary" id="clear-filters">Reset filters</button></div>

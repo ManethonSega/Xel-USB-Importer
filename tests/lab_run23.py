@@ -1,0 +1,80 @@
+"""Known two-volume disk for the isolated C and D+ browser supervisors."""
+import base64
+import hashlib
+import struct
+import time
+
+from xel_importer import raw_fixture as fat
+
+OFFSET=134*1024**2
+TAIL=b"%PDF-1.4\nrun23 independent tail reference\n%%EOF"
+
+
+def disk():
+    payload=bytearray(136*1024**2)
+    first=fat.whole_disk("fixture-a")
+    payload[:len(first)]=first
+    second=bytearray(fat.whole_disk("fixture-b"))
+    start=128*1024**2+fat.START*512
+    struct.pack_into("<B3sB3sII",payload,462,0,b"\0\x02\0",6,b"\xfe\xff\xff",start//512,fat.PART_SECTORS)
+    struct.pack_into("<I",second,fat.START*512+28,start//512)
+    second[fat.cluster(2)+64:fat.cluster(2)+69]=b"OTHER"
+    second[fat.ROOT+64:fat.ROOT+96]=bytes(32)
+    payload[start:start+fat.PART_SECTORS*512]=second[fat.START*512:(fat.START+fat.PART_SECTORS)*512]
+    payload[OFFSET:OFFSET+len(TAIL)]=TAIL
+    return bytes(payload)
+
+
+def tree(root):
+    files={str(p.relative_to(root)):p.read_bytes() for p in root.rglob("*") if p.is_file()}
+    assert files=={"volume-01/DOCS/HELLO.TXT":b"Saved on fixture-a\n",
+                   "volume-02/DOCS/OTHER.TXT":b"Saved on fixture-b\n"},list(files)
+    for i in ("01","02"):
+        assert (root/("volume-"+i)/"EMPTY").is_dir()
+
+
+def navigate_source(page):
+    from playwright.sync_api import expect
+    page.locator("#source-view").select_option("folder")
+    listing=page.locator("#selection")
+    expect(listing.locator("input")).to_have_count(2)
+    listing.get_by_role("button",name="Open volume-02",exact=True).click()
+    expect(listing).not_to_contain_text("OTHER.TXT")
+    listing.locator("button").filter(has_text="Open").first.click()
+    expect(listing).to_contain_text("OTHER.TXT")
+    expect(listing).to_contain_text("19 B")
+    page.locator("#source-up").click()
+    page.locator("#source-path button").first.click()
+    expect(page.locator("#source-up")).to_be_disabled()
+    page.locator("#source-view").select_option("all")
+
+
+def verify(page,origin,key,headers):
+    url=origin+"/api/images/"+key
+    response=page.request.post(url+"/verify-job",headers=headers)
+    assert response.status==202,response.text()
+    job=response.json()["job"]
+    for _ in range(240):
+        report=page.request.get(origin+"/api/archive-jobs/"+job).json()
+        if report["state"] not in ("queued","running"):
+            assert report["state"]=="completed" and "map matches" in report["detail"],report
+            return
+        time.sleep(.25)
+    raise RuntimeError("Queued image verification stalled")
+
+
+def search(page,origin,key,headers):
+    url=origin+"/api/images/"+key
+    for attempt in range(320):
+        res=page.request.post(url+"/search/"+("start" if not attempt else "status"),headers=headers,data={})
+        assert res.ok,res.text()
+        state=res.json()
+        assert not state["error"],state["error"]
+        if not state["running"]:
+            break
+        time.sleep(.25)
+    assert state["offset"]==state["size"]==136*1024**2
+    tail,=[e for e in state["entries"] if e["offset"]==OFFSET]
+    preview=page.request.post(url+"/preview",headers=headers,data={"mode":"carve","entry":tail["id"],"offset":0})
+    assert preview.ok and base64.b64decode(preview.json()["data"])==TAIL
+    print("PASS: saved 136 MiB acquisition, matching signature bytes at",OFFSET,hashlib.sha256(TAIL).hexdigest(),flush=True)

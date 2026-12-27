@@ -16,8 +16,8 @@ from .devices import SourceDenied
 
 STEP = 16 * 1024**2
 BLOCK = 1024**2
-MAX_FILE = 64 * 1024**2
-LIMIT = 4096
+PAGE = 500
+LIMIT = 4096  # maximum inserts per transaction, never a lifetime cap
 PREVIEW = 512 * 1024
 PAIRS = {
     "png": (b"\x89PNG\r\n\x1a\n", b"IEND\xaeB\x60\x82"),
@@ -67,7 +67,7 @@ def advance(reader, state, size):
             raw = token.group()
             if raw.startswith(b"RIFF"):
                 length = int.from_bytes(raw[4:8], "little") + 8
-                if 12 < length <= MAX_FILE and left + length <= size:
+                if 12 < length and left + length <= size:
                     ext = {b"WAVE":"wav", b"AVI ":"avi", b"WEBP":"webp"}[raw[8:]]
                     found.append(match(ext, left, left + length))
             else:
@@ -76,7 +76,7 @@ def advance(reader, state, size):
                         pending[kind] = left
                     elif raw == tail and kind in pending:
                         offset = pending.pop(kind)
-                        if len(head)+len(tail) < right-offset <= MAX_FILE:
+                        if len(head)+len(tail) < right-offset:
                             found.append(match(kind, offset, right))
             if len(found) >= LIMIT:
                 state["offset"] = right
@@ -93,6 +93,39 @@ def load(engine, image):
     return json.loads(row[0]) if row else dict(offset=0, entries=[], pending={}, limited=False, elapsed=0)
 
 
+def _page(engine, image, state, page=0, ids=None):
+    if not state.get("paged"):
+        return state["entries"]
+    base = (image["id"], image["hash"])
+    sql = "SELECT payload FROM scan_matches WHERE image_id=? AND digest=?"
+    with engine.db.connect() as conn:
+        if ids is None:
+            rows = conn.execute(sql+" AND ordinal>=? AND ordinal<? ORDER BY ordinal",
+                                (*base,page*PAGE,min(state["total"],(page+1)*PAGE)))
+            return [json.loads(row[0]) for row in rows]
+        result = []
+        # Preserve on-disk order for a stable recovery binding.
+        keys = sorted(set(ids))
+        for start in range(0,len(keys),PAGE):
+            batch = keys[start:start+PAGE]
+            placeholders = ",".join("?"*len(batch))
+            rows = conn.execute(sql.replace("SELECT payload","SELECT ordinal,payload")+
+                                f" AND entry_id IN ({placeholders}) AND ordinal<?",
+                                (*base,*batch,state["total"]))
+            result.extend((row[0],json.loads(row[1])) for row in rows)
+        return [entry for _,entry in sorted(result)]
+
+
+def _checkpoint(conn,image,state):
+    # The matches, pending headers and resume cursor commit together.
+    matches = state["entries"]
+    first = state.get("total",0)
+    conn.executemany("INSERT INTO scan_matches VALUES(?,?,?,?,?)",
+        ((image["id"],image["hash"],first+n,e["id"],json.dumps(e)) for n,e in enumerate(matches)))
+    state.update(paged=True,total=first+len(matches),entries=[],limited=False,
+                 candidate_bytes=state.get("candidate_bytes",0)+sum(e["bytes"] for e in matches))
+
+
 def selected(engine, uid, image, ids):
     engine._check_saved(uid, image)
     state=load(engine,image)
@@ -105,8 +138,8 @@ def selected(engine, uid, image, ids):
                 or e.get("candidate_policy")!=state.get("unearth_policy") or not e.get("candidate_policy")
                 or type(e.get("candidate_inspection")) is not bool or e.get("candidate_inspection") is not state.get("unearth_inspection") for e in state["entries"]):
             raise ImportDenied("Unearth candidate revision or scan state changed; retained history is not eligible")
-    entries = state["entries"]
     wanted = set(ids or [])
+    entries = _page(engine,image,state,ids=wanted)
     result = [e for e in entries if e["id"] in wanted]
     if not result or len(result) != len(wanted):
         raise ImportDenied("Choose known signature results from this saved image")
@@ -276,6 +309,82 @@ def _free_candidates(data,geometry,outputs,authorized=lambda:True):
                 result.append((ext,payload));break
     return result
 
+def _windows(size):
+    # The overlap covers a complete allowed native output even at a cut.
+    width = native_recovery.MAX_INPUT
+    step = width-native_recovery.MAX_OUTPUT
+    for start in range(0,size,step):
+        yield start,min(size,start+width)
+        if start+width>=size:
+            break
+
+
+def _window(reader,start,end):
+    return b"".join(read(reader,p,min(BLOCK,end-p)) for p in range(start,end,BLOCK))
+
+
+def photo_windows(reader,size,geometry):
+    """Keep the original single-volume path for small images. Never pass an FD."""
+    if size<=native_recovery.MAX_INPUT:
+        data = read(reader,0,size)
+        inputs = _masked_free(data,geometry) if geometry else data
+        outputs = native_recovery.execute("photorec",inputs,"free" if geometry else "whole",reader.authorized)
+        yield from (_free_candidates(data,geometry,outputs,reader.authorized) if geometry else outputs)
+        return
+    for start,end in _windows(size):
+        if not reader.authorized():
+            raise ImportDenied("Saved image authorization changed")
+        if geometry:
+            # Detached subranges carry no partition table. Supply only verified
+            # free bytes, with zero padding to retain sector alignment.
+            spans = [(max(a,start)-start,min(b,end)-start)
+                     for a,b in geometry[1] if a<end and b>start]
+            if not spans:
+                continue
+            block = bytearray(end-start)
+            for a,b in spans:
+                block[a:b] = _window(reader,start+a,start+b)
+            data = bytes(block)
+            del block
+        else:
+            data = _window(reader,start,end)
+        outputs = native_recovery.execute("photorec",data,"whole",reader.authorized)
+        yield from (_free_candidates(data,(0,spans),outputs,reader.authorized) if geometry else outputs)
+        del data
+
+
+def _lost_layout(reader,size):
+    if size<=native_recovery.MAX_INPUT:
+        log=native_recovery.execute("testdisk",read(reader,0,size),"layout",reader.authorized)
+        return native_recovery.fat16_layout(log,size//512)
+    # Search all sectors for exactly one recognizable FAT16 boot record.
+    # Require TestDisk to confirm it in a detached window and TSK to open
+    # the original verified slice. Never infer a partition from a partial hit.
+    candidate=None
+    for base in range(0,size,BLOCK):
+        block=read(reader,base,min(BLOCK,size-base))
+        for hit in re.finditer(b"FAT16   ",block):
+            pos=hit.start()-54
+            if pos<0 or pos%512 or block[pos+510:pos+512]!=b"\x55\xaa":
+                continue
+            count=int.from_bytes(block[pos+19:pos+21],"little") or int.from_bytes(block[pos+32:pos+36],"little")
+            if candidate is not None or not count or base+pos+count*512>size:
+                raise SourceDenied("Ambiguous or incomplete FAT16 layout")
+            candidate=(base+pos,count)
+    if candidate is None:
+        raise SourceDenied("No recognizable lost FAT16 layout")
+    offset,count=candidate
+    start=max(0,offset-32*512)
+    end=min(size,start+native_recovery.MAX_INPUT)
+    if offset+count*512>end:
+        raise SourceDenied("Lost FAT16 partition does not fit the confined TestDisk window")
+    log=native_recovery.execute("testdisk",_window(reader,start,end),"layout",reader.authorized)
+    relative,sectors=native_recovery.fat16_layout(log,(end-start)//512)
+    if start+relative*512!=offset or sectors!=count:
+        raise SourceDenied("TestDisk disagrees with saved FAT16 geometry")
+    return offset//512,count
+
+
 def saved_layout(engine,image,conn=None):
     if conn is None:
         with engine.db.connect() as current:return saved_layout(engine,image,current)
@@ -284,7 +393,7 @@ def saved_layout(engine,image,conn=None):
     return json.loads(row[0]) if row and row[0] else None
 
 def discover_layout(engine,jobs,uid,image):
-    if image["size"]>native_recovery.MAX_INPUT or image["sector"]!=512 or not native_recovery.available():
+    if image["sector"]!=512 or not native_recovery.available():
         raise ImportDenied("Lost partition discovery requires the confined bounded 512-byte-sector saved-image worker")
     grant=json.dumps(storage.granted_root(engine.db,uid,image["root_id"]),sort_keys=True)
     def live():return json.dumps(storage.granted_root(engine.db,uid,image["root_id"]),sort_keys=True)==grant
@@ -299,10 +408,8 @@ def discover_layout(engine,jobs,uid,image):
                 header[54:62] in (b"FAT12   ",b"FAT16   ") or header[82:90]==b"FAT32   " or
                 header[1080:1082]==b"\x53\xef"):
             raise ImportDenied("Recognizable whole-volume filesystem; discovery withheld")
-        data=read(reader,0,image["size"])
         try:
-            log=native_recovery.execute("testdisk",data,"layout",reader.authorized)
-            start,count=native_recovery.fat16_layout(log,image["size"]//512)
+            start,count=_lost_layout(reader,image["size"])
             reader.use_recovered_slice(start,count)
             v,=reader.inventory()
             if v.status!="readable" or v.filesystem!="fat16":raise ImportDenied("Discovered FAT16 slice is not independently readable")
@@ -341,7 +448,9 @@ class ScanService:
         if self.thread:
             self.thread.join()
 
-    def request(self, uid, key, action, *, references=(), inspection=False):
+    def request(self, uid, key, action, *, references=(), inspection=False, page=0):
+        if type(page) is not int or not 0<=page<2**53:
+            raise ImportDenied("Invalid scan result page")
         if action=="start-unearth":
             references,inspection=unearth_recovery.options(references,inspection)
             policy=unearth_recovery.policy(references,inspection)
@@ -365,7 +474,7 @@ class ScanService:
                     raise ImportDenied("Conflicting active signature search")
                 if (state["offset"] or state["entries"] or state["limited"]) and previous!=native:
                     raise ImportDenied("Existing saved signature results are retained; choose their original search mode")
-            if (action=="start" or native) and state["offset"]<image["size"] and not state["limited"]:
+            if (action=="start" or native) and state["offset"]<image["size"]:
                 if self.active and self.active!=key:raise ImportDenied("Another signature search is active. Stop it first.")
                 if native and (state["offset"] or state["entries"]):
                     raise ImportDenied("Existing saved signature results are retained; cannot overwrite with another engine")
@@ -376,7 +485,7 @@ class ScanService:
                     if (image["sector"]!=512 or image["size"]>verified_image.MAX_SIZE
                             or (image["size"]>native_reader.MAX_IMAGE and self.engine._chunks(image,load=False) is None)):
                         raise ImportDenied("Unearth requires a verified saved image; queue verification to create the chunk manifest")
-                elif native and (image["size"]>native_recovery.MAX_INPUT or image["sector"]!=512 or not native_recovery.available()):
+                elif native and (image["sector"]!=512 or not native_recovery.available()):
                     raise ImportDenied("Confined native recovery needs a bounded 512-byte-sector saved image and qualified private staging")
                 if not self.active:
                     self.errors.pop(key,None)
@@ -390,6 +499,10 @@ class ScanService:
                     self.thread.start()
             elif action == "pause" and self.active == key:
                 self.stop.set()
+            if state.get("paged"):
+                state["entries"] = _page(self.engine,image,state,page)
+                state["page"] = page
+                state["page_size"] = PAGE
             state.pop("pending")
             state.pop("native_payloads",None)
             if key in self.native_attempts and not state.get("backend"):
@@ -408,11 +521,9 @@ class ScanService:
                     value=unearth_scan_state(outputs,time.monotonic()-started,image["size"],references,inspection)
                 else:
                     geometry=_free_domain(reader,image["size"]) if mode=="free" else None
-                    data=read(reader,0,image["size"])
-                    inputs=_masked_free(data,geometry) if geometry else data
-                    outputs=native_recovery.execute("photorec",inputs,mode,reader.authorized)
-                    if geometry:outputs=_free_candidates(data,geometry,outputs,reader.authorized)
-                    value=native_scan_state(outputs,mode,time.monotonic()-started,image["size"])
+                    outputs=photo_windows(reader,image["size"],geometry)
+                    value=native_scan_state(outputs,mode,0,image["size"])
+                    value["elapsed"]=time.monotonic()-started
                 if not reader.authorized():raise ImportDenied("Native scan stopped or saved-image permission changed")
                 encoded=json.dumps(value,separators=(",",":"))
                 with self.engine.db.connect() as conn:
@@ -442,9 +553,10 @@ class ScanService:
             def live():return json.dumps(storage.granted_root(self.engine.db,uid,image["root_id"]),sort_keys=True)==grant
             with self.jobs.large_preview(key, scanning=True), self.engine._saved_reader(uid, image, live) as reader:
                 state = load(self.engine, image)
-                while state["offset"] < image["size"] and not state["limited"] and not self.stop.is_set():
+                while state["offset"] < image["size"] and not self.stop.is_set():
                     prior_state=json.dumps(state,sort_keys=True)
                     then = time.monotonic()
+                    state["limited"] = False
                     advance(reader, state, image["size"])
                     if not reader.authorized():
                         raise ImportDenied("Source access changed")
@@ -458,6 +570,7 @@ class ScanService:
                         prior=conn.execute("SELECT digest,payload FROM recovery_scans WHERE image_id=?",(key,)).fetchone()
                         if prior and (prior["digest"]!=image["hash"] or json.dumps(json.loads(prior["payload"]),sort_keys=True)!=prior_state):
                             raise ImportDenied("Existing signature history changed; retained")
+                        _checkpoint(conn,image,state)
                         conn.execute("INSERT OR REPLACE INTO recovery_scans VALUES(?,?,?,?)",
                                      (key, image["hash"], json.dumps(state), time.time()))
         except Exception as exc:

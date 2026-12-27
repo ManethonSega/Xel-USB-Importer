@@ -177,7 +177,8 @@ read only = yes
                     screenshots=base/"reviewed-browser"
                     screenshots.mkdir(mode=0o700)
                     cache=os.environ.get("PLAYWRIGHT_BROWSERS_PATH",str(Path("~/.cache/ms-playwright").expanduser()))
-                    browser_cases=("full","selected","revoked","acl")
+                    import lab_run23
+                    browser_cases=("full","selected","revoked","acl","paired")
                     for case in browser_cases:
                         result=subprocess.run(["sudo","-n","env","PYTHONPATH="+str(Path.cwd()),"PYTHONDONTWRITEBYTECODE=1",
                                                "/usr/bin/python3","-B","tests/lab_reviewed_loop.py",str(mnt),"--browser",
@@ -185,7 +186,8 @@ read only = yes
                                               capture_output=True,text=True,timeout=275)
                         print(result.stdout,end="")
                         if result.returncode:raise RuntimeError(result.stderr)
-                        browser_manifest(share/("browser-"+case),case)
+                        if case=="paired":lab_run23.tree(share/"browser-paired")
+                        else:browser_manifest(share/("browser-"+case),case)
                         print("PASS: verified exact independent Samba server manifest for browser "+case,flush=True)
                     for case in ("full","selected","pause-resume","cancel"):
                         result=subprocess.run(["sudo","-n","env","PYTHONPATH="+str(Path.cwd()),"PYTHONDONTWRITEBYTECODE=1",
@@ -195,7 +197,7 @@ read only = yes
                         print(result.stdout,end="")
                         if result.returncode:raise RuntimeError(result.stderr)
                         payload=raw_fixture.whole_disk("fixture-a")
-                        if case=="full":payload=payload[:-1]+bytes([17])
+                        if case=="full":payload=lab_run23.disk()
                         expected_image=(bytes(512)+payload[512:1536]+bytes(len(payload)-1536)) if case=="selected" else payload
                         actual=(share/("browser-image-"+case)/"disk.img").read_bytes()
                         if case=="cancel":
@@ -205,6 +207,7 @@ read only = yes
                     expected={f"browser-{case}-{state}.png" for case in browser_cases for state in ("preflight","report")}
                     expected.update(f"browser-image-{case}-{state}.png" for case in ("full","selected","pause-resume","cancel") for state in ("preflight","report"))
                     expected.update(("browser-recovery-full-report.png","browser-recovery-deleted-report.png"))
+                    lab_run23.tree(share/"browser-recovery-full")
                     exported=share/"browser-recovery-full"/"volume-01"
                     assert (exported/"DOCS"/"HELLO.TXT").read_bytes()==b"Saved on fixture-a\n"
                     assert (exported/"EMPTY").is_dir() and sorted(str(p.relative_to(exported)) for p in exported.rglob("*"))==["DOCS","DOCS/HELLO.TXT","EMPTY"]

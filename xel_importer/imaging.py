@@ -36,6 +36,22 @@ def digest_fd(fd,check=lambda:None):
     os.lseek(fd,0,os.SEEK_SET)
     return hash_fd(fd,check)
 
+def verified_capture(fd,check):
+    """Build read proofs while rehashing the reopened, released capture."""
+    digest = hashlib.sha256()
+    chunks = bytearray()
+    size = os.fstat(fd).st_size
+    for start in range(0,size,verified_image.CHUNK):
+        check()
+        length = min(verified_image.CHUNK,size-start)
+        block = os.pread(fd,length,start)
+        if len(block)!=length:
+            raise ImportDenied("Short read during capture verification")
+        digest.update(block)
+        chunks.extend(hashlib.sha256(block).digest())
+    return (size,digest.hexdigest()),chunks
+
+
 def map_text(image,rows):
     # GNU-style ranges; synthetic tool identity is explicitly stated.
     lines=["# Xel canonical GNU ddrescue extent checkpoint" if image["engine"] in (native_acquisition.ENGINE,reviewed_native.ENGINE) else "# Xel synthetic sector map; not a GNU ddrescue execution",
@@ -433,7 +449,12 @@ class ArchiveEngine:
                 if record:
                     def authorized():check();return True
                     native_checkpoint.validate_files(i,self._ranges(i["id"]),record,image,mp,authorized)
-                if digest_fd(image,check)!=expected:raise ImportDenied("Reachable image checksum changed")
+                chunks = None
+                if i["size"]>native_reader.MAX_IMAGE:
+                    actual,chunks = verified_capture(image,check)
+                else:
+                    actual = digest_fd(image,check)
+                if actual!=expected:raise ImportDenied("Reachable image checksum changed")
                 # Map can change while the image is being hashed.
                 self._check_map(mp,i)
                 check()
@@ -443,6 +464,8 @@ class ArchiveEngine:
                     changed=[label+"."+field for label,before,after in zip(("image","map"),stamps,final)
                              for field,a,b in zip(fields,before,after) if a!=b]
                     raise ImportDenied("Reachable image or map changed during verification: "+", ".join(changed))
+
+                return chunks
 
     def _open_capture(self,folder,i,check=lambda:None):
         if i["inode"] is None:
@@ -534,6 +557,7 @@ class ArchiveEngine:
             return self._finish_transaction(conn,j,state,detail)
 
     def run_image(self,j):
+        chunks = None
         with self.db.connect() as conn:
             changed=conn.execute("UPDATE jobs SET state='running',detail='Acquiring sectors' WHERE id=? AND state='queued'",(j,)).rowcount
             if changed:conn.execute("UPDATE images SET status='running' WHERE id=?",(j,))
@@ -670,7 +694,7 @@ class ArchiveEngine:
             if status in ("complete","partial"):
                 try:
                     with self._output(self._task(j)) as reachable:
-                        self._capture_paths(reachable,self.image(t["user_id"],j),(i["size"],digest))
+                        chunks = self._capture_paths(reachable,self.image(t["user_id"],j),(i["size"],digest))
                     with self._output(self._task(j)) as reachable:
                         self._capture_paths(reachable,self.image(t["user_id"],j))
                 except Exception as exc:
@@ -686,6 +710,8 @@ class ArchiveEngine:
                 if i["engine"]==reviewed_native.ENGINE and status not in ("complete","partial"):digest=None
                 conn.execute("UPDATE images SET status=?,hash=CASE WHEN ? THEN ? ELSE COALESCE(?,hash) END,protected=?,chain_state=CASE WHEN chain IS NULL THEN NULL WHEN ?='complete' THEN 'ready' ELSE 'review required' END WHERE id=?",
                     (status,int(i["engine"]==reviewed_native.ENGINE),digest,digest,int(protected),status,j))
+                if status=="complete" and chunks is not None:
+                    self._save_chunks(conn,i,digest,chunks)
                 if released:self._event(conn,j,"image-source-released","Acquisition adapter confirmed source lease release")
                 # Image and job completion must commit together. A process
                 # interruption rolls both back, allowing restart reconciliation.
@@ -965,7 +991,8 @@ class ArchiveEngine:
             except storage.StorageDenied:continue
             summary=self.summary(i)
             summary["availability"]=self._availability(i)
-            summary["native_recovery_available"]=confined and i["size"]<=native_recovery.MAX_INPUT and i["sector"]==512
+            summary["native_recovery_available"]=(confined and i["sector"]==512 and
+                (i["size"]<=native_reader.MAX_IMAGE or self._chunks(i,load=False) is not None))
             summary["unearth_candidate_available"]=(confined and i["sector"]==512 and i["size"]<=verified_image.MAX_SIZE
                 and (i["size"]<=native_reader.MAX_IMAGE or self._chunks(i,load=False) is not None)
                 and unearth_available)
@@ -1316,7 +1343,7 @@ class ArchiveEngine:
                 raise ImportDenied("Image changed during layout preview")
             with self._file(uid,i):pass
         return {"image":self.summary(i),"partitions":partitions,"entries":[],"supported":False,"modes":[],
-                "note":"Geometry preview only; no readable qualified filesystem available. Queue SHA-256 verification to prepare a verified read manifest for eligible images up to 4 TiB. Original coverage remains independent."}
+                "note":"Geometry preview only; no readable qualified filesystem available. Queue SHA-256 verification to prepare a verified read manifest for eligible images. Original coverage remains independent."}
 
     def _selection(self,uid,i,mode,selection,types,free_only,check=lambda:True):
         if mode=="carve":

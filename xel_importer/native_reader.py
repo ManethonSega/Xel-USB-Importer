@@ -691,11 +691,12 @@ class ImageReader:
     def __exit__(self,*args):self.close()
     def use_recovered_slice(self,start,sectors):
         """One reviewed saved FAT16 partition candidate, never a live device."""
-        if (self.fd is None or _stream(self.fd) or self.sector!=512 or
+        verified = type(self.fd) is VerifiedImage
+        if (self.fd is None or (_stream(self.fd) and not verified) or self.sector!=512 or
                 type(start) is not int or type(sectors) is not int or start<=0 or sectors<=0):
             raise SourceDenied("Unsupported recovered partition input")
-        size=os.fstat(self.fd).st_size
-        if (size>MAX_IMAGE or fcntl.fcntl(self.fd,F_GET_SEALS)&SEALS!=SEALS or
+        size=self.fd.size if verified else os.fstat(self.fd).st_size
+        if ((not verified and (size>MAX_IMAGE or fcntl.fcntl(self.fd,F_GET_SEALS)&SEALS!=SEALS)) or
                 (start+sectors)*512>size or partitions(self.fd,512)!=(Slice(0,size,512),)):
             raise SourceDenied("Recovered partition overlaps a known layout or exceeds the verified image")
         header=_pread(self.fd,512,start*512)

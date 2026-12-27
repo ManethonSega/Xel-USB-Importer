@@ -31,7 +31,7 @@ def capture_scope(size,sector,selection):
     if type(size) is not int or sector not in (512,4096) or size<=0 or size%sector:
         raise SourceDenied("Invalid reviewed source geometry")
     if selection is None:
-        if size>MAX_SELECTED_DISK:raise SourceDenied("Full disposable acquisition exceeds qualified bound")
+        if size>=2**63:raise SourceDenied("Disk exceeds signed file offsets")
         return (0,size)
     if (type(selection) not in (tuple,list) or len(selection)!=2 or
             any(type(n) is not int for n in selection)):

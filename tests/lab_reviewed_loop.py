@@ -153,14 +153,17 @@ def main(root,browser=None):
         shutil.copyfile(Path(__file__).resolve().parents[1]/"deployment/standalone/qualify_run14.py",modules/"qualify_run14.py")
         shutil.copyfile(__file__,modules/"lab_reviewed_loop.py")
         if browser:
-            for name in ("browser_smoke.py","lab_operator_browser.py"):
+            for name in ("browser_smoke.py","lab_operator_browser.py","lab_run23.py"):
                 shutil.copyfile(Path(__file__).with_name(name),modules/name)
         os.chdir(modules)  # inherited worker cwd must be traversable after UID drop
         os.environ["PYTHONPATH"]=str(modules)
         env={**os.environ,"PYTHONDONTWRITEBYTECODE":"1","PATH":"/usr/local/bin:/usr/bin:/bin"}
         state=base/"state";state.mkdir(mode=0o700);os.chown(state,uid,gid)
         image=base/"fresh-source.img"
-        if browser:browser_fixture(base,image)
+        if browser and browser[2]=="paired":
+            import lab_run23
+            image.write_bytes(lab_run23.disk())
+        elif browser:browser_fixture(base,image)
         else:image.write_bytes(multi_fixture())
         image.chmod(0o600)
         digest=hashlib.sha256(image.read_bytes()).hexdigest()
@@ -235,7 +238,7 @@ if __name__=="__main__":
     elif len(sys.argv)==4 and sys.argv[1]=="--writer":independent_writer(sys.argv[2],int(sys.argv[3]))
     elif len(sys.argv)==7 and sys.argv[2]=="--browser":
         root=Path(sys.argv[1]);browser=sys.argv[3:]
-        if browser[2] not in ("full","selected","revoked","acl") or Path(browser[3])!=root.parent/"reviewed-browser":
+        if browser[2] not in ("full","selected","revoked","acl","paired") or Path(browser[3])!=root.parent/"reviewed-browser":
             raise SystemExit("Require the isolated browser evidence directory and known case")
         main(root,browser)
     elif len(sys.argv)==2:main(Path(sys.argv[1]))

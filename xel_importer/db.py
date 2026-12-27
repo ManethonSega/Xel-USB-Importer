@@ -254,6 +254,13 @@ MIGRATIONS = (
     CREATE INDEX import_plan_entry_state ON import_plan_entries(job_id,revision,status,ordinal);
     CREATE INDEX import_plan_source_key ON import_plan_entries(job_id,revision,volume,source_key);
     """,
+    """
+    CREATE TABLE scan_matches(
+        image_id TEXT NOT NULL REFERENCES images(id), digest TEXT NOT NULL,
+        ordinal INTEGER NOT NULL CHECK(ordinal>=0), entry_id TEXT NOT NULL,
+        payload TEXT NOT NULL, PRIMARY KEY(image_id,digest,ordinal),
+        UNIQUE(image_id,digest,entry_id)) WITHOUT ROWID;
+    """,
 )
 
 def record_settings_change(conn,actor,scope,before,after):
@@ -418,8 +425,9 @@ class Database:
             current=conn.execute("PRAGMA user_version").fetchone()[0]
             if current>len(MIGRATIONS):raise RuntimeError("Database is newer than this app")
             if current:self._migration_backup(current)
-            for version in range(current,len(MIGRATIONS)):
-                conn.executescript("BEGIN IMMEDIATE;\n"+MIGRATIONS[version]+f"\nPRAGMA user_version={version+1}; COMMIT;")
+            # A failed later step must not leave the application halfway upgraded.
+            script = "\n".join(MIGRATIONS[current:])
+            conn.executescript(f"BEGIN IMMEDIATE;\n{script}\nPRAGMA user_version={len(MIGRATIONS)}; COMMIT;")
 
     def _migration_backup(self,current):
         """Create and verify one private, durable backup before changing schema."""

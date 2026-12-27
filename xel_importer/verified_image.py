@@ -14,7 +14,7 @@ from .devices import SourceDenied
 
 CHUNK=4*1024**2
 MAX_READ=1024**2
-MAX_SIZE=4*1024**4
+MAX_SIZE=2**63-1  # signed file offsets and SQLite INTEGER
 
 class IntegrityDenied(SourceDenied):
     pass

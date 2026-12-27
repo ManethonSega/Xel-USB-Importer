@@ -148,7 +148,8 @@ class Tests(unittest.TestCase):
         for invalid in [(True,512),(512,0),(-512,512),(1,512),(size,512),(0,size),[512,513]]:
             with self.subTest(invalid=invalid),self.assertRaises(SourceDenied):capture_scope(size,512,invalid)
         self.assertEqual(capture_scope(size,512,None),(0,size))
-        with self.assertRaises(SourceDenied):capture_scope(8*1024**3+512,512,None)
+        self.assertEqual(capture_scope(8*1024**3+512,512,None),(0,8*1024**3+512))
+        with self.assertRaises(SourceDenied):capture_scope(2**63,512,None)
         with self.assertRaises(ValueError):CaptureAttempt('job','job',domain=[512,1024])
         self.assertEqual(CaptureAttempt('job','job',domain=selection).domain,selection)
 

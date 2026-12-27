@@ -73,7 +73,7 @@ def run(argv,fds,work,authorized,timeout=90,limit=32*1024**2,graceful=False,file
     """Stop when permission or deadline fails, return only after child exit.
     SIGINT for ddrescue offers a bounded opportunity to write its map.
     """
-    if type(file_limit) is not int or not 0<file_limit<=8*1024**3:raise SourceDenied("Native file limit outside qualification")
+    if type(file_limit) is not int or not 0<file_limit<2**63:raise SourceDenied("Native file limit outside qualification")
     if type(memory_limit) is not int or not 256*1024**2<=memory_limit<=2*1024**3:
         raise SourceDenied("Native memory limit outside qualification")
     if confinement_path is not None:

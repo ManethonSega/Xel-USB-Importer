@@ -27,7 +27,7 @@ from .tool_engines import ddrescue_argv, parse_ddrescue_map, tool, validate_resc
 
 WINDOW = 4 * 1024**2
 MAP_LIMIT = 8 * 1024**2
-MAX_SOURCE = 8 * 1024**3
+MAX_SOURCE = 2**63 - 1
 
 
 def send_fds(sock, fds):

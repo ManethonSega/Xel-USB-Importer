@@ -108,8 +108,10 @@ class RecoveryScan(unittest.TestCase):
     def test_result_limit_and_exclusive_slot(self):
         with patch.object(scan,"LIMIT",2):
             state=self.finish()
-        self.assertTrue(state["limited"])
-        self.assertEqual(len(state["entries"]),2)
+        # LIMIT now bounds each commit, including the final short batch.
+        self.assertFalse(state["limited"])
+        self.assertEqual(len(state["entries"]),7)
+        self.assertEqual(state["offset"],len(self.data))
         with self.jobs.large_preview(self.key):
             with self.assertRaises(ImportDenied):
                 with self.jobs.large_preview(self.key,scanning=True):pass

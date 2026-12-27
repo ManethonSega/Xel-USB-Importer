@@ -213,31 +213,37 @@ function renderDevice(){
 }
 let sourcePath=[];
 q("source-filter").oninput=renderSelection;
+q("source-sort").onchange=q("source-view").onchange=renderSelection;
+function openSource(path){
+  sourcePath=path;q("source-filter").value="";q("source-view").value="folder";renderSelection();
+}
+q("source-up").onclick=()=>openSource(sourcePath.slice(0,-1));
 function renderSelection(offset=0){
   if(!Number.isInteger(offset))offset=0;
   q("source-browser").hidden=!inventoryRows.length;
-  if(!inventoryRows.length){sourcePath=[];q("source-filter").value="";}
-  function openSource(path){sourcePath=path;q("source-filter").value="";renderSelection();}
+  if(!inventoryRows.length){sourcePath=[];q("source-filter").value="";q("source-view").value="all";}
+  q("source-up").disabled=!sourcePath.length;
   trail(q("source-path"),"All volumes",sourcePath,openSource);
   const term=q("source-filter").value.trim().toLocaleLowerCase();
   q("selection").replaceChildren();importScope();
   const all=q("all-files").checked;
-  let visible=0;
-  if(reviewedPhysical&&offset){
-    const previous=document.createElement("li");
-    previous.append(actionButton("Previous entries",()=>renderSelection(offset-256)));
-    q("selection").append(previous);
+  const folder=q("source-view").value==="folder"&&!term;
+  const rows=inventoryRows.filter(({path})=>
+    path.length>sourcePath.length&&sourcePath.every((part,i)=>path[i]===part)&&
+    (!folder||path.length===sourcePath.length+1)&&
+    (!term||path.slice(sourcePath.length).join("/").toLocaleLowerCase().includes(term)));
+  const sort=q("source-sort").value;
+  if(sort==="size")rows.sort((a,b)=>b.bytes-a.bytes);
+  else if(sort==="name")rows.sort((a,b)=>a.path.at(-1).localeCompare(b.path.at(-1)));
+  else rows.sort((a,b)=>Number(a.kind==="file")-Number(b.kind==="file")||a.path.join("/").localeCompare(b.path.join("/")));
+  const end=Math.min(offset+256,rows.length);
+  q("source-count").textContent=rows.length?(offset+1)+" to "+end+" of "+rows.length+(term?" matching paths":" entries"):
+    term?"No matching paths":"This folder is empty";
+  function page(label,next){
+    const li=document.createElement("li");li.append(actionButton(label,()=>renderSelection(next)));q("selection").append(li);
   }
-  for(const entry of inventoryRows){
-    if(sourcePath.length&&(entry.path.length<=sourcePath.length||!sourcePath.every((part,i)=>entry.path[i]===part)))continue;
-    if(term&&!entry.path.join("/").toLocaleLowerCase().includes(term))continue;
-    if(reviewedPhysical&&visible++<offset)continue;
-    if(reviewedPhysical&&visible>offset+256){
-      const more=document.createElement("li");
-      more.append(actionButton("Next entries",()=>renderSelection(offset+256)));
-      q("selection").append(more);
-      break;
-    }
+  if(offset)page("Previous entries",offset-256);
+  for(const entry of rows.slice(offset,end)){
     const key=JSON.stringify(entry.path),li=document.createElement("li"),label=document.createElement("label"),cb=document.createElement("input"),txt=document.createElement("span");
     cb.type="checkbox";cb.checked=all||selectedPaths.has(key);
     cb.onchange=()=>{
@@ -253,6 +259,7 @@ function renderSelection(offset=0){
     }
     q("selection").append(li);
   }
+  if(end<rows.length)page("Next entries",end);
 }
 function importScope(){
   q("import-scope").textContent=q("all-files").checked?"All accessible files are included. Clear the checkbox to choose individual items.":selectedPaths.size+" paths selected. Folders include their contents.";
@@ -883,7 +890,7 @@ let scanTimer,scanEpoch=0,scanSnapshot=null,previewEpoch=0;
 function resetScan(){
   q("recovery-mode").querySelector('option[value="carve"]').textContent="Reconstructed files";
   clearTimeout(scanTimer);scanEpoch++;previewEpoch++;scanSnapshot=null;
-  q("scan-overview").hidden=true;q("recovery-layout").open=false;clearPreview();
+  q("scan-pages").hidden=true;q("all-choice").hidden=false;q("scan-overview").hidden=true;q("recovery-layout").open=false;clearPreview();
   q("extra-filter-panel").hidden=true;q("extra-filters").setAttribute("aria-expanded","false");
   q("file-view").value="list";q("scan-switch").hidden=true;thumbnailEpoch++;
 }
@@ -926,14 +933,16 @@ q("recovery-theme").onclick=()=>{
   q("recovery-theme").setAttribute("aria-pressed",String(on));
   q("recovery-theme").textContent=on?"Light mode":"Dark mode";
 };
-async function scanAction(action){
+q("scan-prev").onclick=()=>run(()=>scanAction("status",scanSnapshot.page-1));
+q("scan-next").onclick=()=>run(()=>scanAction("status",scanSnapshot.page+1));
+async function scanAction(action,page=scanSnapshot?.page||0){
   const id=currentImage.id,epoch=++scanEpoch;
   clearTimeout(scanTimer);inspectEpoch++;
   const options=action==="start-unearth"?{
     references:q("unearth-references").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),
     inspection:q("unearth-inspection").checked
   }:{};
-  const s=await api("images/"+id+"/search/"+action,options);
+  const s=await api("images/"+id+"/search/"+action+(page?"?page="+page:""),options);
   if(epoch!==scanEpoch||currentImage?.id!==id)return;
   const first=!scanSnapshot;
   if(first){
@@ -941,7 +950,19 @@ async function scanAction(action){
     q("file-view").value="list";setMethods(["carve"]);q("recovery-mode").value="carve";
     q("image-partitions").replaceChildren();q("recovery-layout").open=false;
   }
-  const changed=first||imageEntries.length!==s.entries.length;
+  const moved=!first&&scanSnapshot.page!==s.page;
+  const changed=first||moved||imageEntries.length!==s.entries.length;
+  const pages=s.total>s.page_size;
+  q("scan-pages").hidden=!pages;
+  q("all-choice").hidden=pages;
+  if(pages){
+    const start=s.page*s.page_size;
+    q("scan-range").textContent=(start+1)+" to "+(start+s.entries.length)+" of "+s.total;
+    q("scan-prev").disabled=!start;
+    q("scan-next").disabled=start+s.entries.length>=s.total;
+    q("recover-all").checked=false;
+  }
+  if(moved)recoveryPage=0;
   scanSnapshot=s;imageEntries=s.entries;
   const done=s.offset>=s.size,rate=s.elapsed?s.offset/s.elapsed:0;
   q("scan-overview").hidden=false;
@@ -951,7 +972,7 @@ async function scanAction(action){
   q("scan-progress").max=s.size;
   if(native&&s.running)q("scan-progress").removeAttribute("value");else q("scan-progress").value=s.offset;
   q("scan-stats").textContent=(native?(unearth?"TSK-selected ext4 volume · original integrity unverified":s.native_mode==="free"?"FAT free-space scan":"Whole-image scan")+" · "+(s.running?"No reliable percentage available · ":""):
-    Math.floor(s.offset/s.size*100)+"% · "+Math.floor(s.offset/s.sector).toLocaleString()+" of "+(s.size/s.sector).toLocaleString()+" sectors · ")+s.entries.length+" candidates · "+fmtBytes(s.entries.reduce((n,e)=>n+e.bytes,0))+" · "+Math.round(s.elapsed)+" s scanning"+(!native&&s.running&&rate?" · about "+Math.ceil((s.size-s.offset)/rate)+" s left":"");
+    Math.floor(s.offset/s.size*100)+"% · "+Math.floor(s.offset/s.sector).toLocaleString()+" of "+(s.size/s.sector).toLocaleString()+" sectors · ")+(s.total??s.entries.length)+" candidates · "+fmtBytes(s.candidate_bytes??s.entries.reduce((n,e)=>n+e.bytes,0))+" · "+Math.round(s.elapsed)+" s scanning"+(!native&&s.running&&rate?" · about "+Math.ceil((s.size-s.offset)/rate)+" s left":"");
   if(unearth&&done)q("scan-stats").textContent+=" · "+(s.unearth_report_only||0)+" report-only metadata candidates (not exportable) · "+
     (s.unearth_inspection===true?"Explicit unverified inspection":"No inspection opt-in")+" · "+(s.unearth_reference_count||0)+" references";
   q("scan-switch").hidden=done||s.limited;q("scan-switch").textContent=s.running?(native?"Stop search":"Pause search"):(native?"Restart search":"Resume search");
@@ -1125,7 +1146,7 @@ function inspectEntry(entry){
 }
 function groupResults(items){
   const groups=q("result-groups");groups.replaceChildren();
-  const byType=resultView==="type";
+  const byType=resultView==="type";q("image-path").hidden=byType;
   q("by-type").setAttribute("aria-pressed",String(byType));
   q("by-path").setAttribute("aria-pressed",String(!byType));
   function link(name,selected,change,art){
@@ -1140,11 +1161,14 @@ function groupResults(items){
     return resultType?items.filter(e=>fileGroup(e)===resultType):items;
   }
   const depth=resultFolder.length;
+  trail(q("image-path"),"Image root",resultFolder,path=>{
+    resultFolder=path;recoveryPage=0;q("recovery-search").value="";renderRecovery();
+  });
   const nested=items.filter(e=>depth===0||(e.path.length>depth&&resultFolder.every((part,i)=>e.path[i]===part)));
   if(depth)link("Up one level",false,()=>{resultFolder.pop();});
   const folders=new Set();
   for(const e of nested)if(e.path.length>depth+1||e.kind==="dir")folders.add(e.path[depth]);
-  for(const name of [...folders].sort())link(name,false,()=>{resultFolder.push(name);},"folder");
+  for(const name of [...folders].sort())link(name,false,()=>{resultFolder.push(name);q("recovery-search").value="";q("file-view").value=q("file-view").value.includes("grid")?"folder-grid":"folder";},"folder");
   return nested;
 }
 function renderRecovery(){
@@ -1156,13 +1180,13 @@ function renderRecovery(){
   drawFacets(candidates);
   const view=q("file-view").value;
   list.classList.toggle("tiles",view.includes("grid"));
-  const matches=groupResults(candidates).filter(e=>criteria(e)&&(!view.startsWith("folder")||e.path.length===resultFolder.length+1)&&e.path.join(" / ").toLocaleLowerCase().includes(term));
+  const matches=groupResults(candidates).filter(e=>criteria(e)&&(term||!view.startsWith("folder")||e.path.length===resultFolder.length+1)&&e.path.join(" / ").toLocaleLowerCase().includes(term));
   const order=q("result-sort").value;
   if(order==="size")matches.sort((a,b)=>b.bytes-a.bytes);
   else if(order==="name")matches.sort((a,b)=>a.path.at(-1).localeCompare(b.path.at(-1)));
   else matches.sort((a,b)=>a.path.join("/").localeCompare(b.path.join("/")));
   q("result-title").textContent=resultType||resultFolder.join(" / ")||(mode==="carve"?(scanSnapshot?.backend==="tsk+unearth"?"Unverified ext4 candidates":"Reconstructed"):mode==="metadata"?"Deleted entries":"Existing entries");
-  if(!matches.length)item(list,mode==="carve"&&scanSnapshot?.running?"Searching for candidates…":"No matching paths. Reset filters or change the recovery method.");
+  if(!matches.length)item(list,!term&&view.startsWith("folder")&&q("result-groups").querySelectorAll("button").length>1+Number(resultFolder.length>0)?"Open a folder above to see its contents.":mode==="carve"&&scanSnapshot?.running?"Searching for candidates…":"No matching paths. Reset filters or change the recovery method.");
   const pages=Math.max(1,Math.ceil(matches.length/100));
   recoveryPage=Math.min(recoveryPage,pages-1);
   q("recovery-page").hidden=pages===1;
@@ -1654,7 +1678,7 @@ function scopeSummary(){
   const mode=q("recovery-mode").value,all=q("recover-all").checked;
   const group=candidatesFor(mode),count=group.length;
   const picked=group.filter(e=>all||selectedRecovery.has(e.id));
-  const size=picked.some(e=>e.kind==="dir")?"": " · "+fmtBytes(picked.reduce((n,e)=>n+e.bytes,0));
+  const size=(!all&&picked.length!==selectedRecovery.size)||picked.some(e=>e.kind==="dir")?"": " · "+fmtBytes(picked.reduce((n,e)=>n+e.bytes,0));
   const term=isFiltered();
   const types=["pdf","png"].filter(t=>q("sig-"+t).checked).map(t=>t.toUpperCase());
   const scope=mode==="deep"?(types.length?"Scan for "+types.join(", ")+(q("free-only").checked?" in free space":" on the whole image"):"Choose a file type") :

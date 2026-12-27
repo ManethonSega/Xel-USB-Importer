@@ -1013,10 +1013,10 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         return app.state.jobs.large_preview(j) if record["size"]>MAX_IMAGE else contextlib.nullcontext()
 
     @app.post("/api/images/{j}/search/{action}")
-    def search(j: str, action: str, request: Request, payload: SearchOptions | None = None):
+    def search(j: str, action: str, request: Request, payload: SearchOptions | None = None, page: int = 0):
         if action not in ("start","pause","status","start-native-whole","start-native-free","start-unearth"):
             raise HTTPException(400,"Unknown search action")
-        return app.state.scans.request(operator(request),j,action,**(payload.model_dump() if payload else {}))
+        return app.state.scans.request(operator(request),j,action,page=page,**(payload.model_dump() if payload else {}))
 
     preview_lock = threading.Lock()
 

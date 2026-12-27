@@ -167,7 +167,7 @@ def main(root,revoke_second=False,browser=None):
             shutil.copyfile(repo/"deployment/standalone"/f,modules/f)
         shutil.copyfile(__file__,modules/"lab_reviewed_imaging.py")
         if browser:
-            for name in ("browser_smoke.py","lab_image_browser.py"):
+            for name in ("browser_smoke.py","lab_image_browser.py","lab_run23.py"):
                 shutil.copyfile(repo/"tests"/name,modules/name)
         os.chdir(modules);os.environ["PYTHONPATH"]=str(modules)
         env={**os.environ,"PYTHONDONTWRITEBYTECODE":"1","PATH":"/usr/local/bin:/usr/bin:/bin"}
@@ -185,9 +185,8 @@ def main(root,revoke_second=False,browser=None):
             for n,medium in enumerate(("fixture-a",) if browser else ("fixture-a","fixture-b")):
                 payload=raw_fixture.whole_disk(medium)
                 if browser and browser[2]=="full":
-                    # Generated clone only: one tail byte outside the FAT
-                    # partition bypasses the known-fixture digest shortcut.
-                    payload=payload[:-1]+bytes([17])
+                    import lab_run23
+                    payload=lab_run23.disk()
                 image=base/("source-"+str(n)+".img");image.write_bytes(payload);image.chmod(0o600)
                 node=Path(subprocess.run(["losetup","--find","--show","--read-only",str(image)],capture_output=True,text=True,timeout=10,check=True).stdout.strip())
                 if not re.fullmatch(r"/dev/loop[0-9]+",str(node)) or not owned(node,image):raise RuntimeError("Refuse to access unowned loop")

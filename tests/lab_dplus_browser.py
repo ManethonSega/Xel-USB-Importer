@@ -117,11 +117,12 @@ def digest(path):
     with path.open("rb") as f:return hashlib.file_digest(f,"sha256").hexdigest()
 
 
-def browser_cases(image, root, runtime, config, initial, node, payload, manager_name):
+def browser_cases(image, root, runtime, config, initial, node, payload, manager_name, paired=False):
     from playwright.sync_api import sync_playwright,expect
     from browser_smoke import navigate,capture_panel
     import httpx
     evidence=Path(os.environ["XEL_DPLUS_SCREENSHOTS"])
+    if paired:evidence=evidence/"run23"
     evidence.mkdir(parents=True,exist_ok=True)
     profile_dir=config/"review";profile_dir.mkdir(mode=0o750,exist_ok=True);os.chown(profile_dir,0,10001)
     profile_path=profile_dir/"profile.json"
@@ -147,7 +148,7 @@ def browser_cases(image, root, runtime, config, initial, node, payload, manager_
     with cifs() as (mount,share),sync_playwright() as pw:
         browser=pw.chromium.launch()
         try:
-            for case in ("import-full","import-selected","image-selected","image-pause-resume","image-cancel","image-full"):
+            for case in ("import-full","image-full") if paired else ("import-full","import-selected","image-selected","image-pause-resume","image-cancel","image-full"):
                 state=root/("browser-"+case);state.mkdir(mode=0o700);os.chown(state,10001,10001)
                 name="browser-"+case
                 job=uuid.uuid4().hex;preflight=uuid.uuid4().hex
@@ -278,6 +279,9 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as s:
                         expect(operator.locator("#import-name")).to_have_value(name)
                         operator.locator("#inventory").click()
                         expect(operator.locator("#selection")).to_contain_text("HELLO.TXT",timeout=60000)
+                        if paired:
+                            import lab_run23
+                            lab_run23.navigate_source(operator)
                         if case=="import-selected":
                             operator.locator("#all-files").uncheck()
                             operator.get_by_label("Folder · volume-01 / DOCS",exact=True).check()
@@ -398,6 +402,7 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
                     if is_import:
                         expect(operator.locator("#report-summary")).to_contain_text("completed")
                         capture_panel(operator,"#report-panel",evidence/(name+"-report.png"))
+                        if paired:lab_run23.tree(share/name)
                         tree=share/name/"volume-01"
                         assert (tree/"DOCS/HELLO.TXT").read_bytes()==b"Saved on fixture-a\n"
                         assert (tree/"EMPTY").exists()==(case=="import-full")
@@ -411,9 +416,13 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
                             assert report["image"]["status"]==("partial" if domain else "complete"),report
                             if not domain:assert report["image"]["sha256"]==expected,report
                             if case=="image-pause-resume":assert report["native_retry_passes_reserved"]==1,report
-                            verified=operator.request.post(origin+"/api/images/"+job+"/verify",headers=headers)
-                            assert verified.ok,verified.text()
-                            assert verified.json()["matches"] and verified.json()["map_matches"],verified.json()
+                            if paired:
+                                import lab_run23
+                                lab_run23.verify(operator,origin,job,headers)
+                            else:
+                                verified=operator.request.post(origin+"/api/images/"+job+"/verify",headers=headers)
+                                assert verified.ok,verified.text()
+                                assert verified.json()["matches"] and verified.json()["map_matches"],verified.json()
                             actual=(share/name/"disk.img").read_bytes()
                             if domain:
                                 a,n=domain;assert actual[a:a+n]==payload[a:a+n] and actual[:a]==bytes(a) and actual[a+n:]==bytes(len(payload)-a-n)
@@ -437,6 +446,7 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
                             assert response.value.status==202,response.value.text()
                             kid=response.value.json()["job"]
                             expect(operator.locator(f'#jobs [data-job-id="{kid}"]')).to_have_attribute("data-state","completed",timeout=90000)
+                            if paired:lab_run23.tree(share/"browser-recovered")
                             recovered=list((share/"browser-recovered").rglob("HELLO.TXT"))
                             assert len(recovered)==1 and recovered[0].read_bytes()==b"Saved on fixture-a\n"
                             child=operator.request.get(origin+"/api/archive-jobs/"+kid).json()
@@ -456,6 +466,9 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
                             expect(operator.locator(f'#jobs [data-job-id="{deleted_job}"]')).to_have_attribute("data-state","completed",timeout=90000)
                             deleted_files=[p for p in (share/"browser-deleted").rglob("*") if p.is_file()]
                             assert len(deleted_files)==1 and deleted_files[0].read_bytes()==b"Deleted but still recoverable on fixture-a\n"
+                            if paired:
+                                lab_run23.search(operator,origin,job,headers)
+                                assert digest(share/name/"disk.img")==expected
                             # Same packaged state: refuse a live mode switch,
                             # then rehearse the stopped D+ -> C -> D+ transition.
                             backup=root/"browser-handoff";backup.mkdir(mode=0o700);os.chown(backup,10001,10001)

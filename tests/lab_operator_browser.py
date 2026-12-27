@@ -166,6 +166,7 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
         scale=parameters.get('scale')
         gpt=case in ('gpt','gpt-selected')
         sample='sample.txt' if gpt else scale['sample'] if scale else ".études-مرحبا.txt" if comparison else "études.txt"
+        if case=="paired":sample="OTHER.TXT"
         started=time.monotonic()
         with operator.expect_response(lambda r:r.url==origin+"/api/imports/inventory"
                                       and r.request.method=="POST",timeout=60000) as response:
@@ -189,6 +190,9 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
             operator.locator("#source-filter").fill(sample)
         else:assert any(e["path"][-1]==sample for e in inventory["entries"]),inventory["volumes"]
         expect(operator.locator("#selection")).to_contain_text(sample, timeout=60000)
+        if case=="paired":
+            import lab_run23
+            lab_run23.navigate_source(operator)
         if gpt:
             assert [(v["filesystem"],v["status"]) for v in inventory["volumes"]]==[
                 (family,"readable") for family in ("fat16","fat32","exfat","ntfs")],inventory["volumes"]
@@ -315,6 +319,12 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
             capture_panel(operator,'#report-panel',out/(name+'-report.png'))
             browser.close()
             print('PASS: GPT FAT16 FAT32 exFAT NTFS HTTPS checked every selected hash',name,flush=True)
+            return
+        if case=="paired":
+            assert report["state"]=="completed" and report["verified_files"]==2 and report["selection"] is None,report
+            assert not errors,errors
+            capture_panel(operator,"#report-panel",out/(name+"-report.png"))
+            browser.close()
             return
         if case in ('partitions','second'):
             assert report['state']=='completed' and report['verified_files']==(1 if case=='second' else 4),report
