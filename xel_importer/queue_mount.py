@@ -187,7 +187,9 @@ def consume(db,source,pipe,config,view):
         with db.connect() as conn:
             previous=conn.execute("SELECT detail FROM events WHERE job_id=? AND kind='mounted-claim'",(job,)).fetchall()
             admitted=None
-            if config['index']!=config['routes'][0][0]:
+            multiple=len(config['routes'])>1
+            proving=config.get('proof_only',False)
+            if config['index']!=config['routes'][0][0] or (multiple and not proving):
                 if len(previous)!=1:raise SourceDenied('Prior volume admission missing')
                 admitted=tuple(json.loads(previous[0][0])['intent'])
             elif previous:raise SourceDenied('Transfer already admitted')
@@ -247,8 +249,27 @@ def consume(db,source,pipe,config,view):
 
             authorized=JobGrant(live,walk)
             store=ManifestStore(db,uid,job,idx,config['generation'],config['digest'],authorized)
+            route=next(r for r in routes if r[0]==idx)
+            if proving:
+                from .mounted_continuation import bind_volume
+                stage(db,job,'checking all selected volumes')
+                bind_volume(store,source,route,vid,selected,config['filesystem'],view,prior[0] if prior else None)
+                return
+            if multiple:
+                with db.connect() as conn:
+                    proofs=[r[0] for r in conn.execute(
+                        "SELECT kind FROM events WHERE job_id=? AND kind LIKE 'volume-proof:%' ORDER BY id",(job,))]
+                if proofs!=[f'volume-proof:volume-{r[0]:02}' for r in routes]:
+                    raise SourceDenied('Incomplete volume check')
+
+            from .mounted_continuation import inherited_sizes
+            with db.connect() as conn:
+                credit=inherited_sizes(conn,prior[0]) if prior else {}
+            def page_space(rows):
+                return batch_space(rows,block)-sum(credit.get(decode(r['dest_path']),0)
+                    for r in rows if r['kind']=='file')
             def page_gate(rows):
-                needed=batch_space(rows,block)
+                needed=page_space(rows)
                 with db.connect() as conn:
                     return before_write(authorized) and engine._capacity(conn,staging,job)['usable_bytes']>=needed
             def reserve(size,count):
@@ -260,11 +281,14 @@ def consume(db,source,pipe,config,view):
                 needed=cursor=0
                 while True:
                     page=store.page(cursor)
-                    needed+=batch_space(page['entries'],block)
+                    needed+=page_space(page['entries'])
                     if page['next'] is None:break
                     cursor=page['next']
                 if others:needed+=estimate(others,block)+block*len(others)
-                if size!=sum(e['bytes'] for e in current if e['kind']=='file') or held<size or not before_write(authorized):return False
+                needed-=sum(credit.get(decode(e['path']),0) for e in others)
+                remaining=size-sum(credit.get(decode(e['path']),0) for e in current)
+                if (size!=sum(e['bytes'] for e in current if e['kind']=='file') or held<remaining
+                        or remaining<0 or needed<0 or not before_write(authorized)):return False
                 with db.connect() as conn:
                     conn.execute('BEGIN IMMEDIATE')
                     require_unlimited(conn)
@@ -279,7 +303,7 @@ def consume(db,source,pipe,config,view):
             def copy(work):
                 run_mounted_import(store,source,work,volume,vid,selected,authorized,reserve,
                                    filesystem=config['filesystem'],mount_evidence=view,page_gate=page_gate,
-                                   route=next(r for r in routes if r[0]==idx),multiple=len(routes)>1,
+                                   route=route,multiple=multiple,
                                    prior=prior[0] if prior else None)
             if len(routes)>1:
                 from .importer import descend

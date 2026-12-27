@@ -18,6 +18,21 @@ from .devices import SourceDenied
 from .protected_worker import MAX_READ
 
 
+def guest_released(key,epoch):
+    """Only the live root-owned guest authority can attest this exact exit."""
+    with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as peer:
+        peer.settimeout(1)
+        peer.connect(str(SOCKET))
+        if struct.unpack('3i',peer.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))[1]!=0:
+            return False
+        with peer.makefile('rwb') as stream:
+            stream.write(json.dumps(dict(op='guest-released',key=key,epoch=epoch)).encode()+b'\n')
+            stream.flush()
+            reply=json.loads(stream.readline(1024))
+    return (type(reply) is dict and reply.get('ok') is True and reply.get('released') is True
+            and reply.get('key')==key and reply.get('epoch')==epoch)
+
+
 class AuthorityReleaseUnconfirmed(SourceDenied):
     """An acquisition claim may still have an independently owned holder."""
 

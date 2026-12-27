@@ -171,6 +171,9 @@ def run_mounted_import(store,source_root,stage_root,dest_root,volume,selected,au
         from .mounted_continuation import content_proof, prior_volume, restore
         from .importer import ImportEngine
         proof=content_proof(store,source_root,route)
+        if multiple:
+            from .mounted_continuation import require_proof
+            require_proof(store,store.job,'volume-proof:'+volume,proof)
         kind='mounted-content:'+volume if multiple else 'mounted-content'
         if prior:
             owner=prior_volume(store,prior,kind)

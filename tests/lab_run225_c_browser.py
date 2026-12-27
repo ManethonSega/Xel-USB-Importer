@@ -195,7 +195,7 @@ def packaged_web(packaged,state,mount,uid,gid,params,job,env,method,case):
         return worker
     with patch.object(mounted_session,'start_consumer',packaged_consumer):
         launch(packaged,credentials,uid,gid,params,None,env)
-    require(len(launched)==(4 if case.startswith('gpt') else 1) and all(worker.returncode==0 for worker in launched),
+    require(len(launched)==(8 if case.startswith('gpt') else 1) and all(worker.returncode==0 for worker in launched),
             'Missing exact packaged consumer exit')
 
 
@@ -506,7 +506,7 @@ def main(evidence,pair=None,scale_case=None,packaged=None):
                             faults=[]
                             def cut_after_first(*args):
                                 trace_part(*args)
-                                if not faults:
+                                if not args[4]['proof_only'] and not faults:
                                     faults.append(True)
                                     raise SourceDenied('Simulated interruption after verified volume')
                             with patch.object(mounted_session,'_one_volume',cut_after_first):

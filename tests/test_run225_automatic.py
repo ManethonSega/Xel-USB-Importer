@@ -39,6 +39,8 @@ class VolumeRecovery(unittest.TestCase):
             fds.append(fd)
         store=ManifestStore(self.db,1,job,i,'a'*64,'b'*64,lambda:True)
         from xel_importer.verified_publish import publish_staged_file
+        from xel_importer.mounted_continuation import bind_volume
+        bind_volume(store,fds[0],[i,'ext4',i*8192,8192,512],f'volume-{i:02}',None,'ext4',None,prior,fixture=True)
         def publish(*args,**kwargs):
             publish_staged_file(*args,**kwargs)
             if cut:raise SourceDenied('simulated disconnect')
@@ -57,6 +59,11 @@ class VolumeRecovery(unittest.TestCase):
                 conn.execute("INSERT INTO events(job_id,kind,detail,created) VALUES(?,?,?,1)",(j,kind,detail))
 
     def test_completed_partial_and_new_volume_across_two_reconnects(self):
+        from xel_importer.mounted_continuation import bind_volume
+        source=os.open(self.base/'source3',os.O_RDONLY|os.O_DIRECTORY)
+        self.addCleanup(os.close,source)
+        store=ManifestStore(self.db,1,'one',3,'a'*64,'b'*64,lambda:True)
+        bind_volume(store,source,[3,'ext4',24576,8192,512],'volume-03',None,'ext4',None,None,fixture=True)
         self.transfer('one',1)
         with self.assertRaisesRegex(SourceDenied,'simulated disconnect'):self.transfer('one',2,cut=True)
         kept={path:path.stat().st_ino for path in self.base.glob('out*/*')}
@@ -81,3 +88,18 @@ class VolumeRecovery(unittest.TestCase):
             os.utime(path,ns=(stamp.st_atime_ns,stamp.st_mtime_ns))
             with self.assertRaises(SourceDenied):self.transfer('two',i,'one')
             self.assertEqual(path.read_bytes(),b'xx')
+
+    def test_unreached_partition_content_change_is_refused(self):
+        from xel_importer.mounted_continuation import bind_volume
+        source=os.open(self.base/'source3',os.O_RDONLY|os.O_DIRECTORY)
+        self.addCleanup(os.close,source)
+        store=ManifestStore(self.db,1,'one',3,'a'*64,'b'*64,lambda:True)
+        bind_volume(store,source,[3,'ext4',24576,8192,512],'volume-03',None,'ext4',None,None,fixture=True)
+        self.transfer('one',1)
+        self.interrupt('one','two')
+        path=self.base/'source3'/'b'
+        before=path.stat()
+        path.write_bytes(b'zz')
+        os.utime(path,ns=(before.st_atime_ns,before.st_mtime_ns))
+        with self.assertRaisesRegex(SourceDenied,'content changed'):self.transfer('two',3,'one')
+        self.assertEqual(list((self.base/'out3').iterdir()),[])

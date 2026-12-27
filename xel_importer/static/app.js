@@ -609,6 +609,7 @@ async function refreshJobsOnce(){
           add("Cancel",async()=>{if(confirm("Cancel this job? Partial output will be retained."))await action("cancel");});
         }
       }
+      if(j.automatic_continuation)add("Stop automatic continuation",()=>action("stop-auto"));
       if(!disposableImport&&(!reviewedImage||resumeSource)&&j.state==="interrupted"&&["image","import"].includes(j.operation)){
         add("Resume",async()=>{await api(j.operation==="image"?"images/"+j.id+"/resume":"imports/"+j.id+"/resume",{connection:resumeSource?.id||q("import-source").value,...(j.operation==="image"?{retries:resumeSource?.reviewed_retry_budget??Number(q("image-retries").value)}:{})});await refreshJobs();});
       }

@@ -202,9 +202,9 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     async def lifespan(app):
         with db.singleton():
             db.bind_mode(mode)
-            if mode=='D+':
+            if mode in ('C','D+'):
                 from .mounted_continuation import recover_released
-                recover_released(db)
+                recover_released(db,method=mode)
             db.recover()
             app.state.reviewed_import=None
             app.state.reviewed_image=None
@@ -373,6 +373,9 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             if manager.active or manager.preview_source or manager.preview_image or manager.scanning:return
             with db.connect() as conn:
                 if conn.execute("SELECT 1 FROM jobs WHERE state IN ('queued','running') LIMIT 1").fetchone():return
+
+            from .mounted_continuation import recover_released
+            recover_released(db,waiting_only=True,method='C')
 
             def clear():
                 old=app.state.deployment_profile
@@ -1239,6 +1242,9 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                 if d['operation']=='import':
                     from .db import reviewed_import_history
                     if reviewed_import_history(conn,d['id']):d['reviewed_import']=True
+                    if d['state']=='interrupted':
+                        from .auto_resume import waiting
+                        if waiting(conn,d['id']):d['automatic_continuation']=True
                 if d['state']=='running' and d['operation']=='import':
                     from .manifest_store import publication_progress
                     mounted=publication_progress(conn,uid,d['id'])

@@ -255,6 +255,12 @@ class JobManager:
             if not row:raise ImportDenied("Unknown or unauthorized job")
             if not conn.execute("SELECT 1 FROM root_grants WHERE root_id=? AND user_id=?",(row["root_id"],uid)).fetchone():raise ImportDenied("Destination is not authorized")
             state=row["state"]
+            if action=='stop-auto' and state=='interrupted' and row['operation']=='import':
+                from .auto_resume import waiting
+                if not waiting(conn,j):raise ImportDenied('Refresh History to check the current attempt')
+                conn.execute("""INSERT INTO events(job_id,kind,detail,created)
+                    VALUES(?,'resume-disabled','Operator stopped automatic continuation',?)""",(j,time.time()))
+                return {'state':state}
             if action in ("pause","cancel"):
                 target="cancelled" if action=="cancel" else "interrupted"
                 if state==target:return {"state":state}

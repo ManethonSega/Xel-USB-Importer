@@ -324,6 +324,7 @@ class ImportEngine:
                         prior=candidate(conn,uid,grant,parts,name,selection,identity(fd),entries)
                     self._path_conflict(conn,grant,parts,name,identity(fd),prior['lineage'] if prior else None)
                     if prior:
+                        required=max(0,required-prior['credit'])
                         with descend(fd,(name,)) as output:self._check_identity(prior,'output',output)
                     elif self._existing(fd,name):raise ImportDenied("Destination already exists; choose a new folder")
                 except ImportDenied as exc:conflict=str(exc)
@@ -380,6 +381,7 @@ class ImportEngine:
                     prior=candidate(conn,uid,grant,parts,name,selection,parent_id,entries)
                 self._path_conflict(conn,grant,parts,name,parent_id,prior['lineage'] if prior else None)
                 if prior:
+                    required=max(0,required-prior['credit'])
                     with descend(fd,(name,)) as output:self._check_identity(prior,'output',output)
                 if (not prior and self._existing(fd,name)) or self._existing(fd,stage):
                     raise ImportDenied("Destination or staging folder already exists")
@@ -762,7 +764,12 @@ class ImportEngine:
             checkpoint(self.db,job)
             validate=getattr(self.adapter,"validate_import_job",None)
             if validate:validate(row)
-            c,_,_=self.adapter.inspect(row["connection_id"],row["user_id"])
+            if getattr(self.adapter,'automatic_parent',None):
+                # validate_import_job above pins this job. The worker opens a
+                # new lease and compares the inventory again before transfer.
+                c=self.adapter.connection
+            else:
+                c,_,_=self.adapter.inspect(row["connection_id"],row["user_id"])
             from .jobs import require_source_clear
             with self.db.connect() as conn:require_source_clear(conn,c.device)
             if (c.medium,c.fingerprint)!=(row["medium_id"],row["fingerprint"]):

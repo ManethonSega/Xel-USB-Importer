@@ -83,6 +83,9 @@ def backup(state,destination):
     with state_lock(state):return _backup_locked(state,destination)
 
 def _invalidate(conn,reason):
+    conn.execute("""INSERT INTO events(job_id,kind,detail,created)
+                    SELECT job_id,'resume-disabled','Restored or changed deployment',?
+                    FROM events WHERE kind='resume-scope'""",(time.time(),))
     conn.execute("DELETE FROM sessions")
     conn.execute("DELETE FROM source_grants")
     conn.execute("UPDATE connections SET attached=0")

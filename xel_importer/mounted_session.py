@@ -138,12 +138,15 @@ def supervise(fd,record,request,root,config,uid,gid,authorized):
     volumes=(detected_volumes(fd,record,authorized) if request.filesystem=='auto'
              else [(request.scope,request.filesystem)])
     routes=selected_routes(volumes,config.get('mask',1))
-    for index,family,start,length,sector in routes:
+    # Prove the entire selection before permitting any multi-volume writes.
+    passes=(True,False) if len(routes)>1 else (False,)
+    for proof_only,route in ((mode,item) for mode in passes for item in routes):
+        index,family,start,length,sector=route
         if not authorized():raise SourceDenied('Volume authority withdrawn')
         verify_fd(fd,record)
         part=MountRequest(request.method,request.generation,request.boot_id,Slice(start,length,sector),family)
         # Each broker must confirm release before another partition starts.
-        _one_volume(fd,record,part,root,dict(config,routes=routes,index=index),uid,gid,authorized)
+        _one_volume(fd,record,part,root,dict(config,routes=routes,index=index,proof_only=proof_only),uid,gid,authorized)
 
 
 def _one_volume(fd,record,request,root,config,uid,gid,authorized):

@@ -9,7 +9,7 @@ import threading
 from . import storage
 from .db import mounted_pending
 from .devices import SourceDenied
-from .importer import ImportDenied, decode, encode
+from .importer import ImportDenied, encode
 from .jobs import require_source_clear
 from .manifest_store import canonical
 
@@ -39,7 +39,9 @@ def inventory_digest(adapter,selection):
 
 def mark_scope(conn,engine,adapter,job,selection,prior):
     key=descriptor(adapter)
-    if not key:return
+    if not key:
+        if prior:raise ImportDenied('Continuation requires an import-only review')
+        return
     digest=inventory_digest(adapter,selection)
     parent=getattr(adapter,'automatic_parent',None)
     if parent and (not prior or prior['id']!=parent or pending(conn,adapter,claimed=True)!=
@@ -96,14 +98,18 @@ def pending(conn,adapter,*,claimed=False):
     job=rows['id']
     info=json.loads(rows['detail'])
     if info['source']!=key or mounted_pending(conn,job):return None
+    if not conn.execute("""SELECT 1 FROM source_events WHERE id=? AND user_id=? AND connection_id=?
+            AND (kind='once' OR (kind='auto-continue' AND detail=?))""",
+            (info['decision'],uid,rows['connection_id'],job)).fetchone():return None
     if not conn.execute("SELECT 1 FROM events WHERE job_id=? AND kind='mounted-released'",(job,)).fetchone():return None
     if conn.execute("""SELECT 1 FROM events WHERE job_id=? AND kind IN
             ('control','mounted-rsync','resume-disabled') UNION ALL
             SELECT 1 FROM reservations WHERE job_id=?""",(job,job)).fetchone():return None
     if not claimed and conn.execute("SELECT 1 FROM jobs WHERE id=?",(adapter.import_job,)).fetchone():return None
-    if conn.execute("""SELECT 1 FROM source_events WHERE user_id=? AND connection_id=?
-            AND id>? AND kind IN ('revoke','block','unblock')""",
-            (uid,rows['connection_id'],info['decision'])).fetchone():return None
+    if conn.execute("""SELECT 1 FROM source_events e JOIN connection_details d
+            ON d.connection_id=e.connection_id WHERE e.user_id=? AND d.device_id=?
+            AND e.id>? AND e.kind IN ('revoke','block','unblock')""",
+            (uid,adapter.connection.device,info['decision'])).fetchone():return None
     if conn.execute("SELECT 1 FROM connection_blocks WHERE user_id=? AND connection_id=?",(uid,cid)).fetchone():return None
     if not claimed and conn.execute("""SELECT 1 FROM source_events WHERE user_id=? AND connection_id=?
             AND kind IN ('once','revoke','block','unblock','auto-continue')""",(uid,cid)).fetchone():return None
@@ -116,6 +122,13 @@ def resume(engine,adapter):
     """Called under the app review lock. No generic source grant is created."""
     if adapter.preflight_used or adapter._intent_stamp is not None or adapter.automatic_parent:return
     uid,cid=adapter.operator,adapter.connection.id
+    from . import performance
+    manager=engine.manager
+    with manager.lock:
+        manager.require_idle_source(adapter.connection.device)
+        if len(manager.active)>=performance.settings(engine.db)['slots']:return
+        with engine.db.connect() as conn:
+            if conn.execute("SELECT 1 FROM jobs WHERE state='queued' LIMIT 1").fetchone():return
     with engine.db.connect() as conn:
         conn.execute('BEGIN IMMEDIATE')
         scope=pending(conn,adapter)
@@ -139,6 +152,14 @@ def _register(engine,adapter,uid,cid,parent,selection,digest):
         raise ImportDenied('Original job or volume inventory no longer matches')
     job=adapter.reviewed_job_for(*target,selection)
     return engine.prepare(*args,reviewed_job=job,reviewed_plan=adapter.require_plan(preview['plan_id']))
+
+
+def waiting(conn,job):
+    return conn.execute("""SELECT 1 FROM events WHERE job_id=? AND kind='resume-scope'
+        AND NOT EXISTS (SELECT 1 FROM events x WHERE x.job_id=? AND
+           x.kind IN ('control','resume-disabled','mounted-rsync'))
+        AND NOT EXISTS (SELECT 1 FROM events x WHERE x.kind='continued-from' AND x.detail=?)""",
+        (job,job,job)).fetchone() is not None
 
 
 def monitor(stop,db,lock,refresh,state):

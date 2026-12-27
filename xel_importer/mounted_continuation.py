@@ -38,6 +38,7 @@ def candidate(conn,uid,grant,parts,name,selection,parent,entries):
         old=dict(row)
     if not old:return None
     old['lineage']=frozenset(lineage)
+    old['credit']=sum(published_sizes(conn,lineage).values())
     previous={decode(e['path']):(e['kind'],e['bytes']) for e in conn.execute(
         'SELECT * FROM import_entries WHERE job_id=?',(job,))}
     if previous!={tuple(e['path']):(e['kind'],e['bytes']) for e in entries}:return None
@@ -52,6 +53,27 @@ def candidate(conn,uid,grant,parts,name,selection,parent,entries):
         if not folder or not folder[1]:return None
         old['folders'].append((encode(root),*folder))
     return old
+
+
+def published_sizes(conn,lineage):
+    """Reservation credit only. Actual reuse still requires a verified restore."""
+    sizes={}
+    for job in lineage:
+        for path,size in conn.execute("""SELECT dest_path,bytes FROM import_plan_entries
+                WHERE job_id=? AND kind='file' AND status='published' AND source_sha256=staged_sha256
+                AND output_ino=stage_ino AND output_dev=stage_dev""",(job,)):
+            sizes[decode(path)]=size
+    return sizes
+
+
+def inherited_sizes(conn,prior):
+    jobs=set()
+    while prior:
+        if prior in jobs:raise SourceDenied('Cyclic continuation history')
+        jobs.add(prior)
+        link=conn.execute("SELECT detail FROM events WHERE job_id=? AND kind='continued-from'",(prior,)).fetchone()
+        prior=link[0] if link else None
+    return published_sizes(conn,jobs)
 
 
 def inherit(conn,job,old):
@@ -81,17 +103,67 @@ def prior_volume(store,prior,kind):
     return None
 
 
+def _include(digest,source,item,check):
+    if item['kind']=='excluded':return
+    with source_entry(source,item,item['volume']) as fd:
+        checksum=_hash_exact(fd,item['bytes'],check) if item['kind']=='file' else None
+    values=[item[k] for k in ('raw_path','dest_path','kind','bytes','mtime_ns')]
+    digest.update(canonical([*values,checksum]).encode())
+
+
 def content_proof(store,source,route):
     """Hash the selected tree, independent of temporary Linux device numbers."""
     from .queue_mount import entries
     digest=hashlib.sha256(canonical(route).encode())
-    for item in entries(store):
-        if item['kind']=='excluded':continue
-        with source_entry(source,item,item['volume']) as fd:
-            checksum=_hash_exact(fd,item['bytes'],store._authorize) if item['kind']=='file' else None
-        values=[item[k] for k in ('raw_path','dest_path','kind','bytes','mtime_ns')]
-        digest.update(canonical([*values,checksum]).encode())
+    for item in entries(store):_include(digest,source,item,store._authorize)
     return digest.hexdigest()
+
+
+class VolumeProof:
+    """Streaming scan sink. No manifest or destination changes during this pass."""
+    def __init__(self,source,route,check):
+        self.digest=hashlib.sha256(canonical(route).encode())
+        self.source=source
+        self.check=check
+
+    def begin(self):
+        self.check()
+
+    def append(self,page):
+        for entry in page:
+            self.check()
+            _include(self.digest,self.source,entry.row(),self.check)
+
+    def seal(self,count,total):
+        self.check()
+        return self.digest.hexdigest()
+
+
+def bind_volume(store,source,route,volume,selected,filesystem,view,prior,*,fixture=False):
+    """Cover even the last selected partition before the first publication."""
+    from .mounted_inventory import scan_manifest
+    from .importer import ImportEngine
+    sink=VolumeProof(source,route,store._authorize)
+    proof=scan_manifest(sink,source,volume,selected,store.authorized,filesystem=filesystem,
+                        mount_evidence=view,fixture=fixture)['manifest_digest']
+    kind='volume-proof:'+volume
+    if prior:
+        owner=prior_volume(store,prior,kind)
+        if owner:require_proof(store,owner,kind,proof)
+        else:
+            with store.db.connect() as conn:
+                if conn.execute("SELECT 1 FROM events WHERE job_id=? AND kind LIKE 'mounted-content:%'",
+                                (prior,)).fetchone():
+                    raise SourceDenied('Missing prior volume scope')
+    with store.db.connect() as conn:
+        store._authorize()
+        ImportEngine._event(conn,store.job,kind,proof)
+
+
+def require_proof(store,job,kind,proof):
+    with store.db.connect() as conn:
+        rows=conn.execute('SELECT detail FROM events WHERE job_id=? AND kind=?',(job,kind)).fetchall()
+        if len(rows)!=1 or rows[0][0]!=proof:raise SourceDenied('Selected volume content changed')
 
 
 @contextlib.contextmanager
@@ -168,10 +240,10 @@ def restore(store,prior,source,dest,route,proof,*,kind='mounted-content',prefix=
                                 uncertain[path]=(row['ordinal'],identity(staged),identity(parent))
                     finally:os.close(fd)
             receipts.append((row['stage_dev'],row['stage_ino'],*output,checksum,checksum,item['ordinal']))
-    def walk(fd,prefix):
+    def walk(fd,relative):
         store._authorize()
         for name in os.listdir(fd):
-            path=prefix+(name,)
+            path=relative+(name,)
             if path not in retained:raise SourceDenied('Unrecognized retained output')
             expected=retained.pop(path)
             if len(expected)==2:
@@ -203,7 +275,7 @@ def restore(store,prior,source,dest,route,proof,*,kind='mounted-content',prefix=
     return frozenset(r[-1] for r in receipts)
 
 
-def recover_released(db,*,waiting_only=False):
+def recover_released(db,*,waiting_only=False,method='D+'):
     """Retry only our exact startup hold. Older or unrelated holds stay intact."""
     import time
     from .dplus_hotplug import manager_request
@@ -211,12 +283,13 @@ def recover_released(db,*,waiting_only=False):
     from .importer import ImportEngine
     from .db import release_reservations
     from .jobs import source_release_unconfirmed
-    query="""SELECT j.id,j.user_id,e.detail,cd.device_id,j.state,q.reason,q.created
+    query="""SELECT j.id,j.user_id,e.detail,cd.device_id,j.state,q.reason,q.created,
+        (SELECT detail FROM events WHERE job_id=j.id AND kind='guest-epoch')
         FROM jobs j JOIN events e ON j.id=e.job_id
         JOIN connection_details cd ON cd.connection_id=j.connection_id
         LEFT JOIN source_quarantine q ON q.device_id=cd.device_id
         WHERE ((j.state='running' AND q.reason IS NULL AND ?=0) OR
-               (j.state='interrupted' AND q.reason LIKE 'D+ awaiting release %'))
+               (j.state='interrupted' AND q.reason LIKE ?))
         AND j.operation='import' AND e.kind='mounted-claim'
         AND NOT EXISTS (SELECT 1 FROM jobs other JOIN connection_details o ON other.connection_id=o.connection_id
             WHERE other.id<>j.id AND o.device_id=cd.device_id AND (other.state IN ('running','queued')
@@ -225,23 +298,29 @@ def recover_released(db,*,waiting_only=False):
                     AND cl.kind='mounted-released' AND cl.id>op.id))))
         AND (SELECT COUNT(*) FROM events WHERE job_id=j.id AND kind='mounted-claim')=1
         AND EXISTS (SELECT 1 FROM events WHERE job_id=j.id AND kind='mounted-open' AND id<e.id)"""
+    params=(int(waiting_only),method+' awaiting release %')
     with db.connect() as conn:
-        pending=[tuple(row) for row in conn.execute(query,(int(waiting_only),)) if mounted_pending(conn,row[0])]
+        pending=[tuple(row) for row in conn.execute(query,params) if mounted_pending(conn,row[0])]
     for snapshot in pending:
-        job,uid,detail,device,state,reason,created=snapshot
+        job,uid,detail,device,state,reason,created,epoch=snapshot
+        if (method=='C')!=(epoch is not None):continue
         try:key=release_key(job,uid,json.loads(detail)['digest'])
         except (ValueError,TypeError,KeyError,SourceDenied,RecursionError):continue
-        hold='D+ awaiting release '+key
+        hold=method+' awaiting release '+key
         if reason is not None and reason!=hold:continue
         try:
-            reply=manager_request(dict(op='slots-released',key=key))
-            released=reply.get('protocol')=='generation-v2' and reply.get('released') is True
+            if method=='C':
+                from .c_client import guest_released
+                released=guest_released(key,epoch)
+            else:
+                reply=manager_request(dict(op='slots-released',key=key))
+                released=reply.get('protocol')=='generation-v2' and reply.get('released') is True
         except (ValueError,TypeError,KeyError,OSError,SourceDenied,RecursionError):
             released=False
         if not released and reason:continue
         with db.connect() as conn:
             conn.execute('BEGIN IMMEDIATE')
-            check=conn.execute(query+' AND j.id=?',(int(waiting_only),job)).fetchone()
+            check=conn.execute(query+' AND j.id=?',(*params,job)).fetchone()
             if not check or tuple(check)!=snapshot or not mounted_pending(conn,job):continue
             if reason:
                 event=conn.execute("""SELECT 1 FROM events WHERE job_id=? AND kind='mounted-release-pending'
@@ -253,7 +332,7 @@ def recover_released(db,*,waiting_only=False):
                 conn.rollback()
                 continue
             if released:
-                ImportEngine._event(conn,job,'mounted-released','D+ supervisor confirmed exact worker and source release')
+                ImportEngine._event(conn,job,'mounted-released',method+' supervisor confirmed exact worker and source release')
                 release_reservations(conn,job)
                 message='Service restarted. Waiting for a matching source to verify retained files.'
             else:
@@ -261,6 +340,6 @@ def recover_released(db,*,waiting_only=False):
                 conn.execute('INSERT INTO source_quarantine VALUES(?,?,?)',(device,hold,now))
                 conn.execute("INSERT INTO events(job_id,kind,detail,created) VALUES(?,'mounted-release-pending',?,?)",
                              (job,key,now))
-                message='Service restarted. Waiting for the D+ supervisor to confirm source release.'
+                message=f'Service restarted. Waiting for the {method} supervisor to confirm source release.'
             if state=='running':ImportEngine._event(conn,job,'interrupted',message)
             conn.execute("UPDATE jobs SET state='interrupted',detail=? WHERE id=?",(message,job))

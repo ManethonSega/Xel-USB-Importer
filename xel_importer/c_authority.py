@@ -448,6 +448,7 @@ class Authority:
         self.clock=clock; self.lock=threading.RLock(); self.tracker=ConnectionTracker()
         self.current={}; self.leases={}; self.lease_records={}; self.health="starting"; self.stopped=False
         self.failed_monitor=False; self.protection_attempts=set(); self.consumed=set()
+        self.mounted_releases={}
 
     def refresh(self):
         with self.lock:
@@ -626,6 +627,12 @@ class Authority:
                 if callable(close_writer):close_writer(cid)
                 if self.journal is not None:self.journal.clear_confirmed(cid)
                 self.leases.pop(cid,None);self.lease_records.pop(cid,None)
+                # Record only after exact worker, writer and journal teardown.
+                key=getattr(worker,'guest_release_key',None)
+                if key and self.journal is not None:
+                    self.mounted_releases[key]=cid
+                    if len(self.mounted_releases)>4096:
+                        self.mounted_releases.pop(next(iter(self.mounted_releases)))
 
     def stop(self):
         with self.lock:
@@ -662,6 +669,16 @@ class Handler(socketserver.StreamRequestHandler):
                 req=json.loads(data); op=req.get("op") if isinstance(req,dict) else None
                 if op=="status" and set(req)=={"op"}:
                     _send(self.wfile,{"ok":True,**authority.status()})
+                elif (uid==authority.config.peer_uid and type(authority) is Authority and worker is None
+                      and op=='guest-released' and set(req)=={'op','key','epoch'}):
+                    key,epoch=req['key'],req['epoch']
+                    if not re.fullmatch('[a-f0-9]{64}',key) or not CID.fullmatch(epoch):
+                        raise SourceDenied('Invalid guest release query')
+                    with authority.lock:
+                        released=(authority.mounted_releases.get(key)==epoch and epoch not in authority.leases
+                                  and authority.journal is not None and authority.journal.healthy()
+                                  and epoch not in authority.journal.holders)
+                    _send(self.wfile,dict(ok=True,key=key,epoch=epoch,released=released))
                 elif uid==authority.config.peer_uid and op in ("acquire","acquire-capture") and set(req)=={"op","connection","job","operator","destination"} and worker is None:
                     if (not isinstance(req["connection"],str) or not CID.fullmatch(req["connection"])
                         or not isinstance(req["job"],str) or not TOKEN.fullmatch(req["job"])
@@ -679,6 +696,7 @@ class Handler(socketserver.StreamRequestHandler):
                                 cid,req["job"],req["operator"],req["destination"]):
                             raise SourceDenied("Unexpected mounted worker or review mismatch")
                         mounted=True
+                        mounted_identity=(req['job'],req['operator'])
                     elif op=='acquire' and getattr(authority,'grant_broker',None) is not None:
                         from .active_transfer import native_review,transfer_scope,pulse
                         native=native_review(authority.grant_broker,cid,req['job'],req['operator'],req['destination'])
@@ -686,6 +704,9 @@ class Handler(socketserver.StreamRequestHandler):
                     _send(self.wfile,{"ok":True,"mounted":True} if mounted else {"ok":True})
                 elif op=="mounted-import" and set(req)=={"op","digest","mask"} and mounted and worker is not None:
                     mounted=False
+                    if type(authority) is Authority:
+                        from .generation_journal import release_key
+                        worker.guest_release_key=release_key(*mounted_identity,req['digest'])
                     try:
                         worker.transfer(req["digest"],req["mask"],lambda:not select.select([self.request],[],[],0)[0])
                     except (SourceDenied,OSError,ValueError):
