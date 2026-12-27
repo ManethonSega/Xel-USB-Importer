@@ -10,10 +10,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
-      - name: Compare release tags with the official stable source
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test clean recovery build with the compatible NTFS library
         run: |
           set -euo pipefail
-          git ls-remote https://github.com/cgsecurity/testdisk.git '*7.2*'
-          curl -fsSL --retry 3 https://codeload.github.com/cgsecurity/testdisk/tar.gz/refs/tags/7.2 -o testdisk.tar.gz
-          sha256sum testdisk.tar.gz
-          tar xOzf testdisk.tar.gz --wildcards "*/configure.ac" | grep -Ei "ntfs|libext|ncurses|libjpeg|ewf|AC_INIT" | head -80
+          docker build --progress=plain -t xel-recovery:lab -f - . <<'DOCKER'
+          FROM python@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+          RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates build-essential automake libtool autoconf pkg-config zlib1g-dev libjpeg-dev libext2fs-dev uuid-dev libncurses-dev
+          WORKDIR /build
+          COPY deployment/standalone/run23-ntfs.sh /build/run23-ntfs.sh
+          RUN sh /build/run23-ntfs.sh fetch
+          RUN --network=none sh /build/run23-ntfs.sh build
+          DOCKER
