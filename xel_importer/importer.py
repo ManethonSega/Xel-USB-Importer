@@ -412,6 +412,7 @@ class ImportEngine:
                 if prior:
                     inherit(conn,job,prior)
                     self._event(conn,job,"continued-from",prior['id'])
+                    self._event(conn,prior['id'],'continued-by',job)
                 for issue in issues:self._issue(conn,job,issue["path"],issue["severity"],issue["detail"])
                 self._event(conn,job,"queued","Destination and source reservation accepted")
                 if reviewed_job is not None:self._event(conn,job,"reviewed-import","One-use reviewed import admission")
@@ -950,7 +951,8 @@ class ImportEngine:
                     WHERE e.job_id=? AND p.state='sealed' AND e.kind='file' AND e.status='published'
                       AND e.source_sha256=e.staged_sha256 AND e.stage_dev=e.output_dev
                       AND e.stage_ino=e.output_ino AND e.output_ino>0
-                      AND e.revision=(SELECT MAX(revision) FROM import_plans WHERE job_id=?)''',(job,job)):
+                      AND (p.source_generation,p.scope_digest)=(SELECT source_generation,scope_digest
+                            FROM import_plans WHERE job_id=? ORDER BY revision DESC LIMIT 1)''',(job,job)):
                     item=by_path.get(proof['dest_path'])
                     digest=proof['source_sha256']
                     if (item and item['bytes']==proof['bytes'] and type(digest) is str

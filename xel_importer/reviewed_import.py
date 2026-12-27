@@ -124,6 +124,9 @@ class ReviewedImportAdapter:
             conn.execute("INSERT INTO connection_details VALUES(?,?,?,?,?)",(c.id,c.device,c.fingerprint,0,"[]"))
 
     def _intent(self,conn):
+        if self.automatic_parent and conn.execute("""SELECT 1 FROM events WHERE job_id=?
+                AND kind='resume-disabled'""",(self.automatic_parent,)).fetchone():
+            return None
         return current_operator_intent(conn,self.operator,self.connection.id,job=self.import_job)
 
     def bind_operator_intent(self,cid,uid,root,parts,name):

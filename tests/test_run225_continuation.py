@@ -84,3 +84,43 @@ class ContinuationTests(unittest.TestCase):
         with self.db.connect() as conn:
             self.assertEqual(conn.execute("SELECT reason FROM source_quarantine").fetchone()[0],'prior')
             self.assertEqual(conn.execute("SELECT bytes FROM reservations").fetchone()[0],42)
+
+    def test_guest_restart_requires_exact_epoch_and_release_key(self):
+        from unittest.mock import patch
+        from xel_importer.mounted_continuation import recover_released
+        from xel_importer.generation_journal import release_key
+        self.seed_claim()
+        with self.db.connect() as conn:
+            conn.execute("INSERT INTO events(job_id,kind,detail,created) VALUES('before','guest-epoch',?,1)",('e'*32,))
+        with patch('xel_importer.c_client.guest_released',return_value=False) as receipt:
+            recover_released(self.db,method='C')
+            receipt.assert_called_once_with(release_key('before',1,'a'*64),'e'*32)
+            self.db.recover()
+        with self.db.connect() as conn:
+            self.assertEqual(conn.execute("SELECT bytes FROM reservations").fetchone()[0],42)
+        with patch('xel_importer.c_client.guest_released',return_value=True) as receipt:
+            recover_released(self.db,method='C',waiting_only=True)
+            recover_released(self.db,method='C',waiting_only=True)
+            receipt.assert_called_once_with(release_key('before',1,'a'*64),'e'*32)
+        with self.db.connect() as conn:
+            self.assertFalse(conn.execute('SELECT 1 FROM source_quarantine').fetchone())
+            self.assertFalse(conn.execute('SELECT 1 FROM reservations').fetchone())
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM events WHERE kind='mounted-released'").fetchone()[0],1)
+
+    def test_guest_rejects_mismatched_release_receipts(self):
+        import json
+        import struct
+        from unittest.mock import patch
+        from xel_importer.c_client import guest_released
+        with patch('xel_importer.c_client.socket.socket') as client:
+            peer=client.return_value.__enter__.return_value
+            peer.getsockopt.return_value=struct.pack('3i',123,0,0)
+            stream=peer.makefile.return_value.__enter__.return_value
+            expected=dict(ok=True,released=True,key='a'*64,epoch='b'*32)
+            for change in (dict(key='c'*64),dict(epoch='d'*32),dict(released=1),dict(ok=False)):
+                stream.readline.return_value=json.dumps({**expected,**change}).encode()
+                self.assertFalse(guest_released('a'*64,'b'*32))
+            stream.readline.return_value=json.dumps(expected).encode()
+            self.assertTrue(guest_released('a'*64,'b'*32))
+            peer.getsockopt.return_value=struct.pack('3i',123,1000,0)
+            self.assertFalse(guest_released('a'*64,'b'*32))

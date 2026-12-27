@@ -187,6 +187,8 @@ def run_mounted_import(store,source_root,stage_root,dest_root,volume,selected,au
             conn.execute('BEGIN IMMEDIATE')
             store._plan(conn,'sealed')
             ImportEngine._event(conn,store.job,kind,proof)
+            if not multiple and not prior:
+                ImportEngine._event(conn,store.job,'resume-ready','Selected volume content recorded')
             if prior:ImportEngine._event(conn,store.job,'revalidated',str(len(retained)))
     cursor=count=0
     while True:

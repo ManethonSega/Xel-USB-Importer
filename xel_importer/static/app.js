@@ -491,9 +491,10 @@ async function openReport(job){
     const dt=document.createElement("dt"),dd=document.createElement("dd");
     dt.textContent="Retained output";
     const kinds=new Set((r.events||[]).map(e=>e.kind));
-    const auto=r.state==="interrupted"&&kinds.has("resume-scope")&&kinds.has("mounted-released")&&
+    const auto=r.state==="interrupted"&&kinds.has("resume-ready")&&kinds.has("mounted-released")&&
       !["control","resume-disabled","mounted-rsync","continuation-held"].some(k=>kinds.has(k));
-    dd.textContent=auto
+    const successor=r.events?.find(e=>e.kind==="continued-by");
+    dd.textContent=successor?"See the next attempt in History ("+successor.detail+").":auto
       ?"Reconnect the same drive in the same port. Xel automatically checks the original volumes, selection, destination and retained files before continuing. Check History for the next attempt."
       :"Keep the existing folder. Automatic continuation is on hold. Check the report before starting another copy.";
     q("report-summary").append(dt,dd);

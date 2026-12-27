@@ -3,8 +3,8 @@ import hashlib
 import json
 import logging
 import sqlite3
-import time
 import threading
+import time
 
 from . import storage
 from .db import mounted_pending
@@ -59,7 +59,9 @@ def mark_scope(conn,engine,adapter,job,selection,prior):
             raise ImportDenied('Legacy job lacks continuation evidence')
     engine._event(conn,job,'resume-scope',canonical(dict(source=key,inventory=digest,
         decision=adapter._intent_stamp[1])))
-    if parent:engine._event(conn,job,'automatic-continuation','Rechecking the original selection')
+    if parent:
+        engine._event(conn,job,'automatic-continuation','Rechecking the original selection')
+        engine._event(conn,job,'resume-ready','Original volume proofs retained')
 
 
 def bind_partitions(adapter,row,routes,stream):
@@ -76,7 +78,8 @@ def bind_partitions(adapter,row,routes,stream):
         if parent:
             previous=conn.execute("SELECT detail FROM events WHERE job_id=? AND kind='partition-proof'",
                                   (parent[0],)).fetchall()
-            if previous and (len(previous)!=1 or previous[0][0]!=proof) or not previous and adapter.automatic_parent:
+            if ((previous and (len(previous)!=1 or previous[0][0]!=proof))
+                    or (not previous and adapter.automatic_parent)):
                 raise SourceDenied('Selected partitions changed')
         ImportEngine._event(conn,row['id'],'partition-proof',proof)
         if adapter.c_deployment_review:
@@ -102,6 +105,7 @@ def pending(conn,adapter,*,claimed=False):
             AND (kind='once' OR (kind='auto-continue' AND detail=?))""",
             (info['decision'],uid,rows['connection_id'],job)).fetchone():return None
     if not conn.execute("SELECT 1 FROM events WHERE job_id=? AND kind='mounted-released'",(job,)).fetchone():return None
+    if not conn.execute("SELECT 1 FROM events WHERE job_id=? AND kind='resume-ready'",(job,)).fetchone():return None
     if conn.execute("""SELECT 1 FROM events WHERE job_id=? AND kind IN
             ('control','mounted-rsync','resume-disabled') UNION ALL
             SELECT 1 FROM reservations WHERE job_id=?""",(job,job)).fetchone():return None
@@ -155,7 +159,7 @@ def _register(engine,adapter,uid,cid,parent,selection,digest):
 
 
 def waiting(conn,job):
-    return conn.execute("""SELECT 1 FROM events WHERE job_id=? AND kind='resume-scope'
+    return conn.execute("""SELECT 1 FROM events WHERE job_id=? AND kind='resume-ready'
         AND NOT EXISTS (SELECT 1 FROM events x WHERE x.job_id=? AND
            x.kind IN ('control','resume-disabled','mounted-rsync'))
         AND NOT EXISTS (SELECT 1 FROM events x WHERE x.kind='continued-from' AND x.detail=?)""",
@@ -169,7 +173,7 @@ def monitor(stop,db,lock,refresh,state):
         try:
             with db.connect() as conn:
                 if not conn.execute("""SELECT 1 FROM jobs j JOIN events e ON e.job_id=j.id
-                        WHERE j.state='interrupted' AND e.kind='resume-scope'
+                        WHERE j.state='interrupted' AND (e.kind='resume-ready' OR e.kind='mounted-release-pending')
                         AND NOT EXISTS (SELECT 1 FROM events x WHERE x.job_id=j.id AND
                             x.kind IN ('control','resume-disabled','mounted-rsync'))
                         AND NOT EXISTS (SELECT 1 FROM events x WHERE x.kind='continued-from'

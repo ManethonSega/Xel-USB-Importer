@@ -254,6 +254,9 @@ def consume(db,source,pipe,config,view):
                 from .mounted_continuation import bind_volume
                 stage(db,job,'checking all selected volumes')
                 bind_volume(store,source,route,vid,selected,config['filesystem'],view,prior[0] if prior else None)
+                if final and not prior:
+                    with db.connect() as conn:
+                        engine._event(conn,job,'resume-ready','All selected volume contents recorded')
                 return
             if multiple:
                 with db.connect() as conn:
