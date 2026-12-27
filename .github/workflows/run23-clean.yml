@@ -81,7 +81,7 @@ jobs:
           docker load -i "$bundle"
           if [ "${{ matrix.case }}" = gpt ]; then PYTHONPATH=. python3 tests/lab_run225_installed.py "$bundle" "$CANDIDATE" "$MANIFEST" | tee "$output/companions.txt"; fi
           # A dedicated guest must have no swaps hidden from the web inventory.
-          # Only suspend the hosted VM's in-memory swap, never a disk or a file.
+          # Only the hosted VM's root swap file and zram are eligible. Never touch a physical block device.
           test "$RUNNER_ENVIRONMENT" = github-hosted
           systemd-detect-virt --vm
           cat /proc/swaps
@@ -99,10 +99,15 @@ jobs:
           trap restore_guest_swap EXIT
           set -x
           while read -r dev kind size used priority; do
-            [[ "$dev" =~ ^/dev/zram[0-9]+$ && "$kind" = partition ]] || exit 1
-            block="/sys/class/block/${dev##*/}"
-            test "$(readlink -f "$block")" = "/sys/devices/virtual/block/${dev##*/}"
-            test "$(stat -Lc '%t:%T' "$dev")" = "$(printf '%x:%x' $(tr : ' ' < "$block/dev"))"
+            if [[ "$dev" = /swapfile && "$kind" = file ]]; then
+              test -f /swapfile && test ! -L /swapfile || exit 1
+              test "$(stat -c '%u:%h:%d' /swapfile)" = "0:1:$(stat -c %d /)"
+            else
+              [[ "$dev" =~ ^/dev/zram[0-9]+$ && "$kind" = partition ]] || exit 1
+              block="/sys/class/block/${dev##*/}"
+              test "$(readlink -f "$block")" = "/sys/devices/virtual/block/${dev##*/}"
+              test "$(stat -Lc '%t:%T' "$dev")" = "$(printf '%x:%x' $(tr : ' ' < "$block/dev"))"
+            fi
             test "$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)" -gt "$((used + 4194304))"
             sudo swapoff "$dev"
             restore_devices+=("$dev")
