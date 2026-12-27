@@ -41,8 +41,13 @@ try {
     [IO.File]::WriteAllBytes($marker,[Text.Encoding]::ASCII.GetBytes('Xel disposable marker'))
     $before = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes($marker)))
     $lost = $volumePath[0] + 'lost.txt'
-    [IO.File]::WriteAllBytes($lost,[Text.Encoding]::ASCII.GetBytes('Xel deleted candidate on generated Windows disk'))
+    $lostBytes = [Text.Encoding]::ASCII.GetBytes('Xel deleted candidate on generated Windows disk')
+    $lostStream = [IO.File]::Open($lost,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::Read)
+    try { $lostStream.Write($lostBytes,0,$lostBytes.Length); $lostStream.Flush($true) }
+    finally { $lostStream.Dispose() }
+    if ([Convert]::ToHexString([IO.File]::ReadAllBytes($lost)) -ne [Convert]::ToHexString($lostBytes)) { throw 'Deleted-file fixture not persisted' }
     [IO.File]::Delete($lost)
+    if ([IO.File]::Exists($lost)) { throw 'Generated file was not deleted' }
     $disk = Assert-XelLabDisk
     if ($disk.IsReadOnly) { throw 'Expected initial writable generated VHD' }
     # This is the intended Windows post-mount mechanism, bound exclusively

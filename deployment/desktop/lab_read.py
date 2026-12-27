@@ -90,6 +90,23 @@ def windows(number, length):
                 if gone and kind == 'file' and not problem and size == len(expected):
                     if b''.join(content(fs, inode, size)) == expected:
                         recovered = True
+        if not recovered:
+            # Diagnostic details concern only the newly generated 128 MiB lab.
+            for _, _, _, fs in volumes(LabImage(source)):
+                if fs is None:continue
+                print('NTFS metadata range', fs.info.first_inum, fs.info.last_inum, flush=True)
+                for node in fs.open_dir(inode=fs.info.root_inum):
+                    if node.info.name and node.info.meta:
+                        print('root record',node.info.name.name,node.info.meta.addr,node.info.meta.flags,node.info.meta.size,node.info.meta.type,flush=True)
+                for ino in range(int(fs.info.first_inum),int(fs.info.last_inum)+1):
+                    try:
+                        f=fs.open_meta(inode=ino)
+                        m=f.info.meta
+                        if m and m.type==tsk.TSK_FS_META_TYPE_REG and m.flags & tsk.TSK_FS_META_FLAG_UNALLOC and m.size>0:
+                            print('unallocated file metadata',ino,m.flags,m.size,flush=True)
+                            if m.size==len(expected):
+                                print('exact bytes retained',f.read_random(0,int(m.size))==expected,flush=True)
+                    except (RuntimeError,OSError):pass
         assert recovered, 'Known deleted NTFS candidate bytes not recovered' 
         print('PASS direct protected Windows VHD block read, allocated-file and deleted-candidate extraction through TSK')
     finally:k.CloseHandle(handle)
