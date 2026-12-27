@@ -29,6 +29,7 @@ class Desktop:
         self.images.pack(side="left",padx=8,fill="x",expand=True)
         self.images.bind("<<ComboboxSelected>>",lambda _:self.select_image())
         ttk.Button(bar,text="Index image",command=self.index).pack(side="left")
+        ttk.Button(bar,text="USB status",command=self.usb).pack(side="left",padx=(4,0))
         self.status=tk.StringVar(value="Choose a disposable test image to begin.")
         ttk.Label(outer,textvariable=self.status,wraplength=950).pack(anchor="w",pady=8)
         nav=ttk.Frame(outer);nav.pack(fill="x")
@@ -120,6 +121,15 @@ class Desktop:
         self.async_work("Searching contiguous signatures…",lambda:self.w.scan_signatures(key),
                         lambda _:(self.refresh_images(key),self.set_view(2),
                                   self.status.set("Signature candidates: completeness and original names unknown.")))
+
+    def usb(self):
+        from .devices import inventory
+        def display(rows):
+            summary="\n".join(f"{r['name']} | {r['size']:,} bytes | "+("reported read-only" if r['readonly'] else "reported writable")
+                              for r in rows) or "No USB disks observed."
+            self.status.set("USB discovery only. Physical access remains disabled.")
+            messagebox.showinfo("USB status",summary+"\n\nNo source can be opened or changed by this development build.",parent=self.root)
+        self.async_work("Checking connected USB disk metadata…",inventory,display)
 
     def set_view(self,category):
         self.category=category;self.parent=();self.after=0;self.search.set("");self.show()

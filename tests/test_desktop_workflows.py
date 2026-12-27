@@ -103,7 +103,15 @@ class DesktopWorkflows(unittest.TestCase):
         reopened=Workspace(self.ws.state);reopened.run(job)
         self.assertEqual(reopened.job(job)["status"],"verified")
         self.assertEqual(reopened.image(key)["status"],"indexed")
+        from xel_desktop.maintenance import backup,restore
         second=reopened.submit(key,self.out,"image")
+        receipt=backup(reopened,self.root/"backup")
+        restored=restore(receipt,self.root/"restored")
+        self.assertEqual(restored.job(second)["status"],"paused")
+        self.assertEqual(restored.job(job)["status"],"verified")
+        self.assertEqual(restored.image(key)["status"],"indexed")
+        with self.assertRaises((OSError,RuntimeError)):
+            restore(receipt,self.root/"restored")
         original=Path(reopened.image(key)["path"])
         held=original.with_suffix(".held")
         original.rename(held)

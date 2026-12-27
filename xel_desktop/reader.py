@@ -32,6 +32,7 @@ def volumes(image):
         vs=tsk.Volume_Info(image)
     except OSError:
         fs=tsk.FS_Info(image, offset=0)
+        if int(fs.info.block_size)*int(fs.info.block_count)>image.length:raise Denied("Filesystem extent exceeds image")
         yield 1, 0, image.length, fs
         return
     found=False
@@ -51,7 +52,10 @@ def volumes(image):
             fs=None
         yield int(v.addr),start,length,fs
     if not found:
-        raise Denied("No allocated data volumes")
+        fs=tsk.FS_Info(image,offset=0)
+        if int(fs.info.block_size)*int(fs.info.block_count)>image.length:
+            raise Denied("Filesystem extent exceeds image")
+        yield 1,0,image.length,fs
 
 def walk(fs, prefix):
     """Iterative traversal. No fixed lifetime entry count or tree depth cutoff."""

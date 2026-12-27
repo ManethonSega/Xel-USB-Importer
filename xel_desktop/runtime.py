@@ -52,6 +52,8 @@ def coordinate(workspace,*,idle_timeout=0):
     """Continue queued jobs without an open window. Fixed two-worker envelope."""
     with lock(workspace.state/"coordinator.lock") as acquired:
         if not acquired:return
+        stop=workspace.state/"coordinator.stop"
+        if stop.exists():stop.unlink()
         children={}
         last_work=time.monotonic()
         while True:
@@ -61,6 +63,7 @@ def coordinate(workspace,*,idle_timeout=0):
             with workspace.connect() as c:
                 candidates=list(c.execute("SELECT id,status,due FROM jobs WHERE status IN ('queued','running') ORDER BY due,id"))
             active=set(children)
+            stopping=stop.exists()
             for row in candidates:
                 key=row["id"]
                 if key in active:continue
@@ -71,9 +74,12 @@ def coordinate(workspace,*,idle_timeout=0):
                     if row["status"]=="running":
                         with workspace.connect() as c:
                             c.execute("UPDATE jobs SET status='queued',message='Resuming after worker exit' WHERE id=? AND status='running'",(key,))
+            if stopping and not active:
+                stop.unlink()
+                return
             for row in candidates:
                 key=row["id"]
-                if len(active)>=2:break
+                if stopping or len(active)>=2:break
                 if key in active or row["due"]>time.time():continue
                 if workspace.job(key)["status"]=="queued":
                     children[key]=start_worker(workspace,"--worker",key);active.add(key)

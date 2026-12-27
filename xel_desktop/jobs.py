@@ -52,6 +52,10 @@ class Workspace:
         self.state=Path(state).absolute()
         self.state.mkdir(mode=0o700,parents=True,exist_ok=True)
         paths.directory(self.state)
+        if os.name!="nt":
+            st=self.state.stat()
+            if st.st_uid!=os.getuid() or st.st_mode&0o077:
+                raise Denied("Application state must be private to the current user")
         self.db=self.state/"desktop.sqlite3"
         if self.db.exists():
             paths.ordinary(self.db.lstat())

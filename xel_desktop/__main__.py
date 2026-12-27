@@ -14,9 +14,21 @@ def main():
     g.add_argument("--worker")
     g.add_argument("--smoke",action="store_true")
     g.add_argument("--self-test",action="store_true")
+    g.add_argument("--backup",type=Path)
+    g.add_argument("--restore",type=Path)
+    g.add_argument("--stop-coordinator",action="store_true")
     opts=p.parse_args()
+    if opts.restore:
+        from xel_desktop.maintenance import restore
+        restore(opts.restore,opts.state)
+        return
     ws=Workspace(opts.state)
-    if opts.coordinator:coordinate(ws)
+    if opts.backup:
+        from xel_desktop.maintenance import backup
+        backup(ws,opts.backup)
+    elif opts.stop_coordinator:
+        with (ws.state/"coordinator.stop").open("a"):pass
+    elif opts.coordinator:coordinate(ws)
     elif opts.worker:run_job(ws,opts.worker)
     elif opts.self_test:
         from xel_desktop.selftest import exercise
