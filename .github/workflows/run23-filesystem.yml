@@ -2,7 +2,7 @@ name: Run 23 filesystem library compatibility
 on:
   push:
     branches: ['feature/run23-work']
-    paths: ['.github/workflows/run23-filesystem.yml']
+    paths: ['.github/workflows/run23-filesystem.yml', 'deployment/standalone/run23-ntfs.sh']
 permissions:
   contents: read
 jobs:
@@ -10,19 +10,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
-      - name: Check signed package metadata and upstream library version in a disposable build
+      - name: Compare release tags with the official stable source
         run: |
           set -euo pipefail
-          docker run --rm --entrypoint sh python@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 -ec '
-            apt-get update -qq
-            apt-get install -y --no-install-recommends git ca-certificates curl
-            apt-cache show testdisk | grep "^Depends:"
-            echo "deb https://deb.debian.org/debian sid main" > /etc/apt/sources.list.d/comparison.list
-            apt-get update -qq -o APT::Update::Error-Mode=any
-            apt-cache search "^libntfs-3g"
-            apt-cache show ntfs-3g $(apt-cache search "^libntfs-3g" | cut -d" " -f1) | grep -E "^(Depends|Version|Package|SHA256|Filename|Provides):"
-            git ls-remote https://github.com/tuxera/ntfs-3g.git "refs/tags/2026.12.17*"
-            curl -fsSL --retry 3 https://codeload.github.com/tuxera/ntfs-3g/tar.gz/refs/tags/2026.12.17 -o ntfs.tar.gz
-            sha256sum ntfs.tar.gz
-            tar xOzf ntfs.tar.gz --wildcards "*/configure.ac" | grep -Ei "libntfs|version.info|library.version|current=|lt_version|libversion|age="
-          '
+          git ls-remote https://github.com/cgsecurity/testdisk.git '*7.2*'
+          curl -fsSL --retry 3 https://codeload.github.com/cgsecurity/testdisk/tar.gz/refs/tags/7.2 -o testdisk.tar.gz
+          sha256sum testdisk.tar.gz
+          tar xOzf testdisk.tar.gz --wildcards "*/configure.ac" | grep -Ei "ntfs|libext|ncurses|libjpeg|ewf|AC_INIT" | head -80
