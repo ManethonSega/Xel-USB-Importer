@@ -10,33 +10,65 @@ jobs:
   compare:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    env:
+      CANDIDATE: 2b621e0bd82da9e2c2f4a7c3a69e28a52b122f26
+      MANIFEST: 8b9539153aaeb2c54821b256743bb9c1deb10df3806941e4fe2e3a387ae4e6b5
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CANDIDATE }}
+          path: candidate
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 52111018650
-          name: unqualified-development-bundle-435233ca34391e8b2f1cae3c62c0f797469664da
+          run-id: 52118702453
+          name: unqualified-development-bundle-${{ env.CANDIDATE }}
           path: dist
-      - name: Verify package and compare installed source and binary versions
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52118702453
+          name: build-evidence-${{ env.CANDIDATE }}
+          path: build
+      - name: Verify the exact archive and compare the bound advisory report
         run: |
           set -euo pipefail
           archive=dist/xel-dev-linux-amd64.tar
-          PYTHONPATH=. python3 tests/audit_run225_archive.py "$archive" 435233ca34391e8b2f1cae3c62c0f797469664da 8b8167e209b0c6ff8f6481f278768d3f06dc4c3deec3d5f4cf62d8a144fae761
-          image=$(python3 deployment/standalone/bundle_metadata.py verify "$archive")
+          PYTHONPATH=candidate python3 candidate/tests/audit_run225_archive.py "$archive" "$CANDIDATE" "$MANIFEST"
+          image=$(python3 candidate/deployment/standalone/bundle_metadata.py verify "$archive")
           docker load -i "$archive"
           mkdir evidence
           docker run --pull=never --rm --network=none --cap-drop=ALL --read-only --entrypoint dpkg-query "$image" -W -f='${source:Package}\t${source:Version}\t${Package}\t${Version}\n' > evidence/packages.tsv
-          python3 tests/run23_distributor.py
+          docker run --pull=never --rm --network=none --cap-drop=ALL --read-only --entrypoint sh "$image" -ec '
+            cd /opt/xel-importer
+            sha256sum -c tool-sha256.txt
+            while read -r hash file; do
+              echo "Program $file"
+              ldd "$file" || test "$file" = /usr/bin/unearth
+            done < tool-sha256.txt
+            python -c "import platform,ssl,sqlite3; print(platform.python_version(),ssl.OPENSSL_VERSION,sqlite3.sqlite_version)"
+            for file in /usr/local/bin/python /usr/local/lib/python*/lib-dynload/*.so; do
+              echo "Program $file"
+              ldd "$file"
+            done
+          ' > evidence/loader.txt
+          if grep -F 'not found' evidence/loader.txt; then exit 1; fi
+          docker run --pull=never --rm --network=none --cap-drop=ALL --read-only --entrypoint sh "$image" -ec '
+            for package in /var/lib/dpkg/info/*.list; do
+              name=${package##*/}; name=${name%.list}
+              while IFS= read -r item; do case "$item" in *.so|*.so.*) echo "${name%%:*} $item";; esac; done < "$package"
+            done
+          ' > evidence/owners.txt
+          test -s evidence/owners.txt
+          cp build/run23-advisories.json evidence/
+          python3 tests/check_run23_media_sources.py evidence/run23-advisories.json "$image" | tee evidence/source-check.txt
+          python3 tests/run23_distributor.py "$image" "$CANDIDATE"
           # Connected intake only. Simulate updates in a disposable copy, never start Xel.
           docker run --pull=never --rm --user 0:0 --entrypoint sh "$image" -ec 'apt-get update -o APT::Update::Error-Mode=any && apt-get -s upgrade' | tee evidence/available.txt
-      - name: Record published wheel and public CVE assessment metadata
-        run: |
-          curl -fsSL --retry 3 https://pypi.org/pypi/pip/json -o /tmp/pip.json
-          python3 -c 'import json; d=json.load(open("/tmp/pip.json")); print(d["info"]["version"],[(r["filename"],r["digests"]["sha256"]) for r in d["urls"]],len(d["vulnerabilities"]))'
-          python3 tests/run23_distributor.py --ratings
       - uses: actions/upload-artifact@v4
         if: always()
         with:

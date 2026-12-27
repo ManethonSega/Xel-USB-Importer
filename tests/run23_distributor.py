@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import sys
 import urllib.request
 
 
@@ -38,11 +39,24 @@ def compare(index, packages, tracker, pip):
                 records = [v for v in pip["vulnerabilities"] if advisory in [v["id"], *v["aliases"]]]
                 row.update(status="installer" if records else "unknown", records=records)
             else:
-                raise ValueError("Missing distributor")
+                row.update(status="manual review",ecosystem=group["ecosystem"])
             rows.append(row)
     if len(rows) != index["match_rows"]:
         raise ValueError("Incomplete comparison")
     return rows
+
+
+def grouped(report, image, revision):
+    if (report.get("status") not in {"review required","no advisory returned"} or
+        report.get("image")!=image or report.get("revision")!=revision):
+        raise ValueError("Unbound or incomplete release query")
+    results = {}
+    for item in report["matches"]:
+        p=item["package"]
+        key=(p["ecosystem"],p["name"],item["version"])
+        results.setdefault(key,[]).append(item["id"])
+    return dict(match_rows=len(report["matches"]),
+                results=[dict(ecosystem=e,package=p,version=v,ids=ids) for (e,p,v),ids in sorted(results.items())])
 
 
 if __name__ == "__main__":
@@ -53,14 +67,17 @@ if __name__ == "__main__":
         hashes[url] = hashlib.sha256(data).hexdigest()
         return json.loads(data)
 
-    matches = compare(json.loads(Path("docs/evidence/run23/advisory-index.json").read_bytes()),
-                      Path("evidence/packages.tsv").read_text(),
+    report=json.loads(Path("evidence/run23-advisories.json").read_bytes())
+    index=grouped(report,sys.argv[1],sys.argv[2])
+    Path("evidence/version-index.json").write_text(json.dumps(index))
+    matches = compare(index,Path("evidence/packages.tsv").read_text(),
                       fetch("https://security-tracker.debian.org/tracker/data/json"),
-                      fetch("https://pypi.org/pypi/pip/25.0.1/json"))
-    Path("evidence/distributor.json").write_text(json.dumps(dict(inputs=hashes, matches=matches)))
+                      fetch("https://pypi.org/pypi/pip/25.0.1/json") if any(
+                          r["package"]=="pip" and r["version"]=="25.0.1" for r in index["results"]) else {})
+    Path("evidence/distributor.json").write_text(json.dumps(dict(inputs=hashes, image=sys.argv[1], revision=sys.argv[2], matches=matches)))
     print(Counter((m["status"], m.get("urgency")) for m in matches))
 
-if __name__ == "__main__" and "--ratings" in __import__("sys").argv:
+if __name__ == "__main__":
     import concurrent.futures
     import re
     def rating(cve):

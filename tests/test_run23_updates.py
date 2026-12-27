@@ -59,3 +59,26 @@ class DistributorTests(unittest.TestCase):
         self.assertEqual(matches[0]["version"],"a"*40)
         with self.assertRaises(ValueError):
             upstream({"components":rows[:1]},lambda _:[])
+
+    def test_hash_alone_does_not_match_commit(self):
+        import hashlib
+        import tarfile
+        import tempfile
+        from check_run23_media_sources import validate
+        with tempfile.TemporaryDirectory() as root:
+            archive=Path(root)/"media.tar.gz"
+            with tarfile.open(archive,"w:gz",pax_headers={"comment":"a"*40}) as package:
+                package.addfile(tarfile.TarInfo("copying"))
+            row=dict(sha256=hashlib.sha256(archive.read_bytes()).hexdigest(),commit="a"*40)
+            validate(row,archive)
+            for changed in (dict(row,commit="b"*40),dict(row,sha256="0"*64)):
+                with self.assertRaises(ValueError):
+                    validate(changed,archive)
+
+    def test_supplement_never_inherits_a_different_build(self):
+        from run23_distributor import grouped
+        report=dict(image="image",revision="commit",matches=[],status="no advisory returned")
+        self.assertEqual(grouped(report,"image","commit")["match_rows"],0)
+        for override in (dict(image="wrong"),dict(revision="wrong"),dict(status="incomplete")):
+            with self.assertRaises(ValueError):
+                grouped(dict(report,**override),"image","commit")
