@@ -147,8 +147,10 @@ def exercise(origin,passwords,params,app):
             history=page.request.get(origin+'/api/jobs').json()
             assert next(j for j in history if j['id']==params['paused'])['reviewed_import']
             post('jobs/'+params['paused']+'/retry',dict(name='refused-stale-retry',connection=next(iter(sources.values()))),True)
+        automatic=params['case']=='continue' and params['slots'][0]['name']=='dplus-restart-0'
         for slot in params['slots']:
             cid=sources[slot['port']]
+            if automatic:continue
             req=dict(connection=cid,root='root',name=slot['name'],selection=None)
             post('imports/inventory',req,True)
             if params['case']=='idle-preview' and slot['selected']:continue
@@ -239,6 +241,10 @@ def exercise(origin,passwords,params,app):
             assert post('imports',req)=={'job':slot['job']}
         if not waiting:assert sync.recv(32)==b'mounted'
         with app.state.db.connect() as conn:
+            if automatic:
+                assert not conn.execute("SELECT 1 FROM source_grants").fetchone()
+                assert conn.execute("SELECT COUNT(*) FROM source_events WHERE connection_id=? AND kind='auto-continue'",(cid,)).fetchone()[0]==1
+                print('PASS: web crash successor admitted without operator action',flush=True)
             jobs={r[0] for r in conn.execute("SELECT id FROM jobs WHERE state='running'")}
             assert jobs=={s['job'] for s in params['slots'][:2]},jobs
             assert {s['job'] for s in params['slots']}=={r[0] for r in conn.execute('SELECT job_id FROM reservations')}
@@ -314,7 +320,7 @@ def exercise(origin,passwords,params,app):
                 if params['case']=='mid-disable':
                     card.get_by_role('button',name='View report',exact=True).click()
                     expect(page.locator('#report-summary')).to_contain_text('Retained output')
-                    expect(page.locator('#report-summary')).to_contain_text('fresh independent review and operator approval')
+                    expect(page.locator('#report-summary')).to_contain_text('Automatic continuation is on hold')
                     print('PASS: mobile admin disable after publication',confirmed,'including admin login seconds',elapsed,flush=True)
                 else:print('PASS: published before mobile stop',confirmed,'stop to report seconds',elapsed,flush=True)
             if not paused:

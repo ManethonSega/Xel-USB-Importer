@@ -253,9 +253,19 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                         app.state.reviewed_image=renew_reviewed_image(app.state.jobs,app.state.reviewed_image,fresh)
                 app.state.renew_reviewed_image=renew
             app.state.scans=recovery_scan.ScanService(app.state.archives,app.state.jobs)
+            stopping=threading.Event()
+            worker=None
+            if mode in ('C','D+') and reviewed_lab is None:
+                from .auto_resume import monitor
+                refresh=refresh_c_review if mode=='C' else refresh_dplus_review
+                worker=threading.Thread(target=monitor,args=(stopping,db,review_lock,refresh,app.state),
+                                        name='xel-continue',daemon=True)
+                worker.start()
             try:
                 yield
             finally:
+                stopping.set()
+                if worker:worker.join()
                 app.state.scans.shutdown()
                 app.state.jobs.shutdown()
                 app.state.imports.shutdown()

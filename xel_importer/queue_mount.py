@@ -206,7 +206,7 @@ def consume(db,source,pipe,config,view):
                 engine._event(conn,job,'mounted-claim',canonical(dict(intent=stamp,digest=config['digest'])))
             held=reservation['bytes']
             prior=conn.execute("SELECT detail FROM events WHERE job_id=? AND kind='continued-from'",(job,)).fetchone()
-            if prior and len(routes)!=1:raise SourceDenied('Continuation requires one reviewed volume')
+
         with watch_commits(db) as unchanged, engine._dirs(row) as (output,staging),engine._tracked_dir(row,output,(vid,)) as volume:
             block=os.fstatvfs(staging).f_frsize
             parent=(row['parent_device'],row['parent_inode'])
@@ -279,7 +279,8 @@ def consume(db,source,pipe,config,view):
             def copy(work):
                 run_mounted_import(store,source,work,volume,vid,selected,authorized,reserve,
                                    filesystem=config['filesystem'],mount_evidence=view,page_gate=page_gate,
-                                   route=routes[0] if len(routes)==1 else None,prior=prior[0] if prior else None)
+                                   route=next(r for r in routes if r[0]==idx),multiple=len(routes)>1,
+                                   prior=prior[0] if prior else None)
             if len(routes)>1:
                 from .importer import descend
                 if not before_write(authorized):raise SourceDenied('Staging authorization withdrawn')

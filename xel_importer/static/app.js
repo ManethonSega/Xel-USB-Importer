@@ -189,7 +189,7 @@ function renderDevice(){
   q("remember").hidden=q("once").hidden||reviewedPhysical;
   for(const id of ["release","reconnect-a","reconnect-b"])q(id).hidden=reviewedPhysical;
   q("unblock").hidden=d?.authorization!=="blocked";
-  q("approval-hint").textContent=sourceDecisionPending?"Updating source permission…":d?.reviewed_c_import?(allowed?"Choose the approved destination. The import folder is filled in when you have access.":"Choose Allow once to record intent for this attachment."):!d?"Connect a source under Device controls.":d.authorization==="blocked"?"Unblock this sample to request access.":d.native_sample&&pageId!=="import-panel"?"This sample supports file import only. Choose a whole-disk sample.":allowed?"Read access approved.":"Choose Allow once to read this sample for one job.";
+  q("approval-hint").textContent=sourceDecisionPending?"Updating source permission…":d?.reviewed_c_import?(allowed?"Choose the approved destination. The import folder is filled in when you have access.":"Choose Allow once. An interrupted file import can continue automatically when the same drive returns."):!d?"Connect a source under Device controls.":d.authorization==="blocked"?"Unblock this sample to request access.":d.native_sample&&pageId!=="import-panel"?"This sample supports file import only. Choose a whole-disk sample.":allowed?"Read access approved.":"Choose Allow once to read this sample for one job.";
   for(const id of ["import-source","refresh-sources","reconnect-a","reconnect-b","native-source"])q(id).disabled=sourceDecisionPending;
   q("once").disabled=sourceDecisionPending||!d||d.authorization==="blocked";
   q("remember").disabled=sourceDecisionPending||!d||!d.recognition_reliable||d.authorization==="blocked";
@@ -490,10 +490,12 @@ async function openReport(job){
   if(reviewedJob&&["interrupted","cancelled","failed"].includes(r.state)&&r.held_reservation_bytes===undefined){
     const dt=document.createElement("dt"),dd=document.createElement("dd");
     dt.textContent="Retained output";
-    dd.textContent="Keep the existing folder. A new attempt needs a fresh independent review and operator approval. "+
-      (r.state==="interrupted"&&r.mounted_manifest?.length
-        ?"Reconnect the same drive and confirm the same selection and destination. Xel checks eligible single-volume imports and continues in place only if the source and retained files match."
-        :"Keep the previous output separate. A new copy needs a different folder.");
+    const kinds=new Set((r.events||[]).map(e=>e.kind));
+    const auto=r.state==="interrupted"&&kinds.has("resume-scope")&&kinds.has("mounted-released")&&
+      !["control","resume-disabled","mounted-rsync","continuation-held"].some(k=>kinds.has(k));
+    dd.textContent=auto
+      ?"Reconnect the same drive in the same port. Xel automatically checks the original volumes, selection, destination and retained files before continuing. Check History for the next attempt."
+      :"Keep the existing folder. Automatic continuation is on hold. Check the report before starting another copy.";
     q("report-summary").append(dt,dd);
   }
   for(const entry of r.mounted_manifest||[]){

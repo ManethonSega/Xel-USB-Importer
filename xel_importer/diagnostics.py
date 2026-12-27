@@ -88,6 +88,11 @@ def set_activation(db,mode,requested,adapter=None,*,actor=None):
     try:
         with db.connect() as c:
             c.execute("BEGIN IMMEDIATE")
+            if not requested:
+                c.execute("""INSERT INTO events(job_id,kind,detail,created)
+                    SELECT j.id,'resume-disabled','Device access disabled',? FROM jobs j
+                    JOIN events e ON e.job_id=j.id AND e.kind='resume-scope'
+                    WHERE j.state IN ('queued','running','interrupted')""",(time.time(),))
             c.execute("UPDATE deployment SET activation_requested=? WHERE id=1",(int(requested),))
             detail=(("D+ helper enabled" if requested else
                      "D+ disabled; mapping release unconfirmed" if result.get("active") else

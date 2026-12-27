@@ -404,6 +404,9 @@ class ImportEngine:
                 for e in entries:
                     conn.execute("""INSERT INTO import_entries(job_id,path,kind,bytes,mtime_ns,atime_ns,status,detail)
                                  VALUES (?,?,?,?,?,?,?,?)""",(job,encode(e["path"]),e["kind"],e["bytes"],e["mtime_ns"],e["atime_ns"],e["status"],e["detail"]))
+                if reviewed_plan is not None and (getattr(self.adapter,'c_deployment_review',None) or getattr(self.adapter,'dplus_deployment_review',None)):
+                    from .auto_resume import mark_scope
+                    mark_scope(conn,self,self.adapter,job,selection,prior)
                 if prior:
                     inherit(conn,job,prior)
                     self._event(conn,job,"continued-from",prior['id'])

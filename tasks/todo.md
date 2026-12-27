@@ -1,3 +1,11 @@
+## Run 22.5 automatic continuation, 27 December 2026
+
+The operator requested automatic continuation by default for C and D+ and consolidation into main. Start from 6ad0ee8. Preserve the 6345d24 qualification as historical evidence.
+
+1. Exercise per-volume receipts on generated trees, including partial, complete and untouched volumes, a second interruption, swapped input and altered output. Keep the existing manifest schema.
+2. Bind one initial operator decision to the exact job scope. Rediscover under fresh supervisor receipts without a browser. Deny a changed scope, explicit stop, revocation, ambiguous ownership or uncertain release. Keep D+ off by default and imaging separate.
+3. Run focused unittest cases, browser and package tests, review the cumulative change and verify commit ancestry before consolidation. Preserve all history and physical test restrictions.
+
 ## Run 22.5 implementation checklist
 
 **Run 22.5, 26 December 2026.** 16/16 implementation tasks accepted (T01 through T16). [Final evidence and limits](../docs/evidence/run22-5/private-server.md). C and D+ passed the software and disposable-lab gate at [6345d24](https://github.com/ManethonSega/Xel-USB-Importer/tree/6345d24b4e4c1516bb636abcdfe9e0e47847985a). Both offline builds passed independent reload. Run 23 has not started. Physical hardware and original media remain unapproved.

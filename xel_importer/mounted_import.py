@@ -148,7 +148,7 @@ def _finish_directories(store,source_root,dest_root,volume,authorized):
 
 
 def run_mounted_import(store,source_root,stage_root,dest_root,volume,selected,authorized,reserve,
-                       *,fixture=False,filesystem=None,mount_evidence=None,page_gate=None,route=None,prior=None):
+                       *,fixture=False,filesystem=None,mount_evidence=None,page_gate=None,route=None,prior=None,multiple=False):
     """One new reviewed volume; retained stage and durable intent on failure.
 
     reserve is an independent caller-owned capacity/reservation gate. The
@@ -168,14 +168,22 @@ def run_mounted_import(store,source_root,stage_root,dest_root,volume,selected,au
         raise SourceDenied('Independent import capacity reservation required')
     retained=frozenset()
     if route:
-        from .mounted_continuation import content_proof, restore
+        from .mounted_continuation import content_proof, prior_volume, restore
         from .importer import ImportEngine
         proof=content_proof(store,source_root,route)
-        if prior:retained=restore(store,prior,source_root,dest_root,route,proof)
+        kind='mounted-content:'+volume if multiple else 'mounted-content'
+        if prior:
+            owner=prior_volume(store,prior,kind)
+            if owner:
+                retained=restore(store,owner,source_root,dest_root,route,proof,
+                                 kind=kind,prefix=(volume,) if multiple else ())
+            else:
+                # The previous worker never reached this partition.
+                _empty(dest_root)
         with store.db.connect() as conn:
             conn.execute('BEGIN IMMEDIATE')
             store._plan(conn,'sealed')
-            ImportEngine._event(conn,store.job,'mounted-content',proof)
+            ImportEngine._event(conn,store.job,kind,proof)
             if prior:ImportEngine._event(conn,store.job,'revalidated',str(len(retained)))
     cursor=count=0
     while True:

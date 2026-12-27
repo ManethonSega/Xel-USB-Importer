@@ -29,6 +29,14 @@ def current_operator_intent(conn,operator,cid,*,job=None,admitted=None):
                          WHERE user_id=g.user_id AND connection_id=g.connection_id
                          AND kind IN ('once','revoke','block','unblock'))
                      WHERE g.user_id=? AND g.connection_id=? AND a.kind='once'""",(operator,cid)).fetchone()
+    if not row and job:
+        # A successor intent authorizes just this independent import receipt.
+        # It never enables a new source grant, image or unrelated job.
+        row=conn.execute("""SELECT created+900,id FROM source_events WHERE user_id=?
+            AND connection_id=? AND kind='auto-continue' AND detail=? AND id=(
+                SELECT MAX(id) FROM source_events WHERE user_id=? AND connection_id=?
+                AND kind IN ('once','revoke','block','unblock','auto-continue'))""",
+                (operator,cid,job,operator,cid)).fetchone()
     stamp=row[0] if row else None
     now=time.time()
     if not isinstance(stamp,(int,float)) or not math.isfinite(stamp) or not 0<stamp<=now+900:return None
@@ -44,6 +52,7 @@ def current_operator_intent(conn,operator,cid,*,job=None,admitted=None):
 
 class ReviewedImportAdapter:
     def __init__(self,db,record,connection,operator,root,parts,name,preflight_job,import_job,*,socket_path,authority_uid,source_current,require_expiring_intent=False,parent_pin=None,c_deployment_review=None,slot=None):
+        self.automatic_parent=None
         self.slot=slot
         self.dplus_deployment_review=None if slot is None else slot[1]
         if (not record.eligible or not record.read_only or preflight_job==import_job
@@ -135,9 +144,14 @@ class ReviewedImportAdapter:
             self.grant=grant
             self._intent_stamp=stamp
 
+    def _check_preview_owner(self):
+        if self.automatic_parent and self.automatic_owner is not threading.current_thread():
+            raise SourceDenied('This review is reserved for automatic continuation')
+
     def bind_preview_scope(self,cid,uid,root,parts,name):
         """Bind existing independent grants once at the exact operator preflight."""
         with self.lock:
+            self._check_preview_owner()
             self.check_deployment_review()
             if self._intent_stamp is None:
                 self.bind_operator_intent(cid,uid,root,parts,name)
@@ -226,6 +240,7 @@ class ReviewedImportAdapter:
         still enforces the exact job ID and atomic destination reservation.
         """
         with self.lock:
+            self._check_preview_owner()
             if not self.require_expiring_intent:raise SourceDenied("Reviewed operator scope required")
             self.validate_request(cid,uid,root,parts,name)
             self.require_plan(None)  # Legacy submissions also need a live preview.
@@ -324,6 +339,7 @@ class ReviewedImportAdapter:
     def inventory_page(self,cid,uid,limit,cursor):
         """Page the immutable native listing. A cursor can never open a reader."""
         with self.lock:
+            self._check_preview_owner()
             self._scope(cid,uid)
             self.check_deployment_review()
             if type(limit) is not int or not 1<=limit<=256 or self.lease is not None:
@@ -385,6 +401,7 @@ class ReviewedImportAdapter:
 
     def inspect(self,cid,uid):
         with self.lock:
+            self._check_preview_owner()
             self._scope(cid,uid)
             if self.volumes is None:
                 if self.preflight_used:raise SourceDenied("Fresh independent preflight review required")
@@ -490,6 +507,8 @@ class ReviewedImportAdapter:
                         or scope.sector!=self.record.sector or scope.start%scope.sector or scope.length%scope.sector):
                     raise SourceDenied("Invalid reviewed partition")
             routes=selected_routes([(v.slice,v.filesystem) for v in self.volumes],mask)
+            from .auto_resume import bind_partitions
+            bind_partitions(self,row,routes,fd)
             digest=scope_digest(row,record_token(self.record),self._intent_stamp,routes)
             review=self.c_deployment_review or self.dplus_deployment_review
             def transfer():

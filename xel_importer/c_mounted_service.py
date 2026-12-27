@@ -14,7 +14,7 @@ from .review_session import guest_review, retire_orphan
 
 def suggested_name(record):
     # A stable folder suggestion only. The continuation path independently
-    # requires matching contents and retained identities after fresh approval.
+    # requires matching contents and retained identities under a fresh worker receipt.
     material=[record.port,record.model,record.serial_hint,record.size,record.sector]
     return 'USB-'+hashlib.sha256(json.dumps(material).encode()).hexdigest()[:20]
 

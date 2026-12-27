@@ -5,6 +5,7 @@ xel_importer/active_transfer.py
 xel_importer/app.py
 xel_importer/archive_portability.py
 xel_importer/auth.py
+xel_importer/auto_resume.py
 xel_importer/c_adapter.py
 xel_importer/c_authority.py
 xel_importer/c_client.py

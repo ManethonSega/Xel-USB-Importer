@@ -60,6 +60,41 @@ def initialize_lab(app,root,st,passwords):
         conn.execute("UPDATE import_settings SET min_free_bytes=0 WHERE id=1")
 
 
+def automatic_trial(app,params,origin,passwords):
+    """Only the first process logs in. A new process must finish unattended."""
+    import httpx
+    job=params['job']
+    if not params['restart']:
+        with app.state.db.connect() as conn:conn.execute("INSERT INTO root_grants VALUES(1,'root')")
+        with httpx.Client(base_url=origin,verify=False,trust_env=False,timeout=60,
+                          headers={'origin':origin,'x-xel-request':'1'}) as client:
+            client.post('/api/login',json=dict(username='operator',password=passwords['operator'])).raise_for_status()
+            source,=client.get('/api/sources').raise_for_status().json()['sources']
+            client.post('/api/sources/decision',json=dict(connection=source['id'],decision='once')).raise_for_status()
+            selection=None if params['mode']=='C' else [[f'volume-{i:02}','$ALLOC_BITMAP' if i==3 else 'sample.txt'] for i in range(1,5)]
+            req=dict(connection=source['id'],root='root',parts=[],name=params['name'],selection=selection)
+            plan=client.post('/api/imports/preflight',json=req).raise_for_status().json()
+            assert client.post('/api/imports',json=dict(req,plan_id=plan['plan_id'])).raise_for_status().json()==dict(job=job)
+    deadline=time.monotonic()+120
+    while True:
+        with app.state.db.connect() as conn:
+            row=conn.execute('SELECT state,detail FROM jobs WHERE id=?',(job,)).fetchone()
+            if row and row[0] not in ('running','queued'):break
+            if time.monotonic()>deadline:
+                raise RuntimeError([e[0] for e in conn.execute('SELECT kind FROM events')])
+        time.sleep(.2)
+    assert row[0]==('completed' if params['restart'] else 'interrupted'),tuple(row)
+    with app.state.db.connect() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM source_events WHERE kind='once'").fetchone()[0]==1
+        assert not conn.execute('SELECT 1 FROM reservations').fetchone()
+        kinds=[e[0] for e in conn.execute('SELECT kind FROM events WHERE job_id=?',(job,))]
+        assert 'mounted-released' in kinds,kinds
+        if params['restart']:
+            assert not conn.execute('SELECT 1 FROM source_grants').fetchone()
+            assert 'automatic-continuation' in kinds and 'continued-from' in kinds and kinds.count('revalidated')==4,kinds
+        else:assert 'mounted-content:volume-01' in kinds and 'mounted-content:volume-02' not in kinds,kinds
+
+
 def browse(params):
     # Standard create_app, no reviewed_c_lab callback. The sole source
     # discovery seam models an owned loop as the guest's observation.
@@ -111,6 +146,8 @@ def browse(params):
             if params.get('mode','C')=='C':
                 source,=app.state.adapter.discover()
                 cid=source.id
+            if params['case']=='gpt-auto':
+                return automatic_trial(app,params,origin,passwords)
             if params.get('slots'):
                 from lab_run225_simultaneous import exercise
                 outcome=exercise(origin,passwords,params,app)
@@ -204,12 +241,14 @@ def check_mixed(root,families,selected):
     require(not expected,'Missing GPT output '+repr(list(expected)))
 
 
-def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,bench=None,scale=None,packaged=None):
+def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,bench=None,scale=None,packaged=None,reconnect=None):
     web_timeout=7200 if scale and "qualification_pair" in scale else 580 if scale else 250
     key=('dplus-' if dplus else '')+('mounted-' if mounted else '')+case
     name='browser-'+key
-    area=base/key;area.mkdir(mode=0o755)
-    state=area/'state';state.mkdir(mode=0o700);os.chown(state,uid,gid)
+    area=base/(key+('-return' if reconnect else ''));area.mkdir(mode=0o755)
+    state=base/key/'state'
+    if not reconnect:
+        state.mkdir(mode=0o700);os.chown(state,uid,gid)
     if case in ('partitions','second'):
         import struct
         from lab_reviewed_loop import BROWSER_FILES
@@ -245,6 +284,16 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
                     item=root/vid/k
                     require(not item.is_symlink() and item.read_bytes()==(b'second:'+v if n==2 else v),'Wrong partition payload')
             require(names==target,'Partition selection leaked a sibling or omitted entries')
+    elif case=='gpt-auto':
+        if reconnect:image,families,expected,kept=reconnect
+        else:
+            image,families=mixed_disk(area)
+            expected=digest(image)
+        def verify():
+            if reconnect:
+                check_mixed(share/name,families,dplus)
+                assert kept and all(p.stat().st_ino==ino for p,ino in kept.items())
+                print('PASS: automatic four-volume continuation, original inodes retained',key,flush=True)
     elif case in ('gpt','gpt-selected'):
         image,families=mixed_disk(area)
         expected=digest(image)
@@ -279,7 +328,7 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
             def web(job):
                 params=area/'parameters.json'
                 params.write_text(json.dumps(dict(record=asdict(record),root=str(mount),state=str(state),
-                    owned_image=str(image),case=case,evidence=str(evidence),job=job,mounted=mounted,name=name,mode='D+',comparison=bench is not None,scale=scale)))
+                    owned_image=str(image),case=case,evidence=str(evidence),job=job,mounted=mounted,name=name,restart=bool(reconnect),mode='D+',comparison=bench is not None,scale=scale)))
                 params.chmod(0o644)
                 env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1','HOME':pwd.getpwuid(uid).pw_dir}
                 if packaged is not None:
@@ -349,7 +398,7 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
                     server=Server(SOCKET,authority);os.chown(SOCKET,0,gid);SOCKET.chmod(0o660)
                     thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
                     params=area/'parameters.json';params.write_text(json.dumps(dict(record=asdict(record),root=str(mount),
-                        state=str(state),owned_image=str(image),case=case,evidence=str(evidence),job=job,mounted=mounted,name=name,comparison=bench is not None,scale=scale)))
+                        state=str(state),owned_image=str(image),case=case,evidence=str(evidence),job=job,mounted=mounted,name=name,restart=bool(reconnect),mode='C',comparison=bench is not None,scale=scale)))
                     params.chmod(0o644)
                     env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1','HOME':pwd.getpwuid(uid).pw_dir}
                     begin=time.monotonic()
@@ -387,6 +436,11 @@ def trial(base,mount,share,case,uid,gid,evidence,*,mounted=False,dplus=False,ben
     finally:
         if owned():subprocess.run(['losetup','--detach',str(node)],check=True,timeout=10)
         else:raise RuntimeError('Refusing to detach changed loop')
+        if case=='gpt-auto' and not reconnect and sys.exc_info()[0] is None:
+            kept={p:p.stat().st_ino for p in (share/name/'volume-01').iterdir() if p.is_file()}
+            assert len(kept)==(1 if dplus else 2)
+            trial(base,mount,share,case,uid,gid,evidence,mounted=True,dplus=dplus,
+                  reconnect=(image,families,expected,kept))
 
 
 @contextlib.contextmanager
@@ -448,6 +502,16 @@ def main(evidence,pair=None,scale_case=None,packaged=None):
                             raise
                     cleanup.enter_context(patch.object(mounted_session,'_one_volume',trace_part))
                     for direct in (False,True):
+                        if packaged is None:
+                            faults=[]
+                            def cut_after_first(*args):
+                                trace_part(*args)
+                                if not faults:
+                                    faults.append(True)
+                                    raise SourceDenied('Simulated interruption after verified volume')
+                            with patch.object(mounted_session,'_one_volume',cut_after_first):
+                                trial(base,mount,share,'gpt-auto',uid,gid,evidence,mounted=True,dplus=direct)
+                            assert faults
                         for case in ('gpt','gpt-selected'):
                             trial(base,mount,share,case,uid,gid,evidence,mounted=True,dplus=direct,packaged=packaged)
                 if packaged is not None:

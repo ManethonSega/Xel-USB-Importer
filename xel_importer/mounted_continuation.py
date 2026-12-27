@@ -32,36 +32,53 @@ def candidate(conn,uid,grant,parts,name,selection,parent,entries):
         if links!=([old['id']] if old else []):return None
         if old and (row['output_device'],row['output_inode'])!=(old['output_device'],old['output_inode']):return None
         kinds=[r[0] for r in conn.execute("""SELECT kind FROM events WHERE job_id=?
-            AND kind IN ('mounted-open','mounted-content','mounted-released') ORDER BY id""",(job,))]
+            AND kind IN ('mounted-open','mounted-released') ORDER BY id""",(job,))]
+        if kinds!=['mounted-open','mounted-released'] and (not old or kinds):return None
         lineage.append(job)
-        if kinds==['mounted-open','mounted-content','mounted-released']:
-            old=dict(row)
-        elif not old or kinds not in ([],['mounted-open','mounted-released']):
-            return None
+        old=dict(row)
     if not old:return None
     old['lineage']=frozenset(lineage)
-    job=old['id']
-    if not conn.execute("""SELECT 1 FROM import_plan_entries WHERE job_id=? AND kind='file'
-            AND status='published' LIMIT 1""",(job,)).fetchone():return None
-    previous={decode(e['path']):(e['kind'],e['bytes'],e['mtime_ns']) for e in conn.execute(
+    previous={decode(e['path']):(e['kind'],e['bytes']) for e in conn.execute(
         'SELECT * FROM import_entries WHERE job_id=?',(job,))}
-    if previous!={tuple(e['path']):(e['kind'],e['bytes'],e['mtime_ns']) for e in entries}:return None
+    if previous!={tuple(e['path']):(e['kind'],e['bytes']) for e in entries}:return None
+    # Projection replaces native timestamps with mounted timestamps. Compare
+    # the original inventory digest, never the projected times, on reconnect.
     roots=[path for path in previous if len(path)==1]
-    if len(roots)!=1:return None
-    folder=conn.execute("""SELECT device,inode FROM import_entries WHERE job_id=? AND path=?
-        AND kind='dir' AND status='created'""",(job,encode(roots[0]))).fetchone()
-    if not folder or not folder[1]:return None
-    old['folder']=(encode(roots[0]),*folder)
+    if not 1<=len(roots)<=128:return None
+    old['folders']=[]
+    for root in roots:
+        folder=conn.execute("""SELECT device,inode FROM import_entries WHERE job_id=? AND path=?
+            AND kind='dir' AND status IN ('created','pending')""",(job,encode(root))).fetchone()
+        if not folder or not folder[1]:return None
+        old['folders'].append((encode(root),*folder))
     return old
 
 
 def inherit(conn,job,old):
     conn.execute('UPDATE imports SET output_device=?,output_inode=? WHERE job_id=?',
                  (old['output_device'],old['output_inode'],job))
-    path,device,inode=old['folder']
-    result=conn.execute("""UPDATE import_entries SET device=?,inode=?
-        WHERE job_id=? AND path=? AND kind='dir' AND status='pending'""",(device,inode,job,path))
-    if result.rowcount!=1:raise ImportDenied('Interrupted volume changed')
+    for path,device,inode in old['folders']:
+        result=conn.execute("""UPDATE import_entries SET device=?,inode=?
+            WHERE job_id=? AND path=? AND kind='dir' AND status='pending'""",(device,inode,job,path))
+        if result.rowcount!=1:raise ImportDenied('Interrupted volume changed')
+
+
+def prior_volume(store,prior,kind):
+    """Follow a single released chain back to the last proof of this volume."""
+    seen=set()
+    with store.db.connect() as conn:
+        while prior:
+            if prior in seen or mounted_pending(conn,prior) or not conn.execute(
+                    "SELECT 1 FROM jobs WHERE id=? AND user_id=? AND state='interrupted'",
+                    (prior,store.user)).fetchone():
+                raise SourceDenied('Unconfirmed predecessor')
+            seen.add(prior)
+            if conn.execute("SELECT 1 FROM events WHERE job_id=? AND kind=?",(prior,kind)).fetchone():
+                return prior
+            links=conn.execute("SELECT detail FROM events WHERE job_id=? AND kind='continued-from'",(prior,)).fetchall()
+            if len(links)>1:raise SourceDenied('Ambiguous volume history')
+            prior=links[0][0] if links else None
+    return None
 
 
 def content_proof(store,source,route):
@@ -78,7 +95,7 @@ def content_proof(store,source,route):
 
 
 @contextlib.contextmanager
-def old_batch(store,prior,ordinal,path):
+def old_batch(store,prior,ordinal,path,prefix):
     from .importer import ImportEngine
     from .mounted_import import _private
     engine=ImportEngine(store.db,None)
@@ -86,7 +103,7 @@ def old_batch(store,prior,ordinal,path):
         job=engine._owned(store.user,prior)
         with engine._dirs(job) as (_,stage):
             batch=f'batch-{(ordinal-1)//MAX_PAGE*MAX_PAGE}'
-            with descend(stage,(batch,*path[:-1])) as folder:
+            with descend(stage,(*prefix,batch,*path[:-1])) as folder:
                 _private(folder)
                 try:os.stat(path[-1],dir_fd=folder,follow_symlinks=False)
                 except FileNotFoundError:pass
@@ -95,7 +112,7 @@ def old_batch(store,prior,ordinal,path):
     finally:engine.shutdown()
 
 
-def restore(store,prior,source,dest,route,proof):
+def restore(store,prior,source,dest,route,proof,*,kind='mounted-content',prefix=()):
     """Revalidate all retained bytes before marking any as already published."""
     from .queue_mount import entries
     from .mounted_import import _private
@@ -104,8 +121,8 @@ def restore(store,prior,source,dest,route,proof):
     uncertain={}
     with store.db.connect() as conn:
         old=conn.execute("""SELECT e.detail FROM events e JOIN jobs j ON j.id=e.job_id
-            WHERE e.job_id=? AND e.kind='mounted-content' AND j.user_id=? AND j.state='interrupted'""",
-            (prior,store.user)).fetchall()
+            WHERE e.job_id=? AND e.kind=? AND j.user_id=? AND j.state='interrupted'""",
+            (prior,kind,store.user)).fetchall()
         if len(old)!=1 or old[0][0]!=proof or mounted_pending(conn,prior):
             raise SourceDenied('Source content changed or prior release unconfirmed')
         for item in entries(store):
@@ -144,7 +161,7 @@ def restore(store,prior,source,dest,route,proof):
                             raise SourceDenied('Retained bytes, timestamp or identity changed')
                         retained[path]=stamp
                         if row['status']=='publishing':
-                            with old_batch(store,prior,row['ordinal'],path) as staged:
+                            with old_batch(store,prior,row['ordinal'],path,prefix) as staged:
                                 os.fsync(fd)
                                 os.fsync(staged)
                                 os.fsync(parent)
@@ -164,14 +181,14 @@ def restore(store,prior,source,dest,route,proof):
             else:
                 if path in uncertain:
                     ordinal,batch,parent=uncertain[path]
-                    with old_batch(store,prior,ordinal,path) as staged:
+                    with old_batch(store,prior,ordinal,path,prefix) as staged:
                         if identity(staged)!=batch or identity(fd)!=parent:raise SourceDenied('Recovery parents changed')
                 fresh=file_fd(fd,name)
                 try:
                     if publication_stamp(fresh)!=expected:raise SourceDenied('Retained output replaced')
                 finally:os.close(fresh)
     walk(dest,())
-    if retained or not receipts:raise SourceDenied('Missing retained output')
+    if retained:raise SourceDenied('Missing retained output')
     with store.db.connect() as conn:
         conn.execute('BEGIN IMMEDIATE')
         store._plan(conn,'sealed')
@@ -238,7 +255,7 @@ def recover_released(db,*,waiting_only=False):
             if released:
                 ImportEngine._event(conn,job,'mounted-released','D+ supervisor confirmed exact worker and source release')
                 release_reservations(conn,job)
-                message='Service restarted. Approve the source again to check retained files.'
+                message='Service restarted. Waiting for a matching source to verify retained files.'
             else:
                 now=time.time()
                 conn.execute('INSERT INTO source_quarantine VALUES(?,?,?)',(device,hold,now))
