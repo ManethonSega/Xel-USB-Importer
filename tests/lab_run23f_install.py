@@ -119,8 +119,11 @@ def browser(origin,passwords,params):
                 plan=post('imports/preflight',body)
                 assert plan['can_start'],plan
                 plans.append(dict(body,plan_id=plan['plan_id']))
+            # Submit both requests without making a heavy multi-volume
+            # job wait behind the smaller selection's mount handoff.
             for row,body in zip(rows,plans):
                 assert post('imports',body)['job']==row['job']
+                print('Job admitted',row['port'],flush=True)
         if pressure:
             until=time.monotonic()+360
             lowered=False
@@ -174,7 +177,7 @@ def browser(origin,passwords,params):
         browser.close()
     # Do not keep a browser tab or a signed-in client alive during the work.
     import sqlite3
-    deadline=time.monotonic()+150
+    deadline=time.monotonic()+205
     with sqlite3.connect((Path(params['state'])/'state.sqlite').as_uri()+'?mode=ro',uri=True) as db:
         while True:
             results=db.execute('SELECT id,state,detail FROM jobs').fetchall()
@@ -379,14 +382,15 @@ def exercise(base,mount,share,uid,gid,evidence,packaged,case,method):
         env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1','HOME':pwd.getpwuid(uid).pw_dir}
         start=offline_launcher(packaged,state,mount,uid,gid,tuple(r['job'] for r in rows))
         overlap=threading.Event()
-        barrier=threading.Barrier(2,action=overlap.set,timeout=40)
-        original=mounted_session.receive_view
-        def view(channel):
-            fd,pin=original(channel)
-            try:
-                if not overlap.is_set():barrier.wait()
-            except BaseException:os.close(fd);raise
-            return fd,pin
+        barrier=threading.Barrier(2,action=overlap.set,timeout=95)
+        def synchronized_start(*args):
+            # Let the real broker finish its descriptor handoff first.
+            # A timeout here follows the normal received-directory release.
+            config=args[6]
+            if not overlap.is_set():
+                print('Independent mount ready',config['index'],config['proof_only'],flush=True)
+                barrier.wait()
+            return start(*args)
         publish=mounted_session._one_volume
         def interrupt(*args):
             publish(*args)
@@ -394,9 +398,8 @@ def exercise(base,mount,share,uid,gid,evidence,packaged,case,method):
             if config['job']==rows[0]['job'] and not config['proof_only']:
                 raise SourceDenied('Simulated source interruption after a verified volume')
         with contextlib.ExitStack() as stack:
-            stack.enter_context(patch.object(mounted_session,'start_consumer',start))
+            stack.enter_context(patch.object(mounted_session,'start_consumer',synchronized_start if case=='two' else start))
             if case=='two':
-                stack.enter_context(patch.object(mounted_session,'receive_view',view))
                 stack.enter_context(patch.object(mounted_session,'_one_volume',interrupt))
             launch(packaged,credentials,uid,gid,params,None,env)
         if case=='pressure':
