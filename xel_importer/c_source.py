@@ -300,6 +300,16 @@ class ConnectionTracker:
                         matches.add(r.path)
                     elif kind=="partition" and absolute.parent==disk and re.fullmatch(re.escape(r.name)+r"[1-9][0-9]*",absolute.name):
                         matches.add(r.path)
+                # Each read-only broker slice creates a kernel virtual loop
+                # disk. It is not a USB disk or a partition of one. Reconcile
+                # the fresh inventory below, retaining only unchanged epochs.
+                # Never exempt an observed device, alias, or an unknown path.
+                if kind=="disk" and not matches:
+                    loop=re.fullmatch(r"/devices/virtual/block/loop(0|[1-9][0-9]{0,4})",path)
+                    if loop and int(loop[1])<65536:
+                        dev=(7,int(loop[1]))
+                        if all(r.dev!=dev and all(p.dev!=dev for p in r.partitions) for r in known):
+                            continue
                 if len(matches)!=1:
                     invalidate=True;break
                 invalid_paths.update(matches)

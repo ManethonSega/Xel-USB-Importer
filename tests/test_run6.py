@@ -156,6 +156,35 @@ class SourceProviderTests(unittest.TestCase):
         fifth=tracker.reconcile([a],events=frozenset({(a_path+"a","disk")}),sysfs=self.fx.sys)[0][0][0]
         self.assertNotEqual(fourth,fifth)  # no prefix matching
 
+    def test_broker_mapping_event_rescans_without_revoking_unchanged_usb_source(self):
+        tracker=ConnectionTracker()
+        [drive]=self.fx.inv.scan()
+        def step(events=False,record=drive):
+            rows,_=tracker.reconcile([record],events=events,sysfs=self.fx.sys)
+            return rows[0][0]
+        first=step()
+        mapping=("/devices/virtual/block/loop27","disk")
+        self.assertEqual(step(frozenset({mapping})),first)
+        previous=first
+        usb="/"+self.fx.disk.relative_to(self.fx.sys).as_posix()
+        for other in (("disk",usb),("partition",usb+"/sda1"),("disk","/devices/unknown"),
+                      ("disk","/devices/virtual/block/loop27x"),("partition",mapping[0])):
+            current=step(frozenset({mapping,(other[1],other[0])}))
+            self.assertNotEqual(current,previous)
+            previous=current
+        self.assertNotEqual(step(True),previous)
+        previous=step()
+        self.assertNotEqual(step(frozenset({mapping}),replace(drive,diskseq=drive.diskseq+1)),previous)
+        loop=replace(drive,dev=(7,27))
+        before=step(record=loop)
+        self.assertNotEqual(step(frozenset({mapping}),loop),before)
+        from xel_importer.c_source import Partition
+        alias=replace(drive,partitions=(Partition(1,(7,27),512,True),))
+        before=step(record=alias)
+        self.assertNotEqual(step(frozenset({mapping}),alias),before)
+        before=step()
+        self.assertNotEqual(step(frozenset({mapping}),replace(drive,read_only=False,eligible=False)),before)
+
     def test_same_port_luns_are_not_independent(self):
         tracker=ConnectionTracker()
         [a]=self.fx.inv.scan()
