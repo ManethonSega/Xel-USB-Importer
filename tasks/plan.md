@@ -1,3 +1,11 @@
+## After Run 22.5 | Design decision, 27 December 2026
+
+Apply the [private server method](../docs/RUN_EXECUTION_PROTOCOL.md#private-server-acceptance-after-run-225) to [Run 23](../docs/RUN_23.md) and [Run 24](../docs/RUN_24.md). Accept each task once its dependencies and direct evidence pass. Continue independent work. Reserve the full build and independent reload for the exact release or a material correction. Use the same frozen package for target checks.
+
+The [checklists](todo.md#remaining-work-after-run-225) are planned work. This design changes no implementation, test result or authorization. The earlier records below retain their original scope.
+
+Planning used using-agent-skills, context-engineering and source-driven-development to compare the Run 22.5 records with the specification, procedures and CI conditions. planning-and-task-breakdown, spec-driven-development and constraint-driven-development mapped the four software areas and twelve hardware procedures to dependencies, failure cases and acceptance decisions. documentation-and-adrs and git-workflow-and-versioning aligned the handoff and registers. The documentation check passed for 70 relative links and anchors, eight ordered tasks, all four original software areas and twelve unperformed checks per hardware method. The diff contained only Markdown files.
+
 ## Run 22.5 automatic continuation, 27 December 2026
 
 [Implementation and qualification record](../docs/evidence/run22-5/automatic-continuation.md) · Baseline `6ad0ee8` · Tested implementation `f7f6034`

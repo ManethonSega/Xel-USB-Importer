@@ -1,3 +1,9 @@
+## Remaining work after Run 22.5
+
+[Run 23 checklist](#run-23-standalone-installation-dependency-qualification-and-migration) · [Run 24 checklist](#run-24-physical-lenovotruenas-qualification) · [Acceptance rules](../docs/RUN_EXECUTION_PROTOCOL.md#private-server-acceptance-after-run-225)
+
+Both runs are unstarted. Apply the same task-level acceptance and one review per parent to any corrections.
+
 ## Run 22.5 automatic continuation, 27 December 2026
 
 [Implementation and qualification record](../docs/evidence/run22-5/automatic-continuation.md) · Baseline `6ad0ee8` · Tested implementation `f7f6034`
@@ -522,20 +528,29 @@ The detailed tasks, acceptance IDs, component owners, verification and dependenc
 
 ### Run 23: Standalone installation, dependency qualification and migration
 
-- [ ] Intake exact previous accepted commit and CI, load and apply core and specific Agent Skills, record scope/prerequisites and outstanding IDs.
-- [ ] 23.1: Freeze selected upstream versions, source/provenance, manifests, license/notice and corresponding source obligations, SBOM/transitive footprint, advisory checks and patch/rollback policy.
-- [ ] 23.2: Clean offline install and wizard of exact version for C and qualified D+, explicit device/server/ACL prerequisites, trusted LAN certificate, exact destination/subtree, effective resources, SMART/tool checks and real disposable test import.
-- [ ] 23.3: Enforce verified backup before schema migration, versioned transaction, integrity and rollback, restore exact catalog/job/permissions/map/image identity with re-review.
-- [ ] 23.4: Full independent strict audit F01–F44, E crosswalk and current gallery, exact code/artifact hash plus local checks and CI build/reload, all audit findings resolved or separately blocked (no release with unresolved critical/high reachable defects).
-- [ ] Verify phase exit, prior regression, exact package/CI and applicable target evidence, strict full F/E/OSS/H ledger.
-- [ ] Update successor/run plan with actual results; if unsuccessful propose 23A with corrective tasks and blocking gate before next dependent run.
+[Task matrix and acceptance criteria](../docs/RUN_23.md#task-matrix). Link each result once. Check a box only when its dependencies and observations pass.
+
+- [ ] T01 Map baseline evidence, gaps, audit findings and required CI steps.
+- [ ] T02 Verify pinned tools, offline prerequisites, notices, SBOM, source obligations, advisories and failure handling.
+- [ ] T03 Prove clean C setup, wizard, diagnostics, denied access and a known-byte import.
+- [ ] T04 Prove clean D+ setup, wizard, diagnostics, helper controls and a known-byte import.
+- [ ] T05 Prove upgrade, transactional migration, failed backup refusal, restore and rollback.
+- [ ] T06 Prove stopped administrator handover in both directions and reject unsafe switches.
+- [ ] T07 Qualify the exact release, including full CI and independent offline reload.
+- [ ] T08 Close the consolidated review and strict audit, record the decision and hand off the immutable package.
 
 ### Run 24: Physical Lenovo/TrueNAS qualification
 
-- [ ] Intake exact previous accepted commit and CI, load and apply core and specific Agent Skills, record scope/prerequisites and outstanding IDs.
-- [ ] Confirm real target and backup, execute H01–H12 separately for C and D+, record actual evidence and reassess F/E.
-- [ ] Verify phase exit, prior regression, exact package/CI and applicable target evidence, strict full F/E/OSS/H ledger.
-- [ ] Update successor/run plan with actual results; if unsuccessful propose 24A with corrective tasks and blocking gate before next dependent run.
+[Physical results by method](../docs/RUN_24.md#physical-checks). Keep each H result in the matrix, with one evidence link per observation. These group checkboxes summarize the rows.
+
+- [ ] Verify authorized target, frozen package, independent backup, isolated destination, exclusions and disposable test kit.
+- [ ] C setup, H01 through H03.
+- [ ] D+ setup, H01 through H03.
+- [ ] C transfer, H04 through H08.
+- [ ] D+ transfer, H04 through H08.
+- [ ] C recovery and handover, H09 through H12.
+- [ ] D+ recovery and handover, H09 through H12.
+- [ ] Close the consolidated review and reassess all F, E, OSS and H results. Publish the release decision, limitations and rollback instructions. Keep original media disconnected pending explicit signoff.
 
 ## Run 17B infrastructure
 

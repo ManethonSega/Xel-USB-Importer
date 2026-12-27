@@ -1,3 +1,12 @@
+## Remaining runs after 22.5
+
+| Parent | Plan | Acceptance |
+| --- | --- | --- |
+| [Run 23](RUN_23.md) | Eight tasks within the original installation, dependency, migration and audit scope | One reviewed software release with a verified offline package for both methods |
+| [Run 24](RUN_24.md) | Three groups of physical checks on the frozen package | H01 through H12 on C and again on D+, followed by the release decision |
+
+Both runs are planned. Follow the [private server acceptance rules](RUN_EXECUTION_PROTOCOL.md#private-server-acceptance-after-run-225). The plans do not start either run or change any earlier result.
+
 ## Completed extension before Run 23
 
 **27 December 2026.** [Automatic continuation](evidence/run22-5/automatic-continuation.md) covers single and multiple volume imports in C and D+ after one operator decision. The [original 16 tasks](evidence/run22-5/private-server.md) were accepted on 26 December. The updated implementation at [f7f6034](https://github.com/ManethonSega/Xel-USB-Importer/tree/f7f6034109c93a7ede3f17ac97b2b59a72db71e5) remains limited to software and disposable labs. No physical or production acceptance. Run 23 awaits instruction.
@@ -40,7 +49,7 @@ Exact qualified fork runtime `a8e08581c069f35e4e2e3456d4f5be590b5c37df` retained
 
 ## Run 19 and later verification policy
 
-Apply the [verification cadence](RUN_EXECUTION_PROTOCOL.md#verification-cadence-from-run-19-onward) to every remaining run and correction. Test the changed behavior during routine development. Review each numbered sub-run once at completion, adding a second model only for critical data-protection changes. Batch full CI at meaningful milestones and reuse the exact candidate results on promotion. No Run 19 timer. Future scheduled continuation requires authorization and stops at completion or a genuine blocker. All acceptance and hardware obligations remain intact.
+For the remaining runs, use the [Run 22.5 acceptance method](RUN_EXECUTION_PROTOCOL.md#private-server-acceptance-after-run-225). Each task closes on its own proof. One independent review covers the parent and its fixes. Full package qualification belongs at the release milestone. The older Run 19 cadence remains historical.
 
 ## Starting facts and assumptions
 
@@ -48,7 +57,7 @@ Apply the [verification cadence](RUN_EXECUTION_PROTOCOL.md#verification-cadence-
 - Current strict counts **4 S / 40 P / 0 M**, H01-H12 0/12 performed per method. Do not equate green CI, upstream capabilities or planned task ownership with product readiness. Preserve F01/F30/F38/F41 and all earlier tests. The original 12 TB, original USB media, boot/app SSDs and RAIDZ2 members remain disconnected from this engineering work.
 - Target is Xel's offline TrueNAS 25.10 Lenovo x3650 M5, a browser-based standalone application, 64 GB ECC, dual Xeon, 11 x 4 TB RAIDZ2. Option C (dedicated controller Linux VM with scoped SMB) remains primary, D+ independently required. No extra software installation on the TrueNAS host, network dependency at runtime, unreviewed privilege elevation, destructive repair or source-write override. No new paid or proprietary dependency.
 - Use maintained upstream engines/libraries and official APIs, not a second GUI or handcrafted alternative unless evidence justifies it. Evaluate optional components against actual compatibility, supported formats and measured advantage. Reject or isolate unsafe/incompatible candidates with evidence and user decision where this affects requirements. Do not remove any user-requested capability without approval. Reference apps inform distinct Xel workflows; no visual copying of proprietary interfaces.
-- Each run uses $agent-skills, independently verifies the installed application, commits verified slices, records every F status, updates the actual next run, and inserts corrective runs on failure according to [protocol](RUN_EXECUTION_PROTOCOL.md). These are **eight planned milestones**, not eight guaranteed successful turns. A failure is not a new numbered milestone; use 17A, 17B, 18A etc. No skipped required gate.
+- Each run follows the [execution protocol](RUN_EXECUTION_PROTOCOL.md), records the evidence and updates its successor. Keep planned work in the parent. A separate correction is reserved for a confirmed error introduced by that parent.
 
 ## Dependency and primary ownership ledger
 
@@ -60,10 +69,10 @@ Apply the [verification cadence](RUN_EXECUTION_PROTOCOL.md#verification-cadence-
 | 20 | F17 F18 F19 F20 F21 F40 | 6 | 17-19 trusted image/map and release | Integrated saved-image recovery, PhotoRec, TestDisk discovery, image-first chain |
 | 21 | F23 F27 F28 F39 | 4 | 20 catalog and recovery contracts | Operator UX, advanced format adapters/previews, saved sessions and reporting |
 | 22 | F33 | 1 | 17-21 common end-to-end contracts | Independent D+ supported hotplug and equivalent acquisition/recovery |
-| 23 | F02 F31 F42 F44 | 4 | 17-22 integration decisions resolved | Offline packaging, setup, diagnostics, dependency and migration acceptance |
+| 23 | F02 F31 F42 F44 | 4 | Run 22.5 results and remaining software gaps reviewed | Offline packaging, setup, diagnostics, dependency and migration acceptance |
 | 24 | All F01-F44 / H01-H12 per C and D+ | 0 new F owners | 23 complete software candidate | Actual Lenovo acceptance, release decision |
 
-Total 40 partial F IDs each assigned exactly once. The four existing S IDs are regression targets in every relevant run. Ownership is a work assignment, not a changed F result. A cross-mode or integration condition explicitly scheduled later is marked P with the named dependency until proven. A phase gate can pass with that predeclared later condition only, **not** with an unplanned incomplete slice, unresolved critical defect within its scope, or failing test. State the difference between passed phase and closed F in the handoff; retest affected F and upgrade only when every applicable acceptance condition is met. Where the next phase depends on missing evidence, stop and insert remediation (or pull the missing dependency into a documented corrective run). Actual H evidence is separate, never fabricated by another agent or replacing a physical disk with a fixture.
+Total 40 partial F IDs each assigned exactly once. The four existing S IDs are regression targets in every relevant run. Ownership is a work assignment, not a changed F result. A cross-mode or integration condition explicitly scheduled later is marked P with the named dependency until proven. A phase gate can pass with that predeclared later condition only, **not** with an unplanned incomplete slice, unresolved critical defect within its scope, or failing test. State the difference between passed phase and closed F in the handoff; retest affected F and upgrade only when every applicable acceptance condition is met. Where evidence is missing, keep the affected work open and continue independent tasks within the parent. Actual H evidence is separate, never fabricated by another agent or replacing a physical disk with a fixture.
 
 ## Run 17: Common publication and safety boundary
 
@@ -207,33 +216,19 @@ All [16 tasks and separate C and D+ decisions](RUN_22_5.md) passed for the gener
 
 ## Run 23: Standalone installation, dependency qualification and migration
 
-Freeze the resulting verified runtime, capability matrix, source and license notices, broker policy, migration and rollback evidence only after its acceptance decision.
+Follow the [Run 23 task matrix](RUN_23.md#task-matrix). Retain 23.1 through 23.4, F02, F31, F42, F44 and A13, A14, A17, A20. Reassess all 44 requirements, extensions and components. Freeze one verified package and hand it to Run 24 only after the [software decision](RUN_23.md#software-decision). No hardware acceptance here.
 
-**Components:** every adopted component, pinned dependency inventory, build/guest tooling, SQLite backup, Cockpit-inspired diagnostics. A13/A14/A17/A20; F02 F31 F42 F44.
-
-| Slice | Implement and verify |
-| --- | --- |
-| 23.1 | Freeze selected upstream versions, source/provenance, manifests, license/notice and corresponding source obligations, SBOM/transitive footprint, advisory checks and patch/rollback policy. Package no unselected engine or full external desktop app; no runtime network/dependency install. Pin or document precise reproducibility gaps and resolve release blockers. Build and independent reload run all selected real engine/corpus tests, failure paths and UI. |
-| 23.2 | Clean offline install and wizard of exact version for C and qualified D+, explicit device/server/ACL prerequisites, trusted LAN certificate, exact destination/subtree, effective resources, SMART/tool checks and real disposable test import. User-friendly error and unknown status, no false readiness. Test replace/upgrade reinstall and safe stop/handoff. |
-| 23.3 | Enforce verified backup before schema migration, versioned transaction, integrity and rollback, restore exact catalog/job/permissions/map/image identity with re-review. Test bad backup, failed migration, restart, duplicate installation and restore. Preserve existing archives and partials; no destructive path auto-rebinding. |
-| 23.4 | Full independent strict audit F01-F44, E crosswalk and current gallery, exact code/artifact hash plus local checks and CI build/reload, all audit findings resolved or separately blocked (no release with unresolved critical/high reachable defects). Update README/install/requirements/progress and release evidence for next run. |
-
-**Exit:** software-complete candidate only if every F acceptance passes and all applicable extended scope is implemented/verified or explicitly agreed by Sega; no production readiness until H. Update Run 24 with exact immutable candidate, installation and disposable test kit, known constraints, approval-required decisions. If gate fails propose **23A: packaging/security/migration or remaining F closure**, limit scope to specific acceptance, revalidate exact candidate; do not ship merely because CI passes. Additional skills: ci-cd-and-automation, deprecation-and-migration, security-and-hardening, shipping-and-launch, documentation-and-adrs, browser-testing-with-devtools.
+Additional skills: ci-cd-and-automation, deprecation-and-migration, security-and-hardening, shipping-and-launch, documentation-and-adrs, browser-testing-with-devtools.
 
 ## Run 24: Physical Lenovo/TrueNAS qualification
 
-**Components:** exact frozen integrated package from Run 23 and official TrueNAS configuration; no new dependencies. F01-F44 reassessment, H01-H12 separately for C and D+.
-
-1. Prerequisite: user provides real target access/availability and confirms verified independent backup; no testing on originals, SSDs or pool members. Plan/confirm isolated dataset and two disposable USB media with known bytes, controller/IOMMU and definitive exclusion of internal drives.
-2. Execute [canonical H01-H12](ACCEPTANCE.md): controller isolation, hotplug/release, scoped TLS/permissions, tree/verified copy and imaging, two sources and interruption, resources/throughput/quota/loss/restart, saved-image recovery, offline LAN, backup/restore and stopped handoff. Separate method evidence, repeat actual accepted package, publish results and explicit signoff.
-3. Diagnose actual failures without touching originals. If gate fails, propose **24A: hardware acceptance correction** naming failed H/F, hardware or configuration needed, change/test scope and repeated exact cases. If hardware unavailable, label BLOCKED/awaiting user; cannot substitute fixtures or manufacture results. User may choose to approve a different D+ architecture but not bypass safety.
-4. Only after applicable software/extended and hardware gates are successful, authorized user signoff for actual original-media ingestion. Document ongoing maintenance, restore/rollback and operational limits. Otherwise revise the next corrective run and keep NO-GO.
+Follow the [Run 24 test order and results](RUN_24.md#physical-checks) and [canonical procedures](ACCEPTANCE.md#h01). Use the exact Run 23 package on the Lenovo with expendable media. Check H01 through H12 separately for C and D+. Reassess F01 through F44 and extended scope. Require explicit signoff before any original-media use. Keep unqualified methods unavailable.
 
 Additional skills: shipping-and-launch, security-and-hardening, debugging-and-error-recovery, observability-and-instrumentation, performance-optimization, browser-testing-with-devtools (on target if authorized).
 
 ## Where to start
 
-Read the [Run 23 handoff](NEXT_ACTION.md#run-23-handoff) and [Run 22.5 decision](evidence/run22-5/private-server.md#t16-release-decision). Preserve baseline failures and the independent review record. Run 23 has not started. Both physical methods remain unqualified.
+Read the [Run 23 handoff](NEXT_ACTION.md#run-23-handoff) and [latest 22.5 evidence](evidence/run22-5/automatic-continuation.md). Preserve earlier failures and the independent review record. Run 23 has not started. Both physical methods remain unqualified.
 
 <details>
 <summary>Historical Run 17 and Run 18 interim handoffs</summary>

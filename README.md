@@ -150,10 +150,10 @@ Historical development build 0.15.0 gallery, using generated media only. See the
 | 21 | Complete for the [documented software and disposable-lab scope](docs/RUN_21.md) |
 | 22 | C and D+ software and disposable lab qualification completed through 22.4 |
 | 22.5 | [TrueNAS import port and automatic multi-volume continuation](docs/evidence/run22-5/automatic-continuation.md) for both methods |
-| 23 | Standalone installation, dependency qualification and migration |
-| 24 | Physical Lenovo/TrueNAS qualification |
+| 23 | [Offline installation, dependency checks and migration](docs/RUN_23.md). Eight tasks and one release qualification. Planned. |
+| 24 | [Physical Lenovo and TrueNAS qualification](docs/RUN_24.md). Twelve checks per method using the verified package. Planned. |
 
-[Complete roadmap and gates](docs/REMAINING_RUNS.md) · [Current handoff](docs/NEXT_ACTION.md) · [Living checklist](tasks/todo.md) · [Verification policy](docs/RUN_EXECUTION_PROTOCOL.md)
+[Complete roadmap and gates](docs/REMAINING_RUNS.md) · [Current handoff](docs/NEXT_ACTION.md) · [Living checklist](tasks/todo.md) · [Verification policy](docs/RUN_EXECUTION_PROTOCOL.md#private-server-acceptance-after-run-225)
 
 ## Safety and strict acceptance
 

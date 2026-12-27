@@ -10,7 +10,7 @@
 | F29, F41 through F43 | All 24 workload pairs and eight smaller pairs, 1 CPU and 2 CPU resource trials, separate native and mounted controls | Measure the Lenovo, pool, actual dock and sustained transfer rate by workload. |
 | F31 through F33, F44 | Exact offline archive checks, clean reload, installed command lifecycle and supported rollback paths | Run 23 installer and migration freeze, Run 24 physical validation. |
 
-All other F rows retain their existing evidence and classification. Earlier records follow.
+The [Run 23 software audit](RUN_23.md#software-decision) and [Run 24 physical record](RUN_24.md#physical-checks) use the Run 22.5 acceptance method. A task passing does not promote an F or H entry. All other F rows retain their existing evidence and classification. Earlier records follow.
 
 **22 December 2026** · [Run 21 implementation and decision record](RUN_21.md). F23/F27/F28/F39 have new ordinary saved-image software paths, but strict F and physical H classifications do not change before exact hosted acceptance and later C/D+ and target qualification. E01 to E10 now have explicit partial/blocked/proposed dispositions. Earlier dated checkpoints retain their original scope.
 

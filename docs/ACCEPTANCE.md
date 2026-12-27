@@ -11,6 +11,8 @@
 
 ## Before the first session
 
+Record the result of each procedure in the [Run 24 matrix](RUN_24.md#physical-checks). The [private server protocol](RUN_EXECUTION_PROTOCOL.md#private-server-acceptance-after-run-225) permits one observation to support multiple checks on the same method. Record the observed result for each. Keep C and D+ separate.
+
 The development team runs automated tests during every run. Xel begins only when a candidate, checksums, installation instructions, known limitations and rollback instructions are available. Choose one access method. Qualify the other separately if available.
 
 Use two spare USB devices with synthetic files whose expected names and hashes are known. Provide an additional test source for queue tests, a test image with known deleted samples and a quota-limited test folder. Keep original media disconnected. Do not interrupt power, unplug pool members or create faults on real drives. Use fixtures to simulate physical failures. An administrator handles VM, network and storage changes. Xel can perform the normal workflows in the browser.
@@ -51,6 +53,8 @@ Record the build, selected method, TrueNAS patch version, controller, tool versi
 ## H06
 
 **Operator · Exercise simultaneous jobs.** Start one image on each of two spare drives and queue another task. Simulate a disconnect on one test source. The other job continues. Replace the first source with a different drive and confirm resume is blocked. Reconnect the original test source, confirm its identity and resume. Check pause, cancellation, queue order and browser reconnection.
+
+For mounted file imports, also interrupt a multi-volume copy after files are published. Reconnect the matching spare in the same slot. Require automatic continuation without another login, selection or approval. Compare original output identities and hashes and verify the remaining files. Check that a changed card, revoked grant, explicit stop or uncertain release prevents unattended continuation. Never pull a live device unsafely. Record which disconnects were physical and which were simulated. The imaging checks above still apply.
 
 ## H07
 
