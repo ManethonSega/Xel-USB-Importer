@@ -7,6 +7,7 @@ import base64
 import hashlib
 import json
 import re
+import shutil
 import threading
 import time
 
@@ -561,6 +562,11 @@ class ScanService:
                     if not reader.authorized():
                         raise ImportDenied("Source access changed")
                     state["elapsed"] += time.monotonic() - then
+                    # Leave headroom for active imports, journal and rollback.
+                    # Rows include two indexes. A conservative 4 KiB per match
+                    # covers the fixed signature metadata and its WAL pages.
+                    if shutil.disk_usage(self.engine.db.state).free < 64*1024**2+4096*len(state["entries"]):
+                        raise ImportDenied("Low space on application storage. Free space and resume the search.")
                     with self.engine.db.connect() as conn:
                         conn.execute("BEGIN IMMEDIATE")
                         storage.require_grant_snapshot(conn,uid,image["root_id"],grant)

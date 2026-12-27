@@ -14,6 +14,10 @@ def call(*args, **kwargs):
     return subprocess.run(args,check=True,text=True,**kwargs)
 
 def main(bundle):
+    for mode in ("C","D+"):
+        install(bundle,mode)
+
+def install(bundle,mode):
     with tempfile.TemporaryDirectory(prefix="xel-guest-") as tmp:
         base=Path(tmp);base.chmod(0o755)
         state=base/"state";state.mkdir(mode=0o700);os.chown(state,10001,10001)
@@ -24,7 +28,7 @@ def main(bundle):
         os.chown(tls/"server.key",10001,10001);(tls/"server.key").chmod(0o600)
         (tls/"server.pem").chmod(0o644);(tls/"ca.pem").chmod(0o644)
         config=base/"install.json"
-        prepare(Namespace(bundle=Path(bundle).absolute(),state=state,tls=tls,output=config,origin="https://127.0.0.1:8765",cpu=2,ram=4,archive=None,loopback_lab=True))
+        prepare(Namespace(mode=mode,bundle=Path(bundle).absolute(),state=state,tls=tls,output=config,origin="https://127.0.0.1:8765",cpu=2,ram=4,archive=None,loopback_lab=True))
         compose=("docker","compose","-p","xel-run10-lab","-f",str(config))
         def compose_call(*args,**kwargs):return call(*compose,*args,**kwargs)
         password="disposable-lab-password-2026"
@@ -57,12 +61,13 @@ assert d['resources']['match'],d['resources']
 assert all(v=='matches' for v in d['tool_integrity'].values()),d['tool_integrity']
 assert d['setup_steps'][0]['status']=='Blocked'
 """
+                check_auth+="\nassert d['mode']=="+repr(mode)
                 compose_call("exec","-T","web","python","-c",check_auth)
                 compose_call("stop")
             assert (state/"state.sqlite").is_file()
             compose_call("down")
             assert (state/"state.sqlite").is_file()
-            print("PASS: verified offline Compose guest, trusted TLS, login, resource read-back, tool fingerprints, blocked source access, restart and uninstall retention")
+            print("PASS:",mode,"verified offline Compose guest, trusted TLS, login, resource read-back, tool fingerprints, blocked source access, restart and uninstall retention")
         finally:compose_call("down")
 
 if __name__=="__main__":main(sys.argv[1])

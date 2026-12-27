@@ -968,14 +968,14 @@ async function scanAction(action,page=scanSnapshot?.page||0){
   q("scan-overview").hidden=false;
   const unearth=s.backend==="tsk+unearth",native=s.backend==="photorec"||unearth;
   q("recovery-mode").querySelector('option[value="carve"]').textContent=unearth?"Unverified ext4 named candidates":"Reconstructed files";
-  q("scan-state").textContent=s.error|| (s.limited?"Result limit reached · incomplete search":done?(native?(unearth?"Unearth candidate search complete":"PhotoRec candidate search complete"):"Signature search complete"):s.running?(native?(unearth?"TSK + Unearth scanning…":"PhotoRec scanning…"):"Searching for signatures…"):(native?(unearth?"Unearth stopped; restart required":"PhotoRec stopped; restart required"):"Search paused"));
+  q("scan-state").textContent=s.error|| (s.limited?"Previous search paused at its result limit. Resume to continue.":done?(native?(unearth?"Unearth candidate search complete":"PhotoRec candidate search complete"):"Signature search complete"):s.running?(native?(unearth?"TSK + Unearth scanning…":"PhotoRec scanning…"):"Searching for signatures…"):(native?(unearth?"Unearth stopped; restart required":"PhotoRec stopped; restart required"):"Search paused"));
   q("scan-progress").max=s.size;
   if(native&&s.running)q("scan-progress").removeAttribute("value");else q("scan-progress").value=s.offset;
   q("scan-stats").textContent=(native?(unearth?"TSK-selected ext4 volume · original integrity unverified":s.native_mode==="free"?"FAT free-space scan":"Whole-image scan")+" · "+(s.running?"No reliable percentage available · ":""):
     Math.floor(s.offset/s.size*100)+"% · "+Math.floor(s.offset/s.sector).toLocaleString()+" of "+(s.size/s.sector).toLocaleString()+" sectors · ")+(s.total??s.entries.length)+" candidates · "+fmtBytes(s.candidate_bytes??s.entries.reduce((n,e)=>n+e.bytes,0))+" · "+Math.round(s.elapsed)+" s scanning"+(!native&&s.running&&rate?" · about "+Math.ceil((s.size-s.offset)/rate)+" s left":"");
   if(unearth&&done)q("scan-stats").textContent+=" · "+(s.unearth_report_only||0)+" report-only metadata candidates (not exportable) · "+
     (s.unearth_inspection===true?"Explicit unverified inspection":"No inspection opt-in")+" · "+(s.unearth_reference_count||0)+" references";
-  q("scan-switch").hidden=done||s.limited;q("scan-switch").textContent=s.running?(native?"Stop search":"Pause search"):(native?"Restart search":"Resume search");
+  q("scan-switch").hidden=done;q("scan-switch").textContent=s.running?(native?"Stop search":"Pause search"):(native?"Restart search":"Resume search");
   currentImage.scan_updated=true;q("signature-search").textContent="Review saved search";
   q("recovery-controls").hidden=false;
   if(changed)renderRecovery();else scopeSummary();

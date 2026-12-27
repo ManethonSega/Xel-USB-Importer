@@ -154,6 +154,9 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
         expect(admin.locator("#access-grants")).to_contain_text("Scoped CIFS lab")
 
         operator.reload()
+        if case=="paired":
+            import lab_run23
+            lab_run23.wizard(operator,origin,"C")
         navigate(operator,"import-panel")
         expect(operator.locator("#import-name")).to_have_value("")
         assert operator.request.post(origin+"/api/imports/inventory",headers=headers,data=request).status==403

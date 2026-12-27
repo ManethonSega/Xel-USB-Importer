@@ -124,7 +124,7 @@ class SearchOptions(Body):
 class FilePreview(Body):
     mode: str = Field(max_length=16)
     entry: str = Field(default="",max_length=128)
-    offset: int = Field(default=0,ge=0,le=2**42)
+    offset: int = Field(default=0,ge=0,le=2**63-1)
 
 class MediaPreview(Body):
     mode: str = Field(max_length=16)
@@ -1055,12 +1055,17 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         if recovery_catalog.fresh(db,uid,j,source_key):return
         with (image_preview_slot(uid,j) if slot else contextlib.nullcontext()):
             inspected=app.state.archives.inspect(uid,j)
-        signature=recovery_scan.load(app.state.archives,image).get("entries",[])
+        checkpoint=recovery_scan.load(app.state.archives,image)
+        signature=checkpoint["entries"]
         entries={entry["id"]:entry for entry in inspected.get("entries",[])}
         entries.update({entry["id"]:entry for entry in signature})
         ordered=[entries[key] for key in sorted(entries)]
         revision=hashlib.sha256(json.dumps(ordered,sort_keys=True,separators=(",",":"),ensure_ascii=True).encode()).hexdigest()
-        recovery_catalog.replace(db,uid,j,revision,{"entries":ordered},source_key)
+        state={"entries":ordered}
+        if checkpoint.get("paged"):
+            state.update(scan_digest=image["hash"],scan_count=checkpoint["total"])
+            revision=hashlib.sha256((revision+source_key).encode()).hexdigest()
+        recovery_catalog.replace(db,uid,j,revision,state,source_key)
 
     @app.get("/api/images/{j}/catalog")
     def catalog_search(j:str,request:Request,q:str="",types:str="",deleted:bool|None=None,

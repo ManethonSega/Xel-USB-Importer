@@ -52,7 +52,8 @@ def check_tls(tls, host):
     if run("openssl","x509","-in",str(tls/"server.pem"),"-pubkey","-noout") != run("openssl","pkey","-in",str(tls/"server.key"),"-pubout"):
         raise ValueError("TLS certificate and key disagree")
 
-def configuration(image, state, tls, origin, cpu, ram, archive=None, lab=False, bind_ip=None):
+def configuration(image, state, tls, origin, cpu, ram, archive=None, lab=False, bind_ip=None, mode="C"):
+    if mode not in ("C","D+"):raise ValueError("Unknown deployment mode")
     uri=urlsplit(origin)
     if uri.scheme!="https" or not uri.hostname or not uri.port or uri.username or uri.password or uri.path or uri.query or uri.fragment:
         raise ValueError("Use an HTTPS origin with an explicit port and no path")
@@ -78,7 +79,7 @@ def configuration(image, state, tls, origin, cpu, ram, archive=None, lab=False, 
              "tmpfs":["/tmp:rw,noexec,nosuid,nodev,size=256m","/run/xel-recovery:rw,noexec,nosuid,nodev,size=256m,nr_inodes=2048,mode=0700,uid=10001,gid=10001"],
              "volumes":[bind(state,"/var/lib/xel-importer"),bind(tls,"/tls",True)],
              "environment":{"XEL_ADMIN_CPU_MAX":str(cpu),"XEL_ADMIN_RAM_MAX_GIB":str(ram)},
-             "command":["serve","--mode","C","--origin",origin,"--bind","127.0.0.1" if lab else "0.0.0.0","--cert","/tls/server.pem","--key","/tls/server.key"]}
+             "command":["serve","--mode",mode,"--origin",origin,"--bind","127.0.0.1" if lab else "0.0.0.0","--cert","/tls/server.pem","--key","/tls/server.key"]}
     if lab:service["network_mode"]="none"
     else:
         source=mount_source(paths[2])
@@ -98,7 +99,7 @@ def prepare(args):
     directory(output.parent)
     if output.exists() or output.is_symlink():raise ValueError("Use a new configuration path")
     image=verify(args.bundle)
-    config=configuration(image,args.state,args.tls,args.origin,args.cpu,args.ram,args.archive,args.loopback_lab,getattr(args,"bind_ip",None))
+    config=configuration(image,args.state,args.tls,args.origin,args.cpu,args.ram,args.archive,args.loopback_lab,getattr(args,"bind_ip",None),getattr(args,"mode","C"))
     # Docker Compose accepts the exact content-addressed image ID. Tag it locally
     # with a unique digest-derived name, then assert the ID before writing config.
     run("docker","image","load","-i",str(args.bundle))
@@ -116,6 +117,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     for name in ("bundle","state","tls","output"):p.add_argument("--"+name,type=Path,required=True)
     p.add_argument("--origin",required=True);p.add_argument("--cpu",type=float,default=2);p.add_argument("--ram",type=float,default=4)
+    p.add_argument("--mode",choices=("C","D+"),default="C",help="Device-free web runtime. D+ starts disabled.")
     p.add_argument("--bind-ip",help="Explicit private guest IPv4 address when the HTTPS origin uses a hostname");p.add_argument("--archive",type=Path);p.add_argument("--loopback-lab",action="store_true")
     prepare(p.parse_args())
 

@@ -222,6 +222,10 @@ jobs:
       - name: Packaged C and D+ mounted HTTPS imports, simultaneous slots and web crash recovery
         if: github.ref == 'refs/heads/feature/run22-5-truenas-import-work' || github.ref == 'refs/heads/feature/run22-5-truenas-import-candidate' || github.ref == 'refs/heads/feature/run23'
         run: bash tests/lab_run225_package.sh
+      - name: Record public package advisories on the build host
+        if: always() && hashFiles('dist/xel-dev-linux-amd64.tar.manifest.json') != ''
+        timeout-minutes: 5
+        run: python3 tests/audit_run23_dependencies.py dist/xel-dev-linux-amd64.tar evidence/run23-advisories.json
       - name: Upload build evidence
         if: always()
         uses: actions/upload-artifact@v4

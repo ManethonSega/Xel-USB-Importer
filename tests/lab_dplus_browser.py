@@ -246,6 +246,9 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as s:
                         page.locator('#login button').click()
                         page.locator("#workspace").wait_for(state="visible")
                     expect(admin.locator("#import-nav" if is_import else "#imaging-nav")).to_be_hidden()
+                    if paired and is_import:
+                        import lab_run23
+                        lab_run23.wizard(operator,origin,"D+")
                     view="import-panel" if is_import else "image-panel"
                     navigate(operator,view)
                     headers={"Origin":origin,"X-Xel-Request":"1"}

@@ -33,6 +33,26 @@ def tree(root):
         assert (root/("volume-"+i)/"EMPTY").is_dir()
 
 
+def wizard(page,origin,mode):
+    from browser_smoke import navigate
+    from playwright.sync_api import expect
+    navigate(page,"setup-panel")
+    expect(page.locator("#setup-steps button")).to_have_count(6,timeout=30000)
+    for i in range(6):
+        button=page.locator("#setup-steps button").nth(i)
+        button.click()
+        expect(page.locator("#setup-title")).to_have_text(button.inner_text().strip())
+    response=page.request.get(origin+"/api/diagnostics")
+    assert response.ok
+    data=response.json()
+    assert data["mode"]==mode and data["transport"]=="https"
+    assert data["state_storage"]["private"] and data["destinations"]["available"]>=1
+    assert data["setup_steps"][0]["status"]=="Blocked"
+    assert data["source_access"]["physical_protection"]=="unverified"
+    print("PASS: setup guide, scoped share, private state and explicit unknown physical protection",mode,
+          data["resources"],data["tool_integrity"],flush=True)
+
+
 def navigate_source(page):
     from playwright.sync_api import expect
     page.locator("#source-view").select_option("folder")
@@ -51,6 +71,9 @@ def navigate_source(page):
 
 def verify(page,origin,key,headers):
     url=origin+"/api/images/"+key
+    before=page.request.get(url+"/inspect",timeout=60000)
+    assert before.ok,before.text()
+    assert any(e["path"][-1]=="OTHER.TXT" for e in before.json()["entries"]),before.json()["note"]
     response=page.request.post(url+"/verify-job",headers=headers)
     assert response.status==202,response.text()
     job=response.json()["job"]
@@ -77,4 +100,6 @@ def search(page,origin,key,headers):
     tail,=[e for e in state["entries"] if e["offset"]==OFFSET]
     preview=page.request.post(url+"/preview",headers=headers,data={"mode":"carve","entry":tail["id"],"offset":0})
     assert preview.ok and base64.b64decode(preview.json()["data"])==TAIL
+    catalog=page.request.get(url+"/catalog?reconstructed=true",timeout=60000)
+    assert catalog.ok and any(e["id"]==tail["id"] for e in catalog.json()["entries"]),catalog.text()[:300]
     print("PASS: saved 136 MiB acquisition, matching signature bytes at",OFFSET,hashlib.sha256(TAIL).hexdigest(),flush=True)

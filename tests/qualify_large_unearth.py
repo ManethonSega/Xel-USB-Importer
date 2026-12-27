@@ -20,6 +20,33 @@ EXPECTED_SHA="ff736588517912e854040ac0616ffe966f6cb915fc1fce5247579ac3e6f7d2db"
 def sha(p):
     with p.open("rb") as f:return hashlib.file_digest(f,"sha256").hexdigest()
 
+def confined_tail(engine,scans,root):
+    """Actual packaged tools on detached data beyond the old input limit."""
+    from xel_importer import raw_fixture
+    offset=128*1024**2
+    tail=bytearray(raw_fixture.whole_disk("fixture-b"))
+    tail[446:510]=bytes(64)
+    disk=root/"lost-tail.img"
+    with disk.open("xb") as f:
+        f.seek(offset)
+        f.write(tail)
+    digest=sha(disk)
+    job,key=engine.queue_register(1,"root",[],disk.name,"Lost FAT16 tail",[])
+    engine.run_catalog(job)
+    record=engine.image(1,key)
+    assert record["hash"]==digest
+    with engine._saved_reader(1,record) as reader:
+        assert recovery_scan._lost_layout(reader,record["size"])==(offset//512+raw_fixture.START,raw_fixture.PART_SECTORS)
+    scans.request(1,key,"start-native-whole")
+    scans.thread.join(120)
+    state=scans.request(1,key,"status")
+    assert not state["running"] and not state["error"],state["error"]
+    expected=hashlib.sha256(raw_fixture.png()).hexdigest()
+    assert any(e["sha256"]==expected for e in state["entries"]),state["entries"]
+    assert state["offset"]==record["size"] and sha(disk)==digest
+    print("PASS: confined PhotoRec PNG and TestDisk FAT16 geometry beyond 128 MiB, unchanged source",flush=True)
+
+
 def main(archive):
     archive=Path(archive)
     assert sha(archive)==ARCHIVE_SHA
@@ -47,12 +74,13 @@ def main(archive):
         engine=ArchiveEngine(db,adapter,imports);jobs=JobManager(db,imports,engine)
         scans=recovery_scan.ScanService(engine,jobs)
         try:
+            confined_tail(engine,scans,root)
             job,key=engine.queue_register(1,"root",[],image.name,"NIST DFR-01",[])
             engine.run_catalog(job)
             record=engine.image(1,key)
             assert record["hash"]==IMAGE_SHA and engine._chunks(record) is not None
             summary=next(i for i in engine.library(1) if i["id"]==key)
-            assert summary["unearth_candidate_available"] and not summary["native_recovery_available"]
+            assert summary["unearth_candidate_available"] and summary["native_recovery_available"]
             view=engine.inspect(1,key)
             assert any(e["path"][-1]=="Antares.txt" for e in view["entries"])
             scans.request(1,key,"start-unearth",references=(f"Botein.txt:712:{EXPECTED_SHA}",))

@@ -29,6 +29,14 @@ class GuestConfigTests(unittest.TestCase):
                   origin="https://127.0.0.1:8765",cpu=2,ram=4,lab=True)
         return guest_install.configuration(**{**opts,**kw})["services"]["web"]
 
+    def test_dplus_clean_guest_starts_without_device_or_capabilities(self):
+        config=self.config(mode="D+")
+        self.assertIn("D+",config["command"])
+        self.assertEqual(config["cap_drop"],["ALL"])
+        self.assertEqual(config["network_mode"],"none")
+        self.assertFalse(any(k in config for k in ("privileged","devices","device_cgroup_rules")))
+        with self.assertRaises(ValueError):self.config(mode="unexpected")
+
     def test_isolated_config(self):
         c=self.config()
         self.assertEqual(c["network_mode"],"none")

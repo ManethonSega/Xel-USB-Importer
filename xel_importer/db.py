@@ -1,6 +1,7 @@
 """Durable job and identity records; one app instance per state directory."""
 import contextlib
 import fcntl
+import hashlib
 import json
 import os
 import sqlite3
@@ -292,10 +293,14 @@ def state_lock(state):
     finally:os.close(fd)
 
 
-def restore_migration_backup(path:Path,version:int,destination:Path):
+def restore_migration_backup(path:Path,version:int,destination:Path,*,digest=None):
     """Copy an exact pre-migration database into a clean, separately locked state."""
     if type(version) is not int or not 1<=version<=len(MIGRATIONS):raise ValueError("Invalid migration version")
     state=prepare_state(Path(path));backup=state/"migration-backups"/f"state-v{version}.sqlite"
+    if digest is not None:
+        if type(digest) is not str or len(digest)!=64 or any(ch not in "0123456789abcdef" for ch in digest):
+            raise ValueError("Invalid migration backup digest")
+        backup=backup.with_name(f"state-v{version}-{digest}.sqlite")
     destination=prepare_state(Path(destination));target=destination/"state.sqlite"
     with state_lock(destination):
         if any(item.name!="service.lock" for item in destination.iterdir()):
@@ -303,7 +308,11 @@ def restore_migration_backup(path:Path,version:int,destination:Path):
         info=backup.stat(follow_symlinks=False)
         if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.getuid() or info.st_mode&0o077 or info.st_nlink!=1:
             raise RuntimeError("Invalid migration backup")
-        source=sqlite3.connect(f"file:{backup}?mode=ro",uri=True)
+        if digest is not None:
+            with backup.open("rb") as handle:
+                if hashlib.file_digest(handle,"sha256").hexdigest()!=digest:
+                    raise RuntimeError("Migration backup digest mismatch")
+        source=sqlite3.connect(backup.as_uri()+"?mode=ro",uri=True)
         temporary=destination/f".migration-restore-{os.getpid()}.sqlite"
         fd=os.open(temporary,os.O_CREAT|os.O_EXCL|os.O_RDWR|os.O_NOFOLLOW|os.O_CLOEXEC,0o600);os.close(fd)
         try:
@@ -447,18 +456,33 @@ class Database:
             try:source.backup(destination)
             finally:destination.close();source.close()
             os.chmod(temporary,0o600)
-            with temporary.open("rb") as saved:os.fsync(saved.fileno())
-            os.replace(temporary,target)
+            check=sqlite3.connect(temporary.as_uri()+"?mode=ro&immutable=1",uri=True)
+            try:
+                if check.execute("PRAGMA integrity_check").fetchone()[0]!="ok" or check.execute("PRAGMA user_version").fetchone()[0]!=current:
+                    raise RuntimeError("Migration backup verification failed")
+            finally:check.close()
+            with temporary.open("rb") as saved:
+                os.fsync(saved.fileno())
+                digest=hashlib.file_digest(saved,"sha256").hexdigest()
+            if target.exists():
+                with target.open("rb") as prior:
+                    if hashlib.file_digest(prior,"sha256").hexdigest()!=digest:
+                        target=folder/f"state-v{current}-{digest}.sqlite"
+            try:
+                os.link(temporary,target)
+            except FileExistsError:
+                st=target.lstat()
+                if not stat.S_ISREG(st.st_mode) or st.st_uid!=os.getuid() or st.st_mode&0o077 or st.st_nlink!=1:
+                    raise RuntimeError("Invalid migration backup")
+                with target.open("rb") as prior:
+                    if hashlib.file_digest(prior,"sha256").hexdigest()!=digest:
+                        raise RuntimeError("Migration backup digest mismatch")
+            temporary.unlink()
             directory=os.open(folder,os.O_RDONLY|os.O_DIRECTORY|os.O_CLOEXEC)
             try:os.fsync(directory)
             finally:os.close(directory)
         finally:
             if temporary.exists():temporary.unlink()
-        check=sqlite3.connect(target)
-        try:
-            if check.execute("PRAGMA integrity_check").fetchone()[0]!="ok" or check.execute("PRAGMA user_version").fetchone()[0]!=current:
-                raise RuntimeError("Migration backup verification failed")
-        finally:check.close()
 
     def bind_mode(self,mode):
         with self.connect() as conn:

@@ -1,6 +1,7 @@
 """Run 23 disposable image, migration and recovery acceptance cases."""
 import hashlib
-import os
+import json
+import shutil
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -9,6 +10,8 @@ from unittest.mock import patch
 
 from xel_importer import db, recovery_scan as scan, verified_image as vi, native_recovery
 from xel_importer.devices import SourceDenied
+from xel_importer.importer import ImportDenied
+from xel_importer import recovery_catalog
 from xel_importer.reviewed_native_acquisition import capture_scope
 from test_recovery_scan import RecoveryScan as _Base
 
@@ -36,8 +39,32 @@ class Upgrade(unittest.TestCase):
                 self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0],14)
                 self.assertEqual(c.execute("SELECT username FROM users").fetchone()[0],"lab")
 
+    def test_failed_upgrade_keeps_verified_backup_during_retry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp)/"s"
+            with patch.object(db,"MIGRATIONS",db.MIGRATIONS[:15]):
+                database=db.Database(state)
+            with patch.object(db,"MIGRATIONS",(*db.MIGRATIONS,"CREATE TABLE bad(;")):
+                with self.assertRaises(sqlite3.Error):
+                    db.Database(state)
+            backup=state/"migration-backups"/"state-v15.sqlite"
+            saved=backup.read_bytes()
+            with database.connect() as c:
+                c.execute("INSERT INTO users VALUES(1,'second','fixture')")
+            db.Database(state)
+            self.assertEqual(backup.read_bytes(),saved)
+            copies=list(backup.parent.glob("state-v15-*.sqlite"))
+            self.assertEqual(len(copies),1)
+            digest=hashlib.sha256(copies[0].read_bytes()).hexdigest()
+            dest=Path(tmp)/"latest"
+            db.restore_migration_backup(state,15,dest,digest=digest)
+            with sqlite3.connect(dest/"state.sqlite") as c:
+                self.assertEqual(c.execute("SELECT username FROM users").fetchone()[0],"second")
+
     def test_large_disk_geometry_and_high_offset(self):
+        from xel_importer.app import FilePreview
         size = 5*1024**4+512
+        self.assertEqual(FilePreview(mode="disk",offset=size-1).offset,size-1)
         self.assertEqual(capture_scope(size,512,None),(0,size))
         with self.assertRaises(SourceDenied):
             capture_scope(2**63,512,None)
@@ -72,9 +99,32 @@ class Paging(unittest.TestCase):
         job = self.engine.prepare_recovery(1,key,"root",[],"Many","carve",[item["id"]])
         self.engine.run_recovery(job)
         self.assertEqual((self.root/"Many"/item["path"][0]).read_bytes(),data[:13])
-        with self.assertRaises(Exception) as rejected:
+        image = self.engine.image(1,key)
+        recovery_catalog.replace(self.db,1,key,"d"*64,{"entries":[],"scan_digest":image["hash"],"scan_count":5001})
+        found=recovery_catalog.search(self.db,1,key,types=["pdf"],offset=5000)
+        self.assertEqual(found["total"],5001)
+        self.assertEqual(found["entries"][0]["id"],item["id"])
+        with self.assertRaises(ImportDenied) as rejected:
             self.service.request(2,key,"status",page=10)
         self.assertIn("unauthorized",str(rejected.exception).lower())
+
+    def test_low_space_preserves_legacy_results_and_resume(self):
+        image=self.engine.image(1,self.key)
+        old=dict(offset=512,limited=True,pending={},elapsed=1,entries=[scan.match("png",5,102)])
+        with self.db.connect() as c:
+            c.execute("INSERT INTO recovery_scans VALUES(?,?,?,1)",(self.key,image["hash"],json.dumps(old)))
+        with patch.object(shutil,"disk_usage",return_value=shutil._ntuple_diskusage(1024,1024,0)):
+            self.service.request(1,self.key,"start")
+            self.service.thread.join(10)
+        state=self.service.request(1,self.key,"status")
+        self.assertIn("space",state["error"])
+        self.assertEqual(scan.load(self.engine,image),old)
+        self.service.request(1,self.key,"start")
+        self.service.thread.join(10)
+        state=self.service.request(1,self.key,"status")
+        self.assertEqual(state["total"],8)
+        self.assertEqual(state["entries"][0],old["entries"][0])
+        self.assertEqual(state["offset"],image["size"])
 
     def test_contiguous_candidate_over_64_mib(self):
         # Resume at a distant footer without allocating the intervening file.
@@ -115,3 +165,15 @@ class Windows(unittest.TestCase):
             list(scan.photo_windows(Source(),len(data),(512,[(3072,3584)])))
         self.assertTrue(blocks)
         self.assertTrue(all(b.count(b"x")==512 for b in blocks))
+
+class AdvisoryTests(unittest.TestCase):
+    def test_paginated_public_query_and_incomplete_reply(self):
+        from audit_run23_dependencies import queries,check
+        items=queries({"components":[dict(name="example",version="2",purl="pkg:pypi/example@2"),
+            dict(name="public",type="library",version="1",purl="pkg:cargo/public@1"),
+            dict(name="unearth",type="application",version="0",purl="pkg:cargo/unearth@0")]},
+            "sample\t3\n")
+        self.assertEqual(len(items),3)
+        replies=iter([[{},{"next_page_token":"next"},{}],[{"vulns":[{"id":"test"}]}]])
+        self.assertEqual(check(items,lambda _:next(replies))[0]["id"],"test")
+        with self.assertRaises(ValueError):check(items,lambda _:[])

@@ -1,5 +1,6 @@
 """Authorization-scoped Run 21 recovery catalog, history and notifications."""
 import json
+import shutil
 from pathlib import PurePosixPath
 import re
 import time
@@ -40,11 +41,30 @@ def replace(db,uid,image,digest,state,source_key=None):
     with db.connect() as conn:
         conn.execute("BEGIN IMMEDIATE");_scope(conn,uid,image)
         prior=conn.execute("SELECT count(*),min(digest),max(digest) FROM recovery_catalog WHERE user_id=? AND image_id=?",(uid,image)).fetchone()
-        if prior[0]==len(rows) and (not rows or prior[1]==prior[2]==digest):
+        count=state.get("scan_count",0)
+        if prior[0]==len(rows)+count and (not (rows or count) or prior[1]==prior[2]==digest):
             conn.execute("INSERT OR REPLACE INTO recovery_catalog_refresh VALUES(?,?,?,?)",(uid,image,source_key or digest,time.time()))
             return False
+        if count and shutil.disk_usage(db.state).free < 64*1024**2+count*4096:
+            raise ImportDenied("Low space on application storage. Search matches remain available by page.")
         conn.execute("DELETE FROM recovery_catalog WHERE user_id=? AND image_id=?",(uid,image))
         conn.execute("DELETE FROM recovery_catalog_fts WHERE user_id=? AND image_id=?",(uid,image))
+        if count:
+            # Populate the index directly from the same authorized image,
+            # without a Python list proportional to the signature count.
+            current,_=_scope(conn,uid,image)
+            if current["hash"]!=state["scan_digest"]:
+                raise ImportDenied("Scan image changed")
+            inserted=conn.execute("""INSERT INTO recovery_catalog
+                SELECT ?,image_id,?,entry_id,json_extract(payload,'$.path[0]'),
+                  json_extract(payload,'$.path[0]'),CASE WHEN substr(entry_id,-4)='webp' THEN 'webp' ELSE substr(entry_id,-3) END,'file',
+                  json_extract(payload,'$.bytes'),NULL,0,1,json_extract(payload,'$.note')
+                FROM scan_matches WHERE image_id=? AND digest=? AND ordinal<?""",
+                (uid,digest,image,current["hash"],count)).rowcount
+            if inserted!=count:raise ImportDenied("Incomplete scan result index")
+            conn.execute("""INSERT INTO recovery_catalog_fts(user_id,image_id,entry_id,path,name,note)
+                          SELECT user_id,image_id,entry_id,path,name,note FROM recovery_catalog
+                          WHERE user_id=? AND image_id=?""",(uid,image))
         conn.executemany("INSERT INTO recovery_catalog VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",rows)
         conn.executemany("INSERT INTO recovery_catalog_fts(user_id,image_id,entry_id,path,name,note) VALUES(?,?,?,?,?,?)",fts)
         conn.execute("INSERT OR REPLACE INTO recovery_catalog_refresh VALUES(?,?,?,?)",(uid,image,source_key or digest,time.time()))
@@ -58,7 +78,7 @@ def _fts_query(value):
 
 def search(db,uid,image,*,query="",types=(),deleted=None,reconstructed=None,min_bytes=None,max_bytes=None,
            modified_after=None,path="",limit=50,offset=0):
-    if not 1<=limit<=100 or not 0<=offset<=100000:raise ValueError("Invalid page")
+    if not 1<=limit<=100 or not 0<=offset<2**63:raise ValueError("Invalid page")
     where=["c.user_id=?","c.image_id=?"];args=[uid,image];joins=""
     match=_fts_query(query)
     if query and not match:return {"entries":[],"total":0,"limit":limit,"offset":offset}
@@ -129,7 +149,7 @@ def delete_session(db,uid,image,identifier):
 
 
 def history(db,uid,*,query="",states=(),operations=(),limit=50,offset=0):
-    if not 1<=limit<=100 or not 0<=offset<=100000:raise ValueError("Invalid page")
+    if not 1<=limit<=100 or not 0<=offset<2**63:raise ValueError("Invalid page")
     where=["j.user_id=?"];args=[uid]
     if query:
         if len(query)>200:raise ValueError("History query is too long")
