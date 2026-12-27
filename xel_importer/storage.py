@@ -230,3 +230,22 @@ def probe_write(parent):
                 os.unlink(name,dir_fd=parent)
                 os.fsync(parent)
             finally:os.close(fd)
+
+
+def walk_directories(root):
+    """Drive nested directory generators without recursion. Each parent holds
+    its verified child descriptor until descent finishes, including on failure.
+    """
+    from contextlib import ExitStack
+    stack = [root]
+    try:
+        while stack:
+            child = next(stack[-1], None)
+            if child is None:
+                stack.pop()
+            else:
+                stack.append(child)
+    finally:
+        with ExitStack() as cleanup:
+            for current in stack:
+                cleanup.callback(current.close)

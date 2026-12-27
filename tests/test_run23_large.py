@@ -25,3 +25,10 @@ class LargeInventory(unittest.TestCase):
         for bad in (data[:-1],data.replace(b'END\t100001',b'END\t100000'),
                     data.replace(b'file-100001'.hex().encode(),b'file-000001'.hex().encode())):
             with self.assertRaises(SourceDenied):parse_listing(bad)
+
+    def test_deep_tree(self):
+        n=1200
+        data=b'XEL1\text4\n'+b''.join(
+            b'%d\t%d\t%d\tdir\t0\t1\t1\t64\n'%(i,i-1,i+1) for i in range(1,n+1)
+        )+b'END\t1200\n'
+        self.assertEqual(parse_listing(data)[1][-1].path,('d',)*n)

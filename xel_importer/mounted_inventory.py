@@ -26,7 +26,7 @@ def _selection(selected):
         raise SourceDenied('Explicit nonempty raw-path selection required')
     result=set()
     for path in selected:
-        if (type(path) is not tuple or not 1<=len(path)<=512 or
+        if (type(path) is not tuple or not path or
                 any(type(part) is not bytes or not 1<=len(part)<=255 or part in (b'.',b'..')
                     or b'/' in part or b'\0' in part for part in path)):
             raise SourceDenied('Invalid raw selection path')
@@ -65,7 +65,6 @@ def scan_manifest(store,root_fd,volume,selected,authorized,*,fixture=False,files
             check();store.append(page);page=[]
 
     def visit(parent,raw_parts,display_parts,included_ancestor=False):
-        if len(raw_parts)>=512:raise SourceDenied('Source tree exceeds supported path depth; inventory not sealed')
         check()
         if storage.mount_id(parent)!=mount:raise SourceDenied('Nested source mount')
         with os.scandir(parent) as entries:
@@ -111,12 +110,12 @@ def scan_manifest(store,root_fd,volume,selected,authorized,*,fixture=False,files
                     append(PlanEntry(volume,path,(volume,*display) if include else None,kind,
                         st.st_size if kind=='file' else 0,st.st_mtime_ns,st.st_atime_ns,
                         asdict(name),time_evidence,detail,stamp))
-                    if child is not None:visit(child,path,display,included_ancestor or choices is None or path in choices)
+                    if child is not None:yield visit(child,path,display,included_ancestor or choices is None or path in choices)
                 finally:
                     if child is not None:os.close(child)
                 check()
 
-    visit(root_fd,(),())
+    storage.walk_directories(visit(root_fd,(),()))
     if page:check();store.append(page)
     if choices is not None and seen!=choices:raise SourceDenied('Selection contains a missing or unqualified source path')
     digest=store.seal(count,total)

@@ -32,7 +32,7 @@ def _raw_path(row,volume):
         raw=tuple(bytes.fromhex(part) for part in json.loads(row['raw_path']))
         names=tuple(part.decode('utf-8','strict') for part in raw)
         dest=json.loads(row['dest_path'])
-        if not raw or len(raw)>512 or dest!=[volume,*names]:
+        if not raw or dest!=[volume,*names]:
             raise SourceDenied('Unqualified source/destination path mapping')
         for component in names:portable_name(component,255)
         return raw,names
@@ -171,7 +171,8 @@ def _verify_stage(stage_fd,expected,authorized):
                             raise SourceDenied('Staging directory identity changed')
                         if st.st_uid!=os.geteuid() or st.st_mode&0o077:
                             raise SourceDenied('Staging directory not private')
-                        observed[path]=observed_stamp(st);walk(child,path)
+                        observed[path]=observed_stamp(st)
+                        yield walk(child,path)
                     finally:os.close(child)
                 else:
                     child=file_fd(fd,os.fsdecode(path[-1]))
@@ -189,7 +190,7 @@ def _verify_stage(stage_fd,expected,authorized):
         if (storage.mount_id(fresh)!=mount or
                 observed_stamp(os.fstat(fresh))!=observed_stamp(os.fstat(stage_fd))):
             raise SourceDenied('Staging root identity changed')
-        walk(fresh,())
+        storage.walk_directories(walk(fresh,()))
     finally:os.close(fresh)
     if set(observed)!=set(expected):raise SourceDenied('Missing staged manifest entry')
     return observed

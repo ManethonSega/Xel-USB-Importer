@@ -91,7 +91,7 @@ class ImportRequest(Scheduled):
 class InventoryWindow(Body):
     revision: str = Field(pattern='^[0-9a-f]{32}$')
     offset: StrictInt = Field(ge=0,le=2**53-1)
-    folder: list[str] = Field(max_length=1024)
+    folder: list[str]
     term: str = Field(max_length=512)
     recursive: bool
     sort: str = Field(pattern='^(path|name|size)$')

@@ -598,7 +598,7 @@ def parse_listing(data,*,source=None,authorized=lambda:True):
             if fs not in ("ntfs","exfat","fat32","fat16","ext4"):raise SourceDenied("Unsupported filesystem")
             note="Filesystem timestamps have limited precision" if fs!="ext4" else ""
             result=pages.Pages(note) if large else []
-            directory={0:()};paths=set()
+            directory={0:()};paths=set();buffered=[];references=0
             for idx,line in records:
                 if idx%2048==0 and not authorized():raise SourceDenied("Inventory permission withdrawn")
                 ident,parent,inode,kind,size,mtime,atime,name=line.split(b"\t")
@@ -615,7 +615,16 @@ def parse_listing(data,*,source=None,authorized=lambda:True):
                     continue
                 base=result.parent(int(parent)) if large else directory[int(parent)]
                 path=(*base,name)
-                if path in paths or len(path)>512:raise ValueError("Duplicate or too-deep path")
+                if path in paths:raise ValueError("Duplicate path")
+                if len(pages.key(path))>262144:raise ValueError("Expanded path exceeds manifest byte budget")
+                # A tiny wire listing can expand into a very deep tree.
+                # Spill before the tuple cache grows with the sum of depths.
+                references+=len(path)
+                if not large and references>262144:
+                    result=pages.Pages(note)
+                    for prior_id,prior in buffered:result.append(prior_id,prior)
+                    large=True
+                    paths.clear();directory.clear();buffered.clear()
                 if not large:
                     paths.add(path)
                     if kind=="dir":directory[idx]=path
@@ -626,7 +635,9 @@ def parse_listing(data,*,source=None,authorized=lambda:True):
                 if m is None or a is None:m=a=None
                 entry=NativeEntry(path,kind,size,m,a,int(inode),note)
                 if large:result.append(idx,entry)
-                else:result.append(entry)
+                else:
+                    result.append(entry)
+                    buffered.append((idx,entry))
             if not authorized():raise SourceDenied("Inventory permission withdrawn")
             return fs,result.seal() if large else tuple(result)
     except (ValueError,UnicodeError,OverflowError,sqlite3.Error,OSError) as exc:

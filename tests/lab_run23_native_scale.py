@@ -150,7 +150,30 @@ def qualify_queue(volume,meta,buckets,found):
         finally:engine.shutdown()
 
 
+def deep_tree(root):
+    tree=root/'deep'
+    tree.mkdir()
+    components=('d',)*600
+    leaf=tree.joinpath(*components,'tail.txt')
+    leaf.parent.mkdir(parents=True)
+    leaf.write_bytes(b'correct')
+    image=root/'deep.img'
+    with image.open('xb') as f:f.truncate(32*1024**2)
+    subprocess.run(['mkfs.ext4','-q','-F','-d',str(tree),str(image)],check=True)
+    with image.open('rb') as f:
+        hashes=b''.join(hashlib.sha256(chunk).digest() for chunk in iter(lambda:f.read(CHUNK),b''))
+        with ImageReader.verified(f.fileno(),image.stat().st_size,hashes,lambda:True) as reader:
+            volume,=reader.inventory()
+            assert volume.status=='readable',volume.reason
+            path=(*components,'tail.txt')
+            assert reader.read(volume.id,path,0,7)==b'correct'
+        f.seek(0)
+        assert hashes==b''.join(hashlib.sha256(chunk).digest() for chunk in iter(lambda:f.read(CHUNK),b''))
+    print('PASS: native 600-level exact leaf read with unchanged image',flush=True)
+
+
 if __name__=='__main__':
     with tempfile.TemporaryDirectory() as tmp:
+        deep_tree(Path(tmp))
         print('Generating disposable ext4 volume',flush=True)
         verify(make(Path(tmp),1000),1000)

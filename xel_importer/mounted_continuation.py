@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 
+from . import storage
 from .db import mounted_pending
 from .devices import SourceDenied
 from .importer import ImportDenied, decode, descend, encode, file_fd, identity, publication_stamp
@@ -266,7 +267,7 @@ def restore(store,prior,source,dest,route,proof,*,kind='mounted-content',prefix=
             if len(expected)==2:
                 with descend(fd,(name,)) as child:
                     if _private(child)[:2]!=expected:raise SourceDenied('Retained directory replaced')
-                    walk(child,path)
+                    yield walk(child,path)
             else:
                 if path in uncertain:
                     ordinal,batch,parent=uncertain[path]
@@ -276,7 +277,7 @@ def restore(store,prior,source,dest,route,proof,*,kind='mounted-content',prefix=
                 try:
                     if publication_stamp(fresh)!=expected:raise SourceDenied('Retained output replaced')
                 finally:os.close(fresh)
-    walk(dest,())
+    storage.walk_directories(walk(dest,()))
     if retained:raise SourceDenied('Missing retained output')
     with store.db.connect() as conn:
         conn.execute('BEGIN IMMEDIATE')

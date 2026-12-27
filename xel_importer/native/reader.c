@@ -20,7 +20,6 @@
 #include <errno.h>
 #include <signal.h>
 
-#define MAX_DEPTH 512
 #define MAX_READ 1048576
 typedef struct { TSK_IMG_INFO base; int fd, broker; uint64_t start, length; } Slice;
 static uint64_t count;
@@ -94,13 +93,41 @@ static const char *kind(TSK_FS_FILE *file) {
     if(file->meta->type==TSK_FS_META_TYPE_LNK) return "link";
     return "special";
 }
-static void visit(TSK_FS_INFO *fs, TSK_INUM_T inode, uint64_t parent, TSK_INUM_T *anc, unsigned depth, int deleted, int deleted_ancestor) {
-    if(depth>=MAX_DEPTH) fail();
-    for(unsigned i=0;i<depth;i++) if(anc[i]==inode) fail();
-    anc[depth]=inode;
-    TSK_FS_DIR *dir=tsk_fs_dir_open_meta(fs,inode); if(!dir) fail();
-    size_t n=tsk_fs_dir_getsize(dir);
-    for(size_t i=0;i<n;i++) {
+/* Keep ancestors on the heap inside the confined worker. Retain the
+ * directory cursor and cycle check without consuming one C frame per level. */
+struct cursor {
+    struct cursor *up;
+    TSK_FS_DIR *dir;
+    TSK_INUM_T inode;
+    size_t index, size;
+    uint64_t parent;
+    int deleted_ancestor;
+};
+static struct cursor *enter(TSK_FS_INFO *fs, struct cursor *up, TSK_INUM_T inode,
+                            uint64_t parent, int deleted_ancestor) {
+    for(struct cursor *p=up;p;p=p->up) if(p->inode==inode) fail();
+    struct cursor *c=calloc(1,sizeof *c);
+    if(!c) fail();
+    c->dir=tsk_fs_dir_open_meta(fs,inode);
+    if(!c->dir) fail();
+    c->up=up; c->inode=inode; c->parent=parent;
+    c->size=tsk_fs_dir_getsize(c->dir); c->deleted_ancestor=deleted_ancestor;
+    return c;
+}
+static void visit(TSK_FS_INFO *fs, int deleted) {
+    struct cursor *c=enter(fs,NULL,fs->root_inum,0,0);
+    while(c) {
+        if(c->index==c->size) {
+            struct cursor *up=c->up;
+            tsk_fs_dir_close(c->dir);
+            free(c);
+            c=up;
+            continue;
+        }
+        TSK_FS_DIR *dir=c->dir;
+        size_t i=c->index++;
+        uint64_t parent=c->parent;
+        int deleted_ancestor=c->deleted_ancestor;
         TSK_FS_FILE *f=tsk_fs_dir_get(dir,i);
         if(!f || !f->name || !f->name->name) fail();
         const char *name=f->name->name;
@@ -111,8 +138,7 @@ static void visit(TSK_FS_INFO *fs, TSK_INUM_T inode, uint64_t parent, TSK_INUM_T
         /* FAT deleted paths are candidates only. A deleted directory may
            be visited when both name and metadata remain unallocated. Never
            follow an allocated name/inode beneath a deleted ancestor, or
-           interpret reused metadata as a deleted file. Existing bounded
-           depth/entry/ancestor checks also apply to these directory walks. */
+           interpret reused metadata as a deleted file. Resource and ancestor checks also apply to these directory walks. */
         int allocated=(f->name->flags & TSK_FS_NAME_FLAG_ALLOC)!=0;
         int unallocated=(!allocated && f->meta && (f->meta->flags & TSK_FS_META_FLAG_UNALLOC)
                          && !(f->meta->flags & TSK_FS_META_FLAG_ALLOC));
@@ -136,9 +162,8 @@ static void visit(TSK_FS_INFO *fs, TSK_INUM_T inode, uint64_t parent, TSK_INUM_T
         for(size_t j=0;j<len;j++) printf("%02x",(unsigned char)name[j]);
         putchar('\n');
         tsk_fs_file_close(f);
-        if(!strcmp(type,"dir")) visit(fs,address,id,anc,depth+1,deleted,deleted_ancestor || lost_dir);
+        if(!strcmp(type,"dir")) c=enter(fs,c,address,id,deleted_ancestor || lost_dir);
     }
-    tsk_fs_dir_close(dir);
 }
 /* Saved NTFS deleted metadata: enumerate MFT records, not recovered
  * directory index names. Preserve DATA attribute IDs and independent parent
@@ -387,8 +412,7 @@ int main(int argc, char **argv) {
         }
     } else if(argc==6 && (!strcmp(argv[5],"list") || (!strcmp(argv[5],"deleted") && fat) || (!strcmp(argv[5],"deleted-exfat") && exfat))) {
         printf("XEL1\t%s\n",type);
-        TSK_INUM_T ancestors[MAX_DEPTH];
-        visit(fs,fs->root_inum,0,ancestors,0,strcmp(argv[5],"list")!=0,0);
+        visit(fs,strcmp(argv[5],"list")!=0);
         printf("END\t%" PRIu64 "\n",count);
     } else if(argc==9 && (!strcmp(argv[5],"read") || (fat && !strcmp(argv[5],"read-deleted")) || (exfat && !strcmp(argv[5],"read-deleted-exfat")))) {
         uint64_t addr=number(argv[6]), off=number(argv[7]), len=number(argv[8]);

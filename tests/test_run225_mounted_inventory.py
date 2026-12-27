@@ -69,13 +69,13 @@ class MountedInventoryTests(unittest.TestCase):
         self.assertEqual(self.store.page(0,10)['state'],'scanning')
 
     def test_large_page_and_deep_hierarchy(self):
-        for index in range(600):(self.root/f'f{index:04}').write_bytes(b'x')
+        for index in range(80):(self.root/f'f{index:04}').write_bytes(b'x')
         directory=self.root
-        for index in range(80):
+        for index in range(600):
             directory=directory/'d';directory.mkdir()
         (directory/'last').write_bytes(b'123')
         result=self.scan()
-        self.assertEqual((result['count'],result['logical_bytes']),(681,603))
+        self.assertEqual((result['count'],result['logical_bytes']),(681,83))
         first=self.store.page(0,256);second=self.store.page(first['next'],256)
         self.assertEqual(len(first['entries']),256)
         self.assertEqual(len(second['entries']),256)

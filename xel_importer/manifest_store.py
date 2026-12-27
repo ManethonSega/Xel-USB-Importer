@@ -61,7 +61,7 @@ class PlanEntry:
 
     def row(self):
         if (type(self.volume) is not str or not VOLUME.fullmatch(self.volume) or
-                type(self.raw_parts) is not tuple or not 1<=len(self.raw_parts)<=512 or
+                type(self.raw_parts) is not tuple or not self.raw_parts or
                 any(type(p) is not bytes or not 1<=len(p)<=255 or p in (b'.',b'..') or b'/' in p or b'\0' in p
                     for p in self.raw_parts) or
                 self.kind not in ('file','dir','excluded') or
@@ -73,7 +73,7 @@ class PlanEntry:
             raise SourceDenied('Invalid plan entry')
         if self.destination is None: dest=key=None
         else:
-            if type(self.destination) is not tuple or not 1<=len(self.destination)<=512:
+            if type(self.destination) is not tuple or not self.destination:
                 raise SourceDenied('Invalid destination components')
             try:
                 for part in self.destination: portable_name(part,255)
@@ -171,7 +171,7 @@ class ManifestStore:
         uses the indexed sealed destination path, under current authorization.
         """
         if (type(volume) is not str or not VOLUME.fullmatch(volume)
-                or type(parts) is not tuple or len(parts)>511):
+                or type(parts) is not tuple):
             raise SourceDenied('Invalid published parent path')
         for part in parts:portable_name(part,255)
         with self.db.connect() as conn:
