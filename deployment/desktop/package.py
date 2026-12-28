@@ -19,8 +19,12 @@ def main():
     subprocess.run([sys.executable,"-m","PyInstaller","--noconfirm","--clean","--onedir",
                     "--name","XelDeviceAuthority","--distpath",str(work),"--workpath",str(work/"build"),
                     "--specpath",str(work),"--paths",str(root),str(base/"launch_authority.py")],check=True,cwd=root)
+    subprocess.run([sys.executable,"-m","PyInstaller","--noconfirm","--clean","--onedir",
+                    "--name","XelSetup","--distpath",str(work),"--workpath",str(work/"build"),
+                    "--specpath",str(work),str(base/"setup_ui.py")],check=True,cwd=root)
     bundle=work/"package"
     bundle.mkdir()
+    shutil.copytree(work/"XelSetup",bundle/"XelSetup")
     shutil.copytree(work/"XelDesktop",bundle/"XelDesktop")
     shutil.copytree(work/"XelDeviceAuthority",bundle/"XelDeviceAuthority")
     installer="install-windows.ps1" if os.name=="nt" else "install-linux.sh"
@@ -51,3 +55,4 @@ def main():
         for buf in iter(lambda:f.read(1024**2),b""):h.update(buf)
     (work/"SHA256SUMS").write_text(h.hexdigest()+"  "+Path(output).name+"\n")
 if __name__=="__main__":main()
+

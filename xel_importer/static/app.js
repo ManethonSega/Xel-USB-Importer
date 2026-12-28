@@ -177,7 +177,7 @@ function sourceScopeChanged(prior,current){
 function renderDevice(){
   const d=selectedDevice();
   q("volumes").replaceChildren();
-  q("device-info").textContent=d?[d.model,d.port,d.native_sample?"Read-only sealed image":(d.serial||"No serial"),fmtBytes(d.size)+" in volumes",({once:"One-time access",remembered:"Approved",ask:"Needs approval",blocked:"Blocked"})[d.authorization]||d.authorization,(d.reviewed_c_imaging_pending?"Pending independent resume intent":(d.reviewed_c_import||d.reviewed_c_imaging)?"Disposable reviewed source":d.busy?"Worker active":"Safe to release sample")].join(" · "):reviewedPhysical?"No reviewed source":"No connected samples";
+  q("device-info").textContent=d?[d.model,d.port,d.native_sample?"Read-only sealed image":(d.serial||"No serial"),fmtBytes(d.size)+" in volumes",({once:"Allowed once",remembered:"Approved",ask:"Needs approval",blocked:"Blocked"})[d.authorization]||d.authorization,(d.reviewed_c_imaging_pending?"Pending independent resume intent":(d.reviewed_c_import||d.reviewed_c_imaging)?"Disposable reviewed source":d.busy?"Worker active":"Safe to release sample")].join(" · "):reviewedPhysical?"No reviewed source":"No connected samples";
   const allowed=d&&["once","remembered"].includes(d.authorization);
   const folder=q("import-name");
   if(d?.reviewed_c_import||folder.readOnly){
@@ -769,7 +769,7 @@ async function refreshJobsOnce(){
     deviceList=currentSources;
     if(actual){
       if(!actual.reviewed_c_import&&!actual.reviewed_c_imaging&&!actual.reviewed_c_imaging_pending){
-        q("device-info").textContent=[actual.model,actual.port,actual.serial||"No serial",fmtBytes(actual.size)+" in volumes",({once:"One-time access",remembered:"Approved",ask:"Needs approval",blocked:"Blocked"})[actual.authorization]||actual.authorization,actual.busy?"Worker active":"Safe to release"].join(" · ");
+        q("device-info").textContent=[actual.model,actual.port,actual.serial||"No serial",fmtBytes(actual.size)+" in volumes",({once:"Allowed once",remembered:"Approved",ask:"Needs approval",blocked:"Blocked"})[actual.authorization]||actual.authorization,actual.busy?"Worker active":"Safe to release"].join(" · ");
         q("release").disabled=sourceDecisionPending||actual.busy;
       }
       // Consuming the one-use scan choice during Browse does not change
@@ -785,7 +785,7 @@ async function refreshJobsOnce(){
   homeDrives(currentSources);
   const waiting=currentSources.filter(d=>!d.automatic_continuation&&!["once","remembered"].includes(d.authorization));
   q("alerts").replaceChildren();for(const [msg,state] of alerts.slice(0,8))item(q("alerts"),msg,state);
-  for(const d of waiting)item(q("alerts"),d.label+(d.authorization==="blocked"?" · blocked":" · waiting for approval"),d.authorization);
+  for(const d of waiting)item(q("alerts"),d.label+(d.authorization==="blocked"?" · blocked":" · waiting for approval"),d.authorization==="blocked"?"Blocked":"Review");
   const scope=await api("performance");renderEffective(scope);
   const setup=await api("setup");
   const free=setup.roots.filter(r=>r.available).map(r=>r.label+": "+fmtBytes(r.usable_bytes)).join("; ");

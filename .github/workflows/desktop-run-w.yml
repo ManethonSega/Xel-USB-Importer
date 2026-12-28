@@ -44,7 +44,8 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update -qq && sudo apt-get install -y xvfb xauth
       - name: Install capture tool for tests only
-        run: python -m pip install --only-binary=:all: Pillow==12.2.0
+        run: |
+          python -m pip install --only-binary=:all: Pillow==12.2.0
       - name: Linux desktop journey
         if: runner.os == 'Linux'
         run: xvfb-run -a -s "-screen 0 1440x1000x24" python tests/ui_desktop.py
@@ -96,6 +97,7 @@ jobs:
           "$RUNNER_TEMP/xel-installed/XelDesktop" --state "$RUNNER_TEMP/xel-selftest" --self-test
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xvfb xauth
+          xvfb-run -a unpacked/XelSetup/XelSetup --smoke
           xvfb-run -a "$RUNNER_TEMP/xel-installed/XelDesktop" --state "$RUNNER_TEMP/xel-gui" --smoke
       - name: Verify and install exact Windows archive
         if: runner.os == 'Windows'
@@ -106,6 +108,8 @@ jobs:
           $actual = (Get-FileHash bundle/XelDesktop-dev.zip -Algorithm SHA256).Hash
           if ($actual -ne $expected) { throw 'Archive hash mismatch' }
           Expand-Archive -LiteralPath bundle/XelDesktop-dev.zip -DestinationPath bundle/unpacked
+          & ./bundle/unpacked/XelSetup/XelSetup.exe --smoke
+          if ($LASTEXITCODE -ne 0) { throw "Setup window failed" }
           $dest = Join-Path $env:RUNNER_TEMP 'xel-installed'
           & ./bundle/unpacked/install-windows.ps1 -Destination $dest -NoShortcut
           & (Join-Path $dest 'XelDesktop.exe') --state (Join-Path $env:RUNNER_TEMP 'xel-selftest') --self-test
