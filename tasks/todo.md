@@ -1,3 +1,9 @@
+## Run UI | C, D+, W and L
+
+[Run UI evidence](../docs/RUN_UI.md) · [Screenshots](../docs/screenshots/run-ui/README.md) · [Regression run](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52277455643)
+
+The four interfaces and Windows portable build are implemented on `feature/run-ui-unified`. Final software checks are in progress on 9611830. The earlier imaging lab failure concerned the approval label. The corrected test also verifies the underlying authorization before resuming. No change to the physical qualification or release decision.
+
 ## Run W/L desktop branch
 
 [Plan](../docs/RUN_W.md) · [Evidence](../docs/evidence/run-w/STATUS.md)
@@ -673,3 +679,4 @@ Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 
 - [x] Reproduce pause during both local checks and distinguish lost replies.
 - [x] Require explicit release confirmation, fresh independent review and unchanged read-only controls.
 - [x] Review the correction, run all three workflows and consolidate only the tested revision.
+

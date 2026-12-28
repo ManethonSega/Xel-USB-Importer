@@ -1,3 +1,9 @@
+## Run UI | C, D+, W and L
+
+[Run UI evidence](RUN_UI.md) · [Screenshots](screenshots/run-ui/README.md) · [Regression run](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52277455643)
+
+The four interfaces and Windows portable build are implemented on `feature/run-ui-unified`. Final software checks are in progress on 9611830. The earlier imaging lab failure concerned the approval label. The corrected test also verifies the underlying authorization before resuming. No change to the physical qualification or release decision.
+
 ## Run W/L desktop branch
 
 [Plan](RUN_W.md) · [Evidence](evidence/run-w/STATUS.md)
@@ -282,3 +288,4 @@ Run 21 entry until completion.
 **Follow-up exact focused PASS:** Xel 8936a61 and repaired fork 4253121 passed actual independent and combined qualification, including complete 1.074 GB NIST image and exact unverified Botein.txt export. [Evidence and remaining limits](REPAIRED_UNEARTH_INTEGRATION.md#exact-hosted-qualification-21-december-2026). The new catalog-driven 4 TiB architectural ceiling is not multi-TiB qualification. Strict metadata-only gate remains negative, installed/offline/browser/hardware acceptance open; no promotion or Run 21.
 
 **Latest-main update:** pin a8e0858, PR #6 default report-only with explicit inspection; optional independent references, exact payload validation, immutable scan policy. [Scope and evidence](REPAIRED_UNEARTH_INTEGRATION.md#latest-qualified-main-contract-update-21-december-2026). Exact independent/combined CI PASS on 256b4a7 ([workflow](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/50899741021)); original positive metadata-only gate remains negative. No new production or physical acceptance.
+

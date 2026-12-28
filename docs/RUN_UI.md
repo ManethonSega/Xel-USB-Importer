@@ -1,0 +1,45 @@
+# Run UI | C, D+, W and L
+
+The integration branch is `feature/run-ui-unified`. It began with the Windows and Linux work at [59b4e44](https://github.com/ManethonSega/Xel-USB-Importer/tree/59b4e445946b5e7f3692a56b1c015d640dcd1cde), which includes the existing server baseline. This run changes the interface and Windows delivery. The earlier Run 23 software decision, Run 24 hardware work and remaining W/L device qualifications keep their own evidence.
+
+[Current gallery](screenshots/run-ui/README.md) · [Instructions](../README.md) · [Desktop setup](../deployment/desktop/README.md)
+
+## Decisions and implementation
+
+When two similar drives are connected, the operator needs to identify the right source, check its destination, follow the copy and explain which files were verified. A saved image should also be usable without connecting the original. The interface should make the scope of each action visible before starting it.
+
+| Task | Operator outcome | Implementation and review |
+| --- | --- | --- |
+| UI01 | Tell a cancelled copy from a verified one | Critical. In xel_desktop/jobs.py, report now checks final job and item states from the same snapshot. A cancelled image with zero checkpoints previously inherited successful wording. Recovery reports distinguish exported bytes from original completeness. |
+| UI02 | Recognize the same product | Teal navigation, light and dark states, text labels for status and a distinct action style in xel_desktop/ui.py and xel_importer/static/style.css. |
+| UI03 | Find a task without understanding installation terms | Dashboard, Connected drives, Import files, Create disk image, Recover files, Image library, Transfers, History and reports and Settings. The server keeps Folders, Setup guide and Diagnostics. Unavailable device controls follow server permissions. |
+| UI04 | Start safely | XelSetup separates ordinary installation and administrator approval. Approval is limited to the selected serial and port. Installation starts disabled. The main window pairs with a private receipt. Portable Windows can start without setup. |
+| UI05 | Copy exactly the intended selection | High. Previous and Next preserve selection across 256-row pages, filters and folders, scoped to source and mode. Desktop search and queue creation run in the background. The copy dialog shows the source, target, delay and scope. |
+| UI06 | Image or recover | Separate saved-image and connected-source guidance. Open an image, review deleted records or scan for signatures. A browser route initially duplicated the recovery button ID. The corrected route and a unique-ID check protect the export action. |
+| UI07 | Control the right job | High. A row identifies source, destination, operation and ID. Desktop controls target a single selection. Cancellation names the transfer. Rate and time appear only when progress can be measured. A checkpoint is distinct from final verification. |
+| UI08 | Understand an incomplete result | Inspect history, filters, reports, diagnostics and settings. Desktop saves JSON summaries or CSV entries without replacing existing files. The browser also offers text reports. |
+| UI09 | Operate by keyboard, in dark mode or on a narrow browser | Keyboard focus and status feedback, mobile navigation, saved theme, desktop text enlargement, numbered Alt shortcuts, folder navigation and selection. |
+| UI10 | Reproduce and inspect the product | Grouped workflows, fresh installations, generated drive checks, standalone Windows trial, screenshot gallery and updated instructions. |
+
+## Design methods and review
+
+The two UI UX Pro Max resources were used for interaction status, error feedback and focus. Maker Design Methods mapped the task from identifying a drive through confirming the result. Web Design Guidelines informed the browser keyboard, feedback and responsive checks. Impeccable informed the hierarchy and reduction of technical detail on the dashboard. The implementation used the repository's Agent Skills workflow for context, planning, source inspection, incremental changes, test-driven debugging, frontend review and verification.
+
+The consolidated check compared the original selection, reporting and two-job behavior with the revised UI, reviewed the actual hosted captures, and used separate native and browser jobs for expected results. No human accessibility study, independent human sign-off or screen-reader certification is claimed.
+
+## Regression evidence
+
+The tested revision is [9611830](https://github.com/ManethonSega/Xel-USB-Importer/tree/9611830b5bb2269bec1246cd5dd69d01dec45cf3). The [portable Windows download](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52266447505) uses the same application source from 800c372. The changes between those two revisions are workflow and test files only.
+
+The [previous imaging lab](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52266447478) failed after it searched the page for the internal state name ask. The revised check requires the screen to show Needs approval and the server to report ask for the same selected source. It then verifies Allowed once and the corresponding server state before renewing the lease. The original acquisition, retained data and resume checks remain in place. The packaged simultaneous import and crash recovery checks also run on this branch.
+
+- [C and D+ browser journeys](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52277455492) exercised HTTPS sign-in, permission and capacity changes, import, imaging, recovery, cancellation, history, native FAT samples and the separate C and D+ fixtures at 1280 and 390 pixels. The two approval checks now require the visible labels Allowed once and Needs approval.
+- [Native desktop builds and fresh installations](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52277455602) cover the same Tk application on Windows and Linux. The GUI journey uses disposable images and generated catalogue rows for selection. The portable Windows trial copies only the executable into a clean directory, removes Python from PATH, opens the GUI sample, verifies independent expected bytes and exercises the background worker.
+- [Virtual disk trials](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52277455586) used disposable drives. A generated Windows VHD and Linux loop devices rejected writes. The trials also covered independent concurrent imports, imaging, deleted-file recovery and reopening the image.
+- [Server virtual laboratory](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52277455523) and [broader packaging and regression workflow](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52277455643) are separate from graphical acceptance.
+- A local synthetic SQLite catalogue of 1,000,001 rows showed approximately 3.33 seconds before the indexed selection change and 0.002 seconds after it for preparing one selected file. This is a local observation about queue preparation only. Folder expansion and full imports still examine their applicable entries.
+
+## Boundaries
+
+The images and virtual devices contain disposable data. No production service was installed, no target USB device was connected and no original media was touched. No release signing, production deployment, NAS qualification or damaged-media certification is implied. The portable executable is for Windows x64. Windows can mount a drive before protection. The optional helper requires an administrator and a verified package. See [remaining desktop work](evidence/run-w/STATUS.md) and [server hardware plan](RUN_24.md).
+

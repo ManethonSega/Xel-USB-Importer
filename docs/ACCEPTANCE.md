@@ -1,3 +1,9 @@
+## Run UI | C, D+, W and L
+
+[Run UI evidence](RUN_UI.md) · [Screenshots](screenshots/run-ui/README.md) · [Regression run](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52277455643)
+
+The four interfaces and Windows portable build are implemented on `feature/run-ui-unified`. Final software checks are in progress on 9611830. The earlier imaging lab failure concerned the approval label. The corrected test also verifies the underlying authorization before resuming. No change to the physical qualification or release decision.
+
 ## Run W/L desktop branch
 
 [Plan](RUN_W.md) · [Evidence](evidence/run-w/STATUS.md)
@@ -129,3 +135,4 @@ Start with a small, replaceable batch. Review the report before increasing concu
 ## Run 18 lab evidence
 
 [Exact scope and six hosted job results](RUN_18.md#run-18-disposable-lab-closure) cover the Option C virtual USB laboratory and separate browser-to-owned-loop/SMB read-only copy. Desktop whole import, mobile subtree import, source revoke and server ACL loss each passed their independent server manifest and source release checks. The standalone package passed independent offline reload. Actual Lenovo/TrueNAS H01–H12 results remain pending for both methods.
+
