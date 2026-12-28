@@ -190,7 +190,7 @@ function renderDevice(){
   q("remember").hidden=q("once").hidden||reviewedPhysical;
   for(const id of ["release","reconnect-a","reconnect-b"])q(id).hidden=reviewedPhysical;
   q("unblock").hidden=d?.authorization!=="blocked";
-  q("approval-hint").textContent=sourceDecisionPending?"Updating source permission…":d?.automatic_continuation?"Continuing the original import automatically. Follow progress in Jobs.":d?.reviewed_c_import?(allowed?"Choose the approved destination. The import folder is filled in when you have access.":"Choose Allow once. An interrupted file import can continue automatically when the same drive returns."):!d?"Connect a source under Device controls.":d.authorization==="blocked"?"Unblock this sample to request access.":d.native_sample&&pageId!=="import-panel"?"This sample supports file import only. Choose a whole-disk sample.":allowed?"Read access approved.":"Choose Allow once to read this sample for one job.";
+  q("approval-hint").textContent=sourceDecisionPending?"Updating source permission…":d?.automatic_continuation?"Continuing the original import automatically. Follow progress in Transfers.":d?.reviewed_c_import?(allowed?"Choose the approved destination. The import folder is filled in when you have access.":"Choose Allow once. An interrupted file import can continue automatically when the same drive returns."):!d?"Connect a source under Device controls.":d.authorization==="blocked"?"Unblock this sample to request access.":d.native_sample&&pageId!=="import-panel"?"This sample supports file import only. Choose a whole-disk sample.":allowed?"Read access approved.":"Choose Allow once to read this sample for one job.";
   for(const id of ["import-source","refresh-sources","reconnect-a","reconnect-b","native-source"])q(id).disabled=sourceDecisionPending;
   q("once").disabled=sourceDecisionPending||!d||d.authorization==="blocked";
   q("remember").disabled=sourceDecisionPending||!d||!d.recognition_reliable||d.authorization==="blocked";
@@ -562,8 +562,8 @@ async function openReport(job,offset=0){
     const auto=r.state==="interrupted"&&kinds.has("resume-ready")&&kinds.has("mounted-released")&&
       !["control","resume-disabled","mounted-rsync","continuation-held"].some(k=>kinds.has(k));
     const successor=r.events?.find(e=>e.kind==="continued-by");
-    dd.textContent=successor?"See the next attempt in Jobs ("+successor.detail+").":auto
-      ?"Reconnect the same drive in the same port. Xel automatically checks the original volumes, selection, destination and retained files before continuing. Check Jobs for the next attempt."
+    dd.textContent=successor?"See the next attempt in Transfers ("+successor.detail+").":auto
+      ?"Reconnect the same drive in the same port. Xel automatically checks the original volumes, selection, destination and retained files before continuing. Check Transfers for the next attempt."
       :"Keep the existing folder. Automatic continuation is on hold. Check the report before starting another copy.";
     q("report-summary").append(dt,dd);
   }
@@ -658,7 +658,7 @@ function dashboardTransfers(jobs){
     const row=document.createElement("li"),name=document.createElement("strong"),status=document.createElement("small");
     name.textContent=transferName(j);
     status.textContent=[j.operation,j.state,j.stage,j.speed!=null&&j.state==="running"?fmtBytes(j.speed)+"/s":null,
-      j.eta_seconds!=null&&j.state==="running"?Math.ceil(j.eta_seconds/60)+" min remaining":null].filter(Boolean).join(" · ");
+      j.eta_seconds!=null&&j.state==="running"?Math.ceil(j.eta_seconds/60)+" min remaining in this phase":null].filter(Boolean).join(" · ");
     const meter=document.createElement("progress");
     meter.setAttribute("aria-label",name.textContent+" "+j.work_label);
     if(j.work_bytes!=null&&j.estimated_bytes>0){meter.max=j.estimated_bytes;meter.value=j.work_bytes;}
@@ -793,8 +793,8 @@ async function refreshJobsOnce(){
   if(scope.kernel.memory_used!=null&&scope.kernel.memory_bytes&&scope.kernel.memory_used-(scope.kernel.reclaimable_cache??0)>=.8*scope.kernel.memory_bytes)item(q("alerts"),"Aggregate memory pressure","review");
   if(!q("alerts").children.length)item(q("alerts"),"No issues to review.");
   fields(q("dashboard-metrics"),[["Running",jobs.filter(j=>j.state==="running").length],["Queued",jobs.filter(j=>j.state==="queued").length],
-    ["Observed job work rates",jobs.some(j=>j.speed!=null)?Object.entries(jobs.filter(j=>j.speed!=null).reduce((a,j)=>(a[j.work_label]=(a[j.work_label]||0)+j.speed,a),{})).map(([k,v])=>fmtBytes(v)+"/s "+k).join(" · "):"Unknown"],["Available for jobs",free||"Unavailable"],
-    ["Kernel CPU ceiling",scope.kernel.cpu??"Unverified"],["Kernel memory used",fmtBytes(scope.kernel.memory_used)],["Clean inactive cache",fmtBytes(scope.kernel.reclaimable_cache)]]);
+    ["Current speed",jobs.some(j=>j.state==="running"&&j.speed!=null)?Object.entries(jobs.filter(j=>j.state==="running"&&j.speed!=null).reduce((a,j)=>(a[j.work_label]=(a[j.work_label]||0)+j.speed,a),{})).map(([k,v])=>fmtBytes(v)+"/s "+k).join(" · "):"No rate yet"],["Free space",free||"Unavailable"],
+    ["Paused",jobs.filter(j=>j.state==="paused").length]]);
 }
 document.addEventListener("visibilitychange",()=>publicationSamples.clear());
 // The server owns the queue. Keep polling independent of the current view.
@@ -895,7 +895,7 @@ q("library-refresh").onclick=()=>run(refreshLibrary);
 const tags=id=>q(id).value.split(",").map(x=>x.trim()).filter(Boolean);
 q("register-image").onclick=()=>run(async()=>{
   await api("images/register-job",{root:selected,parts:[...parts],filename:q("register-file").value,label:q("register-label").value,tags:tags("register-tags"),sector:Number(q("register-sector").value)});
-  jobSubmitted("Image indexing queued. Review progress in Jobs.");await refreshLibrary();await refreshJobs();
+  jobSubmitted("Image indexing queued. Review progress in Transfers.");await refreshLibrary();await refreshJobs();
 });
 function updateResume(){
   q("image-resume").disabled=q("image-compare").disabled||!q("resume-retries").value;
@@ -983,9 +983,9 @@ q("image-resume").onclick=()=>run(async()=>{
   const retries=Number(q("resume-retries").value);
   if(!confirm("Resume "+currentImage.label+" from "+selectedDevice().label+" with "+retries+" retry passes?"))return;
   await api("images/"+currentImage.id+"/resume",{connection:q("import-source").value,retries});
-  jobSubmitted("Resume queued. Review progress in Jobs.");await refreshJobs();
+  jobSubmitted("Resume queued. Review progress in Transfers.");await refreshJobs();
 });
-q("image-verify").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/verify-job",{});jobSubmitted("Verification queued. Review checksum and map results in Jobs.");await refreshJobs();});
+q("image-verify").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/verify-job",{});jobSubmitted("Verification queued. Review checksum and map results in Transfers.");await refreshJobs();});
 q("image-compare").onclick=()=>run(async()=>{
   if(!window.confirm("Read all of "+selectedDevice().label+" again to compare with "+currentImage.label+"? Only continue with healthy media."))return;
   const r=await api("images/"+currentImage.id+"/compare",{connection:q("import-source").value,confirmed:true});status(r.matches?"Source comparison matches":"Source comparison mismatch");
@@ -1543,6 +1543,7 @@ async function refresh(){
     for(const id of ["imaging-nav","image-panel"])q(id).hidden=!(setup.synthetic_test||setup.reviewed_c_imaging||setup.reviewed_c_imaging_pending);
     for(const id of ["import-nav","import-panel"])q(id).hidden=!(setup.synthetic_test||setup.reviewed_c_import);
     q("drive-start-note").hidden=!setup.reviewed_c_import;
+    q("recover-connected").hidden=!setup.reviewed_c_import;
     q("library-panel").hidden=false;
     q("native-source").hidden=!setup.native_sample;
     if(setup.synthetic_test||setup.reviewed_c_import||setup.reviewed_c_imaging||setup.reviewed_c_imaging_pending){
@@ -1637,7 +1638,8 @@ function icon(name){
 document.querySelectorAll("[data-icon]").forEach(el=>el.prepend(icon(el.dataset.icon)));
 const views={
   dashboard:["Dashboard"],"registry-panel":["Connected drives"],destinations:["Folders"],
-  "import-panel":["Import files"],"image-panel":["Create disk image"],"library-panel":["Images & recovery"],
+  "import-panel":["Import files"],"image-panel":["Create disk image"],"library-panel":["Image library"],
+  "recover-start":["Recover files"],"reports-start":["History and reports"],
   "image-detail-panel":["Image details","library-panel"],"history-panel":["Transfers"],
   "report-panel":["Import report","history-panel"],"archive-report-panel":["Archive report","history-panel"],
   "settings-panel":["Settings"],"activation-panel":["USB protection","settings-panel"],
@@ -1771,6 +1773,13 @@ function filterJobs(){
   q("empty-filter").hidden=visible>0;
 }
 q("job-filter").onchange=filterJobs;
+for(const button of document.querySelectorAll("[data-reports]")){
+  button.onclick=()=>{
+    historyMatches=null;q("history-search").value="";
+    q("job-filter").value=button.dataset.reports;filterJobs();go("history-panel");
+    if(button.dataset.reports==="all")q("history-search").focus();
+  };
+}
 let historyMatches=null,shownNotifications=[];
 q("history-search-form").onsubmit=e=>run(async()=>{e.preventDefault();const term=q("history-search").value.trim();if(!term){historyMatches=null;filterJobs();return;}historyMatches=new Set();let offset=0,total=1;while(offset<total){const result=await api("history/search?"+new URLSearchParams({q:term,limit:"100",offset:String(offset)}));for(const job of result.jobs)historyMatches.add(job.id);total=result.total;offset+=result.jobs.length;if(!result.jobs.length)break;}filterJobs();});
 q("history-search-clear").onclick=()=>{q("history-search").value="";historyMatches=null;filterJobs();};

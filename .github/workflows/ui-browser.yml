@@ -31,7 +31,7 @@ jobs:
       - name: Review selected synthetic screens
         if: always()
         run: |
-          python tests/ui_gallery.py evidence/screens/{1280-02-dashboard,1280-dashboard-dark,1280-07-import-selection,1280-39-active-jobs,390-39-active-jobs,1280-24-c-fixture-intent,1280-52-dplus-activation-blocked,1280-09-import-report,1280-44-recovery-file-types}.png
+          python tests/ui_gallery.py evidence/screens/{1280-02-dashboard,1280-dashboard-dark,1280-07-import-selection,1280-39-active-jobs,390-39-active-jobs,1280-24-c-fixture-intent,1280-52-dplus-activation-blocked,1280-09-import-report,1280-44-recovery-file-types,1280-45-setup-guide,1280-13-image-preflight,1280-14-library,1280-12-diagnostics}.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:

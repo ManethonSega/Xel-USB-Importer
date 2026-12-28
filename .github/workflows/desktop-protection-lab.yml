@@ -1,7 +1,7 @@
 name: Run W and L isolated operating-system protection trials
 on:
   push:
-    branches: ['feature/option-w-native-windows']
+    branches: ['feature/option-w-native-windows', 'feature/run-ui-unified']
     paths:
       - 'deployment/desktop/lab_windows_protection.ps1'
       - 'deployment/desktop/lab_read.py'
@@ -82,3 +82,4 @@ jobs:
           test "$hash2" = "$(sha256sum "$work/second.raw")"
           test "$hash" = "$(sha256sum "$work/medium.raw")"
           echo "PASS: read-only generated loop rejected an independent write and retained its original hash"
+

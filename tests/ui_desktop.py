@@ -48,7 +48,7 @@ with tempfile.TemporaryDirectory() as td:
         out.mkdir()
         job = w.submit(key,out)
     ui = Desktop(root,w,smoke=True)
-    root.geometry("1140x720+0+0")
+    root.geometry("998x645+0+0" if platform=="windows" else "1140x720+0+0")
     wait(lambda:len(ui.snapshot)==2)
     assert len({ui.jobs.item(k,"values")[0] for k in ui.snapshot})==2
     screen("dashboard")
@@ -86,6 +86,12 @@ with tempfile.TemporaryDirectory() as td:
     assert first in ui.tree.selection() and len(ui.basket)==2
     ui.tree.see(first)
     screen("selection")
+    ui.search.set("Photo 0259")
+    ui.find()
+    wait(lambda:len(ui.rows)==1)
+    assert len(ui.basket)==2
+    ui.category_view(0)
+    assert len(ui.basket)==2
     ui.dark.set(True)
     ui.theme()
     ui.open(7)

@@ -26,8 +26,10 @@
 <div class="nav-group">Tools</div>
 <a href="#import-panel" id="import-nav" data-icon="copy">Import files</a>
 <a href="#image-panel" id="imaging-nav" data-icon="disk">Create disk image</a>
-<a href="#library-panel" id="recovery-nav" data-icon="recover">Images &amp; recovery</a>
+<a href="#recover-start" data-icon="recover">Recover files</a>
+<a href="#library-panel" id="recovery-nav" data-icon="disk">Image library</a>
 <a href="#history-panel" data-icon="jobs">Transfers <span id="job-count" hidden></span></a>
+<a href="#reports-start" data-icon="file">History and reports</a>
 <div class="nav-group">System</div>
 <a href="#setup-panel" data-icon="settings">Setup guide</a>
 <a href="#settings-panel" data-icon="settings">Settings</a>
@@ -42,7 +44,7 @@
 <div class="launch">
 <a href="#import-panel" data-icon="copy" id="home-import"><span><strong>Import files</strong><small>Copy folders and verify files</small></span></a>
 <a href="#image-panel" data-icon="disk" id="home-image"><span><strong>Create disk image</strong><small>Save a whole drive as one file</small></span></a>
-<a href="#library-panel" data-icon="recover"><span><strong>Recover files</strong><small>Browse a saved disk image</small></span></a>
+<a href="#recover-start" data-icon="recover"><span><strong>Recover files</strong><small>Find deleted files</small></span></a>
 </div>
 <div class="panel"><div class="intro"><h2 id="drive-heading">Sample drives</h2><a href="#registry-panel" id="home-devices">Manage devices</a></div>
 <ul id="home-drives"></ul></div>
@@ -107,7 +109,23 @@
 <p class="hint">A matching checksum verifies saved bytes. Check the coverage report for any unreadable areas.</p>
 <div class="actions"><button id="image-edit" class="secondary">Edit destination</button><button id="image-start" disabled>Start imaging</button></div>
 </div></div></section>
-<section id="library-panel" class="panel wide" hidden><div class="intro"><div><h2>Images &amp; recovery</h2><p>Choose an image to browse files or recover deleted entries. The original drive can stay disconnected.</p></div><button id="library-refresh" class="secondary">Refresh library</button></div>
+<section class="panel wide" id="recover-start">
+<h2>Recover files</h2>
+<p>Choose where to search. Save possible matches to a different drive. A verified export can still contain incomplete or damaged files.</p>
+<h3>From a saved disk image</h3>
+<p>Use this when the original drive is disconnected or unreliable. Open the image, then choose Search for lost files.</p>
+<a href="#library-panel">Open image library</a>
+<div id="recover-connected" hidden><h3>From a healthy test drive</h3>
+<p>Select an approved drive in Import files. Choose Scan connected drive before browsing. This option appears only for eligible sources.</p>
+<a href="#import-panel">Choose a connected drive</a></div>
+</section>
+<section class="panel wide" id="reports-start">
+<h2>History and reports</h2>
+<p>Choose a group, then open View report on a transfer. Check failed, skipped and outstanding items before relying on the copy.</p>
+<div class="actions"><button data-reports="all">Search all transfers</button><button class="secondary" data-reports="attention">Failed or interrupted</button><button class="secondary" data-reports="completed">Completed</button><button class="secondary" data-reports="cancelled">Cancelled</button></div>
+<p class="hint">Download a text report to read it, CSV for a spreadsheet or JSON for another application.</p>
+</section>
+<section id="library-panel" class="panel wide" hidden><div class="intro"><div><h2>Image library</h2><p>Choose an image to browse files or recover deleted entries. The original drive can stay disconnected.</p></div><button id="library-refresh" class="secondary">Refresh library</button></div>
 <form id="search-form" class="inline"><label>Search images<input id="library-query" type="search" placeholder="Name, device, date, tag or status…"></label><button id="library-search" class="secondary">Search</button></form>
 <div class="intro"><h3>Saved disk images</h3><label class="toggle"><input id="saved-only" type="checkbox"> Saved searches only</label></div>
 <ul id="image-library" class="selection"></ul>

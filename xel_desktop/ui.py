@@ -33,6 +33,7 @@ class Desktop:
         self.dark = tk.BooleanVar(value=(workspace.state/"dark").is_dir())
         self.large = tk.BooleanVar(value=(workspace.state/"large").is_dir())
         self.style = ttk.Style(root)
+        self.filter = ""
         self.style.theme_use("clam")
         root.geometry("1160x740")
         root.minsize(890, 620)
@@ -196,7 +197,7 @@ class Desktop:
         bar = self.bar()
         self.button(bar, "Refresh drives", self.refresh_drives, True)
         self.button(bar, "Pair with USB service", self.pair)
-        self.devices = self.table({"Drive":195,"Capacity":110,"Protection":165,"Identity":180})
+        self.devices = self.table({"Drive":165,"Capacity":95,"Protection":150,"Protected since":170,"Identity":150})
         self.device_rows = {}
         bar = self.bar()
         self.button(bar, "Use selected drive", lambda:self.device(False), True)
@@ -237,7 +238,7 @@ class Desktop:
             self.device_rows = {r["key"]:r for r in rows}
             for key, r in self.device_rows.items():
                 widget.insert("", "end", iid=key, values=(r["label"], size(r["length"]),
-                                                          "Read-only verified", key[:16]))
+                                                          "Read-only verified", time.strftime("%d %b %Y %H:%M",time.localtime(r["protected_since"])), key[:16]))
             self.status.set("Choose a drive." if rows else "No approved read-only drives found.")
         self.work("Checking approved drives…", lambda:list_sources(self.w.state), render)
 
@@ -329,7 +330,7 @@ class Desktop:
             self.button(bar, "Run deep scan", lambda:self.work("Searching for file signatures…",
                         lambda:self.w.scan_signatures(key),lambda _:self.scanned(key)))
             self.button(bar, "Schedule full scan", lambda:self.submit("scan"))
-        self.parent, self.pages, self.rows = (), [0], {}
+        self.parent, self.pages, self.rows, self.filter = (), [0], {}, ""
         bar = self.bar()
         if not self.category:
             self.button(bar, "Up", self.up)
@@ -373,7 +374,7 @@ class Desktop:
         self.remember()
         self.category, self.parent, self.pages = category, (), [0]
         self.search.set("")
-        self.show()
+        self.find()
 
     def remember(self):
         self.basket.difference_update(self.rows)
@@ -389,11 +390,35 @@ class Desktop:
     def show(self):
         self.basket = self.baskets.setdefault((self.image,self.category), set())
         self.tree.delete(*self.tree.get_children())
-        data = self.w.page(self.image,self.parent,self.search.get(),self.pages[-1],self.category,lookahead=True)
+        tree = self.tree
+        query = (self.image,self.parent,self.filter,self.pages[-1],self.category)
+        self.lookup = token = object()
+        self.prev.configure(state="disabled")
+        self.next.configure(state="disabled")
+        self.rows = {}
+        self.remember()
+        if self.filter:
+            self.location.configure(text="Searching all folders…")
+            future = self.pool.submit(self.w.page,*query,lookahead=True)
+            def poll():
+                if not tree.winfo_exists() or self.lookup is not token:
+                    return
+                if not future.done():
+                    self.root.after(70,poll)
+                    return
+                try:
+                    self.render_files(future.result())
+                except Exception as exc:
+                    self.location.configure(text="Search failed. "+str(exc))
+            poll()
+        else:
+            self.render_files(self.w.page(*query,lookahead=True))
+
+    def render_files(self, data):
         self.rows = {str(r["id"]):r for r in data[:256]}
         for iid, row in self.rows.items():
             path = json.loads(row["path"])
-            name = "/".join(path) if self.category or self.search.get() else path[-1]
+            name = "/".join(path) if self.category or self.filter else path[-1]
             self.tree.insert("", "end", iid=iid, values=(name, "Folder" if row["kind"]=="dir" else row["kind"].title(),
                                                           size(row["size"]),row["problem"]))
         self.tree.selection_set(list(self.basket.intersection(self.rows)))
@@ -401,6 +426,8 @@ class Desktop:
         self.prev.configure(state="normal" if len(self.pages)>1 else "disabled")
         self.next.configure(state="normal" if len(data)>256 else "disabled")
         label = ("/"+"/".join(self.parent), "Deleted files", "Deep matches")[self.category]
+        if self.filter:
+            label = f"Matches for {self.filter[:40]}"
         self.location.configure(text=f"{label}    •    Page {len(self.pages)}    •    {len(self.rows)} shown")
         self.tree.yview_moveto(0)
 
@@ -423,6 +450,8 @@ class Desktop:
                 self.basket.discard(iid)
                 self.parent = tuple(json.loads(row["path"]))
                 self.search.set("")
+                self.tree.selection_set([])
+                self.rows = {}
                 self.find()
 
     def up(self, *_):
@@ -432,6 +461,8 @@ class Desktop:
         self.find()
 
     def find(self):
+        self.remember()
+        self.filter = self.search.get()
         self.pages = [0]
         self.show()
 
@@ -490,6 +521,7 @@ class Desktop:
             self.controls[action] = self.button(bar,label,lambda a=action:self.control(a))
         self.controls["read"] = self.button(bar,"View report",self.view_report)
         self.controls["save"] = self.button(bar,"Save report",self.report)
+        bar = self.bar()
         self.back = self.button(bar,"Previous",lambda:self.change(-100))
         self.forward = self.button(bar,"Next",lambda:self.change(100))
         self.snapshot = {}
@@ -591,7 +623,11 @@ class Desktop:
                                "incomplete":"Some entries were excluded. Review the report."}.get(state,"")
         if state=="queued" and r["due"]>time.time():
             note = time.strftime("Scheduled for %d %b %Y at %H:%M",time.localtime(r["due"]))
-        self.detail.configure(text=f"{r['source']}   →   {r['output']}\n{amount}\n{note}"[:370])
+        if r["mode"]=="image" and state!="verified":
+            amount = "Checkpointed   •   "+amount
+        def short(value):
+            return value if len(value)<65 else "…"+value[-62:]
+        self.detail.configure(text=f"{short(r['source'])}   →   {short(r['output'])}\n{amount}\n{note[:110]}")
 
     def control(self, action):
         r = self.current()
