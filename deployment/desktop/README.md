@@ -22,7 +22,7 @@ Choose a private destination on another storage location. No-replace publication
 
 When jobs are finished or cancelled, choose **Release Xel access** in Protected USB, then use the operating system's safe removal procedure. This does not undo read-only protection. The administrator can disable new admissions using `sudo sh setup-linux-authority.sh disable` or `./setup-windows-authority.ps1 -Action Disable`. Neither command makes source media writable.
 
-The helper scripts, genuine USB connection events, Windows standard-user privilege boundary, safe removal and reboot workflows still require real hardware qualification. The TSK parser is currently unprivileged but does not have the full Run 23 native worker sandbox. Local/NAS filesystem race resistance, portability, damaged-media maps, release signing and full parity are open. See the [qualification ledger](../../docs/evidence/run-w/STATUS.md).
+The installed helper lifecycle was exercised on hosted disposable Windows and Ubuntu runners with a nonexistent approved USB identity. This is not a hardware test: genuine USB connection events, helper installation on the target PCs, Windows standard-user privilege boundary, safe removal and reboot workflows still require target-system qualification. The TSK parser is currently unprivileged but does not have the full Run 23 native worker sandbox. Local/NAS filesystem race resistance, portability, damaged-media maps, release signing and full parity are open. See the [qualification ledger](../../docs/evidence/run-w/STATUS.md).
 
 ## Stopped-state backup
 
