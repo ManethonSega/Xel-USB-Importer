@@ -256,7 +256,7 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as s:
                     request={"connection":src["id"],"root":"root","name":name}
                     if not is_import:request.update(capture_domain=domain,retries=0)
                     operator.locator("#once").click()
-                    expect(operator.locator("#device-info")).to_contain_text("once")
+                    expect(operator.locator("#device-info")).to_contain_text("Allowed once")
                     route="/api/imports/inventory" if is_import else "/api/images/preflight"
                     assert operator.request.post(origin+route,headers=headers,data=request).status==403
                     assert admin.request.post(origin+route,headers=headers,data=request).status==403
@@ -275,9 +275,9 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as s:
                     # Explicit renewed attachment intent; wrong destination/name denied.
                     controls=operator.locator('#source-picker details')
                     if controls.get_attribute("open") is None:controls.locator("summary").click()
-                    operator.locator("#revoke").click();expect(operator.locator("#device-info")).to_contain_text("ask")
+                    operator.locator("#revoke").click();expect(operator.locator("#device-info")).to_contain_text("Needs approval")
                     assert operator.request.post(origin+route,headers=headers,data=request).status==403
-                    operator.locator("#once").click();expect(operator.locator("#device-info")).to_contain_text("once")
+                    operator.locator("#once").click();expect(operator.locator("#device-info")).to_contain_text("Allowed once")
                     assert operator.request.post(origin+route,headers=headers,data={**request,"name":"different"}).status==403
                     if domain is not None:
                         assert operator.request.post(origin+route,headers=headers,data={**request,"capture_domain":None}).status==403
@@ -398,8 +398,8 @@ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
                             operator.goto(origin);navigate(operator,"image-panel")
                             controls=operator.locator('#source-picker details')
                             if controls.get_attribute("open") is None:controls.locator("summary").click()
-                            operator.locator("#revoke").click();expect(operator.locator("#device-info")).to_contain_text("ask")
-                            operator.locator("#once").click();expect(operator.locator("#device-info")).to_contain_text("once")
+                            operator.locator("#revoke").click();expect(operator.locator("#device-info")).to_contain_text("Needs approval")
+                            operator.locator("#once").click();expect(operator.locator("#device-info")).to_contain_text("Allowed once")
                             operator.reload();navigate(operator,"history-panel")
                             row.get_by_role("button",name="Resume",exact=True).click(timeout=15000)
                             terminal="completed"
@@ -576,3 +576,4 @@ with db.connect() as c:
                     run(["docker","rm","-f",container],timeout=30,check=False)
                     capture_path.unlink(missing_ok=True);profile_path.unlink(missing_ok=True)
         finally:browser.close()
+

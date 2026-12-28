@@ -1639,7 +1639,7 @@ document.querySelectorAll("[data-icon]").forEach(el=>el.prepend(icon(el.dataset.
 const views={
   dashboard:["Dashboard"],"registry-panel":["Connected drives"],destinations:["Folders"],
   "import-panel":["Import files"],"image-panel":["Create disk image"],"library-panel":["Image library"],
-  "recover-start":["Recover files"],"reports-start":["History and reports"],
+  "recover-home":["Recover files"],"reports-start":["History and reports"],
   "image-detail-panel":["Image details","library-panel"],"history-panel":["Transfers"],
   "report-panel":["Import report","history-panel"],"archive-report-panel":["Archive report","history-panel"],
   "settings-panel":["Settings"],"activation-panel":["USB protection","settings-panel"],

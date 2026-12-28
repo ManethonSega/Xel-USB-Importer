@@ -272,6 +272,7 @@ def main():
                             expect(page.locator("#menu")).to_be_focused()
                         page.evaluate("window.scrollTo(0,0)")
                         capture("02-dashboard")
+                        assert page.evaluate("new Set([...document.querySelectorAll('[id]')].map(e=>e.id)).size === document.querySelectorAll('[id]').length"), "Duplicate interface ID"
                         if width==1280:
                             page.locator("#theme").click()
                             expect(page.locator("#theme")).to_have_attribute("aria-pressed","true")
@@ -592,8 +593,8 @@ def main():
                         navigate(page,"reports-start")
                         page.locator('[data-reports="all"]').click()
                         expect(page.locator("#history-search")).to_be_focused()
-                        navigate(page,"recover-start")
-                        page.locator('#recover-start a[href="#library-panel"]').click()
+                        navigate(page,"recover-home")
+                        page.locator('#recover-home a[href="#library-panel"]').click()
                         expect(page.locator("#library-panel")).to_be_visible()
                         navigate(page,"history-panel")
                         page.get_by_label("Search retained history").fill(recovery_job)
