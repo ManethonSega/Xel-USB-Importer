@@ -1,3 +1,15 @@
+## Run UI | C, D+, W and L
+
+[Run UI evidence](../docs/RUN_UI.md) · [Screenshots](../docs/screenshots/run-ui/README.md) · [Regression run](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52280063274)
+
+The four interfaces and Windows portable build are implemented on `feature/run-ui-unified`. Run UI passed on the shared application code. The final regression runner on a4c30aa reported 842 passed and zero skipped. Separate browser, desktop, protection, virtual server and offline package checks passed. The earlier imaging lab failure concerned the approval label. The corrected test also verifies the underlying authorization before resuming. No change to the physical qualification or release decision.
+
+## Run W/L desktop branch
+
+[Plan](../docs/RUN_W.md) · [Evidence](../docs/evidence/run-w/STATUS.md)
+
+The Windows and Linux desktop run is in progress. The opt-in protected-source helpers and integrated direct block workflows are implemented, and both hosted virtual-device journeys passed. Remaining gates include native USB connection and administrator-service installation qualification, target physical hardware, damaged-media imaging, NAS use, complete parity and release packaging. No C or D+ requirements have been closed or changed by this branch.
+
 ## Remaining work after Run 22.5
 
 [Run 23 checklist](#run-23-standalone-installation-dependency-qualification-and-migration) · [Run 24 checklist](#run-24-physical-lenovotruenas-qualification) · [Acceptance rules](../docs/RUN_EXECUTION_PROTOCOL.md#private-server-acceptance-after-run-225)
@@ -667,3 +679,4 @@ Exact all-six-job pass and final evidence: [Run 17B.1](../docs/RUN_17B1.md); no 
 - [x] Reproduce pause during both local checks and distinguish lost replies.
 - [x] Require explicit release confirmation, fresh independent review and unchanged read-only controls.
 - [x] Review the correction, run all three workflows and consolidate only the tested revision.
+

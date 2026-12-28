@@ -1,0 +1,34 @@
+Xel USB Importer for Windows x64
+Portable development preview, unsigned
+
+1. Extract the entire ZIP into a new local folder.
+2. Double-click Xel.exe as a normal user. No installer, Python, internet,
+   server or PowerShell is needed to use saved raw images.
+3. Choose Try sample. Open volume-2, then DOCS. Select HELLO.TXT and
+   choose Import selected. Choose a separate, private destination.
+4. Check History and reports. Open the new Xel folder in the destination
+   and look under files. Cancelled or incomplete work is not verified.
+5. For your own disposable raw image, choose Open disk image, then
+   Read folders. Use Recover files to inspect possible deleted files.
+   Verified exported bytes cannot prove the original content survived.
+
+Keep Xel.exe in place until transfers finish. Closing the window lets the
+queue continue while you are signed in. After a restart, reopen Xel.exe.
+Settings, reports, the sample and queue are stored under
+%LOCALAPPDATA%\XelDesktop\portable-state. Original images and copies
+remain in their chosen locations.
+
+Optional physical USB access
+The main program stays unprivileged. The USB tools folder contains a
+separate administrator setup for approved disposable test drives.
+Use only a verified copy in an administrator-controlled folder.
+Open USB tools\XelSetup\XelSetup.exe as administrator, choose Refresh,
+check serial and USB port, then Install disabled. Disconnect sources,
+choose Enable, obtain the private receipt, and pair the ordinary app via
+Connected drives. Keep the receipt private and clear clipboard history.
+Reconnect and check read-only protection. Windows may write to a drive
+before protection starts. Do not use personal or irreplaceable drives.
+The physical USB workflow has not been qualified on your PC.
+
+No driver or USB service is installed by launching Xel.exe.
+Never disable Windows security checks to run an untrusted executable.

@@ -1,3 +1,15 @@
+## Run UI | C, D+, W and L
+
+[Run UI evidence](RUN_UI.md) · [Screenshots](screenshots/run-ui/README.md) · [Regression run](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52280063274)
+
+The four interfaces and Windows portable build are implemented on `feature/run-ui-unified`. Run UI passed on the shared application code. The final regression runner on a4c30aa reported 842 passed and zero skipped. Separate browser, desktop, protection, virtual server and offline package checks passed. The earlier imaging lab failure concerned the approval label. The corrected test also verifies the underlying authorization before resuming. No change to the physical qualification or release decision.
+
+## Run W/L desktop branch
+
+[Plan](RUN_W.md) · [Evidence](evidence/run-w/STATUS.md)
+
+The Windows and Linux desktop run is in progress. The opt-in protected-source helpers and integrated direct block workflows are implemented, and both hosted virtual-device journeys passed. Remaining gates include native USB connection and administrator-service installation qualification, target physical hardware, damaged-media imaging, NAS use, complete parity and release packaging. No C or D+ requirements have been closed or changed by this branch.
+
 # Run 23 complete in software | Run 24 on hold
 
 [Run 23 software decision](evidence/run23/release.md) · [package receipt](evidence/run23/receipt-cd90b59.json) · [Physical checklist](RUN_24.md). The hardware checks remain separate. C and D+ each have 0 of 12 physical checks performed. Keep original media disconnected. No automatic deployment, branch merge or scheduled follow-up.
@@ -422,3 +434,4 @@ Run 14 F03/F04/F08/F09/F10 integrates C internal disposable source sessions and 
 ## Recovery follow-up after 0.11.1
 
 Retain the saved-image tests for selection, source changes, interrupted scans and mixed native jobs. Extend the seven-format contiguous scanner with validated fragmented-file recovery, wider deleted-filesystem coverage, reviewed free-space allocation maps, bounded PhotoRec isolation and output verification. Exercise large interrupted searches and independent corrupted-media samples. Verify concurrent preview and recovery before relaxing same-image exclusion. The [current support matrix](RECOVERY.md) separates previewable formats, file listing and signature recognition.
+

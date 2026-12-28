@@ -107,7 +107,7 @@ def stale_preflight_cases(page,origin,width,kind,capture):
         if not decision.is_visible():page.get_by_text("Device controls",exact=True).click()
         decision.click()
         expect(page.locator("#message")).to_have_text("Source permission updated")
-        expect(page.locator("#device-info")).not_to_contain_text(" · once")
+        expect(page.locator("#device-info")).not_to_contain_text("Allowed once")
         navigate(page,panel)
         release()
         expect(target).to_be_disabled()
@@ -272,6 +272,12 @@ def main():
                             expect(page.locator("#menu")).to_be_focused()
                         page.evaluate("window.scrollTo(0,0)")
                         capture("02-dashboard")
+                        assert page.evaluate("new Set([...document.querySelectorAll('[id]')].map(e=>e.id)).size === document.querySelectorAll('[id]').length"), "Duplicate interface ID"
+                        if width==1280:
+                            page.locator("#theme").click()
+                            expect(page.locator("#theme")).to_have_attribute("aria-pressed","true")
+                            capture("dashboard-dark")
+                            page.locator("#theme").click()
                         navigate(page,"setup-panel")
                         expect(page.locator("#setup-state")).to_have_text("Blocked")
                         capture("45-setup-guide","#setup-panel")
@@ -312,7 +318,7 @@ def main():
                         try:
                             with page.expect_request(registry_url):
                                 page.get_by_role("button",name="Allow once").click()
-                            expect(page.locator("#device-info")).to_contain_text("once")
+                            expect(page.locator("#device-info")).to_contain_text("Allowed once")
                             expect(page.locator("#preview")).to_be_disabled(timeout=1000)
                         finally:
                             page.unroute(registry_url,hold_registry)
@@ -576,6 +582,7 @@ def main():
                         expect(pause).to_be_focused()
                         expect(page.locator("#job-notice")).to_contain_text("Recovery queued")
                         expect(page.locator("#feedback")).to_be_hidden()
+                        expect(page.locator("#running-list")).to_contain_text("Scheduled "+str(width))
                         capture("39-active-jobs")
                         capture("19-queue-and-scheduling","#history-panel")
                         page.once("dialog",lambda dialog:dialog.accept())
@@ -583,6 +590,15 @@ def main():
                         page.locator("#job-filter").select_option("all")
                         page.locator(f'#jobs li[data-job-id="{sid}"][data-state="cancelled"]').wait_for(timeout=15000)
                         capture("20-history","#history-panel")
+                        navigate(page,"reports-start")
+                        capture("reports-start")
+                        page.locator('[data-reports="all"]').click()
+                        expect(page.locator("#history-search")).to_be_focused()
+                        navigate(page,"recover-home")
+                        capture("recover-home")
+                        page.locator('#recover-home a[href="#library-panel"]').click()
+                        expect(page.locator("#library-panel")).to_be_visible()
+                        navigate(page,"history-panel")
                         page.get_by_label("Search retained history").fill(recovery_job)
                         page.locator("#history-search-form").get_by_role("button",name="Search",exact=True).click()
                         expect(page.locator(f'#jobs li[data-job-id="{recovery_job}"]')).to_be_visible()
@@ -953,3 +969,4 @@ def main():
                     dprocess.stderr.close()
 if __name__=="__main__":
     main()
+

@@ -1,0 +1,219 @@
+name: Run W and L desktop development qualification
+
+on:
+  push:
+    branches: [main, 'feature/option-w-native-windows', 'feature/run-ui-unified']
+    paths:
+      - 'xel_desktop/**'
+      - 'tests/ui_desktop.py'
+      - 'deployment/desktop/**'
+      - 'tests/test_desktop_workflows.py'
+      - 'tests/test_desktop_live_workflows.py'
+      - '.github/workflows/desktop-run-w.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux-x64
+          - os: windows-2025
+            platform: windows-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Install pinned build and parser wheels
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r deployment/desktop/requirements.lock -r deployment/desktop/build.lock
+      - name: Six grouped saved-image software journeys
+        run: python -m unittest discover -s tests -p "test_desktop*workflows.py" -v
+      - name: Prepare virtual display
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y xvfb xauth
+      - name: Install capture tool for tests only
+        run: |
+          python -m pip install --only-binary=:all: Pillow==12.2.0
+      - name: Linux desktop journey
+        if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1440x1000x24" python tests/ui_desktop.py
+      - name: Windows desktop journey
+        if: runner.os == 'Windows'
+        run: python tests/ui_desktop.py
+      - name: Review synthetic desktop screens
+        if: always()
+        shell: bash
+        run: python tests/ui_gallery.py {linux,windows}-{dashboard,selection,history}.png
+      - name: Build separate offline package
+        run: python deployment/desktop/package.py
+      - name: Run the single Windows executable with no adjacent files or Python on PATH
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $stage = Join-Path $env:RUNNER_TEMP 'Xel portable clean room'
+          New-Item -Type Directory -Path $stage | Out-Null
+          Copy-Item desktop-dist/portable/Xel.exe $stage
+          Set-Location $stage
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          Remove-Item Env:PYTHONPATH, Env:PYTHONHOME -ErrorAction SilentlyContinue
+          $p = Start-Process -FilePath "$stage\Xel.exe" -ArgumentList '--portable-trial' -PassThru
+          if (-not $p.WaitForExit(170000)) { throw 'Portable journey timed out' }
+          if ($p.ExitCode -ne 0) {
+            if (Test-Path trial-error.txt) { Get-Content trial-error.txt }
+            throw "Portable application failed with exit code $($p.ExitCode)"
+          }
+          Write-Output 'PASS standalone window, sample, recovery, imaging and separate verified background import'
+          Get-FileHash Xel.exe -Algorithm SHA256
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: Xel-USB-Importer-Windows-x64
+          path: desktop-dist/portable/
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XelDesktop-dev-${{ matrix.platform }}
+          path: |
+            desktop-dist/XelDesktop-dev.zip
+            desktop-dist/XelDesktop-dev.tar.gz
+            desktop-dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+  reinstall:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux-x64
+          - os: windows-2025
+            platform: windows-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: XelDesktop-dev-${{ matrix.platform }}
+          path: bundle
+      - name: Verify and install exact Linux archive
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd bundle
+          sha256sum --check SHA256SUMS
+          mkdir unpacked
+          tar -xzf XelDesktop-dev.tar.gz -C unpacked
+          XEL_NO_SHORTCUT=1 sh unpacked/install-linux.sh "$RUNNER_TEMP/xel-installed"
+          "$RUNNER_TEMP/xel-installed/XelDesktop" --state "$RUNNER_TEMP/xel-selftest" --self-test
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xauth
+          xvfb-run -a unpacked/XelSetup/XelSetup --smoke
+          xvfb-run -a "$RUNNER_TEMP/xel-installed/XelDesktop" --state "$RUNNER_TEMP/xel-gui" --smoke
+      - name: Verify and install exact Windows archive
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $expected = ((Get-Content bundle/SHA256SUMS).Trim() -split '\s+')[0]
+          $actual = (Get-FileHash bundle/XelDesktop-dev.zip -Algorithm SHA256).Hash
+          if ($actual -ne $expected) { throw 'Archive hash mismatch' }
+          Expand-Archive -LiteralPath bundle/XelDesktop-dev.zip -DestinationPath bundle/unpacked
+          & ./bundle/unpacked/XelSetup/XelSetup.exe --smoke
+          if ($LASTEXITCODE -ne 0) { throw "Setup window failed" }
+          $dest = Join-Path $env:RUNNER_TEMP 'xel-installed'
+          & ./bundle/unpacked/install-windows.ps1 -Destination $dest -NoShortcut
+          & (Join-Path $dest 'XelDesktop.exe') --state (Join-Path $env:RUNNER_TEMP 'xel-selftest') --self-test
+          if ($LASTEXITCODE -ne 0) { throw 'Installed workflow failed' }
+          & (Join-Path $dest 'XelDesktop.exe') --state (Join-Path $env:RUNNER_TEMP 'xel-gui') --smoke
+          if ($LASTEXITCODE -ne 0) { throw 'Installed GUI failed' }
+      - name: Packaged Linux authority setup and lifecycle
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          cd bundle/unpacked
+          # A new non-existent, unique USB identity; never authorize any
+          # actually connected medium or invoke a device-write action.
+          id="xel-lab-$(cat /proc/sys/kernel/random/uuid)"
+          printf '[{"port":"%s","serial":"%s"}]\n' "$id" "$id" > "$RUNNER_TEMP/empty-policy.json"
+          sudo sh setup-linux-authority.sh install "$RUNNER_TEMP/empty-policy.json"
+          trap 'sudo sh setup-linux-authority.sh disable' EXIT
+          if sudo systemctl is-active --quiet xel-device-authority.service; then exit 1; fi
+          test ! -f /etc/udev/rules.d/99-xel-device-authority.rules
+          state="$RUNNER_TEMP/xel-authority-client"
+          mkdir -m 700 "$state"
+          (umask 077; sudo sh setup-linux-authority.sh receipt > "$state/device-authority.json")
+          sudo sh setup-linux-authority.sh enable
+          result=""
+          for i in $(seq 1 15); do
+            if result=$("$RUNNER_TEMP/xel-installed/XelDesktop" --state "$state" --list-protected-sources 2>/dev/null); then break; fi
+            sleep 2
+          done
+          test "$result" = '[]'
+          sudo systemctl is-active --quiet xel-device-authority.service
+          sudo sh setup-linux-authority.sh disable
+          if sudo systemctl is-active --quiet xel-device-authority.service; then exit 1; fi
+          test ! -f /etc/udev/rules.d/99-xel-device-authority.rules
+          if "$RUNNER_TEMP/xel-installed/XelDesktop" --state "$state" --list-protected-sources >/dev/null 2>&1; then exit 1; fi
+          trap - EXIT
+          echo "PASS: installed disabled, enabled authenticated ordinary-user empty-source listing, disabled and disconnected"
+      - name: Packaged Windows authority setup and lifecycle
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Hosted disposable runner required' }
+          $id = 'xel-lab-' + [Guid]::NewGuid().ToString()
+          $policy = Join-Path $env:RUNNER_TEMP 'empty-policy.json'
+          ConvertTo-Json -InputObject @(@{port=$id;serial=$id}) -Compress | Set-Content -LiteralPath $policy -Encoding utf8NoBOM
+          $inventory = & ./bundle/unpacked/XelDeviceAuthority/XelDeviceAuthority.exe --inventory
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged Windows storage inventory failed' }
+          $null = ($inventory -join "`n") | ConvertFrom-Json
+          $setup = './bundle/unpacked/setup-windows-authority.ps1'
+          $task = 'XelDeviceAuthority-Development'
+          $client = Join-Path $env:RUNNER_TEMP 'xel-installed/XelDesktop.exe'
+          $state = Join-Path $env:RUNNER_TEMP 'xel-authority-client'
+          & $setup -Action Install -Approvals $policy
+          try {
+            if ((Get-ScheduledTask -TaskName $task).State -ne 'Disabled') { throw 'Expected installed disabled task' }
+            New-Item -ItemType Directory -Path $state | Out-Null
+            $receipt = & $setup -Action Receipt
+            [IO.File]::WriteAllText((Join-Path $state 'device-authority.json'),($receipt -join "`n"),[Text.UTF8Encoding]::new($false))
+            & $setup -Action Enable
+            $result = ''
+            for ($i=0; $i -lt 15; $i++) {
+              $result = & $client --state $state --list-protected-sources 2>$null
+              if ($LASTEXITCODE -eq 0) { break }
+              Start-Sleep -Seconds 2
+            }
+            if ($result -ne '[]' -or $LASTEXITCODE -ne 0) { throw 'Installed authority unavailable or unexpected sources' }
+            & $setup -Action Disable
+            if ((Get-ScheduledTask -TaskName $task).State -ne 'Disabled') { throw 'Authority not disabled' }
+            $null = & $client --state $state --list-protected-sources 2>$null
+            if ($LASTEXITCODE -eq 0) { throw 'Disabled authority still accepting connections' }
+            Write-Output 'PASS: installed disabled, enabled authenticated empty-source listing, disabled and disconnected'
+          } finally {
+            & $setup -Action Disable
+          }
+          # The expected failed connection after disabling produced exit
+          # code 1. The checks above already rejected any unexpected success.
+          # Explicitly exit zero only after all assertions and cleanup passed.
+          exit 0
+

@@ -420,3 +420,51 @@ summary:hover{text-decoration:underline}
   #found #result-groups button{flex-shrink:0;width:auto}
   #found .tabs{margin:0}
 }
+
+/* Run UI: shared teal navigation, live state and high contrast work surfaces. */
+#theme{margin:18px 10px 0;flex:none;color:#d9e8ea;background:#21414a;border-color:#58747b}
+#theme[aria-pressed=true]{color:#102f36;background:#aeeed7}
+#theme:focus-visible{outline-color:#a4ecda}
+#running-summary{margin:0 0 20px}
+.jobs li[data-job-id],#running-list li{padding:16px;border:1px solid var(--line);border-radius:10px;margin-top:12px;background:var(--paper)}
+.jobs li[data-state=running]{border-left:4px solid var(--accent)}
+.jobs li:is([data-state=failed],[data-state=interrupted]){border-left:4px solid #ca502d}
+.jobs .actions{gap:8px;flex-wrap:wrap}
+.jobs .actions a{border:0;font-size:.84rem;text-decoration:underline;padding-inline:8px}
+.jobs .actions .cancel-job{color:#952e20;border-color:#d6a89f}
+.jobs .actions button:first-child{background:#076858;color:white}
+.jobs progress{height:12px}
+#home-drives .permission{background:var(--wash);padding:4px 10px;border-radius:6px;color:var(--ink)}
+#home-drives [data-access=blocked]{color:#962a1a;background:#ffe6dd}
+#home-drives :is([data-access=once],[data-access=remembered]){background:#def6eb;color:#145045}
+#alerts .status{font-size:.82rem}
+#home-drives button{min-width:8rem}
+#selection label,#selection li,.job-filter{overflow-wrap:anywhere}
+#dashboard-description[data-mode="D+"]::before{content:"D+ · ";font-weight:700}
+#dashboard-description[data-mode="C"]::before{content:"C · ";font-weight:700}
+#jobs li p:first-of-type{font-weight:600;color:var(--ink)}
+#history-panel .result-tools{align-items:end}
+#source-browser .inline{flex-wrap:wrap}
+#source-browser .inline label{flex:1 1 11rem}
+#settings-panel #performance-form{max-width:38rem}
+:root.dark{color-scheme:dark;--ink:#edf5f5;--muted:#bad0d8;--line:#46616a;--paper:#142d35;--wash:#0e2028;--accent:#85e3c9;--hover:#204940;--rail:#0b1c22;--warn:#ffd79c}
+.dark :is(header,.login,.panel,.launch,.skip-link,dialog,.brand,input,select,.actions a,button.secondary){background:var(--paper);color:var(--ink)}
+.dark :is(button:not(.secondary),.steps li[aria-current]:before){background:#106a59;color:white}
+.dark :is(button.secondary:hover:enabled,.actions a:hover,.launch a:hover,#selection label:has(input:checked:enabled),.selection label:focus-within,.selection label:hover,#path button[aria-current],#places button:enabled:hover,#result-groups button:hover,.path button:enabled:hover){background:var(--hover);color:var(--ink)}
+.dark :is(button:disabled,button.secondary:disabled,input:disabled,select:disabled,.steps li:before){background:#29434c;color:#b1c8cc}
+.dark .summary{background:#1b4243}
+.dark :is(.notice,.caution,.source-gate,.summary.caution){background:#402f1d;color:#ffdda2;border-color:#896035}
+.dark :is(input,select)::placeholder{color:#b4cad2}
+.dark :is(#approval-hint,.selection label svg,.folders svg){color:#a1e8cd}
+.dark .jobs .actions .cancel-job,.dark :is([data-state=failed],[data-state=interrupted]) .report-status{color:#ffb5a2}
+.dark :focus-visible{outline-color:#92d8ff}
+@media(max-width:760px){
+  #theme{margin-top:8px}
+  .jobs li[data-job-id]{padding:12px}
+  .jobs .actions a{flex:1 1 28%}
+  #source-browser .inline label{flex-basis:100%}
+  #source-browser .inline{display:flex}
+  #dashboard .intro{flex-wrap:wrap}
+}
+@media(forced-colors:active){:focus-visible{outline:3px solid Highlight}button,.actions a{border:1px solid ButtonText}}
+

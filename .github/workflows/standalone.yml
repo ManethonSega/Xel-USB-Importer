@@ -30,12 +30,14 @@ jobs:
       - name: Install locked developer dependencies and test browser
         run: |
           python -m pip install -r requirements-browser.lock
+          # Include the desktop journeys in discovery as well as native packaging.
+          python -m pip install --require-hashes --only-binary=:all: -r deployment/desktop/requirements.lock
           python -m pip check
           python -m playwright install --with-deps chromium
       - name: Build native reader and generate disposable filesystem corpus
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libtsk-dev libseccomp-dev dosfstools mtools e2fsprogs ntfs-3g exfatprogs gddrescue sleuthkit testdisk
+          sudo apt-get install -y --no-install-recommends libtsk-dev libseccomp-dev dosfstools mtools e2fsprogs ntfs-3g exfatprogs gddrescue sleuthkit testdisk qemu-utils ffmpeg
           gcc -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wl,-z,relro,-z,now -o /tmp/xel-fs-reader xel_importer/native/reader.c -ltsk -lseccomp
           sudo install -m 0755 /tmp/xel-fs-reader /usr/local/bin/xel-fs-reader
           python deployment/standalone/make_native_corpus.py /tmp/xel-native-corpus
@@ -44,6 +46,11 @@ jobs:
           mkdir -p evidence
           set -o pipefail
           python -m unittest discover -s tests -v 2>&1 | tee evidence/regression.txt
+          # Fail if optional parser, video or image checks silently disappeared.
+          if grep -qE '^(test_.*[(]test_desktop|test_actual_vhdx_metadata_probe|test_actual_video_derivative_and_audio_metadata).* [.][.][.] skipped' evidence/regression.txt; then
+            echo "Inspect skipped regression cases in evidence/regression.txt"
+            exit 1
+          fi
           python -m compileall -q xel_importer deployment tests
           node --check xel_importer/static/app.js
           node tests/test_access_refresh.js
@@ -220,7 +227,7 @@ jobs:
           set -o pipefail
           sudo env PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 XEL_DPLUS_BROWSER=1 XEL_DPLUS_SCREENSHOTS="$PWD/evidence/dplus-browser" PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/xel-browser" "$(command -v python)" -B tests/lab_dplus_hotplug.py "xel-usb-importer:ci-${{ github.sha }}" 2>&1 | tee evidence/dplus-hotplug-lab.txt
       - name: Packaged C and D+ mounted HTTPS imports, simultaneous slots and web crash recovery
-        if: github.ref == 'refs/heads/feature/run22-5-truenas-import-work' || github.ref == 'refs/heads/feature/run22-5-truenas-import-candidate' || github.ref == 'refs/heads/feature/run23'
+        if: github.ref == 'refs/heads/feature/run22-5-truenas-import-work' || github.ref == 'refs/heads/feature/run22-5-truenas-import-candidate' || github.ref == 'refs/heads/feature/run23' || github.ref == 'refs/heads/feature/run-ui-unified' || github.ref == 'refs/heads/main'
         run: bash tests/lab_run225_package.sh
       - name: Record public package advisories on the build host
         if: always() && hashFiles('dist/xel-dev-linux-amd64.tar.manifest.json') != ''
@@ -304,7 +311,7 @@ jobs:
           image="$(python3 deployment/standalone/bundle_metadata.py verify dist/xel-dev-linux-amd64.tar)"
           sudo env PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 XEL_DPLUS_BROWSER=1 XEL_DPLUS_SCREENSHOTS="$PWD/evidence/dplus-browser" PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/xel-browser" "$(command -v python)" -B tests/lab_dplus_hotplug.py "$image" 2>&1 | tee evidence/dplus-hotplug-lab.txt
       - name: Packaged C and D+ mounted HTTPS imports, simultaneous slots and web crash recovery
-        if: github.ref == 'refs/heads/feature/run22-5-truenas-import-work' || github.ref == 'refs/heads/feature/run22-5-truenas-import-candidate' || github.ref == 'refs/heads/feature/run23'
+        if: github.ref == 'refs/heads/feature/run22-5-truenas-import-work' || github.ref == 'refs/heads/feature/run22-5-truenas-import-candidate' || github.ref == 'refs/heads/feature/run23' || github.ref == 'refs/heads/feature/run-ui-unified' || github.ref == 'refs/heads/main'
         run: bash tests/lab_run225_package.sh
       - name: Upload reload evidence
         if: always()
@@ -314,3 +321,4 @@ jobs:
           path: evidence/
           if-no-files-found: warn
           retention-days: 14
+

@@ -141,11 +141,11 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
             request["connection"]=source["id"]
         navigate(operator,"import-panel")
         operator.locator("#once").click()
-        expect(operator.locator("#device-info")).to_contain_text("once")
+        expect(operator.locator("#device-info")).to_contain_text("Allowed once")
         assert operator.request.post(origin+"/api/imports/inventory",headers=headers,data=request).status==403
         operator.get_by_text("Device controls",exact=True).click()
         operator.locator("#revoke").click()
-        expect(operator.locator("#device-info")).to_contain_text("ask")
+        expect(operator.locator("#device-info")).to_contain_text("Needs approval")
         navigate(operator,"destinations")
         operator.locator('#request [name="path"]').fill(str(root))
         operator.locator('#request button').click()
@@ -173,7 +173,7 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
         expect(operator.locator("#import-name")).to_have_value("")
         assert operator.request.post(origin+"/api/imports/inventory",headers=headers,data=request).status==403
         operator.locator("#once").click()
-        expect(operator.locator("#device-info")).to_contain_text("once")
+        expect(operator.locator("#device-info")).to_contain_text("Allowed once")
         assert operator.request.post(origin+"/api/imports/inventory",headers=headers,data={**request,"name":"different"}).status==403
         expect(operator.locator("#import-name")).to_have_value(name)
         expect(operator.locator("#import-name")).not_to_be_editable()
@@ -249,7 +249,7 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
                     controls=operator.locator('#source-picker details')
                     if controls.get_attribute("open") is None:controls.locator("summary").click()
                     operator.locator("#revoke").click()
-                    expect(operator.locator("#device-info")).to_contain_text("ask")
+                    expect(operator.locator("#device-info")).to_contain_text("Needs approval")
                     navigate(operator,"history-panel")
                 else:
                     denied_directory=root.parent/"exports"/"authorized-subtree"/name/"volume-01"/"DOCS"
@@ -371,3 +371,4 @@ def exercise_browser(origin, cert, root, name, passwords, parameters, cid, read_
             raise RuntimeError("Browser errors: " + "; ".join(errors))
         browser.close()
     print(f"PASS: HTTPS {size['width']}x{size['height']} {parameters['case']} {parameters.get('mode','C')}/CIFS import and report",flush=True)
+

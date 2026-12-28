@@ -177,7 +177,7 @@ function sourceScopeChanged(prior,current){
 function renderDevice(){
   const d=selectedDevice();
   q("volumes").replaceChildren();
-  q("device-info").textContent=d?[d.model,d.port,d.native_sample?"Read-only sealed image":(d.serial||"No serial"),fmtBytes(d.size)+" in volumes",d.authorization,(d.reviewed_c_imaging_pending?"Pending independent resume intent":(d.reviewed_c_import||d.reviewed_c_imaging)?"Disposable reviewed source":d.busy?"Worker active":"Safe to release sample")].join(" · "):reviewedPhysical?"No reviewed source":"No connected samples";
+  q("device-info").textContent=d?[d.model,d.port,d.native_sample?"Read-only sealed image":(d.serial||"No serial"),fmtBytes(d.size)+" in volumes",({once:"Allowed once",remembered:"Approved",ask:"Needs approval",blocked:"Blocked"})[d.authorization]||d.authorization,(d.reviewed_c_imaging_pending?"Pending independent resume intent":(d.reviewed_c_import||d.reviewed_c_imaging)?"Disposable reviewed source":d.busy?"Worker active":"Safe to release sample")].join(" · "):reviewedPhysical?"No reviewed source":"No connected samples";
   const allowed=d&&["once","remembered"].includes(d.authorization);
   const folder=q("import-name");
   if(d?.reviewed_c_import||folder.readOnly){
@@ -190,7 +190,7 @@ function renderDevice(){
   q("remember").hidden=q("once").hidden||reviewedPhysical;
   for(const id of ["release","reconnect-a","reconnect-b"])q(id).hidden=reviewedPhysical;
   q("unblock").hidden=d?.authorization!=="blocked";
-  q("approval-hint").textContent=sourceDecisionPending?"Updating source permission…":d?.automatic_continuation?"Continuing the original import automatically. Follow progress in Jobs.":d?.reviewed_c_import?(allowed?"Choose the approved destination. The import folder is filled in when you have access.":"Choose Allow once. An interrupted file import can continue automatically when the same drive returns."):!d?"Connect a source under Device controls.":d.authorization==="blocked"?"Unblock this sample to request access.":d.native_sample&&pageId!=="import-panel"?"This sample supports file import only. Choose a whole-disk sample.":allowed?"Read access approved.":"Choose Allow once to read this sample for one job.";
+  q("approval-hint").textContent=sourceDecisionPending?"Updating source permission…":d?.automatic_continuation?"Continuing the original import automatically. Follow progress in Transfers.":d?.reviewed_c_import?(allowed?"Choose the approved destination. The import folder is filled in when you have access.":"Choose Allow once. An interrupted file import can continue automatically when the same drive returns."):!d?"Connect a source under Device controls.":d.authorization==="blocked"?"Unblock this sample to request access.":d.native_sample&&pageId!=="import-panel"?"This sample supports file import only. Choose a whole-disk sample.":allowed?"Read access approved.":"Choose Allow once to read this sample for one job.";
   for(const id of ["import-source","refresh-sources","reconnect-a","reconnect-b","native-source"])q(id).disabled=sourceDecisionPending;
   q("once").disabled=sourceDecisionPending||!d||d.authorization==="blocked";
   q("remember").disabled=sourceDecisionPending||!d||!d.recognition_reliable||d.authorization==="blocked";
@@ -562,8 +562,8 @@ async function openReport(job,offset=0){
     const auto=r.state==="interrupted"&&kinds.has("resume-ready")&&kinds.has("mounted-released")&&
       !["control","resume-disabled","mounted-rsync","continuation-held"].some(k=>kinds.has(k));
     const successor=r.events?.find(e=>e.kind==="continued-by");
-    dd.textContent=successor?"See the next attempt in Jobs ("+successor.detail+").":auto
-      ?"Reconnect the same drive in the same port. Xel automatically checks the original volumes, selection, destination and retained files before continuing. Check Jobs for the next attempt."
+    dd.textContent=successor?"See the next attempt in Transfers ("+successor.detail+").":auto
+      ?"Reconnect the same drive in the same port. Xel automatically checks the original volumes, selection, destination and retained files before continuing. Check Transfers for the next attempt."
       :"Keep the existing folder. Automatic continuation is on hold. Check the report before starting another copy.";
     q("report-summary").append(dt,dd);
   }
@@ -643,12 +643,36 @@ function publicationEstimate(j,now){
   return {rate,seconds:Math.ceil((total-m.bytes)/rate)};
 }
 let jobsRefresh=null;
+function transferName(job) {
+  return driveLabel(job.source_label,job.source_port)+" → "+[job.root_id,...(job.destination||[])].filter(Boolean).join(" / ");
+}
+function transferFraction(job){
+  if(!(job.estimated_bytes>0)||job.work_bytes==null)return "";
+  return Math.min(100,Math.floor(job.work_bytes*100/job.estimated_bytes))+"% · ";
+}
+function dashboardTransfers(jobs){
+  const active=jobs.filter(j=>["queued","running"].includes(j.state)&&j.root_id);
+  q("running-summary").hidden=!active.length;
+  const list=q("running-list");list.replaceChildren();
+  for(const j of active.slice(0,4)){
+    const row=document.createElement("li"),name=document.createElement("strong"),status=document.createElement("small");
+    name.textContent=transferName(j);
+    status.textContent=[j.operation,j.state,j.stage,j.speed!=null&&j.state==="running"?fmtBytes(j.speed)+"/s":null,
+      j.eta_seconds!=null&&j.state==="running"?Math.ceil(j.eta_seconds/60)+" min remaining in this phase":null].filter(Boolean).join(" · ");
+    const meter=document.createElement("progress");
+    meter.setAttribute("aria-label",name.textContent+" "+j.work_label);
+    if(j.work_bytes!=null&&j.estimated_bytes>0){meter.max=j.estimated_bytes;meter.value=j.work_bytes;}
+    row.append(name,status,meter,document.createTextNode(transferFraction(j)+fmtBytes(j.work_bytes)+" "+j.work_label));
+    list.append(row);
+  }
+}
 function refreshJobs(){
   if(!jobsRefresh)jobsRefresh=refreshJobsOnce().finally(()=>{jobsRefresh=null;});
   return jobsRefresh;
 }
 async function refreshJobsOnce(){
   const jobs=await api("jobs");
+  dashboardTransfers(jobs);
   const fragment=document.createDocumentFragment(),oldRows=new Map([...q("jobs").children].map(row=>[row.dataset.jobId,row]));
   const alerts=[];
   const now=performance.now(),seen=new Set(jobs.map(j=>j.id));
@@ -665,7 +689,7 @@ async function refreshJobsOnce(){
       li.append(target);
       const progress=document.createElement("progress");if(j.estimated_bytes!==null&&j.work_bytes!=null){progress.max=Math.max(1,j.estimated_bytes);progress.value=j.work_bytes;}else if(j.work_bytes==null&&j.operation==="image"){progress.removeAttribute("value");}else if(j.state!=="running"){progress.max=1;progress.value=j.state==="completed"?1:0;}
       progress.setAttribute("aria-label",j.work_label+" bytes");
-      li.append(progress,document.createTextNode(fmtBytes(j.work_bytes)+" "+j.work_label+(j.estimated_bytes===null?"":" / "+fmtBytes(j.estimated_bytes))));
+      li.append(progress,document.createTextNode(transferFraction(j)+fmtBytes(j.work_bytes)+" "+j.work_label+(j.estimated_bytes===null?"":" / "+fmtBytes(j.estimated_bytes))));
       const live=j.state==="running";
       if(j.mounted_progress){
         const m=j.mounted_progress,line=document.createElement("p");
@@ -688,7 +712,7 @@ async function refreshJobsOnce(){
         if(!j.request){
           if(!disposableImport&&j.operation!=="direct")add("Pause",()=>action("pause"));
           else add("Stop and keep files",()=>action("pause"));
-          add("Cancel",async()=>{if(confirm("Cancel this job? Partial output will be retained."))await action("cancel");});
+          add("Cancel",async()=>{if(confirm("Cancel "+j.operation+" for "+transferName(j)+"? Partial output will be retained."))await action("cancel");});
         }
       }
       if(j.automatic_continuation)add("Stop automatic continuation",()=>action("stop-auto"));
@@ -698,6 +722,9 @@ async function refreshJobsOnce(){
       if(!disposableImport&&!reviewedImage&&["interrupted","failed","cancelled"].includes(j.state)&&["image","import","recovery"].includes(j.operation)){
         add(j.operation==="recovery"?"Restart scan":"Retry in new folder",async()=>{const name=prompt("New destination folder (old output stays untouched)");if(!name)return;await api("jobs/"+j.id+"/retry",{name,connection:q("import-source").value||null});await refreshJobs();});
       }
+      actions.setAttribute("role","group");
+      actions.setAttribute("aria-label","Controls for "+transferName(j));
+      for(const button of actions.querySelectorAll("button"))if(button.textContent==="Cancel")button.classList.add("cancel-job");
       li.append(actions);
     }else if(j.operation==="sample"){
       const target=document.createElement("p");target.textContent=[j.root_id,...j.destination].join(" / ");li.append(target);
@@ -742,7 +769,7 @@ async function refreshJobsOnce(){
     deviceList=currentSources;
     if(actual){
       if(!actual.reviewed_c_import&&!actual.reviewed_c_imaging&&!actual.reviewed_c_imaging_pending){
-        q("device-info").textContent=[actual.model,actual.port,actual.serial||"No serial",fmtBytes(actual.size)+" in volumes",actual.authorization,actual.busy?"Worker active":"Safe to release"].join(" · ");
+        q("device-info").textContent=[actual.model,actual.port,actual.serial||"No serial",fmtBytes(actual.size)+" in volumes",({once:"Allowed once",remembered:"Approved",ask:"Needs approval",blocked:"Blocked"})[actual.authorization]||actual.authorization,actual.busy?"Worker active":"Safe to release"].join(" · ");
         q("release").disabled=sourceDecisionPending||actual.busy;
       }
       // Consuming the one-use scan choice during Browse does not change
@@ -758,7 +785,7 @@ async function refreshJobsOnce(){
   homeDrives(currentSources);
   const waiting=currentSources.filter(d=>!d.automatic_continuation&&!["once","remembered"].includes(d.authorization));
   q("alerts").replaceChildren();for(const [msg,state] of alerts.slice(0,8))item(q("alerts"),msg,state);
-  for(const d of waiting)item(q("alerts"),d.label+(d.authorization==="blocked"?" · blocked":" · waiting for approval"),d.authorization);
+  for(const d of waiting)item(q("alerts"),d.label+(d.authorization==="blocked"?" · blocked":" · waiting for approval"),d.authorization==="blocked"?"Blocked":"Review");
   const scope=await api("performance");renderEffective(scope);
   const setup=await api("setup");
   const free=setup.roots.filter(r=>r.available).map(r=>r.label+": "+fmtBytes(r.usable_bytes)).join("; ");
@@ -766,8 +793,8 @@ async function refreshJobsOnce(){
   if(scope.kernel.memory_used!=null&&scope.kernel.memory_bytes&&scope.kernel.memory_used-(scope.kernel.reclaimable_cache??0)>=.8*scope.kernel.memory_bytes)item(q("alerts"),"Aggregate memory pressure","review");
   if(!q("alerts").children.length)item(q("alerts"),"No issues to review.");
   fields(q("dashboard-metrics"),[["Running",jobs.filter(j=>j.state==="running").length],["Queued",jobs.filter(j=>j.state==="queued").length],
-    ["Observed job work rates",jobs.some(j=>j.speed!=null)?Object.entries(jobs.filter(j=>j.speed!=null).reduce((a,j)=>(a[j.work_label]=(a[j.work_label]||0)+j.speed,a),{})).map(([k,v])=>fmtBytes(v)+"/s "+k).join(" · "):"Unknown"],["Available for jobs",free||"Unavailable"],
-    ["Kernel CPU ceiling",scope.kernel.cpu??"Unverified"],["Kernel memory used",fmtBytes(scope.kernel.memory_used)],["Clean inactive cache",fmtBytes(scope.kernel.reclaimable_cache)]]);
+    ["Current speed",jobs.some(j=>j.state==="running"&&j.speed!=null)?Object.entries(jobs.filter(j=>j.state==="running"&&j.speed!=null).reduce((a,j)=>(a[j.work_label]=(a[j.work_label]||0)+j.speed,a),{})).map(([k,v])=>fmtBytes(v)+"/s "+k).join(" · "):"No rate yet"],["Free space",free||"Unavailable"],
+    ["Paused",jobs.filter(j=>j.state==="paused").length]]);
 }
 document.addEventListener("visibilitychange",()=>publicationSamples.clear());
 // The server owns the queue. Keep polling independent of the current view.
@@ -868,7 +895,7 @@ q("library-refresh").onclick=()=>run(refreshLibrary);
 const tags=id=>q(id).value.split(",").map(x=>x.trim()).filter(Boolean);
 q("register-image").onclick=()=>run(async()=>{
   await api("images/register-job",{root:selected,parts:[...parts],filename:q("register-file").value,label:q("register-label").value,tags:tags("register-tags"),sector:Number(q("register-sector").value)});
-  jobSubmitted("Image indexing queued. Review progress in Jobs.");await refreshLibrary();await refreshJobs();
+  jobSubmitted("Image indexing queued. Review progress in Transfers.");await refreshLibrary();await refreshJobs();
 });
 function updateResume(){
   q("image-resume").disabled=q("image-compare").disabled||!q("resume-retries").value;
@@ -956,9 +983,9 @@ q("image-resume").onclick=()=>run(async()=>{
   const retries=Number(q("resume-retries").value);
   if(!confirm("Resume "+currentImage.label+" from "+selectedDevice().label+" with "+retries+" retry passes?"))return;
   await api("images/"+currentImage.id+"/resume",{connection:q("import-source").value,retries});
-  jobSubmitted("Resume queued. Review progress in Jobs.");await refreshJobs();
+  jobSubmitted("Resume queued. Review progress in Transfers.");await refreshJobs();
 });
-q("image-verify").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/verify-job",{});jobSubmitted("Verification queued. Review checksum and map results in Jobs.");await refreshJobs();});
+q("image-verify").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/verify-job",{});jobSubmitted("Verification queued. Review checksum and map results in Transfers.");await refreshJobs();});
 q("image-compare").onclick=()=>run(async()=>{
   if(!window.confirm("Read all of "+selectedDevice().label+" again to compare with "+currentImage.label+"? Only continue with healthy media."))return;
   const r=await api("images/"+currentImage.id+"/compare",{connection:q("import-source").value,confirmed:true});status(r.matches?"Source comparison matches":"Source comparison mismatch");
@@ -1516,6 +1543,7 @@ async function refresh(){
     for(const id of ["imaging-nav","image-panel"])q(id).hidden=!(setup.synthetic_test||setup.reviewed_c_imaging||setup.reviewed_c_imaging_pending);
     for(const id of ["import-nav","import-panel"])q(id).hidden=!(setup.synthetic_test||setup.reviewed_c_import);
     q("drive-start-note").hidden=!setup.reviewed_c_import;
+    q("recover-connected").hidden=!setup.reviewed_c_import;
     q("library-panel").hidden=false;
     q("native-source").hidden=!setup.native_sample;
     if(setup.synthetic_test||setup.reviewed_c_import||setup.reviewed_c_imaging||setup.reviewed_c_imaging_pending){
@@ -1609,9 +1637,10 @@ function icon(name){
 }
 document.querySelectorAll("[data-icon]").forEach(el=>el.prepend(icon(el.dataset.icon)));
 const views={
-  dashboard:["Overview"],"registry-panel":["Devices"],destinations:["Folders"],
-  "import-panel":["Import files"],"image-panel":["Create disk image"],"library-panel":["Images & recovery"],
-  "image-detail-panel":["Image details","library-panel"],"history-panel":["Jobs"],
+  dashboard:["Dashboard"],"registry-panel":["Connected drives"],destinations:["Folders"],
+  "import-panel":["Import files"],"image-panel":["Create disk image"],"library-panel":["Image library"],
+  "recover-home":["Recover files"],"reports-start":["History and reports"],
+  "image-detail-panel":["Image details","library-panel"],"history-panel":["Transfers"],
   "report-panel":["Import report","history-panel"],"archive-report-panel":["Archive report","history-panel"],
   "settings-panel":["Settings"],"activation-panel":["USB protection","settings-panel"],
   "setup-panel":["Setup guide"],"diagnostics-panel":["Diagnostics"],"checks-panel":["System checks","diagnostics-panel"],
@@ -1704,7 +1733,7 @@ function homeDrives(list){
     meta.append(label,sub);li.append(icon("drive"),meta);
     const permission=document.createElement("span");
     permission.textContent=d.automatic_continuation?"Continuing import":d.busy?"In use":({once:"Allowed once",remembered:"Approved",blocked:"Blocked"})[d.authorization]||"Needs approval";
-    permission.className="permission";li.append(permission);
+    permission.dataset.access=d.authorization;permission.className="permission";li.append(permission);
     const b=document.createElement("button"),imaging=reviewedPhysical&&!d.reviewed_c_import&&d.reviewed_c_imaging;
     b.className="secondary";b.textContent=imaging?"Create disk image":"Import files";
     b.setAttribute("aria-label",b.textContent+" from "+d.label);
@@ -1721,8 +1750,9 @@ function enableWorkspace(setup){
   q("home-image").hidden=!(setup.synthetic_test||setup.reviewed_c_imaging||setup.reviewed_c_imaging_pending);
   q("home-import").hidden=!(setup.synthetic_test||setup.reviewed_c_import);
   q("home-devices").closest(".panel").hidden=setup.mode==="D+";
+  q("dashboard-description").setAttribute("data-mode",setup.mode);
   q("drive-heading").textContent=setup.synthetic_test?"Sample drives":"Device access";
-  q("dashboard-description").textContent=setup.synthetic_test?"Use a sample drive or open a saved image.":"Open an authorized saved image to browse or recover files.";
+  q("dashboard-description").textContent=setup.synthetic_test?"Use a sample drive or open a saved image.":setup.reviewed_c_import?"Select an approved drive, then choose where to save your files.":setup.mode==="D+"?"Open a saved image or check USB access in Settings.":"Open an authorized saved image to browse or recover files.";
   const first=!ready;ready=true;
   showPage(first?location.hash.slice(1):pageId,first);
 }
@@ -1743,6 +1773,13 @@ function filterJobs(){
   q("empty-filter").hidden=visible>0;
 }
 q("job-filter").onchange=filterJobs;
+for(const button of document.querySelectorAll("[data-reports]")){
+  button.onclick=()=>{
+    historyMatches=null;q("history-search").value="";
+    q("job-filter").value=button.dataset.reports;filterJobs();go("history-panel");
+    if(button.dataset.reports==="all")q("history-search").focus();
+  };
+}
 let historyMatches=null,shownNotifications=[];
 q("history-search-form").onsubmit=e=>run(async()=>{e.preventDefault();const term=q("history-search").value.trim();if(!term){historyMatches=null;filterJobs();return;}historyMatches=new Set();let offset=0,total=1;while(offset<total){const result=await api("history/search?"+new URLSearchParams({q:term,limit:"100",offset:String(offset)}));for(const job of result.jobs)historyMatches.add(job.id);total=result.total;offset+=result.jobs.length;if(!result.jobs.length)break;}filterJobs();});
 q("history-search-clear").onclick=()=>{q("history-search").value="";historyMatches=null;filterJobs();};
@@ -1798,3 +1835,14 @@ for(const id of ["start","image-start","recover-start","register-image","image-v
   };
 }
 run(refresh);
+
+function setAppearance(dark){
+  document.documentElement.classList.toggle("dark",dark);
+  q("theme").setAttribute("aria-pressed",String(dark));
+}
+try{setAppearance((localStorage.getItem("xel-appearance")|| (matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"))==="dark");}catch{setAppearance(false);}
+q("theme").onclick=()=>{
+  const dark=!document.documentElement.classList.contains("dark");setAppearance(dark);
+  try{localStorage.setItem("xel-appearance",dark?"dark":"light");}catch{}
+};
+

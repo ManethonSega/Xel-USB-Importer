@@ -1,3 +1,15 @@
+## Run UI | C, D+, W and L
+
+[Run UI evidence](RUN_UI.md) · [Screenshots](screenshots/run-ui/README.md) · [Regression run](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52280063274)
+
+The four interfaces and Windows portable build are implemented on `feature/run-ui-unified`. Run UI passed on the shared application code. The final regression runner on a4c30aa reported 842 passed and zero skipped. Separate browser, desktop, protection, virtual server and offline package checks passed. The earlier imaging lab failure concerned the approval label. The corrected test also verifies the underlying authorization before resuming. No change to the physical qualification or release decision.
+
+## Run W/L desktop branch
+
+[Plan](RUN_W.md) · [Evidence](evidence/run-w/STATUS.md)
+
+The Windows and Linux desktop run is in progress. The opt-in protected-source helpers and integrated direct block workflows are implemented, and both hosted virtual-device journeys passed. Remaining gates include native USB connection and administrator-service installation qualification, target physical hardware, damaged-media imaging, NAS use, complete parity and release packaging. No C or D+ requirements have been closed or changed by this branch.
+
 # Acceptance on the Lenovo
 
 [Run 23 software decision](evidence/run23/release.md) · [package receipt](evidence/run23/receipt-cd90b59.json). The hardware checks remain separate. C and D+ each have 0 of 12 physical checks performed. Keep original media disconnected. The software gate supplies the test package. The procedures below still require physical evidence.
@@ -123,3 +135,4 @@ Start with a small, replaceable batch. Review the report before increasing concu
 ## Run 18 lab evidence
 
 [Exact scope and six hosted job results](RUN_18.md#run-18-disposable-lab-closure) cover the Option C virtual USB laboratory and separate browser-to-owned-loop/SMB read-only copy. Desktop whole import, mobile subtree import, source revoke and server ACL loss each passed their independent server manifest and source release checks. The standalone package passed independent offline reload. Actual Lenovo/TrueNAS H01–H12 results remain pending for both methods.
+

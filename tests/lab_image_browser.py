@@ -113,7 +113,7 @@ def browse(x):
                 operator.reload();navigate(operator,"image-panel")
                 if case!="pause-resume":expect(operator.locator("#import-nav")).to_be_hidden()
                 operator.locator("#once").click()
-                expect(operator.locator("#device-info")).to_contain_text("once")
+                expect(operator.locator("#device-info")).to_contain_text("Allowed once")
                 operator.locator("#image-next").click()
                 operator.locator("#image-name").fill(row["name"])
                 if case=="full":
@@ -159,8 +159,16 @@ def browse(x):
                         navigate(operator,"image-panel")
                         controls=operator.locator('#source-picker details')
                         if controls.get_attribute("open") is None:controls.locator("summary").click()
-                        operator.locator("#revoke").click();expect(operator.locator("#device-info")).to_contain_text("ask")
-                        operator.locator("#once").click();expect(operator.locator("#device-info")).to_contain_text("once")
+                        selected_id = operator.locator("#import-source").input_value()
+                        def approval_state():
+                            sources = operator.request.get(origin+"/api/sources").json()["sources"]
+                            return next(src["authorization"] for src in sources if src["id"] == selected_id)
+                        operator.locator("#revoke").click()
+                        expect(operator.locator("#device-info")).to_contain_text("Needs approval")
+                        assert approval_state() == "ask"
+                        operator.locator("#once").click()
+                        expect(operator.locator("#device-info")).to_contain_text("Allowed once")
+                        assert approval_state() == "once"
                         with socket.socket(fileno=x["renew_fd"]) as channel:
                             channel.settimeout(20);channel.sendall(b"renew")
                             receipt,received=receive_renewal(channel)
@@ -281,3 +289,4 @@ def browse(x):
             for fd in fd_available:os.close(fd)
             assert not thread.is_alive()
     print("PASS: actual private C HTTPS browser reviewed "+case+" acquisition and validated map report",flush=True)
+
