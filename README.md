@@ -93,6 +93,10 @@ To search later, open **Image library**, choose the saved image and use **Search
 | **Browser, select files** | **Browser, monitor transfers** |
 | ![Selection](docs/screenshots/run-ui/1280-07-import-selection.png) | ![Transfers](docs/screenshots/run-ui/1280-39-active-jobs.png) |
 
+## Run UI verification
+
+The [regression suite](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52280063274/job/161677879600) passed all 842 tests without skips. The [full results](docs/RUN_UI.md#software-decision) cover browser navigation, Windows and Linux packages, virtual drive protection, server installation and independent offline retesting. Use the [21 current screenshots](docs/screenshots/run-ui/README.md) to compare the four options. Real USB hardware still requires separate testing.
+
 ## Earlier C and D+ qualification
 
 The following results apply to the earlier Run 23 package. See [Run UI](docs/RUN_UI.md) for the current interface checks.

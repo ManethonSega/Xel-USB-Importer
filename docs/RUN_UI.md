@@ -4,6 +4,23 @@ The integration branch is `feature/run-ui-unified`. It began with the Windows an
 
 [Current gallery](screenshots/run-ui/README.md) · [Instructions](../README.md) · [Desktop setup](../deployment/desktop/README.md)
 
+## Software decision
+
+**Run UI passed for C, D+, W and L on the integration branch.** The application code is identical in the Windows build, the screenshot revision and the final regression revision. The original hardware and release decisions remain separate.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Python regression suite | 842 passed, 0 failed, 0 skipped | [Complete log](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52280063274/job/161677879600) |
+| Browser UI | Desktop and narrow browser journeys passed | [C and D+](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52277455492) |
+| Desktop UI, packaging and fresh installs | Four jobs passed, including the standalone Windows trial | [W and L](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52277455602) |
+| Desktop device protection | Windows and Linux virtual disks passed | [Drive safety trials](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52277455586) |
+| Server virtual laboratory | Virtual USB, SMB and ZFS jobs passed | [Final virtual tests](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52280063277) |
+| Server packaging and independent offline installation | All three jobs passed, including simultaneous transfers and crash recovery | [Full package workflow](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52280063274) |
+
+The final [test configuration](https://github.com/ManethonSega/Xel-USB-Importer/commit/a4c30aa79a6995733ee5778c205286e09723459b) installs the pinned desktop parser, FFmpeg and QEMU utilities on the test runner. The earlier discovery job skipped seven desktop cases and two media and format cases. All nine ran successfully in the final suite. The VHDX check tests a metadata probe on a synthetic disk. It does not enable VHDX import.
+
+An earlier emulated USB trial timed out waiting for an acquisition reply. The service refused to infer a successful release. [The retry](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52277455523) passed at the same revision, and the final virtual run passed on its first attempt. No timeout or source protection was relaxed. The cause of the one timeout was not isolated.
+
 ## Decisions and implementation
 
 When two similar drives are connected, the operator needs to identify the right source, check its destination, follow the copy and explain which files were verified. A saved image should also be usable without connecting the original. The interface should make the scope of each action visible before starting it.
@@ -29,7 +46,7 @@ The consolidated check compared the original selection, reporting and two-job be
 
 ## Regression evidence
 
-The tested revision is [9611830](https://github.com/ManethonSega/Xel-USB-Importer/tree/9611830b5bb2269bec1246cd5dd69d01dec45cf3). The [portable Windows download](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52266447505) uses the same application source from 800c372. The changes between those two revisions are workflow and test files only.
+The UI and screenshot revision is [9611830](https://github.com/ManethonSega/Xel-USB-Importer/tree/9611830b5bb2269bec1246cd5dd69d01dec45cf3). The [portable Windows download](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52266447505) uses the same application source from 800c372. The changes between those two revisions are workflow and test files only.
 
 The [previous imaging lab](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52266447478) failed after it searched the page for the internal state name ask. The revised check requires the screen to show Needs approval and the server to report ask for the same selected source. It then verifies Allowed once and the corresponding server state before renewing the lease. The original acquisition, retained data and resume checks remain in place. The packaged simultaneous import and crash recovery checks also run on this branch.
 
