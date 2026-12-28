@@ -10,6 +10,8 @@ on:
       - 'xel_desktop/native_authority.py'
       - 'xel_desktop/live.py'
       - 'xel_desktop/jobs.py'
+      - 'xel_desktop/runtime.py'
+      - 'tests/ui_desktop.py'
       - 'deployment/desktop/lab_live_job.py'
       - '.github/workflows/desktop-protection-lab.yml'
   workflow_dispatch:

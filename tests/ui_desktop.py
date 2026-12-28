@@ -99,6 +99,7 @@ with tempfile.TemporaryDirectory() as td:
     ui.jobs.selection_set(cancelled)
     root.update()
     assert not ui.controls["resume"].instate(["!disabled"])
+    assert "No complete result confirmed" in ui.detail.cget("text")
     screen("history")
     for i in range(len(PAGES)):
         ui.open(i)

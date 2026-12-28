@@ -167,7 +167,7 @@ def exercise(origin,passwords,params,app):
                 screen.locator('#import-source').select_option(cid)
                 expect(screen.locator('#import-source option:checked')).to_contain_text(slot['port'])
                 screen.locator('#once').click()
-                expect(screen.locator('#device-info')).to_contain_text('once')
+                expect(screen.locator('#device-info')).to_contain_text('Allowed once')
                 expect(screen.locator('#import-name')).to_have_value(slot['name'])
                 expect(screen.locator('#import-name')).not_to_be_editable()
                 screen.locator('#inventory').click()
@@ -638,3 +638,4 @@ def simultaneous(base,mount,share,uid,gid,evidence,*,image_id=None):
     with supervisor_session(JournalStore(journal_dir),service.backend,rediscover=unexpected_scan) as stopped:
         assert stopped.status()==dict(enabled=False,active=(),blocked=())
         print('PASS: explicit disable survives supervisor restart',flush=True)
+
