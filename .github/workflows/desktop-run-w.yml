@@ -137,6 +137,9 @@ jobs:
           $id = 'xel-lab-' + [Guid]::NewGuid().ToString()
           $policy = Join-Path $env:RUNNER_TEMP 'empty-policy.json'
           ConvertTo-Json -InputObject @(@{port=$id;serial=$id}) -Compress | Set-Content -LiteralPath $policy -Encoding utf8NoBOM
+          $inventory = & ./bundle/unpacked/XelDeviceAuthority/XelDeviceAuthority.exe --inventory
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged Windows storage inventory failed' }
+          $null = ($inventory -join "`n") | ConvertFrom-Json
           $setup = './bundle/unpacked/setup-windows-authority.ps1'
           $task = 'XelDeviceAuthority-Development'
           $client = Join-Path $env:RUNNER_TEMP 'xel-installed/XelDesktop.exe'
@@ -163,3 +166,7 @@ jobs:
           } finally {
             & $setup -Action Disable
           }
+          # The expected failed connection after disabling produced exit
+          # code 1. The checks above already rejected any unexpected success.
+          # Explicitly exit zero only after all assertions and cleanup passed.
+          exit 0
