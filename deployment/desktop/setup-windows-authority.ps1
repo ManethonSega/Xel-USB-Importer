@@ -24,10 +24,10 @@ switch($Action){
   [IO.File]::WriteAllText($policy,($json -join "`n"),[Text.UTF8Encoding]::new($false))
   & icacls.exe $policy /setowner '*S-1-5-32-544' | Out-Null
   if($LASTEXITCODE -ne 0){throw 'Could not establish authority policy owner'}
-  $action=New-ScheduledTaskAction -Execute $exe -Argument ('--policy "'+$policy+'"') -WorkingDirectory $target
+  $taskAction=New-ScheduledTaskAction -Execute $exe -Argument ('--policy "'+$policy+'"') -WorkingDirectory $target
   $trigger=New-ScheduledTaskTrigger -AtStartup
   $settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval ([TimeSpan]::FromMinutes(1)) -MultipleInstances IgnoreNew
-  $definition=New-ScheduledTask -Action $action -Trigger $trigger -Settings $settings -Principal (New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest)
+  $definition=New-ScheduledTask -Action $taskAction -Trigger $trigger -Settings $settings -Principal (New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest)
   $definition.Settings.Enabled=$false
   Register-ScheduledTask -TaskName $task -InputObject $definition | Out-Null
   Write-Output 'Installed disabled. Enable explicitly using this same setup.'
