@@ -2,7 +2,7 @@
 
 [Plan](RUN_W.md) · [Evidence](evidence/run-w/STATUS.md)
 
-The Windows and Linux desktop run is in progress. Saved-image development and package qualification are separate from physical-device acceptance. No C or D+ requirements have been closed or changed by this branch.
+The Windows and Linux desktop run is in progress. The opt-in protected-source helpers and integrated direct block workflows are implemented, and both hosted virtual-device journeys passed. Remaining gates include native USB connection and administrator-service installation qualification, target physical hardware, damaged-media imaging, NAS use, complete parity and release packaging. No C or D+ requirements have been closed or changed by this branch.
 
 # Run 23 complete in software | Run 24 on hold
 

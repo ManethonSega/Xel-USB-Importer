@@ -89,11 +89,11 @@ The goal is to plug USB drives into a Windows or Linux PC, open Xel from the des
 | Desktop screens, workflow rules, job queue, selections, scheduling, reports, image catalog and portable verification logic | Installer, startup service, permissions, credential storage, USB detection, disk protection, safe removal and resource enforcement |
 | Common data formats, known test files and expected results | Native recovery binaries, filesystem access, network shares, crash recovery and hardware checks |
 
-**Implementation choice.** Use the existing Python runtime and a shared native Tk desktop interface for W and L. The previous Avalonia suggestion was an option, but preserving the repository's Python language and avoiding a second runtime reduces porting work. This branch uses pinned pytsk3 wheels on both platforms for saved-image parsing. Preserve C and D+ unchanged. Share source, database schema, job and report logic. Keep device access, source protection, destination handling, worker isolation and packaging platform-specific.
+**Implementation choice.** Use the existing Python runtime and a shared native Tk desktop interface for W and L. The previous Avalonia suggestion was an option, but preserving the repository's Python language and avoiding a second runtime reduces porting work. This branch uses pinned pytsk3 wheels on both platforms for parsing saved images and protected read-only block streams. Preserve C and D+ unchanged. Share source, database schema, job and report logic. Keep device access, source protection, destination handling, worker isolation and packaging platform-specific.
 
 **Linux rule.** L runs directly on Linux. Before a physical source is exposed, the Linux adapter must prove pre-mount protection and source/destination separation, using the existing C and D+ protected-device design. No Windows post-mount exception applies to L. Keep device writes unavailable if proof fails.
 
-The current candidate is restricted to regular saved-image files. See [the Run W/L evidence ledger](evidence/run-w/STATUS.md) for what is implemented and what remains open. This restriction is a development state, not a scope reduction.
+The current candidate includes an independent opt-in, administrator-installed device helper and an ordinary desktop client on both platforms. It supports approved protected connected sources, scheduled direct recovery scans, two-source imports and resilient healthy image copies. Hosted virtual-disk evidence demonstrates native read-only handles and the integrated desktop workflows, not USB connection event/service or target hardware qualification. See [the Run W/L evidence ledger](evidence/run-w/STATUS.md) for precise implementation and qualification gaps. No scope is waived.
 
 ### Reuse boundaries
 

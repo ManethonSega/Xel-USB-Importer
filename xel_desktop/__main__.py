@@ -1,5 +1,6 @@
 """Native desktop launcher and ordinary-user background process entry."""
 import argparse
+import json
 import multiprocessing
 from pathlib import Path
 from xel_desktop.jobs import Workspace
@@ -17,6 +18,7 @@ def main():
     g.add_argument("--backup",type=Path)
     g.add_argument("--restore",type=Path)
     g.add_argument("--stop-coordinator",action="store_true")
+    g.add_argument("--list-protected-sources", action="store_true")
     opts=p.parse_args()
     if opts.restore:
         from xel_desktop.maintenance import restore
@@ -28,6 +30,9 @@ def main():
         backup(ws,opts.backup)
     elif opts.stop_coordinator:
         with (ws.state/"coordinator.stop").open("a"):pass
+    elif opts.list_protected_sources:
+        from xel_desktop.live import list_sources
+        print(json.dumps(list_sources(ws.state)))
     elif opts.coordinator:coordinate(ws)
     elif opts.worker:run_job(ws,opts.worker)
     elif opts.self_test:

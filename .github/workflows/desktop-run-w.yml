@@ -96,3 +96,70 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Installed workflow failed' }
           & (Join-Path $dest 'XelDesktop.exe') --state (Join-Path $env:RUNNER_TEMP 'xel-gui') --smoke
           if ($LASTEXITCODE -ne 0) { throw 'Installed GUI failed' }
+      - name: Packaged Linux authority setup and lifecycle
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          cd bundle/unpacked
+          # A new non-existent, unique USB identity; never authorize any
+          # actually connected medium or invoke a device-write action.
+          id="xel-lab-$(cat /proc/sys/kernel/random/uuid)"
+          printf '[{"port":"%s","serial":"%s"}]\n' "$id" "$id" > "$RUNNER_TEMP/empty-policy.json"
+          sudo sh setup-linux-authority.sh install "$RUNNER_TEMP/empty-policy.json"
+          trap 'sudo sh setup-linux-authority.sh disable' EXIT
+          if sudo systemctl is-active --quiet xel-device-authority.service; then exit 1; fi
+          test ! -f /etc/udev/rules.d/99-xel-device-authority.rules
+          state="$RUNNER_TEMP/xel-authority-client"
+          mkdir -m 700 "$state"
+          (umask 077; sudo sh setup-linux-authority.sh receipt > "$state/device-authority.json")
+          sudo sh setup-linux-authority.sh enable
+          result=""
+          for i in $(seq 1 15); do
+            if result=$("$RUNNER_TEMP/xel-installed/XelDesktop" --state "$state" --list-protected-sources 2>/dev/null); then break; fi
+            sleep 2
+          done
+          test "$result" = '[]'
+          sudo systemctl is-active --quiet xel-device-authority.service
+          sudo sh setup-linux-authority.sh disable
+          if sudo systemctl is-active --quiet xel-device-authority.service; then exit 1; fi
+          test ! -f /etc/udev/rules.d/99-xel-device-authority.rules
+          if "$RUNNER_TEMP/xel-installed/XelDesktop" --state "$state" --list-protected-sources >/dev/null 2>&1; then exit 1; fi
+          trap - EXIT
+          echo "PASS: installed disabled, enabled authenticated ordinary-user empty-source listing, disabled and disconnected"
+      - name: Packaged Windows authority setup and lifecycle
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Hosted disposable runner required' }
+          $id = 'xel-lab-' + [Guid]::NewGuid().ToString()
+          $policy = Join-Path $env:RUNNER_TEMP 'empty-policy.json'
+          ConvertTo-Json -InputObject @(@{port=$id;serial=$id}) -Compress | Set-Content -LiteralPath $policy -Encoding utf8NoBOM
+          $setup = './bundle/unpacked/setup-windows-authority.ps1'
+          $task = 'XelDeviceAuthority-Development'
+          $client = Join-Path $env:RUNNER_TEMP 'xel-installed/XelDesktop.exe'
+          $state = Join-Path $env:RUNNER_TEMP 'xel-authority-client'
+          & $setup -Action Install -Approvals $policy
+          try {
+            if ((Get-ScheduledTask -TaskName $task).State -ne 'Disabled') { throw 'Expected installed disabled task' }
+            New-Item -ItemType Directory -Path $state | Out-Null
+            $receipt = & $setup -Action Receipt
+            [IO.File]::WriteAllText((Join-Path $state 'device-authority.json'),($receipt -join "`n"),[Text.UTF8Encoding]::new($false))
+            & $setup -Action Enable
+            $result = ''
+            for ($i=0; $i -lt 15; $i++) {
+              $result = & $client --state $state --list-protected-sources 2>$null
+              if ($LASTEXITCODE -eq 0) { break }
+              Start-Sleep -Seconds 2
+            }
+            if ($result -ne '[]' -or $LASTEXITCODE -ne 0) { throw 'Installed authority unavailable or unexpected sources' }
+            & $setup -Action Disable
+            if ((Get-ScheduledTask -TaskName $task).State -ne 'Disabled') { throw 'Authority not disabled' }
+            $null = & $client --state $state --list-protected-sources 2>$null
+            if ($LASTEXITCODE -eq 0) { throw 'Disabled authority still accepting connections' }
+            Write-Output 'PASS: installed disabled, enabled authenticated empty-source listing, disabled and disconnected'
+          } finally {
+            & $setup -Action Disable
+          }
