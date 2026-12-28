@@ -2,6 +2,7 @@
 import argparse
 import json
 import multiprocessing
+import sys
 from pathlib import Path
 from xel_desktop.jobs import Workspace
 from xel_desktop.runtime import coordinate, default_state, run_job
@@ -33,7 +34,7 @@ def main():
     elif opts.list_protected_sources:
         from xel_desktop.live import list_sources
         print(json.dumps(list_sources(ws.state)))
-    elif opts.coordinator:coordinate(ws)
+    elif opts.coordinator:coordinate(ws,idle_timeout=30 if getattr(sys,"xel_portable",False) else 0)
     elif opts.worker:run_job(ws,opts.worker)
     elif opts.self_test:
         from xel_desktop.selftest import exercise
@@ -46,3 +47,4 @@ def main():
         root.mainloop()
 
 if __name__=="__main__":main()
+

@@ -49,6 +49,27 @@ def main():
        "platform":sys.platform,"python":sys.version,"pytsk3":d.version,
        "build_tool":importlib.metadata.version("pyinstaller"),"physical_usb":"optional_authority_development_not_hardware_qualified",
        "parser_source":"https://pypi.org/project/pytsk3/20261210/"},indent=2)+"\n")
+    if os.name=="nt":
+        portable = work/"portable"
+        portable.mkdir()
+        subprocess.run([sys.executable,"-m","PyInstaller","--noconfirm","--clean",
+                        "--onefile","--windowed","--noupx","--name","Xel","--distpath",str(portable),
+                        "--workpath",str(work/"build"),"--specpath",str(work),"--paths",str(root),
+                        str(base/"launch_portable.py")],check=True,cwd=root)
+        usb = portable/"USB tools"
+        usb.mkdir()
+        for name in ("XelSetup","XelDeviceAuthority"):
+            shutil.copytree(bundle/name,usb/name)
+        shutil.copy2(bundle/helper_setup,usb/helper_setup)
+        shutil.copytree(notices,portable/"dependency-notices")
+        for name in ("runtime.json","LICENSE"):
+            if (bundle/name).exists():
+                shutil.copy2(bundle/name,portable/name)
+        shutil.copy2(base/"START-HERE.txt",portable/"START-HERE.txt")
+        with (portable/"SHA256SUMS.txt").open("x",encoding="utf-8") as receipt:
+            for file in sorted(portable.rglob("*")):
+                if file.is_file() and file.name!="SHA256SUMS.txt":
+                    receipt.write(hashlib.sha256(file.read_bytes()).hexdigest()+"  "+file.relative_to(portable).as_posix()+"\n")
     output=shutil.make_archive(str(work/"XelDesktop-dev"),"zip" if os.name=="nt" else "gztar",bundle)
     h=hashlib.sha256()
     with open(output,"rb") as f:

@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import time
+import sys
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
 from .runtime import start_worker
@@ -35,9 +36,9 @@ class Desktop:
         self.style = ttk.Style(root)
         self.filter = ""
         self.style.theme_use("clam")
-        root.geometry("1160x740")
+        root.geometry(f"{min(1160,root.winfo_screenwidth()-32)}x{min(740,root.winfo_screenheight()-108)}")
         root.minsize(890, 620)
-        root.title("Xel USB Importer   |   Development")
+        root.title("Xel USB Importer   |   Portable preview" if getattr(sys,"xel_portable",False) else "Xel USB Importer   |   Development")
         self.nav = tk.Frame(root, bg="#103135")
         self.nav.pack(side="left", fill="y")
         tk.Label(self.nav, text="Xel   /   USB", bg="#103135", fg="#86ebd4",
@@ -205,7 +206,8 @@ class Desktop:
         if (self.w.state/"device-authority.json").exists():
             self.refresh_drives()
         else:
-            self.status.set("Open XelSetup to approve disposable drives first.")
+            self.status.set("USB tools contains the optional XelSetup. Approve only disposable drives."
+                            if getattr(sys,"xel_portable",False) else "Open XelSetup to approve disposable drives first.")
 
     def pair(self):
         from .live import ClientSession
@@ -268,6 +270,27 @@ class Desktop:
     def chosen(self, key):
         self.image = key
         self.open(self.page if self.page in (2,3,4) else 2)
+
+    def sample(self):
+        def prepare():
+            from xel_importer.raw_fixture import whole_disk
+            path = self.w.state/"Sample drive.raw"
+            data = whole_disk("fixture-a")
+            try:
+                with path.open("xb") as f:
+                    f.write(data)
+            except FileExistsError:
+                from .paths import read_file
+                with read_file(path) as f:
+                    if f.read(len(data)+1)!=data:
+                        raise ValueError("An existing sample has changed. It was left untouched.")
+            with self.w.connect() as c:
+                row = c.execute("SELECT id FROM images WHERE path=? ORDER BY rowid DESC LIMIT 1",
+                                (str(path),)).fetchone()
+            key = row[0] if row else self.w.register(path)
+            self.w.index(key)
+            return key
+        self.work("Opening a disposable sample…",prepare,self.chosen)
 
     def add(self):
         path = filedialog.askopenfilename(parent=self.root, title="Open a saved raw disk image")
@@ -504,6 +527,7 @@ class Desktop:
             bar = self.bar()
             self.button(bar, "Connected drives", lambda:self.open(1), True)
             self.button(bar, "Open disk image", self.add)
+            self.button(bar, "Try sample", self.sample)
             self.button(bar, "History and reports", lambda:self.open(7))
             self.note("Current transfers",True)
         else:

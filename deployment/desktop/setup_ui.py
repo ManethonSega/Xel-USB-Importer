@@ -131,6 +131,10 @@ def main():
         scroll.pack(fill="x")
         actions = [("Refresh","Inventory"),("Install disabled","Install"),("Enable","Enable"),
                    ("Disable","Disable"),("Private receipt","Receipt")]
+    elif not (BASE/"XelDesktop").exists():
+        note("Use Xel.exe directly. Only the optional USB service needs administrator setup. "
+             "An administrator must open a verified copy of XelSetup from a protected folder.")
+        actions = []
     else:
         note("Install for this account in a new folder. Existing installations are preserved. "
              "The transfer coordinator will start when you sign in.")

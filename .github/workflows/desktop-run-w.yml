@@ -58,6 +58,32 @@ jobs:
         run: python tests/ui_gallery.py {linux,windows}-{dashboard,selection,history}.png
       - name: Build separate offline package
         run: python deployment/desktop/package.py
+      - name: Run the single Windows executable with no adjacent files or Python on PATH
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $stage = Join-Path $env:RUNNER_TEMP 'Xel portable clean room'
+          New-Item -Type Directory -Path $stage | Out-Null
+          Copy-Item desktop-dist/portable/Xel.exe $stage
+          Set-Location $stage
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          Remove-Item Env:PYTHONPATH, Env:PYTHONHOME -ErrorAction SilentlyContinue
+          $p = Start-Process -FilePath "$stage\Xel.exe" -ArgumentList '--portable-trial' -PassThru
+          if (-not $p.WaitForExit(170000)) { throw 'Portable journey timed out' }
+          if ($p.ExitCode -ne 0) {
+            if (Test-Path trial-error.txt) { Get-Content trial-error.txt }
+            throw "Portable application failed with exit code $($p.ExitCode)"
+          }
+          Write-Output 'PASS standalone window, sample, recovery, imaging and separate verified background import'
+          Get-FileHash Xel.exe -Algorithm SHA256
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: Xel-USB-Importer-Windows-x64
+          path: desktop-dist/portable/
+          if-no-files-found: error
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         with:
           name: XelDesktop-dev-${{ matrix.platform }}

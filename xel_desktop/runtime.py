@@ -41,6 +41,9 @@ def start_worker(workspace,kind,*args):
              "stderr":subprocess.DEVNULL,"close_fds":True}
     if os.name=="nt":options["creationflags"]=subprocess.CREATE_NO_WINDOW|subprocess.CREATE_NEW_PROCESS_GROUP
     else:options["start_new_session"]=True
+    if getattr(sys,"xel_portable",False):
+        # The child can outlive the one-file GUI and needs its own extraction.
+        options["env"] = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")
     return subprocess.Popen(command("--state",str(workspace.state),kind,*args),**options)
 
 def run_job(workspace,key):
@@ -102,6 +105,9 @@ def coordinate(workspace,*,idle_timeout=0):
             time.sleep(.5)
 
 def default_state():
+    if getattr(sys,"xel_portable",False):
+        return Path(os.environ["LOCALAPPDATA"])/"XelDesktop"/"portable-state"
     if os.name=="nt":
         return Path(os.environ["LOCALAPPDATA"])/"XelDesktop"/"state"
     return Path(os.environ.get("XDG_STATE_HOME",Path.home()/".local/state"))/"xel-desktop"
+
