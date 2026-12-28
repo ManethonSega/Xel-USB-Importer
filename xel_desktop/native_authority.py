@@ -18,6 +18,7 @@ import secrets
 import stat
 import struct
 import subprocess
+import sys
 import time
 from .block_reader import ProtectedBlock, _windows_api
 from .live import Authority, Broker, Source, encode
@@ -190,8 +191,33 @@ def linux_open(row):
     except BaseException:os.close(fd);raise
 
 
+def system_powershell(script, *, extra_env=None, **kwargs):
+    """Use only the system PowerShell and system module/library paths.
+    Frozen Python's DLL directory is inherited by children on Windows:
+    do not allow its bundled DLLs or a caller's PS7 module path to alter
+    the system Storage or Security module. Restore the frozen search path
+    afterwards for the authority's own runtime.
+    """
+    root=Path(os.environ['SystemRoot'])
+    system=root/'System32'
+    ps=system/'WindowsPowerShell'/'v1.0'
+    env=dict(os.environ)
+    env['PATH']=os.pathsep.join(map(str,(system,root,ps)))
+    env['PSModulePath']=str(ps/'Modules')
+    if extra_env:env.update(extra_env)
+    prefix="[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); [Console]::InputEncoding=[Text.UTF8Encoding]::new($false);\n"
+    frozen=getattr(sys,'frozen',False)
+    k=ctypes.WinDLL('kernel32',use_last_error=True)
+    k.SetDllDirectoryW.argtypes=[ctypes.c_wchar_p];k.SetDllDirectoryW.restype=ctypes.c_int
+    if frozen and not k.SetDllDirectoryW(None):raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        return subprocess.run([str(ps/'powershell.exe'),'-NoProfile','-NonInteractive','-Command',prefix+script],
+                              env=env,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),**kwargs)
+    finally:
+        if frozen and not k.SetDllDirectoryW(str(sys._MEIPASS)):raise ctypes.WinError(ctypes.get_last_error())
+
+
 def windows_rows():
-    system=Path(os.environ['SystemRoot'])/'System32'/'WindowsPowerShell'/'v1.0'/'powershell.exe'
     script=r'''
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false)
@@ -208,7 +234,7 @@ Get-Disk | Where-Object {$_.BusType -eq 'USB'} | ForEach-Object {
 }
 )|ConvertTo-Json -Compress
 '''
-    result=subprocess.run([str(system),'-NoProfile','-NonInteractive','-Command',script],capture_output=True,check=True,timeout=20,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+    result=system_powershell(script,capture_output=True,check=True,timeout=20)
     data=json.loads(result.stdout.decode('utf-8-sig') or '[]')
     if isinstance(data,dict):data=[data]
     if not isinstance(data,list):raise Denied('Windows storage inventory unavailable')
@@ -260,7 +286,6 @@ def windows_provider_protect(row):
     # Storage provider updates the mounted volume stack; the raw IOCTL is
     # deliberately NOT used (a disposable hosted trial changed a marker after
     # the raw attribute succeeded). Never pass a request-supplied path or number.
-    system=Path(os.environ['SystemRoot'])/'System32'/'WindowsPowerShell'/'v1.0'/'powershell.exe'
     script=r"""
 $ErrorActionPreference='Stop'
 $r=[Console]::In.ReadLine() | ConvertFrom-Json
@@ -273,7 +298,7 @@ foreach($p in $(if($d[0].PartitionStyle -ne 'RAW'){@(Get-Partition -DiskNumber $
 }
 Set-Disk -InputObject $d[0] -IsReadOnly $true -ErrorAction Stop
 """
-    subprocess.run([str(system),'-NoProfile','-NonInteractive','-Command',script],input=json.dumps(row)+'\n',text=True,capture_output=True,check=True,timeout=30,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+    system_powershell(script,input=json.dumps(row).encode('ascii')+b'\n',capture_output=True,check=True,timeout=30)
 
 
 def windows_open(row):
@@ -363,7 +388,6 @@ def windows_policy_path(path):
     if path.absolute()!=expected:raise Denied('Use the protected Program Files XelDeviceAuthority authority.json policy')
     if any(getattr(x.lstat(),'st_file_attributes',0)&0x400 for x in (expected,root,root.parent)):
         raise Denied('Authority policy reparse path refused')
-    system=Path(os.environ['SystemRoot'])/'System32'/'WindowsPowerShell'/'v1.0'/'powershell.exe'
     script=r"""
 $ErrorActionPreference='Stop'
 $trusted=@('S-1-5-18','S-1-5-32-544')
@@ -377,8 +401,7 @@ foreach($p in @($env:XEL_AUTHORITY_POLICY, (Split-Path -Parent $env:XEL_AUTHORIT
  }
 }
 """
-    env=dict(os.environ);env['XEL_AUTHORITY_POLICY']=str(expected)
-    result=subprocess.run([str(system),'-NoProfile','-NonInteractive','-Command',script],env=env,timeout=15,capture_output=True)
+    result=system_powershell(script,extra_env={'XEL_AUTHORITY_POLICY':str(expected)},timeout=15,capture_output=True)
     if result.returncode:
         raise Denied('Authority ACL verification failed: '+result.stderr.decode('utf-8','replace')[:400])
     return expected
