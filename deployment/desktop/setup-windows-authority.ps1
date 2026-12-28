@@ -13,17 +13,28 @@ switch($Action){
   if(-not $Approvals){throw 'Specify reviewed approvals JSON'}
   if((Test-Path -LiteralPath $target) -or (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue)){throw 'Existing installation preserved; review it before upgrading.'}
   New-Item -ItemType Directory -Path $target | Out-Null
-  # Explicitly grant SYSTEM and Builtin Administrators only, by invariant SID.
-  & icacls.exe $target /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
-  if($LASTEXITCODE -ne 0){throw 'Could not establish authority directory ACL'}
-  & icacls.exe $target /setowner '*S-1-5-32-544' | Out-Null
-  if($LASTEXITCODE -ne 0){throw 'Could not establish authority directory owner'}
+  # Fresh path only: construct a protected DACL containing exactly the two
+  # trusted SID principals. No inherited or preexisting explicit allow rules.
+  $adminSid=[Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')
+  $systemSid=[Security.Principal.SecurityIdentifier]::new('S-1-5-18')
+  $dirAcl=[Security.AccessControl.DirectorySecurity]::new()
+  $dirAcl.SetAccessRuleProtection($true,$false)
+  $dirAcl.SetOwner($adminSid)
+  foreach ($sid in @($adminSid,$systemSid)) {
+    $dirAcl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($sid,'FullControl',([Security.AccessControl.InheritanceFlags]'ContainerInherit, ObjectInherit'),'None','Allow'))
+  }
+  Set-Acl -LiteralPath $target -AclObject $dirAcl
   Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'XelDeviceAuthority') -Force | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $target -Recurse }
   $json= & $exe --new-policy $Approvals
   if($LASTEXITCODE -ne 0){throw 'Invalid approvals'}
   [IO.File]::WriteAllText($policy,($json -join "`n"),[Text.UTF8Encoding]::new($false))
-  & icacls.exe $policy /setowner '*S-1-5-32-544' | Out-Null
-  if($LASTEXITCODE -ne 0){throw 'Could not establish authority policy owner'}
+  $fileAcl=[Security.AccessControl.FileSecurity]::new()
+  $fileAcl.SetAccessRuleProtection($true,$false)
+  $fileAcl.SetOwner($adminSid)
+  foreach ($sid in @($adminSid,$systemSid)) {
+    $fileAcl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($sid,'FullControl','Allow'))
+  }
+  Set-Acl -LiteralPath $policy -AclObject $fileAcl
   $taskAction=New-ScheduledTaskAction -Execute $exe -Argument ('--policy "'+$policy+'"') -WorkingDirectory $target
   $trigger=New-ScheduledTaskTrigger -AtStartup
   $settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval ([TimeSpan]::FromMinutes(1)) -MultipleInstances IgnoreNew

@@ -371,14 +371,16 @@ foreach($p in @($env:XEL_AUTHORITY_POLICY, (Split-Path -Parent $env:XEL_AUTHORIT
  $acl=Get-Acl -LiteralPath $p
  $owner=$acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value
  if($owner -notin $trusted){throw 'Authority ACL owner not administrator or SYSTEM'}
- foreach($r in $acl.Access){
-  $sid=$r.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value
+ foreach($r in $acl.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier])){
+  $sid=$r.IdentityReference.Value
   if($r.AccessControlType -eq 'Allow' -and $sid -notin $trusted){throw 'Authority policy directory must have administrator/SYSTEM permissions only'}
  }
 }
 """
     env=dict(os.environ);env['XEL_AUTHORITY_POLICY']=str(expected)
-    subprocess.run([str(system),'-NoProfile','-NonInteractive','-Command',script],env=env,check=True,timeout=10,capture_output=True)
+    result=subprocess.run([str(system),'-NoProfile','-NonInteractive','-Command',script],env=env,timeout=15,capture_output=True)
+    if result.returncode:
+        raise Denied('Authority ACL verification failed: '+result.stderr.decode('utf-8','replace')[:400])
     return expected
 
 
