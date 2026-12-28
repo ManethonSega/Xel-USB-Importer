@@ -107,7 +107,7 @@ def stale_preflight_cases(page,origin,width,kind,capture):
         if not decision.is_visible():page.get_by_text("Device controls",exact=True).click()
         decision.click()
         expect(page.locator("#message")).to_have_text("Source permission updated")
-        expect(page.locator("#device-info")).not_to_contain_text(" · once")
+        expect(page.locator("#device-info")).not_to_contain_text("One-time access")
         navigate(page,panel)
         release()
         expect(target).to_be_disabled()
@@ -317,7 +317,7 @@ def main():
                         try:
                             with page.expect_request(registry_url):
                                 page.get_by_role("button",name="Allow once").click()
-                            expect(page.locator("#device-info")).to_contain_text("once")
+                            expect(page.locator("#device-info")).to_contain_text("One-time access")
                             expect(page.locator("#preview")).to_be_disabled(timeout=1000)
                         finally:
                             page.unroute(registry_url,hold_registry)
