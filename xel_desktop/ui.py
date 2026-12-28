@@ -1,229 +1,643 @@
-"""One native-window interface for the Windows and Linux desktop candidates."""
+"""Shared, unprivileged Windows and Linux user interface."""
 import concurrent.futures
 import csv
 import json
+import os
 from pathlib import Path
 import time
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
-
-from .jobs import Workspace
 from .runtime import start_worker
 
+PAGES = ("Dashboard", "Connected drives", "Import files", "Create disk image",
+         "Recover files", "Image library", "Transfers", "History and reports", "Settings")
+MODES = dict(files="Import", image="Disk image", deleted="Deleted files",
+             signature="Deep recovery", scan="Scan")
+
+
+def size(n):
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if n < 1000 or unit == "TB":
+            return f"{n:,.1f} {unit}" if unit != "B" else f"{n} B"
+        n /= 1000
+
+
 class Desktop:
-    def __init__(self,root,workspace,*,smoke=False):
-        self.root=root;self.w=workspace;self.image=None;self.parent=();self.category=0;self.after=0
-        self.pool=concurrent.futures.ThreadPoolExecutor(max_workers=1)
-        self.pending=None
-        self.root.title("Xel USB Importer | Desktop development")
-        self.root.geometry("1120x735");self.root.minsize(840,590)
-        style=ttk.Style(root)
-        style.configure("Title.TLabel",font=("TkDefaultFont",17,"bold"))
-        style.configure("Treeview",rowheight=27)
-        outer=ttk.Frame(root,padding=16);outer.pack(fill="both",expand=True)
-        ttk.Label(outer,text="Xel USB Importer",style="Title.TLabel").pack(anchor="w")
-        ttk.Label(outer,text="Desktop development build · Saved images and approved protected sources").pack(anchor="w",pady=(2,10))
-        bar=ttk.Frame(outer);bar.pack(fill="x")
-        ttk.Button(bar,text="Add saved raw image",command=self.add).pack(side="left")
-        self.images=ttk.Combobox(bar,state="readonly",width=58)
-        self.images.pack(side="left",padx=8,fill="x",expand=True)
-        self.images.bind("<<ComboboxSelected>>",lambda _:self.select_image())
-        ttk.Button(bar,text="Index image",command=self.index).pack(side="left")
-        ttk.Button(bar,text="Protected USB",command=self.usb).pack(side="left",padx=(4,0))
-        self.status=tk.StringVar(value="Choose a disposable test image to begin.")
-        ttk.Label(outer,textvariable=self.status,wraplength=950).pack(anchor="w",pady=8)
-        nav=ttk.Frame(outer);nav.pack(fill="x")
-        for label,cb in [("Folders",lambda:self.set_view(0)),("Deleted records",lambda:self.set_view(1)),
-                         ("Signature search",self.scan),("Up",self.up),("Next page",self.next)]:
-            ttk.Button(nav,text=label,command=cb).pack(side="left",padx=(0,4))
-        self.search=tk.StringVar()
-        ttk.Entry(nav,textvariable=self.search,width=20).pack(side="left",padx=8,fill="x",expand=True)
-        ttk.Button(nav,text="Find paths",command=self.find).pack(side="left")
-        self.location=tk.StringVar(value="/")
-        ttk.Label(outer,textvariable=self.location).pack(anchor="w",pady=5)
-        body=ttk.Frame(outer);body.pack(fill="both",expand=True)
-        self.tree=ttk.Treeview(body,columns=("name","kind","bytes","note"),show="headings",selectmode="extended")
-        for col,name,w in [("name","Name / path",330),("kind","Type",92),("bytes","Bytes",100),("note","Review",330)]:
-            self.tree.heading(col,text=name);self.tree.column(col,width=w)
-        self.tree.pack(side="left",fill="both",expand=True)
-        scroll=ttk.Scrollbar(body,orient="vertical",command=self.tree.yview);scroll.pack(side="right",fill="y")
-        self.tree.configure(yscrollcommand=scroll.set)
-        self.tree.bind("<Double-1>",lambda _:self.enter())
-        actions=ttk.Frame(outer);actions.pack(fill="x",pady=(8,8))
-        for label,fn in [("Import all files",lambda:self.submit("files",False)),
-                         ("Export selection",lambda:self.submit({0:"files",1:"deleted",2:"signature"}[self.category],True)),
-                         ("Create complete disk image",lambda:self.submit("image",False)),("Schedule scan",lambda:self.submit("scan",False))]:
-            ttk.Button(actions,text=label,command=fn).pack(side="left",padx=(0,6))
-        ttk.Label(actions,text="Delay (minutes)").pack(side="left",padx=(8,4))
-        self.delay=tk.StringVar(value="0");ttk.Spinbox(actions,from_=0,to=1440,width=6,textvariable=self.delay).pack(side="left")
-        ttk.Separator(outer).pack(fill="x",pady=5)
-        ttk.Label(outer,text="Jobs and reports",font=("TkDefaultFont",12,"bold")).pack(anchor="w")
-        self.jobs=ttk.Treeview(outer,columns=("status","mode","counts","message"),height=5,show="headings")
-        for col,title,w in [("status","Status",110),("mode","Operation",100),("counts","Entries",245),("message","Details",460)]:
-            self.jobs.heading(col,text=title);self.jobs.column(col,width=w)
-        self.jobs.pack(fill="x")
-        controls=ttk.Frame(outer);controls.pack(fill="x",pady=6)
-        for label,cb in [("Pause",lambda:self.control("pause")),("Continue",lambda:self.control("resume")),
-                          ("Cancel",lambda:self.control("cancel")),("Save report",self.report)]:
-            ttk.Button(controls,text=label,command=cb).pack(side="left",padx=(0,6))
-        self.rows={}
-        self.refresh_images()
+    def __init__(self, root, workspace, *, smoke=False):
+        self.root, self.w, self.smoke = root, workspace, smoke
+        self.pool = concurrent.futures.ThreadPoolExecutor(max_workers=2)
+        self.pending = self.image = self.page = None
+        self.baskets, self.samples, self.links = {}, {}, {}
+        self.delay = tk.StringVar(value="0")
+        self.status = tk.StringVar(value="Development build   •   Use disposable test media only.")
+        self.dark = tk.BooleanVar(value=(workspace.state/"dark").is_dir())
+        self.large = tk.BooleanVar(value=(workspace.state/"large").is_dir())
+        self.style = ttk.Style(root)
+        self.style.theme_use("clam")
+        root.geometry("1160x740")
+        root.minsize(890, 620)
+        root.title("Xel USB Importer   |   Development")
+        self.nav = tk.Frame(root, bg="#103135")
+        self.nav.pack(side="left", fill="y")
+        tk.Label(self.nav, text="Xel   /   USB", bg="#103135", fg="#86ebd4",
+                 font=("TkDefaultFont", 17, "bold")).pack(anchor="w", padx=19, pady=26)
+        for i, title in enumerate(PAGES):
+            def go(event=None, n=i):
+                self.open(n)
+            link = tk.Button(self.nav, text=title, command=go, anchor="w", relief="flat",
+                             borderwidth=0, padx=14, pady=9, fg="white", highlightthickness=2,
+                             activebackground="#19665e", activeforeground="white",
+                             highlightbackground="#103135", highlightcolor="#83ffe3")
+            link.pack(fill="x", padx=7, pady=(12 if i in (2, 6) else 1, 0))
+            link.bind("<Return>", go)
+            root.bind(f"<Alt-Key-{i+1}>", go)
+            self.links[i] = link
+        main = ttk.Frame(root, padding=(22, 16))
+        main.pack(fill="both", expand=True)
+        self.heading = ttk.Label(main, style="Title.TLabel")
+        self.heading.pack(anchor="w", pady=(0, 10))
+        self.foot = ttk.Label(main, textvariable=self.status, wraplength=640)
+        self.foot.pack(side="bottom", anchor="w", pady=(10, 0))
+        self.body = ttk.Frame(main)
+        self.body.pack(fill="both", expand=True)
+        self.theme()
+        self.open(0)
         if not smoke:
-            start_worker(self.w,"--coordinator")
+            start_worker(self.w, "--coordinator")
             self.tick()
 
-    def safe(self,fn):
-        try:return fn()
-        except Exception as exc:messagebox.showerror("Xel",str(exc),parent=self.root)
+    def theme(self):
+        bg, ink, field = ("#172629", "#effffc", "#203739") if self.dark.get() else (
+            "#f3f8f7", "#123636", "#ffffff")
+        n = 12 if self.large.get() else 10
+        s = self.style
+        s.configure(".", font=("TkDefaultFont", n), background=bg, foreground=ink)
+        s.configure("Title.TLabel", font=("TkDefaultFont", n+10, "bold"))
+        s.configure("Sub.TLabel", font=("TkDefaultFont", n+2, "bold"))
+        s.configure("Treeview", background=field, fieldbackground=field,
+                    foreground=ink, rowheight=n*3+4)
+        s.configure("Treeview.Heading", background=bg, foreground=ink, padding=6)
+        for name in ("Treeview", "TEntry", "TSpinbox", "TCombobox"):
+            s.configure(name, fieldbackground=field, foreground=ink, insertcolor=ink)
+            s.map(name, background=[("selected", "#076c62")],
+                  foreground=[("selected", "white"), ("readonly", ink)],
+                  fieldbackground=[("readonly", field)])
+        for name, normal, color in (("TButton", field, ink), ("Go.TButton", "#00695e", "white")):
+            s.configure(name, background=normal, foreground=color, padding=(9, 7), width=-1)
+            s.map(name, background=[("disabled", bg), ("active", "#105c58")],
+                  foreground=[("disabled", "#839594"), ("active", "white")])
+        s.map("TCheckbutton", background=[("active", bg)])
+        s.configure("Horizontal.TProgressbar", background="#018575", troughcolor=field)
+        for link in self.links.values():
+            link.configure(font=("TkDefaultFont", n))
 
-    def async_work(self,label,fn,done):
+    def bar(self):
+        bar = ttk.Frame(self.body)
+        bar.pack(fill="x", pady=4)
+        return bar
+
+    def note(self, text, strong=False):
+        w = ttk.Label(self.body, text=text, style="Sub.TLabel" if strong else "TLabel",
+                      wraplength=620, justify="left")
+        w.pack(anchor="w", pady=5)
+        return w
+
+    def button(self, bar, label, fn, primary=False):
+        b = ttk.Button(bar, text=label, command=fn, style="Go.TButton" if primary else "TButton")
+        b.pack(side="left", padx=(0, 6))
+        return b
+
+    def table(self, columns, multi=False):
+        box = ttk.Frame(self.body)
+        box.pack(fill="both", expand=True, pady=6)
+        tree = ttk.Treeview(box, columns=list(columns), show="headings", height=3,
+                            selectmode="extended" if multi else "browse")
+        for col, width in columns.items():
+            tree.heading(col, text=col, anchor="w")
+            tree.column(col, width=width, minwidth=width, anchor="w")
+        for direction, side, fill in (("x", "bottom", "x"), ("y", "right", "y")):
+            scroll = ttk.Scrollbar(box, orient="horizontal" if direction=="x" else "vertical",
+                                   command=getattr(tree, direction+"view"))
+            scroll.pack(side=side, fill=fill)
+            tree[direction+"scrollcommand"] = scroll.set
+        tree.pack(fill="both", expand=True)
+        return tree
+
+    def work(self, label, fn, done):
         if self.pending:
-            self.status.set("Wait for the current inventory task.")
+            self.status.set("Please wait for the current task to finish.")
             return
-        self.status.set(label);self.pending=self.pool.submit(fn)
+        self.status.set(label)
+        self.pending = self.pool.submit(fn)
         def poll():
             if not self.pending.done():
-                self.root.after(150,poll);return
-            result=self.pending;self.pending=None
-            try:done(result.result())
-            except Exception as exc:self.status.set("Incomplete: "+str(exc))
-        self.root.after(150,poll)
+                self.root.after(100, poll)
+                return
+            result, self.pending = self.pending, None
+            try:
+                self.status.set("Ready")
+                done(result.result())
+            except Exception as exc:
+                self.status.set("Could not finish. " + str(exc)[:280])
+        self.root.after(100, poll)
 
-    def refresh_images(self,new=None):
-        with self.w.connect() as c:
-            self.registered=list(c.execute("SELECT * FROM images ORDER BY rowid"))
-        self.images["values"]=[Path(r["path"]).name+"  ("+r["status"]+")" for r in self.registered]
-        if new:
-            self.images.current(next(i for i,r in enumerate(self.registered) if r["id"]==new))
-            self.select_image()
+    def open(self, n):
+        if self.page in (2, 4) and hasattr(self, "tree") and self.tree.winfo_exists():
+            self.remember()
+        self.page, self.offset = n, 0
+        self.heading.configure(text=PAGES[n])
+        for i, link in self.links.items():
+            link.configure(bg="#12675e" if n==i else "#103135")
+        for child in self.body.winfo_children():
+            child.destroy()
+        if n in (0, 6, 7):
+            self.transfers()
+        elif n == 1:
+            self.drives()
+        elif n == 8:
+            self.settings()
+        else:
+            self.source_page()
+
+    def settings(self):
+        self.note("Display", True)
+        def save(key, variable):
+            path = self.w.state/key
+            try:
+                if variable.get():
+                    path.mkdir(exist_ok=True)
+                elif path.is_dir():
+                    path.rmdir()
+            except OSError as exc:
+                self.status.set(str(exc))
+            self.theme()
+        for key, label, var in (("dark", "Dark mode", self.dark), ("large", "Larger text", self.large)):
+            ttk.Checkbutton(self.body, text=label, variable=var,
+                            command=lambda k=key,v=var:save(k,v)).pack(anchor="w", pady=6)
+        self.note("Keyboard", True)
+        self.note("Alt + 1 through 9 opens each section. Tab moves between controls. "
+                  "Enter opens a folder. Backspace goes up. Hold Ctrl or Shift to select more files.")
+        self.note("Drive protection", True)
+        self.note("Use XelSetup from the verified package to install, enable or disable protection. "
+                  "Keep this app running as a normal user. Pair it using the private setup receipt.")
+        self.button(self.bar(), "Connected drives", lambda:self.open(1), True)
+        self.note("Local diagnostics", True)
+        self.note("Workspace  •  "+str(self.w.state)+"\n"+self.pair_status()+
+                  "\nSee History and reports for transfer errors and verification details.")
+
+    def pair_status(self):
+        return ("Pairing saved. Refresh drives to verify availability." if
+                (self.w.state/"device-authority.json").exists() else "No pairing saved.")
+
+    def drives(self):
+        self.note("Only approved drives with verified read-only access appear here. "
+                  "Changes made before protection began are unknown.")
+        self.note(self.pair_status())
+        bar = self.bar()
+        self.button(bar, "Refresh drives", self.refresh_drives, True)
+        self.button(bar, "Pair with USB service", self.pair)
+        self.devices = self.table({"Drive":195,"Capacity":110,"Protection":165,"Identity":180})
+        self.device_rows = {}
+        bar = self.bar()
+        self.button(bar, "Use selected drive", lambda:self.device(False), True)
+        self.button(bar, "Release Xel access", lambda:self.device(True))
+        if (self.w.state/"device-authority.json").exists():
+            self.refresh_drives()
+        else:
+            self.status.set("Open XelSetup to approve disposable drives first.")
+
+    def pair(self):
+        from .live import ClientSession
+        path = self.w.state/"device-authority.json"
+        if path.exists():
+            self.status.set("Already paired. Use Refresh drives to reconnect.")
+            return
+        value = simpledialog.askstring("Pair USB service", "Paste the private receipt from XelSetup.",
+                                       show="*", parent=self.root)
+        if not value:
+            return
+        def configure():
+            receipt = json.loads(value)
+            session = ClientSession(receipt)
+            try:
+                session.request({"op":"list"})
+            finally:
+                session.close()
+            with os.fdopen(os.open(path, os.O_CREAT|os.O_EXCL|os.O_WRONLY, 0o600),"w") as f:
+                json.dump(receipt, f)
+        self.work("Checking service…", configure, lambda _:self.open(1))
+
+    def refresh_drives(self):
+        from .live import list_sources
+        widget = self.devices
+        widget.delete(*widget.get_children())
+        def render(rows):
+            if not widget.winfo_exists():
+                return
+            self.device_rows = {r["key"]:r for r in rows}
+            for key, r in self.device_rows.items():
+                widget.insert("", "end", iid=key, values=(r["label"], size(r["length"]),
+                                                          "Read-only verified", key[:16]))
+            self.status.set("Choose a drive." if rows else "No approved read-only drives found.")
+        self.work("Checking approved drives…", lambda:list_sources(self.w.state), render)
+
+    def device(self, release):
+        if not self.devices.selection():
+            self.status.set("Select a drive first.")
+            return
+        key = self.devices.selection()[0]
+        if not release:
+            self.work("Reading the entire source to confirm its identity…",
+                      lambda:self.w.register_live(key), self.chosen)
+            return
+        def close():
+            from .live import release_source
+            with self.w.connect() as c:
+                if c.execute("""SELECT 1 FROM jobs JOIN live_sources ON jobs.image=live_sources.image
+                    WHERE source_key=? AND jobs.status IN ('queued','running','waiting-source')""",
+                    (key,)).fetchone():
+                    raise ValueError("Pause or cancel this drive's transfers before release.")
+            release_source(self.w.state,key)
+        def finished(_):
+            if self.page==1:
+                self.devices.delete(*self.devices.get_children())
+            self.status.set("Xel released access. Use safe removal in your operating system. Protection remains on.")
+        self.work("Releasing access…", close, finished)
+
+    def chosen(self, key):
+        self.image = key
+        self.open(self.page if self.page in (2,3,4) else 2)
 
     def add(self):
-        path=filedialog.askopenfilename(parent=self.root,title="Select a saved raw image")
+        path = filedialog.askopenfilename(parent=self.root, title="Open a saved raw disk image")
         if path:
-            self.async_work("Hashing and registering the image…",lambda:self.w.register(path),self.refresh_images)
+            self.work("Checking image identity…", lambda:self.w.register(path), self.chosen)
 
-    def select_image(self):
-        index=self.images.current()
-        if index>=0:
-            self.image=self.registered[index]["id"]
-            self.status.set("Source registered. Index it to browse folders.")
-            self.set_view(0)
+    def source_page(self):
+        with self.w.connect() as c:
+            sources = list(c.execute("SELECT * FROM images ORDER BY rowid DESC"))
+        bar = self.bar()
+        self.button(bar, "Open image", self.add, True)
+        self.button(bar, "USB drives", lambda:self.open(1))
+        if not sources:
+            self.note("Choose a saved raw disk image or connect an approved USB drive to begin.")
+            return
+        names = {r["id"]:Path(r["path"]).name+"   ·   "+r["id"][:8] for r in sources}
+        if self.page == 5:
+            self.note("Saved images and registered drives. Registration does not confirm a drive is still connected.")
+            listing = self.table({"Source":240,"Size":100,"Inventory":110,"Location":280})
+            for r in sources:
+                listing.insert("", "end", iid=r["id"], values=(names[r["id"]],size(json.loads(r["stamp"])[2]),
+                                                            r["status"].capitalize(), r["path"]))
+            def choose(*_):
+                if listing.selection():
+                    self.chosen(listing.selection()[0])
+            self.button(self.bar(), "Browse selected source", choose, True)
+            listing.bind("<Return>", choose)
+            listing.bind("<Double-1>", choose)
+            return
+        if self.image not in names:
+            self.image = sources[0]["id"]
+        key = self.image
+        src = self.w.image(key)
+        dropdown = ttk.Combobox(bar, state="readonly", values=list(names.values()), width=28)
+        dropdown.current(list(names).index(key))
+        dropdown.pack(side="left", fill="x", expand=True)
+        dropdown.bind("<<ComboboxSelected>>", lambda _:self.chosen(list(names)[dropdown.current()]))
+        self.note(size(json.loads(src["stamp"])[2])+"   /   "+src["path"])
+        if self.page == 3:
+            self.note("Create a complete raw copy", True)
+            self.note("This reads the entire source, including unused space. Choose a different drive with "
+                      "enough free space. If reading fails, Xel keeps checkpoints and reports the interruption.")
+            self.schedule()
+            self.button(self.bar(), "Choose destination and create image", lambda:self.submit("image"), True)
+            return
+        if src["status"]!="indexed":
+            self.note("Read the folder list before selecting files. Large drives can take some time.")
+            self.button(self.bar(), "Read folders", lambda:self.work("Reading folders…",
+                        lambda:self.w.index(key),lambda _:self.chosen(key)), True)
+            if self.page==4:
+                self.schedule()
+                self.button(self.bar(), "Schedule full scan", lambda:self.submit("scan"))
+            return
+        self.category = 1 if self.page==4 else 0
+        if self.page == 4:
+            self.note("Possible matches may have missing names or damaged contents. Verify exported files manually.")
+            bar = self.bar()
+            self.button(bar, "Deleted files", lambda:self.category_view(1))
+            self.button(bar, "Deep matches", lambda:self.category_view(2))
+            self.button(bar, "Run deep scan", lambda:self.work("Searching for file signatures…",
+                        lambda:self.w.scan_signatures(key),lambda _:self.scanned(key)))
+            self.button(bar, "Schedule full scan", lambda:self.submit("scan"))
+        self.parent, self.pages, self.rows = (), [0], {}
+        bar = self.bar()
+        if not self.category:
+            self.button(bar, "Up", self.up)
+        self.search = tk.StringVar()
+        entry = ttk.Entry(bar, textvariable=self.search, width=15)
+        entry.pack(side="left", fill="x", expand=True, padx=(0, 5))
+        entry.bind("<Return>", lambda _:self.find())
+        self.button(bar, "Find paths", self.find)
+        self.button(bar, "Reset", lambda:self.category_view(self.category))
+        self.location = self.note("")
+        self.tree = self.table({"Name or path":250,"Type":85,"Size":100,"Review":170}, True)
+        self.tree.bind("<Double-1>", self.enter)
+        self.tree.bind("<Return>", self.enter)
+        self.tree.bind("<BackSpace>", self.up)
+        self.tree.bind("<<TreeviewSelect>>", lambda _:self.remember())
+        bar = self.bar()
+        self.prev = self.button(bar, "Previous", lambda:self.turn(-1))
+        self.next = self.button(bar, "Next", lambda:self.turn(1))
+        self.button(bar, "Clear selection", self.clear)
+        self.count = ttk.Label(bar)
+        self.count.pack(side="left")
+        bar = self.schedule()
+        self.export = self.button(bar, "Save selected" if self.category else "Import selected",
+                                  lambda:self.submit(("files","deleted","signature")[self.category], True), True)
+        if not self.category:
+            self.button(bar, "Import all files", lambda:self.submit("files"))
+        self.show()
 
-    def index(self):
-        if not self.image:return
-        key=self.image
-        self.async_work("Reading filesystem inventory…",lambda:self.w.index(key),
-                        lambda _: (self.refresh_images(key),self.status.set("Inventory ready")))
+    def schedule(self):
+        bar = self.bar()
+        ttk.Label(bar, text="Delay (minutes)").pack(side="left", padx=(0,5))
+        ttk.Spinbox(bar, from_=0, to=1440, width=5, textvariable=self.delay).pack(side="left", padx=(0,14))
+        return bar
 
-    def scan(self):
-        if not self.image:return
-        key=self.image
-        self.async_work("Searching contiguous signatures…",lambda:self.w.scan_signatures(key),
-                        lambda _:(self.refresh_images(key),self.set_view(2),
-                                  self.status.set("Signature candidates: completeness and original names unknown.")))
+    def scanned(self, key):
+        self.image = key
+        self.open(4)
+        self.category_view(2)
 
-    def usb(self):
-        from .live import list_sources, ClientSession, release_source
-        target=self.w.state/"device-authority.json"
-        if not target.exists():
-            value=simpledialog.askstring("Connect device authority", "Enter the local connection receipt from the separately installed device authority. This does not grant administrator access.",show="*",parent=self.root)
-            if not value:return
-            def configure():
-                receipt=json.loads(value)
-                session=ClientSession(receipt)
-                try:session.request({"op":"list"})
-                finally:session.close()
-                with open(target,"x",encoding="ascii") as f:json.dump(receipt,f)
-            try:configure()
-            except Exception as exc:messagebox.showerror("Xel",str(exc),parent=self.root);return
-        def display(rows):
-            if not rows:
-                self.status.set("No approved and verified read-only source is available.");return
-            dialog=tk.Toplevel(self.root);dialog.title("Verified read-only sources");dialog.transient(self.root)
-            ttk.Label(dialog,text="Select an approved protected source to register. Earlier changes before protection are unknown.",wraplength=550).pack(padx=12,pady=8)
-            listing=tk.Listbox(dialog,width=75,height=min(10,len(rows)),exportselection=False)
-            for row in rows:listing.insert("end",f"{row['label']} | {row['length']:,} bytes | Read-only verified")
-            listing.pack(padx=12,pady=8);listing.selection_set(0)
-            def choose():
-                if not listing.curselection():return
-                key=rows[listing.curselection()[0]]["key"]
-                dialog.destroy()
-                self.async_work("Verifying the complete protected baseline…",lambda:self.w.register_live(key),self.refresh_images)
-            def release():
-                if not listing.curselection():return
-                key=rows[listing.curselection()[0]]["key"]
-                with self.w.connect() as c:
-                    active=c.execute("SELECT 1 FROM jobs JOIN live_sources ON jobs.image=live_sources.image WHERE source_key=? AND jobs.status IN ('queued','running','waiting-source') LIMIT 1",(key,)).fetchone()
-                if active:
-                    messagebox.showwarning("Xel","Pause or cancel the source's active jobs before release.",parent=dialog);return
-                try:release_source(self.w.state,key)
-                except Exception as exc:messagebox.showerror("Xel",str(exc),parent=dialog);return
-                dialog.destroy();self.status.set("Xel released its source handle. Use the operating system's safe removal action. Read-only protection is not cleared.")
-            buttons=ttk.Frame(dialog);buttons.pack(pady=8)
-            ttk.Button(buttons,text="Register source",command=choose).pack(side="left",padx=4)
-            ttk.Button(buttons,text="Release Xel access",command=release).pack(side="left",padx=4)
-        self.async_work("Checking approved read-only sources…",lambda:list_sources(self.w.state),display)
+    def category_view(self, category):
+        self.remember()
+        self.category, self.parent, self.pages = category, (), [0]
+        self.search.set("")
+        self.show()
 
-    def set_view(self,category):
-        self.category=category;self.parent=();self.after=0;self.search.set("");self.show()
-        if category==1:self.status.set("Deleted records are candidates. Exported bytes do not prove original contents survived.")
+    def remember(self):
+        self.basket.difference_update(self.rows)
+        self.basket.update(self.tree.selection())
+        self.count.configure(text=f"{len(self.basket):,} selected across all pages")
+        self.export.configure(state="normal" if self.basket else "disabled")
+
+    def clear(self):
+        self.tree.selection_set([])
+        self.basket.clear()
+        self.remember()
 
     def show(self):
-        self.tree.delete(*self.tree.get_children());self.rows={}
-        self.location.set("/"+"/".join(self.parent))
-        if not self.image or self.w.image(self.image)["status"]!="indexed":return
-        for row in self.w.page(self.image,self.parent,self.search.get(),self.after,self.category):
-            rid=str(row["id"]);self.rows[rid]=row
-            name="/".join(json.loads(row["path"])) if self.search.get() or self.category else json.loads(row["path"])[-1]
-            self.tree.insert("","end",iid=rid,values=(name,row["kind"],row["size"],row["problem"]))
-    def enter(self):
-        if self.category or len(self.tree.selection())!=1:return
-        row=self.rows[self.tree.selection()[0]]
-        if row["kind"]=="dir":
-            self.parent=tuple(json.loads(row["path"]));self.after=0;self.search.set("");self.show()
-    def up(self):
-        self.parent=self.parent[:-1];self.after=0;self.show()
-    def next(self):
-        if self.rows:self.after=max(map(int,self.rows));self.show()
+        self.basket = self.baskets.setdefault((self.image,self.category), set())
+        self.tree.delete(*self.tree.get_children())
+        data = self.w.page(self.image,self.parent,self.search.get(),self.pages[-1],self.category,lookahead=True)
+        self.rows = {str(r["id"]):r for r in data[:256]}
+        for iid, row in self.rows.items():
+            path = json.loads(row["path"])
+            name = "/".join(path) if self.category or self.search.get() else path[-1]
+            self.tree.insert("", "end", iid=iid, values=(name, "Folder" if row["kind"]=="dir" else row["kind"].title(),
+                                                          size(row["size"]),row["problem"]))
+        self.tree.selection_set(list(self.basket.intersection(self.rows)))
+        self.remember()
+        self.prev.configure(state="normal" if len(self.pages)>1 else "disabled")
+        self.next.configure(state="normal" if len(data)>256 else "disabled")
+        label = ("/"+"/".join(self.parent), "Deleted files", "Deep matches")[self.category]
+        self.location.configure(text=f"{label}    •    Page {len(self.pages)}    •    {len(self.rows)} shown")
+        self.tree.yview_moveto(0)
+
+    def turn(self, direction):
+        self.remember()
+        if direction==1 and self.next.instate(["!disabled"]):
+            self.pages.append(max(map(int,self.rows)))
+        elif direction==-1 and len(self.pages)>1:
+            self.pages.pop()
+        else:
+            return
+        self.show()
+
+    def enter(self, *_):
+        if not self.category and len(self.tree.selection())==1:
+            iid = self.tree.selection()[0]
+            row = self.rows[iid]
+            if row["kind"]=="dir":
+                self.remember()
+                self.basket.discard(iid)
+                self.parent = tuple(json.loads(row["path"]))
+                self.search.set("")
+                self.find()
+
+    def up(self, *_):
+        self.remember()
+        self.parent = self.parent[:-1]
+        self.search.set("")
+        self.find()
+
     def find(self):
-        self.after=0;self.show()
-    def submit(self,mode,selected):
-        if not self.image:return
-        sel=tuple(map(int,self.tree.selection())) if selected else ()
-        if selected and not sel:return
-        target=filedialog.askdirectory(parent=self.root,title="Choose a private destination outside the source")
-        if not target:return
-        def submit():
-            delay=int(self.delay.get())
-            if not 0<=delay<=1440:raise ValueError("Invalid delay")
-            job=self.w.submit(self.image,target,mode,sel,time.time()+delay*60)
-            self.status.set("Queued "+job)
-            start_worker(self.w,"--coordinator")
-        self.safe(submit)
-    def control(self,action):
-        for key in self.jobs.selection():self.safe(lambda:self.w.control(key,action))
-        if action=="resume":start_worker(self.w,"--coordinator")
+        self.pages = [0]
+        self.show()
+
+    def submit(self, mode, selected=False):
+        if self.pending:
+            self.status.set("Wait for the current task before starting a transfer.")
+            return
+        key = self.image
+        if selected:
+            self.remember()
+        ids = tuple(map(int,self.basket)) if selected else ()
+        if selected and not ids:
+            return
+        try:
+            delay = int(self.delay.get())
+            if not 0<=delay<=1440:
+                raise ValueError()
+        except ValueError:
+            self.status.set("Enter a whole number from 0 to 1440 minutes.")
+            return
+        target = filedialog.askdirectory(parent=self.root,title="Choose a private destination on another drive")
+        if not target:
+            return
+        scope = (f"{len(ids)} selected entries including folder contents" if selected else
+                 {"files":"All files and folders","scan":"Find candidates without exporting","image":"Entire disk"}[mode])
+        if not messagebox.askokcancel(MODES[mode], f"{scope}\nFrom  {self.w.image(key)['path']}\n"
+                                      f"To  {target} (new folder)\nDelay  {delay} minutes", parent=self.root):
+            return
+        def queued(job):
+            self.open(6)
+            self.status.set("Queued transfer "+job[:8])
+            if not self.smoke:
+                start_worker(self.w,"--coordinator")
+        self.work("Preparing transfer…", lambda:self.w.submit(key,target,mode,ids,time.time()+delay*60),queued)
+
+    def transfers(self):
+        if self.page==0:
+            self.note("Start with a protected drive or a saved disk image.",True)
+            bar = self.bar()
+            self.button(bar, "Connected drives", lambda:self.open(1), True)
+            self.button(bar, "Open disk image", self.add)
+            self.button(bar, "History and reports", lambda:self.open(7))
+            self.note("Current transfers",True)
+        else:
+            self.note("Select one transfer to see its destination, verification and next steps.")
+        self.jobs = self.table({"Source":155,"Task":110,"Status":120,"Progress":100,"Destination":175,"ID":90})
+        self.jobs.bind("<<TreeviewSelect>>", lambda _:self.details())
+        self.jobs.bind("<Return>", lambda _:self.view_report())
+        self.summary = self.note("Checking transfers…")
+        self.progress = ttk.Progressbar(self.body)
+        self.progress.pack(fill="x", pady=4)
+        self.detail = self.note("")
+        bar = self.bar()
+        self.controls = {}
+        for label, action in (("Pause","pause"),("Resume","resume"),("Cancel","cancel")):
+            self.controls[action] = self.button(bar,label,lambda a=action:self.control(a))
+        self.controls["read"] = self.button(bar,"View report",self.view_report)
+        self.controls["save"] = self.button(bar,"Save report",self.report)
+        self.back = self.button(bar,"Previous",lambda:self.change(-100))
+        self.forward = self.button(bar,"Next",lambda:self.change(100))
+        self.snapshot = {}
+        self.details()
+        self.refresh()
+
+    def change(self, n):
+        self.offset = max(0, self.offset+n)
+        self.refresh()
+
     def tick(self):
-        selection=self.jobs.selection()
-        with self.w.connect() as c:
-            rows=list(c.execute("SELECT * FROM jobs ORDER BY rowid DESC LIMIT 100"))
-        self.jobs.delete(*self.jobs.get_children())
-        for row in rows:
-            self.jobs.insert("","end",iid=row["id"],values=(row["status"],row["mode"],json.dumps(self.w.status(row["id"])),row["message"]))
-        self.jobs.selection_set([key for key in selection if self.jobs.exists(key)])
-        self.root.after(1000,self.tick)
+        if self.page in (0,6,7):
+            self.refresh()
+        self.root.after(2000, self.tick)
+
+    def refresh(self):
+        widget, offset = self.jobs, self.offset
+        if getattr(widget, "updating", False):
+            return
+        widget.updating = True
+        future = self.pool.submit(self.w.summaries,self.page==7,offset)
+        def poll():
+            if not widget.winfo_exists():
+                return
+            if not future.done():
+                self.root.after(80,poll)
+                return
+            widget.updating = False
+            if offset!=self.offset:
+                self.refresh()
+                return
+            try:
+                rows, more = future.result()
+            except Exception as exc:
+                self.status.set("Transfer information unavailable. "+str(exc))
+                return
+            if not rows and offset:
+                self.change(-100)
+                return
+            self.snapshot = {r["id"]:r for r in rows}
+            for key in widget.get_children():
+                if key not in self.snapshot:
+                    widget.delete(key)
+            for i, r in enumerate(rows):
+                key = r["id"]
+                r["percent"] = (100*r["done"]/r["total"] if r["total"] else
+                                100 if r["status"] in ("verified","completed") else 0)
+                label = r["status"].replace("-", " ").capitalize()
+                if r["status"]=="queued" and r["due"]>time.time():
+                    label = "Scheduled"
+                values = (r["drive"] or Path(r["source"]).name, MODES[r["mode"]], label,
+                          f"{r['percent']:.1f}%" if r["total"] else "See details",
+                          Path(r["root"]).name or r["root"], key[:8])
+                if widget.exists(key):
+                    widget.item(key,values=values)
+                    widget.move(key,"",i)
+                else:
+                    widget.insert("",i,iid=key,values=values)
+            self.back.configure(state="normal" if offset else "disabled")
+            self.forward.configure(state="normal" if more else "disabled")
+            self.summary.configure(text=(f"Showing {offset+1} to {offset+len(rows)}" if rows else
+                    "No transfers recorded." if self.page==7 else "No active transfers. Check History and reports for results."))
+            self.details()
+        poll()
+
+    def current(self):
+        sel = self.jobs.selection()
+        return self.snapshot.get(sel[0]) if len(sel)==1 else None
+
+    def details(self):
+        r = self.current()
+        state = r["status"] if r else None
+        for action, button in self.controls.items():
+            enable = {"pause":state in ("running","queued","waiting-source"),
+                      "resume":state in ("paused","interrupted"),
+                      "cancel":state in ("queued","paused","running","interrupted","waiting-source")}.get(action,bool(r))
+            button.configure(state="normal" if enable else "disabled")
+        self.progress["value"] = r["percent"] if r else 0
+        if not r:
+            self.detail.configure(text="Select a row to inspect one transfer." if self.snapshot else "")
+            return
+        counts = r["counts"]
+        amount = f"{size(r['done'])} of {size(r['total'])}   •   " if r["total"] else ""
+        amount += "   •   ".join(f"{n:,} {k}" for k,n in counts.items())
+        now = time.monotonic()
+        key = r["id"]
+        if state=="running":
+            start, initial = self.samples.setdefault(key,(now,r["done"]))
+            speed = (r["done"]-initial)/max(now-start,0.01)
+            if speed>0:
+                amount += f"   •   {size(speed)}/s   •   about {max(1,round((r['total']-r['done'])/speed))} s left"
+            else:
+                amount += "   •   Estimating speed and time"
+        else:
+            self.samples.pop(key,None)
+        note = r["message"] or {"waiting-source":"Reconnect the same approved drive.",
+                               "interrupted":"Check the source and destination before resuming.",
+                               "cancelled":"Cancelled. No complete result confirmed.",
+                               "incomplete":"Some entries were excluded. Review the report."}.get(state,"")
+        if state=="queued" and r["due"]>time.time():
+            note = time.strftime("Scheduled for %d %b %Y at %H:%M",time.localtime(r["due"]))
+        self.detail.configure(text=f"{r['source']}   →   {r['output']}\n{amount}\n{note}"[:370])
+
+    def control(self, action):
+        r = self.current()
+        if not r:
+            return
+        key = r["id"]
+        if action=="cancel" and not messagebox.askyesno("Cancel this transfer?",
+                f"{MODES[r['mode']]}  {key[:8]}\n{r['source']}\n{r['output']}\n"
+                "This job cannot resume after cancellation. Existing output stays in place.",
+                parent=self.root,default="no"):
+            return
+        try:
+            self.w.control(key,action)
+            if action=="resume" and not self.smoke:
+                start_worker(self.w,"--coordinator")
+            self.refresh()
+        except Exception as exc:
+            self.status.set(str(exc))
+
+    def view_report(self):
+        r = self.current()
+        if r:
+            def display(j):
+                messagebox.showinfo(MODES[j["mode"]]+"  •  "+j["status"].capitalize(),
+                    f"{j['meaning']}\n\n{j['source']}\n{j['output']}\n{j['message']}\n"+
+                    "\n".join(f"{count:,} {name}" for name,count in j["counts"].items()), parent=self.root)
+            self.work("Reading report…",lambda:self.w.report(r["id"]),display)
+
     def report(self):
-        sel=self.jobs.selection()
-        if len(sel)!=1:return
-        path=filedialog.asksaveasfilename(parent=self.root,defaultextension=".json",
+        r = self.current()
+        if not r:
+            return
+        key = r["id"]
+        path = filedialog.asksaveasfilename(parent=self.root,defaultextension=".json",
                                           filetypes=[("JSON report","*.json"),("CSV entries","*.csv")])
-        if not path:return
+        if not path:
+            return
         def write():
             with open(path,"x",encoding="utf-8",newline="") as out:
                 if path.lower().endswith(".csv"):
-                    writer=csv.writer(out);writer.writerow(["path","kind","bytes","status","sha256","note"])
+                    writer=csv.writer(out)
+                    writer.writerow(["path","kind","bytes","status","sha256","note"])
                     with self.w.connect() as c:
-                        for r in c.execute("SELECT path,kind,size,status,digest,problem FROM items WHERE job=? ORDER BY ordinal",sel):
-                            writer.writerow(list(r))
-                else:json.dump(self.w.report(sel[0]),out,indent=2)
-        self.safe(write)
+                        for item in c.execute("SELECT path,kind,size,status,digest,problem FROM items WHERE job=? ORDER BY ordinal",(key,)):
+                            writer.writerow(list(item))
+                else:
+                    json.dump(self.w.report(key),out,indent=2)
+        self.work("Saving report…",write,lambda _:self.status.set("Report saved to "+path))
+

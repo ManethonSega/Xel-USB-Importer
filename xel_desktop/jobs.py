@@ -222,17 +222,18 @@ class Workspace:
         with self.connect() as c:
             c.execute("INSERT OR REPLACE INTO scans VALUES(?,?,?)",(key,dump(state),"complete"))
 
-    def page(self,image,parent=(),search="",after=0,deleted=0):
+    def page(self,image,parent=(),search="",after=0,deleted=0,*,lookahead=False):
+        limit=257 if lookahead else 256
         if self.image(image)["status"]!="indexed":
             raise Denied("Complete inventory required")
         with self.connect() as c:
             if search or deleted:
                 return list(c.execute("""SELECT * FROM entries WHERE image=? AND id>?
-                   AND deleted=? AND instr(lower(path),lower(?))>0 ORDER BY id LIMIT 256""",
-                   (image,after,int(deleted),search))) if search else list(c.execute(
-                   "SELECT * FROM entries WHERE image=? AND id>? AND deleted=? ORDER BY id LIMIT 256",(image,after,int(deleted))))
+                   AND deleted=? AND instr(lower(path),lower(?))>0 ORDER BY id LIMIT ?""",
+                   (image,after,int(deleted),search,limit))) if search else list(c.execute(
+                   "SELECT * FROM entries WHERE image=? AND id>? AND deleted=? ORDER BY id LIMIT ?",(image,after,int(deleted),limit)))
             return list(c.execute("""SELECT * FROM entries WHERE image=? AND parent=? AND id>?
-                AND deleted=0 ORDER BY id LIMIT 256""",(image,reader.path_json(parent),after)))
+                AND deleted=0 ORDER BY id LIMIT ?""",(image,reader.path_json(parent),after,limit)))
 
     def submit(self,image,root,mode="files",selection=(),due=None):
         """Reserve a fresh job tree. Existing files are never a job destination."""
@@ -275,11 +276,18 @@ class Workspace:
                 # A disk-backed uniqueness index identifies case/normalization collisions.
                 c.execute("CREATE TEMP TABLE keys(k TEXT PRIMARY KEY)")
                 ordinal=0
-                for e in c.execute("SELECT * FROM entries WHERE image=? AND deleted=? ORDER BY id",
+                # Point selections use indexed lookups even on a million-entry source.
+                dirs=[p for _,p,k in selected if k=="dir"]
+                ids={i for i,_,_ in selected}
+                query="SELECT * FROM entries WHERE image=? AND deleted=?"
+                if ids and not dirs:
+                    c.execute("CREATE TEMP TABLE chosen(id INTEGER PRIMARY KEY)")
+                    c.executemany("INSERT INTO chosen VALUES(?)",((i,) for i in ids))
+                    query+=" AND id IN (SELECT id FROM chosen)"
+                for e in c.execute(query+" ORDER BY id",
                                    (image,{"files":0,"deleted":1,"signature":2}[mode])):
                     rel=json.loads(e["path"])
-                    if selected and not any(e["id"]==i or (k=="dir" and rel[:len(p)]==p)
-                                            for i,p,k in selected):
+                    if ids and e["id"] not in ids and not any(rel[:len(p)]==p for p in dirs):
                         continue
                     problem=e["problem"]
                     if mode=="deleted":
@@ -533,23 +541,54 @@ class Workspace:
             verify(target,digest,identity)
         self._update(key,n,"verified",digest,identity,stage.name)
 
+    def summaries(self, history=False, offset=0):
+        """Read a consistent snapshot off the GUI thread. Active work stays visible."""
+        with self.connect() as c:
+            c.execute("BEGIN")
+            where="" if history else "WHERE j.status IN ('running','waiting-source','queued','paused','interrupted')"
+            rows=c.execute("""SELECT j.*, i.path AS source, s.label AS drive, s.source_key
+                FROM jobs j JOIN images i ON i.id=j.image
+                LEFT JOIN live_sources s ON s.image=i.id """+where+
+                " ORDER BY j.rowid DESC LIMIT 101 OFFSET ?",(offset,)).fetchall()
+            result=[]
+            for row in rows[:100]:
+                r=dict(row)
+                groups=c.execute("""SELECT status,COUNT(*),SUM(size) FROM items
+                                    WHERE job=? GROUP BY status""",(r["id"],)).fetchall()
+                r["counts"]={k:n for k,n,_ in groups}
+                r["total"]=sum(b for _,_,b in groups)
+                r["done"]=sum(b for k,_,b in groups if k=="verified")
+                if r["mode"]=="image" and r["status"]!="verified":
+                    r["done"]=c.execute("SELECT COALESCE(SUM(length),0) FROM image_chunks WHERE job=?",(r["id"],)).fetchone()[0]
+                result.append(r)
+            return result,len(rows)>100
+
     def report(self,key):
-        job=dict(self.job(key))
-        job["counts"]=self.status(key)
-        if job["mode"]=="image":
-            with self.connect() as c:job["checkpointed_bytes"]=c.execute("SELECT COALESCE(SUM(length),0) FROM image_chunks WHERE job=?",(key,)).fetchone()[0]
-        if job["mode"]=="scan":
-            with self.connect() as c:
+        with self.connect() as c:
+            c.execute("BEGIN")
+            job=dict(c.execute("SELECT j.*,i.path AS source FROM jobs j JOIN images i ON i.id=j.image WHERE j.id=?",(key,)).fetchone())
+            job["counts"]=dict(c.execute("SELECT status,count(*) FROM items WHERE job=? GROUP BY status",(key,)))
+            source=c.execute("SELECT * FROM live_sources WHERE image=?",(job["image"],)).fetchone()
+            if source:
+                job["protected_source"]={k:source[k] for k in ("label","generation","protected_since")}
+                job["source_baseline_sha256"]=c.execute("SELECT sha FROM images WHERE id=?",(job["image"],)).fetchone()[0]
+                job["earlier_changes"]="Unknown before protection"
+            if job["mode"]=="image":
+                job["checkpointed_bytes"]=c.execute("SELECT COALESCE(SUM(length),0) FROM image_chunks WHERE job=?",(key,)).fetchone()[0]
+            if job["mode"]=="scan":
                 job["candidate_counts"]=dict(c.execute("SELECT deleted,count(*) FROM entries WHERE image=? AND deleted!=0 GROUP BY deleted",(job["image"],)).fetchall())
                 job["inventory_notices"]=c.execute("SELECT count(*) FROM entries WHERE image=? AND problem!=''",(job["image"],)).fetchone()[0]
-            job["meaning"]="Catalog scan only. Candidates and original names are not guaranteed intact; export selected records separately."
-        if job["mode"] in ("signature","deleted"): 
-            job["meaning"]="Exported bytes checked. Original path, deletion, intactness and completeness may be uncertain."
+        if job["mode"]=="scan" and job["status"]=="completed":
+            meaning="Scan finished. Review possible matches and save them separately. No files were exported."
+        elif job["status"]!="verified" or set(job["counts"])!={"verified"}:
+            meaning="No complete result confirmed. Check the status and remaining entries before relying on any output."
         elif job["mode"]=="image":
-            job["meaning"]="Verified complete protected raw block copy; unreadable sectors prevent a verified result." if self.live_source(job["image"]) else "Verified copy of a saved regular file. Original physical sector coverage is not established by this job."
-        source=self.live_source(job["image"])
-        if source:
-            job["protected_source"]={k:source[k] for k in ("label","generation","protected_since")}
-            job["source_baseline_sha256"]=self.image(job["image"])["sha"]
-            job["earlier_changes"]="Unknown before protection"
+            meaning=("Whole protected disk copied and verified." if source else
+                     "Saved image copy verified. This does not establish original physical sector coverage.")
+        elif job["mode"] in ("signature","deleted"):
+            meaning="Exported bytes verified. Original file names and contents may be incomplete."
+        else:
+            meaning="All selected entries verified."
+        job["meaning"]=meaning
         return job
+
