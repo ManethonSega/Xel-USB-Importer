@@ -177,7 +177,7 @@ function sourceScopeChanged(prior,current){
 function renderDevice(){
   const d=selectedDevice();
   q("volumes").replaceChildren();
-  q("device-info").textContent=d?[d.model,d.port,d.native_sample?"Read-only sealed image":(d.serial||"No serial"),fmtBytes(d.size)+" in volumes",d.authorization,(d.reviewed_c_imaging_pending?"Pending independent resume intent":(d.reviewed_c_import||d.reviewed_c_imaging)?"Disposable reviewed source":d.busy?"Worker active":"Safe to release sample")].join(" · "):reviewedPhysical?"No reviewed source":"No connected samples";
+  q("device-info").textContent=d?[d.model,d.port,d.native_sample?"Read-only sealed image":(d.serial||"No serial"),fmtBytes(d.size)+" in volumes",({once:"One-time access",remembered:"Approved",ask:"Needs approval",blocked:"Blocked"})[d.authorization]||d.authorization,(d.reviewed_c_imaging_pending?"Pending independent resume intent":(d.reviewed_c_import||d.reviewed_c_imaging)?"Disposable reviewed source":d.busy?"Worker active":"Safe to release sample")].join(" · "):reviewedPhysical?"No reviewed source":"No connected samples";
   const allowed=d&&["once","remembered"].includes(d.authorization);
   const folder=q("import-name");
   if(d?.reviewed_c_import||folder.readOnly){
@@ -643,12 +643,36 @@ function publicationEstimate(j,now){
   return {rate,seconds:Math.ceil((total-m.bytes)/rate)};
 }
 let jobsRefresh=null;
+function transferName(job) {
+  return driveLabel(job.source_label,job.source_port)+" → "+[job.root_id,...(job.destination||[])].filter(Boolean).join(" / ");
+}
+function transferFraction(job){
+  if(!(job.estimated_bytes>0)||job.work_bytes==null)return "";
+  return Math.min(100,Math.floor(job.work_bytes*100/job.estimated_bytes))+"% · ";
+}
+function dashboardTransfers(jobs){
+  const active=jobs.filter(j=>["queued","running"].includes(j.state)&&j.root_id);
+  q("running-summary").hidden=!active.length;
+  const list=q("running-list");list.replaceChildren();
+  for(const j of active.slice(0,4)){
+    const row=document.createElement("li"),name=document.createElement("strong"),status=document.createElement("small");
+    name.textContent=transferName(j);
+    status.textContent=[j.operation,j.state,j.stage,j.speed!=null&&j.state==="running"?fmtBytes(j.speed)+"/s":null,
+      j.eta_seconds!=null&&j.state==="running"?Math.ceil(j.eta_seconds/60)+" min remaining":null].filter(Boolean).join(" · ");
+    const meter=document.createElement("progress");
+    meter.setAttribute("aria-label",name.textContent+" "+j.work_label);
+    if(j.work_bytes!=null&&j.estimated_bytes>0){meter.max=j.estimated_bytes;meter.value=j.work_bytes;}
+    row.append(name,status,meter,document.createTextNode(transferFraction(j)+fmtBytes(j.work_bytes)+" "+j.work_label));
+    list.append(row);
+  }
+}
 function refreshJobs(){
   if(!jobsRefresh)jobsRefresh=refreshJobsOnce().finally(()=>{jobsRefresh=null;});
   return jobsRefresh;
 }
 async function refreshJobsOnce(){
   const jobs=await api("jobs");
+  dashboardTransfers(jobs);
   const fragment=document.createDocumentFragment(),oldRows=new Map([...q("jobs").children].map(row=>[row.dataset.jobId,row]));
   const alerts=[];
   const now=performance.now(),seen=new Set(jobs.map(j=>j.id));
@@ -665,7 +689,7 @@ async function refreshJobsOnce(){
       li.append(target);
       const progress=document.createElement("progress");if(j.estimated_bytes!==null&&j.work_bytes!=null){progress.max=Math.max(1,j.estimated_bytes);progress.value=j.work_bytes;}else if(j.work_bytes==null&&j.operation==="image"){progress.removeAttribute("value");}else if(j.state!=="running"){progress.max=1;progress.value=j.state==="completed"?1:0;}
       progress.setAttribute("aria-label",j.work_label+" bytes");
-      li.append(progress,document.createTextNode(fmtBytes(j.work_bytes)+" "+j.work_label+(j.estimated_bytes===null?"":" / "+fmtBytes(j.estimated_bytes))));
+      li.append(progress,document.createTextNode(transferFraction(j)+fmtBytes(j.work_bytes)+" "+j.work_label+(j.estimated_bytes===null?"":" / "+fmtBytes(j.estimated_bytes))));
       const live=j.state==="running";
       if(j.mounted_progress){
         const m=j.mounted_progress,line=document.createElement("p");
@@ -688,7 +712,7 @@ async function refreshJobsOnce(){
         if(!j.request){
           if(!disposableImport&&j.operation!=="direct")add("Pause",()=>action("pause"));
           else add("Stop and keep files",()=>action("pause"));
-          add("Cancel",async()=>{if(confirm("Cancel this job? Partial output will be retained."))await action("cancel");});
+          add("Cancel",async()=>{if(confirm("Cancel "+j.operation+" for "+transferName(j)+"? Partial output will be retained."))await action("cancel");});
         }
       }
       if(j.automatic_continuation)add("Stop automatic continuation",()=>action("stop-auto"));
@@ -698,6 +722,9 @@ async function refreshJobsOnce(){
       if(!disposableImport&&!reviewedImage&&["interrupted","failed","cancelled"].includes(j.state)&&["image","import","recovery"].includes(j.operation)){
         add(j.operation==="recovery"?"Restart scan":"Retry in new folder",async()=>{const name=prompt("New destination folder (old output stays untouched)");if(!name)return;await api("jobs/"+j.id+"/retry",{name,connection:q("import-source").value||null});await refreshJobs();});
       }
+      actions.setAttribute("role","group");
+      actions.setAttribute("aria-label","Controls for "+transferName(j));
+      for(const button of actions.querySelectorAll("button"))if(button.textContent==="Cancel")button.classList.add("cancel-job");
       li.append(actions);
     }else if(j.operation==="sample"){
       const target=document.createElement("p");target.textContent=[j.root_id,...j.destination].join(" / ");li.append(target);
@@ -742,7 +769,7 @@ async function refreshJobsOnce(){
     deviceList=currentSources;
     if(actual){
       if(!actual.reviewed_c_import&&!actual.reviewed_c_imaging&&!actual.reviewed_c_imaging_pending){
-        q("device-info").textContent=[actual.model,actual.port,actual.serial||"No serial",fmtBytes(actual.size)+" in volumes",actual.authorization,actual.busy?"Worker active":"Safe to release"].join(" · ");
+        q("device-info").textContent=[actual.model,actual.port,actual.serial||"No serial",fmtBytes(actual.size)+" in volumes",({once:"One-time access",remembered:"Approved",ask:"Needs approval",blocked:"Blocked"})[actual.authorization]||actual.authorization,actual.busy?"Worker active":"Safe to release"].join(" · ");
         q("release").disabled=sourceDecisionPending||actual.busy;
       }
       // Consuming the one-use scan choice during Browse does not change
@@ -1609,9 +1636,9 @@ function icon(name){
 }
 document.querySelectorAll("[data-icon]").forEach(el=>el.prepend(icon(el.dataset.icon)));
 const views={
-  dashboard:["Overview"],"registry-panel":["Devices"],destinations:["Folders"],
+  dashboard:["Dashboard"],"registry-panel":["Connected drives"],destinations:["Folders"],
   "import-panel":["Import files"],"image-panel":["Create disk image"],"library-panel":["Images & recovery"],
-  "image-detail-panel":["Image details","library-panel"],"history-panel":["Jobs"],
+  "image-detail-panel":["Image details","library-panel"],"history-panel":["Transfers"],
   "report-panel":["Import report","history-panel"],"archive-report-panel":["Archive report","history-panel"],
   "settings-panel":["Settings"],"activation-panel":["USB protection","settings-panel"],
   "setup-panel":["Setup guide"],"diagnostics-panel":["Diagnostics"],"checks-panel":["System checks","diagnostics-panel"],
@@ -1704,7 +1731,7 @@ function homeDrives(list){
     meta.append(label,sub);li.append(icon("drive"),meta);
     const permission=document.createElement("span");
     permission.textContent=d.automatic_continuation?"Continuing import":d.busy?"In use":({once:"Allowed once",remembered:"Approved",blocked:"Blocked"})[d.authorization]||"Needs approval";
-    permission.className="permission";li.append(permission);
+    permission.dataset.access=d.authorization;permission.className="permission";li.append(permission);
     const b=document.createElement("button"),imaging=reviewedPhysical&&!d.reviewed_c_import&&d.reviewed_c_imaging;
     b.className="secondary";b.textContent=imaging?"Create disk image":"Import files";
     b.setAttribute("aria-label",b.textContent+" from "+d.label);
@@ -1721,8 +1748,9 @@ function enableWorkspace(setup){
   q("home-image").hidden=!(setup.synthetic_test||setup.reviewed_c_imaging||setup.reviewed_c_imaging_pending);
   q("home-import").hidden=!(setup.synthetic_test||setup.reviewed_c_import);
   q("home-devices").closest(".panel").hidden=setup.mode==="D+";
+  q("dashboard-description").setAttribute("data-mode",setup.mode);
   q("drive-heading").textContent=setup.synthetic_test?"Sample drives":"Device access";
-  q("dashboard-description").textContent=setup.synthetic_test?"Use a sample drive or open a saved image.":"Open an authorized saved image to browse or recover files.";
+  q("dashboard-description").textContent=setup.synthetic_test?"Use a sample drive or open a saved image.":setup.reviewed_c_import?"Select an approved drive, then choose where to save your files.":setup.mode==="D+"?"Open a saved image or check USB access in Settings.":"Open an authorized saved image to browse or recover files.";
   const first=!ready;ready=true;
   showPage(first?location.hash.slice(1):pageId,first);
 }
@@ -1798,3 +1826,14 @@ for(const id of ["start","image-start","recover-start","register-image","image-v
   };
 }
 run(refresh);
+
+function setAppearance(dark){
+  document.documentElement.classList.toggle("dark",dark);
+  q("theme").setAttribute("aria-pressed",String(dark));
+}
+try{setAppearance((localStorage.getItem("xel-appearance")|| (matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"))==="dark");}catch{setAppearance(false);}
+q("theme").onclick=()=>{
+  const dark=!document.documentElement.classList.contains("dark");setAppearance(dark);
+  try{localStorage.setItem("xel-appearance",dark?"dark":"light");}catch{}
+};
+

@@ -272,6 +272,11 @@ def main():
                             expect(page.locator("#menu")).to_be_focused()
                         page.evaluate("window.scrollTo(0,0)")
                         capture("02-dashboard")
+                        if width==1280:
+                            page.locator("#theme").click()
+                            expect(page.locator("#theme")).to_have_attribute("aria-pressed","true")
+                            capture("dashboard-dark")
+                            page.locator("#theme").click()
                         navigate(page,"setup-panel")
                         expect(page.locator("#setup-state")).to_have_text("Blocked")
                         capture("45-setup-guide","#setup-panel")
@@ -576,6 +581,7 @@ def main():
                         expect(pause).to_be_focused()
                         expect(page.locator("#job-notice")).to_contain_text("Recovery queued")
                         expect(page.locator("#feedback")).to_be_hidden()
+                        expect(page.locator("#running-list")).to_contain_text("Scheduled "+str(width))
                         capture("39-active-jobs")
                         capture("19-queue-and-scheduling","#history-panel")
                         page.once("dialog",lambda dialog:dialog.accept())
@@ -953,3 +959,4 @@ def main():
                     dprocess.stderr.close()
 if __name__=="__main__":
     main()
+

@@ -1,0 +1,40 @@
+name: Run UI browser journeys
+on:
+  push:
+    branches: [feature/run-ui-unified]
+    paths: ['xel_importer/static/**', 'tests/browser_smoke.py', '.github/workflows/ui-browser.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run import, imaging, recovery and protection journeys
+        run: |
+          set -eu
+          node --check xel_importer/static/app.js
+          python -m pip install -q -r requirements-browser.lock
+          python -m playwright install chromium
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libtsk-dev libseccomp-dev gddrescue sleuthkit testdisk
+          gcc -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wl,-z,relro,-z,now -o /tmp/xel-fs-reader xel_importer/native/reader.c -ltsk -lseccomp
+          sudo install -m 0755 /tmp/xel-fs-reader /usr/local/bin/xel-fs-reader
+          XEL_NATIVE_IMAGING=1 XEL_NATIVE_FIXTURE_RECOVERY=1 XEL_SCREENSHOTS=evidence/screens PYTHONPATH=. python tests/browser_smoke.py
+      - name: Review selected synthetic screens
+        if: always()
+        run: |
+          python tests/ui_gallery.py evidence/screens/{1280-02-dashboard,1280-dashboard-dark,1280-07-import-selection,1280-39-active-jobs,390-39-active-jobs,1280-24-c-fixture-intent,1280-52-dplus-activation-blocked,1280-09-import-report,1280-44-recovery-file-types}.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: run-ui-web
+          path: evidence/screens/
+          retention-days: 7
