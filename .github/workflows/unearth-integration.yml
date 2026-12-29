@@ -8,16 +8,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ManethonSega/Unearth
           ref: eaf4ab743142a1eaf8ec89fc6771d4b51aae9210
           path: repaired-unearth
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Build exact locked repaired fork and independent TSK reader
@@ -75,7 +75,7 @@ jobs:
           python repaired-unearth/tests/xel/qualify_content_correlation.py /usr/bin/unearth | tee evidence/content-correlation.jsonl
           python repaired-unearth/tests/xel/qualify_missing_map.py /usr/bin/unearth "$RUNNER_TEMP/dfr-01-ext.dd.bz2" | tee evidence/missing-map.jsonl
           printf 'Original recovery gate exit: %s (2 = negative benchmark; not adoption clearance)\n' "$result" | tee evidence/benchmark-gate.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: repaired-unearth-integration-evidence

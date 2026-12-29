@@ -1,8 +1,8 @@
 ## Run UI | C, D+, W and L
 
-[Run UI evidence](RUN_UI.md) · [Screenshots](screenshots/run-ui/README.md) · [Regression run](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52280063274)
+[Run UI evidence](RUN_UI.md) · [Screenshots](screenshots/run-ui/README.md) · [Regression run](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52356134739)
 
-The four interfaces and Windows portable build are implemented on `feature/run-ui-unified`. Run UI passed on the shared application code. The final regression runner on a4c30aa reported 842 passed and zero skipped. Separate browser, desktop, protection, virtual server and offline package checks passed. The earlier imaging lab failure concerned the approval label. The corrected test also verifies the underlying authorization before resuming. No change to the physical qualification or release decision.
+[Main now includes Run UI](https://github.com/ManethonSega/Xel-USB-Importer/commit/a26daf89aeae7e073748bb2eec89d8f9bcddaf99) for all four options and the portable Windows build. The merge passed all 17 jobs, including 842 regression tests with no skips. The [workflow maintenance notes](RUN_UI.md#github-actions-maintenance) cover the switch to Node.js 24. Physical qualification and release decisions remain separate.
 
 ## Run W/L desktop branch
 

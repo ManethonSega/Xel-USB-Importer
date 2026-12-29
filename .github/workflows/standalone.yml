@@ -21,10 +21,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Install locked developer dependencies and test browser
@@ -139,7 +139,7 @@ jobs:
           (cd "$lab" && sudo env PYTHONPATH="$lab" PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -B lab_loop_readonly.py) 2>&1 | tee evidence/block-lab.txt
       - name: Upload regression evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: regression-evidence-${{ github.sha }}
           path: evidence/
@@ -153,7 +153,7 @@ jobs:
     outputs:
       manifest_digest: ${{ steps.bundle_receipt.outputs.sha256 }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Validate C guest and D+ deployment configurations (not deployed)
@@ -171,7 +171,7 @@ jobs:
           assert web["user"]=="10001:10001" and not web.get("devices") and not web.get("privileged")
           assert any(v["target"]=="/mnt/xel-archive" for v in web["volumes"])'
           done
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Install locked HTTPS browser and isolated CIFS test dependencies
@@ -235,7 +235,7 @@ jobs:
         run: python3 tests/audit_run23_dependencies.py dist/xel-dev-linux-amd64.tar evidence/run23-advisories.json
       - name: Upload build evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: build-evidence-${{ github.sha }}
           path: evidence/
@@ -249,7 +249,7 @@ jobs:
           echo "sha256=$digest" >> "$GITHUB_OUTPUT"
           echo "Build manifest SHA-256 $digest"
       - name: Transfer archive for independent offline reload
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unqualified-development-bundle-${{ github.sha }}
           path: dist/xel-dev-linux-amd64.tar*
@@ -262,10 +262,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: unqualified-development-bundle-${{ github.sha }}
           path: dist/
@@ -297,7 +297,7 @@ jobs:
           set -o pipefail
           image="$(python3 deployment/standalone/bundle_metadata.py verify dist/xel-dev-linux-amd64.tar)"
           sudo env PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -B tests/lab_dplus_container.py "$image" 2>&1 | tee evidence/dplus-lab.txt
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Install locked HTTPS browser and isolated CIFS test dependencies
@@ -315,7 +315,7 @@ jobs:
         run: bash tests/lab_run225_package.sh
       - name: Upload reload evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reload-evidence-${{ github.sha }}
           path: evidence/

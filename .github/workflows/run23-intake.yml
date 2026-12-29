@@ -14,27 +14,27 @@ jobs:
       CANDIDATE: cd90b59b56345b90d4ee087db2741bc2c75d329c
       MANIFEST: ec96886bc54b23ed69d223a69dba5923d43ec43c5b4b66329fd3ef97a6fc4487
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CANDIDATE }}
           path: candidate
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           github-token: ${{ github.token }}
           run-id: 52161693904
           name: unqualified-development-bundle-${{ env.CANDIDATE }}
           path: dist
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           github-token: ${{ github.token }}
           run-id: 52161693904
           name: build-evidence-${{ env.CANDIDATE }}
           path: build
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           github-token: ${{ github.token }}
           run-id: 52123113201
@@ -120,7 +120,7 @@ jobs:
           del report["packages"]
           print("AUDIT_DATA",json.dumps(report,separators=(",",":")))
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: distributor-comparison

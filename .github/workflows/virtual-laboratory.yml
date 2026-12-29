@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install host-only emulation tools
@@ -41,7 +41,7 @@ jobs:
           PYTHONPATH=. python3 -u tests/virtual_lab/host.py --evidence evidence 2>&1 | tee evidence/guest-host.txt
       - name: Upload virtual USB evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: virtual-usb-evidence-${{ github.sha }}
           path: evidence/
@@ -53,10 +53,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Install locked developer dependencies and native tools
@@ -74,7 +74,7 @@ jobs:
           PYTHONPATH=. python -u tests/lab_smb.py 2>&1 | tee evidence/cifs-app.txt
       - name: Upload CIFS evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: virtual-cifs-evidence-${{ github.sha }}
           path: evidence/
@@ -86,7 +86,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install isolated quota and SMB tools
@@ -104,7 +104,7 @@ jobs:
           sudo -n env GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -u tests/virtual_lab/quota.py 2>&1 | tee evidence/quota.txt
       - name: Upload quota evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: virtual-zfs-evidence-${{ github.sha }}
           path: evidence/

@@ -1,8 +1,21 @@
 # Run UI | C, D+, W and L
 
-The integration branch is `feature/run-ui-unified`. It began with the Windows and Linux work at [59b4e44](https://github.com/ManethonSega/Xel-USB-Importer/tree/59b4e445946b5e7f3692a56b1c015d640dcd1cde), which includes the existing server baseline. This run changes the interface and Windows delivery. The earlier Run 23 software decision, Run 24 hardware work and remaining W/L device qualifications keep their own evidence.
+[Main includes the complete Run UI merge](https://github.com/ManethonSega/Xel-USB-Importer/commit/a26daf89aeae7e073748bb2eec89d8f9bcddaf99) from `feature/run-ui-unified`. Development began with the Windows and Linux work at [59b4e44](https://github.com/ManethonSega/Xel-USB-Importer/tree/59b4e445946b5e7f3692a56b1c015d640dcd1cde), which includes the existing server baseline. This run changes the interface and Windows delivery. The earlier Run 23 software decision, Run 24 hardware work and remaining W/L device qualifications keep their own evidence.
 
 [Current gallery](screenshots/run-ui/README.md) · [Instructions](../README.md) · [Desktop setup](../deployment/desktop/README.md)
+
+## GitHub Actions maintenance
+
+The [merged code passed all 17 jobs](https://github.com/ManethonSega/Xel-USB-Importer/actions?query=branch%3Amain+sha%3Aa26daf89aeae7e073748bb2eec89d8f9bcddaf99), including the [offline reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52356134739/job/161958267458). GitHub warned that the actions requested Node.js 20. The workflows now pin the following releases whose action manifests specify Node.js 24.
+
+- [actions/checkout v7.0.1](https://github.com/actions/checkout/blob/3d3c42e5aac5ba805825da76410c181273ba90b1/action.yml)
+- [actions/setup-python v7.1.0](https://github.com/actions/setup-python/blob/6d4fd22b20465ccc0f7354476588e8df7c9ca0e0/action.yml)
+- [actions/upload-artifact v7.0.2](https://github.com/actions/upload-artifact/blob/cf430e030ddbb5b0abf93d22962f4752f3646cd9/action.yml)
+- [actions/download-artifact v8.0.2](https://github.com/actions/download-artifact/blob/9000827ccba6bdab643e8b6fd33ac0654aef8333/action.yml)
+
+The [main branch checks](https://github.com/ManethonSega/Xel-USB-Importer/actions?query=branch%3Amain) are the live record for the updated workflows. Verify all seven workflows and check the job logs for runtime warnings. The application, installer, test commands, permissions and device protections are unchanged.
+
+The maintenance review used `using-agent-skills`, `context-engineering`, `planning-and-task-breakdown` and `git-workflow-and-versioning` to check branch ancestry and scope. `source-driven-development`, `deprecation-and-migration` and `security-and-hardening` guided the upstream manifest checks and revision pins. `incremental-implementation`, `test-driven-development`, `code-simplification`, `doubt-driven-development` and `code-review-and-quality` guided the before and after comparison of all 29 workflow definitions. `documentation-and-adrs` guided the updated pointers to main. `ci-cd-and-automation` and `verification-before-completion` guided the job and log checks.
 
 ## Software decision
 
