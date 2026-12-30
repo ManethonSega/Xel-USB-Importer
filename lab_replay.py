@@ -32,6 +32,7 @@ def verify(archive,run_name):
         import manager
         sys.path.pop(0)
     m=sys.modules['manager']
+    sys.modules['test_setup'].m=m
     m.MNT=root
     m.usb_inventory=lambda *_:'0000:06:00.0'
     m.healthy=lambda *_: True
