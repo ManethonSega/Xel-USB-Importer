@@ -14,7 +14,8 @@ PY
 cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
 for d in system state; do qemu-img create -f qcow2 -F raw -b "$PWD/$d.raw" "$d.test"; done
 args=(-accel tcg -cpu max)
-if test -r /dev/kvm; then args=(-accel kvm -cpu host); fi
+if test -e /dev/kvm; then sudo setfacl -m "u:$USER:rw" /dev/kvm; fi
+if test -r /dev/kvm && test -w /dev/kvm; then args=(-accel kvm -cpu host); fi
 for boot in 1 2; do
   log=boot-$boot.log
   qemu-system-x86_64 -machine q35 "${args[@]}" -m 4096 -smp 2 -no-reboot -display none -serial file:"$log" -monitor none \

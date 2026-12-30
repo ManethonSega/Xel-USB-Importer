@@ -173,6 +173,7 @@ def main():
             if cfg.get('share'):
                 c_authority.admin_status()
             if not healthy:
+                os.sync()
                 print('XEL_GUEST_READY', 'archive' if cfg.get('share') else 'setup')
             healthy = True
             failures = 0

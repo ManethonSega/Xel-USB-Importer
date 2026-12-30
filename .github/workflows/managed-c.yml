@@ -26,5 +26,14 @@ jobs:
         run: |
           mkdir out
           sudo env RUNNER_ENVIRONMENT=github-hosted bash deployment/truenas/build.sh
+      - name: Build and verify the single installer
+        run: |
+          python3 deployment/truenas/test_setup.py
+          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o out/portal deployment/truenas/portal.go
+          python3 deployment/truenas/package.py
+          (cd package && sha256sum -c SHA256SUMS && python3 -I Xel-USB-Importer.pyz --verify)
+          mv out original
+          mkdir out
+          PYTHONPATH=deployment/truenas python3 -c "from pathlib import Path; from payload import Payload; Payload('package/Xel-USB-Importer.pyz').unpack(Path('out'))"
       - name: Boot and reopen without a destination
         run: bash deployment/truenas/boot-test.sh
