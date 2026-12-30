@@ -24,10 +24,11 @@ docker compose -p xel-ci -f test.json up --build -d
 trap 'docker compose -p xel-ci -f test.json logs --tail 8; docker compose -p xel-ci -f test.json down; docker network rm xel-ci' EXIT
 cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
 for d in system state; do qemu-img create -f qcow2 -F raw -b "$PWD/$d.raw" "$d.test"; done
-args=(-accel tcg -cpu max)
-if test -e /dev/kvm; then sudo setfacl -m "u:$USER:rw" /dev/kvm; fi
-if test -r /dev/kvm && test -w /dev/kvm; then args=(-accel kvm -cpu host); fi
 for boot in 1 2; do
+# Hosted runner udev may reset the KVM ACL after the last VM exits.
+  args=(-accel tcg -cpu max)
+  if test -e /dev/kvm; then sudo setfacl -m "u:$USER:rw" /dev/kvm; fi
+  if test -r /dev/kvm && test -w /dev/kvm; then args=(-accel kvm -cpu host); fi
   log=boot-$boot.log
   qemu-system-x86_64 -machine q35 "${args[@]}" -m 4096 -smp 2 -no-reboot -display none -serial file:"$log" -monitor none \
    -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=vars.fd \
