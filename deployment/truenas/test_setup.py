@@ -17,6 +17,10 @@ class Server:
         self.users = []
         self.net = [{'name':'enp1s0','type':'PHYSICAL','aliases':[dict(type='INET',address='192.168.10.5',netmask=24)],
                      'state':{'aliases':[dict(type='INET',address='192.168.10.5',netmask=24)]}}]
+        self.net[0]['state']['link_address']='02:11:22:33:44:55'
+        self.routers=[dict(network='0.0.0.0',netmask='0.0.0.0',gateway='192.168.10.1',interface='enp1s0')]
+        self.settings=dict(hostname='xel-test',service_announcement={'mdns':True},
+                           state={'nameserver1':'192.168.10.1'})
         self.pci = dict(critical=False,error=None,reset_mechanism_defined=True,available=False,
                         device_path='/sys/bus/pci/devices/0000:06:00.0',
                         drivers=['xhci-pci-renesas'],capability={'class':'0x0c0330'},
@@ -32,12 +36,16 @@ class Server:
                   'boot.get_disks':['sda'],'pool.get_disks':['nvme0n1'],
                   'pool.dataset.query':[{'id':'Apps','available':{'parsed':100<<30},'locked':False}],
                   'vm.get_available_memory':20<<30,'vm.query':self.vms,'app.query':self.apps,
+                  'route.system_routes':self.routers,'network.configuration.config':self.settings,
                   'interface.has_pending_changes':False,'interface.query':self.net,
                   'vm.device.passthrough_device_choices':{'pci_0000_06_00_0':self.pci},
                   'vm.device.nic_attach_choices':{m.BRIDGE:'private'},'vm.device.query':[],
                   'sharing.smb.query':self.shares,'user.query':self.users, 'service.query':[{'service':'cifs','enable':True,'state':'RUNNING'}]}
         if op in normal:
             return copy.deepcopy(normal[op])
+        if op=='interface.update':
+            assert args==('enp1s0',{'ipv4_dhcp':True})
+            return
         if op=='interface.create':
             self.net.append(dict(args[0],state=dict(aliases=args[0]['aliases'])))
         elif op=='vm.create':
@@ -90,6 +98,9 @@ class Install(unittest.TestCase):
             p=patch.object(m,attr,value)
             p.start()
             self.addCleanup(p.stop)
+        port=patch.object(m.socket,'socket')
+        port.start()
+        self.addCleanup(port.stop)
         self.server=Server()
         self.base=base
         self.manager=m.Manager(self.server,TestPayload())
@@ -143,6 +154,79 @@ class Install(unittest.TestCase):
         self.server.fail=None
         self.manager.install()
         self.assertEqual(self.server.events.count('vm.create'),1)
+
+    def dhcp(self):
+        row=self.server.net[0]
+        row.update(aliases=[],ipv4_dhcp=True,ipv6_auto=True)
+        self.server.net.append(dict(name='eno4',type='PHYSICAL',aliases=[],ipv4_dhcp=True,
+                                    state={'aliases':[dict(type='INET',address='169.254.95.120',netmask=24)]}))
+        return row
+
+    def test_dhcp_renewal_and_static_change_keep_existing_vm(self):
+        row=self.dhcp()
+        s=self.server
+        a=self.manager
+        self.assertEqual(a.preflight()[1],'192.168.10.5')
+        self.assertNotIn('interface.update',s.events)
+        installed=a.install()
+        self.assertLess(s.events.index('interface.update'),s.events.index('interface.create'))
+        self.assertNotIn('network.configuration.update',s.events)
+        self.assertTrue(row['ipv6_auto'])
+        self.assertEqual(s.compose['x-portals'][0]['host'],'xel-test.local')
+        self.assertEqual(s.compose['services']['portal']['environment']['LAN_INTERFACE'],'enp1s0')
+        row['state']['aliases'][0]['address']='192.168.10.9'
+        self.assertEqual(a.preflight()[1],'192.168.10.9')
+        a.maintain('repair')
+        row.update(ipv4_dhcp=False,aliases=[dict(type='INET',address='192.168.10.10',netmask=24)])
+        row['state']['aliases']=row['aliases']
+        self.assertEqual(a.preflight()[1],'192.168.10.10')
+        a.maintain('update')
+        self.assertEqual(a.locate()['vm'],installed['vm'])
+        self.assertEqual(s.events.count('interface.commit'),1)
+        self.assertEqual(s.events.count('vm.create'),1)
+        self.assertEqual(s.events.count('user.create'),0)
+        row['state']['link_address']='02:11:22:33:44:66'
+        with self.assertRaises(m.Stop):a.maintain('repair')
+
+    def test_dhcp_route_loss_rolls_back(self):
+        self.dhcp()
+        s=self.server
+        original=s.call
+        def drop_route(op,*args,**kw):
+            if op=='interface.commit':s.routers.clear()
+            if op=='interface.has_pending_changes':return 'interface.commit' in s.events
+            return original(op,*args,**kw)
+        with patch.object(s,'call',drop_route),patch.object(m.time,'sleep'):
+            with self.assertRaises(m.Stop):self.manager.install()
+        self.assertIn('interface.rollback',s.events)
+        self.assertNotIn('interface.checkin',s.events)
+        self.assertFalse(s.vms)
+
+    def test_prefer_default_route_and_reject_unowned_changes(self):
+        self.dhcp()
+        self.server.net[1]['state']['aliases'][0]['address']='10.30.0.4'
+        with self.assertRaisesRegex(m.Stop,'only save one'):self.manager.preflight()
+        self.server.net[1].update(ipv4_dhcp=False,aliases=self.server.net[1]['state']['aliases'])
+        self.assertEqual(self.manager.preflight()[1],'192.168.10.5')
+        self.server.routers.clear()
+        with self.assertRaises(m.Stop):self.manager.preflight()
+        self.assertNotIn('interface.commit',self.server.events)
+
+    def test_update_fixed_port_without_changing_guest(self):
+        a=self.manager
+        r=a.install()
+        s=self.server
+        r.pop('lan')
+        m.save(a.base,r)
+        s.compose=a.portal_spec(r,r['current'])
+        self.assertIn('ports',s.compose['services']['portal'])
+        updated=a.maintain('update')
+        self.assertEqual(updated['vm'],r['vm'])
+        self.assertEqual(s.compose['services']['portal']['network_mode'],'host')
+        a.maintain('rollback')
+        self.assertNotIn('network_mode',s.compose['services']['portal'])
+        with self.assertRaises(m.Stop):a.maintain('destination','Apps')
+        self.assertFalse(s.shares)
 
     def test_optional_destination_and_retention(self):
         a=self.manager

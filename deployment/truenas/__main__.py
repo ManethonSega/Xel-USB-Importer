@@ -7,7 +7,7 @@ import sys
 import zipfile
 import json
 
-from manager import Manager, Stop, need, read_seed
+from manager import Manager, Stop, need, read_seed, network
 from payload import Payload
 
 
@@ -15,8 +15,16 @@ def heading(text):
     print('\n  Xel USB Importer   /   TrueNAS 25.10\n  '+text+'\n')
 
 
-def summary(r):
-    return f"https://{r['host']}:8765/xel/"
+def summary(api,r):
+    lan=r.get('lan')
+    if not lan or r.get('fixed_version')==r['current']:
+        return f"https://{r['host']}:8765/xel/"
+    try:
+        address=network(api,lan)[0]
+    except Stop:
+        address=None
+    links=[f'https://{host}:8765/xel/' for host in (lan['dns'],address) if host]
+    return '  or  '.join(links) or 'when your network connection returns.'
 
 
 def run(api,args,payload):
@@ -31,22 +39,24 @@ def run(api,args,payload):
         return
     if r and r.get('ready'):
         need(not r.get('removed'),'Xel was removed. Its private data is retained for recovery.')
-        print('  Open Xel at',summary(r))
+        print('  Open Xel at',summary(api,r))
         print('  1  Check and repair      2  Add test destination')
         print('  3  Update                4  Return to previous version')
-        print('  5  Remove application    0  Exit')
-        action={'1':'repair','2':'destination','3':'update','4':'rollback','5':'remove'}.get(input('  Choose an option: ').strip())
+        print('  5  Remove application    6  Show initial login     0  Exit')
+        action={'1':'repair','2':'destination','3':'update','4':'rollback','5':'remove','6':'login'}.get(input('  Choose an option: ').strip())
         if not action:return
     if action=='install':
         r,host,card=manager.preflight()
         print('  Apps pool:',manager.pool,'  USB card:',card)
         print('  Creates one Linux VM (4 CPUs, 8 GiB RAM, 40 GiB sparse disks),')
         print('  a private network link and the Xel app at https://'+host+':8765/xel/.')
+        print('  The portal uses host networking on this adapter only. It follows address changes.')
+        print('  Xel keeps DHCP if enabled. Adding the private link may briefly interrupt access.')
         print('  No destination is required. Leave the expansion card empty.')
         print('  Test build. Do not connect original media.')
         if input('  Type INSTALL to continue: ').strip()!='INSTALL':return
         r=manager.install()
-    else:
+    elif action!='login':
         pool=None
         if action=='destination':
             print('  Choose a test location. Xel creates a private 16 GiB test dataset,')
@@ -61,11 +71,11 @@ def run(api,args,payload):
             print('  Removed the app and VM. Private disks and imports are retained.')
             return
     cfg=read_seed(manager.folder(r))
-    print('\n  Open',summary(r))
+    print('\n  Open',summary(api,r))
     print('  Certificate SHA-256:',hashlib.sha256(ssl.PEM_cert_to_DER_cert(cfg['server.pem'])).hexdigest())
     print('  Username: xel')
-    if action=='install':
-        print('  Your private Xel password:',cfg['password'])
+    if action in ('install','login'):
+        print('  Your initial Xel password:',cfg['password'])
         print('  Save it privately. Do not post a screenshot of this screen.')
     print('  Use test media only. USB protection on this server is not yet qualified.')
 

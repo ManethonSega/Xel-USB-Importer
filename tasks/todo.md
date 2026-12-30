@@ -1,3 +1,9 @@
+## Run 23G correction | Automatic network addresses
+
+[Installation](../docs/TRUENAS.md) · [Verification](../docs/RUN_23G_DHCP.md)
+
+Support automatic and configured private IPv4 addresses, including changed leases, without changing the configured LAN address or requiring router changes. Reproduce the original failure, test lease renewal, network rollback, interrupted setup and protected login, then reload the installer and run the existing workflows. Preserve USB protections. Live TrueNAS and physical checks remain open.
+
 ## Run 23G | Managed TrueNAS Option C
 
 [Installation](../docs/TRUENAS.md) · [Twelve tasks and evidence](../docs/RUN_23G.md) · [Portal](../docs/screenshots/run23g/ready-1140.png)

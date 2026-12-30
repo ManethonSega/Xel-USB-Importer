@@ -82,42 +82,107 @@ def pci(api, owned=False):
     return key
 
 
-def network(api):
+def routes(api):
+    return {(r['interface'],r.get('gateway')) for r in api.call('route.system_routes')
+            if r.get('network')=='0.0.0.0' and str(r.get('netmask')) in ('0','0.0.0.0')}
+
+
+def local_name(settings):
+    name=(settings.get('hostname_local') or settings.get('hostname') or '').lower()
+    if settings.get('service_announcement',{}).get('mdns') and re.fullmatch('[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?',name):
+        return name+'.local'
+    return ''
+
+
+def network(api, saved=None):
+    need(not api.call('interface.has_pending_changes'),'Finish pending TrueNAS network changes first.')
     rows=api.call('interface.query')
-    candidates=set()
+    candidates=[]
     for row in rows:
         if row['name']==BRIDGE:
             need(row['type']=='BRIDGE' and not row['bridge_members'] and row['description']==APP
                  and len(row['aliases'])==1 and any(x['address']==GATEWAY and str(x['netmask'])=='30' for x in row['aliases']),
                  'An unrelated interface uses the reserved Xel bridge name.')
             continue
-        for ip in row['state'].get('aliases',[]):
+        state=row['state']
+        for ip in state.get('aliases',[]):
             if ip['type']!='INET':
                 continue
             address=ipaddress.ip_interface(f"{ip['address']}/{ip['netmask']}")
             need(not NET.overlaps(address.network),'The private Xel network is already in use.')
-            if any(address.ip in ipaddress.ip_network(n) for n in ('192.168.0.0/16','10.0.0.0/8','172.16.0.0/12')):
-                if any(x['address']==ip['address'] for x in row['aliases']):
-                    candidates.add(ip['address'])
-    need(len(candidates)==1,'A stable private TrueNAS address is required. Existing network settings were left alone.')
-    need(not api.call('interface.has_pending_changes'),'Finish pending TrueNAS network changes first.')
-    return candidates.pop(), any(row['name']==BRIDGE for row in rows)
+            if row.get('fake') or state.get('link_state') in ('DOWN','LINK_STATE_DOWN'):
+                continue
+            if not any(address.ip in ipaddress.ip_network(n) for n in ('192.168.0.0/16','10.0.0.0/8','172.16.0.0/12')):
+                continue
+            if not (row.get('ipv4_dhcp') or any(x['address']==ip['address'] for x in row['aliases'])):
+                continue
+            mac=(state.get('link_address') or '').lower()
+            if saved and (row['name'],mac)!=(saved['name'],saved['mac']):
+                continue
+            candidates.append((ip['address'],row,mac))
+    if len(candidates)>1:
+        primary={nic for nic,_ in routes(api)}
+        candidates=[item for item in candidates if item[1]['name'] in primary]
+    need(len(candidates)==1,'Cannot identify one active private network connection. Check the TrueNAS network status.')
+    host,row,mac=candidates[0]
+    need(re.fullmatch(r'[0-9a-f]{2}(:[0-9a-f]{2}){5}',mac),'TrueNAS has not reported the network adapter identity yet.')
+    exists=any(r['name']==BRIDGE for r in rows)
+    # With no saved interfaces TrueNAS can run DHCP on every physical port.
+    # Saving the first one disables implicit DHCP elsewhere. A link-local
+    # management adapter alone does not represent a second routed LAN.
+    if not exists and row.get('ipv4_dhcp'):
+        for other in rows:
+            if other is row or not other.get('ipv4_dhcp') or other.get('fake'):
+                continue
+            for ip in other['state'].get('aliases',[]):
+                if ip['type'] in ('INET','INET6') and not ipaddress.ip_address(ip['address']).is_link_local:
+                    raise Stop('Two network connections use automatic addressing. TrueNAS can only save one. No network changes made.')
+    lan=saved or dict(name=row['name'],mac=mac,dns=local_name(api.call('network.configuration.config')))
+    return host,lan,bool(row.get('ipv4_dhcp')),exists
 
 
-def bridge(api, host):
-    current,exists=network(api)
-    need(current==host,'The TrueNAS address changed.')
+def lan_status(link,host):
+    state=link.get('state',{})
+    if link.get('fake') or state.get('link_state') in ('LINK_STATE_DOWN','DOWN'):
+        return None
+    for alias in state.get('aliases',[]):
+        if alias['address']==host:
+            return ((state.get('link_address') or '').lower(),str(alias['netmask']),
+                    bool(link.get('ipv4_dhcp')),bool(link.get('ipv6_auto')))
+
+
+def dns_active(api):
+    settings=api.call('network.configuration.config')
+    return {v for k,v in settings.get('state',{}).items() if k.startswith('nameserver') and v}
+
+
+def bridge(api, lan):
+    host,_,dhcp,exists=network(api,lan)
     if not exists:
-        api.call('interface.create',dict(name=BRIDGE,type='BRIDGE',description=APP,
-                 bridge_members=[],stp=False,aliases=[dict(type='INET',address=GATEWAY,netmask=30)]))
+        status=lan_status(next(r for r in api.call('interface.query') if r['name']==lan['name']),host)
+        need(status and status[0]==lan['mac'] and status[2]==dhcp,'Connection changed. Run setup again.')
+        before=routes(api)
+        dns=dns_active(api)
         try:
+            # TrueNAS initially runs DHCP without a saved interface record. Persist
+            # that same setting before the first bridge would turn off implicit DHCP.
+            if dhcp:
+                api.call('interface.update',lan['name'],{'ipv4_dhcp':True})
+            api.call('interface.create',dict(name=BRIDGE,type='BRIDGE',description=APP,
+                     bridge_members=[],stp=False,aliases=[dict(type='INET',address=GATEWAY,netmask=30)]))
             api.call('interface.commit',dict(rollback=True,checkin_timeout=90))
-            after=api.call('interface.query')
-            addresses={a['address'] for row in after for a in row['state'].get('aliases',[])}
-            need({host,GATEWAY}<=addresses and BRIDGE in api.call('vm.device.nic_attach_choices'),
-                 'TrueNAS did not confirm both addresses. Reverting the private link.')
+            for _ in range(25):
+                rows={row['name']:row for row in api.call('interface.query')}
+                if (lan_status(rows.get(lan['name'],{}),host)==status
+                    and lan_status(rows.get(BRIDGE,{}),GATEWAY)
+                    and before<=routes(api) and dns<=dns_active(api)
+                    and BRIDGE in api.call('vm.device.nic_attach_choices')):
+                    break
+                time.sleep(1)
+            else:
+                raise Stop('TrueNAS did not confirm the original connection. Reverting the private link.')
             api.call('interface.checkin')
-        except Exception:
+        except BaseException:
             if api.call('interface.has_pending_changes'):
                 api.call('interface.rollback')
             raise
@@ -132,12 +197,12 @@ def private_file(path,data):
         os.fsync(f.fileno())
 
 
-def seed(host,password):
+def seed(host,password,dns=''):
     with tempfile.TemporaryDirectory() as tmp:
         key=Path(tmp)/'key'
         cert=Path(tmp)/'cert'
         sp.run(['openssl','req','-x509','-newkey','rsa:3072','-nodes','-days','730',
-                '-subj','/CN=Xel USB Importer','-addext',f'subjectAltName=IP:{host},IP:127.0.0.1',
+                '-subj','/CN=Xel USB Importer','-addext',f'subjectAltName=IP:{host},IP:127.0.0.1'+(',DNS:'+dns if dns else ''),
                 '-keyout',str(key),'-out',str(cert)],check=True,stderr=sp.DEVNULL)
         return {'schema':1,'host':host,'password':password,'server.key':key.read_text(),
                 'server.pem':cert.read_text(),'ca.pem':cert.read_text()}
@@ -152,12 +217,12 @@ def seed_bytes(cfg):
 def healthy(cfg,via_portal=False,seconds=210):
     ctx=ssl.create_default_context(cadata=cfg['ca.pem'])
     end=time.monotonic()+seconds
-    ip=cfg['host'] if via_portal else PRIVATE
+    ip=cfg.get('address',cfg['host']) if via_portal else PRIVATE
     while time.monotonic()<end:
         try:
             with socket.create_connection((ip,8765),timeout=4) as raw:
                 with ctx.wrap_socket(raw,server_hostname=cfg['host']) as client:
-                    client.sendall(('GET / HTTP/1.1\r\nHost: '+cfg['host']+':8765\r\nConnection: close\r\n\r\n').encode())
+                    client.sendall(('GET / HTTP/1.1\r\nHost: '+(ip if via_portal else cfg['host'])+':8765\r\nConnection: close\r\n\r\n').encode())
                     if client.recv(128).startswith((b'HTTP/1.1 2',b'HTTP/1.1 3')):
                         return True
         except OSError:
@@ -200,9 +265,9 @@ def devices(folder,card):
         dict(dtype='NIC',type='VIRTIO',nic_attach=BRIDGE),dict(dtype='PCI',pptdev=card)]
 
 
-def compose(base,host,version=None,keys=None):
+def compose(base,host,version=None,keys=None,lan=None):
     context=base/version/'portal-build' if version else base/'portal'
-    return {'x-portals':[dict(name='Xel USB Importer',scheme='https',host=host,port=8765,path='/xel/')],
+    spec={'x-portals':[dict(name='Xel USB Importer',scheme='https',host=host,port=8765,path='/xel/')],
             'services':{'portal':{
                 'build':{'context':str(context)},'pull_policy':'build','restart':'unless-stopped',
                 'user':'10001:10001','read_only':True,'cap_drop':['ALL'],
@@ -210,6 +275,15 @@ def compose(base,host,version=None,keys=None):
                 'environment':{'HOST_IP':host},
                 'ports':[host+':8765:8765'],
                 'volumes':[{'type':'bind','source':str((base/keys if keys else base)/'keys'),'target':'/keys','read_only':True}]}}}
+
+    if lan:
+        spec['x-portals'][0]['host']=lan['dns'] or '0.0.0.0'
+        portal=spec['services']['portal']
+        del portal['ports']
+        portal['network_mode']='host'
+        portal['environment'].update(LAN_INTERFACE=lan['name'],LAN_MAC=lan['mac'],LAN_DNS=lan['dns'])
+    return spec
+
 
 def one(items,msg):
     need(len(items)==1,msg)
@@ -294,20 +368,22 @@ class Manager:
 
     def preflight(self):
         r=self.locate()
-        host,exists=network(self.api)
+        host,self.lan,_,exists=network(self.api,(r or {}).get('lan'))
         need(r or not exists,'A bridge named br238 already exists. It was left alone.')
         card=pci(self.api,bool(r))
         need(not any(d['attributes'].get('pptdev')==card and d.get('vm')!=(r or {}).get('vm')
                      for d in self.call('vm.device.query')),'Another VM already has the USB controller.')
         if not r:
             with socket.socket() as test:
-                try:test.bind(('',8765))
+                try:test.bind((host,8765))
                 except OSError:raise Stop('Port 8765 is already in use. No services were replaced.')
         if r:
-            need(r['card']==card and r['host']==host,'Hardware or server address changed. Review before resuming.')
+            need(r['card']==card,'USB hardware changed. Review before resuming.')
+            if not r.get('lan') or r.get('fixed_version')==r.get('current',''):
+                need(host==r['host'],'Update the older fixed-port installation while its original address is active.')
         else:
             info=self.call('system.info')
-            need(info['cores']>=4 and info['physmem']>=16*GIB and self.call('vm.get_available_memory',False)>=8*GIB,
+            need(info['cores']>=4 and self.call('vm.get_available_memory',False)>=8*GIB,
                  'Xel needs 4 CPU threads and 8 GiB available for the VM.')
             ds=one(self.call('pool.dataset.query',[['id','=',self.pool]],{'extra':{'retrieve_children':False}}),
                    'Apps storage could not be verified.')
@@ -337,14 +413,19 @@ class Manager:
                 if k not in ('size','exists')),'VM device or disk path changed.')
         return vm
 
+    def portal_spec(self,r,version):
+        # A previous fixed-port binary must never run with host networking.
+        lan=None if version==r.get('fixed_version') else r.get('lan')
+        return compose(self.base,r['host'],version,r['keys'],lan)
+
     def portal_owned(self):
         cfg=self.call('app.config',APP)
         r=self.locate()
-        return any(cfg==compose(self.base,r['host'],r[k],r['keys'])
+        return any(cfg==self.portal_spec(r,r[k])
                    for k in ('current','previous','pending','restore') if r.get(k))
 
     def portal(self,r):
-        spec=compose(self.base,r['host'],r['current'],r['keys'])
+        spec=self.portal_spec(r,r['current'])
         if not self.apps():
             self.call('app.create',dict(app_name=APP,custom_app=True,custom_compose_config=spec),job=True)
         need(self.portal_owned(),'Unexpected application with the Xel name.')
@@ -372,7 +453,8 @@ class Manager:
         need(assigned.get("drivers")==["vfio-pci"] and assigned.get("available") is True,
              "TrueNAS could not confirm exclusive assignment of the USB card.")
         self.portal(r)
-        need(healthy(cfg,True,60),'Xel opened inside its VM but the TrueNAS portal is unavailable.')
+        address=network(self.api,r.get('lan'))[0]
+        need(healthy(dict(cfg,address=address),True,60),'Xel opened inside its VM but the TrueNAS portal is unavailable.')
         # Only allow automatic starts after guest identity and HTTPS were tested.
         self.call('vm.update',r['vm'],{'autostart':True})
         r['ready']=True
@@ -389,7 +471,7 @@ class Manager:
             self.base=new_dataset(self.api,self.pool+'/'+APP)
             token=uuid.uuid4().hex
             os.chmod(self.base,0o711)
-            r=dict(schema=1,id=token,pool=self.pool,host=host,card=card,ready=False)
+            r=dict(schema=1,id=token,pool=self.pool,host=host,card=card,ready=False,lan=self.lan)
             save(self.base,r)
         if 'current' not in r:
             release='v'+secrets.token_hex(6)
@@ -397,7 +479,7 @@ class Manager:
             folder.mkdir(mode=0o711)
             os.chmod(folder,0o711)
             self.payload.unpack(folder)
-            cfg=seed(host,secrets.token_urlsafe(21))
+            cfg=seed(r['host'],secrets.token_urlsafe(21),r.get('lan',{}).get('dns',''))
             cfg["card"]=card
             private_file(folder/'seed.raw',seed_bytes(cfg))
             keys=folder/'keys'
@@ -412,7 +494,7 @@ class Manager:
             save(self.base,r)
         need(not r.get('pending') and not r.get('removed'),'Maintenance needs review.')
         self.report('Checking the private network')
-        bridge(self.api,host)
+        bridge(self.api,self.lan)
         if 'vm' not in r:
             candidates=self.vms()
             if candidates:
@@ -516,9 +598,14 @@ class Manager:
             return r
         need(action in ('remove','update','rollback','destination'),'Unknown operation.')
         need(not self.apps() or self.portal_owned(),'Application identity changed.')
+        if action=='destination':
+            need(r.get('fixed_version')!=r['current'],'Update the restored fixed-port version before adding a destination.')
         if action=='rollback':
             need(r.get('previous'),'No previous version to restore.')
-        if action!='remove':self.preflight()
+        if action!='remove':
+            _,current_ip,_=self.preflight()
+            if action=='rollback' and r.get('fixed_version')==r.get('previous'):
+                need(current_ip==r['host'],'The previous portal needs the original server address.')
         self.stop(r)
         if action=='remove':
             self.disable_share(r.get('share'))
@@ -550,6 +637,9 @@ class Manager:
         except Exception:
             self.start(self.locate())
             raise
+        if action=='update' and not r.get('lan'):
+            # Retain the old certificate, password and fallback port configuration.
+            r.update(lan=dict(self.lan,dns=''),fixed_version=old)
         r.update(pending=new,restore=old)
         save(self.base,r)
         try:
