@@ -4,6 +4,16 @@ Import files, preserve a complete disk image or look for deleted files. Choose a
 
 [Current screenshots](docs/screenshots/run-ui/README.md) · [Run UI results](docs/RUN_UI.md) · [Desktop setup](deployment/desktop/README.md) · [Server setup](docs/RUN_23_SETUP.md)
 
+## Install on TrueNAS 25.10 (Option C)
+
+[Installation in plain language](docs/TRUENAS.md) · [Run 23G verification](docs/RUN_23G.md) · [Phone screenshot](docs/screenshots/run23g/ready-390.png)
+
+Install **Xel USB Importer** directly on the test NAS using the single verified installer from [GitHub Actions](https://github.com/ManethonSega/Xel-USB-Importer/actions/workflows/standalone.yml). The installer prepares the Linux guest, connects the dedicated Renesas USB card and registers the browser portal with TrueNAS. You do not install a desktop app or configure a VM yourself. Choose an import destination later. No drive count is required.
+
+**Test build only.** This uses one administrator command in the TrueNAS web shell. It is not a catalog installation. Keep the expansion card empty. The physical controller and a live TrueNAS installation still need testing.
+
+[![Xel ready to open, rendered portal preview with simulated connectivity](docs/screenshots/run23g/ready-1140.png)](docs/TRUENAS.md)
+
 ## Windows PC, no installation required
 
 1. Download [Xel-USB-Importer-Windows-x64.zip](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52266447505/artifacts/18038500919) from the [Windows build](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52266447505). GitHub may require sign-in. These are temporary unsigned development artifacts.
@@ -49,7 +59,9 @@ Xel copies files from USB drives to a TrueNAS server, creates whole-disk images 
 | Open a saved image after disconnecting the drive | **Image library** → **Browse image** | A folder view where you can select and extract files to a new location. |
 | Look for deleted files | **Scan connected drive** before browsing, or **Search for lost files** on a saved image | Possible matches saved separately. Overwritten data may be unrecoverable. |
 
-## Set up C or D+
+## Earlier manual setup for C or D+
+
+For the managed Renesas installation, follow [the new TrueNAS instructions](docs/TRUENAS.md) and skip the manual steps below.
 
 The target is TrueNAS Community Edition 25.10. Choose one method at a time. Both support two simultaneous imports from separate USB ports. **No docking station is required.**
 

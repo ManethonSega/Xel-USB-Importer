@@ -4,6 +4,7 @@ on:
   push:
     branches: [main, 'feature/option-w-native-windows', 'feature/run-ui-unified']
     paths:
+      - '.github/workflows/standalone.yml'
       - 'xel_desktop/**'
       - 'tests/ui_desktop.py'
       - 'deployment/desktop/**'

@@ -1,0 +1,19 @@
+[Unit]
+Description=Xel managed guest
+After=network.target docker.service
+Requires=docker.service
+RequiresMountsFor=/srv/xel
+StartLimitIntervalSec=600
+StartLimitBurst=5
+[Service]
+Type=simple
+WorkingDirectory=/opt/xel-importer
+ExecStart=/usr/bin/python3 -u /opt/xel-importer/guest.py
+Restart=on-failure
+RestartSec=12
+TimeoutStopSec=90
+UMask=0077
+StandardOutput=journal+console
+StandardError=journal+console
+[Install]
+WantedBy=multi-user.target

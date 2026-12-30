@@ -1,0 +1,2 @@
+# In the managed VM only. Never clear a read-only flag.
+ACTION=="add", SUBSYSTEM=="block", SUBSYSTEMS=="pci", ATTRS{vendor}=="0x1912", ATTRS{device}=="0x0014", ENV{UDISKS_IGNORE}="1", RUN+="/usr/sbin/blockdev --setro $devnode"

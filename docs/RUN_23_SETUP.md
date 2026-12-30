@@ -1,5 +1,7 @@
 # Run 23 | Installation and recovery on disposable systems
 
+For the new managed Option C package, use [Install Xel on TrueNAS](TRUENAS.md). The manual steps below apply to earlier packages only.
+
 Use the exact source revision and matching development archive, inventory, checksum, manifest and configuration companions listed in the [qualification record](evidence/run23/release.md). Never mix revisions. Keep the prior archive, matching configuration and a verified pre-upgrade backup. Do not use original devices.
 
 ## Two drives on separate ports

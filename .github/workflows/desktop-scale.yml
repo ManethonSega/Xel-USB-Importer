@@ -3,6 +3,7 @@ on:
   push:
     branches: [main, 'feature/option-w-native-windows']
     paths:
+      - '.github/workflows/standalone.yml'
       - 'xel_desktop/reader.py'
       - 'xel_desktop/jobs.py'
       - 'xel_desktop/winfiles.py'

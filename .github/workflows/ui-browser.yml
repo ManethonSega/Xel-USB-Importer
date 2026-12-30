@@ -2,7 +2,7 @@ name: Run UI browser journeys
 on:
   push:
     branches: [main, feature/run-ui-unified]
-    paths: ['xel_importer/static/**', 'tests/browser_smoke.py', '.github/workflows/ui-browser.yml']
+    paths: ['deployment/truenas/portal.html', 'xel_importer/static/**', 'tests/browser_smoke.py', '.github/workflows/ui-browser.yml']
   workflow_dispatch:
 permissions:
   contents: read
