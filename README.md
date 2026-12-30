@@ -6,9 +6,9 @@ Import files, preserve a complete disk image or look for deleted files. Choose a
 
 ## Install on TrueNAS 25.10 (Option C)
 
-**Already stopped at Checking the private network?** [Resume the original DHCP download](docs/TRUENAS.md#resume-after-the-private-connection-warning). No replacement download or manual network change is needed for this step.
+**One installer for both new and interrupted installations.** Keep the Xel folders. Setup checks what is already there automatically.
 
-[Installation in plain language](docs/TRUENAS.md) · [Run 23G verification](docs/RUN_23G.md) · [Phone screenshot](docs/screenshots/run23g/ready-390.png)
+[Installation in plain language](docs/TRUENAS.md) · [Run 23G verification](docs/RUN_23G_DHCP.md) · [Phone screenshot](docs/screenshots/run23g/ready-390.png)
 
 Install **Xel USB Importer** directly on the test NAS using the single verified installer from [GitHub Actions](https://github.com/ManethonSega/Xel-USB-Importer/actions/workflows/standalone.yml). The installer prepares the Linux guest, connects the dedicated Renesas USB card and registers the browser portal with TrueNAS. You do not install a desktop app or configure a VM yourself. Choose an import destination later. No drive count is required.
 

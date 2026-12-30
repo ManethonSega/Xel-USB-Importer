@@ -2,16 +2,6 @@
 
 **Development build for a test server. Keep original drives disconnected.** You install Xel once on TrueNAS. Xel sets up a small Linux virtual machine and the TrueNAS App that opens it. Use any browser on your local network. You do not need a second computer running Xel, a Linux installer, a driver disc or a docking station.
 
-## Resume after the private connection warning
-
-If the first DHCP installer stopped at **Checking the private network** after you typed INSTALL, keep the existing installer and all Xel folders. Leave DHCP enabled and keep the separate USB card empty.
-
-1. Open [Resume-Xel.txt](Resume-Xel.txt) on GitHub and use **Copy raw file** at the top right of the file.
-2. In TrueNAS, open **System → Shell**, paste with **Shift + Insert** and press **Enter**. Enter the administrator password if asked.
-3. Type **INSTALL** when asked. Leave the window open. Save the login privately and open the name shown on screen. If you already see the maintenance menu, setup finished. Choose **6** to display the original login privately.
-
-This one-line command works only with the [first DHCP download](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52834304999/artifacts/18277338815). It verifies the complete installer and the corrected installer code in memory. It leaves the downloaded file untouched. Keep using the resume command with that file. Do not edit network settings during setup. [Test results](RUN_23G_DHCP.md).
-
 ## Before you begin
 
 - Leave the ports on the separate Renesas USB card empty. Keep the keyboard and any other devices on the built-in ports.
@@ -22,10 +12,10 @@ This one-line command works only with the [first DHCP download](https://github.c
 
 ## Install
 
-1. Sign in to GitHub. Download **Xel-USB-Importer-TrueNAS-25.10-test** from the [corrected main build](https://github.com/ManethonSega/Xel-USB-Importer/actions/workflows/standalone.yml) once verification has passed. Extract the ZIP.
-2. Copy **Xel-USB-Importer.pyz** to your existing private shared folder. If you have the old one there, choose **Replace**. The launcher checks the contents and can also find a second download ending in `(1)` or a copy one level deeper.
+1. Sign in to GitHub and [download the current package through the README](https://github.com/ManethonSega/Xel-USB-Importer#install-on-truenas-2510-option-c). Extract the ZIP.
+2. Copy **Xel-USB-Importer.pyz** to your existing private shared folder. If you have the old one there, choose **Replace**. Xel automatically recognizes any earlier setup. Leave all its folders in place.
 3. On your computer, open **Start-Xel.txt** from the same ZIP. Copy the whole line. Only use the command from a trusted download. An old command checks for the old installer.
-4. Sign in to TrueNAS. Open **System → Shell**, paste with **Shift + Insert**, then press **Enter**. Enter the TrueNAS administrator password if asked. It stays invisible as you type. The launcher verifies the file in memory before running it. The first screen waits for confirmation. [Check the matching installer record](RUN_23G_DHCP.md).
+4. Sign in to TrueNAS. Open **System → Shell**, paste with **Shift + Insert**, then press **Enter**. Enter the TrueNAS administrator password if asked. It stays invisible as you type. The launcher verifies the file in memory before running it. The first screen waits for confirmation.
 5. Check the displayed server address and card. On the observed Lenovo the card was `pci_0000_06_00_0`. Type **INSTALL** to continue. Keep the window open. The installer uses the local TrueNAS API and checks the guest and portal before enabling automatic VM startup.
 6. Save the private password and certificate fingerprint shown on screen. Bookmark the displayed name, for example `https://truenas.local:8765/xel/`. The certificate is generated locally. Compare the SHA-256 fingerprint in the browser's certificate details with the one in setup. Stop on any mismatch. Never share the password or screenshots of the final installer screen.
 7. Choose **Open Xel USB Importer**, sign in as **xel**, and open **Setup guide**. A successful sign-in proves that the web app responds. It says nothing about USB write protection. Do not connect any valuable drive.
@@ -38,7 +28,7 @@ The name ending in `.local` depends on TrueNAS advertising its name and your com
 
 A fresh TrueNAS system can have an automatic address without a saved network configuration. Setup records DHCP on the active connection before adding the private link. It checks the original connection, router and DNS settings before accepting that change. The Xel portal uses host networking to follow one adapter. It has no administrator access, and does not change your router settings.
 
-If your Shell window closes, open it again and paste the same line. Setup can resume. If you see the maintenance menu, choose **6** to display the original login privately.
+If your Shell window closes, open it again and paste the same line. Xel checks what has already finished automatically. If you see the maintenance menu, choose **6** to display the original login privately.
 
 ## What you will see
 

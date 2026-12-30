@@ -474,10 +474,12 @@ class Manager:
             need(pci(self.api,True)==r['card'],'Controller changed while stopped.')
             self.call('vm.start',vm['id'],{'overcommit':False})
         cfg=read_seed(self.folder(r))
+        self.report('Waiting for Xel to start inside its virtual machine')
         need(healthy(cfg),'Guest startup did not pass. Keep original media disconnected.')
         assigned=self.call("vm.device.passthrough_device_choices").get(r["card"],{})
         need(assigned.get("drivers")==["vfio-pci"] and assigned.get("available") is True,
              "TrueNAS could not confirm exclusive assignment of the USB card.")
+        self.report('Opening the Xel sign-in page on the local network')
         self.portal(r)
         address=network(self.api,r.get('lan'))[0]
         need(healthy(dict(cfg,address=address),True,60),'Xel opened inside its VM but the TrueNAS portal is unavailable.')
@@ -522,6 +524,7 @@ class Manager:
         self.report('Checking the private network')
         bridge(self.api,self.lan)
         if 'vm' not in r:
+            self.report('Preparing the Xel virtual machine')
             candidates=self.vms()
             if candidates:
                 vm=one(candidates,'Unexpected VM. Refusing to take it over.')
@@ -616,7 +619,7 @@ class Manager:
             self.restore(r)
             return r
         need(r and r.get('ready') and not r.get('pending') and not r.get('removed'),
-             'No complete managed installation. Run Install to resume an interrupted setup.')
+             'No complete managed installation. Use the standard installer to finish setup.')
         self.validate(r)
         if action=='repair':
             self.preflight()

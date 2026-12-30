@@ -48,12 +48,11 @@ def run(api,args,payload):
     if action=='install':
         r,host,card=manager.preflight()
         print('  Apps pool:',manager.pool,'  USB card:',card)
-        print('  Creates one Linux VM (4 CPUs, 8 GiB RAM, 40 GiB sparse disks),')
-        print('  a private network link and the Xel app at https://'+host+':8765/xel/.')
-        print('  The portal uses host networking on this adapter only. It follows address changes.')
-        print('  Xel keeps DHCP if enabled. Adding the private link may briefly interrupt access.')
-        print('  No destination is required. Leave the expansion card empty.')
-        print('  Test build. Do not connect original media.')
+        print('  Xel sets up a Linux VM (4 CPUs, 8 GiB RAM, 40 GiB sparse disks) and its private link.')
+        print('  The portal uses host networking and follows address changes on the selected adapter.')
+        print('  DHCP stays enabled if in use. Access may pause briefly. Keep the USB card empty.')
+        print('  Test build. Leave original drives disconnected. No import destination is needed yet.')
+        print('  Browser address: https://'+host+':8765/xel/')
         if input('  Type INSTALL to continue: ').strip()!='INSTALL':return
         r=manager.install()
     elif action!='login':
@@ -71,6 +70,7 @@ def run(api,args,payload):
             print('  Removed the app and VM. Private disks and imports are retained.')
             return
     cfg=read_seed(manager.folder(r))
+    if action=='install':print('\n  Installation complete.')
     print('\n  Open',summary(api,r))
     print('  Certificate SHA-256:',hashlib.sha256(ssl.PEM_cert_to_DER_cert(cfg['server.pem'])).hexdigest())
     print('  Username: xel')
