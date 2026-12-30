@@ -20,22 +20,43 @@ jobs:
           run-id: 52834304999
           github-token: ${{ github.token }}
           path: package/
-      - name: Resume with the previously downloaded installer on disposable storage
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: Xel-USB-Importer-TrueNAS-25.10-test
+          run-id: 52860546506
+          github-token: ${{ github.token }}
+          path: current/
+      - name: Test the single installer with clean and previously interrupted setup
         run: |
           echo 'e8e112c7257dbabeaf933df4fb13f2f59b9b4d300583463ac32a32506634ddbe  package/Xel-USB-Importer.pyz'|sha256sum -c -
+          echo '7c6b1ffdc7cbc1a99f8d1289a5cd9c5c939ac3dc91bc5cb6e25356de3c8cf5dc  current/Xel-USB-Importer.pyz'|sha256sum -c -
           sudo mkdir -p /mnt/test/share
           sudo mv package/Xel-USB-Importer.pyz /mnt/test/share/
-          python3 - <<'PY'
-          from pathlib import Path
-          import shlex,subprocess
-          cmd=Path("docs/Resume-Xel.txt").read_text().strip()
-          assert cmd.startswith("sudo /usr/bin/python3 -I -c ") and len(cmd)<4096
-          subprocess.run(["bash","-c",cmd[5:]+" --verify"],check=True)
-          PY
-          python3 deployment/truenas/test_setup.py
-      - name: Replay old failure and resume on a simulated TrueNAS host with actual packaged files
-        run: |
           sudo ip link add xeltest0 type dummy
           sudo ip link set xeltest0 up
           sudo ip addr add 192.168.10.5/24 dev xeltest0
-          sudo env RUNNER_ENVIRONMENT=github-hosted /usr/bin/python3 -I lab_replay.py
+          sudo env RUNNER_ENVIRONMENT=github-hosted /usr/bin/python3 -I lab_replay.py initial
+          python3 lab_checks.py
+          sudo cp --sparse=always current/Xel-USB-Importer.pyz /mnt/test/share/Xel-USB-Importer-broken.pyz
+          printf XEL | sudo dd of=/mnt/test/share/Xel-USB-Importer-broken.pyz conv=notrunc status=none
+          sudo ln -s "$PWD/current/Xel-USB-Importer.pyz" /mnt/test/share/Xel-USB-Importer-link.pyz
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess
+          cmd=Path("current/Start-Xel.txt").read_text().strip()
+          assert cmd.startswith("sudo /usr/bin/python3 -I -c ")
+          out=subprocess.run(["bash","-c",cmd[5:]+" --verify"],capture_output=True,text=True)
+          assert out.returncode!=0 and 'Copy the new Xel-USB-Importer.pyz' in out.stderr
+          print("PASS: previous build, tampered bytes and symlink rejected")
+          PY
+          sudo mv current/Xel-USB-Importer.pyz /mnt/test/share/
+          sudo ln /mnt/test/share/Xel-USB-Importer.pyz '/mnt/test/share/Xel-USB-Importer (1).pyz'
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess
+          cmd=Path("current/Start-Xel.txt").read_text().strip()
+          assert cmd.startswith("sudo /usr/bin/python3 -I -c ") and len(cmd)<4096
+          subprocess.run(["bash","-c",cmd[5:]+" --verify"],check=True)
+          PY
+          sudo env RUNNER_ENVIRONMENT=github-hosted /usr/bin/python3 -I lab_replay.py interrupted
+          sudo env RUNNER_ENVIRONMENT=github-hosted /usr/bin/python3 -I lab_replay.py first

@@ -5,9 +5,12 @@ from unittest.mock import patch
 assert not Path('/etc/truenas').exists()
 assert os.environ.get('RUNNER_ENVIRONMENT')=='github-hosted'
 assert os.geteuid()==0
-root=Path('/mnt/xel-lab-private')
-root.mkdir(mode=0o700)
-(root/'Apps').mkdir()
+case=sys.argv.pop()
+assert case in ('initial','interrupted','first')
+root=Path('/mnt/xel-lab-'+('clean' if case=='first' else 'partial'))
+if case!='interrupted':
+    root.mkdir(mode=0o700)
+    (root/'Apps').mkdir()
 sys.path.insert(0,str(Path('deployment/truenas').absolute()))
 from test_setup import Server
 s=Server()
@@ -47,23 +50,29 @@ def execute(file):
     with contextlib.redirect_stdout(io.StringIO()) as output:
         exec(cmd[4],{})
     return output.getvalue()
-try:
-    execute('package/Start-Xel.txt')
-except SystemExit as exc:
-    assert 'did not confirm the original connection' in str(exc),type(exc)
-else:raise AssertionError('The old installer did not reproduce its error')
 base=root/'Apps/xel-usb-importer'
 def receipt():return json.loads((base/'receipt.json').read_text())
-r=receipt()
-assert not r['ready'] and not s.vms and not s.apps
-folder=base/r['current']
-seed=(folder/'seed.raw').read_bytes()
-print('PASS: original shell launcher stopped at the bridge after extracting the actual guest')
-result=execute('docs/Resume-Xel.txt')
-assert receipt()['ready'] and receipt()['id']==r['id'] and receipt()['current']==r['current']
+if case=='initial':
+    try:
+        execute('package/Start-Xel.txt')
+    except SystemExit as exc:
+        assert 'did not confirm the original connection' in str(exc),type(exc)
+    else:raise AssertionError('The old installer did not reproduce its error')
+    assert not receipt()['ready'] and not s.vms and not s.apps
+    assert s.events.count('interface.rollback')==1
+    print('PASS: original shell launcher stopped at the bridge after extracting the actual guest')
+    sys.exit(0)
+if case=='interrupted':
+    r=receipt()
+    folder=base/r['current']
+    seed=(folder/'seed.raw').read_bytes()
+result=execute('current/Start-Xel.txt')
+assert 'Installation complete.' in result and receipt()['ready']
 assert len(s.vms)==len(s.apps)==1 and len(s.vms[0]['devices'])==5
-assert s.events.count('pool.dataset.create')==1 and s.events.count('interface.rollback')==1
+assert s.events.count('pool.dataset.create')==int(case=='first')
 assert s.events.count('interface.checkin')==1 and s.vms[0]['autostart']
-assert seed==(folder/'seed.raw').read_bytes() and json.loads(seed.rstrip(b'\0'))['password'] in result
+if case=='interrupted':
+    assert receipt()['id']==r['id'] and receipt()['current']==r['current']
+    assert seed==(folder/'seed.raw').read_bytes() and json.loads(seed.rstrip(b'\0'))['password'] in result
 assert 'https://xel-test.local:8765/xel/' in result
-print('PASS: actual resume launcher reused prior receipt, disks, password and certificate in simulated management')
+print('PASS: one standard Start-Xel command and INSTALL on simulated host, setup case',case)
