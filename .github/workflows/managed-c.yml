@@ -33,3 +33,10 @@ jobs:
           subprocess.run(["bash","-c",cmd[5:]+" --verify"],check=True)
           PY
           python3 deployment/truenas/test_setup.py
+      - name: Boot the installed guest through a real empty bridge, log in, change IP and reboot
+        run: |
+          mkdir out
+          PYTHONPATH=deployment/truenas python3 -c "from pathlib import Path; from payload import Payload; Payload('/mnt/test/share/Xel-USB-Importer.pyz').unpack(Path('out'))"
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf acl
+          bash deployment/truenas/boot-test.sh

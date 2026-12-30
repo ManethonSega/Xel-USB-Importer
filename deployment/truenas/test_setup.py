@@ -17,7 +17,7 @@ class Server:
         self.users = []
         self.net = [{'name':'enp1s0','type':'PHYSICAL','aliases':[dict(type='INET',address='192.168.10.5',netmask=24)],
                      'state':{'aliases':[dict(type='INET',address='192.168.10.5',netmask=24)]}}]
-        self.net[0]['state']['link_address']='02:11:22:33:44:55'
+        self.net[0]['state'].update(link_address='02:11:22:33:44:55',link_state='LINK_STATE_UP',flags=['UP','RUNNING'])
         self.routers=[dict(network='0.0.0.0',netmask='0.0.0.0',gateway='192.168.10.1',interface='enp1s0')]
         self.settings=dict(hostname='xel-test',service_announcement={'mdns':True},
                            state={'nameserver1':'192.168.10.1'})
@@ -37,7 +37,7 @@ class Server:
                   'pool.dataset.query':[{'id':'Apps','available':{'parsed':100<<30},'locked':False}],
                   'vm.get_available_memory':20<<30,'vm.query':self.vms,'app.query':self.apps,
                   'route.system_routes':self.routers,'network.configuration.config':self.settings,
-                  'interface.has_pending_changes':False,'interface.query':self.net,
+                  'interface.checkin_waiting':80,'interface.has_pending_changes':False,'interface.query':self.net,
                   'vm.device.passthrough_device_choices':{'pci_0000_06_00_0':self.pci},
                   'vm.device.nic_attach_choices':{m.BRIDGE:'private'},'vm.device.query':[],
                   'sharing.smb.query':self.shares,'user.query':self.users, 'service.query':[{'service':'cifs','enable':True,'state':'RUNNING'}]}
@@ -191,7 +191,7 @@ class Install(unittest.TestCase):
 
     def test_resume_after_reverted_bridge(self):
         row=self.dhcp()
-        row['state'].update(flags=['UP','RUNNING'],link_state='LINK_STATE_UP')
+
         s=self.server
         original=s.call
         def trial(op,*args,**kw):
@@ -212,6 +212,24 @@ class Install(unittest.TestCase):
         self.assertEqual(s.events.count('pool.dataset.create'),1)
         self.assertEqual(s.events.count('interface.checkin'),1)
         self.assertTrue(resumed['ready'])
+        s.net[-1]['fake']=True
+        with self.assertRaisesRegex(m.Stop,'saved private bridge'):m.bridge(s,resumed['lan'])
+
+    def test_lost_lan_or_expired_checkin_does_not_confirm(self):
+        for failure in ('lan','timeout','dns'):
+            s=Server()
+            api=s.call
+            def simulate(op,*args,**kw):
+                if op=='interface.commit':
+                    if failure=='lan':s.net[0]['state'].update(flags=[],link_state='LINK_STATE_UNKNOWN')
+                    if failure=='dns':s.settings['state'].clear()
+                if op=='interface.checkin_waiting' and failure=='timeout':return None
+                if op=='interface.has_pending_changes':return 'interface.commit' in s.events
+                return api(op,*args,**kw)
+            with self.subTest(failure=failure),patch.object(s,'call',simulate),patch.object(m.time,'sleep'):
+                with self.assertRaises(m.Stop):m.bridge(s,m.network(s)[1])
+                self.assertNotIn('interface.checkin',s.events)
+                self.assertIn('interface.rollback',s.events)
 
     def test_dhcp_route_loss_rolls_back(self):
         self.dhcp()
