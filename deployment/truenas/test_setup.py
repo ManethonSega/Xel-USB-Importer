@@ -156,6 +156,40 @@ class Install(unittest.TestCase):
         self.manager.install()
         self.assertEqual(self.server.events.count('vm.create'),1)
 
+    def test_interrupted_provisioning_preserves_one_guest_and_portal(self):
+        self.dhcp()
+        s=self.server
+        original=s.call
+        # The operation succeeds, but the client never receives the response.
+        failures=['vm.create','vm.device.create','vm.start','app.create','vm.update']
+        def lost_reply(op,*args,**kw):
+            result=original(op,*args,**kw)
+            if failures and failures[0]==op:
+                failures.pop(0)
+                raise ConnectionError('lost reply')
+            return result
+        with patch.object(s,'call',lost_reply):
+            for _ in range(5):
+                restart=m.Manager(s,TestPayload())
+                with self.assertRaises(ConnectionError):restart.install()
+                self.assertFalse(self.manager.locate()['ready'])
+            self.assertFalse(failures)
+            r=self.manager.install()
+        self.assertTrue(r['ready'])
+        for op in ('vm.create','vm.start','pool.dataset.create','interface.commit','app.create'):
+            self.assertEqual(s.events.count(op),1,op)
+        self.assertEqual(s.events.count('vm.device.create'),5)
+        self.assertFalse(s.shares or s.users)
+
+    def test_unavailable_portal_does_not_enable_autostart(self):
+        self.dhcp()
+        with patch.object(m,'healthy',side_effect=[True,False]):
+            with self.assertRaisesRegex(m.Stop,'portal'):self.manager.install()
+        self.assertFalse(self.server.vms[0]['autostart'])
+        self.assertFalse(self.manager.locate()['ready'])
+        self.assertTrue(self.manager.install()['ready'])
+        self.assertEqual(len(self.server.apps),1)
+
     def dhcp(self):
         row=self.server.net[0]
         row.update(aliases=[],ipv4_dhcp=True,ipv6_auto=True)
@@ -190,8 +224,7 @@ class Install(unittest.TestCase):
         with self.assertRaises(m.Stop):a.maintain('repair')
 
     def test_resume_after_reverted_bridge(self):
-        row=self.dhcp()
-
+        self.dhcp()
         s=self.server
         original=s.call
         def trial(op,*args,**kw):

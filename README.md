@@ -6,13 +6,15 @@ Import files, preserve a complete disk image or look for deleted files. Choose a
 
 ## Install on TrueNAS 25.10 (Option C)
 
-[Download Xel for TrueNAS with DHCP](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52834304999/artifacts/18277338815) · [Installation in plain language](docs/TRUENAS.md) · [Run 23G verification](docs/RUN_23G.md) · [Phone screenshot](docs/screenshots/run23g/ready-390.png)
+**Already stopped at Checking the private network?** [Resume the original DHCP download](docs/TRUENAS.md#resume-after-the-private-connection-warning). No replacement download or manual network change is needed for this step.
+
+[Installation in plain language](docs/TRUENAS.md) · [Run 23G verification](docs/RUN_23G.md) · [Phone screenshot](docs/screenshots/run23g/ready-390.png)
 
 Install **Xel USB Importer** directly on the test NAS using the single verified installer from [GitHub Actions](https://github.com/ManethonSega/Xel-USB-Importer/actions/workflows/standalone.yml). The installer prepares the Linux guest, connects the dedicated Renesas USB card and registers the browser portal with TrueNAS. You do not install a desktop app or configure a VM yourself. Choose an import destination later. No drive count is required.
 
 **Leave DHCP on.** Xel follows a changed private IPv4 address on the same adapter. Bookmark the name shown by the installer, for example `https://truenas.local:8765/xel/`. If your browser loses the connection, refresh that bookmark. [Installation and network checks](docs/RUN_23G_DHCP.md).
 
-The [packaged guest test](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52834304999/job/163569901686) changed the server address during a signed-in session and repeated login after reboot. The ZIP requires GitHub sign-in and expires on 30 March 2027.
+[Guest and portal test through a real Linux bridge](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52858855637/job/163634936200). TrueNAS control and PCI responses are simulated.
 
 **Test build only.** This uses one administrator command in the TrueNAS web shell. It is not a catalog installation. Keep the expansion card empty. The physical controller and a live TrueNAS installation still need testing.
 
