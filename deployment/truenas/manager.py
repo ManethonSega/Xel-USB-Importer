@@ -90,7 +90,7 @@ def network(api):
     for row in rows:
         if row['name']==BRIDGE:
             need(row['type']=='BRIDGE' and not row['bridge_members'] and row['description']==APP
-                 and any(x['address']==GATEWAY and x['netmask']==30 for x in row['aliases']),
+                 and len(row['aliases'])==1 and any(x['address']==GATEWAY and str(x['netmask'])=='30' for x in row['aliases']),
                  'An unrelated interface uses the reserved Xel bridge name.')
             continue
         for ip in row['state'].get('aliases',[]):
@@ -342,6 +342,9 @@ class Manager:
             self.call('vm.start',vm['id'],{'overcommit':False})
         cfg=read_seed(self.folder(r))
         need(healthy(cfg),'Guest startup did not pass. Keep original media disconnected.')
+        assigned=self.call("vm.device.passthrough_device_choices").get(r["card"],{})
+        need(assigned.get("drivers")==["vfio-pci"] and assigned.get("available") is True,
+             "TrueNAS could not confirm exclusive assignment of the USB card.")
         self.portal(r)
         need(healthy(cfg,True,60),'Xel opened inside its VM but the TrueNAS portal is unavailable.')
         # Only allow automatic starts after guest identity and HTTPS were tested.

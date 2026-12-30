@@ -45,7 +45,9 @@ class Server:
             self.vms[0]['devices'].append(dict(args[0],id=10+len(self.vms[0]['devices'])))
         elif op=='vm.device.update':
             next(d for d in self.vms[0]['devices'] if d['id']==args[0]).update(args[1])
-        elif op=='vm.start':self.vms[0]['status']['state']='RUNNING'
+        elif op=='vm.start':
+            self.vms[0]['status']['state']='RUNNING'
+            self.pci.update(available=True,drivers=['vfio-pci'])
         elif op=='vm.stop':self.vms[0]['status']['state']='STOPPED'
         elif op=='vm.update':self.vms[0].update(args[1])
         elif op=='vm.delete':

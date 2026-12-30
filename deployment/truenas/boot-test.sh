@@ -11,6 +11,17 @@ cert = Path("test.pem").read_text()
 obj={"schema":1,"host":"192.168.10.5","password":secrets.token_urlsafe(24),"server.pem":cert,"server.key":Path("test.key").read_text(),"ca.pem":cert}
 Path("seed.raw").write_bytes(json.dumps(obj).encode().ljust(1048576,b"\0"))
 PY
+mv portal portal.bin
+mkdir portal keys
+cp portal.bin portal/portal
+chmod 0555 portal/portal
+printf 'FROM scratch\nCOPY portal /portal\nUSER 10001:10001\nENTRYPOINT ["/portal"]\n' > portal/Dockerfile
+sudo install -m 0600 -o 10001 -g 10001 test.key keys/server.key
+sudo install -m 0600 -o 10001 -g 10001 test.pem keys/server.pem
+docker network create --subnet=10.231.79.0/28 --gateway=10.231.79.2 xel-ci
+python3 ../deployment/truenas/test_portal.py compose
+docker compose -p xel-ci -f test.json up --build -d
+trap 'docker compose -p xel-ci -f test.json logs --tail 8; docker compose -p xel-ci -f test.json down; docker network rm xel-ci' EXIT
 cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
 for d in system state; do qemu-img create -f qcow2 -F raw -b "$PWD/$d.raw" "$d.test"; done
 args=(-accel tcg -cpu max)
@@ -21,7 +32,7 @@ for boot in 1 2; do
   qemu-system-x86_64 -machine q35 "${args[@]}" -m 4096 -smp 2 -no-reboot -display none -serial file:"$log" -monitor none \
    -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=vars.fd \
    -drive file=system.test,format=qcow2,if=virtio -drive file=state.test,format=qcow2,if=virtio \
-   -drive file=seed.raw,format=raw,if=virtio -netdev user,id=isolated,restrict=on,net=10.231.79.0/24,host=10.231.79.1,dns=10.231.79.3,dhcpstart=10.231.79.16 -device virtio-net-pci,netdev=isolated &
+   -drive file=seed.raw,format=raw,if=virtio -netdev user,id=isolated,restrict=on,net=10.231.79.0/24,host=10.231.79.1,dns=10.231.79.3,dhcpstart=10.231.79.16,hostfwd=tcp:10.231.79.2:8765-10.231.79.2:8765 -device virtio-net-pci,netdev=isolated &
   pid=$!
   for t in {1..100}; do
     kill -0 "$pid" 2>/dev/null || break
@@ -29,6 +40,9 @@ for boot in 1 2; do
     if grep -q 'Traceback' "$log" 2>/dev/null; then sleep 5; break; fi
     sleep 3
   done
+  if grep -q 'XEL_GUEST_READY setup' "$log"; then
+    python3 ../deployment/truenas/test_portal.py login || { kill "$pid"; exit 1; }
+  fi
   kill "$pid" || true
   wait "$pid" || true
   tail -45 "$log"
