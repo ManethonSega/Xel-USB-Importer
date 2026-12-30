@@ -1,12 +1,14 @@
 # Run 23G | Managed TrueNAS installation for Option C
 
-**Development candidate.** Based on [main at ed8504c](https://github.com/ManethonSega/Xel-USB-Importer/commit/ed8504c92d6a79c2765a027e3ab8c564012792be). [How to install](TRUENAS.md) · [Test builds](https://github.com/ManethonSega/Xel-USB-Importer/actions/workflows/standalone.yml) · [Source](../deployment/truenas)
+**For automatic addresses use the [updated installer](TRUENAS.md) and [DHCP evidence](RUN_23G_DHCP.md).**
+
+**Historical first development candidate.** Based on [main at ed8504c](https://github.com/ManethonSega/Xel-USB-Importer/commit/ed8504c92d6a79c2765a027e3ab8c564012792be). [How to install](TRUENAS.md) · [Test builds](https://github.com/ManethonSega/Xel-USB-Importer/actions/workflows/standalone.yml) · [Source](../deployment/truenas)
 
 The operator installs Xel on TrueNAS. The installer uses the local TrueNAS API to create the guest and the TrueNAS App. The guest runs the existing Option C runtime. The App runs an unprivileged HTTPS relay with neither TrueNAS credentials nor a Docker socket. No separate desktop client or Linux administration is involved. The first launch requires no data destination. Provisioning a test destination is a separate choice.
 
 ## Exact candidate
 
-[Download the 520 MiB test package](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52816557173/artifacts/18269343284) · [Tested code](https://github.com/ManethonSega/Xel-USB-Importer/commit/9e302c00c5a093fb4714e3bfbcde530fa6ba352e) · [Build and test log](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52816557173) · [Independent guest and portal verification](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52816557173/job/163512118340)
+[Archived fixed-address build, superseded](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52816557173/artifacts/18269343284) · [Tested code](https://github.com/ManethonSega/Xel-USB-Importer/commit/9e302c00c5a093fb4714e3bfbcde530fa6ba352e) · [Build and test log](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52816557173) · [Independent guest and portal verification](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52816557173/job/163512118340)
 
 The GitHub artifact is scheduled to expire on 30 March 2027. Sign in to GitHub for access. Use only a trusted package. A hash comparison checks the downloaded bytes against the build record. It is not a publisher signature.
 

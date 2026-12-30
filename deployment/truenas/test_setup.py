@@ -47,7 +47,8 @@ class Server:
             assert args==('enp1s0',{'ipv4_dhcp':True})
             return
         if op=='interface.create':
-            self.net.append(dict(args[0],state=dict(aliases=args[0]['aliases'])))
+            self.net.append(dict(args[0],state=dict(aliases=args[0]['aliases'],
+                flags=['UP','BROADCAST','MULTICAST'],link_state='LINK_STATE_DOWN')))
         elif op=='vm.create':
             self.vms.append(dict(args[0],id=4,status={'state':'STOPPED'},devices=[]))
             return copy.deepcopy(self.vms[-1])
@@ -187,6 +188,30 @@ class Install(unittest.TestCase):
         self.assertEqual(s.events.count('user.create'),0)
         row['state']['link_address']='02:11:22:33:44:66'
         with self.assertRaises(m.Stop):a.maintain('repair')
+
+    def test_resume_after_reverted_bridge(self):
+        row=self.dhcp()
+        row['state'].update(flags=['UP','RUNNING'],link_state='LINK_STATE_UP')
+        s=self.server
+        original=s.call
+        def trial(op,*args,**kw):
+            if op=='interface.has_pending_changes':return 'interface.commit' in s.events
+            if op=='interface.commit':s.net[-1]['state']['flags']=[]
+            if op=='interface.rollback':s.net.pop()
+            return original(op,*args,**kw)
+        with patch.object(s,'call',trial),patch.object(m.time,'sleep'):
+            with self.assertRaisesRegex(m.Stop,'private bridge'):self.manager.install()
+        self.assertIn('interface.rollback',s.events)
+        self.assertFalse(s.vms)
+        receipt=self.manager.locate()
+        cfg=m.read_seed(self.manager.folder(receipt))
+        with patch.object(m.time,'sleep'):
+            resumed=self.manager.install()
+        self.assertEqual(receipt['current'],resumed['current'])
+        self.assertEqual(cfg,m.read_seed(self.manager.folder(resumed)))
+        self.assertEqual(s.events.count('pool.dataset.create'),1)
+        self.assertEqual(s.events.count('interface.checkin'),1)
+        self.assertTrue(resumed['ready'])
 
     def test_dhcp_route_loss_rolls_back(self):
         self.dhcp()

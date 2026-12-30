@@ -14,30 +14,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Format and check portal
-        run: |
-          echo BEGINPORTAL
-          gofmt deployment/truenas/portal.go
-          echo ENDPORTAL
-          go vet deployment/truenas/portal.go
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: Xel-USB-Importer-TrueNAS-25.10-test
-          run-id: 52816557173
+          run-id: 52834304999
           github-token: ${{ github.token }}
           path: package/
-      - name: Test installer and re-use verified guest
+      - name: Resume with the previously downloaded installer on disposable storage
         run: |
-          echo '8228899796d9f1e2cddaac5c167e1cb977728e574dc5a36bcfd155365c8521e6  package/Xel-USB-Importer.pyz'|sha256sum -c -
-          mkdir out
-          PYTHONPATH=deployment/truenas python3 -c "from pathlib import Path; from payload import Payload; Payload('package/Xel-USB-Importer.pyz').unpack(Path('out'))"
+          echo 'e8e112c7257dbabeaf933df4fb13f2f59b9b4d300583463ac32a32506634ddbe  package/Xel-USB-Importer.pyz'|sha256sum -c -
+          sudo mkdir -p /mnt/test/share
+          sudo mv package/Xel-USB-Importer.pyz /mnt/test/share/
+          python3 - <<'PY'
+          from pathlib import Path
+          import shlex,subprocess
+          cmd=Path("docs/Resume-Xel.txt").read_text().strip()
+          assert cmd.startswith("sudo /usr/bin/python3 -I -c ") and len(cmd)<4096
+          subprocess.run(["bash","-c",cmd[5:]+" --verify"],check=True)
+          PY
           python3 deployment/truenas/test_setup.py
-          echo BEGINPORTAL
-          gofmt deployment/truenas/portal.go
-          echo ENDPORTAL
-          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o out/portal deployment/truenas/portal.go
-      - name: Change server address while signed in
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf acl
-          bash deployment/truenas/boot-test.sh

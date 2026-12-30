@@ -173,14 +173,29 @@ def bridge(api, lan):
             api.call('interface.commit',dict(rollback=True,checkin_timeout=90))
             for _ in range(25):
                 rows={row['name']:row for row in api.call('interface.query')}
-                if (lan_status(rows.get(lan['name'],{}),host)==status
-                    and lan_status(rows.get(BRIDGE,{}),GATEWAY)
-                    and before<=routes(api) and dns<=dns_active(api)
-                    and BRIDGE in api.call('vm.device.nic_attach_choices')):
+                br=rows.get(BRIDGE,{})
+                state=br.get('state',{})
+                # No guest NIC exists yet. Require administrative UP and the
+                # private address here. Only the physical LAN needs carrier.
+                if lan_status(rows.get(lan['name'],{}),host)!=status:
+                    problem='original network adapter or address'
+                elif not (br.get('type')=='BRIDGE' and not br.get('fake')
+                          and br.get('description')==APP and br.get('bridge_members')==[]
+                          and 'UP' in state.get('flags',[])
+                          and any(a.get('address')==GATEWAY and str(a.get('netmask'))=='30'
+                                  for a in state.get('aliases',[]))):
+                    problem='private bridge or its address'
+                elif not before<=routes(api):
+                    problem='router connection'
+                elif not dns<=dns_active(api):
+                    problem='DNS settings'
+                elif BRIDGE not in api.call('vm.device.nic_attach_choices'):
+                    problem='private bridge availability for the VM'
+                else:
                     break
                 time.sleep(1)
             else:
-                raise Stop('TrueNAS did not confirm the original connection. Reverting the private link.')
+                raise Stop(f'TrueNAS did not confirm the {problem}. Reverting the private link.')
             api.call('interface.checkin')
         except BaseException:
             if api.call('interface.has_pending_changes'):
