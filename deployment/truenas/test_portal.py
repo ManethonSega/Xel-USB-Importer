@@ -35,10 +35,12 @@ def request(path, data=None, authority=name, origin=None, session=None):
     con.close()
     return resp.status,content,resp.getheader('Set-Cookie')
 
-for _ in range(25):
+for _ in range(12):
     try:
-        if request('/xel/ready')[:2] == (200,b'ready'):break
-    except OSError:pass
+        status,content,_cookie=request('/xel/ready')
+        if (status,content)==(200,b'ready'):break
+        print("Waiting for private guest",status)
+    except OSError as exc:print("Waiting for portal",type(exc).__name__)
     time.sleep(1)
 else:raise RuntimeError('No verified portal response')
 assert b'Xel USB Importer' in request('/xel/')[1]

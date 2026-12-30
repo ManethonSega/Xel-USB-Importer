@@ -19,13 +19,18 @@ printf 'FROM scratch\nCOPY portal /portal\nUSER 10001:10001\nENTRYPOINT ["/porta
 sudo install -m 0600 -o 10001 -g 10001 test.key keys/server.key
 sudo install -m 0600 -o 10001 -g 10001 test.pem keys/server.pem
 docker network create --subnet=10.231.79.0/28 --gateway=10.231.79.2 xel-ci
+# The virtual guest and host must have distinct source addresses. QEMU
+# otherwise receives its own .2 address as the client of the local forward.
+sudo ip addr add 10.231.79.1/32 dev lo
+sudo ip route replace local 10.231.79.2/32 dev lo src 10.231.79.1 table local
+ip route get 10.231.79.2
 addr=192.168.10.5
 sudo ip link add xeltest0 type dummy
 sudo ip link set xeltest0 up
 sudo ip addr add "$addr/24" dev xeltest0
 python3 ../deployment/truenas/test_portal.py compose
 docker compose -p xel-ci -f test.json up --build -d
-trap 'docker compose -p xel-ci -f test.json logs --tail 8; docker compose -p xel-ci -f test.json down; docker network rm xel-ci; sudo ip link del xeltest0' EXIT
+trap 'docker compose -p xel-ci -f test.json logs --tail 8; docker compose -p xel-ci -f test.json down; docker network rm xel-ci; sudo ip link del xeltest0; sudo ip addr del 10.231.79.1/32 dev lo' EXIT
 cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
 for d in system state; do qemu-img create -f qcow2 -F raw -b "$PWD/$d.raw" "$d.test"; done
 for boot in 1 2; do
