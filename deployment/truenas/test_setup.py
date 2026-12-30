@@ -17,7 +17,7 @@ class Server:
         self.users = []
         self.net = [{'name':'enp1s0','type':'PHYSICAL','aliases':[dict(type='INET',address='192.168.10.5',netmask=24)],
                      'state':{'aliases':[dict(type='INET',address='192.168.10.5',netmask=24)]}}]
-        self.net[0]['state']['link_address']='02:11:22:33:44:55'
+        self.net[0]['state'].update(link_address='02:11:22:33:44:55',link_state='LINK_STATE_UP',flags=['UP','RUNNING'])
         self.routers=[dict(network='0.0.0.0',netmask='0.0.0.0',gateway='192.168.10.1',interface='enp1s0')]
         self.settings=dict(hostname='xel-test',service_announcement={'mdns':True},
                            state={'nameserver1':'192.168.10.1'})
@@ -37,7 +37,7 @@ class Server:
                   'pool.dataset.query':[{'id':'Apps','available':{'parsed':100<<30},'locked':False}],
                   'vm.get_available_memory':20<<30,'vm.query':self.vms,'app.query':self.apps,
                   'route.system_routes':self.routers,'network.configuration.config':self.settings,
-                  'interface.has_pending_changes':False,'interface.query':self.net,
+                  'interface.checkin_waiting':80,'interface.has_pending_changes':False,'interface.query':self.net,
                   'vm.device.passthrough_device_choices':{'pci_0000_06_00_0':self.pci},
                   'vm.device.nic_attach_choices':{m.BRIDGE:'private'},'vm.device.query':[],
                   'sharing.smb.query':self.shares,'user.query':self.users, 'service.query':[{'service':'cifs','enable':True,'state':'RUNNING'}]}
@@ -47,7 +47,8 @@ class Server:
             assert args==('enp1s0',{'ipv4_dhcp':True})
             return
         if op=='interface.create':
-            self.net.append(dict(args[0],state=dict(aliases=args[0]['aliases'])))
+            self.net.append(dict(args[0],state=dict(aliases=args[0]['aliases'],
+                flags=['UP','BROADCAST','MULTICAST'],link_state='LINK_STATE_DOWN')))
         elif op=='vm.create':
             self.vms.append(dict(args[0],id=4,status={'state':'STOPPED'},devices=[]))
             return copy.deepcopy(self.vms[-1])
@@ -155,6 +156,40 @@ class Install(unittest.TestCase):
         self.manager.install()
         self.assertEqual(self.server.events.count('vm.create'),1)
 
+    def test_interrupted_provisioning_preserves_one_guest_and_portal(self):
+        self.dhcp()
+        s=self.server
+        original=s.call
+        # The operation succeeds, but the client never receives the response.
+        failures=['vm.create','vm.device.create','vm.start','app.create','vm.update']
+        def lost_reply(op,*args,**kw):
+            result=original(op,*args,**kw)
+            if failures and failures[0]==op:
+                failures.pop(0)
+                raise ConnectionError('lost reply')
+            return result
+        with patch.object(s,'call',lost_reply):
+            for _ in range(5):
+                restart=m.Manager(s,TestPayload())
+                with self.assertRaises(ConnectionError):restart.install()
+                self.assertFalse(self.manager.locate()['ready'])
+            self.assertFalse(failures)
+            r=self.manager.install()
+        self.assertTrue(r['ready'])
+        for op in ('vm.create','vm.start','pool.dataset.create','interface.commit','app.create'):
+            self.assertEqual(s.events.count(op),1,op)
+        self.assertEqual(s.events.count('vm.device.create'),5)
+        self.assertFalse(s.shares or s.users)
+
+    def test_unavailable_portal_does_not_enable_autostart(self):
+        self.dhcp()
+        with patch.object(m,'healthy',side_effect=[True,False]):
+            with self.assertRaisesRegex(m.Stop,'portal'):self.manager.install()
+        self.assertFalse(self.server.vms[0]['autostart'])
+        self.assertFalse(self.manager.locate()['ready'])
+        self.assertTrue(self.manager.install()['ready'])
+        self.assertEqual(len(self.server.apps),1)
+
     def dhcp(self):
         row=self.server.net[0]
         row.update(aliases=[],ipv4_dhcp=True,ipv6_auto=True)
@@ -187,6 +222,47 @@ class Install(unittest.TestCase):
         self.assertEqual(s.events.count('user.create'),0)
         row['state']['link_address']='02:11:22:33:44:66'
         with self.assertRaises(m.Stop):a.maintain('repair')
+
+    def test_resume_after_reverted_bridge(self):
+        self.dhcp()
+        s=self.server
+        original=s.call
+        def trial(op,*args,**kw):
+            if op=='interface.has_pending_changes':return 'interface.commit' in s.events
+            if op=='interface.commit':s.net[-1]['state']['flags']=[]
+            if op=='interface.rollback':s.net.pop()
+            return original(op,*args,**kw)
+        with patch.object(s,'call',trial),patch.object(m.time,'sleep'):
+            with self.assertRaisesRegex(m.Stop,'private bridge'):self.manager.install()
+        self.assertIn('interface.rollback',s.events)
+        self.assertFalse(s.vms)
+        receipt=self.manager.locate()
+        cfg=m.read_seed(self.manager.folder(receipt))
+        with patch.object(m.time,'sleep'):
+            resumed=self.manager.install()
+        self.assertEqual(receipt['current'],resumed['current'])
+        self.assertEqual(cfg,m.read_seed(self.manager.folder(resumed)))
+        self.assertEqual(s.events.count('pool.dataset.create'),1)
+        self.assertEqual(s.events.count('interface.checkin'),1)
+        self.assertTrue(resumed['ready'])
+        s.net[-1]['fake']=True
+        with self.assertRaisesRegex(m.Stop,'saved private bridge'):m.bridge(s,resumed['lan'])
+
+    def test_lost_lan_or_expired_checkin_does_not_confirm(self):
+        for failure in ('lan','timeout','dns'):
+            s=Server()
+            api=s.call
+            def simulate(op,*args,**kw):
+                if op=='interface.commit':
+                    if failure=='lan':s.net[0]['state'].update(flags=[],link_state='LINK_STATE_UNKNOWN')
+                    if failure=='dns':s.settings['state'].clear()
+                if op=='interface.checkin_waiting' and failure=='timeout':return None
+                if op=='interface.has_pending_changes':return 'interface.commit' in s.events
+                return api(op,*args,**kw)
+            with self.subTest(failure=failure),patch.object(s,'call',simulate),patch.object(m.time,'sleep'):
+                with self.assertRaises(m.Stop):m.bridge(s,m.network(s)[1])
+                self.assertNotIn('interface.checkin',s.events)
+                self.assertIn('interface.rollback',s.events)
 
     def test_dhcp_route_loss_rolls_back(self):
         self.dhcp()

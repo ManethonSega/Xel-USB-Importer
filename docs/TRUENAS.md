@@ -2,6 +2,16 @@
 
 **Development build for a test server. Keep original drives disconnected.** You install Xel once on TrueNAS. Xel sets up a small Linux virtual machine and the TrueNAS App that opens it. Use any browser on your local network. You do not need a second computer running Xel, a Linux installer, a driver disc or a docking station.
 
+## Resume after the private connection warning
+
+If the first DHCP installer stopped at **Checking the private network** after you typed INSTALL, keep the existing installer and all Xel folders. Leave DHCP enabled and keep the separate USB card empty.
+
+1. Open [Resume-Xel.txt](Resume-Xel.txt) on GitHub and use **Copy raw file** at the top right of the file.
+2. In TrueNAS, open **System → Shell**, paste with **Shift + Insert** and press **Enter**. Enter the administrator password if asked.
+3. Type **INSTALL** when asked. Leave the window open. Save the login privately and open the name shown on screen. If you already see the maintenance menu, setup finished. Choose **6** to display the original login privately.
+
+This one-line command works only with the [first DHCP download](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52834304999/artifacts/18277338815). It verifies the complete installer and the corrected installer code in memory. It leaves the downloaded file untouched. Keep using the resume command with that file. Do not edit network settings during setup. [Test results](RUN_23G_DHCP.md).
+
 ## Before you begin
 
 - Leave the ports on the separate Renesas USB card empty. Keep the keyboard and any other devices on the built-in ports.
@@ -12,7 +22,7 @@
 
 ## Install
 
-1. Sign in to GitHub and [download the DHCP installer ZIP](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52834304999/artifacts/18277338815). Extract the ZIP. GitHub lists this test build until 30 March 2027.
+1. Sign in to GitHub. Download **Xel-USB-Importer-TrueNAS-25.10-test** from the [corrected main build](https://github.com/ManethonSega/Xel-USB-Importer/actions/workflows/standalone.yml) once verification has passed. Extract the ZIP.
 2. Copy **Xel-USB-Importer.pyz** to your existing private shared folder. If you have the old one there, choose **Replace**. The launcher checks the contents and can also find a second download ending in `(1)` or a copy one level deeper.
 3. On your computer, open **Start-Xel.txt** from the same ZIP. Copy the whole line. Only use the command from a trusted download. An old command checks for the old installer.
 4. Sign in to TrueNAS. Open **System → Shell**, paste with **Shift + Insert**, then press **Enter**. Enter the TrueNAS administrator password if asked. It stays invisible as you type. The launcher verifies the file in memory before running it. The first screen waits for confirmation. [Check the matching installer record](RUN_23G_DHCP.md).

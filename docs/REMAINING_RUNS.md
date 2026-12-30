@@ -1,3 +1,9 @@
+## Run 23G | Private bridge startup correction
+
+[Resume the DHCP installation](TRUENAS.md#resume-after-the-private-connection-warning) · [Verification](RUN_23G_DHCP.md) · [Hosted test](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52858855637/job/163634936200)
+
+The original DHCP installer stopped at private network setup. The corrected manager accepts an enabled empty bridge before the guest attaches. Lost replies and network rollback were tested. Live installation and physical verification remain open.
+
 ## Run 23G correction | Automatic network addresses
 
 [Installation](TRUENAS.md) · [Verification](RUN_23G_DHCP.md)
