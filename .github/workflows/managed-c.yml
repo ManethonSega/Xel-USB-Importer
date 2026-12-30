@@ -1,0 +1,28 @@
+name: Managed Option C appliance
+on:
+  push:
+    branches: ['feature/run23g-work']
+    paths: ['deployment/truenas/**', '.github/workflows/managed-c.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  boot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: unqualified-development-bundle-ed8504c92d6a79c2765a027e3ab8c564012792be
+          run-id: 52482991622
+          github-token: ${{ github.token }}
+          path: dist/
+      - name: Prepare disposable builder
+        run: bash deployment/truenas/dependencies.sh
+      - name: Build bootable Linux guest from main
+        run: sudo env RUNNER_ENVIRONMENT=github-hosted bash deployment/truenas/build.sh
+      - name: Boot and reopen without a destination
+        run: bash deployment/truenas/boot-test.sh

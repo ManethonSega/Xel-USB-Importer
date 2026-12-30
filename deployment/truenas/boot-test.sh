@@ -1,0 +1,35 @@
+#!/bin/bash
+set -euo pipefail
+test "${RUNNER_ENVIRONMENT:-}" = github-hosted
+cd out
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=xel-lab -addext "subjectAltName=IP:127.0.0.1,IP:192.168.10.5" -keyout test.key -out test.pem 2>/dev/null
+python3 - <<'PY'
+import json,secrets
+from pathlib import Path
+cert = Path("test.pem").read_text()
+obj={"schema":1,"host":"192.168.10.5","password":secrets.token_urlsafe(24),"server.pem":cert,"server.key":Path("test.key").read_text(),"ca.pem":cert}
+Path("seed.raw").write_bytes(json.dumps(obj).encode().ljust(1048576,b"\0"))
+PY
+cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
+for d in system state; do qemu-img create -f qcow2 -F raw -b "$PWD/$d.raw" "$d.test"; done
+args=(-accel tcg -cpu max)
+if test -r /dev/kvm; then args=(-accel kvm -cpu host); fi
+for boot in 1 2; do
+  log=boot-$boot.log
+  qemu-system-x86_64 -machine q35 "${args[@]}" -m 4096 -smp 2 -no-reboot -display none -serial file:"$log" -monitor none \
+   -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=vars.fd \
+   -drive file=system.test,format=qcow2,if=virtio -drive file=state.test,format=qcow2,if=virtio \
+   -drive file=seed.raw,format=raw,if=virtio -netdev user,id=isolated,restrict=on,net=10.231.79.0/24,host=10.231.79.1,dns=10.231.79.3,dhcpstart=10.231.79.16 -device virtio-net-pci,netdev=isolated &
+  pid=$!
+  for t in {1..100}; do
+    kill -0 "$pid" 2>/dev/null || break
+    if grep -q XEL_GUEST_READY "$log" 2>/dev/null; then break; fi
+    if grep -q 'Traceback' "$log" 2>/dev/null; then sleep 5; break; fi
+    sleep 3
+  done
+  kill "$pid" || true
+  wait "$pid" || true
+  tail -45 "$log"
+  grep -q 'XEL_GUEST_READY setup' "$log"
+  echo "PASS: UEFI boot $boot, isolated guest, no destination pool, authenticated TLS response"
+done

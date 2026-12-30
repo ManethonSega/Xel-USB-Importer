@@ -1,0 +1,187 @@
+"""First boot and supervised service. Only runs inside the prebuilt guest."""
+import json
+import os
+from pathlib import Path
+import subprocess as sp
+import time
+import ssl
+import socket
+import signal
+import re
+import hashlib
+
+import guest_install
+from xel_importer import c_authority
+
+STATE = Path('/var/lib/xel-importer')
+JOURNAL = Path('/var/lib/xel-importer-authority')
+ETC = Path('/etc/xel-importer')
+DATA = Path('/srv/xel')
+TLS = Path('/run/xel-tls')
+ROOT = Path('/mnt/xel-archive')
+PRIVATE = '10.231.79.2'
+COMPOSE = ['docker','compose','-p','xel','-f','/run/xel.json']
+
+
+def run(*args, **kw):
+    sp.run(args, check=True, timeout=300, **kw)
+
+
+def require(ok, message):
+    if not ok:
+        raise RuntimeError(message)
+
+
+def write(path, content, owner=0, mode=0o600):
+    tmp = path.with_suffix('.tmp')
+    tmp.write_text(content)
+    os.chown(tmp, owner, owner)
+    tmp.chmod(mode)
+    tmp.replace(path)
+
+
+def controller():
+    cards = [p for p in Path('/sys/bus/pci/devices').iterdir()
+             if (p/'vendor').read_text().strip() == '0x1912'
+             and (p/'device').read_text().strip() == '0x0014'
+             and (p/'class').read_text().startswith('0x0c03')]
+    require(len(cards) == 1, 'Expected exactly one Renesas USB controller')
+    card = cards[0]
+    hubs = [h for h in card.glob('usb*') if re.fullmatch('usb[0-9]+',h.name)]
+    require(len(hubs) == 2 and all(int((p/'maxchild').read_text()) == 4 for p in hubs),
+            'USB controller firmware or port count needs attention')
+    return dict(controller=card.name, ports=sorted(f'{h.name}/{i}' for h in hubs for i in range(1,5)))
+
+
+def bind_data():
+    require(DATA.is_mount() and (DATA/'xel-state-v1').is_file(), 'No Xel state disk')
+    for target, uid in ((STATE,10001),(JOURNAL,0)):
+        src = DATA/target.name
+        if not src.exists():
+            require((DATA/'factory').exists(), 'Missing private state')
+            src.mkdir(mode=0o700)
+            os.chown(src,uid,uid)
+        target.mkdir(exist_ok=True)
+        if not target.is_mount():
+            run('mount','--bind',src,target)
+        require(target.samefile(src), 'Wrong state mount')
+
+
+def mount_share(cfg):
+    name = cfg['share']
+    require(re.fullmatch('xel_[a-f0-9]{12}',name), 'Invalid share')
+    require(re.fullmatch('[a-zA-Z0-9_-]{32,100}', cfg['secret']), 'Invalid credential')
+    source = '//10.231.79.1/' + name
+    creds = Path('/run/xel-smb')
+    write(creds, 'username='+name+'\npassword='+cfg['secret']+'\n')
+    try:
+        if not ROOT.is_mount():
+            run('mount','-t','cifs',source,ROOT,'-o',
+                'credentials=/run/xel-smb,vers=3.1.1,seal,uid=10001,gid=10001,forceuid,forcegid,file_mode=0600,dir_mode=0700,nosuid,nodev,noexec')
+    finally:
+        creds.unlink(missing_ok=True)
+    require(guest_install.mount_source(ROOT) == source,'Wrong archive')
+    return source
+
+
+def setup(cfg):
+    require(c_authority.guest_guard(), 'Automount guard failed')
+    bind_data()
+    bundle = Path('xel-dev-linux-amd64.tar')
+    image = guest_install.verify(bundle)
+    require(image == Path('image-id').read_text().strip(), 'Image identity mismatch')
+    if sp.run(['docker','image','inspect',image],stdout=sp.DEVNULL,stderr=sp.DEVNULL).returncode:
+        run('docker','load','-i',bundle)
+    require(guest_install.run('docker','inspect','--format','{{.Id}}',image)==image,'Wrong image')
+    TLS.mkdir(exist_ok=True)
+    TLS.chmod(0o755)
+    for name in ('server.pem','server.key','ca.pem'):
+        write(TLS/name,cfg[name],10001)
+    host = cfg['host']
+    origin = f'https://{host}:8765'
+    source = mount_share(cfg) if cfg.get('share') else None
+    if source:
+        conf = guest_install.configuration(image,STATE,TLS,origin,3,5,ROOT,bind_ip=PRIVATE)
+        web = conf['services']['web']
+        web['volumes'][-1]['target'] = str(ROOT)
+    else:
+        # Standalone onboarding with no archive, device, grant or writable fallback.
+        guest_install.check_tls(TLS,host)
+        conf = guest_install.configuration(image,STATE,TLS,'https://127.0.0.1:8765',3,5,lab=True)
+        web = conf['services']['web']
+        del web['network_mode']
+        web['ports']=[PRIVATE+':8765:8765']
+        web['command']=['serve','--mode','C','--origin',origin,'--bind','0.0.0.0',
+                        '--cert','/tls/server.pem','--key','/tls/server.key']
+    tag = 'xel-offline:'+image.split(':')[1]
+    run('docker','tag',image,tag)
+    web['image']=tag
+    write(Path('/run/xel.json'),json.dumps(conf))
+    one = COMPOSE+['run','--rm','--no-deps','-T','web']
+    if (DATA/'factory').exists():
+        require(not (STATE/'state.sqlite').exists(), 'Partial initialization. Retain the state.')
+        c_authority.init_state()
+        run(*one,'init','--username','xel',input=((cfg['password']+'\n')*2).encode())
+        (DATA/'factory').unlink()
+    require((STATE/'state.sqlite').exists(),'Missing database')
+    if source:
+        if not (DATA/'destination').exists():
+            run(*one,'grant-share','--id','archive','--label','Xel imports','--mount',str(ROOT),
+                '--source',source,'--user','xel')
+            write(DATA/'destination',source)
+        require((DATA/'destination').read_text()==source,'Unexpected archive change')
+        ports = controller()
+        write(ETC/'c-source-policy.json',json.dumps(ports),mode=0o644)
+        write(ETC/'c-authority-policy.json',json.dumps({
+            'purpose':'disposable-guest-qualification','peer_uid':10001,'peer_gid':10001,
+            'worker_uid':10002,'worker_gid':10002,'destinations':[
+                dict(id='archive',path=str(ROOT),source=source,operators=[1])]}))
+        (ETC/'c-review').mkdir(exist_ok=True,mode=0o755)
+        run('systemctl','start','xel-c-authority')
+        for _ in range(30):
+            if c_authority.SOCKET.is_socket(): break
+            time.sleep(1)
+        c_authority.admin_status()
+        for path in (c_authority.SOCKET.parent,ETC/'c-review',ETC/'c-source-policy.json'):
+            web['volumes'].append(dict(type='bind',source=str(path),target=str(path),
+                                  read_only=True,bind={'create_host_path':False}))
+    write(Path('/run/xel.json'),json.dumps(conf))
+    run(*COMPOSE,'up','-d','--pull','never','--no-build','--force-recreate')
+    return ssl.create_default_context(cafile=str(TLS/'ca.pem'))
+
+
+def main():
+    os.umask(0o077)
+    run('systemd-detect-virt','--vm','--quiet')
+    with open('/dev/vdc','rb') as f:
+        cfg=json.loads(f.read(65536).rstrip(b'\0'))
+    require(cfg['schema']==1, 'Invalid seed')
+    ctx = setup(cfg)
+    # Check verified TLS and the actual HTTP service before declaring readiness.
+    failures = 0
+    healthy = False
+    while True:
+        try:
+            with socket.create_connection((PRIVATE,8765),timeout=4) as raw:
+                with ctx.wrap_socket(raw,server_hostname=cfg['host']) as client:
+                    client.sendall(('GET / HTTP/1.1\r\nHost: '+cfg['host']+':8765\r\nConnection: close\r\n\r\n').encode())
+                    require(client.recv(100).startswith((b'HTTP/1.1 2',b'HTTP/1.1 3')),'Unexpected web status')
+            if cfg.get('share'):
+                c_authority.admin_status()
+            if not healthy:
+                print('XEL_GUEST_READY', 'archive' if cfg.get('share') else 'setup')
+            healthy = True
+            failures = 0
+        except (OSError, RuntimeError):
+            failures += 1
+            if failures >= 12: raise
+        time.sleep(5)
+
+
+if __name__ == '__main__':
+    signal.signal(signal.SIGTERM,lambda *_: exit(0))
+    try:
+        main()
+    finally:
+        if Path('/run/xel.json').exists():
+            sp.run([*COMPOSE,'stop','-t','60'],timeout=80)
