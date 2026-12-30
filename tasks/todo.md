@@ -2,9 +2,9 @@
 
 [Installation](../docs/TRUENAS.md) · [Verification](../docs/RUN_23G_DHCP.md)
 
-Support automatic and configured private IPv4 addresses, including changed leases, without changing the configured LAN address or requiring router changes. Reproduce the original failure, test lease renewal, network rollback, interrupted setup and protected login, then reload the installer and run the existing workflows. Preserve USB protections. Live TrueNAS and physical checks remain open.
+Implemented automatic and configured private IPv4 support on the same adapter. [Tested ZIP](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52834304999/artifacts/18277338815). [All nine jobs triggered on 4b5d424 passed](https://github.com/ManethonSega/Xel-USB-Importer/commit/4b5d4240fb334959949523e257edd26f9bf927a2), including 842 regression tests, 11 setup scenarios, an address change during an authenticated session and a second boot. Live TrueNAS networking, local name resolution and physical USB protection still need verification on the target server.
 
-## Run 23G | Managed TrueNAS Option C
+## Run 23G | Earlier fixed-address build
 
 [Installation](../docs/TRUENAS.md) · [Twelve tasks and evidence](../docs/RUN_23G.md) · [Portal](../docs/screenshots/run23g/ready-1140.png)
 

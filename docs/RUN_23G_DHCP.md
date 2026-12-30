@@ -2,6 +2,29 @@
 
 [Install Xel](TRUENAS.md) · [Earlier fixed-address candidate](RUN_23G.md) · [Implementation](../deployment/truenas)
 
+## Installer and test record
+
+[Download ZIP](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52834304999/artifacts/18277338815) · [Tested code](https://github.com/ManethonSega/Xel-USB-Importer/commit/4b5d4240fb334959949523e257edd26f9bf927a2) · [Build job](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52834304999/job/163568656499) · [Independent package boot and session test](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52834304999/job/163569901686)
+
+Sign in to GitHub. The unsigned test archive expires on 30 March 2027. Use the command from **Start-Xel.txt** in this ZIP.
+
+| File | SHA-256 |
+| --- | --- |
+| ZIP | `38d0f6cee2b3aa18ce7918d3906bffa40e7ca73eea28b159b368a8130ab611c2` |
+| Xel-USB-Importer.pyz | `e8e112c7257dbabeaf933df4fb13f2f59b9b4d300583463ac32a32506634ddbe` |
+
+A clean runner matched both installer checksums and verified the embedded revision. It booted the packaged guest and authenticated through the packaged portal. During that session the virtual host moved from `192.168.10.5` to `192.168.11.9`. Two one-second attempts saw a closed port before the listener returned. The existing session still opened the authenticated setup page. The portal container identity, start time, restart count and running VM were checked. Sign-in worked at the new address before and after the second boot.
+
+[All nine jobs triggered on 4b5d424 passed](https://github.com/ManethonSega/Xel-USB-Importer/commit/4b5d4240fb334959949523e257edd26f9bf927a2), including 842 regression tests, 11 setup scenarios, an address change during an authenticated session and a second boot. Live TrueNAS networking, local name resolution and physical USB protection still need verification on the target server.
+
+| Workflow | Passed jobs |
+| --- | ---: |
+| [Standalone package and regression qualification](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52834304999) | 5 |
+| [Automated virtual laboratory](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52834304891) | 3 |
+| [Run 21 integration qualification](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52834304903) | 1 |
+
+[Python and browser checks](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52834304999/job/163551645038) · [Independent offline C and D+ retest](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52834304999/job/163568656481) · [Virtual USB backing files unchanged](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52834304891/job/163551643700)
+
 ## Scope and evidence
 
 The installation shown by the operator stopped before provisioning because Xel required a saved static alias. The working address was in the live interface state. The original code also published a Docker port at a fixed IP, compared the IP at every repair and gave the guest only that IP as its trusted origin. Changing the first check alone would leave the portal unreachable after a lease change.
@@ -23,7 +46,7 @@ The old manager failed the new DHCP tests, including the operator's reported sto
 
 The packaged test starts the portal and an isolated UEFI guest on a hosted runner. A dummy interface changes subnets while the guest is running. The test supplies the new address for the same TLS name explicitly. It checks browser session reuse, new logins with the name and current IP as HTTP authorities, rejection of stale hosts and foreign origins, listener retirement, container identity and guest process continuity. The guest then boots again. This test does not run a real DHCP server or exercise multicast discovery.
 
-The [first pilot](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52832940681) failed guest readiness with a local QEMU forward. On the shared network the local forward can receive the simulated guest's own address as its peer. The [revised pilot](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52833798799) used separate source and destination addresses to model the real private bridge. Go vet, 11 simulator scenarios, session reuse across a live subnet change and sign-in on both guest boots passed. The pilot reused the verified guest from the earlier candidate. The final package is checked independently.
+The [first pilot](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52832940681) and [second pilot](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52833574120) failed guest readiness with a local QEMU forward. On the shared network the local forward can receive the simulated guest's own address as its peer. The [revised pilot](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52833798799) used separate source and destination addresses to model the real private bridge. Go vet, 11 simulator scenarios, session reuse across a live subnet change and sign-in on both guest boots passed. The pilot reused the verified guest from the earlier candidate. The final package is checked independently.
 
 ## Review and limitations
 

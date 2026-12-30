@@ -12,10 +12,10 @@
 
 ## Install
 
-1. Sign in to GitHub. From the [latest successful standalone build](https://github.com/ManethonSega/Xel-USB-Importer/actions/workflows/standalone.yml?query=branch%3Amain+is%3Asuccess), download **Xel-USB-Importer-TrueNAS-25.10-test** under **Artifacts**. Extract the ZIP.
+1. Sign in to GitHub and [download the DHCP installer ZIP](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52834304999/artifacts/18277338815). Extract the ZIP. GitHub lists this test build until 30 March 2027.
 2. Copy **Xel-USB-Importer.pyz** to your existing private shared folder. If you have the old one there, choose **Replace**. The launcher checks the contents and can also find a second download ending in `(1)` or a copy one level deeper.
 3. On your computer, open **Start-Xel.txt** from the same ZIP. Copy the whole line. Only use the command from a trusted download. An old command checks for the old installer.
-4. Sign in to TrueNAS. Open **System → Shell**, paste with **Shift + Insert**, then press **Enter**. Enter the TrueNAS administrator password if asked. It stays invisible as you type. The launcher verifies the file in memory before running it. The first screen waits for confirmation.
+4. Sign in to TrueNAS. Open **System → Shell**, paste with **Shift + Insert**, then press **Enter**. Enter the TrueNAS administrator password if asked. It stays invisible as you type. The launcher verifies the file in memory before running it. The first screen waits for confirmation. [Check the matching installer record](RUN_23G_DHCP.md).
 5. Check the displayed server address and card. On the observed Lenovo the card was `pci_0000_06_00_0`. Type **INSTALL** to continue. Keep the window open. The installer uses the local TrueNAS API and checks the guest and portal before enabling automatic VM startup.
 6. Save the private password and certificate fingerprint shown on screen. Bookmark the displayed name, for example `https://truenas.local:8765/xel/`. The certificate is generated locally. Compare the SHA-256 fingerprint in the browser's certificate details with the one in setup. Stop on any mismatch. Never share the password or screenshots of the final installer screen.
 7. Choose **Open Xel USB Importer**, sign in as **xel**, and open **Setup guide**. A successful sign-in proves that the web app responds. It says nothing about USB write protection. Do not connect any valuable drive.
