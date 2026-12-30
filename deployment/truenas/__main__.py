@@ -1,9 +1,7 @@
 """Xel USB Importer, launched on the NAS from an administrator's web shell."""
 import argparse
-import fcntl
 import hashlib
 import os
-from pathlib import Path
 import ssl
 import sys
 import zipfile
@@ -51,7 +49,7 @@ def run(api,args,payload):
     else:
         pool=None
         if action=='destination':
-            print('  Use an isolated test pool. Xel creates a private 16 GiB test dataset,')
+            print('  Choose a test location. Xel creates a private 16 GiB test dataset,')
             print('  a hidden SMB share and a dedicated SMB account. Check existing SMB access first.')
             pool=input('  Name of the test pool: ').strip()
         if action!='repair':
@@ -87,7 +85,7 @@ def main():
     try:from truenas_api_client import Client
     except ImportError:raise Stop('Install directly on TrueNAS 25.10. No software is needed on your computer.')
     os.umask(0o077)
-    with socket_lock(),Client() as api:
+    with socket_lock(),Client(call_timeout=300) as api:
         run(api,args,payload)
 
 

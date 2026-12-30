@@ -1,5 +1,4 @@
 """Local TrueNAS API manager. No root daemon, credentials or middleware socket in the app."""
-import hashlib
 import ipaddress
 import json
 import os
@@ -8,7 +7,6 @@ import re
 import secrets
 import socket
 import ssl
-import stat
 import subprocess as sp
 import tempfile
 import time
@@ -84,42 +82,87 @@ def pci(api, owned=False):
     return key
 
 
-def network(api):
+def routes(api):
+    return {(r['interface'],r.get('gateway')) for r in api.call('route.system_routes')
+            if r.get('network')=='0.0.0.0' and str(r.get('netmask')) in ('0','0.0.0.0')}
+
+
+def local_name(settings):
+    name=(settings.get('hostname_local') or settings.get('hostname') or '').lower()
+    if settings.get('service_announcement',{}).get('mdns') and re.fullmatch('[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?',name):
+        return name+'.local'
+    return ''
+
+
+def network(api, saved=None):
+    need(not api.call('interface.has_pending_changes'),'Finish pending TrueNAS network changes first.')
     rows=api.call('interface.query')
-    candidates=set()
+    candidates=[]
     for row in rows:
         if row['name']==BRIDGE:
             need(row['type']=='BRIDGE' and not row['bridge_members'] and row['description']==APP
                  and len(row['aliases'])==1 and any(x['address']==GATEWAY and str(x['netmask'])=='30' for x in row['aliases']),
                  'An unrelated interface uses the reserved Xel bridge name.')
             continue
-        for ip in row['state'].get('aliases',[]):
+        state=row['state']
+        for ip in state.get('aliases',[]):
             if ip['type']!='INET':
                 continue
             address=ipaddress.ip_interface(f"{ip['address']}/{ip['netmask']}")
             need(not NET.overlaps(address.network),'The private Xel network is already in use.')
-            if any(address.ip in ipaddress.ip_network(n) for n in ('192.168.0.0/16','10.0.0.0/8','172.16.0.0/12')):
-                if any(x['address']==ip['address'] for x in row['aliases']):
-                    candidates.add(ip['address'])
-    need(len(candidates)==1,'A stable private TrueNAS address is required. Existing network settings were left alone.')
-    need(not api.call('interface.has_pending_changes'),'Finish pending TrueNAS network changes first.')
-    return candidates.pop(), any(row['name']==BRIDGE for row in rows)
+            if row.get('fake') or state.get('link_state')=='LINK_STATE_DOWN':
+                continue
+            if not any(address.ip in ipaddress.ip_network(n) for n in ('192.168.0.0/16','10.0.0.0/8','172.16.0.0/12')):
+                continue
+            if not (row.get('ipv4_dhcp') or any(x['address']==ip['address'] for x in row['aliases'])):
+                continue
+            mac=(state.get('link_address') or '').lower()
+            if saved and (row['name'],mac)!=(saved['name'],saved['mac']):
+                continue
+            candidates.append((ip['address'],row,mac))
+    if len(candidates)>1:
+        primary={nic for nic,_ in routes(api)}
+        candidates=[item for item in candidates if item[1]['name'] in primary]
+    need(len(candidates)==1,'Cannot identify one active private network connection. Check the TrueNAS network status.')
+    host,row,mac=candidates[0]
+    need(re.fullmatch(r'[0-9a-f]{2}(:[0-9a-f]{2}){5}',mac),'TrueNAS has not reported the network adapter identity yet.')
+    lan=saved or dict(name=row['name'],mac=mac,dns=local_name(api.call('network.configuration.config')))
+    return host,lan,bool(row.get('ipv4_dhcp')),any(r['name']==BRIDGE for r in rows)
 
 
-def bridge(api, host):
-    current,exists=network(api)
-    need(current==host,'The TrueNAS address changed.')
+def dns_active(api):
+    settings=api.call('network.configuration.config')
+    return any(v for k,v in settings.get('state',{}).items() if k.startswith('nameserver'))
+
+
+def bridge(api, lan):
+    host,_,dhcp,exists=network(api,lan)
     if not exists:
-        api.call('interface.create',dict(name=BRIDGE,type='BRIDGE',description=APP,
-                 bridge_members=[],stp=False,aliases=[dict(type='INET',address=GATEWAY,netmask=30)]))
+        before=routes(api)
+        dns=dns_active(api)
         try:
+            # TrueNAS initially runs DHCP without a saved interface record. Persist
+            # that same setting before the first bridge would turn off implicit DHCP.
+            if dhcp:
+                api.call('interface.update',lan['name'],{'ipv4_dhcp':True})
+            api.call('interface.create',dict(name=BRIDGE,type='BRIDGE',description=APP,
+                     bridge_members=[],stp=False,aliases=[dict(type='INET',address=GATEWAY,netmask=30)]))
             api.call('interface.commit',dict(rollback=True,checkin_timeout=90))
-            after=api.call('interface.query')
-            addresses={a['address'] for row in after for a in row['state'].get('aliases',[])}
-            need({host,GATEWAY}<=addresses and BRIDGE in api.call('vm.device.nic_attach_choices'),
-                 'TrueNAS did not confirm both addresses. Reverting the private link.')
+            for _ in range(25):
+                rows={row['name']:row for row in api.call('interface.query')}
+                def active(name,ip):
+                    return any(a['address']==ip for a in rows.get(name,{}).get('state',{}).get('aliases',[]))
+                link=rows.get(lan['name'],{})
+                if (active(lan['name'],host) and active(BRIDGE,GATEWAY)
+                    and (link['state'].get('link_address') or '').lower()==lan['mac']
+                    and bool(link.get('ipv4_dhcp'))==dhcp and before<=routes(api)
+                    and (not dns or dns_active(api)) and BRIDGE in api.call('vm.device.nic_attach_choices')):
+                    break
+                time.sleep(1)
+            else:
+                raise Stop('TrueNAS did not confirm the original connection. Reverting the private link.')
             api.call('interface.checkin')
-        except Exception:
+        except BaseException:
             if api.call('interface.has_pending_changes'):
                 api.call('interface.rollback')
             raise
@@ -134,12 +177,12 @@ def private_file(path,data):
         os.fsync(f.fileno())
 
 
-def seed(host,password):
+def seed(host,password,dns=''):
     with tempfile.TemporaryDirectory() as tmp:
         key=Path(tmp)/'key'
         cert=Path(tmp)/'cert'
         sp.run(['openssl','req','-x509','-newkey','rsa:3072','-nodes','-days','730',
-                '-subj','/CN=Xel USB Importer','-addext',f'subjectAltName=IP:{host},IP:127.0.0.1',
+                '-subj','/CN=Xel USB Importer','-addext',f'subjectAltName=IP:{host},IP:127.0.0.1'+(',DNS:'+dns if dns else ''),
                 '-keyout',str(key),'-out',str(cert)],check=True,stderr=sp.DEVNULL)
         return {'schema':1,'host':host,'password':password,'server.key':key.read_text(),
                 'server.pem':cert.read_text(),'ca.pem':cert.read_text()}
@@ -154,12 +197,12 @@ def seed_bytes(cfg):
 def healthy(cfg,via_portal=False,seconds=210):
     ctx=ssl.create_default_context(cadata=cfg['ca.pem'])
     end=time.monotonic()+seconds
-    ip=cfg['host'] if via_portal else PRIVATE
+    ip=cfg.get('address',cfg['host']) if via_portal else PRIVATE
     while time.monotonic()<end:
         try:
             with socket.create_connection((ip,8765),timeout=4) as raw:
                 with ctx.wrap_socket(raw,server_hostname=cfg['host']) as client:
-                    client.sendall(('GET / HTTP/1.1\r\nHost: '+cfg['host']+':8765\r\nConnection: close\r\n\r\n').encode())
+                    client.sendall(('GET / HTTP/1.1\r\nHost: '+(ip if via_portal else cfg['host'])+':8765\r\nConnection: close\r\n\r\n').encode())
                     if client.recv(128).startswith((b'HTTP/1.1 2',b'HTTP/1.1 3')):
                         return True
         except OSError:
@@ -170,7 +213,7 @@ def healthy(cfg,via_portal=False,seconds=210):
 
 def copy_sparse(src,dst):
     import errno
-    with open(src,'rb') as r,open(dst,'xb') as w:
+    with open(src,'rb',buffering=0) as r,open(dst,'xb') as w:
         os.fchmod(w.fileno(),0o600)
         size=os.fstat(r.fileno()).st_size
         at=0
@@ -202,15 +245,25 @@ def devices(folder,card):
         dict(dtype='NIC',type='VIRTIO',nic_attach=BRIDGE),dict(dtype='PCI',pptdev=card)]
 
 
-def compose(base,host):
-    return {'x-portals':[dict(name='Xel USB Importer',scheme='https',host=host,port=8765,path='/xel/')],
+def compose(base,host,version=None,keys=None,lan=None):
+    context=base/version/'portal-build' if version else base/'portal'
+    spec={'x-portals':[dict(name='Xel USB Importer',scheme='https',host=host,port=8765,path='/xel/')],
             'services':{'portal':{
-                'build':{'context':str(base/'portal')},'restart':'unless-stopped',
+                'build':{'context':str(context)},'pull_policy':'build','restart':'unless-stopped',
                 'user':'10001:10001','read_only':True,'cap_drop':['ALL'],
                 'security_opt':['no-new-privileges:true'],'pids_limit':64,
                 'environment':{'HOST_IP':host},
                 'ports':[host+':8765:8765'],
-                'volumes':[{'type':'bind','source':str(base/'keys'),'target':'/keys','read_only':True}]}}}
+                'volumes':[{'type':'bind','source':str((base/keys if keys else base)/'keys'),'target':'/keys','read_only':True}]}}}
+
+    if lan:
+        spec['x-portals'][0]['host']=lan['dns'] or '0.0.0.0'
+        portal=spec['services']['portal']
+        del portal['ports']
+        portal['network_mode']='host'
+        portal['environment'].update(LAN_INTERFACE=lan['name'],LAN_MAC=lan['mac'],LAN_DNS=lan['dns'])
+    return spec
+
 
 def one(items,msg):
     need(len(items)==1,msg)
@@ -232,7 +285,15 @@ def read_seed(folder):
         return json.loads(f.read(65536).rstrip(b'\0'))
 
 
+def private_location(api,path):
+    for share in api.call('sharing.smb.query'):
+        location=Path(share['path'])
+        need(not (location==path or location in path.parents or path in location.parents),
+             'An SMB share overlaps the private Xel folder. Keep the application separate.')
+
+
 def new_dataset(api,name,**options):
+    private_location(api,MNT/name)
     r=api.call('pool.dataset.create',dict(name=name,type='FILESYSTEM',acltype='POSIX',**options))
     path=MNT/name
     need(r['id']==name and r['mountpoint']==str(path),'Unexpected dataset location.')
@@ -267,6 +328,7 @@ class Manager:
         pool=require_pool(self.api,self.call('docker.config')['pool'])
         self.pool=pool
         self.base=MNT/pool/APP
+        private_location(self.api,self.base)
         if not self.base.exists():
             need(not self.base.is_symlink() and not self.apps() and not self.vms(),
                  'An existing installation needs review. No resources were adopted.')
@@ -278,7 +340,7 @@ class Manager:
         rec=json.loads(path.read_text())
         need(rec.get('schema')==1 and rec['pool']==self.pool and re.fullmatch('[0-9a-f]{32}',rec['id']),
              'Installation receipt mismatch.')
-        for key in ('current','previous','pending'):
+        for key in ('current','previous','pending','restore','keys'):
             if rec.get(key):
                 need(re.fullmatch('v[0-9a-f]{12}',rec[key]),'Invalid version directory.')
                 safe_directory(self.base/rec[key])
@@ -286,20 +348,27 @@ class Manager:
 
     def preflight(self):
         r=self.locate()
-        host,_=network(self.api)
+        host,self.lan,_,exists=network(self.api,(r or {}).get('lan'))
+        need(r or not exists,'A bridge named br238 already exists. It was left alone.')
         card=pci(self.api,bool(r))
+        need(not any(d['attributes'].get('pptdev')==card and d.get('vm')!=(r or {}).get('vm')
+                     for d in self.call('vm.device.query')),'Another VM already has the USB controller.')
+        if not r:
+            with socket.socket() as test:
+                try:test.bind((host,8765))
+                except OSError:raise Stop('Port 8765 is already in use. No services were replaced.')
         if r:
-            need(r['card']==card and r['host']==host,'Hardware or server address changed. Review before resuming.')
+            need(r['card']==card,'USB hardware changed. Review before resuming.')
+            need(r.get('lan') or host==r['host'],'This older fixed-address installation needs its original address for migration.')
         else:
             info=self.call('system.info')
-            need(info['cores']>=4 and info['physmem']>=16*GIB and self.call('vm.get_available_memory',False)>=8*GIB,
+            need(info['cores']>=4 and self.call('vm.get_available_memory',False)>=8*GIB,
                  'Xel needs 4 CPU threads and 8 GiB available for the VM.')
             ds=one(self.call('pool.dataset.query',[['id','=',self.pool]],{'extra':{'retrieve_children':False}}),
                    'Apps storage could not be verified.')
             need(not ds.get('locked') and int(ds['available']['parsed'])>=44*GIB,
                  'Leave at least 44 GiB free on Apps storage.')
-            need(not any(d['attributes'].get('pptdev')==card for d in self.call('vm.device.query')),
-                 'Another VM already has the USB controller.')
+
         return r,host,card
 
     def folder(self,r):
@@ -325,18 +394,30 @@ class Manager:
 
     def portal_owned(self):
         cfg=self.call('app.config',APP)
-        return cfg.get('services',{}).get('portal',{}).get('build',{}).get('context')==str(self.base/'portal')
+        r=self.locate()
+        return any(cfg==compose(self.base,r['host'],r[k],r['keys'],r.get('lan'))
+                   for k in ('current','previous','pending','restore') if r.get(k))
 
     def portal(self,r):
+        spec=compose(self.base,r['host'],r['current'],r['keys'],r.get('lan'))
         if not self.apps():
-            self.call('app.create',dict(app_name=APP,custom_app=True,
-                      custom_compose_config=compose(self.base,r['host'])),job=True)
+            self.call('app.create',dict(app_name=APP,custom_app=True,custom_compose_config=spec),job=True)
         need(self.portal_owned(),'Unexpected application with the Xel name.')
+        if self.call('app.config',APP)!=spec:
+            self.call('app.update',APP,dict(custom_compose_config=spec),job=True)
         if self.apps()[0]['state']=='STOPPED':
             self.call('app.start',APP,job=True)
 
+    def prepare_portal(self,folder):
+        portal=folder/'portal-build'
+        portal.mkdir(mode=0o700)
+        (folder/'portal').rename(portal/'portal')
+        (portal/'portal').chmod(0o555)
+        private_file(portal/'Dockerfile',b'FROM scratch\nCOPY portal /portal\nUSER 10001:10001\nENTRYPOINT ["/portal"]\n')
+
     def start(self,r):
         vm=self.validate(r)
+        need(vm['status']['state'] in ('STOPPED','RUNNING'),'The VM is unavailable.')
         if vm['status']['state']=='STOPPED':
             need(pci(self.api,True)==r['card'],'Controller changed while stopped.')
             self.call('vm.start',vm['id'],{'overcommit':False})
@@ -346,7 +427,8 @@ class Manager:
         need(assigned.get("drivers")==["vfio-pci"] and assigned.get("available") is True,
              "TrueNAS could not confirm exclusive assignment of the USB card.")
         self.portal(r)
-        need(healthy(cfg,True,60),'Xel opened inside its VM but the TrueNAS portal is unavailable.')
+        address=network(self.api,r.get('lan'))[0]
+        need(healthy(dict(cfg,address=address),True,60),'Xel opened inside its VM but the TrueNAS portal is unavailable.')
         # Only allow automatic starts after guest identity and HTTPS were tested.
         self.call('vm.update',r['vm'],{'autostart':True})
         r['ready']=True
@@ -362,34 +444,39 @@ class Manager:
             self.report('Preparing private app storage')
             self.base=new_dataset(self.api,self.pool+'/'+APP)
             token=uuid.uuid4().hex
+            os.chmod(self.base,0o711)
+            r=dict(schema=1,id=token,pool=self.pool,host=host,card=card,ready=False,lan=self.lan)
+            save(self.base,r)
+        if 'current' not in r:
             release='v'+secrets.token_hex(6)
             folder=self.base/release
             folder.mkdir(mode=0o711)
             os.chmod(folder,0o711)
-            os.chmod(self.base,0o711)
             self.payload.unpack(folder)
-            cfg=seed(host,secrets.token_urlsafe(21))
+            cfg=seed(r['host'],secrets.token_urlsafe(21),r.get('lan',{}).get('dns',''))
             cfg["card"]=card
             private_file(folder/'seed.raw',seed_bytes(cfg))
-            keys=self.base/'keys'
+            keys=folder/'keys'
             keys.mkdir()
             os.chmod(keys,0o711)
             for name in ('server.pem','server.key'):
                 private_file(keys/name,cfg[name].encode())
                 if os.getuid()==0:os.chown(keys/name,10001,10001)
-            portal=self.base/'portal'
-            portal.mkdir(mode=0o700)
-            (folder/'portal').rename(portal/'portal')
-            (portal/'portal').chmod(0o555)
-            private_file(portal/'Dockerfile',b'FROM scratch\nCOPY portal /portal\nUSER 10001:10001\nENTRYPOINT ["/portal"]\n')
-            r=dict(schema=1,id=token,pool=self.pool,host=host,card=card,current=release,ready=False)
+            self.prepare_portal(folder)
+            r['current']=release
+            r['keys']=release
             save(self.base,r)
         need(not r.get('pending') and not r.get('removed'),'Maintenance needs review.')
         self.report('Checking the private network')
-        bridge(self.api,host)
+        bridge(self.api,self.lan)
         if 'vm' not in r:
-            need(not self.vms(),'Unexpected VM. Refusing to take it over.')
-            vm=self.call('vm.create',dict(name=VM,description=APP+':'+r['id'],
+            candidates=self.vms()
+            if candidates:
+                vm=one(candidates,'Unexpected VM. Refusing to take it over.')
+                need(vm['uuid']==str(uuid.UUID(hex=r['id'])) and vm['description']==APP+':'+r['id']
+                     and not vm['devices'] and vm['status']['state']=='STOPPED','VM identity changed.')
+            else:
+                vm=self.call('vm.create',dict(name=VM,description=APP+':'+r['id'],
                      uuid=str(uuid.UUID(hex=r['id'])),memory=8192,vcpus=1,cores=4,threads=1,
                      cpu_mode='HOST-MODEL',bootloader='UEFI',autostart=False,ensure_display_device=False,
                      time='UTC',shutdown_timeout=180))
@@ -425,6 +512,7 @@ class Manager:
                  {str(self.base/v/name) for v in (r['current'],r['pending'])},'Unrecognized private disk.')
             if attrs['path']!=str(self.base/target/name):
                 self.call('vm.device.update',d['id'],{'attributes':disk(self.base/target/name)})
+        r['pending']=r['current'] if target!=r['current'] else r['pending']
         r['current']=target
         save(self.base,r)
 
@@ -432,7 +520,7 @@ class Manager:
         require_pool(self.api,pool)
         # A dedicated child dataset can also live on Apps storage.
         need(not r.get('share'),'A destination is already registered.')
-        cfg=read_seed(folder)
+        cfg=read_seed(self.folder(r))
         name='xel_'+r['id'][:12]
         service=one([s for s in self.call('service.query') if s['service']=='cifs'],'SMB service missing.')
         need(service['state']=='RUNNING' and service['enable'],'Enable the TrueNAS SMB service before saving files.')
@@ -448,8 +536,33 @@ class Manager:
         cfg.update(share=name,secret=secret)
         private_file(folder/'seed.raw',seed_bytes(cfg))
 
+    def disable_share(self,rec):
+        if not rec:return
+        share=one(self.call('sharing.smb.query',[['id','=',rec['id']]]),'Check the Xel share.')
+        account=one(self.call('user.query',[['id','=',rec['account']]]),'Check the Xel account.')
+        need(share['name']==account['username']==rec['name'] and share['path']==rec['path']
+             and not account['builtin'] and not account['roles'],'The SMB configuration changed.')
+        self.call('sharing.smb.update',rec['id'],{'enabled':False})
+        self.call('user.update',rec['account'],{'locked':True})
+
+    def restore(self,r):
+        old=r['restore']
+        if r['current']!=old:
+            self.stop(r)
+            r['pending']=old
+        self.switch(r,old)
+        if r.get('adding'):
+            self.disable_share(r.pop('share',None))
+        self.start(r)
+        for k in ('restore','pending','adding'):r.pop(k,None)
+        save(self.base,r)
+
     def maintain(self,action,pool=None):
         r=self.locate()
+        if action=='repair' and r and r.get('restore') and r.get('pending'):
+            self.preflight()
+            self.restore(r)
+            return r
         need(r and r.get('ready') and not r.get('pending') and not r.get('removed'),
              'No complete managed installation. Run Install to resume an interrupted setup.')
         self.validate(r)
@@ -464,6 +577,7 @@ class Manager:
         if action!='remove':self.preflight()
         self.stop(r)
         if action=='remove':
+            self.disable_share(r.get('share'))
             if self.apps():
                 self.call('app.delete',APP,{'remove_images':False,'remove_ix_volumes':False},job=True)
             self.call('vm.delete',r['vm'],{'zvols':False,'force':False})
@@ -473,32 +587,34 @@ class Manager:
         old=r['current']
         new=r.get('previous') if action=='rollback' else 'v'+secrets.token_hex(6)
         dest=self.base/new
-        if action!='rollback':
-            dest.mkdir()
-            dest.chmod(0o711)
-            if action=='update':
-                self.payload.unpack(dest,system_only=True)
-            else:
-                copy_sparse(self.folder(r)/'system.raw',dest/'system.raw')
-            copy_sparse(self.folder(r)/'state.raw',dest/'state.raw')
-            if action=='destination':
-                self.destination(r,dest,pool)
-            else:
-                copy_sparse(self.folder(r)/'seed.raw',dest/'seed.raw')
-        r['pending']=new
+        try:
+            if action!='rollback':
+                dest.mkdir()
+                dest.chmod(0o711)
+                if action=='update':
+                    self.payload.unpack(dest,system_only=True)
+                else:
+                    copy_sparse(self.folder(r)/'system.raw',dest/'system.raw')
+                    copy_sparse(self.folder(r)/'portal-build'/'portal',dest/'portal')
+                self.prepare_portal(dest)
+                copy_sparse(self.folder(r)/'state.raw',dest/'state.raw')
+                if action=='destination':
+                    self.destination(r,dest,pool)
+                    r['adding']=True
+                else:
+                    copy_sparse(self.folder(r)/'seed.raw',dest/'seed.raw')
+        except Exception:
+            self.start(self.locate())
+            raise
+        r.update(pending=new,restore=old)
         save(self.base,r)
         try:
             self.switch(r,new)
             self.start(r)
         except Exception as exc:
-            if r['current']==new:self.stop(r)
-            if r["current"]==new:r["pending"]=old
-            self.switch(r,old)
-            self.start(r)
-            r.pop('pending')
-            save(self.base,r)
+            self.restore(r)
             raise Stop('Change failed. The previous installation restarted.') from exc
-        r.pop('pending')
+        for k in ('pending','restore','adding'):r.pop(k,None)
         r['previous']=None if action=='destination' else old
         save(self.base,r)
         return r

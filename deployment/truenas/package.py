@@ -24,3 +24,21 @@ with path.open('rb') as f:
     digest=hashlib.file_digest(f,'sha256').hexdigest()
 print('Installer SHA256',digest)
 (path.parent/'SHA256SUMS').write_text(digest+'  '+path.name+'\n')
+
+# The operator can paste this single command from the trusted build record.
+# Copy into anonymous RAM before hashing. Never execute a mutable share path.
+launcher=(
+    'sudo /usr/bin/python3 -I -c \'import glob,hashlib,os,runpy,stat,sys; '
+    'p=glob.glob("/mnt/*/*/Xel-USB-Importer.pyz"); '
+    'len(p)==1 or sys.exit("Place one copy directly in a private shared folder on TrueNAS"); '
+    's=os.fdopen(os.open(p[0],os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK),"rb"); '
+    'stat.S_ISREG(os.fstat(s.fileno()).st_mode) or sys.exit("Expected a file"); '
+    'f=os.fdopen(os.memfd_create("Xel"),"w+b"); '
+    f'f.write(s.read({path.stat().st_size+1})); '
+    'f.seek(0); '
+    f'hashlib.file_digest(f,"sha256").hexdigest()=="{digest}" or sys.exit("Wrong installer. Stopped"); '
+    'f.seek(0); runpy.run_path("/proc/self/fd/"+str(f.fileno()),run_name="__main__")\''
+)
+(path.parent/'Start-Xel.txt').write_text(launcher+'\n')
+print('Launch verified installer on TrueNAS')
+print(launcher)

@@ -3,7 +3,7 @@ set -euo pipefail
 test "${RUNNER_ENVIRONMENT:-}" = github-hosted
 test -w . || { echo "Guest evidence directory not writable"; exit 1; }
 cd out
-openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=xel-lab -addext "subjectAltName=IP:127.0.0.1,IP:192.168.10.5" -keyout test.key -out test.pem 2>/dev/null
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=xel-lab -addext "subjectAltName=IP:127.0.0.1,IP:192.168.10.5,DNS:xel-test.local" -keyout test.key -out test.pem 2>/dev/null
 python3 - <<'PY'
 import json,secrets
 from pathlib import Path
@@ -19,9 +19,13 @@ printf 'FROM scratch\nCOPY portal /portal\nUSER 10001:10001\nENTRYPOINT ["/porta
 sudo install -m 0600 -o 10001 -g 10001 test.key keys/server.key
 sudo install -m 0600 -o 10001 -g 10001 test.pem keys/server.pem
 docker network create --subnet=10.231.79.0/28 --gateway=10.231.79.2 xel-ci
+addr=192.168.10.5
+sudo ip link add xeltest0 type dummy
+sudo ip link set xeltest0 up
+sudo ip addr add "$addr/24" dev xeltest0
 python3 ../deployment/truenas/test_portal.py compose
 docker compose -p xel-ci -f test.json up --build -d
-trap 'docker compose -p xel-ci -f test.json logs --tail 8; docker compose -p xel-ci -f test.json down; docker network rm xel-ci' EXIT
+trap 'docker compose -p xel-ci -f test.json logs --tail 8; docker compose -p xel-ci -f test.json down; docker network rm xel-ci; sudo ip link del xeltest0' EXIT
 cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
 for d in system state; do qemu-img create -f qcow2 -F raw -b "$PWD/$d.raw" "$d.test"; done
 for boot in 1 2; do
@@ -42,7 +46,14 @@ for boot in 1 2; do
     sleep 3
   done
   if grep -q 'XEL_GUEST_READY setup' "$log"; then
-    python3 ../deployment/truenas/test_portal.py login || { kill "$pid"; exit 1; }
+    python3 ../deployment/truenas/test_portal.py login "$addr" || { kill "$pid"; exit 1; }
+    if [[ $boot == 1 ]]; then
+      sudo ip addr del "$addr/24" dev xeltest0
+      addr=192.168.11.9
+      sudo ip addr add "$addr/24" dev xeltest0
+      python3 ../deployment/truenas/test_portal.py login "$addr" || { kill "$pid"; exit 1; }
+      echo "PASS: changed live server IP with no portal or VM restart"
+    fi
   fi
   kill "$pid" || true
   wait "$pid" || true

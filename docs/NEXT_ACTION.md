@@ -1,3 +1,9 @@
+## Run 23G | Managed TrueNAS Option C
+
+[Installation](TRUENAS.md) · [Twelve tasks and evidence](RUN_23G.md) · [Portal](screenshots/run23g/ready-1140.png)
+
+The development installer is built from main. First start and restart run without an import destination. [All 19 jobs passed](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52816557173) on [9e302c0](https://github.com/ManethonSega/Xel-USB-Importer/commit/9e302c00c5a093fb4714e3bfbcde530fa6ba352e), including 842 regression tests, seven management scenarios and two boots with HTTPS sign-in. See the run record for links to all seven workflows. A live TrueNAS installation, physical assignment, reset, read-only and transfer checks remain outstanding. Keep original media disconnected. No release, live deployment or automatic successor.
+
 ## Run UI | C, D+, W and L
 
 [Run UI evidence](RUN_UI.md) · [Screenshots](screenshots/run-ui/README.md) · [Regression run](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52356134739)

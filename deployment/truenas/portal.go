@@ -13,10 +13,70 @@ import (
  "net/url"
  "os"
  "time"
+ "strings"
 )
 
 //go:embed portal.html
 var page []byte
+
+// Follow one adapter. Losing the lease or finding a different interface closes
+// the socket. Never fall back to a wildcard, a public address or a second NIC.
+func activeAddress(name, mac string) string {
+ nic, err := net.InterfaceByName(name)
+ if err != nil || nic.Flags&net.FlagUp == 0 || mac == "" || nic.HardwareAddr.String() != mac {
+  return ""
+ }
+ addresses, err := nic.Addrs()
+ if err != nil { return "" }
+ found := ""
+ for _, addr := range addresses {
+  ip, _, err := net.ParseCIDR(addr.String())
+  if err != nil || ip.To4() == nil || !ip.IsPrivate() { continue }
+  if found != "" && found != ip.String() { return "" }
+  found = ip.String()
+ }
+ return found
+}
+
+func watch(name, mac string, handler func(string) http.Handler) {
+ var server *http.Server
+ var bound string
+ var done chan error
+ for {
+  ip := activeAddress(name, mac)
+  if ip != bound && server != nil {
+   server.Close()
+   <-done
+   server = nil
+   bound = ""
+  }
+  if ip != "" && server == nil {
+   listener, err := net.Listen("tcp4", net.JoinHostPort(ip, "8765"))
+   if err != nil {
+    log.Print("Waiting for the local Xel port")
+    time.Sleep(3*time.Second)
+    continue
+   }
+   bound = ip
+   server = newServer(handler(ip))
+   done = make(chan error,1)
+   go func(s *http.Server) {
+    done <- s.ServeTLS(listener, "/keys/server.pem", "/keys/server.key")
+   }(server)
+   log.Print("Xel is listening on the private network adapter")
+  }
+  select {
+  case err := <-done:
+   log.Fatal(err)
+  case <-time.After(2*time.Second):
+  }
+ }
+}
+
+func newServer(h http.Handler) *http.Server {
+ return &http.Server{Addr:":8765", Handler:h, ReadHeaderTimeout:10*time.Second, IdleTimeout:90*time.Second,
+  TLSConfig:&tls.Config{MinVersion:tls.VersionTLS12}}
+}
 
 func main(){
  host:=os.Getenv("HOST_IP")
@@ -28,11 +88,28 @@ func main(){
  transport:=&http.Transport{TLSClientConfig:&tls.Config{RootCAs:roots,ServerName:host,MinVersion:tls.VersionTLS12},
  DialContext:(&net.Dialer{Timeout:4*time.Second}).DialContext,TLSHandshakeTimeout:5*time.Second,IdleConnTimeout:90*time.Second}
  relay:=&httputil.ReverseProxy{Transport:transport,Rewrite:func(p *httputil.ProxyRequest){
-    p.SetURL(target);p.Out.Host=p.In.Host
+    // Guest identity and its trusted certificate stay private and stable.
+    p.SetURL(target)
+    p.Out.Host=host+":8765"
+    if p.In.Header.Get("Origin")!="" {
+     p.Out.Header.Set("Origin","https://"+p.Out.Host)
+    }
  },ErrorHandler:func(w http.ResponseWriter,r *http.Request,e error){http.Error(w,"Xel is starting. Open /xel/ to see its status.",503)}}
  client:=&http.Client{Transport:transport,Timeout:6*time.Second,CheckRedirect:func(r *http.Request,v []*http.Request)error{return http.ErrUseLastResponse}}
- handler:=http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
-    if r.Host!=host+":8765"{http.Error(w,"Unknown host",421);return}
+ dns:=os.Getenv("LAN_DNS")
+ handler:=func(ip string) http.Handler {
+ return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
+    authority:=strings.ToLower(r.Host)
+    if authority!=ip+":8765" && (dns=="" || authority!=dns+":8765") {
+     http.Error(w,"Unknown host",421)
+     return
+    }
+    origins:=r.Header.Values("Origin")
+    if len(origins)>1 || (len(origins)==1 && origins[0]!="https://"+authority) ||
+       (len(origins)==0 && r.Method!="GET" && r.Method!="HEAD") {
+     http.Error(w,"Use the local Xel page",403)
+     return
+    }
     switch r.URL.Path {
     case "/xel/","/xel":
         w.Header().Set("Content-Type","text/html; charset=utf-8")
@@ -42,7 +119,7 @@ func main(){
     case "/xel/ready":
         w.Header().Set("Cache-Control","no-store")
         req,_:=http.NewRequestWithContext(r.Context(),"GET",target.String()+"/",nil)
-        req.Host=r.Host
+        req.Host=host+":8765"
         resp,e:=client.Do(req)
         if e!=nil{http.Error(w,"Waiting",503);return}
         defer resp.Body.Close()
@@ -52,6 +129,11 @@ func main(){
         relay.ServeHTTP(w,r)
     }
  })
- server:=&http.Server{Addr:":8765",Handler:handler,ReadHeaderTimeout:10*time.Second,IdleTimeout:90*time.Second,TLSConfig:&tls.Config{MinVersion:tls.VersionTLS12}}
- log.Fatal(server.ListenAndServeTLS("/keys/server.pem","/keys/server.key"))
+ }
+ if name:=os.Getenv("LAN_INTERFACE"); name!="" {
+  watch(name,os.Getenv("LAN_MAC"),handler)
+  return
+ }
+ // Previous fixed-address App configurations publish one explicit Docker port.
+ log.Fatal(newServer(handler(host)).ListenAndServeTLS("/keys/server.pem","/keys/server.key"))
 }

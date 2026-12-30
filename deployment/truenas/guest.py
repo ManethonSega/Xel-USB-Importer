@@ -141,6 +141,7 @@ def setup(cfg):
             'worker_uid':10002,'worker_gid':10002,'destinations':[
                 dict(id='archive',path=str(ROOT),source=source,operators=[1])]}))
         (ETC/'c-review').mkdir(exist_ok=True,mode=0o755)
+        (ETC/'c-review').chmod(0o755)
         run('systemctl','start','xel-c-authority')
         for _ in range(30):
             if c_authority.SOCKET.is_socket(): break

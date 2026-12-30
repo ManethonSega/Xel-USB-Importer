@@ -53,6 +53,7 @@ jobs:
           fi
           python -m compileall -q xel_importer deployment tests
           node --check xel_importer/static/app.js
+          python deployment/truenas/capture.py
           node tests/test_access_refresh.js
           node tests/test_run225_progress.js
           for script in deployment/standalone/*.sh; do sh -n "$script"; done
@@ -322,3 +323,72 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+
+  managed:
+    name: Build the TrueNAS Option C installer
+    needs: [build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    outputs:
+      digest: ${{ steps.installer.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: unqualified-development-bundle-${{ github.sha }}
+          path: dist/
+      - name: Match the offline archive to this commit and build
+        env:
+          BUILD_MANIFEST: ${{ needs.build.outputs.manifest_digest }}
+        run: |
+          test -n "$BUILD_MANIFEST"
+          test "$BUILD_MANIFEST" = "$(python3 deployment/standalone/bundle_metadata.py receipt dist/xel-dev-linux-amd64.tar "$GITHUB_SHA")"
+          python3 deployment/truenas/test_setup.py
+      - name: Prepare disposable builder
+        run: bash deployment/truenas/dependencies.sh
+      - name: Build Linux guest and self-contained installer
+        id: installer
+        run: |
+          mkdir out
+          sudo env RUNNER_ENVIRONMENT=github-hosted bash deployment/truenas/build.sh
+          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o out/portal deployment/truenas/portal.go
+          python3 deployment/truenas/package.py
+          cp docs/TRUENAS.md package/
+          echo "digest=$(cut -d' ' -f1 package/SHA256SUMS)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Xel-USB-Importer-TrueNAS-25.10-test
+          path: package/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 90
+
+  managed-reload:
+    name: Boot packaged Xel twice and sign in through the TrueNAS portal
+    needs: [managed]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: Xel-USB-Importer-TrueNAS-25.10-test
+          path: package/
+      - name: Check the independent build receipt and unpack the archive
+        env:
+          EXPECTED: ${{ needs.managed.outputs.digest }}
+        run: |
+          test -n "$EXPECTED"
+          (cd package && echo "$EXPECTED  Xel-USB-Importer.pyz" | sha256sum -c - && sha256sum -c SHA256SUMS && python3 -I Xel-USB-Importer.pyz --verify)
+          echo "Installer SHA256 $EXPECTED"
+          mkdir out
+          PYTHONPATH=deployment/truenas python3 -c "from pathlib import Path; from payload import Payload; Payload('package/Xel-USB-Importer.pyz').unpack(Path('out'))"
+      - name: Test first launch and interrupted restart on isolated virtual hardware
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf acl
+          bash deployment/truenas/boot-test.sh
