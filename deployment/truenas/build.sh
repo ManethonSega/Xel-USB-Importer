@@ -31,6 +31,8 @@ rm -f "$root/usr/sbin/policy-rc.d"
 rm -rf "$root/var/lib/apt/lists/"*
 umount "$root/proc"
 trap - EXIT
+mkdir -p "$root/etc/udev/rules.d"
+cp "$src/60-xel.rules" "$root/etc/udev/rules.d/"
 echo xel-importer > "$root/etc/hostname"
 : > "$root/etc/machine-id"
 rm -f "$root/var/lib/dbus/machine-id" "$root/var/lib/systemd/random-seed"

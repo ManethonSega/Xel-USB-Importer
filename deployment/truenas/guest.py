@@ -99,15 +99,19 @@ def setup(cfg):
         write(TLS/name,cfg[name],10001)
     host = cfg['host']
     origin = f'https://{host}:8765'
+    cpu = min(3,max(1,(os.cpu_count() or 2)-1))
+    ram = min(5,max(1,int(os.sysconf("SC_PHYS_PAGES")*os.sysconf("SC_PAGE_SIZE")/2**30)-1))
+    if cfg.get("card"):
+        controller()
     source = mount_share(cfg) if cfg.get('share') else None
     if source:
-        conf = guest_install.configuration(image,STATE,TLS,origin,3,5,ROOT,bind_ip=PRIVATE)
+        conf = guest_install.configuration(image,STATE,TLS,origin,cpu,ram,ROOT,bind_ip=PRIVATE)
         web = conf['services']['web']
         web['volumes'][-1]['target'] = str(ROOT)
     else:
         # Standalone onboarding with no archive, device, grant or writable fallback.
         guest_install.check_tls(TLS,host)
-        conf = guest_install.configuration(image,STATE,TLS,'https://127.0.0.1:8765',3,5,lab=True)
+        conf = guest_install.configuration(image,STATE,TLS,'https://127.0.0.1:8765',cpu,ram,lab=True)
         web = conf['services']['web']
         del web['network_mode']
         web['ports']=[PRIVATE+':8765:8765']
