@@ -4,6 +4,33 @@
 
 The operator installs Xel on TrueNAS. The installer uses the local TrueNAS API to create the guest and the TrueNAS App. The guest runs the existing Option C runtime. The App runs an unprivileged HTTPS relay with neither TrueNAS credentials nor a Docker socket. No separate desktop client or Linux administration is involved. The first launch requires no data destination. Provisioning a test destination is a separate choice.
 
+## Exact candidate
+
+[Download the 520 MiB test package](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52816557173/artifacts/18269343284) · [Tested code](https://github.com/ManethonSega/Xel-USB-Importer/commit/9e302c00c5a093fb4714e3bfbcde530fa6ba352e) · [Build and test log](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52816557173) · [Independent guest and portal verification](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52816557173/job/163512118340)
+
+The GitHub artifact is scheduled to expire on 30 March 2027. Sign in to GitHub for access. Use only a trusted package. A hash comparison checks the downloaded bytes against the build record. It is not a publisher signature.
+
+| File | SHA-256 |
+| --- | --- |
+| Downloaded ZIP | `0f4a8b785879872de68f566711bacf3bc9b01dd8a52b150110f4d6d094400528` |
+| Xel-USB-Importer.pyz | `8228899796d9f1e2cddaac5c167e1cb977728e574dc5a36bcfd155365c8521e6` |
+
+The clean runner confirmed both hashes for the installer (build output and packaged checksum), checked the embedded revision, booted the unpacked guest, signed in over TLS through the proxy, interrupted it, restarted it and signed in again. The test guest had no import destination and no physical USB card. The seven simulated management tests covered installation, relaunch, failures, recovery, storage changes and removal.
+
+**All 19 jobs in all seven workflows passed on [9e302c0](https://github.com/ManethonSega/Xel-USB-Importer/commit/9e302c00c5a093fb4714e3bfbcde530fa6ba352e).** The main regression suite reported 842 tests, no failures or skips. The seven simulated management tests are separate. The [virtual USB lab](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52816557196/job/163491338700) verified unchanged backing files, and the [independent offline reload](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52816557173/job/163510510291) exercised the packaged C and D+ workflows. This evidence applies to the tested code and installer. The follow-up documentation only records these results and the exact download.
+
+| Workflow | Passed jobs |
+| --- | ---: |
+| [Run W and L isolated operating-system protection trials](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52816557222) | 2 |
+| [Run UI browser journeys](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52816557159) | 1 |
+| [Run W and L desktop development qualification](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52816557262) | 4 |
+| [Run 21 integration qualification](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52816557135) | 1 |
+| [Run W and L actual filesystem and large inventory](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52816557286) | 3 |
+| [Automated virtual laboratory](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52816557196) | 3 |
+| [Standalone package and regression qualification](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52816557173) | 5 |
+
+All 12 work areas have implementation or evidence. The software regression gate passed. Full acceptance remains open for the live TrueNAS and physical checks in the table below. Nothing was deployed to the Lenovo.
+
 ## Tasks and evidence
 
 Counts cover the scope of each check. A simulation proves program behavior against controlled responses only. It does not prove that a TrueNAS system or physical device accepted a change.
