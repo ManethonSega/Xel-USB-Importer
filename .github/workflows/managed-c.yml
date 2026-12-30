@@ -2,7 +2,7 @@ name: Managed Option C appliance
 on:
   push:
     branches: ['feature/run23g-work']
-    paths: ['deployment/truenas/**', '.github/workflows/managed-c.yml']
+    paths: ['lab_replay.py', 'deployment/truenas/**', '.github/workflows/managed-c.yml']
 permissions:
   contents: read
   actions: read
