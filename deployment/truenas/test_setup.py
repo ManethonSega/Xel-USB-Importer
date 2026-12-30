@@ -205,10 +205,28 @@ class Install(unittest.TestCase):
     def test_prefer_default_route_and_reject_unowned_changes(self):
         self.dhcp()
         self.server.net[1]['state']['aliases'][0]['address']='10.30.0.4'
+        with self.assertRaisesRegex(m.Stop,'only save one'):self.manager.preflight()
+        self.server.net[1].update(ipv4_dhcp=False,aliases=self.server.net[1]['state']['aliases'])
         self.assertEqual(self.manager.preflight()[1],'192.168.10.5')
         self.server.routers.clear()
         with self.assertRaises(m.Stop):self.manager.preflight()
         self.assertNotIn('interface.commit',self.server.events)
+
+    def test_update_fixed_port_without_changing_guest(self):
+        a=self.manager
+        r=a.install()
+        s=self.server
+        r.pop('lan')
+        m.save(a.base,r)
+        s.compose=a.portal_spec(r,r['current'])
+        self.assertIn('ports',s.compose['services']['portal'])
+        updated=a.maintain('update')
+        self.assertEqual(updated['vm'],r['vm'])
+        self.assertEqual(s.compose['services']['portal']['network_mode'],'host')
+        a.maintain('rollback')
+        self.assertNotIn('network_mode',s.compose['services']['portal'])
+        with self.assertRaises(m.Stop):a.maintain('destination','Apps')
+        self.assertFalse(s.shares)
 
     def test_optional_destination_and_retention(self):
         a=self.manager

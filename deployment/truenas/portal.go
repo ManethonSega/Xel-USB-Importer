@@ -9,6 +9,7 @@ import (
  "log"
  "net"
  "net/http"
+ "net/netip"
  "net/http/httputil"
  "net/url"
  "os"
@@ -30,8 +31,11 @@ func activeAddress(name, mac string) string {
  if err != nil { return "" }
  found := ""
  for _, addr := range addresses {
-  ip, _, err := net.ParseCIDR(addr.String())
-  if err != nil || ip.To4() == nil || !ip.IsPrivate() { continue }
+  subnet, err := netip.ParsePrefix(addr.String())
+  if err != nil { continue }
+  ip := subnet.Addr()
+  if !ip.Is4() || !ip.IsPrivate() { continue }
+  if subnet.Overlaps(netip.MustParsePrefix("10.231.79.0/30")) { return "" }
   if found != "" && found != ip.String() { return "" }
   found = ip.String()
  }
@@ -91,9 +95,23 @@ func main(){
     // Guest identity and its trusted certificate stay private and stable.
     p.SetURL(target)
     p.Out.Host=host+":8765"
+    p.Out.Header.Del("Authorization")
+    p.Out.Header.Del("Cookie")
+    if session,err:=p.In.Cookie("xel_session");err==nil {
+     p.Out.AddCookie(session)
+    }
     if p.In.Header.Get("Origin")!="" {
      p.Out.Header.Set("Origin","https://"+p.Out.Host)
     }
+ },ModifyResponse:func(resp *http.Response) error {
+    cookies:=resp.Cookies()
+    resp.Header.Del("Set-Cookie")
+    for _,cookie:=range cookies {
+     if cookie.Name=="xel_session" && cookie.Domain=="" {
+      resp.Header.Add("Set-Cookie",cookie.String())
+     }
+    }
+    return nil
  },ErrorHandler:func(w http.ResponseWriter,r *http.Request,e error){http.Error(w,"Xel is starting. Open /xel/ to see its status.",503)}}
  client:=&http.Client{Transport:transport,Timeout:6*time.Second,CheckRedirect:func(r *http.Request,v []*http.Request)error{return http.ErrUseLastResponse}}
  dns:=os.Getenv("LAN_DNS")

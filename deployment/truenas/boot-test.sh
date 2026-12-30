@@ -48,10 +48,16 @@ for boot in 1 2; do
   if grep -q 'XEL_GUEST_READY setup' "$log"; then
     python3 ../deployment/truenas/test_portal.py login "$addr" || { kill "$pid"; exit 1; }
     if [[ $boot == 1 ]]; then
+      portal_id() {
+        docker inspect --format '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$(docker compose -p xel-ci -f test.json ps -q portal)"
+      }
+      before=$(portal_id)
       sudo ip addr del "$addr/24" dev xeltest0
       addr=192.168.11.9
       sudo ip addr add "$addr/24" dev xeltest0
-      python3 ../deployment/truenas/test_portal.py login "$addr" || { kill "$pid"; exit 1; }
+      python3 ../deployment/truenas/test_portal.py moved "$addr" || { kill "$pid"; exit 1; }
+      test "$(portal_id)" = "$before"
+      kill -0 "$pid"
       echo "PASS: changed live server IP with no portal or VM restart"
     fi
   fi

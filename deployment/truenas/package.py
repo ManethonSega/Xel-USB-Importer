@@ -27,18 +27,32 @@ print('Installer SHA256',digest)
 
 # The operator can paste this single command from the trusted build record.
 # Copy into anonymous RAM before hashing. Never execute a mutable share path.
-launcher=(
-    'sudo /usr/bin/python3 -I -c \'import glob,hashlib,os,runpy,stat,sys; '
-    'p=glob.glob("/mnt/*/*/Xel-USB-Importer.pyz"); '
-    'len(p)==1 or sys.exit("Place one copy directly in a private shared folder on TrueNAS"); '
-    's=os.fdopen(os.open(p[0],os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK),"rb"); '
-    'stat.S_ISREG(os.fstat(s.fileno()).st_mode) or sys.exit("Expected a file"); '
-    'f=os.fdopen(os.memfd_create("Xel"),"w+b"); '
-    f'f.write(s.read({path.stat().st_size+1})); '
-    'f.seek(0); '
-    f'hashlib.file_digest(f,"sha256").hexdigest()=="{digest}" or sys.exit("Wrong installer. Stopped"); '
-    'f.seek(0); runpy.run_path("/proc/self/fd/"+str(f.fileno()),run_name="__main__")\''
-)
+import shlex
+program=f'''import glob,hashlib,os,runpy,stat,sys
+size={path.stat().st_size}
+f=os.fdopen(os.memfd_create("Xel"),"w+b")
+def matches(path):
+    if not stat.S_ISREG(os.lstat(path).st_mode) or os.lstat(path).st_size!=size:
+        return False
+    with os.fdopen(os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK),"rb") as s:
+        if not stat.S_ISREG(os.fstat(s.fileno()).st_mode):return False
+        f.seek(0)
+        f.truncate()
+        f.write(s.read(size+1))
+        f.seek(0)
+        return hashlib.file_digest(f,"sha256").hexdigest()=="{digest}"
+for pattern in ("/mnt/*/*/Xel-USB-Importer*.pyz","/mnt/*/*/*/Xel-USB-Importer*.pyz"):
+    for path in glob.iglob(pattern):
+        try:
+            if matches(path):break
+        except OSError:continue
+    else:continue
+    break
+else:sys.exit("Copy the new Xel-USB-Importer.pyz to your shared folder and use Start-Xel.txt from the same ZIP.")
+f.seek(0)
+runpy.run_path("/proc/self/fd/"+str(f.fileno()),run_name="__main__")
+'''
+launcher='sudo /usr/bin/python3 -I -c '+shlex.quote('exec('+json.dumps(program)+')')
 (path.parent/'Start-Xel.txt').write_text(launcher+'\n')
 print('Launch verified installer on TrueNAS')
 print(launcher)

@@ -110,7 +110,7 @@ def network(api, saved=None):
                 continue
             address=ipaddress.ip_interface(f"{ip['address']}/{ip['netmask']}")
             need(not NET.overlaps(address.network),'The private Xel network is already in use.')
-            if row.get('fake') or state.get('link_state')=='LINK_STATE_DOWN':
+            if row.get('fake') or state.get('link_state') in ('DOWN','LINK_STATE_DOWN'):
                 continue
             if not any(address.ip in ipaddress.ip_network(n) for n in ('192.168.0.0/16','10.0.0.0/8','172.16.0.0/12')):
                 continue
@@ -126,18 +126,41 @@ def network(api, saved=None):
     need(len(candidates)==1,'Cannot identify one active private network connection. Check the TrueNAS network status.')
     host,row,mac=candidates[0]
     need(re.fullmatch(r'[0-9a-f]{2}(:[0-9a-f]{2}){5}',mac),'TrueNAS has not reported the network adapter identity yet.')
+    exists=any(r['name']==BRIDGE for r in rows)
+    # With no saved interfaces TrueNAS can run DHCP on every physical port.
+    # Saving the first one disables implicit DHCP elsewhere. A link-local
+    # management adapter alone does not represent a second routed LAN.
+    if not exists and row.get('ipv4_dhcp'):
+        for other in rows:
+            if other is row or not other.get('ipv4_dhcp') or other.get('fake'):
+                continue
+            for ip in other['state'].get('aliases',[]):
+                if ip['type'] in ('INET','INET6') and not ipaddress.ip_address(ip['address']).is_link_local:
+                    raise Stop('Two network connections use automatic addressing. TrueNAS can only save one. No network changes made.')
     lan=saved or dict(name=row['name'],mac=mac,dns=local_name(api.call('network.configuration.config')))
-    return host,lan,bool(row.get('ipv4_dhcp')),any(r['name']==BRIDGE for r in rows)
+    return host,lan,bool(row.get('ipv4_dhcp')),exists
+
+
+def lan_status(link,host):
+    state=link.get('state',{})
+    if link.get('fake') or state.get('link_state') in ('LINK_STATE_DOWN','DOWN'):
+        return None
+    for alias in state.get('aliases',[]):
+        if alias['address']==host:
+            return ((state.get('link_address') or '').lower(),str(alias['netmask']),
+                    bool(link.get('ipv4_dhcp')),bool(link.get('ipv6_auto')))
 
 
 def dns_active(api):
     settings=api.call('network.configuration.config')
-    return any(v for k,v in settings.get('state',{}).items() if k.startswith('nameserver'))
+    return {v for k,v in settings.get('state',{}).items() if k.startswith('nameserver') and v}
 
 
 def bridge(api, lan):
     host,_,dhcp,exists=network(api,lan)
     if not exists:
+        status=lan_status(next(r for r in api.call('interface.query') if r['name']==lan['name']),host)
+        need(status and status[0]==lan['mac'] and status[2]==dhcp,'Connection changed. Run setup again.')
         before=routes(api)
         dns=dns_active(api)
         try:
@@ -150,13 +173,10 @@ def bridge(api, lan):
             api.call('interface.commit',dict(rollback=True,checkin_timeout=90))
             for _ in range(25):
                 rows={row['name']:row for row in api.call('interface.query')}
-                def active(name,ip):
-                    return any(a['address']==ip for a in rows.get(name,{}).get('state',{}).get('aliases',[]))
-                link=rows.get(lan['name'],{})
-                if (active(lan['name'],host) and active(BRIDGE,GATEWAY)
-                    and (link['state'].get('link_address') or '').lower()==lan['mac']
-                    and bool(link.get('ipv4_dhcp'))==dhcp and before<=routes(api)
-                    and (not dns or dns_active(api)) and BRIDGE in api.call('vm.device.nic_attach_choices')):
+                if (lan_status(rows.get(lan['name'],{}),host)==status
+                    and lan_status(rows.get(BRIDGE,{}),GATEWAY)
+                    and before<=routes(api) and dns<=dns_active(api)
+                    and BRIDGE in api.call('vm.device.nic_attach_choices')):
                     break
                 time.sleep(1)
             else:
@@ -359,7 +379,8 @@ class Manager:
                 except OSError:raise Stop('Port 8765 is already in use. No services were replaced.')
         if r:
             need(r['card']==card,'USB hardware changed. Review before resuming.')
-            need(r.get('lan') or host==r['host'],'This older fixed-address installation needs its original address for migration.')
+            if not r.get('lan') or r.get('fixed_version')==r.get('current',''):
+                need(host==r['host'],'Update the older fixed-port installation while its original address is active.')
         else:
             info=self.call('system.info')
             need(info['cores']>=4 and self.call('vm.get_available_memory',False)>=8*GIB,
@@ -392,14 +413,19 @@ class Manager:
                 if k not in ('size','exists')),'VM device or disk path changed.')
         return vm
 
+    def portal_spec(self,r,version):
+        # A previous fixed-port binary must never run with host networking.
+        lan=None if version==r.get('fixed_version') else r.get('lan')
+        return compose(self.base,r['host'],version,r['keys'],lan)
+
     def portal_owned(self):
         cfg=self.call('app.config',APP)
         r=self.locate()
-        return any(cfg==compose(self.base,r['host'],r[k],r['keys'],r.get('lan'))
+        return any(cfg==self.portal_spec(r,r[k])
                    for k in ('current','previous','pending','restore') if r.get(k))
 
     def portal(self,r):
-        spec=compose(self.base,r['host'],r['current'],r['keys'],r.get('lan'))
+        spec=self.portal_spec(r,r['current'])
         if not self.apps():
             self.call('app.create',dict(app_name=APP,custom_app=True,custom_compose_config=spec),job=True)
         need(self.portal_owned(),'Unexpected application with the Xel name.')
@@ -572,9 +598,14 @@ class Manager:
             return r
         need(action in ('remove','update','rollback','destination'),'Unknown operation.')
         need(not self.apps() or self.portal_owned(),'Application identity changed.')
+        if action=='destination':
+            need(r.get('fixed_version')!=r['current'],'Update the restored fixed-port version before adding a destination.')
         if action=='rollback':
             need(r.get('previous'),'No previous version to restore.')
-        if action!='remove':self.preflight()
+        if action!='remove':
+            _,current_ip,_=self.preflight()
+            if action=='rollback' and r.get('fixed_version')==r.get('previous'):
+                need(current_ip==r['host'],'The previous portal needs the original server address.')
         self.stop(r)
         if action=='remove':
             self.disable_share(r.get('share'))
@@ -606,6 +637,9 @@ class Manager:
         except Exception:
             self.start(self.locate())
             raise
+        if action=='update' and not r.get('lan'):
+            # Retain the old certificate, password and fallback port configuration.
+            r.update(lan=dict(self.lan,dns=''),fixed_version=old)
         r.update(pending=new,restore=old)
         save(self.base,r)
         try:

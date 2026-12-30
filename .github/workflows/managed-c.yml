@@ -14,6 +14,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Format and check portal
+        run: |
+          echo BEGINPORTAL
+          gofmt deployment/truenas/portal.go
+          echo ENDPORTAL
+          go vet deployment/truenas/portal.go
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: Xel-USB-Importer-TrueNAS-25.10-test
