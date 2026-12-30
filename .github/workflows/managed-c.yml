@@ -23,6 +23,8 @@ jobs:
       - name: Prepare disposable builder
         run: bash deployment/truenas/dependencies.sh
       - name: Build bootable Linux guest from main
-        run: sudo env RUNNER_ENVIRONMENT=github-hosted bash deployment/truenas/build.sh
+        run: |
+          mkdir out
+          sudo env RUNNER_ENVIRONMENT=github-hosted bash deployment/truenas/build.sh
       - name: Boot and reopen without a destination
         run: bash deployment/truenas/boot-test.sh

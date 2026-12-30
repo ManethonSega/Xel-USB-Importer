@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 test "${RUNNER_ENVIRONMENT:-}" = github-hosted
+test -w . || { echo "Guest evidence directory not writable"; exit 1; }
 cd out
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=xel-lab -addext "subjectAltName=IP:127.0.0.1,IP:192.168.10.5" -keyout test.key -out test.pem 2>/dev/null
 python3 - <<'PY'
