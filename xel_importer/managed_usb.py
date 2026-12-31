@@ -841,7 +841,7 @@ class Workspace:
                             source=None
                         row.update(files=1,stage='Registering image')
                         engine=self.app.state.archives
-                        j,image=engine.queue_register(1,row.get('root','archive'),output,'disk.img',dest or 'Image-'+row['job'][:10],[],item['sector'],verified=proof,capture=row)
+                        j,image=engine.queue_register(1,row.get('root','archive'),output,'disk.img',dest or (item['model'] or 'Drive')[:40]+' '+row['job'][:10],[],item['sector'],verified=proof,capture=row)
                         row['image']=image
                         row['coverage']=dict(readable=item['bytes']-row['missing_bytes'],unreadable=row['missing_bytes'],sector=item['sector'])
                         if row.get('chain'):
@@ -1125,6 +1125,7 @@ def routes(app,db,administrator,mode="C"):
         items=usb.describe(items)
         with usb.lock:
             return dict(combined=bool(combined),reader_vm=json.loads(combined) if combined else None,
+                        smb=os.getenv('XEL_SMB_STATUS','') if mode=='C' else '',
                         providers=status['providers'] if combined else {},transfer_history=usb.history_snapshot(),connected=connected,destinations=destinations,history=list(usb.controls.values()),method=mode,enabled=enabled,devices=items,error=error,free=free,jobs=[dict(r) for r in usb.history])
 
     @app.post('/api/usb')
@@ -1298,7 +1299,7 @@ def diagnostic_snapshot(report,usb,mode):
             'failed' if r.get('errors') or r.get('retry') else 'completed')
         counts[stage]+=1
         if stage=='running':providers[r.get('provider') or mode]='busy' if providers.get(r.get('provider') or mode)!='offline' else 'offline'
-        if r['running'] or not metrics:
+        if r['running'] or (not metrics and not any(entry['running'] for entry in rows)):
             safe={k:r[k] for k in ('action','provider','engine','average','done','total','timings','release') if k in r}
             safe.update(state=stage,current_bytes_s=r.get('speed') if stage=='running' and time.time()-r.get('updated',0)<4 else None)
             metrics.append(safe)

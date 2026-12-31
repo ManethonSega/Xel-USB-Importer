@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import signal
 import socket
+import time
 import struct
 import subprocess
 from .devices import MediaReadError, SourceDenied
@@ -54,6 +55,7 @@ def acquire(state, source, sector, target, row, check, pacer, meter):
     meter(row, stage, 0, total)
     source_hashes = {}
     received = 0
+    timing=row.setdefault("timings",{})
     with os.fdopen(os.memfd_create('xel-read-stream'), 'w+b') as dummy:
         dummy.truncate(size)
         left, right = socket.socketpair()
@@ -77,22 +79,30 @@ def acquire(state, source, sector, target, row, check, pacer, meter):
                         if not 0 < n <= BLOCK or pos+n > size:
                             raise SourceDenied('Invalid GNU ddrescue read range.')
                         try:
+                            start=time.monotonic()
                             data = source.read(pos, n)
                         except MediaReadError:
                             source.check()
                             row['read_errors'] += 1
                             left.sendall(b'\0')
                             continue
+                        finally:
+                            timing['read']=timing.get('read',0)+time.monotonic()-start
                         if len(data) != n:
                             raise SourceDenied('Drive returned an incomplete block.')
                         if pacer:
                             pacer.wait(n, check)
                         # Let ddrescue write this requested extent while we hash it.
+                        start=time.monotonic()
                         left.sendall(b'\1')
                         left.sendall(data)
+                        timing['send']=timing.get('send',0)+time.monotonic()-start
+                        start=time.monotonic()
                         if pos % BLOCK == 0 and n == min(BLOCK, size-pos):
                             source_hashes[pos] = hashlib.sha256(data).digest()
+                        timing['hash']=timing.get('hash',0)+time.monotonic()-start
                         received = min(total, received+n)
+                        row['sent_to_engine']=received
                         row['done'] = done+received
                         meter(row, stage, received, total)
                 except BaseException:

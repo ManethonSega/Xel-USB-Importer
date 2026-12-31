@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory() as work:
     if combined:
         import card_link
         assert card_link.ready(keys,r['host'],45)
-        r.update(combined=True,reader=dict(allocation=[2,4]))
+        r.update(combined=True,capacity=[os.cpu_count(),os.sysconf('SC_PHYS_PAGES')*os.sysconf('SC_PAGE_SIZE')/2**30],reader=dict(allocation=[2,4]))
         threading.Thread(target=card_link.serve_local,args=(base/'usb',keys,r['host'],10001),daemon=True).start()
     spec=dplus.app_config(base,r,version)
     app=spec['services']['web']
@@ -132,6 +132,8 @@ with Database(root).connect() as conn:
                 target=complete(job)/'disk.img'
                 both=[j for j in request()['jobs'] if j['job'] in (job['job'],copy['job'])]
                 assert len(both)==2 and max(j['began'] for j in both)<min(j['finished'] for j in both),both
+                duration=max(j['finished'] for j in both)-min(j['began'] for j in both)
+                print('Combined verified payload (rate 2 MiB/s)',round(sum(j['done'] for j in both)/1e6/duration,3),'MB/s in',round(duration,3),'seconds')
                 assert target.parent.name==name and target.read_bytes() in [disk('a'),disk('b')]
                 assert (target.parent/'disk.map').is_file()
                 print('PASS: Combined concurrent verified file copy and blank-folder imaging, card', 'image' if i else 'copy')

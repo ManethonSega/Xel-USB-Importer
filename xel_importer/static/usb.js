@@ -284,6 +284,7 @@ function showLimits(data,fill){
   else if(latest.method==="D+")by("budget").textContent+=" · CPU and RAM changes restart the app after active jobs finish.";
   if(latest.reader_vm)by("budget").textContent+=" · Separate card reader VM uses "+latest.reader_vm[0]+" vCPU / "+latest.reader_vm[1]+" GiB.";
   by("system").textContent=(latest.combined?"Combined":latest.method||"C")+" · "+(latest.error||"USB service connected")+" · "+(latest.devices||[]).length+" drives · "+size(k.memory_used||0)+" memory in use";
+  if(latest.smb)by("system").textContent+=" · "+latest.smb;
   if(Number.isFinite(k.cpu_usage_usec)){
     const now=performance.now();
     if(lastCPU&&now>lastCPU.time&&k.cpu_usage_usec>=lastCPU.count){

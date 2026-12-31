@@ -209,14 +209,32 @@ class CopyPacer:
     def __init__(self,db):
         self.db=db
         self.lock=threading.Lock()
-        self.until=0.0
+        self.turn=threading.Condition(self.lock)
+        self.queue=[]
 
     def wait(self,n,check):
         rate=settings(self.db)["rate_mib"]
         if rate is None:return
-        with self.lock:
-            self.until=max(time.monotonic(),self.until)+n/(rate*2**20)
-            end=self.until
-        while time.monotonic()<end:
-            check()
-            time.sleep(min(.05,max(0,end-time.monotonic())))
+        # Reserve one live turn, never a future deadline for an entire queue.
+        # A cancelled block leaves no debt and an edited rate reaches waiters.
+        token=object()
+        with self.turn:self.queue.append(token)
+        try:
+            while True:
+                check()
+                with self.turn:
+                    if self.queue[0] is token:break
+                    self.turn.wait(.05)
+            rate=settings(self.db)["rate_mib"]
+            while rate is not None and n>0:
+                start=time.monotonic()
+                until=start+min(.2,n/(rate*2**20))
+                while time.monotonic()<until:
+                    check()
+                    time.sleep(min(.05,max(0,until-time.monotonic())))
+                n-=(time.monotonic()-start)*rate*2**20
+                if n>0:rate=settings(self.db)["rate_mib"]
+        finally:
+            with self.turn:
+                self.queue.remove(token)
+                self.turn.notify_all()

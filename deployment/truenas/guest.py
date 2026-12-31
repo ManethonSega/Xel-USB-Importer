@@ -201,6 +201,15 @@ def setup(cfg):
             web['volumes'].append(dict(type='bind',source=str(target),target=str(target),read_only=False,bind={'create_host_path':False}))
             destinations.append(dict(id=item['share'],location=item['location'],source=share))
         web['environment']['XEL_EXTRA']=json.dumps(destinations)
+    if source or cfg.get('extra'):
+        mounts=[line.split() for line in Path('/proc/self/mounts').read_text().splitlines()]
+        shares=[fields[3].split(',') for fields in mounts if len(fields)>3 and fields[2]=='cifs'
+                and fields[0].startswith('//10.231.79.1/xel_')]
+        sealed=sum('seal' in options for options in shares)
+        if shares:
+            web['environment']['XEL_SMB_STATUS']=(
+                'SMB 3.1.1 · Encryption is active on all mounted Xel shares under server policy.' if sealed==len(shares) else
+                f'SMB 3.1.1 · Server policy applies. The guest reports encryption on {sealed} of {len(shares)} shares. Other shares have no encryption status.')
     if cfg.get('rotate') and not (DATA/('rotated-'+cfg['rotate'])).exists():
         run(*one,'rotate-managed',input=(cfg['password']+'\n').encode())
         write(DATA/('rotated-'+cfg['rotate']),'done')
