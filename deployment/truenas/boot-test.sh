@@ -43,7 +43,7 @@ for boot in 1 2 3; do
     bash ../deployment/truenas/usb-lab.sh
     disk=usb.test
     qemu-img create -f qcow2 -F raw -b "$PWD/lab.raw" "$disk"
-    extra=(-device qemu-xhci,id=card,p2=4,p3=4)
+    extra=(-device qemu-xhci,id=card,p2=4,p3=4,addr=0xa)
     for letter in a b; do
       extra+=(-drive "if=none,id=drive$letter,format=raw,file=$letter.img" -device "usb-storage,bus=card.0,drive=drive$letter")
     done
@@ -55,8 +55,8 @@ for boot in 1 2 3; do
   log=boot-$boot.log
   qemu-system-x86_64 -machine q35 "${args[@]}" -m 4096 -smp 2 -no-reboot -display none -serial file:"$log" -monitor none \
    -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=vars.fd \
-   "${extra[@]}" -drive file="$disk",format=qcow2,if=virtio -drive file=state.test,format=qcow2,if=virtio \
-   -drive file=seed.raw,format=raw,if=virtio -netdev tap,id=isolated,ifname=xelguest0,script=no,downscript=no -device virtio-net-pci,netdev=isolated &
+   -drive file="$disk",format=qcow2,if=none,id=systemdisk -device virtio-blk-pci,drive=systemdisk,addr=0x3,bootindex=1 \
+   "${extra[@]}" -drive file=state.test,format=qcow2,if=none,id=statedisk -device virtio-blk-pci,drive=statedisk,addr=0x4 -drive file=seed.raw,format=raw,if=none,id=seed -device virtio-blk-pci,drive=seed,addr=0x5 -netdev tap,id=isolated,ifname=xelguest0,script=no,downscript=no -device virtio-net-pci,netdev=isolated &
   pid=$!
   for t in {1..100}; do
     kill -0 "$pid" 2>/dev/null || break

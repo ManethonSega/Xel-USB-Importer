@@ -1,0 +1,42 @@
+name: Recheck the published Option C installer
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/managed-recheck.yml'
+      - 'deployment/truenas/boot-test.sh'
+      - 'deployment/truenas/usb-lab.sh'
+      - 'deployment/truenas/test_portal.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    name: Repeat USB acceptance on the unchanged installer from 7b13b90
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: Xel-USB-Importer-TrueNAS-25.10-test
+          run-id: 52906274667
+          github-token: ${{ github.token }}
+          path: package/
+      - name: Check the independent build receipt and unpack the archive
+        env:
+          EXPECTED: 1b8721e9da38515693ea7fd473e3e4b6f03dc99a864c07f3be946d361e1ce29a
+        run: |
+          test -n "$EXPECTED"
+          (cd package && echo "$EXPECTED  Xel-USB-Importer.pyz" | sha256sum -c - && sha256sum -c SHA256SUMS && python3 -I Xel-USB-Importer.pyz --verify)
+          echo "Installer SHA256 $EXPECTED"
+          mkdir out
+          PYTHONPATH=deployment/truenas python3 -c "from pathlib import Path; from payload import Payload; Payload('package/Xel-USB-Importer.pyz').unpack(Path('out'))"
+      - name: Test first launch and interrupted restart on isolated virtual hardware
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf acl
+          bash deployment/truenas/boot-test.sh
