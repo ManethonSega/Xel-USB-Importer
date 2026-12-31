@@ -116,13 +116,16 @@ def _admin_ceiling():
     if cpu is None and ram is None:return None
     try:
         c,m=float(cpu),float(ram)
-        if not (math.isfinite(c) and math.isfinite(m) and .25<=c<=128 and .25<=m<=1024):raise ValueError()
+        if not (math.isfinite(c) and math.isfinite(m) and 0.25<=c and 0.25<=m):raise ValueError()
         return c,m
     except (TypeError,ValueError):return None
 
 def availability(observed):
     # A configured ceiling authorizes *requests* above the current cgroup
     # only after the administrator reapplies an independently reviewed limit.
+    if os.environ.get('XEL_MANAGED_USB')=='1' and os.environ.get('XEL_HOST_CAPACITY'):
+        cpu,ram,_=json.loads(os.environ['XEL_HOST_CAPACITY'])
+        return cpu,ram
     ceiling=_admin_ceiling()
     if ceiling is not None:return min(observed["affinity"],ceiling[0]),ceiling[1]
     max_cpu = min(observed["affinity"], observed["cpu"] if observed["cpu"] is not None else 2)
@@ -135,7 +138,7 @@ def resource_envelope(prefs,admin_cpu,admin_ram_gib):
     separately read back after a stopped-service restart.
     """
     if not (math.isfinite(admin_cpu) and math.isfinite(admin_ram_gib) and
-            .25<=admin_cpu<=128 and .25<=admin_ram_gib<=1024):
+            .25<=admin_cpu and .25<=admin_ram_gib):
         raise ValueError("Invalid administrator resource ceiling")
     cpu,ram=prefs["cpu"],prefs["ram_gib"]
     if not (.25<=cpu<=admin_cpu and .25<=ram<=admin_ram_gib):
@@ -171,12 +174,13 @@ def validate(data, observed):
     cpu, ram = availability(observed)
     if not (0.25 <= data["cpu"] <= cpu and 0.25 <= data["ram_gib"] <= ram):
         raise ValueError("Profile exceeds the observed installation budget")
-    if not (1 <= data["slots"] <= MAX_SLOTS and 1 <= data["deep_slots"] <= 1):
+    managed=os.environ.get("XEL_MANAGED_USB")=="1"
+    if not (1 <= data["deep_slots"] <= data["slots"] <= (2**63-1 if managed else MAX_SLOTS)) or (not managed and data["deep_slots"]!=1):
         raise ValueError("Invalid job or deep-scan slot count")
     if data["priority"] not in ("background","normal","high"):
         raise ValueError("Unknown queue priority")
     rate = data["rate_mib"]
-    if rate is not None and not 0.25 <= rate <= 10000:
+    if rate is not None and not (math.isfinite(rate) and rate>0 and (managed or .25<=rate<=10000)):
         raise ValueError("Rate must be 0.25 to 10000 MiB/s")
     return data
 
@@ -193,7 +197,7 @@ def describe(db, observed=None):
                      "CPU/RAM request is pending a stopped-service administrator resource-envelope apply and kernel read-back; app settings do not change host limits."),
             "profiles": {name: {"cpu": c,"ram_gib": m,"slots": j,"available": c<=max_cpu and m<=max_mem}
                          for name,(c,m,j) in profiles(observed).items()},
-            "maximum": {"cpu":max_cpu,"ram_gib":max_mem,"slots":MAX_SLOTS,"deep_slots":1},
+            "maximum": {"cpu":max_cpu,"ram_gib":max_mem,"slots":None if os.environ.get("XEL_MANAGED_USB")=="1" else MAX_SLOTS,"deep_slots":prefs["slots"] if os.environ.get("XEL_MANAGED_USB")=="1" else 1},
             "effective_slots": prefs["slots"], "effective_deep_slots": prefs["deep_slots"],
             "rate_scope":"The application rate applies to aggregate managed file-copy payload. Visible kernel io.max limits apply to named block devices across the cgroup; they do not prove a USB or SMB bandwidth cap. No application-enforced imaging/recovery rate."}
 

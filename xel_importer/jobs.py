@@ -1,5 +1,6 @@
 """One durable queue, one dispatcher. No physical source access is introduced."""
 import contextlib
+import os
 import csv
 import io
 import json
@@ -94,7 +95,7 @@ class JobManager:
         self.db=db;self.imports=imports;self.archives=archives
         self.lock=threading.RLock();self.preview_drained=threading.Condition(self.lock);self.wake=threading.Event();self.stopping=False
         self.usb_active=set()
-        self.active={};self.preview_image=None;self.preview_source=None;self.scanning=False;self.pool=ThreadPoolExecutor(max_workers=performance.MAX_SLOTS,thread_name_prefix="xel-job")
+        self.active={};self.preview_image=None;self.preview_source=None;self.scanning=False;self.pool=ThreadPoolExecutor(max_workers=(2**31-1 if os.environ.get("XEL_MANAGED_USB")=="1" else performance.MAX_SLOTS),thread_name_prefix="xel-job")
         self.thread=threading.Thread(target=self._loop,name="xel-dispatch",daemon=True)
         self.thread.start()
 

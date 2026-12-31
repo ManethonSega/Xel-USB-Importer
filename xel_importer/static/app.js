@@ -805,6 +805,19 @@ setInterval(()=>{
 },2000);
 
 // Run 3 imaging and detached recovery. No untrusted HTML or device path input.
+let refreshingIndex=false,libraryBusy=false;
+setInterval(async()=>{
+  if(document.hidden||!loggedIn||refreshingIndex)return;
+  refreshingIndex=true;
+  try{
+    if(pageId==="library-panel"&&libraryBusy)await refreshLibrary();
+    if(pageId==="image-detail-panel"&&currentImage?.status==="indexing"){
+      const id=currentImage.id,epoch=imageOpenEpoch;
+      const i=(await api("images")).images.find(x=>x.id===id);
+      if(i&&currentImage?.id===id&&epoch===imageOpenEpoch&&pageId==="image-detail-panel")await renderImage(i,epoch);
+    }
+  }catch(err){status(err.message);}finally{refreshingIndex=false;}
+},2000);
 let currentImage=null, imagePreviewPayload=null, imageEntries=[], selectedRecovery=new Set(), recoveryPage=0;
 function fields(el,values){
   el.replaceChildren();
@@ -880,6 +893,7 @@ async function refreshLibrary(){
   const result=await api("images?"+new URLSearchParams({q:q("library-query").value}));
   if(epoch!==libraryEpoch)return;
   q("image-library").replaceChildren();
+  libraryBusy=result.images.some(i=>i.status==="indexing");
   const visible=result.images.filter(i=>!q("saved-only").checked||i.scan_updated);
   for(const image of visible){
     const li=document.createElement("li"),btn=document.createElement("button");
@@ -946,6 +960,16 @@ async function renderImage(i,openEpoch){
   if(i.coverage){for(const [label,key] of [["Readable","readable_bytes"],["Unreadable","unreadable_bytes"],["Unresolved","untried_bytes"]])item(q("image-coverage"),label,fmtBytes(i.coverage[key]));}
   else item(q("image-coverage"),"Original disk coverage unknown or awaiting map validation");
   q("image-inspect").disabled=!eligible;
+  if(i.status==="indexing"){
+    const done=i.indexed||0, speed=i.index_speed;
+    q("image-title").append(document.createTextNode(" · "+(100*done/i.size).toFixed(1)+"% · "+fmtBytes(done)+" read · "+
+      (speed>0?fmtBytes(speed)+"/s · "+Math.ceil((i.size-done)/speed)+" s remaining":"Calculating speed")));
+  }
+  if(i.status==="index interrupted"&&currentImage?.id===i.id&&document.body.dataset.managed){
+    const retry=document.createElement("button");retry.textContent="Retry indexing";
+    retry.onclick=()=>run(async()=>{await api("usb",{action:"retry-index",image:i.id});await refreshCurrent();});
+    q("image-title").append(retry);
+  }
   q("image-verify").disabled=!i.sha256||["queued","running"].includes(i.status);
   q("image-stop").hidden=!["queued","running"].includes(i.status);
   q("image-resume").hidden=!i.job||!["interrupted","partial"].includes(i.status);
@@ -1556,12 +1580,12 @@ async function refresh(){
     q("workspace").hidden=false;
     enableWorkspace(setup);
     if(setup.managed_usb){
-      const home=q("sections").querySelector('a[href="#dashboard"]');
-      if(home){home.href="/";home.textContent="Connected drives";}
+      document.body.dataset.managed="yes";q("logout").hidden=true;
       document.querySelector(".layout > .notice").hidden=true;
-      for(const id of ["registry-panel","setup-panel","diagnostics-panel","settings-panel"]){
-        const nav=q("sections").querySelector('a[href="#'+id+'"]');
-        if(nav)nav.hidden=true;
+      const routes={"dashboard":"home","registry-panel":"drives","destinations":"destination","import-panel":"browser","image-panel":"imaging","setup-panel":"devices","settings-panel":"preferences","diagnostics-panel":"diagnostics"};
+      for(const a of q("sections").querySelectorAll("a")){
+        const route=routes[a.hash.slice(1)];
+        if(route){a.href="/#"+route;a.hidden=false;a.onclick=e=>{e.preventDefault();e.stopPropagation();location.assign(a.href);};}
       }
     }
   }catch(error){

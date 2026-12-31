@@ -51,22 +51,14 @@ if address!=host:
     bound={line.split()[1] for line in Path('/proc/net/tcp').read_text().splitlines()[1:] if line.split()[3]=='0A'}
     assert socket.inet_aton(host)[::-1].hex().upper()+':223D' not in bound
     assert '00000000:223D' not in bound
-session_file=work/'test-session'
-if sys.argv[1]=='moved':
-    assert request('/api/setup',session=session_file.read_text())[0]==200
-    session_file.unlink()
-    print('PASS: existing browser session survived the address change')
 for authority in [name,address]:
-    status,_,cookie = request('/api/login',{'username':'xel','password':cfg['password']},authority)
-    assert status == 200 and cookie and 'secure' in cookie.lower(),status
-    if authority==name and address==host:
-        with os.fdopen(os.open(session_file,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'w') as f:
-            f.write(cookie.split(';')[0])
-print('PASS: verified name, current address, protected login, origin checks and secure session',address)
+    assert request('/api/setup',authority=authority)[0]==200
+    assert request('/api/pair',dict(key='x'*43),authority)[0]==404
+print('PASS: direct local access by name and address without browser pairing',address)
 
 # Exercise the packaged managed UI and real Docker limits over the guest link.
 if sys.argv[1]=='login':
-    session=cookie.split(';')[0]
+    session=None
     assert b'/assets/usb.js' in request('/')[1]
     assert request('/api/usb',session=session)[0]==200
     payload=dict(profile='Custom',cpu=.5,ram_gib=.75,slots=1,priority='high',rate_mib=12)
@@ -84,12 +76,8 @@ if sys.argv[1]=='login':
     else:raise RuntimeError('Guest limits did not match the saved profile')
 
 if sys.argv[1]=='usb':
-    status,_,paired=request('/api/pair',dict(key=cfg['pair']))
-    assert status==200 and paired and 'secure' in paired.lower(),status
-    session=paired.split(';')[0]
-    assert request('/api/pair',dict(key=cfg['pair']))[0]==403
-    assert request('/api/usb',session=session)[0]==200
-    print('PASS: single-use browser link gave access to the managed workspace')
+    session=None
+    assert request('/api/usb')[0]==200
     def api(data=None,path='/api/usb'):
         status,body,_=request(path,data,session=session)
         assert status==200,(status,body[:200])
@@ -121,4 +109,5 @@ if sys.argv[1]=='usb':
     assert any(p.read_bytes().startswith(b'Deleted but still recoverable') for p in recovered.rglob('*') if p.is_file())
     image=completed(action(1,'image')['job'])/'disk.img'
     assert image.read_bytes() in [Path(k+'.img').read_bytes() for k in 'ab']
+    assert api(path='/api/images')['images'][0]['status']=='registered'
     print('PASS: emulated four-port controller, parallel verified imports, deleted-file recovery and complete image over encrypted SMB')

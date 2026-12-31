@@ -103,6 +103,9 @@ func main() {
 		log.Fatal("Invalid Xel certificate")
 	}
 	target, _ := url.Parse("https://10.231.79.2:8765")
+	if os.Getenv("XEL_METHOD") == "D+" {
+		target, _ = url.Parse("https://127.0.0.1:18765")
+	}
 	transport := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots, ServerName: host, MinVersion: tls.VersionTLS12},
 		DialContext: (&net.Dialer{Timeout: 4 * time.Second}).DialContext, TLSHandshakeTimeout: 5 * time.Second, IdleConnTimeout: 90 * time.Second}
 	relay := &httputil.ReverseProxy{Transport: transport, Rewrite: func(p *httputil.ProxyRequest) {

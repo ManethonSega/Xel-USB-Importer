@@ -1,70 +1,34 @@
-# Xel USB Importer for TrueNAS 25.10
-
-[Download the ZIP for both updates and new installations](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52913733873/artifacts/18310112864) · [Test record](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52913733873)
-
-Sign in to GitHub before downloading. Save the original ZIP somewhere private for the next installation. GitHub removes these downloads after a limited time. Unplug any drives from the USB expansion card during setup. Keep your normal network settings. Before changing the server, have a current TrueNAS configuration backup and access to the console in case the web connection pauses.
-
-## Before you start
-
-You need a TrueNAS administrator account and a private shared folder you can open from your computer. The server needs Apps storage and the dedicated USB card described under Requirements. You can leave automatic addressing (DHCP) enabled. No separate Windows installation is needed.
+# Xel USB Importer on TrueNAS 25.10
 
 ## Start here
 
-1. On your computer, extract the ZIP. Copy **Xel-USB-Importer.pyz** to your private shared folder on TrueNAS. Replace the old installer file if prompted. Keep the installed Xel app and virtual machine.
-2. Open **Start-Xel.txt** from the new ZIP and copy the whole line.
-3. In TrueNAS, open **System → Shell**. Paste with **Shift + Insert** and press **Enter**. If prompted, type the TrueNAS administrator password and press **Enter**. The password stays invisible.
+Use the same **Xel-USB-Importer-TrueNAS-25.10-Setup.zip** for an update or a fresh installation. Keep a private copy for later. You need a TrueNAS administrator account, an Apps pool and a shared folder you can open from your computer. Leave automatic network addressing (DHCP) enabled if you use it.
 
-## If Xel is already installed
+**Who can use Xel?** Anyone who can reach the Xel address can read connected files, start jobs and change Xel settings. Use a trusted private network. Keep the address off the public internet. TrueNAS still requires administrator access to run the installer.
 
-Enter **3** for **Update**. If asked, enter the number next to the pool where the imported files should go. Type **UPDATE** when prompted. Xel keeps your VM, certificate and database, replaces the initial browser code and signs out earlier sessions.
+1. Finish any running transfers. Keep your original drives disconnected during installation. Back up the TrueNAS configuration.
+2. On your computer, open the ZIP and choose **Extract all**. Copy **Xel-USB-Importer.pyz** to your private TrueNAS share. Replace the old installer file there if needed. Keep your app, virtual machine, images and storage.
+3. Open **Start-Xel.txt** from that same ZIP and copy the whole line.
+4. Sign in to TrueNAS. In the left menu choose **System**, then **Shell**. Paste with **Shift + Insert** and press **Enter**. If asked, type your TrueNAS administrator password and press **Enter**. The password stays invisible.
 
-## If this is the first installation
+## Sega, update the existing installation
 
-Type **INSTALL**, then enter the number next to the pool where the imported files should go. Xel creates the VM and its private connection automatically. If you already have a working Xel installation and unexpectedly see this prompt, check that you opened the correct server.
+Choose **3** for **Update**, then type **UPDATE** when asked. Setup detects the installed method. If you already have storage, the existing destination stays selected. Leave the existing app installed. After setup finishes, open **Apps → Xel USB Importer → Web UI**.
 
-## Open Xel
+## Xel, install on a new server
 
-Wait for the private link. Open the complete link in your own browser within 30 minutes. Keep it private. If your browser shows a certificate warning, compare the SHA-256 fingerprint with the one in setup. Stop on any mismatch.
+1. Choose **C** for the separate Renesas USB card or **D+** for standard USB ports. C sets up its own virtual machine. D+ runs as a custom app. Neither requires Windows.
+2. Follow the prompts for **INSTALL** and storage. Choose the number beside the pool you want to use, or **0** to browse first. Setup creates a separate folder. It never formats disks.
+3. Open **Apps → Xel USB Importer → Web UI**. For a certificate warning, compare the SHA-256 fingerprint with the one printed by setup before trusting the page. Bookmark the local name shown by setup so changes to the server address are easier to handle.
 
-After that, open **TrueNAS → Apps → xel-usb-importer → Web UI** in the same browser. For someone else using the same installed server, use option **6** privately on the server to connect another browser. They do not need to install a second copy. Xel remembers each paired browser for 90 days. If you sign out, switch browsers or miss the first link, run the same installer line and choose **6 Show browser code**. Enter that code in Xel. You do not need to reinstall or enter your TrueNAS password in Xel.
+## Use Xel
 
-## Which storage number should I choose?
+- Use **Connected drives → Browse** to open a folder. Select files or use **Copy all files**. Choose the destination under **Storage destinations**. To add the first destination after choosing browse only, use the same setup file and select **2**.
+- **Create disk image** saves a raw copy of the drive. Watch **Transfers** for copy and verification progress. Keep the drive connected until work finishes. Open **Image library** to browse a verified image later, even without the drive. Previously saved images may need a one-time index.
+- **Find deleted files** lists candidates. Recover them to another folder. A deleted name alone does not establish that the contents can be recovered.
+- Under **Performance**, check the active values after applying a change. A pending setting has yet to take effect. Larger settings can restart Xel. **Settings** also lets D+ owners turn USB access off and on.
+- To repair, open the same setup file and choose **1**. Choose **4** to return to a retained previous version where available. **5** removes the application. Do not select it for an update.
 
-Choose the pool where you want the copied files to live. A complete image requires at least the full size of the source disk, even if it is almost empty. Leave extra free space for other work. **0** allows browsing only. Choose **2 Add storage** later if you started without a destination.
+## Current development build
 
-Xel creates a separate dataset named `xel_` followed by a random identifier on the chosen pool, a hidden SMB share and a dedicated account. Choosing storage can start file sharing and enable it at boot. The folder belongs to the Xel account. Access by other accounts is separate. No drives are formatted. New destinations have no Xel quota. Existing TrueNAS quotas, free space and filesystem limits still apply. The private share where you placed the installer is separate from the import folder.
-
-## Try a spare USB drive
-
-1. Connect a spare drive containing copies of a few known files to the dedicated Renesas card. Look for **Read-only protection verified** on its card. If the USB service is unavailable, leave important drives disconnected. The legacy activation checkbox is unnecessary.
-2. Under **Save to TrueNAS**, create a folder for the test. Choose **Browse** to check the source. Choose **Copy all files** and wait for **Verified** under **Transfers**. Every job uses a new folder. Incomplete files stay separate. A failed transfer can be started again in a new folder.
-3. To copy an entire disk including unused space, choose **Create disk image**. Xel checks the saved bytes and registers the raw image in **Image library**. Wait for indexing to finish before browsing or extracting files. An unreadable sector stops this managed image job. Keep partial output separate.
-4. Use **Find deleted files** to look for recoverable entries on the connected drive. **Recover deleted files** saves available entries to a new folder. For a deeper scan, use **Image library** and **Search for lost files** on the saved image. Recovery depends on which bytes survived.
-
-[![Connected drives and performance controls using simulated data](screenshots/run23g/managed-1140.png)](screenshots/run23g/managed-390.png)
-
-## Adjust speed, CPU or memory
-
-Open **Performance settings** at the bottom of **Connected drives**. Select a profile or edit the numbers, then choose **Apply settings**. Check **Active now** and wait for **Active limits verified**. Xel reserves resources for the guest and shows the maximum available to the app. Lower memory after current transfers finish. This screen controls the app inside the VM. The VM's allocation in TrueNAS stays unchanged.
-
-Concurrent transfers controls how many jobs can run together. Priority affects new jobs. A blank speed allows full speed. To test two drives, connect each to a separate port, choose two concurrent transfers and start one job per drive.
-
-## Requirements
-
-TrueNAS 25.10 with Apps set up, a private IPv4 address, 44 GiB of free Apps storage, 4 CPU threads, 8 GiB available for the VM and one dedicated, isolated Renesas µPD720201 USB controller (`1912:0014`). Xel checks the controller and reset path. It never creates a storage pool or requires a specific number of drives.
-
-## If the server address changes
-
-Leave DHCP on. Xel follows the new private IPv4 address on the same network adapter. It checks every two seconds. If the connection drops, wait for the server to reconnect and refresh the bookmark. The guest keeps running. The old numeric address may belong to another device. Do not keep using it.
-
-The name ending in `.local` depends on TrueNAS advertising its name and your computer finding it on the local network. If the name does not open, use the current TrueNAS address with `:8765/xel/` after it and HTTPS. The locally issued certificate includes the original IP and the advertised name. A changed numeric IP can trigger an additional name warning. Check the saved fingerprint before entering any password. If you cannot verify it, stop.
-
-A fresh TrueNAS system can have an automatic address without a saved network configuration. Setup records DHCP on the active connection before adding the private link. It checks the original connection, router and DNS settings before accepting that change. The Xel portal uses host networking to follow one adapter. It has no administrator access, and does not change your router settings.
-
-If your Shell window closes, open it again and paste the same line. Xel checks what has already finished automatically. If you see the maintenance menu, choose **6** to display the current browser code privately.
-
-## Maintenance
-
-Rerun the same verified installer line. **Check and repair** can restart a stopped guest or portal. A failed switch attempts to restore the previous disks. **Return to previous version** requires an available previous version and cannot undo files already saved. Adding a new destination during an update disables manual rollback to the old configuration. **Remove application** retains the private disk files and imports. It disables the recorded share and account.
-
-If setup stops, record just the failing step and error. Keep your Xel folders and never post a password, private link or screenshot containing one. Testing on a virtual controller does not establish read-only behavior on your physical card. Use spare test media until that is verified.
+Check the Run 23H delivery record before using this build. The host controller currently runs for the server session. After a server reboot use **1** to restart it if D+ or resizing is unavailable. The installer does not yet switch between C and D+. Keep your existing method and preserve the original image, including any incomplete output. No physical hardware qualification has been performed.

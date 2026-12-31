@@ -39,10 +39,10 @@ class Payload:
     def __init__(self,path):
         self.path=path
 
-    def unpack(self,dest,system_only=False):
+    def unpack(self,dest,system_only=False,portal_only=False):
         with zipfile.ZipFile(self.path) as z:
             meta=json.loads(z.read('images.json'))
-            for name in (['system.raw','portal'] if system_only else LIMITS):
+            for name in (['portal'] if portal_only else ['system.raw','portal'] if system_only else LIMITS):
                 size=meta[name]['size']
                 if not 0<size<=LIMITS[name]:raise ValueError('Invalid size')
                 digest=hashlib.sha256()

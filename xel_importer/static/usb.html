@@ -1,34 +1,46 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Xel USB Importer</title><link rel="stylesheet" href="/assets/usb.css"><script defer src="/assets/usb.js"></script></head>
-<body><header><nav><strong><b>X</b> Xel USB Importer</strong><a href="/archive#library-panel">Image library</a><button id="leave" hidden>Sign out</button></nav></header>
-<main>
-<p id="error" role="alert" hidden></p>
-<section id="pairing" hidden><h1>Connect this browser</h1>
-<p>Open the private link printed by the TrueNAS installer. If it has expired, choose option 6 in the installer and paste your private browser code below.</p>
-<form id="signin"><label>Browser code <input type="password" id="code" autocomplete="current-password" required></label>
-<button>Connect for 90 days</button></form><p>Only connect a browser you control. Sign out to forget this browser.</p></section>
+<body>
+<aside id="rail"><strong><b>X</b> Xel USB Importer</strong>
+<small id="method">TrueNAS</small>
+<nav aria-label="Workspace">
+<a href="#home">Dashboard</a><a href="#drives">Connected drives</a>
+<a href="#browser">File explorer</a><a href="#jobs">Transfers</a>
+<a href="#imaging">Disk imaging</a><a href="/archive#library-panel">Image library</a>
+<a href="#recovery">Deleted-file recovery</a><a href="#destination">Storage destinations</a>
+<a href="#devices">Device history</a><a href="#reports">Reports</a>
+<a href="#limits">Performance</a><a href="#preferences">Settings</a>
+<a href="#diagnostics">Diagnostics</a>
+</nav><button class="secondary" id="theme">Switch theme</button>
+</aside>
+<main><p id="error" role="alert" hidden></p>
 <div id="home" hidden>
-<div class="line"><h1>Connected drives</h1><button id="refresh" class="secondary">Refresh</button></div>
+<small class="eyebrow">WORKSPACE</small><div class="line"><h1>Connected drives</h1><button id="refresh" class="secondary">Refresh</button></div>
 <p id="health" role="status"></p><div id="drives"></div>
 <section id="browser" hidden><div class="line"><h2 id="title"></h2><button class="secondary" id="close">Close</button></div>
 <div id="files"></div></section>
-<section><h2>Save to TrueNAS</h2><p id="space"></p>
+<section id="destination"><h2>Save to TrueNAS</h2><p id="space"></p>
 <div id="folderBox"><div class="line"><button class="secondary" id="up">Up</button><strong id="path"></strong></div>
 <div id="folders"></div><form id="mkdir"><input id="new" aria-label="New folder name" placeholder="New folder name" required maxlength="200"><button>Create folder</button></form></div></section>
-<h2>Transfers</h2><div id="transfers"></div>
-<p>Use a spare drive for the first test. Every transfer creates a separate folder. Open completed disk images in the <a href="/archive#library-panel">image library</a>.</p>
-<details><summary>Performance settings</summary><section>
+<div class="line" id="jobs"><h2>Transfers</h2><label>Schedule new jobs <input type="datetime-local" id="when"></label></div>
+<div id="transfers"></div>
+<section id="preferences"><h2>Settings</h2>
+<p id="helper-row" hidden><label><input id="helper" type="checkbox"> Use standard USB ports</label></p>
 <h2>App resources</h2><p id="actual" role="status"></p><p id="budget"></p>
 <form id="limits">
 <label>Profile<select id="profile"><option>Eco</option><option>Balanced</option><option>Performance</option><option>Intensive</option><option>Custom</option></select></label>
-<label>CPU cores<input type="number" step=".25" min=".25" id="cpu" required></label>
-<label>Memory (GiB)<input type="number" step=".25" min=".25" id="ram" required></label>
-<label>Concurrent transfers<input type="number" min="1" max="4" id="slots" required></label>
+<label>CPU cores<input type="number" step="any" min=".25" id="cpu" required></label>
+<label>Memory (GiB)<input type="number" step="any" min=".25" id="ram" required></label>
+<label>Concurrent transfers<input type="number" min="1" id="slots" required></label>
 <label>New job priority<select id="priority"><option value="background">Background</option><option value="normal">Normal</option><option value="high">High</option></select></label>
-<label>Shared speed (MiB/s)<input id="rate" placeholder="Unlimited" type="number" min=".25" max="10000" step="any"></label>
+<label>Shared speed (MiB/s)<input id="rate" placeholder="Unlimited" type="number" min="0" step="any"></label>
 <button>Apply settings</button></form>
 <p>Editing a number switches to Custom. Fewer slots let current transfers finish. Speed is shared across USB transfers. A blank speed allows full speed.</p>
 <p id="saved" role="status"></p>
-</section></details>
+</section>
+<section id="devices"><h2>Device history</h2><div id="seen"></div></section>
+<section id="reports"><div class="line"><h2>Reports</h2><button class="secondary" id="export">Download report</button></div><div id="summary"></div>
+<a href="/archive#history-panel">Image and recovery jobs</a></section>
+<section id="diagnostics"><div class="line"><h2>Diagnostics</h2><button id="support" class="secondary">Download diagnostics</button></div><p id="system"></p></section>
 </div></main></body></html>

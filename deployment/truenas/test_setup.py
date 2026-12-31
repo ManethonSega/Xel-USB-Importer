@@ -319,7 +319,7 @@ class Install(unittest.TestCase):
         self.assertEqual(cfg['server.pem'],original['server.pem'])
         self.assertEqual((a.folder(updated)/'state.raw').read_bytes(),state.read_bytes())
         self.assertEqual(cfg['share'],updated['share']['name'])
-        self.assertEqual(len(cfg['pair']),43)
+        self.assertNotIn('pair',cfg)
         again=a.maintain('update')
         self.assertEqual(m.read_seed(a.folder(again))['share'],cfg['share'])
         self.assertEqual(len(self.server.shares),1)

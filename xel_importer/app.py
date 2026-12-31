@@ -166,12 +166,12 @@ class NotificationAck(Body):
 
 class PerformanceSetting(Body):
     profile: str = Field(max_length=32)
-    cpu: float = Field(ge=.25,le=128)
-    ram_gib: float = Field(ge=.25,le=1024)
-    slots: int = Field(ge=1,le=4)
-    deep_slots: int = Field(default=1,ge=1,le=1)
+    cpu: float = Field(ge=.25,allow_inf_nan=False)
+    ram_gib: float = Field(ge=.25,allow_inf_nan=False)
+    slots: int = Field(ge=1)
+    deep_slots: int = Field(default=1,ge=1)
     priority: str = Field(default="normal",max_length=16)
-    rate_mib: float | None = Field(default=None,ge=.25,le=10000)
+    rate_mib: float | None = Field(default=None,gt=0,allow_inf_nan=False)
 
 class JobAction(Body):
     action: str = Field(max_length=16)
@@ -200,7 +200,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     if reviewed_c_lab is not None and mode!="C" or reviewed_dplus_lab is not None and mode!="D+":
         raise ValueError("Disposable reviewed source requires its exact deployment mode")
     reviewed_lab=reviewed_c_lab if mode=="C" else reviewed_dplus_lab
-    managed=mode=="C" and reviewed_lab is None and os.environ.get("XEL_MANAGED_USB")=="1"
+    managed=mode in ("C","D+") and reviewed_lab is None and os.environ.get("XEL_MANAGED_USB")=="1"
     if managed:
         from . import managed_usb
     parsed = urlsplit(origin)
@@ -313,6 +313,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         return response
 
     def operator(request):
+        if managed:return 1
         user=auth.lookup(db,request.cookies.get(COOKIE))
         if not user:
             raise HTTPException(401,"Sign in required")
@@ -342,21 +343,10 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         return JSONResponse({"detail":str(exc)},status_code=400)
 
     if managed:
-        managed_usb.routes(app,db,administrator)
-
-        @app.post("/api/pair")
-        def pair(payload:dict,response:Response):
-            token=payload.get("key")
-            if not isinstance(token,str) or len(token)!=43:raise HTTPException(403,"Invalid link")
-            with db.connect() as conn:
-                if conn.execute("DELETE FROM sessions WHERE token_hash=? AND user_id=1 AND expires>?",
-                                (auth.token_hash("pair:"+token),time.time())).rowcount!=1:
-                    raise HTTPException(403,"Link expired or used. Use the private browser code from option 6.")
-            session_cookie(response,1)
-            return {"paired":True}
+        managed_usb.routes(app,db,administrator,mode)
 
     def session_cookie(response,uid):
-        lifetime=90*86400 if managed else auth.SESSION_SECONDS
+        lifetime=auth.SESSION_SECONDS
         token=auth.issue(db,uid,lifetime)
         response.set_cookie(COOKIE,token,max_age=lifetime,httponly=True,secure=secure,samesite="strict",path="/")
 
@@ -375,6 +365,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
 
     @app.post("/api/login")
     def login(payload: Login,response: Response,request: Request):
+        if managed:raise HTTPException(404,"Direct local access is active")
         # Trust the server-observed peer only, never arbitrary forwarded headers.
         # Unknown accounts share a bounded bucket; a single bad account does
         # not lock every other operator out. Limit total peer work as well.
@@ -687,7 +678,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         image_review=active_image_review()
         pending_image=app.state.dplus_pending_image
         import_review=app.state.reviewed_import
-        return {"mode":mode,"managed_usb":managed,"live_usb":False,"reason":"Manual activation is available as a request in Settings. Physical USB access and production workers are not qualified.",
+        return {"mode":mode,"managed_usb":managed,"live_usb":managed,"reason":"Open Connected drives for live status." if managed else "Manual activation is available as a request in Settings. Physical USB access and production workers are not qualified.",
                 "roots":roots,"reserved_bytes":reserved,"minimum_free_bytes":floor,"tools":{tool:bool(shutil.which(tool)) for tool in TOOLS},
                 "schema":schema,"cpu_count":os.cpu_count(),"memory_bytes":os.sysconf("SC_PHYS_PAGES")*os.sysconf("SC_PAGE_SIZE"),
                 "synthetic_test":mode=="demo","native_sample":mode=="demo" and bool(shutil.which("xel-fs-reader")),
@@ -1256,8 +1247,11 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     def performance_status(request: Request):
         operator(request)
         data=performance.describe(db)
+        if managed and os.environ.get('XEL_VM_BUDGET'):
+            cpu,ram=json.loads(os.environ['XEL_VM_BUDGET'])
+            data['guest']=dict(cpu=cpu,ram_gib=ram,physical=json.loads(os.environ['XEL_HOST_CAPACITY'])[2])
         with app.state.jobs.lock:
-            data["active_jobs"]=len(app.state.jobs.active)
+            data["active_jobs"]=len(app.state.jobs.active)+len(app.state.jobs.usb_active)
             data["active_large_previews"]=int(app.state.jobs.preview_image is not None)
             data["active_source_previews"]=int(app.state.jobs.preview_source is not None)
         data["slot_change_pending"]=data["active_jobs"]+data["active_large_previews"]+data["active_source_previews"]>data["effective_slots"]
@@ -1267,7 +1261,9 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     def performance_save(payload: PerformanceSetting,request: Request):
         from .db import record_settings_change
         uid=administrator(request)
-        try:data=performance.validate(payload.model_dump(),performance.limits())
+        values=payload.model_dump()
+        if managed and "deep_slots" not in payload.model_fields_set:values["deep_slots"]=values["slots"]
+        try:data=performance.validate(values,performance.limits())
         except ValueError as exc:raise ImportDenied(str(exc))
         with app.state.jobs.lock,db.connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
@@ -1279,7 +1275,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                     if app.state.jobs.active or app.state.jobs.usb_active or app.state.jobs.preview_active:
                         raise ImportDenied("Finish active transfers before reducing RAM.")
                     used=(kernel['memory_used'] or 0)-(kernel.get('reclaimable_cache') or 0)
-                    if used+128*2**20>data['ram_gib']*2**30:
+                    if used>data['ram_gib']*2**30:
                         raise ImportDenied("Choose more RAM than the app is currently using.")
             conn.execute("""UPDATE performance SET profile=:profile,cpu=:cpu,ram_gib=:ram_gib,slots=:slots,
                           deep_slots=:deep_slots,priority=:priority,rate_mib=:rate_mib WHERE id=1""",data)

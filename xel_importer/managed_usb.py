@@ -6,6 +6,9 @@ import os
 import threading
 import time
 import uuid
+import stat
+from . import verified_image
+from .importer import publication_stamp,decode,ImportDenied
 from pathlib import Path
 
 from fastapi import Request
@@ -20,11 +23,11 @@ CHUNK=1024**2
 def inventory():
     try:
         state=c_authority.admin_status()
-        if state['state']=='disposable-qualification':
+        if state['state'] in ('disposable-qualification','docker-hotplug'):
             return state['sources']
     except (OSError,ValueError,KeyError):
         pass
-    raise SourceDenied('USB service unavailable. Leave original drives disconnected.')
+    raise SourceDenied('USB service unavailable. Choose Check and repair in setup. Saved images remain available.')
 
 
 def device(key):
@@ -64,15 +67,56 @@ def descend(folder,parts):
     finally:os.close(fd)
 
 
+def meter(row,stage,count,total):
+    now=time.monotonic()
+    if row.get('phase')!=stage:
+        row.update(phase=stage,phase_start=now,sample_at=now,sample_bytes=0,speed=0)
+    dt=now-row['sample_at']
+    if dt>=.4 or count==total:
+        row.update(speed=(count-row['sample_bytes'])/dt if dt>0 else 0,
+                   sample_at=now,sample_bytes=count)
+    elapsed=now-row['phase_start']
+    row.update(stage=stage,phase_done=count,phase_total=total,elapsed=elapsed,
+               average=count/elapsed if elapsed>0 else 0,updated=time.time())
+
+
 def verified_file(folder,name,size,read,row,check,pacer=None):
-    """Stream, flush, read back and atomically publish without replacing a file."""
+    """Compare any previous prefix, append, then build proofs during read-back."""
     storage.component(name)
     if not 0<=size<2**63:raise SourceDenied('Invalid file size')
-    tmp='.xel-'+uuid.uuid4().hex+'.partial'
-    fd=os.open(tmp,os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW|os.O_RDWR,0o600,dir_fd=folder)
+    image=row.get('action')=='image'
+    tmp='.xel-'+row.get('job',uuid.uuid4().hex)+'-'+hashlib.sha256(os.fsencode(name)).hexdigest()+'.partial'
     digest=hashlib.sha256()
+    flags=os.O_NOFOLLOW|os.O_NONBLOCK
+    fd=None;existing=False
+    if row.get('resuming'):
+        try:
+            fd=os.open(name,os.O_RDONLY|flags,dir_fd=folder)
+            existing=True
+        except FileNotFoundError:
+            try:fd=os.open(tmp,os.O_RDWR|flags,dir_fd=folder)
+            except FileNotFoundError:pass
+    if fd is None:fd=os.open(tmp,os.O_CREAT|os.O_EXCL|os.O_RDWR|flags,0o600,dir_fd=folder)
     try:
-        for offset in range(0,size,CHUNK):
+        st=os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1 or st.st_size>size or (existing and st.st_size!=size):
+            raise SourceDenied('An existing file has changed. Existing output retained.')
+        reused=st.st_size
+        offset=0
+        if reused:row['stage']='Checking previous copy'
+        while offset<reused:
+            check()
+            n=min(CHUNK,reused-offset)
+            data=read(offset,n)
+            if len(data)!=n or os.pread(fd,n,offset)!=data:
+                raise SourceDenied('The drive and the previous copy differ. No file was replaced.')
+            digest.update(data);offset+=n
+        row['done']+=reused
+        row['reused']=row.get('reused',0)+reused
+        os.lseek(fd,offset,os.SEEK_SET)
+        stage='Creating disk image' if image else 'Recovering files' if row.get('action')=='recover' else 'Copying'
+        if image:meter(row,stage,0,size-reused)
+        while offset<size:
             check()
             count=min(size-offset,CHUNK)
             data=read(offset,count)
@@ -82,21 +126,31 @@ def verified_file(folder,name,size,read,row,check,pacer=None):
             view=memoryview(data)
             while view:
                 n=os.write(fd,view)
-                if not n:raise OSError('Short write')
+                if n<=0:raise OSError('Short write')
                 view=view[n:]
-            row['done']+=count
-        os.fsync(fd)
-        row['stage']='Verifying'
+            row['done']+=count;offset+=count
+            meter(row,stage,row['done']-row['reused'],row.get('total',size)-row['reused'])
+        if not existing:os.fsync(fd)
         actual=hashlib.sha256()
-        for offset in range(0,size,CHUNK):
+        chunks=bytearray()
+        before=publication_stamp(fd)
+        if image:meter(row,'Verifying image',0,size)
+        for offset in range(0,size,verified_image.CHUNK):
             check()
-            actual.update(os.pread(fd,min(size-offset,CHUNK),offset))
+            n=min(verified_image.CHUNK,size-offset)
+            data=os.pread(fd,n,offset)
+            if len(data)!=n:raise SourceDenied('Short read during verification')
+            actual.update(data)
+            if image:
+                chunks.extend(hashlib.sha256(data).digest())
+                meter(row,'Verifying image',offset+n,size)
         check()
-        if (os.fstat(fd).st_size!=size or actual.digest()!=digest.digest() or
-                not os.path.samestat(os.fstat(fd),os.stat(tmp,dir_fd=folder,follow_symlinks=False))):
+        if (publication_stamp(fd)!=before or before[2]!=size or actual.digest()!=digest.digest() or
+                not os.path.samestat(os.fstat(fd),os.stat(name if existing else tmp,dir_fd=folder,follow_symlinks=False))):
             raise SourceDenied('Verification failed. Partial output retained.')
-        rename_exclusive(folder,tmp,folder,name)
-        row.update(digest=actual.hexdigest(),stage='Copying')
+        if not existing:rename_exclusive(folder,tmp,folder,name)
+        row.update(digest=actual.hexdigest())
+        if image:return actual.hexdigest(),bytes(chunks),publication_stamp(fd)
     finally:os.close(fd)
 
 
@@ -112,17 +166,22 @@ def entries(reader,recover):
 
 
 def transfer(reader,recover,folder,row,check,pacer=None):
+    selected=row.get('selection') or []
+    def chosen():
+        for volume,e in entries(reader,recover):
+            path=[volume,*e.path]
+            if not selected or any(path[:len(p)]==p for p in selected):yield volume,e
     if recover:
         reader.direct_channel=reader.fd
         reader.deleted_inventory()
     rejected=sum(1 for v in reader.volumes if v.status!='readable' and v.id not in reader.deleted)
-    row.update(total=sum(e.size for _,e in entries(reader,recover)
+    row.update(total=sum(e.size for _,e in chosen()
                          if e.kind in ('file','deleted')),skipped=rejected)
     if not reader.volumes:raise SourceDenied('No supported volumes found. Try a complete image.')
     for volume in reader.volumes:
-        if volume.status=='readable':
+        if volume.status=="readable" and (not selected or any(p[0]==volume.id for p in selected)):
             with descend(folder,[volume.id]):pass
-    for volume,e in entries(reader,recover):
+    for volume,e in chosen():
         check()
         if not e.path:continue
         if e.kind in ('directory','dir'):
@@ -136,8 +195,12 @@ def transfer(reader,recover,folder,row,check,pacer=None):
                 return reader.read(volume,e.path,offset,n,deleted=recover,attribute_id=e.attribute_id)
             name=e.path[-1]
             if recover:name=str(e.inode)+'-'+name
-            verified_file(dest,name,e.size,read,row,check,pacer)
-            row['files']+=1
+            try:
+                verified_file(dest,name,e.size,read,row,check,pacer)
+                row['files']+=1
+            except FileExistsError:
+                row['skipped']+=1
+                row.setdefault('errors',[]).append('/'.join([volume,*e.path])+': name conflict')
 
 
 class Workspace:
@@ -148,12 +211,39 @@ class Workspace:
         self.active={}
         self.waiting={}
         self.history=[]
+        self.controls={}
         self.halt=threading.Event()
         self.path=Path(db.state)/'usb-jobs.json'
         if self.path.is_file():
             self.history=json.loads(self.path.read_text())
             for row in self.history:
-                if row['running']:row.update(stage='Interrupted. Check partial output.',running=False)
+                if row['running']:
+                    row.update(stage='Interrupted. Waiting for original drive.',running=False,
+                               resume=bool(row.get('fingerprint') and not row.get('cancelled')))
+        self.monitor=threading.Thread(target=self.reconcile,daemon=True)
+        self.monitor.start()
+
+    def reconcile(self):
+        # Recover old interrupted catalog jobs once. Opening the library never
+        # queues repeated rehashes or requires the original drive.
+        engine=self.app.state.archives
+        with self.db.connect() as conn:
+            old=conn.execute("SELECT id FROM images WHERE user_id=1 AND status='index interrupted'").fetchall()
+        for record in old:
+            try:retry_index(engine,record[0])
+            except (OSError,ValueError,SourceDenied,storage.StorageDenied,ImportDenied):pass
+        while not self.halt.wait(3):
+            with self.lock:
+                pending=[r for r in self.history if r.get('resume') and not r['running']]
+            if not pending:continue
+            try:items=inventory()
+            except SourceDenied:continue
+            for row in pending:
+                match=[d for d in items if d.get('medium') and d['medium']==row.get('medium')
+                       and d['read_only'] and d['eligible']]
+                if len(match)==1:
+                    try:self.start(match[0],row['action'],row['parts'],previous=row,auto=True)
+                    except SourceDenied:pass
 
     def save(self):
         temp=self.path.with_suffix('.tmp')
@@ -162,24 +252,33 @@ class Workspace:
 
     def stop(self):
         self.halt.set()
+        self.monitor.join(timeout=4)
         with self.lock:threads=[t for t,event in self.active.values()]
         for t in threads:t.join(12)
 
-    def start(self,item,action,parts):
+    def start(self,item,action,parts,selection=None,when=0,previous=None,auto=False):
         key=item['connection']
         event=threading.Event()
-        job=uuid.uuid4().hex
         priority=performance.settings(self.db)['priority']
-        row=dict(job=job,connection=key,action=action,model=item['model'],stage='Queued',priority=priority,
-                 running=True,done=0,total=0,files=0,skipped=0,folder='',started=int(time.time()))
         with self.lock:
-            if self.halt.is_set() or key in self.active:
-                raise SourceDenied('This drive is busy.')
-            if len(self.active)>=4:raise SourceDenied('All four USB ports are busy.')
+            if self.halt.is_set() or key in self.active:raise SourceDenied('This drive is busy.')
+            if previous is None:
+                job=uuid.uuid4().hex
+                row=dict(job=job,action=action,model=item['model'],priority=priority,
+                         medium=item.get('medium'),selection=selection or [],parts=parts,
+                         folder='',started=int(time.time()),scheduled=when)
+                self.history.insert(0,row)
+            else:
+                row=previous
+                if row['running'] or row.get('cancelled') or (auto and not row.get('resume')):
+                    raise SourceDenied('The job cannot resume')
+                job=row['job']
+                row.update(resuming=True,paused=False)
+            row.update(stage='Queued',running=True,done=0,total=0,files=0,skipped=0,reused=0,
+                       resume=False,connection=key,errors=[],phase=None)
             task=threading.Thread(target=self.run,args=(item,row,parts,event),daemon=True)
             self.active[key]=(task,event)
             self.waiting[job]=({'high':0,'normal':1,'background':2}[priority],time.monotonic())
-            self.history=[row]+self.history[:199]
             self.save()
             task.start()
         return job
@@ -191,6 +290,11 @@ class Workspace:
         pacer=self.app.state.imports.pacer
         def active():return not (self.halt.is_set() or event.is_set())
         try:
+            while row.get('scheduled',0)>time.time() and active():
+                row['stage']='Scheduled'
+                with self.lock:self.waiting.pop(row['job'],None)
+                event.wait(.5)
+            with self.lock:self.waiting.setdefault(row['job'],(1,time.monotonic()))
             def check():
                 if not active():raise SourceDenied('Stopped. Existing files kept.')
             while True:
@@ -203,14 +307,31 @@ class Workspace:
                         jobs.usb_active.add(row['job'])
                         break
                 event.wait(.25)
-            dest=time.strftime('Xel-%Y%m%d-%H%M%S-')+row['job'][:10]
+            dest=row['folder'].split('/')[-1] or time.strftime('Xel-%Y%m%d-%H%M%S-')+row['job'][:10]
             row.update(stage='Copying',folder='/'.join([*parts,dest]))
             with storage.directory(self.db,1,'archive',parts) as (grant,parent):
-                os.mkdir(dest,0o700,dir_fd=parent)
+                if not row.get('target'):
+                    os.mkdir(dest,0o700,dir_fd=parent)
                 with storage.directory(self.db,1,'archive',[*parts,dest]) as (snapshot,folder):
                     if snapshot!=grant:raise SourceDenied('Destination changed')
+                    handle=os.fstat(folder)
+                    ident=[handle.st_ino,grant]
+                    if row.get('target') and row['target']!=ident:raise SourceDenied('Destination changed')
+                    row['target']=ident
+                    source=channel(item,active)
+                    try:
+                        fingerprint=hashlib.sha256()
+                        for pos in sorted({0,item['bytes']//2//item['sector']*item['sector'],item['bytes']-item['sector']}):
+                            fingerprint.update(source.read(pos,item['sector']))
+                        token=fingerprint.hexdigest()
+                        if row.get('fingerprint',token)!=token:
+                            raise SourceDenied('Different drive. Previous output preserved.')
+                        row['fingerprint']=token
+                        with self.lock:self.save()
+                    except Exception:
+                        source.close()
+                        raise
                     last=beat=0
-                    source=None
                     def authorized():
                         nonlocal last,beat
                         check()
@@ -229,34 +350,42 @@ class Workspace:
                         fs=os.fstatvfs(folder)
                         if fs.f_bavail*fs.f_frsize<item['bytes']:
                             raise SourceDenied('The selected folder has insufficient free space.')
-                        source=channel(item,active)
                         try:
-                            verified_file(folder,'disk.img',item['bytes'],source.read,row,authorized,pacer)
+                            proof=verified_file(folder,'disk.img',item['bytes'],source.read,row,authorized,pacer)
                         finally:
                             if not source.close():raise SourceDenied('Drive release could not be confirmed')
                         source=None
                         row.update(files=1,stage='Registering image')
                         engine=self.app.state.archives
-                        j,image=engine.queue_register(1,'archive',[*parts,dest],'disk.img',dest,[],item['sector'])
-                        engine.submit(j)
+                        j,image=engine.queue_register(1,'archive',[*parts,dest],'disk.img',dest,[],item['sector'],verified=proof)
                         row['image']=image
                     else:
                         row['stage']='Reading folders'
-                        source=channel(item,active)
                         with native_reader.ImageReader.authority(source,active) as reader:
                             reader.inventory()
                             row['stage']='Copying'
                             transfer(reader,action=='recover',folder,row,authorized,pacer)
                         source=None
                     authorized()
+            row.update(retry=False,finished=time.time())
             row['stage']=('Incomplete. Some entries could not be read.' if row['skipped'] else
-                          'Verified. Indexing in Image library.' if action=='image' else
+                          'Verified. Ready to browse.' if action=='image' else
                           'No recoverable entries found.' if action=='recover' and not row['files'] else 'Verified')
         except Exception as exc:
             detail='Stopped' if not active() else 'Incomplete'
             row['stage']=detail+'. '+(str(exc)[:180] if isinstance(exc,(SourceDenied,storage.StorageDenied))
                                     else 'Check the drive, destination and free space. Existing files kept.')
+            if row.get('paused'):row['stage']='Paused'
+            elif row.get('fingerprint') and not row.get('cancelled'):
+                try:missing=not any(d['connection']==key for d in inventory())
+                except SourceDenied:missing=True
+                if self.halt.is_set() or missing:
+                    row.update(resume=True,stage='Waiting for the original drive')
+                else:row['retry']=True
         finally:
+            if 'source' in locals() and source is not None:
+                try:source.close()
+                except Exception:row['stage']='Incomplete. Release could not be confirmed.'
             with self.lock:
                 self.waiting.pop(row['job'],None)
                 with jobs.lock:
@@ -267,7 +396,14 @@ class Workspace:
                 self.save()
 
 
-def routes(app,db,administrator):
+def retry_index(engine,image):
+    i=engine.image(1,image)
+    if i['status']!='index interrupted':raise SourceDenied('Indexing is already active or complete')
+    j,_=engine.queue_register(1,i['root_id'],decode(i['parts']),i['filename'],i['label'],json.loads(i['tags']),i['sector'])
+    engine.submit(j)
+
+
+def routes(app,db,administrator,mode="C"):
     def owner(request):
         if administrator(request)!=1:raise SourceDenied('Use the installer account')
         return app.state.usb
@@ -276,15 +412,24 @@ def routes(app,db,administrator):
     def overview(request:Request):
         usb=owner(request)
         error=''
-        try:items=inventory()
-        except SourceDenied as exc:items=[];error=str(exc)
+        enabled=True
+        try:
+            if mode=="D+":
+                status=c_authority.admin_status()
+                enabled=status.get("enabled",True)
+                items=status["sources"]
+                error=". ".join(status.get("errors",[])) if enabled else "USB access is off. Turn it on in Settings."
+            else:items=inventory()
+        except (SourceDenied,OSError,KeyError,ValueError):
+            items=[]
+            error="USB service unavailable. Choose Check and repair in setup. Saved images remain available."
         try:
             with storage.directory(db,1,'archive',[]) as (_,folder):
                 fs=os.fstatvfs(folder)
                 free=fs.f_bavail*fs.f_frsize
         except (storage.StorageDenied,OSError):free=None
         with usb.lock:
-            return dict(devices=items,error=error,free=free,jobs=[dict(r) for r in usb.history])
+            return dict(method=mode,enabled=enabled,devices=items,error=error,free=free,jobs=[dict(r) for r in usb.history])
 
     @app.post('/api/usb')
     def operate(request:Request,payload:dict):
@@ -292,14 +437,31 @@ def routes(app,db,administrator):
         key=payload.get('connection')
         action=payload.get('action')
         parts=payload.get('parts',[])
-        if not isinstance(parts,list) or len(parts)>256:raise ValueError('Choose a folder')
+        if not isinstance(parts,list):raise ValueError('Choose a folder')
         for p in parts:storage.component(p)
-        if action=='stop':
-            with usb.lock:
-                if key in usb.active and any(r['job']==payload.get('job') and r['connection']==key
-                                             and r['running'] for r in usb.history):
-                    usb.active[key][1].set()
+        if action=='helper' and mode=='D+' and type(payload.get("enabled")) is bool:
+            try:return c_authority.admin_status(enabled=payload['enabled'])
+            except (OSError,ValueError,SourceDenied):
+                raise SourceDenied('USB setting unchanged. Finish active reads and check the helper.')
+        if action=='retry-index':
+            retry_index(app.state.archives,payload.get('image'))
             return {}
+        if action in ('stop','pause','resume','first'):
+            with usb.lock:
+                row=next((r for r in usb.history if r['job']==payload.get('job') and r['connection']==key),None)
+                if not row:raise SourceDenied('Unknown transfer')
+                if action=='first':
+                    if row['job'] in usb.waiting:usb.waiting[row['job']]=(-1,time.monotonic())
+                    return {}
+                if action!='resume':
+                    row.update(paused=action=='pause',cancelled=action=='stop',resume=False)
+                    if row['running']:usb.active[key][1].set()
+                    elif row['cancelled']:row.update(stage='Stopped',retry=False)
+                    usb.save()
+                    return {}
+                if not (row.get('paused') or row.get('retry') or row.get('resume')):
+                    raise SourceDenied('No interrupted transfer')
+            return dict(job=usb.start(device(key),row['action'],row['parts'],previous=row))
         if action=='folders':
             return dict(names=storage.list_folders(db,1,'archive',parts))
         if action=='mkdir':
@@ -325,7 +487,18 @@ def routes(app,db,administrator):
                 if action=='browse' and not parts:
                     rows=[dict(path=[v.id],kind='directory' if v.status=='readable' else 'unreadable',
                                size=v.size) for v in reader.volumes]
+                if action=='browse' and not parts:
+                    for vol,r in zip(reader.volumes,rows):
+                        r['reason']=vol.reason
+                    p=page*100
+                    return dict(rows=rows[p:p+100],more=len(rows)>p+100)
                 return dict(rows=rows[:100],more=len(rows)>100)
         if action not in ('copy','image','recover'):raise ValueError('Unknown action')
         with storage.directory(db,1,'archive',parts):pass
-        return dict(job=usb.start(item,action,parts))
+        selection=payload.get('selection',[])
+        if not isinstance(selection,list):raise ValueError('Select files or folders')
+        for path in selection:
+            if not isinstance(path,list) or not path or not all(isinstance(n,str) for n in path):raise ValueError('Invalid selection')
+        when=payload.get('when',0)
+        if type(when)!=int:raise ValueError('Invalid scheduled time')
+        return dict(job=usb.start(item,action,parts,selection,when))

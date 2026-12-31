@@ -22,7 +22,7 @@ with sync_playwright() as pw:
             if width>400 or ready:
                 page.screenshot(path=str(folder/f"{label}-{width}.png"),full_page=True)
         page.close()
-    for width in (1140,390):
+    for width,method in ((1280,"C"),(390,"C"),(1280,"D+"),(390,"D+")):
         page=browser.new_page(viewport={"width":width,"height":810})
         assets=Path("xel_importer/static")
         submitted=[]
@@ -34,18 +34,18 @@ with sync_playwright() as pw:
                 return route.fulfill(path=assets/Path(path).name)
             if path=="/api/usb":
                 if route.request.method=="POST":return route.fulfill(json={"names":[]})
-                return route.fulfill(json=dict(error="",free=18*2**40,jobs=[],devices=[
+                return route.fulfill(json=dict(method=method,error="",free=18*2**40,jobs=[dict(model="Studio archive",action="image",stage="Creating disk image",running=True,done=6*2**30,total=16*2**30,phase="Creating disk image",phase_done=6*2**30,phase_total=16*2**30,speed=110000000,average=106000000,started=1798696800,elapsed=61,updated=__import__("time").time(),folder="Archive / December")],devices=[
                     dict(model="USB sample",bytes=12*2**40,port="usb1/2",read_only=True,eligible=True,connection="sample")]))
             if path=="/api/performance":
                 if route.request.method=="POST":submitted.append(route.request.post_data_json)
                 prefs=submitted[-1] if submitted else dict(profile="Balanced",cpu=2,ram_gib=4,priority="normal",slots=2,rate_mib=None)
-                return route.fulfill(json=dict(requested=prefs,maximum=dict(cpu=3,ram_gib=5),profiles={},
+                return route.fulfill(json=dict(requested=prefs,maximum=dict(cpu=20,ram_gib=48),profiles={},
                     kernel=dict(cpu=prefs["cpu"],memory_bytes=prefs["ram_gib"]*2**30),pending=False))
             return route.abort()
         page.route("https://xel.test/**",serve)
         page.goto("https://xel.test/")
         page.get_by_text("Copy all files",exact=True).wait_for()
-        page.locator("summary").click()
+        page.locator("a[href=\"#limits\"]").click()
         page.locator("#cpu").fill("1.5")
         page.locator("#ram").fill("3")
         page.locator("#priority").select_option("high")
@@ -55,13 +55,13 @@ with sync_playwright() as pw:
         page.get_by_text("Active now · 1.5 CPU",exact=False).wait_for(timeout=5000)
         assert submitted==[dict(cpu=1.5,ram_gib=3,priority="high",slots=3,rate_mib=42,profile="Custom")]
         page.reload()
-        page.locator("summary").click()
+        page.locator("a[href=\"#limits\"]").click()
         page.get_by_text("Active now · 1.5 CPU",exact=False).wait_for(timeout=5000)
         assert page.locator("#rate").input_value()=="42"
         assert page.evaluate('document.body.scrollWidth <= window.innerWidth')
         out=Path("evidence/screenshots")
         out.mkdir(exist_ok=True,parents=True)
-        page.screenshot(path=str(out/f"managed-{width}.png"),full_page=True)
+        page.screenshot(path=str(out/f"managed-{method[0]}-{width}.png"),full_page=True)
         page.close()
     print("PASS: managed USB home and performance form submission and refresh, desktop and phone with simulated service")
     browser.close()

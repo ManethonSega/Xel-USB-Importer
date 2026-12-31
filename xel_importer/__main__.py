@@ -93,11 +93,7 @@ def main():
             if conn.execute("UPDATE users SET password_hash=? WHERE id=1 AND username='xel'",
                             (password_hash(password),)).rowcount!=1:
                 sys.exit("Managed account missing")
-            import time
-            pair=sys.stdin.readline().strip()
-            if len(pair)!=43:sys.exit("Missing browser pairing key")
             conn.execute("DELETE FROM sessions")
-            conn.execute("INSERT INTO sessions VALUES (?,1,?)",(token_hash('pair:'+pair),time.time()+1800))
     elif args.command=="init":
         with db.singleton(), db.connect() as conn:
             if conn.execute("SELECT 1 FROM users").fetchone():
@@ -150,6 +146,19 @@ def main():
             sys.exit("HTTPS requires a certificate and private key")
         if not secure and (args.bind not in ("127.0.0.1","::1") or args.cert or args.key):
             sys.exit("HTTP is restricted to loopback development")
+        if args.mode=="D+" and os.environ.get("XEL_MANAGED_USB")=="1":
+            import secrets
+            with db.singleton(), db.connect() as conn:
+                if not conn.execute("SELECT 1 FROM users").fetchone():
+                    conn.execute("INSERT INTO users VALUES (1,'xel',?)",(password_hash(secrets.token_urlsafe(32)),))
+                    conn.execute("INSERT INTO user_roles VALUES (1,'admin')")
+                if source:=os.environ.get("XEL_DATASET"):
+                    mount="/mnt/xel-archive"
+                    fd=absolute_directory(mount)
+                    try:validate_root(fd,dict(kind="zfs",source=source,path=mount))
+                    finally:os.close(fd)
+                    conn.execute("INSERT OR IGNORE INTO roots VALUES('archive','Xel imports',?,'zfs',?,NULL,NULL)",(mount,source))
+                    conn.execute("INSERT OR IGNORE INTO root_grants VALUES(1,'archive')")
         app=create_app(db.state,args.mode,args.origin)
         uvicorn.run(app,host=args.bind,port=origin.port or (443 if secure else 80),
                     ssl_certfile=args.cert,ssl_keyfile=args.key,proxy_headers=False,

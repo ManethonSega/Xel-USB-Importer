@@ -8,11 +8,11 @@ a{display:inline-block;background:#036a64;color:white;padding:13px 22px;border-r
 <header><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#82e2d0"/><path d="M9 8l14 16M23 8L9 24" stroke="#10333b" stroke-width="4"/></svg><b>Xel USB Importer</b><span>TrueNAS</span></header>
 <main><section><small>OPTION C &nbsp; / &nbsp; SERVER</small>
 <h1 id="title">Starting Xel</h1>
-<p id="info">Keep your USB drives disconnected. This page checks the connection automatically.</p>
+<p id="info">Checking the connection automatically.</p>
 <div id="state" role="status"><i></i><span id="status">Waiting for the web application</span></div>
 <a id="go" href="/" hidden>Open Xel USB Importer &nbsp; →</a>
 </section>
-<aside><b>Use test drives only</b>Keep your original drives disconnected until read-only protection has been tested on this server.</aside></main>
+</main>
 <script>
 const el=id=>document.getElementById(id);
 let tries=0;
@@ -23,7 +23,7 @@ async function check(){
  tries=ready?0:tries+1;
  el('title').textContent=ready?'Xel is ready to open':tries<24?'Starting Xel':'Xel needs attention';
  el('status').textContent=ready?'Secure connection to the application verified':'Waiting for the web application';
- el('info').textContent=ready?'Opening your drives and image library.':tries<24?'Keep your USB drives disconnected. This page checks the connection automatically.':'Keep drives disconnected. If startup continues to fail, open the installer on TrueNAS and choose Repair.';
+ el('info').textContent=ready?'Opening your drives and image library.':tries<24?'Checking the connection automatically.':'If startup continues to fail, open the installer on TrueNAS and choose Repair.';
  el('go').hidden=!ready;
  if(ready && location.port==='8765')location.replace('/');
  setTimeout(check,5000);

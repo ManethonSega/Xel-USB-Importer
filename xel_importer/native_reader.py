@@ -193,11 +193,37 @@ def partition_layout(read,size,sector,*,numbered=False):
         return lo,hi,header[56:72],n,entry,entries
     if first[510:512]==b"\x55\xaa":
         mbr=[struct.unpack_from("<B3sB3sII",first,446+i*16) for i in range(4)]
-        if any(p[2]==0xee for p in mbr):
-            if sum(p[2]!=0 for p in mbr)!=1 or not any(p[2]==0xee and p[4]==1 and p[5]==min(sectors-1,0xffffffff) for p in mbr):
-                raise SourceDenied("Hybrid or invalid protective MBR")
-            primary=gpt(1);backup=gpt(sectors-1)
-            if primary!=backup:raise SourceDenied("GPT primary and backup differ")
+        # Some FAT boot code occupies the bytes where an MBR would store
+        # type 0xee. Only accept a plausible volume with in-bounds geometry.
+        if first[0] in (0xeb,0xe9):
+            bps=int.from_bytes(first[11:13],"little")
+            fat=first[54:62] in (b"FAT12   ",b"FAT16   ") or first[82:90]==b"FAT32   "
+            if first[3:11]==b"EXFAT   " and first[108] in (9,10,11,12):
+                length=int.from_bytes(first[72:80],"little")<<first[108]
+            elif bps in (512,1024,2048,4096) and first[13] and not first[13]&(first[13]-1):
+                if fat:
+                    length=(int.from_bytes(first[19:21],"little") or int.from_bytes(first[32:36],"little"))*bps
+                elif first[3:11]==b"NTFS    ":
+                    length=int.from_bytes(first[40:48],"little")*bps
+                else:length=0
+            else:length=0
+            if sector<=length<=size:
+                return check_overlap([(0,Slice(0,size,sector))])
+        protective=any(p[2]==0xee for p in mbr)
+        has_gpt=sectors>=4 and (exact(8,sector)==b"EFI PART" or
+                                      protective and exact(8,size-sector)==b"EFI PART")
+        if has_gpt:
+            # Hybrid tables mirror some GPT entries. Only use the GPT data,
+            # never merge two conflicting maps or use a protective span.
+            tables=[]
+            for lba in (1,sectors-1):
+                try:tables.append(gpt(lba))
+                except (IntegrityDenied,NativeReleaseUnconfirmed):raise
+                except SourceDenied:
+                    if os.environ.get("XEL_MANAGED_USB")!="1":raise
+            if not tables:raise SourceDenied("Neither partition table can be read. You can still create a raw image.")
+            primary=tables[0]
+            if any(t!=primary for t in tables):raise SourceDenied("GPT primary and backup differ")
             lo,hi,_,n,entry,table=primary
             slices=[];ids=set()
             for i in range(n):
@@ -210,14 +236,33 @@ def partition_layout(read,size,sector,*,numbered=False):
                 slices.append((i+1,valid(start,end-start+1)))
             if not slices:raise SourceDenied("No GPT partitions")
             return check_overlap(slices)
-        # A boot sector can have the same signature and nonzero bootstrap bytes.
-        # Recognize genuine superfloppy BPB/OEM signatures before interpreting MBR.
-        if first[3:11] in (b"NTFS    ",b"EXFAT   ") or (first[0] in (0xeb,0xe9) and first[54:62] in (b"FAT12   ",b"FAT16   ") or first[82:90]==b"FAT32   "):
-            return check_overlap([(0,Slice(0,size,sector))])
+        if protective:
+            mbr=[p if p[2]!=0xee else (0,b"",0,b"",0,0) for p in mbr]
+            if not any(p[2] for p in mbr):
+                raise SourceDenied("No readable partition table. Try a disk image or signature search.")
         if any(p[2] for p in mbr):
-            if any(p[0] not in (0,0x80) or (p[2]==0 and (p[4] or p[5])) or p[2] in (5,15,0x85) for p in mbr):
-                raise SourceDenied("Unsupported or malformed MBR")
-            return check_overlap([(i,valid(p[4],p[5])) for i,p in enumerate(mbr,1) if p[2]])
+            items=[]
+            for i,p in enumerate(mbr,1):
+                if p[0] not in (0,0x80) or (p[2]==0 and (p[4] or p[5])):
+                    raise SourceDenied("Invalid partition entry")
+                if not p[2]:continue
+                region=valid(p[4],p[5])
+                if p[2] not in (5,15,0x85):
+                    items.append((i,region))
+                    continue
+                base=at=p[4];end=base+p[5];seen=set()
+                while True:
+                    if at in seen or not base<=at<end:raise SourceDenied("Invalid extended partition chain")
+                    seen.add(at)
+                    block=exact(sector,at*sector)
+                    if block[510:512]!=b"\x55\xaa":raise SourceDenied("Invalid extended partition")
+                    start,count=struct.unpack_from("<II",block,454)
+                    if not start or at+start+count>end:raise SourceDenied("Logical partition outside container")
+                    items.append((4+len(seen),valid(at+start,count)))
+                    if block[466]==0:break
+                    if block[466] not in (5,15,0x85):raise SourceDenied("Invalid logical partition link")
+                    at=base+struct.unpack_from("<I",block,470)[0]
+            return check_overlap(items)
     return check_overlap([(0,Slice(0,size,sector))])
 
 def flagged_volume(fd,s):

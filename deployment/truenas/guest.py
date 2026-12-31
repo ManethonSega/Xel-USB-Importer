@@ -86,10 +86,9 @@ def mount_share(cfg):
 
 
 def budget():
-    # Keep one CPU and memory for the guest OS, USB service and file sharing.
-    cores=max(1,(os.cpu_count() or 2)-1)
+    cores=os.cpu_count() or 1
     gib=os.sysconf("SC_PHYS_PAGES")*os.sysconf("SC_PAGE_SIZE")/2**30
-    return min(8,cores),min(16,max(1,int(gib)-2))
+    return cores,gib
 
 
 def apply_limits(previous):
@@ -160,10 +159,13 @@ def setup(cfg):
         run(*one,'init','--username','xel',input=((cfg['password']+'\n')*2).encode())
         (DATA/'factory').unlink()
     require((STATE/'state.sqlite').exists(),'Missing database')
-    if cfg.get('card') or cfg.get('pair'):
+    if cfg.get('card') or cfg.get('rotate'):
         web['environment']['XEL_MANAGED_USB']='1'
+        if cfg.get('capacity'):
+            web['environment']['XEL_HOST_CAPACITY']=json.dumps(cfg['capacity'])
+            web['environment']['XEL_VM_BUDGET']=json.dumps([cpu,ram])
     if cfg.get('rotate') and not (DATA/('rotated-'+cfg['rotate'])).exists():
-        run(*one,'rotate-managed',input=(cfg['password']+'\n'+cfg['pair']+'\n').encode())
+        run(*one,'rotate-managed',input=(cfg['password']+'\n').encode())
         write(DATA/('rotated-'+cfg['rotate']),'done')
     if source:
         if not (DATA/'destination').exists():

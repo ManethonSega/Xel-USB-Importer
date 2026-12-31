@@ -861,7 +861,7 @@ class ArchiveEngine:
                      (j,*identity(folder),json.dumps(g,sort_keys=True),i["parts"],i["filename"],i["id"],mode))
         self._event(conn,j,"queued","Read-only image catalog task")
 
-    def queue_register(self,uid,root,parts,filename,label,tags,sector=512):
+    def queue_register(self,uid,root,parts,filename,label,tags,sector=512,*,verified=None):
         if sector not in (512,4096):raise ImportDenied("Choose 512 or 4096 byte logical sectors")
         if not filename.lower().endswith((".img",".raw",".dd")) or not label.strip():
             raise ImportDenied("Choose an ordinary raw image and a name")
@@ -886,7 +886,15 @@ class ArchiveEngine:
                             (image,uid,root,encode(parts),filename,label,st.st_size,sector,"registered raw file","indexing",
                              time.time(),json.dumps(tags),json.dumps(g,sort_keys=True),*identity(fd)))
                     i=dict(conn.execute("SELECT * FROM images WHERE id=?",(image,)).fetchone())
-                    self._catalog_task(conn,j,uid,i,g,folder,"register")
+                    if verified is None:
+                        self._catalog_task(conn,j,uid,i,g,folder,"register")
+                    else:
+                        digest,chunks,stamp=verified
+                        storage.require_grant_snapshot(conn,uid,root,json.dumps(g,sort_keys=True))
+                        if publication_stamp(fd)!=stamp:raise ImportDenied("The image changed after verification")
+                        self._save_chunks(conn,i,digest,chunks)
+                        conn.execute("UPDATE images SET status='registered',hash=? WHERE id=?",(digest,image))
+                        j=None
             finally:os.close(fd)
         return j,image
 
@@ -993,6 +1001,15 @@ class ArchiveEngine:
             except storage.StorageDenied:continue
             summary=self.summary(i)
             summary["availability"]=self._availability(i)
+            if i["status"]=="indexing":
+                with self.db.connect() as conn:
+                    tick=conn.execute("""SELECT a.bytes_done,c.speed,c.progress_at FROM archive_tasks a
+                        JOIN job_controls c ON c.job_id=a.job_id JOIN jobs j ON j.id=a.job_id
+                        WHERE a.image_id=? AND a.mode='register' AND j.state IN ('running','queued')
+                        ORDER BY j.created DESC LIMIT 1""",(i["id"],)).fetchone()
+                if tick:
+                    summary["indexed"]=tick[0]
+                    summary["index_speed"]=tick[1] if tick[2] and time.time()-tick[2]<5 else None
             summary["native_recovery_available"]=(confined and i["sector"]==512 and
                 (i["size"]<=native_reader.MAX_IMAGE or self._chunks(i,load=False) is not None))
             summary["unearth_candidate_available"]=(confined and i["sector"]==512 and i["size"]<=verified_image.MAX_SIZE

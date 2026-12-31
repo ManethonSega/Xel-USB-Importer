@@ -53,6 +53,10 @@ class NativeContracts(unittest.TestCase):
             struct.pack_into("<I",header,16,zlib.crc32(header[:92]))
             disk[lba*512:(lba+1)*512]=header;disk[table*512:(table+1)*512]=entries
         with ImageReader(bytes(disk)) as reader:self.assertEqual(partitions(reader.fd),(Slice(4096,33*512),))
+        # A hybrid mirror and nonstandard protective size do not supersede a valid GPT.
+        struct.pack_into("<I",disk,458,0xffffffff)
+        struct.pack_into("<B3sB3sII",disk,462,0,b"\0"*3,7,b"\0"*3,8,33)
+        with ImageReader(bytes(disk)) as reader:self.assertEqual(partitions(reader.fd),(Slice(4096,33*512),))
         disk[512+16]^=1
         with ImageReader(bytes(disk)) as reader:
             with self.assertRaises(SourceDenied):partitions(reader.fd)

@@ -94,12 +94,12 @@ def local_name(settings):
     return ''
 
 
-def network(api, saved=None):
+def network(api, saved=None, dplus=False):
     need(not api.call('interface.has_pending_changes'),'Finish pending TrueNAS network changes first.')
     rows=api.call('interface.query')
     candidates=[]
     for row in rows:
-        if row['name']==BRIDGE:
+        if row['name']==BRIDGE and not dplus:
             need(row['type']=='BRIDGE' and not row['bridge_members'] and row['description']==APP
                  and len(row['aliases'])==1 and any(x['address']==GATEWAY and str(x['netmask'])=='30' for x in row['aliases']),
                  'An unrelated interface uses the reserved Xel bridge name.')
@@ -109,7 +109,7 @@ def network(api, saved=None):
             if ip['type']!='INET':
                 continue
             address=ipaddress.ip_interface(f"{ip['address']}/{ip['netmask']}")
-            need(not NET.overlaps(address.network),'The private Xel network is already in use.')
+            need(dplus or not NET.overlaps(address.network),'The private Xel network is already in use.')
             if row.get('fake') or state.get('link_state') in ('DOWN','LINK_STATE_DOWN'):
                 continue
             if not any(address.ip in ipaddress.ip_network(n) for n in ('192.168.0.0/16','10.0.0.0/8','172.16.0.0/12')):
@@ -130,7 +130,7 @@ def network(api, saved=None):
     # With no saved interfaces TrueNAS can run DHCP on every physical port.
     # Saving the first one disables implicit DHCP elsewhere. A link-local
     # management adapter alone does not represent a second routed LAN.
-    if not exists and row.get('ipv4_dhcp'):
+    if not dplus and not exists and row.get('ipv4_dhcp'):
         for other in rows:
             if other is row or not other.get('ipv4_dhcp') or other.get('fake'):
                 continue
@@ -439,7 +439,19 @@ class Manager:
                 if k not in ('size','exists')),'VM device or disk path changed.')
         return vm
 
+    def host_capacity(self):
+        info=self.call('system.info')
+        return [info['cores'],info['physmem']/GIB,info.get('physical_cores')]
+
+    def service(self,r,stop=False):
+        if not hasattr(self.payload,'path'):return
+        import control
+        control.manage(self,r,stop)
+
     def portal_spec(self,r,version):
+        if r.get('method')=='D+':
+            import dplus
+            return dplus.app_config(self.base,r,version)
         # A previous fixed-port binary must never run with host networking.
         lan=None if version==r.get('fixed_version') else r.get('lan')
         return compose(self.base,r['host'],version,r['keys'],lan)
@@ -479,7 +491,7 @@ class Manager:
         assigned=self.call("vm.device.passthrough_device_choices").get(r["card"],{})
         need(assigned.get("drivers")==["vfio-pci"] and assigned.get("available") is True,
              "TrueNAS could not confirm exclusive assignment of the USB card.")
-        self.report('Opening the Xel sign-in page on the local network')
+        self.report('Opening Xel on the local network')
         self.portal(r)
         address=network(self.api,r.get('lan'))[0]
         need(healthy(dict(cfg,address=address),True,60),'Xel opened inside its VM but the TrueNAS portal is unavailable.')
@@ -487,6 +499,7 @@ class Manager:
         self.call('vm.update',r['vm'],{'autostart':True})
         r['ready']=True
         save(self.base,r)
+        self.service(r)
 
     def install(self,pool=None):
         r,host,card=self.preflight()
@@ -508,7 +521,7 @@ class Manager:
             os.chmod(folder,0o711)
             self.payload.unpack(folder)
             cfg=seed(r['host'],secrets.token_urlsafe(21),r.get('lan',{}).get('dns',''))
-            cfg.update(card=card,pair=secrets.token_urlsafe(32),rotate=release)
+            cfg.update(card=card,rotate=release,capacity=self.host_capacity())
             if pool:
                 self.destination(r,folder,pool,cfg)
             else:
@@ -640,6 +653,7 @@ class Manager:
                 need(current_ip==r['host'],'The previous portal needs the original server address.')
         self.stop(r)
         if action=='remove':
+            self.service(r,stop=True)
             self.disable_share(r.get('share'))
             if self.apps():
                 self.call('app.delete',APP,{'remove_images':False,'remove_ix_volumes':False},job=True)
@@ -663,8 +677,9 @@ class Manager:
                 copy_sparse(self.folder(r)/'state.raw',dest/'state.raw')
                 cfg=read_seed(self.folder(r))
                 if action=='update':
-                    cfg.update(card=r['card'],password=secrets.token_urlsafe(24),
-                               pair=secrets.token_urlsafe(32),rotate=new)
+                    cfg.pop('pair',None)
+                    cfg.update(card=r['card'],capacity=self.host_capacity(),password=secrets.token_urlsafe(24),
+                               rotate=new)
                 if action=='destination' or (action=='update' and pool and not r.get('share')):
                     self.destination(r,dest,pool,cfg)
                     r['adding']=True

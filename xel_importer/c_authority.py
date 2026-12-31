@@ -512,7 +512,7 @@ class Authority:
             return {"state":self.health,"protected":sum(r.read_only and r.eligible for r in self.current.values()),
                     "candidates":len(self.current),"busy":len(recorded|set(self.leases)),"qualified":False,
                     "sources":[{"connection":cid,"port":r.port,"model":r.model,"bytes":r.size,
-                                "sector":r.sector,"eligible":r.eligible,"read_only":r.read_only,"reason":r.reason,"observation":record_token(r)} for cid,r in self.current.items()]}
+                                "medium":hashlib.sha256(str((getattr(r,"serial_hint",None),r.model,r.size,r.sector,r.port)).encode()).hexdigest(),"sector":r.sector,"eligible":r.eligible,"read_only":r.read_only,"reason":r.reason,"observation":record_token(r)} for cid,r in self.current.items()]}
 
     def _checks(self, cid, record, claim):
         if self.managed:
@@ -889,14 +889,14 @@ def init_state():
     finally:os.close(fd)
 
 
-def admin_status():
+def admin_status(*,enabled=None):
     with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
         conn.settimeout(15);conn.connect(str(SOCKET))
         _,uid,_=struct.unpack("3i",conn.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
         if uid!=0:raise SourceDenied("Authority server is not root-owned")
         with conn.makefile("rwb") as stream:
-            _send(stream,{"op":"status"})
-            result=json.loads(stream.readline(65537))
+            _send(stream,{"op":"status"} if enabled is None else {"op":"helper","enabled":enabled})
+            result=json.loads(stream.readline())
     if result.get("ok") is not True:raise SourceDenied("Authority unavailable")
     return result
 

@@ -65,6 +65,10 @@ def validate_root(fd, root):
         st = os.fstat(fd)
         if (st.st_dev, st.st_ino) != (root["device"], root["inode"]):
             raise StorageDenied("Development root was replaced")
+    elif root["kind"] == "zfs":
+        expected = (mount_id(fd),root["path"],"zfs",root["source"])
+        if not any(r[:4]==expected and "rw" in r[4] for r in mount_records(expected[0])):
+            raise StorageDenied("The selected TrueNAS dataset is offline or was replaced.")
     elif root["kind"] == "cifs":
         expected = (mount_id(fd), root["path"], "cifs", root["source"])
         if not any(r[:4] == expected and "rw" in r[4] for r in mount_records(expected[0])):

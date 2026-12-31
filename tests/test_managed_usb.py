@@ -47,7 +47,7 @@ class Workflow(unittest.TestCase):
             item['read_only']=False
             with self.assertRaises(SourceDenied):usb.device(item['connection'])
 
-    def test_http_pairing_through_managed_socket_and_archive(self):
+    def test_direct_access_through_managed_socket_and_archive(self):
         from fastapi.testclient import TestClient
         from xel_importer import auth, raw_fixture
         from xel_importer.app import create_app
@@ -120,10 +120,10 @@ class Workflow(unittest.TestCase):
                 c.execute("INSERT INTO root_grants VALUES(1,'archive')")
                 c.execute("UPDATE import_settings SET min_free_bytes=0 WHERE id=1")
             client=stack.enter_context(TestClient(app,base_url=origin,headers={'origin':origin,'x-xel-request':'1'}))
-            self.assertEqual(client.get('/api/usb').status_code,401)
+            self.assertEqual(client.get('/api/usb').status_code,200)
             self.assertIn('usb.js',client.get('/').text)
-            self.assertEqual(client.post('/api/pair',json={'key':key}).status_code,200)
-            self.assertEqual(client.post('/api/pair',json={'key':key}).status_code,403)
+            self.assertEqual(client.post('/api/pair',json={'key':key}).status_code,404)
+            self.assertEqual(client.post('/api/usb',json={},headers={'origin':'https://elsewhere.test'}).status_code,403)
             result=client.post('/api/performance',json=dict(profile='Custom',cpu=.5,
                 ram_gib=4,slots=2,priority='high',rate_mib=500))
             self.assertEqual(result.status_code,200,result.text)
@@ -159,4 +159,4 @@ class Workflow(unittest.TestCase):
             self.assertEqual(client.post('/api/usb',json=dict(action='image',connection=cid)).status_code,403)
             self.assertFalse(authority.leases)
             self.assertEqual(client.post('/api/logout').status_code,200)
-            self.assertEqual(client.get('/api/usb').status_code,401)
+            self.assertEqual(client.get('/api/usb').status_code,200)

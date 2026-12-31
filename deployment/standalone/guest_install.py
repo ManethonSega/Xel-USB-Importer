@@ -57,7 +57,7 @@ def configuration(image, state, tls, origin, cpu, ram, archive=None, lab=False, 
     uri=urlsplit(origin)
     if uri.scheme!="https" or not uri.hostname or not uri.port or uri.username or uri.password or uri.path or uri.query or uri.fragment:
         raise ValueError("Use an HTTPS origin with an explicit port and no path")
-    if not 1024<=uri.port<=65535 or not math.isfinite(cpu) or not math.isfinite(ram) or not .25<=cpu<=128 or not .25<=ram<=1024:
+    if not 1024<=uri.port<=65535 or not math.isfinite(cpu) or not math.isfinite(ram) or not .25<=cpu or not .25<=ram:
         raise ValueError("Invalid port or resource ceiling")
     state,tls=directory(state),directory(tls)
     paths=[state,tls]
