@@ -63,3 +63,22 @@ for authority in [name,address]:
         with os.fdopen(os.open(session_file,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'w') as f:
             f.write(cookie.split(';')[0])
 print('PASS: verified name, current address, protected login, origin checks and secure session',address)
+
+# Exercise the packaged managed UI and real Docker limits over the guest link.
+if sys.argv[1]=='login':
+    session=cookie.split(';')[0]
+    assert b'/assets/usb.js' in request('/')[1]
+    assert request('/api/usb',session=session)[0]==200
+    payload=dict(profile='Custom',cpu=.5,ram_gib=.75,slots=1,priority='high',rate_mib=12)
+    status,body,_=request('/api/performance',payload,session=session)
+    assert status==200,(status,body[:200])
+    for _ in range(35):
+        status,body,_=request('/api/performance',session=session)
+        result=json.loads(body)
+        if result['hard_limits_match']:
+            assert result['kernel']['cpu']==.5 and result['kernel']['memory_bytes']==3*2**28
+            assert result['requested']['rate_mib']==12 and result['effective_slots']==1
+            print('PASS: managed USB home and live CPU, RAM, queue and rate changes verified')
+            break
+        time.sleep(2)
+    else:raise RuntimeError('Guest limits did not match the saved profile')

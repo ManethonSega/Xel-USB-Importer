@@ -74,6 +74,29 @@ function job(row){
   if(row.image){const a=text("a","Open image library");a.href="/archive#library-panel";n.append(document.createElement("br"),a);}
   return n;
 }
+let resources;
+function showLimits(data,fill){
+  resources=data;
+  const k=data.kernel,p=data.requested,cap=data.maximum;
+  by("actual").textContent="Active now · "+(k.cpu??"Unknown")+" CPU · "+(k.memory_bytes?size(k.memory_bytes):"Unknown RAM")+" · "+p.slots+" transfer slots";
+  by("budget").textContent="Available to Xel in this VM · "+cap.cpu+" CPU · "+cap.ram_gib+" GiB";
+  by("saved").textContent=data.pending?"Waiting for the server to apply the requested limits.":"Active limits verified.";
+  if(!fill)return;
+  by("cpu").max=cap.cpu;by("ram").max=cap.ram_gib;
+  for(const key of ["cpu","slots","profile","priority"])by(key).value=p[key];
+  by("ram").value=p.ram_gib;by("rate").value=p.rate_mib??"";
+}
+for(const key of ["cpu","ram","slots"])by(key).oninput=()=>{by("profile").value="Custom";};
+by("profile").onchange=()=>{
+  const p=resources.profiles[by("profile").value];
+  if(p){by("cpu").value=p.cpu;by("ram").value=p.ram_gib;by("slots").value=p.slots;}
+};
+by("limits").onsubmit=handle(async()=>{
+  const data=await request("performance",{profile:by("profile").value,cpu:Number(by("cpu").value),
+    ram_gib:Number(by("ram").value),slots:Number(by("slots").value),
+    priority:by("priority").value,rate_mib:by("rate").value?Number(by("rate").value):null});
+  showLimits(data,true);
+});
 async function refresh(){
   if(loading)return;
   loading=true;
@@ -91,6 +114,7 @@ async function refresh(){
     by("space").textContent=writable?size(data.free)+" free. Choose a folder or create one below.":"No storage connected. Open the installer and choose 2, Add storage. You can still browse drives.";
     by("folderBox").hidden=!writable;
     by("transfers").replaceChildren(...(data.jobs.length?data.jobs.map(job):[text("p","No transfers yet.")]));
+    showLimits(await request("performance"),!resources);
     if(writable && (init||!by("path").textContent))await folders([]);
   }finally{loading=false;}
 }

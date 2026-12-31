@@ -270,7 +270,9 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                     with app.state.jobs.lock:
                         app.state.reviewed_image=renew_reviewed_image(app.state.jobs,app.state.reviewed_image,fresh)
                 app.state.renew_reviewed_image=renew
-            if managed:app.state.usb=managed_usb.Workspace(db,app)
+            if managed:
+                app.state.usb=managed_usb.Workspace(db,app)
+                performance.request_limits(db)
             app.state.scans=recovery_scan.ScanService(app.state.archives,app.state.jobs)
             stopping=threading.Event()
             worker=None
@@ -1270,9 +1272,19 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         with app.state.jobs.lock,db.connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             before=dict(conn.execute("SELECT profile,cpu,ram_gib,slots,deep_slots,priority,rate_mib FROM performance WHERE id=1").fetchone())
+            if managed:
+                kernel=performance.limits()
+                current=kernel['memory_bytes']
+                if current and data['ram_gib']*2**30<current:
+                    if app.state.jobs.active or app.state.jobs.usb_active or app.state.jobs.preview_active:
+                        raise ImportDenied("Finish active transfers before reducing RAM.")
+                    used=(kernel['memory_used'] or 0)-(kernel.get('reclaimable_cache') or 0)
+                    if used+128*2**20>data['ram_gib']*2**30:
+                        raise ImportDenied("Choose more RAM than the app is currently using.")
             conn.execute("""UPDATE performance SET profile=:profile,cpu=:cpu,ram_gib=:ram_gib,slots=:slots,
                           deep_slots=:deep_slots,priority=:priority,rate_mib=:rate_mib WHERE id=1""",data)
             record_settings_change(conn,uid,"performance",before,data)
+        if managed:performance.request_limits(db)
         app.state.jobs.wake.set()
         result=performance.describe(db)
         with app.state.jobs.lock:

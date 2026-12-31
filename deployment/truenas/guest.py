@@ -9,6 +9,7 @@ import socket
 import signal
 import re
 import hashlib
+import stat
 
 import guest_install
 from xel_importer import c_authority
@@ -84,6 +85,38 @@ def mount_share(cfg):
     return source
 
 
+def budget():
+    # Keep one CPU and memory for the guest OS, USB service and file sharing.
+    cores=max(1,(os.cpu_count() or 2)-1)
+    gib=os.sysconf("SC_PHYS_PAGES")*os.sysconf("SC_PAGE_SIZE")/2**30
+    return min(8,cores),min(16,max(1,int(gib)-2))
+
+
+def apply_limits(previous):
+    # Untrusted request in the app state volume. Only two numbers, a fixed
+    # compose service and guest-specific ceilings. No user arguments or shell.
+    try:
+        fd=os.open(STATE/'resources.json',os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+    except FileNotFoundError:
+        return previous
+    try:
+        info=os.fstat(fd)
+        if not (stat.S_ISREG(info.st_mode) and info.st_uid==10001 and info.st_nlink==1 and info.st_size<=128):
+            return previous
+        request=json.loads(os.read(fd,129))
+    finally:os.close(fd)
+    if type(request) is not list or len(request)!=2:return previous
+    if not all(type(v) in (float,int) and 0.25<=v<=cap for v,cap in zip(request,budget())):
+        return previous
+    if request==previous:return previous
+    cid=sp.check_output([*COMPOSE,'ps','-q','web'],timeout=10,text=True).strip()
+    if not re.fullmatch('[a-f0-9]{12,64}',cid):return previous
+    memory=str(int(request[1]*2**30))
+    sp.run(['docker','update','--cpus',str(request[0]),'--memory',memory,
+            '--memory-swap',memory,cid],timeout=15,check=True,stdout=sp.DEVNULL)
+    return request
+
+
 def setup(cfg):
     require(c_authority.guest_guard(), 'Automount guard failed')
     bind_data()
@@ -99,8 +132,7 @@ def setup(cfg):
         write(TLS/name,cfg[name],10001)
     host = cfg['host']
     origin = f'https://{host}:8765'
-    cpu = min(3,max(1,(os.cpu_count() or 2)-1))
-    ram = min(5,max(1,int(os.sysconf("SC_PHYS_PAGES")*os.sysconf("SC_PAGE_SIZE")/2**30)-1))
+    cpu,ram=budget()
     if cfg.get("card"):
         controller()
     source = mount_share(cfg) if cfg.get('share') else None
@@ -128,7 +160,7 @@ def setup(cfg):
         run(*one,'init','--username','xel',input=((cfg['password']+'\n')*2).encode())
         (DATA/'factory').unlink()
     require((STATE/'state.sqlite').exists(),'Missing database')
-    if cfg.get('card'):
+    if cfg.get('card') or cfg.get('pair'):
         web['environment']['XEL_MANAGED_USB']='1'
     if cfg.get('rotate') and not (DATA/('rotated-'+cfg['rotate'])).exists():
         run(*one,'rotate-managed',input=(cfg['password']+'\n'+cfg['pair']+'\n').encode())
@@ -168,6 +200,7 @@ def main():
         cfg=json.loads(f.read(65536).rstrip(b'\0'))
     require(cfg['schema']==1, 'Invalid seed')
     ctx = setup(cfg)
+    applied=None
     # Check verified TLS and the actual HTTP service before declaring readiness.
     failures = 0
     healthy = False
@@ -187,7 +220,10 @@ def main():
         except (OSError, RuntimeError):
             failures += 1
             if failures >= 12: raise
-        time.sleep(5)
+        try:applied=apply_limits(applied)
+        except (ValueError,TypeError,OSError,sp.SubprocessError,RecursionError):
+            print('Resource change pending. The app shows current limits.',flush=True)
+        time.sleep(3)
 
 
 if __name__ == '__main__':

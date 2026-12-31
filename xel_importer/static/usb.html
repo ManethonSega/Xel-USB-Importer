@@ -18,4 +18,17 @@
 <div id="folders"></div><form id="mkdir"><input id="new" aria-label="New folder name" placeholder="New folder name" required maxlength="200"><button>Create folder</button></form></div></section>
 <h2>Transfers</h2><div id="transfers"></div>
 <p>Use a spare drive for the first test. Every transfer creates a separate folder. Open completed disk images in the <a href="/archive#library-panel">image library</a>.</p>
+<details><summary>Performance settings</summary><section>
+<h2>App resources</h2><p id="actual" role="status"></p><p id="budget"></p>
+<form id="limits">
+<label>Profile<select id="profile"><option>Eco</option><option>Balanced</option><option>Performance</option><option>Intensive</option><option>Custom</option></select></label>
+<label>CPU cores<input type="number" step=".25" min=".25" id="cpu" required></label>
+<label>Memory (GiB)<input type="number" step=".25" min=".25" id="ram" required></label>
+<label>Concurrent transfers<input type="number" min="1" max="4" id="slots" required></label>
+<label>New job priority<select id="priority"><option value="background">Background</option><option value="normal">Normal</option><option value="high">High</option></select></label>
+<label>Shared speed (MiB/s)<input id="rate" placeholder="Unlimited" type="number" min=".25" max="10000" step="any"></label>
+<button>Apply settings</button></form>
+<p>Editing a number switches to Custom. Fewer slots let current transfers finish. Speed is shared across USB transfers. A blank speed allows full speed.</p>
+<p id="saved" role="status"></p>
+</section></details>
 </div></main></body></html>

@@ -143,10 +143,29 @@ def resource_envelope(prefs,admin_cpu,admin_ram_gib):
     return {"services":{"web":{"cpus":cpu,"mem_limit":int(ram*GIB),
         "environment":{"XEL_ADMIN_CPU_MAX":str(admin_cpu),"XEL_ADMIN_RAM_MAX_GIB":str(admin_ram_gib)}}}}
 
+def profiles(observed):
+    if os.environ.get("XEL_MANAGED_USB")!="1":return PROFILES
+    cpu,ram=availability(observed)
+    return {name:(min(c,cpu),min(m,ram),j) for name,(c,m,j) in PROFILES.items()}
+
+
+def request_limits(db):
+    cpu,ram=availability(limits())
+    prefs=settings(db)
+    request=[min(prefs['cpu'],cpu),min(prefs['ram_gib'],ram)]
+    import tempfile
+    with tempfile.NamedTemporaryFile(mode='w',dir=db.state,delete=False) as f:
+        json.dump(request,f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(f.name,db.state/'resources.json')
+
+
 def validate(data, observed):
     profile = data["profile"]
-    if profile in PROFILES:
-        data = {**data, **dict(zip(("cpu","ram_gib","slots"), PROFILES[profile]))}
+    choices=profiles(observed)
+    if profile in choices:
+        data = {**data, **dict(zip(("cpu","ram_gib","slots"), choices[profile]))}
     elif profile != "Custom":
         raise ValueError("Unknown resource profile")
     cpu, ram = availability(observed)
@@ -169,10 +188,11 @@ def describe(db, observed=None):
     return {"requested": prefs, "kernel": observed,
             "hard_limits_match": match,
             "pending": not match,
-            "note": ("Requested CPU and memory match the observed kernel ceilings." if match else
+            "note": ("Applying limits. Current usage is shown until verified." if not match and os.environ.get("XEL_MANAGED_USB")=="1" else
+                     "Requested CPU and memory match the observed kernel ceilings." if match else
                      "CPU/RAM request is pending a stopped-service administrator resource-envelope apply and kernel read-back; app settings do not change host limits."),
             "profiles": {name: {"cpu": c,"ram_gib": m,"slots": j,"available": c<=max_cpu and m<=max_mem}
-                         for name,(c,m,j) in PROFILES.items()},
+                         for name,(c,m,j) in profiles(observed).items()},
             "maximum": {"cpu":max_cpu,"ram_gib":max_mem,"slots":MAX_SLOTS,"deep_slots":1},
             "effective_slots": prefs["slots"], "effective_deep_slots": prefs["deep_slots"],
             "rate_scope":"The application rate applies to aggregate managed file-copy payload. Visible kernel io.max limits apply to named block devices across the cgroup; they do not prove a USB or SMB bandwidth cap. No application-enforced imaging/recovery rate."}

@@ -93,6 +93,7 @@ class JobManager:
     def __init__(self,db,imports,archives):
         self.db=db;self.imports=imports;self.archives=archives
         self.lock=threading.RLock();self.preview_drained=threading.Condition(self.lock);self.wake=threading.Event();self.stopping=False
+        self.usb_active=set()
         self.active={};self.preview_image=None;self.preview_source=None;self.scanning=False;self.pool=ThreadPoolExecutor(max_workers=performance.MAX_SLOTS,thread_name_prefix="xel-job")
         self.thread=threading.Thread(target=self._loop,name="xel-dispatch",daemon=True)
         self.thread.start()
@@ -159,7 +160,7 @@ class JobManager:
                     elif device and source_release_unconfirmed(conn,device):reason="Source release unconfirmed; independent review required"
                     elif deep and int(self.scanning)+sum(a[1] for a in self.active.values())>=prefs["deep_slots"]:reason="Waiting for deep-scan slot"
                     elif saved and (saved==self.preview_image or any(a[2]==saved for a in self.active.values())):reason="Waiting for saved image"
-                    elif len(self.active)+int(self.preview_active)>=prefs["slots"]:reason="Waiting for job slot"
+                    elif len(self.active)+len(self.usb_active)+int(self.preview_active)>=prefs["slots"]:reason="Waiting for job slot"
                     elif pressure:reason="Waiting: aggregate memory pressure"
                     if reason:
                         conn.execute("UPDATE job_controls SET queue_reason=? WHERE job_id=?",(reason,j));continue
@@ -193,7 +194,7 @@ class JobManager:
         # shared admission slot as an asynchronous import/image job.
         with self.lock:
             self.require_idle_source(device)
-            if len(self.active)>=performance.settings(self.db)["slots"]:
+            if len(self.active)+len(self.usb_active)>=performance.settings(self.db)["slots"]:
                 raise ImportDenied("Wait for a free source preview slot and source release")
             with self.db.connect() as conn:require_source_clear(conn,device)
             self.preview_source=device
@@ -210,7 +211,7 @@ class JobManager:
         # thread while an HTTP request waits. An operator can retry if busy.
         with self.lock:
             prefs=performance.settings(self.db);kernel=performance.limits()
-            if (self.stopping or (scanning and any(a[1] for a in self.active.values())) or self.preview_active or len(self.active)>=prefs["slots"] or
+            if (self.stopping or (scanning and any(a[1] for a in self.active.values())) or self.preview_active or len(self.active)+len(self.usb_active)>=prefs["slots"] or
                 any(a[2]==image for a in self.active.values()) or
                 performance.memory_pressure(kernel)):
                 raise ImportDenied("Wait for a free large-image preview slot")

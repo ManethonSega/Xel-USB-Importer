@@ -1,5 +1,6 @@
 """Fresh and disconnected managed USB workflows, no physical disks required."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -101,7 +102,7 @@ class Workflow(unittest.TestCase):
                 stack.callback(s.server_close)
                 stack.callback(s.shutdown)
             stack.callback(authority.stop)
-            stack.enter_context(patch.dict(os.environ,XEL_MANAGED_USB='1'))
+            stack.enter_context(patch.dict(os.environ,XEL_MANAGED_USB='1',XEL_ADMIN_CPU_MAX='3',XEL_ADMIN_RAM_MAX_GIB='5'))
             stack.enter_context(patch.object(usb.c_authority,'admin_status',authority.status))
             def peer(*args,**kwargs):
                 return QualificationReader(*args,**kwargs,path=path,expected_uid=os.getuid())
@@ -123,6 +124,11 @@ class Workflow(unittest.TestCase):
             self.assertIn('usb.js',client.get('/').text)
             self.assertEqual(client.post('/api/pair',json={'key':key}).status_code,200)
             self.assertEqual(client.post('/api/pair',json={'key':key}).status_code,403)
+            result=client.post('/api/performance',json=dict(profile='Custom',cpu=.5,
+                ram_gib=4,slots=2,priority='high',rate_mib=500))
+            self.assertEqual(result.status_code,200,result.text)
+            self.assertEqual(json.loads((root/'state'/'resources.json').read_text()),[.5,4])
+            self.assertEqual(client.get('/api/performance').json()['requested']['priority'],'high')
             def post(action,**opts):
                 res=client.post('/api/usb',json=dict(action=action,**opts))
                 self.assertEqual(res.status_code,200,res.text)
