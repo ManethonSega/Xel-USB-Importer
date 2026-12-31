@@ -78,7 +78,13 @@ async function preview(item,entry,offset=0){
   if(offset)box.append(button("Previous",()=>preview(item,entry,Math.max(0,offset-65536))));
   if(offset+bytes.length<data.size)box.append(button("Next",()=>preview(item,entry,offset+bytes.length)));
 }
+const sourcesToggle=by("sources-toggle");
+function showSources(open){
+  sourcesToggle.setAttribute("aria-expanded",String(open));
+}
+sourcesToggle.onclick=()=>showSources(sourcesToggle.getAttribute("aria-expanded")!=="true");
 async function explore(item,action,path=[],page=0,query="",openFirst=false){
+  showSources(false);
   const id=++sequence,box=by("files"),scan=action==="deleted";
   const state={connection:item.connection,action,path,page,query};
   const key=JSON.stringify(state);
@@ -355,7 +361,7 @@ by("mkdir").onsubmit=handle(async()=>{
   const name=by("new").value.trim();await usb({action:"mkdir",parts,name});
   by("new").value="";await folders([...parts,name]);
 });
-by("close").onclick=()=>{sequence++;selected.clear();sessionStorage.removeItem("items-"+selectionKey);openFolder=null;sessionStorage.removeItem("xel-browser");
+by("close").onclick=()=>{showSources(true);sequence++;selected.clear();sessionStorage.removeItem("items-"+selectionKey);openFolder=null;sessionStorage.removeItem("xel-browser");
   by("files").replaceChildren();location.hash="#drives";};
 let openFolder=null,images=[],filter=sessionStorage.getItem("job-filter")||"All",poolRows="",imageStamp="",lastView="";
 const link=(name,url)=>{const a=text("a",name);a.href=url;return a;};
@@ -593,7 +599,7 @@ function navigate(restore=true){
     const key=history.state?.folder||sessionStorage.getItem("xel-browser");
     if(key){
       const o=JSON.parse(key),item=latest.devices.find(d=>d.connection===o.connection);
-      if(!item){by("files").textContent="This connection has ended. Select a current source.";return;}
+      if(!item){showSources(true);by("files").textContent="This connection has ended. Select a current source.";return;}
       if(JSON.stringify(openFolder)!==key)explore(item,o.action,o.path,o.page,o.query);
     }
   }

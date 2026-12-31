@@ -948,7 +948,8 @@ async function renderImage(i,openEpoch){
   }
   if(document.body.dataset.managed){
     q("image-actions").hidden=false;
-    history.replaceState(null,"","/archive?image="+encodeURIComponent(i.id)+location.hash);
+    if(new URLSearchParams(location.search).get("image")!==i.id)
+      history.pushState(null,"","/archive?image="+encodeURIComponent(i.id)+"#image-detail-panel");
   }
   currentImage=i;q("image-detail-panel").hidden=false;q("recovery-controls").hidden=true;imageEntries=[];selectedRecovery.clear();q("recovery-search").value="";q("recovery-mode").value="extract";q("image-title").replaceChildren(icon("disk"),i.label+" · "+fmtBytes(i.size)+" · "+i.status);go("image-detail-panel");
   await refreshCatalogSessions();
@@ -1074,7 +1075,8 @@ async function inspectImage(deleted,retried=false){
       const roots=imageEntries.filter(e=>e.kind==="dir"&&e.path.length===1);
       if(roots.length===1)resultFolder=[...roots[0].path];
     }
-    q("recover-all").checked=q("recovery-mode").value==="extract";
+    q("recover-all").checked=q("recovery-mode").value==="extract"&&!document.body.dataset.managed;
+    if(!deleted&&document.body.dataset.managed)restoreImageFolder(history.state?.imageFolder);
     q("recovery-controls").hidden=false;renderRecovery();q("found-heading").focus({preventScroll:true});
     if(narrow.matches)q("found-heading").scrollIntoView();
   }catch(error){
@@ -1327,6 +1329,45 @@ function groupResults(items){
   for(const name of [...folders].sort())link(name,false,()=>{resultFolder.push(name);q("recovery-search").value="";q("file-view").value=q("file-view").value.includes("grid")?"folder-grid":"folder";},"folder");
   return nested;
 }
+// Keep paths and selections in tab history, never in a request or a shared URL.
+function restoreImageFolder(state){
+  if(!state||state.id!==currentImage.id||state.digest!==currentImage.sha256)return false;
+  const ids=new Set(imageEntries.map(item=>item.id));
+  const folder=state.folder;
+  if(folder.length&&!imageEntries.some(e=>folder.every((name,i)=>name===e.path[i])))return false;
+  resultFolder=folder.slice();resultType=state.type;resultView=state.view;recoveryPage=state.page;
+  selectedRecovery=new Set(state.picked.filter(id=>ids.has(id)));
+  q("recover-all").checked=state.all;
+  for(const [id,value] of Object.entries(state.controls))q(id).value=value;
+  return true;
+}
+function rememberImageFolder(){
+  if(!document.body.dataset.managed||!currentImage||pageId!=="image-detail-panel"||
+     q("recovery-controls").hidden||q("recovery-mode").value!=="extract"||scanSnapshot)return;
+  const previous=history.state?.imageFolder;
+  const controls={};
+  for(const id of ["recovery-search","file-view","result-sort","size-filter","date-filter"])controls[id]=q(id).value;
+  const next={id:currentImage.id,digest:currentImage.sha256,folder:resultFolder,
+    view:resultView,type:resultType,page:recoveryPage,controls,all:q("recover-all").checked,picked:[...selectedRecovery]};
+  const changing=previous&&JSON.stringify(previous.folder)!==JSON.stringify(resultFolder);
+  const target=new URL(location.href);target.searchParams.set("browse","1");
+  try{history[changing?"pushState":"replaceState"]({imageFolder:next},"",target);}catch{
+    // A very large selection may exceed browser history storage. Keep it live.
+    status("Your browser could not save this view. The current selection remains active.");
+  }
+}
+window.addEventListener("popstate",e=>{
+  if(!document.body.dataset.managed||location.hash!=="#image-detail-panel")return;
+  const id=new URLSearchParams(location.search).get("image");
+  if(!id)return;
+  if(currentImage?.id===id&&!q("recovery-controls").hidden&&q("recovery-mode").value==="extract"&&restoreImageFolder(e.state?.imageFolder)){
+    clearPreview();renderRecovery();q("found-heading").focus({preventScroll:true});return;
+  }
+  run(async()=>{
+    await openImage({id});
+    if(currentImage?.id===id&&new URLSearchParams(location.search).get("browse")==="1")await inspectImage(false);
+  });
+});
 function renderRecovery(){
   const list=q("recovery-entries"),mode=q("recovery-mode").value;
   list.replaceChildren();q("found").hidden=mode==="deep";q("signature-controls").hidden=mode!=="deep";
@@ -1868,6 +1909,7 @@ function scopeSummary(){
   q("extra-filters").textContent="Size & date"+(q("size-filter").value||q("date-filter").value?" •":"");
   q("review-choice").textContent=picked.length?"Choose destination ("+picked.length+")":"Choose destination";
   q("review-choice").disabled=!picked.length;
+  rememberImageFolder();
   q("recover-start").disabled=mode==="deep"?!types.length:(all?!count:!selectedRecovery.size);
 }
 for(const id of ["sig-pdf","sig-png","free-only","recovery-name","recovery-schedule"])q(id).addEventListener("input",scopeSummary);
@@ -1947,7 +1989,7 @@ async function managedArchive(){
     const params=new URLSearchParams(location.search);
     if(params.has("image")){
       const id=params.get("image");
-      go("library-panel",true);
+      showPage("library-panel");
       await openImage({id});
       if(params.get("browse")==="1"&&currentImage?.id===id)await inspectImage(false);
     }

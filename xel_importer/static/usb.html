@@ -9,7 +9,7 @@
 <div class="line"><button class="secondary repairUSB">Repair USB service</button><button id="refresh" class="secondary">Refresh</button><span id="health" role="status"></span></div><div id="drives"></div>
 </section>
 <section data-view="browser" hidden><h1 tabindex="-1">File explorer</h1><p class="lead">Browse a connected drive or open a saved image.</p>
-<section id="browser" class="explorer"><aside id="tree"></aside><div class="listing">
+<section id="browser" class="explorer"><button id="sources-toggle" aria-controls="tree" aria-expanded="true" class="secondary">Drives, images and destinations</button><aside id="tree"></aside><div class="listing">
 <div class="line"><strong id="title">Choose a source</strong><button class="secondary" id="close">Close</button></div>
 <form id="search" class="line"><input id="query" type="search" aria-label="Search files" placeholder="Name or path"><button>Search</button>
 <select aria-label="Sort files" id="order"><option>Name</option><option>Size</option><option>Type</option></select></form>

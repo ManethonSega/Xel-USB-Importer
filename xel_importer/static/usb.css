@@ -51,3 +51,12 @@ progress::-webkit-progress-bar{background:var(--line)}progress::-webkit-progress
 }
 #inventory article small,article>small{display:block}
 article h3 svg{margin-right:8px}
+
+#sources-toggle{display:none}
+@media(max-width:760px){
+ #sources-toggle{display:flex;width:100%;justify-content:space-between}
+ #sources-toggle:after{content:"▴"}
+ #sources-toggle[aria-expanded=false]:after{content:"▾"}
+ #sources-toggle[aria-expanded=false]+#tree{display:none}
+ #tree{max-height:46dvh}
+}
