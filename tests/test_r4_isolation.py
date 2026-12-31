@@ -53,6 +53,29 @@ class CardIsolation(unittest.TestCase):
         self.assertEqual(self.authority.current.get(self.key), self.first)
         self.assertEqual(self.worker.read(1536, 512), b'x' * 512)
 
+    def test_cleanup_protects_live_reader_and_allows_closed_worker(self):
+        with self.assertRaises(SourceDenied):
+            self.authority.acquire(self.key, 'busy', 1, 'managed-read')
+        self.assertEqual(self.worker.read(512, 512), b'x' * 512)
+        self.worker.close()  # watchdog finished, handler never ran release()
+        fresh = self.authority.acquire(self.key, 'afterclose', 1, 'managed-read')
+        self.assertEqual(fresh.read(0, 512), b'x' * 512)
+        self.authority.release(self.key, self.worker)
+        self.assertIs(self.authority.leases[self.key], fresh)
+
+    def test_failed_open_waits_for_confirmed_exit(self):
+        self.authority.release(self.key,self.worker)
+        with patch.object(self.authority, 'worker_factory', side_effect=SourceDenied('open failed')):
+            with self.assertRaisesRegex(SourceDenied,'open failed'):
+                self.authority.acquire(self.key, 'failed', 1, 'managed-read')
+        with patch('xel_importer.c_authority.managed_workers_exited',return_value=False), patch(
+                'xel_importer.c_source.read_only_open',side_effect=SourceDenied('busy')):
+            with self.assertRaises(SourceDenied):
+                self.authority.acquire(self.key, 'blocked', 1, 'managed-read')
+        with patch('xel_importer.c_authority.managed_workers_exited',return_value=True):
+            fresh = self.authority.acquire(self.key, 'recovered', 1, 'managed-read')
+            self.assertEqual(fresh.read(0, 512), b'x' * 512)
+
     def test_same_path_replacement_requires_new_reader(self):
         self.unplug_second()
         other = replace(self.first, diskseq=25)

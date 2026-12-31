@@ -4,9 +4,20 @@ Use a connected USB drive to copy files, save a whole disk image or look for del
 
 ## TrueNAS 25.10
 
-[Setup guide](docs/TRUENAS.md) · [Screenshots](docs/screenshots/run23hr3/README.md) · [Repair register and tests](docs/RUN_23H_R3.md) · [Windows and Linux](#desktop-options-w-and-l)
+[Setup guide](docs/TRUENAS.md) · [Resume screenshots](docs/screenshots/run23hr4/README.md) · [Other screenshots](docs/screenshots/run23hr3/README.md) · [Repair register and tests](docs/RUN_23H_R4.md) · [Windows and Linux](#desktop-options-w-and-l)
 
-**[Xel-USB-Importer-TrueNAS-25.10-Setup.zip](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53009537858/artifacts/18349230364)** · Run 23H-R3 · GitHub may ask you to sign in. Save the ZIP before the download expires on 31 March 2027.
+**[Xel-USB-Importer-TrueNAS-25.10-Setup.zip](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53020026831/artifacts/18352988653)** · Run 23H-R4 · Sign into GitHub if prompted. Keep a local copy of the complete ZIP.
+
+### Resume an interrupted image
+
+1. Keep the original USB drive in the same port. Leave the app, its saved job, hidden partial and destination folder in place.
+2. Follow **Set up Xel** below with **3 · Update**. Keep the current USB method.
+3. Open **Transfers → All**. Match the destination path and let the job reconnect. Click **Resume** on the original entry if it is paused or stopped. A hidden job can also be found in **Reports**.
+4. Watch **Saved image data** for overall progress. **Checking saved image bytes** can start at zero while your saved bytes stay in place. When the check finishes, Xel appends the remaining data and verifies the image.
+
+A new image job cannot continue another job's partial. If the original drive, saved job, partial or required GNU ddrescue map is unavailable, keep the files intact. See the [recovery details](docs/RUN_23H_R4.md).
+
+[![Saved progress and verification progress shown separately](docs/screenshots/run23hr4/C-checking-saved.png)](docs/screenshots/run23hr4/README.md)
 
 ### Using both sets of ports
 
@@ -70,7 +81,7 @@ In **Image library**, open an image and choose **Browse image**. You can disconn
 
 [Storage](docs/screenshots/run23hr3/C-reconnect.png) · [Saved image](docs/screenshots/run23hr3/D-library-1280.png) · [Delete image only](docs/screenshots/run23hr3/C-delete-image-only.png) · [Phone](docs/screenshots/run23hr3/D-browser-390.png) · [All screenshots](docs/screenshots/run23hr3/README.md)
 
-The [test record](docs/RUN_23H_R3.md) distinguishes installed software, generated drives, simulated host operations and untested behavior on physical TrueNAS systems.
+The [test record](docs/RUN_23H_R4.md) distinguishes installed software, generated drives, simulated host operations and untested behavior on physical TrueNAS systems.
 
 ## Windows PC, no installation required
 

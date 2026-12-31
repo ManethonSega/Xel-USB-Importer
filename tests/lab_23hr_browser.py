@@ -20,6 +20,8 @@ def exercise(method, work, gallery, stack):
         port = sock.getsockname()[1]
     origin = f'https://127.0.0.1:{port}'
     data = hybrid_iso()
+    if '--r3-only' in sys.argv:
+        data += b''.join(bytes([n])*1024**2 for n in range(1,5))
     item = dict(connection='a' * 32, eligible=True, read_only=True, model='Hybrid ISO', sector=512, bytes=len(data), port='4', observation='e' * 64, medium='one')
     devices = [item]
     # The small ISO copy can finish between two UI refreshes. Hold the
@@ -30,6 +32,8 @@ def exercise(method, work, gallery, stack):
 
     def observe(row, stage, count, total):
         meter(row, stage, count, total)
+        if stage == 'Creating disk image' and total==5*1024**2 and count<2*1024**2:
+            return
         if count and (row.get("action") == "copy" or hold_image.is_set()) and not written.is_set():
             written.set()
             if not proceed.wait(30):
@@ -253,6 +257,12 @@ def exercise(method, work, gallery, stack):
                 restored.get_by_role('button',name='Resume',exact=True).click()
                 assert written.wait(10)
                 expect(restored).to_contain_text('Checking saved image bytes')
+                if old.st_size < len(data):
+                    saved = restored.get_by_role('progressbar',name='Saved image data')
+                    expect(saved).to_have_attribute('value',str(old.st_size))
+                    expect(saved).to_have_attribute('max',str(len(data)))
+                    expect(restored).to_contain_text('40.0%')
+                restored.evaluate("el=>el.scrollIntoView({block:'center'})")
                 snap('checking-saved')
             finally:
                 hold_image.clear()

@@ -1,3 +1,9 @@
+## Run 23H-R4 | 31 December 2026
+
+[Repair and verification record](RUN_23H_R4.md) · [Update and resume](TRUENAS.md) · [R3 baseline](RUN_23H_R3.md)
+
+Preserve all approved functions in C, D+ and Combined. Removing a second USB drive must leave other valid readers running. After interruption restore saved progress from the original job and file, even when a previous open failed. Keep manual Resume for a stopped image and automatic reconnection for an interrupted one. Preserve partials, maps, verified data and recovered files. No additional privileges, credentials, resource limits or user qualification steps. Continue to separate virtual testing from physical evidence.
+
 ## Run 23H-R3 | 31 December 2026
 
 [Delivery and evidence](RUN_23H_R3.md) · [Approved scope](RUN_23H_R3_PLAN.md) · [Setup and recovery](TRUENAS.md)
