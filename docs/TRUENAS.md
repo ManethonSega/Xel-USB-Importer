@@ -1,24 +1,24 @@
 # Install Xel USB Importer on TrueNAS 25.10
 
-**Development build for a test server. Keep original drives disconnected.** You install Xel once on TrueNAS. Xel sets up a small Linux virtual machine and the TrueNAS App that opens it. Use any browser on your local network. You do not need a second computer running Xel, a Linux installer, a driver disc or a docking station.
+[Download Xel for TrueNAS 25.10](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52860546506/artifacts/18288775667) · [Test record](RUN_23G_DHCP.md)
 
-## Before you begin
-
-- Leave the ports on the separate Renesas USB card empty. Keep the keyboard and any other devices on the built-in ports.
-- Keep your normal network settings. Xel accepts automatic addresses (DHCP) and manually assigned private IPv4 addresses. No router reservation is needed. Use a TrueNAS 25.10 administrator account with Apps configured, 44 GiB of free Apps storage, 4 CPU threads and 8 GiB available for the VM.
-- Xel looks for a single dedicated Renesas µPD720201, ID `1912:0014`. Its address and isolation group can change. They are checked each time setup runs. A shared card or reset path stops installation. This check cannot predict how the controller will behave after a restart.
-- You can open Xel before choosing where to save imports. Setup never creates a pool, partitions a physical disk or requires a particular number of drives.
-- Use a private test server with a current TrueNAS configuration backup and local console access. Adding a private network link commits network configuration and may interrupt access. Keep the card empty for startup, shutdown and maintenance. Hardware protection has not been demonstrated.
+**One installer for every setup.** Xel creates the virtual machine and browser app automatically. If setup has already started, keep the Xel folders. Use the same steps below.
 
 ## Install
 
-1. Sign in to GitHub and [download the current package through the README](https://github.com/ManethonSega/Xel-USB-Importer#install-on-truenas-2510-option-c). Extract the ZIP.
-2. Copy **Xel-USB-Importer.pyz** to your existing private shared folder. If you have the old one there, choose **Replace**. Xel automatically recognizes any earlier setup. Leave all its folders in place.
-3. On your computer, open **Start-Xel.txt** from the same ZIP. Copy the whole line. Only use the command from a trusted download. An old command checks for the old installer.
-4. Sign in to TrueNAS. Open **System → Shell**, paste with **Shift + Insert**, then press **Enter**. Enter the TrueNAS administrator password if asked. It stays invisible as you type. The launcher verifies the file in memory before running it. The first screen waits for confirmation.
-5. Check the displayed server address and card. On the observed Lenovo the card was `pci_0000_06_00_0`. Type **INSTALL** to continue. Keep the window open. The installer uses the local TrueNAS API and checks the guest and portal before enabling automatic VM startup.
-6. Save the private password and certificate fingerprint shown on screen. Bookmark the displayed name, for example `https://truenas.local:8765/xel/`. The certificate is generated locally. Compare the SHA-256 fingerprint in the browser's certificate details with the one in setup. Stop on any mismatch. Never share the password or screenshots of the final installer screen.
-7. Choose **Open Xel USB Importer**, sign in as **xel**, and open **Setup guide**. A successful sign-in proves that the web app responds. It says nothing about USB write protection. Do not connect any valuable drive.
+1. Leave the separate Renesas USB card empty. Keep your normal network settings, including DHCP. Have a current TrueNAS configuration backup and access to the server console in case the web connection is briefly interrupted.
+2. Sign in to GitHub. Download the ZIP above and extract it on your computer.
+3. Copy only **Xel-USB-Importer.pyz** to your private shared folder. Choose **Replace** if you see the same filename.
+4. Open **Start-Xel.txt** from the new ZIP on your computer. Copy its entire line. Use the command from this trusted download, since each build checks its own file.
+5. Sign in to TrueNAS as administrator. Open **System → Shell**, paste with **Shift + Insert** and press **Enter**. If prompted, type the administrator password and press **Enter**. Your password stays invisible.
+6. When asked, type **INSTALL** and press **Enter**. Keep the window open. The installer checks what has already finished and sets up the rest. Leave your network settings alone while it works.
+7. Wait for **Installation complete**. Save the private login and certificate fingerprint. Open the displayed link, choose **Open Xel USB Importer** and sign in as **xel** with the generated password. Keep the final screen private. For a certificate warning, compare the SHA-256 fingerprint with the one in setup. Stop on any mismatch.
+
+**Use expendable test drives only.** Physical USB protection still needs testing on the target server. You can open the app without an import destination.
+
+## Requirements
+
+TrueNAS 25.10 with Apps set up, a private IPv4 address, 44 GiB of free Apps storage, 4 CPU threads, 8 GiB available for the VM and one dedicated, isolated Renesas µPD720201 USB controller (`1912:0014`). Xel checks the controller and reset path. It never creates a storage pool or requires a specific number of drives.
 
 ## If the server address changes
 

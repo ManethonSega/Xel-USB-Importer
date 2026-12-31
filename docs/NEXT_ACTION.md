@@ -1,3 +1,9 @@
+## Run 23G | Unified TrueNAS installation
+
+[One installer](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52860546506/artifacts/18288775667) · [Setup](TRUENAS.md) · [Verification and retries](RUN_23G_DHCP.md) · [Two setup cases](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52865443603/job/163657376442)
+
+All nine jobs passed on [d14489a](https://github.com/ManethonSega/Xel-USB-Importer/commit/d14489ace4d3579979834a502d17c12e41545a2e) after two retries. The standard command handles first setup and existing partial installations. The guest booted through an initially empty Linux bridge. Live TrueNAS setup, physical USB protection and hardware qualification remain open.
+
 ## Run 23G | Private bridge startup correction
 
 [One standard installer](TRUENAS.md) · [Verification](RUN_23G_DHCP.md) · [Hosted test](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52858855637/job/163634936200)

@@ -2,6 +2,23 @@
 
 [Install Xel](TRUENAS.md) · [Earlier fixed-address candidate](RUN_23G.md) · [Implementation](../deployment/truenas)
 
+## One installation process
+
+[Current download](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52860546506/artifacts/18288775667) · [Source d14489a](https://github.com/ManethonSega/Xel-USB-Importer/commit/d14489ace4d3579979834a502d17c12e41545a2e) · [Build job](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52860546506/job/163655501989) · [Packaged boot](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52860546506/job/163656993003) · [Clean and interrupted setups](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52865443603/job/163657376442)
+
+The ZIP contains a single installable file, **Xel-USB-Importer.pyz**. **Start-Xel.txt** supplies the matching verified command. Both setup cases use **INSTALL**. There is no separate repair package or alternative command. The GitHub artifact requires sign-in and expires on 30 March 2027 at 23:17 UTC.
+
+| File | SHA-256 |
+| --- | --- |
+| ZIP | `7514a9faa4463e027760dc88a4587863012a6566d3b1ef0e3075e1f881d41854` |
+| Xel-USB-Importer.pyz | `7c6b1ffdc7cbc1a99f8d1289a5cd9c5c939ac3dc91bc5cb6e25356de3c8cf5dc` |
+
+The isolated replay launched the original 4b5d424 installer with a simulated TrueNAS API. It extracted the actual guest files and stopped before the VM was created. With only the installer replaced, the standard d14489a command used the same receipt, password and certificate and completed setup without another dataset. The same command also passed a clean installation trial. The trial rejected stale and altered installer files and a symbolic link. A duplicate download did not prevent successful verification.
+
+The additional management scenarios covered ten preflight conflicts, including occupied port, existing app, unavailable memory or pool, insufficient space, competing controller assignment, unsaved network edits and a conflicting share. Other checks included interrupted unpacking, a changed lease, guest timeout, unconfirmed card ownership and altered portal configuration. These trials used test directories, simulated management and PCI responses, and simulated guest health. A separate clean runner verified both installer checksums, booted the actual guest over an empty Linux bridge, reached the service from the host, tested a signed-in session across an address change and signed in again after reboot. Neither trial used the target Lenovo or real original drives.
+
+All nine main jobs passed on [d14489a](https://github.com/ManethonSega/Xel-USB-Importer/commit/d14489ace4d3579979834a502d17c12e41545a2e) after two job retries. The [842-test regression and browser job](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52860546506/job/163640655550), [15 management scenarios](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52860546506/job/163655501989), [packaged guest](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52860546506/job/163656993003) and [independent offline C and D+ retest](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52860546506/job/163655501984) passed. The [first virtual USB run](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52860546493/job/163640655869) timed out waiting for an acquisition reply during the crash test. The [same test on a fresh runner](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52860546493/job/163644227660) verified release and unchanged sources. The delay remains unexplained. No protection or timeout was changed. The [first format job](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52860546495/job/163640655606) reached its time limit while fetching packages. [Its retry](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52860546495/job/163656157178) passed unchanged. The additional installer replay used this exact artifact.
+
 ## Private bridge correction
 
 The first DHCP installation on the target server reached storage preparation and stopped before the guest was created. Its message did not identify which check failed. The earlier simulator omitted the bridge's operational state, and the previous boot test used local port forwarding. These tests missed a real startup dependency. The old manager reproduced the reported error with an administratively enabled Linux bridge reporting no carrier. TrueNAS [brings up the empty bridge](https://github.com/truenas/middleware/blob/TS-25.10.9/src/middlewared/middlewared/plugins/interface/bridge.py) and [reports operational state separately](https://github.com/truenas/middleware/blob/TS-25.10.9/src/middlewared/middlewared/plugins/interface/netif_linux/interface.py).

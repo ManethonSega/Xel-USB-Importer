@@ -6,17 +6,13 @@ Import files, preserve a complete disk image or look for deleted files. Choose a
 
 ## Install on TrueNAS 25.10 (Option C)
 
-**One installer for both new and interrupted installations.** Keep the Xel folders. Setup checks what is already there automatically.
+[**Download Xel for TrueNAS**](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52860546506/artifacts/18288775667) · [Installation steps](docs/TRUENAS.md) · [Verification](docs/RUN_23G_DHCP.md) · [Phone screenshot](docs/screenshots/run23g/ready-390.png)
 
-[Installation in plain language](docs/TRUENAS.md) · [Run 23G verification](docs/RUN_23G_DHCP.md) · [Phone screenshot](docs/screenshots/run23g/ready-390.png)
+Sign in to GitHub, extract the ZIP and copy **Xel-USB-Importer.pyz** to a private share. Open **Start-Xel.txt** from that ZIP. Paste the line into **TrueNAS → System → Shell**, then type **INSTALL** when asked. Use exactly the same steps if a previous attempt stopped. Xel checks existing work automatically and sets up the VM and portal for you.
 
-Install **Xel USB Importer** directly on the test NAS using the single verified installer from [GitHub Actions](https://github.com/ManethonSega/Xel-USB-Importer/actions/workflows/standalone.yml). The installer prepares the Linux guest, connects the dedicated Renesas USB card and registers the browser portal with TrueNAS. You do not install a desktop app or configure a VM yourself. Choose an import destination later. No drive count is required.
+**Leave DHCP enabled.** Bookmark the name Xel displays, for example `https://truenas.local:8765/xel/`. Xel follows a changed private IPv4 address on the same adapter. Local name discovery depends on the network.
 
-**Leave DHCP on.** Xel follows a changed private IPv4 address on the same adapter. Bookmark the name shown by the installer, for example `https://truenas.local:8765/xel/`. If your browser loses the connection, refresh that bookmark. [Installation and network checks](docs/RUN_23G_DHCP.md).
-
-[Guest and portal test through a real Linux bridge](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52858855637/job/163634936200). TrueNAS control and PCI responses are simulated.
-
-**Test build only.** This uses one administrator command in the TrueNAS web shell. It is not a catalog installation. Keep the expansion card empty. The physical controller and a live TrueNAS installation still need testing.
+[Fresh and interrupted installations](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52865443603/job/163657376442) used the same command with simulated TrueNAS control. [The packaged guest](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52860546506/job/163656993003) started over an initially empty Linux bridge and passed login, IP change and reboot checks. This is a test build. Keep the expansion card empty during installation. A live installation and physical USB protection on the Lenovo remain unverified.
 
 [![Xel ready to open, rendered portal preview with simulated connectivity](docs/screenshots/run23g/ready-1140.png)](docs/TRUENAS.md)
 
