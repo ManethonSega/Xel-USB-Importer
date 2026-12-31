@@ -29,6 +29,7 @@ from .c_source import (GuestPolicy, LinuxInventory, ConnectionTracker, KernelMon
                        LeaseChecks, protect_fd, verify_identity, NODE)
 from .devices import SourceDenied
 from .protected_worker import ProtectedWorker, MAX_READ
+from .devices import MediaReadError
 
 CONFIG = Path("/etc/xel-importer/c-authority-policy.json")
 TICKET = Path("/etc/xel-importer/c-authority-ticket.json")
@@ -756,7 +757,12 @@ class Handler(socketserver.StreamRequestHandler):
                 elif op=="read" and set(req)=={"op","offset","length"} and worker is not None:
                     if type(req["length"]) is not int or not 0<req["length"]<=MAX_READ:
                         raise SourceDenied("Read exceeds bound")
-                    payload=worker.read(req["offset"],req["length"])
+                    try:payload=worker.read(req["offset"],req["length"])
+                    except MediaReadError:
+                        if not getattr(authority,"managed",False):raise
+                        worker.read(0,0)
+                        _send(self.wfile,{"ok":True,"media_error":True})
+                        continue
                     if native:pulse(native)
                     _send(self.wfile,{"ok":True,"data":base64.b64encode(payload).decode("ascii")})
                 elif op=="check" and set(req)=={"op"} and worker is not None:

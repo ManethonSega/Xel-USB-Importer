@@ -90,6 +90,10 @@ if sys.argv[1]=='usb':
         time.sleep(1)
     else:raise RuntimeError(('USB discovery failed',state))
     assert state['free']>0
+    if (work/'boot-4.log').exists():
+        assert not api(path='/api/images')['images'] and state['method']=='C'
+        print('PASS: new C install, authorized archive, two managed USB devices, direct launch')
+        sys.exit(0)
     def action(i,name):
         return api(dict(action=name,connection=devices[i]['connection'],parts=[]))
     def completed(job):
@@ -113,7 +117,13 @@ if sys.argv[1]=='usb':
         b'Saved on fixture-a\n',b'Saved on fixture-b\n'}
     recovered=completed(action(0,'recover')['job'])
     assert any(p.read_bytes().startswith(b'Deleted but still recoverable') for p in recovered.rglob('*') if p.is_file())
-    image=completed(action(1,'image')['job'])/'disk.img'
+    api(dict(profile='Custom',cpu=1,ram_gib=1,slots=2,priority='high',rate_mib=.3),'/api/performance')
+    imaging=action(1,'image')['job']
+    copying=action(0,'copy')['job']
+    capture('C',address,'transfer')
+    assert next(completed(copying).rglob('HELLO.TXT')).is_file()
+    image=completed(imaging)/'disk.img'
+    assert (image.parent/'disk.map').is_file()
     assert image.read_bytes() in [Path(k+'.img').read_bytes() for k in 'ab']
     action(1,'release')
     from workflow import saved

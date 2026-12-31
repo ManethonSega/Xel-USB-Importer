@@ -1248,6 +1248,8 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     def performance_status(request: Request):
         operator(request)
         data=performance.describe(db)
+        if managed and os.environ.get('XEL_HOST_CAPACITY'):
+            data['physical']=json.loads(os.environ['XEL_HOST_CAPACITY'])[2]
         if managed and os.environ.get('XEL_VM_BUDGET'):
             cpu,ram=json.loads(os.environ['XEL_VM_BUDGET'])
             data['guest']=dict(cpu=cpu,ram_gib=ram,physical=json.loads(os.environ['XEL_HOST_CAPACITY'])[2])

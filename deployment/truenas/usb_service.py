@@ -1,5 +1,6 @@
 """Xel D+ read-only USB service. Only a fixed protocol reaches the web worker."""
 import base64
+import errno
 import fcntl
 import hashlib
 import json
@@ -200,7 +201,13 @@ class Handler(socketserver.StreamRequestHandler):
                         n,pos = q['length'],q['offset']
                         if not (type(n) is int and type(pos) is int and 0<n<=1048576 and 0<=pos<=row['bytes']-n):
                             raise ValueError('Range')
-                        block = os.pread(fd,n,pos)
+                        try:block=os.pread(fd,n,pos)
+                        except OSError as exc:
+                            if exc.errno!=errno.EIO:raise
+                            check(fd,node)
+                            if not read_only(fd) or self.server.pool.flag.exists():raise
+                            self.wfile.write(b'{"ok":true,"media_error":true}\n')
+                            continue
                         if len(block)!=n:
                             raise OSError('Short read')
                         check(fd,node)

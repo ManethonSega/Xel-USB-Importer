@@ -861,7 +861,7 @@ class ArchiveEngine:
                      (j,*identity(folder),json.dumps(g,sort_keys=True),i["parts"],i["filename"],i["id"],mode))
         self._event(conn,j,"queued","Read-only image catalog task")
 
-    def queue_register(self,uid,root,parts,filename,label,tags,sector=512,*,verified=None):
+    def queue_register(self,uid,root,parts,filename,label,tags,sector=512,*,verified=None,capture=None):
         if sector not in (512,4096):raise ImportDenied("Choose 512 or 4096 byte logical sectors")
         if not filename.lower().endswith((".img",".raw",".dd")) or not label.strip():
             raise ImportDenied("Choose an ordinary raw image and a name")
@@ -894,6 +894,16 @@ class ArchiveEngine:
                         if publication_stamp(fd)!=stamp:raise ImportDenied("The image changed after verification")
                         self._save_chunks(conn,i,digest,chunks)
                         conn.execute("UPDATE images SET status='registered',hash=?,engine='Xel verified USB capture' WHERE id=?",(digest,image))
+                        if capture is not None:
+                            from .managed_usb import coverage_map
+                            spans=[dict(offset=o,bytes=n,status=s) for o,n,s in coverage_map(capture)]
+                            cv=coverage(spans,i["size"])
+                            if cv["unreadable_bytes"]!=capture["missing_bytes"]:raise ImportDenied("Inconsistent source coverage")
+                            conn.executemany("INSERT INTO image_ranges VALUES(?,?,?,?,?,NULL)",
+                                ((image,o,n,s,1 if s=='+' else 1+capture['retries']) for o,n,s in coverage_map(capture)))
+                            conn.execute("UPDATE images SET source_fingerprint=?,label=?,engine=? WHERE id=?",
+                                (capture['fingerprint'],label+' (partial)' if capture["missing_bytes"] else label,
+                                 'Xel partial USB capture' if capture['missing_bytes'] else 'Xel verified USB capture',image))
                         j=None
             finally:os.close(fd)
         return j,image
@@ -1061,6 +1071,8 @@ class ArchiveEngine:
             cv,public_hash=None,i["hash"]
             if i["engine"]=="Xel verified USB capture" and public_hash and i["status"]=="registered":
                 cv=dict(readable_bytes=i["size"],untried_bytes=0,unreadable_bytes=0,size=i["size"])
+            elif i["engine"]=="Xel partial USB capture" and public_hash and i["status"]=="registered":
+                cv=self._reported_coverage(i,self._ranges(i["id"]),None)
         with self.db.connect() as conn:
             linked=[dict(r) for r in conn.execute("""SELECT jobs.id,operation,state,detail FROM jobs JOIN archive_tasks ON id=job_id
                 WHERE image_id=? AND id<>? AND jobs.user_id=?
@@ -1242,7 +1254,7 @@ class ArchiveEngine:
         except (ImportDenied,storage.StorageDenied,SourceDenied,OSError):
             return {"eligible":False,"state":"missing, changed or requires review"}
         return {"eligible":True,"state":"identity and map checked; content not rehashed" if i["job_id"] else
-                "Saved file found. Open to read verified data."}
+                "Saved file found, content not rehashed. Xel checks the data as you read it."}
 
     @contextlib.contextmanager
     def _saved_reader(self,uid,i,check=lambda:True):

@@ -14,7 +14,7 @@ from pathlib import Path
 from fastapi import Request
 from . import c_authority, storage, native_reader, performance
 from .c_client import ManagedObservation, QualificationReader
-from .devices import SourceDenied
+from .devices import SourceDenied, MediaReadError
 from .importer import rename_exclusive
 
 CHUNK=1024**2
@@ -132,6 +132,59 @@ def meter(row,stage,count,total):
                average=count/elapsed if elapsed>0 else 0,updated=time.time())
 
 
+def capture_read(source,row,check,sector):
+    """Split only confirmed media errors. Never turn a lost connection into zeros."""
+    bad=row['unreadable']=[]
+    row.update(read_errors=0,missing_bytes=0)
+    def read(offset,n):
+        check()
+        try:return source.read(offset,n)
+        except MediaReadError:
+            if n%sector or offset%sector:raise
+        if n>sector:
+            left=(n//sector//2)*sector
+            return read(offset,left)+read(offset+left,n-left)
+        for _ in range(row.get('retries',1)):
+            check()
+            try:return source.read(offset,n)
+            except MediaReadError:pass
+        source.check()
+        if bad and sum(bad[-1])==offset:bad[-1][1]+=n
+        else:bad.append([offset,n])
+        row['read_errors']+=1
+        row['missing_bytes']+=n
+        return bytes(n)
+    return read
+
+
+def coverage_map(row):
+    end=0
+    for pos,length in row.get('unreadable',[]):
+        if pos>end:yield end,pos-end,'+'
+        yield pos,length,'-'
+        end=pos+length
+    if end<row['total']:yield end,row['total']-end,'+'
+
+
+def save_map(folder,row):
+    # Plain GNU ddrescue map format. A minus marks every zero-filled sector.
+    header='# Xel USB Importer. Missing data is zero-filled.\n0x0 + 1\n'
+    content=header+''.join(f'0x{o:X} 0x{n:X} {s}\n' for o,n,s in coverage_map(row))
+    flags=os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW
+    name="disk.map"
+    try:fd=os.open(name,flags,0o600,dir_fd=folder)
+    except FileExistsError:
+        if not row.get("resuming"):raise
+        with os.fdopen(os.open(name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=folder),'rb') as f:
+            if not stat.S_ISREG(os.fstat(f.fileno()).st_mode) or f.read(len(content)+1)!=content.encode():
+                raise SourceDenied('Different range map found. Kept the existing files.')
+        return
+    with os.fdopen(fd,'wb') as f:
+        f.write(content.encode())
+        f.flush()
+        os.fsync(f.fileno())
+
+
 def verified_file(folder,name,size,read,row,check,pacer=None,mtime=None):
     """Compare any previous prefix, append, then build proofs during read-back."""
     storage.component(name)
@@ -208,8 +261,18 @@ def verified_file(folder,name,size,read,row,check,pacer=None,mtime=None):
                     row.setdefault('metadata_warnings',[]).append(name+' (modification time was not preserved)')
             rename_exclusive(folder,tmp,folder,name)
         row.update(digest=actual.hexdigest())
-        if image:return actual.hexdigest(),bytes(chunks),publication_stamp(fd)
-    finally:os.close(fd)
+        if image:
+            # SMB can commit a new change time on rename and final writer close.
+            # Read back the published file identity, not the cached writer stamp.
+            expected=publication_stamp(fd)[:3]
+            writer,fd=fd,None
+            os.close(writer)
+            fd=os.open(name,os.O_RDONLY|flags,dir_fd=folder)
+            published=publication_stamp(fd)
+            if published[:3]!=expected:raise SourceDenied("Saved image was replaced during publication.")
+            return actual.hexdigest(),bytes(chunks),published
+    finally:
+        if fd is not None:os.close(fd)
 
 
 def entries(reader,recover):
@@ -401,7 +464,7 @@ class Workspace:
         with self.lock:threads=[t for t,event,k in self.active.values()]
         for t in threads:t.join(12)
 
-    def start(self,item,action,parts,selection=None,when=0,previous=None,auto=False,chain=False):
+    def start(self,item,action,parts,selection=None,when=0,previous=None,auto=False,chain=False,retries=1):
         key=item['connection']
         event=threading.Event()
         priority=performance.settings(self.db)['priority']
@@ -412,7 +475,7 @@ class Workspace:
                 job=uuid.uuid4().hex
                 row=dict(job=job,action=action,model=item['model'],priority=priority,
                          medium=item.get('medium'),selection=selection or [],parts=parts,
-                         folder='',started=int(time.time()),scheduled=when,chain=chain)
+                         folder='',started=int(time.time()),scheduled=when,chain=chain,retries=retries)
                 self.history.insert(0,row)
             else:
                 row=previous
@@ -475,7 +538,12 @@ class Workspace:
                     try:
                         fingerprint=hashlib.sha256()
                         for pos in sorted({0,item['bytes']//2//item['sector']*item['sector'],item['bytes']-item['sector']}):
-                            fingerprint.update(source.read(pos,item['sector']))
+                            try:block=source.read(pos,item['sector'])
+                            except MediaReadError:
+                                if action!='image':raise
+                                source.check()
+                                block=b'error'
+                            fingerprint.update(block)
                         token=fingerprint.hexdigest()
                         if row.get('fingerprint',token)!=token:
                             raise SourceDenied('Different drive. Previous output preserved.')
@@ -515,15 +583,17 @@ class Workspace:
                                 raise SourceDenied(f'This image needs {item["bytes"]-reuse:,} more bytes. {available:,} bytes are available after other images.')
                             self.reserved[row['job']]=row
                         try:
-                            proof=verified_file(folder,'disk.img',item['bytes'],source.read,row,authorized,pacer)
+                            read=capture_read(source,row,authorized,item['sector'])
+                            proof=verified_file(folder,'disk.img',item['bytes'],read,row,authorized,pacer)
+                            save_map(folder,row)
                         finally:
                             if not source.close():raise SourceDenied('Drive release could not be confirmed')
                         source=None
                         row.update(files=1,stage='Registering image')
                         engine=self.app.state.archives
-                        j,image=engine.queue_register(1,'archive',[*parts,dest],'disk.img',dest,[],item['sector'],verified=proof)
+                        j,image=engine.queue_register(1,'archive',[*parts,dest],'disk.img',dest,[],item['sector'],verified=proof,capture=row)
                         row['image']=image
-                        row['coverage']=dict(readable=item['bytes'],unreadable=0,sector=item['sector'])
+                        row['coverage']=dict(readable=item['bytes']-row['missing_bytes'],unreadable=row['missing_bytes'],sector=item['sector'])
                         if row.get('chain'):
                             row['stage']='Preparing recovery from the saved image'
                             follow=engine.prepare_recovery(1,image,'archive',parts,dest+'-recovered','metadata')
@@ -541,13 +611,14 @@ class Workspace:
                         source=None
                     authorized()
             row.update(retry=False,finished=time.time())
-            row['stage']=('Incomplete. Some entries could not be read.' if row['skipped'] else
+            row['stage']=('Partial image. Unreadable sectors are filled with zeros. See disk.map.' if row.get('missing_bytes') else
+                          'Incomplete. Some entries could not be read.' if row['skipped'] else
                           'Verified. Ready to browse.' if action=='image' else
                           'No recoverable entries found.' if action=='recover' and not row['files'] else 'Verified')
         except Exception as exc:
             if active():row.setdefault('errors',[]).append(str(exc) if isinstance(exc,(SourceDenied,storage.StorageDenied,ImportDenied)) else type(exc).__name__)
             detail='Stopped' if not active() else 'Incomplete'
-            row['stage']=detail+'. '+(str(exc)[:180] if isinstance(exc,(SourceDenied,storage.StorageDenied))
+            row['stage']=detail+'. '+(str(exc)[:180] if isinstance(exc,(SourceDenied,storage.StorageDenied,ImportDenied))
                                     else 'Check the drive, destination and free space. Existing files kept.')
             if row.get('image'):row['stage']='Image saved. Recovery could not start. Open the image to review.'
             if row.get('paused'):row['stage']='Paused'
@@ -723,4 +794,6 @@ def routes(app,db,administrator,mode="C"):
             if not isinstance(path,list) or not path or not all(isinstance(n,str) for n in path):raise ValueError('Invalid selection')
         when=payload.get('when',0)
         if type(when)!=int:raise ValueError('Invalid scheduled time')
-        return dict(job=usb.start(item,action,parts,selection,when,chain=action=='image' and payload.get('chain') is True))
+        retries=payload.get('retries',1)
+        if type(retries)!=int or retries<0:raise ValueError('Enter a nonnegative retry count.')
+        return dict(job=usb.start(item,action,parts,selection,when,retries=retries,chain=action=='image' and payload.get('chain') is True))

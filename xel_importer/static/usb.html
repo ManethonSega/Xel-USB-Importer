@@ -26,6 +26,7 @@
 <div class="line"><button class="secondary" id="bookmark">Save this destination</button><div id="locations"></div></div>
 <div id="folders"></div><form id="mkdir"><input id="new" aria-label="New folder name" placeholder="New folder name" required><button>Create folder</button></form></div></section>
 <div class="line" id="jobs"><h2>Transfers</h2><label>Schedule new jobs <input type="datetime-local" id="when"></label></div>
+<label>Extra attempts per unreadable image sector<input id="retries" type="number" min="0" step="1" value="1"></label>
 <p id="throughput" role="status"></p><div id="transfers"></div>
 <section id="preferences"><h2>Settings</h2>
 <p id="helper-row" hidden><label><input id="helper" type="checkbox"> Use standard USB ports</label></p>

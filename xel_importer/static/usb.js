@@ -1,5 +1,6 @@
 "use strict";
 const by=id=>document.getElementById(id);
+const selected=new Map();let selectionKey="";
 let parts=[],last="",loading=false,sequence=0;
 function text(tag,value){const n=document.createElement(tag);n.textContent=value;return n;}
 function size(n){
@@ -12,7 +13,7 @@ function handle(fn){return async e=>{
   e.preventDefault();by("error").hidden=true;
   const target=e.currentTarget;
   target.disabled=true;
-  try{await fn();}catch(err){warn(err);}finally{target.disabled=false;}
+  try{await fn();}catch(err){warn(err);}finally{if(target.isConnected)target.disabled=false;}
 };}
 function button(label,fn,secondary=true){
   const n=text("button",label);if(secondary)n.className="secondary";n.onclick=handle(fn);return n;
@@ -70,18 +71,27 @@ async function explore(item,action,path=[],page=0,query=""){
   box.replaceChildren();
   if(path.length)box.append(button("Up",()=>explore(item,action,path.slice(0,-1))));
   if(!data.rows.length)box.append(text("p",scan?"No supported deleted entries found.":"No entries to show."));
-  const selected=new Set();
+  const basket=item.connection+":"+action;
+  if(selectionKey!==basket){selectionKey=basket;selected.clear();}
   const copy=button(scan?"Recover selected":"Copy selected",async()=>{
-    await start(item,scan?"recover":"copy",[...selected]);selected.clear();copy.disabled=true;
+    if(!selected.size)throw Error("Select at least one file or folder first.");
+    await start(item,scan?"recover":"copy",[...selected.values()]);
+    selected.clear();update();box.querySelectorAll("input[type=checkbox]").forEach(el=>el.checked=false);
   },false);
-  copy.disabled=true;
-  if(data.rows.length)box.append(copy);
+  function update(){
+    copy.textContent=(scan?"Recover selected":"Copy selected")+(selected.size?" ("+selected.size+")":"");
+    copy.disabled=!selected.size;
+  }
+  update();
+  if(data.rows.length||selected.size)box.append(copy);
   for(const entry of data.rows){
     const row=document.createElement("div");row.className="line";
     const name=((scan||query)?entry.path.join(" / "):entry.path.at(-1))+(entry.filesystem?" · "+entry.filesystem:"");
     if(entry.kind!=="unreadable"){
       const pick=document.createElement("input");pick.type="checkbox";pick.setAttribute("aria-label","Select "+name);
-      pick.onchange=()=>{if(pick.checked)selected.add(entry.path);else selected.delete(entry.path);copy.disabled=!selected.size;};
+      const key=JSON.stringify(entry.path);
+      pick.checked=selected.has(key);
+      pick.onchange=()=>{if(pick.checked)selected.set(key,entry.path);else selected.delete(key);update();};
       row.append(pick);
     }
     row.append(["directory","dir"].includes(entry.kind)?button(name,()=>explore(item,action,entry.path)):text("span",name),text("small",entry.kind==="unreadable"?(entry.reason||"Unreadable"):size(entry.size)));
@@ -93,7 +103,7 @@ async function explore(item,action,path=[],page=0,query=""){
 }
 async function start(item,action,selection=[],chain=false){
   const when=by("when").value?Math.floor(by("when").valueAsNumber/1000+new Date(by("when").value).getTimezoneOffset()*60):0;
-  await usb({action,parts,connection:item.connection,selection,when,chain});
+  await usb({action,parts,connection:item.connection,selection,when,chain,retries:Number(by("retries").value)});
   by("when").value="";await refresh();by("jobs").scrollIntoView();
 }
 function drive(item,busy,writable){
@@ -147,6 +157,7 @@ function job(row){
   if(row.verified_bytes||row.files&&row.action!=="image"&&row.verified_bytes===0){
     const a=text("a","Download verified file paths and checksums");a.href="/api/usb/report/"+row.job;n.append(a);
   }
+  if(row.read_errors)n.append(text("p",row.read_errors+" unreadable sectors · "+size(row.missing_bytes)+" missing · See disk.map"));
   if(row.errors?.length)n.append(text("small",row.errors.at(-1)));
   if(row.reused)n.append(text("small",size(row.reused)+" reused"));
   const control=(label,action)=>button(label,async()=>{await usb({action,connection:row.connection,job:row.job});await refresh();});
@@ -170,8 +181,8 @@ function showLimits(data,fill){
   resources=data;
   const k=data.kernel,p=data.requested,cap=data.maximum;
   by("actual").textContent="Active now · "+(k.cpu??"Unknown")+" CPU · "+(k.memory_bytes?size(k.memory_bytes):"Unknown RAM")+" · "+p.slots+" transfer slots";
-  by("budget").textContent="Available · "+cap.cpu+" CPU · "+Number(cap.ram_gib.toFixed(2))+" GiB";
-  if(data.guest?.physical)by("budget").textContent+=" · "+data.guest.physical+" physical cores";
+  by("budget").textContent="Available · "+cap.cpu+" logical processors · "+Number(cap.ram_gib.toFixed(2))+" GiB";
+  if(data.physical)by("budget").textContent+=" · "+data.physical+" physical cores";
   if(data.guest)by("budget").textContent+=" · VM now "+data.guest.cpu+" vCPU / "+data.guest.ram_gib.toFixed(2)+" GiB. Increasing beyond this restarts the Xel VM after active jobs finish.";
   else if(latest.method==="D+")by("budget").textContent+=" · CPU and RAM changes restart the app after active jobs finish.";
   by("system").textContent=(latest.method||"C")+" · "+(latest.error||"USB service connected")+" · "+(latest.devices||[]).length+" drives · "+size(k.memory_used||0)+" memory in use";
@@ -235,7 +246,7 @@ by("mkdir").onsubmit=handle(async()=>{
   const name=by("new").value.trim();await usb({action:"mkdir",parts,name});
   by("new").value="";await folders([...parts,name]);
 });
-by("close").onclick=()=>{sequence++;by("browser").hidden=true;};
+by("close").onclick=()=>{sequence++;selected.clear();by("browser").hidden=true;};
 function navigate(){
   const target=location.hash||"#home";
   for(const a of document.querySelectorAll("nav a"))a.toggleAttribute("aria-current",a.getAttribute("href")===target);

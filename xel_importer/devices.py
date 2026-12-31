@@ -12,6 +12,9 @@ from .filesystems import access_decision
 class SourceDenied(Exception):
     pass
 
+class MediaReadError(SourceDenied):
+    """EIO from a read on a still verified disk. A disconnect is different."""
+
 @dataclass(frozen=True)
 class Connection:
     id: str

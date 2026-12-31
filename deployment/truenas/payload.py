@@ -39,6 +39,11 @@ class Payload:
     def __init__(self,path):
         self.path=path
 
+    def initial_bytes(self):
+        # Sparse disk holes do not require physical storage.
+        with zipfile.ZipFile(self.path) as z:
+            return sum(z.getinfo(n+'.blocks').file_size for n in LIMITS)
+
     def unpack(self,dest,system_only=False,portal_only=False):
         with zipfile.ZipFile(self.path) as z:
             meta=json.loads(z.read('images.json'))

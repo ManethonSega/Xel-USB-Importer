@@ -10,12 +10,14 @@ def capture(method, address, step):
     label=method[0]
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome",args=["--no-proxy-server"])
-        for width in (1280,390):
+        for width in ((1280,) if step=="transfer" else (1280,390)):
             page = browser.new_page(ignore_https_errors=True, viewport=dict(width=width,height=890))
             page.set_default_timeout(25000)
             page.goto("https://"+address+":8765/"+("archive#library-panel" if step=="library" else ""))
             try:
-                if step=='library':
+                if step=='transfer':
+                    page.wait_for_function('''() => [...document.querySelectorAll('#transfers article')].some(card => card.textContent.includes('Creating disk image') && card.textContent.includes('MB/s now') && card.textContent.includes('remaining') && card.querySelector('progress')?.value > 0)''')
+                elif step=='library':
                     page.locator('#image-library button').first.click()
                     page.locator('#image-inspect:enabled').wait_for()
                     page.locator('#image-inspect').click()

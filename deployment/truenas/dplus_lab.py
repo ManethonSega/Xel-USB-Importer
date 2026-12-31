@@ -69,11 +69,12 @@ with tempfile.TemporaryDirectory() as work:
         req=urllib.request.Request('https://127.0.0.1:18765'+path,json.dumps(data).encode() if data else None,headers)
         with urllib.request.urlopen(req,timeout=10,context=ssl.create_default_context(cadata=cfg['server.pem'])) as res:
             return json.load(res)
-    def ready():
+    def ready(enabled=True):
         for _ in range(60):
             try:
                 status=request()
-                if status['method']=='D+' and not status['error']:return
+                if status['method']=='D+' and status['enabled']==enabled and (not status['error'] or
+                    not enabled and status['error'].startswith('USB access is off.')):return
             except OSError:pass
             time.sleep(1)
         raise AssertionError('D+ failed to start')
@@ -116,7 +117,13 @@ with Database(root).connect() as conn:
             assert next(complete(job).rglob('HELLO.TXT')).read_bytes()==f'Saved on fixture-{k}\n'.encode()
         assert action('a','deleted')['rows']
         assert any(p.read_bytes().startswith(b'Deleted but still recoverable') for p in complete(action('a','recover')).rglob('*') if p.is_file())
-        image=complete(action('b','image'))/'disk.img'
+        request('/api/performance',profile='Custom',cpu=1,ram_gib=1,slots=2,priority='normal',rate_mib=.3)
+        imaging=action('b','image')
+        copying=action('a','copy')
+        capture('D+',r['host'],'transfer')
+        assert next(complete(copying).rglob('HELLO.TXT')).is_file()
+        image=complete(imaging)/'disk.img'
+        assert (image.parent/'disk.map').is_file()
         assert image.read_bytes()==raw['b'*32].read_bytes()
         raw.clear()
         pool.refresh()
@@ -126,7 +133,7 @@ with Database(root).connect() as conn:
         capture('D+',r['host'],'library')
         request(action='helper',enabled=False)
         run(*compose,'up','-d','--force-recreate')
-        ready()
+        ready(False)
         assert not request()['enabled']
         assert request('/api/images')['images'][0]['status']=='registered'
         request(action='helper',enabled=True)

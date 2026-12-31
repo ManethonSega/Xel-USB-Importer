@@ -61,6 +61,7 @@ jobs:
           fi
           python -m compileall -q xel_importer deployment tests
           node --check xel_importer/static/app.js
+          PYTHONPATH=. python deployment/truenas/upgrade_check.py
           python deployment/truenas/capture.py
           node tests/test_access_refresh.js
           node tests/test_run225_progress.js

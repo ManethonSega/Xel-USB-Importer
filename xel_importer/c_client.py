@@ -14,7 +14,7 @@ import struct
 import threading
 
 from .c_authority import SOCKET, record_token
-from .devices import SourceDenied
+from .devices import SourceDenied, MediaReadError
 from .protected_worker import MAX_READ
 
 
@@ -129,10 +129,14 @@ class QualificationReader:
             try:
                 self._check()
                 result=self._request({"op":"read","offset":offset,"length":length})
+                if result.get("media_error") and isinstance(self.record,ManagedObservation):
+                    self._check()
+                    raise MediaReadError("Drive reported a read error.")
                 payload=base64.b64decode(result["data"],validate=True)
                 if len(payload)!=length:raise SourceDenied("Unexpected response length")
                 self._check()
                 return payload
+            except MediaReadError:raise
             except (OSError,ValueError,TypeError,KeyError,SourceDenied) as exc:
                 self._disconnect()
                 raise SourceDenied("Source interrupted; preserve partial output") from exc

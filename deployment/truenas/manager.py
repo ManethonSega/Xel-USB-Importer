@@ -410,13 +410,14 @@ class Manager:
             if not r.get('lan') or r.get('fixed_version')==r.get('current',''):
                 need(host==r['host'],'Update the older fixed-port installation while its original address is active.')
         else:
-            info=self.call('system.info')
-            need(info['cores']>=4 and self.call('vm.get_available_memory',False)>=8*GIB,
-                 'Xel needs 4 CPU threads and 8 GiB available for the VM.')
+            self.vm_defaults()
             ds=one(self.call('pool.dataset.query',[['id','=',self.pool]],{'extra':{'retrieve_children':False}}),
                    'Apps storage could not be verified.')
-            need(not ds.get('locked') and int(ds['available']['parsed'])>=44*GIB,
-                 'Leave at least 44 GiB free on Apps storage.')
+            need(not ds.get('locked'),'Unlock your Apps storage in TrueNAS first.')
+            if hasattr(self.payload,'initial_bytes'):
+                available=int(ds['available']['parsed'])
+                needed=self.payload.initial_bytes()
+                need(available>=needed,f'Xel needs {needed:,} bytes to unpack. Apps storage has {available:,} bytes free.')
 
         return r,host,card
 
@@ -440,6 +441,14 @@ class Manager:
             need(d['order']==i+1 and all(attrs.get(k)==v for k,v in expected[i].items()
                 if k not in ('size','exists')),'VM device or disk path changed.')
         return vm
+
+    def vm_defaults(self):
+        info=self.call('system.info')
+        free=self.call('vm.get_available_memory',False)
+        memory=min(8192,free//2**20,info['physmem']//2**21)
+        cores=min(4,info['cores'])
+        need(cores>0 and memory>0,'TrueNAS has no resources available for the VM.')
+        return dict(memory=memory,vcpus=1,cores=cores,threads=1)
 
     def host_capacity(self):
         info=self.call('system.info')
@@ -550,7 +559,7 @@ class Manager:
                      and not vm['devices'] and vm['status']['state']=='STOPPED','VM identity changed.')
             else:
                 vm=self.call('vm.create',dict(name=VM,description=APP+':'+r['id'],
-                     uuid=str(uuid.UUID(hex=r['id'])),memory=8192,vcpus=1,cores=4,threads=1,
+                     uuid=str(uuid.UUID(hex=r['id'])),**self.vm_defaults(),
                      cpu_mode='HOST-MODEL',bootloader='UEFI',autostart=False,ensure_display_device=False,
                      time='UTC',shutdown_timeout=180))
             r['vm']=vm['id']

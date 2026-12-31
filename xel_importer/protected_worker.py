@@ -6,6 +6,7 @@ source grant and destination on every read. This module never sets block
 flags, mounts, accepts browser paths, or changes the live-gate decision.
 """
 import os
+import errno
 import ctypes
 import socket
 import resource
@@ -18,7 +19,7 @@ import threading
 import time
 
 from .c_source import BlockIdentity, LeaseChecks, read_only_open, verify_fd
-from .devices import SourceDenied
+from .devices import SourceDenied, MediaReadError
 
 REQUEST=struct.Struct("!QI")
 REPLY=struct.Struct("!I")
@@ -56,7 +57,12 @@ def _child(args):
             offset,length=REQUEST.unpack(request)
             if length>MAX_READ or offset+length>size:raise SourceDenied("Invalid source read")
             verify_fd(fd,record)
-            data=os.pread(fd,length,offset)
+            try:data=os.pread(fd,length,offset)
+            except OSError as exc:
+                if not length or exc.errno!=errno.EIO:raise
+                verify_fd(fd,record)
+                channel.sendall(REPLY.pack(0xffffffff))
+                continue
             verify_fd(fd,record)
             if len(data)!=length:raise SourceDenied("Unexpected block read length")
             channel.sendall(REPLY.pack(len(data))+data)
@@ -157,6 +163,8 @@ class ProtectedWorker:
                 if time.monotonic()>=deadline:raise SourceDenied("Source read deadline lost")
                 if not data:raise SourceDenied("Source worker terminated")
                 out.extend(data)
+                if framed and n and out==REPLY.pack(0xffffffff) and self._active():
+                    raise MediaReadError("Drive reported an unreadable range.")
                 if len(out)>total or (framed and len(out)>=REPLY.size and not out.startswith(header)):
                     raise SourceDenied("Unexpected worker response")
         return bytes(memoryview(out)[len(header):])
@@ -173,6 +181,7 @@ class ProtectedWorker:
                 payload=self._receive(length,deadline,framed=True)
                 if not self._active() or time.monotonic()>=deadline:raise SourceDenied("Worker authorization or deadline lost")
                 return payload
+            except MediaReadError:raise
             except (OSError,SourceDenied):
                 self.close()
                 raise SourceDenied("Source interrupted; worker stopped or release unconfirmed")

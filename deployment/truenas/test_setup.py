@@ -107,6 +107,17 @@ class Install(unittest.TestCase):
         self.base=base
         self.manager=m.Manager(self.server,TestPayload())
 
+    def test_initial_resources_follow_server(self):
+        real=self.server.call
+        def smaller(op,*a,**kw):
+            if op=='system.info':return dict(cores=2,physmem=10<<30)
+            if op=='vm.get_available_memory':return 3<<30
+            if op=='pool.dataset.query':return [{'id':'Apps','available':{'parsed':11<<30},'locked':False}]
+            return real(op,*a,**kw)
+        self.server.call=smaller
+        m.Manager(self.server,TestPayload()).install()
+        self.assertEqual((self.server.vms[0]['cores'],self.server.vms[0]['memory']),(2,3072))
+
     def test_managed_resources_and_startup(self):
         import control
         from types import SimpleNamespace

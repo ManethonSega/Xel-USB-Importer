@@ -40,7 +40,7 @@ def app_config(base,r,version):
     paths=[bind(base/r.get('state','app-state'),'/var/lib/xel-importer'),
            bind(base/r.get('tls_version',r['keys'])/('web-keys' if 'tls_version' in r else 'keys'),'/tls',True),
            bind(base/'usb','/run/xel-importer-authority',True)]
-    env={'XEL_MANAGED_USB':'1','XEL_ADMIN_CPU_MAX':str(r['capacity'][0]),'XEL_ADMIN_RAM_MAX_GIB':str(r['capacity'][1])}
+    env={'XEL_MANAGED_USB':'1','XEL_HOST_CAPACITY':json.dumps(r['capacity'] if len(r['capacity'])==3 else [*r['capacity'],None]),'XEL_ADMIN_CPU_MAX':str(r['capacity'][0]),'XEL_ADMIN_RAM_MAX_GIB':str(r['capacity'][1])}
     if r.get('dataset'):
         paths.append(bind(m.MNT/r['dataset'],'/mnt/xel-archive'))
         env['XEL_DATASET']=r['dataset']

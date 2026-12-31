@@ -107,7 +107,10 @@ def run(api,args,payload):
     elif action=='install':
         r,host,card=manager.preflight()
         print('  Apps pool:',manager.pool,'  USB card:',card)
-        print('  Xel sets up a Linux VM (4 CPUs, 8 GiB RAM, 40 GiB sparse disks) and its private link.')
+        if not (r or {}).get('vm'):
+            vm=manager.vm_defaults()
+            print(f"  Xel starts with {vm['cores']} virtual CPUs and {vm['memory']} MiB of RAM. You can adjust both in Settings.")
+        print('  Xel manages the virtual machine and its private network link.')
         print('  The portal uses host networking and follows address changes on the selected adapter.')
         print('  DHCP stays enabled if in use. Access may pause briefly. Keep the USB card empty.')
         print('  Storage can also be added later.')
