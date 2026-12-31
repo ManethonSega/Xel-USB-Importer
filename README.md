@@ -1,20 +1,22 @@
 # Xel USB Importer
 
-Import files, preserve a complete disk image or look for deleted files. Choose a version below. See the [Windows](docs/screenshots/run-ui/windows-dashboard.png), [Linux](docs/screenshots/run-ui/linux-dashboard.png), [C](docs/screenshots/run-ui/1280-24-c-fixture-intent.png) and [D+](docs/screenshots/run-ui/1280-52-dplus-activation-blocked.png) screens. **Use disposable test media only.** Physical USB protection still needs testing on the target machines.
+Import files, preserve a complete disk image or look for deleted files. Choose a version below. See the [Windows](docs/screenshots/run-ui/windows-dashboard.png), [Linux](docs/screenshots/run-ui/linux-dashboard.png), [C](docs/screenshots/run23g/managed-1140.png) and [D+](docs/screenshots/run-ui/1280-52-dplus-activation-blocked.png) screens. **Use disposable test media only.** Physical USB protection still needs testing on the target machines.
 
-[Current screenshots](docs/screenshots/run-ui/README.md) · [Run UI results](docs/RUN_UI.md) · [Desktop setup](deployment/desktop/README.md) · [Server setup](docs/RUN_23_SETUP.md)
+[Current screenshots](docs/screenshots/run-ui/README.md) · [Run UI results](docs/RUN_UI.md) · [Desktop setup](deployment/desktop/README.md) · [Server setup](docs/TRUENAS.md)
 
-## Install on TrueNAS 25.10 (Option C)
+## TrueNAS 25.10, managed Option C
 
-[**Download Xel for TrueNAS**](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52860546506/artifacts/18288775667) · [Installation steps](docs/TRUENAS.md) · [Verification](docs/RUN_23G_DHCP.md) · [Phone screenshot](docs/screenshots/run23g/ready-390.png)
+[**Download the installer and update**](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52913733873/artifacts/18310112864) · [Step-by-step guide](docs/TRUENAS.md) · [Test record](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52913733873)
 
-Sign in to GitHub, extract the ZIP and copy **Xel-USB-Importer.pyz** to a private share. Open **Start-Xel.txt** from that ZIP. Paste the line into **TrueNAS → System → Shell**, then type **INSTALL** when asked. Use exactly the same steps if a previous attempt stopped. Xel checks existing work automatically and sets up the VM and portal for you.
+Already installed? Keep the existing app and VM. Unplug drives from the USB expansion card, extract the ZIP, copy **Xel-USB-Importer.pyz** to your private share and paste the line from **Start-Xel.txt** into **TrueNAS → System → Shell**. Choose **3 Update**, select storage if asked, then type **UPDATE**. For a first installation, type **INSTALL** and select storage. Keep DHCP on.
 
-**Leave DHCP enabled.** Bookmark the name Xel displays, for example `https://truenas.local:8765/xel/`. Xel follows a changed private IPv4 address on the same adapter. Local name discovery depends on the network.
+Open the private link once in your browser. Later, open **Web UI** from the Xel app in TrueNAS. In **Connected drives**, use **Browse**, **Copy all files**, **Create disk image**, **Find deleted files** or **Recover deleted files**. **Image library** works after you disconnect the source. **Performance settings** shows the active limits after the guest applies them.
 
-[Fresh and interrupted installations](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52865443603/job/163657376442) used the same command with simulated TrueNAS control. [The packaged guest](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52860546506/job/163656993003) started over an initially empty Linux bridge and passed login, IP change and reboot checks. This is a test build. Keep the expansion card empty during installation. A live installation and physical USB protection on the Lenovo remain unverified.
+[![Managed USB controls with simulated data](docs/screenshots/run23g/managed-1140.png)](docs/TRUENAS.md)
 
-[![Xel ready to open, rendered portal preview with simulated connectivity](docs/screenshots/run23g/ready-1140.png)](docs/TRUENAS.md)
+[Phone view](docs/screenshots/run23g/managed-390.png) · Browser previews use simulated data.
+
+Use a spare test drive. The real Renesas controller and original-drive protection still need verification on the target server. The managed workflow below uses automatic local checks. The older manual C and D+ examples have different screens and controls.
 
 ## Windows PC, no installation required
 
@@ -41,7 +43,7 @@ To select across folders or pages, hold Ctrl to select multiple rows. Check the 
 
 [Desktop scope](docs/RUN_W.md) · [Hardware and remaining desktop limitations](docs/evidence/run-w/STATUS.md) · [Previous desktop evidence](https://github.com/ManethonSega/Xel-USB-Importer/tree/59b4e445946b5e7f3692a56b1c015d640dcd1cde)
 
-## Browser options C and D+
+## Earlier browser options C and D+
 
 Xel copies files from USB drives to a TrueNAS server, creates whole-disk images and searches for deleted files. You control it in a browser on your local network. The server keeps working when you close the browser. Internet access is unnecessary during use.
 
