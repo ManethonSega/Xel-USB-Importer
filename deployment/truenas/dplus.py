@@ -44,6 +44,7 @@ def app_config(base,r,version):
     if r.get('dataset'):
         paths.append(bind(m.MNT/r['dataset'],'/mnt/xel-archive'))
         env['XEL_DATASET']=r['dataset']
+        env['XEL_LOCATION']=str(m.MNT/r['dataset'])
     cpu,ram=r['limits']
     spec['services']['web']={
         'build':{'context':str(base/version/'image')},'pull_policy':'build',

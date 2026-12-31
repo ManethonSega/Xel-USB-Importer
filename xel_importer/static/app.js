@@ -902,7 +902,7 @@ async function refreshLibrary(){
     li.append(btn);q("image-library").append(li);
   }
   if(!visible.length)item(q("image-library"),q("saved-only").checked?"No saved searches match.":q("library-query").value?
-    "No matches. Try a different name or clear the search.":"No images yet. Register an existing file below or create a disk image from a sample.");
+    "No matches. Try a different name or clear the search.":"No images yet. Register a file below or create a disk image from a connected drive.");
 }
 q("search-form").onsubmit=e=>{e.preventDefault();run(refreshLibrary);};
 q("library-refresh").onclick=()=>run(refreshLibrary);
@@ -958,7 +958,7 @@ async function renderImage(i,openEpoch){
   if(!i.recovery_runs.length)item(q("image-linked-jobs"),"No related jobs");
   q("image-tags").value=i.tags.join(", ");q("image-partitions").replaceChildren();q("image-coverage").replaceChildren();
   if(i.coverage){for(const [label,key] of [["Readable","readable_bytes"],["Unreadable","unreadable_bytes"],["Unresolved","untried_bytes"]])item(q("image-coverage"),label,fmtBytes(i.coverage[key]));}
-  else item(q("image-coverage"),"Original disk coverage unknown or awaiting map validation");
+  else item(q("image-coverage"),"Original coverage is unknown. A readable saved image can still be browsed.");
   q("image-inspect").disabled=!eligible;
   if(i.status==="indexing"){
     const done=i.indexed||0, speed=i.index_speed;

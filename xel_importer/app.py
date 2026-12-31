@@ -166,8 +166,8 @@ class NotificationAck(Body):
 
 class PerformanceSetting(Body):
     profile: str = Field(max_length=32)
-    cpu: float = Field(ge=.25,allow_inf_nan=False)
-    ram_gib: float = Field(ge=.25,allow_inf_nan=False)
+    cpu: float = Field(gt=0,allow_inf_nan=False)
+    ram_gib: float = Field(gt=0,allow_inf_nan=False)
     slots: int = Field(ge=1)
     deep_slots: int = Field(default=1,ge=1)
     priority: str = Field(default="normal",max_length=16)

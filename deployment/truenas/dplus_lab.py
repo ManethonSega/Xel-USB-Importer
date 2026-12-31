@@ -18,7 +18,7 @@ assert os.geteuid()==0 and os.getenv('RUNNER_ENVIRONMENT')=='github-hosted' and 
 artifact=Path('package/Xel-USB-Importer.pyz').resolve()
 sys.path.insert(0,str(artifact))
 import manager, payload, dplus, usb_service as usb
-from xel_importer.raw_fixture import whole_disk
+from workflow import disk
 def run(*a,**kw):
     sp.run(a,check=True,**kw)
 
@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory() as work:
     base=Path(work)
     version='v123456789abc'
     folder=dplus.prepare(SimpleNamespace(base=base,payload=payload.Payload(artifact),
-        prepare_portal=lambda folder:None),version)
+        prepare_portal=lambda folder:manager.Manager.prepare_portal(None,folder)),version)
     run('docker','build','-t','xel-offline-dplus',str(folder/'image'))
     keys=folder/'keys'
     keys.mkdir()
@@ -37,11 +37,16 @@ with tempfile.TemporaryDirectory() as work:
     (base/'app-state').chmod(0o700)
     run('chown','-R','10001:10001',str(base/'app-state'),str(keys))
     r=dict(host=cfg['host'],keys=version,lan=dict(name='lab',mac='00',dns=''),capacity=[os.cpu_count(),4],limits=[1,1])
-    app=dplus.app_config(base,r,version)['services']['web']
+    run('ip','link','add','xeltest0','type','dummy')
+    run('ip','link','set','xeltest0','up')
+    run('ip','addr','add',r['host']+'/24','dev','xeltest0')
+    r['lan'].update(name='xeltest0',mac=Path('/sys/class/net/xeltest0/address').read_text().strip())
+    spec=dplus.app_config(base,r,version)
+    app=spec['services']['web']
     del app['build']
     app.update(image='xel-offline-dplus',pull_policy='never')
     compose=['docker','compose','-f',str(base/'spec.json')]
-    (base/'spec.json').write_text(json.dumps({'services':{'web':app}}))
+    (base/'spec.json').write_text(json.dumps(spec))
     # Replace just the disk adapter and ZFS mount with local disposable files.
     # The wire server, read bounds, peer checks, app, reader and jobs are packaged.
     raw={}
@@ -86,7 +91,7 @@ with Database(root).connect() as conn:
     conn.execute("INSERT INTO root_grants VALUES(1,'archive')")""")
         for letter in 'ab':
             target=base/(letter+'.img')
-            target.write_bytes(whole_disk('fixture-'+letter))
+            target.write_bytes(disk(letter))
             raw[letter*32]=target
         pool.refresh()
         def action(key,name):
@@ -100,6 +105,12 @@ with Database(root).connect() as conn:
                 time.sleep(.2)
             raise AssertionError(job)
         assert len(request()['devices'])==2 and action('a','browse')['rows']
+        from installed_ui import capture
+        capture('D+',r['host'],'browser')
+        selected=request(action='browse',connection='a'*32,query='HELLO.TXT')['rows']
+        assert len(selected)==1
+        copied=request(action='copy',connection='a'*32,selection=[selected[0]['path']])
+        assert next(complete(copied).rglob('HELLO.TXT')).read_bytes()==b'Saved on fixture-a\n'
         copies=[action(k,'copy') for k in 'ab']
         for k,job in zip('ab',copies):
             assert next(complete(job).rglob('HELLO.TXT')).read_bytes()==f'Saved on fixture-{k}\n'.encode()
@@ -112,6 +123,7 @@ with Database(root).connect() as conn:
         assert not request()['devices']
         from workflow import saved
         saved(request,base/'app-state'/'fixture',image)
+        capture('D+',r['host'],'library')
         request(action='helper',enabled=False)
         run(*compose,'up','-d','--force-recreate')
         ready()
@@ -123,3 +135,4 @@ with Database(root).connect() as conn:
     finally:
         run(*compose,'logs','--tail','50')
         run(*compose,'down')
+        run('ip','link','del','xeltest0')

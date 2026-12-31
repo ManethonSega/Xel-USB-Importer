@@ -4,6 +4,20 @@ import time
 import uuid
 
 
+def disk(letter):
+    # These are genuine FAT volumes, deliberately different from both hashes
+    # recognized by the sample-only reader. One boot sector imitates an MBR.
+    from xel_importer.raw_fixture import whole_disk,START,SECTOR
+    raw=bytearray(whole_disk('fixture-'+letter))
+    if letter=='a':
+        raw=raw[START*SECTOR:]
+        raw[28:32]=bytes(4)
+        raw[450]=0xee
+    else:
+        raw[440:444]=b'TEST'
+    return bytes(raw)
+
+
 def saved(request, target, original):
     image=request('/api/images')['images'][0]
     assert image['status']=='registered',image

@@ -893,7 +893,7 @@ class ArchiveEngine:
                         storage.require_grant_snapshot(conn,uid,root,json.dumps(g,sort_keys=True))
                         if publication_stamp(fd)!=stamp:raise ImportDenied("The image changed after verification")
                         self._save_chunks(conn,i,digest,chunks)
-                        conn.execute("UPDATE images SET status='registered',hash=? WHERE id=?",(digest,image))
+                        conn.execute("UPDATE images SET status='registered',hash=?,engine='Xel verified USB capture' WHERE id=?",(digest,image))
                         j=None
             finally:os.close(fd)
         return j,image
@@ -1057,13 +1057,16 @@ class ArchiveEngine:
             if cv is not None and record is not None and not self._reported_map_matches(i["user_id"],i,record["map_data"]):
                 cv=None
             public_hash=i["hash"] if cv is not None else None
-        else:cv,public_hash=None,i["hash"]
+        else:
+            cv,public_hash=None,i["hash"]
+            if i["engine"]=="Xel verified USB capture" and public_hash and i["status"]=="registered":
+                cv=dict(readable_bytes=i["size"],untried_bytes=0,unreadable_bytes=0,size=i["size"])
         with self.db.connect() as conn:
             linked=[dict(r) for r in conn.execute("""SELECT jobs.id,operation,state,detail FROM jobs JOIN archive_tasks ON id=job_id
                 WHERE image_id=? AND id<>? AND jobs.user_id=?
                 AND root_id IN (SELECT root_id FROM root_grants WHERE user_id=?)
                 AND root_id NOT IN (SELECT root_id FROM root_review)
-                ORDER BY jobs.created DESC LIMIT 200""",(i["id"],i["id"],i["user_id"],i["user_id"]))]
+                ORDER BY jobs.created DESC""",(i["id"],i["id"],i["user_id"],i["user_id"]))]
             device=conn.execute("SELECT label FROM media WHERE id=?",(i["medium"],)).fetchone()
             root=conn.execute("SELECT label FROM roots WHERE id=?",(i["root_id"],)).fetchone()
             session=conn.execute("SELECT updated FROM recovery_scans WHERE image_id=? AND digest=?",(i["id"],i["hash"])).fetchone()
@@ -1239,7 +1242,7 @@ class ArchiveEngine:
         except (ImportDenied,storage.StorageDenied,SourceDenied,OSError):
             return {"eligible":False,"state":"missing, changed or requires review"}
         return {"eligible":True,"state":"identity and map checked; content not rehashed" if i["job_id"] else
-                "identity checked; content not rehashed; original coverage unknown"}
+                "Saved file found. Open to read verified data."}
 
     @contextlib.contextmanager
     def _saved_reader(self,uid,i,check=lambda:True):

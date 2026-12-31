@@ -601,7 +601,16 @@ jobs:
           EXPECTED: ${{ needs.managed.outputs.digest }}
         run: |
           (cd package && echo "$EXPECTED  Xel-USB-Importer.pyz" | sha256sum -c -)
-          sudo env PYTHONPATH=. RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" python3 deployment/truenas/dplus_lab.py
+          python3 -m venv /tmp/walkthrough
+          /tmp/walkthrough/bin/pip install -r requirements-browser.lock
+          sudo env GITHUB_WORKSPACE="$GITHUB_WORKSPACE" PYTHONPATH=. RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" /tmp/walkthrough/bin/python deployment/truenas/dplus_lab.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: installed-D
+          path: installed/
+          retention-days: 7
+
 
   managed-reload:
     name: Boot packaged Xel twice and open the TrueNAS portal
@@ -629,4 +638,12 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf acl
-          bash deployment/truenas/boot-test.sh
+          python3 -m venv /tmp/walkthrough
+          /tmp/walkthrough/bin/pip install -r requirements-browser.lock
+          PATH=/tmp/walkthrough/bin:$PATH bash deployment/truenas/boot-test.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: installed-C
+          path: installed/
+          retention-days: 7

@@ -24,12 +24,24 @@ async function request(path,data){
 }
 const usb=data=>request("usb",data);
 async function folders(path){
-  const {names}=await usb({action:"folders",parts:path});
+  const {names,prefix}=await usb({action:"folders",parts:path});
   parts=path;
-  by("path").textContent=["Xel imports",...parts].join(" / ");
+  by("path").textContent=[prefix||"Xel imports",...parts].join("/");
+  by("bookmark").hidden=!parts.length;
+  if(!by("locations").children.length)await locations();
   by("up").hidden=!parts.length;
   by("folders").replaceChildren(...names.map(name=>button(name,()=>folders([...path,name]))));
 }
+async function locations(action="locations",path=[]){
+  const {saved=[]}=await usb({action,parts:path});
+  const list=by("locations"); list.replaceChildren();
+  for(const entry of saved){
+    const row=document.createElement("div");row.className="line";
+    row.append(button(entry.join(" / "),()=>folders(entry)),button("Forget shortcut",()=>locations("forget-location",entry)));
+    list.append(row);
+  }
+}
+by("bookmark").onclick=handle(()=>locations("save-location",parts));
 async function preview(item,entry,offset=0){
   const id=++sequence,box=by("files");
   const data=await usb({action:"preview",connection:item.connection,parts:entry.path,offset});
@@ -132,6 +144,10 @@ function job(row){
     (row.running?" · "+(speed&&total?duration((total-done)/speed):"Calculating")+" remaining":"")));
   if(row.action!=="image")n.append(text("p",row.files+" files verified · "+row.skipped+" skipped"));
   n.append(text("small",(row.folder||"Waiting for destination")+" · "+(row.errors||[]).length+" errors"));
+  if(row.verified_bytes||row.files&&row.action!=="image"&&row.verified_bytes===0){
+    const a=text("a","Download verified file paths and checksums");a.href="/api/usb/report/"+row.job;n.append(a);
+  }
+  if(row.errors?.length)n.append(text("small",row.errors.at(-1)));
   if(row.reused)n.append(text("small",size(row.reused)+" reused"));
   const control=(label,action)=>button(label,async()=>{await usb({action,connection:row.connection,job:row.job});await refresh();});
   if(row.running)n.append(control("Pause","pause"));

@@ -61,6 +61,7 @@ with sync_playwright() as pw:
         assert page.evaluate('document.body.scrollWidth <= window.innerWidth')
         out=Path("evidence/screenshots")
         out.mkdir(exist_ok=True,parents=True)
+        page.evaluate("window.scrollTo(0,0)")
         page.screenshot(path=str(out/f"managed-{method[0]}-{width}.png"),full_page=True)
         page.close()
     print("PASS: managed USB home and performance form submission and refresh, desktop and phone with simulated service")

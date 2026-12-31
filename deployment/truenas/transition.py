@@ -30,7 +30,9 @@ def take_state(src,dst,uid):
     os.chown(dst,uid,10001)
 
 
-def read_guest(manager,r,staging,uid):
+def read_guest(manager,r,staging):
+    # rdump restores the guest owner. Export as that uid, never the NAS share uid.
+    uid=10001
     # Never mount guest filesystems on the NAS. Only an unprivileged process
     # can parse the stopped private state disk. The only inherited fd is read-only.
     raw=staging/'state-copy.raw'
@@ -44,6 +46,8 @@ def read_guest(manager,r,staging,uid):
         result=subprocess.run(['debugfs','-R','rdump /xel-importer .','/proc/self/fd/'+str(fd)],
             pass_fds=(fd,),cwd=dump,user=uid,group=10001,extra_groups=(),
             stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,check=True)
+    if os.getenv('RUNNER_ENVIRONMENT')=='github-hosted':
+        print('State copy diagnostic',result.stderr.decode(errors='replace'))
     m.need((dump/'xel-importer/state.sqlite').is_file() and
            not any(line and not line.startswith(b'debugfs ') for line in result.stderr.splitlines()),
            'Could not copy the stopped app database. The original is retained.')
@@ -59,6 +63,7 @@ def to_guest(manager,old,r,staging):
     manager.payload.unpack(folder,system_only=True)
     manager.prepare_portal(folder)
     cfg=m.read_seed(manager.folder(old))
+    if r.get('share'):cfg['location']=r['share']['path']
     cfg.update(card=r['card'],rotate=version,capacity=manager.host_capacity())
     m.private_file(folder/'seed.raw',m.seed_bytes(cfg))
     tree=staging/'root'
@@ -144,7 +149,7 @@ def change(manager,old):
                 m.need(account['username']==old['share']['name'] and account['uid']>0 and not account['builtin'] and not account['roles'],'Xel account changed.')
                 uid=account['uid']
             r['state']='state-'+secrets.token_hex(8)
-            take_state(read_guest(manager,old,staging,uid),base/r['state'],uid)
+            take_state(read_guest(manager,old,staging),base/r['state'],uid)
             m.save(base,r)
             result=dplus.deploy(manager,r,'install')
     except BaseException:

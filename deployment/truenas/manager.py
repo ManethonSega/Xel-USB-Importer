@@ -606,7 +606,7 @@ class Manager:
                   options={'stripacl':True}),job=True)
         share=self.call('sharing.smb.create',dict(name=name,path=str(path),browsable=False))
         r['share']={'id':share['id'],'account':acct['id'],'path':str(path),'name':name}
-        cfg.update(share=name,secret=secret)
+        cfg.update(share=name,secret=secret,location=str(path))
         private_file(folder/'seed.raw',seed_bytes(cfg))
 
     def disable_share(self,rec):
@@ -680,6 +680,7 @@ class Manager:
                 cfg=read_seed(self.folder(r))
                 if action=='update':
                     cfg.pop('pair',None)
+                    if r.get('share'):cfg['location']=r['share']['path']
                     cfg.update(card=r['card'],capacity=self.host_capacity(),password=secrets.token_urlsafe(24),
                                rotate=new)
                 if action=='destination' or (action=='update' and pool and not r.get('share')):

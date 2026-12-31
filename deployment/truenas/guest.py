@@ -105,7 +105,7 @@ def apply_limits(previous):
         request=json.loads(os.read(fd,129))
     finally:os.close(fd)
     if type(request) is not list or len(request)!=2:return previous
-    if not all(type(v) in (float,int) and 0.25<=v<=cap for v,cap in zip(request,budget())):
+    if not all(type(v) in (float,int) and 0<v<=cap for v,cap in zip(request,budget())):
         return previous
     if request==previous:return previous
     cid=sp.check_output([*COMPOSE,'ps','-q','web'],timeout=10,text=True).strip()
@@ -164,6 +164,7 @@ def setup(cfg):
     require((STATE/'state.sqlite').exists(),'Missing database')
     if cfg.get('card') or cfg.get('rotate'):
         web['environment']['XEL_MANAGED_USB']='1'
+        if source and cfg.get('location'):web['environment']['XEL_LOCATION']=cfg['location']
         if source:web['environment']['XEL_SHARE_SOURCE']=source
         if cfg.get('capacity'):
             web['environment']['XEL_HOST_CAPACITY']=json.dumps(cfg['capacity'])

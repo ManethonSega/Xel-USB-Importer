@@ -172,16 +172,16 @@ def validate(data, observed):
     elif profile != "Custom":
         raise ValueError("Unknown resource profile")
     cpu, ram = availability(observed)
-    if not (0.25 <= data["cpu"] <= cpu and 0.25 <= data["ram_gib"] <= ram):
-        raise ValueError("Profile exceeds the observed installation budget")
     managed=os.environ.get("XEL_MANAGED_USB")=="1"
+    if not (0<data["cpu"]<=cpu and 0<data["ram_gib"]<=ram and (managed or min(data["cpu"],data["ram_gib"])>=.25)):
+        raise ValueError(f"Choose up to {cpu} CPU cores and {ram:.2f} GiB on this server.")
     if not (1 <= data["deep_slots"] <= data["slots"] <= (2**63-1 if managed else MAX_SLOTS)) or (not managed and data["deep_slots"]!=1):
         raise ValueError("Invalid job or deep-scan slot count")
     if data["priority"] not in ("background","normal","high"):
         raise ValueError("Unknown queue priority")
     rate = data["rate_mib"]
     if rate is not None and not (math.isfinite(rate) and rate>0 and (managed or .25<=rate<=10000)):
-        raise ValueError("Rate must be 0.25 to 10000 MiB/s")
+        raise ValueError("Enter a positive rate, or leave it blank for unlimited speed." if managed else "Rate must be 0.25 to 10000 MiB/s")
     return data
 
 def describe(db, observed=None):

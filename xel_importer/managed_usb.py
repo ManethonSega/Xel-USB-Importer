@@ -132,7 +132,7 @@ def meter(row,stage,count,total):
                average=count/elapsed if elapsed>0 else 0,updated=time.time())
 
 
-def verified_file(folder,name,size,read,row,check,pacer=None):
+def verified_file(folder,name,size,read,row,check,pacer=None,mtime=None):
     """Compare any previous prefix, append, then build proofs during read-back."""
     storage.component(name)
     if not 0<=size<2**63:raise SourceDenied('Invalid file size')
@@ -201,7 +201,12 @@ def verified_file(folder,name,size,read,row,check,pacer=None):
         if (publication_stamp(fd)!=before or before[2]!=size or actual.digest()!=digest.digest() or
                 not os.path.samestat(os.fstat(fd),os.stat(name if existing else tmp,dir_fd=folder,follow_symlinks=False))):
             raise SourceDenied('Verification failed. Partial output retained.')
-        if not existing:rename_exclusive(folder,tmp,folder,name)
+        if not existing:
+            if mtime is not None:
+                try:os.utime(fd,ns=(os.fstat(fd).st_atime_ns,mtime))
+                except (OverflowError,ValueError,OSError):
+                    row.setdefault('metadata_warnings',[]).append(name+' (modification time was not preserved)')
+            rename_exclusive(folder,tmp,folder,name)
         row.update(digest=actual.hexdigest())
         if image:return actual.hexdigest(),bytes(chunks),publication_stamp(fd)
     finally:os.close(fd)
@@ -218,7 +223,7 @@ def entries(reader,recover):
             yield volume.id,entry
 
 
-def transfer(reader,recover,folder,row,check,pacer=None):
+def transfer(reader,recover,folder,row,check,pacer=None,report=None):
     selected=row.get('selection') or []
     def chosen():
         for volume,e in entries(reader,recover):
@@ -249,8 +254,11 @@ def transfer(reader,recover,folder,row,check,pacer=None):
             name=e.path[-1]
             if recover:name=str(e.inode)+'-'+name
             try:
-                verified_file(dest,name,e.size,read,row,check,pacer)
+                verified_file(dest,name,e.size,read,row,check,pacer,e.mtime_ns)
                 row['files']+=1
+                row['verified_bytes']=row.get('verified_bytes',0)+e.size
+                record={'path':[volume,*e.path[:-1],name],'bytes':e.size,'sha256':row['digest']}
+                if report:report(record)
             except FileExistsError:
                 row['skipped']+=1
                 row.setdefault('errors',[]).append('/'.join([volume,*e.path])+': name conflict')
@@ -267,6 +275,7 @@ class Workspace:
         self.reserved={}
         self.history=[]
         self.registry=Path(db.state)/'usb-devices.json'
+        self.locations=Path(db.state)/'usb-locations.json'
         self.controls=json.loads(self.registry.read_text()) if self.registry.exists() else {}
         self.released=set()
         self.views={}
@@ -277,7 +286,7 @@ class Workspace:
             for row in self.history:
                 if row['running']:
                     row.update(stage='Interrupted. Waiting for original drive.',running=False,
-                               resume=bool(row.get('fingerprint') and not row.get('cancelled')))
+                               resume=bool(row.get('medium') and not row.get('paused') and not row.get('cancelled') and not row.get('image')))
         self.monitor=threading.Thread(target=self.reconcile,daemon=True)
         self.monitor.start()
 
@@ -364,7 +373,8 @@ class Workspace:
             except (OSError,ValueError,SourceDenied,storage.StorageDenied,ImportDenied):pass
         while not self.halt.wait(3):
             with self.lock:
-                pending=[r for r in self.history if r.get('resume') and not r['running']]
+                pending=[r for r in self.history if (r.get('resume') or r.get('retry')) and not r['running'] and
+                         not r.get('paused') and not r.get('cancelled') and r.get('medium')]
             if not pending:continue
             try:items=inventory()
             except SourceDenied:continue
@@ -372,6 +382,11 @@ class Workspace:
                 match=[d for d in items if d.get('medium') and d['medium']==row.get('medium')
                        and d['read_only'] and d['eligible']]
                 if len(match)==1:
+                    if not row.get('resume'):
+                        if row['connection']==match[0]['connection']:continue
+                        with self.lock:
+                            if row.get('cancelled') or row.get('paused') or row['running']:continue
+                            row['resume']=True
                     try:self.start(match[0],row['action'],row['parts'],previous=row,auto=True)
                     except SourceDenied:pass
 
@@ -406,7 +421,7 @@ class Workspace:
                 job=row['job']
                 row.update(resuming=True,paused=False)
             row.update(stage='Queued',running=True,done=0,total=0,files=0,skipped=0,reused=0,
-                       resume=False,connection=key,errors=[],phase=None)
+                       resume=False,retry=False,connection=key,errors=[],phase=None,verified_bytes=0,metadata_warnings=[])
             task=threading.Thread(target=self.run,args=(item,row,parts,event),daemon=True)
             self.active[job]=(task,event,key)
             self.waiting[job]=({'high':0,'normal':1,'background':2}[priority],time.monotonic())
@@ -519,7 +534,10 @@ class Workspace:
                         with native_reader.ImageReader.authority(source,active) as reader:
                             reader.inventory()
                             row['stage']='Copying'
-                            transfer(reader,action=='recover',folder,row,authorized,pacer)
+                            def report(record):
+                                with (Path(self.db.state)/('transfer-'+row['job']+'.jsonl')).open('a') as log:
+                                    log.write(json.dumps(record)+'\n')
+                            transfer(reader,action=='recover',folder,row,authorized,pacer,report)
                         source=None
                     authorized()
             row.update(retry=False,finished=time.time())
@@ -566,6 +584,18 @@ def routes(app,db,administrator,mode="C"):
     def owner(request):
         if administrator(request)!=1:raise SourceDenied('Use the installer account')
         return app.state.usb
+
+    @app.get('/api/usb/report/{job}')
+    def manifest(request:Request,job:str):
+        from fastapi.responses import FileResponse
+        from fastapi import HTTPException
+        usb=owner(request)
+        if (len(job)!=32 or not all(c in '0123456789abcdef' for c in job)
+                or not any(r['job']==job for r in usb.history)):
+            raise HTTPException(404,'Unknown transfer')
+        path=Path(db.state)/('transfer-'+job+'.jsonl')
+        if not path.is_file() or path.is_symlink():raise HTTPException(404,'No files have been verified yet.')
+        return FileResponse(path,filename='Xel-'+job+'.jsonl',media_type='application/x-ndjson')
 
     @app.get('/api/usb')
     def overview(request:Request):
@@ -625,8 +655,23 @@ def routes(app,db,administrator,mode="C"):
                 if not (row.get('paused') or row.get('retry') or row.get('resume')):
                     raise SourceDenied('No interrupted transfer')
             return dict(job=usb.start(device(key),row['action'],row['parts'],previous=row))
+        if action in ('save-location','forget-location','locations'):
+            with usb.lock:
+                saved=json.loads(usb.locations.read_text()) if usb.locations.exists() else []
+                if action=='save-location':
+                    with storage.directory(db,1,'archive',parts):pass
+                    if parts not in saved:saved.append(parts)
+                if action=='forget-location' and parts in saved:saved.remove(parts)
+                if action!='locations':
+                    tmp=usb.locations.with_suffix('.tmp')
+                    tmp.write_text(json.dumps(saved))
+                    tmp.replace(usb.locations)
+            return dict(saved=saved)
         if action=='folders':
-            return dict(names=storage.list_folders(db,1,'archive',parts))
+            with storage.directory(db,1,'archive',parts) as (grant,folder):
+                prefix=os.environ.get('XEL_LOCATION') or grant.get('source') or 'Xel imports'
+                fs=os.fstatvfs(folder)
+                return dict(names=storage.list_folders(db,1,'archive',parts),prefix=prefix,free=fs.f_bavail*fs.f_frsize)
         if action=='mkdir':
             storage.create_folder(db,1,'archive',parts,payload.get('name'))
             return {}

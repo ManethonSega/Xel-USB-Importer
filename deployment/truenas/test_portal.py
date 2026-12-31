@@ -102,6 +102,12 @@ if sys.argv[1]=='usb':
         raise TimeoutError(job)
     assert action(0,'browse')['rows']
     assert action(1,'deleted')['rows']
+    from installed_ui import capture
+    if not (work/'boot-4.log').exists():capture('C',address,'browser')
+    entries=api(dict(action='browse',connection=devices[0]['connection'],query='HELLO.TXT'))['rows']
+    assert len(entries)==1
+    selected=api(dict(action='copy',connection=devices[0]['connection'],selection=[entries[0]['path']]))
+    assert next(completed(selected['job']).rglob('HELLO.TXT')).read_bytes().startswith(b'Saved on fixture-')
     copies=[action(i,'copy')['job'] for i in range(2)]
     assert {next(completed(job).rglob('HELLO.TXT')).read_bytes() for job in copies}=={
         b'Saved on fixture-a\n',b'Saved on fixture-b\n'}
@@ -112,4 +118,5 @@ if sys.argv[1]=='usb':
     action(1,'release')
     from workflow import saved
     saved(lambda path,**data:api(data or None,path),work/'export',image)
+    if not (work/'boot-4.log').exists():capture('C',address,'library')
     print('PASS: emulated four-port controller, parallel verified imports, deleted-file recovery and complete image over encrypted SMB')

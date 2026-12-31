@@ -23,6 +23,7 @@
 <div id="files"></div></section>
 <section id="destination"><h2>Save to TrueNAS</h2><p id="space"></p>
 <div id="folderBox"><div class="line"><button class="secondary" id="up">Up</button><strong id="path"></strong></div>
+<div class="line"><button class="secondary" id="bookmark">Save this destination</button><div id="locations"></div></div>
 <div id="folders"></div><form id="mkdir"><input id="new" aria-label="New folder name" placeholder="New folder name" required><button>Create folder</button></form></div></section>
 <div class="line" id="jobs"><h2>Transfers</h2><label>Schedule new jobs <input type="datetime-local" id="when"></label></div>
 <p id="throughput" role="status"></p><div id="transfers"></div>
@@ -31,8 +32,8 @@
 <p><a href="#destination">Choose a destination</a> · <a href="/archive#settings-panel">Archive settings</a> · <a href="#devices">Device registry</a></p><h2>App resources</h2><p id="actual" role="status"></p><p id="budget"></p>
 <form id="limits">
 <label>Profile<select id="profile"><option>Eco</option><option>Balanced</option><option>Performance</option><option>Intensive</option><option>Custom</option></select></label>
-<label>CPU cores<input type="number" step="any" min=".25" id="cpu" required></label>
-<label>Memory (GiB)<input type="number" step="any" min=".25" id="ram" required></label>
+<label>CPU cores<input type="number" step="any" min="0" id="cpu" required></label>
+<label>Memory (GiB)<input type="number" step="any" min="0" id="ram" required></label>
 <label>Concurrent transfers<input type="number" min="1" id="slots" required></label>
 <label>New job priority<select id="priority"><option value="background">Background</option><option value="normal">Normal</option><option value="high">High</option></select></label>
 <label>Shared speed (MiB/s)<input id="rate" placeholder="Unlimited" type="number" min="0" step="any"></label>

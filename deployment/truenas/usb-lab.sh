@@ -11,10 +11,10 @@ sudo install -d -m 0755 /run/samba
 # Bind only the private guest bridge. Map the random share login to the test
 # runner inside this private Samba database. No TrueNAS users or settings.
 mkdir -m 700 export private cache locks run state scratch
-PYTHONPATH=.. python3 - <<'PY'
+PYTHONPATH=..:../deployment/truenas python3 - <<'PY'
 from pathlib import Path
 import json,secrets,getpass,subprocess
-from xel_importer.raw_fixture import whole_disk
+from workflow import disk
 root=Path.cwd()
 user=getpass.getuser()
 seed=root/'seed.raw'
@@ -47,7 +47,7 @@ read only = no
 """)
 subprocess.run(['sudo','smbpasswd','-c',str(root/'lab.conf'),'-s','-a',user],input=(secret+'\n')*2,text=True,check=True)
 for letter in 'ab':
-    Path(letter+'.img').write_bytes(whole_disk('fixture-'+letter))
+    Path(letter+'.img').write_bytes(disk(letter))
 PY
 sha256sum a.img b.img > source.sha256
 # Samba enumerates active interfaces at startup. Keep carrier on the private
