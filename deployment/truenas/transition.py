@@ -127,7 +127,7 @@ def change(manager,old):
     data=control.status(manager,old)
     m.need(not any(data.get(k) for k in ('active_jobs','active_large_previews','active_source_previews')),
            'Wait for active jobs to finish or pause them before changing method.')
-    r={k:old[k] for k in ('schema','id','pool','host','keys','lan','share','extra') if k in old}
+    r={k:old[k] for k in ('schema','id','pool','host','keys','lan','share','extra','offline','quotas') if k in old}
     r.update(ready=False,method='C' if to_c else 'D+')
     if to_c:
         r['card']=m.pci(manager.api,bool(old.get('parked')))
@@ -161,3 +161,178 @@ def change(manager,old):
         raise m.Stop('Could not change method. Xel restarted the previous installation.')
     (base/'transition.json').unlink()
     return result
+
+
+def park(manager,r,remove=False):
+    """Stop only this installation's card reader, retaining its private disks."""
+    if not manager.vms():
+        r.pop('parked',None)
+        return
+    reader=r['reader']
+    manager.stop(reader)
+    if remove:
+        manager.call('vm.delete',reader['vm'],{'zvols':False,'force':False})
+        r.pop('parked',None)
+    else:
+        r['parked']=dict(vm=reader['vm'],current=reader['current'])
+
+
+def start_reader(manager,r):
+    import card_link
+    reader=r['reader']
+    vm=manager.validate(reader)
+    if vm['status']['state']=='STOPPED':
+        manager.call('vm.start',reader['vm'],{'overcommit':False})
+    m.need(card_link.ready(manager.base/r['keys']/'keys',r['host']),
+           'Dedicated card reader did not answer on the private bridge. Check the VM and USB card.')
+    device=manager.call("vm.device.passthrough_device_choices").get(reader['card'],{})
+    m.need(device.get('drivers')==['vfio-pci'] and device.get('available') is True,
+           'The dedicated USB controller was not assigned to Xel.')
+    manager.call('vm.update',reader['vm'],{'autostart':True})
+    reader['allocation']=[vm['cores']*vm['threads']*vm['vcpus'],vm['memory']/1024]
+
+
+def recover_reader(manager):
+    """Restore both sides of an interrupted Combined configuration change."""
+    marker=manager.base/'card-change.json'
+    data=json.loads(marker.read_text())
+    old=data['before']
+    current=manager.locate()
+    m.need(old['id']==current['id'],'Card change belongs to another instance.')
+    previous=old.get('reader') or old.get('parked')
+    if manager.apps():
+        cfg=manager.call('app.config',m.APP)
+        m.need(manager.portal_owned() or cfg==manager.portal_spec(old,old['current']),
+               'The app definition changed during card configuration.')
+    if manager.vms():
+        vm=m.one(manager.vms(),'Unexpected second VM.')
+        rec=dict(id=old['id'],vm=vm['id'],card=data['card'],current=data['version'])
+        manager.owned(rec)
+        if previous:
+            rec.update(pending=previous['current'])
+            if vm['status']['state']!='STOPPED':
+                try:manager.validate(rec)
+                except m.Stop:manager.validate(dict(rec,current=previous['current']))
+                manager.shutdown(rec,vm)
+            manager.switch(rec,previous['current'],persist=False)
+            manager.validate(rec)
+        else:
+            manager.validate(rec,partial=True)
+            manager.shutdown(rec,vm)
+            manager.call('vm.delete',vm['id'],{'zvols':False,'force':False})
+    if old.get('combined') and manager.vms():
+        try:start_reader(manager,old)
+        except (m.Stop,OSError):manager.report('Card offline. Restoring standard ports and library access.')
+    m.save(manager.base,old)
+    if manager.apps() and manager.call('app.config',m.APP)!=manager.portal_spec(old,old['current']):
+        manager.call('app.update',m.APP,dict(custom_compose_config=manager.portal_spec(old,old['current'])),job=True)
+    manager.service(old)
+    manager.portal(old)
+    marker.unlink()
+    return old
+
+
+def combined(manager,old,enable):
+    import copy,reinstall
+    m.need(old['method']=='D+' and manager.portal_owned(),'Repair the host app first.')
+    reinstall.check_idle(manager,old)
+    r=copy.deepcopy(old)
+    prev=r.get('reader') or r.get('parked')
+    if enable:
+        card=m.pci(manager.api,bool(prev))
+        m.need(not any(d['attributes'].get('pptdev')==card and d.get('vm')!=(prev or {}).get('vm')
+                   for d in manager.call('vm.device.query')),'The USB controller is already assigned.')
+        if prev and manager.vms():manager.validate(dict(prev,card=card,id=r['id']))
+        elif manager.vms():raise m.Stop('Unexpected VM. No changes made.')
+        m.bridge(manager.api,r['lan'])
+        version='v'+secrets.token_hex(6)
+        folder=manager.base/version
+        folder.mkdir()
+        manager.payload.unpack(folder)
+        cfg=m.read_seed(manager.folder(old))
+        seed={key:cfg[key] for key in ('schema','server.key','server.pem','host')}
+        seed.update(reader_only=True,card=card)
+        m.private_file(folder/'seed.raw',m.seed_bytes(seed))
+    else:
+        card,version=prev['card'],prev['current']
+    marker=manager.base/'card-change.json'
+    m.private_file(marker,json.dumps(dict(before=old,card=card,version=version)).encode())
+    try:
+        if manager.apps()[0]['state']!='STOPPED':manager.call('app.stop',m.APP,job=True)
+        manager.service(old,stop=True)
+        if old.get('combined'):park(manager,r)
+        if enable:
+            reader=r['reader']=dict(id=r['id'],card=card,current=version)
+            if prev and manager.vms():
+                reader.update(vm=prev['vm'],current=prev['current'],pending=version)
+                manager.stop(reader)
+                manager.switch(reader,version,persist=False)
+                reader.pop('pending')
+            else:
+                manager.attach(reader,lambda:None)
+            manager.report('Connecting the card reader over the private VM link')
+            start_reader(manager,r)
+            r.pop('parked',None)
+            r['combined']=True
+        else:
+            r.pop('combined',None)
+            r.pop('reader',None)
+        m.save(manager.base,r)
+        manager.service(r)
+        manager.call('app.update',m.APP,dict(custom_compose_config=manager.portal_spec(r,r['current'])),job=True)
+        manager.portal(r)
+        address=m.network(manager.api,r['lan'],dplus=True)[0]
+        m.need(m.healthy(dict(m.read_seed(manager.folder(r)),address=address),True,120),'Host app did not return.')
+    except BaseException:
+        recover_reader(manager)
+        raise
+    marker.unlink()
+    return r
+
+
+def _select(manager,r,target):
+    if target=='COMBINED':
+        if r.get('method')!='D+':
+            r=change(manager,r)
+        elif not r.get('combined'):
+            # Refresh an older D+ runtime before advertising a second provider.
+            import dplus
+            r=dplus.deploy(manager,r,'update')
+        return combined(manager,r,True)
+    if r.get('combined'):r=combined(manager,r,False)
+    return r if r.get('method','C')==target else change(manager,r)
+
+
+def select(manager,r,target):
+    # An intermediate D+ stage is never the requested final state when
+    # switching between standalone C and Combined. Keep the outer receipt.
+    cross=(target=='COMBINED' and r.get('method')!='D+') or (target=='C' and r.get('combined'))
+    if not cross:return _select(manager,r,target)
+    marker=manager.base/'method-change.json'
+    m.private_file(marker,json.dumps(r).encode())
+    try:
+        result=_select(manager,r,target)
+    except BaseException:
+        restore_selection(manager)
+        raise
+    marker.unlink()
+    return result
+
+
+def restore_selection(manager):
+    marker=manager.base/'method-change.json'
+    old=json.loads(marker.read_text())
+    current=manager.locate()
+    m.need(current['id']==old['id'],'Method record belongs to a different Xel installation.')
+    if current.get('method')=='D+' and not current.get('combined'):
+        if old.get('combined'):
+            m.save(manager.base,old)
+            manager.call('app.update',m.APP,dict(custom_compose_config=manager.portal_spec(old,old['current'])),job=True)
+            manager.service(old)
+            manager.portal(old)
+            try:start_reader(manager,old)
+            except (OSError,m.Stop):manager.report('Card offline. Standard USB and the library remain available.')
+        else:
+            restore(manager,old)
+    marker.unlink()
+    return manager.locate()

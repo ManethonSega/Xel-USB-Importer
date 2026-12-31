@@ -563,6 +563,12 @@ class Manager:
         need(not r.get('pending') and not r.get('removed'),'Maintenance needs review.')
         self.report('Checking the private network')
         bridge(self.api,self.lan)
+        self.attach(r,lambda:save(self.base,r))
+        self.report('Starting Xel and checking secure access')
+        self.start(r)
+        return r
+
+    def attach(self,r,persist):
         if 'vm' not in r:
             self.report('Preparing the Xel virtual machine')
             candidates=self.vms()
@@ -576,25 +582,31 @@ class Manager:
                      cpu_mode='HOST-MODEL',bootloader='UEFI',autostart=False,ensure_display_device=False,
                      time='UTC',shutdown_timeout=180))
             r['vm']=vm['id']
-            save(self.base,r)
+            persist()
         self.report('Connecting Xel storage and the dedicated USB card')
         vm=self.validate(r,partial=True)
-        for i,attrs in enumerate(devices(self.folder(r),card)):
+        for i,attrs in enumerate(devices(self.folder(r),r["card"])):
             if i>=len(vm['devices']):
                 need(vm['status']['state']=='STOPPED','The guest must be stopped before adding hardware.')
                 self.call('vm.device.create',dict(vm=r['vm'],order=i+1,attributes=attrs))
-        self.report('Starting Xel and checking secure access')
-        self.start(r)
-        return r
 
     def stop(self,r):
-        vm=self.validate(r)
-        self.call('vm.update',r['vm'],{'autostart':False})
-        if vm['status']['state']=='RUNNING':
-            self.call('vm.stop',r['vm'],{'force':False,'force_after_timeout':False},job=True)
-        need(self.owned(r)['status']['state']=='STOPPED','The guest is still running. No forced shutdown.')
+        self.shutdown(r,self.validate(r))
 
-    def switch(self,r,target):
+    def shutdown(self,r,vm):
+        self.call('vm.update',r['vm'],{'autostart':False})
+        try:
+            if vm['status']['state']=='RUNNING':
+                try:self.call('vm.stop',r['vm'],{'force':False,'force_after_timeout':False},job=True)
+                except Exception:
+                    if self.owned(r)['status']['state']!='STOPPED':raise
+            need(self.owned(r)['status']['state']=='STOPPED','Wait for the Xel VM to shut down, then retry.')
+        except Exception as exc:
+            if vm.get('autostart') and self.owned(r)['status']['state']=='RUNNING':
+                self.call('vm.update',r['vm'],{'autostart':True})
+            raise Stop('Xel could not shut down. Finish transfers and retry. Disks unchanged.') from exc
+
+    def switch(self,r,target,*,persist=True):
         # Recovery is only allowed between the two recorded Xel disk sets.
         vm=self.owned(r)
         need(vm['status']['state']=='STOPPED','Only stopped Xel guests can change versions.')
@@ -609,7 +621,7 @@ class Manager:
                 self.call('vm.device.update',d['id'],{'attributes':disk(self.base/target/name)})
         r['pending']=r['current'] if target!=r['current'] else r['pending']
         r['current']=target
-        save(self.base,r)
+        if persist:save(self.base,r)
 
     def destination(self,r,folder,pool,cfg=None,*,direct=False):
         require_pool(self.api,pool)
@@ -653,12 +665,38 @@ class Manager:
         self.call('sharing.smb.update',rec['id'],{'enabled':False})
         if 'username' not in rec:self.call('user.update',rec['account'],{'locked':True})
 
-    def restore(self,r):
+    def restore(self,r,reconcile=False):
         old=r['restore']
-        if r['current']!=old:
-            self.stop(r)
-            r['pending']=old
-        self.switch(r,old)
+        import reinstall
+        vm=self.owned(r)
+        actual=sorted(vm['devices'],key=lambda x:x['order'])
+        desired=devices(self.base/old,r['card'])
+        need(old in (r['current'],r['pending']) and len(actual)==len(desired),'Unexpected repair layout.')
+        same=True
+        for i,(entry,spec) in enumerate(zip(actual,desired)):
+            attrs=entry['attributes']
+            need(entry['order']==i+1 and all(attrs.get(k)==v for k,v in spec.items()
+                 if k not in ('size','exists','path')),'Unexpected device in the Xel VM.')
+            if i<3:
+                allowed={str(self.base/v/Path(spec['path']).name) for v in (r['current'],r['pending'])}
+                need(attrs.get('path') in allowed,'Unexpected Xel disk. Both copies retained.')
+                same &= attrs['path']==spec['path']
+        if reconcile and not same and r['current']!=old and vm['status']['state']=='RUNNING' and all(
+                actual[i]['attributes']['path']==str(self.folder(r)/name)
+                for i,name in enumerate(('system.raw','state.raw','seed.raw'))):
+            # A completed startup may only have lost its final acknowledgement.
+            self.start(r)
+            r['previous']=None if r.get('adding') else old
+            for k in ('restore','pending','adding'):r.pop(k,None)
+            save(self.base,r)
+            return
+        if not same:
+            reinstall.check_idle(self,r)
+            self.shutdown(r,vm)
+            self.switch(r,old)
+        else:
+            r['current']=old
+        self.validate(r)
         if r.get('adding'):
             self.disable_share(r['extra'].pop() if r.get('extra') else r.pop('share',None))
         self.start(r)
@@ -667,10 +705,11 @@ class Manager:
 
     def maintain(self,action,pool=None):
         r=self.locate()
-        if action=='repair' and r and r.get('restore') and r.get('pending'):
+        if r and r.get('restore') and r.get('pending'):
+            self.report('Recovering the interrupted change and keeping your data')
             self.preflight()
-            self.restore(r)
-            return r
+            self.restore(r,reconcile=True)
+            if action=='repair':return r
         need(r and r.get('ready') and not r.get('pending') and not r.get('removed'),
              'No complete managed installation. Use the standard installer to finish setup.')
         self.validate(r)
@@ -688,6 +727,8 @@ class Manager:
             _,current_ip,_=self.preflight()
             if action=='rollback' and r.get('fixed_version')==r.get('previous'):
                 need(current_ip==r['host'],'The previous portal needs the original server address.')
+        import reinstall
+        reinstall.check_idle(self,r)
         self.stop(r)
         if action=='remove':
             self.service(r,stop=True)
@@ -703,7 +744,14 @@ class Manager:
         new=r.get('previous') if action=='rollback' else 'v'+secrets.token_hex(6)
         dest=self.base/new
         try:
-            if action!='rollback':
+            if action=='rollback':
+                # Revert software, retaining both catalogs and using current data.
+                backup=dest/('retained-'+secrets.token_hex(8)+'.raw')
+                temp=dest/('staged-'+secrets.token_hex(8)+'.raw')
+                copy_sparse(self.folder(r)/'state.raw',temp)
+                os.link(dest/'state.raw',backup)
+                temp.replace(dest/'state.raw')
+            else:
                 dest.mkdir()
                 dest.chmod(0o711)
                 if action=='update':

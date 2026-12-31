@@ -130,4 +130,4 @@ if sys.argv[1]=='usb':
     from workflow import saved
     saved(lambda path,**data:api(data or None,path),work/'export',image)
     if not (work/'boot-4.log').exists():capture('C',address,'library')
-    print('PASS: emulated four-port controller, parallel verified imports, deleted-file recovery and complete image over encrypted SMB')
+    print('PASS: emulated four-port controller, parallel verified imports, deleted-file recovery and complete image over SMB 3.1.1')

@@ -15,6 +15,7 @@ from types import SimpleNamespace
 import zipfile
 
 assert os.geteuid()==0 and os.getenv('RUNNER_ENVIRONMENT')=='github-hosted' and not Path('/etc/truenas').exists()
+combined='--combined' in sys.argv
 artifact=Path('package/Xel-USB-Importer.pyz').resolve()
 sys.path.insert(0,str(artifact))
 import manager, payload, dplus, usb_service as usb
@@ -30,17 +31,22 @@ with tempfile.TemporaryDirectory() as work:
     run('docker','build','-t','xel-offline-dplus',str(folder/'image'))
     keys=folder/'keys'
     keys.mkdir()
-    cfg=manager.seed('192.168.10.5','unused')
+    cfg=manager.read_seed(Path('out')) if combined else manager.seed('192.168.10.5','unused')
     for k in ('server.pem','server.key'):
         (keys/k).write_text(cfg[k])
     for name in ('app-state','usb'):(base/name).mkdir()
     (base/'app-state').chmod(0o700)
     run('chown','-R','10001:10001',str(base/'app-state'),str(keys))
     r=dict(host=cfg['host'],keys=version,lan=dict(name='lab',mac='00',dns=''),capacity=[os.cpu_count(),4],limits=[1,1])
-    run('ip','link','add','xeltest0','type','dummy')
+    if not combined:run('ip','link','add','xeltest0','type','dummy')
     run('ip','link','set','xeltest0','up')
     run('ip','addr','add',r['host']+'/24','dev','xeltest0')
     r['lan'].update(name='xeltest0',mac=Path('/sys/class/net/xeltest0/address').read_text().strip())
+    if combined:
+        import card_link
+        assert card_link.ready(keys,r['host'],45)
+        r.update(combined=True,reader=dict(allocation=[2,4]))
+        threading.Thread(target=card_link.serve_local,args=(base/'usb',keys,r['host'],10001),daemon=True).start()
     spec=dplus.app_config(base,r,version)
     app=spec['services']['web']
     del app['build']
@@ -105,6 +111,40 @@ with Database(root).connect() as conn:
                     return base/'app-state'/'fixture'/row['folder']
                 time.sleep(.2)
             raise AssertionError(job)
+        if combined:
+            for _ in range(25):
+                state=request()
+                if len(state['devices'])==4:break
+                time.sleep(.4)
+            assert state['combined'] and len(state['devices'])==4,state
+            card=next(i for i in state['devices'] if i['provider']=='C')
+            assert request(action='browse',connection=card['connection'])['rows']
+            assert action('a','browse')['rows']
+            from installed_ui import capture
+            capture('Combined',r['host'],'sources')
+            request('/api/performance',profile='Custom',cpu=1,ram_gib=1,slots=2,priority='normal',rate_mib=2)
+            for i,(copy_src,image_src) in enumerate([(card['connection'],'a'*32),('b'*32,card['connection'])]):
+                name='Trial folder '+str(i)
+                request(action='mkdir',name=name,parts=[])
+                job=request(action='image',connection=image_src,parts=[name],folder='',engine='ddrescue' if i else 'xel')
+                copy=request(action='copy',connection=copy_src,parts=[])
+                assert next(complete(copy).rglob('HELLO.TXT')).read_bytes().startswith(b'Saved on fixture-')
+                target=complete(job)/'disk.img'
+                both=[j for j in request()['jobs'] if j['job'] in (job['job'],copy['job'])]
+                assert len(both)==2 and max(j['began'] for j in both)<min(j['finished'] for j in both),both
+                assert target.parent.name==name and target.read_bytes() in [disk('a'),disk('b')]
+                assert (target.parent/'disk.map').is_file()
+                print('PASS: Combined concurrent verified file copy and blank-folder imaging, card', 'image' if i else 'copy')
+            raw.clear()
+            pool.refresh()
+            assert {d['provider'] for d in request()['devices']}=={'C'}
+            request(action='release',connection=card['connection'])
+            assert request('/api/images')['images'][0]['status']=='registered'
+            run(*compose,'up','-d','--force-recreate')
+            ready()
+            assert request()['combined'] and len(request()['jobs'])==4
+            print('PASS: Combined reload, guest reader over private link and simulated standard ports')
+            sys.exit(0)
         assert len(request()['devices'])==2 and action('a','browse')['rows']
         from installed_ui import capture
         capture('D+',r['host'],'browser')
@@ -143,4 +183,4 @@ with Database(root).connect() as conn:
     finally:
         run(*compose,'logs','--tail','50')
         run(*compose,'down')
-        run('ip','link','del','xeltest0')
+        if not combined:run('ip','link','del','xeltest0')

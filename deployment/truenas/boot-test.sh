@@ -36,7 +36,7 @@ docker compose -p xel-ci -f test.json up --build -d
 trap 'docker compose -p xel-ci -f test.json logs --tail 8; docker compose -p xel-ci -f test.json down; sudo ip tuntap del dev xelguest0 mode tap; sudo ip link del br238; sudo ip link del xeltest0' EXIT
 cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
 for d in system state; do qemu-img create -f qcow2 -F raw -b "$PWD/$d.raw" "$d.test"; done
-for boot in 1 2 3 4; do
+for boot in 1 2 3 4 5; do
   extra=()
   disk=system.test
   state=state.test
@@ -48,6 +48,19 @@ for boot in 1 2 3 4; do
     state=factory.test
     qemu-img create -f qcow2 -F raw -b "$PWD/state.raw" "$state"
     cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
+  fi
+  if [[ $boot == 5 ]]; then
+    docker compose -p xel-ci -f test.json down
+    sudo ip addr del "$addr/24" dev xeltest0
+    state=card.test
+    qemu-img create -f qcow2 -F raw -b "$PWD/state.raw" "$state"
+    python3 - <<'PYTHON'
+import json
+from pathlib import Path
+p=Path('seed.raw')
+cfg=json.loads(p.read_bytes().rstrip(bytes(1)))
+p.write_bytes(json.dumps(dict(cfg,reader_only=True)).encode().ljust(1048576,bytes(1)))
+PYTHON
   fi
   if [[ $boot -ge 3 ]]; then
     disk=usb-$boot.test
@@ -69,10 +82,17 @@ for boot in 1 2 3 4; do
   pid=$!
   for t in {1..100}; do
     kill -0 "$pid" 2>/dev/null || break
-    if grep -q XEL_GUEST_READY "$log" 2>/dev/null; then break; fi
+    if grep -Eq "XEL_(GUEST|CARD)_READY" "$log" 2>/dev/null; then break; fi
     if (( t > 18 )) && grep -q 'Traceback' "$log" 2>/dev/null; then sleep 5; break; fi
     sleep 3
   done
+  if [[ $boot == 5 ]]; then
+    grep -q XEL_CARD_READY "$log" || { tail -100 "$log"; kill "$pid" || true; exit 1; }
+    (cd .. && sudo env GITHUB_WORKSPACE="$GITHUB_WORKSPACE" PYTHONPATH=. RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" /tmp/walkthrough/bin/python deployment/truenas/dplus_lab.py --combined) || { tail -100 "$log"; kill "$pid"; exit 1; }
+    kill "$pid" || true
+    wait "$pid" || true
+    continue
+  fi
   if grep -q 'XEL_GUEST_READY ' "$log"; then
     test "$(cat /sys/class/net/br238/carrier)" = 1
     PYTHONPATH=../deployment/truenas python3 -c 'from pathlib import Path; import manager as m; assert m.healthy(m.read_seed(Path(".")),seconds=12); print("PASS: verified the private guest directly over the live bridge")'

@@ -2,6 +2,14 @@
 
 ## Start here
 
+**Run 23H-R3** adds **Combined** for the expansion card and standard USB ports together. The host app writes directly to your selected Xel storage. A private VM reads the dedicated card. The standard USB switch in Settings affects only standard ports. Standalone C uses SMB 3.1.1 and follows server encryption policy. This permits unencrypted SMB on the private bridge if the server allows it. Server-wide settings stay unchanged.
+
+**If you saw “Only stopped Xel guests can change versions” or “No complete managed installation”**, keep your VM, startup entry, shares, accounts and both storage folders. Finish transfers. Use this installer and choose **6** then **REINSTALL**. It checks recorded disks before switching and keeps surviving data. If a VM will not stop, leave it in place, let it shut down normally and retry. Setup never force-stops it.
+
+**To use both sets of ports**, update with **3** and **UPDATE** first if you have the old version. Run the same command again. Choose **7**, type **Combined**, then **SWITCH**. Allow Xel to restart. Open **Connected drives** and choose **All**, **Card** or **Standard USB**. The private network can pause briefly during setup. To return to a single method, use 7 again and enter C or D+.
+
+**For images**, leave **New image folder** empty to use the exact directory shown in the preview. If disk.img, disk.map or an unfinished image is already there, choose another folder or enter a new name. **Transfers** lets you remove a row, remove selected rows or clear shared history across all filters. Undo restores those rows. This never deletes files, images, reports or device history. If release is unconfirmed, check Connected drives before unplugging.
+
 Use the same **Xel-USB-Importer-TrueNAS-25.10-Setup.zip** for an update or a fresh installation. Keep a private copy for later. You need a TrueNAS administrator account, an Apps pool and a shared folder you can open from your computer. Leave automatic network addressing (DHCP) enabled if you use it.
 
 **Who can use Xel?** Anyone who can reach the Xel address can read connected files, start jobs, choose pools, create Xel storage, change settings and permanently delete a saved image. Use a trusted private network. Keep the address off the public internet. TrueNAS still requires administrator access to run the installer.
@@ -25,7 +33,7 @@ Choose **3** for **Update**, then type **UPDATE** when asked. Setup detects the 
 
 ## Xel, install on a new server
 
-1. Choose **C** for the separate Renesas USB card or **D+** for standard USB ports. C sets up its own virtual machine. D+ runs as a custom app. Neither requires Windows.
+1. Choose **C** for the separate Renesas USB card, **D+** for standard USB ports or **Combined** for both. C sets up its own virtual machine. D+ runs as a custom app. Neither requires Windows.
 2. Follow the prompts for **INSTALL** and storage. Choose the number beside the pool you want to use, or **0** to browse first. Setup uses a dedicated file account and a separate dataset. C creates a private SMB share. D+ reads the dataset directly and preserves existing shares. It never formats disks.
 3. Open **Apps → Xel USB Importer → Web UI**. For a certificate warning, compare the SHA-256 fingerprint with the one printed by setup before trusting the page. Bookmark the local name shown by setup so changes to the server address are easier to handle.
 
@@ -41,7 +49,7 @@ Choose **3** for **Update**, then type **UPDATE** when asked. Setup detects the 
 
 ## Current development build
 
-Check the [Run 23H-R2 delivery record](https://github.com/ManethonSega/Xel-USB-Importer/blob/main/docs/RUN_23H_R2.md) before using this build. The installer adds a local startup entry for the Xel resource controller and the D+ USB helper. Removal deletes that entry. Choose **7** in setup to switch between C and D+. Finish or pause transfers first. The switch copies private Xel state and reuses the same import folder. The old VM is kept stopped when changing to D+. Switching back needs the dedicated card. Retain all original files and partial output. This switch has not been validated on a real NAS. No physical hardware qualification has been performed.
+Check the [Run 23H-R3 delivery record](https://github.com/ManethonSega/Xel-USB-Importer/blob/main/docs/RUN_23H_R3.md) before using this build. The installer adds a local startup entry for the Xel resource controller and the D+ USB helper. Removal deletes that entry. Choose **7** in setup to switch between C, D+ and Combined. Finish or pause transfers first. The switch copies private Xel state and reuses the same import folder. The old VM is kept stopped when changing to D+. Switching back needs the dedicated card. Retain all original files and partial output. This switch has not been validated on a real NAS. No physical hardware qualification has been performed.
 
 ## If you get stuck
 

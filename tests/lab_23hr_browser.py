@@ -1,5 +1,6 @@
 """Browser journey with generated ISO media and simulated USB transport.
 Use PYTHONPATH=. python tests/lab_23hr_browser.py <screenshot directory>.
+Append --r3-only to run just the image, stop and shared history checks.
 Needs Chromium, the HTTPS browser test dependencies, GNU ddrescue, the
 packaged rescue adapter and xel-fs-reader. Never enumerate host devices.
 """
@@ -9,7 +10,7 @@ from unittest.mock import patch
 from types import SimpleNamespace
 import hashlib, hmac, json, os, socket, subprocess, sys, tempfile, time, threading
 import uvicorn
-from playwright.sync_api import sync_playwright, expect
+from playwright.sync_api import sync_playwright, expect, Error as PlaywrightError
 from test_hybrid_iso import hybrid_iso, usb, QualificationReader, create_app, auth, PAYLOAD
 from xel_importer import managed_rescue
 
@@ -24,11 +25,12 @@ def exercise(method, work, gallery, stack):
     # The small ISO copy can finish between two UI refreshes. Hold the
     # actual worker at a progress update, without fabricating any counts.
     written, proceed = threading.Event(), threading.Event()
+    hold_image, lost_receipt = threading.Event(), threading.Event()
     meter = usb.meter
 
     def observe(row, stage, count, total):
         meter(row, stage, count, total)
-        if count and row.get("action") == "copy" and not written.is_set():
+        if count and (row.get("action") == "copy" or hold_image.is_set()) and not written.is_set():
             written.set()
             if not proceed.wait(30):
                 raise TimeoutError("Live transfer was never observed")
@@ -42,7 +44,7 @@ def exercise(method, work, gallery, stack):
             raise AssertionError('Image browser requested a disconnected source')
         stream.read = lambda start, n: data[start:start + n]
         stream.check = lambda: None
-        stream.close = lambda: True
+        stream.close = lambda: not lost_receipt.is_set()
         return stream
     stack.enter_context(patch.object(usb, 'channel', channel))
 
@@ -111,7 +113,142 @@ def exercise(method, work, gallery, stack):
         def usb_jobs():
             return page.evaluate('fetch("/api/usb").then(r=>r.json()).then(data=>data.jobs)')
 
+        def image_and_history():
+            # Use real form submission, including the browser's own validation.
+            dest = trial / 'sega tries'
+            dest.mkdir()
+            devices[:] = [item]
+            page.goto(origin + '/#drives')
+            cards = page.locator('#transfers article')
+            jobs = page.locator('[data-view="jobs"]')
+            field = page.locator('#copy-folder')
+
+            def open_image(folder):
+                page.locator('#drives').get_by_role('button', name='Create disk image', exact=True).click()
+                page.locator('#copy-pool').select_option('trial')
+                page.locator('#copy-folders').get_by_text(dest.name, exact=True).click()
+                expect(page.locator('#copy-path')).to_have_text('/mnt/Trial/Xel/sega tries')
+                page.locator('#engines input[value="xel"]').check()
+                field.fill(folder)
+
+            open_image('')
+            expect(page.locator('#final-path')).to_contain_text('/mnt/Trial/Xel/sega tries/disk.img')
+            snap('blank-image-folder')
+            page.locator('#copy-start').click()
+            assert not field.evaluate('n => n.validity.valueMissing'), field.evaluate('n => n.validationMessage')
+            expect(page.locator('#copy-dialog')).not_to_be_visible()
+            expect(page.locator('#copy-folder-label')).to_contain_text('New image folder (optional)')
+            image = cards.filter(has_text='/mnt/Trial/Xel/sega tries/disk.img')
+            browse = image.get_by_role('link', name='Browse saved image')
+            browse.wait_for()
+            assert (dest / 'disk.img').read_bytes() == data
+            assert (dest / 'disk.map').is_file()
+            devices.clear()
+            browse.click()
+            page.locator('#image-inspect:enabled').click()
+            page.locator('#result-groups button').filter(has_text='DOCS').first.click()
+            page.locator('#recovery-entries').get_by_text('HELLO.TXT', exact=False).first.wait_for()
+            page.locator('#select-shown').click()
+            page.locator('#recovery-name').fill('FromTrial')
+            with page.expect_response(lambda r: r.url.endswith('/recover') and r.request.method == 'POST') as recovery:
+                page.locator('#recover-start').click()
+            assert recovery.value.ok, recovery.value.text()
+            recovery_id = recovery.value.json()['job']
+            page.locator(f'#jobs li[data-job-id="{recovery_id}"][data-state="completed"]').wait_for(timeout=60000)
+            assert next((output / 'FromTrial').rglob('HELLO.TXT')).read_bytes() == PAYLOAD
+            print('PASS: R3-20 blank folder, exact nested Trial image and disconnected browsing', flush=True)
+
+            devices.append(item)
+            page.goto(origin + '/#drives')
+            for name, state in [('Confirmed', 'Stopped, drive released'),
+                                ('Unconfirmed', 'Stopped, checking drive release')]:
+                open_image(name)
+                written.clear()
+                proceed.clear()
+                hold_image.set()
+                if name == 'Unconfirmed':
+                    lost_receipt.set()
+                stopped = cards.filter(has_text=f'/sega tries/{name}/disk.img')
+                try:
+                    page.locator('#copy-start').click()
+                    assert written.wait(10), 'Image worker did not report progress'
+                    expect(stopped).to_be_visible()
+                    expect(stopped.get_by_text('Remove from history', exact=True)).to_have_count(0)
+                    with page.expect_response(lambda r: r.url.endswith('/api/usb') and
+                                              r.request.method == 'POST' and
+                                              r.request.post_data_json.get('action') == 'stop') as stop:
+                        stopped.get_by_role('button', name='Stop', exact=True).click()
+                    assert stop.value.ok, stop.value.text()
+                    expect(stopped).to_contain_text('Stopping')
+                finally:
+                    proceed.set()
+                    hold_image.clear()
+                expect(stopped).to_contain_text(state, timeout=10000)
+                for stale in ('Creating disk image', 'Verifying image', ' remaining'):
+                    expect(stopped).not_to_contain_text(stale)
+                assert any(f.stat().st_size for f in (dest / name).glob('*.partial'))
+                snap('stopped-' + name.lower())
+                if name == 'Confirmed':
+                    go('drives')
+            print('PASS: R3-21 stopped image, confirmed and unconfirmed release, retained partials', flush=True)
+
+            # Compare both USB and archive cards, including rows outside a filter.
+            archive = page.locator(f'#transfers article[data-job="{recovery_id}"]')
+            archive.wait_for()
+            before = cards.count()
+            keep = {f:f.read_bytes() for root in (output, trial) for f in root.rglob('*') if f.is_file()}
+            undo = page.get_by_role('button', name='Undo', exact=True)
+            stopped.get_by_role('button', name='Remove from history', exact=True).click()
+            expect(stopped).to_have_count(0)
+            expect(cards).to_have_count(before - 1)
+            undo.click()
+            expect(stopped).to_be_visible()
+            expect(cards).to_have_count(before)
+            image.get_by_role('checkbox').check()
+            archive.get_by_role('checkbox').check()
+            expect(page.locator('#entry-count')).to_contain_text('2 selected')
+            jobs.get_by_role('button', name='Remove selected').click()
+            expect(cards).to_have_count(before - 2)
+            expect(image).to_have_count(0)
+            expect(archive).to_have_count(0)
+            undo.click()
+            expect(cards).to_have_count(before)
+            expect(archive).to_be_visible()
+            page.locator('#filters').get_by_text('Scheduled', exact=True).click()
+            expect(cards).to_have_count(0)
+            expect(page.locator('#entry-count')).to_contain_text(f'{before} removable')
+            jobs.get_by_role('button', name='Clear all history').click()
+            expect(page.locator('#history-result')).to_contain_text(f'{before} removed')
+            page.locator('#filters').get_by_text('All', exact=True).click()
+            expect(cards).to_have_count(0)
+            snap('history-cleared')
+            other = browser.new_page(ignore_https_errors=True)
+            try:
+                other.goto(origin + '/#jobs')
+                expect(other.locator('[data-view="jobs"]')).to_be_visible()
+                expect(other.locator('#entry-count')).to_contain_text('0 removable')
+                expect(other.locator('#transfers article')).to_have_count(0)
+                expect(other.locator('#summary')).to_contain_text('Hybrid ISO')
+                expect(other.locator('#seen')).to_contain_text('Hybrid ISO')
+                other.locator('#rail a[href="#drives"]').click()
+                expect(other.locator('[data-view="drives"]')).to_contain_text('Check drive release')
+                report = other.request.get(origin + '/api/archive-jobs/' + recovery_id)
+                assert report.ok and report.json()['state'] == 'completed'
+                for path, content in keep.items():
+                    assert path.read_bytes() == content, path
+                undo.click()
+                expect(cards).to_have_count(before)
+                other.goto(origin + '/#jobs')
+                expect(other.locator('#transfers article')).to_have_count(before, timeout=10000)
+            finally:
+                other.close()
+            print('PASS: R3-19 individual, selected and filtered clear all, undo, shared state and files', flush=True)
+
         try:
+            if '--r3-only' in sys.argv:
+                os.environ['XEL_EXTRA']=json.dumps([dict(id='trial',location='/mnt/Trial/Xel')])
+                image_and_history()
+                return
             page.goto(origin)
             expect(page.locator('#method')).to_contain_text(method)
             expect(page.locator('#overview')).to_contain_text('/mnt/apps-pool/Xel')
@@ -356,9 +493,13 @@ def exercise(method, work, gallery, stack):
             for f,expected in keep.items():
                 assert f.read_bytes()==expected, f
             print('PASS: remove, restore, cancel and delete image only, recovered bytes and map preserved', flush=True)
+            image_and_history()
         except Exception:
-            page.screenshot(path=gallery / (method[0] + '-failure.png'), full_page=True)
-            print(page.locator('body').inner_text()[-1600:], flush=True)
+            try:
+                page.screenshot(path=gallery / (method[0] + '-failure.png'), full_page=True)
+                print(page.locator('body').inner_text()[-1600:], flush=True)
+            except PlaywrightError as error:
+                print('Browser diagnostics unavailable:', error, flush=True)
             raise
         finally:
             proceed.set()

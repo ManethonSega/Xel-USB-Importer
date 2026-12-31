@@ -115,6 +115,7 @@ func main() {
     w.WriteHeader(status)
     title := "C / Dedicated USB card"
     if os.Getenv("XEL_METHOD")=="D+" {title="D+ / Standard USB ports"}
+    if os.Getenv("XEL_COMBINED")=="1" {title="Combined / Card + Standard USB"}
     fmt.Fprint(w,strings.Replace(string(page),"OPTION C &nbsp; / &nbsp; SERVER", title,1))
  }
  relay := &httputil.ReverseProxy{Transport: transport, Rewrite: func(p *httputil.ProxyRequest) {

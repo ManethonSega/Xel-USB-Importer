@@ -83,7 +83,7 @@ const XelUI=(()=>{
     document.body.prepend(bar,rail);theme();
   }
   function update(data){
-    document.getElementById("method").textContent=data.method==="D+"?"D+  /  Standard USB ports":"C  /  Dedicated USB card";
+    document.getElementById("method").textContent=data.combined?"Combined  /  Card + Standard USB":data.method==="D+"?"D+  /  Standard USB ports":"C  /  Dedicated USB card";
     const count=data.jobs.filter(j=>j.running).length+(data.archive||[]).filter(j=>["running","queued"].includes(j.state)).length;
     document.getElementById("running-link").textContent=count?count+" active or queued":"Transfers";
   }

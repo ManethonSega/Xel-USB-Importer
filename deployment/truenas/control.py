@@ -25,12 +25,12 @@ def startup(manager,r,command=None):
     def entries():
         return manager.call("initshutdownscript.query",[["comment","=",label]])
     rows=entries()
-    m.need(len(rows)<=1,'Duplicate Xel startup entries. Check the TrueNAS startup list.')
-    if rows:
-        prior=rows[0]
+    for prior in rows:
         m.need(prior['type']=='COMMAND' and prior['when']=='POSTINIT' and
                ('--unit=xel-'+r['id']+' ') in prior['command'] and
                str(manager.base)+'/' in prior['command'],'The Xel startup command changed outside setup.')
+    for duplicate in rows[1:]:
+        manager.call('initshutdownscript.delete',duplicate['id'])
     if command is None:
         if rows:manager.call('initshutdownscript.delete',rows[0]['id'])
         return
@@ -57,7 +57,7 @@ def manage(manager,r,stop=False):
     binary=manager.folder(r)/'control.pyz'
     temp=binary.with_name('controller-'+os.urandom(8).hex())
     with zipfile.ZipFile(manager.payload.path) as source,zipfile.ZipFile(temp,'x') as out:
-        for name in ('manager.py','dplus.py','usb_service.py','control.py','reinstall.py','transition.py','payload.py'):
+        for name in ('manager.py','dplus.py','usb_service.py','card_link.py','control.py','reinstall.py','transition.py','payload.py'):
             out.writestr(name,source.read(name))
         out.writestr('__main__.py','from control import run\nrun()\n')
     temp.chmod(0o600)
@@ -116,7 +116,8 @@ def resize(manager,r,data):
     cpu,ram=(data['requested'][k] for k in ('cpu','ram_gib'))
     if not all(type(v) in (float,int) and math.isfinite(v) and v>0 for v in (cpu,ram)):return
     info=manager.call('system.info')
-    if cpu>info['cores'] or ram*m.GIB>info['physmem']:return
+    reserved=r['reader']['allocation'][1] if r.get('combined') else 0
+    if cpu>info['cores'] or (ram+reserved)*m.GIB>info['physmem']:return
     if r.get('method')=='D+':
         if [cpu,ram]==r['limits']:return
         m.need(manager.portal_owned(),'Unexpected app configuration.')
@@ -272,8 +273,21 @@ def run():
     started=time.monotonic()
     message=""
     helper=None
+    card=original.get('reader',{}).get('card') if original.get('combined') else None
+    def allowed():
+        names=unused()
+        if not card:return names
+        return {name for name in names if all('pci_'+p.name.replace(':','_').replace('.','_')!=card
+                for p in (Path('/sys/class/block')/name).resolve().parents)}
+    def relay():
+        import card_link
+        thread=threading.Thread(target=card_link.serve_local,args=(base/'usb',base/original['keys']/'keys',
+                       original['host'],original.get('web_uid',10001)),daemon=True)
+        thread.start()
+        return thread
+    bridge=relay() if card else None
     def launch():
-        thread=threading.Thread(target=usb_service.serve,args=(base/'usb',unused,original.get('web_uid',10001)),daemon=True)
+        thread=threading.Thread(target=usb_service.serve,args=(base/'usb',allowed,original.get('web_uid',10001)),daemon=True)
         thread.start()
         return thread
     if original.get('method')=='D+':helper=launch()
@@ -290,6 +304,7 @@ def run():
                     continue
                 if original.get('method')=='D+' and (helper is None or not helper.is_alive()):
                     helper=launch()
+                if card and not bridge.is_alive():bridge=relay()
                 data=status(manager,r)
                 request=exchange(manager,r,message)
                 if request and 'pool' in request:

@@ -13,7 +13,7 @@ import manager as m
 def report(manager,r):
     missing=[]
     if not manager.apps():missing.append("TrueNAS app")
-    if r.get("method")!="D+" and not manager.vms():missing.append("virtual machine")
+    if (r.get("method")!="D+" or r.get("combined")) and not manager.vms():missing.append("virtual machine")
     if r.get("removed"):missing.append("previously removed installation")
     for share in shares(r):
         path=Path(share['path'])

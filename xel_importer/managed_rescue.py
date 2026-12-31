@@ -87,9 +87,11 @@ def acquire(state, source, sector, target, row, check, pacer, meter):
                             raise SourceDenied('Drive returned an incomplete block.')
                         if pacer:
                             pacer.wait(n, check)
+                        # Let ddrescue write this requested extent while we hash it.
+                        left.sendall(b'\1')
+                        left.sendall(data)
                         if pos % BLOCK == 0 and n == min(BLOCK, size-pos):
                             source_hashes[pos] = hashlib.sha256(data).digest()
-                        left.sendall(b'\1'+data)
                         received = min(total, received+n)
                         row['done'] = done+received
                         meter(row, stage, received, total)

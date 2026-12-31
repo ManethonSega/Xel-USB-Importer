@@ -398,5 +398,203 @@ class Reinstall(unittest.TestCase):
             self.assertEqual((p.stat().st_ino, p.read_bytes()), expected)
 
 
+class PendingChange(unittest.TestCase):
+    """R3-02/03. Each retry starts from its own interrupted C installation."""
+    retained = Reinstall.retained
+    launch = Reinstall.launch
+
+    def setUp(self):
+        Reinstall.setUp(self)
+        self.retained('C')
+        (self.base / 'Trial').mkdir()
+        original = self.server.call
+
+        def call(op, *args, **kw):
+            if op == 'vm.stop':
+                self.assertFalse(args[1]['force'] or args[1]['force_after_timeout'])
+            if op == 'vm.device.update':
+                vm = self.server.vms[0]
+                self.assertEqual(vm['status']['state'], 'STOPPED')
+                self.assertFalse(vm['autostart'])
+            if op == 'sharing.smb.update':
+                # The single-share fixture updates the last row regardless of id.
+                next(s for s in self.server.shares if s['id'] == args[0]).update(args[1])
+                return True
+            rows = original(op, *args, **kw)
+            if op == 'pool.query':
+                rows.append(dict(name='Trial', status='ONLINE'))
+            if op == 'sharing.smb.query' and args and args[0]:
+                key, _, value = args[0][0]
+                return [s for s in rows if s[key] == value]
+            return rows
+
+        self.server.call = call
+        self.launch('2', '2', 'DESTINATION')
+        self.launch('3', 'UPDATE')  # Retain a genuine rollback target for option 4.
+        self.old = self.manager.locate()
+        trial = Path(self.old['extra'][0]['path']) / 'saved.img'
+        self.assertEqual(trial.parent.parent, self.base / 'Trial')
+        trial.write_bytes(b'Trial image')
+        self.snapshot[trial] = (trial.stat().st_ino, trial.read_bytes())
+        self.datasets = self.server.datasets.copy()
+        # Power loss after the durable pending record, before changing any disk.
+        with patch.object(m.Manager, 'switch', side_effect=KeyboardInterrupt), \
+                self.assertRaises(KeyboardInterrupt):
+            self.launch('3', 'UPDATE')
+        self.server.call('vm.start', self.old['vm'], {'overcommit': False})
+        self.pending = self.manager.locate()
+        self.assertTrue(self.pending['ready'])
+        self.assertEqual(self.pending['restore'], self.pending['current'])
+        self.assertEqual(self.pending['current'], self.old['current'])
+        self.assertNotEqual(self.pending['pending'], self.old['current'])
+        self.assertEqual(self.manager.validate(self.pending)['status']['state'], 'RUNNING')
+        self.server.events.clear()
+
+    def check_result(self, action):
+        r = self.manager.locate()
+        self.assertFalse({'pending', 'restore', 'adding'}.intersection(r))
+        for marker in ('transition.json', 'reinstall.json'):
+            self.assertFalse((self.manager.base / marker).exists())
+        self.assertEqual(r['id'], self.old['id'])
+        self.assertEqual(r['share'], self.old['share'])
+        self.assertEqual(r['extra'], self.old['extra'])
+        self.assertEqual(self.server.datasets, self.datasets)
+        self.assertNotIn('pool.dataset.delete', self.server.events)
+        for path, expected in self.snapshot.items():
+            self.assertEqual((path.stat().st_ino, path.read_bytes()), expected)
+        self.assertEqual((self.manager.folder(self.old) / 'state.raw').read_bytes(),
+                         b'old jobs and settings')
+        if action == '5':
+            self.assertTrue(r['removed'])
+            self.assertFalse(self.server.scripts or self.server.apps or self.server.vms)
+            self.assertTrue(all(not s['enabled'] for s in self.server.shares))
+            return
+        self.assertTrue(r['ready'])
+        self.assertEqual(len(self.server.scripts), 1)
+        self.assertIn(r['current'], self.server.scripts[0]['command'])
+        self.assertTrue(self.manager.portal_owned())
+        self.assertEqual([app['state'] for app in self.server.apps], ['RUNNING'])
+        if action == '7':
+            self.assertEqual(r.get('method', 'C'), 'D+')
+            self.assertEqual(self.server.vms[0]['status']['state'], 'STOPPED')
+            state = self.manager.base / r['state'] / 'state.sqlite'
+        else:
+            vm = self.manager.validate(r)
+            self.assertEqual(vm['status']['state'], 'RUNNING')
+            self.assertTrue(vm['autostart'])
+            state = self.manager.folder(r) / 'state.raw'
+        self.assertEqual(state.read_bytes(), b'old jobs and settings')
+        if action in ('3', '6'):
+            self.assertNotEqual(r['current'], self.old['current'])
+        if action == '4':
+            self.assertEqual(r['current'], self.old['previous'])
+        if action == '1':
+            self.assertEqual(r['current'], self.old['current'])
+
+    def test_reinstall_or_reproduce_6_5_3(self):
+        # Reproduce the reported sequence only while a retry is still needed.
+        failures = []
+        for choice, answer in [('6', 'REINSTALL'), ('5', 'REMOVE'), ('3', 'UPDATE')]:
+            try:
+                self.launch(choice, answer)
+                break
+            except m.Stop as exc:
+                failures.append((choice, str(exc)))
+                self.assertEqual(self.manager.locate(), self.pending)
+        self.assertEqual(failures, [])
+        self.check_result('6')
+
+    def test_repair(self):
+        self.launch('1')
+        self.check_result('1')
+        self.assertNotIn('vm.device.update', self.server.events)
+        self.assertNotIn('vm.stop', self.server.events)
+
+    def test_running_partial_switch_shutdown_failure_then_retry(self):
+        vm = self.server.vms[0]
+        vm['autostart'] = True
+        # A previous attempt moved only the first disk before the VM restarted.
+        first = vm['devices'][0]['attributes']
+        first['path'] = str(self.manager.base / self.pending['pending'] / 'system.raw')
+        self.server.fail = 'vm.stop'
+        with self.assertRaises(m.Stop):
+            self.launch('1')
+        self.assertEqual(vm['status']['state'], 'RUNNING')
+        self.assertTrue(vm['autostart'])
+        self.assertNotIn('vm.device.update', self.server.events)
+        self.assertEqual(self.manager.locate(), self.pending)
+        self.server.fail = None
+        self.launch('1')
+        self.check_result('1')
+        self.assertEqual(self.server.events.count('vm.device.update'), 1)
+
+    def test_completed_switch_lost_startup_reply(self):
+        self.manager.stop(self.pending)
+        self.manager.switch(self.pending, self.pending['pending'])
+        self.manager.start(self.pending)
+        (self.manager.folder(self.pending)/'state.raw').write_bytes(b'new history')
+        self.server.events.clear()
+        self.launch('1')
+        r=self.manager.locate()
+        self.assertEqual(r['current'],self.pending['current'])
+        self.assertFalse(r.get('pending'))
+        self.assertNotIn('vm.stop',self.server.events)
+        self.launch('4','ROLLBACK')
+        self.assertEqual((self.manager.folder(self.manager.locate())/'state.raw').read_bytes(),b'new history')
+
+    def test_unrecognized_disk_kept(self):
+        vm = self.server.vms[0]
+        foreign = str(self.base / 'Trial' / 'unrelated.raw')
+        vm['devices'][1]['attributes']['path'] = foreign
+        with self.assertRaises(m.Stop):
+            self.launch('6', 'REINSTALL')
+        self.assertEqual(vm['devices'][1]['attributes']['path'], foreign)
+        self.assertEqual(self.manager.locate(), self.pending)
+        self.assertNotIn('vm.stop', self.server.events)
+        self.assertNotIn('vm.device.update', self.server.events)
+
+    def test_update(self):
+        self.launch('3', 'UPDATE')
+        self.check_result('3')
+
+    def test_rollback(self):
+        self.launch('4', 'ROLLBACK')
+        self.check_result('4')
+
+    def test_remove(self):
+        self.launch('5', 'REMOVE')
+        self.check_result('5')
+
+    def test_running_work_prevents_shutdown_after_reconciliation(self):
+        import reinstall
+
+        # Exercise the live status check normally reserved for a packaged payload.
+        with patch.object(reinstall, 'Payload', Payload), \
+                patch.object(control, 'status', return_value={'active_jobs': 1}), \
+                self.assertRaises(m.Stop):
+            self.launch('5', 'REMOVE')
+        self.assertEqual(self.server.vms[0]['status']['state'], 'RUNNING')
+        self.assertFalse({'vm.stop', 'vm.delete', 'vm.device.update', 'app.delete'}
+                         .intersection(self.server.events))
+        self.launch('5', 'REMOVE')
+        self.check_result('5')
+
+    def test_change_method(self):
+        import transition
+
+        def export(manager, receipt, staging):
+            self.assertEqual(manager.validate(receipt)['status']['state'], 'STOPPED')
+            tree = staging / 'copy'
+            tree.mkdir()
+            (tree / 'state.sqlite').write_bytes((manager.folder(receipt) / 'state.raw').read_bytes())
+            return tree
+
+        # Only the ext4 export is simulated. Run the actual state transfer and deploy.
+        with patch.object(transition, 'read_guest', export), \
+                patch.object(transition.shutil, 'which', return_value='/usr/sbin/debugfs'):
+            self.launch('7', 'D+', 'SWITCH')
+        self.check_result('7')
+
+
 if __name__ == '__main__':
     unittest.main()

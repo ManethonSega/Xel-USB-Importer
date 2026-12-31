@@ -6,7 +6,7 @@ test -e boot-2.log
 # Prevent package post-install scripts from starting default file sharing on the runner.
 export DEBIAN_FRONTEND=noninteractive
 sudo systemctl mask smbd.service nmbd.service samba-ad-dc.service
-sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends samba
+sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends samba cifs-utils
 sudo install -d -m 0755 /run/samba
 # Bind only the private guest bridge. Map the random share login to the test
 # runner inside this private Samba database. No TrueNAS users or settings.
@@ -44,6 +44,11 @@ disable spoolss = yes
 path = {root}/export
 valid users = {user}
 read only = no
+[sealed]
+path = {root}/export
+valid users = {user}
+read only = no
+smb encrypt = required
 """)
 subprocess.run(['sudo','smbpasswd','-c',str(root/'lab.conf'),'-s','-a',user],input=(secret+'\n')*2,text=True,check=True)
 for letter in 'ab':
@@ -76,3 +81,35 @@ sudo sed -i -e s/0x1912/0x1b36/g -e s/0x0014/0x000d/g scratch/opt/xel-importer/g
 sudo cmp ../deployment/truenas/managed.conf scratch/etc/systemd/system/xel-c-authority.service.d/managed.conf
 sudo umount scratch
 trap - EXIT
+# Measure only the destination leg with the same SMB dialect and byte stream.
+python3 - <<'PY'
+import os,json,time,subprocess,tempfile,hashlib
+from pathlib import Path
+cfg=json.loads(Path('seed.raw').read_bytes().rstrip(b'\0'))
+data=os.urandom(2**20)
+check=hashlib.sha256(data*64).digest()
+with tempfile.NamedTemporaryFile(mode='w') as creds:
+    creds.write("username="+cfg["share"]+"\npassword="+cfg['secret']+"\n")
+    creds.flush()
+    for label,share in [('negotiated',cfg['share']),('required','sealed'),('direct',None)]:
+        path=Path('scratch' if share else 'export')/'destination-probe'
+        if share:
+            opts=f'credentials={creds.name},vers=3.1.1,nosharesock,uid={os.getuid()},gid={os.getgid()}'
+            subprocess.run(['sudo','mount','-t','cifs','//10.231.79.1/'+share,'scratch','-o',opts],check=True)
+        try:
+            state='local'
+            if share:
+                result=json.loads(subprocess.check_output(['sudo','smbstatus','-s',str(Path('lab.conf').resolve()),'--json']))
+                state=[v.get('encryption',{}).get('cipher','unknown') for v in result['tcons'].values() if v.get('service')==share]
+            start=time.monotonic()
+            cpu=time.process_time()
+            with path.open('xb') as f:
+                for _ in range(64):f.write(data)
+                f.flush()
+                os.fsync(f.fileno())
+            with path.open('rb') as f:assert hashlib.file_digest(f,'sha256').digest()==check
+            print('Destination verified',label,state,'64 MiB wall %.4fs client CPU %.4fs'%(time.monotonic()-start,time.process_time()-cpu))
+            path.unlink()
+        finally:
+            if share:subprocess.run(['sudo','umount','scratch'],check=True)
+PY

@@ -9,6 +9,53 @@ import manager
 
 
 SetupDuringPoll = fixture.SetupDuringPoll
+PendingChange = fixture.PendingChange
+
+class Combined(unittest.TestCase):
+    setUp=fixture.Reinstall.setUp
+    retained=fixture.Reinstall.retained
+    launch=fixture.Reinstall.launch
+
+    @patch('card_link.ready',return_value=True)
+    def test_change_both_directions(self,ready):
+        original=self.retained('D+')
+        self.launch('7','Combined','SWITCH')
+        r=self.manager.locate()
+        self.assertTrue(r['combined'])
+        self.assertEqual(len(self.server.scripts),1)
+        self.assertIn('XEL_COMBINED',self.server.compose['services']['web']['environment'])
+        self.assertEqual(self.manager.validate(r['reader'])['status']['state'],'RUNNING')
+        self.assertEqual(r['dataset'],original['dataset'])
+        self.assertNotIn('secret',manager.read_seed(self.manager.folder(r['reader'])))
+        self.launch('3','UPDATE')
+        self.launch('6','REINSTALL')
+        r=self.manager.locate()
+        self.assertEqual((self.manager.base/r['state']/'state.sqlite').read_bytes(),b'old jobs and settings')
+        self.launch('7','D+','SWITCH')
+        self.assertFalse(self.manager.locate().get('combined'))
+        self.assertEqual(self.server.vms[0]['status']['state'],'STOPPED')
+        self.launch('7','Combined','SWITCH')
+        self.launch('5','REMOVE')
+        self.assertFalse(self.server.vms or self.server.apps or self.server.scripts)
+        for f,(_,content) in self.snapshot.items():self.assertEqual(f.read_bytes(),content)
+
+    @patch('card_link.ready',return_value=True)
+    def test_fresh(self,ready):
+        self.launch('Combined','1','INSTALL')
+        self.assertTrue(self.manager.locate()['combined'])
+        self.assertEqual(len(self.server.vms),1)
+        self.assertEqual(len(self.server.apps),1)
+        self.assertFalse(self.server.shares)
+
+    @patch('card_link.ready',return_value=False)
+    def test_card_missing(self,ready):
+        original=self.retained('D+')
+        with self.assertRaises(manager.Stop):self.launch('7','Combined','SWITCH')
+        self.assertFalse(self.manager.locate().get('combined'))
+        self.assertFalse(self.server.vms)
+        self.assertTrue(self.manager.portal_owned())
+        self.assertEqual(self.manager.locate()['dataset'],original['dataset'])
+
 
 class Lifecycle(fixture.Reinstall):
     def enlarge(self, method):

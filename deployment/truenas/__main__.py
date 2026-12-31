@@ -60,10 +60,17 @@ def run(api,args,payload):
     manager=Manager(api,payload,lambda line:print('  •',line,flush=True))
     heading('Install or update on TrueNAS')
     r=manager.locate()
+    if r and (manager.base/'card-change.json').is_file() and not args.check:
+        import transition
+        print('  Restoring your previous card settings after an interruption.')
+        r=transition.recover_reader(manager)
     if r and (manager.base/'transition.json').is_file() and not args.check:
         import transition
         print('  Restoring your previous configuration after an interrupted switch.')
         r=transition.restore(manager,json.loads((manager.base/'transition.json').read_text()))
+    if r and (manager.base/'method-change.json').is_file() and not args.check:
+        import transition
+        r=transition.restore_selection(manager)
     if r and r.get('method')=='D+' and (manager.base/'reinstall.json').is_file() and not args.check:
         marker=manager.base/'reinstall.json'
         data=json.loads(marker.read_text())
@@ -93,12 +100,20 @@ def run(api,args,payload):
         print('  Read-only checks passed. Server address:',host)
         print('  No app, VM, permissions or network settings changed.')
         return
+    add_card=False
     if not r:
         print('  C   Dedicated USB expansion card (managed VM)')
         print('  D+  Standard USB ports (TrueNAS app and local USB helper)')
-        method=input('  Choose C or D+: ').strip().upper()
-        need(method in ('C','D+'),'Choose C or D+.')
-    print('  Option',method)
+        print('  Combined  Both at once (recommended with the dedicated card and standard ports)')
+        method=input('  Choose C, D+ or Combined: ').strip().upper()
+        need(method in ('C','D+','COMBINED'),'Choose C, D+ or Combined.')
+        if method=='COMBINED':
+            from manager import pci
+            pci(api)
+            method='D+'
+            add_card=True
+    print('  Option','Combined' if add_card or (r or {}).get('combined') else method)
+    if add_card:print('  Setup adds a read-only card VM and a private bridge. Network access may pause briefly.')
     print('  Setup registers a local startup service for Xel resources and D+ USB reads.')
     print('  Anyone who can reach the Xel address can read connected files and change settings.')
     import reinstall
@@ -111,6 +126,8 @@ def run(api,args,payload):
         print('  5  Remove application     7  Change method    0  Exit')
         action={'1':'repair','2':'destination','3':'update','4':'rollback','5':'remove','6':'reinstall','7':'change'}.get(input('  Choose an option: ').strip())
         if not action:return
+    if r and method=='C' and r.get('pending') and r.get('restore') and manager.vms() and action=='change':
+        r=manager.maintain('repair')
     if action in ('reinstall','repair') and r and (r.get('ready') or r.get('removed')):
         print('  Keep existing folders, imports, images and history. Reconnect private Xel shares.')
         print('  Finish or pause transfers first. Xel will restart.')
@@ -127,15 +144,21 @@ def run(api,args,payload):
         print('  Xel started. Open Connected drives to see the current USB status.')
     elif action=='change':
         import transition
-        print('  Switch to', 'C (dedicated USB card)' if method=='D+' else 'D+ (standard USB ports)')
-        print('  Finish or pause transfers and unplug the USB drives. Imports stay where they are.')
+        current='COMBINED' if r.get('combined') else method
+        print('  Current method:',current)
+        print('  C  Dedicated card     D+  Standard ports     Combined  Both at once')
+        target=input('  Choose C, D+ or Combined (0 to exit): ').strip().upper()
+        if target in ('0',current):return
+        need(target in ('C','D+','COMBINED'),'Choose C, D+ or Combined.')
+        print('  Xel will restart. Finish or pause transfers and unplug USB drives. Imports stay in place.')
+        if target=='COMBINED':print('  The host app will use both sources. The card VM reads over its private bridge.')
         if input('  Type SWITCH to proceed: ').strip()!='SWITCH':return
-        r=transition.change(manager,r)
+        r=transition.select(manager,r,target)
     elif method=='D+':
         import dplus
         pool=None
         if action=='destination' or action in ('install','update') and not (r or {}).get('dataset'):
-            pool=location(api)
+            pool=location(api,dplus=True)
             if action=='destination' and not pool:return
         if action!='repair' and input('  Type '+action.upper()+' to proceed: ').strip()!=action.upper():return
         r=dplus.deploy(manager,r,action,pool)
@@ -168,6 +191,9 @@ def run(api,args,payload):
         if action=='remove':
             print('  Removed the app and VM. Private disks and imports are retained.')
             return
+    if add_card or r.get('combined') and action in ('reinstall','repair','update'):
+        import transition
+        r=transition.combined(manager,r,True)
     cfg=read_seed(manager.folder(r))
     if isinstance(payload,Payload):
         import control

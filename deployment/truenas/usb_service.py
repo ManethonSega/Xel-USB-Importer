@@ -61,7 +61,7 @@ def inspect(node, allow):
     medium = digest([value(usb/'serial'),value(node/'device/wwid'),model,size,sector])
     dev = (node/'dev').read_text().strip()
     generation = digest([value(Path('/proc/sys/kernel/random/boot_id')),dev,seq,medium])
-    return dict(model=model,port=usb.name,sector=sector,bytes=size,medium=medium,
+    return dict(model=model,port=usb.name,link_mbps=value(usb/"speed"),driver=next((p.joinpath("driver").resolve().name for p in node.resolve().parents if p.joinpath("driver").resolve().name in ("uas","usb-storage")),None),sector=sector,bytes=size,medium=medium,
                 observation=generation,connection=generation[:32],read_only=True,eligible=True)
 
 
@@ -98,6 +98,7 @@ class Inventory:
         self.lock = threading.RLock()
         self.rows = {}
         self.busy = set()
+        self.receipts = {}
         self.detail = ""
         self.failed = False
         self.errors = []
@@ -144,7 +145,7 @@ class Inventory:
     def status(self):
         with self.lock:
             return dict(ok=not self.failed,detail=self.detail if self.failed else '',state='docker-hotplug',qualified=False,
-                        enabled=not self.flag.exists(),errors=self.errors,
+                        enabled=not self.flag.exists(),busy=len(self.busy),errors=self.errors,
                         sources=[row for _,row in self.rows.values()])
 
     def acquire(self,key):
@@ -177,6 +178,7 @@ class Handler(socketserver.StreamRequestHandler):
                 fd = None
                 with pool.lock:
                     pool.busy.discard(key)
+                    pool.receipts[key,job] = True
         try:
             while data:=self.rfile.readline(4096):
                 if not data.endswith(b'\n'):
@@ -188,18 +190,21 @@ class Handler(socketserver.StreamRequestHandler):
                     close()
                     reply.update(released=True)
                 elif op=='status':
-                    reply = pool.status()
+                    reply = dict(pool.status(),binary=1)
+                elif op=='released-v1':
+                    reply.update(released=bool(q.get('job')) and (q['connection'],q['job']) in pool.receipts)
                 elif op=='helper' and fd is None:
                     pool.toggle(q['enabled'])
                 elif op=='acquire' and fd is None and q['operator']==1 and q['destination']=='managed-read':
-                    uuid.UUID(hex=q['job'])
+                    job=q['job']
+                    uuid.UUID(hex=job)
                     key = q['connection']
                     fd,node,row = pool.acquire(key)
-                elif op in ('read','check') and fd is not None:
+                elif op in ('read','read-v1','check') and fd is not None:
                     check(fd,node)
                     if not read_only(fd) or pool.flag.exists():
                         raise OSError('Protection changed')
-                    if op=='read':
+                    if op!='check':
                         n,pos = q['length'],q['offset']
                         if not (type(n) is int and type(pos) is int and 0<n<=1048576 and 0<=pos<=row['bytes']-n):
                             raise ValueError('Range')
@@ -208,11 +213,17 @@ class Handler(socketserver.StreamRequestHandler):
                             if exc.errno!=errno.EIO:raise
                             check(fd,node)
                             if not read_only(fd) or self.server.pool.flag.exists():raise
-                            self.wfile.write(b'{"ok":true,"media_error":true}\n')
+                            self.wfile.write(json.dumps(dict(ok=True,media_error=True,job=job,
+                                connection=key,offset=pos,length=n)).encode()+b'\n')
                             continue
                         if len(block)!=n:
                             raise OSError('Short read')
                         check(fd,node)
+                        if op=='read-v1':
+                            reply.update(connection=key,job=job,offset=pos,length=n)
+                            self.wfile.write(json.dumps(reply).encode()+b'\n')
+                            self.wfile.write(block)
+                            continue
                         reply.update(data=base64.b64encode(block).decode('ascii'))
                 else:
                     return

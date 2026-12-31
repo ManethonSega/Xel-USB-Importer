@@ -125,6 +125,9 @@ def availability(observed):
     # only after the administrator reapplies an independently reviewed limit.
     if os.environ.get('XEL_MANAGED_USB')=='1' and os.environ.get('XEL_HOST_CAPACITY'):
         cpu,ram,_=json.loads(os.environ['XEL_HOST_CAPACITY'])
+        if os.getenv('XEL_COMBINED'):
+            # VM memory is assigned separately. Virtual CPUs share the host scheduler.
+            ram-=json.loads(os.environ['XEL_COMBINED'])[1]
         return cpu,ram
     ceiling=_admin_ceiling()
     if ceiling is not None:return min(observed["affinity"],ceiling[0]),ceiling[1]
@@ -199,7 +202,7 @@ def describe(db, observed=None):
                          for name,(c,m,j) in profiles(observed).items()},
             "maximum": {"cpu":max_cpu,"ram_gib":max_mem,"slots":None if os.environ.get("XEL_MANAGED_USB")=="1" else MAX_SLOTS,"deep_slots":prefs["slots"] if os.environ.get("XEL_MANAGED_USB")=="1" else 1},
             "effective_slots": prefs["slots"], "effective_deep_slots": prefs["deep_slots"],
-            "rate_scope":"The application rate applies to aggregate managed file-copy payload. Visible kernel io.max limits apply to named block devices across the cgroup; they do not prove a USB or SMB bandwidth cap. No application-enforced imaging/recovery rate."}
+            "rate_scope":"Shared across USB copies, recovery and imaging. Blank means unlimited." if os.getenv('XEL_MANAGED_USB')=='1' else "The application rate applies to aggregate managed file-copy payload. Visible kernel io.max limits apply to named block devices across the cgroup; they do not prove a USB or SMB bandwidth cap. No application-enforced imaging/recovery rate."}
 
 class CopyPacer:
     """Shared payload limiter for all copy workers. Bounded waiting and cancellation."""

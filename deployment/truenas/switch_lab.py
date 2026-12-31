@@ -45,6 +45,11 @@ with tempfile.TemporaryDirectory() as work, patch.object(m,'safe_directory'),pat
     assert d2['method']=='D+' and d2['dataset']==d['dataset']
     assert (manager.base/d2['state']/'state.sqlite').read_bytes()==state.read_bytes()
     assert len(api.apps)==1 and api.vms[0]['status']['state']=='STOPPED'
-    c2=transition.change(manager,d2)
+    with patch('card_link.ready',return_value=True):
+        dual=transition.combined(manager,d2,True)
+        assert dual['combined'] and len(api.vms)==1 and api.vms[0]['status']['state']=='RUNNING'
+        assert (manager.base/dual['state']/'state.sqlite').read_bytes()==state.read_bytes()
+        (manager.base/dual['state']/'transfer-history.json').write_bytes(b'{}')
+        c2=transition.select(manager,dual,'C')
     assert c2['vm']==c['vm'] and len(api.vms)==1 and manager.validate(c2)
     print('PASS: offline state, share identity and method changes with a simulated NAS API.')

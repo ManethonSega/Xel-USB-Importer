@@ -79,7 +79,7 @@ def mount_share(cfg,root=ROOT):
     try:
         if not root.is_mount():
             run('mount','-t','cifs',source,root,'-o',
-                'credentials=/run/xel-smb,vers=3.1.1,seal,uid=10001,gid=10001,forceuid,forcegid,file_mode=0600,dir_mode=0700,nosuid,nodev,noexec')
+                'credentials=/run/xel-smb,vers=3.1.1,uid=10001,gid=10001,forceuid,forcegid,file_mode=0600,dir_mode=0700,nosuid,nodev,noexec')
     finally:
         creds.unlink(missing_ok=True)
     require(guest_install.mount_source(root) == source,'Wrong archive')
@@ -120,6 +120,20 @@ def apply_limits(previous):
 def setup(cfg):
     require(c_authority.guest_guard(), 'Automount guard failed')
     bind_data()
+    if cfg.get('reader_only'):
+        import card_link
+        TLS.mkdir(exist_ok=True)
+        for name in ('server.pem','server.key'):
+            write(TLS/name,cfg[name])
+        write(ETC/'c-source-policy.json',json.dumps(controller()),mode=0o644)
+        write(ETC/'c-authority-policy.json',json.dumps({
+            'purpose':'disposable-guest-qualification','peer_uid':10001,'peer_gid':10001,
+            'worker_uid':10002,'worker_gid':10002,'destinations':[]}))
+        if (DATA/'factory').exists():
+            c_authority.init_state()
+            (DATA/'factory').unlink()
+        run('systemctl','start','xel-c-authority')
+        return card_link.serve_guest()
     bundle = Path('xel-dev-linux-amd64.tar')
     image = guest_install.verify(bundle)
     require(image == Path('image-id').read_text().strip(), 'Image identity mismatch')

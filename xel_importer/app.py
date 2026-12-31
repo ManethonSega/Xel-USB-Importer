@@ -692,6 +692,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     def diagnostic_report(request: Request,download: bool=False):
         uid=operator(request)
         data=diagnostics.report(db,uid,mode,secure,app.state.adapter if mode in ("C","D+") else None)
+        if managed:managed_usb.diagnostic_snapshot(data,app.state.usb,mode)
         if download:
             return JSONResponse(data,headers={"Content-Disposition":"attachment; filename=xel-diagnostics.json"})
         return data
@@ -1287,7 +1288,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         app.state.jobs.wake.set()
         result=performance.describe(db)
         with app.state.jobs.lock:
-            result["active_jobs"]=len(app.state.jobs.active)
+            result["active_jobs"]=len(app.state.jobs.active)+len(app.state.jobs.usb_active)
             result["active_large_previews"]=int(app.state.jobs.preview_image is not None)
             result["active_source_previews"]=int(app.state.jobs.preview_source is not None)
         result["slot_change_pending"]=result["active_jobs"]+result["active_large_previews"]+result["active_source_previews"]>result["effective_slots"]
@@ -1319,7 +1320,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                 AND (saved.id IS NULL OR (saved.root_id IN(SELECT root_id FROM root_grants WHERE user_id=jobs.user_id)
                      AND saved.root_id NOT IN(SELECT root_id FROM root_review)))
                 ORDER BY CASE WHEN jobs.state IN ('running','queued') THEN 0 ELSE 1 END,
-                CASE WHEN jobs.state IN ('running','queued') THEN job_controls.queue_order END,jobs.created DESC LIMIT 200""",(uid,uid))
+                CASE WHEN jobs.state IN ('running','queued') THEN job_controls.queue_order END,jobs.created DESC"""+('' if managed else ' LIMIT 200'),(uid,uid))
             result=[]
             for row in rows:
                 d=dict(row)

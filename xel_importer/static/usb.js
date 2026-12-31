@@ -170,9 +170,14 @@ async function explore(item,action,path=[],page=0,query="",openFirst=false){
   box.scrollTop=Number(sessionStorage.getItem("pos-"+key)||0);
   box.onscroll=()=>sessionStorage.setItem("pos-"+key,String(box.scrollTop));
 }
+let providerFilter="All";
+const providerName=id=>id==="C"?"Card":id==="D+"?"Standard USB":"";
+function sourceLine(item){
+  return [providerName(item.provider),"USB port "+item.port.split("/").pop(),item.link_mbps&&item.link_mbps+" Mbit/s link",item.driver].filter(Boolean).join(" · ");
+}
 function drive(item,busy,writable){
   const n=document.createElement("article");
-  n.append(text("h3",(item.label||item.model)+" · "+size(item.bytes)),text("p","USB port "+item.port.split("/").pop()+" · "+(item.eligible && item.read_only?"Read-only protection verified":"Waiting for protection or release")));
+  n.append(text("h3",(item.label||item.model)+" · "+size(item.bytes)),text("p",sourceLine(item)+" · "+(item.eligible && item.read_only?"Read-only protection verified":"Waiting for protection or release")));
   if(busy)n.append(text("small","In use. New transfers queue automatically. Browse when the current read finishes."));
   else if(!item.eligible||!item.read_only)n.append(text("small",item.reason||"Waiting for read-only access."));
   const group=document.createElement("div");group.className="actions";
@@ -209,6 +214,7 @@ const rate=n=>n>0&&n<1e5?size(n)+"/s":((n||0)/1e6).toFixed(1)+" MB/s";
 function job(row){
   const n=document.createElement("article"),progress=document.createElement("progress");n.dataset.job=row.job;
   n.append(text("h3",row.model+" · "+({image:"Disk image",copy:"File copy",recover:"Recovery"}[row.action]||row.action)),text("p",row.stage));
+  if(row.provider)n.append(text("small",providerName(row.provider)+(row.port?" · "+row.port:"")));
   const active=row.running&&row.stage===row.phase;
   if(row.current_file){
     const file=text("h4",(row.file_number&&row.file_count?"File "+row.file_number+" of "+row.file_count+"   ·   ":"")+row.current_file);
@@ -224,12 +230,12 @@ function job(row){
   progress.setAttribute("aria-label","Overall progress");
   const phase=active&&row.action==="image";
   const total=phase?row.phase_total:row.total,done=phase?row.phase_done:row.done;
-  n.append(text("h4",row.action==="image"?row.phase||"Image":"Overall progress"));
+  n.append(text("h4",row.action==="image"?active?row.phase:"Image progress":"Overall progress"));
   if(total){progress.max=total;progress.value=done;n.append(progress);}
   n.append(text("p",size(done)+(total?" / "+size(total)+" · "+(done/total*100).toFixed(1)+"%":" · Total unknown")));
   const speed=active&&Date.now()/1000-row.updated<4?row.speed:0;
-  if(row.phase)n.append(text("p",(row.running?rate(speed)+" now · ":"")+rate(row.average)+" average · "+duration(row.elapsed)+" elapsed"+
-    (row.running?" · "+(speed&&total?duration((total-done)/speed):"Calculating")+" remaining":"")));
+  if(row.phase)n.append(text("p",(active?rate(speed)+" now · ":"")+rate(row.average)+" average · "+duration(row.elapsed)+" elapsed"+
+    (active?" · "+(speed&&total?duration((total-done)/speed):"Calculating")+" remaining":"")));
   if(row.action==="image")n.append(text("p",(row.engine==="ddrescue"?"GNU ddrescue":"Xel reader")+" · "+(row.read_errors||0)+" read errors · "+size(row.missing_bytes||0)+" missing"));
   if(row.action!=="image")n.append(text("p",row.files+" files verified · "+row.skipped+" skipped"));
   const dest=[row.destination||row.root,row.folder,row.output_path].filter(Boolean).join("/");
@@ -262,7 +268,7 @@ for(const control of document.querySelectorAll(".repairUSB")){
     control.textContent="Checking USB service…";
     try{
       const data=await usb({action:"repair"});await refresh();
-      control.textContent=data.enabled===false?"Connected · USB is off":data.error||"Connected · "+data.devices.length+" drives";
+      control.textContent=data.enabled===false&&!data.combined?"Connected · USB is off":data.error||"Connected · "+data.devices.length+" drives";
     }finally{setTimeout(()=>control.textContent="Repair USB service",4000);}
   });
 }
@@ -276,7 +282,8 @@ function showLimits(data,fill){
   if(data.physical)by("budget").textContent+=" · "+data.physical+" physical cores";
   if(data.guest)by("budget").textContent+=" · VM now "+data.guest.cpu+" vCPU / "+data.guest.ram_gib.toFixed(2)+" GiB. Increasing beyond this restarts the Xel VM after active jobs finish.";
   else if(latest.method==="D+")by("budget").textContent+=" · CPU and RAM changes restart the app after active jobs finish.";
-  by("system").textContent=(latest.method||"C")+" · "+(latest.error||"USB service connected")+" · "+(latest.devices||[]).length+" drives · "+size(k.memory_used||0)+" memory in use";
+  if(latest.reader_vm)by("budget").textContent+=" · Separate card reader VM uses "+latest.reader_vm[0]+" vCPU / "+latest.reader_vm[1]+" GiB.";
+  by("system").textContent=(latest.combined?"Combined":latest.method||"C")+" · "+(latest.error||"USB service connected")+" · "+(latest.devices||[]).length+" drives · "+size(k.memory_used||0)+" memory in use";
   if(Number.isFinite(k.cpu_usage_usec)){
     const now=performance.now();
     if(lastCPU&&now>lastCPU.time&&k.cpu_usage_usec>=lastCPU.count){
@@ -337,10 +344,24 @@ async function refresh(){
     by("seen").replaceChildren(...[...new Set([...(data.history||[]).map(d=>(d.label||d.model)+" · "+d.port+" · "+new Date(d.seen*1000).toLocaleString()),...data.devices.map(d=>d.model+" · "+size(d.bytes)),...data.jobs.map(j=>j.model+" · "+new Date(j.started*1000).toLocaleString())])].map(v=>text("p",v)));
     if(!by("seen").children.length)by("seen").textContent="No drives recorded yet.";
     by("health").textContent=data.error || (data.devices.length?"Only protected drives can be read.":"Connect a USB drive to begin.");
+    const warnings=data.jobs.filter(j=>j.release==="pending"&&!j.running);
+    by("release-warning").hidden=!warnings.length;
+    by("release-warning").textContent=warnings.map(j=>"Check drive release · "+j.model+" · Refresh or use Repair USB service before disconnecting.").join("  ");
     const running=data.jobs.filter(j=>j.running).map(j=>j.connection);
-    const stamp=JSON.stringify([data.devices,running,writable]);
+    const stamp=JSON.stringify([data.devices,running,writable,providerFilter,data.providers]);
     if(stamp!==last){
-      by("drives").replaceChildren(...data.devices.map(d=>drive(d,running.includes(d.connection),writable)));
+      const sources=by("source-filters");
+      sources.hidden=!data.combined;
+      if(data.combined){
+        sources.replaceChildren(...["All","C","D+"].map(id=>{
+          const b=button(id==="All"?"All":providerName(id),async()=>{providerFilter=id;await refresh();});
+          b.setAttribute("aria-pressed",id===providerFilter);return b;
+        }));
+        for(const [id,state] of Object.entries(data.providers))if(state==="offline"){
+          sources.append(button("Reconnect "+providerName(id),async()=>{await usb({action:"repair",provider:id});await refresh();}));
+        }
+      }
+      by("drives").replaceChildren(...data.devices.filter(d=>!data.combined||providerFilter==="All"||d.provider===providerFilter).map(d=>drive(d,running.includes(d.connection),writable)));
       renderTools();renderTree();last=stamp;
     }
     by("space").textContent=writable?size(current.free)+" free. Choose a folder or create one below.":"No writable storage selected. Choose a pool in Settings. You can still browse drives.";
@@ -446,13 +467,46 @@ function renderTools(){
   }
 }
 let reportStamp="";
+const marked=new Set();
+let lastRemoval=null;
+function updateCount(){
+  const ids=latest.transfer_history?.eligible||[];
+  for(const key of marked)if(!ids.includes(key))marked.delete(key);
+  by("entry-count").textContent=marked.size+" selected · "+ids.length+" removable across all filters";
+  by("remove-selected").disabled=!marked.size;
+  by("clear-history").disabled=!ids.length;
+}
+async function removeRows(ids,undo){
+  const res=await request("usb",{action:"transfer-history",ids,undo});
+  lastRemoval=undo?null:res;
+  by("undo-history").hidden=!lastRemoval?.ids.length;
+  by("history-result").textContent=res.ids.length+(undo?" restored.":" removed from Transfers.");
+  marked.clear();
+  await refresh();
+  updateCount();
+}
+by("clear-history").onclick=handle(()=>removeRows(latest.transfer_history.eligible));
+by("remove-selected").onclick=handle(()=>removeRows([...marked]));
+by("undo-history").onclick=handle(()=>removeRows(lastRemoval.ids,lastRemoval.token));
+function historyCard(card,key){
+  if(!(latest.transfer_history?.eligible||[]).includes(key))return card;
+  const line=text("div",""),pick=document.createElement("input"),label=text("label"," Select");
+  pick.type="checkbox";pick.checked=marked.has(key);line.className="line";
+  pick.setAttribute("aria-label","Select "+card.querySelector("h3").textContent);
+  pick.onchange=()=>{if(pick.checked)marked.add(key);else marked.delete(key);updateCount();};
+  label.prepend(pick);line.append(label,button("Remove from history",()=>removeRows([key])));card.append(line);
+  return card;
+}
 function renderJobs(){
-  const category=j=>j.running?(j.scheduled>Date.now()/1000?"Scheduled":"Active"):j.errors?.length||j.paused||j.retry||j.skipped||j.missing_bytes?"Needs attention":"Completed";
-  const list=latest.jobs.filter(j=>filter==="All"||category(j)===filter);
+  updateCount();
+  const hidden=new Set(latest.transfer_history?.hidden||[]);
+  const category=j=>j.running?(j.scheduled>Date.now()/1000?"Scheduled":"Active"):j.errors?.length||j.cancelled||j.release==="pending"||j.paused||j.retry||j.skipped||j.missing_bytes?"Needs attention":"Completed";
+  const list=latest.jobs.filter(j=>!hidden.has("usb:"+j.job)&&(filter==="All"||category(j)===filter));
   const focus=document.activeElement,jobId=focus.closest("[data-job]")?.dataset.job;
-  by("transfers").replaceChildren(...(list.length?list.map(job):[text("p","No transfers yet.")]));
+  by("transfers").replaceChildren(...(list.length?list.map(j=>historyCard(job(j),"usb:"+j.job)):[text("p","No transfers yet.")]));
   if(!latest.archive)by("transfers").append(text("p","Image job status unavailable. Reconnecting…"));
   for(const j of latest.archive||[]){
+    if(hidden.has("archive:"+j.id))continue;
     const group=j.state==="running"?"Active":j.state==="queued"?(j.not_before>Date.now()/1000?"Scheduled":"Active"):j.state==="completed"?"Completed":"Needs attention";
     if(filter!=="All"&&filter!==group)continue;
     const card=text("article","");
@@ -464,11 +518,11 @@ function renderJobs(){
     if(j.speed)card.append(text("p",rate(j.speed)));
     card.append(link("Job controls and report","/archive#history-panel"));
     if(!by("transfers").querySelector("article"))by("transfers").replaceChildren();
-    by("transfers").append(card);
+    card.dataset.job=j.id;by("transfers").append(historyCard(card,"archive:"+j.id));
   }
   if(jobId&&!focus.isConnected){
     const same=[...by("transfers").children].find(a=>a.dataset.job===jobId);
-    [...(same?.querySelectorAll("button,a")||[])].find(el=>el.textContent===focus.textContent)?.focus({preventScroll:true});
+    [...(same?.querySelectorAll("button,a,input")||[])].find(el=>el.textContent===focus.textContent)?.focus({preventScroll:true});
   }
   const reports=by("summary"),stamp=JSON.stringify(latest.jobs.filter(j=>!j.running));
   if(stamp===reportStamp)return;
@@ -530,8 +584,8 @@ async function start(item,action,selection=[],chain=false){
   for(const r of dialog.querySelectorAll("[name=reader]"))r.checked=r.value===by("engine").value;
   by("hierarchy").hidden=!selectedCopy;
   by("keep-tree").checked=new Set(selection.map(p=>p.slice(0,-1).join("/"))).size>1;
-  name.value=selectedCopy?"":"Xel-"+suffix;name.required=image;
-  by("copy-folder-label").firstChild.textContent=image?"New image folder":"New folder (optional)";
+  name.value=selectedCopy?"":"Xel-"+suffix;name.required=false;
+  by("copy-folder-label").firstChild.textContent=image?"New image folder (optional)":"New folder (optional)";
   by("copy-when").value=by("when").value;
   submit.textContent=image?"Create disk image":action==="recover"?"Start recovery":"Start copying";
   const choices=latest.destinations.filter(d=>d.free!=null);

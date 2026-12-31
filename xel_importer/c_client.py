@@ -47,6 +47,7 @@ class AuthorityReleaseUnconfirmed(SourceDenied):
 class QualificationReader:
     def __init__(self, record, job, operator, destination, authorized, *, path=SOCKET, expected_uid=0, capture=False, expected_connection=None, scan=False):
         self.capture=capture is True
+        self.binary=False
         self.record=record
         self.authorized=authorized
         self.lock=threading.RLock()
@@ -72,6 +73,8 @@ class QualificationReader:
                     and matches[0].get("connection")!=expected_connection):
                 raise SourceDenied("No unique independently reviewed source epoch")
             self._check()
+            self.binary=isinstance(record,ManagedObservation) and status.get("binary")==1
+            self.path,self.uid,self.job,self.connection=path,expected_uid,job,matches[0]["connection"]
             acquire_attempted=True
             grant=self._request({"op":"acquire-capture" if self.capture else "acquire-scan" if scan else "acquire","connection":matches[0]["connection"],"job":job,
                            "operator":operator,"destination":destination})
@@ -126,20 +129,26 @@ class QualificationReader:
             raise SourceDenied("Invalid source range")
         with self.lock:
             if self._release_only:raise SourceDenied("Source awaiting release")
+            self._check_between_requests()
             try:
-                self._check()
-                result=self._request({"op":"read","offset":offset,"length":length})
+                result=self._request({"op":"read-v1" if self.binary else "read","offset":offset,"length":length})
+                if self.binary:
+                    if (result.get('job'),result.get('connection'),result.get('offset'),result.get('length'))!=(
+                            self.job,self.connection,offset,length):
+                        raise SourceDenied('Unexpected source or block')
                 if result.get("media_error") and isinstance(self.record,ManagedObservation):
-                    self._check()
                     raise MediaReadError("Drive reported a read error.")
-                payload=base64.b64decode(result["data"],validate=True)
+                if self.binary:
+                    payload=self.stream.read(length)
+                else:
+                    payload=base64.b64decode(result["data"],validate=True)
                 if len(payload)!=length:raise SourceDenied("Unexpected response length")
-                self._check()
-                return payload
             except MediaReadError:raise
             except (OSError,ValueError,TypeError,KeyError,SourceDenied) as exc:
                 self._disconnect()
-                raise SourceDenied("Source interrupted; preserve partial output") from exc
+                raise SourceDenied("Source interrupted. Preserve partial output.") from exc
+            self._check_between_requests()
+            return payload
 
     def mounted_import(self,digest,mask=1,*,renew=None):
         with self.lock:
@@ -250,4 +259,20 @@ class QualificationReader:
                 self.released=False
             finally:
                 self._disconnect()
+            if self.binary and not self.released:
+                self.released=release_receipt(self.path,self.uid,self.job,self.connection)
             return self.released
+
+
+def release_receipt(path,uid,job,connection):
+    try:
+        with socket.socket(socket.AF_UNIX) as peer:
+            peer.settimeout(2)
+            peer.connect(str(path))
+            if struct.unpack('3i',peer.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))[1]!=uid:return False
+            with peer.makefile('rwb') as stream:
+                stream.write(json.dumps(dict(op='released-v1',job=job,connection=connection)).encode()+b'\n')
+                stream.flush()
+                reply=json.loads(stream.readline(1024))
+                return reply.get('ok') is True and reply.get('released') is True
+    except (OSError,ValueError,AttributeError):return False

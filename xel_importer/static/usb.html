@@ -6,7 +6,7 @@
 <div id="overview"></div>
 </section>
 <section data-view="drives" hidden><h1 tabindex="-1">Connected drives</h1><p class="lead">Browse your files or choose a drive to copy, image or recover.</p>
-<div class="line"><button class="secondary repairUSB">Repair USB service</button><button id="refresh" class="secondary">Refresh</button><span id="health" role="status"></span></div><div id="drives"></div>
+<div class="line"><button class="secondary repairUSB">Repair USB service</button><button id="refresh" class="secondary">Refresh</button><span id="health" role="status"></span></div><div id="source-filters" class="line tabs" hidden></div><p id="release-warning" role="status" hidden></p><div id="drives"></div>
 </section>
 <section data-view="browser" hidden><h1 tabindex="-1">File explorer</h1><p class="lead">Browse a connected drive or open a saved image.</p>
 <section id="browser" class="explorer"><button id="sources-toggle" aria-controls="tree" aria-expanded="true" class="secondary">Drives, images and destinations</button><aside id="tree"></aside><div class="listing">
@@ -23,7 +23,11 @@
 <p><a href="#preferences">Manage storage pools</a></p>
 </section>
 <section data-view="jobs" hidden><h1 tabindex="-1">Transfers</h1><p class="lead">Track your transfers, inspect a job or change the defaults for new work.</p>
-<div class="line tabs" id="filters"></div><p id="throughput" role="status"></p><div id="transfers"></div><div class="panel"><h2>New job defaults</h2><label>Schedule new jobs <input type="datetime-local" id="when"></label><label>Imaging engine<select id="engine"><option value="xel">Xel reader</option><option value="ddrescue">GNU ddrescue</option></select></label>
+<div class="line tabs" id="filters"></div>
+<div class="line"><button class="secondary" id="clear-history">Clear all history</button>
+<button class="secondary" id="remove-selected" disabled>Remove selected</button>
+<span id="entry-count"></span><button id="undo-history" hidden>Undo</button></div>
+<small>History is shared across browsers. Clearing it keeps all files, images and reports.</small><p id="history-result" role="status"></p><p id="throughput" role="status"></p><div id="transfers"></div><div class="panel"><h2>New job defaults</h2><label>Schedule new jobs <input type="datetime-local" id="when"></label><label>Imaging engine<select id="engine"><option value="xel">Xel reader</option><option value="ddrescue">GNU ddrescue</option></select></label>
 <label>Extra attempts per unreadable image sector<input id="retries" type="number" min="0" step="1" value="1"></label>
 <a href="/archive#history-panel">Image and recovery jobs</a></div>
 </section>
@@ -34,7 +38,7 @@
 <p>Changes apply to new transfers. Active transfers keep their destinations.</p><form id="add-destination"><label>Storage pool and dataset<select id="choose-pool"></select></label>
 <label>New destination folder<input id="new-destination" required></label><button>Create and use destination</button></form>
 <p id="destination-status" role="status"></p>
-<p id="helper-row" hidden><label><input id="helper" type="checkbox"> Use standard USB ports</label></p>
+<p>To change USB sources, open setup and choose 7. Select C, D+ or Combined to use both.</p><p id="helper-row" hidden><label><input id="helper" type="checkbox"> Use standard USB ports</label></p>
 <button class="secondary repairUSB">Repair USB service</button></section></div>
 </section>
 <section data-view="limits" hidden><h1 tabindex="-1">Performance</h1><p class="lead">Adjust resources and see what TrueNAS actually applied.</p>

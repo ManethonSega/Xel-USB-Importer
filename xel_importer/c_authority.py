@@ -517,13 +517,24 @@ class Authority:
                 self.current={}
                 self.health="blocked"
 
+    @staticmethod
+    def link(record):
+        for p in Path(record.path).parents:
+            if (p/'busnum').is_file():
+                try:speed=(p/'speed').read_text().strip()
+                except OSError:speed=None
+                driver=next((x.joinpath('driver').resolve().name for x in Path(record.path).parents
+                             if x.joinpath('driver').resolve().name in ('usb-storage','uas')),None)
+                return dict(link_mbps=speed,driver=driver)
+        return {}
+
     def status(self):
         self.refresh()
         with self.lock:
             recorded=set(self.journal.holders) if self.journal is not None else set()
             return {"state":self.health,**({"detail":self.detail} if self.managed else {}),"protected":sum(r.read_only and r.eligible for r in self.current.values()),
                     "candidates":len(self.current),"busy":len(recorded|set(self.leases)),"qualified":False,
-                    "sources":[{"connection":cid,"port":r.port,"model":r.model,"bytes":r.size,
+                    "sources":[{**(self.link(r) if self.managed else {}),"connection":cid,"port":r.port,"model":r.model,"bytes":r.size,
                                 "medium":hashlib.sha256(str((getattr(r,"serial_hint",None),r.model,r.size,r.sector,r.port)).encode()).hexdigest(),"sector":r.sector,"eligible":r.eligible,"read_only":r.read_only,"reason":r.reason,"observation":record_token(r)} for cid,r in self.current.items()]}
 
     def _checks(self, cid, record, claim):
@@ -691,13 +702,22 @@ class Handler(socketserver.StreamRequestHandler):
         renewal=ExitStack()
         worker=None; cid=None; mounted=False
         try:
+            def release():
+                nonlocal worker
+                authority.release(cid,worker)
+                worker=None
+                if getattr(authority,'managed',False):
+                    vars(self.server).setdefault('receipts',{})[cid,job]=True
             while True:
                 data=self.rfile.readline(MAX_REQUEST+1)
                 if not data:return
                 if len(data)>MAX_REQUEST or not data.endswith(b"\n"):raise SourceDenied("Invalid frame")
                 req=json.loads(data); op=req.get("op") if isinstance(req,dict) else None
                 if op=="status" and set(req)=={"op"}:
-                    _send(self.wfile,{"ok":True,**authority.status()})
+                    _send(self.wfile,{"ok":True,"binary":1,**authority.status()})
+                elif op=="released-v1" and worker is None:
+                    _send(self.wfile,dict(ok=True,released=bool(req.get("job")) and
+                          (req["connection"],req["job"]) in self.server.receipts))
                 elif (uid==authority.config.peer_uid and type(authority) is Authority and worker is None
                       and op=='guest-released' and set(req)=={'op','key','epoch'}):
                     key,epoch=req['key'],req['epoch']
@@ -717,6 +737,7 @@ class Handler(socketserver.StreamRequestHandler):
                     cid=req["connection"]
                     factory=authority.acquire if op in ("acquire","acquire-scan") else getattr(authority,"acquire_capture",None)
                     if not callable(factory):raise SourceDenied("Acquisition operation denied")
+                    job=req["job"]
                     worker=factory(cid,req["job"],req["operator"],req["destination"])
                     mounted=False
                     if op=='acquire-scan':
@@ -765,23 +786,28 @@ class Handler(socketserver.StreamRequestHandler):
                         _send(self.wfile,{"ok":False,"error":"Native acquisition interrupted"})
                     finally:
                         for fd in fds:os.close(fd)
-                elif op=="read" and set(req)=={"op","offset","length"} and worker is not None:
+                elif op in ("read","read-v1") and set(req)=={"op","offset","length"} and worker is not None:
                     if type(req["length"]) is not int or not 0<req["length"]<=MAX_READ:
                         raise SourceDenied("Read exceeds bound")
                     try:payload=worker.read(req["offset"],req["length"])
                     except MediaReadError:
                         if not getattr(authority,"managed",False):raise
                         worker.read(0,0)
-                        _send(self.wfile,{"ok":True,"media_error":True})
+                        _send(self.wfile,dict(ok=True,media_error=True,job=job,connection=cid,
+                                              offset=req['offset'],length=req['length']))
                         continue
                     if native:pulse(native)
-                    _send(self.wfile,{"ok":True,"data":base64.b64encode(payload).decode("ascii")})
+                    if op=="read-v1":
+                        _send(self.wfile,dict(ok=True,job=job,connection=cid,offset=req["offset"],length=len(payload)))
+                        self.wfile.write(payload)
+                    else:
+                        _send(self.wfile,{"ok":True,"data":base64.b64encode(payload).decode("ascii")})
                 elif op=="check" and set(req)=={"op"} and worker is not None:
                     worker.read(0,0)
                     if native:pulse(native)
                     _send(self.wfile,{"ok":True})
                 elif op=="release" and set(req)=={"op"} and worker is not None:
-                    authority.release(cid,worker); worker=None; cid=None
+                    release(); cid=None
                     renewal.close();native=None
                     _send(self.wfile,{"ok":True,"released":True})
                 else:raise SourceDenied("Operation denied")
@@ -791,7 +817,7 @@ class Handler(socketserver.StreamRequestHandler):
         finally:
             with renewal:
                 if worker is not None:
-                    try:authority.release(cid,worker)
+                    try:release()
                     except SourceDenied:pass
 
 
@@ -799,6 +825,7 @@ class Server(socketserver.ThreadingMixIn,socketserver.UnixStreamServer):
     daemon_threads=True
     request_queue_size=MAX_CLIENTS
     def __init__(self,path,authority):
+        self.receipts={}
         self.authority=authority; self.clients=threading.BoundedSemaphore(MAX_CLIENTS)
         super().__init__(str(path),Handler)
     def process_request(self,request,address):
@@ -913,9 +940,9 @@ def init_state():
     finally:os.close(fd)
 
 
-def admin_status(*,enabled=None):
+def admin_status(*,enabled=None,path=None):
     with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
-        conn.settimeout(15);conn.connect(str(SOCKET))
+        conn.settimeout(3 if path else 15);conn.connect(str(path or SOCKET))
         _,uid,_=struct.unpack("3i",conn.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
         if uid!=0:raise SourceDenied("Authority server is not root-owned")
         with conn.makefile("rwb") as stream:

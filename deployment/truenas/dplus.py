@@ -41,6 +41,9 @@ def app_config(base,r,version):
            bind(base/r.get('tls_version',r['keys'])/('web-keys' if 'tls_version' in r else 'keys'),'/tls',True),
            bind(base/'usb','/run/xel-importer-authority',True)]
     env={'XEL_MANAGED_USB':'1','XEL_HOST_CAPACITY':json.dumps(r['capacity'] if len(r['capacity'])==3 else [*r['capacity'],None]),'XEL_ADMIN_CPU_MAX':str(r['capacity'][0]),'XEL_ADMIN_RAM_MAX_GIB':str(r['capacity'][1])}
+    if r.get('combined'):
+        spec['services']['portal']['environment']['XEL_COMBINED']='1'
+        env['XEL_COMBINED']=json.dumps(r['reader']['allocation'])
     if r.get('quotas'):env['XEL_QUOTAS']=json.dumps(r['quotas'])
     if r.get('dataset'):
         if Path(r['dataset']).name not in r.get('offline',[]):
@@ -81,7 +84,13 @@ def deploy(manager,r,action,pool=None):
     m.need(r.get('method')=='D+','Choose the installed method to update.')
     if manager.apps():
         m.need(manager.portal_owned(),'An existing app configuration differs from this installation.')
+    if action in ('update','remove','rollback','destination'):
+        import reinstall
+        reinstall.check_idle(manager,r)
     if action=='remove':
+        if r.get('combined'):
+            import transition
+            transition.park(manager,r,remove=True)
         if manager.apps():call('app.delete',m.APP,{'remove_images':False,'remove_ix_volumes':False},job=True)
         manager.service(r,stop=True)
         for rec in r.get('extra',[]):manager.disable_share(rec)

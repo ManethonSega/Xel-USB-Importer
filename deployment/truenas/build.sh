@@ -51,7 +51,7 @@ EOF
 for unit in autofs.service udisks2.service proc-sys-fs-binfmt_misc.automount smartd.service smartmontools.service; do
   ln -sfn /dev/null "$root/etc/systemd/system/$unit"
 done
-cp "$src/guest.py" deployment/standalone/{guest_install,bundle_metadata}.py "$root/opt/xel-importer/"
+cp "$src/guest.py" "$src/card_link.py" deployment/standalone/{guest_install,bundle_metadata}.py "$root/opt/xel-importer/"
 cp -a xel_importer "$root/opt/xel-importer/"
 cp deployment/c/xel-c-authority.service.example "$root/etc/systemd/system/xel-c-authority.service"
 mkdir -p "$root/etc/systemd/system/xel-c-authority.service.d"
