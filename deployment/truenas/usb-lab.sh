@@ -7,6 +7,7 @@ test -e boot-2.log
 export DEBIAN_FRONTEND=noninteractive
 sudo systemctl mask smbd.service nmbd.service samba-ad-dc.service
 sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends samba
+sudo install -d -m 0755 /run/samba
 # Bind only the private guest bridge. Map the random share login to the test
 # runner inside this private Samba database. No TrueNAS users or settings.
 mkdir -m 700 export private cache locks run state scratch
@@ -54,6 +55,7 @@ sudo ip link add xellab0 type dummy
 sudo ip link set xellab0 master br238
 sudo ip link set xellab0 up
 sudo smbd -D --configfile="$PWD/lab.conf"
+sudo test -d /run/samba
 for n in {1..20}; do
   if ss -Htl | grep -q '10.231.79.1:445'; then break; fi
   sleep 1
