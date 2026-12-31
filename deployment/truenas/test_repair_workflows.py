@@ -39,15 +39,36 @@ class Lifecycle(fixture.Reinstall):
         self.assertEqual(self.manager.locate()['id'],old['id'])
         self.assertEqual(len(self.server.vms),1)
 
-    def test_dataset_offline(self):
-        old=self.retained('C')
+    def offline(self,method):
+        old=self.retained(method)
         self.manual_delete()
         folder=Path(old['share']['path'])
         folder.rename(folder.with_suffix('.offline'))
         self.server.events.clear()
-        with self.assertRaisesRegex(manager.Stop,'Bring its pool online'):self.launch('6','REINSTALL')
+        self.launch('6','REINSTALL')
+        r=self.manager.locate()
+        self.assertEqual(r['offline'],[old['share']['name']])
         self.assertFalse(folder.exists())
         self.assertNotIn('pool.dataset.create',self.server.events)
+        if method=='D+':
+            web=self.server.compose['services']['web']
+            self.assertNotIn('XEL_DATASET',web['environment'])
+            self.assertFalse(any(v['target']=='/mnt/xel-archive' for v in web['volumes']))
+        else:
+            self.assertTrue(manager.read_seed(self.manager.folder(r))['offline'])
+        folder.with_suffix('.offline').rename(folder)
+        self.launch('6','REINSTALL')
+        r=self.manager.locate()
+        self.assertFalse(r.get('offline'))
+        self.assertEqual(r.get('quotas'),{'archive':150<<30})
+        if method=='D+':
+            web=self.server.compose['services']['web']
+            self.assertEqual(web['environment']['XEL_DATASET'],old['dataset'])
+        else:self.assertFalse(manager.read_seed(self.manager.folder(r)).get('offline'))
+        for p, expected in self.snapshot.items():self.assertEqual((p.stat().st_ino,p.read_bytes()),expected)
+
+    def test_dataset_offline_c(self):self.offline('C')
+    def test_dataset_offline_dplus(self):self.offline('D+')
 
     def test_direct_even_without_smb(self):
         old=self.retained('D+')

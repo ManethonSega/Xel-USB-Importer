@@ -41,14 +41,16 @@ def app_config(base,r,version):
            bind(base/r.get('tls_version',r['keys'])/('web-keys' if 'tls_version' in r else 'keys'),'/tls',True),
            bind(base/'usb','/run/xel-importer-authority',True)]
     env={'XEL_MANAGED_USB':'1','XEL_HOST_CAPACITY':json.dumps(r['capacity'] if len(r['capacity'])==3 else [*r['capacity'],None]),'XEL_ADMIN_CPU_MAX':str(r['capacity'][0]),'XEL_ADMIN_RAM_MAX_GIB':str(r['capacity'][1])}
+    if r.get('quotas'):env['XEL_QUOTAS']=json.dumps(r['quotas'])
     if r.get('dataset'):
-        paths.append(bind(m.MNT/r['dataset'],'/mnt/xel-archive'))
-        env['XEL_DATASET']=r['dataset']
+        if Path(r['dataset']).name not in r.get('offline',[]):
+            paths.append(bind(m.MNT/r['dataset'],'/mnt/xel-archive'))
+            env['XEL_DATASET']=r['dataset']
         env['XEL_LOCATION']=str(m.MNT/r['dataset'])
     if r.get('extra'):
         destinations=[]
         for item in r['extra']:
-            paths.append(bind(item['path'],'/mnt/'+item['name']))
+            if item['name'] not in r.get('offline',[]):paths.append(bind(item['path'],'/mnt/'+item['name']))
             destinations.append(dict(id=item['name'],location=item['path'],source=str(Path(item['path']).relative_to(m.MNT))))
         env['XEL_EXTRA']=json.dumps(destinations)
     cpu,ram=r['limits']
@@ -119,6 +121,7 @@ def deploy(manager,r,action,pool=None):
                 m.private_file(keys/k,cfg[k].encode())
                 os.chown(keys/k,10001,10001)
             r['keys']=version
+        m.storage_flags(cfg,r)
         if pool and r.get('dataset'):
             manager.destination(r,folder,pool,cfg)
         elif pool and not r.get('dataset'):

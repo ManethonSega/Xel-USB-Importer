@@ -316,6 +316,14 @@ def one(items,msg):
     return items[0]
 
 
+def storage_flags(cfg,r):
+    if r.get('quotas'):cfg['quotas']=r['quotas']
+    else:cfg.pop('quotas',None)
+    for entry in [cfg,*cfg.get('extra',[])]:
+        if entry.get('share') in r.get('offline',[]):entry['offline']=True
+        else:entry.pop('offline',None)
+
+
 def save(base,info):
     safe_directory(base)
     tmp=base/('pending-'+secrets.token_hex(8))
@@ -705,6 +713,7 @@ class Manager:
                 self.prepare_portal(dest)
                 copy_sparse(self.folder(r)/'state.raw',dest/'state.raw')
                 cfg=read_seed(self.folder(r))
+                storage_flags(cfg,r)
                 if action=='update':
                     cfg.pop('pair',None)
                     if r.get('share'):cfg['location']=r['share']['path']

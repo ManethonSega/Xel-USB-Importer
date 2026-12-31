@@ -32,7 +32,9 @@ async function chooseRoot(key){
 }
 by("destinations").onchange=handle(()=>chooseRoot(by("destinations").value));
 async function folders(path){
+  const key=root;
   const {names,prefix}=await usb({action:"folders",parts:path});
+  if(root!==key)return;
   parts=path;
   by("path").textContent=[prefix||"Xel imports",...parts].join("/");
   by("bookmark").hidden=!parts.length;
@@ -41,7 +43,9 @@ async function folders(path){
   by("folders").replaceChildren(...names.map(name=>button(name,()=>folders([...path,name]))));
 }
 async function locations(action="locations",path=[]){
+  const key=root;
   const {saved=[]}=await usb({action,parts:path});
+  if(root!==key)return;
   const list=by("locations"); list.replaceChildren();
   for(const entry of saved){
     const row=document.createElement("div");row.className="line";
@@ -49,6 +53,17 @@ async function locations(action="locations",path=[]){
     list.append(row);
   }
 }
+by("add-destination").onsubmit=handle(async()=>{
+  const key=by("choose-pool").value,name=by("new-destination").value.trim();
+  if(!key)throw Error("Choose a writable pool. To add storage, choose 2 in setup.");
+  if(!name)throw Error("Name your destination folder.");
+  await request("usb",{action:"mkdir",root:key,parts:[],name});
+  await request("usb",{action:"save-location",root:key,parts:[name]});
+  await chooseRoot(key);
+  await folders([name]);
+  by("new-destination").value="";
+  by("destination-status").textContent="New transfers go to "+by("path").textContent;
+});
 by("bookmark").onclick=handle(()=>locations("save-location",parts));
 async function preview(item,entry,offset=0){
   const id=++sequence,box=by("files");
@@ -163,6 +178,7 @@ function job(row){
   const speed=active&&Date.now()/1000-row.updated<4?row.speed:0;
   if(row.phase)n.append(text("p",(row.running?rate(speed)+" now · ":"")+rate(row.average)+" average · "+duration(row.elapsed)+" elapsed"+
     (row.running?" · "+(speed&&total?duration((total-done)/speed):"Calculating")+" remaining":"")));
+  if(row.action==="image")n.append(text("p",(row.engine==="ddrescue"?"GNU ddrescue":"Xel reader")+" · "+(row.read_errors||0)+" read errors · "+size(row.missing_bytes||0)+" missing"));
   if(row.action!=="image")n.append(text("p",row.files+" files verified · "+row.skipped+" skipped"));
   n.append(text("small",(row.folder||"Waiting for destination")+" · "+(row.errors||[]).length+" errors"));
   if(row.verified_bytes||row.files&&row.action!=="image"&&row.verified_bytes===0){
@@ -239,14 +255,18 @@ async function refresh(){
     const destinations=data.destinations||[{id:"archive",label:"Xel imports",free:data.free}];
     const current=destinations.find(d=>d.id===root);
     const writable=current?.free!=null;
-    const poolKey=JSON.stringify([root,destinations.map(d=>[d.id,d.access,d.label])]);
+    const poolKey=JSON.stringify([root,destinations.map(d=>[d.id,d.access,d.label,d.quota])]);
     if(poolKey!==poolStamp){
       poolStamp=poolKey;
       by("destinations").replaceChildren(...destinations.map(d=>new Option(d.label,d.id)));
       by("destinations").value=root;
+      const chooser=by("choose-pool"),previous=chooser.value;
+      chooser.replaceChildren(...destinations.filter(d=>d.free!=null).map(d=>new Option(d.label,d.id)));
+      if([...chooser.options].some(o=>o.value===previous))chooser.value=previous;
+      else if(writable)chooser.value=root;
       by("pools").replaceChildren(...destinations.map(d=>{
         const el=document.createElement("div");el.className="line";
-        el.append(text("span",d.label+" · "+d.access+(d.free!=null?" · "+size(d.free)+" free of "+size(d.capacity):"")),
+        el.append(text("span",d.label+" · "+d.access+(d.free!=null?" · "+size(d.free)+" free of "+size(d.capacity):"")+(d.quota?" · Dataset quota at setup "+size(d.quota):"")),
           button(d.id===root?"Selected":"Use for new transfers",()=>chooseRoot(d.id)));
         return el;
       }));

@@ -17,7 +17,9 @@ def report(manager,r):
     if r.get("removed"):missing.append("previously removed installation")
     for share in shares(r):
         path=Path(share['path'])
-        print('  Import location:',path,'(found)' if path.is_dir() else '(unavailable)')
+        print('  Import location:',path,'(found)' if path.is_mount() else '(unavailable)')
+        print('  Private read/write account:',share.get('username',share['name']))
+        if not path.is_mount() or share['name'] in r.get('offline',[]):missing.append('storage link '+share['name'])
         if r.get('method')!='D+' and not any(s['name']==share['name'] and s['path']==str(path) for s in manager.call('sharing.smb.query')):
             missing.append('private share '+share['name'])
         if not any(a['username']==share.get('username',share['name']) for a in manager.call('user.query')):
@@ -35,6 +37,8 @@ def shares(r):
 def restore_storage(manager,r,cfg):
     """Reconnect only a private child named in both the root receipt and seed."""
     call=manager.call
+    unavailable=[]
+    quotas={}
     for i,rec in enumerate(shares(r)):
         entry=cfg if i==0 else cfg['extra'][i-1]
         name=rec['name']
@@ -43,13 +47,21 @@ def restore_storage(manager,r,cfg):
                path.name==name and path.parent.parent==m.MNT and
                path.resolve()==path and str(path)==entry.get('location',str(path)),
                'The saved import location has changed. Existing files were left alone.')
-        if not path.is_dir():
-            raise m.Stop('Import folder unavailable: '+str(path)+'. Bring its pool online. No blank replacement was created.')
-        m.require_pool(manager.api,path.parent.name)
-        ds=m.one(call('pool.dataset.query',[['id','=',str(path.relative_to(m.MNT))]],
-                          {'extra':{'retrieve_children':False}}),'The import dataset is missing.')
-        m.need(ds['mountpoint']==str(path) and not ds.get('locked') and path.is_mount(),
-                   'Unlock and mount the existing import dataset in TrueNAS.')
+        if path.is_dir() and path.is_mount():
+            ds=m.one(call('pool.dataset.query',[['id','=',str(path.relative_to(m.MNT))]],
+                              {'extra':{'retrieve_children':False}}),'The import dataset is missing.')
+            m.need(ds['mountpoint']==str(path),'The import mount point changed. Existing files were left alone.')
+            if not ds.get('locked'):
+                m.require_pool(manager.api,path.parent.name)
+                values=[ds.get(field) for field in ('quota','refquota')]
+                limits=[v['parsed'] for v in values if isinstance(v,dict) and type(v.get('parsed'))==int and v['parsed']>0]
+                if limits:quotas[name if i else 'archive']=min(limits)
+            else:unavailable.append(name)
+        else:unavailable.append(name)
+        if name in unavailable:
+            print('  Storage offline:',path,'. Other locations and USB browsing remain available.')
+            print('  Bring the original dataset online and choose 1 to reconnect it.')
+            continue
         username=r['share']['name']
         if i:rec['account']=r['share']['account']
         accounts=[u for u in call('user.query') if u['username']==username]
@@ -95,6 +107,12 @@ def restore_storage(manager,r,cfg):
         elif share.get('enabled') is False and r.get('removed'):
             call('sharing.smb.update',share['id'],{'enabled':True})
 
+    if unavailable:r['offline']=unavailable
+    else:r.pop('offline',None)
+    if quotas:r['quotas']=quotas
+    else:r.pop('quotas',None)
+    m.storage_flags(cfg,r)
+
 
 def check_idle(manager,r):
     import control
@@ -124,8 +142,12 @@ def rebuild(manager,r,pool=None):
     cfg=m.read_seed(folder)
     backup=base/('before-reinstall-'+secrets.token_hex(8)+'.json')
     m.private_file(backup,json.dumps(r).encode())
-    restore_storage(manager,r,cfg)
     old=copy.deepcopy(r)
+    restore_storage(manager,r,cfg)
+    # Restored account/share IDs must survive rollback. The previous app
+    # still has its original mounts and environment until deploy succeeds.
+    for field in ('share','extra'):
+        if field in r:old[field]=copy.deepcopy(r[field])
     r.pop('removed',None)
     r['ready']=False
     if is_d:

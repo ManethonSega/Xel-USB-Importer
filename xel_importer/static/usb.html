@@ -31,7 +31,10 @@
 <p id="throughput" role="status"></p><div id="transfers"></div>
 <section id="preferences"><h2>Settings</h2>
 <button class="secondary repairUSB">Repair USB service</button><h3>Storage destinations</h3><div id="pools"></div>
-<p>Select a location for new transfers. Active transfers keep their original folder. For another pool, choose 2 in setup.</p>
+<p>New transfers use your selection. Active transfers keep their original destination. To authorize another pool, choose 2 in setup.</p>
+<form id="add-destination"><label>Storage pool and dataset<select id="choose-pool"></select></label>
+<label>New destination folder<input id="new-destination" required></label><button>Create and use destination</button></form>
+<p id="destination-status" role="status"></p>
 <p id="helper-row" hidden><label><input id="helper" type="checkbox"> Use standard USB ports</label></p>
 <p><a href="#destination">Choose a destination</a> · <a href="/archive#settings-panel">Archive settings</a> · <a href="#devices">Device registry</a></p><h2>App resources</h2><p id="actual" role="status"></p><p id="budget"></p>
 <form id="limits">

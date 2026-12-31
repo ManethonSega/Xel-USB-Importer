@@ -68,7 +68,7 @@ class Server(test_setup.Server):
         if op == 'pool.dataset.query' and args and args[0]:
             name = args[0][0][2]
             if name in self.datasets:
-                return [dict(self.datasets[name], locked=False, available={'parsed': 100 << 30})]
+                return [dict(self.datasets[name], locked=False, available={'parsed': 100 << 30},quota={'parsed': 150 << 30})]
         result = super().call(op, *args, **kw)
         if op == 'pool.dataset.create':
             self.datasets[result['id']] = result.copy()

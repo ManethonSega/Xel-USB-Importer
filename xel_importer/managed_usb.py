@@ -722,6 +722,7 @@ def routes(app,db,administrator,mode="C"):
             }.get(type(exc),type(exc).__name__)
             error=why+". Reconnecting automatically. Saved images remain available."
         destinations=[]
+        quotas=json.loads(os.environ.get('XEL_QUOTAS','{}'))
         for key,label in locations().items():
             try:
                 with storage.directory(db,1,key,[]) as (_,folder):
@@ -733,7 +734,7 @@ def routes(app,db,administrator,mode="C"):
             except (storage.StorageDenied,OSError) as exc:
                 available=capacity=None
                 access='Unavailable. Check the dataset and its permissions.'
-            destinations.append(dict(id=key,label=label,free=available,capacity=capacity,access=access))
+            destinations.append(dict(id=key,label=label,free=available,capacity=capacity,access=access,quota=quotas.get(key)))
         free=destinations[0]['free']
         items=usb.describe(items)
         with usb.lock:

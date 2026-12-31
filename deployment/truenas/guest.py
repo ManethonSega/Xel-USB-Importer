@@ -69,6 +69,7 @@ def bind_data():
 
 
 def mount_share(cfg,root=ROOT):
+    if cfg.get('offline'):raise RuntimeError('Import dataset offline')
     name = cfg['share']
     require(re.fullmatch('xel_[a-f0-9]{12}',name), 'Invalid share')
     require(re.fullmatch('[a-zA-Z0-9_-]{32,100}', cfg['secret']), 'Invalid credential')
@@ -167,8 +168,9 @@ def setup(cfg):
     require((STATE/'state.sqlite').exists(),'Missing database')
     if cfg.get('card') or cfg.get('rotate'):
         web['environment']['XEL_MANAGED_USB']='1'
-        if source and cfg.get('location'):web['environment']['XEL_LOCATION']=cfg['location']
+        if cfg.get('location'):web['environment']['XEL_LOCATION']=cfg['location']
         if source:web['environment']['XEL_SHARE_SOURCE']=source
+        if cfg.get('quotas'):web['environment']['XEL_QUOTAS']=json.dumps(cfg['quotas'])
         if cfg.get('capacity'):
             web['environment']['XEL_HOST_CAPACITY']=json.dumps(cfg['capacity'])
             web['environment']['XEL_VM_BUDGET']=json.dumps([cpu,ram])
