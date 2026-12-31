@@ -5,7 +5,7 @@
 
 **Outcome for Xel.** Connect a drive to the expansion card and another to a standard port. Open one Web UI. Browse both, copy a folder from one to Trial and create an image of the other at the same time. Unplug the original after release, browse its saved image and recover files. Keep the same library, transfer list, settings and reports across updates and reinstalls.
 
-This is a plan. All 23 work items below are open. Run 23H-R2 remains the installed baseline. No release, host change or permission was applied during design.
+This is the original plan against Run 23H-R2. See the [R3 release, results and deviations](RUN_23H_R3.md) for the outcome of each item.
 
 [Reviewed baseline](https://github.com/ManethonSega/Xel-USB-Importer/tree/e5bc7176bafe53818dc1fa423d3091c3a73e8151) · [14 development rules](https://github.com/ManethonSega/Xel-USB-Importer/blob/main/AGENTS.md) · [Earlier product requirements](https://github.com/ManethonSega/Xel-USB-Importer/blob/main/docs/RUN_23H_RESULTS.md) · [Repairs F01 to F23](https://github.com/ManethonSega/Xel-USB-Importer/blob/main/docs/RUN_23H_R.md) · [Repairs F24 to F45](https://github.com/ManethonSega/Xel-USB-Importer/blob/main/docs/RUN_23H_R2.md) · [Reduced testing plan, section 5](https://github.com/ManethonSega/Xel-USB-Importer/blob/main/docs/RUN_23H_R_PLAN.md)
 

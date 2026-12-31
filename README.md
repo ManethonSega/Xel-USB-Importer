@@ -4,9 +4,15 @@ Use a connected USB drive to copy files, save a whole disk image or look for del
 
 ## TrueNAS 25.10
 
-[Setup guide](docs/TRUENAS.md) · [Screenshots](docs/screenshots/run23hr2/README.md) · [Repair register and tests](docs/RUN_23H_R2.md) · [Windows and Linux](#desktop-options-w-and-l)
+[Setup guide](docs/TRUENAS.md) · [Screenshots](docs/screenshots/run23hr3/README.md) · [Repair register and tests](docs/RUN_23H_R3.md) · [Windows and Linux](#desktop-options-w-and-l)
 
-**[Xel-USB-Importer-TrueNAS-25.10-Setup.zip](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52991785827/artifacts/18340134740)** · Run 23H-R2 · GitHub may ask you to sign in. Save the ZIP before the download expires on 31 March 2027.
+**[Xel-USB-Importer-TrueNAS-25.10-Setup.zip](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53009537858/artifacts/18349230364)** · Run 23H-R3 · GitHub may ask you to sign in. Save the ZIP before the download expires on 31 March 2027.
+
+### Using both sets of ports
+
+After updating, run the same setup command again. Select **7**, type **Combined** and then **SWITCH**. Open **Connected drives** and choose **All**, **Card** or **Standard USB**. The drive and transfer cards identify each source. One app handles both. To copy and image at the same time, allow at least two transfers in **Performance** and use separate drives.
+
+[![Combined drive list](docs/screenshots/run23hr3/Combined-sources-1280.png)](docs/screenshots/run23hr3/README.md)
 
 ### Set up Xel
 
@@ -17,15 +23,17 @@ Use a connected USB drive to copy files, save a whole disk image or look for del
 | Your situation | What to choose |
 | --- | --- |
 | Xel is installed | **3 · Update**, then type **UPDATE**. Leave the app, virtual machine and storage in place. |
-| You removed the app or its VM | **6 · Clean reinstall and keep my data**. Check the detected folders before typing **REINSTALL**. Keep the remaining private state, shares and folders. Setup can recover only what survived. |
+| You removed the app or VM, or setup stopped during an update | **6 · Clean reinstall and keep my data**. Check the detected folders before typing **REINSTALL**. Keep the remaining private state, shares and folders. Setup can recover only what survived. |
 | First installation with the dedicated Renesas USB card | Choose **C**, select the storage pool and follow the **INSTALL** prompt. Xel uses a managed Linux VM and a private share. |
 | First installation with standard USB ports | Choose **D+**. The app uses a local USB service and mounts its storage directly. Select a pool and follow the **INSTALL** prompt. |
 
-Choose **0** at first-time storage selection to browse first. Use one method at a time. Setup option **7** switches methods. Option **4** rolls back to a retained previous version when available.
+Choose **Combined** during first installation to use both. The host app writes directly to your selected storage and a private VM reads the dedicated card. C alone uses SMB 3.1.1 on the private bridge. Server policy now determines encryption. Traffic on that bridge can be unencrypted if the server allows it. Browser HTTPS and TrueNAS settings stay in place.
+
+Choose **0** at first-time storage selection to browse first. Setup option **7** changes methods. Option **4** rolls back to a retained previous version when available.
 
 Open **Apps → Xel USB Importer → Web UI** in TrueNAS. Xel opens directly. **Anyone who can reach Xel can read files, start jobs, change resources, see storage pools, create Xel storage and permanently delete saved images.** Keep it on your private network. The setup command still uses TrueNAS administrator access.
 
-[![Explorer showing a folder on a connected drive](docs/screenshots/run23hr2/C-hybrid-drive.png)](docs/screenshots/run23hr2/README.md)
+[![Explorer showing a folder on a connected drive](docs/screenshots/run23hr3/C-browser-1280.png)](docs/screenshots/run23hr3/README.md)
 
 ### Choose a pool or folder
 
@@ -42,9 +50,17 @@ Go to **Settings → Storage pools**. Xel refreshes the pool list automatically.
 3. In **Transfers**, check the filename, source, destination, file progress and overall progress. Use the job controls to pause or stop. Check **Reports** for incomplete results, skipped files and checksums. **Performance** shows which resource changes have taken effect.
 4. Choose **Release drive** when finished. If USB is unavailable, choose **Repair USB service** in Settings. If the web service is restarting, the reconnect page retries your original address.
 
-[![Destination review before a copy](docs/screenshots/run23hr2/D-copy.png)](docs/screenshots/run23hr2/D-copying.png)
+[![Destination review before a copy](docs/screenshots/run23hr3/D-copy.png)](docs/screenshots/run23hr3/D-copying.png)
+
+### Clear transfer history
+
+In **Transfers**, choose **Remove from history**, select several rows and choose **Remove selected**, or choose **Clear all history**. Clearing all covers every filter for everyone using Xel. **Undo** brings the rows back. Active, queued, scheduled and paused work stays visible. Reports, images, partial output, recovered files and device history stay in place. If release is still pending, check **Connected drives** before disconnecting the drive.
 
 ### Create, browse and remove images
+
+Choose a destination first. Leave **New image folder (optional)** empty to save directly in the folder shown. A name creates a subfolder. If an image or partial already uses that location, choose a different folder to keep both.
+
+[![Creating an image directly in a selected folder](docs/screenshots/run23hr3/C-blank-image-folder.png)](docs/screenshots/run23hr3/README.md)
 
 **Disk imaging** offers two engines. **Xel reader** reads in order and retries failed sectors. **GNU ddrescue** prioritizes readable regions and revisits difficult areas using a progress map. Both make raw images. A verified image can still contain gaps. Check coverage and read errors separately.
 
@@ -52,9 +68,9 @@ In **Image library**, open an image and choose **Browse image**. You can disconn
 
 **Remove from library** hides the listing. **Restore listing** brings it back. **Delete image only** permanently deletes the selected image file after checking its identity and checksum. Check the name, path and size before confirming. Recovered files, reports, maps and sibling files remain. Snapshots can retain space.
 
-[Storage](docs/screenshots/run23hr2/C-reconnect.png) · [Saved image](docs/screenshots/run23hr2/D-hybrid-image.png) · [Delete image only](docs/screenshots/run23hr2/C-delete-image-only.png) · [Phone](docs/screenshots/run23hr2/D-mobile-files.png) · [All screenshots](docs/screenshots/run23hr2/README.md)
+[Storage](docs/screenshots/run23hr3/C-reconnect.png) · [Saved image](docs/screenshots/run23hr3/D-library-1280.png) · [Delete image only](docs/screenshots/run23hr3/C-delete-image-only.png) · [Phone](docs/screenshots/run23hr3/D-browser-390.png) · [All screenshots](docs/screenshots/run23hr3/README.md)
 
-The [test record](docs/RUN_23H_R2.md) distinguishes installed software, generated drives, simulated host operations and untested behavior on physical TrueNAS systems.
+The [test record](docs/RUN_23H_R3.md) distinguishes installed software, generated drives, simulated host operations and untested behavior on physical TrueNAS systems.
 
 ## Windows PC, no installation required
 

@@ -45,6 +45,12 @@
 14. Design for a nontechnical end user who must be able to
     install, configure and operate the application independently.
 
+## Run 23H-R3 | 31 December 2026
+
+[Delivery and evidence](docs/RUN_23H_R3.md) · [Approved scope](docs/RUN_23H_R3_PLAN.md) · [Setup and recovery](docs/TRUENAS.md)
+
+Keep the original [44 product functions and 16 tasks](docs/RUN_23H_RESULTS.md), [repairs F01 to F23](docs/RUN_23H_R.md) and [F24 to F45](docs/RUN_23H_R2.md) distinct. R3 supersedes the earlier deferral of **repair F01**. Retain C, D+ and Combined with one app, one catalog and one owner for each drive. Keep standalone D+ free of a VM. The private C mount follows server encryption policy. Keep source protection, pool exclusions, read-back verification and destination selection. Blank image folder means the displayed folder. Clearing transfer history affects its shared display only. Preserve both imaging engines, direct launch, all workspaces, data-preserving maintenance and user control of resources. Earlier run decisions below are historical where superseded. No mandatory physical qualification.
+
 ## Run 23H-R | 31 December 2026
 
 [Repair register and results](docs/RUN_23H_R.md) · [Acceptance criteria](docs/RUN_23H_R_PLAN.md) · [Operator guide](docs/TRUENAS.md)

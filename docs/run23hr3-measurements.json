@@ -1,0 +1,278 @@
+{
+  "baseline": [
+    {
+      "image_sha256": "f1e45899931020cd39e3b3d3ca5a8e0c4c2310748140796ba7f2035f27997a59",
+      "cpus": 9,
+      "load": [
+        0.560546875,
+        5.4140625,
+        13.671875
+      ],
+      "output": "/dev/shm"
+    },
+    {
+      "MBps": 31.9,
+      "total_s": 3.1559,
+      "output_bytes": 100663296,
+      "method": "C",
+      "job": "transport",
+      "reads": 96,
+      "payload_bytes": 100663296,
+      "reply_bytes": 134220379,
+      "text_blocks": 96
+    },
+    {
+      "write_MBps": 27.09,
+      "verify_publish_s": 0.4511,
+      "MBps": 24.15,
+      "total_s": 4.1676,
+      "output_bytes": 100663296,
+      "method": "C",
+      "job": "reader",
+      "reads": 96,
+      "payload_bytes": 100663296,
+      "reply_bytes": 134220379,
+      "text_blocks": 96
+    },
+    {
+      "write_MBps": 35.04,
+      "verify_publish_s": 0.5261,
+      "MBps": 29.62,
+      "total_s": 3.399,
+      "output_bytes": 100663296,
+      "method": "C",
+      "job": "ddrescue",
+      "reads": 96,
+      "payload_bytes": 100663296,
+      "reply_bytes": 134220379,
+      "text_blocks": 96
+    },
+    {
+      "inventory_s": 0.2232,
+      "files": 1,
+      "MBps": 26.94,
+      "total_s": 2.7145,
+      "output_bytes": 67108864,
+      "method": "C",
+      "job": "large",
+      "reads": 275,
+      "payload_bytes": 80677386,
+      "reply_bytes": 107578469,
+      "text_blocks": 275
+    },
+    {
+      "inventory_s": 0.2733,
+      "files": 128,
+      "MBps": 1.89,
+      "total_s": 1.3846,
+      "output_bytes": 2097152,
+      "method": "C",
+      "job": "small",
+      "reads": 346,
+      "payload_bytes": 22415882,
+      "reply_bytes": 29899751,
+      "text_blocks": 346
+    },
+    {
+      "MBps": 22.34,
+      "total_s": 4.505,
+      "output_bytes": 100663296,
+      "method": "D+",
+      "job": "transport",
+      "reads": 96,
+      "payload_bytes": 100663296,
+      "reply_bytes": 134220675,
+      "text_blocks": 96
+    },
+    {
+      "write_MBps": 15.76,
+      "verify_publish_s": 0.5075,
+      "MBps": 14.6,
+      "total_s": 6.8952,
+      "output_bytes": 100663296,
+      "method": "D+",
+      "job": "reader",
+      "reads": 96,
+      "payload_bytes": 100663296,
+      "reply_bytes": 134220675,
+      "text_blocks": 96
+    },
+    {
+      "write_MBps": 24.76,
+      "verify_publish_s": 1.2334,
+      "MBps": 19.0,
+      "total_s": 5.2983,
+      "output_bytes": 100663296,
+      "method": "D+",
+      "job": "ddrescue",
+      "reads": 96,
+      "payload_bytes": 100663296,
+      "reply_bytes": 134220675,
+      "text_blocks": 96
+    },
+    {
+      "inventory_s": 0.4736,
+      "files": 1,
+      "MBps": 19.23,
+      "total_s": 3.9642,
+      "output_bytes": 67108864,
+      "method": "D+",
+      "job": "large",
+      "reads": 275,
+      "payload_bytes": 80677386,
+      "reply_bytes": 107579432,
+      "text_blocks": 275
+    },
+    {
+      "inventory_s": 0.2825,
+      "files": 128,
+      "MBps": 1.04,
+      "total_s": 2.3051,
+      "output_bytes": 2097152,
+      "method": "D+",
+      "job": "small",
+      "reads": 346,
+      "payload_bytes": 22415882,
+      "reply_bytes": 29901055,
+      "text_blocks": 346
+    }
+  ],
+  "candidate": [
+    {
+      "image_sha256": "f1e45899931020cd39e3b3d3ca5a8e0c4c2310748140796ba7f2035f27997a59",
+      "cpus": 9,
+      "load": [
+        2.28076171875,
+        5.13427734375,
+        13.14111328125
+      ],
+      "output": "/dev/shm"
+    },
+    {
+      "MBps": 369.64,
+      "total_s": 0.2723,
+      "output_bytes": 100663296,
+      "method": "C",
+      "job": "transport",
+      "reads": 96,
+      "payload_bytes": 100663296,
+      "reply_bytes": 100676630,
+      "text_blocks": 0
+    },
+    {
+      "write_MBps": 119.31,
+      "verify_publish_s": 0.395,
+      "MBps": 81.27,
+      "total_s": 1.2387,
+      "output_bytes": 100663296,
+      "method": "C",
+      "job": "reader",
+      "reads": 96,
+      "payload_bytes": 100663296,
+      "reply_bytes": 100676630,
+      "text_blocks": 0
+    },
+    {
+      "write_MBps": 162.27,
+      "verify_publish_s": 0.551,
+      "MBps": 85.94,
+      "total_s": 1.1713,
+      "output_bytes": 100663296,
+      "method": "C",
+      "job": "ddrescue",
+      "reads": 96,
+      "payload_bytes": 100663296,
+      "reply_bytes": 100676630,
+      "text_blocks": 0
+    },
+    {
+      "inventory_s": 0.1031,
+      "files": 1,
+      "MBps": 67.83,
+      "total_s": 1.0925,
+      "output_bytes": 67108864,
+      "method": "C",
+      "job": "large",
+      "reads": 275,
+      "payload_bytes": 80677386,
+      "reply_bytes": 80715988,
+      "text_blocks": 0
+    },
+    {
+      "inventory_s": 0.0847,
+      "files": 128,
+      "MBps": 2.46,
+      "total_s": 0.9355,
+      "output_bytes": 2097152,
+      "method": "C",
+      "job": "small",
+      "reads": 346,
+      "payload_bytes": 22415882,
+      "reply_bytes": 22465308,
+      "text_blocks": 0
+    },
+    {
+      "MBps": 288.1,
+      "total_s": 0.3494,
+      "output_bytes": 100663296,
+      "method": "D+",
+      "job": "transport",
+      "reads": 96,
+      "payload_bytes": 100663296,
+      "reply_bytes": 100677504,
+      "text_blocks": 0
+    },
+    {
+      "write_MBps": 70.92,
+      "verify_publish_s": 0.492,
+      "MBps": 52.67,
+      "total_s": 1.9113,
+      "output_bytes": 100663296,
+      "method": "D+",
+      "job": "reader",
+      "reads": 96,
+      "payload_bytes": 100663296,
+      "reply_bytes": 100677504,
+      "text_blocks": 0
+    },
+    {
+      "write_MBps": 79.55,
+      "verify_publish_s": 0.6545,
+      "MBps": 52.43,
+      "total_s": 1.9199,
+      "output_bytes": 100663296,
+      "method": "D+",
+      "job": "ddrescue",
+      "reads": 96,
+      "payload_bytes": 100663296,
+      "reply_bytes": 100677504,
+      "text_blocks": 0
+    },
+    {
+      "inventory_s": 0.1665,
+      "files": 1,
+      "MBps": 65.45,
+      "total_s": 1.1919,
+      "output_bytes": 67108864,
+      "method": "D+",
+      "job": "large",
+      "reads": 275,
+      "payload_bytes": 80677386,
+      "reply_bytes": 80718603,
+      "text_blocks": 0
+    },
+    {
+      "inventory_s": 0.097,
+      "files": 128,
+      "MBps": 3.25,
+      "total_s": 0.7422,
+      "output_bytes": 2097152,
+      "method": "D+",
+      "job": "small",
+      "reads": 346,
+      "payload_bytes": 22415882,
+      "reply_bytes": 22468690,
+      "text_blocks": 0
+    }
+  ]
+}

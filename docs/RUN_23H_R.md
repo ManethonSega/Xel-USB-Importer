@@ -1,5 +1,7 @@
 # Xel USB Importer | Run 23H-R
 
+**Historical record.** [Run 23H-R3](RUN_23H_R3.md) supersedes the deferral of simultaneous C and D+ in repair F01. Choose Combined in the current installer.
+
 31 December 2026 · TrueNAS 25.10 · [Setup instructions](TRUENAS.md) · [Screenshots](screenshots/run23hr/README.md) · [Approved repair scope](RUN_23H_R_PLAN.md)
 
 **Repairing a missing app or guest**. Choose **6 · Clean reinstall and keep my data**. Read the detected locations, then type **REINSTALL**. If the private state disk or database has been deleted, restoration requires a surviving copy. An installer cannot reconstruct data that no longer exists.

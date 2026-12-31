@@ -1,5 +1,7 @@
 # Xel USB Importer | Run 23H-R2
 
+**Historical record.** [Run 23H-R3](RUN_23H_R3.md) supersedes the deferral of simultaneous C and D+ in repair F01. Choose Combined in the current installer.
+
 31 December 2026 · TrueNAS 25.10 · [Setup and recovery](TRUENAS.md) · [Screenshots](screenshots/run23hr2/README.md) · [Development rules](../AGENTS.md)
 
 ## Delivery
