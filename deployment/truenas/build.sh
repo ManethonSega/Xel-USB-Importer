@@ -56,7 +56,7 @@ cp -a xel_importer "$root/opt/xel-importer/"
 cp deployment/c/xel-c-authority.service.example "$root/etc/systemd/system/xel-c-authority.service"
 mkdir -p "$root/etc/systemd/system/xel-c-authority.service.d"
 sed 's@/opt/xel-c-authority@/opt/xel-importer@g' -i "$root/etc/systemd/system/xel-c-authority.service"
-printf '%s\n' '[Service]' 'Environment=XEL_MANAGED_CONTROLLER=1' > "$root/etc/systemd/system/xel-c-authority.service.d/managed.conf"
+cp "$src/managed.conf" "$root/etc/systemd/system/xel-c-authority.service.d/managed.conf"
 cp "$src/xel-guest.service" "$root/etc/systemd/system/"
 for svc in systemd-networkd docker xel-guest; do systemctl --root="$root" enable "$svc.service"; done
 cp "$bundle"* "$root/opt/xel-importer/"

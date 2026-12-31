@@ -72,6 +72,8 @@ cp --sparse=always system.raw lab.raw
 sudo mount -o loop,offset=269484032,nodev,nosuid,noexec lab.raw scratch
 trap 'sudo umount scratch' EXIT
 sudo sed -i -e s/0x1912/0x1b36/g -e s/0x0014/0x000d/g scratch/opt/xel-importer/guest.py scratch/etc/udev/rules.d/60-xel.rules
+# Recheck guest unit changes against an earlier packaged runtime.
+sudo cp ../deployment/truenas/managed.conf scratch/etc/systemd/system/xel-c-authority.service.d/managed.conf
 # Keep guest diagnostics inside the isolated simulation with synthetic devices.
 sudo sed -i '/^        except (OSError,ValueError,SourceDenied,TypeError,AttributeError):$/a\            import traceback; traceback.print_exc()' scratch/opt/xel-importer/xel_importer/c_authority.py
 sudo sed -i 's/stderr=None if lab_stderr else subprocess.DEVNULL/stderr=None/' scratch/opt/xel-importer/xel_importer/protected_worker.py
