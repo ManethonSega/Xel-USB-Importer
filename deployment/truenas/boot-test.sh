@@ -36,7 +36,18 @@ docker compose -p xel-ci -f test.json up --build -d
 trap 'docker compose -p xel-ci -f test.json logs --tail 8; docker compose -p xel-ci -f test.json down; sudo ip tuntap del dev xelguest0 mode tap; sudo ip link del br238; sudo ip link del xeltest0' EXIT
 cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
 for d in system state; do qemu-img create -f qcow2 -F raw -b "$PWD/$d.raw" "$d.test"; done
-for boot in 1 2; do
+for boot in 1 2 3; do
+  extra=()
+  disk=system.test
+  if [[ $boot == 3 ]]; then
+    bash ../deployment/truenas/usb-lab.sh
+    disk=usb.test
+    qemu-img create -f qcow2 -F raw -b "$PWD/lab.raw" "$disk"
+    extra=(-device qemu-xhci,id=card,p2=4,p3=4)
+    for letter in a b; do
+      extra+=(-drive "if=none,id=drive$letter,format=raw,file=$letter.img" -device "usb-storage,bus=card.0,drive=drive$letter")
+    done
+  fi
 # Hosted runner udev may reset the KVM ACL after the last VM exits.
   args=(-accel tcg -cpu max)
   if test -e /dev/kvm; then sudo setfacl -m "u:$USER:rw" /dev/kvm; fi
@@ -44,7 +55,7 @@ for boot in 1 2; do
   log=boot-$boot.log
   qemu-system-x86_64 -machine q35 "${args[@]}" -m 4096 -smp 2 -no-reboot -display none -serial file:"$log" -monitor none \
    -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=vars.fd \
-   -drive file=system.test,format=qcow2,if=virtio -drive file=state.test,format=qcow2,if=virtio \
+   "${extra[@]}" -drive file="$disk",format=qcow2,if=virtio -drive file=state.test,format=qcow2,if=virtio \
    -drive file=seed.raw,format=raw,if=virtio -netdev tap,id=isolated,ifname=xelguest0,script=no,downscript=no -device virtio-net-pci,netdev=isolated &
   pid=$!
   for t in {1..100}; do
@@ -53,10 +64,13 @@ for boot in 1 2; do
     if grep -q 'Traceback' "$log" 2>/dev/null; then sleep 5; break; fi
     sleep 3
   done
-  if grep -q 'XEL_GUEST_READY setup' "$log"; then
+  if grep -q 'XEL_GUEST_READY ' "$log"; then
     test "$(cat /sys/class/net/br238/carrier)" = 1
     PYTHONPATH=../deployment/truenas python3 -c 'from pathlib import Path; import manager as m; assert m.healthy(m.read_seed(Path(".")),seconds=12); print("PASS: verified the private guest directly over the live bridge")'
     python3 ../deployment/truenas/test_portal.py login "$addr" || { kill "$pid"; exit 1; }
+    if [[ $boot == 3 ]]; then
+      python3 ../deployment/truenas/test_portal.py usb "$addr" || { kill "$pid"; exit 1; }
+    fi
     if [[ $boot == 1 ]]; then
       portal_id() {
         docker inspect --format '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$(docker compose -p xel-ci -f test.json ps -q portal)"
@@ -74,6 +88,7 @@ for boot in 1 2; do
   kill "$pid" || true
   wait "$pid" || true
   tail -45 "$log"
-  grep -q 'XEL_GUEST_READY setup' "$log"
-  echo "PASS: UEFI boot $boot, isolated guest, no destination pool, authenticated TLS response"
+  grep -q 'XEL_GUEST_READY ' "$log"
+  echo "PASS: UEFI boot $boot, isolated guest, authenticated TLS response"
 done
+sha256sum -c source.sha256

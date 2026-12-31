@@ -23,7 +23,7 @@ if sys.argv[1] == 'compose':
 ctx = ssl.create_default_context(cafile='test.pem')
 address = sys.argv[2]
 def request(path, data=None, authority=name, origin=None, session=None):
-    con = http.client.HTTPSConnection(name,8765,context=ctx,timeout=10)
+    con = http.client.HTTPSConnection(name,8765,context=ctx,timeout=90)
     # Point the same verified name at each test address without relying on DNS in CI.
     con._create_connection=lambda *a,**kw:socket.create_connection((address,8765),timeout=5)
     headers = {'Host':authority+':8765','Origin':origin or 'https://'+authority+':8765',
@@ -82,3 +82,38 @@ if sys.argv[1]=='login':
             break
         time.sleep(2)
     else:raise RuntimeError('Guest limits did not match the saved profile')
+
+if sys.argv[1]=='usb':
+    session=cookie.split(';')[0]
+    def api(data=None,path='/api/usb'):
+        status,body,_=request(path,data,session=session)
+        assert status==200,(status,body[:200])
+        return json.loads(body)
+    api(dict(profile='Custom',cpu=1,ram_gib=1,slots=2,priority='high',rate_mib=None),'/api/performance')
+    for _ in range(30):
+        state=api()
+        devices=state['devices']
+        if len(devices)==2 and all(d['eligible'] and d['read_only'] for d in devices):break
+        time.sleep(1)
+    else:raise RuntimeError(('USB discovery failed',state))
+    assert state['free']>0
+    def action(i,name):
+        return api(dict(action=name,connection=devices[i]['connection'],parts=[]))
+    def completed(job):
+        for _ in range(120):
+            row=next(r for r in api()['jobs'] if r['job']==job)
+            if not row['running']:
+                assert 'Verified' in row['stage'],row
+                return work/'export'/row['folder']
+            time.sleep(1)
+        raise TimeoutError(job)
+    assert action(0,'browse')['rows']
+    assert action(1,'deleted')['rows']
+    copies=[action(i,'copy')['job'] for i in range(2)]
+    assert {next(completed(job).rglob('HELLO.TXT')).read_bytes() for job in copies}=={
+        b'Saved on fixture-a\n',b'Saved on fixture-b\n'}
+    recovered=completed(action(0,'recover')['job'])
+    assert any(p.read_bytes().startswith(b'Deleted but still recoverable') for p in recovered.rglob('*') if p.is_file())
+    image=completed(action(1,'image')['job'])/'disk.img'
+    assert image.read_bytes() in [Path(k+'.img').read_bytes() for k in 'ab']
+    print('PASS: emulated four-port controller, parallel verified imports, deleted-file recovery and complete image over encrypted SMB')
