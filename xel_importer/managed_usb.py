@@ -322,7 +322,7 @@ def transfer(reader,recover,folder,row,check,pacer=None,report=None):
     if recover:
         reader.direct_channel=reader.fd
         reader.deleted_inventory()
-    rejected=sum(1 for v in reader.volumes if v.status!='readable' and v.id not in reader.deleted)
+    rejected=sum(1 for v in reader.volumes if v.status!='readable' and v.id not in reader.deleted and (not selected or any(p[0]==v.id for p in selected)))
     row.update(total=sum(e.size for _,e in chosen()
                          if e.kind in ('file','deleted')),skipped=rejected)
     if not reader.volumes:raise SourceDenied('No supported volumes found. Try a complete image.')

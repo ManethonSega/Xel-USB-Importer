@@ -1284,7 +1284,7 @@ class ArchiveEngine:
         for index,v in enumerate(reader.inventory(),1):
             partitions.append({"id":index,"start_sector":v.slice.start//v.slice.sector,
                                "sectors":v.size//v.slice.sector,"bytes":v.size,
-                               "status":v.filesystem+" · "+v.status+" · "+v.reason})
+                               "status":("Partition geometry only · " if v.status!="readable" else "")+v.filesystem+" · "+v.status+" · "+v.reason})
             if v.status!="readable":continue
             omissions=[e for e in v.entries if e.kind not in ("file","dir")]
             if omissions:partitions[-1]["status"]+=f"; {len(omissions)} unsupported entries omitted (links, special or unreadable)"
@@ -1390,7 +1390,7 @@ class ArchiveEngine:
             found=recovery_scan.selected(self,uid,i,selection)
             if not check():raise ImportDenied("Recovery selection permission revoked")
             return None,found
-        scan=self.inspect(uid,i["id"],check)
+        scan=self.inspect(uid,i["id"],check,browse=mode=="extract")
         if not scan["supported"] or mode not in scan["modes"]:raise ImportDenied(scan["note"])
         data=None
         if i["sector"]==fixture.SECTOR and fixture.known_medium(i["hash"]) is not None:
@@ -1611,7 +1611,7 @@ class ArchiveEngine:
                 if t["mode"]=="carve":
                     rechecked=recovery_scan.selected(self,t["user_id"],i,opt["ids"])
                 else:
-                    _,rechecked=self._native_inventory(reader)
+                    _,rechecked=self._native_inventory(reader,t["mode"]!="extract")
                 by_id={e["id"]:e for e in rechecked}
                 if any(by_id.get(e["id"])!=e for e in entries):raise ImportDenied("Native selection changed")
 

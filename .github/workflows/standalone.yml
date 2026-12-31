@@ -375,7 +375,7 @@ jobs:
           test -n "$BUILD_MANIFEST"
           test "$BUILD_MANIFEST" = "$(python3 deployment/standalone/bundle_metadata.py receipt dist/xel-dev-linux-amd64.tar "$GITHUB_SHA")"
           python3 deployment/truenas/test_setup.py
-          python3 deployment/truenas/test_reinstall.py
+          python3 deployment/truenas/test_repair_workflows.py
       - name: Prepare disposable builder
         run: bash deployment/truenas/dependencies.sh
       - name: Build Linux guest and self-contained installer

@@ -321,6 +321,9 @@ def save(base,info):
     tmp=base/('pending-'+secrets.token_hex(8))
     private_file(tmp,json.dumps(info,sort_keys=True).encode())
     tmp.replace(base/'receipt.json')
+    mirror=base/('pending-'+secrets.token_hex(8))
+    private_file(mirror,json.dumps(info,sort_keys=True).encode())
+    mirror.replace(base/'receipt.backup.json')
     fd=os.open(base,os.O_DIRECTORY)
     try:os.fsync(fd)
     finally:os.close(fd)
@@ -381,6 +384,8 @@ class Manager:
             return None
         safe_directory(self.base)
         path=self.base/'receipt.json'
+        if not path.exists() and not path.is_symlink():
+            path=self.base/'receipt.backup.json'
         need(path.is_file() and not path.is_symlink() and not path.stat().st_mode & 0o077,
              'Existing folder has no private Xel receipt. Kept untouched.')
         rec=json.loads(path.read_text())

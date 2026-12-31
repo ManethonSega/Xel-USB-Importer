@@ -39,9 +39,11 @@ xel_importer/imaging.py
 xel_importer/import_grants.py
 xel_importer/importer.py
 xel_importer/inventory_pages.py
+xel_importer/iso_reader.py
 xel_importer/job_grant.py
 xel_importer/jobs.py
 xel_importer/maintenance.py
+xel_importer/managed_rescue.py
 xel_importer/managed_usb.py
 xel_importer/manifest_store.py
 xel_importer/media_preview.py
