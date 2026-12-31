@@ -1,3 +1,54 @@
+# Mandatory Development Rules
+
+1. NEVER introduce restrictions, limitations, artificial
+   ceilings, approval processes, authentication mechanisms
+   or activation requirements without my explicit approval.
+
+2. NEVER remove, hide, simplify or disable existing
+   functionality without my explicit approval.
+
+3. Simplicity means reducing user effort while preserving
+   functionality and user control.
+
+4. Distinguish genuine technical limitations from engineering
+   preferences. Never present preferences as requirements.
+
+5. Resource settings must remain user-configurable within
+   actual hardware and operating system capabilities.
+
+6. Development tests, laboratory restrictions and qualification
+   procedures must never become production usage requirements.
+
+7. Preserve existing essential data protections. Any additional
+   protection that restricts functionality requires approval.
+
+8. Before implementation, disclose any proposed changes that
+   affect functionality, accessibility, permissions, resource
+   limits or user workflows.
+
+9. Test complete real-world user workflows. Passing individual
+   automated tests does not establish functional completion.
+
+10. Never declare a feature complete when its implementation
+    remains inaccessible, simulated, disabled or unfinished.
+
+11. Maintain a cumulative requirements register. Every update
+    must preserve previously approved functionality unless
+    explicitly superseded.
+
+12. When my instructions are clear, implement them faithfully.
+    Do not silently substitute your preferred solution.
+
+13. Before delivery, audit the implementation against the
+    original requirements and disclose every deviation.
+
+14. Design for a nontechnical end user who must be able to
+    install, configure and operate the application independently.
+
+## Active scope | Run 23H revision 2
+
+[Requested behavior, F01 to F44 and two workflows](docs/RUN_23H.md) supersedes older instructions about runtime qualification, sign-in, fixed ceilings and repeated testing. Both C and D+ must work. H01 to H12 remain unperformed, outside the software run. Preserve automatic read-only enforcement, disk exclusions, independent verification and user data. Earlier records follow for provenance.
+
 # Xel USB Importer development instructions
 
 - Use the [current operator scope](docs/REQUIREMENTS.md#core-workflow) for implementation, reporting and acceptance. Historical comparisons do not add requirements. Excluded items are neither gaps nor release blockers.

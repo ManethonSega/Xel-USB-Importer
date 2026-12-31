@@ -1,3 +1,7 @@
+## Active scope | Run 23H revision 2
+
+[Requested behavior, F01 to F44 and two workflows](../docs/RUN_23H.md) supersedes older instructions about runtime qualification, sign-in, fixed ceilings and repeated testing. Both C and D+ must work. H01 to H12 remain unperformed, outside the software run. Preserve automatic read-only enforcement, disk exclusions, independent verification and user data. Earlier records follow for provenance.
+
 # Requirements and acceptance register
 
 ## Core workflow
