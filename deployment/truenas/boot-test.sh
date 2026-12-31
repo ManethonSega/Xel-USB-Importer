@@ -76,9 +76,9 @@ for boot in 1 2 3 4; do
   if grep -q 'XEL_GUEST_READY ' "$log"; then
     test "$(cat /sys/class/net/br238/carrier)" = 1
     PYTHONPATH=../deployment/truenas python3 -c 'from pathlib import Path; import manager as m; assert m.healthy(m.read_seed(Path(".")),seconds=12); print("PASS: verified the private guest directly over the live bridge")'
-    python3 ../deployment/truenas/test_portal.py login "$addr" || { kill "$pid"; tail -85 "$log"; exit 1; }
+    python3 ../deployment/truenas/test_portal.py login "$addr" || { kill "$pid"; tail -135 "$log"; exit 1; }
     if [[ $boot -ge 3 ]]; then
-      python3 ../deployment/truenas/test_portal.py usb "$addr" || { kill "$pid"; tail -85 "$log"; exit 1; }
+      python3 ../deployment/truenas/test_portal.py usb "$addr" || { kill "$pid"; tail -135 "$log"; exit 1; }
     fi
     if [[ $boot == 1 ]]; then
       portal_id() {
@@ -88,7 +88,7 @@ for boot in 1 2 3 4; do
       sudo ip addr del "$addr/24" dev xeltest0
       addr=192.168.11.9
       sudo ip addr add "$addr/24" dev xeltest0
-      python3 ../deployment/truenas/test_portal.py moved "$addr" || { kill "$pid"; tail -85 "$log"; exit 1; }
+      python3 ../deployment/truenas/test_portal.py moved "$addr" || { kill "$pid"; tail -135 "$log"; exit 1; }
       test "$(portal_id)" = "$before"
       kill -0 "$pid"
       echo "PASS: changed live server IP with no portal or VM restart"
@@ -96,7 +96,7 @@ for boot in 1 2 3 4; do
   fi
   kill "$pid" || true
   wait "$pid" || true
-  tail -85 "$log"
+  tail -135 "$log"
   grep -q 'XEL_GUEST_READY ' "$log"
   echo "PASS: UEFI boot $boot, isolated guest, authenticated TLS response"
 done

@@ -75,6 +75,13 @@ sudo sed -i -e s/0x1912/0x1b36/g -e s/0x0014/0x000d/g scratch/opt/xel-importer/g
 # Keep guest diagnostics inside the isolated simulation with synthetic devices.
 sudo sed -i '/^        except (OSError,ValueError,SourceDenied,TypeError,AttributeError):$/a\            import traceback; traceback.print_exc()' scratch/opt/xel-importer/xel_importer/c_authority.py
 sudo sed -i 's/stderr=None if lab_stderr else subprocess.DEVNULL/stderr=None/' scratch/opt/xel-importer/xel_importer/protected_worker.py
-echo 'StandardError=journal+console' | sudo tee -a scratch/etc/systemd/system/xel-c-authority.service.d/managed.conf
+sudo tee scratch/opt/xel-importer/guest-probe.py >/dev/null <<'PROBE'
+import os,subprocess
+print('GUEST FLAGS',[line.strip() for line in open('/proc/self/status') if line.startswith(('Cap','NoNew','Seccomp'))],flush=True)
+for kwargs in [dict(start_new_session=True),dict(extra_groups=[]),dict(group=10002),dict(user=10002),dict(start_new_session=True,user=10002,group=10002,extra_groups=[])]:
+    try: print('GUEST PROBE',kwargs,subprocess.check_output(['/usr/bin/id'],**kwargs),flush=True)
+    except Exception as e: print('GUEST PROBE',kwargs,e,flush=True)
+PROBE
+printf '%s\n' 'ExecStartPre=/usr/bin/python3 /opt/xel-importer/guest-probe.py' 'StandardOutput=journal+console' 'StandardError=journal+console' | sudo tee -a scratch/etc/systemd/system/xel-c-authority.service.d/managed.conf
 sudo umount scratch
 trap - EXIT
