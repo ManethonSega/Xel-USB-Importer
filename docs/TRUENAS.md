@@ -8,7 +8,7 @@ Use the same **Xel-USB-Importer-TrueNAS-25.10-Setup.zip** for an update or a fre
 
 1. Finish any running transfers. Keep your original drives disconnected during installation. Back up the TrueNAS configuration.
 2. On your computer, open the ZIP and choose **Extract all**. Copy **Xel-USB-Importer.pyz** to your private TrueNAS share. Replace the old installer file there if needed. Keep your app, virtual machine, images and storage.
-3. Open **Start-Xel.txt** from that same ZIP and copy the whole line.
+3. Open **Open me first.html** from that same ZIP. Click **Copy setup command**. If your browser cannot copy, open **Start-Xel.txt** and copy the whole line.
 4. Sign in to TrueNAS. In the left menu choose **System**, then **Shell**. Paste with **Shift + Insert** and press **Enter**. If asked, type your TrueNAS administrator password and press **Enter**. The password stays invisible.
 
 ## Sega, update the existing installation
@@ -23,7 +23,7 @@ Choose **3** for **Update**, then type **UPDATE** when asked. Setup detects the 
 
 ## Use Xel
 
-- Use **Connected drives → Browse** to open a folder. Select files or use **Copy all files**. Choose the destination under **Storage destinations**. To add the first destination after choosing browse only, use the same setup file and select **2**.
+- Use **Connected drives → Browse** to open a folder. Select files or use **Copy all files**. Choose the destination under **Storage destinations**. Use **Settings → Choose a destination** to open a folder, then **Save this destination** to keep a shortcut. To add the first destination after choosing browse only, use the same setup file and select **2**.
 - **Create disk image** saves a raw copy of the drive. Watch **Transfers** for copy and verification progress. Keep the drive connected until work finishes. Open **Image library** to browse a verified image later, even without the drive. Previously saved images may need a one-time index.
 - **Find deleted files** lists candidates. Recover them to another folder. A deleted name alone does not establish that the contents can be recovered.
 - Under **Performance**, check the active values after applying a change. A pending setting has yet to take effect. Larger settings can restart Xel. **Settings** also lets D+ owners turn USB access off and on.
@@ -31,4 +31,16 @@ Choose **3** for **Update**, then type **UPDATE** when asked. Setup detects the 
 
 ## Current development build
 
-Check the Run 23H delivery record before using this build. The installer adds a local startup entry for the Xel resource controller and the D+ USB helper. Removal deletes that entry. Choose **7** in setup to switch between C and D+. Finish or pause transfers first. The switch copies private Xel state and reuses the same import folder. The old VM is kept stopped when changing to D+. Switching back needs the dedicated card. Retain all original files and partial output. This switch has not been validated on a real NAS. No physical hardware qualification has been performed.
+Check the [Run 23H delivery record](RUN_23H_RESULTS.md) before using this build. The installer adds a local startup entry for the Xel resource controller and the D+ USB helper. Removal deletes that entry. Choose **7** in setup to switch between C and D+. Finish or pause transfers first. The switch copies private Xel state and reuses the same import folder. The old VM is kept stopped when changing to D+. Switching back needs the dedicated card. Retain all original files and partial output. This switch has not been validated on a real NAS. No physical hardware qualification has been performed.
+
+## If you get stuck
+
+| What you see | What to do |
+| --- | --- |
+| The command asks for the new installer | Copy the extracted .pyz file into the shared folder, then copy the entire line from the same ZIP. |
+| You see the setup menu | [Choose Update](screenshots/run23h/setup-Update.png) to keep your current method. On first installation you will see [C](screenshots/run23h/setup-C.png) or [D+](screenshots/run23h/setup-D.png) prompts. |
+| The address changed | Open Apps, select Xel and click Web UI again. You can also use the current server address followed by port 8765 and /xel/. Keep HTTPS. |
+| A drive shows no readable folders | Check the message beside the volume. A drive can have unreadable partitions and still allow a whole-disk image. Keep the original unchanged. |
+| A saved image says Indexing | Keep the image. Xel reads the old file in the background. Reopen Image library and use Retry if an error is shown. |
+| A job says Waiting for the original drive | Reconnect the matching source. Xel checks existing output before continuing. |
+| The requested CPU or RAM is pending | Let active jobs finish. The server may restart Xel. The active values show what actually took effect. |

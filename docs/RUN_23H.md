@@ -1,7 +1,7 @@
 # Xel USB Importer | Run 23H
 
 **TrueNAS 25.10 • Full access in C and D+ • One setup file • Two workflow tests**  
-Revision 2 • Design dated 31 December 2026 • Implementation has not started
+Revision 2 • Design dated 31 December 2026 • [Implementation results and gaps](RUN_23H_RESULTS.md)
 
 ## Decisions in this revision
 

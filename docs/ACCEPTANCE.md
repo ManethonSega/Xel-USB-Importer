@@ -1,5 +1,7 @@
 ## Run 23G | Managed Option C after installation
 
+[Run 23H delivery audit, tasks 01 to 16, F01 to F44 and open points](../docs/RUN_23H_RESULTS.md). This register supersedes earlier completion statements for the two managed TrueNAS methods. No Run 24 work was started.
+
 [Installer and updater](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52913733873/artifacts/18310112864) · [Setup](TRUENAS.md) · [Test record](RUN_23G_MANAGED.md)
 
 All 845 hosted regression tests passed. The managed guest passed four boot scenarios, including two virtual USB drives with retained state and with a fresh installation. Next, verify exclusive ownership, read-only hotplug, a two-drive import and a real destination on the Lenovo with expendable media. No hardware sign-off for C or D+. Earlier attachments and test claims below are historical.

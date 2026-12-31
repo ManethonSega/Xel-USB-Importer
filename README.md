@@ -1,22 +1,37 @@
 # Xel USB Importer
 
-Import files, preserve a complete disk image or look for deleted files. Choose a version below. See the [Windows](docs/screenshots/run-ui/windows-dashboard.png), [Linux](docs/screenshots/run-ui/linux-dashboard.png), [C](docs/screenshots/run23g/managed-1140.png) and [D+](docs/screenshots/run-ui/1280-52-dplus-activation-blocked.png) screens. **Use disposable test media only.** Physical USB protection still needs testing on the target machines.
+Use a connected USB drive to copy files, save a whole disk image or look for deleted files. A normal copy keeps the accessible files. Choose a disk image to preserve the partition layout and readable unallocated space for later recovery.
 
-[Current screenshots](docs/screenshots/run-ui/README.md) · [Run UI results](docs/RUN_UI.md) · [Desktop setup](deployment/desktop/README.md) · [Server setup](docs/TRUENAS.md)
+## TrueNAS 25.10
 
-## TrueNAS 25.10, managed Option C
+[Setup guide](docs/TRUENAS.md) · [Screenshots](docs/screenshots/run23h/README.md) · [Results and remaining work](docs/RUN_23H_RESULTS.md) · [Windows and Linux](#desktop-options-w-and-l)
 
-[**Download the installer and update**](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52913733873/artifacts/18310112864) · [Step-by-step guide](docs/TRUENAS.md) · [Test record](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52913733873)
+**[Xel-USB-Importer-TrueNAS-25.10-Setup.zip](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52936079507/artifacts/18317807649)** · 670.9 MB · GitHub sign-in may be required. The GitHub download expires on 2027-03-31. Keep the ZIP for later installs. See the [checks and gaps](docs/RUN_23H_RESULTS.md) before updating.
 
-Already installed? Keep the existing app and VM. Unplug drives from the USB expansion card, extract the ZIP, copy **Xel-USB-Importer.pyz** to your private share and paste the line from **Start-Xel.txt** into **TrueNAS → System → Shell**. Choose **3 Update**, select storage if asked, then type **UPDATE**. For a first installation, type **INSTALL** and select storage. Keep DHCP on.
+| Which method? | What you connect | What the installer manages |
+| --- | --- | --- |
+| **C** | Drives on the separate Renesas USB card | One Linux virtual machine, a private network link and the TrueNAS app |
+| **D+** | Drives on standard USB ports | A TrueNAS custom app and a local USB service |
 
-Open the private link once in your browser. Later, open **Web UI** from the Xel app in TrueNAS. In **Connected drives**, use **Browse**, **Copy all files**, **Create disk image**, **Find deleted files** or **Recover deleted files**. **Image library** works after you disconnect the source. **Performance settings** shows the active limits after the guest applies them.
+**Updating an existing installation** · Keep the existing app, VM and storage. Extract the ZIP and open **Open me first.html**. Copy **Xel-USB-Importer.pyz** to the private share, paste the supplied command in **System → Shell**, then choose **3 · Update**. The update keeps the existing method. **7 · Change method** is a separate operation.
 
-[![Managed USB controls with simulated data](docs/screenshots/run23g/managed-1140.png)](docs/TRUENAS.md)
+**Installing on a new server** · Follow the same guide and select **C** or **D+** when prompted. Select an existing storage pool or choose **0** to browse first. Leave DHCP enabled if you use it. You do not need Windows or a separate docking station.
 
-[Phone view](docs/screenshots/run23g/managed-390.png) · Browser previews use simulated data.
+**Opening Xel** · In TrueNAS, go to **Apps → Xel USB Importer → Web UI**. The app opens directly on your local network. Anyone who can reach the address can view files, run jobs and change resources. A TrueNAS login controls setup only. Keep the app on a trusted network.
 
-Use a spare test drive. The real Renesas controller and original-drive protection still need verification on the target server. The managed workflow below uses automatic local checks. The older manual C and D+ examples have different screens and controls.
+[![Disk imaging in the installed C guest with virtual USB drives](docs/screenshots/run23h/C-transfer-1280.png)](docs/screenshots/run23h/README.md)
+
+### Using the app
+
+1. Open **Connected drives** and check the drive name, size and port. Use **Browse** to open a volume, search for a file and copy selected items. **Copy all files** reads all supported volumes.
+2. Choose a folder under **Save to TrueNAS** before starting work. Choose **Create disk image** if you want to explore the disk after you unplug it.
+3. Check **Transfers**. Copy and verification are separate stages. A partial result needs attention. Use **Reports** to download details.
+4. Choose **Release drive** and wait until Xel confirms release. For a saved image, open **Image library → Browse image**. Use **Search for lost files** for deleted names and **Search by signature** for file contents.
+5. Under **Performance**, choose a profile or enter custom values. Blank speed means unlimited. Check **Active now** to see whether the server has applied a change.
+
+[Option D+ desktop](docs/screenshots/run23h/D-transfer-1280.png) · [C phone](docs/screenshots/run23h/C-browser-390.png) · [D+ phone](docs/screenshots/run23h/D-browser-390.png)
+
+These screenshots come from the packaged C and D+ apps using emulated drives and disposable files. The [delivery record](docs/RUN_23H_RESULTS.md) distinguishes packaged software tests from behavior on physical hardware.
 
 ## Windows PC, no installation required
 
@@ -43,63 +58,11 @@ To select across folders or pages, hold Ctrl to select multiple rows. Check the 
 
 [Desktop scope](docs/RUN_W.md) · [Hardware and remaining desktop limitations](docs/evidence/run-w/STATUS.md) · [Previous desktop evidence](https://github.com/ManethonSega/Xel-USB-Importer/tree/59b4e445946b5e7f3692a56b1c015d640dcd1cde)
 
-## Earlier browser options C and D+
+## Previous releases and development notes
 
-Xel copies files from USB drives to a TrueNAS server, creates whole-disk images and searches for deleted files. You control it in a browser on your local network. The server keeps working when you close the browser. Internet access is unnecessary during use.
+[Earlier C and D+ manual guides, workflows and evidence](https://github.com/ManethonSega/Xel-USB-Importer/blob/a78af704f78c3cb18a535ee0408ff5c33bb19d96/README.md#earlier-browser-options-c-and-d). These guides use the previous interface. Use the TrueNAS guide above for the managed installer.
 
-[Setup guide](docs/RUN_23_SETUP.md) · [Run 23 historical gallery](docs/screenshots/run23/README.md) · [Recovery guide](docs/RECOVERY.md) · [Run 23 results](docs/evidence/run23/release.md)
-
-> **Use disposable test drives only.** Both installation methods passed the Run 23 software tests. The Lenovo x3650 M5 and its physical USB ports still need [Run 24](docs/RUN_24.md). Keep personal drives, boot disks and storage pool members out of the test.
-
-[![Xel dashboard showing drive status and available tasks with demonstration data](docs/screenshots/run-ui/1280-02-dashboard.png)](docs/screenshots/run-ui/1280-02-dashboard.png)
-
-## Choose what to save
-
-| Your goal | Where to start | What you get |
-| --- | --- | --- |
-| Browse a connected drive | **Import files** → **Browse approved contents** | A read-only view of the volumes, folders and files. |
-| Copy files to the server | **Import files** → **Preview import** | A verified copy of the accessible files or your selection, with the folder structure preserved. |
-| Preserve the entire disk for later recovery | **Create disk image** | A raw image that includes free space, plus a map showing which sectors were read. Allow space for the entire drive and any files you extract later. |
-| Open a saved image after disconnecting the drive | **Image library** → **Browse image** | A folder view where you can select and extract files to a new location. |
-| Look for deleted files | **Scan connected drive** before browsing, or **Search for lost files** on a saved image | Possible matches saved separately. Overwritten data may be unrecoverable. |
-
-## Earlier manual setup for C or D+
-
-For the managed Renesas installation, follow [the new TrueNAS instructions](docs/TRUENAS.md) and skip the manual steps below.
-
-The target is TrueNAS Community Edition 25.10. Choose one method at a time. Both support two simultaneous imports from separate USB ports. **No docking station is required.**
-
-| Method | How it works | Before connecting drives |
-| --- | --- | --- |
-| **C** | Xel runs inside a Linux virtual machine with a dedicated USB controller. | Assign the controller to the virtual machine. Approve both ports and keep automatic mounting off. |
-| **D+** | Xel runs in a container. A separate service on the server controls USB access. | Install the matching helper and port settings. The helper starts disabled. Enable it in administrator settings when ready. |
-
-1. Follow the [offline installation and rollback guide](docs/RUN_23_SETUP.md). Match the package and configuration files to the [tested package record](docs/evidence/run23/receipt-cd90b59.json).
-2. Sign in and open the [Setup guide](docs/screenshots/run-ui/1280-45-setup-guide.png). Check the destination, available space, permissions and protection status. Resolve any blocked checks before proceeding.
-3. Connect one disposable drive per approved port. Check each drive individually and choose a different destination folder for each. Start each job separately and monitor both in **Transfers**.
-
-## Copy files and check the result
-
-1. Under **Import files**, choose the drive and allow read-only access. Select **Browse approved contents**, then open a volume in **Folder contents**. Choose **All paths** to search across folders.
-2. Keep **Import all accessible volumes and files** checked for a full copy. **Clear it before selecting individual files or folders.** Searching or opening a folder alone leaves the full selection in place.
-3. Choose **Preview import**, check the drive and destination, then **Start verified import**. To start later, use **Schedule and free space** while the drive permission remains valid, up to 15 minutes. Keep the drive connected.
-4. Open the [job report](docs/screenshots/run-ui/1280-09-import-report.png). Check verified, failed, skipped and outstanding items. A file can appear before verification finishes. Download CSV, JSON or text for the full list of paths. Wait for confirmed release before unplugging the drive.
-
-**If a drive disconnects**, leave the other job running. Reconnect the original and check **History and reports**. Xel automatically continues eligible imports after checking the source, selection, destination and permissions. It verifies retained files again and protects existing files from being overwritten. A matching USB port alone is insufficient. A mismatch or uncertain release keeps the job on hold. Deliberate pauses and cancellations stay in effect.
-
-**Large folders.** The native browser no longer stops at 100,000 entries or a 32 MiB listing. It shows 256 entries per page and searches the entire index. On both C and D+, the test listed **1,000,422 entries**, then copied and verified **321 selected files** after interruption, including one over 4 GB. A separate test reached a file 600 folders deep. Available space, permissions and filesystem limits still apply.
-
-## Recover deleted files
-
-Open **Recover files** to choose a source. The available choices depend on your installation and drive approval.
-
-**From a connected drive.** For a healthy test drive, choose **Import files** → **Scan connected drive** before browsing. Browsing uses the same one-time read permission. If you already browsed, wait for a fresh review or use a saved image. Check the separate recovery folder. The direct scan looks for deleted records on FAT16, FAT32, exFAT and NTFS. The report connects numbered output files to the original records. A successful copy cannot prove the deleted content was intact.
-
-**From an image.** If the source is unreliable, image it first. Keep the image and its map together. Check the report for unreadable sectors. For automatic recovery after a complete image, open **Retries, recovery and schedule** and select **After acquisition** → **Recover deleted metadata**. Xel checks coverage and waits for confirmed release of the source. A partial range cannot trigger this step.
-
-To search later, open **Image library**, choose the saved image and use **Search for lost files**. Try **Search by signature** for files that have lost their names. Review the results before saving them in a new folder. See the [recovery guide and limits](docs/RECOVERY.md#limits-of-this-build).
-
-## Screenshots
+## Earlier screenshots
 
 [See the full gallery](docs/screenshots/run-ui/README.md) for all four options, including dark mode, mobile controls and reports. All views use generated data.
 
@@ -115,7 +78,7 @@ The [regression suite](https://github.com/ManethonSega/Xel-USB-Importer/actions/
 
 ## Earlier C and D+ qualification
 
-The following results apply to the earlier Run 23 package. See [Run UI](docs/RUN_UI.md) for the current interface checks.
+The following results apply to the earlier Run 23 package. See [Run UI](docs/RUN_UI.md) for the earlier interface checks.
 
 | Check | C | D+ |
 | --- | --- | --- |
