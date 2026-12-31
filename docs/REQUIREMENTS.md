@@ -1,3 +1,9 @@
+## Run 23H-R2 | 31 December 2026
+
+[Repair register F24 through F45](RUN_23H_R2.md) · [Setup](TRUENAS.md) · [Screenshots](screenshots/run23hr2/README.md)
+
+Keep the [original product requirements and 16 tasks](RUN_23H_RESULTS.md) separate from [F01 through F23](RUN_23H_R.md) and this repair. Preserve both independent methods, direct access and data-preserving reinstall. The owner approved distinct workspaces, choosing new Xel storage from Settings and deleting only a selected image. Scanning creates nothing. Keep restored files and reports. The earlier setup-only pool selection instructions are superseded. Simultaneous C and D+ ownership remains deferred. The delivery record identifies untested host behavior. Hardware checks remain outside setup.
+
 ## Run 23H-R | 31 December 2026
 
 [Repair register and results](RUN_23H_R.md) · [Acceptance criteria](RUN_23H_R_PLAN.md) · [Operator guide](TRUENAS.md)

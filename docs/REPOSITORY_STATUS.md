@@ -1,14 +1,12 @@
-## Run 23 consolidation, 27 December 2026
+## Run 23H-R2 | 31 December 2026
 
-The application, tests, installation files and [software acceptance evidence](evidence/run23/release.md) are together on `main`. The [tested revision](https://github.com/ManethonSega/Xel-USB-Importer/tree/cd90b59b56345b90d4ee087db2741bc2c75d329c) and [package receipt](evidence/run23/receipt-cd90b59.json) identify the exact offline build. The documentation and screenshot changes leave the application and deployment files unchanged.
+[Repair register F24 through F45](RUN_23H_R2.md) · [Setup](TRUENAS.md) · [Screenshots](screenshots/run23hr2/README.md)
 
-| Branch before consolidation | Last commit | Commits outside the combined history |
-| --- | --- | ---: |
-| `main` | [37d922b](https://github.com/ManethonSega/Xel-USB-Importer/commit/37d922bd4ceedfcd991ceab18d23a12b58917661) | 0 |
-| `feature/run23` | [cd90b59](https://github.com/ManethonSega/Xel-USB-Importer/commit/cd90b59b56345b90d4ee087db2741bc2c75d329c) | 0 |
-| `feature/run23-work` | [772884b](https://github.com/ManethonSega/Xel-USB-Importer/commit/772884b2b94eeb53d8859cfca89b0bfb5313eca9) | 0 |
+Keep the [original product requirements and 16 tasks](RUN_23H_RESULTS.md) separate from [F01 through F23](RUN_23H_R.md) and this repair. Preserve both independent methods, direct access and data-preserving reinstall. The owner approved distinct workspaces, choosing new Xel storage from Settings and deleting only a selected image. Scanning creates nothing. Keep restored files and reports. The earlier setup-only pool selection instructions are superseded. Simultaneous C and D+ ownership remains deferred. The delivery record identifies untested host behavior. Hardware checks remain outside setup.
 
-The combined branch included [69 commits beyond the previous main](https://github.com/ManethonSega/Xel-USB-Importer/compare/37d922bd4ceedfcd991ceab18d23a12b58917661...772884b2b94eeb53d8859cfca89b0bfb5313eca9) and [three beyond the tested revision](https://github.com/ManethonSega/Xel-USB-Importer/compare/cd90b59b56345b90d4ee087db2741bc2c75d329c...772884b2b94eeb53d8859cfca89b0bfb5313eca9). All comparisons use commit IDs so the links survive branch cleanup. Run 24 remains a separate physical trial.
+## Run 23, 27 December 2026
+
+[Run 23](evidence/run23/README.md) uses feature/run23 for qualification and feature/run23-work for its supporting record. The runtime at 435233c passed all seven CI jobs. The work branch adds verification and documentation only. Main is preserved while the release gates remain open.
 
 ## Branch cleanup before Run 23, 27 December 2026
 

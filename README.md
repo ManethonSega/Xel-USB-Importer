@@ -4,42 +4,57 @@ Use a connected USB drive to copy files, save a whole disk image or look for del
 
 ## TrueNAS 25.10
 
-[Setup guide](docs/TRUENAS.md) · [Screenshots](docs/screenshots/run23hr/README.md) · [Results and remaining work](docs/RUN_23H_R.md) · [Windows and Linux](#desktop-options-w-and-l)
+[Setup guide](docs/TRUENAS.md) · [Screenshots](docs/screenshots/run23hr2/README.md) · [Repair register and tests](docs/RUN_23H_R2.md) · [Windows and Linux](#desktop-options-w-and-l)
 
-**[Xel-USB-Importer-TrueNAS-25.10-Setup.zip](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52959300484/artifacts/18328520454)** · Run 23H-R · GitHub may require sign-in. Keep the ZIP for later. The download expires on 31 March 2027.
+**[Xel-USB-Importer-TrueNAS-25.10-Setup.zip](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/52991785827/artifacts/18340134740)** · Run 23H-R2 · GitHub may ask you to sign in. Save the ZIP before the download expires on 31 March 2027.
 
-**If you already deleted the app or virtual machine**, leave the remaining Xel folders, shares and startup entries in place. Extract the ZIP, open **Open me first.html**, copy **Xel-USB-Importer.pyz** to your private share and paste the matching command into **System → Shell**. Choose **6 · Clean reinstall and keep my data**, review the detected folders, then type **REINSTALL**. You need the retained private state to recover history. Reinstall cannot bring back files that were already deleted. [See the setup menu](docs/screenshots/run23hr/setup-C.png).
+### Set up Xel
 
-| Which method? | What you connect | What the installer manages |
-| --- | --- | --- |
-| **C** | Drives on the separate Renesas USB card | One Linux virtual machine, a private network link and the TrueNAS app |
-| **D+** | Drives on standard USB ports | A TrueNAS custom app and a local USB service |
+1. Finish active transfers. Extract the ZIP and open **Open me first.html** on your computer.
+2. Copy **Xel-USB-Importer.pyz** to your private TrueNAS share. Click **Copy setup command** in the guide from the same ZIP.
+3. In TrueNAS open **System → Shell**, paste the command and press Enter. Use your TrueNAS administrator password if prompted. Choose the option that matches your installation.
 
-Choose one method at a time. Setup option 7 changes methods.
+| Your situation | What to choose |
+| --- | --- |
+| Xel is installed | **3 · Update**, then type **UPDATE**. Leave the app, virtual machine and storage in place. |
+| You removed the app or its VM | **6 · Clean reinstall and keep my data**. Check the detected folders before typing **REINSTALL**. Keep the remaining private state, shares and folders. Setup can recover only what survived. |
+| First installation with the dedicated Renesas USB card | Choose **C**, select the storage pool and follow the **INSTALL** prompt. Xel uses a managed Linux VM and a private share. |
+| First installation with standard USB ports | Choose **D+**. The app uses a local USB service and mounts its storage directly. Select a pool and follow the **INSTALL** prompt. |
 
-**Updating a working installation** · Keep the existing app, VM and storage. Extract the ZIP and open **Open me first.html**. Copy **Xel-USB-Importer.pyz** to the private share, paste the supplied command in **System → Shell**, then choose **3 · Update**. The update keeps the existing method. **7 · Change method** is a separate operation.
+Choose **0** at first-time storage selection to browse first. Use one method at a time. Setup option **7** switches methods. Option **4** rolls back to a retained previous version when available.
 
-**Installing on a new server** · Follow the same guide and select **C** or **D+** when prompted. Select an existing storage pool or choose **0** to browse first. Leave DHCP enabled if you use it. You do not need Windows or a separate docking station.
+Open **Apps → Xel USB Importer → Web UI** in TrueNAS. Xel opens directly. **Anyone who can reach Xel can read files, start jobs, change resources, see storage pools, create Xel storage and permanently delete saved images.** Keep it on your private network. The setup command still uses TrueNAS administrator access.
 
-**Opening Xel** · In TrueNAS, go to **Apps → Xel USB Importer → Web UI**. The app opens directly on your local network. Anyone who can reach the address can view files, run jobs and change resources. A TrueNAS login controls setup only. Keep the app on a trusted network.
+[![Explorer showing a folder on a connected drive](docs/screenshots/run23hr2/C-hybrid-drive.png)](docs/screenshots/run23hr2/README.md)
 
-[![Disk imaging in the installed C guest with virtual USB drives](docs/screenshots/run23hr/C-transfer-1280.png)](docs/screenshots/run23hr/README.md)
+### Choose a pool or folder
 
-### Using the app
+Go to **Settings → Storage pools**. Xel refreshes the pool list automatically. **Scan pools** refreshes the display without creating storage.
 
-Open **Settings → Storage destinations** to select a pool or create a folder. To authorize another pool, run setup and choose **2**. Existing jobs keep their original destination. If **Connected drives** shows a service problem, choose **Repair USB service**. An empty list with a connected service just means there are no detected drives.
+- If you already added **Trial** in setup and it is missing from the destination list, choose **Reconnect Trial**. Leave the existing dataset in place.
+- For a new pool choose **Set up** beside its name. Xel creates a private import area on that pool. Setup option **2** also remains available.
+- Connecting storage can restart Xel after active work finishes. When the destination shows read and write access, choose **Use for new transfers**. That browser remembers your choice. To use the pool just once, choose it in the copy window instead.
 
-Use **Browse** for the connected drive and **Browse image** for the saved copy. Try the Xel reader or GNU ddrescue under **Transfers → Imaging engine**. Drive errors stay visible in the report. An older image may need a one-time integrity check.
+### Copy and follow the transfer
 
-1. Open **Connected drives** and check the drive name, size and port. Use **Browse** to open a volume, search for a file and copy selected items. **Copy all files** reads all supported volumes.
-2. Choose a folder under **Save to TrueNAS** before starting work. Choose **Create disk image** if you want to explore the disk after you unplug it.
-3. Check **Transfers**. Copy and verification are separate stages. A partial result needs attention. Use **Reports** to download details.
-4. Choose **Release drive** and wait until Xel confirms release. For a saved image, open **Image library → Browse image**. Use **Search for lost files** for deleted names and **Search by signature** for file contents.
-5. Under **Performance**, choose a profile or enter custom values. Blank speed means unlimited. Check **Active now** to see whether the server has applied a change.
+1. In **File explorer**, choose a drive and open a folder. Search, preview or select one or more files. For the entire drive use **Connected drives → Copy all files**.
+2. **Copy selected** opens a destination window. Choose a pool and folder. Enter a new folder name if needed. Review the final path, then choose **Start copying**. Cancel creates nothing. Changing the default leaves jobs already submitted at their original destinations.
+3. In **Transfers**, check the filename, source, destination, file progress and overall progress. Use the job controls to pause or stop. Check **Reports** for incomplete results, skipped files and checksums. **Performance** shows which resource changes have taken effect.
+4. Choose **Release drive** when finished. If USB is unavailable, choose **Repair USB service** in Settings. If the web service is restarting, the reconnect page retries your original address.
 
-[Option D+ desktop](docs/screenshots/run23hr/D-transfer-1280.png) · [C phone](docs/screenshots/run23hr/C-browser-390.png) · [D+ phone](docs/screenshots/run23hr/D-browser-390.png)
+[![Destination review before a copy](docs/screenshots/run23hr2/D-copy.png)](docs/screenshots/run23hr2/D-copying.png)
 
-These screenshots come from the packaged C and D+ apps using emulated drives and disposable files. The [delivery record](docs/RUN_23H_R.md) distinguishes packaged software tests from behavior on physical hardware.
+### Create, browse and remove images
+
+**Disk imaging** offers two engines. **Xel reader** reads in order and retries failed sectors. **GNU ddrescue** prioritizes readable regions and revisits difficult areas using a progress map. Both make raw images. A verified image can still contain gaps. Check coverage and read errors separately.
+
+In **Image library**, open an image and choose **Browse image**. You can disconnect the original after successful imaging and release. Open folders, select files, check the destination and extract them. Choose **Search for lost files** for deleted names or **Search by signature** for file contents.
+
+**Remove from library** hides the listing. **Restore listing** brings it back. **Delete image only** permanently deletes the selected image file after checking its identity and checksum. Check the name, path and size before confirming. Recovered files, reports, maps and sibling files remain. Snapshots can retain space.
+
+[Storage](docs/screenshots/run23hr2/C-reconnect.png) · [Saved image](docs/screenshots/run23hr2/D-hybrid-image.png) · [Delete image only](docs/screenshots/run23hr2/C-delete-image-only.png) · [Phone](docs/screenshots/run23hr2/D-mobile-files.png) · [All screenshots](docs/screenshots/run23hr2/README.md)
+
+The [test record](docs/RUN_23H_R2.md) distinguishes installed software, generated drives, simulated host operations and untested behavior on physical TrueNAS systems.
 
 ## Windows PC, no installation required
 
