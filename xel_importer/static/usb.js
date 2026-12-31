@@ -229,6 +229,15 @@ function job(row){
   }
   progress.setAttribute("aria-label","Overall progress");
   const phase=active&&row.action==="image";
+  const overall=phase&&row.total&&row.phase_total!==row.total;
+  if(overall){
+    const saved=document.createElement("progress");
+    saved.setAttribute("aria-label","Saved image data");
+    saved.max=row.total;saved.value=row.done||0;
+    n.append(text("h4","Saved image data"),saved,
+      text("p",size(row.done||0)+" / "+size(row.total)+" · "+(100*(row.done||0)/row.total).toFixed(1)+"%"));
+    progress.setAttribute("aria-label",row.phase);
+  }
   const total=phase?row.phase_total:row.total,done=phase?row.phase_done:row.done;
   n.append(text("h4",row.action==="image"?active?row.phase:"Image progress":"Overall progress"));
   if(total){progress.max=total;progress.value=done;n.append(progress);}
@@ -251,7 +260,7 @@ function job(row){
   const control=(label,action)=>button(label,async()=>{await usb({action,connection:row.connection,job:row.job});await refresh();});
   if(row.running)n.append(control("Pause","pause"));
   if(row.stage==="Queued")n.append(control("Move first","first"));
-  if(!row.running&&(row.paused||row.retry||row.resume))n.append(control("Resume","resume"));
+  if(!row.running&&(row.paused||row.retry||row.resume||(row.cancelled&&row.partial_found&&!row.revoked&&!row.image)))n.append(control("Resume","resume"));
   if(row.running||row.resume||row.paused)n.append(control("Stop","stop"));
   if(row.image){const a=text("a","Browse saved image");a.href="/archive?image="+encodeURIComponent(row.image)+"#library-panel";n.append(a);}
   return n;
@@ -501,7 +510,7 @@ function historyCard(card,key){
 function renderJobs(){
   updateCount();
   const hidden=new Set(latest.transfer_history?.hidden||[]);
-  const category=j=>j.running?(j.scheduled>Date.now()/1000?"Scheduled":"Active"):j.errors?.length||j.cancelled||j.release==="pending"||j.paused||j.retry||j.skipped||j.missing_bytes?"Needs attention":"Completed";
+  const category=j=>j.running?(j.scheduled>Date.now()/1000?"Scheduled":"Active"):j.errors?.length||j.cancelled||j.release==="pending"||j.paused||j.resume||j.retry||j.skipped||j.missing_bytes?"Needs attention":"Completed";
   const list=latest.jobs.filter(j=>!hidden.has("usb:"+j.job)&&(filter==="All"||category(j)===filter));
   const focus=document.activeElement,jobId=focus.closest("[data-job]")?.dataset.job;
   by("transfers").replaceChildren(...(list.length?list.map(j=>historyCard(job(j),"usb:"+j.job)):[text("p","No transfers yet.")]));

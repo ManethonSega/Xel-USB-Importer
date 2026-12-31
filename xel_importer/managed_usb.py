@@ -9,13 +9,14 @@ import threading
 import time
 import uuid
 import stat
+import sqlite3
 from . import verified_image
 from .importer import publication_stamp,decode,ImportDenied
 from pathlib import Path
 
 from fastapi import Request
 from . import c_authority, storage, native_reader, performance
-from .c_client import ManagedObservation, QualificationReader
+from .c_client import ManagedObservation, QualificationReader, ReaderUnavailable, AuthorityReleaseUnconfirmed
 from .devices import SourceDenied, MediaReadError
 from .importer import rename_exclusive
 
@@ -225,6 +226,44 @@ def coverage_map(row):
     if end<row['total']:yield end,row['total']-end,'+'
 
 
+def image_partial(job):
+    return '.xel-'+job+'-'+hashlib.sha256(b'disk.img').hexdigest()+'.partial'
+
+
+def resumable_image(row):
+    return bool(row.get('action')=='image' and not row.get('image') and row.get('target')
+                and row.get('fingerprint') and not row.get('revoked'))
+
+
+def checkpoint(state,folder,row):
+    """Observe the original job's file only, before attempting USB access."""
+    try:st=os.stat(image_partial(row['job']),dir_fd=folder,follow_symlinks=False)
+    except FileNotFoundError:return None
+    if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1:
+        raise SourceDenied('Partial image changed. Existing files kept.')
+    total=row.get('total') or row.get('file_size') or 0
+    if total and st.st_size>total:raise SourceDenied('Partial image is larger than this drive.')
+    done=st.st_size
+    if row.get('engine')=='ddrescue':
+        from .managed_rescue import ranges
+        path=Path(state)/('rescue-'+row['job']+'.map')
+        if st.st_size and not path.is_file():
+            raise SourceDenied('Missing GNU ddrescue map. Keep the partial and restore the original job map.')
+        done=sum(n for pos,n,flag in ranges(path,total,False) if flag=='+' and pos+n<=st.st_size)
+    row.update(partial_found=True,done=done,total=total)
+    return st
+
+
+def restore_progress(db,row):
+    if not resumable_image(row):return
+    try:
+        parts=row['folder'].split('/') if row['folder'] else []
+        with storage.directory(db,1,row.get('root','archive'),parts) as (grant,folder):
+            if grant==row['target'][1]:checkpoint(db.state,folder,row)
+    except (OSError,ValueError,sqlite3.Error,SourceDenied,storage.StorageDenied):
+        return  # Offline storage can return after startup.
+
+
 def image_space(folder,previous=None):
     """Only the same interrupted job can reuse its own partial data."""
     suffix='-'+hashlib.sha256(b'disk.img').hexdigest()+'.partial'
@@ -259,7 +298,7 @@ def save_map(folder,row):
     rename_exclusive(folder,tmp,folder,name)
 
 
-def verified_file(folder,name,size,read,row,check,pacer=None,mtime=None,rescue=None):
+def verified_file(folder,name,size,read,row,check,pacer=None,mtime=None,rescue=None,before_publish=None):
     """Compare any previous prefix, append, then build proofs during read-back."""
     storage.component(name)
     if not 0<=size<2**63:raise SourceDenied('Invalid file size')
@@ -282,6 +321,8 @@ def verified_file(folder,name,size,read,row,check,pacer=None,mtime=None,rescue=N
         try:os.stat(name,dir_fd=folder,follow_symlinks=False)
         except FileNotFoundError:pass
         else:raise FileExistsError(name)
+    if fd is None and image and row.get('resuming') and (row.get('partial_found') or row.get('done')):
+        raise SourceDenied('The saved partial is missing. Check the original folder. No new image was started.')
     if fd is None:fd=os.open(tmp,os.O_CREAT|os.O_EXCL|os.O_RDWR|flags,0o600,dir_fd=folder)
     try:
         st=os.fstat(fd)
@@ -292,7 +333,11 @@ def verified_file(folder,name,size,read,row,check,pacer=None,mtime=None,rescue=N
             verify=rescue(fd)
         reused=0 if verify else st.st_size
         offset=size if verify else 0
-        if reused:row['stage']='Checking previous copy'
+        if reused:
+            if image:
+                row.update(done=reused,file_done=reused)
+                meter(row,'Checking saved image bytes',0,reused)
+            else:row['stage']='Checking previous copy'
         while offset<reused:
             check()
             n=min(CHUNK,reused-offset)
@@ -300,8 +345,10 @@ def verified_file(folder,name,size,read,row,check,pacer=None,mtime=None,rescue=N
             if len(data)!=n or os.pread(fd,n,offset)!=data:
                 raise SourceDenied('The drive and the previous copy differ. No file was replaced.')
             digest.update(data);offset+=n
+            if image:meter(row,'Checking saved image bytes',offset,reused)
         row['file_done']=reused
-        row['done']+=reused
+        if image and not verify:row['done']=reused
+        else:row['done']+=reused
         row['reused']=row.get('reused',0)+reused
         os.lseek(fd,offset,os.SEEK_SET)
         stage='Creating disk image' if image else 'Recovering files' if row.get('action')=='recover' else 'Copying'
@@ -369,12 +416,17 @@ def verified_file(folder,name,size,read,row,check,pacer=None,mtime=None,rescue=N
         if (publication_stamp(fd)!=before or before[2]!=size or (not verify and actual.digest()!=digest.digest()) or
                 not os.path.samestat(os.fstat(fd),os.stat(name if existing else tmp,dir_fd=folder,follow_symlinks=False))):
             raise SourceDenied('Verification failed. Partial output retained.')
+        if existing and image and row.get('digest') and row['digest']!=actual.hexdigest():
+            raise SourceDenied('Published image changed. Existing files kept.')
         row['file_done']=size
         if not existing:
             if mtime is not None:
                 try:os.utime(fd,ns=(os.fstat(fd).st_atime_ns,mtime))
                 except (OverflowError,ValueError,OSError):
                     row.setdefault('metadata_warnings',[]).append(name+' (modification time was not preserved)')
+            if before_publish:
+                before_publish(os.fstat(fd).st_ino,actual.hexdigest())
+                check()
             try:rename_exclusive(folder,tmp,folder,name)
             except FileExistsError:
                 if not image and not row.get('resuming') and os.path.samestat(
@@ -505,6 +557,10 @@ class Workspace:
         if self.path.is_file():
             self.history=json.loads(self.path.read_text())
             for row in self.history:
+                restore_progress(db,row)
+                if (row.get('retry') and resumable_image(row)
+                        and 'Authority acquisition release unconfirmed' in row.get('stage','')):
+                    row['reader_retry']=True
                 if row['running']:
                     row.update(stage='Interrupted. Waiting for original drive.',running=False,
                                resume=bool(row.get('medium') and not row.get('paused') and not row.get('cancelled') and not row.get('image')))
@@ -594,7 +650,7 @@ class Workspace:
                 if key in self.views:self.views[key].set()
                 for r in self.history:
                     if r['connection']==key and (r['running'] or r.get('resume') or r.get('paused')):
-                        r.update(cancelled=True,resume=False,paused=False,retry=False,stage='Revoked')
+                        r.update(cancelled=True,revoked=True,resume=False,paused=False,retry=False,stage='Revoked')
                 self.save()
             self.persist()
 
@@ -651,7 +707,7 @@ class Workspace:
                        and d['read_only'] and d['eligible']]
                 if len(match)==1:
                     if not row.get('resume'):
-                        if row['connection']==match[0]['connection']:continue
+                        if row['connection']==match[0]['connection'] and not row.get('reader_retry'):continue
                         with self.lock:
                             if row.get('cancelled') or row.get('paused') or row['running']:continue
                             row['resume']=True
@@ -692,11 +748,15 @@ class Workspace:
                 self.history.insert(0,row)
             else:
                 row=previous
-                if row['running'] or row.get('cancelled') or (auto and not row.get('resume')):
+                stopped_image=row.get('cancelled') and resumable_image(row) and row.get('partial_found')
+                if row['running'] or (row.get('cancelled') and not stopped_image) or (auto and (not row.get('resume') or row.get('cancelled') or row.get('paused'))):
                     raise SourceDenied('The job cannot resume')
                 job=row['job']
-                row.update(resuming=True,paused=False,provider=item.get('provider',row.get('provider')),port=item.get('port'))
-            row.update(stage='Queued',running=True,done=0,total=0,files=0,skipped=0,reused=0,
+                if action=='image' and row.get('file_size') and row['file_size']!=item['bytes']:
+                    raise SourceDenied('Drive size differs. Select the original drive.')
+                row.update(resuming=True,paused=False,cancelled=False,provider=item.get('provider',row.get('provider')),port=item.get('port'))
+            row.update(stage='Queued',running=True,done=row.get('done',0) if previous and action=='image' else 0,
+                       total=item['bytes'] if action=='image' else 0,files=0,skipped=0,reused=0,reader_retry=False,
                        resume=False,retry=False,connection=key,errors=[],phase=None,verified_bytes=0,metadata_warnings=[])
             task=threading.Thread(target=self.run,args=(item,row,parts,event),daemon=True)
             self.active[job]=(task,event,key)
@@ -760,7 +820,12 @@ class Workspace:
                             dict(old,kind=grant['kind'],source=grant['source'])==grant):
                         layout.update(grant=grant,parent=os.fstat(parent).st_ino)
                         if row.get('target'):row['target'][1]=grant
-                if layout and (layout['parent']!=os.fstat(parent).st_ino or grant!=layout['grant']):
+                # Only rebind a renumbered directory with the original grant,
+                # exact job partial and subsequent source and content checks.
+                remap=(row.get('resuming') and resumable_image(row)
+                       and grant==row['target'][1] and grant['kind'] in ('cifs','zfs'))
+                if layout and (grant!=layout['grant'] or
+                        (layout['parent']!=os.fstat(parent).st_ino and not remap)):
                     raise SourceDenied('Selected destination changed. No files written.')
                 if dest and not row.get('target'):
                     os.mkdir(dest,0o700,dir_fd=parent)
@@ -768,10 +833,17 @@ class Workspace:
                     if snapshot!=grant:raise SourceDenied('Destination changed')
                     handle=os.fstat(folder)
                     ident=[handle.st_ino,grant]
-                    if row.get('target') and row['target']!=ident:raise SourceDenied('Destination changed')
+                    prior=None
                     if action=='image':
                         image_space(folder,row['job'] if row.get('resuming') and row.get('target') else None)
+                        if row.get('resuming') and row.get('target'):
+                            prior=checkpoint(self.db.state,folder,row)
+                            if prior is None and (row.get('partial_found') or row.get('done')) and not row.get('published_inode'):
+                                raise SourceDenied('Saved partial unavailable. Check the original folder. No files replaced.')
+                    if row.get('target') and row['target']!=ident and not (remap and prior is not None):
+                        raise SourceDenied('Destination changed')
                     row['target']=ident
+                    if row.get('resuming'):row['stage']='Reconnecting to the original drive'
                     source=channel(item,active)
                     row['reader_job']=getattr(source,'job',None)
                     row['release']='reading'
@@ -815,7 +887,7 @@ class Workspace:
                         fs=os.fstatvfs(folder)
                         reuse=0
                         if row.get('resuming'):
-                            tmp='.xel-'+row['job']+'-'+hashlib.sha256(b'disk.img').hexdigest()+'.partial'
+                            tmp=image_partial(row['job'])
                             for candidate in ('disk.img',tmp):
                                 try:reuse=os.stat(candidate,dir_fd=folder,follow_symlinks=False).st_size;break
                                 except FileNotFoundError:pass
@@ -833,7 +905,13 @@ class Workspace:
                                 from .managed_rescue import acquire
                                 def rescue(fd):
                                     return acquire(self.db.state,source,item['sector'],fd,row,authorized,pacer,meter)
-                            proof=verified_file(folder,'disk.img',item['bytes'],read,row,authorized,pacer,rescue=rescue)
+                            def prepare_publish(inode,digest):
+                                # A restart just after rename must recognize our verified output.
+                                with self.lock:
+                                    row.update(published_inode=inode,digest=digest)
+                                    self.save()
+                            proof=verified_file(folder,'disk.img',item['bytes'],read,row,authorized,pacer,
+                                                rescue=rescue,before_publish=prepare_publish)
                             with self.lock:self.save()
                             save_map(folder,row)
                         finally:
@@ -876,12 +954,17 @@ class Workspace:
             elif row.get('medium') and not row.get('cancelled') and not row.get('image'):
                 try:missing=not any(d['connection']==key for d in inventory())
                 except SourceDenied:missing=True
-                if self.halt.is_set() or missing:
+                if isinstance(exc,ReaderUnavailable) and not row.get('paused'):
+                    row.update(reader_retry=True,retry=True,stage='Waiting for the USB reader. Retrying automatically.')
+                    if isinstance(exc,AuthorityReleaseUnconfirmed) and row.get('errors'):
+                        row['errors'][-1]='The reader did not confirm the open request. Saved data kept.'
+                elif self.halt.is_set() or missing:
                     row.update(resume=True,stage='Waiting for the original drive')
                 else:row['retry']=True
         finally:
             if 'source' in locals() and source is not None:
                 close_reader(row,source)
+            restore_progress(self.db,row)
             if row.get('cancelled') and not row.get('image'):
                 row['stage']={'confirmed':'Stopped, drive released','pending':'Stopped, checking drive release'}.get(row.get('release'),'Stopped')
             if row.get('release')=='pending' and not row.get('cancelled'):
@@ -1181,9 +1264,18 @@ def routes(app,db,administrator,mode="C"):
                     elif row['cancelled']:row.update(stage='Stopped',retry=False)
                     usb.save()
                     return {}
-                if not (row.get('paused') or row.get('retry') or row.get('resume')):
+                if not (row.get('paused') or row.get('retry') or row.get('resume') or
+                        (row.get('cancelled') and resumable_image(row) and row.get('partial_found'))):
                     raise SourceDenied('No interrupted transfer')
-            return dict(job=usb.start(device(key),row['action'],row['parts'],previous=row))
+            if row['action']=='image' and row.get('medium'):
+                candidates=[d for d in inventory() if d['eligible'] and d['read_only'] and
+                            d.get('medium')==row['medium']]
+                exact=[d for d in candidates if d['connection']==key]
+                if not exact and len(candidates)!=1:
+                    raise SourceDenied('Reconnect the original drive to the same USB port and resume this image.')
+                item=(exact or candidates)[0]
+            else:item=device(key)
+            return dict(job=usb.start(item,row['action'],row['parts'],previous=row))
         if action in ('save-location','forget-location','locations'):
             with usb.lock:
                 saved=json.loads(bookmarks.read_text()) if bookmarks.exists() else []

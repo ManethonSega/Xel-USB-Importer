@@ -275,7 +275,7 @@ def _independent_loop(path, kind, records):
     return all(r.dev != dev and all(p.dev != dev for p in r.partitions) for r in records)
 
 
-def finish_inventory(inventory, monitor, records, events):
+def finish_inventory(inventory, monitor, records, events, *, managed=False):
     """Require a quiet scan. Only disjoint broker loop events may extend the retry."""
     for attempt in range(5):
         more = monitor.changed()
@@ -284,7 +284,7 @@ def finish_inventory(inventory, monitor, records, events):
         events = merge_events(events, more)
         only_loops = isinstance(events, frozenset) and bool(events) and all(
             _independent_loop(path, kind, records) for path, kind in events)
-        if attempt and not only_loops:
+        if attempt and not only_loops and not managed:
             raise SourceDenied("Inventory changed during reconciliation")
         if attempt == 4:
             break
@@ -305,11 +305,15 @@ class ConnectionTracker:
         observed = {r.path:r for r in records}
         return {path for path, (_, r) in self.current.items() if observed.get(path) != r}
 
-    def reconcile(self, records, *, invalidate=False, events=False, sysfs=Path("/sys"), forced=()):
+    def reconcile(self, records, *, invalidate=False, events=False, sysfs=Path("/sys"), forced=(), retired=()):
         old=self.current
         records=list(records)
         invalid_paths=set(forced)
         known=[r for _,r in old.values()]+records
+        # A late disk or child event can arrive several scans after removal.
+        # Retired paths identify the affected port, never a new read grant.
+        paths={r.path for r in known}
+        known.extend(r for r in retired if r.path not in paths)
         if events is True:
             invalidate=True
         elif events is not False and not isinstance(events,frozenset):

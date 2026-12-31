@@ -243,6 +243,24 @@ def exercise(method, work, gallery, stack):
             finally:
                 other.close()
             print('PASS: R3-19 individual, selected and filtered clear all, undo, shared state and files', flush=True)
+            lost_receipt.clear()
+            restored=cards.filter(has_text='/sega tries/Confirmed/disk.img')
+            old=next((dest/'Confirmed').glob('*.partial')).stat()
+            written.clear()
+            proceed.clear()
+            hold_image.set()
+            try:
+                restored.get_by_role('button',name='Resume',exact=True).click()
+                assert written.wait(10)
+                expect(restored).to_contain_text('Checking saved image bytes')
+                snap('checking-saved')
+            finally:
+                hold_image.clear()
+                proceed.set()
+            expect(restored).to_contain_text('Verified. Ready to browse.')
+            final=dest/'Confirmed'/'disk.img'
+            assert final.stat().st_ino==old.st_ino and final.read_bytes()==data
+            print('PASS: R4 resumed stopped image in place and verified original bytes',flush=True)
 
         try:
             if '--r3-only' in sys.argv:

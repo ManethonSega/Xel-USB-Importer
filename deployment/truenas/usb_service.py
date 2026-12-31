@@ -199,7 +199,10 @@ class Handler(socketserver.StreamRequestHandler):
                     job=q['job']
                     uuid.UUID(hex=job)
                     key = q['connection']
-                    fd,node,row = pool.acquire(key)
+                    try:fd,node,row = pool.acquire(key)
+                    except (KeyError,ValueError,OSError):
+                        self.wfile.write(json.dumps(dict(ok=False,not_acquired=True,job=job,connection=key)).encode()+b'\n')
+                        return
                 elif op in ('read','read-v1','check') and fd is not None:
                     check(fd,node)
                     if not read_only(fd) or pool.flag.exists():

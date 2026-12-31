@@ -41,7 +41,10 @@ class ManagedObservation(NamedTuple):
     observation: str
 
 
-class AuthorityReleaseUnconfirmed(SourceDenied):
+class ReaderUnavailable(SourceDenied):
+    """Retry after the original reader becomes available."""
+
+class AuthorityReleaseUnconfirmed(ReaderUnavailable):
     """An acquisition claim may still have an independently owned holder."""
 
 class QualificationReader:
@@ -83,6 +86,9 @@ class QualificationReader:
             self.mounted=grant.get("mounted") is True and not self.capture
             self._check()
         except (OSError,ValueError,TypeError,KeyError,AttributeError,SourceDenied) as exc:
+            if isinstance(exc,ReaderUnavailable):
+                self._disconnect()
+                raise
             # After sending an acquisition claim, a lost response or revocation
             # cannot establish that the authority never opened a holder.
             if acquire_attempted and not self.close():
@@ -102,6 +108,9 @@ class QualificationReader:
         data=self.stream.readline(MAX_READ*2+65537)
         if not data.endswith(b"\n"):raise SourceDenied("Authority response incomplete or oversized")
         result=json.loads(data)
+        if (row.get("op")=="acquire" and isinstance(self.record,ManagedObservation)
+                and result==dict(ok=False,not_acquired=True,job=self.job,connection=self.connection)):
+            raise ReaderUnavailable("The USB reader is busy or the drive connection changed. Retrying.")
         if not isinstance(result,dict) or result.get("ok") is not True:raise SourceDenied("Authority denied or interrupted")
         return result
 
@@ -123,7 +132,7 @@ class QualificationReader:
             except (OSError,ValueError,TypeError,KeyError,SourceDenied) as exc:
                 # A late reply must never be treated as a release receipt.
                 self._disconnect()
-                raise SourceDenied("Source or writer receipt lost") from exc
+                raise ReaderUnavailable("The USB reader stopped responding.") from exc
             self._check_between_requests()
 
     def _authorize_read(self):
@@ -156,7 +165,7 @@ class QualificationReader:
             except MediaReadError:raise
             except (OSError,ValueError,TypeError,KeyError,SourceDenied) as exc:
                 self._disconnect()
-                raise SourceDenied("Source interrupted. Preserve partial output.") from exc
+                raise ReaderUnavailable("Source interrupted. Preserve partial output.") from exc
             self._authorize_read()
             return payload
 

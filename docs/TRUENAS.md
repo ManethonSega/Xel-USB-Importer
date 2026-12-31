@@ -2,7 +2,11 @@
 
 ## Start here
 
-**Run 23H-R3** adds **Combined** for the expansion card and standard USB ports together. The host app writes directly to your selected Xel storage. A private VM reads the dedicated card. The standard USB switch in Settings affects only standard ports. Standalone C uses SMB 3.1.1 and follows server encryption policy. This permits unencrypted SMB on the private bridge if the server allows it. Server-wide settings stay unchanged.
+**Run 23H-R4** keeps interrupted images. Leave existing drives in their original ports, keep the same USB method and keep the original destination. If the image is already interrupted, leave it in Transfers. Pause other active transfers or let them finish. Update with option **3** and **UPDATE**. Never rename the hidden partial or delete its folder.
+
+Open **Transfers → All**. Find the original job by its destination. Allow an interrupted job to reconnect, or click **Resume** on that entry. A paused or stopped job needs an explicit Resume. If you cleared its history, look in **History and reports**. Select the same source and destination by using the existing job, without starting a new image. A temporary drop in speed while checking saved data is expected. The Xel reader compares the saved prefix to the drive before appending. GNU ddrescue uses its original map. Keep both the partial image and app state. Missing data, changed media or a missing original job cannot be reconstructed by setup.
+
+**Combined** supports the expansion card and standard USB ports together. The host app writes directly to your selected Xel storage. A private VM reads the dedicated card. The standard USB switch in Settings affects only standard ports. Standalone C uses SMB 3.1.1 and follows server encryption policy. This permits unencrypted SMB on the private bridge if the server allows it. Server-wide settings stay unchanged.
 
 **If you saw “Only stopped Xel guests can change versions” or “No complete managed installation”**, keep your VM, startup entry, shares, accounts and both storage folders. Finish transfers. Use this installer and choose **6** then **REINSTALL**. It checks recorded disks before switching and keeps surviving data. If a VM will not stop, leave it in place, let it shut down normally and retry. Setup never force-stops it.
 
@@ -49,7 +53,7 @@ Choose **3** for **Update**, then type **UPDATE** when asked. Setup detects the 
 
 ## Current development build
 
-Check the [Run 23H-R3 delivery record](https://github.com/ManethonSega/Xel-USB-Importer/blob/main/docs/RUN_23H_R3.md) before using this build. The installer adds a local startup entry for the Xel resource controller and the D+ USB helper. Removal deletes that entry. Choose **7** in setup to switch between C, D+ and Combined. Finish or pause transfers first. The switch copies private Xel state and reuses the same import folder. The old VM is kept stopped when changing to D+. Switching back needs the dedicated card. Retain all original files and partial output. This switch has not been validated on a real NAS. No physical hardware qualification has been performed.
+Check the [Run 23H-R4 delivery record](https://github.com/ManethonSega/Xel-USB-Importer/blob/main/docs/RUN_23H_R4.md) before using this build. The installer adds a local startup entry for the Xel resource controller and the D+ USB helper. Removal deletes that entry. Choose **7** in setup to switch between C, D+ and Combined. Finish or pause transfers first. The switch copies private Xel state and reuses the same import folder. The old VM is kept stopped when changing to D+. Switching back needs the dedicated card. Retain all original files and partial output. This switch has not been validated on a real NAS. No physical hardware qualification has been performed.
 
 ## If you get stuck
 

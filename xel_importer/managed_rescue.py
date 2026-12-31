@@ -43,6 +43,8 @@ def acquire(state, source, sector, target, row, check, pacer, meter):
     size = row['total']
     if path.exists() and not row.get('resuming'):
         raise SourceDenied('An image checkpoint already exists.')
+    if row.get('resuming') and os.fstat(target).st_size and not path.is_file():
+        raise SourceDenied('Missing GNU ddrescue map. Restore the original job map before resuming. Image kept.')
     done = 0
     for pos, n, status in ranges(path, size, False):
         if status == '+':
@@ -50,10 +52,32 @@ def acquire(state, source, sector, target, row, check, pacer, meter):
                 raise SourceDenied('Partial image is shorter than its saved map.')
             done += n
     row.update(done=done, reused=done, read_errors=0, missing_bytes=0, unreadable=[])
+    source_hashes = {}
+    if done:
+        # Never let ddrescue write into a different partial. The length of
+        # its sparse output alone says nothing about successfully saved data.
+        checked=0
+        meter(row,'Checking saved image bytes',0,done)
+        for pos,n,flag in ranges(path,size,False):
+            if flag!='+':continue
+            while n:
+                check()
+                length=min(BLOCK,n)
+                previous=os.pread(target,length,pos)
+                try:original=source.read(pos,length)
+                except MediaReadError as exc:
+                    raise SourceDenied('Cannot reread a saved range on the original drive. Partial retained.') from exc
+                if len(previous)!=length or original!=previous:
+                    raise SourceDenied('Saved image data differs from this drive. No bytes replaced.')
+                if pos % BLOCK == 0 and length == min(BLOCK,size-pos):
+                    source_hashes[pos] = hashlib.sha256(original).digest()
+                pos+=length
+                checked+=length
+                n-=length
+                meter(row,'Checking saved image bytes',checked,done)
     total = size-done
     stage = 'Creating disk image with GNU ddrescue'
     meter(row, stage, 0, total)
-    source_hashes = {}
     received = 0
     timing=row.setdefault("timings",{})
     with os.fdopen(os.memfd_create('xel-read-stream'), 'w+b') as dummy:

@@ -52,6 +52,16 @@ def _state_directory():
     return os.open(STATE,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
 
 
+def managed_workers_exited():
+    # The managed unit uses KillMode=control-group. A service restart
+    # cannot retire any reservation until the old workers are gone.
+    group=Path('/sys/fs/cgroup/system.slice/xel-c-authority.service')
+    try:
+        return ((group/'cgroup.procs').read_text().split()==[str(os.getpid())]
+                and not any(p.is_dir() for p in group.iterdir()))
+    except OSError:return False
+
+
 class AuthorityJournal:
     """Independent local crash marker. Open nothing until its marker is durable.
 
@@ -454,6 +464,27 @@ class Authority:
         self.scan_releases=set()
         self.managed=False
         self.last_scan=0.0
+        self.retired={}
+        self.open_failures=set()
+
+    def reap_managed(self):
+        # Never wait for a worker lock inside the inventory lock. A watchdog
+        # publishes released only after the child has exited and its FD is gone.
+        for cid,worker in list(self.leases.items()):
+            if worker is not None and worker.released is True:
+                self._forget(cid,worker)
+        # A failed constructor has no handler to clean it up. Verify that
+        # the service has no child left, or prove this exact device is free.
+        from .c_source import read_only_open
+        for cid in list(self.open_failures):
+            record=self.lease_records[cid]
+            if not managed_workers_exited():
+                try:os.close(read_only_open(record))
+                except (SourceDenied,OSError):continue
+            if self.journal is not None:self.journal.clear_confirmed(cid)
+            self.open_failures.remove(cid)
+            self.lease_records.pop(cid)
+            self.leases.pop(cid)
 
     def refresh(self):
         with self.lock:
@@ -468,6 +499,7 @@ class Authority:
                     raise SourceDenied("Authority prerequisites unavailable")
                 if self.journal is not None and (self.journal.restart_blocked or not self.journal.healthy()):
                     raise SourceDenied("Independent holder-state review required")
+                if self.managed:self.reap_managed()
                 try: changed=self.monitor.changed()
                 except Exception:
                     self.failed_monitor=True
@@ -490,7 +522,11 @@ class Authority:
                         marker=uuid.uuid4().hex
                         if self.journal is not None:self.journal.reserve(marker,r)
                         try:self.protect(r,self.inventory)
-                        except (OSError,ValueError,SourceDenied):pass
+                        except (OSError,ValueError,SourceDenied):
+                            # protect_record owns a synchronous descriptor only,
+                            # closed in its finally even if the device vanished.
+                            if self.managed and self.protect is protect_record and self.journal is not None:
+                                self.journal.clear_confirmed(marker)
                         else:
                             if self.journal is not None:self.journal.clear_confirmed(marker)
                 records=self.inventory.scan()
@@ -499,11 +535,15 @@ class Authority:
                     self.protection_attempts.intersection_update((r.path,r.diskseq) for r in records)
                 if len(self.protection_attempts)>4096:raise SourceDenied("Protection history exceeds bound; review and restart")
                 try:
-                    records,changed=finish_inventory(self.inventory,self.monitor,records,changed)
+                    records,changed=finish_inventory(self.inventory,self.monitor,records,changed,managed=self.managed)
                 except Exception:
                     self.failed_monitor=True
                     raise
-                pairs,_=self.tracker.reconcile(records,events=changed,forced=forced,sysfs=self.inventory.sysfs if changed and changed is not True else Path("/sys"))
+                if self.managed:
+                    live={r.path for r in records}
+                    for r in self.current.values():
+                        if r.path not in live:self.retired[r.port]=r
+                pairs,_=self.tracker.reconcile(records,events=changed,forced=forced,retired=self.retired.values(),sysfs=self.inventory.sysfs if changed and changed is not True else Path("/sys"))
                 self.current=dict(pairs)
                 self.last_scan=time.monotonic()
                 self.consumed={key for key in self.consumed if key[0] in self.current}
@@ -645,6 +685,10 @@ class Authority:
             # Factory failure after opening begins cannot prove that a
             # partially started worker has released its descriptor. Retain
             # the reservation and durable marker through shutdown/restart.
+            if opening and self.managed:
+                with self.lock:
+                    if cid in self.leases and self.leases[cid] is None:
+                        self.open_failures.add(cid)
             if not opening:
                 with self.lock:
                     # No raw worker opened, but the destination peer may be
@@ -659,6 +703,9 @@ class Authority:
     def release(self,cid,worker):
         worker.close()
         if worker.released is not True:raise SourceDenied("Release unconfirmed")
+        self._forget(cid,worker)
+
+    def _forget(self,cid,worker):
         with self.lock:
             if self.leases.get(cid) is worker:
                 close_writer=getattr(self.grant_broker,'release_writer',None)
@@ -738,7 +785,15 @@ class Handler(socketserver.StreamRequestHandler):
                     factory=authority.acquire if op in ("acquire","acquire-scan") else getattr(authority,"acquire_capture",None)
                     if not callable(factory):raise SourceDenied("Acquisition operation denied")
                     job=req["job"]
-                    worker=factory(cid,req["job"],req["operator"],req["destination"])
+                    try:worker=factory(cid,req["job"],req["operator"],req["destination"])
+                    except (SourceDenied,OSError):
+                        if getattr(authority,"managed",False):
+                            with authority.lock:
+                                unclaimed=(cid,job) not in authority.consumed
+                            if unclaimed:
+                                _send(self.wfile,dict(ok=False,not_acquired=True,job=job,connection=cid))
+                                return
+                        raise
                     mounted=False
                     if op=='acquire-scan':
                         from .active_transfer import native_review,transfer_scope,pulse
@@ -886,6 +941,9 @@ def _serve(config,policy,journal,*,admission_factory=None):
         if broker or admission_factory or authority.mounted_layout or config.peer_uid!=10001:
             raise SourceDenied("Managed USB conflicts with a lab configuration")
         authority.managed=True
+        if journal.restart_blocked and managed_workers_exited() and journal.healthy():
+            journal.restart_blocked=False
+            journal._save({})
     # Never unlink a path we did not create. systemd owns the runtime directory.
     parent=SOCKET.parent.lstat()
     if not stat.S_ISDIR(parent.st_mode) or parent.st_uid!=0 or parent.st_mode&0o022:
