@@ -45,7 +45,13 @@
 14. Design for a nontechnical end user who must be able to
     install, configure and operate the application independently.
 
-## Active scope | Run 23H revision 2
+## Run 23H-R | 31 December 2026
+
+[Repair register and results](docs/RUN_23H_R.md) · [Acceptance criteria](docs/RUN_23H_R_PLAN.md) · [Operator guide](docs/TRUENAS.md)
+
+Keep the 23 repair IDs separate from the [44 product requirements and earlier tasks](docs/RUN_23H_RESULTS.md). Continue to test C and D+ separately. Preserve option 6, saved state, private destinations, direct access, read-only media and the controls for both methods. Track unresolved evidence in the repair register. Hybrid ownership is deferred. Hardware testing is outside the operator workflow.
+
+## Earlier scope | Run 23H revision 2
 
 [Requested behavior, F01 to F44 and two workflows](docs/RUN_23H.md) supersedes older instructions about runtime qualification, sign-in, fixed ceilings and repeated testing. Both C and D+ must work. H01 to H12 remain unperformed, outside the software run. Preserve automatic read-only enforcement, disk exclusions, independent verification and user data. Earlier records follow for provenance.
 

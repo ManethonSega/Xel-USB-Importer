@@ -1,4 +1,10 @@
-## Active scope | Run 23H revision 2
+## Run 23H-R | 31 December 2026
+
+[Repair register and results](RUN_23H_R.md) · [Acceptance criteria](RUN_23H_R_PLAN.md) · [Operator guide](TRUENAS.md)
+
+Keep the 23 repair IDs separate from the [44 product requirements and earlier tasks](RUN_23H_RESULTS.md). Continue to test C and D+ separately. Preserve option 6, saved state, private destinations, direct access, read-only media and the controls for both methods. Track unresolved evidence in the repair register. Hybrid ownership is deferred. Hardware testing is outside the operator workflow.
+
+## Earlier scope | Run 23H revision 2
 
 [Run 23H delivery audit, tasks 01 to 16, F01 to F44 and open points](../docs/RUN_23H_RESULTS.md). This register supersedes earlier completion statements for the two managed TrueNAS methods. No Run 24 work was started.
 
