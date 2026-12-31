@@ -57,10 +57,11 @@ sudo ip link set xellab0 up
 sudo smbd -D --configfile="$PWD/lab.conf"
 sudo test -d /run/samba
 for n in {1..20}; do
-  if ss -Htl | grep -q '10.231.79.1:445'; then break; fi
+  if ss -Htln | grep -q '10.231.79.1:445'; then break; fi
   sleep 1
 done
-if ! ss -Htl | grep -q '10.231.79.1:445'; then
+if ! ss -Htln | grep -q '10.231.79.1:445'; then
+  ss -Htln | grep 445 || true
   sudo tail -30 samba.log
   exit 1
 fi
