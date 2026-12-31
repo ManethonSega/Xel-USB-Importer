@@ -52,7 +52,7 @@ async function explore(item,action,path=[],page=0){
   if(data.rows.length)box.append(copy);
   for(const entry of data.rows){
     const row=document.createElement("div");row.className="line";
-    const name=scan?entry.path.join(" / "):entry.path.at(-1);
+    const name=(scan?entry.path.join(" / "):entry.path.at(-1))+(entry.filesystem?" · "+entry.filesystem:"");
     if(entry.kind!=="unreadable"){
       const pick=document.createElement("input");pick.type="checkbox";pick.setAttribute("aria-label","Select "+name);
       pick.onchange=()=>{if(pick.checked)selected.add(entry.path);else selected.delete(entry.path);copy.disabled=!selected.size;};
@@ -71,7 +71,7 @@ async function start(item,action,selection=[]){
 }
 function drive(item,busy,writable){
   const n=document.createElement("article");
-  n.append(text("h3",item.model+" · "+size(item.bytes)),text("p","USB port "+item.port.split("/").pop()+" · "+(item.eligible && item.read_only?"Read-only protection verified":"Waiting for protection or release")));
+  n.append(text("h3",(item.label||item.model)+" · "+size(item.bytes)),text("p","USB port "+item.port.split("/").pop()+" · "+(item.eligible && item.read_only?"Read-only protection verified":"Waiting for protection or release")));
   if(busy)n.append(text("small","In use. Manage this drive in Transfers."));
   else if(!item.eligible||!item.read_only)n.append(text("small",item.reason||"Waiting for read-only access."));
   const group=document.createElement("div");group.className="actions";
@@ -84,7 +84,19 @@ function drive(item,busy,writable){
   }
   if(!writable)n.append(text("small","Choose storage to copy, image or recover files."));
   [...group.children].forEach((el,i)=>el.disabled=busy||!item.eligible||!item.read_only||(i>1&&!writable));
-  n.append(group);return n;
+  if(item.blocked||item.released) {
+    for(const el of group.children)el.disabled=true;
+    n.append(text("small",item.blocked?"Blocked by owner":busy?"Finishing release":"Released. You can disconnect this drive."));
+  }
+  const act=(label,action)=>button(label,async()=>{
+    let value;
+    if(action==="label"){value=prompt("Drive label",item.label||"");if(value===null)return;}
+    await usb({action,connection:item.connection,label:value});await refresh();
+  });
+  const controls=document.createElement("div");controls.className="actions";
+  controls.append(act("Edit label","label"),item.blocked?act("Unblock","unblock"):act("Block","block"));
+  if(!item.blocked)controls.append(item.released?act("Reopen","reopen"):busy?act("Revoke access","revoke"):act("Release drive","release"));
+  n.append(group,controls);return n;
 }
 function duration(n){
   if(!Number.isFinite(n))return "Calculating";
@@ -121,7 +133,7 @@ function download(name,data){
 by("export").onclick=()=>download("Xel-transfers.json",latest.jobs);
 by("support").onclick=handle(async()=>download("Xel-diagnostics.json",await request("diagnostics")));
 by("helper").onchange=handle(async()=>{await usb({action:"helper",enabled:by("helper").checked});await refresh();});
-let resources;
+let resources,lastCPU;
 function showLimits(data,fill){
   resources=data;
   const k=data.kernel,p=data.requested,cap=data.maximum;
@@ -130,6 +142,14 @@ function showLimits(data,fill){
   if(data.guest)by("budget").textContent+=" · VM now "+data.guest.cpu+" vCPU / "+data.guest.ram_gib.toFixed(2)+" GiB. Increasing beyond this restarts the Xel VM after active jobs finish.";
   else if(latest.method==="D+")by("budget").textContent+=" · CPU and RAM changes restart the app after active jobs finish.";
   by("system").textContent=(latest.method||"C")+" · "+(latest.error||"USB service connected")+" · "+(latest.devices||[]).length+" drives · "+size(k.memory_used||0)+" memory in use";
+  if(Number.isFinite(k.cpu_usage_usec)){
+    const now=performance.now();
+    if(lastCPU&&now>lastCPU.time&&k.cpu_usage_usec>=lastCPU.count){
+      const inUse=(k.cpu_usage_usec-lastCPU.count)/(1000*(now-lastCPU.time));
+      by("system").textContent+=" · "+inUse.toFixed(2)+" CPU in use";
+    }
+    lastCPU={count:k.cpu_usage_usec,time:now};
+  }
   by("saved").textContent=data.pending?"Waiting for the server to apply the requested limits.":"Active limits verified.";
   if(!fill)return;
 
@@ -158,7 +178,7 @@ async function refresh(){
     by("helper-row").hidden=data.method!=="D+";
     by("helper").checked=data.enabled!==false;
     by("summary").textContent=data.jobs.filter(j=>!j.running).length+" past transfers · "+data.jobs.filter(j=>j.running).length+" active or queued";
-    by("seen").replaceChildren(...[...new Set([...data.devices.map(d=>d.model+" · "+size(d.bytes)),...data.jobs.map(j=>j.model+" · "+new Date(j.started*1000).toLocaleString())])].map(v=>text("p",v)));
+    by("seen").replaceChildren(...[...new Set([...(data.history||[]).map(d=>(d.label||d.model)+" · "+d.port+" · "+new Date(d.seen*1000).toLocaleString()),...data.devices.map(d=>d.model+" · "+size(d.bytes)),...data.jobs.map(j=>j.model+" · "+new Date(j.started*1000).toLocaleString())])].map(v=>text("p",v)));
     if(!by("seen").children.length)by("seen").textContent="No drives recorded yet.";
     by("health").textContent=data.error || (data.devices.length?"Only protected drives can be read.":"Connect a USB drive to begin.");
     const running=data.jobs.filter(j=>j.running).map(j=>j.connection);

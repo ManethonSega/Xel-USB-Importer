@@ -211,7 +211,10 @@ class Workspace:
         self.active={}
         self.waiting={}
         self.history=[]
-        self.controls={}
+        self.registry=Path(db.state)/'usb-devices.json'
+        self.controls=json.loads(self.registry.read_text()) if self.registry.exists() else {}
+        self.released=set()
+        self.views={}
         self.halt=threading.Event()
         self.path=Path(db.state)/'usb-jobs.json'
         if self.path.is_file():
@@ -222,6 +225,76 @@ class Workspace:
                                resume=bool(row.get('fingerprint') and not row.get('cancelled')))
         self.monitor=threading.Thread(target=self.reconcile,daemon=True)
         self.monitor.start()
+
+    def persist(self):
+        tmp=self.registry.with_suffix('.tmp')
+        tmp.write_text(json.dumps(self.controls))
+        tmp.replace(self.registry)
+
+    def describe(self,items):
+        changed=False
+        result=[]
+        live=set()
+        with self.lock:
+            for d in items:
+                k=d.get('medium') or d['observation']
+                connection=d['connection']
+                live.add(connection)
+                rec=self.controls.setdefault(k,{})
+                if rec.get('connection')!=connection:
+                    rec.update(model=d['model'],size=d['bytes'],port=d['port'],
+                               connection=connection,seen=int(time.time()))
+                    changed=True
+                result.append(dict(d,label=rec.get('label',''),blocked=rec.get('blocked',False),
+                                   released=connection in self.released))
+            if changed:self.persist()
+            self.released.intersection_update(live)
+        return result
+
+    def change(self,key,action,label):
+        items=self.describe(inventory())
+        d=next((x for x in items if x['connection']==key),None)
+        if not d:raise SourceDenied('Drive disconnected. Refresh drives.')
+        with self.lock:
+            rec=self.controls[d.get('medium') or d['observation']]
+            if action=='label':
+                if not isinstance(label,str):raise ValueError('Enter a drive label.')
+                rec['label']=label.strip()
+            elif action=='release':
+                if key in self.active or key in self.views:raise SourceDenied('Finish active operations first.')
+                self.released.add(key)
+            elif action=='reopen':
+                self.released.discard(key)
+            elif action=='unblock':rec['blocked']=False
+            elif action in ('revoke','block'):
+                self.released.add(key)
+                if action=='block':rec['blocked']=True
+                if key in self.active:self.active[key][1].set()
+                if key in self.views:self.views[key].set()
+                for r in self.history:
+                    if r['connection']==key and (r['running'] or r.get('resume') or r.get('paused')):
+                        r.update(cancelled=True,resume=False,paused=False,retry=False,stage='Revoked')
+                self.save()
+            self.persist()
+
+    def available(self,item):
+        if item['connection'] in self.released or self.controls.get(item.get('medium') or item['observation'],{}).get('blocked'):
+            raise SourceDenied('This drive was blocked or released. Use the controls under Connected drives.')
+
+    @contextmanager
+    def view(self,item):
+        key=item['connection']
+        event=threading.Event()
+        with self.lock:
+            self.available(item)
+            if key in self.views or key in self.active:raise SourceDenied('This drive is busy. Check Transfers.')
+            self.views[key]=event
+        try:
+            def active():return not (event.is_set() or self.halt.is_set())
+            with native_reader.ImageReader.authority(channel(item,active),active) as reader:
+                yield reader
+        finally:
+            with self.lock:self.views.pop(key,None)
 
     def reconcile(self):
         # Recover old interrupted catalog jobs once. Opening the library never
@@ -261,7 +334,8 @@ class Workspace:
         event=threading.Event()
         priority=performance.settings(self.db)['priority']
         with self.lock:
-            if self.halt.is_set() or key in self.active:raise SourceDenied('This drive is busy.')
+            self.available(item)
+            if self.halt.is_set() or key in self.active or key in self.views:raise SourceDenied('This drive is busy.')
             if previous is None:
                 job=uuid.uuid4().hex
                 row=dict(job=job,action=action,model=item['model'],priority=priority,
@@ -330,6 +404,7 @@ class Workspace:
                         with self.lock:self.save()
                     except Exception:
                         source.close()
+                        source=None
                         raise
                     last=beat=0
                     def authorized():
@@ -348,8 +423,14 @@ class Workspace:
                     if action=='image':
                         row['total']=item['bytes']
                         fs=os.fstatvfs(folder)
-                        if fs.f_bavail*fs.f_frsize<item['bytes']:
-                            raise SourceDenied('The selected folder has insufficient free space.')
+                        reuse=0
+                        if row.get('resuming'):
+                            tmp='.xel-'+row['job']+'-'+hashlib.sha256(b'disk.img').hexdigest()+'.partial'
+                            for candidate in ('disk.img',tmp):
+                                try:reuse=os.stat(candidate,dir_fd=folder,follow_symlinks=False).st_size;break
+                                except FileNotFoundError:pass
+                        if fs.f_bavail*fs.f_frsize<item['bytes']-reuse:
+                            raise SourceDenied(f'This image needs {item["bytes"]-reuse:,} more bytes. {fs.f_bavail*fs.f_frsize:,} bytes are free.')
                         try:
                             proof=verified_file(folder,'disk.img',item['bytes'],source.read,row,authorized,pacer)
                         finally:
@@ -428,8 +509,9 @@ def routes(app,db,administrator,mode="C"):
                 fs=os.fstatvfs(folder)
                 free=fs.f_bavail*fs.f_frsize
         except (storage.StorageDenied,OSError):free=None
+        items=usb.describe(items)
         with usb.lock:
-            return dict(method=mode,enabled=enabled,devices=items,error=error,free=free,jobs=[dict(r) for r in usb.history])
+            return dict(history=list(usb.controls.values()),method=mode,enabled=enabled,devices=items,error=error,free=free,jobs=[dict(r) for r in usb.history])
 
     @app.post('/api/usb')
     def operate(request:Request,payload:dict):
@@ -439,6 +521,9 @@ def routes(app,db,administrator,mode="C"):
         parts=payload.get('parts',[])
         if not isinstance(parts,list):raise ValueError('Choose a folder')
         for p in parts:storage.component(p)
+        if action in ('label','block','unblock','release','revoke','reopen'):
+            usb.change(key,action,payload.get('label'))
+            return {}
         if action=='helper' and mode=='D+' and type(payload.get("enabled")) is bool:
             try:return c_authority.admin_status(enabled=payload['enabled'])
             except (OSError,ValueError,SourceDenied):
@@ -471,7 +556,7 @@ def routes(app,db,administrator,mode="C"):
         if action in ('browse','deleted'):
             page=payload.get('page',0)
             if type(page)!=int or page<0:raise ValueError('Invalid page')
-            with native_reader.ImageReader.authority(channel(item,lambda:True),lambda:True) as reader:
+            with usb.view(item) as reader:
                 reader.inventory()
                 if action=='deleted':
                     reader.direct_channel=reader.fd
@@ -489,7 +574,8 @@ def routes(app,db,administrator,mode="C"):
                                size=v.size) for v in reader.volumes]
                 if action=='browse' and not parts:
                     for vol,r in zip(reader.volumes,rows):
-                        r['reason']=vol.reason
+                        r['reason']=vol.reason if vol.status!='readable' else ''
+                        r['filesystem']=vol.filesystem
                     p=page*100
                     return dict(rows=rows[p:p+100],more=len(rows)>p+100)
                 return dict(rows=rows[:100],more=len(rows)>100)

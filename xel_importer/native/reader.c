@@ -65,7 +65,11 @@ static void limit(int resource, rlim_t value) {
 static void isolate(int source,int broker,int stream) {
     /* Fail closed before parsing; allow only necessary process-local syscalls.
        No open, socket, mount, ioctl, fork, exec or writes to the source FD. */
-    limit(RLIMIT_AS,512*1024*1024); limit(RLIMIT_CPU,30); limit(RLIMIT_CORE,0);
+    if(!getenv("XEL_MANAGED_USB")) {
+        limit(RLIMIT_AS,512*1024*1024);
+        limit(RLIMIT_CPU,30);
+    }
+    limit(RLIMIT_CORE,0);
     if(prctl(PR_SET_NO_NEW_PRIVS,1,0,0,0)) fail();
     scmp_filter_ctx c=seccomp_init(SCMP_ACT_ERRNO(EPERM)); if(!c) fail();
     int calls[]={SCMP_SYS(brk),SCMP_SYS(mmap),SCMP_SYS(munmap),SCMP_SYS(mremap),
@@ -369,7 +373,7 @@ int main(int argc, char **argv) {
     } else if(argc==6 && !strcmp(argv[5],"mount-ntfs-state")) {
         ntfs_mount_eligibility(fs);
     } else if(argc==6 && !strcmp(argv[5],"deleted-ntfs") && fs->ftype==TSK_FS_TYPE_NTFS) {
-        if(fs->last_inum<fs->first_inum || fs->last_inum-fs->first_inum>=NTFS_META_LIMIT)fail();
+        if(fs->last_inum<fs->first_inum || (!getenv("XEL_MANAGED_USB") && fs->last_inum-fs->first_inum>=NTFS_META_LIMIT))fail();
         puts("XELNTFS1");
         if(tsk_fs_meta_walk(fs,fs->first_inum,fs->last_inum,
                             TSK_FS_META_FLAG_UNALLOC|TSK_FS_META_FLAG_USED,ntfs_candidate,NULL))fail();

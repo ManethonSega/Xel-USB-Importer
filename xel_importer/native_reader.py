@@ -184,13 +184,22 @@ def partition_layout(read,size,sector,*,numbered=False):
         if own!=lba or other!= (sectors-1 if lba==1 else 1) or not 2<=lo<=hi<sectors-1:
             raise SourceDenied("Invalid GPT geometry")
         table_size=n*entry;table_blocks=(table_size+sector-1)//sector
-        if not 1<=n<=1024 or not 128<=entry<=1024 or entry%8 or table<2 or table+table_blocks>sectors-1:
+        if not n or entry<128 or entry%8 or table<2 or table+table_blocks>sectors-1:
             raise SourceDenied("Invalid GPT table bounds")
         if (lba==1 and table+table_blocks>lo) or (lba!=1 and table<=hi):
             raise SourceDenied("GPT table overlaps usable data")
-        entries=exact(table_size,table*sector)
-        if len(entries)!=table_size or zlib.crc32(entries)!=checksum:raise SourceDenied("GPT table checksum mismatch")
-        return lo,hi,header[56:72],n,entry,entries
+        checksum_seen=0
+        allocated=[]
+        digest=hashlib.sha256()
+        for i in range(n):
+            pos=table*sector+i*entry
+            for at in range(0,entry,1024**2):
+                block=exact(min(1024**2,entry-at),pos+at)
+                checksum_seen=zlib.crc32(block,checksum_seen)
+                digest.update(block)
+                if at==0 and any(block[:16]):allocated.append((i,block[:128]))
+        if checksum_seen!=checksum:raise SourceDenied("GPT table checksum mismatch")
+        return lo,hi,header[56:72],n,entry,allocated,digest.digest()
     if first[510:512]==b"\x55\xaa":
         mbr=[struct.unpack_from("<B3sB3sII",first,446+i*16) for i in range(4)]
         # Some FAT boot code occupies the bytes where an MBR would store
@@ -207,10 +216,12 @@ def partition_layout(read,size,sector,*,numbered=False):
                     length=int.from_bytes(first[40:48],"little")*bps
                 else:length=0
             else:length=0
-            if sector<=length<=size:
+            # A truncated whole filesystem can still contain readable data.
+            # The slice always ends at the physical last byte.
+            if sector<=length and (length<=size or fat or first[3:11] in (b"NTFS    ",b"EXFAT   ")):
                 return check_overlap([(0,Slice(0,size,sector))])
         protective=any(p[2]==0xee for p in mbr)
-        has_gpt=sectors>=4 and (exact(8,sector)==b"EFI PART" or
+        has_gpt=sectors>=4 and (protective or not any(p[2] for p in mbr)) and (exact(8,sector)==b"EFI PART" or
                                       protective and exact(8,size-sector)==b"EFI PART")
         if has_gpt:
             # Hybrid tables mirror some GPT entries. Only use the GPT data,
@@ -224,10 +235,9 @@ def partition_layout(read,size,sector,*,numbered=False):
             if not tables:raise SourceDenied("Neither partition table can be read. You can still create a raw image.")
             primary=tables[0]
             if any(t!=primary for t in tables):raise SourceDenied("GPT primary and backup differ")
-            lo,hi,_,n,entry,table=primary
+            lo,hi,_,n,entry,table,_=primary
             slices=[];ids=set()
-            for i in range(n):
-                e=table[i*entry:(i+1)*entry]
+            for i,e in table:
                 if not any(e[:16]):continue
                 if not any(e[16:32]) or e[16:32] in ids:raise SourceDenied("Invalid GPT partition identity")
                 ids.add(e[16:32])
@@ -372,7 +382,9 @@ def _run(fd,slice_,args,authorized,limit,timeout=35):
     listing=bool(args) and args[0] in ("list","deleted","deleted-ntfs","deleted-exfat")
     streaming=listing and limit is MAX_LIST
     pending=None
+    managed=os.environ.get("XEL_MANAGED_USB")=="1"
     env={"LC_ALL":"C","TZ":"UTC","PATH":"/usr/bin:/bin","XEL_PARENT_PID":str(os.getpid())}
+    if managed:env["XEL_MANAGED_USB"]="1"
     try:
         if _stream(fd) or (type(fd) is MarkerStream and args==('mount-ntfs-state',)):
             parent_sock,child_sock=socket.socketpair(socket.AF_UNIX,socket.SOCK_STREAM)
@@ -398,14 +410,14 @@ def _run(fd,slice_,args,authorized,limit,timeout=35):
                 if channel:sel.register(parent_sock,selectors.EVENT_READ,"broker")
                 while sel.get_map() or p.poll() is None:
                     if not authorized():raise SourceDenied("Source or destination permission revoked during native read")
-                    if time.monotonic()>deadline:raise SourceDenied("Native filesystem worker timed out")
+                    if not managed and time.monotonic()>deadline:raise SourceDenied("Native filesystem worker timed out")
                     for key,events in sel.select(.05):
-                        if key.data=="broker":channel.ready(sel,events,budget.reserve);continue
+                        if key.data=="broker":channel.ready(sel,events,None if managed and listing else budget.reserve);continue
                         data=os.read(p.stdout.fileno(),65536)
                         if not data:sel.unregister(p.stdout);continue
                         if streaming:
                             length=pending.tell()+len(data)
-                            if length>budget_out:raise SourceDenied("Native metadata exceeds source geometry budget")
+                            if not managed and length>budget_out:raise SourceDenied("Native metadata exceeds source geometry budget")
                             if length>=next_check:
                                 if pages.space(pages.private_storage())<4*1024**2:
                                     raise SourceDenied('Insufficient private space for inventory')
@@ -661,7 +673,7 @@ def parse_listing(data,*,source=None,authorized=lambda:True):
                 base=result.parent(int(parent)) if large else directory[int(parent)]
                 path=(*base,name)
                 if path in paths:raise ValueError("Duplicate path")
-                if len(pages.key(path))>262144:raise ValueError("Expanded path exceeds manifest byte budget")
+                if os.environ.get("XEL_MANAGED_USB")!="1" and len(pages.key(path))>262144:raise ValueError("Expanded path exceeds manifest byte budget")
                 # A tiny wire listing can expand into a very deep tree.
                 # Spill before the tuple cache grows with the sum of depths.
                 references+=len(path)

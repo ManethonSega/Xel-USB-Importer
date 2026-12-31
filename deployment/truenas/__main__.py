@@ -73,6 +73,7 @@ def run(api,args,payload):
         method=input('  Choose C or D+: ').strip().upper()
         need(method in ('C','D+'),'Choose C or D+.')
     print('  Option',method)
+    print('  Setup registers a local startup service for Xel resources and D+ USB reads.')
     print('  Anyone who can reach the Xel address can read connected files and change settings.')
     if r and r.get('ready'):
         need(not r.get('removed'),'Xel was removed. Its private data is retained for recovery.')

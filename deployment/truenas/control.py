@@ -5,6 +5,7 @@ import math
 import os
 from pathlib import Path
 import socket
+import shlex
 import ssl
 import subprocess
 import sys
@@ -15,6 +16,30 @@ import zipfile
 import manager as m
 
 
+def startup(manager,r,command=None):
+    """Update just the entry belonging to this installation, including after a lost reply."""
+    label=m.APP+':'+r['id']
+    def entries():
+        return manager.call("initshutdownscript.query",[["comment","=",label]])
+    rows=entries()
+    m.need(len(rows)<=1,'Duplicate Xel startup entries. Check the TrueNAS startup list.')
+    if rows:
+        prior=rows[0]
+        m.need(prior['type']=='COMMAND' and prior['when']=='POSTINIT' and
+               ('--unit=xel-'+r['id']+' ') in prior['command'] and
+               str(manager.base)+'/' in prior['command'],'The Xel startup command changed outside setup.')
+    if command is None:
+        if rows:manager.call('initshutdownscript.delete',rows[0]['id'])
+        return
+    config=dict(type='COMMAND',when='POSTINIT',enabled=True,timeout=60,command=shlex.join(command),comment=label)
+    if rows and all(rows[0].get(k)==v for k,v in config.items()):return
+    try:
+        if rows:manager.call("initshutdownscript.update",rows[0]['id'],config)
+        else:manager.call("initshutdownscript.create",config)
+    except Exception:
+        if not any(all(row.get(k)==v for k,v in config.items()) for row in entries()):raise
+
+
 def manage(manager,r,stop=False):
     base=manager.base
     m.safe_directory(base)
@@ -23,7 +48,9 @@ def manage(manager,r,stop=False):
         return subprocess.run(['systemctl','is-active','--quiet',unit],check=False).returncode==0
     if running():
         subprocess.run(['systemctl','stop',unit],check=True)
-    if stop:return
+    if stop:
+        startup(manager,r)
+        return
     binary=manager.folder(r)/'control.pyz'
     temp=binary.with_name('controller-'+os.urandom(8).hex())
     with zipfile.ZipFile(manager.payload.path) as source,zipfile.ZipFile(temp,'x') as out:
@@ -32,8 +59,10 @@ def manage(manager,r,stop=False):
         out.writestr('__main__.py','from control import run\nrun()\n')
     temp.chmod(0o600)
     temp.replace(binary)
-    subprocess.run(['systemd-run','--unit='+unit,'--collect','--property=Restart=on-failure',
-                    '--property=RestartSec=5','/usr/bin/python3','-I',str(binary)],check=True)
+    command=['/usr/bin/systemd-run','--unit='+unit,'--collect','--property=Restart=on-failure',
+             '--property=RestartSec=5','/usr/bin/python3','-I',str(binary)]
+    startup(manager,r,command)
+    subprocess.run(command,check=True)
     m.need(running(),'Xel controller did not start.')
     if r.get('method')=='D+':
         for _ in range(60):

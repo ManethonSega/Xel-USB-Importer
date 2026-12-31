@@ -13,6 +13,8 @@ section,article{margin:14px 0 22px;padding:clamp(16px,3vw,26px);border:1px solid
 a{color:var(--green)}p,small{color:var(--muted);margin:7px 0 14px}
 button,input{min-height:44px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:9px 14px;max-width:100%}
 button{cursor:pointer;background:#096b59;color:white;border:1px solid #287e71;font-weight:600}
+article .actions+.actions{margin-top:16px;border-top:1px solid var(--border);padding-top:14px}
+article .actions+.actions button{font-size:.875rem}
 button:disabled{opacity:.55;cursor:default}
 button:not(:disabled):hover{filter:brightness(1.18)}
 button.secondary{color:var(--green);background:var(--paper);border-color:var(--border)}

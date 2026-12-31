@@ -107,6 +107,31 @@ class Install(unittest.TestCase):
         self.base=base
         self.manager=m.Manager(self.server,TestPayload())
 
+    def test_managed_resources_and_startup(self):
+        import control
+        from types import SimpleNamespace
+        r=self.manager.install()
+        control.resize(self.manager,r,dict(requested=dict(cpu=12,ram_gib=20),guest=dict(ram_gib=7.8)))
+        vm=self.server.vms[0]
+        self.assertEqual((vm['cores'],vm['status']['state']),(12,'RUNNING'))
+        self.assertGreater(vm['memory'],20*1024)
+        scripts=[]
+        def call(op,*args):
+            if op.endswith('.query'):return list(scripts)
+            if op.endswith('.create'):scripts.append(dict(id=1,**args[0]))
+            if op.endswith('.update'):scripts[0].update(args[1])
+            if op.endswith('.delete'):scripts.clear()
+        fake=SimpleNamespace(call=call,base=self.manager.base)
+        cmd=['/usr/bin/systemd-run','--unit=xel-'+r['id'],'/usr/bin/python3','-I',str(fake.base/'v1/control.pyz')]
+        control.startup(fake,r,cmd)
+        control.startup(fake,r,cmd)
+        cmd[-1]=str(fake.base/'v2/control.pyz')
+        control.startup(fake,r,cmd)
+        self.assertEqual(len(scripts),1)
+        self.assertIn('v2/control.pyz',scripts[0]['command'])
+        control.startup(fake,r)
+        self.assertFalse(scripts)
+
     def test_one_install_no_destination_repair_upgrade_remove(self):
         a=self.manager
         rec=a.install()

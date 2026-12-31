@@ -915,7 +915,7 @@ class ArchiveEngine:
         uid=t["user_id"];j=t["id"]
         with self._parent(t),self._file(uid,i) as fd:
             start=publication_stamp(fd);h=hashlib.sha256();chunks=bytearray()
-            manifest=native_reader.MAX_IMAGE<i["size"]<=verified_image.MAX_SIZE
+            manifest=(os.environ.get("XEL_MANAGED_USB")=="1" or native_reader.MAX_IMAGE<i["size"]) and i["size"]<=verified_image.MAX_SIZE
             step=verified_image.CHUNK if manifest else 1048576
             for offset in range(0,i["size"],step):
                 checkpoint(self.db,j)
@@ -1250,7 +1250,7 @@ class ArchiveEngine:
             self._check_saved(uid,i)
             return True
         with self._file(uid,i) as fd:
-            if i["size"]<=native_reader.MAX_IMAGE:
+            if i["size"]<=native_reader.MAX_IMAGE and self._chunks(i,load=False) is None:
                 reader=native_reader.ImageReader.saved(fd,i["size"],i["hash"],authorized,i["sector"])
             else:
                 chunks=self._chunks(i)

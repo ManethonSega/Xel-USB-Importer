@@ -31,4 +31,4 @@ Choose **3** for **Update**, then type **UPDATE** when asked. Setup detects the 
 
 ## Current development build
 
-Check the Run 23H delivery record before using this build. The host controller currently runs for the server session. After a server reboot use **1** to restart it if D+ or resizing is unavailable. The installer does not yet switch between C and D+. Keep your existing method and preserve the original image, including any incomplete output. No physical hardware qualification has been performed.
+Check the Run 23H delivery record before using this build. The installer adds a local startup entry for the Xel resource controller and the D+ USB helper. Removal deletes that entry. The installer does not yet switch between C and D+. Keep your existing method and preserve the original image, including any incomplete output. No physical hardware qualification has been performed.
