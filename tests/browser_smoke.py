@@ -714,7 +714,12 @@ def main():
                             expect(page.get_by_role("button",name="Browse image")).to_be_enabled()
                         finally:page.unroute(stale_url,stale_geometry)
                         page.get_by_role("button",name="Browse image").click()
-                        expect(page.locator("#image-partitions")).to_contain_text("Geometry preview only")
+                        expect(page.locator("#scan-state")).to_have_text("File listing unavailable")
+                        if has_native:
+                            expect(page.locator("#image-partitions")).to_contain_text("No directory could be opened")
+                        else:
+                            expect(page.locator("#image-partitions")).to_contain_text("file reader is missing")
+                        expect(page.locator("#scan-progress")).to_be_hidden()
                         expect(page.locator("#image-partitions")).to_contain_text("Partition geometry only")
                         expect(page.locator("#recovery-controls")).to_be_hidden()
                         capture("34-large-image-geometry","#image-detail-panel")

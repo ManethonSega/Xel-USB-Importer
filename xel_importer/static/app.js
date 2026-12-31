@@ -1032,7 +1032,7 @@ async function inspectImage(deleted,retried=false){
   resetScan();
   q("recovery-controls").hidden=true;
   q("scan-overview").hidden=false;q("scan-state").textContent="Reading partition and directory records…";
-  q("scan-progress").removeAttribute("value");q("scan-stats").textContent="";
+  q("scan-progress").hidden=false;q("scan-progress").removeAttribute("value");q("scan-stats").textContent="";
   try{
     const r=await api("images/"+id+"/inspect"+(!deleted&&document.body.dataset.managed?"?browse=1":""));if(epoch!==inspectEpoch||currentImage?.id!==id)return;
     if(r.needs_manifest&&!retried&&document.body.dataset.managed){
@@ -1053,7 +1053,8 @@ async function inspectImage(deleted,retried=false){
     q("image-partitions").replaceChildren();
     for(const p of r.partitions)item(q("image-partitions"),"Partition "+p.id+" · "+fmtBytes(p.bytes),p.status);
     item(q("image-partitions"),r.note);
-    q("scan-progress").max=1;q("scan-progress").value=1;
+    q("scan-progress").hidden=!r.supported;
+    q("scan-progress").max=1;q("scan-progress").value=r.supported?1:0;
     q("scan-state").textContent=r.supported?"File search complete":"File listing unavailable";
     if(!r.supported){
       q("recovery-layout").open=true;q("scan-stats").textContent=r.note;return;
@@ -1119,7 +1120,7 @@ async function scanAction(action,page=scanSnapshot?.page||0){
   const unearth=s.backend==="tsk+unearth",native=s.backend==="photorec"||unearth;
   q("recovery-mode").querySelector('option[value="carve"]').textContent=unearth?"Unverified ext4 named candidates":"Reconstructed files";
   q("scan-state").textContent=s.error|| (s.limited?"Previous search paused at its result limit. Resume to continue.":done?(native?(unearth?"Unearth candidate search complete":"PhotoRec candidate search complete"):"Signature search complete"):s.running?(native?(unearth?"TSK + Unearth scanning…":"PhotoRec scanning…"):"Searching for signatures…"):(native?(unearth?"Unearth stopped; restart required":"PhotoRec stopped; restart required"):"Search paused"));
-  q("scan-progress").max=s.size;
+  q("scan-progress").hidden=false;q("scan-progress").max=s.size;
   if(native&&s.running)q("scan-progress").removeAttribute("value");else q("scan-progress").value=s.offset;
   q("scan-stats").textContent=(native?(unearth?"TSK-selected ext4 volume · original integrity unverified":s.native_mode==="free"?"FAT free-space scan":"Whole-image scan")+" · "+(s.running?"No reliable percentage available · ":""):
     Math.floor(s.offset/s.size*100)+"% · "+Math.floor(s.offset/s.sector).toLocaleString()+" of "+(s.size/s.sector).toLocaleString()+" sectors · ")+(s.total??s.entries.length)+" candidates · "+fmtBytes(s.candidate_bytes??s.entries.reduce((n,e)=>n+e.bytes,0))+" · "+Math.round(s.elapsed)+" s scanning"+(!native&&s.running&&rate?" · about "+Math.ceil((s.size-s.offset)/rate)+" s left":"");

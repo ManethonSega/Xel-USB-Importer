@@ -15,6 +15,10 @@ Use the same **Xel-USB-Importer-TrueNAS-25.10-Setup.zip** for an update or a fre
 
 Run the command above. Choose **6, Clean reinstall and keep my data**. Read the detected locations. If the correct import dataset is present, type **REINSTALL**. Setup keeps your method. C recreates a missing VM from retained state. D+ uses its saved database and direct dataset mount. Leave existing shares, startup entries and private folders in place. Reinstall cannot recover files you have already deleted. If a location is offline, bring its original pool or dataset online. Do not create a replacement folder with the same name.
 
+[View the C reinstall menu](screenshots/run23hr/setup-C.png) · [View the D+ reinstall menu](screenshots/run23hr/setup-D.png)
+
+**If the previous setup said another installer was running**, use the new ZIP and its matching command. Close any other active setup first. Keep the existing Xel startup entry. **If Check and repair said the VM was missing**, choose **6**. Setup can rebuild the VM from the private state disk. If the private state itself is missing, keep all remaining folders and restore the missing state from backup. If only a destination is offline, you can still browse connected drives. Choose **1** after the original storage is online.
+
 ## Update a working installation
 
 Choose **3** for **Update**, then type **UPDATE** when asked. Setup detects the installed method. If you already have storage, the existing destination stays selected. Leave the existing app installed. After setup finishes, open **Apps → Xel USB Importer → Web UI**.
@@ -27,7 +31,7 @@ Choose **3** for **Update**, then type **UPDATE** when asked. Setup detects the 
 
 ## Use Xel
 
-- Use **Connected drives → Browse** to open a folder. Select files or use **Copy all files**. Choose the destination under **Storage destinations**. Use **Settings → Choose a destination** to open a folder, then **Save this destination** to keep a shortcut. Choose **2** in setup to add another pool. Select the location in **Settings → Storage destinations**. Current transfers keep their original folder.
+- Use **Connected drives → Browse** to open a folder. Select files or use **Copy all files**. Choose the destination under **Storage destinations**. Use **Settings → Choose a destination** to open a folder, then **Save this destination** to keep a shortcut. Choose **2** in setup to add another pool. Select the location in **Settings → Storage destinations**. To add a folder on that dataset, enter its name and choose **Create and use destination**. Current transfers keep their original folder.
 - Choose **Xel reader** or **GNU ddrescue** under Transfers. **Create disk image** saves a raw copy of the drive. Watch **Transfers** for copy and verification progress. Keep the drive connected until work finishes. Open **Image library** to browse a verified image later, even without the drive. Previously saved images may need a one-time index.
 - **Find deleted files** lists candidates. Recover them to another folder. A deleted name alone does not establish that the contents can be recovered.
 - Under **Performance**, check the active values after applying a change. A pending setting has yet to take effect. Larger settings can restart Xel. **Settings** also lets D+ owners turn USB access off and on.
@@ -42,7 +46,7 @@ Check the [Run 23H-R delivery record](RUN_23H_R.md) before using this build. The
 | What you see | What to do |
 | --- | --- |
 | The command asks for the new installer | Copy the extracted .pyz file into the shared folder, then copy the entire line from the same ZIP. |
-| You see the setup menu | [Choose Update](screenshots/run23h/setup-Update.png) to keep your current method. On first installation you will see [C](screenshots/run23h/setup-C.png) or [D+](screenshots/run23h/setup-D.png) prompts. |
+| You see the setup menu | Choose 3 for a working installation or [6 for a partially removed one](screenshots/run23hr/setup-C.png). On first installation you will see [C](screenshots/run23h/setup-C.png) or [D+](screenshots/run23h/setup-D.png) prompts. |
 | The address changed | Open Apps, select Xel and click Web UI again. You can also use the current server address followed by port 8765 and /xel/. Keep HTTPS. |
 | A drive shows no readable folders | Check the message beside the volume. A drive can have unreadable partitions and still allow a whole-disk image. Keep the original unchanged. |
 | A saved image says Indexing | Keep the image. Xel reads the old file in the background. Reopen Image library and use Retry if an error is shown. |
