@@ -1,6 +1,7 @@
 "use strict";
 const by=id=>document.getElementById(id);
-const selected=new Map();let selectionKey="";
+XelUI.shell();
+const selected=new Map(),lengths=new Map();let selectionKey="";
 let parts=[],last="",loading=false,sequence=0;
 function text(tag,value){const n=document.createElement(tag);n.textContent=value;return n;}
 function size(n){
@@ -28,7 +29,7 @@ const usb=data=>request("usb",data?{...data,root}:undefined);
 async function chooseRoot(key){
   root=key;localStorage.setItem("xel-root",key);
   parts=[];by("locations").replaceChildren();by("path").textContent="";
-  poolStamp="";await refresh();by("destination").scrollIntoView();
+  poolStamp="";await refresh();await folders([]);
 }
 by("destinations").onchange=handle(()=>chooseRoot(by("destinations").value));
 async function folders(path){
@@ -55,7 +56,7 @@ async function locations(action="locations",path=[]){
 }
 by("add-destination").onsubmit=handle(async()=>{
   const key=by("choose-pool").value,name=by("new-destination").value.trim();
-  if(!key)throw Error("Choose a writable pool. To add storage, choose 2 in setup.");
+  if(!key)throw Error("Choose a writable pool in Settings.");
   if(!name)throw Error("Name your destination folder.");
   await request("usb",{action:"mkdir",root:key,parts:[],name});
   await request("usb",{action:"save-location",root:key,parts:[name]});
@@ -79,10 +80,21 @@ async function preview(item,entry,offset=0){
 }
 async function explore(item,action,path=[],page=0,query="",openFirst=false){
   const id=++sequence,box=by("files"),scan=action==="deleted";
-  by("browser").hidden=false;
-  by("title").textContent=[item.model,...path].join(" / ");
+  const state={connection:item.connection,action,path,page,query};
+  const key=JSON.stringify(state);
+  if(location.hash!=="#browser"||history.state?.folder!==key){
+    history.pushState({folder:key},"","#browser");
+  }
+  sessionStorage.setItem("xel-browser",key);
+  openFolder=state;renderTree();navigate(false);
+  by("search").hidden=false;
+  by("title").replaceChildren();
+  [item.model,...path].forEach((part,i)=>{
+    if(i)by("title").append(" / ");
+    by("title").append(button(part,()=>explore(item,action,path.slice(0,i))));
+  });
   box.textContent=scan?"Looking for deleted files…":"Reading folders…";
-  by("browser").scrollIntoView({block:"nearest"});
+
   by("query").value=query;
   by("search").onsubmit=handle(()=>explore(item,action,path,0,by("query").value));
   let data;
@@ -95,42 +107,62 @@ async function explore(item,action,path=[],page=0,query="",openFirst=false){
     if(readable.length===1)return explore(item,action,readable[0].path);
   }
   box.replaceChildren();
-  if(path.length)box.append(button("Up",()=>explore(item,action,path.slice(0,-1))));
+  by("order").value=sessionStorage.getItem("xel-order")||"Name";
+  by("order").onchange=()=>{sessionStorage.setItem("xel-order",by("order").value);explore(item,action,path,page,query);};
+  const sort=by("order").value;
+  data.rows.sort((a,b)=>Number(b.kind.startsWith("dir"))-Number(a.kind.startsWith("dir"))||
+    (sort==="Size"?b.size-a.size:sort==="Type"?a.kind.localeCompare(b.kind):0)||
+    a.path.join("/").localeCompare(b.path.join("/"),undefined,{numeric:true}));
+  const tools=text("div","");tools.className="filetools";box.append(tools);
+  if(path.length)tools.append(button("Up",()=>explore(item,action,path.slice(0,-1))));
   if(!data.rows.length)box.append(text("p",scan?"No supported deleted entries found.":"No entries to show."));
   const basket=item.connection+":"+action;
-  if(selectionKey!==basket){selectionKey=basket;selected.clear();}
+  if(selectionKey!==basket){
+    selectionKey=basket;selected.clear();lengths.clear();
+    for(const [key,value,len] of JSON.parse(sessionStorage.getItem("items-"+basket)||"[]")){
+      selected.set(key,value);lengths.set(key,len);
+    }
+  }
   const copy=button(scan?"Recover selected":"Copy selected",async()=>{
     if(!selected.size)throw Error("Select at least one file or folder first.");
-    await start(item,scan?"recover":"copy",[...selected.values()]);
+    if(!await start(item,scan?"recover":"copy",[...selected.values()]))return;
     selected.clear();update();box.querySelectorAll("input[type=checkbox]").forEach(el=>el.checked=false);
   },false);
   function update(){
+    try{sessionStorage.setItem("items-"+basket,JSON.stringify([...selected].map(([key,value])=>[key,value,lengths.get(key)])));}catch{}
     copy.textContent=(scan?"Recover selected":"Copy selected")+(selected.size?" ("+selected.size+")":"");
     copy.disabled=!selected.size;
   }
   update();
-  if(data.rows.length||selected.size)box.append(copy);
+  if(data.rows.length||selected.size)tools.append(copy);
+  tools.prepend(text("strong",data.rows.length+(data.more?"+":"")+(data.rows.length===1&&!data.more?" entry":" entries")));
+  const head=text("div","");head.className="file-row columns";
+  for(const key of ["","Name","Type","Size",""])head.append(text("span",key));
+  box.append(head);
+  renderTree(data.rows);
   for(const entry of data.rows){
     const row=document.createElement("div");row.className="line";
     const name=((scan||query)?entry.path.join(" / "):entry.path.at(-1))+(entry.filesystem?" · "+entry.filesystem:"");
     if(entry.kind!=="unreadable"){
       const pick=document.createElement("input");pick.type="checkbox";pick.setAttribute("aria-label","Select "+name);
       const key=JSON.stringify(entry.path);
-      pick.checked=selected.has(key);
+      lengths.set(key,entry.kind==="file"?entry.size:null);pick.checked=selected.has(key);
       pick.onchange=()=>{if(pick.checked)selected.set(key,entry.path);else selected.delete(key);update();};
       row.append(pick);
     }
-    row.append(["directory","dir"].includes(entry.kind)?button(name,()=>explore(item,action,entry.path)):text("span",name),text("small",entry.kind==="unreadable"?(entry.reason||"Unreadable"):size(entry.size)));
+    row.className="file-row";
+    const dir=entry.kind.startsWith("dir");
+    const cell=dir?button(name,()=>explore(item,action,entry.path)):text("span",name);
+    cell.className="filename";cell.prepend(XelUI.icon(dir?"folder":"report"));
+    if(!row.children.length)row.append(text("span",""));
+    row.append(cell,text("small",dir?"Folder":entry.kind),text("small",entry.kind==="unreadable"?(entry.reason||"Unreadable"):dir?"":size(entry.size)));
     if(entry.kind==="file"&&!scan)row.append(button("Preview",()=>preview(item,entry)));
     box.append(row);
   }
   if(page)box.append(button("Previous",()=>explore(item,action,path,page-1,query)));
   if(data.more)box.append(button("Next",()=>explore(item,action,path,page+1,query)));
-}
-async function start(item,action,selection=[],chain=false){
-  const when=by("when").value?Math.floor(by("when").valueAsNumber/1000+new Date(by("when").value).getTimezoneOffset()*60):0;
-  await usb({action,parts,connection:item.connection,selection,when,chain,engine:by("engine").value,retries:Number(by("retries").value)});
-  by("when").value="";await refresh();by("jobs").scrollIntoView();
+  box.scrollTop=Number(sessionStorage.getItem("pos-"+key)||0);
+  box.onscroll=()=>sessionStorage.setItem("pos-"+key,String(box.scrollTop));
 }
 function drive(item,busy,writable){
   const n=document.createElement("article");
@@ -141,7 +173,7 @@ function drive(item,busy,writable){
   group.append(button("Browse",()=>explore(item,"browse",[],0,"",true)),button("Find deleted files",()=>explore(item,"deleted")));
   for(const [action,label] of [["copy","Copy all files"],["image","Create disk image"],["recover","Recover deleted files"]]){
     group.append(button(label,async()=>{
-      if(!confirm(label+" to "+by("path").textContent+"?"))return;
+
       await start(item,action);
     },false));
   }
@@ -160,19 +192,33 @@ function drive(item,busy,writable){
   const controls=document.createElement("div");controls.className="actions";
   controls.append(act("Edit label","label"),item.blocked?act("Unblock","unblock"):act("Block","block"));
   if(!item.blocked)controls.append(item.released?act("Reopen","reopen"):busy?act("Revoke access","revoke"):act("Release drive","release"));
-  n.append(group,controls);return n;
+  n.querySelector("h3").prepend(XelUI.icon("drive"));n.append(group,controls);return n;
 }
 function duration(n){
   if(!Number.isFinite(n))return "Calculating";
   n=Math.max(0,Math.round(n));
   return Math.floor(n/3600)+"h "+Math.floor(n/60%60)+"m "+n%60+"s";
 }
-const rate=n=>((n||0)/1e6).toFixed(1)+" MB/s";
+const rate=n=>n>0&&n<1e5?size(n)+"/s":((n||0)/1e6).toFixed(1)+" MB/s";
 function job(row){
-  const n=document.createElement("article"),progress=document.createElement("progress");
+  const n=document.createElement("article"),progress=document.createElement("progress");n.dataset.job=row.job;
   n.append(text("h3",row.model+" · "+({image:"Disk image",copy:"File copy",recover:"Recovery"}[row.action]||row.action)),text("p",row.stage));
   const active=row.running&&row.stage===row.phase;
-  const total=active?row.phase_total:row.total,done=active?row.phase_done:row.done;
+  if(row.current_file){
+    const file=text("h4",(row.file_number&&row.file_count?"File "+row.file_number+" of "+row.file_count+"   ·   ":"")+row.current_file);
+    n.append(file);
+    if(row.action!=="image"){
+      const fileMeter=text("progress","");
+      fileMeter.max=row.file_size||1;
+      fileMeter.value=row.file_size?row.file_done||0:row.files>=row.file_number?1:0;
+      fileMeter.setAttribute("aria-label","Current file");
+      n.append(fileMeter,text("small",size(row.file_done||0)+" / "+size(row.file_size||0)));
+    }
+  }
+  progress.setAttribute("aria-label","Overall progress");
+  const phase=active&&row.action==="image";
+  const total=phase?row.phase_total:row.total,done=phase?row.phase_done:row.done;
+  n.append(text("h4",row.action==="image"?row.phase||"Image":"Overall progress"));
   if(total){progress.max=total;progress.value=done;n.append(progress);}
   n.append(text("p",size(done)+(total?" / "+size(total)+" · "+(done/total*100).toFixed(1)+"%":" · Total unknown")));
   const speed=active&&Date.now()/1000-row.updated<4?row.speed:0;
@@ -180,7 +226,10 @@ function job(row){
     (row.running?" · "+(speed&&total?duration((total-done)/speed):"Calculating")+" remaining":"")));
   if(row.action==="image")n.append(text("p",(row.engine==="ddrescue"?"GNU ddrescue":"Xel reader")+" · "+(row.read_errors||0)+" read errors · "+size(row.missing_bytes||0)+" missing"));
   if(row.action!=="image")n.append(text("p",row.files+" files verified · "+row.skipped+" skipped"));
-  n.append(text("small",(row.folder||"Waiting for destination")+" · "+(row.errors||[]).length+" errors"));
+  const dest=[row.destination||row.root,row.folder,row.output_path].filter(Boolean).join("/");
+  n.append(text("p","From   "+[row.model,row.source_path!==row.model&&row.source_path].filter(Boolean).join(" / ")),
+    text("p","To   "+dest),text("small",(row.errors||[]).length+" errors"+(row.scheduled?" · Scheduled "+new Date(row.scheduled*1000).toLocaleString():"")));
+  if(row.skipped||row.missing_bytes||row.errors?.length)n.classList.add("problem");
   if(row.verified_bytes||row.files&&row.action!=="image"&&row.verified_bytes===0){
     const a=text("a","Download verified file paths and checksums");a.href="/api/usb/report/"+row.job;n.append(a);
   }
@@ -192,7 +241,7 @@ function job(row){
   if(row.stage==="Queued")n.append(control("Move first","first"));
   if(!row.running&&(row.paused||row.retry||row.resume))n.append(control("Resume","resume"));
   if(row.running||row.resume||row.paused)n.append(control("Stop","stop"));
-  if(row.image){const a=text("a","Browse saved image");a.href="/archive#library-panel";n.append(a);}
+  if(row.image){const a=text("a","Browse saved image");a.href="/archive?image="+encodeURIComponent(row.image)+"#library-panel";n.append(a);}
   return n;
 }
 let latest={};
@@ -230,6 +279,7 @@ function showLimits(data,fill){
     }
     lastCPU={count:k.cpu_usage_usec,time:now};
   }
+  by("usage").textContent=by("system").textContent;
   by("saved").textContent=data.pending?"Waiting for the server to apply the requested limits.":"Active limits verified.";
   if(!fill)return;
 
@@ -252,7 +302,9 @@ async function refresh(){
   loading=true;
   try{
     const data=await usb();
+    data.archive=await request("jobs").catch(()=>null);
     const destinations=data.destinations||[{id:"archive",label:"Xel imports",free:data.free}];
+    data.destinations=destinations;
     const current=destinations.find(d=>d.id===root);
     const writable=current?.free!=null;
     const poolKey=JSON.stringify([root,destinations.map(d=>[d.id,d.access,d.label,d.quota])]);
@@ -273,10 +325,9 @@ async function refresh(){
     }
     const init=by("home").hidden;
     by("home").hidden=false;latest=data;
-    by("method").textContent="TRUENAS  /  "+(data.method||"C");
+    XelUI.update(data);
     by("helper-row").hidden=data.method!=="D+";
     by("helper").checked=data.enabled!==false;
-    by("summary").textContent=data.jobs.filter(j=>!j.running).length+" past transfers · "+data.jobs.filter(j=>j.running).length+" active or queued";
     by("seen").replaceChildren(...[...new Set([...(data.history||[]).map(d=>(d.label||d.model)+" · "+d.port+" · "+new Date(d.seen*1000).toLocaleString()),...data.devices.map(d=>d.model+" · "+size(d.bytes)),...data.jobs.map(j=>j.model+" · "+new Date(j.started*1000).toLocaleString())])].map(v=>text("p",v)));
     if(!by("seen").children.length)by("seen").textContent="No drives recorded yet.";
     by("health").textContent=data.error || (data.devices.length?"Only protected drives can be read.":"Connect a USB drive to begin.");
@@ -284,13 +335,16 @@ async function refresh(){
     const stamp=JSON.stringify([data.devices,running,writable]);
     if(stamp!==last){
       by("drives").replaceChildren(...data.devices.map(d=>drive(d,running.includes(d.connection),writable)));
-      last=stamp;
+      renderTools();renderTree();last=stamp;
     }
-    by("space").textContent=writable?size(current.free)+" free. Choose a folder or create one below.":"No storage connected. Open the installer and choose 2, Add storage. You can still browse drives.";
+    by("space").textContent=writable?size(current.free)+" free. Choose a folder or create one below.":"No writable storage selected. Choose a pool in Settings. You can still browse drives.";
     by("folderBox").hidden=!writable;
     const now=Date.now()/1000;
     by("throughput").textContent=running.length?rate(data.jobs.reduce((s,j)=>s+(j.running&&j.stage===j.phase&&now-j.updated<4?j.speed||0:0),0))+" · combined active speed":"";
-    by("transfers").replaceChildren(...(data.jobs.length?data.jobs.map(job):[text("p","No transfers yet.")]));
+    renderJobs();
+    if(init||["#home","","#browser"].includes(location.hash))await loadLibrary();
+    if(init||location.hash==="#preferences")await pools();
+    dashboard();
     showLimits(await request("performance"),!resources);
     if(writable && (init||!by("path").textContent))await folders([]);
   }finally{loading=false;}
@@ -301,22 +355,257 @@ by("mkdir").onsubmit=handle(async()=>{
   const name=by("new").value.trim();await usb({action:"mkdir",parts,name});
   by("new").value="";await folders([...parts,name]);
 });
-by("close").onclick=()=>{sequence++;selected.clear();by("browser").hidden=true;};
-function navigate(){
-  const target=location.hash||"#home";
-  for(const a of document.querySelectorAll("nav a"))a.toggleAttribute("aria-current",a.getAttribute("href")===target);
-  if(["#browser","#imaging","#recovery"].includes(target)){
-    by("guide").textContent=target==="#browser"?"Choose Browse under a connected drive.":target==="#imaging"?"Choose Create disk image under the drive you want to save.":"Choose Find deleted files or open Image library.";
-    by("drives").scrollIntoView({block:"center"});
-  }else {by("guide").textContent="";by(target.slice(1))?.scrollIntoView();}
+by("close").onclick=()=>{sequence++;selected.clear();sessionStorage.removeItem("items-"+selectionKey);openFolder=null;sessionStorage.removeItem("xel-browser");
+  by("files").replaceChildren();location.hash="#drives";};
+let openFolder=null,images=[],filter=sessionStorage.getItem("job-filter")||"All",poolRows="",imageStamp="",lastView="";
+const link=(name,url)=>{const a=text("a",name);a.href=url;return a;};
+function renderTree(entries=[]){
+  const tree=by("tree");tree.replaceChildren(text("small","CONNECTED DRIVES"));
+  for(const item of latest.devices){
+    const node=button(item.label||item.model,()=>explore(item,"browse",[],0,"",true));
+    node.prepend(XelUI.icon("drive"));
+    node.disabled=!item.eligible||!item.read_only||item.released||item.blocked;
+    tree.append(node);
+    if(openFolder?.connection!==item.connection)continue;
+    const {path,action}=openFolder;
+    const go=p=>explore(item,action,p);
+    tree.append(button("All volumes",()=>go([])));
+    for(let i=0;i<path.length;i++){
+      const branch=button(path[i],()=>go(path.slice(0,i+1)));
+      branch.prepend(XelUI.icon("folder"));branch.className="branch";
+      if(i===path.length-1)branch.classList.add("active");
+      tree.append(branch);
+    }
+    for(const entry of entries.filter(e=>e.kind.startsWith("dir"))){
+      const child=button(entry.path.at(-1),()=>go(entry.path));child.className="child";
+      child.prepend(XelUI.icon("folder"));tree.append(child);
+    }
+  }
+  if(!latest.devices.length)tree.append(text("p",latest.error||"No drives connected."));
+  tree.append(text("small","SAVED IMAGES"));
+  for(const i of images)tree.append(link(i.label,"/archive?image="+encodeURIComponent(i.id)+"&browse=1#library-panel"));
+  tree.append(link("Image library","/archive#library-panel"),text("small","DESTINATIONS"));
+  for(const d of latest.destinations)tree.append(button(d.label,async()=>{await chooseRoot(d.id);location.hash="#destination";}));
 }
-window.addEventListener("hashchange",navigate);
-document.documentElement.dataset.theme=localStorage.getItem("xel-mode")||"";
-by("theme").onclick=()=>{
-  const mode=getComputedStyle(document.documentElement).colorScheme==="dark"?"light":"dark";
-  document.documentElement.dataset.theme=mode;localStorage.setItem("xel-mode",mode);
-};
-(async()=>{
-  try{await refresh();if(location.hash)navigate();}catch(e){warn(e);}
-  setInterval(()=>{if(!document.hidden)refresh().catch(warn);},2000);
-})();
+async function loadLibrary(){
+  try{
+    const rows=(await request("images")).images;
+    const key=JSON.stringify(rows.map(i=>[i.id,i.status,i.label]));
+    if(key!==imageStamp){images=rows;imageStamp=key;renderTree();}
+  }catch{images=null;imageStamp="";images=[];}
+}
+function dashboard(){
+  const data=latest,active=data.jobs.filter(j=>j.running),other=(data.archive||[]).filter(j=>["running","queued"].includes(j.state)),rootRow=data.destinations.find(d=>d.id===root);
+  const list=by("overview");list.replaceChildren();
+  const tiles=text("div","");tiles.className="tiles";
+  for(const [k,name,number,target] of [["drive","Connected drives",data.error?"Check service":data.devices.length,"#drives"],
+      ["arrows","Active or queued",data.archive?active.length+other.length:"Unavailable","#jobs"],["library","Image library",imageStamp?images.length:"Unavailable","/archive#library-panel"]]){
+    const tile=link("",target);tile.append(XelUI.icon(k),text("span",name),text("strong",number));tiles.append(tile);
+  }
+  const split=text("div","");split.className="split";
+  const current=text("article",""),storage=text("article","");
+  current.append(text("h2","Transfer activity"),text("p",by("throughput").textContent||(other.length?"Image jobs running":data.archive?"No transfers running":"Image job status unavailable")));
+  for(const j of active){
+    current.append(link([j.model,j.current_file||j.action,j.stage].join(" · "),"#jobs"));
+    if(j.total){const bar=text("progress","");bar.max=j.total;bar.value=j.done;bar.setAttribute("aria-label",j.model);current.append(bar);}
+  }
+  for(const j of other)current.append(link(j.operation+" · "+j.state,"/archive#history-panel"));
+  current.append(link("Open file explorer","#browser"));
+  storage.append(text("h2","Storage"));
+  for(const d of data.destinations)storage.append(text("p",d.label+(d===rootRow?" · Selected":"")),text("small",d.free==null?d.access:size(d.free)+" free"));
+  storage.append(link("Manage pools","#preferences"));split.append(current,storage);
+  const recent=text("article","");recent.append(text("h2","Recent activity"));
+  for(const row of data.jobs.slice(0,4))recent.append(text("p",row.model+" · "+row.action+" · "+row.stage));
+  recent.append(link("All reports","#reports"));list.append(tiles,split,recent);
+}
+function renderTools(){
+  for(const id of ["import","imaging","recovery"]){
+    const list=by(id+"-actions");list.replaceChildren();
+    if(id==="recovery")list.append(link("Recover from a saved image","/archive#library-panel"));
+    if(id==="imaging")list.append(text("p","Xel reader reads in order. GNU ddrescue prioritizes readable areas on damaged drives. Both create raw images."));
+    for(const d of latest.devices){
+      const n=text("article","");n.append(text("h2",d.model+" · "+size(d.bytes)),text("p",d.port));
+      const tools=text("div","");tools.className="actions";
+      if(id==="import")tools.append(button("Choose files",()=>explore(d,"browse",[],0,"",true)),button("Copy all files",()=>start(d,"copy"),false));
+      if(id==="imaging")tools.append(button("Create disk image",()=>start(d,"image"),false),button("Image first, then recover",()=>start(d,"image",[],true)));
+      if(id==="recovery")tools.append(button("Find deleted files",()=>explore(d,"deleted")),button("Recover deleted files",()=>start(d,"recover"),false));
+      if(!d.eligible||!d.read_only||d.released||d.blocked){
+        for(const b of tools.children)b.disabled=true;
+        n.append(text("p",d.reason||"Check this drive in Connected drives."));
+      }
+      n.append(tools);list.append(n);
+    }
+    if(!latest.devices.length)list.append(text("article",latest.error||"Connect a USB drive to begin."));
+    list.append(link("Connected drives","#drives"));
+  }
+}
+let reportStamp="";
+function renderJobs(){
+  const category=j=>j.running?(j.scheduled>Date.now()/1000?"Scheduled":"Active"):j.errors?.length||j.paused||j.retry||j.skipped||j.missing_bytes?"Needs attention":"Completed";
+  const list=latest.jobs.filter(j=>filter==="All"||category(j)===filter);
+  const focus=document.activeElement,jobId=focus.closest("[data-job]")?.dataset.job;
+  by("transfers").replaceChildren(...(list.length?list.map(job):[text("p","No transfers yet.")]));
+  if(!latest.archive)by("transfers").append(text("p","Image job status unavailable. Reconnecting…"));
+  for(const j of latest.archive||[]){
+    const group=j.state==="running"?"Active":j.state==="queued"?(j.not_before>Date.now()/1000?"Scheduled":"Active"):j.state==="completed"?"Completed":"Needs attention";
+    if(filter!=="All"&&filter!==group)continue;
+    const card=text("article","");
+    card.append(text("h3",(j.source_label||"Image library")+" · "+j.operation),text("p",j.state+" · "+(j.stage||j.detail||j.work_label)));
+    if(j.estimated_bytes&&j.bytes_verified!=null){
+      const bar=text("progress","");bar.max=j.estimated_bytes;bar.value=j.bytes_verified;
+      bar.setAttribute("aria-label",j.work_label);card.append(bar,text("p",size(j.bytes_verified)+" / "+size(j.estimated_bytes)));
+    }
+    if(j.speed)card.append(text("p",rate(j.speed)));
+    card.append(link("Job controls and report","/archive#history-panel"));
+    if(!by("transfers").querySelector("article"))by("transfers").replaceChildren();
+    by("transfers").append(card);
+  }
+  if(jobId&&!focus.isConnected){
+    const same=[...by("transfers").children].find(a=>a.dataset.job===jobId);
+    [...(same?.querySelectorAll("button,a")||[])].find(el=>el.textContent===focus.textContent)?.focus({preventScroll:true});
+  }
+  const reports=by("summary"),stamp=JSON.stringify(latest.jobs.filter(j=>!j.running));
+  if(stamp===reportStamp)return;
+  reportStamp=stamp;
+  const opened=[...reports.querySelectorAll("details[open] article")].map(el=>el.dataset.job);
+  reports.replaceChildren();
+  for(const row of latest.jobs.filter(j=>!j.running)){
+    const detail=text("details","");detail.open=opened.includes(row.job);detail.append(text("summary",row.model+" · "+row.action+" · "+row.stage),job(row));reports.append(detail);
+  }
+  if(!reports.children.length)reports.append(text("p","No finished jobs yet."));
+}
+for(const label of ["All","Active","Scheduled","Completed","Needs attention"]){
+  const b=button(label,()=>{filter=label;sessionStorage.setItem("job-filter",filter);for(const tab of by("filters").children)tab.setAttribute("aria-pressed",tab===b);renderJobs();});
+  b.setAttribute("aria-pressed",label===filter);by("filters").append(b);
+}
+async function pools(){
+  const status=by("pool-message");
+  try{
+    const data=await request("storage-pools");
+    const fresh=data.time&&Date.now()/1000-data.time<30;
+    status.textContent=fresh?(data.message||"Pools refresh automatically. Scanning creates nothing."):"Waiting for the local storage controller. Already connected destinations remain available.";
+    const key=JSON.stringify([data.pools,data.pending,poolStamp,fresh]);
+    if(key===poolRows)return;
+    poolRows=key;const list=by("inventory");list.replaceChildren();
+    for(const p of data.pools){
+      const current=latest.destinations.find(d=>d.label===p.location);
+      if(current?.free!=null)continue;
+      const row=text("article","");
+      row.append(text("h3",p.name),text("p",p.location||"New pool · Xel will create its own import folder here."),
+        text("small",p.status!=="ONLINE"?p.status:current?.access||(p.location?"Saved by setup. Missing from this session.":"Online")));
+      if(Number.isFinite(p.free))row.append(text("p",size(p.free)+" available"+(Number.isFinite(p.size)?" of "+size(p.size):"")));
+      if(p.status==="ONLINE"){
+        const b=button((p.location?"Reconnect ":"Set up ")+p.name,async()=>{
+          await request("storage-pools",{pool:p.name});
+          status.textContent="Connecting "+p.name+" after active jobs finish. Xel may restart. Select the destination when it appears.";
+          await pools();
+        },false);
+        if(data.pending===p.name)b.textContent="Connecting "+data.pending+"…";
+        row.append(b);
+      }
+      list.append(row);
+    }
+  }catch{status.textContent="Storage controller unavailable. Retrying automatically.";}
+}
+by("rescan").onclick=handle(async()=>{poolRows="";await pools();});
+async function start(item,action,selection=[],chain=false){
+  const dialog=by("copy-dialog"),chooser=by("copy-pool"),name=by("copy-folder"),submit=by("copy-start"),error=by("copy-error");
+  let path=[],ticket=0,busy=false,submitted=false;
+  const image=action==="image",selectedCopy=selection.length>0;
+  const suffix=new Date().toISOString().replace(/[-:.TZ]/g,"").slice(0,14)+"-"+crypto.getRandomValues(new Uint32Array(1))[0].toString(16);
+  by("copy-title").textContent=chain?"Image first, then recover":({image:"Create disk image",recover:"Recover deleted files",copy:"Copy to TrueNAS"})[action];
+  const description=by("copy-source");
+  description.replaceChildren(text("strong",item.model+" · "+(selectedCopy?selection.length+" selected":image?size(item.bytes):"All files")));
+  for(const entry of selection){
+    const len=lengths.get(JSON.stringify(entry));
+    description.append(text("small",entry.join(" / ")+(len!=null?" · "+size(len):"")));
+  }
+  by("engines").hidden=!image;by("copy-retries").value=by("retries").value;
+  for(const r of dialog.querySelectorAll("[name=reader]"))r.checked=r.value===by("engine").value;
+  by("hierarchy").hidden=!selectedCopy;
+  by("keep-tree").checked=new Set(selection.map(p=>p.slice(0,-1).join("/"))).size>1;
+  name.value=selectedCopy?"":"Xel-"+suffix;name.required=image;
+  by("copy-folder-label").firstChild.textContent=image?"New image folder":"New folder (optional)";
+  by("copy-when").value=by("when").value;
+  submit.textContent=image?"Create disk image":action==="recover"?"Start recovery":"Start copying";
+  const choices=latest.destinations.filter(d=>d.free!=null);
+  chooser.replaceChildren(...choices.map(d=>new Option(d.label+" · "+size(d.free)+" free",d.id)));
+  chooser.value=root;
+  if(chooser.selectedIndex<0)chooser.prepend(new Option("Choose a destination","",true,true));
+  const destination=()=>choices.find(d=>d.id===chooser.value);
+  const update=()=>{
+    const d=destination();
+    const leaf=action==="copy"&&selection.length===1?(by("keep-tree").checked?selection[0].join("/"):selection[0].at(-1)):"";
+    by("final-path").textContent=d?"Save to "+[d.label,...path,name.value.trim(),image?"disk.img":leaf].filter(Boolean).join("/"):"Select a writable destination in Settings.";
+  };
+  const load=async parts=>{
+    const seq=++ticket;
+    submit.disabled=true;error.textContent="";by("copy-folders").replaceChildren();
+    by("copy-path").textContent="";by("final-path").textContent="";
+    if(!destination()){update();return;}
+    try{
+      const data=await request("usb",{action:"folders",root:chooser.value,parts});
+      if(ticket!==seq)return;
+      path=parts;
+      by("copy-path").textContent=[destination().label,...path].join("/");
+      by("copy-up").disabled=!path.length;
+      for(const folder of data.names) {
+        const b=button(folder,()=>load([...path,folder]));b.type="button";b.prepend(XelUI.icon("folder"));by("copy-folders").append(b);
+      }
+      if(!data.names.length)by("copy-folders").textContent="No subfolders here.";
+      update();submit.disabled=false;
+    }catch(e){if(seq===ticket)error.textContent=e.message;}
+  };
+  chooser.onchange=()=>load([]);name.oninput=update;by("keep-tree").onchange=update;
+  by("copy-up").onclick=()=>load(path.slice(0,-1));
+  by("copy-cancel").onclick=()=>{if(!busy)dialog.close();};
+  dialog.oncancel=e=>{if(busy)e.preventDefault();};
+  by("copy-form").onsubmit=async e=>{
+    e.preventDefault();if(busy||submit.disabled)return;
+    busy=submit.disabled=true;
+    try{
+      const when=by("copy-when").value;
+      await request("usb",{action,root:chooser.value,parts:path,folder:name.value.trim(),direct:selectedCopy&&!by("keep-tree").checked,
+        connection:item.connection,selection,when:when?Math.floor(new Date(when).getTime()/1000):0,chain,
+        engine:dialog.querySelector("[name=reader]:checked").value,retries:Number(by("copy-retries").value)});
+      submitted=true;by("when").value="";dialog.close();filter="All";sessionStorage.removeItem("job-filter");
+      for(const tab of by("filters").children)tab.setAttribute("aria-pressed",tab.textContent==="All");
+      location.hash="#jobs";await refresh();
+    }catch(err){error.textContent=err.message;if(submitted)warn(err);}
+    finally{busy=submit.disabled=false;}
+  };
+  dialog.showModal();load(parts.slice());
+  return new Promise(resolve=>{dialog.onclose=()=>{ticket++;resolve(submitted);};});
+}
+function navigate(restore=true){
+  const current=location.hash.slice(1)||"home",views=[...document.querySelectorAll("[data-view]")];
+  const view=views.find(el=>el.dataset.view===current)||views[0];
+  if(lastView&&lastView!==view.dataset.view)sessionStorage.setItem("scroll-"+lastView,String(window.scrollY));
+  for(const el of views)el.hidden=el!==view;
+  lastView=view.dataset.view;
+  for(const a of document.querySelectorAll("#rail nav a")){
+    if(a.hash==="#"+lastView)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");
+  }
+  const heading=view.querySelector("h1");document.title=heading.textContent+" · Xel";
+  heading.focus({preventScroll:true});window.scrollTo(0,Number(sessionStorage.getItem("scroll-"+lastView)||0));
+  if(lastView==="preferences")pools();
+  if(lastView==="browser"&&restore){
+    const key=history.state?.folder||sessionStorage.getItem("xel-browser");
+    if(key){
+      const o=JSON.parse(key),item=latest.devices.find(d=>d.connection===o.connection);
+      if(!item){by("files").textContent="This connection has ended. Select a current source.";return;}
+      if(JSON.stringify(openFolder)!==key)explore(item,o.action,o.path,o.page,o.query);
+    }
+  }
+}
+window.addEventListener("hashchange",()=>navigate());
+window.addEventListener("popstate",()=>{if(location.hash==="#browser")navigate();});
+let ready=false;
+async function tick(){
+  try{
+    await refresh();
+    if(!ready){navigate();ready=true;}
+    if(by("error").dataset.connection){by("error").hidden=true;delete by("error").dataset.connection;}
+  }catch(e){warn(Error("Reconnecting. Displayed information may be out of date. "+e.message));by("error").dataset.connection="1";}
+}
+tick();setInterval(()=>{if(!document.hidden)tick();},2000);

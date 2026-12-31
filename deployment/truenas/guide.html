@@ -5,7 +5,7 @@
 </style>
 <small>XEL USB IMPORTER / TRUENAS 25.10</small><h1>Install or update Xel</h1>
 <p>Keep the extracted files together. You need a TrueNAS administrator account, an Apps pool and a shared folder. Finish active transfers and unplug USB drives before you start. Back up your TrueNAS configuration. Leave your network settings alone.</p>
-<p>The app opens directly. Anyone who can reach its address can read connected files and change app settings. Keep Xel on your trusted local network. Setup registers a local startup service for Xel’s resources and USB access. Storage setup creates a private folder, a hidden share and a file-sharing account.</p>
+<p>The app opens directly. Anyone who can reach its address can read files, select a pool, change settings and permanently delete saved images. Keep Xel on your trusted local network. Setup registers a local startup service for Xel’s resources and USB access. Selecting a pool creates a private Xel dataset and uses a dedicated account. Only C needs a hidden SMB share for its guest.</p>
 <section><h2>1. Copy the installer</h2>On your computer, copy <b>Xel-USB-Importer.pyz</b> into the private shared folder on TrueNAS. If replacing a previous installer, replace only that file. Keep your existing app and files.
 <figure><span>Extracted ZIP</span> → <strong>Xel-USB-Importer.pyz</strong> → <span>Private shared folder</span></figure></section>
 <section><h2>2. Open the TrueNAS Shell</h2><p>Sign in to TrueNAS in your browser. The illustrations here show which menu items to choose.</p>
@@ -21,4 +21,4 @@
 <p><b>Changing method later</b> · Run this installer again and choose <b>7</b>. Choose <b>1</b> for repair.</p></section>
 <section><h2>4. Open Xel</h2><figure>Apps → Xel USB Importer → <strong>Web UI</strong></figure>
 <p>If the browser displays a certificate warning, compare the certificate fingerprint with the one from setup. Bookmark the local name printed by setup. It can keep working when the IP address changes.</p>
-<p>Connect your drive, choose <b>Browse</b> and select files. Choose a destination under <b>Save to TrueNAS</b>. For a full disk copy choose <b>Create disk image</b>. Wait for verification, choose <b>Release drive</b>, then open <b>Image library</b>.</p></section></html>
+<p>Open <b>Settings → Storage pools</b>. Choose <b>Reconnect</b> for a missing location or <b>Set up</b> for a new pool. Once available, choose <b>Use for new transfers</b>. In <b>File explorer</b>, select your drive, select files, then choose <b>Copy selected</b>. Check the exact folder and choose <b>Start copying</b>. For a full disk copy choose <b>Create disk image</b>. Wait for verification, choose <b>Release drive</b>, then open <b>Image library</b>.</p></section></html>

@@ -894,6 +894,7 @@ async function refreshLibrary(){
   if(epoch!==libraryEpoch)return;
   q("image-library").replaceChildren();
   libraryBusy=result.images.some(i=>i.status==="indexing");
+  if(document.body.dataset.managed)await removedListings();
   const visible=result.images.filter(i=>!q("saved-only").checked||i.scan_updated);
   for(const image of visible){
     const li=document.createElement("li"),btn=document.createElement("button");
@@ -944,6 +945,10 @@ async function renderImage(i,openEpoch){
     q("original-actions").open=false;
     q("recovery-name").value="";q("recovery-schedule").value="";q("schedule-box").open=false;q("recover-all").checked=true;
     for(const id of ["sig-pdf","sig-png","free-only"])q(id).checked=true;
+  }
+  if(document.body.dataset.managed){
+    q("image-actions").hidden=false;
+    history.replaceState(null,"","/archive?image="+encodeURIComponent(i.id)+location.hash);
   }
   currentImage=i;q("image-detail-panel").hidden=false;q("recovery-controls").hidden=true;imageEntries=[];selectedRecovery.clear();q("recovery-search").value="";q("recovery-mode").value="extract";q("image-title").replaceChildren(icon("disk"),i.label+" · "+fmtBytes(i.size)+" · "+i.status);go("image-detail-panel");
   await refreshCatalogSessions();
@@ -1001,7 +1006,7 @@ async function renderImage(i,openEpoch){
   }
 }
 async function refreshCurrent(){const result=await api("images");const i=result.images.find(x=>x.id===currentImage?.id);if(i)await openImage(i);await refreshLibrary();}
-q("image-close").onclick=()=>{resetScan();inspectEpoch++;imageOpenEpoch++;q("image-detail-panel").hidden=true;currentImage=null;go("library-panel",true);};
+q("image-close").onclick=()=>{if(document.body.dataset.managed)history.replaceState(null,"","/archive#library-panel");resetScan();inspectEpoch++;imageOpenEpoch++;q("image-detail-panel").hidden=true;currentImage=null;go("library-panel",true);};
 q("image-stop").onclick=()=>run(async()=>{await api("images/"+currentImage.id+"/stop",{});status("Stop requested");await refreshCurrent();});
 q("image-resume").onclick=()=>run(async()=>{
   const retries=Number(q("resume-retries").value);
@@ -1603,6 +1608,10 @@ async function refresh(){
     if(setup.managed_usb){
       document.body.dataset.managed="yes";q("logout").hidden=true;
       document.querySelector(".layout > .notice").hidden=true;
+      if(!q("shared-css")){
+        const css=document.createElement("link");css.id="shared-css";css.rel="stylesheet";css.href="/assets/workspace.css";document.head.append(css);
+        run(managedArchive);
+      }
       const routes={"dashboard":"home","registry-panel":"drives","destinations":"destination","import-panel":"browser","image-panel":"imaging","setup-panel":"devices","settings-panel":"preferences","diagnostics-panel":"diagnostics"};
       for(const a of q("sections").querySelectorAll("a")){
         const route=routes[a.hash.slice(1)];
@@ -1900,3 +1909,61 @@ q("theme").onclick=()=>{
   try{localStorage.setItem("xel-appearance",dark?"dark":"light");}catch{}
 };
 
+
+// Managed archive and USB use the same persistent shell. Standalone archives
+// keep their original authentication, navigation and runtime controls.
+async function managedArchive(){
+  if(!q("rail")){
+    XelUI.shell(true);
+    q("image-detail-panel").querySelector("h2").textContent="Saved disk image";
+    q("recovery-theme").onclick=()=>q("rail").querySelector(".mode").click();
+    const update=async()=>{if(!document.hidden)try{XelUI.update({...await api("usb"),archive:await api("jobs")});}catch{q("running-link").textContent="Reconnecting";}};
+    update();setInterval(update,5000);
+    q("image-remove").onclick=()=>run(async()=>{
+      await api("library/"+currentImage.id+"/remove",{});
+      q("image-close").click();
+    });
+    const dialog=q("delete-dialog");
+    let pending=null;
+    q("image-delete").onclick=()=>run(async()=>{
+      const i=currentImage;
+      const data=await api("usb");
+      if(i!==currentImage)return;
+      const root=data.destinations.find(d=>d.id===i.location[0]);
+      q("delete-path").textContent=[root?.label||i.location[0],...i.location.slice(1)].join("/");
+      q("delete-label").textContent=i.label+" · "+fmtBytes(i.size);
+      pending=i.id;q("delete-error").textContent="";dialog.showModal();
+    });
+    q("cancel-image-delete").onclick=()=>dialog.close();
+    q("confirm-image-delete").onclick=async e=>{
+      const b=e.currentTarget;b.disabled=true;
+      try{
+        q("delete-error").textContent="Checking the image before deletion. Large images can take time.";
+        await api("library/"+pending+"/delete",{});
+        dialog.close();q("image-close").click();
+      }catch(err){q("delete-error").textContent=err.message;}
+      finally{b.disabled=false;}
+    };
+    const params=new URLSearchParams(location.search);
+    if(params.has("image")){
+      const id=params.get("image");
+      go("library-panel",true);
+      await openImage({id});
+      if(params.get("browse")==="1"&&currentImage?.id===id)await inspectImage(false);
+    }
+  }
+  await removedListings();
+}
+async function removedListings(){
+  const list=q("removed-list"),rows=await api("unlisted");
+  list.replaceChildren();
+  q("removed-images").hidden=!rows.length;
+  for(const image of rows){
+    const row=document.createElement("li"),b=document.createElement("button");
+    row.textContent=image.label+" · "+fmtBytes(image.size);
+    b.textContent="Restore listing";b.onclick=()=>run(async()=>{
+      await api("library/"+image.id+"/restore",{});await refreshLibrary();
+    });
+    row.append(b);list.append(row);
+  }
+}

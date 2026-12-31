@@ -32,6 +32,10 @@ class Workflow(unittest.TestCase):
                 self.assertEqual(row['digest'],hashlib.sha256(data).hexdigest())
                 with self.assertRaises(FileExistsError):
                     usb.verified_file(folder,'disk.img',512,Channel(data).read,row,lambda:None)
+                self.assertEqual(os.listdir(root),['disk.img'])
+                (Path(root)/'link').symlink_to('disk.img')
+                with self.assertRaises(FileExistsError):
+                    usb.verified_file(folder,'link',512,lambda *_:self.fail('collision read source'),row,lambda:None)
                 with self.assertRaises(SourceDenied):
                     usb.verified_file(folder,'interrupted.img',len(data),Channel(data[:512]).read,row,lambda:None)
                 self.assertEqual((Path(root)/'disk.img').read_bytes(),data)

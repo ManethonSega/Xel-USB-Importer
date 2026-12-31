@@ -1002,7 +1002,7 @@ class ArchiveEngine:
         with self.db.connect() as conn:conn.execute("UPDATE images SET tags=? WHERE id=?",(json.dumps(tags),i))
 
     def library(self,uid,query=""):
-        with self.db.connect() as conn:rows=[dict(r) for r in conn.execute("SELECT * FROM images WHERE user_id=? ORDER BY created DESC",(uid,))]
+        with self.db.connect() as conn:rows=[dict(r) for r in conn.execute("SELECT * FROM images WHERE user_id=? AND status!='deleted' AND status NOT LIKE 'unlisted:%' ORDER BY created DESC",(uid,))]
         result=[]
         confined=native_recovery.available()
         unearth_available=confined and unearth_recovery.available()

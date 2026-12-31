@@ -242,11 +242,15 @@ class Reinstall(unittest.TestCase):
         self.assertIn(r['current'], s.scripts[0]['command'])
         self.assertEqual(r['share']['path'], old['share']['path'])
         self.assertEqual(len(s.users), 1)
-        self.assertEqual(len(s.shares), 1)
-        self.assertEqual(s.shares[0]['id'], r['share']['id'])
-        self.assertEqual(s.shares[0]['path'], old['share']['path'])
-        self.assertFalse(s.shares[0]['browsable'])
-        self.assertTrue(s.shares[0]['enabled'])
+        if method=='D+' and old['share']['id'] is None:
+            self.assertFalse(s.shares)
+            self.assertIsNone(r['share']['id'])
+        else:
+            self.assertEqual(len(s.shares), 1)
+            self.assertEqual(s.shares[0]['id'], r['share']['id'])
+            self.assertEqual(s.shares[0]['path'], old['share']['path'])
+            self.assertFalse(s.shares[0]['browsable'])
+            self.assertTrue(s.shares[0]['enabled'])
         if method == 'C':
             self.assertEqual(len(s.vms), 1)
             self.assertEqual(self.manager.validate(r)['status']['state'], 'RUNNING')

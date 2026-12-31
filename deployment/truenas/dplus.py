@@ -123,9 +123,9 @@ def deploy(manager,r,action,pool=None):
             r['keys']=version
         m.storage_flags(cfg,r)
         if pool and r.get('dataset'):
-            manager.destination(r,folder,pool,cfg)
+            manager.destination(r,folder,pool,cfg,direct=True)
         elif pool and not r.get('dataset'):
-            manager.destination(r,folder,pool,cfg)
+            manager.destination(r,folder,pool,cfg,direct=True)
             account=m.one(call('user.query',[['id','=',r['share']['account']]]),'Xel account missing.')
             uid=account['uid']
             r.update(web_uid=uid,dataset=str(Path(r['share']['path']).relative_to(m.MNT)))

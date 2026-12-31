@@ -3,30 +3,45 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f2f6f7;font:16px/1.55 system-ui,sans-serif;color:#112e39}header{background:#102e3b;color:white;padding:18px 6%;display:flex;align-items:center;gap:14px}header b{font-size:19px;letter-spacing:-.4px}svg{width:37px}header span{margin-left:auto;font-size:14px;color:#b9dbe0}
 main{width:min(92%,750px);margin:7vh auto}section{border:1px solid #d5e0e2;border-radius:20px;padding:clamp(22px,5vw,48px);background:white;box-shadow:0 12px 35px #0e334109}small{font-size:13px;font-weight:700;letter-spacing:1.6px;color:#19625d}h1{font-size:clamp(27px,5vw,39px);line-height:1.13;letter-spacing:-1.3px;margin:17px 0 12px}p{color:#405c66;margin:0 0 24px}#state{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;background:#eff5f5;padding:16px;border-radius:10px;margin-bottom:24px}i{width:11px;height:11px;background:#a65a09;border-radius:50%}body.ready i{background:#077765}body.ready #state{background:#e8f7f2;color:#07584d}
-a{display:inline-block;background:#036a64;color:white;padding:13px 22px;border-radius:9px;font-weight:650;text-decoration:none}a:focus-visible{outline:3px solid #a25406;outline-offset:3px}a[hidden]{display:none}aside{font-size:15px;margin-top:22px;padding:10px 20px;border-left:4px solid #c78626;background:#fff9ed;color:#623e14}aside b{display:block;margin-bottom:3px}
+button{font:inherit;cursor:pointer;border:none}button,a{display:inline-block;background:#036a64;color:white;padding:13px 22px;border-radius:9px;font-weight:650;text-decoration:none}a:focus-visible{outline:3px solid #a25406;outline-offset:3px}a[hidden]{display:none}aside{font-size:15px;margin-top:22px;padding:10px 20px;border-left:4px solid #c78626;background:#fff9ed;color:#623e14}aside b{display:block;margin-bottom:3px}
 </style>
 <header><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#82e2d0"/><path d="M9 8l14 16M23 8L9 24" stroke="#10333b" stroke-width="4"/></svg><b>Xel USB Importer</b><span>TrueNAS</span></header>
 <main><section><small>OPTION C &nbsp; / &nbsp; SERVER</small>
-<h1 id="title">Starting Xel</h1>
+<h1 id="title">Checking Xel</h1>
 <p id="info">Checking the connection automatically.</p>
 <div id="state" role="status"><i></i><span id="status">Waiting for the web application</span></div>
-<a id="go" href="/" hidden>Open Xel USB Importer &nbsp; →</a>
+<p id="last"></p><button id="retry">Try again</button> <a id="go" href="/" hidden>Open Xel USB Importer &nbsp; →</a>
 </section>
 </main>
 <script>
 const el=id=>document.getElementById(id);
-let tries=0;
+let timer, busy=false;
+const entry=/^\/xel\/?$/.test(location.pathname);
+const dest=entry?'/':location.pathname+location.search+location.hash;
+el('go').setAttribute('href',dest);
 async function check(){
- let ready=false;
- try{const r=await fetch('/xel/ready',{cache:'no-store'});ready=r.ok && (await r.text())==='ready'}catch{}
+ if(busy)return;
+ busy=true;clearTimeout(timer);
+ let ready=false,why='The connection to the portal was interrupted.';
+ try{
+  const r=await fetch('/xel/ready',{cache:'no-store',signal:AbortSignal.timeout(9000)});
+  const body=(await r.text()).trim();
+  ready=r.ok && body==='ready';
+  if(!ready)why=body.startsWith('Xel replied')?body:'The portal is online. Xel did not respond.';
+ }catch{}
  document.body.classList.toggle('ready',ready);
- tries=ready?0:tries+1;
- el('title').textContent=ready?'Xel is ready to open':tries<24?'Starting Xel':'Xel needs attention';
- el('status').textContent=ready?'Secure connection to the application verified':'Waiting for the web application';
- el('info').textContent=ready?'Opening your drives and image library.':tries<24?'Checking the connection automatically.':'If startup continues to fail, open the installer on TrueNAS and choose Repair.';
- el('go').hidden=!ready;
- if(ready && location.port==='8765')location.replace('/');
- setTimeout(check,5000);
+ el('title').textContent=ready?'Xel is ready to open':'Reconnecting to Xel';
+ el('status').textContent=ready?'Connected':why;
+ el('info').textContent=ready?'Opening your workspace.':'Checking again automatically. If this continues, choose Check and repair in setup. Your transfers may still be running.';
+ el('last').textContent='Last check '+new Date().toLocaleTimeString()+' · '+dest;
+ el('go').hidden=!ready;el('retry').hidden=ready;
+ busy=false;
+ if(ready && location.port==='8765'){
+   if(entry)location.replace('/');else location.reload();
+   return;
+ }
+ timer=setTimeout(check,5000);
 }
+el('retry').onclick=check;
 check();
 </script></html>

@@ -1,43 +1,44 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Xel USB Importer</title><link rel="stylesheet" href="/assets/usb.css"><script defer src="/assets/usb.js"></script></head>
-<body>
-<aside id="rail"><strong><b>X</b> Xel USB Importer</strong>
-<small id="method">TrueNAS</small>
-<nav aria-label="Workspace">
-<a href="#home">Dashboard</a><a href="#drives">Connected drives</a>
-<a href="#browser">File explorer</a><a href="#jobs">Transfers</a>
-<a href="#imaging">Disk imaging</a><a href="/archive#library-panel">Image library</a>
-<a href="#recovery">Deleted-file recovery</a><a href="#destination">Storage destinations</a>
-<a href="#devices">Device history</a><a href="#reports">Reports</a>
-<a href="#limits">Performance</a><a href="#preferences">Settings</a>
-<a href="#diagnostics">Diagnostics</a>
-</nav><button class="secondary" id="theme">Switch theme</button>
-</aside>
-<main><p id="error" role="alert" hidden></p>
-<div id="home" hidden>
-<small class="eyebrow">WORKSPACE</small><div class="line"><h1>Connected drives</h1><button id="refresh" class="secondary">Refresh</button></div>
-<button class="secondary repairUSB">Repair USB service</button><p id="health" role="status"></p><p id="guide"></p><div id="drives"></div>
-<section id="browser" hidden><div class="line"><h2 id="title"></h2><button class="secondary" id="close">Close</button></div>
-<form id="search"><label>Search files <input id="query" type="search" placeholder="Name or path"></label><button>Search</button></form>
-<div id="files"></div></section>
+<title>Xel USB Importer</title><link rel="stylesheet" href="/assets/usb.css"><link rel="stylesheet" href="/assets/workspace.css"><script defer src="/assets/workspace.js"></script><script defer src="/assets/usb.js"></script></head>
+<body class="operator"><main><p id="error" role="alert" hidden></p><div id="home" hidden>
+<section data-view="home" hidden><h1 tabindex="-1">Dashboard</h1><p class="lead">Drives, storage and transfer activity at a glance.</p>
+<div id="overview"></div>
+</section>
+<section data-view="drives" hidden><h1 tabindex="-1">Connected drives</h1><p class="lead">Browse your files or choose a drive to copy, image or recover.</p>
+<div class="line"><button class="secondary repairUSB">Repair USB service</button><button id="refresh" class="secondary">Refresh</button><span id="health" role="status"></span></div><div id="drives"></div>
+</section>
+<section data-view="browser" hidden><h1 tabindex="-1">File explorer</h1><p class="lead">Browse a connected drive or open a saved image.</p>
+<section id="browser" class="explorer"><aside id="tree"></aside><div class="listing">
+<div class="line"><strong id="title">Choose a source</strong><button class="secondary" id="close">Close</button></div>
+<form id="search" class="line"><input id="query" type="search" aria-label="Search files" placeholder="Name or path"><button>Search</button>
+<select aria-label="Sort files" id="order"><option>Name</option><option>Size</option><option>Type</option></select></form>
+<div id="files"><p>Select a drive or image to see its folders.</p></div></div></section>
+</section>
+<section data-view="destination" hidden><h1 tabindex="-1">Storage destinations</h1><p class="lead">Choose a default for new jobs. Existing jobs keep their destinations.</p>
 <section id="destination"><h2>Save to TrueNAS</h2><label>Import location<select id="destinations"></select></label><p id="space"></p>
 <div id="folderBox"><div class="line"><button class="secondary" id="up">Up</button><strong id="path"></strong></div>
 <div class="line"><button class="secondary" id="bookmark">Save this destination</button><div id="locations"></div></div>
 <div id="folders"></div><form id="mkdir"><input id="new" aria-label="New folder name" placeholder="New folder name" required><button>Create folder</button></form></div></section>
-<div class="line" id="jobs"><h2>Transfers</h2><label>Schedule new jobs <input type="datetime-local" id="when"></label></div>
-<label>Imaging engine<select id="engine"><option value="xel">Xel reader</option><option value="ddrescue">GNU ddrescue</option></select></label>
+<p><a href="#preferences">Manage storage pools</a></p>
+</section>
+<section data-view="jobs" hidden><h1 tabindex="-1">Transfers</h1><p class="lead">Track your transfers, inspect a job or change the defaults for new work.</p>
+<div class="line tabs" id="filters"></div><p id="throughput" role="status"></p><div id="transfers"></div><div class="panel"><h2>New job defaults</h2><label>Schedule new jobs <input type="datetime-local" id="when"></label><label>Imaging engine<select id="engine"><option value="xel">Xel reader</option><option value="ddrescue">GNU ddrescue</option></select></label>
 <label>Extra attempts per unreadable image sector<input id="retries" type="number" min="0" step="1" value="1"></label>
-<p id="throughput" role="status"></p><div id="transfers"></div>
-<section id="preferences"><h2>Settings</h2>
-<button class="secondary repairUSB">Repair USB service</button><h3>Storage destinations</h3><div id="pools"></div>
-<p>New transfers use your selection. Active transfers keep their original destination. To authorize another pool, choose 2 in setup.</p>
-<form id="add-destination"><label>Storage pool and dataset<select id="choose-pool"></select></label>
+<a href="/archive#history-panel">Image and recovery jobs</a></div>
+</section>
+<section data-view="preferences" hidden><h1 tabindex="-1">Settings</h1><p class="lead">Manage Xel on this TrueNAS server.</p>
+<div class="settings-grid"><div class="panel categories"><strong>Storage pools</strong><a href="#destination">Folders</a><a href="#devices">Device history</a><a href="#limits">Performance</a><a href="#jobs">Transfers</a><a href="/archive#settings-panel">Archive settings</a><a href="#diagnostics">Diagnostics</a><a href="#guide">Setup guide</a></div>
+<section id="preferences" class="panel"><div class="line"><h2>Storage pools</h2><button id="rescan" class="secondary">Scan pools</button></div>
+<p id="pool-message" role="status"></p><div id="inventory"></div><div id="pools"></div>
+<p>Changes apply to new transfers. Active transfers keep their destinations.</p><form id="add-destination"><label>Storage pool and dataset<select id="choose-pool"></select></label>
 <label>New destination folder<input id="new-destination" required></label><button>Create and use destination</button></form>
 <p id="destination-status" role="status"></p>
 <p id="helper-row" hidden><label><input id="helper" type="checkbox"> Use standard USB ports</label></p>
-<p><a href="#destination">Choose a destination</a> · <a href="/archive#settings-panel">Archive settings</a> · <a href="#devices">Device registry</a></p><h2>App resources</h2><p id="actual" role="status"></p><p id="budget"></p>
-<form id="limits">
+<button class="secondary repairUSB">Repair USB service</button></section></div>
+</section>
+<section data-view="limits" hidden><h1 tabindex="-1">Performance</h1><p class="lead">Adjust resources and see what TrueNAS actually applied.</p>
+<div class="split"><div class="panel"><h2>Resource settings</h2><form id="limits">
 <label>Profile<select id="profile"><option>Eco</option><option>Balanced</option><option>Performance</option><option>Intensive</option><option>Custom</option></select></label>
 <label>CPU cores<input type="number" step="any" min="0" id="cpu" required></label>
 <label>Memory (GiB)<input type="number" step="any" min="0" id="ram" required></label>
@@ -47,9 +48,43 @@
 <button>Apply settings</button></form>
 <p>Editing a number switches to Custom. Fewer slots let current transfers finish. Speed is shared across USB transfers. A blank speed allows full speed.</p>
 <p id="saved" role="status"></p>
+</div><div class="panel"><h2>Live resources</h2><p id="actual" role="status"></p><p id="budget"></p>
+<p id="usage"></p></div></div>
 </section>
-<section id="devices"><h2>Device history</h2><div id="seen"></div></section>
-<section id="reports"><div class="line"><h2>Reports</h2><button class="secondary" id="export">Download report</button></div><div id="summary"></div>
-<a href="/archive#history-panel">Image and recovery jobs</a></section>
-<section id="diagnostics"><div class="line"><h2>Diagnostics</h2><button id="support" class="secondary">Download diagnostics</button></div><p id="system"></p></section>
-</div></main></body></html>
+<section data-view="devices" hidden><h1 tabindex="-1">Device history</h1><p class="lead">Review current and previous USB connections.</p>
+<div class="panel" id="devices"><div id="seen"></div></div>
+</section>
+<section data-view="reports" hidden><h1 tabindex="-1">Reports</h1><p class="lead">Review verification, skipped files and read errors.</p>
+<div class="panel" id="reports"><div class="line"><button class="secondary" id="export">Download report</button></div><div id="summary"></div>
+<a href="/archive#history-panel">Image and recovery jobs</a></div>
+</section>
+<section data-view="diagnostics" hidden><h1 tabindex="-1">Diagnostics</h1><p class="lead">Check resource use and the USB service connection.</p>
+<div class="panel" id="diagnostics"><div class="line"><button id="support" class="secondary">Download diagnostics</button></div><p id="system"></p></div>
+</section>
+<section data-view="import" hidden><h1 tabindex="-1">Import files</h1><p class="lead">Choose an entire drive or open the explorer to select individual items.</p>
+<div id="import-actions"></div>
+</section>
+<section data-view="imaging" hidden><h1 tabindex="-1">Disk imaging</h1><p class="lead">Make a raw image of a drive, including unused space.</p>
+<div id="imaging-actions"></div>
+</section>
+<section data-view="recovery" hidden><h1 tabindex="-1">Deleted-file recovery</h1><p class="lead">Search a connected drive or a saved image. Recovered files are saved separately.</p>
+<div id="recovery-actions"></div>
+</section>
+<section data-view="guide" hidden><h1 tabindex="-1">Setup guide</h1><p class="lead">Optional help for using Xel.</p>
+<div class="panel categories"><a href="#preferences">1. Choose storage in Settings</a><p>Select an online pool. Choose Set up for a new pool or Reconnect for an existing Xel location.</p><a href="#browser">2. Open File explorer</a><p>Choose your drive, open a folder, select files and choose Copy selected. Check the destination before starting.</p><a href="#imaging">3. Create a disk image</a><p>Choose an engine, target and image folder. Check the result in Transfers before releasing the drive.</p><a href="/archive#library-panel">4. Browse saved images</a><p>Open an image to browse folders, extract files or recover deleted entries without reconnecting the drive.</p><a href="#reports">5. Check reports</a></div>
+</section>
+</div></main>
+<dialog id="copy-dialog" aria-labelledby="copy-title"><form id="copy-form">
+<div class="line"><h2 id="copy-title">Copy to TrueNAS</h2><button type="button" class="secondary" id="copy-cancel">Cancel</button></div>
+<div id="copy-source"></div><label>Pool and dataset<select id="copy-pool" required></select></label>
+<div class="line"><button type="button" class="secondary" id="copy-up">Up</button><strong id="copy-path"></strong></div><div id="copy-folders"></div>
+<label id="copy-folder-label">New folder (optional)<input id="copy-folder" autocomplete="off" placeholder="Leave blank to use this folder"></label>
+<label id="hierarchy"><input type="checkbox" id="keep-tree"> Include full source folder structure</label>
+<fieldset id="engines"><legend>Imaging engine</legend>
+<label><input type="radio" name="reader" value="xel"> Xel reader · Healthy drive<small>Reads in order and retries problem sectors as it reaches them.</small></label>
+<label><input type="radio" name="reader" value="ddrescue"> GNU ddrescue · Read errors or suspected damage<small>Reads good areas first and revisits difficult parts using a map.</small></label>
+<label>Extra read attempts <input id="copy-retries" type="number" min="0" step="1"></label></fieldset>
+<label>Start time (blank for now)<input id="copy-when" type="datetime-local"></label>
+<footer><strong id="final-path"></strong><small>Existing files stay intact. Conflicting names will be skipped and reported.</small>
+<p role="alert" id="copy-error"></p><button id="copy-start">Start copying</button></footer>
+</form></dialog></body></html>

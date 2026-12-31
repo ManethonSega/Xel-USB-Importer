@@ -2,6 +2,7 @@
 from pathlib import Path
 from unittest.mock import patch
 import unittest
+import json
 import test_reinstall as fixture
 import control
 import manager
@@ -111,11 +112,181 @@ class Lifecycle(fixture.Reinstall):
             self.launch('6','REINSTALL')
             self.assertEqual(self.manager.locate()['extra'],[item])
             self.assertEqual(extra.read_text(),'prior')
-            self.assertEqual(len(self.server.shares),2)
+            self.assertEqual(len(self.server.shares),2 if method=='C' else 0)
             for path,expected in self.snapshot.items():
                 self.assertEqual((path.stat().st_ino,path.read_bytes()),expected)
     def test_second_pool_c(self):self.multi("C")
     def test_second_pool_d(self):self.multi("D+")
+
+
+class SettingsStorage(unittest.TestCase):
+    """F25 and F26. Use real setup receipts and seeds with the disposable NAS."""
+    setUp = fixture.Reinstall.setUp
+    retained = fixture.Reinstall.retained
+    launch = fixture.Reinstall.launch
+
+    def setup_pools(self, method):
+        self.old = self.retained(method)
+        def access(host, receipt, endpoint):
+            self.assertEqual(endpoint,'storage-access')
+            return {'writable':[it['path'] for it in receipt.get('extra',[])]}
+        poll=patch.object(control,'status',side_effect=access)
+        poll.start()
+        self.addCleanup(poll.stop)
+        self.available = {}
+        original = self.server.call
+
+        def call(op, *args, **kw):
+            rows = original(op, *args, **kw)
+            if op == 'pool.query':
+                rows.extend(dict(name=k, status=v) for k, v in self.available.items())
+            if op in ('user.query', 'sharing.smb.query') and args and args[0]:
+                key, _, val = args[0][0]
+                return [x for x in rows if x[key] == val]
+            return rows
+
+        self.server.call = call
+        # The resident service has neither an install ZIP nor a shell session.
+        self.host = manager.Manager(self.server, None, lambda msg: None)
+
+    def scan(self):
+        before = len(self.server.events)
+        receipt = self.host.locate()
+        rows = control.pool_inventory(self.host, receipt)
+        calls = self.server.events[before:]
+        self.assertFalse(any(c.endswith(('.create', '.delete', '.update', '.setperm',
+                                         '.start', '.stop')) for c in calls), calls)
+        self.assertEqual(self.host.locate(), receipt)
+        self.assertNotIn(manager.read_seed(self.host.folder(receipt))['secret'], json.dumps(rows))
+        self.assertEqual(len(set(row['name'] for row in rows)), len(rows))
+        return {row['name']: row for row in rows}
+
+    def assert_runtime(self, method):
+        receipt = self.host.locate()
+        self.assertEqual(receipt['share'], self.old['share'])
+        self.assertEqual(len(receipt['extra']), 1)
+        item = receipt['extra'][0]
+        self.assertEqual(Path(item['path']).parent, self.base / 'Trial')
+        self.assertEqual(self.scan()['Trial']['location'], item['path'])
+        self.assertEqual(len(self.server.users), 1)
+        if method == 'C':
+            vm = self.host.validate(receipt)
+            self.assertEqual(vm['status']['state'], 'RUNNING')
+            seed = manager.read_seed(self.host.folder(receipt))
+            self.assertEqual(len(seed['extra']), 1)
+            additional = seed['extra'][0]
+            self.assertEqual(additional['share'], item['name'])
+            self.assertEqual(additional['location'], item['path'])
+            self.assertEqual(additional['username'], receipt['share']['name'])
+            self.assertFalse(additional.get('offline'))
+            self.assertEqual([s['path'] for s in self.server.shares
+                              if s['name'] == item['name'] and s['enabled']], [item['path']])
+        else:
+            self.assertFalse(self.server.vms)
+            web = self.server.compose['services']['web']
+            extra = json.loads(web['environment']['XEL_EXTRA'])
+            self.assertEqual(extra, [dict(id=item['name'], location=item['path'],
+                                          source='Trial/' + item['name'])])
+            binds = [b for b in web['volumes'] if b['source'] == item['path']]
+            self.assertEqual(len(binds), 1)
+            self.assertEqual(binds[0]['target'], '/mnt/' + item['name'])
+            self.assertFalse(binds[0]['read_only'])
+            self.assertFalse(binds[0]['bind']['create_host_path'])
+        for path, expected in self.snapshot.items():
+            self.assertEqual((path.stat().st_ino, path.read_bytes()), expected)
+        return item
+
+    def rediscover(self, method):
+        self.setup_pools(method)
+        self.assertNotIn('Trial', self.scan())
+        (self.base / 'Trial').mkdir()
+        self.available['Trial'] = 'ONLINE'
+        trial = self.scan()['Trial']
+        self.assertEqual(trial['status'], 'ONLINE')
+        self.assertFalse(trial['location'])
+        self.assertEqual(self.scan()['Trial'], trial)
+        self.available['Trial'] = 'OFFLINE'
+        with self.assertRaises(manager.Stop):
+            control.connect_pool(self.host, self.host.locate(), 'Trial')
+        self.available['Trial'] = 'ONLINE'
+        for invalid in ('boot-pool', 'freenas-boot', 'Missing', '../Trial', 'Trial/another'):
+            with self.assertRaises(manager.Stop):
+                control.connect_pool(self.host, self.host.locate(), invalid)
+        self.assertFalse(list((self.base / 'Trial').iterdir()))
+        self.assertEqual(self.host.locate(), self.old)
+        self.server.events.clear()
+        control.connect_pool(self.host, self.host.locate(), 'Trial')
+        trial = self.assert_runtime(method)
+        if method == 'D+':
+            self.assertNotIn('sharing.smb.create', self.server.events)
+            self.assertNotIn('service.control', self.server.events)
+        payload = Path(trial['path']) / 'retained.dat'
+        payload.write_bytes(b'prior Trial data')
+        self.server.events.clear()
+        control.connect_pool(self.host, self.host.locate(), 'Trial')
+        self.assertEqual(self.assert_runtime(method), trial)
+        self.assertFalse(any(c.endswith(('.create', '.delete', '.setperm'))
+                             for c in self.server.events))
+        self.assertEqual(payload.read_bytes(), b'prior Trial data')
+
+    def reconcile(self, method):
+        self.setup_pools(method)
+        self.available['Trial'] = 'ONLINE'
+        (self.base / 'Trial').mkdir()
+        self.launch('2', '2', 'DESTINATION')
+        saved = self.host.locate()
+        trial = saved['extra'][0]
+        self.assertEqual(self.scan()['Trial']['location'], trial['path'])
+        payload = Path(trial['path']) / 'previous-image.img'
+        payload.write_bytes(b'retained disk image')
+        # Retain exactly the host receipt, with an unavailable runtime mapping.
+        saved['offline'] = [trial['name']]
+        manager.save(self.host.base, saved)
+        if method == 'C':
+            folder = self.host.folder(saved)
+            cfg = manager.read_seed(folder)
+            # Simulate the missing guest descriptor despite the saved receipt.
+            cfg.pop('extra')
+            (folder/'seed.raw').write_bytes(manager.seed_bytes(cfg))
+        else:
+            self.server.compose = self.host.portal_spec(saved, saved['current'])
+            self.assertFalse(any(v['source'] == trial['path']
+                                 for v in self.server.compose['services']['web']['volumes']))
+        self.server.events.clear()
+        self.assertEqual(self.scan()['Trial']['location'], trial['path'])
+        control.connect_pool(self.host, self.host.locate(), 'Trial')
+        self.assertEqual(self.assert_runtime(method), trial)
+        self.assertEqual(payload.read_bytes(), b'retained disk image')
+        self.assertNotIn('pool.dataset.create', self.server.events)
+        self.assertNotIn('filesystem.setperm', self.server.events)
+
+    def restart_failure(self, method):
+        self.setup_pools(method)
+        self.available['Trial'] = 'ONLINE'
+        trial_pool = self.base / 'Trial'
+        trial_pool.mkdir()
+        original = self.host.locate()
+        seed = manager.read_seed(self.host.folder(original))
+        # Fail only the return of the new service. Allow rollback to start.
+        with patch.object(manager, 'healthy', side_effect=[False, True, True]):
+            with self.assertRaises(manager.Stop):
+                control.connect_pool(self.host, self.host.locate(), 'Trial')
+        self.assertEqual(self.host.locate(), original)
+        self.assertTrue(self.host.portal_owned())
+        self.assertEqual(manager.read_seed(self.host.folder(original)), seed)
+        created = list(trial_pool.iterdir())
+        self.assertEqual(len(created), 1)
+        self.server.events.clear()
+        control.connect_pool(self.host, self.host.locate(), 'Trial')
+        self.assertEqual(Path(self.assert_runtime(method)['path']), created[0])
+        self.assertNotIn('pool.dataset.create', self.server.events)
+
+    def test_trial_retry_c(self): self.restart_failure('C')
+    def test_trial_retry_dplus(self): self.restart_failure('D+')
+    def test_trial_reconnect_c(self): self.reconcile('C')
+    def test_trial_reconnect_dplus(self): self.reconcile('D+')
+    def test_new_pool_c(self): self.rediscover('C')
+    def test_new_pool_dplus(self): self.rediscover('D+')
 
 
 if __name__=="__main__":

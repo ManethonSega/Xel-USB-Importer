@@ -360,7 +360,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         return FileResponse(ASSETS/"index.html")
     @app.get("/assets/{name}")
     def asset(name: str):
-        if name not in ("app.js","style.css","usb.js","usb.css"):
+        if name not in ("app.js","style.css","usb.js","usb.css","workspace.js","workspace.css"):
             raise HTTPException(404)
         return FileResponse(ASSETS/name)
 

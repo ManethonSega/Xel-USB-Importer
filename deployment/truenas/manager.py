@@ -611,14 +611,15 @@ class Manager:
         r['current']=target
         save(self.base,r)
 
-    def destination(self,r,folder,pool,cfg=None):
+    def destination(self,r,folder,pool,cfg=None,*,direct=False):
         require_pool(self.api,pool)
         # A dedicated child dataset can also live on Apps storage.
         primary=r.get('share')
         if cfg is None:cfg=read_seed(self.folder(r))
         name='xel_'+secrets.token_hex(6)
-        service=one([s for s in self.call('service.query') if s['service']=='cifs'],'SMB service missing.')
-        need(service['state']=='RUNNING' and service['enable'],'Enable the TrueNAS SMB service before saving files.')
+        if not direct:
+            service=one([s for s in self.call('service.query') if s['service']=='cifs'],'SMB service missing.')
+            need(service['state']=='RUNNING' and service['enable'],'Enable the TrueNAS SMB service before saving files.')
         path=new_dataset(self.api,pool+'/'+name)
         if primary:
             acct=one(self.call('user.query',[['id','=',primary['account']]]),'Xel account missing.')
@@ -631,7 +632,7 @@ class Manager:
             need(acct['username']==name and acct['uid']>0,'Unexpected SMB user.')
         self.call('filesystem.setperm',dict(path=str(path),uid=acct['uid'],mode='700',
                   options={'stripacl':True}),job=True)
-        share=self.call('sharing.smb.create',dict(name=name,path=str(path),browsable=False))
+        share={'id':None} if direct else self.call('sharing.smb.create',dict(name=name,path=str(path),browsable=False))
         record=dict(uid=acct['uid'],id=share['id'],account=acct['id'],path=str(path),name=name)
         if primary:
             record['username']=primary['name']
@@ -643,7 +644,7 @@ class Manager:
         private_file(folder/'seed.raw',seed_bytes(cfg))
 
     def disable_share(self,rec):
-        if not rec:return
+        if not rec or rec.get('id') is None:return
         if not self.call('sharing.smb.query',[['id','=',rec['id']]]):return
         share=one(self.call('sharing.smb.query',[['id','=',rec['id']]]),'Check the Xel share.')
         account=one(self.call('user.query',[['id','=',rec['account']]]),'Check the Xel account.')

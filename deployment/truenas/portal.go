@@ -108,7 +108,16 @@ func main() {
 	}
 	transport := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots, ServerName: host, MinVersion: tls.VersionTLS12},
 		DialContext: (&net.Dialer{Timeout: 4 * time.Second}).DialContext, TLSHandshakeTimeout: 5 * time.Second, IdleConnTimeout: 90 * time.Second}
-	relay := &httputil.ReverseProxy{Transport: transport, Rewrite: func(p *httputil.ProxyRequest) {
+	connectionPage := func(w http.ResponseWriter, status int) {
+    w.Header().Set("Content-Type","text/html; charset=utf-8")
+    w.Header().Set("Cache-Control","no-store")
+    w.Header().Set("Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+    w.WriteHeader(status)
+    title := "C / Dedicated USB card"
+    if os.Getenv("XEL_METHOD")=="D+" {title="D+ / Standard USB ports"}
+    fmt.Fprint(w,strings.Replace(string(page),"OPTION C &nbsp; / &nbsp; SERVER", title,1))
+ }
+ relay := &httputil.ReverseProxy{Transport: transport, Rewrite: func(p *httputil.ProxyRequest) {
 		// Guest identity and its trusted certificate stay private and stable.
 		p.SetURL(target)
 		p.Out.Host = host + ":8765"
@@ -130,7 +139,14 @@ func main() {
 		}
 		return nil
 	}, ErrorHandler: func(w http.ResponseWriter, r *http.Request, e error) {
-		http.Error(w, "Xel is starting. Open /xel/ to see its status.", 503)
+		w.Header().Set("Cache-Control", "no-store")
+        if r.Method=="GET" && (r.URL.Path=="/archive" || r.URL.Path=="/") {
+            connectionPage(w,503)
+            return
+        }
+        w.Header().Set("Content-Type","application/json")
+        w.WriteHeader(503)
+        fmt.Fprint(w,`{"detail":"The portal lost contact with Xel. Check transfer status after reconnecting before repeating any action."}`)
 	}}
 	client := &http.Client{Transport: transport, Timeout: 6 * time.Second, CheckRedirect: func(r *http.Request, v []*http.Request) error { return http.ErrUseLastResponse }}
 	dns := os.Getenv("LAN_DNS")
@@ -149,22 +165,19 @@ func main() {
 			}
 			switch r.URL.Path {
 			case "/xel/", "/xel":
-				w.Header().Set("Content-Type", "text/html; charset=utf-8")
-				w.Header().Set("Cache-Control", "no-store")
-				w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
-				w.Write(page)
-			case "/xel/ready":
+				connectionPage(w,200)
+            case "/xel/ready":
 				w.Header().Set("Cache-Control", "no-store")
 				req, _ := http.NewRequestWithContext(r.Context(), "GET", target.String()+"/", nil)
 				req.Host = host + ":8765"
 				resp, e := client.Do(req)
 				if e != nil {
-					http.Error(w, "Waiting", 503)
+					http.Error(w, "The portal could not connect to Xel.", 503)
 					return
 				}
 				defer resp.Body.Close()
 				if resp.StatusCode < 200 || resp.StatusCode >= 400 {
-					http.Error(w, "Waiting", 503)
+					http.Error(w, fmt.Sprintf("Xel replied with HTTP %d.",resp.StatusCode), 503)
 					return
 				}
 				fmt.Fprint(w, "ready")

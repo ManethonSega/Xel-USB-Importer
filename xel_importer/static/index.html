@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Xel USB Importer</title><link rel="stylesheet" href="/assets/style.css">
-<script defer src="/assets/app.js"></script>
+<script defer src="/assets/workspace.js"></script><script defer src="/assets/app.js"></script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to content</a>
@@ -129,10 +129,19 @@
 <form id="search-form" class="inline"><label>Search images<input id="library-query" type="search" placeholder="Name, device, date, tag or status…"></label><button id="library-search" class="secondary">Search</button></form>
 <div class="intro"><h3>Saved disk images</h3><label class="toggle"><input id="saved-only" type="checkbox"> Saved searches only</label></div>
 <ul id="image-library" class="selection"></ul>
+<details id="removed-images" hidden><summary>Removed from library</summary><ul id="removed-list"></ul></details>
 <details id="register-box"><summary>Register an existing raw image</summary>
 <p>Choose the folder containing the image. Registration reads the file and calculates its checksum.</p><div class="location"><span><small>Image location</small><strong class="chosen-path"></strong></span><button class="secondary choose-folder">Change folder</button></div><label>Image filename<input id="register-file" placeholder="archive.img"></label><label>Logical sector size<select id="register-sector"><option value="512">512 bytes (usual)</option><option value="4096">4096 bytes (4Kn, if known)</option></select></label><label>Image label<input id="register-label" placeholder="Laptop archive"></label><label>Tags (comma-separated)<input id="register-tags" placeholder="personal, laptop"></label><button id="register-image" class="secondary">Register image</button></details></section>
 <section id="image-detail-panel" class="panel wide" hidden>
 <div class="intro"><h2>Recover from a disk image</h2><button id="image-close" class="secondary">Back to images</button></div><div class="source-heading"><div data-icon="disk" id="image-title"></div><button id="recovery-theme" class="secondary" aria-pressed="false">Dark mode</button></div>
+<div class="managed-actions" hidden id="image-actions">
+<button id="image-remove" class="secondary">Remove from library</button><button id="image-delete" class="danger">Delete image only</button>
+<small>Removing a listing keeps the file on disk.</small></div>
+<dialog id="delete-dialog" aria-labelledby="delete-title"><h2 id="delete-title">Delete this image file?</h2>
+<p id="delete-label"></p><strong id="delete-path"></strong>
+<p>Only this image file will be permanently deleted.</p><p>Recovered, extracted and imported files, maps and reports stay untouched.</p>
+<p role="alert" id="delete-error"></p>
+<button id="cancel-image-delete" autofocus class="secondary">Cancel</button> <button class="danger" id="confirm-image-delete">Delete image only</button></dialog>
 <div class="scan-choices">
 <button id="search-lost" data-icon="recover">Search for lost files</button>
 <button id="image-inspect" class="secondary">Browse image</button>

@@ -63,6 +63,10 @@ def to_guest(manager,old,r,staging):
     manager.payload.unpack(folder,system_only=True)
     manager.prepare_portal(folder)
     cfg=m.read_seed(manager.folder(old))
+    if any(entry.get('id') is None for entry in ([r['share']] if r.get('share') else [])+r.get('extra',[])):
+        import reinstall
+        # A D+ direct dataset acquires its private share on transition to C.
+        reinstall.restore_storage(manager,r,cfg)
     if r.get('share'):cfg['location']=r['share']['path']
     cfg.update(card=r['card'],rotate=version,capacity=manager.host_capacity())
     m.private_file(folder/'seed.raw',m.seed_bytes(cfg))

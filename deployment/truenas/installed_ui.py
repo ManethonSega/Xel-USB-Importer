@@ -13,7 +13,8 @@ def capture(method, address, step):
         for width in ((1280,) if step=="transfer" else (1280,390)):
             page = browser.new_page(ignore_https_errors=True, viewport=dict(width=width,height=890))
             page.set_default_timeout(25000)
-            page.goto("https://"+address+":8765/"+("archive#library-panel" if step=="library" else ""))
+            view = {"browser": "#drives", "library": "archive#library-panel", "transfer": "#jobs"}[step]
+            page.goto("https://"+address+":8765/"+view)
             try:
                 if step=='transfer':
                     page.wait_for_function('''() => [...document.querySelectorAll('#transfers article')].some(card => card.textContent.includes('Creating disk image') && card.textContent.includes('MB/s now') && card.textContent.includes('remaining') && card.querySelector('progress')?.value > 0)''')
@@ -29,7 +30,11 @@ def capture(method, address, step):
                     page.locator('#files input[type=checkbox]').first.wait_for()
                     page.locator("#files button").filter(has_text="DOCS").first.click()
                     page.locator("#files").get_by_text("HELLO.TXT",exact=False).first.wait_for()
-                    assert method in page.locator('#method').inner_text()
+                    assert method in page.locator('#method').text_content()
+                    assert page.locator('#browser').is_visible()
+                    for unrelated in ('#drives', '#transfers', '#preferences'):
+                        assert not page.locator(unrelated).is_visible(), unrelated
+                assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
             finally:
                 page.evaluate("window.scrollTo(0,0)")
                 page.screenshot(path=str(evidence/f'{label}-{step}-{width}.png'),full_page=True)

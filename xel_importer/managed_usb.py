@@ -1,6 +1,7 @@
 """Operator workflows for the managed TrueNAS guest. Never open a device path here."""
 from contextlib import contextmanager
 import hashlib
+import hmac
 import json
 import os
 import threading
@@ -221,6 +222,10 @@ def verified_file(folder,name,size,read,row,check,pacer=None,mtime=None,rescue=N
         except FileNotFoundError:
             try:fd=os.open(tmp,os.O_RDWR|flags,dir_fd=folder)
             except FileNotFoundError:pass
+    if fd is None:
+        try:os.stat(name,dir_fd=folder,follow_symlinks=False)
+        except FileNotFoundError:pass
+        else:raise FileExistsError(name)
     if fd is None:fd=os.open(tmp,os.O_CREAT|os.O_EXCL|os.O_RDWR|flags,0o600,dir_fd=folder)
     try:
         st=os.fstat(fd)
@@ -239,6 +244,7 @@ def verified_file(folder,name,size,read,row,check,pacer=None,mtime=None,rescue=N
             if len(data)!=n or os.pread(fd,n,offset)!=data:
                 raise SourceDenied('The drive and the previous copy differ. No file was replaced.')
             digest.update(data);offset+=n
+        row['file_done']=reused
         row['done']+=reused
         row['reused']=row.get('reused',0)+reused
         os.lseek(fd,offset,os.SEEK_SET)
@@ -257,9 +263,10 @@ def verified_file(folder,name,size,read,row,check,pacer=None,mtime=None,rescue=N
                 n=os.write(fd,view)
                 if n<=0:raise OSError('Short write')
                 view=view[n:]
-            row['done']+=count;offset+=count
+            row['done']+=count;offset+=count;row['file_done']=offset
             meter(row,stage,row['done']-row['reused'],row.get('total',size)-row['reused'])
         if not existing:os.fsync(fd)
+        if not image:row['stage']='Verifying file'
         actual=hashlib.sha256()
         chunks=bytearray()
         before=publication_stamp(fd)
@@ -281,12 +288,18 @@ def verified_file(folder,name,size,read,row,check,pacer=None,mtime=None,rescue=N
         if (publication_stamp(fd)!=before or before[2]!=size or (not verify and actual.digest()!=digest.digest()) or
                 not os.path.samestat(os.fstat(fd),os.stat(name if existing else tmp,dir_fd=folder,follow_symlinks=False))):
             raise SourceDenied('Verification failed. Partial output retained.')
+        row['file_done']=size
         if not existing:
             if mtime is not None:
                 try:os.utime(fd,ns=(os.fstat(fd).st_atime_ns,mtime))
                 except (OverflowError,ValueError,OSError):
                     row.setdefault('metadata_warnings',[]).append(name+' (modification time was not preserved)')
-            rename_exclusive(folder,tmp,folder,name)
+            try:rename_exclusive(folder,tmp,folder,name)
+            except FileExistsError:
+                if not image and not row.get('resuming') and os.path.samestat(
+                        os.fstat(fd),os.stat(tmp,dir_fd=folder,follow_symlinks=False)):
+                    os.unlink(tmp,dir_fd=folder)
+                raise
         row.update(digest=actual.hexdigest())
         if image:
             # SMB can commit a new change time on rename and final writer close.
@@ -323,31 +336,46 @@ def transfer(reader,recover,folder,row,check,pacer=None,report=None):
         reader.direct_channel=reader.fd
         reader.deleted_inventory()
     rejected=sum(1 for v in reader.volumes if v.status!='readable' and v.id not in reader.deleted and (not selected or any(p[0]==v.id for p in selected)))
-    row.update(total=sum(e.size for _,e in chosen()
-                         if e.kind in ('file','deleted')),skipped=rejected)
+    total=count=0
+    for _,e in chosen():
+        if e.kind in ('file','deleted'):
+            total+=e.size
+            count+=1
+    row.update(total=total,file_count=count,file_number=0,skipped=rejected)
+    flat=row.get('layout',{}).get('direct') and selected
+    def output_parts(volume,path):
+        full=[volume,*path]
+        if flat:
+            match=min((p for p in selected if full[:len(p)]==p),key=len)
+            return full[len(match)-1:]
+        return full
     if not reader.volumes:raise SourceDenied('No supported volumes found. Try a complete image.')
     for volume in reader.volumes:
-        if volume.status=="readable" and (not selected or any(p[0]==volume.id for p in selected)):
+        if not flat and volume.status=="readable" and (not selected or any(p[0]==volume.id for p in selected)):
             with descend(folder,[volume.id]):pass
     for volume,e in chosen():
         check()
         if not e.path:continue
         if e.kind in ('directory','dir'):
-            with descend(folder,[volume,*e.path]):pass
+            with descend(folder,output_parts(volume,e.path)):pass
             continue
         if e.kind!=('deleted' if recover else 'file'):
             row['skipped']+=1
             continue
-        with descend(folder,[volume,*e.path[:-1]]) as dest:
+        relative=output_parts(volume,e.path)
+        with descend(folder,relative[:-1]) as dest:
             def read(offset,n):
                 return reader.read(volume,e.path,offset,n,deleted=recover,attribute_id=e.attribute_id)
             name=e.path[-1]
             if recover:name=str(e.inode)+'-'+name
+            row.update(current_file=e.path[-1],file_number=row['file_number']+1,
+                       file_size=e.size,file_done=0,source_path='/'.join([volume,*e.path]),
+                       output_path='/'.join([*relative[:-1],name]),stage='Recovering files' if recover else 'Copying')
             try:
                 verified_file(dest,name,e.size,read,row,check,pacer,e.mtime_ns)
                 row['files']+=1
                 row['verified_bytes']=row.get('verified_bytes',0)+e.size
-                record={'path':[volume,*e.path[:-1],name],'bytes':e.size,'sha256':row['digest']}
+                record={'path':[*relative[:-1],name],'source':[volume,*e.path],'bytes':e.size,'sha256':row['digest']}
                 if report:report(record)
             except FileExistsError:
                 row['skipped']+=1
@@ -455,6 +483,7 @@ class Workspace:
         # Recover old interrupted catalog jobs once. Opening the library never
         # queues repeated rehashes or requires the original drive.
         engine=self.app.state.archives
+        reconcile_deletions(engine)
         reconnect_images(engine)
         with self.db.connect() as conn:
             old=conn.execute("SELECT id FROM images WHERE user_id=1 AND status='index interrupted'").fetchall()
@@ -491,7 +520,7 @@ class Workspace:
         with self.lock:threads=[t for t,event,k in self.active.values()]
         for t in threads:t.join(12)
 
-    def start(self,item,action,parts,selection=None,when=0,previous=None,auto=False,chain=False,retries=1,engine='xel',root='archive'):
+    def start(self,item,action,parts,selection=None,when=0,previous=None,auto=False,chain=False,retries=1,engine='xel',root='archive',layout=None):
         key=item['connection']
         event=threading.Event()
         priority=performance.settings(self.db)['priority']
@@ -503,6 +532,9 @@ class Workspace:
                 row=dict(job=job,action=action,model=item['model'],priority=priority,
                          medium=item.get('medium'),selection=selection or [],parts=parts,
                          folder='',started=int(time.time()),scheduled=when,chain=chain,retries=retries,engine=engine,root=root)
+                if layout:
+                    row.update(layout=layout,folder='/'.join([*parts,layout['folder']]).rstrip('/'))
+                row['destination']=locations().get(root,root)
                 self.history.insert(0,row)
             else:
                 row=previous
@@ -550,12 +582,16 @@ class Workspace:
             current=device(key)
             if current['observation']!=item['observation']:raise SourceDenied('Drive changed. Original output retained.')
             self.available(current)
-            dest=row['folder'].split('/')[-1] or time.strftime('Xel-%Y%m%d-%H%M%S-')+row['job'][:10]
-            row.update(stage='Copying',folder='/'.join([*parts,dest]))
+            layout=row.get('layout')
+            dest=layout['folder'] if layout else row['folder'].split('/')[-1] or time.strftime('Xel-%Y%m%d-%H%M%S-')+row['job'][:10]
+            output=[*parts,dest] if dest else parts
+            row.update(stage='Copying',folder='/'.join(output))
             with storage.directory(self.db,1,row.get('root','archive'),parts) as (grant,parent):
-                if not row.get('target'):
+                if layout and (layout['parent']!=os.fstat(parent).st_ino or grant!=layout['grant']):
+                    raise SourceDenied('Selected destination changed. No files written.')
+                if dest and not row.get('target'):
                     os.mkdir(dest,0o700,dir_fd=parent)
-                with storage.directory(self.db,1,row.get('root','archive'),[*parts,dest]) as (snapshot,folder):
+                with storage.directory(self.db,1,row.get('root','archive'),output) as (snapshot,folder):
                     if snapshot!=grant:raise SourceDenied('Destination changed')
                     handle=os.fstat(folder)
                     ident=[handle.st_ino,grant]
@@ -589,13 +625,14 @@ class Workspace:
                             source.check()
                             beat=now
                         if now-last>=1:
-                            with storage.directory(self.db,1,row.get('root','archive'),[*parts,dest]) as (current,fd):
+                            with storage.directory(self.db,1,row.get('root','archive'),output) as (current,fd):
                                 if current!=grant or not os.path.samestat(os.fstat(fd),os.fstat(folder)):
                                     raise SourceDenied('Destination changed')
                             last=now
                     authorized()
                     if action=='image':
-                        row['total']=item['bytes']
+                        row.update(total=item['bytes'],current_file='disk.img',source_path=item['model'],
+                                   output_path='disk.img',file_number=1,file_count=1,file_size=item['bytes'])
                         fs=os.fstatvfs(folder)
                         reuse=0
                         if row.get('resuming'):
@@ -683,10 +720,164 @@ def retry_index(engine,image):
     engine.submit(j)
 
 
+def reconcile_deletions(engine):
+    # Recover an interrupted rename. Never delete a replacement, even on retry.
+    for journal in engine.db.state.glob("delete-image-*.json"):
+        try:
+            intent=json.loads(journal.read_text())
+            i=engine.image(1,intent['id'])
+            if i['status']!='deleted':
+                if [i['root_id'],i['parts'],i['filename'],i['hash']]!=intent['target']:continue
+                with engine._saved_folder(1,i) as folder:
+                    temp=storage.component(intent['temp'])
+                    try:st=os.stat(temp,dir_fd=folder,follow_symlinks=False)
+                    except FileNotFoundError:
+                        try:os.stat(i['filename'],dir_fd=folder,follow_symlinks=False)
+                        except FileNotFoundError:
+                            with engine.db.connect() as conn:
+                                conn.execute("UPDATE images SET status='deleted',device=NULL,inode=NULL WHERE id=? AND status=?",
+                                             (i['id'],intent['status']))
+                    else:
+                        if not stat.S_ISREG(st.st_mode) or st.st_ino!=intent['inode']:continue
+                        rename_exclusive(folder,temp,folder,i['filename'])
+            journal.unlink()
+        except (OSError,ValueError,KeyError,storage.StorageDenied,ImportDenied):continue
+
+
+def deletion_proof(engine,image):
+    with engine._saved_folder(1,image) as parent:
+        with os.fdopen(engine._regular(parent,image['filename'],(image['device'],image['inode'])),'rb') as f:
+            before=publication_stamp(f.fileno())
+            if (before[2]!=image['size'] or not image['hash'] or
+                hashlib.file_digest(f,'sha256').hexdigest()!=image['hash'] or publication_stamp(f.fileno())!=before):
+                raise ImportDenied('Image content changed. Refresh or verify the saved image first.')
+            return before
+
+
+def image_action(engine,image_id,action):
+    """Retain history and recovery records. Only the exact registered name may be removed."""
+    db=engine.db
+    image=engine.image(1,image_id)
+    status=image['status']
+    if action=='delete' and status=='deleted':return
+    if action=='restore' and status.startswith('unlisted:'):
+        target=status.split(':',1)[1]
+    elif action=='remove' and status in ('registered','complete','partial','index interrupted'):
+        target='unlisted:'+status
+    elif action=='delete' and status in ('registered','complete','partial'):
+        target='deleted'
+    else:raise ImportDenied('Refresh the library and select a finished image.')
+    if action=='delete':
+        proof=deletion_proof(engine,image)
+        journal=db.state/('delete-image-'+uuid.uuid4().hex+'.json')
+    with db.connect() as conn:
+        conn.execute('BEGIN IMMEDIATE')
+        if conn.execute("""SELECT 1 FROM jobs j JOIN archive_tasks a ON j.id=a.job_id
+                 WHERE a.image_id=? AND j.state IN ('running','queued','paused')""",(image_id,)).fetchone():
+            raise ImportDenied('This image is in use. Finish the job before removing it.')
+        storage.require_grant_snapshot(conn,1,image['root_id'],image['root_identity'])
+        if conn.execute('UPDATE images SET status=? WHERE user_id=1 AND id=? AND status=?',
+                        (target,image_id,status)).rowcount!=1:
+            raise ImportDenied('Image changed. Refresh the library.')
+        if action!='delete':return
+        conn.execute('UPDATE images SET device=NULL,inode=NULL WHERE id=?',(image_id,))
+        name=storage.component(image['filename'])
+        if not name.lower().endswith(('.img','.raw','.dd')):
+            raise ImportDenied('Image filename changed.')
+        try:
+            with engine._saved_folder(1,image) as parent:
+                fd=engine._regular(parent,name,(image['device'],image['inode']))
+                try:
+                    stamp=publication_stamp(fd)
+                    if stamp!=proof:raise ImportDenied('Image changed during verification.')
+                    # Never unlink a replacement at the selected pathname.
+                    temp='.xel-remove-'+uuid.uuid4().hex
+                    with journal.open('x') as out:
+                        json.dump(dict(id=image_id,status=status,temp=temp,inode=stamp[1],
+                                  target=[image['root_id'],image['parts'],name,image['hash']]),out)
+                        out.flush()
+                        os.fsync(out.fileno())
+                    rename_exclusive(parent,name,parent,temp)
+                    try:
+                        st=os.stat(temp,dir_fd=parent,follow_symlinks=False)
+                        if (st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns)!=stamp[:4] or st.st_nlink!=1:
+                            raise ImportDenied('Image changed. Original content preserved.')
+                        os.unlink(temp,dir_fd=parent)
+                    except Exception:
+                        rename_exclusive(parent,temp,parent,name)
+                        raise
+                finally:os.close(fd)
+        except OSError as exc:
+            raise ImportDenied('Unable to delete image. Check the file and storage access.') from exc
+    journal.unlink(missing_ok=True)
+
+
 def routes(app,db,administrator,mode="C"):
+    @app.post('/api/library/{image_id}/{action}')
+    def manage_listing(request:Request,image_id:str,action:str):
+        owner(request)
+        image_action(app.state.archives,image_id,action)
+        return {'ok':True}
+
+    @app.get('/api/unlisted')
+    def unlisted(request:Request):
+        owner(request)
+        with db.connect() as conn:
+            return [dict(row) for row in conn.execute(
+                "SELECT id,label,size FROM images WHERE user_id=1 AND status LIKE 'unlisted:%' ORDER BY created DESC")]
+
     def owner(request):
         if administrator(request)!=1:raise SourceDenied('Use the installer account')
         return app.state.usb
+
+    # Inventory travels over the existing local controller poll. Only the
+    # controller can publish it. The browser requests a name, never a path.
+    inventory_state=dict(pools=[],time=0,message='')
+    waiting={}
+    sync_lock=threading.Lock()
+
+    @app.post('/api/storage-sync')
+    async def inventory_update(request:Request):
+        body=await request.body()
+        try:key=Path('/tls/server.key').read_bytes()
+        except OSError:raise SourceDenied('Storage controller unavailable.')
+        mac=hmac.digest(key,body,'sha256').hex()
+        if not hmac.compare_digest(mac,request.headers.get('x-xel-inventory','')):
+            raise SourceDenied('Unknown storage controller')
+        payload=json.loads(body)
+        with sync_lock:
+            inventory_state.update(payload)
+            if waiting and waiting['id']==payload.get('finished'):waiting.clear()
+            return dict(waiting)
+
+    @app.get('/api/storage-pools')
+    def pool_list(request:Request):
+        owner(request)
+        with sync_lock:
+            return dict(inventory_state,pending=waiting.get('pool'))
+
+    @app.post('/api/storage-pools')
+    def connect(request:Request,payload:dict):
+        owner(request)
+        pool=payload.get('pool')
+        with sync_lock:
+            if not any(rec['name']==pool and rec['status']=='ONLINE' for rec in inventory_state['pools']):
+                raise SourceDenied('Pool unavailable. Scan again.')
+            if waiting and waiting['pool']!=pool:raise SourceDenied('A pool is already connecting.')
+            waiting.update(pool=pool,id=uuid.uuid4().hex)
+            inventory_state.update(message='Waiting for the local controller.')
+            return dict(waiting)
+
+    @app.get('/api/storage-access')
+    def access(request:Request):
+        owner(request)
+        result=[]
+        for key,label in locations().items():
+            try:
+                with storage.directory(db,1,key,[]) as (_,folder):
+                    if os.access('.',os.W_OK|os.R_OK|os.X_OK,dir_fd=folder):result.append(label)
+            except (storage.StorageDenied,OSError):pass
+        return dict(writable=result)
 
     @app.get('/api/usb/report/{job}')
     def manifest(request:Request,job:str):
@@ -857,4 +1048,18 @@ def routes(app,db,administrator,mode="C"):
         if type(retries)!=int or retries<0:raise ValueError('Enter a nonnegative retry count.')
         engine=payload.get('engine','xel')
         if engine not in ('xel','ddrescue'):raise ValueError('Choose an imaging engine.')
-        return dict(job=usb.start(item,action,parts,selection,when,retries=retries,engine=engine,root=root,chain=action=='image' and payload.get('chain') is True))
+        layout=None
+        if 'folder' in payload:
+            name=payload['folder']
+            if name:storage.component(name)
+            if not isinstance(name,str) or (not name and action=='image'):
+                raise ValueError('Enter an image folder name.')
+            with storage.directory(db,1,root,parts) as (grant,parent):
+                if name:
+                    try:os.stat(name,dir_fd=parent,follow_symlinks=False)
+                    except FileNotFoundError:pass
+                    else:raise ValueError('Folder already exists. Choose it or use a new name.')
+                layout=dict(folder=name,direct=payload.get('direct') is True,
+                            parent=os.fstat(parent).st_ino,grant=grant)
+        return dict(job=usb.start(item,action,parts,selection,when,retries=retries,engine=engine,root=root,
+                                  layout=layout,chain=action=='image' and payload.get('chain') is True))
