@@ -652,7 +652,7 @@ def parse_listing(data,*,source=None,authorized=lambda:True):
         with pages.protocol(data) as (header,records,large):
             if not header.startswith(b"XEL1\t"):raise ValueError("Invalid native header")
             fs=header[5:].decode("ascii")
-            if fs not in ("ntfs","exfat","fat32","fat16","ext4"):raise SourceDenied("Unsupported filesystem")
+            if fs not in ("ntfs","exfat","fat32","fat16","fat12","ext4"):raise SourceDenied("Unsupported filesystem")
             note="Filesystem timestamps have limited precision" if fs!="ext4" else ""
             result=pages.Pages(note) if large else []
             directory={0:()};paths=set();buffered=[];references=0
@@ -849,14 +849,30 @@ class ImageReader:
         if self.fd is None or not self.authorized():raise SourceDenied("Read handle closed or authorization revoked")
         result=[]
         recovered=getattr(self,"recovered_slice",None)
-        for i,s in enumerate((recovered,) if recovered else partitions(self.fd,self.sector),1):
+        from . import iso_reader
+        size=self.fd.size if _stream(self.fd) else os.fstat(self.fd).st_size
+        whole=Slice(0,size,self.sector)
+        iso=not recovered and iso_reader.present(self.fd,whole)
+        try:
+            slices=list((recovered,) if recovered else partitions(self.fd,self.sector))
+        except (IntegrityDenied,NativeReleaseUnconfirmed):
+            raise
+        except SourceDenied:
+            if not iso:raise
+            slices=[]
+        if iso and not any(s.start==0 for s in slices):
+            slices.append(whole)
+        for i,s in enumerate(slices,1):
             if not self.authorized():raise SourceDenied("Authorization revoked during inventory")
             vid=f"volume-{i:02d}"
             flag=flagged_volume(self.fd,s)
             if flag:
                 result.append(NativeVolume(vid,vid,"unknown",(),s,s.length,*flag));continue
             try:
-                fs,entries=parse_listing(_run(self.fd,s,["list"],self.authorized,MAX_LIST),source=(self.fd,s),authorized=self._index_grant())
+                if not recovered and iso_reader.present(self.fd,s):
+                    fs,entries="iso9660",iso_reader.inventory(self.fd,s,self.authorized)
+                else:
+                    fs,entries=parse_listing(_run(self.fd,s,["list"],self.authorized,MAX_LIST),source=(self.fd,s),authorized=self._index_grant())
                 if recovered and fs!="fat16":raise SourceDenied("Recovered candidate filesystem differs")
                 result.append(NativeVolume(vid,vid,fs,entries,s,s.length,reason=(
                     "Recovered FAT16 candidate; original partition table unknown; sealed read-only parser" if recovered else
@@ -927,7 +943,10 @@ class ImageReader:
             # independent one-shot parser below. Authority-backed EOF checks do
             # not drain the idle payload parser, allowing safe cross-file reuse.
             use_stream=self.persistent and not deleted and expected>0
-            if use_stream:
+            if v.filesystem=="iso9660":
+                if not self.authorized():raise SourceDenied("Drive disconnected")
+                data=_pread(self.fd,expected,v.slice.start+entry.inode+offset) if expected else b""
+            elif use_stream:
                 if self.session is not None and (self.session.slice!=v.slice or self.session.needs_rotation()):
                     self._close_session()
                 if self.session is None:

@@ -68,20 +68,20 @@ def bind_data():
         require(target.samefile(src), 'Wrong state mount')
 
 
-def mount_share(cfg):
+def mount_share(cfg,root=ROOT):
     name = cfg['share']
     require(re.fullmatch('xel_[a-f0-9]{12}',name), 'Invalid share')
     require(re.fullmatch('[a-zA-Z0-9_-]{32,100}', cfg['secret']), 'Invalid credential')
     source = '//10.231.79.1/' + name
     creds = Path('/run/xel-smb')
-    write(creds, 'username='+name+'\npassword='+cfg['secret']+'\n')
+    write(creds, 'username='+cfg.get('username',name)+'\npassword='+cfg['secret']+'\n')
     try:
-        if not ROOT.is_mount():
-            run('mount','-t','cifs',source,ROOT,'-o',
+        if not root.is_mount():
+            run('mount','-t','cifs',source,root,'-o',
                 'credentials=/run/xel-smb,vers=3.1.1,seal,uid=10001,gid=10001,forceuid,forcegid,file_mode=0600,dir_mode=0700,nosuid,nodev,noexec')
     finally:
         creds.unlink(missing_ok=True)
-    require(guest_install.mount_source(ROOT) == source,'Wrong archive')
+    require(guest_install.mount_source(root) == source,'Wrong archive')
     return source
 
 
@@ -134,7 +134,10 @@ def setup(cfg):
     cpu,ram=budget()
     if cfg.get("card"):
         controller()
-    source = mount_share(cfg) if cfg.get('share') else None
+    try:source = mount_share(cfg) if cfg.get('share') else None
+    except (OSError,sp.SubprocessError,RuntimeError):
+        print('Archive offline. Continuing with other destinations and USB browsing.',flush=True)
+        source=None
     if source:
         conf = guest_install.configuration(image,STATE,TLS,origin,cpu,ram,ROOT,bind_ip=PRIVATE)
         web = conf['services']['web']
@@ -169,6 +172,19 @@ def setup(cfg):
         if cfg.get('capacity'):
             web['environment']['XEL_HOST_CAPACITY']=json.dumps(cfg['capacity'])
             web['environment']['XEL_VM_BUDGET']=json.dumps([cpu,ram])
+    if cfg.get("extra"):
+        destinations=[]
+        for item in cfg['extra']:
+            target=Path('/mnt')/item['share']
+            require(re.fullmatch('xel_[a-f0-9]{12}',item['share']), 'Unrecognized import folder')
+            target.mkdir(exist_ok=True)
+            try:share=mount_share(dict(item,secret=cfg['secret']),target)
+            except (OSError,sp.SubprocessError,RuntimeError):
+                destinations.append(dict(id=item['share'],location=item['location'],source='//10.231.79.1/'+item['share']))
+                continue
+            web['volumes'].append(dict(type='bind',source=str(target),target=str(target),read_only=False,bind={'create_host_path':False}))
+            destinations.append(dict(id=item['share'],location=item['location'],source=share))
+        web['environment']['XEL_EXTRA']=json.dumps(destinations)
     if cfg.get('rotate') and not (DATA/('rotated-'+cfg['rotate'])).exists():
         run(*one,'rotate-managed',input=(cfg['password']+'\n').encode())
         write(DATA/('rotated-'+cfg['rotate']),'done')
@@ -187,17 +203,29 @@ def setup(cfg):
                 dict(id='archive',path=str(ROOT),source=source,operators=[1])] if source else []}))
         # The guest daemon handles the four physical sockets, even before
         # storage is configured. No device or host path enters the web app.
-        run('systemctl','start','xel-c-authority')
+        sp.run(['systemctl','start','xel-c-authority'],check=False)
         for _ in range(30):
             if c_authority.SOCKET.is_socket(): break
             time.sleep(1)
-        require(c_authority.admin_status()['state']=='disposable-qualification','USB monitor failed')
+        try:monitor_usb()
+        except (OSError,sp.SubprocessError):print('Restarting the USB monitor',flush=True)
         for path in (c_authority.SOCKET.parent,ETC/'c-source-policy.json'):
             web['volumes'].append(dict(type='bind',source=str(path),target=str(path),
                                   read_only=True,bind={'create_host_path':False}))
     write(Path('/run/xel.json'),json.dumps(conf))
     run(*COMPOSE,'up','-d','--pull','never','--no-build','--force-recreate')
     return ssl.create_default_context(cafile=str(TLS/'ca.pem'))
+
+
+def monitor_usb():
+    try:
+        status=c_authority.admin_status()
+        if status["state"]=="disposable-qualification" or status.get("busy"):
+            return
+    except (OSError,ValueError,c_authority.SourceDenied):
+        # If still starting or serving jobs, leave its monitor to refresh.
+        if sp.run(["systemctl","is-active","--quiet","xel-c-authority"]).returncode==0:return
+    run("systemctl","restart","xel-c-authority")
 
 
 def main():
@@ -218,7 +246,8 @@ def main():
                     client.sendall(('GET / HTTP/1.1\r\nHost: '+cfg['host']+':8765\r\nConnection: close\r\n\r\n').encode())
                     require(client.recv(100).startswith((b'HTTP/1.1 2',b'HTTP/1.1 3')),'Unexpected web status')
             if cfg.get('card'):
-                c_authority.admin_status()
+                try:monitor_usb()
+                except sp.SubprocessError:print("Retrying USB service",flush=True)
             if not healthy:
                 os.sync()
                 print('XEL_GUEST_READY', 'archive' if cfg.get('share') else 'setup')

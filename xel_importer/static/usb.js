@@ -23,7 +23,14 @@ async function request(path,data){
   if(!res.ok)throw Error((await res.json().catch(()=>({}))).detail || "Xel could not finish this action.");
   return res.json();
 }
-const usb=data=>request("usb",data);
+let root=localStorage.getItem("xel-root")||"archive",poolStamp="";
+const usb=data=>request("usb",data?{...data,root}:undefined);
+async function chooseRoot(key){
+  root=key;localStorage.setItem("xel-root",key);
+  parts=[];by("locations").replaceChildren();by("path").textContent="";
+  poolStamp="";await refresh();by("destination").scrollIntoView();
+}
+by("destinations").onchange=handle(()=>chooseRoot(by("destinations").value));
 async function folders(path){
   const {names,prefix}=await usb({action:"folders",parts:path});
   parts=path;
@@ -55,7 +62,7 @@ async function preview(item,entry,offset=0){
   if(offset)box.append(button("Previous",()=>preview(item,entry,Math.max(0,offset-65536))));
   if(offset+bytes.length<data.size)box.append(button("Next",()=>preview(item,entry,offset+bytes.length)));
 }
-async function explore(item,action,path=[],page=0,query=""){
+async function explore(item,action,path=[],page=0,query="",openFirst=false){
   const id=++sequence,box=by("files"),scan=action==="deleted";
   by("browser").hidden=false;
   by("title").textContent=[item.model,...path].join(" / ");
@@ -68,6 +75,10 @@ async function explore(item,action,path=[],page=0,query=""){
   catch(e){if(id===sequence)box.textContent=e.message;return;}
 
   if(id!==sequence)return;
+  if(openFirst&&!data.more){
+    const readable=data.rows.filter(e=>e.kind==="directory");
+    if(readable.length===1)return explore(item,action,readable[0].path);
+  }
   box.replaceChildren();
   if(path.length)box.append(button("Up",()=>explore(item,action,path.slice(0,-1))));
   if(!data.rows.length)box.append(text("p",scan?"No supported deleted entries found.":"No entries to show."));
@@ -103,7 +114,7 @@ async function explore(item,action,path=[],page=0,query=""){
 }
 async function start(item,action,selection=[],chain=false){
   const when=by("when").value?Math.floor(by("when").valueAsNumber/1000+new Date(by("when").value).getTimezoneOffset()*60):0;
-  await usb({action,parts,connection:item.connection,selection,when,chain,retries:Number(by("retries").value)});
+  await usb({action,parts,connection:item.connection,selection,when,chain,engine:by("engine").value,retries:Number(by("retries").value)});
   by("when").value="";await refresh();by("jobs").scrollIntoView();
 }
 function drive(item,busy,writable){
@@ -112,7 +123,7 @@ function drive(item,busy,writable){
   if(busy)n.append(text("small","In use. New transfers queue automatically. Browse when the current read finishes."));
   else if(!item.eligible||!item.read_only)n.append(text("small",item.reason||"Waiting for read-only access."));
   const group=document.createElement("div");group.className="actions";
-  group.append(button("Browse",()=>explore(item,"browse")),button("Find deleted files",()=>explore(item,"deleted")));
+  group.append(button("Browse",()=>explore(item,"browse",[],0,"",true)),button("Find deleted files",()=>explore(item,"deleted")));
   for(const [action,label] of [["copy","Copy all files"],["image","Create disk image"],["recover","Recover deleted files"]]){
     group.append(button(label,async()=>{
       if(!confirm(label+" to "+by("path").textContent+"?"))return;
@@ -175,6 +186,15 @@ function download(name,data){
 }
 by("export").onclick=()=>download("Xel-transfers.json",latest.jobs);
 by("support").onclick=handle(async()=>download("Xel-diagnostics.json",await request("diagnostics")));
+for(const control of document.querySelectorAll(".repairUSB")){
+  control.onclick=handle(async()=>{
+    control.textContent="Checking USB service…";
+    try{
+      const data=await usb({action:"repair"});await refresh();
+      control.textContent=data.enabled===false?"Connected · USB is off":data.error||"Connected · "+data.devices.length+" drives";
+    }finally{setTimeout(()=>control.textContent="Repair USB service",4000);}
+  });
+}
 by("helper").onchange=handle(async()=>{await usb({action:"helper",enabled:by("helper").checked});await refresh();});
 let resources,lastCPU;
 function showLimits(data,fill){
@@ -215,7 +235,22 @@ async function refresh(){
   if(loading)return;
   loading=true;
   try{
-    const data=await usb(),writable=data.free!==null;
+    const data=await usb();
+    const destinations=data.destinations||[{id:"archive",label:"Xel imports",free:data.free}];
+    const current=destinations.find(d=>d.id===root);
+    const writable=current?.free!=null;
+    const poolKey=JSON.stringify([root,destinations.map(d=>[d.id,d.access,d.label])]);
+    if(poolKey!==poolStamp){
+      poolStamp=poolKey;
+      by("destinations").replaceChildren(...destinations.map(d=>new Option(d.label,d.id)));
+      by("destinations").value=root;
+      by("pools").replaceChildren(...destinations.map(d=>{
+        const el=document.createElement("div");el.className="line";
+        el.append(text("span",d.label+" · "+d.access+(d.free!=null?" · "+size(d.free)+" free of "+size(d.capacity):"")),
+          button(d.id===root?"Selected":"Use for new transfers",()=>chooseRoot(d.id)));
+        return el;
+      }));
+    }
     const init=by("home").hidden;
     by("home").hidden=false;latest=data;
     by("method").textContent="TRUENAS  /  "+(data.method||"C");
@@ -231,7 +266,7 @@ async function refresh(){
       by("drives").replaceChildren(...data.devices.map(d=>drive(d,running.includes(d.connection),writable)));
       last=stamp;
     }
-    by("space").textContent=writable?size(data.free)+" free. Choose a folder or create one below.":"No storage connected. Open the installer and choose 2, Add storage. You can still browse drives.";
+    by("space").textContent=writable?size(current.free)+" free. Choose a folder or create one below.":"No storage connected. Open the installer and choose 2, Add storage. You can still browse drives.";
     by("folderBox").hidden=!writable;
     const now=Date.now()/1000;
     by("throughput").textContent=running.length?rate(data.jobs.reduce((s,j)=>s+(j.running&&j.stage===j.phase&&now-j.updated<4?j.speed||0:0),0))+" · combined active speed":"";

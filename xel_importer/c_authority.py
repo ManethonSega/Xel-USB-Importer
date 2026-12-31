@@ -448,6 +448,7 @@ class Authority:
         self.destination=destination; self.protect=protect; self.worker_factory=worker_factory
         self.clock=clock; self.lock=threading.RLock(); self.tracker=ConnectionTracker()
         self.current={}; self.leases={}; self.lease_records={}; self.health="starting"; self.stopped=False
+        self.detail=""
         self.failed_monitor=False; self.protection_attempts=set(); self.consumed=set()
         self.mounted_releases={}
         self.scan_releases=set()
@@ -458,6 +459,11 @@ class Authority:
         with self.lock:
             records=[]
             try:
+                if self.managed and self.failed_monitor and not self.stopped:
+                    replacement=KernelMonitor()
+                    if self.monitor is not None:self.monitor.close()
+                    self.monitor=replacement
+                    self.failed_monitor=False
                 if self.stopped or self.failed_monitor or self.monitor is None or not self.guard() or not self.policy_current():
                     raise SourceDenied("Authority prerequisites unavailable")
                 if self.journal is not None and (self.journal.restart_blocked or not self.journal.healthy()):
@@ -489,6 +495,8 @@ class Authority:
                             if self.journal is not None:self.journal.clear_confirmed(marker)
                 records=self.inventory.scan()
                 forced.update(self.tracker.changed_paths(records))
+                if self.managed:
+                    self.protection_attempts.intersection_update((r.path,r.diskseq) for r in records)
                 if len(self.protection_attempts)>4096:raise SourceDenied("Protection history exceeds bound; review and restart")
                 try:
                     records,changed=finish_inventory(self.inventory,self.monitor,records,changed)
@@ -501,7 +509,10 @@ class Authority:
                 self.consumed={key for key in self.consumed if key[0] in self.current}
                 if len(self.consumed)>4096:raise SourceDenied("Review history exceeds bound; restart")
                 self.health="disposable-qualification"
-            except Exception:
+                self.detail=""
+            except Exception as exc:
+                self.detail=("USB event monitor disconnected" if self.failed_monitor else
+                             str(exc) if isinstance(exc,SourceDenied) else type(exc).__name__)
                 self.tracker.reconcile([],invalidate=True)
                 self.current={}
                 self.health="blocked"
@@ -510,7 +521,7 @@ class Authority:
         self.refresh()
         with self.lock:
             recorded=set(self.journal.holders) if self.journal is not None else set()
-            return {"state":self.health,"protected":sum(r.read_only and r.eligible for r in self.current.values()),
+            return {"state":self.health,**({"detail":self.detail} if self.managed else {}),"protected":sum(r.read_only and r.eligible for r in self.current.values()),
                     "candidates":len(self.current),"busy":len(recorded|set(self.leases)),"qualified":False,
                     "sources":[{"connection":cid,"port":r.port,"model":r.model,"bytes":r.size,
                                 "medium":hashlib.sha256(str((getattr(r,"serial_hint",None),r.model,r.size,r.sector,r.port)).encode()).hexdigest(),"sector":r.sector,"eligible":r.eligible,"read_only":r.read_only,"reason":r.reason,"observation":record_token(r)} for cid,r in self.current.items()]}
@@ -854,6 +865,13 @@ def _serve(config,policy,journal,*,admission_factory=None):
         raise SourceDenied("Untrusted authority socket directory")
     os.umask(0o077)
     admission=admission_factory(authority) if admission_factory is not None else None
+    if authority.managed and SOCKET.is_socket() and not SOCKET.is_symlink():
+        # This process has the exclusive guest journal lock, and the socket
+        # directory remains bound into the web container across restarts.
+        with socket.socket(socket.AF_UNIX) as prior:
+            try:prior.connect(str(SOCKET))
+            except ConnectionRefusedError:SOCKET.unlink()
+            else:raise SourceDenied("USB monitor is already running")
     server=Server(SOCKET,authority)
     stopped=threading.Event()
     previous={}
@@ -881,7 +899,7 @@ def _serve(config,policy,journal,*,admission_factory=None):
             if admission is not None:admission.close()
         finally:
             try:authority.stop()
-            finally:server.server_close();monitor.close()
+            finally:server.server_close();authority.monitor.close()
             SOCKET.unlink(missing_ok=True)
             for sig,old in previous.items():signal.signal(sig,old)
 
@@ -903,7 +921,7 @@ def admin_status(*,enabled=None):
         with conn.makefile("rwb") as stream:
             _send(stream,{"op":"status"} if enabled is None else {"op":"helper","enabled":enabled})
             result=json.loads(stream.readline())
-    if result.get("ok") is not True:raise SourceDenied("Authority unavailable")
+    if result.get("ok") is not True:raise SourceDenied(result.get("detail") or "Authority unavailable")
     return result
 
 

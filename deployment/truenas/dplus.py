@@ -45,6 +45,12 @@ def app_config(base,r,version):
         paths.append(bind(m.MNT/r['dataset'],'/mnt/xel-archive'))
         env['XEL_DATASET']=r['dataset']
         env['XEL_LOCATION']=str(m.MNT/r['dataset'])
+    if r.get('extra'):
+        destinations=[]
+        for item in r['extra']:
+            paths.append(bind(item['path'],'/mnt/'+item['name']))
+            destinations.append(dict(id=item['name'],location=item['path'],source=str(Path(item['path']).relative_to(m.MNT))))
+        env['XEL_EXTRA']=json.dumps(destinations)
     cpu,ram=r['limits']
     spec['services']['web']={
         'build':{'context':str(base/version/'image')},'pull_policy':'build',
@@ -76,6 +82,7 @@ def deploy(manager,r,action,pool=None):
     if action=='remove':
         if manager.apps():call('app.delete',m.APP,{'remove_images':False,'remove_ix_volumes':False},job=True)
         manager.service(r,stop=True)
+        for rec in r.get('extra',[]):manager.disable_share(rec)
         manager.disable_share(r.get('share'))
         r['removed']=True
         m.save(base,r)
@@ -112,7 +119,9 @@ def deploy(manager,r,action,pool=None):
                 m.private_file(keys/k,cfg[k].encode())
                 os.chown(keys/k,10001,10001)
             r['keys']=version
-        if pool and not r.get('dataset'):
+        if pool and r.get('dataset'):
+            manager.destination(r,folder,pool,cfg)
+        elif pool and not r.get('dataset'):
             manager.destination(r,folder,pool,cfg)
             account=m.one(call('user.query',[['id','=',r['share']['account']]]),'Xel account missing.')
             uid=account['uid']

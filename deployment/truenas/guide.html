@@ -15,7 +15,8 @@
 <textarea readonly id="cmd" rows="3" aria-label="Setup command">COMMAND_PLACEHOLDER</textarea>
 <button onclick="const field=document.getElementById('cmd');field.select();this.textContent=document.execCommand('copy')?'Copied':'Press Ctrl+C to copy'">Copy setup command</button>
 <p>The same command is in <b>Start-Xel.txt</b>.</p></section>
-<section><h2>3. Choose your path</h2><p><b>Updating</b> · Leave Xel installed. Choose <b>3</b>, then type <b>UPDATE</b>. Keep the same method to update.</p>
+<section><h2>3. Choose your path</h2>
+<p><b>Missing app or virtual machine</b> · Choose <b>6</b> and review the folders setup found. Type <b>REINSTALL</b> to replace Xel and reconnect the retained data. Leave existing datasets, accounts and startup entries in place. Setup cannot restore deleted files.</p><p><b>Updating</b> · Leave Xel installed. Choose <b>3</b>, then type <b>UPDATE</b>. Keep the same method to update.</p>
 <p><b>Installing for the first time</b> · Choose <b>C</b> for the dedicated Renesas card or <b>D+</b> for standard USB ports. Follow the prompts. Choose the number next to your storage pool or choose 0 to browse first. Type <b>INSTALL</b> when asked. Give setup time to finish. Access to TrueNAS can pause briefly.</p>
 <p><b>Changing method later</b> · Run this installer again and choose <b>7</b>. Choose <b>1</b> for repair.</p></section>
 <section><h2>4. Open Xel</h2><figure>Apps → Xel USB Importer → <strong>Web UI</strong></figure>

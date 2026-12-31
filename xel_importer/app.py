@@ -1168,7 +1168,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     @app.get("/api/images/{j}/inspect")
     def image_inspect(j: str,request: Request):
         uid=operator(request)
-        with image_preview_slot(uid,j):return app.state.archives.inspect(uid,j)
+        with image_preview_slot(uid,j):return app.state.archives.inspect(uid,j,browse=request.query_params.get('browse')=='1')
 
     @app.post("/api/images/{j}/verify")
     def image_verify(j: str,request: Request):

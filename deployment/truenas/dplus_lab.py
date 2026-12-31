@@ -118,7 +118,8 @@ with Database(root).connect() as conn:
         assert action('a','deleted')['rows']
         assert any(p.read_bytes().startswith(b'Deleted but still recoverable') for p in complete(action('a','recover')).rglob('*') if p.is_file())
         request('/api/performance',profile='Custom',cpu=1,ram_gib=1,slots=2,priority='normal',rate_mib=.3)
-        imaging=action('b','image')
+        assert request(action='repair')['connected']
+        imaging=request(action='image',connection='b'*32,engine='ddrescue')
         copying=action('a','copy')
         capture('D+',r['host'],'transfer')
         assert next(complete(copying).rglob('HELLO.TXT')).is_file()

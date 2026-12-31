@@ -43,6 +43,8 @@ RUN echo 'pip==26.3.1 --hash=sha256:5a08f47025d7d2502ca1434017098ba9ad26ab253cbf
 
 FROM ${BASE_IMAGE} AS native-build
 RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev libtsk-dev libseccomp-dev dosfstools mtools e2fsprogs ntfs-3g exfatprogs ca-certificates curl && rm -rf /var/lib/apt/lists/*
+COPY xel_importer/native/rescue_stream.c /build/rescue_stream.c
+RUN gcc -O2 -Wall -Wextra -Werror -fPIC -shared -o /build/rescue_stream.so /build/rescue_stream.c
 COPY xel_importer/native/reader.c /build/reader.c
 COPY deployment/standalone/make_native_corpus.py /build/make_native_corpus.py
 RUN gcc -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wl,-z,relro,-z,now -o /build/xel-fs-reader /build/reader.c -ltsk -lseccomp && python /build/make_native_corpus.py /build/corpus
@@ -100,6 +102,7 @@ RUN --network=none cd media-source && sha256sum -c SHA256SUMS \
     && ffmpeg -version && ffprobe -version \
     && for tool in /usr/bin/ffmpeg /usr/bin/ffprobe /usr/bin/raw-identify /usr/bin/dcraw_emu; do ldd "$tool" > /tmp/libs && ! grep -q 'not found' /tmp/libs || exit 1; done
 COPY xel_importer ./xel_importer
+COPY --from=native-build /build/rescue_stream.so ./xel_importer/native/rescue_stream.so
 COPY --from=native-build /build/xel-fs-reader /usr/local/bin/xel-fs-reader
 COPY --from=native-build /build/corpus ./native-corpus
 COPY deployment/standalone/qualify_native.py ./qualify_native.py

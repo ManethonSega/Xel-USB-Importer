@@ -123,7 +123,7 @@ def change(manager,old):
     data=control.status(manager,old)
     m.need(not any(data.get(k) for k in ('active_jobs','active_large_previews','active_source_previews')),
            'Wait for active jobs to finish or pause them before changing method.')
-    r={k:old[k] for k in ('schema','id','pool','host','keys','lan','share') if k in old}
+    r={k:old[k] for k in ('schema','id','pool','host','keys','lan','share','extra') if k in old}
     r.update(ready=False,method='C' if to_c else 'D+')
     if to_c:
         r['card']=m.pci(manager.api,bool(old.get('parked')))

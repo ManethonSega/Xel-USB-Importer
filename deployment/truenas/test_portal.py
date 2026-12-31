@@ -118,7 +118,8 @@ if sys.argv[1]=='usb':
     recovered=completed(action(0,'recover')['job'])
     assert any(p.read_bytes().startswith(b'Deleted but still recoverable') for p in recovered.rglob('*') if p.is_file())
     api(dict(profile='Custom',cpu=1,ram_gib=1,slots=2,priority='high',rate_mib=.3),'/api/performance')
-    imaging=action(1,'image')['job']
+    assert api(dict(action='repair'))['connected']
+    imaging=api(dict(action='image',connection=devices[1]['connection'],engine='ddrescue'))['job']
     copying=action(0,'copy')['job']
     capture('C',address,'transfer')
     assert next(completed(copying).rglob('HELLO.TXT')).is_file()

@@ -1279,7 +1279,7 @@ class ArchiveEngine:
                     reader.use_recovered_slice(layout["start_sector"],layout["sectors"])
                 yield reader
 
-    def _native_inventory(self,reader):
+    def _native_inventory(self,reader,include_deleted=True):
         partitions=[];entries=[]
         for index,v in enumerate(reader.inventory(),1):
             partitions.append({"id":index,"start_sector":v.slice.start//v.slice.sector,
@@ -1296,6 +1296,7 @@ class ArchiveEngine:
                 ident=hashlib.sha256(json.dumps(path,ensure_ascii=False).encode()).hexdigest()
                 entries.append({"id":ident,"path":path,"kind":e.kind,"deleted":False,"bytes":e.size,
                                 "mtime_ns":e.mtime_ns,"note":e.note,"volume":v.id})
+        if not include_deleted:return partitions,entries
         # A failed FAT deleted scan does not invalidate allocated extraction;
         # never silently claim metadata recovery available on that volume.
         try:
@@ -1331,7 +1332,7 @@ class ArchiveEngine:
             partitions.append({"id":"deleted scan","bytes":0,"status":"Deleted metadata unavailable: "+str(exc)})
         return partitions,entries
 
-    def inspect(self,uid,j,check=lambda:True):
+    def inspect(self,uid,j,check=lambda:True,browse=False):
         if not check():raise ImportDenied("Image inspection permission revoked")
         i=self.image(uid,j);self._check_saved(uid,i)
         medium=fixture.known_medium(i["hash"]) if i["sector"]==fixture.SECTOR else None
@@ -1352,8 +1353,11 @@ class ArchiveEngine:
         qualified=not large or i["size"]<=verified_image.MAX_SIZE and self._chunks(i,load=False)
         if qualified and shutil.which("xel-fs-reader"):
             with self._saved_reader(uid,i,check) as reader:
-                partitions,entries=self._native_inventory(reader)
-            if entries or not large:
+                partitions,entries=self._native_inventory(reader,not browse)
+            if not entries:
+                return dict(image=self.summary(i),partitions=partitions,entries=[],supported=False,modes=[],
+                            note='No directory could be opened. Check the partition details below. You can still search by signature.')
+            if entries:
                 return {"image":self.summary(i),"partitions":partitions,"entries":entries,
                          "supported":bool(entries),"modes":(["extract"] if any(not e["deleted"] for e in entries) else [])+(["metadata"] if any(e["deleted"] for e in entries) else []),
                         "note":("Verified chunk-stream saved-image extraction; only catalog-matching bytes reach the parser. " if large else "Bounded sealed native saved-image extraction; ")+"Unsupported entries/metadata not reproduced. Conservative FAT, exFAT and NTFS deleted metadata candidates when available; use signature search for reconstructed candidates."}
@@ -1377,7 +1381,8 @@ class ArchiveEngine:
                 raise ImportDenied("Image changed during layout preview")
             with self._file(uid,i):pass
         return {"image":self.summary(i),"partitions":partitions,"entries":[],"supported":False,"modes":[],
-                "note":"Geometry preview only; no readable qualified filesystem available. Queue SHA-256 verification to prepare a verified read manifest for eligible images. Original coverage remains independent."}
+                "note":("This older image needs a one-time integrity check before browsing." if not qualified else
+                        "The file reader is missing. Update Xel and reopen this image."),"needs_manifest":bool(not qualified and i["hash"] and shutil.which("xel-fs-reader"))}
 
     def _selection(self,uid,i,mode,selection,types,free_only,check=lambda:True):
         if mode=="carve":

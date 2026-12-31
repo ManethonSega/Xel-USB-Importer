@@ -98,6 +98,7 @@ class Inventory:
         self.lock = threading.RLock()
         self.rows = {}
         self.busy = set()
+        self.detail = ""
         self.failed = False
         self.errors = []
 
@@ -120,14 +121,15 @@ class Inventory:
                 except (OSError,ValueError):
                     self.errors.append(node.name+' cannot be protected or is busy')
 
-    def monitor(self):
-        while True:
+    def monitor(self,stop):
+        while not stop.is_set():
             try:
                 self.refresh()
                 self.failed = False
-            except Exception:
+            except Exception as exc:
+                self.detail = "Standard USB discovery failed ("+type(exc).__name__+")"
                 self.failed = True
-            time.sleep(2)
+            stop.wait(2)
 
     def toggle(self, enabled):
         with self.lock:
@@ -141,7 +143,7 @@ class Inventory:
 
     def status(self):
         with self.lock:
-            return dict(ok=not self.failed,state='docker-hotplug',qualified=False,
+            return dict(ok=not self.failed,detail=self.detail if self.failed else '',state='docker-hotplug',qualified=False,
                         enabled=not self.flag.exists(),errors=self.errors,
                         sources=[row for _,row in self.rows.values()])
 
@@ -230,5 +232,10 @@ def serve(path, unused, web_uid=10001):
         listener.pool = Inventory(path,unused)
         os.chown(sock,0,10001)
         os.chmod(sock,0o660)
-        threading.Thread(target=listener.pool.monitor,daemon=True).start()
-        listener.serve_forever()
+        stop=threading.Event()
+        threading.Thread(target=listener.pool.monitor,args=(stop,),daemon=True).start()
+        listener.timeout=2
+        try:
+            while sock.is_socket() or listener.pool.busy:
+                listener.handle_request()
+        finally:stop.set()

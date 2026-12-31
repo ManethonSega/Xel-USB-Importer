@@ -697,7 +697,7 @@ async function refreshJobsOnce(){
         line.textContent="Mounted rsync · "+m.published+" of "+m.files+" files published · "+m.pending+" awaiting publication";
         li.append(line);
       }
-      const info=document.createElement("p");info.className="hint";info.textContent=[live&&!phase?j.stage:null,!live?null:estimate?fmtBytes(Math.round(estimate.rate))+"/s published":j.speed==null?"Rate unknown":fmtBytes(j.speed)+"/s "+j.work_label,j.elapsed_seconds==null?"Not started":Math.round(j.elapsed_seconds)+" s elapsed",!live?null:estimate?"Publication ≈ "+estimate.seconds+" s remaining":j.eta_seconds==null?"ETA unknown":"Hash phase ≈ "+Math.ceil(j.eta_seconds)+" s remaining",j.errors?j.errors+" recorded errors":null,j.queue_reason,j.request?"Requested: "+j.request:null,j.local_time?j.local_time+" "+j.timezone:null].filter(Boolean).join(" · ");li.append(info);
+      const info=document.createElement("p");info.className="hint";info.textContent=[live&&!phase?j.stage:null,!live?null:estimate?fmtBytes(Math.round(estimate.rate))+"/s published":j.speed==null?"Rate unknown":fmtBytes(j.speed)+"/s "+j.work_label,j.elapsed_seconds==null?"Not started":Math.round(j.elapsed_seconds)+" s elapsed",!live?null:estimate?"Publication ≈ "+estimate.seconds+" s remaining":j.eta_seconds==null?"ETA unknown":"Hash phase ≈ "+Math.ceil(j.eta_seconds)+" s remaining",j.elapsed_seconds>0&&j.work_bytes!=null?fmtBytes(Math.round(j.work_bytes/j.elapsed_seconds))+"/s average":null,(j.errors||0)+" errors",(j.skipped||0)+" skipped",j.queue_reason,j.request?"Requested: "+j.request:null,j.local_time?j.local_time+" "+j.timezone:null].filter(Boolean).join(" · ");li.append(info);
       if(j.native_io?.active_native_processes){const io=document.createElement("p");io.className="hint";io.textContent="Live native children: "+j.native_io.active_native_processes+" · kernel read/write counters "+fmtBytes(j.native_io.read_bytes)+" / "+fmtBytes(j.native_io.write_bytes)+" (not USB speed)";li.append(io);}
       const actions=document.createElement("div");actions.className="actions";
       const add=(name,fn)=>{const b=document.createElement("button");b.className="secondary";b.textContent=name;b.onclick=()=>run(fn);actions.append(b);};
@@ -1027,27 +1027,47 @@ function resetScan(){
 function setMethods(modes){
   for(const opt of q("recovery-mode").options)opt.disabled=!modes.includes(opt.value);
 }
-async function inspectImage(deleted){
+async function inspectImage(deleted,retried=false){
   const epoch=++inspectEpoch,id=currentImage.id;
   resetScan();
   q("recovery-controls").hidden=true;
   q("scan-overview").hidden=false;q("scan-state").textContent="Reading partition and directory records…";
   q("scan-progress").removeAttribute("value");q("scan-stats").textContent="";
   try{
-    const r=await api("images/"+id+"/inspect");if(epoch!==inspectEpoch||currentImage?.id!==id)return;
+    const r=await api("images/"+id+"/inspect"+(!deleted&&document.body.dataset.managed?"?browse=1":""));if(epoch!==inspectEpoch||currentImage?.id!==id)return;
+    if(r.needs_manifest&&!retried&&document.body.dataset.managed){
+      q("scan-state").textContent="Preparing this older image for browsing…";
+      const task=await api("images/"+id+"/verify-job",{});
+      while(epoch===inspectEpoch&&currentImage?.id===id){
+        await new Promise(resolve=>setTimeout(resolve,1500));
+        if(epoch!==inspectEpoch||currentImage?.id!==id)return;
+        const j=(await api("jobs")).find(x=>x.id===task.job);
+        if(!j||!["running","queued"].includes(j.state)){
+          if(j?.state==="completed")return inspectImage(deleted,true);
+          throw Error("Image verification stopped. See the report in Transfers.");
+        }
+        q("scan-stats").textContent=transferFraction(j)+fmtBytes(j.work_bytes||0)+" checked · "+(j.speed?fmtBytes(j.speed)+"/s":"Calculating speed")+(j.eta_seconds!=null?" · "+Math.ceil(j.eta_seconds)+" s remaining":"");
+      }
+      return;
+    }
     q("image-partitions").replaceChildren();
     for(const p of r.partitions)item(q("image-partitions"),"Partition "+p.id+" · "+fmtBytes(p.bytes),p.status);
     item(q("image-partitions"),r.note);
     q("scan-progress").max=1;q("scan-progress").value=1;
     q("scan-state").textContent=r.supported?"File search complete":"File listing unavailable";
     if(!r.supported){
-      q("recovery-layout").open=true;q("scan-stats").textContent="Review the layout or try a signature search.";return;
+      q("recovery-layout").open=true;q("scan-stats").textContent=r.note;return;
     }
     imageEntries=r.entries;selectedRecovery.clear();resetResults();setMethods(r.modes);
     const files=imageEntries.filter(e=>e.kind==="file"),lost=files.filter(e=>e.deleted).length;
     q("scan-stats").textContent=lost+" deleted · "+(files.length-lost)+" existing · "+fmtBytes(files.reduce((a,e)=>a+e.bytes,0))+
       (!lost?" · No deleted names returned. Try a signature search for files without directory records.":"");
     q("recovery-mode").value=(deleted&&lost||!r.modes.includes("extract"))&&r.modes.includes("metadata")?"metadata":"extract";
+    if(!deleted&&document.body.dataset.managed){
+      q("file-view").value="folder";
+      const roots=imageEntries.filter(e=>e.kind==="dir"&&e.path.length===1);
+      if(roots.length===1)resultFolder=[...roots[0].path];
+    }
     q("recover-all").checked=q("recovery-mode").value==="extract";
     q("recovery-controls").hidden=false;renderRecovery();q("found-heading").focus({preventScroll:true});
     if(narrow.matches)q("found-heading").scrollIntoView();

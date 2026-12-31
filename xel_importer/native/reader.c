@@ -342,7 +342,7 @@ int main(int argc, char **argv) {
     TSK_FS_INFO *fs=tsk_fs_open_img(img,0,ext_eof?TSK_FS_TYPE_EXT_DETECT:TSK_FS_TYPE_DETECT);
     if(!fs) fail();
     const char *type=fs->ftype==TSK_FS_TYPE_NTFS?"ntfs":fs->ftype==TSK_FS_TYPE_EXFAT?"exfat":
-        fs->ftype==TSK_FS_TYPE_FAT32?"fat32":fs->ftype==TSK_FS_TYPE_FAT16?"fat16":
+        fs->ftype==TSK_FS_TYPE_FAT32?"fat32":fs->ftype==TSK_FS_TYPE_FAT16?"fat16":fs->ftype==TSK_FS_TYPE_FAT12?"fat12":
         fs->ftype==TSK_FS_TYPE_EXT4?"ext4":NULL;
     int fat=fs->ftype==TSK_FS_TYPE_FAT16 || fs->ftype==TSK_FS_TYPE_FAT32;
     int exfat=fs->ftype==TSK_FS_TYPE_EXFAT;

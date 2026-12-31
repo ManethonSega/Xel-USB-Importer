@@ -11,7 +11,7 @@ out=Path('out')
 path=Path('package/Xel-USB-Importer.pyz')
 path.parent.mkdir(exist_ok=True)
 with zipfile.ZipFile(path,'x',zipfile.ZIP_DEFLATED,compresslevel=3) as z:
-    for name in ('__main__.py','payload.py','manager.py','dplus.py','usb_service.py','control.py','transition.py'):
+    for name in ('__main__.py','payload.py','manager.py','dplus.py','usb_service.py','control.py','transition.py','reinstall.py'):
         z.write(src/name,name)
     z.write(out/'dplus.tar','dplus.tar')
     meta={}
@@ -23,7 +23,7 @@ with zipfile.ZipFile(path,'x',zipfile.ZIP_DEFLATED,compresslevel=3) as z:
     z.write(out/'guest-packages.txt','guest-packages.txt')
 with path.open('rb') as f:
     digest=hashlib.file_digest(f,'sha256').hexdigest()
-(path.parent/'VERSION.txt').write_text('Run 23H revision 2\n'+meta['revision']+'\n')
+(path.parent/'VERSION.txt').write_text('Run 23H-R\n'+meta['revision']+'\n')
 print('Installer SHA256',digest)
 (path.parent/'SHA256SUMS').write_text(digest+'  '+path.name+'\n')
 

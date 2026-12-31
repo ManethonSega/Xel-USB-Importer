@@ -22,11 +22,13 @@ def capture(method, address, step):
                     page.locator('#image-inspect:enabled').wait_for()
                     page.locator('#image-inspect').click()
                     page.locator("#recovery-controls").wait_for()
+                    page.locator("#result-groups button").filter(has_text="DOCS").first.click()
+                    page.get_by_text("HELLO.TXT",exact=False).first.wait_for()
                 else:
                     page.locator('#drives button').filter(has_text='Browse').first.click()
                     page.locator('#files input[type=checkbox]').first.wait_for()
-                    page.locator('#files button.secondary').first.click()
-                    page.locator('#files input[type=checkbox]').first.wait_for()
+                    page.locator("#files button").filter(has_text="DOCS").first.click()
+                    page.locator("#files").get_by_text("HELLO.TXT",exact=False).first.wait_for()
                     assert method in page.locator('#method').inner_text()
             finally:
                 page.evaluate("window.scrollTo(0,0)")

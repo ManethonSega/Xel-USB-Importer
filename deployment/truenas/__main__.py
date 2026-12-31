@@ -64,6 +64,28 @@ def run(api,args,payload):
         import transition
         print('  Restoring your previous configuration after an interrupted switch.')
         r=transition.restore(manager,json.loads((manager.base/'transition.json').read_text()))
+    if r and r.get('method')=='D+' and (manager.base/'reinstall.json').is_file() and not args.check:
+        marker=manager.base/'reinstall.json'
+        data=json.loads(marker.read_text())
+        old=data['before']
+        need(old['id']==r['id'],'Private reinstall record belongs to a different app.')
+        if manager.apps() and api.call('app.config','xel-usb-importer')==manager.portal_spec(old,old['current']):
+            import manager as runtime
+            runtime.save(manager.base,old)
+            r=old
+        elif r.get('state')==data['staging'] and not r.get('ready'):
+            if manager.apps():
+                need(manager.portal_owned(),'Unexpected application. Original files retained.')
+                manager.service(r)
+                manager.portal(r)
+                import manager as runtime
+                r['ready']=True
+                runtime.save(manager.base,r)
+            else:
+                import manager as runtime
+                runtime.save(manager.base,old)
+                r=old
+        marker.unlink()
     action='install'
     method=(r or {}).get('method','C')
     if args.check:
@@ -79,15 +101,31 @@ def run(api,args,payload):
     print('  Option',method)
     print('  Setup registers a local startup service for Xel resources and D+ USB reads.')
     print('  Anyone who can reach the Xel address can read connected files and change settings.')
-    if r and r.get('ready'):
-        need(not r.get('removed'),'Xel was removed. Its private data is retained for recovery.')
-        print('  Open Xel at',summary(api,r))
+    import reinstall
+    if r and (r.get('ready') or r.get('removed')):
+        missing=reinstall.report(manager,r)
+        if not missing:print('  Open Xel at',summary(api,r))
         print('  1  Check and repair      2  Add storage')
         print('  3  Update                4  Return to previous version')
+        print('  6  Clean reinstall and keep my data')
         print('  5  Remove application     7  Change method    0  Exit')
-        action={'1':'repair','2':'destination','3':'update','4':'rollback','5':'remove','7':'change'}.get(input('  Choose an option: ').strip())
+        action={'1':'repair','2':'destination','3':'update','4':'rollback','5':'remove','6':'reinstall','7':'change'}.get(input('  Choose an option: ').strip())
         if not action:return
-    if action=='change':
+    if action in ('reinstall','repair') and r and (r.get('ready') or r.get('removed')):
+        print('  Keep existing folders, imports, images and history. Reconnect private Xel shares.')
+        print('  Finish or pause transfers first. Xel will restart.')
+        if action=='reinstall' and input('  Type REINSTALL to continue: ').strip()!='REINSTALL':return
+        if method=='C' and r.get('pending') and r.get('restore') and manager.vms():
+            r=manager.maintain('repair')
+            if action=='reinstall':r=reinstall.rebuild(manager,r)
+        elif not missing and action=='repair' and method=='C':
+            reinstall.check_idle(manager,r)
+            manager.stop(r)
+            r=manager.maintain('repair')
+        else:
+            r=reinstall.rebuild(manager,r)
+        print('  Xel started. Open Connected drives to see the current USB status.')
+    elif action=='change':
         import transition
         print('  Switch to', 'C (dedicated USB card)' if method=='D+' else 'D+ (standard USB ports)')
         print('  Finish or pause transfers and unplug the USB drives. Imports stay where they are.')
@@ -96,7 +134,7 @@ def run(api,args,payload):
     elif method=='D+':
         import dplus
         pool=None
-        if action in ('destination','install','update') and not (r or {}).get('dataset'):
+        if action=='destination' or action in ('install','update') and not (r or {}).get('dataset'):
             pool=location(api)
             if action=='destination' and not pool:return
         if action!='repair' and input('  Type '+action.upper()+' to proceed: ').strip()!=action.upper():return
@@ -119,7 +157,7 @@ def run(api,args,payload):
         r=manager.install(None if r else location(api))
     else:
         pool=None
-        if action in ('destination','update') and not r.get('share'):
+        if action=='destination' or action=='update' and not r.get('share'):
             pool=location(api)
             if action=='destination' and not pool:return
         if action!='repair':
@@ -131,6 +169,15 @@ def run(api,args,payload):
             print('  Removed the app and VM. Private disks and imports are retained.')
             return
     cfg=read_seed(manager.folder(r))
+    if isinstance(payload,Payload):
+        import control
+        try:
+            state=control.status(manager,r,'usb')
+            if state.get('connected'):
+                print('  USB service connected.' if state.get('enabled') else '  USB remains off in Settings.')
+            else:print('  USB needs attention.',state.get('error','Open Settings and choose Repair USB service.'))
+        except (OSError,Stop,ValueError):
+            print('  USB status unavailable. Open Settings and choose Repair USB service.')
     if action=='install':print('\n  Installation complete.')
     print('\n  Open',summary(api,r))
     print('  Certificate SHA-256:',hashlib.sha256(ssl.PEM_cert_to_DER_cert(cfg['server.pem'])).hexdigest())
@@ -158,10 +205,28 @@ def main():
 
 def socket_lock():
     import socket
-    lock=socket.socket(socket.AF_UNIX)
-    try:lock.bind(b'\x00xel-truenas-install')
-    except OSError:raise Stop('Another Xel installation may already be running.')
-    return lock
+    import errno,time,contextlib
+    @contextlib.contextmanager
+    def acquire():
+        with socket.socket(socket.AF_UNIX) as installer,socket.socket(socket.AF_UNIX) as lock:
+            try:installer.bind(b'\x00xel-interactive-setup')
+            except OSError as exc:
+                if exc.errno==errno.EADDRINUSE:raise Stop('Setup is open in another shell. Finish there first.')
+                raise Stop('The server could not open the setup lock: '+str(exc.strerror))
+            # Earlier controllers held the installation socket during polling.
+            # Wait through the poll, without terminating or bypassing a writer.
+            waiting=False
+            while True:
+                try:
+                    lock.bind(b'\x00xel-truenas-install')
+                    break
+                except OSError as exc:
+                    if exc.errno!=errno.EADDRINUSE:raise Stop('Setup lock failed: '+str(exc.strerror))
+                    if not waiting:print('  Waiting for a previous Xel operation. Ctrl+C cancels this attempt.')
+                    waiting=True
+                    time.sleep(.15)
+            yield
+    return acquire()
 
 
 if __name__=='__main__':

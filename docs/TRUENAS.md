@@ -11,7 +11,11 @@ Use the same **Xel-USB-Importer-TrueNAS-25.10-Setup.zip** for an update or a fre
 3. Open **Open me first.html** from that same ZIP. Click **Copy setup command**. If your browser cannot copy, open **Start-Xel.txt** and copy the whole line.
 4. Sign in to TrueNAS. In the left menu choose **System**, then **Shell**. Paste with **Shift + Insert** and press **Enter**. If asked, type your TrueNAS administrator password and press **Enter**. The password stays invisible.
 
-## Sega, update the existing installation
+## Reinstall after removing an app or VM
+
+Run the command above. Choose **6, Clean reinstall and keep my data**. Read the detected locations. If the correct import dataset is present, type **REINSTALL**. Setup keeps your method. C recreates a missing VM from retained state. D+ uses its saved database and direct dataset mount. Leave existing shares, startup entries and private folders in place. Reinstall cannot recover files you have already deleted. If a location is offline, bring its original pool or dataset online. Do not create a replacement folder with the same name.
+
+## Update a working installation
 
 Choose **3** for **Update**, then type **UPDATE** when asked. Setup detects the installed method. If you already have storage, the existing destination stays selected. Leave the existing app installed. After setup finishes, open **Apps → Xel USB Importer → Web UI**.
 
@@ -23,15 +27,15 @@ Choose **3** for **Update**, then type **UPDATE** when asked. Setup detects the 
 
 ## Use Xel
 
-- Use **Connected drives → Browse** to open a folder. Select files or use **Copy all files**. Choose the destination under **Storage destinations**. Use **Settings → Choose a destination** to open a folder, then **Save this destination** to keep a shortcut. To add the first destination after choosing browse only, use the same setup file and select **2**.
-- **Create disk image** saves a raw copy of the drive. Watch **Transfers** for copy and verification progress. Keep the drive connected until work finishes. Open **Image library** to browse a verified image later, even without the drive. Previously saved images may need a one-time index.
+- Use **Connected drives → Browse** to open a folder. Select files or use **Copy all files**. Choose the destination under **Storage destinations**. Use **Settings → Choose a destination** to open a folder, then **Save this destination** to keep a shortcut. Choose **2** in setup to add another pool. Select the location in **Settings → Storage destinations**. Current transfers keep their original folder.
+- Choose **Xel reader** or **GNU ddrescue** under Transfers. **Create disk image** saves a raw copy of the drive. Watch **Transfers** for copy and verification progress. Keep the drive connected until work finishes. Open **Image library** to browse a verified image later, even without the drive. Previously saved images may need a one-time index.
 - **Find deleted files** lists candidates. Recover them to another folder. A deleted name alone does not establish that the contents can be recovered.
 - Under **Performance**, check the active values after applying a change. A pending setting has yet to take effect. Larger settings can restart Xel. **Settings** also lets D+ owners turn USB access off and on.
-- To repair, open the same setup file and choose **1**. Choose **4** to return to a retained previous version where available. **5** removes the application. Do not select it for an update.
+- For disconnected USB service, click **Repair USB service** in Settings. If the service stays offline, open setup and choose **1**. Choose **4** to return to a retained previous version where available. **5** removes the application. Do not select it for an update.
 
 ## Current development build
 
-Check the [Run 23H delivery record](RUN_23H_RESULTS.md) before using this build. The installer adds a local startup entry for the Xel resource controller and the D+ USB helper. Removal deletes that entry. Choose **7** in setup to switch between C and D+. Finish or pause transfers first. The switch copies private Xel state and reuses the same import folder. The old VM is kept stopped when changing to D+. Switching back needs the dedicated card. Retain all original files and partial output. This switch has not been validated on a real NAS. No physical hardware qualification has been performed.
+Check the [Run 23H-R delivery record](RUN_23H_R.md) before using this build. The installer adds a local startup entry for the Xel resource controller and the D+ USB helper. Removal deletes that entry. Choose **7** in setup to switch between C and D+. Finish or pause transfers first. The switch copies private Xel state and reuses the same import folder. The old VM is kept stopped when changing to D+. Switching back needs the dedicated card. Retain all original files and partial output. This switch has not been validated on a real NAS. No physical hardware qualification has been performed.
 
 ## If you get stuck
 

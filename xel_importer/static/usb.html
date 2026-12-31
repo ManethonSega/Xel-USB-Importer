@@ -17,18 +17,21 @@
 <main><p id="error" role="alert" hidden></p>
 <div id="home" hidden>
 <small class="eyebrow">WORKSPACE</small><div class="line"><h1>Connected drives</h1><button id="refresh" class="secondary">Refresh</button></div>
-<p id="health" role="status"></p><p id="guide"></p><div id="drives"></div>
+<button class="secondary repairUSB">Repair USB service</button><p id="health" role="status"></p><p id="guide"></p><div id="drives"></div>
 <section id="browser" hidden><div class="line"><h2 id="title"></h2><button class="secondary" id="close">Close</button></div>
 <form id="search"><label>Search files <input id="query" type="search" placeholder="Name or path"></label><button>Search</button></form>
 <div id="files"></div></section>
-<section id="destination"><h2>Save to TrueNAS</h2><p id="space"></p>
+<section id="destination"><h2>Save to TrueNAS</h2><label>Import location<select id="destinations"></select></label><p id="space"></p>
 <div id="folderBox"><div class="line"><button class="secondary" id="up">Up</button><strong id="path"></strong></div>
 <div class="line"><button class="secondary" id="bookmark">Save this destination</button><div id="locations"></div></div>
 <div id="folders"></div><form id="mkdir"><input id="new" aria-label="New folder name" placeholder="New folder name" required><button>Create folder</button></form></div></section>
 <div class="line" id="jobs"><h2>Transfers</h2><label>Schedule new jobs <input type="datetime-local" id="when"></label></div>
+<label>Imaging engine<select id="engine"><option value="xel">Xel reader</option><option value="ddrescue">GNU ddrescue</option></select></label>
 <label>Extra attempts per unreadable image sector<input id="retries" type="number" min="0" step="1" value="1"></label>
 <p id="throughput" role="status"></p><div id="transfers"></div>
 <section id="preferences"><h2>Settings</h2>
+<button class="secondary repairUSB">Repair USB service</button><h3>Storage destinations</h3><div id="pools"></div>
+<p>Select a location for new transfers. Active transfers keep their original folder. For another pool, choose 2 in setup.</p>
 <p id="helper-row" hidden><label><input id="helper" type="checkbox"> Use standard USB ports</label></p>
 <p><a href="#destination">Choose a destination</a> · <a href="/archive#settings-panel">Archive settings</a> · <a href="#devices">Device registry</a></p><h2>App resources</h2><p id="actual" role="status"></p><p id="budget"></p>
 <form id="limits">

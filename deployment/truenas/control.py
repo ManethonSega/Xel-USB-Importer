@@ -85,13 +85,13 @@ def unused():
         return {disk['name'] for disk in rows if not disk.get('pool') and not disk.get('exported_zpool')}-excluded
 
 
-def status(manager,r):
+def status(manager,r,endpoint='performance'):
     cfg=m.read_seed(manager.folder(r))
     ctx=ssl.create_default_context(cadata=cfg['server.pem'])
     target=('127.0.0.1',18765) if r.get('method')=='D+' else (m.PRIVATE,8765)
     with socket.create_connection(target,timeout=4) as raw:
         with ctx.wrap_socket(raw,server_hostname=r['host']) as sock:
-            sock.sendall(('GET /api/performance HTTP/1.1\r\nHost: '+r['host']+':8765\r\nConnection: close\r\n\r\n').encode())
+            sock.sendall(('GET /api/'+endpoint+' HTTP/1.1\r\nHost: '+r['host']+':8765\r\nConnection: close\r\n\r\n').encode())
             reply=http.client.HTTPResponse(sock)
             reply.begin()
             m.need(reply.status==200,'Waiting for the local web service.')
@@ -147,19 +147,30 @@ def run():
     base=Path(sys.argv[0]).parent.parent
     m.safe_directory(base)
     original=json.loads((base/'receipt.json').read_text())
-    if original.get('method')=='D+':
-        threading.Thread(target=usb_service.serve,args=(base/'usb',unused,original.get('web_uid',10001)),daemon=True).start()
+    started=time.monotonic()
+    helper=None
+    def launch():
+        thread=threading.Thread(target=usb_service.serve,args=(base/'usb',unused,original.get('web_uid',10001)),daemon=True)
+        thread.start()
+        return thread
+    if original.get('method')=='D+':helper=launch()
     while True:
         time.sleep(5)
         try:
-            with socket.socket(socket.AF_UNIX) as lock:
-                lock.bind(b'\x00xel-truenas-install')
-                with Client(call_timeout=300) as api:
-                    manager=m.Manager(api,None,lambda *_:None)
-                    r=manager.locate()
-                    if not r or manager.base!=base or r.get('removed') or r['id']!=original['id'] or r.get('current')!=original['current']:return
-                    if r.get('pending') or not r.get('ready'):continue
-                    data=status(manager,r)
-                    if data.get('pending'):resize(manager,r,data)
+            with Client(call_timeout=300) as api:
+                manager=m.Manager(api,None,lambda *_:None)
+                r=manager.locate()
+                if not r or manager.base!=base or r.get('removed') or r['id']!=original['id'] or r.get('current')!=original['current']:return
+                if r.get('pending') or not r.get('ready'):continue
+                if not manager.apps() and (r.get('method')=='D+' or not manager.vms()):
+                    if not r.get('pending') and time.monotonic()-started>120:return
+                    continue
+                if original.get('method')=='D+' and (helper is None or not helper.is_alive()):
+                    helper=launch()
+                data=status(manager,r)
+                if data.get('pending'):
+                    with socket.socket(socket.AF_UNIX) as lock:
+                        lock.bind(b'\x00xel-truenas-install')
+                        if manager.locate()==r:resize(manager,r,status(manager,r))
         except Exception as exc:
             print('Xel management pending',type(exc).__name__,flush=True)

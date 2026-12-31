@@ -601,31 +601,43 @@ class Manager:
     def destination(self,r,folder,pool,cfg=None):
         require_pool(self.api,pool)
         # A dedicated child dataset can also live on Apps storage.
-        need(not r.get('share'),'A destination is already registered.')
+        primary=r.get('share')
         if cfg is None:cfg=read_seed(self.folder(r))
         name='xel_'+secrets.token_hex(6)
         service=one([s for s in self.call('service.query') if s['service']=='cifs'],'SMB service missing.')
         need(service['state']=='RUNNING' and service['enable'],'Enable the TrueNAS SMB service before saving files.')
         path=new_dataset(self.api,pool+'/'+name)
-        secret=secrets.token_urlsafe(36)
-        acct=self.call('user.create',dict(username=name,full_name='Xel USB imports',
-                  group_create=True,shell='/usr/sbin/nologin',smb=True,password=secret))
-        need(acct['username']==name and acct['uid']>0,'Unexpected SMB user.')
+        if primary:
+            acct=one(self.call('user.query',[['id','=',primary['account']]]),'Xel account missing.')
+            need(acct['username']==primary['name'] and not acct['builtin'] and not acct['roles'] and acct['uid']>0,
+                 'The import account has changed.')
+        else:
+            secret=secrets.token_urlsafe(36)
+            acct=self.call('user.create',dict(username=name,full_name='Xel USB imports',
+                      group_create=True,shell='/usr/sbin/nologin',smb=True,password=secret))
+            need(acct['username']==name and acct['uid']>0,'Unexpected SMB user.')
         self.call('filesystem.setperm',dict(path=str(path),uid=acct['uid'],mode='700',
                   options={'stripacl':True}),job=True)
         share=self.call('sharing.smb.create',dict(name=name,path=str(path),browsable=False))
-        r['share']={'id':share['id'],'account':acct['id'],'path':str(path),'name':name}
-        cfg.update(share=name,secret=secret,location=str(path))
+        record=dict(uid=acct['uid'],id=share['id'],account=acct['id'],path=str(path),name=name)
+        if primary:
+            record['username']=primary['name']
+            r['extra']=[*r.get('extra',[]),record]
+            cfg.setdefault('extra',[]).append(dict(share=name,username=primary['name'],location=str(path)))
+        else:
+            r['share']=record
+            cfg.update(share=name,secret=secret,location=str(path))
         private_file(folder/'seed.raw',seed_bytes(cfg))
 
     def disable_share(self,rec):
         if not rec:return
+        if not self.call('sharing.smb.query',[['id','=',rec['id']]]):return
         share=one(self.call('sharing.smb.query',[['id','=',rec['id']]]),'Check the Xel share.')
         account=one(self.call('user.query',[['id','=',rec['account']]]),'Check the Xel account.')
-        need(share['name']==account['username']==rec['name'] and share['path']==rec['path']
+        need(share['name']==rec['name'] and account['username']==rec.get('username',rec['name']) and share['path']==rec['path']
              and not account['builtin'] and not account['roles'],'The SMB configuration changed.')
         self.call('sharing.smb.update',rec['id'],{'enabled':False})
-        self.call('user.update',rec['account'],{'locked':True})
+        if 'username' not in rec:self.call('user.update',rec['account'],{'locked':True})
 
     def restore(self,r):
         old=r['restore']
@@ -634,7 +646,7 @@ class Manager:
             r['pending']=old
         self.switch(r,old)
         if r.get('adding'):
-            self.disable_share(r.pop('share',None))
+            self.disable_share(r['extra'].pop() if r.get('extra') else r.pop('share',None))
         self.start(r)
         for k in ('restore','pending','adding'):r.pop(k,None)
         save(self.base,r)
@@ -665,6 +677,7 @@ class Manager:
         self.stop(r)
         if action=='remove':
             self.service(r,stop=True)
+            for rec in r.get('extra',[]):self.disable_share(rec)
             self.disable_share(r.get('share'))
             if self.apps():
                 self.call('app.delete',APP,{'remove_images':False,'remove_ix_volumes':False},job=True)
