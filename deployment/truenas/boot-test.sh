@@ -36,12 +36,21 @@ docker compose -p xel-ci -f test.json up --build -d
 trap 'docker compose -p xel-ci -f test.json logs --tail 8; docker compose -p xel-ci -f test.json down; sudo ip tuntap del dev xelguest0 mode tap; sudo ip link del br238; sudo ip link del xeltest0' EXIT
 cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
 for d in system state; do qemu-img create -f qcow2 -F raw -b "$PWD/$d.raw" "$d.test"; done
-for boot in 1 2 3; do
+for boot in 1 2 3 4; do
   extra=()
   disk=system.test
+  state=state.test
   if [[ $boot == 3 ]]; then
     bash ../deployment/truenas/usb-lab.sh
-    disk=usb.test
+  fi
+  if [[ $boot == 4 ]]; then
+    # Fresh installation, including an empty factory state disk and new UEFI settings.
+    state=factory.test
+    qemu-img create -f qcow2 -F raw -b "$PWD/state.raw" "$state"
+    cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
+  fi
+  if [[ $boot -ge 3 ]]; then
+    disk=usb-$boot.test
     qemu-img create -f qcow2 -F raw -b "$PWD/lab.raw" "$disk"
     extra=(-device qemu-xhci,id=card,p2=4,p3=4,addr=0xa)
     for letter in a b; do
@@ -56,20 +65,20 @@ for boot in 1 2 3; do
   qemu-system-x86_64 -machine q35 "${args[@]}" -m 4096 -smp 2 -no-reboot -display none -serial file:"$log" -monitor none \
    -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=vars.fd \
    -drive file="$disk",format=qcow2,if=none,id=systemdisk -device virtio-blk-pci,drive=systemdisk,addr=0x3,bootindex=1 \
-   "${extra[@]}" -drive file=state.test,format=qcow2,if=none,id=statedisk -device virtio-blk-pci,drive=statedisk,addr=0x4 -drive file=seed.raw,format=raw,if=none,id=seed -device virtio-blk-pci,drive=seed,addr=0x5 -netdev tap,id=isolated,ifname=xelguest0,script=no,downscript=no -device virtio-net-pci,netdev=isolated &
+   "${extra[@]}" -drive file="$state",format=qcow2,if=none,id=statedisk -device virtio-blk-pci,drive=statedisk,addr=0x4 -drive file=seed.raw,format=raw,if=none,id=seed -device virtio-blk-pci,drive=seed,addr=0x5 -netdev tap,id=isolated,ifname=xelguest0,script=no,downscript=no -device virtio-net-pci,netdev=isolated &
   pid=$!
   for t in {1..100}; do
     kill -0 "$pid" 2>/dev/null || break
     if grep -q XEL_GUEST_READY "$log" 2>/dev/null; then break; fi
-    if grep -q 'Traceback' "$log" 2>/dev/null; then sleep 5; break; fi
+    if (( t > 18 )) && grep -q 'Traceback' "$log" 2>/dev/null; then sleep 5; break; fi
     sleep 3
   done
   if grep -q 'XEL_GUEST_READY ' "$log"; then
     test "$(cat /sys/class/net/br238/carrier)" = 1
     PYTHONPATH=../deployment/truenas python3 -c 'from pathlib import Path; import manager as m; assert m.healthy(m.read_seed(Path(".")),seconds=12); print("PASS: verified the private guest directly over the live bridge")'
-    python3 ../deployment/truenas/test_portal.py login "$addr" || { kill "$pid"; exit 1; }
-    if [[ $boot == 3 ]]; then
-      python3 ../deployment/truenas/test_portal.py usb "$addr" || { kill "$pid"; exit 1; }
+    python3 ../deployment/truenas/test_portal.py login "$addr" || { kill "$pid"; tail -45 "$log"; exit 1; }
+    if [[ $boot -ge 3 ]]; then
+      python3 ../deployment/truenas/test_portal.py usb "$addr" || { kill "$pid"; tail -45 "$log"; exit 1; }
     fi
     if [[ $boot == 1 ]]; then
       portal_id() {
@@ -79,7 +88,7 @@ for boot in 1 2 3; do
       sudo ip addr del "$addr/24" dev xeltest0
       addr=192.168.11.9
       sudo ip addr add "$addr/24" dev xeltest0
-      python3 ../deployment/truenas/test_portal.py moved "$addr" || { kill "$pid"; exit 1; }
+      python3 ../deployment/truenas/test_portal.py moved "$addr" || { kill "$pid"; tail -45 "$log"; exit 1; }
       test "$(portal_id)" = "$before"
       kill -0 "$pid"
       echo "PASS: changed live server IP with no portal or VM restart"

@@ -24,7 +24,7 @@ cfg.update(card='emulated',share=name,secret=secret)
 seed.write_bytes(json.dumps(cfg).encode().ljust(1048576,b'\0'))
 (root/'users.map').write_text(f'{user} = {name}\n')
 (root/'lab.conf').write_text(f"""[global]
-interfaces = 10.231.79.1
+interfaces = 10.231.79.1/30
 bind interfaces only = yes
 smb ports = 445
 map to guest = Never
@@ -48,7 +48,21 @@ for letter in 'ab':
     Path(letter+'.img').write_bytes(whole_disk('fixture-'+letter))
 PY
 sha256sum a.img b.img > source.sha256
+# Samba enumerates active interfaces at startup. Keep carrier on the private
+# bridge while there is no guest, without a route to the external network.
+sudo ip link add xellab0 type dummy
+sudo ip link set xellab0 master br238
+sudo ip link set xellab0 up
 sudo smbd -D --configfile="$PWD/lab.conf"
+for n in {1..20}; do
+  if ss -Htl | grep -q '10.231.79.1:445'; then break; fi
+  sleep 1
+done
+if ! ss -Htl | grep -q '10.231.79.1:445'; then
+  sudo tail -30 samba.log
+  exit 1
+fi
+echo 'PASS: private SMB endpoint listening on bridge'
 # Only substitute the PCI IDs on a disposable copy. The installer, Docker
 # service, USB worker and storage path are unchanged. Never mount a source.
 cp --sparse=always system.raw lab.raw
