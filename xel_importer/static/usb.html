@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xel USB Importer</title><link rel="stylesheet" href="/assets/usb.css"><script defer src="/assets/usb.js"></script></head>
+<body><header><nav><strong><b>X</b> Xel USB Importer</strong><a href="/archive#library-panel">Image library</a><button id="leave" hidden>Sign out</button></nav></header>
+<main>
+<p id="error" role="alert" hidden></p>
+<section id="pairing" hidden><h1>Connect this browser</h1>
+<p>Open the private link printed by the TrueNAS installer. If it has expired, choose option 6 in the installer and paste your private browser code below.</p>
+<form id="signin"><label>Browser code <input type="password" id="code" autocomplete="current-password" required></label>
+<button>Connect for 90 days</button></form><p>Only connect a browser you control. Sign out to forget this browser.</p></section>
+<div id="home" hidden>
+<div class="line"><h1>Connected drives</h1><button id="refresh" class="secondary">Refresh</button></div>
+<p id="health" role="status"></p><div id="drives"></div>
+<section id="browser" hidden><div class="line"><h2 id="title"></h2><button class="secondary" id="close">Close</button></div>
+<div id="files"></div></section>
+<section><h2>Save to TrueNAS</h2><p id="space"></p>
+<div id="folderBox"><div class="line"><button class="secondary" id="up">Up</button><strong id="path"></strong></div>
+<div id="folders"></div><form id="mkdir"><input id="new" aria-label="New folder name" placeholder="New folder name" required maxlength="200"><button>Create folder</button></form></div></section>
+<h2>Transfers</h2><div id="transfers"></div>
+<p>Use a spare drive for the first test. Every transfer creates a separate folder. Open completed disk images in the <a href="/archive#library-panel">image library</a>.</p>
+</div></main></body></html>

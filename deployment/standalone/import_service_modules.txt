@@ -42,6 +42,7 @@ xel_importer/inventory_pages.py
 xel_importer/job_grant.py
 xel_importer/jobs.py
 xel_importer/maintenance.py
+xel_importer/managed_usb.py
 xel_importer/manifest_store.py
 xel_importer/media_preview.py
 xel_importer/mount_cleanliness.py

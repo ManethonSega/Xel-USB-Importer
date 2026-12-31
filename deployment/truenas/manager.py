@@ -488,7 +488,7 @@ class Manager:
         r['ready']=True
         save(self.base,r)
 
-    def install(self):
+    def install(self,pool=None):
         r,host,card=self.preflight()
         if r and r.get('ready'):
             self.validate(r)
@@ -508,8 +508,11 @@ class Manager:
             os.chmod(folder,0o711)
             self.payload.unpack(folder)
             cfg=seed(r['host'],secrets.token_urlsafe(21),r.get('lan',{}).get('dns',''))
-            cfg["card"]=card
-            private_file(folder/'seed.raw',seed_bytes(cfg))
+            cfg.update(card=card,pair=secrets.token_urlsafe(32),rotate=release)
+            if pool:
+                self.destination(r,folder,pool,cfg)
+            else:
+                private_file(folder/'seed.raw',seed_bytes(cfg))
             keys=folder/'keys'
             keys.mkdir()
             os.chmod(keys,0o711)
@@ -571,17 +574,17 @@ class Manager:
         r['current']=target
         save(self.base,r)
 
-    def destination(self,r,folder,pool):
+    def destination(self,r,folder,pool,cfg=None):
         require_pool(self.api,pool)
         # A dedicated child dataset can also live on Apps storage.
         need(not r.get('share'),'A destination is already registered.')
-        cfg=read_seed(self.folder(r))
-        name='xel_'+r['id'][:12]
+        if cfg is None:cfg=read_seed(self.folder(r))
+        name='xel_'+secrets.token_hex(6)
         service=one([s for s in self.call('service.query') if s['service']=='cifs'],'SMB service missing.')
         need(service['state']=='RUNNING' and service['enable'],'Enable the TrueNAS SMB service before saving files.')
-        path=new_dataset(self.api,pool+'/'+name,quota=16*GIB)
+        path=new_dataset(self.api,pool+'/'+name)
         secret=secrets.token_urlsafe(36)
-        acct=self.call('user.create',dict(username=name,full_name='Xel disposable imports',
+        acct=self.call('user.create',dict(username=name,full_name='Xel USB imports',
                   group_create=True,shell='/usr/sbin/nologin',smb=True,password=secret))
         need(acct['username']==name and acct['uid']>0,'Unexpected SMB user.')
         self.call('filesystem.setperm',dict(path=str(path),uid=acct['uid'],mode='700',
@@ -658,11 +661,15 @@ class Manager:
                     copy_sparse(self.folder(r)/'portal-build'/'portal',dest/'portal')
                 self.prepare_portal(dest)
                 copy_sparse(self.folder(r)/'state.raw',dest/'state.raw')
-                if action=='destination':
-                    self.destination(r,dest,pool)
+                cfg=read_seed(self.folder(r))
+                if action=='update':
+                    cfg.update(card=r['card'],password=secrets.token_urlsafe(24),
+                               pair=secrets.token_urlsafe(32),rotate=new)
+                if action=='destination' or (action=='update' and pool and not r.get('share')):
+                    self.destination(r,dest,pool,cfg)
                     r['adding']=True
                 else:
-                    copy_sparse(self.folder(r)/'seed.raw',dest/'seed.raw')
+                    private_file(dest/'seed.raw',seed_bytes(cfg))
         except Exception:
             self.start(self.locate())
             raise
@@ -677,7 +684,7 @@ class Manager:
         except Exception as exc:
             self.restore(r)
             raise Stop('Change failed. The previous installation restarted.') from exc
+        r['previous']=None if r.get('adding') else old
         for k in ('pending','restore','adding'):r.pop(k,None)
-        r['previous']=None if action=='destination' else old
         save(self.base,r)
         return r

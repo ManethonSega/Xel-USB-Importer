@@ -79,6 +79,7 @@ class Server:
         elif op=='sharing.smb.update':self.shares[-1].update(args[1])
         elif op=='user.update':self.users[-1].update(args[1])
         elif op=='pool.dataset.create':
+            assert 'quota' not in args[0] and 'refquota' not in args[0]
             path=m.MNT/args[0]['name']
             path.mkdir()
             return dict(id=args[0]['name'],mountpoint=str(path))
@@ -303,6 +304,30 @@ class Install(unittest.TestCase):
         self.assertNotIn('network_mode',s.compose['services']['portal'])
         with self.assertRaises(m.Stop):a.maintain('destination','Apps')
         self.assertFalse(s.shares)
+
+    def test_in_place_upgrade_and_new_destination(self):
+        a=self.manager
+        rec=a.install()
+        original=m.read_seed(a.folder(rec))
+        state=a.folder(rec)/'state.raw'
+        state.write_bytes(b'preserved db')
+        updated=a.maintain('update','Apps')
+        cfg=m.read_seed(a.folder(updated))
+        self.assertEqual(updated['vm'],rec['vm'])
+        self.assertEqual(cfg['card'],rec['card'])
+        self.assertNotEqual(cfg['password'],original['password'])
+        self.assertEqual(cfg['server.pem'],original['server.pem'])
+        self.assertEqual((a.folder(updated)/'state.raw').read_bytes(),state.read_bytes())
+        self.assertEqual(cfg['share'],updated['share']['name'])
+        self.assertEqual(len(cfg['pair']),43)
+        again=a.maintain('update')
+        self.assertEqual(m.read_seed(a.folder(again))['share'],cfg['share'])
+        self.assertEqual(len(self.server.shares),1)
+
+    def test_new_with_destination(self):
+        r=self.manager.install('Apps')
+        self.assertEqual(m.read_seed(self.manager.folder(r))['share'],r['share']['name'])
+        self.assertEqual(len(self.server.vms),1)
 
     def test_optional_destination_and_retention(self):
         a=self.manager

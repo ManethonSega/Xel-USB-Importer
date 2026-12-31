@@ -450,6 +450,8 @@ class Authority:
         self.failed_monitor=False; self.protection_attempts=set(); self.consumed=set()
         self.mounted_releases={}
         self.scan_releases=set()
+        self.managed=False
+        self.last_scan=0.0
 
     def refresh(self):
         with self.lock:
@@ -494,6 +496,7 @@ class Authority:
                     raise
                 pairs,_=self.tracker.reconcile(records,events=changed,forced=forced,sysfs=self.inventory.sysfs if changed and changed is not True else Path("/sys"))
                 self.current=dict(pairs)
+                self.last_scan=time.monotonic()
                 self.consumed={key for key in self.consumed if key[0] in self.current}
                 if len(self.consumed)>4096:raise SourceDenied("Review history exceeds bound; restart")
                 self.health="disposable-qualification"
@@ -509,9 +512,19 @@ class Authority:
             return {"state":self.health,"protected":sum(r.read_only and r.eligible for r in self.current.values()),
                     "candidates":len(self.current),"busy":len(recorded|set(self.leases)),"qualified":False,
                     "sources":[{"connection":cid,"port":r.port,"model":r.model,"bytes":r.size,
-                                "read_only":r.read_only,"reason":r.reason,"observation":record_token(r)} for cid,r in self.current.items()]}
+                                "sector":r.sector,"eligible":r.eligible,"read_only":r.read_only,"reason":r.reason,"observation":record_token(r)} for cid,r in self.current.items()]}
 
     def _checks(self, cid, record, claim):
+        if self.managed:
+            # The worker checks disk sequence, geometry and kernel protection
+            # around every read. Require a live independent inventory as well.
+            # A read-only session can browse with no writable share mounted.
+            with self.lock:
+                present=(not self.stopped and self.health=="disposable-qualification"
+                         and self.current.get(cid)==record and time.monotonic()-self.last_scan<4
+                         and self.lease_records.get(cid)==record and (cid,claim.job) in self.consumed)
+                return LeaseChecks(present,record.read_only and record.eligible,
+                                   claim.operator==1,claim.destination=="managed-read",present)
         self.refresh()
         with self.lock:
             present=self.current.get(cid)==record and self.health=="disposable-qualification"
@@ -560,7 +573,11 @@ class Authority:
                 or self._busy(record) or (cid,job) in self.consumed):
                 raise SourceDenied("Source or ticket unavailable")
             try:
-                if self.grant_broker and hasattr(self.grant_broker,"issue_record"):
+                if self.managed:
+                    if operator!=1 or destination!="managed-read" or not record.read_only:
+                        raise SourceDenied("Invalid managed read request")
+                    claim=Ticket(cid,job,operator,destination,self.clock()+900)
+                elif self.grant_broker and hasattr(self.grant_broker,"issue_record"):
                     claim=self.grant_broker.issue_record(cid,job,operator,destination,self.config.peer_uid,record)
                 else:
                     claim=(self.grant_broker.issue(cid,job,operator,destination,self.config.peer_uid)
@@ -653,7 +670,7 @@ def _send(stream, value):
 
 class Handler(socketserver.StreamRequestHandler):
     def handle(self):
-        self.request.settimeout(15)
+        self.request.settimeout(180 if getattr(self.server.authority,"managed",False) else 15)
         authority=self.server.authority
         _,uid,_=struct.unpack("3i",self.request.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
         if uid not in (0,authority.config.peer_uid):return
@@ -821,6 +838,10 @@ def _serve(config,policy,journal,*,admission_factory=None):
             and (profile_mode or not os.path.lexists(PROFILE.parent)),
         ticket=lambda:trusted_json(TICKET),destination=destination_hint,journal=journal,grant_broker=broker,
         mounted_layout=CMountedLayout.load(config,profile_mode))
+    if os.environ.get("XEL_MANAGED_CONTROLLER")=="1":
+        if broker or admission_factory or authority.mounted_layout or config.peer_uid!=10001:
+            raise SourceDenied("Managed USB conflicts with a lab configuration")
+        authority.managed=True
     # Never unlink a path we did not create. systemd owns the runtime directory.
     parent=SOCKET.parent.lstat()
     if not stat.S_ISDIR(parent.st_mode) or parent.st_uid!=0 or parent.st_mode&0o022:

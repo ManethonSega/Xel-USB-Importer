@@ -33,6 +33,14 @@ def guest_released(key,epoch):
             and reply.get('key')==key and reply.get('epoch')==epoch)
 
 
+from typing import NamedTuple
+
+class ManagedObservation(NamedTuple):
+    size: int
+    sector: int
+    observation: str
+
+
 class AuthorityReleaseUnconfirmed(SourceDenied):
     """An acquisition claim may still have an independently owned holder."""
 
@@ -58,7 +66,8 @@ class QualificationReader:
             status=self._request({"op":"status"})
             if status.get("state") not in ("disposable-qualification","docker-hotplug") or status.get("qualified") is not False:
                 raise SourceDenied("Authority unavailable for disposable qualification")
-            matches=[r for r in status["sources"] if r.get("observation")==record_token(record) and r.get("read_only") is True]
+            observation=record.observation if isinstance(record,ManagedObservation) else record_token(record)
+            matches=[r for r in status["sources"] if r.get("observation")==observation and r.get("read_only") is True]
             if (len(matches)!=1 or expected_connection is not None
                     and matches[0].get("connection")!=expected_connection):
                 raise SourceDenied("No unique independently reviewed source epoch")

@@ -23,8 +23,9 @@ async function check(){
  tries=ready?0:tries+1;
  el('title').textContent=ready?'Xel is ready to open':tries<24?'Starting Xel':'Xel needs attention';
  el('status').textContent=ready?'Secure connection to the application verified':'Waiting for the web application';
- el('info').textContent=ready?'Sign in with your Xel account. Open Setup guide to check your destination and USB protection.':tries<24?'Keep your USB drives disconnected. This page checks the connection automatically.':'Keep drives disconnected. If startup continues to fail, open the installer on TrueNAS and choose Repair.';
+ el('info').textContent=ready?'Opening your drives and image library.':tries<24?'Keep your USB drives disconnected. This page checks the connection automatically.':'Keep drives disconnected. If startup continues to fail, open the installer on TrueNAS and choose Repair.';
  el('go').hidden=!ready;
+ if(ready && location.port==='8765')location.replace('/');
  setTimeout(check,5000);
 }
 check();

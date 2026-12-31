@@ -200,6 +200,9 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     if reviewed_c_lab is not None and mode!="C" or reviewed_dplus_lab is not None and mode!="D+":
         raise ValueError("Disposable reviewed source requires its exact deployment mode")
     reviewed_lab=reviewed_c_lab if mode=="C" else reviewed_dplus_lab
+    managed=mode=="C" and reviewed_lab is None and os.environ.get("XEL_MANAGED_USB")=="1"
+    if managed:
+        from . import managed_usb
     parsed = urlsplit(origin)
     if parsed.scheme not in ("http","https") or not parsed.hostname or parsed.path or parsed.username or parsed.query or parsed.fragment:
         raise ValueError("Origin must contain only scheme, host and optional port")
@@ -267,6 +270,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                     with app.state.jobs.lock:
                         app.state.reviewed_image=renew_reviewed_image(app.state.jobs,app.state.reviewed_image,fresh)
                 app.state.renew_reviewed_image=renew
+            if managed:app.state.usb=managed_usb.Workspace(db,app)
             app.state.scans=recovery_scan.ScanService(app.state.archives,app.state.jobs)
             stopping=threading.Event()
             worker=None
@@ -281,6 +285,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             finally:
                 stopping.set()
                 if worker:worker.join()
+                if managed:app.state.usb.stop()
                 app.state.scans.shutdown()
                 app.state.jobs.shutdown()
                 app.state.imports.shutdown()
@@ -334,12 +339,35 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     async def invalid_value(request,exc):
         return JSONResponse({"detail":str(exc)},status_code=400)
 
+    if managed:
+        managed_usb.routes(app,db,administrator)
+
+        @app.post("/api/pair")
+        def pair(payload:dict,response:Response):
+            token=payload.get("key")
+            if not isinstance(token,str) or len(token)!=43:raise HTTPException(403,"Invalid link")
+            with db.connect() as conn:
+                if conn.execute("DELETE FROM sessions WHERE token_hash=? AND user_id=1 AND expires>?",
+                                (auth.token_hash("pair:"+token),time.time())).rowcount!=1:
+                    raise HTTPException(403,"Link expired or used. Use the private browser code from option 6.")
+            session_cookie(response,1)
+            return {"paired":True}
+
+    def session_cookie(response,uid):
+        lifetime=90*86400 if managed else auth.SESSION_SECONDS
+        token=auth.issue(db,uid,lifetime)
+        response.set_cookie(COOKIE,token,max_age=lifetime,httponly=True,secure=secure,samesite="strict",path="/")
+
     @app.get("/")
     def index():
+        if managed:return FileResponse(ASSETS/"usb.html")
+        return FileResponse(ASSETS/"index.html")
+    @app.get("/archive")
+    def archive_page():
         return FileResponse(ASSETS/"index.html")
     @app.get("/assets/{name}")
     def asset(name: str):
-        if name not in ("app.js","style.css"):
+        if name not in ("app.js","style.css","usb.js","usb.css"):
             raise HTTPException(404)
         return FileResponse(ASSETS/name)
 
@@ -370,8 +398,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                 failed.setdefault(key,[]).append(now)
                 raise HTTPException(401,"Incorrect sign-in")
             failed.pop(key,None)
-            token=auth.issue(db,row["id"])
-        response.set_cookie(COOKIE,token,max_age=auth.SESSION_SECONDS,httponly=True,secure=secure,samesite="strict",path="/")
+            session_cookie(response,row["id"])
         return {"username":row["username"]}
 
     @app.post("/api/logout")
@@ -658,7 +685,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         image_review=active_image_review()
         pending_image=app.state.dplus_pending_image
         import_review=app.state.reviewed_import
-        return {"mode":mode,"live_usb":False,"reason":"Manual activation is available as a request in Settings. Physical USB access and production workers are not qualified.",
+        return {"mode":mode,"managed_usb":managed,"live_usb":False,"reason":"Manual activation is available as a request in Settings. Physical USB access and production workers are not qualified.",
                 "roots":roots,"reserved_bytes":reserved,"minimum_free_bytes":floor,"tools":{tool:bool(shutil.which(tool)) for tool in TOOLS},
                 "schema":schema,"cpu_count":os.cpu_count(),"memory_bytes":os.sysconf("SC_PHYS_PAGES")*os.sysconf("SC_PAGE_SIZE"),
                 "synthetic_test":mode=="demo","native_sample":mode=="demo" and bool(shutil.which("xel-fs-reader")),

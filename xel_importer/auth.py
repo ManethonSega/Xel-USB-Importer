@@ -24,10 +24,10 @@ def matches(password: str, stored: str) -> bool:
 def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
-def issue(db, user_id):
+def issue(db, user_id, lifetime=SESSION_SECONDS):
     token = secrets.token_urlsafe(32)
     with db.connect() as conn:
-        conn.execute("INSERT INTO sessions VALUES (?,?,?)", (token_hash(token), user_id, time.time()+SESSION_SECONDS))
+        conn.execute("INSERT INTO sessions VALUES (?,?,?)", (token_hash(token), user_id, time.time()+lifetime))
     return token
 
 def lookup(db, token):

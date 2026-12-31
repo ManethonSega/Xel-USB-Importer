@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 import uvicorn
 from .app import create_app
-from .auth import password_hash
+from .auth import password_hash, token_hash
 from .db import Database
 from .storage import absolute_directory, validate_root
 from . import maintenance, performance, archive_portability
@@ -18,6 +18,7 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--state",type=Path,required=True)
     sub=parser.add_subparsers(dest="command",required=True)
+    sub.add_parser("rotate-managed")
     init=sub.add_parser("init")
     init.add_argument("--demo",action="store_true")
     init.add_argument("--username",default="xel")
@@ -86,6 +87,17 @@ def main():
     elif args.command=="review-root":
         maintenance.review_root(db,args.id)
         print("Configured root revalidated; retained file identities must still match")
+    elif args.command=="rotate-managed":
+        with db.singleton(),db.connect() as conn:
+            password=sys.stdin.readline().rstrip("\n")
+            if conn.execute("UPDATE users SET password_hash=? WHERE id=1 AND username='xel'",
+                            (password_hash(password),)).rowcount!=1:
+                sys.exit("Managed account missing")
+            import time
+            pair=sys.stdin.readline().strip()
+            if len(pair)!=43:sys.exit("Missing browser pairing key")
+            conn.execute("DELETE FROM sessions")
+            conn.execute("INSERT INTO sessions VALUES (?,1,?)",(token_hash('pair:'+pair),time.time()+1800))
     elif args.command=="init":
         with db.singleton(), db.connect() as conn:
             if conn.execute("SELECT 1 FROM users").fetchone():

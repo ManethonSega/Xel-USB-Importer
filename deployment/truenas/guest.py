@@ -128,26 +128,32 @@ def setup(cfg):
         run(*one,'init','--username','xel',input=((cfg['password']+'\n')*2).encode())
         (DATA/'factory').unlink()
     require((STATE/'state.sqlite').exists(),'Missing database')
+    if cfg.get('card'):
+        web['environment']['XEL_MANAGED_USB']='1'
+    if cfg.get('rotate') and not (DATA/('rotated-'+cfg['rotate'])).exists():
+        run(*one,'rotate-managed',input=(cfg['password']+'\n'+cfg['pair']+'\n').encode())
+        write(DATA/('rotated-'+cfg['rotate']),'done')
     if source:
         if not (DATA/'destination').exists():
             run(*one,'grant-share','--id','archive','--label','Xel imports','--mount',str(ROOT),
                 '--source',source,'--user','xel')
             write(DATA/'destination',source)
         require((DATA/'destination').read_text()==source,'Unexpected archive change')
+    if cfg.get('card'):
         ports = controller()
         write(ETC/'c-source-policy.json',json.dumps(ports),mode=0o644)
         write(ETC/'c-authority-policy.json',json.dumps({
             'purpose':'disposable-guest-qualification','peer_uid':10001,'peer_gid':10001,
             'worker_uid':10002,'worker_gid':10002,'destinations':[
-                dict(id='archive',path=str(ROOT),source=source,operators=[1])]}))
-        (ETC/'c-review').mkdir(exist_ok=True,mode=0o755)
-        (ETC/'c-review').chmod(0o755)
+                dict(id='archive',path=str(ROOT),source=source,operators=[1])] if source else []}))
+        # The guest daemon handles the four physical sockets, even before
+        # storage is configured. No device or host path enters the web app.
         run('systemctl','start','xel-c-authority')
         for _ in range(30):
             if c_authority.SOCKET.is_socket(): break
             time.sleep(1)
-        c_authority.admin_status()
-        for path in (c_authority.SOCKET.parent,ETC/'c-review',ETC/'c-source-policy.json'):
+        require(c_authority.admin_status()['state']=='disposable-qualification','USB monitor failed')
+        for path in (c_authority.SOCKET.parent,ETC/'c-source-policy.json'):
             web['volumes'].append(dict(type='bind',source=str(path),target=str(path),
                                   read_only=True,bind={'create_host_path':False}))
     write(Path('/run/xel.json'),json.dumps(conf))
@@ -171,7 +177,7 @@ def main():
                 with ctx.wrap_socket(raw,server_hostname=cfg['host']) as client:
                     client.sendall(('GET / HTTP/1.1\r\nHost: '+cfg['host']+':8765\r\nConnection: close\r\n\r\n').encode())
                     require(client.recv(100).startswith((b'HTTP/1.1 2',b'HTTP/1.1 3')),'Unexpected web status')
-            if cfg.get('share'):
+            if cfg.get('card'):
                 c_authority.admin_status()
             if not healthy:
                 os.sync()

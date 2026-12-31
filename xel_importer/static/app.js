@@ -1555,6 +1555,15 @@ async function refresh(){
     await Promise.all([refreshAccess(),refreshJobs(),loadPerformance(),refreshDiagnostics()]);
     q("workspace").hidden=false;
     enableWorkspace(setup);
+    if(setup.managed_usb){
+      const home=q("sections").querySelector('a[href="#dashboard"]');
+      if(home){home.href="/";home.textContent="Connected drives";}
+      document.querySelector(".layout > .notice").hidden=true;
+      for(const id of ["registry-panel","setup-panel","diagnostics-panel","settings-panel"]){
+        const nav=q("sections").querySelector('a[href="#'+id+'"]');
+        if(nav)nav.hidden=true;
+      }
+    }
   }catch(error){
     if(!loggedIn)q("login-panel").hidden=false;
     else if(!ready)showSetupError();

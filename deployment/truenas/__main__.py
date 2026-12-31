@@ -27,6 +27,28 @@ def summary(api,r):
     return '  or  '.join(links) or 'when your network connection returns.'
 
 
+def location(api):
+    pools=[p['name'] for p in api.call('pool.query') if p['status']=='ONLINE'
+           and p['name'] not in ('boot-pool','freenas-boot')]
+    smb=next((s for s in api.call('service.query') if s['service']=='cifs'),{})
+    if not smb:
+        print('  File sharing unavailable. Browse only until SMB is available.')
+        return None
+    if not smb.get('enable') or smb.get('state')!='RUNNING':
+        print('  Choosing storage will start SMB file sharing and enable it at boot.')
+    print('  Where should Xel save imports? A private folder, hidden SMB share and')
+    print('  dedicated file-sharing account will be created. No disks are formatted.')
+    print('  0  Browse only')
+    for i,name in enumerate(pools,1):print(' ',i,' ',name)
+    pick=input('  Storage number: ').strip()
+    if pick=='0':return None
+    need(pick in map(str,range(1,len(pools)+1)),'Choose a listed number.')
+    if not smb.get('enable'):api.call('service.update',smb['id'],{'enable':True})
+    if smb.get('state')!='RUNNING':
+        need(api.call('service.control','START','cifs',job=True),'SMB could not start.')
+    return pools[int(pick)-1]
+
+
 def run(api,args,payload):
     manager=Manager(api,payload,lambda line:print('  •',line,flush=True))
     heading('Managed installation    ·    Option C')
@@ -40,9 +62,9 @@ def run(api,args,payload):
     if r and r.get('ready'):
         need(not r.get('removed'),'Xel was removed. Its private data is retained for recovery.')
         print('  Open Xel at',summary(api,r))
-        print('  1  Check and repair      2  Add test destination')
+        print('  1  Check and repair      2  Add storage')
         print('  3  Update                4  Return to previous version')
-        print('  5  Remove application    6  Show initial login     0  Exit')
+        print('  5  Remove application    6  Show browser code     0  Exit')
         action={'1':'repair','2':'destination','3':'update','4':'rollback','5':'remove','6':'login'}.get(input('  Choose an option: ').strip())
         if not action:return
     if action=='install':
@@ -54,16 +76,15 @@ def run(api,args,payload):
         print('  Test build. Leave original drives disconnected. No import destination is needed yet.')
         print('  Browser address: https://'+host+':8765/xel/')
         if input('  Type INSTALL to continue: ').strip()!='INSTALL':return
-        r=manager.install()
+        r=manager.install(None if r else location(api))
     elif action!='login':
         pool=None
-        if action=='destination':
-            print('  Choose a test location. Xel creates a private 16 GiB test dataset,')
-            print('  a hidden SMB share and a dedicated SMB account. Check existing SMB access first.')
-            pool=input('  Name of the test pool: ').strip()
+        if action in ('destination','update') and not r.get('share'):
+            pool=location(api)
+            if action=='destination' and not pool:return
         if action!='repair':
             print('  Finish all transfers. Shut down only when drives have been released.')
-            print('  Remove disconnects the app and guest. Xel files and imports are preserved.')
+            if action=='remove':print('  Remove disconnects Xel. Files and imports are preserved.')
             if input('  Type '+action.upper()+' to proceed: ').strip()!=action.upper():return
         r=manager.maintain(action,pool)
         if action=='remove':
@@ -73,10 +94,13 @@ def run(api,args,payload):
     if action=='install':print('\n  Installation complete.')
     print('\n  Open',summary(api,r))
     print('  Certificate SHA-256:',hashlib.sha256(ssl.PEM_cert_to_DER_cert(cfg['server.pem'])).hexdigest())
-    print('  Username: xel')
-    if action in ('install','login'):
-        print('  Your initial Xel password:',cfg['password'])
-        print('  Save it privately. Do not post a screenshot of this screen.')
+    if action in ('install','update') and cfg.get('pair'):
+        print('  Xel is running. Open this PRIVATE link once on your own browser within 30 minutes.')
+        print('  Do not share the link or a screenshot. Later, use the Web UI button in TrueNAS.')
+        print('  '+summary(api,r).split('  or  ')[0].replace('/xel/','/')+'#pair='+cfg['pair'])
+    if action=='login':
+        print('  Your private Xel browser code:',cfg['password'])
+        print('  Do not share this screen.')
     print('  Use test media only. USB protection on this server is not yet qualified.')
 
 
