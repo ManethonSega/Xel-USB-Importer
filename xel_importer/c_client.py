@@ -45,6 +45,8 @@ class AuthorityReleaseUnconfirmed(SourceDenied):
     """An acquisition claim may still have an independently owned holder."""
 
 class QualificationReader:
+    binary=False  # Legacy readers have no negotiated binary channel.
+
     def __init__(self, record, job, operator, destination, authorized, *, path=SOCKET, expected_uid=0, capture=False, expected_connection=None, scan=False):
         self.capture=capture is True
         self.binary=False
@@ -124,12 +126,20 @@ class QualificationReader:
                 raise SourceDenied("Source or writer receipt lost") from exc
             self._check_between_requests()
 
+    def _authorize_read(self):
+        try:self._check_between_requests()
+        except SourceDenied:
+            # Synchronized, so ask the authority to close now, even when
+            # cancellation means the caller makes no further read requests.
+            self.close()
+            raise
+
     def read(self,offset,length):
         if type(offset) is not int or type(length) is not int or offset<0 or not 0<length<=MAX_READ or offset+length>self.record.size:
             raise SourceDenied("Invalid source range")
         with self.lock:
             if self._release_only:raise SourceDenied("Source awaiting release")
-            self._check_between_requests()
+            self._authorize_read()
             try:
                 result=self._request({"op":"read-v1" if self.binary else "read","offset":offset,"length":length})
                 if self.binary:
@@ -147,7 +157,7 @@ class QualificationReader:
             except (OSError,ValueError,TypeError,KeyError,SourceDenied) as exc:
                 self._disconnect()
                 raise SourceDenied("Source interrupted. Preserve partial output.") from exc
-            self._check_between_requests()
+            self._authorize_read()
             return payload
 
     def mounted_import(self,digest,mask=1,*,renew=None):

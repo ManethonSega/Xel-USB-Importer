@@ -73,3 +73,68 @@ class BinaryTests(unittest.TestCase):
             with self.assertRaisesRegex(SourceDenied,'interrupted'):
                 r.read(2**42,512)
             self.assertIsNone(r.stream)
+
+
+class RelayTests(unittest.TestCase):
+    def test_fragmented_card_reply_and_immediate_cancellation(self):
+        import socket
+        import os
+        import shutil
+        import subprocess
+        from deployment.truenas import card_link
+        if not shutil.which("openssl"):self.skipTest("local TLS provider missing")
+        connection='b'*32
+        job='c'*32
+        payload=bytes(range(256))*4096
+        with tempfile.TemporaryDirectory() as work:
+            folder=Path(work)
+            subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes',
+                    '-days','1','-subj','/CN=lab','-addext','subjectAltName=IP:127.0.0.1',
+                    '-keyout',str(folder/'server.key'),'-out',str(folder/'server.pem')],
+                    check=True,stderr=subprocess.DEVNULL)
+            srv=card_link.context(folder,True)
+            cli=card_link.context(folder)
+            client,front=socket.socketpair()
+            local,remote=socket.socketpair()
+            back,authority=socket.socketpair()
+            for sock in (client,front,local,remote,back,authority):
+                sock.settimeout(4)
+                self.addCleanup(sock.close)
+            def server():
+                with srv.wrap_socket(remote,server_side=True) as tls:
+                    self.assertEqual(tls.getpeercert(binary_form=True),srv.pin)
+                    card_link.relay(tls,back)
+            def forward():
+                with cli.wrap_socket(local,server_hostname='127.0.0.1') as tls:
+                    self.assertEqual(tls.getpeercert(binary_form=True),cli.pin)
+                    card_link.relay(front,tls)
+            def peer():
+                with authority.makefile('rb') as stream:
+                    for command in ('status','acquire','read-v1','release'):
+                        req=json.loads(stream.readline())
+                        self.assertEqual(req['op'],command)
+                        reply={'ok':True}
+                        if command=='status':
+                            reply.update(binary=1,state='disposable-qualification',qualified=False,
+                                sources=[dict(connection=connection,observation='e',read_only=True)])
+                        if command=='read-v1':
+                            reply.update(job=job,connection=connection,length=len(payload),offset=0)
+                        if command=='release':reply.update(released=True)
+                        header=json.dumps(reply).encode()+b'\n'
+                        authority.sendall(header[:4])
+                        authority.sendall(header[4:])
+                        if command=='read-v1':
+                            for n in range(0,len(payload),3071):
+                                authority.sendall(payload[n:n+3071])
+            with ThreadPoolExecutor(3) as pool:
+                tasks=[pool.submit(f) for f in (forward,server,peer)]
+                active=True
+                with patch.object(socket,'socket',return_value=client),patch.object(type(client),'connect',lambda *_:None):
+                    r=c_client.QualificationReader(c_client.ManagedObservation(len(payload),512,'e'),
+                        job,1,'managed-read',lambda *_:active,expected_uid=os.getuid(),expected_connection=connection)
+                self.assertEqual(r.read(0,len(payload)),payload)
+                active=False
+                with self.assertRaises(SourceDenied):r.read(0,512)
+                self.assertTrue(r.released)
+                self.assertTrue(r.close())
+                for task in tasks:task.result(timeout=5)
