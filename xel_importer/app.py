@@ -47,7 +47,7 @@ class Login(Body):
     password: str = Field(max_length=256)
 class Folder(Body):
     root: str = Field(max_length=128)
-    parts: list[str] = Field(default_factory=list,max_length=512)
+    parts: list[str] = Field(default_factory=list)
     name: str = Field(max_length=255)
 class DirectScan(Folder):
     local_time: str | None = Field(default=None,max_length=64)
@@ -67,7 +67,7 @@ class DestinationRevoke(Body):
 class Sample(Body):
     root: str
     connection: str
-    parts: list[str] = Field(default_factory=list,max_length=512)
+    parts: list[str] = Field(default_factory=list)
 
 class SourceAction(Body):
     connection: str = Field(max_length=128)
@@ -110,7 +110,7 @@ class ResumeRequest(Body):
 class ImageRequest(Scheduled):
     connection: str = Field(max_length=128)
     root: str = Field(max_length=128)
-    parts: list[str] = Field(default_factory=list,max_length=512)
+    parts: list[str] = Field(default_factory=list)
     name: str = Field(min_length=1,max_length=200)
     retries: StrictInt = Field(default=0,ge=0,le=2)
     chain: str | None = None
@@ -127,7 +127,7 @@ class Tags(Body):
 
 class RegisterImage(Tags):
     root: str = Field(max_length=128)
-    parts: list[str] = Field(default_factory=list,max_length=512)
+    parts: list[str] = Field(default_factory=list)
     filename: str = Field(max_length=255)
     label: str = Field(min_length=1,max_length=200)
     sector: int = 512
@@ -147,7 +147,7 @@ class MediaPreview(Body):
 
 class RecoverImage(Scheduled):
     root: str = Field(max_length=128)
-    parts: list[str] = Field(default_factory=list,max_length=512)
+    parts: list[str] = Field(default_factory=list)
     name: str = Field(min_length=1,max_length=200)
     mode: str = Field(max_length=32)
     selection: list[str] | None = None
@@ -219,6 +219,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     @asynccontextmanager
     async def lifespan(app):
         with db.singleton():
+            if managed:managed_usb.align_storage(db,mode)
             db.bind_mode(mode)
             if mode in ('C','D+'):
                 from .mounted_continuation import recover_released

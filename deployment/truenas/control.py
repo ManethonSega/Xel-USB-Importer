@@ -148,7 +148,7 @@ def run():
     m.safe_directory(base)
     original=json.loads((base/'receipt.json').read_text())
     if original.get('method')=='D+':
-        threading.Thread(target=usb_service.serve,args=(base/'usb',unused),daemon=True).start()
+        threading.Thread(target=usb_service.serve,args=(base/'usb',unused,original.get('web_uid',10001)),daemon=True).start()
     while True:
         time.sleep(5)
         try:

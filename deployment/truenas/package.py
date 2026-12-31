@@ -11,7 +11,7 @@ out=Path('out')
 path=Path('package/Xel-USB-Importer.pyz')
 path.parent.mkdir(exist_ok=True)
 with zipfile.ZipFile(path,'x',zipfile.ZIP_DEFLATED,compresslevel=3) as z:
-    for name in ('__main__.py','payload.py','manager.py','dplus.py','usb_service.py','control.py'):
+    for name in ('__main__.py','payload.py','manager.py','dplus.py','usb_service.py','control.py','transition.py'):
         z.write(src/name,name)
     z.write(out/'dplus.tar','dplus.tar')
     meta={}
@@ -56,5 +56,7 @@ runpy.run_path("/proc/self/fd/"+str(f.fileno()),run_name="__main__")
 '''
 launcher='sudo /usr/bin/python3 -I -c '+shlex.quote('exec('+json.dumps(program)+')')
 (path.parent/'Start-Xel.txt').write_text(launcher+'\n')
+import html
+(path.parent/'Open me first.html').write_text((src/'guide.html').read_text().replace('COMMAND_PLACEHOLDER',html.escape(launcher)))
 print('Launch verified installer on TrueNAS')
 print(launcher)

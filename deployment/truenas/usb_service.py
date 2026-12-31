@@ -163,7 +163,7 @@ class Inventory:
 class Handler(socketserver.StreamRequestHandler):
     def handle(self):
         _,uid,_ = struct.unpack('3i',self.request.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
-        if uid!=10001:
+        if uid!=getattr(self.server,'web_uid',10001):
             return
         pool = self.server.pool
         fd = None
@@ -214,11 +214,12 @@ class Handler(socketserver.StreamRequestHandler):
             close()
 
 
-def serve(path, unused):
+def serve(path, unused, web_uid=10001):
     server = socketserver.ThreadingUnixStreamServer
     sock = path/'control.sock'
     sock.unlink(missing_ok=True)
     with server(str(sock),Handler) as listener:
+        listener.web_uid = web_uid
         listener.pool = Inventory(path,unused)
         os.chown(sock,0,10001)
         os.chmod(sock,0o660)

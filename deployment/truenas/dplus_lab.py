@@ -110,11 +110,13 @@ with Database(root).connect() as conn:
         raw.clear()
         pool.refresh()
         assert not request()['devices']
-        assert request('/api/images')['images'][0]['status']=='registered'
+        from workflow import saved
+        saved(request,base/'app-state'/'fixture',image)
         request(action='helper',enabled=False)
-        run(*compose,'restart')
+        run(*compose,'up','-d','--force-recreate')
         ready()
         assert not request()['enabled']
+        assert request('/api/images')['images'][0]['status']=='registered'
         request(action='helper',enabled=True)
         assert request()['enabled']
         print('PASS: packaged D+ helper and app with emulated drive reads, parallel copy, recovery, verified image and restart.')

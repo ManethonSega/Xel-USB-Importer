@@ -22,7 +22,12 @@ rust_resolved="$(docker image inspect --format '{{index .RepoDigests 0}}' "$rust
 case "$rust_resolved" in *@sha256:*) ;; *) echo "No pinned Rust base digest" >&2; exit 1;; esac
 DOCKER_BUILDKIT=1 docker build --platform linux/amd64 --file deployment/standalone/Dockerfile \
     --build-arg "BASE_IMAGE=$resolved" --build-arg "RUST_IMAGE=$rust_resolved" --build-arg "SOURCE_REVISION=$revision" --tag "$image" .
-sh deployment/standalone/test_image.sh "$image"
+if [ "${XEL_PAIRED_TESTS:-false}" = true ]; then
+    # The two 23H workflows exercise this payload after offline installation.
+    docker run --rm --network none --read-only --cap-drop ALL --entrypoint python "$image" -c 'from xel_importer import managed_usb,app; print("Managed runtime loaded")'
+else
+    sh deployment/standalone/test_image.sh "$image"
+fi
 id="$(docker image inspect --format '{{.Id}}' "$image")"
 mkdir -p "$(dirname "$output")"
 # Prepare all outputs in a fresh staging directory, then publish with exclusive

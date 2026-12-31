@@ -1,0 +1,22 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xel USB Importer | Setup</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:48rem;padding:5%;font:17px/1.55 system-ui;color:#122d33;background:#f3f8f8}h1,h2{line-height:1.2;letter-spacing:-.03em}h2{font-size:1.25rem}section{border:1px solid #c8d8d9;background:white;border-radius:16px;margin:18px 0;padding:1rem 1.4rem}small{color:#376363;font-weight:600}b{color:#026350}button{background:#086851;border:none;color:white;border-radius:9px;padding:12px 18px;font:inherit;cursor:pointer}textarea{width:100%;padding:12px;background:#11252a;color:#dafbf1;border:none;border-radius:10px;font:14px monospace}figure{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:15px 0;padding:14px;background:#122d33;color:white;border-radius:10px}figure strong{background:#a5edde;color:#122d33;padding:6px 12px;border-radius:6px}code{overflow-wrap:anywhere}
+</style>
+<small>XEL USB IMPORTER / TRUENAS 25.10</small><h1>Install or update Xel</h1>
+<p>Keep the extracted files together. You need a TrueNAS administrator account, an Apps pool and a shared folder. Finish active transfers and unplug USB drives before you start. Back up your TrueNAS configuration. Leave your network settings alone.</p>
+<p>The app opens directly. Anyone who can reach its address can read connected files and change app settings. Keep Xel on your trusted local network. Setup registers a local startup service for Xel’s resources and USB access. Storage setup creates a private folder, a hidden share and a file-sharing account.</p>
+<section><h2>1. Copy the installer</h2>On your computer, copy <b>Xel-USB-Importer.pyz</b> into the private shared folder on TrueNAS. If replacing a previous installer, replace only that file. Keep your existing app and files.
+<figure><span>Extracted ZIP</span> → <strong>Xel-USB-Importer.pyz</strong> → <span>Private shared folder</span></figure></section>
+<section><h2>2. Open the TrueNAS Shell</h2><p>Sign in to TrueNAS in your browser. The illustrations here show which menu items to choose.</p>
+<figure><span>TrueNAS</span> → <span>System</span> → <strong>Shell</strong></figure>
+<p>Copy the entire line below. Paste into the Shell with <b>Shift + Insert</b>, then press Enter. If asked, enter your TrueNAS administrator password. No characters appear as you type. Press Enter.</p>
+<textarea readonly id="cmd" rows="3" aria-label="Setup command">COMMAND_PLACEHOLDER</textarea>
+<button onclick="const field=document.getElementById('cmd');field.select();this.textContent=document.execCommand('copy')?'Copied':'Press Ctrl+C to copy'">Copy setup command</button>
+<p>The same command is in <b>Start-Xel.txt</b>.</p></section>
+<section><h2>3. Choose your path</h2><p><b>Updating</b> · Leave Xel installed. Choose <b>3</b>, then type <b>UPDATE</b>. Keep the same method to update.</p>
+<p><b>Installing for the first time</b> · Choose <b>C</b> for the dedicated Renesas card or <b>D+</b> for standard USB ports. Follow the prompts. Choose the number next to your storage pool or choose 0 to browse first. Type <b>INSTALL</b> when asked. Give setup time to finish. Access to TrueNAS can pause briefly.</p>
+<p><b>Changing method later</b> · Run this installer again and choose <b>7</b>. Choose <b>1</b> for repair.</p></section>
+<section><h2>4. Open Xel</h2><figure>Apps → Xel USB Importer → <strong>Web UI</strong></figure>
+<p>If the browser displays a certificate warning, compare the certificate fingerprint with the one from setup. Bookmark the local name printed by setup. It can keep working when the IP address changes.</p>
+<p>Connect your drive, choose <b>Browse</b> and select files. Choose a destination under <b>Save to TrueNAS</b>. For a full disk copy choose <b>Create disk image</b>. Wait for verification, choose <b>Release drive</b>, then open <b>Image library</b>.</p></section></html>

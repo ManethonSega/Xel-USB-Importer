@@ -153,6 +153,9 @@ def setup(cfg):
     web['image']=tag
     write(Path('/run/xel.json'),json.dumps(conf))
     one = COMPOSE+['run','--rm','--no-deps','-T','web']
+    if (DATA/'switching').exists():
+        c_authority.init_state()
+        (DATA/'switching').unlink()
     if (DATA/'factory').exists():
         require(not (STATE/'state.sqlite').exists(), 'Partial initialization. Retain the state.')
         c_authority.init_state()
@@ -161,6 +164,7 @@ def setup(cfg):
     require((STATE/'state.sqlite').exists(),'Missing database')
     if cfg.get('card') or cfg.get('rotate'):
         web['environment']['XEL_MANAGED_USB']='1'
+        if source:web['environment']['XEL_SHARE_SOURCE']=source
         if cfg.get('capacity'):
             web['environment']['XEL_HOST_CAPACITY']=json.dumps(cfg['capacity'])
             web['environment']['XEL_VM_BUDGET']=json.dumps([cpu,ram])

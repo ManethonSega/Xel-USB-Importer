@@ -36,8 +36,9 @@ def app_config(base,r,version):
     spec['services']['portal']['environment']['XEL_METHOD']='D+'
     def bind(src,dst,ro=False):
         return dict(type='bind',source=str(src),target=dst,read_only=ro,bind={'create_host_path':False})
-    paths=[bind(base/'app-state','/var/lib/xel-importer'),
-           bind(base/r['keys']/'keys','/tls',True),
+    uid=r.get('web_uid',10001)
+    paths=[bind(base/r.get('state','app-state'),'/var/lib/xel-importer'),
+           bind(base/r.get('tls_version',r['keys'])/('web-keys' if 'tls_version' in r else 'keys'),'/tls',True),
            bind(base/'usb','/run/xel-importer-authority',True)]
     env={'XEL_MANAGED_USB':'1','XEL_ADMIN_CPU_MAX':str(r['capacity'][0]),'XEL_ADMIN_RAM_MAX_GIB':str(r['capacity'][1])}
     if r.get('dataset'):
@@ -46,11 +47,11 @@ def app_config(base,r,version):
     cpu,ram=r['limits']
     spec['services']['web']={
         'build':{'context':str(base/version/'image')},'pull_policy':'build',
-        'restart':'unless-stopped','user':'10001:10001','read_only':True,
+        'restart':'unless-stopped','user':str(uid)+':10001','read_only':True,
         'init':True,'cap_drop':['ALL'],'security_opt':['no-new-privileges:true'],
         'ports':['127.0.0.1:18765:8765'],'volumes':paths,'environment':env,
         'cpus':cpu,'mem_limit':int(ram*m.GIB),
-        'tmpfs':['/tmp:rw,noexec,nosuid,nodev','/run/xel-recovery:rw,noexec,nosuid,nodev,mode=0700,uid=10001,gid=10001'],
+        'tmpfs':['/tmp:rw,noexec,nosuid,nodev',f'/run/xel-recovery:rw,noexec,nosuid,nodev,mode=0700,uid={uid},gid=10001'],
         'command':['serve','--mode','D+','--origin','https://'+r['host']+':8765','--bind','0.0.0.0',
                    '--cert','/tls/server.pem','--key','/tls/server.key']}
     return spec
@@ -74,27 +75,33 @@ def deploy(manager,r,action,pool=None):
     if action=='remove':
         if manager.apps():call('app.delete',m.APP,{'remove_images':False,'remove_ix_volumes':False},job=True)
         manager.service(r,stop=True)
+        manager.disable_share(r.get('share'))
         r['removed']=True
         m.save(base,r)
         return r
-    for name in ['app-state','usb']:
+    if r.get('share'):
+        account=m.one(call('user.query',[['id','=',r['share']['account']]]),'Xel account missing.')
+        m.need(account['username']==r['share']['name'] and account['uid']>0 and not account['builtin'] and not account['roles'],'The Xel account changed.')
+        r.update(web_uid=account['uid'],dataset=str(Path(r['share']['path']).relative_to(m.MNT)))
+    uid=r.get('web_uid',10001)
+    for name in [r.get('state','app-state'),'usb']:
         p=base/name
         if not p.exists():
             p.mkdir()
-            if name=='app-state':os.chown(p,10001,10001)
+            if name!='usb':os.chown(p,uid,10001)
             else:p.chmod(0o711)
-        m.need(p.is_dir() and not p.is_symlink() and p.stat().st_uid==(10001 if name=='app-state' else 0),'Private folder changed.')
+        m.need(p.is_dir() and not p.is_symlink() and p.stat().st_uid==(uid if name!='usb' else 0),'Private folder changed.')
     old=r.copy()
     if action=='rollback':
         m.need(r.get('previous'),'No earlier app version retained.')
         r.update(current=r['previous'],previous=r['current'])
-    elif not r.get('current') or action=='update':
+    elif not r.get('current') or action in ('update','destination'):
         version='v'+secrets.token_hex(6)
         manager.report('Preparing the offline D+ application')
         folder=prepare(manager,version)
-        if r.get('current'):
-            cfg=m.read_seed(manager.folder(r))
-            r['previous']=r['current']
+        if r.get('current') or r.get('origin'):
+            cfg=m.read_seed(base/(r.get('current') or r['origin']))
+            r['previous']=r.get('current')
         else:
             cfg=m.seed(address,secrets.token_urlsafe(24),lan['dns'])
             keys=folder/'keys'
@@ -104,13 +111,27 @@ def deploy(manager,r,action,pool=None):
                 m.private_file(keys/k,cfg[k].encode())
                 os.chown(keys/k,10001,10001)
             r['keys']=version
-        m.private_file(folder/'seed.raw',m.seed_bytes(cfg))
+        if pool and not r.get('dataset'):
+            manager.destination(r,folder,pool,cfg)
+            account=m.one(call('user.query',[['id','=',r['share']['account']]]),'Xel account missing.')
+            uid=account['uid']
+            r.update(web_uid=uid,dataset=str(Path(r['share']['path']).relative_to(m.MNT)))
+            if old.get('current'):
+                if manager.apps()[0]['state']!='STOPPED':call('app.stop',m.APP,job=True)
+                import transition
+                r['state']='state-'+secrets.token_hex(8)
+                transition.take_state(base/old.get('state','app-state'),base/r['state'],uid)
+            else:os.chown(base/r.get('state','app-state'),uid,10001)
+        else:
+            m.private_file(folder/'seed.raw',m.seed_bytes(cfg))
+        keys=folder/'web-keys'
+        keys.mkdir()
+        os.chown(keys,uid,10001)
+        for k in ('server.pem','server.key'):
+            m.private_file(keys/k,cfg[k].encode())
+            os.chown(keys/k,uid,10001)
+        r['tls_version']=version
         r['current']=version
-    if pool and not r.get('dataset'):
-        dataset=m.require_pool(manager.api,pool)+'/xel_'+secrets.token_hex(6)
-        path=m.new_dataset(manager.api,dataset)
-        call('filesystem.setperm',dict(path=str(path),uid=10001,mode='700',options={'stripacl':True}),job=True)
-        r['dataset']=dataset
     previous=call('app.config',m.APP) if manager.apps() else None
     if previous:
         m.private_file(base/('config-'+secrets.token_hex(8)+'.json'),json.dumps(previous).encode())
@@ -123,6 +144,7 @@ def deploy(manager,r,action,pool=None):
         manager.portal(r)
         cfg=m.read_seed(manager.folder(r))
         m.need(m.healthy(dict(cfg,address=address),True,120),'The D+ web service could not start.')
+        r.pop('origin',None)
         r['ready']=True
         m.save(base,r)
         return r

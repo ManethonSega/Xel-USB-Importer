@@ -18,7 +18,7 @@ Choose **3** for **Update**, then type **UPDATE** when asked. Setup detects the 
 ## Xel, install on a new server
 
 1. Choose **C** for the separate Renesas USB card or **D+** for standard USB ports. C sets up its own virtual machine. D+ runs as a custom app. Neither requires Windows.
-2. Follow the prompts for **INSTALL** and storage. Choose the number beside the pool you want to use, or **0** to browse first. Setup creates a separate folder. It never formats disks.
+2. Follow the prompts for **INSTALL** and storage. Choose the number beside the pool you want to use, or **0** to browse first. Setup creates a separate folder, a private SMB share and a file-sharing account for either method. D+ reads the dataset directly. It never formats disks.
 3. Open **Apps → Xel USB Importer → Web UI**. For a certificate warning, compare the SHA-256 fingerprint with the one printed by setup before trusting the page. Bookmark the local name shown by setup so changes to the server address are easier to handle.
 
 ## Use Xel
@@ -31,4 +31,4 @@ Choose **3** for **Update**, then type **UPDATE** when asked. Setup detects the 
 
 ## Current development build
 
-Check the Run 23H delivery record before using this build. The installer adds a local startup entry for the Xel resource controller and the D+ USB helper. Removal deletes that entry. The installer does not yet switch between C and D+. Keep your existing method and preserve the original image, including any incomplete output. No physical hardware qualification has been performed.
+Check the Run 23H delivery record before using this build. The installer adds a local startup entry for the Xel resource controller and the D+ USB helper. Removal deletes that entry. Choose **7** in setup to switch between C and D+. Finish or pause transfers first. The switch copies private Xel state and reuses the same import folder. The old VM is kept stopped when changing to D+. Switching back needs the dedicated card. Retain all original files and partial output. This switch has not been validated on a real NAS. No physical hardware qualification has been performed.

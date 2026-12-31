@@ -390,6 +390,8 @@ class Manager:
             if rec.get(key):
                 need(re.fullmatch('v[0-9a-f]{12}',rec[key]),'Invalid version directory.')
                 safe_directory(self.base/rec[key])
+        if rec.get('state'):need(re.fullmatch(r'state-[0-9a-f]{16}',rec['state']),'State path changed.')
+        if rec.get('tls_version'):need(re.fullmatch(r'v[0-9a-f]{12}',rec['tls_version']),'TLS path changed.')
         return rec
 
     def preflight(self):

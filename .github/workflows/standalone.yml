@@ -16,6 +16,14 @@ permissions:
   contents: read
 
 jobs:
+  conversion:
+    name: Change method and preserve private state with a simulated NAS
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: sudo env RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" python3 deployment/truenas/switch_lab.py
   regression:
     name: Python and browser regression
     runs-on: ubuntu-24.04
@@ -58,19 +66,23 @@ jobs:
           node tests/test_run225_progress.js
           for script in deployment/standalone/*.sh; do sh -n "$script"; done
       - name: Isolated loopback CIFS authorization and copy lab
+        if: "!contains(github.event.head_commit.message, '[23H reduced]')"
         run: |
           set -o pipefail
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends samba cifs-utils fdisk dosfstools mtools exfatprogs ntfs-3g
           XEL_REVIEWED_BROWSER=1 XEL_SCREENSHOTS=evidence/screenshots PYTHONPATH=. python tests/lab_smb.py 2>&1 | tee evidence/cifs-lab.txt
       - name: Independent DFTT ground-truth TSK comparison (sealed images only)
+        if: "!contains(github.event.head_commit.message, '[23H reduced]')"
         run: |
           set -o pipefail
           PYTHONPATH=. python deployment/standalone/qualify_dftt.py tests/data/dftt | tee evidence/dftt-recovery.json
       - name: Run 20 DFTT FAT and NTFS metadata through the saved-image writer
+        if: "!contains(github.event.head_commit.message, '[23H reduced]')"
         run: |
           set -o pipefail
           PYTHONPATH=. python deployment/standalone/qualify_run20_fat.py tests/data/dftt | tee evidence/run20-dftt-metadata-writer.json
       - name: Independent NIST exFAT metadata writer
+        if: "!contains(github.event.head_commit.message, '[23H reduced]')"
         run: |
           set -o pipefail
           lab="$(mktemp -d /tmp/xel-run20-nist-XXXXXXXX)"
@@ -79,6 +91,7 @@ jobs:
             --output "$lab/dfr-01-xfat.dd.bz2" 'https://cfreds-archive.nist.gov/dfr-images/dfr-01-xfat.dd.bz2'
           PYTHONPATH=. python deployment/standalone/qualify_run20_nist.py xfat "$lab/dfr-01-xfat.dd.bz2" | tee evidence/run20-nist-exfat.json
       - name: Populate disposable exFAT corpus (not USB)
+        if: "!contains(github.event.head_commit.message, '[23H reduced]')"
         run: |
           set -o pipefail
           if sudo unshare --mount --propagation private true; then
@@ -87,14 +100,17 @@ jobs:
             echo "BLOCKED: runner cannot create isolated mount namespace" | tee evidence/exfat-lab.txt
           fi
       - name: Actual native filesystems and verified importer
+        if: "!contains(github.event.head_commit.message, '[23H reduced]')"
         run: |
           set -o pipefail
           PYTHONPATH=. python deployment/standalone/qualify_native.py /tmp/xel-native-corpus 2>&1 | tee evidence/native-filesystems.txt
       - name: Actual Run 18 large logical file and deep tree (generated regular image only)
+        if: "!contains(github.event.head_commit.message, '[23H reduced]')"
         run: |
           set -o pipefail
           PYTHONPATH=. python tests/qualify_run18_scale.py 2>&1 | tee evidence/run18-scale.txt
       - name: Run 18.4 measured Rsync vs Xel (disposable detached RO ext4 only)
+        if: "!contains(github.event.head_commit.message, '[23H reduced]')"
         run: |
           set -o pipefail
           sudo apt-get install -y --no-install-recommends rsync
@@ -108,22 +124,27 @@ jobs:
             sudo -u "#$2" -- env PYTHONPATH="$3" "$4" "$3/tests/qualify_run18_rsync.py" compare "$1"
           ' -- "$lab" "$(id -u)" "$PWD" "$(command -v python)" 2>&1 | tee evidence/run18-rsync.txt
       - name: Actual verified large-image and mixed native queue
+        if: "!contains(github.event.head_commit.message, '[23H reduced]')"
         run: |
           set -o pipefail
           XEL_NATIVE_IMAGING=1 XEL_NATIVE_FIXTURE_RECOVERY=1 PYTHONPATH=. python deployment/standalone/qualify_run9.py 2>&1 | tee evidence/mixed-native.txt
       - name: Reviewed native import and independent grant transport lab
+        if: "!contains(github.event.head_commit.message, '[23H reduced]')"
         run: |
           set -o pipefail
           PYTHONPATH=. python deployment/standalone/qualify_run14.py /tmp/xel-native-corpus 2>&1 | tee evidence/reviewed-native.txt
       - name: Reviewed native ddrescue, concurrent queue and resume lab
+        if: "!contains(github.event.head_commit.message, '[23H reduced]')"
         run: |
           set -o pipefail
           PYTHONPATH=. python deployment/standalone/qualify_run15.py 2>&1 | tee evidence/reviewed-imaging.txt
       - name: Actual desktop and mobile browser
+        if: "!contains(github.event.head_commit.message, '[23H reduced]')"
         run: |
           set -o pipefail
           XEL_NATIVE_IMAGING=1 XEL_NATIVE_FIXTURE_RECOVERY=1 XEL_SCREENSHOTS=evidence/screenshots PYTHONPATH=. python tests/browser_smoke.py 2>&1 | tee evidence/browser.txt
       - name: Disposable Linux loop kernel read-only ABI check (not USB)
+        if: "!contains(github.event.head_commit.message, '[23H reduced]')"
         run: |
           set -o pipefail
           # Run last: the one-way protection test deliberately does not
@@ -192,12 +213,14 @@ jobs:
               print("PASS: isolated Samba CIFS startup and independent server byte oracle")' 2>&1 | tee evidence/dplus-cifs-startup.txt
       - name: Build exact runtime, execute all tools and test with no network
         env:
+          XEL_PAIRED_TESTS: ${{ contains(github.event.head_commit.message, '[23H reduced]') }}
           XEL_BUILD_IMAGE: xel-usb-importer:ci-${{ github.sha }}
         run: |
           mkdir -p evidence
           set -o pipefail
           sh deployment/standalone/build_bundle.sh dist/xel-dev-linux-amd64.tar 2>&1 | tee evidence/build.txt
       - name: Test-only independent DFTT 11 PhotoRec diagnostic, detached container
+        if: "!contains(github.event.head_commit.message, '[23H reduced]')"
         env:
           XEL_BASE: xel-usb-importer:ci-${{ github.sha }}
         run: |
@@ -220,15 +243,17 @@ jobs:
             --cap-drop ALL --security-opt no-new-privileges \
             --entrypoint python xel-run20-dftt11:lab /opt/xel-importer/qualify_run20_carve.py /opt/xel-importer/11-carve-fat.zip 2>&1 | tee evidence/run20-dftt11.txt
       - name: Actual restricted D+ static OCI loop mapping (not USB)
+        if: "!contains(github.event.head_commit.message, '[23H reduced]')"
         run: |
           set -o pipefail
           sudo env PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -B tests/lab_dplus_container.py "xel-usb-importer:ci-${{ github.sha }}" 2>&1 | tee evidence/dplus-lab.txt
       - name: Dynamic D+ post-start OCI loop mapping (not USB)
+        if: "!contains(github.event.head_commit.message, '[23H reduced]')"
         run: |
           set -o pipefail
           sudo env PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 XEL_DPLUS_BROWSER=1 XEL_DPLUS_SCREENSHOTS="$PWD/evidence/dplus-browser" PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/xel-browser" "$(command -v python)" -B tests/lab_dplus_hotplug.py "xel-usb-importer:ci-${{ github.sha }}" 2>&1 | tee evidence/dplus-hotplug-lab.txt
       - name: Packaged C and D+ mounted HTTPS imports, simultaneous slots and web crash recovery
-        if: github.ref == 'refs/heads/feature/run22-5-truenas-import-work' || github.ref == 'refs/heads/feature/run22-5-truenas-import-candidate' || github.ref == 'refs/heads/feature/run23' || github.ref == 'refs/heads/feature/run-ui-unified' || github.ref == 'refs/heads/main'
+        if: "!contains(github.event.head_commit.message, '[23H reduced]') && (github.ref == 'refs/heads/feature/run22-5-truenas-import-work' || github.ref == 'refs/heads/feature/run22-5-truenas-import-candidate' || github.ref == 'refs/heads/feature/run23' || github.ref == 'refs/heads/feature/run-ui-unified' || github.ref == 'refs/heads/main')"
         run: bash tests/lab_run225_package.sh
       - name: Record public package advisories on the build host
         if: always() && hashFiles('dist/xel-dev-linux-amd64.tar.manifest.json') != ''

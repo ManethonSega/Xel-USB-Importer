@@ -1451,7 +1451,7 @@ class ArchiveEngine:
         self._check_saved(uid,i)
         k=uuid.uuid4().hex
         with storage.directory(self.db,uid,root,parts) as (g,fd):
-            if g["kind"] not in ("demo","cifs"):raise ImportDenied("Recovery requires an approved development or CIFS root")
+            if g["kind"] not in ("demo","cifs","zfs"):raise ImportDenied("Choose an available destination for recovery.")
             if automatic_grant is not None and g!=automatic_grant:
                 raise ImportDenied("Automatic recovery destination grant changed; explicit review required")
             storage.probe_write(fd)

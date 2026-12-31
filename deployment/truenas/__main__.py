@@ -60,6 +60,10 @@ def run(api,args,payload):
     manager=Manager(api,payload,lambda line:print('  •',line,flush=True))
     heading('Install or update on TrueNAS')
     r=manager.locate()
+    if r and (manager.base/'transition.json').is_file() and not args.check:
+        import transition
+        print('  Restoring your previous configuration after an interrupted switch.')
+        r=transition.restore(manager,json.loads((manager.base/'transition.json').read_text()))
     action='install'
     method=(r or {}).get('method','C')
     if args.check:
@@ -80,14 +84,20 @@ def run(api,args,payload):
         print('  Open Xel at',summary(api,r))
         print('  1  Check and repair      2  Add storage')
         print('  3  Update                4  Return to previous version')
-        print('  5  Remove application     0  Exit')
-        action={'1':'repair','2':'destination','3':'update','4':'rollback','5':'remove'}.get(input('  Choose an option: ').strip())
+        print('  5  Remove application     7  Change method    0  Exit')
+        action={'1':'repair','2':'destination','3':'update','4':'rollback','5':'remove','7':'change'}.get(input('  Choose an option: ').strip())
         if not action:return
-    if method=='D+':
+    if action=='change':
+        import transition
+        print('  Switch to', 'C (dedicated USB card)' if method=='D+' else 'D+ (standard USB ports)')
+        print('  Finish or pause transfers and unplug the USB drives. Imports stay where they are.')
+        if input('  Type SWITCH to proceed: ').strip()!='SWITCH':return
+        r=transition.change(manager,r)
+    elif method=='D+':
         import dplus
         pool=None
         if action in ('destination','install','update') and not (r or {}).get('dataset'):
-            pool=location(api,True)
+            pool=location(api)
             if action=='destination' and not pool:return
         if action!='repair' and input('  Type '+action.upper()+' to proceed: ').strip()!=action.upper():return
         r=dplus.deploy(manager,r,action,pool)

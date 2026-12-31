@@ -21,7 +21,7 @@ seed=root/'seed.raw'
 cfg=json.loads(seed.read_bytes().rstrip(b'\0'))
 name='xel_'+secrets.token_hex(6)
 secret=secrets.token_urlsafe(36)
-cfg.update(card='emulated',share=name,secret=secret,rotate='new-guest',pair=secrets.token_urlsafe(32),
+cfg.update(card='emulated',share=name,secret=secret,rotate='new-guest',
            password=secrets.token_urlsafe(24))
 seed.write_bytes(json.dumps(cfg).encode().ljust(1048576,b'\0'))
 (root/'users.map').write_text(f'{user} = {name}\n')

@@ -80,7 +80,7 @@ if sys.argv[1]=='usb':
     assert request('/api/usb')[0]==200
     def api(data=None,path='/api/usb'):
         status,body,_=request(path,data,session=session)
-        assert status==200,(status,body[:200])
+        assert status in (200,202),(status,body[:240])
         return json.loads(body)
     api(dict(profile='Custom',cpu=1,ram_gib=1,slots=2,priority='high',rate_mib=None),'/api/performance')
     for _ in range(30):
@@ -109,5 +109,7 @@ if sys.argv[1]=='usb':
     assert any(p.read_bytes().startswith(b'Deleted but still recoverable') for p in recovered.rglob('*') if p.is_file())
     image=completed(action(1,'image')['job'])/'disk.img'
     assert image.read_bytes() in [Path(k+'.img').read_bytes() for k in 'ab']
-    assert api(path='/api/images')['images'][0]['status']=='registered'
+    action(1,'release')
+    from workflow import saved
+    saved(lambda path,**data:api(data or None,path),work/'export',image)
     print('PASS: emulated four-port controller, parallel verified imports, deleted-file recovery and complete image over encrypted SMB')

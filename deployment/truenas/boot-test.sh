@@ -8,7 +8,7 @@ python3 - <<'PY'
 import json,secrets
 from pathlib import Path
 cert = Path("test.pem").read_text()
-obj={"schema":1,"pair":secrets.token_urlsafe(32),"rotate":"boot-test","host":"192.168.10.5","password":secrets.token_urlsafe(24),"server.pem":cert,"server.key":Path("test.key").read_text(),"ca.pem":cert}
+obj={"schema":1,"rotate":"boot-test","host":"192.168.10.5","password":secrets.token_urlsafe(24),"server.pem":cert,"server.key":Path("test.key").read_text(),"ca.pem":cert}
 Path("seed.raw").write_bytes(json.dumps(obj).encode().ljust(1048576,b"\0"))
 PY
 mv portal portal.bin
