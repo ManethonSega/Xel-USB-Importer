@@ -84,7 +84,12 @@ if sys.argv[1]=='login':
     else:raise RuntimeError('Guest limits did not match the saved profile')
 
 if sys.argv[1]=='usb':
-    session=cookie.split(';')[0]
+    status,_,paired=request('/api/pair',dict(key=cfg['pair']))
+    assert status==200 and paired and 'secure' in paired.lower(),status
+    session=paired.split(';')[0]
+    assert request('/api/pair',dict(key=cfg['pair']))[0]==403
+    assert request('/api/usb',session=session)[0]==200
+    print('PASS: single-use browser link gave access to the managed workspace')
     def api(data=None,path='/api/usb'):
         status,body,_=request(path,data,session=session)
         assert status==200,(status,body[:200])

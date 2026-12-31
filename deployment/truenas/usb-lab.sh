@@ -21,7 +21,8 @@ seed=root/'seed.raw'
 cfg=json.loads(seed.read_bytes().rstrip(b'\0'))
 name='xel_'+secrets.token_hex(6)
 secret=secrets.token_urlsafe(36)
-cfg.update(card='emulated',share=name,secret=secret)
+cfg.update(card='emulated',share=name,secret=secret,rotate='new-guest',pair=secrets.token_urlsafe(32),
+           password=secrets.token_urlsafe(24))
 seed.write_bytes(json.dumps(cfg).encode().ljust(1048576,b'\0'))
 (root/'users.map').write_text(f'{user} = {name}\n')
 (root/'lab.conf').write_text(f"""[global]
@@ -72,18 +73,6 @@ cp --sparse=always system.raw lab.raw
 sudo mount -o loop,offset=269484032,nodev,nosuid,noexec lab.raw scratch
 trap 'sudo umount scratch' EXIT
 sudo sed -i -e s/0x1912/0x1b36/g -e s/0x0014/0x000d/g scratch/opt/xel-importer/guest.py scratch/etc/udev/rules.d/60-xel.rules
-# Recheck guest unit changes against an earlier packaged runtime.
-sudo cp ../deployment/truenas/managed.conf scratch/etc/systemd/system/xel-c-authority.service.d/managed.conf
-# Keep guest diagnostics inside the isolated simulation with synthetic devices.
-sudo sed -i '/^        except (OSError,ValueError,SourceDenied,TypeError,AttributeError):$/a\            import traceback; traceback.print_exc()' scratch/opt/xel-importer/xel_importer/c_authority.py
-sudo sed -i 's/stderr=None if lab_stderr else subprocess.DEVNULL/stderr=None/' scratch/opt/xel-importer/xel_importer/protected_worker.py
-sudo tee scratch/opt/xel-importer/guest-probe.py >/dev/null <<'PROBE'
-import os,subprocess
-print('GUEST FLAGS',[line.strip() for line in open('/proc/self/status') if line.startswith(('Cap','NoNew','Seccomp'))],flush=True)
-for kwargs in [dict(start_new_session=True),dict(extra_groups=[]),dict(group=10002),dict(user=10002),dict(start_new_session=True,user=10002,group=10002,extra_groups=[])]:
-    try: print('GUEST PROBE',kwargs,subprocess.check_output(['/usr/bin/id'],**kwargs),flush=True)
-    except Exception as e: print('GUEST PROBE',kwargs,e,flush=True)
-PROBE
-printf '%s\n' 'ExecStartPre=/usr/bin/python3 /opt/xel-importer/guest-probe.py' 'StandardOutput=journal+console' 'StandardError=journal+console' | sudo tee -a scratch/etc/systemd/system/xel-c-authority.service.d/managed.conf
+sudo cmp ../deployment/truenas/managed.conf scratch/etc/systemd/system/xel-c-authority.service.d/managed.conf
 sudo umount scratch
 trap - EXIT

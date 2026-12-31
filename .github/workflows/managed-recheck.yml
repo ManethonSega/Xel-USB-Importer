@@ -1,19 +1,21 @@
 name: Recheck the published Option C installer
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/managed-recheck.yml'
-      - 'deployment/truenas/boot-test.sh'
-      - 'deployment/truenas/usb-lab.sh'
-      - 'deployment/truenas/test_portal.py'
   workflow_dispatch:
+    inputs:
+      run:
+        description: Standalone CI run number (numeric GitHub run ID)
+        type: string
+        required: true
+      digest:
+        description: Expected installer SHA-256 from the build job
+        type: string
+        required: true
 permissions:
   contents: read
   actions: read
 jobs:
   verify:
-    name: Repeat USB acceptance on the unchanged installer from 7b13b90
+    name: Repeat USB acceptance on an independently downloaded installer
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -23,14 +25,14 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: Xel-USB-Importer-TrueNAS-25.10-test
-          run-id: 52906274667
+          run-id: ${{ inputs.run }}
           github-token: ${{ github.token }}
           path: package/
       - name: Check the independent build receipt and unpack the archive
         env:
-          EXPECTED: 1b8721e9da38515693ea7fd473e3e4b6f03dc99a864c07f3be946d361e1ce29a
+          EXPECTED: ${{ inputs.digest }}
         run: |
-          test -n "$EXPECTED"
+          [[ $EXPECTED =~ ^[0-9a-f]{64}$ ]]
           (cd package && echo "$EXPECTED  Xel-USB-Importer.pyz" | sha256sum -c - && sha256sum -c SHA256SUMS && python3 -I Xel-USB-Importer.pyz --verify)
           echo "Installer SHA256 $EXPECTED"
           mkdir out
