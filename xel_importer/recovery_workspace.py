@@ -296,7 +296,10 @@ class Task(threading.Thread):
                 c.execute('UPDATE recovery_runs_r5 SET checkpoint=? WHERE id=?',(json.dumps(checkpoint),self.key))
 
     def records(self,reader):
-        reader.inventory()
+        # Identify volumes without enumerating every allocated descendant.
+        # The deleted-record parser traverses its own metadata. Unearth and
+        # free-space validation still obtain their full independent lists.
+        reader.inventory(folder=())
         for volume in reader.volumes:
             if volume.status=='readable' and volume.filesystem in ('fat16','fat32','ntfs','exfat'):
                 note='Search deleted filesystem records'

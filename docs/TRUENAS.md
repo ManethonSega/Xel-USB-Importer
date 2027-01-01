@@ -53,6 +53,21 @@ Choose **3** for **Update**, then type **UPDATE** when asked. Setup detects the 
 - Under **Performance**, compare **App limits** with **Live resources**. C and Combined also have **VM allocation** for a separate resize. Check the topology and restart preview. **Use current values** resets the form. Standalone D+ has no VM. Check the active values after applying a change. A pending setting has yet to take effect. Larger settings can restart Xel. **Settings** also lets D+ owners turn USB access off and on.
 - For disconnected USB service, click **Repair USB service** in Settings. If the service stays offline, open setup and choose **1**. Choose **4** to return to a retained previous version where available. **5** removes the application. Do not select it for an update.
 
+## Which search should I use?
+
+| Control | What Xel does |
+| --- | --- |
+| Fast recovery | Checks the filesystem for deleted records. Names and folders may survive. Preview a file before relying on its contents. |
+| Advanced recovery | Checks the available methods for the selected source. Open **Methods and scan details** to see what ran and why another method was skipped. |
+| File signature | Looks for familiar file headers and endings. Original names may be missing. The file may still exist on the source. |
+| PhotoRec, whole image | Searches for recognizable supported file contents even when the directory is lost. |
+| PhotoRec, FAT16 free space | Looks in unused clusters on a compatible FAT16 volume. This can reduce duplicates of existing files. |
+| Find lost FAT16 partition | Looks for a missing volume on a saved image that has no readable filesystem. FAT16 is an older filesystem used on some small drives and cards. This leaves the partition table untouched. |
+| TSK and Unearth | Checks a saved Linux ext4 image for deleted files and compares findings with existing paths. |
+| Hex viewer | Shows raw bytes for inspection. It does not write or recover files. |
+
+Keep your original image and any incomplete jobs. The native tools use a private temporary area for each search window. They cannot read arbitrary files from the NAS. Review partial results and tool errors before assuming a search found everything. A saved list needs the matching original image. Clearing transfer history leaves the files intact.
+
 ## Current development build
 
 Check the [Run 23H-R5 delivery record](https://github.com/ManethonSega/Xel-USB-Importer/blob/main/docs/RUN_23H_R5.md) before using this build. The installer adds a local startup entry for the Xel resource controller and the D+ USB helper. Removal deletes that entry. Choose **7** in setup to switch between C, D+ and Combined. Finish or pause transfers first. The switch copies private Xel state and reuses the same import folder. The old VM is kept stopped when changing to D+. Switching back needs the dedicated card. Retain all original files and partial output. This switch has not been validated on a real NAS. No physical hardware qualification has been performed.

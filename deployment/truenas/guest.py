@@ -169,6 +169,7 @@ def setup(cfg):
     tag = 'xel-offline:'+image.split(':')[1]
     run('docker','tag',image,tag)
     web['image']=tag
+    web['environment']['XEL_EXPERIMENTAL_UNEARTH']='1'
     write(Path('/run/xel.json'),json.dumps(conf))
     one = COMPOSE+['run','--rm','--no-deps','-T','web']
     if (DATA/'switching').exists():

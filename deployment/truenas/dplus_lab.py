@@ -29,6 +29,21 @@ with tempfile.TemporaryDirectory() as work:
     folder=dplus.prepare(SimpleNamespace(base=base,payload=payload.Payload(artifact),
         prepare_portal=lambda folder:manager.Manager.prepare_portal(None,folder)),version)
     run('docker','build','-t','xel-offline-dplus',str(folder/'image'))
+    if not combined:
+        # The same packaged web worker handles saved images in all three modes.
+        # Replay against its real staging policy, without host devices or mounts.
+        import base64,zlib
+        fs=base/'scratch.ext4'
+        run('mkfs.ext4','-q','-F','-b','4096','-O','^orphan_file',str(fs),'16M')
+        encoded=base64.b64encode(zlib.compress(fs.read_bytes()))
+        script=b'EXT4_DATA='+repr(encoded).encode()+b'\n'+Path('tests/lab_r5_packaged.py').read_bytes()
+        cfg=dplus.app_config(base,dict(host='192.168.10.5',keys=version,lan=dict(name='lab',mac='00',dns=''),
+            capacity=[os.cpu_count(),4],limits=[2,2]),version)['services']['web']
+        args=['docker','run','--rm','--network','none','--read-only','--cap-drop','ALL',
+              '--security-opt','no-new-privileges','-i','--entrypoint','python']
+        for mount in cfg['tmpfs']:args.extend(['--tmpfs',mount])
+        for k,v in cfg['environment'].items():args.extend(['-e',k+'='+v])
+        run(*args,'xel-offline-dplus','-',input=script)
     keys=folder/'keys'
     keys.mkdir()
     cfg=manager.read_seed(Path('out')) if combined else manager.seed('192.168.10.5','unused')

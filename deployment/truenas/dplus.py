@@ -40,7 +40,7 @@ def app_config(base,r,version):
     paths=[bind(base/r.get('state','app-state'),'/var/lib/xel-importer'),
            bind(base/r.get('tls_version',r['keys'])/('web-keys' if 'tls_version' in r else 'keys'),'/tls',True),
            bind(base/'usb','/run/xel-importer-authority',True)]
-    env={'XEL_MANAGED_USB':'1','XEL_HOST_CAPACITY':json.dumps(r['capacity'] if len(r['capacity'])==3 else [*r['capacity'],None]),'XEL_ADMIN_CPU_MAX':str(r['capacity'][0]),'XEL_ADMIN_RAM_MAX_GIB':str(r['capacity'][1])}
+    env={'XEL_MANAGED_USB':'1','XEL_EXPERIMENTAL_UNEARTH':'1','XEL_HOST_CAPACITY':json.dumps(r['capacity'] if len(r['capacity'])==3 else [*r['capacity'],None]),'XEL_ADMIN_CPU_MAX':str(r['capacity'][0]),'XEL_ADMIN_RAM_MAX_GIB':str(r['capacity'][1])}
     if r.get('combined'):
         spec['services']['portal']['environment']['XEL_COMBINED']='1'
         env['XEL_COMBINED']=json.dumps(r['reader']['allocation'])
@@ -63,7 +63,7 @@ def app_config(base,r,version):
         'init':True,'cap_drop':['ALL'],'security_opt':['no-new-privileges:true'],
         'ports':['127.0.0.1:18765:8765'],'volumes':paths,'environment':env,
         'cpus':cpu,'mem_limit':int(ram*m.GIB),
-        'tmpfs':['/tmp:rw,noexec,nosuid,nodev',f'/run/xel-recovery:rw,noexec,nosuid,nodev,mode=0700,uid={uid},gid=10001'],
+        'tmpfs':['/tmp:rw,noexec,nosuid,nodev',f'/run/xel-recovery:rw,noexec,nosuid,nodev,size=256m,nr_inodes=2048,mode=0700,uid={uid},gid=10001'],
         'command':['serve','--mode','D+','--origin','https://'+r['host']+':8765','--bind','0.0.0.0',
                    '--cert','/tls/server.pem','--key','/tls/server.key']}
     return spec

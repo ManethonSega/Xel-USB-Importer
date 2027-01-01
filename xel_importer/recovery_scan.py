@@ -29,6 +29,7 @@ PAIRS = {
 TOKENS = re.compile(b"|".join(re.escape(token) for pair in PAIRS.values() for token in pair)
                     + rb"|GIF87a|RIFF....(?:WAVE|AVI |WEBP)", re.S)
 OVERLAP = 12
+_ZERO = bytes(BLOCK)
 
 
 def read(reader, offset, length):
@@ -58,6 +59,11 @@ def advance(reader, state, size, *, read_range=None, window_end=None):
         start = max(0, pos - OVERLAP)
         stop = min(target, start + BLOCK)
         buf = read_range(start, stop-start) if read_range else read(reader, start, stop-start)
+        # Empty sectors contain no complete token. Include the overlap in
+        # the check so a boundary-spanning token is never discarded.
+        if len(buf)==BLOCK and buf == _ZERO:
+            pos = stop
+            continue
         # Limit token processing on dense or malformed data.
         for count, token in enumerate(TOKENS.finditer(buf)):
             if count > 32768:

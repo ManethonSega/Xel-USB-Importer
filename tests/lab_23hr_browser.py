@@ -60,7 +60,12 @@ def exercise(method, work, gallery, stack):
     trial = work / ('Trial-' + method)
     trial.mkdir()
     st = output.stat()
-    app = create_app(work / ('state' + method), method, origin)
+    if method == 'Combined':
+        stack.enter_context(patch.dict(os.environ,XEL_COMBINED='[4,4]'))
+        item['provider'] = 'C'
+        stack.enter_context(patch.object(usb, 'combined_status', side_effect=lambda: dict(
+            sources=devices,providers={'C':'ready','D+':'ready'},enabled=True,errors=[])))
+    app = create_app(work / ('state' + method), 'D+' if method=='Combined' else method, origin)
     with app.state.db.connect() as c:
         c.execute("INSERT INTO users VALUES (1,'xel',?)", (auth.password_hash('local-test-only'),))
         c.execute("INSERT INTO user_roles VALUES (1,'admin')")
@@ -105,7 +110,7 @@ def exercise(method, work, gallery, stack):
         page.on('dialog', lambda d: d.accept())
         def snap(label):
             assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'), label
-            page.screenshot(path=gallery / (method[0] + '-' + label + '.png'), animations='disabled')
+            page.screenshot(path=gallery / (method + '-' + label + '.png'), animations='disabled')
 
         def go(view):
             if page.locator('#menu').is_visible():
@@ -549,7 +554,7 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
         subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=localhost', '-keyout', str(work / 'test.key'), '-out', str(work / 'test.crt')], check=True, stderr=subprocess.PIPE)
-        for method in ('C', 'D+'):
+        for method in os.environ.get('LAB_MODES','C,D+,Combined').split(','):
             print(method, flush=True)
             with ExitStack() as stack:
                 exercise(method, work, gallery, stack)

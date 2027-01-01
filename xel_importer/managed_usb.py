@@ -339,7 +339,9 @@ def _readback(fd,size,check,row,verify,clocked,pacer):
     actual=hashlib.sha256()
     chunks=bytearray()
     if image:meter(row,'Verifying image',0,size)
-    lanes=_pipeline_width(size,pacer) if size>verified_image.CHUNK else 1
+    # A normal file has just one ordered digest. Keep its readback local
+    # instead of sending every block through a separate one-worker pool.
+    lanes=_pipeline_width(size,pacer) if image and size>verified_image.CHUNK else 1
     pending=deque()
 
     def collect():
@@ -465,12 +467,15 @@ def verified_file(folder,name,size,read,row,check,pacer=None,mtime=None,rescue=N
         # One ordered writer and one ordered SHA stream. A failed write
         # poisons the rest of the queue, preserving a contiguous prefix.
         # Limit read-ahead to one proof block, drain it at a media error.
+        # For ordinary files, consume the input on the caller and overlap
+        # hashing with the ordered writer without a third worker queue.
         lanes=_pipeline_width(size-offset,pacer)
+        if not image:lanes=min(2,lanes)
         with ExitStack() as workers:
             writer=hasher=None
             if size-offset>CHUNK:
                 writer=workers.enter_context(ThreadPoolExecutor(1,thread_name_prefix='xel-write'))
-                if lanes>1:
+                if image and lanes>1:
                     hasher=workers.enter_context(ThreadPoolExecutor(1,thread_name_prefix='xel-hash'))
             pending=deque()
             failed=reported=False
@@ -504,7 +509,7 @@ def verified_file(folder,name,size,read,row,check,pacer=None,mtime=None,rescue=N
 
             try:
                 while offset<size:
-                    if hasher and time.monotonic()-sample>=1:
+                    if lanes>1 and time.monotonic()-sample>=1:
                         requested=min(lanes,verified_image.CHUNK//CHUNK,_pipeline_width(size-offset,pacer))
                         elapsed=time.monotonic()-sample
                         rate=(offset-sampled_at)/elapsed
@@ -540,8 +545,11 @@ def verified_file(folder,name,size,read,row,check,pacer=None,mtime=None,rescue=N
                     if pacer:pacer.wait(count,check)
                     check()
                     if writer:
-                        hashed=hasher.submit(clocked,'hash',digest.update,data) if depth>1 and not row.get('read_errors') else None
-                        pending.append((writer.submit(write_ordered,data,hashed is None),hashed))
+                        parallel=depth>1 and not row.get('read_errors')
+                        hashed=hasher.submit(clocked,'hash',digest.update,data) if parallel and hasher else None
+                        pending.append((writer.submit(write_ordered,data,not parallel),hashed))
+                        if parallel and not hasher:
+                            clocked('hash',digest.update,data)
                     else:
                         account(write_ordered(data,True))
                     offset+=count
