@@ -326,7 +326,16 @@ for(const control of document.querySelectorAll(".repairUSB")){
     }finally{setTimeout(()=>control.textContent="Repair USB service",4000);}
   });
 }
-by("helper").onchange=handle(async()=>{await usb({action:"helper",enabled:by("helper").checked});await refresh();});
+let helperRevision=0;
+by("helper").onchange=handle(async()=>{
+  const helper=by("helper"),enabled=helper.checked;
+  // A poll may already hold the old inventory when the operator clicks.
+  ++helperRevision;
+  try{await usb({action:"helper",enabled});}
+  catch(e){helper.checked=!enabled;throw e;}
+  finally{++helperRevision;}
+  await refresh();
+});
 let resources,lastCPU,vmBefore,vmEditing=false;
 const vmKeys=["vcpus","cores","threads","memory"];
 const vmCPU=v=>v.vcpus*v.cores*v.threads;
@@ -423,12 +432,14 @@ by("limits").onsubmit=handle(async()=>{
   showLimits(data,true);
 });
 async function refresh(){
-  if(loading)return;
+  if(loading||helperRevision%2)return;
+  const revision=helperRevision;
   loading=true;
   try{
     const data=await usb();
     data.recoveries=(await request("recovery",{action:"monitor"})).jobs;
     data.archive=await request("jobs").catch(()=>null);
+    if(revision!==helperRevision)return;
     const destinations=data.destinations||[{id:"archive",label:"Xel imports",free:data.free}];
     data.destinations=destinations;
     const current=destinations.find(d=>d.id===root);
@@ -500,7 +511,11 @@ async function refresh(){
         catch{localStorage.removeItem("xel-default-folder");await folders([]);warn(Error("Default folder unavailable. Check the destination before copying."));}
       }else await folders([]);
     }
-  }finally{loading=false;}
+  }finally{
+    loading=false;
+    // Replay the read once the setting has settled. Never replay the command.
+    if(revision!==helperRevision&&helperRevision%2===0)await refresh();
+  }
 }
 by("refresh").onclick=handle(refresh);
 by("up").onclick=handle(()=>folders(parts.slice(0,-1)));
