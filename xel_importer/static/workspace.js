@@ -49,7 +49,13 @@ const XelUI=(()=>{
       (matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"))==="dark";
     html.dataset.theme=dark?"dark":"light";
     const toggle=document.querySelector("#rail .mode");
-    toggle.replaceChildren(icon("moon"),dark?"Light mode":"Dark mode");
+    const action=dark?"Light mode":"Dark mode";
+    toggle.replaceChildren(icon("moon"),action);
+    const recovery=document.getElementById("recovery-theme");
+    if(recovery){
+      recovery.textContent=action;
+      recovery.setAttribute("aria-pressed",String(dark));
+    }
     toggle.onclick=()=>{
       for(const key of ["xel-mode","xel-appearance"])localStorage.setItem(key,dark?"light":"dark");
       theme();

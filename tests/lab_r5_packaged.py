@@ -70,6 +70,29 @@ async def exercise(method, kind, data, modes):
                         assert finish(saved)['files']==1
                         assert next((dest/mode).rglob('*.png')).read_bytes()==raw_fixture.png()
                 assert image.read_bytes()==data
+            if kind=='ext4':
+                # Independent of the workspace, run the retained archive search,
+                # inspect its one generated candidate and verify the actual export.
+                import hashlib
+                expected=b'This document belongs to a generated test fixture only.\n'
+                ref='deleted.txt:'+str(len(expected))+':'+hashlib.sha256(expected).hexdigest()
+                scans=app.state.scans
+                result=scans.request(1,key,'start-unearth',references=[ref],inspection=True)
+                deadline=time.monotonic()+120
+                while result['running']:
+                    assert time.monotonic()<deadline
+                    time.sleep(.1)
+                    result=scans.request(1,key,'status')
+                assert not result['error'] and len(result['entries'])==1,result.get('error')
+                candidate=result['entries'][0]
+                assert candidate['sha256']==hashlib.sha256(expected).hexdigest()
+                job=engine.prepare_recovery(1,key,'archive',[],'Named','carve',[candidate['id']])
+                engine.run_recovery(job)
+                assert engine.report(1,job)['state']=='completed',engine.report(1,job)['detail']
+                paths=list((dest/'Named').rglob('deleted.txt'))
+                assert len(paths)==1 and paths[0].read_bytes()==expected
+                assert image.read_bytes()==data
+                print('PASS packaged deleted ext4 export',method,flush=True)
 
 
 async def main(ext4):

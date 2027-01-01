@@ -35,6 +35,10 @@ with tempfile.TemporaryDirectory() as work:
         import base64,zlib
         fs=base/'scratch.ext4'
         run('mkfs.ext4','-q','-F','-b','4096','-O','^orphan_file',str(fs),'16M')
+        note=base/'legacy.txt'
+        note.write_bytes(b'This document belongs to a generated test fixture only.\n')
+        run('debugfs','-w','-R','write legacy.txt /deleted.txt',str(fs),cwd=base)
+        run('debugfs','-w','-R','rm /deleted.txt',str(fs),cwd=base)
         encoded=base64.b64encode(zlib.compress(fs.read_bytes()))
         script=b'EXT4_DATA='+repr(encoded).encode()+b'\n'+Path('tests/lab_r5_packaged.py').read_bytes()
         cfg=dplus.app_config(base,dict(host='192.168.10.5',keys=version,lan=dict(name='lab',mac='00',dns=''),
