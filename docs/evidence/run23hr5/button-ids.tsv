@@ -102,5 +102,5 @@ Route	Panel	Button ID	Sample label	Expected effect	C clicks	D+ clicks	Combined c
 /archive	hex-box	hex-close	Close viewer	Close the byte viewer.	2	2	2	controls
 /archive	hex-box	hex-prev	Previous 512 bytes	Read the preceding 512 bytes.	1	1	1	controls
 /archive	hex-box	hex-next	Next 512 bytes	Read the next 512 bytes.	1	1	1	controls
-/	serverbar	menu	Menu	Open or close mobile navigation. Escape restores focus.	6	6	6	history-C, history-Combined, history-D+, mobile, vm
-/archive	serverbar	open-menu	Menu	Open or close mobile navigation. Escape restores focus.	4	4	4	mobile
+/	serverbar	menu	Menu	Open or close mobile navigation. Escape restores focus.	8	8	8	history-C, history-Combined, history-D+, mobile, vm
+/archive	serverbar	open-menu	Menu	Open or close mobile navigation. Escape restores focus.	5	5	5	mobile

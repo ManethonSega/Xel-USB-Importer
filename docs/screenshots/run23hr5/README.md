@@ -40,7 +40,7 @@ This is section 6 of **Open me first.html** opened directly from the [checked R5
 
 ## Installed package on isolated hardware
 
-These views came from the 32-item R5 build in the [C and Combined boot test](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53176027373/job/164671389352) and the [D+ installation test](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53176027373/job/164671389332). The drives and addresses belong to the virtual lab.
+These views came from the 32-item R5 build in the [C and Combined boot test](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53186600360/job/164707643035) and the [D+ installation test](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53186600360/job/164709183150). The drives and addresses belong to the virtual lab.
 
 | Source | Desktop | Phone |
 | --- | --- | --- |

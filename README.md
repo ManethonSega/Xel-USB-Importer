@@ -6,13 +6,15 @@ Use a connected USB drive to copy files, save a whole disk image or look for del
 
 [Setup guide](docs/TRUENAS.md) · [R5 screenshots](docs/screenshots/run23hr5/README.md) · [32 requirements and audit](docs/R5_ACCEPTANCE.md) · [Resume screenshots](docs/screenshots/run23hr4/README.md) · [Other screenshots](docs/screenshots/run23hr3/README.md) · [R4 resume tests](docs/RUN_23H_R4.md) · [Windows and Linux](#desktop-options-w-and-l)
 
-**[Xel-USB-Importer-TrueNAS-25.10-Setup.zip](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53176027373/artifacts/18416451528)** · Run 23H-R5 · Sign into GitHub if prompted. Keep a local copy of the complete ZIP. The GitHub artifact is scheduled to expire on 1 April 2027. Open **Open me first.html** from this ZIP. For an existing installation, finish active jobs, keep the same USB method and choose **3 · Update**. [R5 setup guide](docs/TRUENAS.md) · [Check the included guide](docs/screenshots/run23hr5/R5-guide.png)
+**[Xel-USB-Importer-TrueNAS-25.10-Setup.zip](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53186600360/artifacts/18419484841)** · Run 23H-R5 · Sign into GitHub if prompted. Keep a local copy of the complete ZIP. The GitHub artifact is scheduled to expire on 1 April 2027. Open **Open me first.html** from this ZIP. For an existing installation, finish active jobs, keep the same USB method and choose **3 · Update**. [R5 setup guide](docs/TRUENAS.md) · [Check the included guide](docs/screenshots/run23hr5/R5-guide.png)
 
-ZIP SHA-256 `ad43831ed90bbbfb1431c343cb50e84d06b4bf247b04d2700b881f763a6be524`
+ZIP SHA-256 `945f1579269a25e9a72114eb29affe699c11f4637229d7a7e3dad16112a325d5`
 
 [Button guide](docs/RUN_23H_R5_CONTROLS.md) · [Workflow checks](docs/evidence/run23hr5/acceptance.txt) · [Installer verification](docs/evidence/run23hr5/acceptance-setup.txt)
 
-**Test scope.** [27 checks passed and five remain partial](docs/R5_ACCEPTANCE.md). Jobs continued with the browser closed in C, D+ and Combined. Remaining checks cover conditional controls, browsing under variable load and a separate PC shutdown followed by a TrueNAS login. The [measurement log](docs/evidence/run23hr5/acceptance-performance.txt) uses generated sources.
+**[R5 audit and 32 software checks](docs/R5_ACCEPTANCE.md)** · [Client shutdown tests](docs/evidence/run23hr5/client-vm.txt) · [Performance measurements](docs/evidence/run23hr5/performance-repeat.txt)
+
+After Xel accepts a job, you can close your browser or shut down your PC. Keep TrueNAS and Xel running, leave the original drives connected and keep the destination available. Reopen Xel to see the current progress or the finished job. Check **Transfers** before submitting again if the connection dropped. With four transfer slots available, four independent images can run together. An additional job waits for a slot. The tests used powered-off client VMs and generated media.
 
 ### Choose the right workspace
 

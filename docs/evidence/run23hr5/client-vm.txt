@@ -1,0 +1,129 @@
+Run 23H-R5 | 1b063aeedf707d9f22305fe10927a7ea6a0841c0
+https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53186600289/job/164702180601
+Generated sources on a virtual Linux server, QEMU client browser, no live NAS.
+
+Server VM amazon boot 9566098b-565f-4393-b5ea-cac80090aac4
+CLIENT_BOOT e707eda8-1dde-4757-adef-7bb01c1d2e20 9226 1798831213.2634664
+CLIENT_OFF 9226 -9 1798831214.3020794
+C mixed Chromium exited 1798831214.3021178 [('9b53d143e02b45e883e68aad9ea8125c', 'C', 'Creating disk image', 1048576)]
+CLIENT_BOOT c423db53-d461-4eb2-b090-13ee8ba17cd6 9259 1798831226.263648
+C active recovery jobs [('044e12ade45b404096565998cfecd592', 'Preparing recovery', 1798831214.1474617), ('75e48f92109147b89e7f99d32e0016c5', 'Preparing search', 1798831214.0995114), ('26f4200923574bd0a90fd92f7dd81f69', 'Preparing search', 1798831214.0867984), ('dd1cd20dded645d7a9eb6913fddbc003', 'Search finished. Review methods and results.', 1798831213.9372787)]
+CLIENT_OFF 9259 -9 1798831233.1760893
+C mixed workers released with client off 1798831233.1761107 [('9b53d143e02b45e883e68aad9ea8125c', 'C', 'Creating disk image', 1048576)]
+C fast verified offline search result a95f72b3a23c454a884d0d23f9bf73d9
+C advanced verified offline search result fda9ae497ada4e75b960012bd6c977bd
+C completed recovery jobs 1798831233.9990585 [('044e12ade45b404096565998cfecd592', 'Recovery complete', 28, 28), ('75e48f92109147b89e7f99d32e0016c5', 'Search finished. Review methods and results.', 4218880, 4218880), ('26f4200923574bd0a90fd92f7dd81f69', 'Search finished. Review methods and results.', 4218880, 4218880), ('dd1cd20dded645d7a9eb6913fddbc003', 'Search finished. Review methods and results.', 2097152, 2097152)]
+C exact output with Chromium off 1798831234.0018985 [('9b53d143e02b45e883e68aad9ea8125c', 'C', 'Verified. Ready to browse.', 4194304)]
+CLIENT_BOOT 7d553929-7d91-4edd-87ac-60ec04b84c7d 9273 1798831245.9967997
+C mixed fresh client matched all server receipts and opened 9b53d143e02b45e883e68aad9ea8125c
+CLIENT_OFF 9273 -9 1798831253.4879394
+CLIENT_BOOT eb810d5f-f704-4456-b23b-539aa92f3f13 9283 1798831265.9851246
+CLIENT_OFF 9283 -9 1798831273.024088
+D+ mixed Chromium exited 1798831273.0241241 [('ca5a98714a8745969f78de530c9a2755', 'D+', 'Creating disk image', 1048576)]
+CLIENT_BOOT 56cf329a-f905-4a49-8eab-312d4e9c027d 9301 1798831284.957431
+D+ active recovery jobs [('d2a0cbf633d24f048f523f9f88237fdf', 'Preparing recovery', 1798831272.6766639), ('45278ef64e674b049363f1dade62bf60', 'Preparing search', 1798831272.5958402), ('41cbb55971be45d4a3eb043347c94af7', 'Preparing search', 1798831272.3968427), ('e8d1aa3dccf44a5dbb5ff77a7ce217a2', 'Search finished. Review methods and results.', 1798831272.0587313)]
+CLIENT_OFF 9301 -9 1798831291.8528392
+D+ mixed workers released with client off 1798831291.8528605 [('ca5a98714a8745969f78de530c9a2755', 'D+', 'Creating disk image', 1048576)]
+D+ fast verified offline search result 54941f02eec948089da760da7a59d829
+D+ advanced verified offline search result ca40738066f542c68014c3bb173c946f
+D+ completed recovery jobs 1798831292.6705992 [('d2a0cbf633d24f048f523f9f88237fdf', 'Recovery complete', 28, 28), ('45278ef64e674b049363f1dade62bf60', 'Search finished. Review methods and results.', 4218880, 4218880), ('41cbb55971be45d4a3eb043347c94af7', 'Search finished. Review methods and results.', 4218880, 4218880), ('e8d1aa3dccf44a5dbb5ff77a7ce217a2', 'Search finished. Review methods and results.', 2097152, 2097152)]
+D+ exact output with Chromium off 1798831292.6733227 [('ca5a98714a8745969f78de530c9a2755', 'D+', 'Verified. Ready to browse.', 4194304)]
+CLIENT_BOOT 13c67672-6f2e-49e1-8c74-d2752217446d 9316 1798831304.6306245
+D+ mixed fresh client matched all server receipts and opened ca5a98714a8745969f78de530c9a2755
+CLIENT_OFF 9316 -9 1798831312.2000973
+CLIENT_BOOT 8e160080-8056-4502-babf-8cd935640a90 9328 1798831324.596627
+CLIENT_OFF 9328 -9 1798831331.7895286
+Combined mixed Chromium exited 1798831331.7895653 [('66111dc684274a0da6ebf239224a8027', 'D+', 'Creating disk image', 1048576)]
+CLIENT_BOOT 7ccb8229-d3ef-4cbb-a63d-8224b0eafead 9347 1798831343.7757525
+Combined active recovery jobs [('00a59a4c2ff74c0f956794d27ca373f3', 'Preparing recovery', 1798831331.4153025), ('b8c1b9319d2f4da1ac2aa137d4d44fa4', 'Preparing search', 1798831331.3409472), ('cd6ae63b38814da8a2bb3faddd7ec196', 'Preparing search', 1798831331.2302604), ('553c65de58ba429f82b666123fb07ebb', 'Search finished. Review methods and results.', 1798831330.8828943)]
+CLIENT_OFF 9347 -9 1798831350.6381083
+Combined mixed workers released with client off 1798831350.6381273 [('66111dc684274a0da6ebf239224a8027', 'D+', 'Creating disk image', 1048576)]
+Combined fast verified offline search result b37dda8c2c4f4981a9f30ff702310b27
+Combined advanced verified offline search result 5e25be44b9b544c8857fd3f09bb473c5
+Combined completed recovery jobs 1798831351.4550931 [('00a59a4c2ff74c0f956794d27ca373f3', 'Recovery complete', 28, 28), ('b8c1b9319d2f4da1ac2aa137d4d44fa4', 'Search finished. Review methods and results.', 4218880, 4218880), ('cd6ae63b38814da8a2bb3faddd7ec196', 'Search finished. Review methods and results.', 4218880, 4218880), ('553c65de58ba429f82b666123fb07ebb', 'Search finished. Review methods and results.', 2097152, 2097152)]
+Combined exact output with Chromium off 1798831351.457978 [('66111dc684274a0da6ebf239224a8027', 'D+', 'Verified. Ready to browse.', 4194304)]
+CLIENT_BOOT 6c248ee1-5cb7-479c-9d89-81ffa552df53 9361 1798831363.3968585
+Combined mixed fresh client matched all server receipts and opened 66111dc684274a0da6ebf239224a8027
+CLIENT_OFF 9361 -9 1798831371.070464
+CLIENT_BOOT 39a6ae36-310f-4a31-ad4a-b68a44187a1f 9371 1798831383.5689847
+CLIENT_OFF 9371 -9 1798831390.372843
+C unplug Chromium exited 1798831390.3728786 [('94371ff0f7874dfb846b5e07324ff85d', 'C', 'Queued', 0), ('43267b16746840729fdf4d80f7197a11', 'C', 'Creating disk image', 1048576), ('186b15ef4c4f411d969bc2e7f7fc41fa', 'C', 'Creating disk image', 1048576), ('297cb78a1546440a80577ebba37b1308', 'C', 'Creating disk image', 1048576), ('e10e0903cae94ad29c2063ceff287755', 'C', 'Creating disk image', 1048576)]
+CLIENT_BOOT 6b625727-e4b4-4538-9128-52d4157515d8 9394 1798831402.3245928
+CLIENT_OFF 9394 -9 1798831409.1168118
+C unplug workers released with client off 1798831409.1168532 [('94371ff0f7874dfb846b5e07324ff85d', 'C', 'Queued', 0), ('43267b16746840729fdf4d80f7197a11', 'C', 'Creating disk image', 1048576), ('186b15ef4c4f411d969bc2e7f7fc41fa', 'C', 'Creating disk image', 1048576), ('297cb78a1546440a80577ebba37b1308', 'C', 'Creating disk image', 1048576), ('e10e0903cae94ad29c2063ceff287755', 'C', 'Creating disk image', 1048576)]
+C source offline 1798831409.4174778 [('94371ff0f7874dfb846b5e07324ff85d', 'C', 'Verified. Ready to browse.', 4194304), ('43267b16746840729fdf4d80f7197a11', 'C', 'Verified. Ready to browse.', 4194304), ('186b15ef4c4f411d969bc2e7f7fc41fa', 'C', 'Verified. Ready to browse.', 4194304), ('297cb78a1546440a80577ebba37b1308', 'C', 'Verified. Ready to browse.', 4194304), ('e10e0903cae94ad29c2063ceff287755', 'C', 'Waiting for the original drive', 2097152)]
+CLIENT_BOOT 8f03bdb2-965b-4dcd-aab8-8ccd96f6bdac 9403 1798831421.40591
+CLIENT_OFF 9403 -9 1798831427.7994716
+C exact output with Chromium off 1798831428.6681414 [('94371ff0f7874dfb846b5e07324ff85d', 'C', 'Verified. Ready to browse.', 4194304), ('43267b16746840729fdf4d80f7197a11', 'C', 'Verified. Ready to browse.', 4194304), ('186b15ef4c4f411d969bc2e7f7fc41fa', 'C', 'Verified. Ready to browse.', 4194304), ('297cb78a1546440a80577ebba37b1308', 'C', 'Verified. Ready to browse.', 4194304), ('e10e0903cae94ad29c2063ceff287755', 'C', 'Verified. Ready to browse.', 4194304)]
+CLIENT_BOOT 5c591b85-7fe8-4f5b-a6fe-b1dfa7e1d002 9415 1798831440.6471946
+C unplug fresh client matched all server receipts and opened e10e0903cae94ad29c2063ceff287755
+CLIENT_OFF 9415 -9 1798831448.058089
+CLIENT_BOOT 817945c7-c257-4003-ae6d-b3dbf91fad3c 9430 1798831460.4430702
+CLIENT_OFF 9430 -9 1798831467.229505
+D+ unplug Chromium exited 1798831467.2295446 [('ef6dc79b4ff544c6b8b850548ad7b0ca', 'D+', 'Queued', 0), ('84e2514d028b446ea68ffa713b952c30', 'D+', 'Creating disk image', 1048576), ('8d84783693d84756824e6c40985bea5b', 'D+', 'Creating disk image', 1048576), ('3006dd9dd1d74bac90a884635641594c', 'D+', 'Creating disk image', 1048576), ('72088c7ac3f04f39b4849a736a17d0e3', 'D+', 'Creating disk image', 1048576)]
+CLIENT_BOOT b2ef0eea-a76f-43de-b2f1-3783d12bae5b 9452 1798831479.0231383
+CLIENT_OFF 9452 -9 1798831485.7264
+D+ unplug workers released with client off 1798831485.7264276 [('ef6dc79b4ff544c6b8b850548ad7b0ca', 'D+', 'Queued', 0), ('84e2514d028b446ea68ffa713b952c30', 'D+', 'Creating disk image', 1048576), ('8d84783693d84756824e6c40985bea5b', 'D+', 'Creating disk image', 1048576), ('3006dd9dd1d74bac90a884635641594c', 'D+', 'Creating disk image', 1048576), ('72088c7ac3f04f39b4849a736a17d0e3', 'D+', 'Creating disk image', 1048576)]
+D+ source offline 1798831485.976968 [('ef6dc79b4ff544c6b8b850548ad7b0ca', 'D+', 'Verified. Ready to browse.', 4194304), ('84e2514d028b446ea68ffa713b952c30', 'D+', 'Verified. Ready to browse.', 4194304), ('8d84783693d84756824e6c40985bea5b', 'D+', 'Verified. Ready to browse.', 4194304), ('3006dd9dd1d74bac90a884635641594c', 'D+', 'Verified. Ready to browse.', 4194304), ('72088c7ac3f04f39b4849a736a17d0e3', 'D+', 'Waiting for the original drive', 3145728)]
+CLIENT_BOOT 09599d5c-e079-4813-bb7a-18a9703c7877 9461 1798831497.8788905
+CLIENT_OFF 9461 -9 1798831504.269093
+D+ exact output with Chromium off 1798831505.6377983 [('ef6dc79b4ff544c6b8b850548ad7b0ca', 'D+', 'Verified. Ready to browse.', 4194304), ('84e2514d028b446ea68ffa713b952c30', 'D+', 'Verified. Ready to browse.', 4194304), ('8d84783693d84756824e6c40985bea5b', 'D+', 'Verified. Ready to browse.', 4194304), ('3006dd9dd1d74bac90a884635641594c', 'D+', 'Verified. Ready to browse.', 4194304), ('72088c7ac3f04f39b4849a736a17d0e3', 'D+', 'Verified. Ready to browse.', 4194304)]
+CLIENT_BOOT 6bd3347a-e0fd-4a3d-a7c6-6d64cb40ebc8 9474 1798831517.48925
+D+ unplug fresh client matched all server receipts and opened 72088c7ac3f04f39b4849a736a17d0e3
+CLIENT_OFF 9474 -9 1798831524.8067367
+CLIENT_BOOT 4c9f30ee-084a-49f5-8b34-20a131b31528 9487 1798831537.1956732
+CLIENT_OFF 9487 -9 1798831544.2716804
+Combined unplug Chromium exited 1798831544.2717195 [('c74240acd2a54fd7aa6989ed1f1e7fc8', 'D+', 'Queued', 0), ('5e1bb9d2f2964a35847312348649da4f', 'C', 'Creating disk image', 1048576), ('64df1fe605334c9fac5927b695f9b5a0', 'D+', 'Creating disk image', 1048576), ('d253f8eef42f40318e99564bbf5bec86', 'C', 'Creating disk image', 1048576), ('3a88e70f294d48a19bc118017ca07600', 'D+', 'Creating disk image', 1048576)]
+CLIENT_BOOT 26c6d628-6495-4a1c-9898-158b2bde0d10 9508 1798831556.0479248
+CLIENT_OFF 9508 -9 1798831562.920195
+Combined unplug workers released with client off 1798831562.9202187 [('c74240acd2a54fd7aa6989ed1f1e7fc8', 'D+', 'Queued', 0), ('5e1bb9d2f2964a35847312348649da4f', 'C', 'Creating disk image', 1048576), ('64df1fe605334c9fac5927b695f9b5a0', 'D+', 'Creating disk image', 1048576), ('d253f8eef42f40318e99564bbf5bec86', 'C', 'Creating disk image', 1048576), ('3a88e70f294d48a19bc118017ca07600', 'D+', 'Creating disk image', 1048576)]
+Combined source offline 1798831563.0204873 [('c74240acd2a54fd7aa6989ed1f1e7fc8', 'D+', 'Verified. Ready to browse.', 4194304), ('5e1bb9d2f2964a35847312348649da4f', 'C', 'Verified. Ready to browse.', 4194304), ('64df1fe605334c9fac5927b695f9b5a0', 'D+', 'Verified. Ready to browse.', 4194304), ('d253f8eef42f40318e99564bbf5bec86', 'C', 'Verified. Ready to browse.', 4194304), ('3a88e70f294d48a19bc118017ca07600', 'D+', 'Waiting for the original drive', 3145728)]
+CLIENT_BOOT 13b97a70-8c34-49a0-bce9-022a3f30162a 9516 1798831575.0243762
+CLIENT_OFF 9516 -9 1798831581.2650971
+Combined exact output with Chromium off 1798831582.4340355 [('c74240acd2a54fd7aa6989ed1f1e7fc8', 'D+', 'Verified. Ready to browse.', 4194304), ('5e1bb9d2f2964a35847312348649da4f', 'C', 'Verified. Ready to browse.', 4194304), ('64df1fe605334c9fac5927b695f9b5a0', 'D+', 'Verified. Ready to browse.', 4194304), ('d253f8eef42f40318e99564bbf5bec86', 'C', 'Verified. Ready to browse.', 4194304), ('3a88e70f294d48a19bc118017ca07600', 'D+', 'Verified. Ready to browse.', 4194304)]
+CLIENT_BOOT 5697bd5f-5da9-4fee-b345-11ff0ddba1d2 9524 1798831594.2676444
+Combined unplug fresh client matched all server receipts and opened 3a88e70f294d48a19bc118017ca07600
+CLIENT_OFF 9524 -9 1798831601.956186
+CLIENT_BOOT cb35fe23-4c4c-4e4b-afa9-908ef377a3a5 9533 1798831614.2762318
+CLIENT_OFF 9533 -9 1798831621.4305768
+C queue Chromium exited 1798831621.4306083 [('78045ce0225f42a5be18a8232faf82d9', 'C', 'Queued', 0), ('6b26d8d701d94071ab3421b3007a7730', 'C', 'Creating disk image', 1048576), ('e0e8a3a578464661b3d080fed0fb00f8', 'C', 'Creating disk image', 1048576), ('1aa04f3d361d46b9a579c66075b74e90', 'C', 'Creating disk image', 1048576), ('01ac352664d147a9849ce2aa8ea757b0', 'C', 'Creating disk image', 1048576)]
+CLIENT_BOOT 1e7682db-a2d7-4eaa-bcba-13058220c8f9 9555 1798831633.4212189
+CLIENT_OFF 9555 -9 1798831640.5037725
+C queue workers released with client off 1798831640.503795 [('78045ce0225f42a5be18a8232faf82d9', 'C', 'Queued', 0), ('6b26d8d701d94071ab3421b3007a7730', 'C', 'Creating disk image', 1048576), ('e0e8a3a578464661b3d080fed0fb00f8', 'C', 'Creating disk image', 1048576), ('1aa04f3d361d46b9a579c66075b74e90', 'C', 'Creating disk image', 1048576), ('01ac352664d147a9849ce2aa8ea757b0', 'C', 'Creating disk image', 1048576)]
+C verified offline handoff 78045ce0225f42a5be18a8232faf82d9 7742831f65c64cff9c8a0c1cf59b334f
+C exact output with Chromium off 1798831640.7706695 [('78045ce0225f42a5be18a8232faf82d9', 'C', 'Verified. Ready to browse.', 4218880), ('6b26d8d701d94071ab3421b3007a7730', 'C', 'Verified. Ready to browse.', 4194304), ('e0e8a3a578464661b3d080fed0fb00f8', 'C', 'Verified. Ready to browse.', 4194304), ('1aa04f3d361d46b9a579c66075b74e90', 'C', 'Verified. Ready to browse.', 4194304), ('01ac352664d147a9849ce2aa8ea757b0', 'C', 'Verified. Ready to browse.', 4194304)]
+CLIENT_BOOT 4305c72a-d66d-48d4-b2c5-194adc41d66d 9566 1798831652.7527804
+C queue fresh client matched all server receipts and opened 01ac352664d147a9849ce2aa8ea757b0
+CLIENT_OFF 9566 -9 1798831660.2386816
+CLIENT_BOOT d5ea294b-4509-4d9a-9ee1-d664dd5c3024 9577 1798831672.499374
+CLIENT_OFF 9577 -9 1798831679.5040934
+D+ queue Chromium exited 1798831679.504121 [('e342c157cfe3419d9f6589f2bb9fc720', 'D+', 'Queued', 0), ('42d34de497864bcb850a363c29791052', 'D+', 'Creating disk image', 1048576), ('b444e2dd954a45d580569ce5bd45211d', 'D+', 'Creating disk image', 1048576), ('da21cda8b5014b178eaa85d851a87572', 'D+', 'Creating disk image', 1048576), ('e5e34d71b8c140c5ade9928f154a09b6', 'D+', 'Creating disk image', 1048576)]
+CLIENT_BOOT ec8a6fc7-4dc6-4ada-85a3-5b20fe3a950f 9597 1798831691.4675503
+CLIENT_OFF 9597 -9 1798831698.2914994
+D+ queue workers released with client off 1798831698.2915282 [('e342c157cfe3419d9f6589f2bb9fc720', 'D+', 'Queued', 0), ('42d34de497864bcb850a363c29791052', 'D+', 'Creating disk image', 1048576), ('b444e2dd954a45d580569ce5bd45211d', 'D+', 'Creating disk image', 1048576), ('da21cda8b5014b178eaa85d851a87572', 'D+', 'Creating disk image', 1048576), ('e5e34d71b8c140c5ade9928f154a09b6', 'D+', 'Creating disk image', 1048576)]
+D+ verified offline handoff e342c157cfe3419d9f6589f2bb9fc720 1661613293914fe8b7bc68effdc75663
+D+ exact output with Chromium off 1798831698.6088884 [('e342c157cfe3419d9f6589f2bb9fc720', 'D+', 'Verified. Ready to browse.', 4218880), ('42d34de497864bcb850a363c29791052', 'D+', 'Verified. Ready to browse.', 4194304), ('b444e2dd954a45d580569ce5bd45211d', 'D+', 'Verified. Ready to browse.', 4194304), ('da21cda8b5014b178eaa85d851a87572', 'D+', 'Verified. Ready to browse.', 4194304), ('e5e34d71b8c140c5ade9928f154a09b6', 'D+', 'Verified. Ready to browse.', 4194304)]
+CLIENT_BOOT d0cbb08e-4a2e-4de1-85cb-ff38b5faf66a 9610 1798831710.411578
+D+ queue fresh client matched all server receipts and opened e5e34d71b8c140c5ade9928f154a09b6
+CLIENT_OFF 9610 -9 1798831717.9851217
+CLIENT_BOOT e1fe87b4-f47f-4895-ac21-39dd22028200 9619 1798831730.4394927
+CLIENT_OFF 9619 -9 1798831737.5653777
+Combined queue Chromium exited 1798831737.5654185 [('1386131bdf934624a8de909f107b8ab9', 'D+', 'Queued', 0), ('72088d060f4d4101be951721792c16d7', 'C', 'Creating disk image', 1048576), ('1ae12381e164494fb09f59dcd680fa45', 'D+', 'Creating disk image', 1048576), ('d285da7e1e08443a970f472a94da8eba', 'C', 'Creating disk image', 1048576), ('71551951741543cc80736317e54e00fc', 'D+', 'Creating disk image', 1048576)]
+CLIENT_BOOT fc8bd464-e38b-45af-99c8-0f0346829c63 9642 1798831749.4170456
+CLIENT_OFF 9642 -9 1798831756.3187814
+Combined queue workers released with client off 1798831756.3188026 [('1386131bdf934624a8de909f107b8ab9', 'D+', 'Queued', 0), ('72088d060f4d4101be951721792c16d7', 'C', 'Creating disk image', 1048576), ('1ae12381e164494fb09f59dcd680fa45', 'D+', 'Creating disk image', 1048576), ('d285da7e1e08443a970f472a94da8eba', 'C', 'Creating disk image', 1048576), ('71551951741543cc80736317e54e00fc', 'D+', 'Creating disk image', 1048576)]
+Combined verified offline handoff 1386131bdf934624a8de909f107b8ab9 5f4820fe4b0347c7870480a0ffa920dd
+Combined exact output with Chromium off 1798831756.685506 [('1386131bdf934624a8de909f107b8ab9', 'D+', 'Verified. Ready to browse.', 4218880), ('72088d060f4d4101be951721792c16d7', 'C', 'Verified. Ready to browse.', 4194304), ('1ae12381e164494fb09f59dcd680fa45', 'D+', 'Verified. Ready to browse.', 4194304), ('d285da7e1e08443a970f472a94da8eba', 'C', 'Verified. Ready to browse.', 4194304), ('71551951741543cc80736317e54e00fc', 'D+', 'Verified. Ready to browse.', 4194304)]
+CLIENT_BOOT bad4d2db-0f7a-4e9c-ae8c-a7dc242a5adf 9652 1798831768.636108
+Combined queue fresh client matched all server receipts and opened 71551951741543cc80736317e54e00fc
+CLIENT_OFF 9652 -9 1798831776.3161004
+30 distinct client boots and confirmed power cuts
+C mixed same image job IDs 1 all complete, fresh browser opened transfer
+C unplug same image job IDs 5 all complete, fresh browser opened transfer
+C queue same image job IDs 5 all complete, fresh browser opened transfer
+D+ mixed same image job IDs 1 all complete, fresh browser opened transfer
+D+ unplug same image job IDs 5 all complete, fresh browser opened transfer
+D+ queue same image job IDs 5 all complete, fresh browser opened transfer
+Combined mixed same image job IDs 1 all complete, fresh browser opened transfer
+Combined unplug same image job IDs 5 all complete, fresh browser opened transfer
+Combined queue same image job IDs 5 all complete, fresh browser opened transfer

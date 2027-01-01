@@ -92,7 +92,7 @@ Route	Panel	Observed label or family	Expected effect	C clicks	D+ clicks	Combined
 /archive#history-panel	history-panel	Move last	Reorder the selected queued job.	1	1	1	legacy
 /archive#history-panel	history-panel	Pause	Pause the selected job and keep saved work.	2	2	2	legacy, prior_image
 /archive#history-panel	history-panel	Restart scan	Start a separate retry of the interrupted scan.	1	1	1	legacy
-/archive#history-panel	history-panel	Resume	Legacy sample resume. Reject a missing source and retain the original.	0	1	1	prior_image
+/archive#history-panel	history-panel	Resume	Resume the historical image with its original authorized source and retry count. Keep the partial if the source differs or access was revoked.	0	3	3	prior_image
 /archive#history-panel	history-panel	Retry in new folder	Offer a new folder. Cancel leaves it absent. Retry creates a separate job.	0	2	2	prior_image
 /archive#history-panel	history-panel	Stop and keep files	Stop the prior import and retain existing files.	2	2	2	legacy, report
 /archive#history-panel	history-panel	Stop automatic continuation	Turn off automatic continuation for this job.	2	2	2	legacy, report

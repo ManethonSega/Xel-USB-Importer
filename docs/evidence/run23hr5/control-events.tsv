@@ -1670,8 +1670,11 @@ mobile	C	/	#home		click	button	menu	Menu
 mobile	C	/	#home		click	button	menu	Menu
 mobile	C	/	#home		click	button	menu	Menu
 mobile	C	/	#home		click	button	menu	Menu
+mobile	C	/	#home		click	button	menu	Menu
+mobile	C	/	#home		click	button	menu	Menu
 mobile	C	/	#home	NAV	click	a		File explorer
 mobile	C	/	#home		click	a	running-link	Transfers
+mobile	C	/archive	#library-panel		click	button	open-menu	Menu
 mobile	C	/archive	#library-panel		click	button	open-menu	Menu
 mobile	C	/archive	#library-panel		click	button	open-menu	Menu
 mobile	C	/archive	#library-panel		click	button	open-menu	Menu
@@ -1682,8 +1685,11 @@ mobile	D+	/	#home		click	button	menu	Menu
 mobile	D+	/	#home		click	button	menu	Menu
 mobile	D+	/	#home		click	button	menu	Menu
 mobile	D+	/	#home		click	button	menu	Menu
+mobile	D+	/	#home		click	button	menu	Menu
+mobile	D+	/	#home		click	button	menu	Menu
 mobile	D+	/	#home	NAV	click	a		File explorer
 mobile	D+	/	#home		click	a	running-link	Transfers
+mobile	D+	/archive	#library-panel		click	button	open-menu	Menu
 mobile	D+	/archive	#library-panel		click	button	open-menu	Menu
 mobile	D+	/archive	#library-panel		click	button	open-menu	Menu
 mobile	D+	/archive	#library-panel		click	button	open-menu	Menu
@@ -1694,8 +1700,11 @@ mobile	Combined	/	#home		click	button	menu	Menu
 mobile	Combined	/	#home		click	button	menu	Menu
 mobile	Combined	/	#home		click	button	menu	Menu
 mobile	Combined	/	#home		click	button	menu	Menu
+mobile	Combined	/	#home		click	button	menu	Menu
+mobile	Combined	/	#home		click	button	menu	Menu
 mobile	Combined	/	#home	NAV	click	a		File explorer
 mobile	Combined	/	#home		click	a	running-link	Transfers
+mobile	Combined	/archive	#library-panel		click	button	open-menu	Menu
 mobile	Combined	/archive	#library-panel		click	button	open-menu	Menu
 mobile	Combined	/archive	#library-panel		click	button	open-menu	Menu
 mobile	Combined	/archive	#library-panel		click	button	open-menu	Menu
@@ -1706,11 +1715,15 @@ prior_image	C	/archive	#history-panel	history-panel	click	button		Pause
 prior_image	D+	/archive	#history-panel	history-panel	click	button		Pause
 prior_image	D+	/archive	#history-panel	history-panel	click	button		Retry in new folder
 prior_image	D+	/archive	#history-panel	history-panel	click	button		Resume
+prior_image	D+	/archive	#history-panel	history-panel	click	button		Resume
 prior_image	D+	/archive	#history-panel	history-panel	click	button		Retry in new folder
+prior_image	D+	/archive	#history-panel	history-panel	click	button		Resume
 prior_image	Combined	/archive	#history-panel	history-panel	click	button		Pause
 prior_image	Combined	/archive	#history-panel	history-panel	click	button		Retry in new folder
 prior_image	Combined	/archive	#history-panel	history-panel	click	button		Resume
+prior_image	Combined	/archive	#history-panel	history-panel	click	button		Resume
 prior_image	Combined	/archive	#history-panel	history-panel	click	button		Retry in new folder
+prior_image	Combined	/archive	#history-panel	history-panel	click	button		Resume
 toggle	C	/	#preferences/pools	preferences	click	button		Use for new transfers
 toggle	C	/	#preferences/pools	preferences	click	button		Use for new transfers
 toggle	D+	/	#preferences/pools	preferences	click	button		Use for new transfers

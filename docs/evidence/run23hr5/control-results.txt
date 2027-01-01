@@ -162,17 +162,26 @@ PASS dashboard tiles and destination link Combined
 PASS running archive report links and completion Combined
 
 mobile
+PASS Escape before the initial inventory C
+PASS mobile menu retains keyboard focus across startup C /#home
 PASS mobile menu, Escape, File explorer and transfer link C /#home
+PASS mobile menu retains keyboard focus across startup C /archive#library-panel
 PASS mobile menu, Escape, File explorer and transfer link C /archive#library-panel
+PASS Escape before the initial inventory D+
+PASS mobile menu retains keyboard focus across startup D+ /#home
 PASS mobile menu, Escape, File explorer and transfer link D+ /#home
+PASS mobile menu retains keyboard focus across startup D+ /archive#library-panel
 PASS mobile menu, Escape, File explorer and transfer link D+ /archive#library-panel
+PASS Escape before the initial inventory Combined
+PASS mobile menu retains keyboard focus across startup Combined /#home
 PASS mobile menu, Escape, File explorer and transfer link Combined /#home
+PASS mobile menu retains keyboard focus across startup Combined /archive#library-panel
 PASS mobile menu, Escape, File explorer and transfer link Combined /archive#library-panel
 
 prior_image
 PASS historical archive C no sample controls
-PASS historical archive D+ empty connection refused, retry cancelled then verified in a new folder
-PASS historical archive Combined empty connection refused, retry cancelled then verified in a new folder
+PASS historical archive D+ wrong and revoked sources refused, retry cancelled then verified, partial resumed in place
+PASS historical archive Combined wrong and revoked sources refused, retry cancelled then verified, partial resumed in place
 
 toggle
 PASS both pool defaults persisted without starting a transfer C
