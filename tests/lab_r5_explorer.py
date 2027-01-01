@@ -92,6 +92,18 @@ def browser(client, image, output, method):
             print('PASS storage controls',method,flush=True)
             page.set_viewport_size(dict(width=390,height=844))
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            toggle=page.locator('#sources-toggle')
+            expect(toggle).to_be_visible()
+            if toggle.get_attribute('aria-expanded')=='false':
+                toggle.click()
+            expect(tree).to_be_visible()
+            toggle.click()
+            expect(tree).not_to_be_visible()
+            expect(toggle).to_have_attribute('aria-expanded','false')
+            toggle.click()
+            expect(tree).to_be_visible()
+            expect(toggle).to_have_attribute('aria-expanded','true')
+            print('PASS mobile source tree collapse and reopen',method,flush=True)
             assert not errors,errors
             print('PASS Explorer',method,flush=True)
         except Exception:

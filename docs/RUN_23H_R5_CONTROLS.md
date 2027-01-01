@@ -73,30 +73,51 @@ Applies to the managed TrueNAS app. C and Combined use a VM for the dedicated US
 | Image library | Browse and copy in File Explorer, recovery shortcut | Open the chosen source in the indicated workspace. |
 | Image library | Remove from library, Restore listing | Hide or restore the listing. Keep the file. |
 | Image library | Delete image only, Cancel, confirmation | Recheck the selected file. Confirmation permanently deletes that image only. Cancel leaves everything intact. Reports, maps and exported files remain. |
-| Individual tools | Search for lost files, Browse image, Search by signature, Review saved search, PhotoRec, lost partition, TSK + Unearth, Pause search | Retain legacy inspection, search and checkpoint actions. Use Deleted-file recovery for the unified workflow. |
+| Individual tools | Inspect existing records, Inspect deleted records | Show ordinary directory records or records marked deleted. Use File explorer for normal copying and Deleted-file recovery for the guided search. |
+| Individual tools | Search by signature, Pause search, Resume search, Review saved search | Identify files by content. Pause and continue a scan, or view the existing results. Names may be missing. |
+| Individual tools | PhotoRec whole image or FAT16 free space, Stop search, Restart search | Scan all readable bytes or only space marked free on a FAT16 volume. Restart repeats a stopped PhotoRec search. |
+| Individual tools | Find lost FAT16 partition | Look for a missing volume using an older Windows disk format. Inspect files without changing the partition table. |
+| Individual tools | TSK + Unearth, Optional Unearth recovery settings | Search Linux ext4 metadata. A reference name, size and digest can help identify a known file. Review inspection results before export. |
 | Individual tools | Path, Type, search, sort, view, size and date, reset, thumbnails, page arrows, select listed files, clear | Change the displayed matches or selection. |
 | Individual tools | Save search, Load, Delete | Manage the older saved search filters. Use Save results on Deleted-file recovery for a complete result list. |
 | Individual tools | Preview contents, Hex and ASCII, Hex viewer, Go to byte, previous or next sector, close | Inspect image or candidate data. No export. |
 | Individual tools | Choose destination, Change folder, Start recovery | Review a destination and explicitly export selected findings. |
-| Image details | Verification tools, checksum, stop at checkpoint, retry indexing, retry chain, tags, properties and coverage | Inspect or verify data, continue the indicated job or save tags. Use Transfers to resume managed jobs. The sample source comparison belongs to demo mode. |
+| Image details | Verify saved checksum, Retry indexing | Recheck the stored data or rebuild an interrupted image index. |
+| Image details | Stop at checkpoint | Interrupt the active imaging job and retain its partial data. Use Resume in Transfers for a managed image. |
+| Image details | Retry recovery chain | Retry the recovery step of an existing completed image after a failed handoff. This does not start a second imaging pass. |
+| Image details | Tags, properties and coverage | Review the image, its partitions and related jobs, or update searchable tags. |
+| Archive destination | Up, Back, Forward, filter, Icons, split view, swap, create folder, Use this folder | Navigate, compare or create folders. Select the destination and return to the pending archive selection. Creating a folder by itself leaves the parent selected. |
+| Archive unavailable | Close, Try again | Dismiss feedback or reload the archive after a failed start. |
+| Archive queue | Move first, Move last, Pause, Cancel, Restart scan | Reorder a waiting job. Pause retains progress. Cancel asks for confirmation. Restart scan asks for a new folder for the retry. |
+| Historical import | Stop and keep files, Stop automatic continuation | Interrupt a managed import or stop the pending automatic retry for this job only. |
+| Archive reports | View report, JSON, CSV, TEXT, Open recovery folder | Read a job record, download the selected report or open the recovered files from the completed job. |
 | Archive reports | Search, clear, history filters, mark shown as read, return to image, close report | Review records and update read state. No media deletion. |
 
 ## Audit evidence
 
-[Browser and focused test record](evidence/run23hr5/corrective-browser.txt) · [Requirements and package checks](RUN_23H_R5.md)
+[Additional three-mode checks](evidence/run23hr5/legacy-browser.txt) · [Browser and focused test record](evidence/run23hr5/corrective-browser.txt) · [Requirements and package checks](RUN_23H_R5.md)
 
 Each row below passed for C, D+ and Combined on generated media. The tests check effects, such as which file was published, which view remained open or which action was refused. A check of a dialog that ends in Cancel proves cancellation only.
 
 | Workflow | What was exercised |
 | --- | --- |
 | [Drive controls](../tests/lab_r5_drive_actions.py) | Both recovery shortcuts, three cancel paths, labels, block and unblock, release and reopen, service failure and repair, report and diagnostic downloads. Standard USB enable and disable apply to D+ and Combined. Provider filters apply to Combined. Disposable folder permissions removed and restored. |
-| [Explorer](../tests/lab_r5_explorer.py) | Image preview, return, copy, check output bytes, destination navigation, creation, explicit default, Scan pools, Create and use destination, Done, save and reopen a shortcut, forget it and verify its folder remains. Desktop and narrow viewport. |
+| [Explorer](../tests/lab_r5_explorer.py) | Image preview, return, copy, check output bytes, destination navigation, creation, explicit default, Scan pools, Create and use destination, Done, save and reopen a shortcut, forget it and verify its folder remains. Keep folders on and off, cancel folder creation, collapse and reopen the mobile tree. |
 | [Managed transfers](../tests/lab_23hr_browser.py) | Automatic inventory without provisioning, reconnect, selected copy, GNU imaging, blank folder, disconnected browsing, Back and reload, history removal and Undo. The **Image first, then recover** confirmation produced an exact disk image and a separate recovered text file matching the deleted original. Separate queue and revoke journeys exercise Move first, Pause, Resume, Stop, interrupted partial reuse, refusal to publish after revocation and no automatic restart of a revoked job. Deletion checks keep adjacent recovered files and maps. |
 | [Recovery](../tests/lab_r5_recovery.py) and [additional controls](../tests/lab_r5_controls.py) | Slow startup, Fast and Advanced, source selection, manual submission, method explanations, stop and resume, filter, selection, preview, paging, recent sessions, saved results, reload, destination navigation, folder creation, recovery and conflicting output. Checked the page stays on recovery. |
+| [Checkpoint and chain](../tests/lab_r5_legacy.py) | Stop while a reader is active. Force one failed handoff after imaging, click Retry recovery chain, check one recovery job and compare the recovered bytes. |
+| [Prior jobs and reports](../tests/lab_r5_legacy.py) | Open a related recovery report and its output folder. Test both queue directions, cancel dismissal and confirmation, pause, restart and three report downloads over HTTPS. On a seeded historical import, interrupt the job, turn off automatic continuation and close its report. |
+| [Archive controls](../tests/lab_r5_legacy.py) | Register a raw image, change sector size, search by tag, refresh and filter, reopen, switch theme in both places, reload, follow both shortcuts, dismiss a startup error and try again. |
+| [Saved image searches](../tests/lab_r5_legacy.py) | Pause and resume a signature search. Page through 501 matches, switch views, inspect thumbnails, preview a picture and reopen the search. Use the folder picker, split view, schedule and clear a time, then compare the exported files. |
+| [Manual recovery](../tests/lab_r5_legacy.py) | Open a lost FAT16 volume, browse its folder, stop and restart PhotoRec, search free space, submit an ext4 reference and export the exact deleted text. |
 | [Archive](../tests/lab_r5_archive.py) | Image and file hex, sector navigation, tags after reload, layout, path and type, sorting, views, filters, saved search, select and clear, search deleted records, checksum and retry indexing. The report follow-up used the archive history URL, exercised all job filters, search and clear, notifications, report, close and return to the image. Ordinary Transfers uses the managed page. |
 | [Performance](../deployment/truenas/capture.py) | Browser checks with a simulated host controller. CPU topology, explicit resize, stale-plan and memory protections are also checked in [resource tests](../tests/test_r5_resources.py). |
-| [Native tools](../tests/lab_r5_packaged.py) | Generated FAT16, missing partition and empty ext4 images. Correct mode selection, availability, combined evidence, reopened result and exact PNG export checked inside the packaged Linux runtime. |
+| [Native tools](../tests/lab_r5_packaged.py) | Generated FAT16, missing partition and deleted ext4 file fixtures. Correct mode selection, availability, combined evidence, reopened result and exact PNG export checked inside the packaged Linux runtime. |
 
 The manual browser run connected test fixtures to local command-line tools. It checked the request made for each method and the messages for an inappropriate filesystem or an intact partition table. The separate installed test exercises the packaged worker restrictions. A scheduled pause in the browser lab allows Stop and Resume to run against an active search. For retry indexing, the fixture puts the disposable catalog into the interrupted state, then checks the reindexed image digest.
 
-These checks cover the R5 workflows above. They do not prove every possible state of every legacy button. Examples outside the three-mode click record include a chained recovery retry after a genuine controller fault and a checkpoint stop during a physical failing-disk read. Original sample controls and desktop-only tools are outside the managed TrueNAS app.
+### Coverage boundary
+
+The table records managed workflows and the actions exercised in each one. The two previously identified gaps, Stop at checkpoint and Retry recovery chain, were exercised in all three modes using a controlled pause and an injected failure. An actual USB controller reset or failing disk was not induced. The browser test drives the UI against generated sources and local native tools. The packaged test separately checks the installed worker. A successful export from a generated volume does not predict recoverability on a damaged one.
+
+The original source comparison and original sample Resume inside the hidden demo section are outside managed TrueNAS. In C, D+ and Combined use **Transfers** for Resume. Desktop and sample setup controls are outside this run.

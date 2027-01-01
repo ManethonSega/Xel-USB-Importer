@@ -1,0 +1,117 @@
+Run 23H-R5 | Additional browser checks | 1 January 2027
+Application commit 8ed2291d62be01c89c4c589835f5090febc29f99
+GitHub Actions 53136287116, regression job 164543761479
+Ran 892 tests in 168.731s
+OK
+
+Local Chromium. Generated disks, isolated destinations and simulated USB inventory.
+FastAPI served the actual pages and handlers. The archive queue and download checks
+used a loopback HTTPS server. The remaining jobs used the ASGI test client.
+Controlled delays allowed checkpoint and scan controls to be clicked during work.
+Injected one failed recovery handoff and a single failed startup request.
+The prior import case seeds a historical review and ready-to-continue event.
+Local manual recovery used an adapter to the native command-line tools.
+The separate packaged worker checks below ran under the installed restrictions.
+No performance measurement on physical drives or destructive hardware fault injection.
+
+Explorer including mobile tree, folder cancellation and output path review
+PASS storage controls C
+PASS mobile source tree collapse and reopen C
+PASS Explorer C
+PASS storage controls D+
+PASS mobile source tree collapse and reopen D+
+PASS Explorer D+
+PASS storage controls Combined
+PASS mobile source tree collapse and reopen Combined
+PASS Explorer Combined
+
+Legacy browser checks | C
+PASS archive order, pause, cancel, restart, exact export and three report downloads C
+PASS active checkpoint stop C
+PASS related recovery report and open recovery folder C
+PASS retry chain, one recovery and exact bytes C
+PASS pause, resume, both pagers, thumbnails, picture preview and reopen C
+PASS archive folder choice, schedule edit and metadata export C
+PASS registration, tag search, refresh, saved filter, theme and shortcuts C
+PASS retained fixture signature controls and PNG export C
+PASS temporary outage, dismiss and reload archive C
+PASS historical managed import, stop, disable continuation, open and close report C
+PASS missing FAT16 volume, contents, unchanged image C
+PASS PhotoRec whole C
+PASS PhotoRec free C
+PASS ext4 options, named deleted candidate, exact recovery bytes C
+
+Legacy browser checks | D+
+PASS archive order, pause, cancel, restart, exact export and three report downloads D+
+PASS active checkpoint stop D+
+PASS related recovery report and open recovery folder D+
+PASS retry chain, one recovery and exact bytes D+
+PASS pause, resume, both pagers, thumbnails, picture preview and reopen D+
+PASS archive folder choice, schedule edit and metadata export D+
+PASS registration, tag search, refresh, saved filter, theme and shortcuts D+
+PASS retained fixture signature controls and PNG export D+
+PASS temporary outage, dismiss and reload archive D+
+PASS historical managed import, stop, disable continuation, open and close report D+
+PASS missing FAT16 volume, contents, unchanged image D+
+PASS PhotoRec whole D+
+PASS PhotoRec free D+
+PASS ext4 options, named deleted candidate, exact recovery bytes D+
+
+Legacy browser checks | Combined
+PASS archive order, pause, cancel, restart, exact export and three report downloads Combined
+PASS active checkpoint stop Combined
+PASS related recovery report and open recovery folder Combined
+PASS retry chain, one recovery and exact bytes Combined
+PASS pause, resume, both pagers, thumbnails, picture preview and reopen Combined
+PASS archive folder choice, schedule edit and metadata export Combined
+PASS registration, tag search, refresh, saved filter, theme and shortcuts Combined
+PASS retained fixture signature controls and PNG export Combined
+PASS temporary outage, dismiss and reload archive Combined
+PASS historical managed import, stop, disable continuation, open and close report Combined
+PASS missing FAT16 volume, contents, unchanged image Combined
+PASS PhotoRec whole Combined
+PASS PhotoRec free Combined
+PASS ext4 options, named deleted candidate, exact recovery bytes Combined
+
+Packaged recovery | shared Linux runtime | GitHub job 164546268158
+PASS packaged deleted ext4 export C
+PASS R5 packaged recovery C
+PASS packaged deleted ext4 export D+
+PASS R5 packaged recovery D+
+PASS packaged deleted ext4 export Combined
+PASS R5 packaged recovery Combined
+
+Installed boot and Combined concurrency | GitHub job 164546268137
+PASS: manager accepted actual empty Linux bridge and resumed without another commit
+PASS: verified the private guest directly over the live bridge
+PASS: direct local access by name and address without browser pairing 192.168.10.5
+PASS: managed USB home and live CPU, RAM, queue and rate changes verified
+PASS: direct local access by name and address without browser pairing 192.168.11.9
+PASS: changed live server IP with no portal or VM restart
+PASS: UEFI boot 1, isolated guest, authenticated TLS response
+PASS: verified the private guest directly over the live bridge
+PASS: direct local access by name and address without browser pairing 192.168.11.9
+PASS: managed USB home and live CPU, RAM, queue and rate changes verified
+PASS: UEFI boot 2, isolated guest, authenticated TLS response
+PASS: private SMB endpoint listening on bridge
+PASS: verified the private guest directly over the live bridge
+PASS: direct local access by name and address without browser pairing 192.168.11.9
+PASS: managed USB home and live CPU, RAM, queue and rate changes verified
+PASS: direct local access by name and address without browser pairing 192.168.11.9
+PASS: installed interface C browser
+PASS: installed interface C transfer
+PASS: independent saved image extract verified after USB release
+PASS: independent saved image metadata verified after USB release
+PASS: installed interface C library
+PASS: emulated four-port controller, parallel verified imports, deleted-file recovery and complete image over SMB 3.1.1
+PASS: UEFI boot 3, isolated guest, authenticated TLS response
+PASS: verified the private guest directly over the live bridge
+PASS: direct local access by name and address without browser pairing 192.168.11.9
+PASS: managed USB home and live CPU, RAM, queue and rate changes verified
+PASS: direct local access by name and address without browser pairing 192.168.11.9
+PASS: new C install, authorized archive, two managed USB devices, direct launch
+PASS: UEFI boot 4, isolated guest, authenticated TLS response
+PASS: installed interface Combined sources
+PASS: Combined concurrent verified file copy and blank-folder imaging, card copy
+PASS: Combined concurrent verified file copy and blank-folder imaging, card image
+PASS: Combined reload, guest reader over private link and simulated standard ports

@@ -83,6 +83,18 @@ def checkpoint(page, app, output, method):
         found = list(output.glob('Retry-recovered-*/**/*OST.TXT'))
         assert len(found)==1 and found[0].read_bytes()==expected,found
         assert (output/'Retry'/'disk.img').read_bytes()==raw_fixture.whole_disk(other.medium)
+        page.locator("#image-close").click()
+        page.locator("#image-library button").filter(has_text="Retry").click()
+        expect(page.locator("#image-detail-panel")).to_be_visible()
+        page.locator('#image-properties summary').click()
+        page.locator('#image-linked-jobs button').filter(has_text='recovery').click()
+        receipt=page.locator('#recovery-receipt')
+        expect(receipt).to_contain_text('Recovery complete')
+        expect(receipt).to_contain_text(found[0].relative_to(output).parts[0])
+        receipt.get_by_role('button',name='Open recovery folder').click()
+        expect(page.locator('#path')).to_be_visible()
+        expect(page.locator('#path')).to_contain_text(found[0].relative_to(output).parts[0])
+        print('PASS related recovery report and open recovery folder',method,flush=True)
         print('PASS retry chain, one recovery and exact bytes',method,flush=True)
 
 
@@ -138,6 +150,9 @@ def signature(page, app, output, method):
     page.reload()
     review=submit(page,'signature-search','/search/status')
     assert review['total']==501 and not review['running']
+    page.locator('#image-close').click()
+    page.locator('#saved-only').check()
+    expect(page.locator('#image-library')).to_contain_text('Signature')
     print('PASS pause, resume, both pagers, thumbnails, picture preview and reopen',method,flush=True)
 
 
@@ -252,6 +267,142 @@ def ext4_buttons(page,app,output,method):
     print('PASS ext4 options, named deleted candidate, exact recovery bytes',method,flush=True)
 
 
+def prior_import(page,app,output,method):
+    # Generate a historical managed import. Reproduce the persisted handoff
+    # state without asking the lab to reconnect an actual USB device.
+    from xel_importer.auto_resume import waiting
+    adapter=SyntheticAdapter(app.state.db)
+    source=adapter.discover()[0]
+    adapter.approve(source.id,1)
+    with patch.object(app.state.imports,'adapter',adapter):
+        j=app.state.imports.prepare(1,source.id,'archive',[],'Previous',None)
+        app.state.jobs.submit(j,not_before=time.time()+3600)
+        with app.state.db.connect() as db:
+            db.execute("INSERT INTO events(job_id,kind,detail,created) VALUES(?,?,?,?)",
+                       (j,'reviewed-import','Historical import',time.time()))
+        page.goto(ORIGIN+'/archive#history-panel')
+        row=page.locator('#jobs [data-job-id="'+j+'"]')
+        def press(name):
+            with page.expect_response(lambda r:r.url.endswith('/'+j+'/action')) as event:
+                row.get_by_role('button',name=name,exact=True).click()
+            assert event.value.ok,event.value.text()
+        press('Stop and keep files')
+        with app.state.db.connect() as db:
+            assert db.execute('SELECT state FROM jobs WHERE id=?',(j,)).fetchone()[0]=='interrupted'
+            db.execute("INSERT INTO events(job_id,kind,detail,created) VALUES(?,?,?,?)",
+                       (j,'resume-ready','Simulated earlier disconnect',time.time()))
+            assert waiting(db,j)
+        page.reload()
+        press('Stop automatic continuation')
+        with app.state.db.connect() as db:
+            assert not waiting(db,j)
+        expect(row.get_by_role('button',name='Stop automatic continuation')).to_have_count(0)
+        row.get_by_role('button',name='View report').click()
+        expect(page.locator('#report-panel')).to_be_visible()
+        page.locator('#close-report').click()
+        expect(page.locator('#history-panel')).to_be_visible()
+        print('PASS historical managed import, stop, disable continuation, open and close report',method,flush=True)
+
+
+def queue_over_https(browser,method,settings):
+    # Chromium sends <a download> requests outside Playwright's page route.
+    # Run the real ASGI app on loopback to inspect the downloaded bytes.
+    import socket
+    import subprocess
+    import uvicorn
+    with socket.socket() as sock, tempfile.TemporaryDirectory() as work:
+        sock.bind(('127.0.0.1',0))
+        port=sock.getsockname()[1]
+        origin=f'https://127.0.0.1:{port}'
+        base=Path(work)
+        subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1',
+                        '-subj','/CN=localhost','-keyout',str(base/'test.key'),'-out',str(base/'test.crt')],
+                        check=True,stderr=subprocess.PIPE)
+        with (patch.dict(os.environ,settings),patch('test_r5_recovery.ORIGIN',origin),
+              patch.object(usb.c_authority,'admin_status',return_value=dict(
+                  state='docker-hotplug' if method!='C' else 'disposable-qualification',sources=[])),
+              patch.object(usb,'inventory',return_value=[])):
+            app=prepare(base,'C' if method=='C' else 'D+')
+            server=uvicorn.Server(uvicorn.Config(app,host='127.0.0.1',port=port,
+                    ssl_keyfile=str(base/'test.key'),ssl_certfile=str(base/'test.crt'),log_level='error'))
+            thread=threading.Thread(target=server.run,kwargs={'sockets':[sock]},daemon=True)
+            thread.start()
+            page=browser.new_page(ignore_https_errors=True)
+            errors=[]
+            page.on('pageerror',lambda e: errors.append(str(e)))
+            try:
+                until(lambda:server.started,bool,15)
+                archive_queue(page,app,base/'output',method,origin)
+                assert not errors,errors
+            finally:
+                page.close()
+                server.should_exit=True
+                thread.join(20)
+                assert not thread.is_alive()
+
+
+def archive_queue(page,app,output,method,origin):
+    data=raw_fixture.whole_disk('fixture-a')
+    key=register(app,output,'Queued',data)
+    engine=app.state.archives
+    ids=[]
+    for name in ('Early','Late'):
+        j=engine.prepare_recovery(1,key,'archive',[],name,'metadata')
+        app.state.jobs.submit(j,not_before=time.time()+3600)
+        ids.append(j)
+    def order():
+        with app.state.db.connect() as db:
+            return [r[0] for r in db.execute("SELECT job_id FROM job_controls WHERE job_id IN (?,?) ORDER BY queue_order",ids)]
+    page.goto(origin+'/archive#history-panel')
+    def item(j):
+        return page.locator('#jobs [data-job-id="'+j+'"]')
+    def action(j,name):
+        with page.expect_response(lambda r:r.url.endswith('/'+j+'/action')) as event:
+            item(j).get_by_role('button',name=name,exact=True).click()
+        assert event.value.ok,event.value.text()
+    assert order()==ids
+    action(ids[0],'Move last')
+    assert order()==ids[::-1]
+    action(ids[0],'Move first')
+    assert order()==ids
+    action(ids[0],'Pause')
+    assert engine.report(1,ids[0])['state']=='interrupted'
+    page.once('dialog',lambda dialog:dialog.dismiss())
+    item(ids[1]).get_by_role('button',name='Cancel').click()
+    assert engine.report(1,ids[1])['state']=='queued'
+    page.once('dialog',lambda dialog:dialog.accept())
+    action(ids[1],'Cancel')
+    assert engine.report(1,ids[1])['state']=='cancelled'
+    page.once('dialog',lambda dialog:dialog.accept('Restarted'))
+    with page.expect_response(lambda r:r.url.endswith('/'+ids[0]+'/retry')) as event:
+        item(ids[0]).get_by_role('button',name='Restart scan').click()
+    assert event.value.ok,event.value.text()
+    new=event.value.json()['job']
+    report=until(lambda:engine.report(1,new),lambda r:r['state'] in ('completed','failed','interrupted'))
+    assert report['state']=='completed',report['detail']
+    assert next((output/'Restarted').rglob('*OST.TXT')).read_bytes()==b'Deleted but still recoverable on fixture-a\n'
+    assert (output/'Queued.img').read_bytes()==data
+    for fmt in ('JSON','CSV','TEXT'):
+        with page.expect_download() as dl:
+            item(new).get_by_role('link',name=fmt+' report').click()
+        assert dl.value.path().stat().st_size>0
+    print('PASS archive order, pause, cancel, restart, exact export and three report downloads',method,flush=True)
+
+
+def outage(page,app,output,method):
+    # Close the previous page's job poller before intercepting the initial load.
+    page.goto('about:blank')
+    page.route("**/api/jobs",lambda r:r.fulfill(status=503,json={"detail":"Temporary outage"}),times=1)
+    page.goto(ORIGIN+'/archive#library-panel')
+    expect(page.locator('#load-failed')).to_be_visible(timeout=12000)
+    page.locator('#dismiss').click()
+    expect(page.locator('#feedback')).to_be_hidden()
+    page.locator('#try-again').click()
+    expect(page.locator('#library-panel')).to_be_visible()
+    expect(page.locator('#load-failed')).to_be_hidden()
+    print('PASS temporary outage, dismiss and reload archive',method,flush=True)
+
+
 def library(page,app,output,method):
     data=raw_fixture.whole_disk('fixture-b')
     (output/'sample.img').write_bytes(data)
@@ -275,7 +426,7 @@ def library(page,app,output,method):
     page.locator('#saved-only').check()
     expect(listing).to_contain_text('No saved searches match')
     page.locator('#saved-only').uncheck()
-    listing.locator('button').click()
+    listing.locator('button').filter(has_text='Legacy').click()
     expect(page.locator('#image-title')).to_contain_text('Legacy')
     page.locator('#recovery-theme').click()
     expect(page.locator('html')).to_have_attribute('data-theme','dark')
@@ -283,13 +434,16 @@ def library(page,app,output,method):
     expect(page.locator('#recovery-theme')).to_have_attribute('aria-pressed','true')
     page.reload()
     expect(page.locator('#recovery-theme')).to_have_text('Light mode')
+    if os.getenv('R5_THEME_GALLERY'):
+        expect(page.locator('#image-title')).to_contain_text('Legacy')
+        page.screenshot(path=Path(os.environ['R5_THEME_GALLERY'])/(method.replace('+','')+'-library-dark.png'))
     page.locator('#rail .mode').click()
     expect(page.locator('html')).to_have_attribute('data-theme','light')
     expect(page.locator('#recovery-theme')).to_have_text('Dark mode')
     expect(page.locator('#recovery-theme')).to_have_attribute('aria-pressed','false')
     page.locator('#image-close').click()
     expect(listing).to_be_visible()
-    listing.locator('button').click()
+    listing.locator('button').filter(has_text='Legacy').click()
     page.locator('#open-explorer').click()
     expect(page.locator('#files')).to_contain_text('DOCS',timeout=30000)
     assert page.url.endswith('#browser')
@@ -321,6 +475,11 @@ def exercise(browser, method, tests):
     settings={'XEL_MANAGED_USB':'1'}
     if method=='Combined':
         settings['XEL_COMBINED']='[4,4]'
+    if archive_queue in tests:
+        queue_over_https(browser,method,settings)
+        tests=[test for test in tests if test is not archive_queue]
+        if not tests:
+            return
     with (tempfile.TemporaryDirectory() as work, patch.dict(os.environ,settings),
           patch.object(usb.c_authority,'admin_status',return_value=dict(
               state='docker-hotplug' if method!='C' else 'disposable-qualification',sources=[])),
@@ -354,7 +513,7 @@ def exercise(browser, method, tests):
 
 
 def main():
-    suites = [checkpoint, signature, destination, library]
+    suites = [checkpoint, signature, destination, library, outage, archive_queue, prior_import]
     if os.getenv('R5_NATIVE_BUTTONS')=='1':
         suites.append(native_buttons)
     if os.getenv('R5_EXT4_FIXTURE'):

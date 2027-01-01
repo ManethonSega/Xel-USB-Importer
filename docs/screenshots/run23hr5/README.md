@@ -8,6 +8,12 @@ Choose a view to open the full screenshot. Chromium used disposable images, fold
 | D+ | [Copy from image](D-explorer.png) | [Open destination](D-destination.png) | [Reopen results](D-recovery.png) | [App and server](D-resources.png) | [Phone](D-phone.png) |
 | Combined | [Copy from image](Combined-explorer.png) | [Open destination](Combined-destination.png) | [Reopen results](Combined-recovery.png) | [App and server](Combined-resources.png) | [Phone](Combined-phone.png) |
 
+## Image library in dark mode
+
+Both theme buttons offer **Light mode** after reloading the image. Select the image or use either theme button without changing the current recovery selection.
+
+[C](C-library-dark.png) · [D+](D-library-dark.png) · [Combined](Combined-library-dark.png)
+
 ## Included in the corrected download
 
 This is section 5 of **Open me first.html** opened directly from the [checked R5 package](../../RUN_23H_R5.md). The accompanying **TRUENAS.md** includes the method table and update instructions.
