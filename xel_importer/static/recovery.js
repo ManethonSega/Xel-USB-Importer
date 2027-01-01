@@ -54,10 +54,14 @@ window.XelRecovery=(()=>{
   function error(e){el("error").hidden=!e;label("error",e?.message);}
   function bind(k,fn,event="onclick"){
     el(k)[event]=async()=>{
-      if(el(k).dataset.lock)return;
-      el(k).dataset.lock="1";error();
+      // Lock commands against duplicate submission. Changes to live fields
+      // must always issue a new request and invalidate the preceding reply.
+      const command=event==="onclick";
+      if(command&&el(k).dataset.lock)return;
+      if(command)el(k).dataset.lock="1";
+      error();
       try{await fn();}catch(e){error(e);}
-      finally{delete el(k).dataset.lock;controls();}
+      finally{if(command)delete el(k).dataset.lock;controls();}
     };
   }
   function controls(){
@@ -71,7 +75,7 @@ window.XelRecovery=(()=>{
     el("save").disabled||=!run||isDrive();
     el("all").disabled||=!run;
     el("recover").disabled||=!chosen.size||!prefix;
-    el("up").disabled=!path.length;
+    el("up").disabled=!prefix||!path.length;
     el("create").disabled=!prefix||!el("folder").value.trim();
     el("stop").hidden=!waiting;
     el("resume").hidden=waiting||!run||!listing||listing.scanComplete;
@@ -100,13 +104,16 @@ window.XelRecovery=(()=>{
     const stamp=++browsing,root=el("root").value;
     prefix="";controls();label("folders","");label("path","");
     if(!root)return;
-    const r=await request("usb",{action:"folders",root,parts});
-    if(stamp!==browsing)return;
+    const current=()=>stamp===browsing&&root===el("root").value;
+    let r;
+    try{r=await request("usb",{action:"folders",root,parts});}
+    catch(e){if(current())throw e;return;}
+    if(!current())return;
     path=parts;prefix=r.prefix||el("root").selectedOptions[0].text;
     label("path",[prefix,...path].join("/"));
     el("folders").replaceChildren(...r.names.map(name=>button(name+"  ›",()=>folders([...parts,name]))));
     if(!r.names.length)label("folders","No subfolders here.");
-    controls();
+    controls();return true;
   }
   bind("up",()=>folders(path.slice(0,-1)));
   bind("root",()=>folders([]),"onchange");
@@ -347,7 +354,9 @@ window.XelRecovery=(()=>{
   async function update(load=false){
     clearTimeout(timer);
     const stamp=++ticket;
-    const r=await call("results",{...filters(),page,job:report});
+    let r;
+    try{r=await call("results",{...filters(),page,job:report});}
+    catch(e){if(stamp===ticket)throw e;return;}
     if(stamp!==ticket)return;
     if(load){
       const mode=document.querySelector('input[name=rmode][value="'+r.mode+'"]');
@@ -367,7 +376,7 @@ window.XelRecovery=(()=>{
     const measured=r.progressTotal>0;
     const pct=measured?percent(r.done,r.progressTotal,waiting||!!r.error||r.kind==="scan"&&!r.complete):"";
     const detail=measured?(r.kind==="export"?"Export ":"Scan ")+pct+" · "+size(r.done||0)+" / "+size(r.progressTotal):"";
-    label("status",[r.stage,detail,r.current||"",r.kind==="export"?r.destination:"",r.files?r.files+" files recovered":"",...(r.skipped||[]).map(s=>"Skipped "+s),r.error].filter(Boolean).join(" · "));
+    label("status",[r.stage,detail,r.current||"",r.kind==="export"?r.destination:"",r.files===1?"1 file recovered":r.files?r.files+" files recovered":"",...(r.skipped||[]).map(s=>"Skipped "+s),r.error].filter(Boolean).join(" · "));
     el("methods").replaceChildren(...Object.entries(r.methods||{}).map(([m,v])=>text("div",m+" · "+v)));
     el("meter").hidden=!waiting&&!measured;
     if(r.progressTotal){el("meter").max=r.progressTotal;el("meter").value=r.done||0;}
@@ -403,8 +412,8 @@ window.XelRecovery=(()=>{
     const ex=listing.export;
     if(![...el("root").options].some(o=>o.value===ex.root))throw Error("Reconnect the original destination first.");
     el("root").value=ex.root;
-    await folders(ex.parts);
-    if(listing?.export!==ex||!prefix)return;
+    const loaded=await folders(ex.parts);
+    if(!loaded||listing?.export!==ex||!prefix)return;
     el("folder").value=ex.folder;
     chosen.clear();
     for(const id of ex.selected.slice(ex.processed||0))chosen.add(id);
