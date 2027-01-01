@@ -6,7 +6,7 @@ test "${RUNNER_ENVIRONMENT:-}" = github-hosted
 test -n "$RUNNER_TEMP"
 lab=$(mktemp -d "$RUNNER_TEMP/xel-client.XXXXXX")
 export XEL_CLIENT_VM=$lab
-trap 'rm -rf "$lab"' EXIT
+trap 'tail -c 2300 "$lab/serial" 2>/dev/null || true; rm -rf "$lab"' EXIT
 sudo apt-get update -qq
 sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends linux-image-virtual qemu-system-x86 busybox-static socat cpio zstd
 if test -e /dev/kvm; then sudo setfacl -m "u:$USER:rw" /dev/kvm; fi
@@ -28,6 +28,8 @@ echo 'root:x:0:0:root:/root:/bin/sh' > "$root/etc/passwd"
 echo '127.0.0.1 localhost' > "$root/etc/hosts"
 echo 'hosts: files dns' > "$root/etc/nsswitch.conf"
 cp /usr/bin/socat "$root/bin/"
+# Chromium also loads NSS and cryptographic modules on demand for TLS.
+cp -L /usr/lib/x86_64-linux-gnu/{libnss*,libsoftokn*,libfreebl*,libsqlite3*,libsmime*}.so* "$root/chrome/"
 ldd "$browser"
 for file in "$browser" /usr/bin/socat "$root"/chrome/*.so; do
   test -f "$file" || continue
@@ -65,7 +67,7 @@ echo "CLIENT_BOOT $(cat /proc/sys/kernel/random/boot_id)"
 socat TCP-LISTEN:9223,reuseaddr,fork TCP:127.0.0.1:9222 &
 export LD_LIBRARY_PATH=/chrome
 GUEST
-echo "exec /chrome/$(basename "$browser") --no-sandbox --disable-gpu --disable-dev-shm-usage --no-first-run --disable-background-networking --user-data-dir=/tmp/profile --remote-debugging-port=9222 about:blank" >> "$root/init"
+echo "exec /chrome/$(basename "$browser") --no-sandbox --ignore-certificate-errors --enable-logging=stderr --disable-gpu --disable-dev-shm-usage --no-first-run --disable-background-networking --user-data-dir=/tmp/profile --remote-debugging-port=9222 about:blank" >> "$root/init"
 chmod +x "$root/init"
 (cd "$root";find . -print0 | cpio --null -o -H newc --quiet |gzip -1 > "$lab/initrd")
 PYTHONPATH=.:tests python -u tests/lab_r5_offline.py

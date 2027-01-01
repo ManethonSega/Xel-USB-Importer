@@ -118,14 +118,18 @@ def run(pw,mode,scenario="queue"):
                 for d in batch:
                     args=dict(action='image',connection=d['connection'],parts=[],root='archive',folder=d['medium'],requestId=d['connection'])
                     if d==devices[0]:
-                        def drop(route):
-                            result=route.fetch()
-                            assert result.ok
-                            route.abort('connectionclosed')
-                        page.route('**/api/usb?drop=reply',drop,times=1)
+                        # Intercept the response in Chromium so the request
+                        # originates on the guest network even under QEMU.
+                        cdp=page.context.new_cdp_session(page)
+                        def lose(event):
+                            assert event['responseStatusCode']==200
+                            cdp.send('Fetch.failRequest',dict(requestId=event['requestId'],errorReason='ConnectionClosed'))
+                        cdp.on('Fetch.requestPaused',lose)
+                        cdp.send('Fetch.enable',dict(patterns=[dict(urlPattern='*/api/usb?drop=reply',requestStage='Response')]))
                         try:call('usb?drop=reply',**args)
                         except Exception as e:assert 'Failed to fetch' in str(e),e
                         else:raise AssertionError('Expected connection loss')
+                        cdp.detach()
                         receipt=call('usb',action='lookup',requestId=d['connection'])
                         assert receipt.get('job') and receipt==call('usb',**args)
                     else:call('usb',**args)
