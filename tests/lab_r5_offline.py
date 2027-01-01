@@ -1,4 +1,4 @@
-"""Loopback HTTPS. Stop Chromium processes while the real server workers hold generated drives."""
+"""HTTPS. Stop Chromium or power off its VM while the real server workers hold generated drives."""
 import os
 from contextlib import contextmanager
 from test_r5_recovery import DATA,register
@@ -17,6 +17,8 @@ from playwright.sync_api import sync_playwright,expect
 from test_r5_recovery import prepare,usb
 
 def run(pw,mode,scenario="queue"):
+    guest=bool(os.getenv('XEL_CLIENT_VM'))
+    host='10.0.2.2' if guest else '127.0.0.1'
     size=4*1024**2
     devices=[dict(connection=str(i)*32,eligible=True,read_only=True,model=f'Disk {i}',
                   sector=512,bytes=size,port=str(i),observation=str(i)*64,medium=str(i),
@@ -28,7 +30,7 @@ def run(pw,mode,scenario="queue"):
     def hold(task,*args,**kwargs):
         with real_reader(task,*args,**kwargs) as obj:
             entered.add(task.key)
-            if not gate.wait(90):raise TimeoutError('No browser shutdown')
+            if not gate.wait(300):raise TimeoutError('No browser shutdown')
             yield obj
     entered=set()
     meter=usb.meter
@@ -36,7 +38,7 @@ def run(pw,mode,scenario="queue"):
         meter(row,phase,count,total)
         if phase=='Creating disk image' and count and row['medium'] not in entered:
             entered.add(row['medium'])
-            if not gate.wait(90):raise TimeoutError('No browser shutdown')
+            if not gate.wait(300):raise TimeoutError('No browser shutdown')
     def channel(item,active):
         stream=object.__new__(usb.QualificationReader)
         stream.record=SimpleNamespace(size=size,sector=512)
@@ -52,7 +54,7 @@ def run(pw,mode,scenario="queue"):
     with socket.socket() as sock,tempfile.TemporaryDirectory() as work:
         sock.bind(('127.0.0.1',0))
         port=sock.getsockname()[1]
-        origin=f'https://127.0.0.1:{port}'
+        origin=f'https://{host}:{port}'
         base=Path(work)
         subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1',
             '-subj','/CN=localhost','-keyout',str(base/'key'),'-out',str(base/'crt')],check=True,stderr=subprocess.PIPE)
@@ -73,7 +75,11 @@ def run(pw,mode,scenario="queue"):
                     time.sleep(.05)
                 raise TimeoutError(app.state.usb.history)
             def connect():
-                b=pw.chromium.launch(executable_path=os.getenv('TEST_CHROMIUM'))
+                if guest:
+                    from lab_r5_client import Client
+                    b=Client(pw)
+                else:
+                    b=pw.chromium.launch(executable_path=os.getenv('TEST_CHROMIUM'))
                 page=b.new_page(ignore_https_errors=True,viewport=dict(width=1440,height=1080))
                 page.goto(origin)
                 expect(page.locator('#overview')).to_contain_text('Jobs on TrueNAS',timeout=20000)
@@ -157,6 +163,7 @@ def run(pw,mode,scenario="queue"):
                     page.screenshot(path=Path(os.environ['RECOVERY_GALLERY'])/(mode+'-live.png'))
                 b.close()
                 if unplug:present.remove(batch[0])
+                print(mode,scenario,'workers released with client off',time.time(),report(),flush=True)
                 gate.set()
                 until(lambda:not app.state.usb.active)
                 until(lambda:not app.state.recovery.active)
@@ -186,6 +193,8 @@ def run(pw,mode,scenario="queue"):
                 b,page=connect()
                 expect(page.locator('#overview .server-job')).to_have_count(5)
                 assert len(app.state.usb.history)==len(batch)
+                assert {r[0] for r in report()}=={r[0] for r in before}
+                assert all(row.get('image') for row in app.state.usb.history)
                 if mixed:
                     assert rows==recovery('monitor')['jobs']
                     for row in rows:expect(page.locator('#overview')).to_contain_text(row['stage'])
