@@ -2,6 +2,14 @@
 
 Applies to the managed TrueNAS app. C and Combined use a VM for the dedicated USB card. Standard USB on D+ and Combined uses the host helper. The table groups buttons with the same effect, including controls that appear only during a job. A label shown in multiple places has the effect for its own row. None of the workflows writes back to the original USB drive.
 
+[2 January checklist by mode](evidence/run23hr5/january-buttons.tsv) · [Recorded browser events](evidence/run23hr5/january-clicks.tsv) · [Outcomes and scope](R5_CHECKS.md)
+
+**Recovery destination and filters.** The most recent choice wins. Check the displayed output path before selecting **Recover selected**. The **Create folder** action writes the named folder immediately. Leave the field blank to use the folder shown.
+
+**Use standard USB ports.** In D+ and Combined, wait for the service to confirm the setting. If a change is refused, Xel restores the previous checkbox and explains why. The dedicated controller remains separate.
+
+### Previous evidence
+
 [105 named controls](evidence/run23hr5/button-ids.tsv) · [Other button labels by context](evidence/run23hr5/button-labels.tsv) · [Browser events](evidence/run23hr5/control-events.tsv) · [Checked outcomes](evidence/run23hr5/control-results.txt)
 
 The two tables show the expected action, click counts by mode and test suites. Names of sample folders and images identify examples. Zero clicks can reflect a different mode. For example, Card and Standard USB filters only appear together in Combined. The [acceptance audit](R5_ACCEPTANCE.md) explains exceptions and the difference between clicking and checking the resulting data.

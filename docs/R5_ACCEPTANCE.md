@@ -1,6 +1,10 @@
 # Run 23H-R5 | Acceptance audit
 
-**Current R5 update** · [Setup ZIP](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53203354062/artifacts/18427437522) · [Startup, performance and verification](R5_STARTUP_AND_TRANSFERS.md) · [Updated application](https://github.com/ManethonSega/Xel-USB-Importer/tree/eb49672dd4757872adb754315049858a842cf4e6)
+**2 January 2027** · [Current R5 checks, fixes and exceptions](R5_CHECKS.md) · [Setup ZIP](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53214758064/artifacts/18431358326)
+
+The original review missed two timing failures. The new record supersedes the earlier decision for destination selection, result filtering and the standard USB status control. The older evidence remains available below.
+
+**Previous startup and transfer update** · [Setup ZIP](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53203354062/artifacts/18427437522) · [Startup, performance and verification](R5_STARTUP_AND_TRANSFERS.md) · [Updated application](https://github.com/ManethonSega/Xel-USB-Importer/tree/eb49672dd4757872adb754315049858a842cf4e6)
 
 The original acceptance record below remains the baseline. The update repeats affected checks, exercises worker and portal readiness separately, and measures the verified copy and recovery export paths. See the corrective audit for the current results.
 

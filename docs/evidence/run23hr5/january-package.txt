@@ -1,0 +1,144 @@
+Run 23H-R5 | Application 0ff7b97f8c9cd99390e0ce90505ccfbe4ac87616
+GitHub Actions | Selected results for the same release candidate
+
+Change method and preserve private state with a simulated NAS | success
+https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53214758064/job/164791543483
+PASS: offline state, share identity and method changes with a simulated NAS API.
+
+Python and browser regression | success
+https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53214758064/job/164791543723
+Ran 914 tests in 250.497s
+OK
+PASS C retained 12/20 request, 6 jobs, location, reopened old interrupted image without USB.
+PASS C kept later bytes, reported one missing sector in map, history and image library.
+PASS C automatic return with verified prefix and matching full output.
+PASS D+ retained 12/20 request, 6 jobs, location, reopened old interrupted image without USB.
+PASS D+ kept later bytes, reported one missing sector in map, history and image library.
+PASS D+ automatic return with verified prefix and matching full output.
+PASS: reconnecting portal returned to the library URL including query and fragment
+PASS: managed USB home and performance form submission and refresh, desktop and phone with simulated service
+PASS: starting and ready views, desktop and mobile
+PASS: continuing imports hide duplicate approval and retain revoke.
+PASS: unchanged destination review retains explicit choice; changed or stale data cannot revive a request.
+PASS: manual refresh clears old inventory on approved folder or grant changes.
+PASS: saved-image click refreshes exact identity, refuses missing records and ignores stale responses.
+PASS: publication rates are isolated by job, stable, bounded and reset on interruption.
+PASS: renewed permission discards old inventory replies and errors.
+PASS: reviewed pages reject stale, missing, repeated and cross-source entries.
+
+Build and test bundled runtime | success
+https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53214758064/job/164791543764
+
+Compare verified transfer latency with the preceding R5 | skipped
+https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53214758064/job/164791545219
+
+Build the shared offline TrueNAS installer | success
+https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53214758064/job/164792996669
+
+Independent archive load and offline retest | skipped
+https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53214758064/job/164793559870
+
+Boot packaged Xel twice and open the TrueNAS portal | success
+https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53214758064/job/164794056444
+PASS: manager accepted actual empty Linux bridge and resumed without another commit
+PASS: verified the private guest directly over the live bridge
+PASS: direct local access by name and address without browser pairing [lab IP]
+PASS: managed USB home and live CPU, RAM, queue and rate changes verified
+PASS: direct local access by name and address without browser pairing [lab IP]
+PASS: changed live server IP with no portal or VM restart
+PASS: UEFI boot 1, isolated guest, authenticated TLS response
+PASS: verified the private guest directly over the live bridge
+PASS: direct local access by name and address without browser pairing [lab IP]
+PASS: managed USB home and live CPU, RAM, queue and rate changes verified
+PASS: UEFI boot 2, isolated guest, authenticated TLS response
+PASS: private SMB endpoint listening on bridge
+PASS: verified the private guest directly over the live bridge
+PASS: direct local access by name and address without browser pairing [lab IP]
+PASS: managed USB home and live CPU, RAM, queue and rate changes verified
+PASS: direct local access by name and address without browser pairing [lab IP]
+PASS: installed interface C browser
+PASS: installed interface C transfer
+PASS: independent saved image extract verified after USB release
+PASS: independent saved image metadata verified after USB release
+PASS: installed interface C library
+PASS: emulated four-port controller, parallel verified imports, deleted-file recovery and complete image over SMB 3.1.1
+PASS: UEFI boot 3, isolated guest, authenticated TLS response
+PASS: verified the private guest directly over the live bridge
+PASS: direct local access by name and address without browser pairing [lab IP]
+PASS: managed USB home and live CPU, RAM, queue and rate changes verified
+PASS: direct local access by name and address without browser pairing [lab IP]
+PASS: new C install, authorized archive, two managed USB devices, direct launch
+PASS: UEFI boot 4, isolated guest, authenticated TLS response
+PASS: healthy worker while portal refused mismatched adapter
+PASS: worker, USB helper and verified portal HTTPS relay, enabled True
+PASS: installed interface Combined sources
+PASS: Combined concurrent verified file copy and blank-folder imaging, card copy
+PASS: Combined concurrent verified file copy and blank-folder imaging, card image
+PASS: worker, USB helper and verified portal HTTPS relay, enabled True
+PASS: Combined reload, guest reader over private link and simulated standard ports
+
+Exercise packaged D+ with emulated USB drives and disposable storage | success
+https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53214758064/job/164794056494
+PASS packaged deleted ext4 export C
+PASS R5 packaged recovery C
+PASS packaged deleted ext4 export D+
+PASS R5 packaged recovery D+
+PASS packaged deleted ext4 export Combined
+PASS R5 packaged recovery Combined
+PASS: healthy worker while portal refused mismatched adapter
+PASS: worker, USB helper and verified portal HTTPS relay, enabled True
+PASS: installed interface D+ browser
+PASS: installed interface D+ transfer
+PASS: independent saved image extract verified after USB release
+PASS: independent saved image metadata verified after USB release
+PASS: installed interface D+ library
+PASS: worker, USB helper and verified portal HTTPS relay, enabled False
+PASS: packaged D+ helper and app with emulated drive reads, parallel copy, recovery, verified image and restart.
+
+Preserve exact download for independent offline verification | success
+https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53214758064/job/164794056577
+
+Client VM scenarios
+https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53214758159/job/164791543726
+See january-client.txt for job and boot IDs.
+PASS C mixed 1 matching image IDs, bytes and fresh visit
+PASS C unplug 5 matching image IDs, bytes and fresh visit
+PASS C queue 5 matching image IDs, bytes and fresh visit
+PASS D+ mixed 1 matching image IDs, bytes and fresh visit
+PASS D+ unplug 5 matching image IDs, bytes and fresh visit
+PASS D+ queue 5 matching image IDs, bytes and fresh visit
+PASS Combined mixed 1 matching image IDs, bytes and fresh visit
+PASS Combined unplug 5 matching image IDs, bytes and fresh visit
+PASS Combined queue 5 matching image IDs, bytes and fresh visit
+PASS 30 unique client boots and forced shutdowns
+
+Local archive checks
+ZIP verified 671672273 sha256:d29d009693fed995a812d0ef276c7fd21deed3568ad93c0e6f13d43f9dec1a95
+All ZIP CRCs verified
+R5 guide, launcher, installer SHA256 and size matched 4e73d34e53bfa497c3b3e34bdc465ef907adcac90208e6605926f0c0c1ed6198
+All nine installer modules match the source
+Packaged recovery.js and usb.js match the reviewed source
+Verified installer archive 0ff7b97f8c9cd99390e0ce90505ccfbe4ac87616
+
+Application extracted from the installer, disposable data and local test dependencies
+Both changed screens, HTML, workspace, Explorer, recovery engine and transfer module match
+test_concurrent_reader_writer_digest (test_r5_copy_latency.FileLatency.test_concurrent_reader_writer_digest) ... ok
+test_slow_input (test_r5_copy_latency.FileLatency.test_slow_input) ... ok
+test_slow_output (test_r5_copy_latency.FileLatency.test_slow_output) ... ok
+test_write_failure_resume_and_corrupt_readback (test_r5_copy_latency.FileLatency.test_write_failure_resume_and_corrupt_readback) ... ok
+Ran 4 tests in 3.711s
+OK
+PASS copy ordered digest after CPU budget changes, concurrent hash blocks [0, 1, 6, 7, 10, 11, 16, 17]
+PASS recover ordered digest after CPU budget changes, concurrent hash blocks [0, 1, 6, 7, 10, 11, 16, 17]
+PASS C Explorer copied 10485775 bytes
+PASS C Advanced export matched, source unchanged 28ba72b817588746e88e4ededcbc01c00f431510c52021d4e9759122cf6ddc4a
+PASS D+ Explorer copied 10485775 bytes
+PASS D+ Advanced export matched, source unchanged 28ba72b817588746e88e4ededcbc01c00f431510c52021d4e9759122cf6ddc4a
+PASS Combined Explorer copied 10485775 bytes
+PASS Combined Advanced export matched, source unchanged 28ba72b817588746e88e4ededcbc01c00f431510c52021d4e9759122cf6ddc4a
+PASS D+ off then on, stale inventory ignored, exactly two commands
+PASS Combined off then on, stale inventory ignored, exactly two commands
+PASS C dedicated controller has no standard-port toggle
+PASS C late response ignored, single export to latest folder, original intact
+PASS D+ late response ignored, single export to latest folder, original intact
+PASS Combined late response ignored, single export to latest folder, original intact

@@ -1,3 +1,9 @@
+## Run 23H-R5 | 2 January 2027
+
+[32-item review](R5_CHECKS.md) · [Current setup](../README.md) · [Button evidence](evidence/run23hr5/january-buttons.tsv)
+
+Retain the newest folder and filter selection across overlapping reads. Never replay a write to refresh status. Ignore inventory captured before a standard USB change and show refusals. Keep R5-11 to R5-13 specific to the card VM. Retain the three-mode checks and earlier requirements below.
+
 ## Run 23H-R5 | 1 January 2027
 
 [32 acceptance checks and evidence](R5_ACCEPTANCE.md) · [Retained controls](RUN_23H_R5_CONTROLS.md) · [Previous R5 register](R5_SERVER.md)

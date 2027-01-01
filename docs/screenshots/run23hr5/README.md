@@ -8,6 +8,14 @@ Choose a view to open the full screenshot. Chromium used disposable images, fold
 | D+ | [Copy from image](D-explorer.png) | [Open destination](D-destination.png) | [Reopen results](D-recovery.png) | [App and server](D-resources.png) | [Phone](D-phone.png) |
 | Combined | [Copy from image](Combined-explorer.png) | [Open destination](Combined-destination.png) | [Reopen results](Combined-recovery.png) | [App and server](Combined-resources.png) | [Phone](Combined-phone.png) |
 
+## Review the recovery folder
+
+These screens show the application extracted from the setup archive. The test switched between two destinations while the earlier request was still pending. The selected file went to **Archive/Right**. Its original path is unknown because the scan found a file signature.
+
+[C](C-review.png) · [D+](D-review.png) · [Combined](Combined-review.png) · [Audit](../../R5_CHECKS.md)
+
+![Recovery review for a saved image in Combined](Combined-review.png)
+
 ## Keep or change the default subfolder
 
 **Selected** identifies the current pool. **Use pool root** changes where future transfers start. See the [C](C-pool.png), [D+](D-pool.png) and [Combined](Combined-pool.png) examples.
@@ -40,7 +48,7 @@ This is section 6 of **Open me first.html** opened directly from the [checked R5
 
 ## Installed package on isolated hardware
 
-These views came from the R5 startup and transfer update in the [C and Combined boot test](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53203354062/job/164758609004) and the [D+ installation test](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53203354062/job/164758609062). The drives and addresses belong to the virtual lab.
+These views came from the 2 January R5 package in the [C and Combined boot test](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53214758064/job/164794056444) and the [D+ installation test](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53214758064/job/164794056494). The drives and addresses belong to the virtual lab.
 
 | Source | Desktop | Phone |
 | --- | --- | --- |
