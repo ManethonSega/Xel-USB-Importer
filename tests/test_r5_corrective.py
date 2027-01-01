@@ -15,9 +15,19 @@ class Corrective(unittest.TestCase):
         visits=[]
         reader=SimpleNamespace(inventory=lambda folder=None:visits.append(folder),
                                volumes=[],deleted_inventory=lambda:{})
-        task=SimpleNamespace(store=lambda *args:None)
-        self.assertFalse(recovery.Task.records(task,reader))
+        task=object.__new__(recovery.Task)
+        task.status={"methods":{}}
+        task.store=lambda *args:None
+        self.assertFalse(task.records(reader))
         self.assertEqual(visits,[()])
+        volumes=[SimpleNamespace(id=str(n),filesystem='fat16',status='readable') for n in (1,2)]
+        reader.volumes=volumes
+        checked=[]
+        reader.deleted_inventory=lambda:checked.append(tuple(reader.volumes)) or {}
+        self.assertFalse(task.records(reader))
+        self.assertEqual(visits,[(),()])
+        self.assertEqual(checked,[(v,) for v in volumes])
+        self.assertIs(reader.volumes,volumes)
 
     def test_copy_and_recovery_only_queue_writes(self):
         real=usb.ThreadPoolExecutor

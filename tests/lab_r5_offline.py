@@ -1,0 +1,107 @@
+"""Loopback HTTPS. Stop Chromium processes while the real server workers hold generated drives."""
+import os
+import socket
+import subprocess
+import tempfile
+import threading
+import time
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import uvicorn
+from playwright.sync_api import sync_playwright,expect
+from test_r5_recovery import prepare,usb
+
+def run(pw,mode):
+    size=4*1024**2
+    devices=[dict(connection=str(i)*32,eligible=True,read_only=True,model=f'Disk {i}',
+                  sector=512,bytes=size,port=str(i),observation=str(i)*64,medium=str(i),
+                  provider=('D+' if i%2 else 'C') if mode=='Combined' else mode) for i in range(1,6)]
+    gate=threading.Event()
+    entered=set()
+    meter=usb.meter
+    def measure(row,phase,count,total):
+        meter(row,phase,count,total)
+        if phase=='Creating disk image' and count and row['medium'] not in entered:
+            entered.add(row['medium'])
+            if not gate.wait(90):raise TimeoutError('No browser shutdown')
+    def channel(item,active):
+        stream=object.__new__(usb.QualificationReader)
+        stream.record=SimpleNamespace(size=size,sector=512)
+        stream.read=lambda start,n:item['medium'].encode()*min(size-start,n)
+        stream.check=lambda:None
+        stream.close=lambda:True
+        return stream
+    with socket.socket() as sock,tempfile.TemporaryDirectory() as work:
+        sock.bind(('127.0.0.1',0))
+        port=sock.getsockname()[1]
+        origin=f'https://127.0.0.1:{port}'
+        base=Path(work)
+        subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1',
+            '-subj','/CN=localhost','-keyout',str(base/'key'),'-out',str(base/'crt')],check=True,stderr=subprocess.PIPE)
+        with (patch.dict(os.environ,XEL_MANAGED_USB='1'),patch('test_r5_recovery.ORIGIN',origin),
+              patch.object(usb.c_authority,'admin_status',return_value=dict(state='docker-hotplug',enabled=True,sources=devices)),
+              patch.object(usb,'combined_status',return_value=dict(enabled=True,sources=devices,providers={'C':'ready','D+':'ready'},errors=[])),
+              patch.object(usb,'channel',side_effect=channel),patch.object(usb,'meter',measure)):
+            if mode=='Combined':os.environ['XEL_COMBINED']='[4,4]'
+            app=prepare(base,'C' if mode=='C' else 'D+')
+            with app.state.db.connect() as db:db.execute('UPDATE performance SET slots=4,deep_slots=4,cpu=4')
+            server=uvicorn.Server(uvicorn.Config(app,host='127.0.0.1',port=port,
+                    ssl_keyfile=str(base/'key'),ssl_certfile=str(base/'crt'),log_level='error'))
+            thread=threading.Thread(target=server.run,kwargs={'sockets':[sock]},daemon=True)
+            thread.start()
+            def until(check):
+                for _ in range(1800):
+                    if check():return
+                    time.sleep(.05)
+                raise TimeoutError(app.state.usb.history)
+            def connect():
+                b=pw.chromium.launch(executable_path=os.getenv('TEST_CHROMIUM'))
+                page=b.new_page(ignore_https_errors=True,viewport=dict(width=1440,height=1080))
+                page.goto(origin)
+                expect(page.locator('#overview')).to_contain_text('Jobs on TrueNAS',timeout=20000)
+                return b,page
+            try:
+                until(lambda:server.started)
+                b,page=connect()
+                for d in devices:
+                    args=dict(action='image',connection=d['connection'],parts=[],root='archive',folder=d['medium'],requestId=d['connection'])
+                    page.evaluate("""async payload=>{
+                      const res=await fetch('/api/usb',{method:'POST',headers:{'Content-Type':'application/json','X-Xel-Request':'1'},body:JSON.stringify(payload)});
+                      if(!res.ok)throw Error(await res.text());
+                    }""",args)
+                until(lambda:len(entered)==4)
+                b.close()
+                def report():
+                    with app.state.usb.lock:
+                        return [(r['job'],r['provider'],r['stage'],r['done']) for r in app.state.usb.history]
+                before=report()
+                assert len(before)==5 and sum(r[3]>0 for r in before)==4,before
+                print(mode,'Chromium exited',time.time(),before,flush=True)
+                b,page=connect()
+                expect(page.locator('#overview .server-job')).to_have_count(5)
+                expect(page.locator('#overview')).to_contain_text('Waiting for a transfer slot',timeout=12000)
+                if os.getenv('RECOVERY_GALLERY'):
+                    page.screenshot(path=Path(os.environ['RECOVERY_GALLERY'])/(mode+'-live.png'))
+                b.close()
+                gate.set()
+                until(lambda:not app.state.usb.active)
+                after=report()
+                assert {r[0] for r in after}=={r[0] for r in before}
+                for d in devices:
+                    assert (base/'output'/d['medium']/'disk.img').read_bytes()==d['medium'].encode()*size
+                print(mode,'five exact images with Chromium off',time.time(),after,flush=True)
+                b,page=connect()
+                expect(page.locator('#overview .server-job')).to_have_count(5)
+                assert len(app.state.usb.history)==5
+                b.close()
+            finally:
+                gate.set()
+                server.should_exit=True
+                thread.join(30)
+                assert not thread.is_alive()
+
+if __name__=='__main__':
+    with sync_playwright() as pw:
+        for mode in ('C','D+','Combined'):run(pw,mode)
