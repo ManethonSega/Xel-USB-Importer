@@ -1,5 +1,7 @@
 """HTTPS. Stop Chromium or power off its VM while the real server workers hold generated drives."""
 import os
+import base64
+from xel_importer.raw_fixture import whole_disk
 from contextlib import contextmanager
 from test_r5_recovery import DATA,register
 from xel_importer import recovery_workspace as rw
@@ -25,7 +27,6 @@ def run(pw,mode,scenario="queue"):
                   provider=('D+' if i%2 else 'C') if mode=='Combined' else mode) for i in range(1,6)]
     chain=scenario=='queue'
     if chain:
-        from xel_importer.raw_fixture import whole_disk
         disk=whole_disk('fixture-a')
         devices[-1]['bytes']=len(disk)
     def contents(d):
@@ -114,7 +115,7 @@ def run(pw,mode,scenario="queue"):
                     keys=recovery('select',session=run)['ids']
                     targets=[]
                     for m in ['fast','advanced']:
-                        (out/(m+'.img')).write_bytes((out/'sample.img').read_bytes())
+                        (out/(m+'.img')).write_bytes(whole_disk('fixture-a'))
                         job,key=app.state.archives.queue_register(1,'archive',[],m+'.img',m,[],512)
                         app.state.archives.run_catalog(job)
                         targets.append(dict(mode=m,image=key))
@@ -201,7 +202,13 @@ def run(pw,mode,scenario="queue"):
                     assert {r['job'] for r in rows}=={r['job'] for r in initial}
                     assert len(rows)==4 and all(r['complete'] and not r['working'] and
                         not r.get('error') and r['done']==r['total'] for r in rows),rows
-                    assert any(r['mode']=='advanced' and r['files']>0 for r in rows),rows
+                    for scan in ('fast','advanced'):
+                        session=next(r['session'] for r in rows if r['mode']==scan)
+                        found=app.state.recovery.request(dict(action='results',session=session))
+                        lost=next(e for e in found['entries'] if e['name'].endswith('OST.TXT'))
+                        sample=app.state.recovery.request(dict(action='preview',session=session,entry=lost['id']))
+                        assert base64.b64decode(sample['data'])==b'Deleted but still recoverable on fixture-a\n'
+                        print(mode,scan,'verified offline search result',session,flush=True)
                     assert len(list(out.rglob('*.pdf')))==1
                     print(mode,'completed recovery jobs',time.time(),[(r['job'],r['stage'],r['done'],r['total']) for r in rows],flush=True)
                 if chain:

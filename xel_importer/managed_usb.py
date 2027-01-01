@@ -11,7 +11,7 @@ import time
 import uuid
 import stat
 import sqlite3
-from . import verified_image, explorer
+from . import verified_image, explorer, inventory_pages
 from .importer import publication_stamp,decode,ImportDenied
 from pathlib import Path
 
@@ -339,9 +339,10 @@ def _readback(fd,size,check,row,verify,clocked,pacer):
     actual=hashlib.sha256()
     chunks=bytearray()
     if image:meter(row,'Verifying image',0,size)
-    # A normal file has just one ordered digest. Keep its readback local
-    # instead of sending every block through a separate one-worker pool.
-    lanes=_pipeline_width(size,pacer) if image and size>verified_image.CHUNK else 1
+    # One ordered digest can overlap the next read. Only images need
+    # separate proof workers. A single block stays on the calling thread.
+    lanes=_pipeline_width(size,pacer) if size>verified_image.CHUNK else 1
+    if not image:lanes=min(2,lanes)
     pending=deque()
 
     def collect():
@@ -1561,7 +1562,11 @@ def routes(app,db,administrator,mode="C"):
             if type(page)!=int or page<0:raise ValueError('Invalid page')
             if destination is not None:
                 return explorer.destination(db,destination,parts,page,query,action=='preview',payload.get('offset',0))
-            with (explorer.view(app,image_id) if image_id else usb.view(item)) as reader:
+            # Reuse connections, never snapshots. Each authorization still
+            # checks the current database, named path and image identity.
+            with (db.worker_connections(),
+                  inventory_pages.browse_budget(lambda: performance.overlap_available(db)),
+                  (explorer.view(app,image_id) if image_id else usb.view(item)) as reader):
                 if action=='deleted' or query:reader.inventory()
                 else:
                     path=parts[:-1] if action=='preview' else parts

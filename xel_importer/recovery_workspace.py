@@ -891,4 +891,5 @@ def routes(app,administrator):
     @app.post('/api/recovery')
     def recovery(request:Request,payload:dict):
         if administrator(request)!=1:raise SourceDenied('Use the installer account.')
-        return app.state.recovery.request(payload)
+        with app.state.db.worker_connections():
+            return app.state.recovery.request(payload)

@@ -1,5 +1,9 @@
 """Private temporary indexes for large native listings. No application DB migration."""
 import contextlib
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import ContextVar
+import time
+from . import performance
 import io
 import hashlib
 import json
@@ -40,6 +44,78 @@ def space(directory):
     capacity = st.f_blocks * st.f_frsize
     reserve = RESERVE if directory else min(RESERVE, max(4 * 1024**2, capacity // 4))
     return st.f_bavail * st.f_frsize - reserve
+
+
+# Scoped to one synchronous Explorer request. A second drive has independent
+# timing history. Only already returned metadata can enter the background task.
+_budget = ContextVar('directory_budget', default=None)
+
+
+@contextlib.contextmanager
+def browse_budget(available):
+    token = _budget.set(available)
+    try:
+        yield
+    finally:
+        _budget.reset(token)
+
+
+class ListingSink:
+    """Overlap an ordered private spool write with parsing the next batch.
+
+    Never prefetch from the original medium. Keep the existing source broker
+    and its permission checks on the caller. Drain on error before closing.
+    """
+    def __init__(self, stream, clock=time.monotonic):
+        self.stream = stream
+        self.available = _budget.get()
+        self.pending = self.pool = None
+        self.clock = clock
+        self.start = clock()
+        self.total = self.sample = 0
+        self.buffer = bytearray()
+        self.feedback = performance.Overlap()
+
+    def __enter__(self):
+        return self
+
+    def _emit(self, data):
+        if self.stream.write(data) != len(data):
+            raise OSError('Incomplete temporary directory record')
+
+    def _drain(self):
+        if self.pending is not None:
+            current, self.pending = self.pending, None
+            current.result()
+
+    def write(self, data):
+        self.total += len(data)
+        if self.available is None or self.total < MEMORY_BYTES:
+            self._emit(data)
+            return
+        self.buffer.extend(data)
+        if len(self.buffer) < 256*1024 and self.sample:
+            return
+        self._drain()
+        now = self.clock()
+        self.feedback.record(self.total-self.sample,now-self.start)
+        self.sample, self.start = self.total, now
+        batch, self.buffer = self.buffer, bytearray()
+        if self.available() and self.feedback.parallel:
+            if self.pool is None:
+                self.pool = ThreadPoolExecutor(max_workers=1,thread_name_prefix='xel-listing')
+            self.pending = self.pool.submit(self._emit,batch)
+        else:
+            self._emit(batch)
+
+    def __exit__(self, kind, value, tb):
+        try:
+            self._drain()
+            if kind is None and self.buffer:
+                self._emit(self.buffer)
+        finally:
+            if self.pool is not None:
+                self.pool.shutdown(wait=True)
 
 
 def spool():

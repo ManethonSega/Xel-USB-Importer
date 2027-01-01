@@ -1218,7 +1218,15 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             engine=app.state.archives
             with app.state.jobs.lock:
                 row=engine.image(uid,j);task=engine._task(j)
-                if task["state"] in ("queued","running") and task["connection_id"]==payload.connection and row["retries"]==payload.retries:return {"job":j}
+                # The managed archive has no sample source picker. Reuse only
+                # this job's binding. resume() still checks the live grant,
+                # source geometry, fingerprint, map and destination.
+                connection=payload.connection
+                retries=payload.retries
+                if managed and not connection and app.state.reviewed_image is None:
+                    connection=task["connection_id"]
+                    retries=row["retries"]
+                if task["state"] in ("queued","running") and task["connection_id"]==connection and row["retries"]==retries:return {"job":j}
                 if j in app.state.jobs.active:raise ImportDenied("Worker is still releasing its source; retry shortly")
                 require_current_image_review()
                 reviewed=app.state.reviewed_image
@@ -1227,7 +1235,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                         raise ImportDenied("Fresh independent retained image review required")
                     reviewed.bind_preview_scope(payload.connection,uid,task["root_id"],json.loads(task["parent_parts"]),
                                                 task["name"],payload.retries,reviewed.attempt.domain)
-                engine.resume(uid,j,payload.connection,payload.retries,
+                engine.resume(uid,j,connection,retries,
                               reviewed_attempt=reviewed.attempt.receipt if reviewed else None)
                 engine.submit(j)
             return {"job":j}

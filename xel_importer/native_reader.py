@@ -5,6 +5,7 @@ writes. The process receives only a sealed slice or a verified read channel.
 Native parser output is validated before use; production C remains gated.
 """
 from dataclasses import dataclass
+from contextlib import nullcontext
 import binascii
 import fcntl
 import hashlib
@@ -411,24 +412,31 @@ def _run(fd,slice_,args,authorized,limit,timeout=35):
                 budget_out=max(32*1024**2,slice_.length*8)
                 next_check=pages.MEMORY_BYTES
             deadline=time.monotonic()+(max(timeout,300) if streaming else timeout)
-            with selectors.DefaultSelector() as sel:
+            sink=pages.ListingSink(pending) if streaming else nullcontext()
+            with selectors.DefaultSelector() as sel, sink as listing_output:
                 sel.register(p.stdout,selectors.EVENT_READ,"stdout")
                 if channel:sel.register(parent_sock,selectors.EVENT_READ,"broker")
                 while sel.get_map() or p.poll() is None:
                     if not authorized():raise SourceDenied("Source or destination permission revoked during native read")
                     if not managed and time.monotonic()>deadline:raise SourceDenied("Native filesystem worker timed out")
+                    if not sel.get_map():
+                        # Wait for the process itself, never poll an empty
+                        # selector for another 50 ms after both pipes close.
+                        try:p.wait(timeout=.05)
+                        except subprocess.TimeoutExpired:pass
+                        continue
                     for key,events in sel.select(.05):
                         if key.data=="broker":channel.ready(sel,events,None if managed and listing else budget.reserve);continue
                         data=os.read(p.stdout.fileno(),65536)
                         if not data:sel.unregister(p.stdout);continue
                         if streaming:
-                            length=pending.tell()+len(data)
+                            length=listing_output.total+len(data)
                             if not managed and length>budget_out:raise SourceDenied("Native metadata exceeds source geometry budget")
                             if length>=next_check:
                                 if pages.space(pages.private_storage())<4*1024**2:
                                     raise SourceDenied('Insufficient private space for inventory')
                                 next_check=length+4*1024**2
-                            pending.write(data)
+                            listing_output.write(data)
                             continue
                         output.extend(data)
                         if len(output)>limit:raise SourceDenied("Native filesystem worker exceeded output bound")

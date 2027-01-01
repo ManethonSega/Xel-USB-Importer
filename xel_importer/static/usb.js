@@ -779,7 +779,7 @@ function settings(name){
     else a.removeAttribute("aria-current");
   }
 }
-function navigate(restore=true){
+function navigate(restore=true,initial=false){
   const hash=location.hash.slice(1)||"home";
   const aliases={import:"drives",imaging:"drives",destination:"browser",devices:"preferences/devices",limits:"preferences/limits",diagnostics:"preferences/diagnostics",guide:"preferences/guide"};
   const route=Object.hasOwn(aliases,hash)?aliases[hash]:hash;
@@ -794,7 +794,9 @@ function navigate(restore=true){
     if(a.hash==="#"+lastView)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");
   }
   const heading=view.querySelector("h1");document.title=heading.textContent+" · Xel";
-  heading.focus({preventScroll:true});window.scrollTo(0,Number(sessionStorage.getItem("scroll-"+lastView)||0));
+  // An initial status response can arrive while a keyboard user is in the menu.
+  if(!initial||document.activeElement===document.body)heading.focus({preventScroll:true});
+  window.scrollTo(0,Number(sessionStorage.getItem("scroll-"+lastView)||0));
   if(lastView==="preferences"){settings(sub);if(!sub)pools();}
   else settings("pools");
   if(lastView==="recovery"&&latest.devices)window.XelRecovery?.enter();
@@ -826,7 +828,7 @@ async function tick(){
   if(loading)return;
   try{
     await refresh();
-    if(!ready){navigate();ready=true;}
+    if(!ready){navigate(true,true);ready=true;}
     if(by("error").dataset.connection){by("error").hidden=true;delete by("error").dataset.connection;}
   }catch(e){warn(Error(resources?.vm_request||resources?.pending?
       "Xel is reconnecting after the resource change. Your current view will reopen automatically.":

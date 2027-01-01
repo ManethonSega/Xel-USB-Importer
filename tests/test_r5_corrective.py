@@ -29,7 +29,7 @@ class Corrective(unittest.TestCase):
         self.assertEqual(checked,[(v,) for v in volumes])
         self.assertIs(reader.volumes,volumes)
 
-    def test_copy_and_recovery_only_queue_writes(self):
+    def test_copy_and_recovery_one_writer_and_ordered_readback(self):
         real=usb.ThreadPoolExecutor
         payload=b''.join(bytes([i])*usb.CHUNK for i in range(9))
         limits=dict(cpu=8,affinity=8,memory_bytes=2**30,memory_used=0)
@@ -44,7 +44,7 @@ class Corrective(unittest.TestCase):
                 finally:os.close(folder)
                 self.assertEqual((Path(dest)/'output').read_bytes(),payload)
                 self.assertEqual(row['digest'],hashlib.sha256(payload).hexdigest())
-                self.assertEqual([x.kwargs['thread_name_prefix'] for x in factory.call_args_list],['xel-write'])
+                self.assertEqual([x.kwargs['thread_name_prefix'] for x in factory.call_args_list],['xel-write','xel-stream'])
                 self.assertIn('verification_read',row['timings'])
 
     def test_empty_windows_carry_open_header_and_split_footer(self):
