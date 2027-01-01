@@ -120,25 +120,25 @@
 <div class="rs-line"><input id="rs-filter" type="search" aria-label="Filter results" placeholder="Search name, extension or folder">
 <button class="secondary" id="rs-all">Select matches</button><button class="secondary" id="rs-clear">Clear selection</button></div>
 <div class="rs-line" id="rs-options">
-<select aria-label="Result view" id="rs-view"><option value="folders">Folder view</option><option value="list">List view</option></select>
-<select aria-label="Sort results" id="rs-sort"><option value="found">Discovery order</option><option value="name">Name and path</option><option value="size">Largest first</option></select>
-<button class="secondary" id="rs-types-reset">All file types</button><button class="secondary" id="rs-more">Size filter</button></div>
-<div hidden id="rs-range" class="rs-line"><label>Minimum bytes<input type="number" min="0" id="rs-minimum"></label><label>Maximum bytes<input type="number" min="0" id="rs-maximum"></label><button class="secondary" id="rs-reset">Reset filters</button></div>
+<select aria-label="Result view" id="rs-view"><option value="folders">Folder view</option><option value="list">List view</option><option value="thumbs">Thumbnails</option></select>
+<select aria-label="Sort results" id="rs-sort"><option value="found">Discovery order</option><option value="name">Name and path</option><option value="size">Largest first</option><option value="date">Newest first</option></select>
+<button class="secondary" id="rs-types-reset">All file types</button><button class="secondary" id="rs-more">Size &amp; date</button></div>
+<div hidden id="rs-range" class="rs-line"><label>Minimum bytes<input type="number" min="0" id="rs-minimum"></label><label>Maximum bytes<input type="number" min="0" id="rs-maximum"></label><label>Modified from<input type="date" id="rs-after"></label><label>Through<input type="date" id="rs-before"></label><button class="secondary" id="rs-reset">Reset filters</button></div>
 <div id="rs-files"></div>
 <div class="rs-line" id="rs-pages" hidden><button class="secondary" id="rs-prev">Previous</button><span id="rs-page"></span><button class="secondary" id="rs-next">Next</button></div>
 <div id="rs-preview" hidden><div class="rs-line"><strong id="rs-title"></strong><button class="secondary" id="rs-hex">Hex view</button><button class="secondary" id="rs-close">Close preview</button></div>
 <p id="rs-evidence"></p><pre id="rs-text"></pre><canvas role="img" aria-label="Recovered file preview" hidden id="rs-picture"></canvas></div>
 </section>
-<section class="panel rs-dest"><h2>Save recovered files</h2>
+<section class="panel rs-dest"><h2>Save recovered files</h2><button class="secondary" id="rs-expand" aria-expanded="true" aria-controls="rs-target">Hide destination</button><div id="rs-target">
 <label>Destination<select id="rs-root"></select></label>
 <div class="rs-line"><strong id="rs-path"></strong><button id="rs-up" class="secondary">Up</button></div>
 <div id="rs-folders"></div>
 <label>New folder (optional)<input id="rs-folder" autocomplete="off" placeholder="Leave blank to use this folder"></label>
 <button id="rs-create" class="secondary" title="Create this folder immediately and enter it. A typed name also works at recovery time.">Create folder</button>
-<p>Existing files stay intact. Conflicting names are skipped and reported.</p></section>
+<p>Existing files stay intact. Conflicting names are skipped and reported.</p></div></section>
 </div>
-<footer class="panel rs-line"><div><strong id="rs-selected">0 selected</strong><small id="rs-output"></small></div>
-<button id="rs-recover" disabled>Recover selected</button></footer>
+<footer class="panel rs-line"><div><strong id="rs-selected">0 selected</strong><small id="rs-bytes"></small><small id="rs-output"></small></div>
+<button class="secondary" id="rs-retry" hidden>Retry unfinished files</button><button id="rs-recover" disabled>Recover selected</button></footer>
 </div>
 
 </section>

@@ -4,16 +4,25 @@ window.XelRecovery=(()=>{
   const binding=()=>isDrive()?{connection:source().slice(4)}:{image:source()};
   const chosen=new Set(), collapsed=new Set(), send=submission();
   let report="",category="",pendingJob=null,opening=0;
+  bind("expand",()=>{
+    const target=el("target");
+    target.hidden=!target.hidden;
+    el("expand").setAttribute("aria-expanded",!target.hidden);
+    label("expand",target.hidden?"Show destination":"Hide destination");
+  });
+  const shifted=()=>{if(innerWidth>880&&el("target").hidden)el("expand").click();};
+  window.addEventListener("resize",shifted);
+  let measure="",previewOwner;
   const filters=()=>({query:el("filter").value,category,sort:el("sort").value,view:el("view").value,
-    minimum:el("minimum").valueAsNumber,maximum:el("maximum").valueAsNumber});
+    after:el("after").valueAsNumber,before:el("before").valueAsNumber+86400000,minimum:el("minimum").valueAsNumber,maximum:el("maximum").valueAsNumber});
   function clearFilters(){
     category="";
-    for(const id of ["filter","minimum","maximum"])el(id).value="";
+    for(const id of ["filter","minimum","maximum","after","before"])el(id).value="";
     el("range").hidden=true;
   }
   function change(){page=0;if(run)return poll();}
   for(const id of ["sort","view"])bind(id,change,"onchange");
-  for(const id of ["minimum","maximum"])bind(id,change,"oninput");
+  for(const id of ["minimum","maximum","after","before"])bind(id,change,"oninput");
   bind("more",()=>{el("range").hidden=!el("range").hidden;});
   bind("types-reset",()=>{category="";return change();});
   bind("reset",()=>{clearFilters();return change();});
@@ -68,6 +77,15 @@ window.XelRecovery=(()=>{
     el("resume").hidden=waiting||!run||!listing||listing.complete;
     const hidden=chosen.size-(listing?.entries||[]).filter(e=>chosen.has(e.id)).length;
     label("selected",chosen.size+" selected"+(hidden>0?" · "+hidden+" outside this page":""));
+    const signature=JSON.stringify([run,...chosen]);
+    if(measure!==signature){
+      measure=signature;label("bytes","");
+      if(chosen.size)call("selection-info",{selected:[...chosen]}).then(r=>{
+        if(measure===signature)label("bytes",size(r.size)+" selected");
+      }).catch(()=>{});
+    }
+    const ex=listing?.export;
+    el("retry").hidden=waiting||!ex||ex.processed>=ex.selected.length||!listing.error;
     label("output",prefix?[prefix,...path,el("folder").value.trim()].filter(Boolean).join("/"):"Choose a writable destination.");
   }
   async function folders(parts){
@@ -163,6 +181,7 @@ window.XelRecovery=(()=>{
     rows();controls();
   }
   async function inspect(entry){
+    previewOwner=document.activeElement;
     const token=++preview;
     let r;
     while(token===preview){
@@ -193,11 +212,30 @@ window.XelRecovery=(()=>{
       label("hex",hex?"File preview":"Hex view");
     }
     el("hex").onclick=()=>{hex=!hex;draw();};
-    el("preview").hidden=false;draw();
+    el("preview").hidden=false;draw();el("close").focus({preventScroll:true});
     el("preview").scrollIntoView({block:"nearest"});
   }
-  bind("close",()=>{preview++;el("preview").hidden=true;});
+  bind("close",()=>{preview++;el("preview").hidden=true;previewOwner?.focus();});
+  async function thumbnails(queue){
+    for(const [e,node] of queue){
+      if(!node.isConnected)return;
+      try{
+        const r=await call("preview",{entry:e.id});
+        if(!node.isConnected)return;
+        const type=r.data.startsWith("iVBOR")?"png":r.data.startsWith("/9j/")?"jpeg":"";
+        if(type){
+          const bytes=Uint8Array.from(atob(r.data),c=>c.charCodeAt(0));
+          const bitmap=await createImageBitmap(new Blob([bytes],{type:"image/"+type}),{resizeWidth:72});
+          const canvas=document.createElement("canvas");
+          canvas.width=bitmap.width;canvas.height=bitmap.height;
+          canvas.getContext("2d").drawImage(bitmap,0,0);bitmap.close();
+          canvas.setAttribute("aria-hidden","true");node.append(canvas);
+        }
+      }catch{node.title="Use Preview to inspect this file.";}
+    }
+  }
   function rows(){
+    const queue=[];
     const list=el("files");list.replaceChildren();
     if(!listing)return;
     const groups=new Map();
@@ -225,12 +263,15 @@ window.XelRecovery=(()=>{
       row.className="rs-row";tick.type="checkbox";tick.checked=chosen.has(e.id);
       tick.onchange=()=>{if(tick.checked)chosen.add(e.id);else chosen.delete(e.id);controls();};
       name.append(tick," "+e.name,text("small",e.methods.join(" + ")+" · "+size(e.size)));
+      if(e.modified)name.append(text("small",new Date(e.modified/1e6).toLocaleString()));
+      if(!waiting&&el("view").value==="thumbs"&&e.category==="Pictures")queue.push([e,name]);
       name.title=e.note||"";
       if(e.note)name.append(text("small",(e.generated?"Generated name · ":"")+e.note));
       const folder=parent.length?button(parent.join("/")+" · Select folder",()=>select(parent)):text("span","Unknown original path");
       const show=button("Preview",()=>inspect(e));show.disabled=waiting;folder.disabled=false;
       row.append(name,host===list?folder:text("span",e.category),show);host.append(row);
     }
+    if(queue.length)thumbnails(queue);
     if(!listing.entries.length)label("files",waiting?"Looking for matches…":"No matching files.");
   }
   async function update(load=false){
@@ -247,7 +288,8 @@ window.XelRecovery=(()=>{
       const f=r.filters||{};
       category=f.category||"";el("filter").value=r.query||"";
       for(const key of ["minimum","maximum"])el(key).value=f[key]??"";
-      el("range").hidden=f.minimum==null&&f.maximum==null;
+      el("after").valueAsNumber=f.after??NaN;el("before").valueAsNumber=f.before==null?NaN:f.before-86400000;
+      el("range").hidden=f.minimum==null&&f.maximum==null&&f.after==null&&f.before==null;
       el("sort").value=f.sort||"found";el("view").value=f.view||"folders";
       if(report&&r.export){
         chosen.clear();for(const id of r.export.selected)chosen.add(id);
@@ -257,9 +299,9 @@ window.XelRecovery=(()=>{
     }
     listing=r;waiting=r.busy;cards(r.counts);
     const measured=r.progressTotal>0;
-    const pct=measured?percent(r.done,r.progressTotal):"";
+    const pct=measured?percent(r.done,r.progressTotal,waiting||!!r.error||r.kind==="scan"&&!r.complete):"";
     const detail=measured?(r.kind==="export"?"Export ":"Scan ")+pct+" · "+size(r.done||0)+" / "+size(r.progressTotal):"";
-    label("status",[r.stage,detail,r.kind==="export"?r.destination:"",r.files?r.files+" files recovered":"",...(r.skipped||[]).map(s=>"Skipped "+s),r.error].filter(Boolean).join(" · "));
+    label("status",[r.stage,detail,r.current||"",r.kind==="export"?r.destination:"",r.files?r.files+" files recovered":"",...(r.skipped||[]).map(s=>"Skipped "+s),r.error].filter(Boolean).join(" · "));
     el("methods").replaceChildren(...Object.entries(r.methods||{}).map(([m,v])=>text("div",m+" · "+v)));
     el("meter").hidden=!waiting&&!measured;
     if(r.progressTotal){el("meter").max=r.progressTotal;el("meter").value=r.done||0;}
@@ -287,6 +329,18 @@ window.XelRecovery=(()=>{
   bind("scan",()=>start("scan",{...binding(),mode:document.querySelector("input[name=rmode]:checked").value}));
   bind("run",()=>start("scan",{...binding(),mode:el("manual").value}));
   bind("resume",()=>start("resume",{}));bind("stop",()=>call("stop",{job:report||listing?.job||""}));
+  bind("retry",async()=>{
+    const ex=listing.export;
+    if(![...el("root").options].some(o=>o.value===ex.root))throw Error("Reconnect the original destination first.");
+    el("root").value=ex.root;
+    await folders(ex.parts);
+    if(listing?.export!==ex||!prefix)return;
+    el("folder").value=ex.folder;
+    chosen.clear();
+    for(const id of ex.selected.slice(ex.processed||0))chosen.add(id);
+    rows();controls();
+    await start("recover",{root:ex.root,parts:ex.parts,folder:ex.folder,selected:[...chosen]});
+  });
   bind("recover",()=>start("recover",{root:el("root").value,parts:path,folder:el("folder").value.trim(),selected:[...chosen]}));
   bind("prev",()=>{page--;return update();});bind("next",()=>{page++;return update();});
   el("filter").oninput=()=>{if(run){page=0;poll();}};

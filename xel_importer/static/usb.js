@@ -544,13 +544,14 @@ function serverRows(host,all,filtered=false){
     const src=r.session?r.label:r.model;
     const desc=text("div","");
     desc.append(text("strong",title+" · "+src),text("small",new Date(r.started*1000).toLocaleString()));
+    desc.title="Job "+r.job;
     const info=text("div","");
     info.append(text("strong",r.stage),text("small",r.waiting_for||r.error||r.errors?.at(-1)||r.destination||""));
     const progress=text("div","");
     if(r.total){
       const meter=text("progress","");
       meter.setAttribute("aria-label",title);meter.max=r.total;meter.value=r.done||0;
-      progress.append(text("small",percent(r.done,r.total)+" · "+size(r.done||0)+" / "+size(r.total)),meter);
+      progress.append(text("small",percent(r.done,r.total,r.working||!!r.error||r.kind==="scan"&&!r.complete)+" · "+size(r.done||0)+" / "+size(r.total)),meter);
     }
     const view=button(r.session?"View results":"View transfer",()=>{
       if(r.session)return XelRecovery.openJob(r);
@@ -563,9 +564,9 @@ function serverRows(host,all,filtered=false){
   }
   if(filtered)host.className="panel";
 }
-function percent(done,total){
+function percent(done,total,unfinished=false){
   if(!total)return "";
-  return ((done||0)>=total?100:Math.min(99.9,100*(done||0)/total)).toFixed(1)+"%";
+  return (!unfinished&&(done||0)>=total?100:Math.min(99.9,100*(done||0)/total)).toFixed(1)+"%";
 }
 let reportStamp="";
 const marked=new Set();

@@ -27,7 +27,7 @@
 #rec .rs-row label{cursor:pointer}
 #rec .rs-row small{margin:2px 0 0 25px}
 #rec .rs-row span{color:var(--muted);font-size:13px}
-#rec footer{position:sticky;bottom:0;background:var(--paper);box-shadow:0 -4px 16px #163c3910}
+#rec footer{position:static;background:var(--paper);box-shadow:0 -4px 16px #163c3910}
 #rec footer>div{flex:1 1 230px}
 #rec :is(#rs-preview,#rs-saved,#rs-naming){background:var(--wash);padding:12px;border-radius:8px}
 #rs-preview pre{white-space:pre-wrap;max-height:240px;overflow:auto}
@@ -63,3 +63,9 @@
 .server-list{max-height:46vh;overflow:auto}
 @media(max-width:1100px){#rs-types{grid-template-columns:repeat(3,minmax(0,1fr))}.server-job{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){#rs-types{grid-template-columns:repeat(2,minmax(0,1fr))}.server-job{grid-template-columns:1fr}}
+
+#rs-target{display:grid;min-width:0;gap:12px}
+#rs-expand{display:none}
+#rs-files canvas{width:60px;height:48px;object-fit:contain;vertical-align:middle;margin:0 6px}
+#rec .folder-head button{display:inline-flex;align-items:center;gap:6px}
+@media(max-width:880px){#rs-expand{display:block}}

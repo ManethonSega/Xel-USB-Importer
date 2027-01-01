@@ -71,6 +71,12 @@ def result_filter(c,run,p):
             if type(n)!=int or not 0<=n<2**63:raise ValueError("Invalid file size.")
             where+=f" AND json_extract(entry,'$.bytes'){sign}?"
             args.append(n)
+    for field,sign in (('after','>='),('before','<')):
+        stamp=p.get(field)
+        if stamp is not None:
+            if type(stamp)!=int or not -9223372036854<=stamp<=9223372036854:raise ValueError('Invalid date.')
+            where+=f" AND coalesce(json_extract(entry,'$.mtime_ns'),json_extract(entry,'$.native.mtime_ns')){sign}?"
+            args.append(stamp*1000000)
     return where,args
 
 
@@ -99,7 +105,7 @@ def receipt(status):
 
 def public(row):
     e=json.loads(row['entry'])
-    return dict(id=row['key'],path=e['path'],name=e['path'][-1],size=e['bytes'],
+    return dict(id=row['key'],path=e['path'],name=e['path'][-1],size=e['bytes'],modified=e.get('mtime_ns') or e.get('native',{}).get('mtime_ns'),
                 methods=e['methods'],note=e['note'],category=category(e['path'][-1]),
                 generated=not any(m in ('Deleted record','Unearth') for m in e['methods']))
 
@@ -162,6 +168,7 @@ class Workspace:
     def request(self,p):
         if p.get('action')=='monitor':return self.monitor()
         if p.get('action')=='lookup':
+            if not isinstance(p.get('requestId'),str):raise ValueError('Missing request ID.')
             with self.db.connect() as c:
                 for row in c.execute('SELECT id,status FROM recovery_runs_r5'):
                     hit=json.loads(row['status']).get('_requests',{}).get(p.get('requestId'))
@@ -224,7 +231,7 @@ class Workspace:
                 query=p.get('query','')
                 if type(page)!=int or not 0<=page<=2**53 or not isinstance(query,str):
                     raise ValueError('Invalid result filter.')
-                order={'name':'path,seq','size':"json_extract(entry,'$.bytes') DESC,seq",'found':'seq'}.get(p.get('sort','found'))
+                order={'date':"coalesce(json_extract(entry,'$.mtime_ns'),json_extract(entry,'$.native.mtime_ns')) DESC,seq",'name':'path,seq','size':"json_extract(entry,'$.bytes') DESC,seq",'found':'seq'}.get(p.get('sort','found'))
                 if not order:raise ValueError('Invalid ordering.')
                 with self.db.connect() as c:
                     c.execute("BEGIN")
@@ -248,10 +255,14 @@ class Workspace:
                     if not report:raise ValueError('This job report is unavailable.')
                     status=progress(report)
                     task=None
-                status.update(export=report.get('_export') if selected else None,counts=counts,category=current.get('_filter',{}).get('category',''),filters=current.get('_filter',{}))
+                status.update(export=report.get('_export') if selected or not row['name'] else None,counts=counts,category=current.get('_filter',{}).get('category',''),filters=current.get('_filter',{}))
                 return dict(status,busy=bool(task),progressTotal=status.get("total",0),entries=entries,total=total,page=page,
                             more=(page+1)*PAGE<total,query=row['query'],selected=json.loads(row['selection']),
                             mode=row['mode'],name=row['name'])
+            if action=='selection-info':
+                keys=selection(p,allow_empty=True)
+                with self.db.connect() as c:
+                    return dict(size=sum(json.loads(lookup(c,run,k)['entry'])['bytes'] for k in keys))
             if action=='select':
                 prefix=p.get('folder',[])
                 if not isinstance(prefix,list):raise ValueError('Choose a directory.')
@@ -271,7 +282,7 @@ class Workspace:
                     for key in keys:lookup(c,run,key)
                     result_filter(c,run,p)
                     status=json.loads(row['status'])
-                    status['_filter']={k:p[k] for k in ('category','minimum','maximum','sort','view') if k in p}
+                    status['_filter']={k:p[k] for k in ('category','minimum','maximum','sort','view','after','before') if k in p}
                     if row['name'] and row['name']!=name.strip():
                         snapshot=uuid.uuid4().hex
                         c.execute("""INSERT INTO recovery_runs_r5(id,source,binding,mode,created,status,checkpoint)
@@ -443,7 +454,29 @@ class Task(threading.Thread):
                 note='Use Advanced for ext4 on a saved image'
             else:note=volume.reason if volume.status!='readable' else 'Deleted records unavailable for this format'
             self.status['methods'][volume.id+' · '+volume.filesystem]=note
-        records=reader.deleted_inventory()
+        return self.volume_records(reader,reader.volumes)
+
+    def volume_records(self,reader,volumes):
+        original=reader.volumes
+        found=False
+        try:
+            for v in volumes:
+                reader.volumes=(v,)
+                label=v.id+' · '+v.filesystem
+                try:
+                    records=reader.deleted_inventory()
+                    self.keep_records(reader,records)
+                    if records:
+                        found=True
+                        self.status['methods'][label]='Finished checking deleted records.'
+                except (SourceDenied,ImportDenied) as exc:
+                    self.check()
+                    if isinstance(exc,(verified_image.IntegrityDenied,nr.NativeReleaseUnconfirmed)):raise
+                    self.status['methods'][label]='Incomplete. '+summary(exc)
+        finally:reader.volumes=original
+        return found
+
+    def keep_records(self,reader,records):
         batch=[]
         for vid,entries in records.items():
             volume=reader.deleted_volumes[vid]
@@ -458,12 +491,69 @@ class Task(threading.Thread):
                           native=asdict(item))
                 ident=hashlib.sha256(json.dumps(meta,sort_keys=True).encode()).hexdigest()
                 batch.append(dict(id='record-'+ident,path=path,bytes=item.size,**meta,
-                    note='Deleted directory record. File contents may have been overwritten.'))
+                    note=('Original path uncertain. ' if getattr(item,'path_uncertain',False) else '')+
+                    ('The first character is unknown. ' if item.path[-1].startswith(('?','_')) and volume.filesystem.startswith('fat') else '')+
+                    'Deleted directory record. File contents may have been overwritten.'))
                 if len(batch)>=PAGE:
                     self.store('Deleted record',batch)
                     batch=[]
         self.store('Deleted record',batch)
-        return bool(records)
+
+    def gap_candidates(self,reader,block,base):
+        """Detect partition boot records during the sequential pass. Retain the
+        system partition map. Validate only unclaimed, fully bounded regions."""
+        import re
+        for match in re.finditer(b'FAT16   ',block):
+            i=match.start()-54
+            pos=base+i
+            if i<0 or pos%512 or i+512>len(block) or pos<512:continue
+            header=block[i:i+512]
+            if header[510:]!=b'\x55\xaa' or header[11:13]!=b'\x00\x02':continue
+            count=int.from_bytes(header[19:21],'little') or int.from_bytes(header[32:36],'little')
+            end=pos+512*count
+            if not count or end>self.size:continue
+            if any(pos<v.slice.start+v.slice.length and end>v.slice.start for v in reader.volumes):continue
+            candidates=self.checkpoint.setdefault('gaps',{})
+            candidates[str(pos)]=count
+
+    def gap_records(self,reader):
+        hits=sorted((int(k),count) for k,count in self.checkpoint.get('gaps',{}).items())
+        searched=0
+        for index,(pos,count) in enumerate(hits):
+            self.check()
+            label='Missing FAT16 at sector '+str(pos//512)
+            length=count*512
+            end=pos+length
+            if (index and pos<max(a+n*512 for a,n in hits[:index])) or (index+1<len(hits) and end>hits[index+1][0]):
+                self.status['methods'][label]='Ambiguous overlapping candidates. No partition opened.'
+                continue
+            if length+33*512>native_recovery.MAX_INPUT:
+                self.status['methods'][label]='Candidate exceeds the TestDisk validation window.'
+                continue
+            # Recheck the validated geometry even when candidates came from a checkpoint.
+            if pos<512 or end>self.size or any(pos<v.slice.start+v.slice.length and end>v.slice.start for v in reader.volumes):
+                raise ImportDenied('Recorded partition overlaps a candidate.')
+            part=nr.Slice(pos,length,512)
+            if nr.flagged_volume(reader.fd,part):
+                self.status['methods'][label]='Skipped a flagged volume.'
+                continue
+            try:
+                detached=bytes(32*512)+scan._window(reader,pos,end)+bytes(512)
+                log=native_recovery.execute('testdisk',detached,'layout',reader.authorized)
+                if native_recovery.fat16_layout(log,len(detached)//512)!=(32,count):
+                    raise SourceDenied('TestDisk disagrees with the volume size.')
+                fs,entries=reader._directory(part,())
+                if fs!='fat16':raise SourceDenied('Independent FAT16 check failed.')
+                vid='lost-fat16-'+str(pos//512)
+                v=nr.NativeVolume(vid,vid,fs,entries,part,length)
+                self.volume_records(reader,[v])
+                searched+=1
+                self.status['methods'][label]='Checked on the read-only image. Partition table unchanged.'
+            except (SourceDenied,ImportDenied) as exc:
+                self.check()
+                if isinstance(exc,(verified_image.IntegrityDenied,nr.NativeReleaseUnconfirmed)):raise
+                self.status['methods'][label]=summary(exc)
+        return 'Checked gaps between recorded partitions. '+str(searched)+' independently readable FAT16 candidates.'
 
     def advanced(self,reader,photo,signatures):
         """One sequential window feeds both matchers, with overlap for boundary hits."""
@@ -490,6 +580,8 @@ class Task(threading.Thread):
                 self.status.update(stage='Reading image data' if self.saved else 'Reading USB data',
                                    done=max(start,self.status.get("done",0)),total=self.size)
                 block=scan._window(reader,start,end)
+                if getattr(self,'mixed',False):
+                    self.gap_candidates(reader,block,start)
                 future=pool.submit(photo_search,block) if needs_photo and parallel and signatures else None
                 if signatures:
                     def shared(pos,n):
@@ -548,9 +640,22 @@ class Task(threading.Thread):
             if mode!='partition':
                 attempt('Deleted records',lambda: 'Finished' if self.records(reader) else
                         'No supported deleted records on this volume.')
+            if mode=='partition':
+                try:reader.inventory(folder=())
+                except (nr.NativeReleaseUnconfirmed,verified_image.IntegrityDenied):raise
+                except SourceDenied:pass
             volumes=getattr(reader,'volumes',())
             readable=[v for v in volumes if v.status=='readable']
-            if mode=='partition' or (advanced and not readable):
+            self.mixed=bool((mode=='partition' or advanced) and self.saved and native and readable and
+                            not getattr(reader,'recovered_slice',None) and all(v.slice.length<self.size for v in volumes))
+            if self.mixed and mode=='partition':
+                for base in range(0,self.size,scan.BLOCK):
+                    self.check()
+                    self.status.update(stage='Checking gaps in the image',done=base,total=self.size)
+                    self.gap_candidates(reader,scan._window(reader,base,min(base+scan.BLOCK,self.size)),base)
+                attempt('Lost FAT16 partition',lambda:self.gap_records(reader))
+            elif self.mixed:methods['Lost FAT16 partition']='Checking gaps during the signature search.'
+            elif mode=='partition' or (advanced and not readable):
                 def locate():
                     if not self.saved:raise ImportDenied('Create a saved image to check lost partitions.')
                     layout=scan.discover_layout(self.engine,self.ws.jobs,1,self.record,reserved=True)
@@ -583,14 +688,16 @@ class Task(threading.Thread):
         signatures=advanced or mode=='signature'
         if photo or signatures:
             self.advanced(reader,photo,signatures)
+            if getattr(self,'mixed',False):
+                attempt('Lost FAT16 partition',lambda:self.gap_records(reader))
             if signatures:methods['File signature']='Finished'
             if photo:methods.setdefault('PhotoRec','Finished')
         if (advanced or mode=='photorec') and not native:
             methods['PhotoRec']='Unavailable. Requires installed native recovery and 512-byte sectors.'
         self.check()
         if not reader.authorized():raise SourceDenied('Source access changed.')
-        if methods.get('PhotoRec','').startswith('Incomplete'):
-            self.status.update(complete=False,stage='PhotoRec interrupted. Resume to retry unfinished windows.')
+        if any(str(v).startswith('Incomplete') for v in methods.values()):
+            self.status.update(complete=False,stage='Search incomplete. Review methods and resume unfinished work.')
         else:
             self.status.update(done=self.size,total=self.size,complete=True,stage='Search finished. Review methods and results.')
 
@@ -624,7 +731,7 @@ class Task(threading.Thread):
     def prepare(self):
         p=self.options
         self.keys=selection(p)
-        self.status['_export']=dict(selected=self.keys,root=p.get('root'),parts=p.get('parts'),folder=p.get('folder',''))
+        self.status['_export']=dict(selected=self.keys,processed=0,root=p.get('root'),parts=p.get('parts'),folder=p.get('folder',''))
         with self.db.connect() as c:
             self.total=sum(json.loads(lookup(c,self.key,k)['entry'])['bytes'] for k in self.keys)
         root=p.get('root')
@@ -687,6 +794,7 @@ class Task(threading.Thread):
                         except FileExistsError:self.status['skipped'].append('/'.join(path))
                         self.writing=None
                         self.status['done']+=entry['bytes']
+                        self.status['_export']['processed']+=1
         self.status['stage']='Recovery complete' if not self.status['skipped'] else 'Finished with name conflicts'
 
 
