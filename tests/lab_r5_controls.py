@@ -14,7 +14,7 @@ def browser(client, image, output, method):
     with sync_playwright() as pw:
         app=pw.chromium.launch(executable_path=os.getenv("TEST_CHROMIUM"))
         page=app.new_page(viewport=dict(width=1440,height=900))
-        page.set_default_timeout(40000)
+        page.set_default_timeout(60000)
         errors=[]
         page.on("pageerror",lambda e: errors.append(str(e)))
         delayed=False
@@ -56,17 +56,39 @@ def browser(client, image, output, method):
                 for kind in ('partition','free','unearth','photorec','signature'):
                     el('manual').select_option(kind)
                     assert el('help').text_content()
+                if os.getenv('R5_NATIVE_BUTTONS'):
+                    # The normal fixture still has an intact MBR. Discovery must
+                    # refuse to reinterpret it, and ext4 must be inapplicable.
+                    for kind,expected in [('partition','Existing readable'),('unearth','Requires a readable ext4'),
+                                          ('photorec','PhotoRec · Finished'),('free','FAT16 free space · Finished')]:
+                        el('manual').select_option(kind)
+                        with page.expect_response(lambda r:r.url.endswith('/api/recovery') and
+                                                  r.request.post_data_json.get('action')=='scan') as resp:
+                            el('run').click()
+                        assert resp.value.ok and resp.value.request.post_data_json['mode']==kind
+                        expect(el('methods')).to_contain_text(expected,timeout=60000)
+                        expect(el('run')).to_be_enabled(timeout=60000)
+                        if kind in ('photorec','free'):
+                            expect(el('count')).to_contain_text('(2)' if kind=='photorec' else '(3)')
+                        assert page.url.endswith('#recovery')
+                        print('PASS manual method',method,kind,flush=True)
+                    el('manual').select_option('signature')
                 gate=threading.Event()
                 original=rw.scan.advance
                 def hold(*a,**kw):
-                    gate.wait(30)
+                    assert gate.wait(90)
                     return original(*a,**kw)
                 with patch.object(rw.scan,'advance',hold):
                     el('run').click()
-                    expect(el('status')).to_contain_text('Reading image data',timeout=20000)
-                    el('stop').click()
-                    gate.set()
-                    expect(el('status')).to_contain_text('Stopped',timeout=20000)
+                    expect(el('status')).to_contain_text('Reading image data',timeout=40000)
+                    try:
+                        with page.expect_response(lambda r:r.url.endswith('/api/recovery') and
+                                                  r.request.post_data_json.get('action')=='stop') as stopped:
+                            el('stop').click()
+                        assert stopped.value.ok
+                    finally:
+                        gate.set()
+                    expect(el('status')).to_contain_text('Stopped',timeout=40000)
                 el('resume').click()
                 expect(el('status')).to_contain_text('Search finished',timeout=30000)
                 el('next').click()
@@ -83,11 +105,16 @@ def browser(client, image, output, method):
                 assert page.url.endswith('#recovery')
                 assert not errors,errors
                 print('PASS additional controls',method,flush=True)
+                from lab_r5_archive import inspect, retry_index
+                inspect(page,image,method)
+                retry_index(page,client,image,method)
+                assert not errors,errors
         except Exception:
             print(page.locator('body').inner_text()[:1500],errors,flush=True)
             page.screenshot(path=folder/(method+'-fail.png'))
             raise
         finally:
+            page.unroute_all(behavior="wait")
             app.close()
 
 

@@ -1,0 +1,165 @@
+Run 23H-R5 corrective checks, f4c45170067a, 1 January 2027
+Pass lines and mode headings only. Generated media and simulated USB providers.
+Full controls and execution boundaries in RUN_23H_R5_CONTROLS.md.
+
+lab_23hr_browser.py
+Combined
+PASS: independent workspaces, new location and repair
+PASS: live search and preview
+PASS: cancel, keyboard, phone layout, one selected copy to Trial and no fallback
+PASS: Back, Forward and reload restored saved image folder and selection
+PASS: disconnected image preview
+PASS: selected directory entry, GNU image, disconnected browsing
+PASS: remove, restore, cancel and delete image only, recovered bytes and map preserved
+PASS: R3-20 blank folder, exact nested Trial image and disconnected browsing
+PASS: R3-21 stopped image, confirmed and unconfirmed release, retained partials
+PASS: R3-19 individual, selected and filtered clear all, undo, shared state and files
+PASS: R4 resumed stopped image in place and verified original bytes
+C
+PASS: independent workspaces, new location and repair
+PASS: live search and preview
+PASS: cancel, keyboard, phone layout, one selected copy to Trial and no fallback
+PASS: Back, Forward and reload restored saved image folder and selection
+PASS: disconnected image preview
+PASS: selected directory entry, GNU image, disconnected browsing
+PASS: remove, restore, cancel and delete image only, recovered bytes and map preserved
+PASS: R3-20 blank folder, exact nested Trial image and disconnected browsing
+PASS: R3-21 stopped image, confirmed and unconfirmed release, retained partials
+PASS: R3-19 individual, selected and filtered clear all, undo, shared state and files
+PASS: R4 resumed stopped image in place and verified original bytes
+D+
+PASS: independent workspaces, new location and repair
+PASS: live search and preview
+PASS: cancel, keyboard, phone layout, one selected copy to Trial and no fallback
+PASS: Back, Forward and reload restored saved image folder and selection
+PASS: disconnected image preview
+PASS: selected directory entry, GNU image, disconnected browsing
+PASS: remove, restore, cancel and delete image only, recovered bytes and map preserved
+PASS: R3-20 blank folder, exact nested Trial image and disconnected browsing
+PASS: R3-21 stopped image, confirmed and unconfirmed release, retained partials
+PASS: R3-19 individual, selected and filtered clear all, undo, shared state and files
+PASS: R4 resumed stopped image in place and verified original bytes
+
+lab_23hr_browser.py --r3-only --queue
+C
+PASS queued Move first, Pause, Resume, timings and exact output C
+D+
+PASS queued Move first, Pause, Resume, timings and exact output D+
+Combined
+PASS queued Move first, Pause, Resume, timings and exact output Combined
+
+lab_23hr_browser.py --r3-only --revoke
+C
+PASS active revocation, no publication and no automatic restart C
+D+
+PASS active revocation, no publication and no automatic restart D+
+Combined
+PASS active revocation, no publication and no automatic restart Combined
+
+lab_r5_drive_actions.py
+PASS provider failure, repair and actual destination denial C
+PASS USB shortcuts, cancel, download, drive controls C
+PASS provider failure, repair and actual destination denial D+
+PASS USB shortcuts, cancel, download, drive controls D+
+PASS provider failure, repair and actual destination denial Combined
+PASS USB shortcuts, cancel, download, drive controls Combined
+
+lab_r5_native_reopen.py, lab_r5_explorer.py, lab_r5_recovery.py
+PASS native C
+PASS native D+
+PASS native Combined
+PASS Explorer C
+PASS Explorer D+
+PASS Explorer Combined
+PASS Recovery C
+PASS Recovery D+
+PASS Recovery Combined
+
+lab_r5_explorer.py with storage actions
+PASS storage controls C
+PASS Explorer C
+PASS storage controls D+
+PASS Explorer D+
+PASS storage controls Combined
+PASS Explorer Combined
+
+lab_r5_controls.py including manual buttons and lab_r5_archive.py
+PASS manual method C partition
+PASS manual method C unearth
+PASS manual method C photorec
+PASS manual method C free
+PASS additional controls C
+PASS disk hex, offsets, saved tags and coverage C
+PASS views, saved filters, selection and file hex C
+PASS metadata search and checksum C
+PASS retry indexing C
+PASS manual method D+ partition
+PASS manual method D+ unearth
+PASS manual method D+ photorec
+PASS manual method D+ free
+PASS additional controls D+
+PASS disk hex, offsets, saved tags and coverage D+
+PASS views, saved filters, selection and file hex D+
+PASS metadata search and checksum D+
+PASS retry indexing D+
+PASS manual method Combined partition
+PASS manual method Combined unearth
+PASS manual method Combined photorec
+PASS manual method Combined free
+PASS additional controls Combined
+PASS disk hex, offsets, saved tags and coverage Combined
+PASS views, saved filters, selection and file hex Combined
+PASS metadata search and checksum Combined
+PASS retry indexing Combined
+
+lab_r5_archive.py, separate retry and history follow-up
+PASS retry indexing C
+PASS archive history, notifications, report and return C
+PASS retry indexing D+
+PASS archive history, notifications, report and return D+
+PASS retry indexing Combined
+PASS archive history, notifications, report and return Combined
+
+lab_23hr_browser.py --r3-only --chain
+PASS image first and recovery C ['_OST.TXT']
+PASS image first and recovery D+ ['_OST.TXT']
+PASS image first and recovery Combined ['_OST.TXT']
+
+Focused tests
+test_copy_and_recovery_only_queue_writes (test_r5_corrective.Corrective.test_copy_and_recovery_only_queue_writes) ... ok
+test_empty_windows_carry_open_header_and_split_footer (test_r5_corrective.Corrective.test_empty_windows_carry_open_header_and_split_footer) ... ok
+test_records_never_requests_allocated_descendants (test_r5_corrective.Corrective.test_records_never_requests_allocated_descendants) ... ok
+test_changed_prefix_and_missing_partial_do_not_start_over (test_r4_checkpoints.CheckpointTests.test_changed_prefix_and_missing_partial_do_not_start_over) ... ok
+test_interruption_after_rename (test_r4_checkpoints.CheckpointTests.test_interruption_after_rename) ... ok
+test_missing_map_and_mismatched_mapped_data (test_r4_checkpoints.CheckpointTests.test_missing_map_and_mismatched_mapped_data) ... ok
+test_unrelated_final_is_preserved (test_r4_checkpoints.CheckpointTests.test_unrelated_final_is_preserved) ... ok
+test_partial (r4_resume.Resume.test_partial) ... ok
+test_live_scan_stop_resume_and_recover (test_r5_audit.Audit.test_live_scan_stop_resume_and_recover) ... ok
+test_saved_snapshots_change_detection_and_detached_output (test_r5_audit.Audit.test_saved_snapshots_change_detection_and_detached_output) ... ok
+test_window_length (test_r5_audit.Audit.test_window_length) ... ok
+test_corrupted_readback_cannot_publish (test_r5_parallel.OrderedPipeline.test_corrupted_readback_cannot_publish) ... ok
+test_disconnect_resume_order_and_manifest (test_r5_parallel.OrderedPipeline.test_disconnect_resume_order_and_manifest) ... ok
+test_failed_write_does_not_append_later_blocks (test_r5_parallel.OrderedPipeline.test_failed_write_does_not_append_later_blocks) ... ok
+test_low_memory_skips_extra_buffers (test_r5_parallel.OrderedPipeline.test_low_memory_skips_extra_buffers) ... ok
+test_normal_file_uses_transfer_path_without_image_manifest (test_r5_parallel.OrderedPipeline.test_normal_file_uses_transfer_path_without_image_manifest) ... ok
+test_ordered_hash_can_overlap_writes (test_r5_parallel.OrderedPipeline.test_ordered_hash_can_overlap_writes) ... ok
+test_width_follows_requested_and_live_limits (test_r5_parallel.OrderedPipeline.test_width_follows_requested_and_live_limits) ... ok
+test_background_read_waits_and_retries (test_r5_parallel.PreviewSlots.test_background_read_waits_and_retries) ... ok
+test_independent_scans_and_preview_drain (test_r5_parallel.PreviewSlots.test_independent_scans_and_preview_drain) ... ok
+test_pressure_wait_and_abort (test_r5_parallel.PreviewSlots.test_pressure_wait_and_abort) ... ok
+test_card (test_r5_recovery.SavedResults.test_card) ... ok
+test_combined (test_r5_recovery.SavedResults.test_combined) ... ok
+test_standard (test_r5_recovery.SavedResults.test_standard) ... ok
+test_controller_and_operator (test_r5_resources.PerformanceAPI.test_controller_and_operator) ... ok
+test_auto_growth_preserves_threads_and_sockets (test_r5_resources.Resources.test_auto_growth_preserves_threads_and_sockets) ... ok
+test_combined_reader_resize (test_r5_resources.Resources.test_combined_reader_resize) ... ok
+test_explicit_is_bound_to_original (test_r5_resources.Resources.test_explicit_is_bound_to_original) ... ok
+test_explicit_shrink_waits_for_previews (test_r5_resources.Resources.test_explicit_shrink_waits_for_previews) ... ok
+test_insufficient_ram_does_not_stop (test_r5_resources.Resources.test_insufficient_ram_does_not_stop) ... ok
+test_manual_configuration_left_alone (test_r5_resources.Resources.test_manual_configuration_left_alone) ... ok
+test_ram_only (test_r5_resources.Resources.test_ram_only) ... ok
+test_rollback (test_r5_resources.Resources.test_rollback) ... ok
+test_topology_validation (test_r5_resources.Resources.test_topology_validation) ... ok
+test_on_demand (test_r5_explorer.Explorer.test_on_demand) ... ok
+Ran 35 tests in 54.305s
+OK

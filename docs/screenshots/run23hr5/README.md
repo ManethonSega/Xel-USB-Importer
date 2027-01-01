@@ -8,9 +8,15 @@ Choose a view to open the full screenshot. Chromium used disposable images, fold
 | D+ | [Copy from image](D-explorer.png) | [Open destination](D-destination.png) | [Reopen results](D-recovery.png) | [App and server](D-resources.png) | [Phone](D-phone.png) |
 | Combined | [Copy from image](Combined-explorer.png) | [Open destination](Combined-destination.png) | [Reopen results](Combined-recovery.png) | [App and server](Combined-resources.png) | [Phone](Combined-phone.png) |
 
+## Included in the corrected download
+
+This is section 5 of **Open me first.html** opened directly from the [checked R5 package](../../RUN_23H_R5.md). The accompanying **TRUENAS.md** includes the method table and update instructions.
+
+![Browser view of the R5 instructions for copying, recovering and reopening results](R5-guide.png)
+
 ## Installed package on isolated hardware
 
-These views came from the exact packaged application in the [C and Combined boot test](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53125848580/job/164514543634) and the [D+ installation test](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53125848580/job/164514543744). The drives and addresses belong to the virtual lab.
+These earlier R5 views came from the original build in the [C and Combined boot test](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53125848580/job/164514543634) and the [D+ installation test](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53125848580/job/164514543744). The drives and addresses belong to the virtual lab.
 
 | Source | Desktop | Phone |
 | --- | --- | --- |

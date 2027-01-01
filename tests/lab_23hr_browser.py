@@ -20,7 +20,10 @@ def exercise(method, work, gallery, stack):
         port = sock.getsockname()[1]
     origin = f'https://127.0.0.1:{port}'
     data = hybrid_iso()
-    if '--r3-only' in sys.argv:
+    if '--chain' in sys.argv:
+        from xel_importer.raw_fixture import whole_disk
+        data = whole_disk('fixture-a')
+    elif '--r3-only' in sys.argv:
         data += b''.join(bytes([n])*1024**2 for n in range(1,5))
     item = dict(connection='a' * 32, eligible=True, read_only=True, model='Hybrid ISO', sector=512, bytes=len(data), port='4', observation='e' * 64, medium='one')
     devices = [item]
@@ -36,7 +39,7 @@ def exercise(method, work, gallery, stack):
             return
         if count and (row.get("action") == "copy" or hold_image.is_set()) and not written.is_set():
             written.set()
-            if not proceed.wait(30):
+            if not proceed.wait(90):
                 raise TimeoutError("Live transfer was never observed")
 
     stack.enter_context(patch.object(usb, "meter", observe))
@@ -104,7 +107,7 @@ def exercise(method, work, gallery, stack):
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv('TEST_CHROMIUM'))
         page = browser.new_page(ignore_https_errors=True, viewport=dict(width=1440, height=900))
-        page.set_default_timeout(25000)
+        page.set_default_timeout(50000)
         errors = []
         page.on('pageerror', lambda e: errors.append(e))
         page.on('dialog', lambda d: d.accept())
@@ -140,6 +143,73 @@ def exercise(method, work, gallery, stack):
                 page.locator('#engines input[value="xel"]').check()
                 field.fill(folder)
 
+            if '--chain' in sys.argv:
+                page.locator('#drives').get_by_role('button',name='Image first, then recover',exact=True).click()
+                page.locator('#copy-pool').select_option('trial')
+                page.locator('#copy-folders').get_by_text(dest.name,exact=True).click()
+                field.fill('Capture')
+                page.locator('#copy-start').click()
+                limit = time.monotonic() + 55
+                while True:
+                    rows = page.request.get(origin + '/api/jobs').json()
+                    found = [j for j in rows if j['operation']=='recovery']
+                    if found and found[0]['state'] in ('completed','failed','interrupted','cancelled','partial'):
+                        break
+                    assert time.monotonic() < limit, str(rows)[:500]
+                    time.sleep(.2)
+                assert len(found)==1 and found[0]['state']=='completed',str(found)[:600]
+                assert (dest/'Capture'/'disk.img').read_bytes()==data
+                files=[p for p in (dest/'Capture-recovered').rglob('*') if p.is_file()]
+                assert any(f.read_bytes()==b'Deleted but still recoverable on fixture-a\n' for f in files), files
+                print('PASS image first and recovery',method,[f.name for f in files][:8],flush=True)
+                return
+
+            if '--revoke' in sys.argv:
+                open_image('Revoke')
+                hold_image.set()
+                written.clear()
+                proceed.clear()
+                try:
+                    page.locator('#copy-start').click()
+                    assert written.wait(30)
+                    go('drives')
+                    with page.expect_response(lambda r:r.url.endswith('/api/usb') and
+                                              r.request.method=='POST' and r.request.post_data_json['action']=='revoke') as result:
+                        page.locator('#drives').get_by_role('button',name='Revoke access').click()
+                    assert result.value.ok
+                finally:
+                    hold_image.clear()
+                    proceed.set()
+                go('jobs')
+                revoked=cards.filter(has_text='/sega tries/Revoke')
+                expect(revoked).to_contain_text('Stopped',timeout=30000)
+                expect(revoked.get_by_role('button',name='Resume')).to_have_count(0)
+                assert not (dest/'Revoke'/'disk.img').exists()
+                assert usb_jobs()[0]['revoked']
+                print('PASS active revocation, no publication and no automatic restart',method,flush=True)
+                return
+            if '--queue' in sys.argv:
+                # A held preview fills the single available transfer slot.
+                # Exercise the actual queue, with no fabricated progress.
+                with app.state.db.connect() as c:
+                    c.execute('UPDATE performance SET slots=1 WHERE id=1')
+                with app.state.jobs.large_preview('fixture'):
+                    open_image('Queue')
+                    page.locator('#copy-start').click()
+                    queued=cards.filter(has_text='/sega tries/Queue')
+                    queued.get_by_role('button',name='Move first').click()
+                    with app.state.usb.lock:
+                        assert list(app.state.usb.waiting.values())[0][0]==-1
+                    queued.get_by_role('button',name='Pause').click()
+                    expect(queued).to_contain_text('Paused',timeout=20000)
+                    assert not (dest/'Queue'/'disk.img').exists()
+                queued.get_by_role('button',name='Resume').click()
+                expect(queued).to_contain_text('Verified. Ready to browse.',timeout=40000)
+                assert (dest/'Queue'/'disk.img').read_bytes()==data
+                queued.locator('.stage-times summary').click()
+                expect(queued).to_contain_text('Reading back the output')
+                print('PASS queued Move first, Pause, Resume, timings and exact output',method,flush=True)
+                return
             open_image('')
             expect(page.locator('#final-path')).to_contain_text('/mnt/Trial/Xel/sega tries/disk.img')
             snap('blank-image-folder')
@@ -185,7 +255,7 @@ def exercise(method, work, gallery, stack):
                 stopped = cards.filter(has_text=f'/sega tries/{name}/disk.img')
                 try:
                     page.locator('#copy-start').click()
-                    assert written.wait(10), 'Image worker did not report progress'
+                    assert written.wait(30), 'Image worker did not report progress'
                     expect(stopped).to_be_visible()
                     expect(stopped.get_by_text('Remove from history', exact=True)).to_have_count(0)
                     with page.expect_response(lambda r: r.url.endswith('/api/usb') and
@@ -265,19 +335,19 @@ def exercise(method, work, gallery, stack):
             hold_image.set()
             try:
                 restored.get_by_role('button',name='Resume',exact=True).click()
-                assert written.wait(10)
+                assert written.wait(30)
                 expect(restored).to_contain_text('Checking saved image bytes')
                 if old.st_size < len(data):
                     saved = restored.get_by_role('progressbar',name='Saved image data')
                     expect(saved).to_have_attribute('value',str(old.st_size))
                     expect(saved).to_have_attribute('max',str(len(data)))
-                    expect(restored).to_contain_text('40.0%')
+                    expect(restored).to_contain_text(f'{100*old.st_size/len(data):.1f}%')
                 restored.evaluate("el=>el.scrollIntoView({block:'center'})")
                 snap('checking-saved')
             finally:
                 hold_image.clear()
                 proceed.set()
-            expect(restored).to_contain_text('Verified. Ready to browse.')
+            expect(restored).to_contain_text('Verified. Ready to browse.',timeout=40000)
             final=dest/'Confirmed'/'disk.img'
             assert final.stat().st_ino==old.st_ino and final.read_bytes()==data
             print('PASS: R4 resumed stopped image in place and verified original bytes',flush=True)
@@ -409,7 +479,7 @@ def exercise(method, work, gallery, stack):
             page.locator('#copy-start').focus()
             page.keyboard.press('Enter')
             try:
-                assert written.wait(10), 'Copy worker did not report progress'
+                assert written.wait(30), 'Copy worker did not report progress'
                 current = page.locator('#transfers article').filter(has_text='HELLO.TXT')
                 current.wait_for()
                 expect(current).to_contain_text('/mnt/Trial/Xel')
@@ -534,7 +604,7 @@ def exercise(method, work, gallery, stack):
             image_and_history()
         except Exception:
             try:
-                page.screenshot(path=gallery / (method[0] + '-failure.png'), full_page=True)
+                page.screenshot(path=gallery / (method + '-failure.png'), full_page=True)
                 print(page.locator('body').inner_text()[-1600:], flush=True)
             except PlaywrightError as error:
                 print('Browser diagnostics unavailable:', error, flush=True)

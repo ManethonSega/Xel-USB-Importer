@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from test_hybrid_iso import hybrid_iso, create_app, auth, usb, QualificationReader
 
 
-def browser(client, output, method):
+def browser(client, output, method, service):
     folder=Path(os.environ['EXPLORER_GALLERY'])
     folder.mkdir(exist_ok=True, parents=True)
     with sync_playwright() as pw:
@@ -42,6 +42,42 @@ def browser(client, output, method):
                 for i in [2,1,0]:
                     page.locator('#source-filters button').nth(i).click()
                     expect(page.locator('#source-filters button').nth(i)).to_have_attribute('aria-pressed','true',timeout=15000)
+            for provider in (['D+','C'] if method=='Combined' else [method]):
+                service['offline']=provider
+                page.locator('#refresh').click()
+                if method=='Combined':
+                    again=page.locator('#source-filters').get_by_role('button',name='Reconnect '+('Card' if provider=='C' else 'Standard USB'))
+                    again.click()
+                    expect(page.locator('#error')).to_contain_text('Still reconnecting')
+                    if provider=='D+':expect(page.locator('#drives')).to_contain_text('Hybrid')
+                    service['offline']=None
+                    page.locator('#refresh').click()
+                    expect(again).to_have_count(0)
+                else:
+                    expect(page.locator('#health')).to_contain_text('Reconnecting')
+                    service['offline']=None
+                    page.locator('.repairUSB:visible').click()
+                expect(page.locator('#drives')).to_contain_text('Hybrid',timeout=20000)
+            view('preferences')
+            page.locator('.repairUSB:visible').click()
+            if method!='C':
+                for enabled in (False,True):
+                    with page.expect_response(lambda r:r.url.endswith('/api/usb') and r.request.method=='POST') as response:
+                        page.locator('#helper').click()
+                    assert response.value.ok and service['enabled']==enabled
+                    expect(page.locator('#helper')).to_be_checked(checked=enabled,timeout=12000)
+            view('drives')
+            copy=page.locator('#drives').get_by_role('button',name='Copy all files',exact=True)
+            try:
+                output.chmod(0)
+                page.locator('#refresh').click()
+                expect(copy).to_be_disabled(timeout=15000)
+                expect(page.locator('#drives')).to_contain_text('Choose storage')
+                assert not client.get('/api/usb').json()['destinations'][0]['free']
+            finally:output.chmod(0o700)
+            page.locator('#refresh').click()
+            expect(copy).to_be_enabled(timeout=15000)
+            print('PASS provider failure, repair and actual destination denial',method,flush=True)
             for title,mode in [('Find deleted files','fast'),('Recover deleted files','advanced')]:
                 drive(title)
                 expect(page.locator('#rs-source')).to_have_value('usb:'+'a'*32,timeout=20000)
@@ -89,6 +125,17 @@ class DriveActions(unittest.TestCase):
                       sector=512, bytes=len(data), port='4', observation='e'*64, medium='one')
         devices = [device]
         reads = []
+        service = dict(enabled=True,offline=None)
+        def admin(**options):
+            service.update(options)
+            if service['offline'] and method!='Combined':raise ConnectionRefusedError()
+            return dict(state='docker-hotplug' if method != 'C' else 'disposable-qualification',
+                        enabled=service['enabled'],sources=devices if service['enabled'] else [])
+        def providers():
+            missing=service['offline']
+            return dict(enabled=service['enabled'],sources=[] if missing=='C' else devices,
+                        providers={k:('offline' if k==missing else 'ready') for k in ['C','D+']},
+                        errors=['Disconnected'] if missing else [])
 
         def channel(item, active):
             stream = object.__new__(QualificationReader)
@@ -105,8 +152,7 @@ class DriveActions(unittest.TestCase):
         origin = 'https://testserver'
         with (tempfile.TemporaryDirectory() as work,
               patch.dict(os.environ, XEL_MANAGED_USB='1'),
-              patch.object(usb.c_authority, 'admin_status', return_value=dict(
-                  state='docker-hotplug' if method != 'C' else 'disposable-qualification', sources=devices)),
+              patch.object(usb.c_authority, 'admin_status',side_effect=admin),
               patch.object(usb, 'channel', side_effect=channel)):
             output = Path(work)/'output'
             output.mkdir()
@@ -124,9 +170,8 @@ class DriveActions(unittest.TestCase):
                 os.environ['XEL_COMBINED'] = '[2, 4]'
                 device['provider'] = 'C'
             with (TestClient(app, base_url=origin, headers=headers) as client,
-                  patch.object(usb, 'combined_status', side_effect=lambda: dict(
-                      sources=devices, providers={'C':'online','D+':'online'}, enabled=True,errors=[]))):
-                browser(client,output,method)
+                  patch.object(usb,'combined_status',side_effect=providers)):
+                browser(client,output,method,service)
 
 if __name__=="__main__":
     for method in ("C","D+","Combined"):

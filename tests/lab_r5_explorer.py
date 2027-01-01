@@ -57,7 +57,31 @@ def browser(client, image, output, method):
             page.screenshot(path=folder/(method+'-destination.png'))
             tree.get_by_text("Manage storage pools").click()
             expect(page.locator('#explorer-storage #rescan')).to_be_visible()
-            page.keyboard.press('Escape')
+            page.locator('#rescan').click()
+            page.locator('#new-destination').fill('Shelves')
+            page.locator('#add-destination button').click()
+            expect(page.locator('#destination-status')).to_contain_text('Shelves')
+            assert (output/'Shelves').is_dir()
+            page.locator('#explorer-storage').get_by_text('Done').click()
+            expect(page.locator('#explorer-storage')).not_to_be_visible()
+            assert page.url.endswith('#browser')
+            page.evaluate("location.hash='destination'")
+            page.locator('#new').fill('Small')
+            page.locator('#mkdir button').click()
+            expect(page.locator('#path')).to_contain_text('Small')
+            page.locator('#bookmark').click()
+            shortcut=page.locator('#locations .line').filter(has_text='Small')
+            expect(shortcut).to_be_visible()
+            page.locator('#up').click()
+            expect(page.locator('#path')).not_to_contain_text('Small')
+            shortcut.locator('button').first.click()
+            expect(page.locator('#path')).to_contain_text('Small')
+            shortcut.get_by_text('Forget shortcut').click()
+            expect(shortcut).to_have_count(0)
+            assert len(list(output.rglob('Small'))) == 1
+            page.evaluate("location.hash='browser'")
+            expect(tree).to_be_visible()
+            print('PASS storage controls',method,flush=True)
             page.set_viewport_size(dict(width=390,height=844))
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
             assert not errors,errors
@@ -67,6 +91,7 @@ def browser(client, image, output, method):
             page.screenshot(path=folder/(method+'-fail.png'))
             raise
         finally:
+            page.unroute_all(behavior="wait")
             app.close()
 
 
