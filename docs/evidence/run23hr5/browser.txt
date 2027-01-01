@@ -1,0 +1,45 @@
+PASS Recovery C
+PASS Recovery D+
+PASS Recovery Combined
+PASS Explorer C
+PASS Explorer D+
+PASS Explorer Combined
+PASS additional controls C
+PASS additional controls D+
+PASS additional controls Combined
+C
+PASS: independent workspaces, new location and repair
+PASS: live search and preview
+PASS: cancel, keyboard, phone layout, one selected copy to Trial and no fallback
+PASS: Back, Forward and reload restored saved image folder and selection
+PASS: disconnected image preview
+PASS: selected directory entry, GNU image, disconnected browsing
+PASS: remove, restore, cancel and delete image only, recovered bytes and map preserved
+PASS: R3-20 blank folder, exact nested Trial image and disconnected browsing
+PASS: R3-21 stopped image, confirmed and unconfirmed release, retained partials
+PASS: R3-19 individual, selected and filtered clear all, undo, shared state and files
+PASS: R4 resumed stopped image in place and verified original bytes
+D+
+PASS: independent workspaces, new location and repair
+PASS: live search and preview
+PASS: cancel, keyboard, phone layout, one selected copy to Trial and no fallback
+PASS: Back, Forward and reload restored saved image folder and selection
+PASS: disconnected image preview
+PASS: selected directory entry, GNU image, disconnected browsing
+PASS: remove, restore, cancel and delete image only, recovered bytes and map preserved
+PASS: R3-20 blank folder, exact nested Trial image and disconnected browsing
+PASS: R3-21 stopped image, confirmed and unconfirmed release, retained partials
+PASS: R3-19 individual, selected and filtered clear all, undo, shared state and files
+PASS: R4 resumed stopped image in place and verified original bytes
+PASS: reconnecting portal returned to the library URL including query and fragment
+C 1280 OK
+C 390 OK
+D+ 1280 OK
+D+ 390 OK
+Combined 1280 OK
+Combined 390 OK
+PASS: managed USB home and performance form submission and refresh, desktop and phone with simulated service
+PASS: starting and ready views, desktop and mobile
+PASS USB shortcuts, cancel, download, drive controls C
+PASS USB shortcuts, cancel, download, drive controls D+
+PASS USB shortcuts, cancel, download, drive controls Combined

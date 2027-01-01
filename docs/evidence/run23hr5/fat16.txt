@@ -1,0 +1,15 @@
+C browse ms 6776.1 ['volume-01', 'DOCS', 'HELLO.TXT']
+fast {'volume-01 · fat16': 'Search deleted filesystem records', 'Deleted records': 'Finished'} ['_OST.TXT']
+advanced {'volume-01 · fat16': 'Search deleted filesystem records', 'Deleted records': 'Finished', 'Lost FAT16 partition': 'Skipped. A readable volume exists.', 'Unearth': 'Requires a readable ext4 saved image and the installed Unearth engine.', 'FAT16 free space': 'Skipped. Requires supported FAT16 and PhotoRec.', 'File signature': 'Finished', 'PhotoRec': 'Unavailable. Requires installed native recovery and 512-byte sectors.'} ['_OST.TXT', 'found-00000000d200.pdf', 'found-00000000d400.png']
+list and reopen after restart ms 28.5
+PASS native C
+D+ browse ms 8268.0 ['volume-01', 'DOCS', 'HELLO.TXT']
+fast {'volume-01 · fat16': 'Search deleted filesystem records', 'Deleted records': 'Finished'} ['_OST.TXT']
+advanced {'volume-01 · fat16': 'Search deleted filesystem records', 'Deleted records': 'Finished', 'Lost FAT16 partition': 'Skipped. A readable volume exists.', 'Unearth': 'Requires a readable ext4 saved image and the installed Unearth engine.', 'FAT16 free space': 'Skipped. Requires supported FAT16 and PhotoRec.', 'File signature': 'Finished', 'PhotoRec': 'Unavailable. Requires installed native recovery and 512-byte sectors.'} ['_OST.TXT', 'found-00000000d200.pdf', 'found-00000000d400.png']
+list and reopen after restart ms 66.3
+PASS native D+
+Combined browse ms 8508.2 ['volume-01', 'DOCS', 'HELLO.TXT']
+fast {'volume-01 · fat16': 'Search deleted filesystem records', 'Deleted records': 'Finished'} ['_OST.TXT']
+advanced {'volume-01 · fat16': 'Search deleted filesystem records', 'Deleted records': 'Finished', 'Lost FAT16 partition': 'Skipped. A readable volume exists.', 'Unearth': 'Requires a readable ext4 saved image and the installed Unearth engine.', 'FAT16 free space': 'Skipped. Requires supported FAT16 and PhotoRec.', 'File signature': 'Finished', 'PhotoRec': 'Unavailable. Requires installed native recovery and 512-byte sectors.'} ['_OST.TXT', 'found-00000000d200.pdf', 'found-00000000d400.png']
+list and reopen after restart ms 255.8
+PASS native Combined

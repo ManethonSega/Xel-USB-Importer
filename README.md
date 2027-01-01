@@ -4,9 +4,21 @@ Use a connected USB drive to copy files, save a whole disk image or look for del
 
 ## TrueNAS 25.10
 
-[Setup guide](docs/TRUENAS.md) · [Resume screenshots](docs/screenshots/run23hr4/README.md) · [Other screenshots](docs/screenshots/run23hr3/README.md) · [Repair register and tests](docs/RUN_23H_R4.md) · [Windows and Linux](#desktop-options-w-and-l)
+[Setup guide](docs/TRUENAS.md) · [R5 screenshots](docs/screenshots/run23hr5/README.md) · [29 requirements and audit](docs/RUN_23H_R5.md) · [Resume screenshots](docs/screenshots/run23hr4/README.md) · [Other screenshots](docs/screenshots/run23hr3/README.md) · [R4 resume tests](docs/RUN_23H_R4.md) · [Windows and Linux](#desktop-options-w-and-l)
 
-**[Xel-USB-Importer-TrueNAS-25.10-Setup.zip](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53020026831/artifacts/18352988653)** · Run 23H-R4 · Sign into GitHub if prompted. Keep a local copy of the complete ZIP.
+**[Xel-USB-Importer-TrueNAS-25.10-Setup.zip](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53125848580/artifacts/18396716176)** · Run 23H-R5 · Sign into GitHub if prompted. Keep a local copy of the complete ZIP. The GitHub artifact is scheduled to expire on 1 April 2027. Use the [current setup guide](docs/TRUENAS.md) for the R5 workflows.
+
+### Choose the right workspace
+
+| I want to | Start here |
+| --- | --- |
+| Copy existing files from USB or a saved image | **File explorer**. Choose the source, open a folder, select items and confirm the destination. |
+| See what is already in a pool | **File explorer → Destinations**. Open the pool and folder. **New folder** creates one here. **Use for new transfers** explicitly changes your default. |
+| Find missing files | **Deleted-file recovery**. Choose a drive or image, run a search, preview matches and recover selected files on this page. |
+| Revisit an earlier search | Select the same image in **Deleted-file recovery**, then **Open saved results → Open results**. |
+| Keep a sector copy for later | **Disk imaging**. Keep the original connected until the image is verified and the drive is released. |
+
+[![One saved image open in File explorer](docs/screenshots/run23hr5/C-explorer.png)](docs/screenshots/run23hr5/README.md)
 
 ### Resume an interrupted image
 
@@ -23,7 +35,7 @@ A new image job cannot continue another job's partial. If the original drive, sa
 
 After updating, run the same setup command again. Select **7**, type **Combined** and then **SWITCH**. Open **Connected drives** and choose **All**, **Card** or **Standard USB**. The drive and transfer cards identify each source. One app handles both. To copy and image at the same time, allow at least two transfers in **Performance** and use separate drives.
 
-[![Combined drive list](docs/screenshots/run23hr3/Combined-sources-1280.png)](docs/screenshots/run23hr3/README.md)
+[![Combined drive list](docs/screenshots/run23hr5/Combined-sources-1280.png)](docs/screenshots/run23hr5/README.md)
 
 ### Set up Xel
 
@@ -48,7 +60,7 @@ Open **Apps → Xel USB Importer → Web UI** in TrueNAS. Xel opens directly. **
 
 ### Choose a pool or folder
 
-Go to **Settings → Storage pools**. Xel refreshes the pool list automatically. **Scan pools** refreshes the display without creating storage.
+Choose **File explorer → Manage storage pools** or **Settings → Storage pools**. Xel refreshes the pool list automatically. **Scan pools** refreshes the display without creating storage.
 
 - If you already added **Trial** in setup and it is missing from the destination list, choose **Reconnect Trial**. Leave the existing dataset in place.
 - For a new pool choose **Set up** beside its name. Xel creates a private import area on that pool. Setup option **2** also remains available.
@@ -57,7 +69,7 @@ Go to **Settings → Storage pools**. Xel refreshes the pool list automatically.
 ### Copy and follow the transfer
 
 1. In **File explorer**, choose a drive and open a folder. Search, preview or select one or more files. For the entire drive use **Connected drives → Copy all files**.
-2. **Copy selected** opens a destination window. Choose a pool and folder. Enter a new folder name if needed. Review the final path, then choose **Start copying**. Cancel creates nothing. Changing the default leaves jobs already submitted at their original destinations.
+2. Choose **Copy selected** for USB files or **Copy to…** for image files. Choose a pool and folder. Enter a new folder name if needed. Review the final path, then choose **Start copying**. Cancel creates nothing. Changing the default leaves jobs already submitted at their original destinations.
 3. In **Transfers**, check the filename, source, destination, file progress and overall progress. Use the job controls to pause or stop. Check **Reports** for incomplete results, skipped files and checksums. **Performance** shows which resource changes have taken effect.
 4. Choose **Release drive** when finished. If USB is unavailable, choose **Repair USB service** in Settings. If the web service is restarting, the reconnect page retries your original address.
 
@@ -75,13 +87,30 @@ Choose a destination first. Leave **New image folder (optional)** empty to save 
 
 **Disk imaging** offers two engines. **Xel reader** reads in order and retries failed sectors. **GNU ddrescue** prioritizes readable regions and revisits difficult areas using a progress map. Both make raw images. A verified image can still contain gaps. Check coverage and read errors separately.
 
-In **Image library**, open an image and choose **Browse image**. You can disconnect the original after successful imaging and release. Open folders, select files, check the destination and extract them. Choose **Search for lost files** for deleted names or **Search by signature** for file contents.
+Choose **File explorer → Saved images** or **Browse and copy in File Explorer** from the Image library. You can disconnect the original after successful imaging and release. Normal folder browsing reads the requested directory. A search across the source can take longer.
 
 **Remove from library** hides the listing. **Restore listing** brings it back. **Delete image only** permanently deletes the selected image file after checking its identity and checksum. Check the name, path and size before confirming. Recovered files, reports, maps and sibling files remain. Snapshots can retain space.
 
 [Storage](docs/screenshots/run23hr3/C-reconnect.png) · [Saved image](docs/screenshots/run23hr3/D-library-1280.png) · [Delete image only](docs/screenshots/run23hr3/C-delete-image-only.png) · [Phone](docs/screenshots/run23hr3/D-browser-390.png) · [All screenshots](docs/screenshots/run23hr3/README.md)
 
-The [test record](docs/RUN_23H_R4.md) distinguishes installed software, generated drives, simulated host operations and untested behavior on physical TrueNAS systems.
+The [test record](docs/RUN_23H_R5.md) distinguishes installed software, generated drives, simulated host operations and untested behavior on physical TrueNAS systems.
+
+### Recover deleted files
+
+1. Open **Deleted-file recovery**. Choose the connected drive or saved image. **Fast recovery** looks for deleted directory records. Start here if original filenames matter. **Advanced recovery** also checks for file contents and runs compatible tools. This can take hours. Open **Methods and scan details** to see the reasons for any skipped methods.
+2. Select **Start scan**. Use **Stop** to interrupt and **Resume scan** to continue. **Recent scans** lists unsaved searches for this source. Filter and preview matches before selecting files or folders. Some names or contents may be missing, duplicated or overwritten.
+3. For an image, choose **Save results**, enter a name and select **Save**. Keep the original image, its registration and the Xel state. The saved list includes the filter, selections, method findings and required recovery data. Reopen it from the same image without a new search. Reading or verifying the image during export can still take time.
+4. Choose a destination on this page. Open a folder, type an optional new folder name or choose **Create folder**. Leave the field blank for the current folder. Check the output path. **Recover selected** writes only the selected items. Check skipped files and errors here.
+
+[![Saved results, filter and recovery folder](docs/screenshots/run23hr5/Combined-recovery.png)](docs/screenshots/run23hr5/README.md)
+
+**Find lost FAT16 partition** looks for a missing volume in an older disk format. Use it when that volume is absent. It leaves the partition table untouched. **PhotoRec** looks for file contents. A whole-source search may find existing files too. Free-space search requires a supported FAT16 layout. **Unearth** uses metadata from supported ext4 images. **Hex view** shows raw bytes. The [control guide](docs/RUN_23H_R5_CONTROLS.md) covers the individual tools.
+
+### Understand Performance
+
+**App limits** affect CPU allowance, memory, jobs, priority and shared speed. **Live resources** shows server capacity, VM resources where applicable, applied limits and current use. Spare cores are normal when a disk or network is the slowest step. Xel overlaps reads, hashing and writing when possible. A blank speed allows full speed.
+
+C and Combined have **VM allocation**. Check sockets × cores × threads before selecting **Resize VM and restart when idle**. For example, 1 × 8 × 16 gives 128 virtual CPUs. Changing memory alone preserves this topology. Check the restart plan before applying higher app limits. Let active work finish and wait for the page to reconnect. Standalone D+ uses no VM.
 
 ## Windows PC, no installation required
 
