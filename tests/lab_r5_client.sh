@@ -58,6 +58,7 @@ mount -t proc proc /proc
 mount -t sysfs sys /sys
 mkdir -p /dev/shm /dev/pts
 mount -t tmpfs tmpfs /dev/shm
+chmod 1777 /tmp /dev/shm
 mount -t devpts devpts /dev/pts
 for m in /mods/*.ko; do test ! -f "$m" || insmod "$m"; done
 ip link set lo up

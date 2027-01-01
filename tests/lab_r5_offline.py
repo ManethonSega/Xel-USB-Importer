@@ -23,6 +23,13 @@ def run(pw,mode,scenario="queue"):
     devices=[dict(connection=str(i)*32,eligible=True,read_only=True,model=f'Disk {i}',
                   sector=512,bytes=size,port=str(i),observation=str(i)*64,medium=str(i),
                   provider=('D+' if i%2 else 'C') if mode=='Combined' else mode) for i in range(1,6)]
+    chain=scenario=='queue'
+    if chain:
+        from xel_importer.raw_fixture import whole_disk
+        disk=whole_disk('fixture-a')
+        devices[-1]['bytes']=len(disk)
+    def contents(d):
+        return disk if chain and d==devices[-1] else d['medium'].encode()*size
     present=list(devices)
     gate=threading.Event()
     real_reader=rw.Task.reader
@@ -41,8 +48,8 @@ def run(pw,mode,scenario="queue"):
             if not gate.wait(300):raise TimeoutError('No browser shutdown')
     def channel(item,active):
         stream=object.__new__(usb.QualificationReader)
-        stream.record=SimpleNamespace(size=size,sector=512)
-        stream.read=lambda start,n:item['medium'].encode()*min(size-start,n)
+        stream.record=SimpleNamespace(size=item['bytes'],sector=512)
+        stream.read=lambda start,n:contents(item)[start:start+n]
         read=stream.read
         def generate(start,n):
             if item not in present:raise usb.SourceDenied('USB drive disconnected')
@@ -117,6 +124,7 @@ def run(pw,mode,scenario="queue"):
                         until(lambda:len(entered)==3)
                 for d in batch:
                     args=dict(action='image',connection=d['connection'],parts=[],root='archive',folder=d['medium'],requestId=d['connection'])
+                    if chain and d==devices[-1]:args['chain']=True
                     if d==devices[0]:
                         # Intercept the response in Chromium so the request
                         # originates on the guest network even under QEMU.
@@ -144,6 +152,10 @@ def run(pw,mode,scenario="queue"):
                 b,page=connect()
                 expect(page.locator('#overview .server-job')).to_have_count(5)
                 assert receipt==call('usb',action='lookup',requestId=devices[0]['connection'])
+                for jid,provider,stage,done in before:
+                    status=page.locator('#overview .server-job').filter(has=page.locator(f'[title="Job {jid}"]'))
+                    if done:
+                        expect(status.locator('progress')).to_have_js_property('value',done)
                 if mixed:
                     initial=recovery('monitor')['jobs']
                     assert sum(row['working'] for row in initial)==3
@@ -176,7 +188,7 @@ def run(pw,mode,scenario="queue"):
                     print(mode,'source offline',time.time(),report(),flush=True)
                     assert broken['resume'] and broken['done']>=1048576 and broken.get('partial_found'),broken
                     for d in batch[1:]:
-                        assert (out/d['medium']/'disk.img').read_bytes()==d['medium'].encode()*size
+                        assert (out/d['medium']/'disk.img').read_bytes()==contents(d)
                     b,page=connect()
                     expect(page.locator('#overview')).to_contain_text('Waiting for the original drive')
                     b.close()
@@ -186,19 +198,39 @@ def run(pw,mode,scenario="queue"):
                 if mixed:
                     assert next((out/'Saved').rglob('*.pdf')).read_bytes()==DATA
                     rows=app.state.recovery.monitor()['jobs']
-                    assert len(rows)==4 and not any(r['working'] or r.get('error') for r in rows),rows
+                    assert {r['job'] for r in rows}=={r['job'] for r in initial}
+                    assert len(rows)==4 and all(r['complete'] and not r['working'] and
+                        not r.get('error') and r['done']==r['total'] for r in rows),rows
+                    assert any(r['mode']=='advanced' and r['files']>0 for r in rows),rows
                     assert len(list(out.rglob('*.pdf')))==1
                     print(mode,'completed recovery jobs',time.time(),[(r['job'],r['stage'],r['done'],r['total']) for r in rows],flush=True)
+                if chain:
+                    fifth=next(r for r in app.state.usb.history if r['medium']=='5')
+                    child=fifth['recovery_job']
+                    until(lambda:app.state.archives._task(child)['state']=='completed')
+                    matches=list((out/'5-recovered').rglob('*.TXT'))
+                    assert len(matches)==1 and matches[0].read_bytes()==b'Deleted but still recoverable on fixture-a\n',matches
+                    print(mode,'verified offline handoff',fifth['job'],child,flush=True)
                 after=report()
                 assert {r[0] for r in after}=={r[0] for r in before}
                 for d in batch:
-                    assert (base/'output'/d['medium']/'disk.img').read_bytes()==d['medium'].encode()*size
+                    assert (base/'output'/d['medium']/'disk.img').read_bytes()==contents(d)
                 print(mode,'exact output with Chromium off',time.time(),after,flush=True)
                 b,page=connect()
                 expect(page.locator('#overview .server-job')).to_have_count(5)
                 assert len(app.state.usb.history)==len(batch)
                 assert {r[0] for r in report()}=={r[0] for r in before}
                 assert all(row.get('image') for row in app.state.usb.history)
+                if chain:
+                    jobs=page.evaluate("async()=>await (await fetch('/api/jobs')).json()")
+                    assert [j['id'] for j in jobs if j['operation']=='recovery']==[child],jobs
+                for jid,provider,stage,done in after:
+                    summary=page.locator('#overview .server-job').filter(has=page.locator(f'[title="Job {jid}"]'))
+                    expect(summary).to_contain_text(stage)
+                    expect(summary.locator('progress')).to_have_js_property('value',done)
+                summary.get_by_role('button',name='View transfer').click()
+                expect(page.locator(f'#transfers [data-job="{jid}"]')).to_have_count(1)
+                print(mode,scenario,'fresh client matched all server receipts and opened',jid,flush=True)
                 if mixed:
                     assert rows==recovery('monitor')['jobs']
                     for row in rows:expect(page.locator('#overview')).to_contain_text(row['stage'])
