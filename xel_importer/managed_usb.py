@@ -328,7 +328,7 @@ def _pipeline_width(size,pacer):
     return max(1,min(int(lanes),blocks+1))
 
 
-def _readback(fd,size,check,row,verify,clocked,pacer):
+def _readback(fd,size,check,row,verify,clocked,pacer,stream_pool=None):
     """Hash a single ordered read stream and its independent integrity chunks.
 
     Only the caller reads the descriptor, checks the grant or talks to the
@@ -357,7 +357,7 @@ def _readback(fd,size,check,row,verify,clocked,pacer):
 
     with ExitStack() as workers:
         if lanes>1:
-            serial=workers.enter_context(ThreadPoolExecutor(1,thread_name_prefix='xel-stream'))
+            serial=stream_pool or workers.enter_context(ThreadPoolExecutor(1,thread_name_prefix='xel-stream'))
             if image:
                 blocks=workers.enter_context(ThreadPoolExecutor(lanes-1,thread_name_prefix='xel-chunk'))
         depth=lanes if image else min(lanes,2)
@@ -473,17 +473,19 @@ def verified_file(folder,name,size,read,row,check,pacer=None,mtime=None,rescue=N
         # One ordered writer and one ordered SHA stream. A failed write
         # poisons the rest of the queue, preserving a contiguous prefix.
         # Limit read-ahead to one proof block, drain it at a media error.
-        # For ordinary files start the next read while the writer hashes.
-        # Move the digest to the reader only when writes are the bottleneck.
+        # With three lanes reuse the ordered verification worker for the
+        # input digest. With two, hash on the writer unless output stalls.
         # A change of owner always drains earlier work in file order.
         lanes=_pipeline_width(size-offset,pacer)
-        if not image:lanes=min(2,lanes)
-        with ExitStack() as workers:
+        if not image:lanes=min(3,lanes)
+        with ExitStack() as streams, ExitStack() as workers:
             writer=hasher=None
             if size-offset>CHUNK:
                 writer=workers.enter_context(ThreadPoolExecutor(1,thread_name_prefix='xel-write'))
                 if image and lanes>1:
                     hasher=workers.enter_context(ThreadPoolExecutor(1,thread_name_prefix='xel-hash'))
+                elif not image and lanes>=3:
+                    hasher=streams.enter_context(ThreadPoolExecutor(1,thread_name_prefix='xel-stream'))
             pending=deque()
             failed=reported=False
             depth=min(lanes,verified_image.CHUNK//CHUNK)
@@ -556,8 +558,11 @@ def verified_file(folder,name,size,read,row,check,pacer=None,mtime=None,rescue=N
                     check()
                     if writer:
                         parallel=depth>1 and not row.get('read_errors')
-                        hashed=hasher.submit(clocked,'hash',digest.update,data) if parallel and hasher else None
-                        if not image and parallel:
+                        separate=parallel and hasher is not None and (image or depth>=3)
+                        hashed=hasher.submit(clocked,'hash',digest.update,data) if separate else None
+                        if separate or not parallel:
+                            reader_hash=False
+                        elif not image:
                             # Compare only this file. Require actual backlog before
                             # adding work to the reader. A drained queue means
                             # the writer can take the digest back at no wait.
@@ -578,11 +583,15 @@ def verified_file(folder,name,size,read,row,check,pacer=None,mtime=None,rescue=N
                 # A writer failure must surface the original I/O error.
                 while pending and not reported:
                     join()
-        if not existing:clocked('flush',os.fsync,fd)
-        verify_start=time.monotonic()
-        if not image:row['stage']='Verifying file'
-        before=publication_stamp(fd)
-        actual,chunks=_readback(fd,size,check,row,verify,clocked,pacer)
+            workers.close()
+            # All writes and input hashes have joined. Reuse the serial
+            # executor, never the digest, for independent on-disk readback.
+            if not existing:clocked('flush',os.fsync,fd)
+            verify_start=time.monotonic()
+            if not image:row['stage']='Verifying file'
+            before=publication_stamp(fd)
+            actual,chunks=_readback(fd,size,check,row,verify,clocked,pacer,
+                                    None if image else hasher)
         check()
         timings['verify']=timings.get('verify',0)+time.monotonic()-verify_start
         if (publication_stamp(fd)!=before or before[2]!=size or (not verify and actual.digest()!=digest.digest()) or

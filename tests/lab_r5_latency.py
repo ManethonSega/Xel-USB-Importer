@@ -25,8 +25,8 @@ def main():
     for action in ('image','copy','recover'):
         keys=list(itertools.product(variants,(1,4)))
         rates={key:[] for key in keys}
-        for index in range(4):
-            for version,width in keys[index:]+keys[:index]:
+        for index in range(8):
+            for version,width in keys[index%4:]+keys[:index%4]:
                 api=variants[version]
                 limits=dict(cpu=width,affinity=4,memory_bytes=2**30,memory_used=2**24)
                 row=dict(action=action,job='a'*32,total=len(expected),done=0)
