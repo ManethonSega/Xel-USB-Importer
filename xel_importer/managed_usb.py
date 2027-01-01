@@ -473,8 +473,9 @@ def verified_file(folder,name,size,read,row,check,pacer=None,mtime=None,rescue=N
         # One ordered writer and one ordered SHA stream. A failed write
         # poisons the rest of the queue, preserving a contiguous prefix.
         # Limit read-ahead to one proof block, drain it at a media error.
-        # For ordinary files, consume the input on the caller and overlap
-        # hashing with the ordered writer without a third worker queue.
+        # For ordinary files start the next read while the writer hashes.
+        # Move the digest to the reader only when writes are the bottleneck.
+        # A change of owner always drains earlier work in file order.
         lanes=_pipeline_width(size-offset,pacer)
         if not image:lanes=min(2,lanes)
         with ExitStack() as workers:
@@ -490,6 +491,9 @@ def verified_file(folder,name,size,read,row,check,pacer=None,mtime=None,rescue=N
             baseline=timings.copy()
             sampled_at=offset
             prior_rate=0
+            reader_hash=False
+            write_base=timings.get('write',0)
+            read_base=timings.get('read',0)
 
             def join():
                 nonlocal reported
@@ -553,8 +557,18 @@ def verified_file(folder,name,size,read,row,check,pacer=None,mtime=None,rescue=N
                     if writer:
                         parallel=depth>1 and not row.get('read_errors')
                         hashed=hasher.submit(clocked,'hash',digest.update,data) if parallel and hasher else None
-                        pending.append((writer.submit(write_ordered,data,not parallel),hashed))
-                        if parallel and not hasher:
+                        if not image and parallel:
+                            # Compare only this file. Require actual backlog before
+                            # adding work to the reader. A drained queue means
+                            # the writer can take the digest back at no wait.
+                            if not pending:
+                                reader_hash=False
+                            elif not reader_hash and timings.get('write',0)-write_base > timings.get('read',0)-read_base:
+                                while pending:join()
+                                reader_hash=True
+                        on_reader=parallel and not image and reader_hash
+                        pending.append((writer.submit(write_ordered,data,hashed is None and not on_reader),hashed))
+                        if on_reader:
                             clocked('hash',digest.update,data)
                     else:
                         account(write_ordered(data,True))

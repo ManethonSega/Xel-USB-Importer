@@ -58,10 +58,28 @@ with tempfile.TemporaryDirectory() as work:
     (base/'app-state').chmod(0o700)
     run('chown','-R','10001:10001',str(base/'app-state'),str(keys))
     r=dict(host=cfg['host'],keys=version,lan=dict(name='lab',mac='00',dns=''),capacity=[os.cpu_count(),4],limits=[1,1])
-    if not combined:run('ip','link','add','xeltest0','type','dummy')
+    mac='02:58:45:4c:05:01'
+    identity=Path('/sys/class/net/xeltest0/address')
+    if not combined:
+        # Measure the former create/up/address/read sequence on this runner.
+        # A dispatcher can still be applying the dummy link's persistent MAC.
+        changes=0
+        for _ in range(8):
+            run('ip','link','add','xeltest0','type','dummy')
+            try:
+                run('ip','link','set','xeltest0','up')
+                run('ip','addr','add',r['host']+'/24','dev','xeltest0')
+                early=identity.read_text().strip()
+                run('udevadm','settle','--timeout=10')
+                changes+=early!=identity.read_text().strip()
+            finally:run('ip','link','del','xeltest0')
+        print('Former D+ fixture changed identity after capture:',changes,'of 8',flush=True)
+        run('ip','link','add','xeltest0','address',mac,'type','dummy')
+        run('udevadm','settle','--timeout=10')
+    assert identity.read_text().strip()==mac
     run('ip','link','set','xeltest0','up')
     run('ip','addr','add',r['host']+'/24','dev','xeltest0')
-    r['lan'].update(name='xeltest0',mac=Path('/sys/class/net/xeltest0/address').read_text().strip())
+    r['lan'].update(name='xeltest0',mac=mac)
     if combined:
         import card_link
         assert card_link.ready(keys,r['host'],45)
@@ -97,19 +115,56 @@ with tempfile.TemporaryDirectory() as work:
         with urllib.request.urlopen(req,timeout=10,context=ssl.create_default_context(cadata=cfg['server.pem'])) as res:
             return json.load(res)
     def ready(enabled=True):
-        for _ in range(60):
+        # Distinguish a missing helper from a missing portal or a failed TLS relay.
+        end=time.monotonic()+60
+        last=None
+        while time.monotonic()<end:
+            phase='worker API'
             try:
                 status=request()
-                if status['method']=='D+' and status['enabled']==enabled and (not status['error'] or
-                    not enabled and status['error'].startswith('USB access is off.')):
-                    # The loopback worker can be up before the separate browser listener.
-                    with socket.create_connection((r['host'],8765),timeout=2):
-                        return
-            except OSError:pass
+                if status['method']!='D+' or status['enabled']!=enabled or (status['error'] and
+                        (enabled or not status['error'].startswith('USB access is off.'))):
+                    reason=f"USB helper method={status['method']} enabled={status['enabled']} error={status['error'][:160]}"
+                elif identity.read_text().strip()!=mac:
+                    raise AssertionError('The disposable network identity changed')
+                else:
+                    phase='portal TLS and upstream'
+                    url='https://'+r['host']+':8765/xel/ready'
+                    with urllib.request.urlopen(url,timeout=8,context=ssl.create_default_context(cadata=cfg['server.pem'])) as res:
+                        if res.status==200 and res.read(16)==b'ready':
+                            print('PASS: worker, USB helper and verified portal HTTPS relay, enabled',enabled,flush=True)
+                            return
+                        reason='unexpected readiness response'
+            except OSError as exc:reason=phase+': '+str(exc)
+            if reason!=last:
+                print('Waiting for',reason,flush=True)
+                last=reason
             time.sleep(1)
-        raise AssertionError('D+ failed to start')
+        raise AssertionError('Startup failed at '+str(last))
     try:
+        # Reproduce stale identity without touching a real network device.
+        # Never let the portal bind to the wrong adapter, even while the API works.
+        run('ip','link','set','xeltest0','down')
+        run('ip','link','set','xeltest0','address','02:58:45:4c:05:02')
+        run('ip','link','set','xeltest0','up')
+        run('ip','addr','replace',r['host']+'/24','dev','xeltest0')
         run(*compose,'up','-d')
+        for _ in range(60):
+            try:
+                if request()['method']=='D+' and 'adapter identity mismatch' in sp.check_output(
+                        [*compose,'logs','portal'],text=True,stderr=sp.STDOUT):
+                    break
+            except OSError:pass
+            time.sleep(.5)
+        else:raise AssertionError('Expected healthy worker and a portal waiting for its own adapter')
+        with socket.socket() as test:
+            test.settimeout(2)
+            assert test.connect_ex((r['host'],8765))!=0
+        print('PASS: healthy worker while portal refused mismatched adapter',flush=True)
+        run('ip','link','set','xeltest0','down')
+        run('ip','link','set','xeltest0','address',mac)
+        run('ip','link','set','xeltest0','up')
+        run('ip','addr','replace',r['host']+'/24','dev','xeltest0')
         ready()
         run(*compose,'exec','-T','web','python','-c',"""from pathlib import Path
 from xel_importer.db import Database

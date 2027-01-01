@@ -22,14 +22,17 @@ var page []byte
 
 // Follow one adapter. Losing the lease or finding a different interface closes
 // the socket. Never fall back to a wildcard, a public address or a second NIC.
-func activeAddress(name, mac string) string {
+func activeAddress(name, mac string) (string, string) {
 	nic, err := net.InterfaceByName(name)
-	if err != nil || nic.Flags&net.FlagUp == 0 || mac == "" || nic.HardwareAddr.String() != mac {
-		return ""
+	if err != nil || nic.Flags&net.FlagUp == 0 {
+		return "", "network adapter unavailable or down"
+	}
+	if mac == "" || nic.HardwareAddr.String() != mac {
+		return "", "adapter identity mismatch"
 	}
 	addresses, err := nic.Addrs()
 	if err != nil {
-		return ""
+		return "", "cannot read adapter addresses"
 	}
 	found := ""
 	for _, addr := range addresses {
@@ -42,22 +45,31 @@ func activeAddress(name, mac string) string {
 			continue
 		}
 		if subnet.Overlaps(netip.MustParsePrefix("10.231.79.0/30")) {
-			return ""
+			return "", "private reader network overlaps the adapter"
 		}
 		if found != "" && found != ip.String() {
-			return ""
+			return "", "multiple private IPv4 addresses"
 		}
 		found = ip.String()
 	}
-	return found
+	if found == "" {
+		return "", "waiting for private IPv4 address"
+	}
+	return found, ""
 }
 
 func watch(name, mac string, handler func(string) http.Handler) {
 	var server *http.Server
-	var bound string
+	var bound, lastReason string
 	var done chan error
 	for {
-		ip := activeAddress(name, mac)
+		ip, reason := activeAddress(name, mac)
+		if reason != lastReason {
+			if reason != "" {
+				log.Print("Xel portal waiting: ", reason)
+			}
+			lastReason = reason
+		}
 		if ip != bound && server != nil {
 			server.Close()
 			<-done

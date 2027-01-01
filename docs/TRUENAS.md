@@ -2,6 +2,8 @@
 
 ## Start here
 
+This R5 update overlaps reading, writing and verification for file copies and recovery exports. Keep your preferred performance settings. Extra CPUs can help with verification, but the drive or the destination can still set the speed. If Xel is reconnecting, check the portal logs for the adapter state before changing VM settings. The portal waits for the configured private adapter to return.
+
 **Run 23H-R5** keeps interrupted images. Leave existing drives in their original ports, keep the same USB method and keep the original destination. If the image is already interrupted, leave it in Transfers. Pause other active transfers or let them finish. Update with option **3** and **UPDATE**. Never rename the hidden partial or delete its folder.
 
 Open **Transfers → All**. Find the original job by its destination. Allow an interrupted job to reconnect, or click **Resume** on that entry. A paused or stopped job needs an explicit Resume. If you cleared its history, look in **History and reports**. Select the same source and destination by using the existing job, without starting a new image. A temporary drop in speed while checking saved data is expected. The Xel reader compares the saved prefix to the drive before appending. GNU ddrescue uses its original map. Keep both the partial image and app state. Missing data, changed media or a missing original job cannot be reconstructed by setup.

@@ -24,7 +24,10 @@ sudo ip link add br238 type bridge
 sudo ip addr add 10.231.79.1/30 dev br238
 sudo ip link set br238 up
 addr=192.168.10.5
-sudo ip link add xeltest0 type dummy
+# Pin the disposable identity before the first link event and let udev finish.
+sudo ip link add xeltest0 address 02:58:45:4c:05:01 type dummy
+sudo udevadm settle --timeout=10
+test "$(cat /sys/class/net/xeltest0/address)" = 02:58:45:4c:05:01
 sudo ip link set xeltest0 up
 sudo ip addr add "$addr/24" dev xeltest0
 python3 ../deployment/truenas/test_bridge.py

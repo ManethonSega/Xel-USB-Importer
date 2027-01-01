@@ -651,3 +651,27 @@ jobs:
           name: installed-C
           path: installed/
           retention-days: 7
+
+  r5-latency:
+    name: Compare verified transfer latency with the preceding R5
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[R5 latency]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: 1b063aeedf707d9f22305fe10927a7ea6a0841c0
+          path: before
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install -r requirements-browser.lock
+          export R5_BASELINE="$PWD/before/xel_importer/managed_usb.py"
+          export PYTHONPATH="$PWD:$PWD/tests"
+          python -u tests/lab_r5_latency.py
+          python -u tests/lab_r5_paired.py
