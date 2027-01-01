@@ -623,8 +623,6 @@ class Task(threading.Thread):
     def advanced(self,reader,photo,signatures):
         """One sequential window feeds both matchers, with overlap for boundary hits."""
         state=self.checkpoint.get('signature',{'offset':0,'pending':{},'entries':[]})
-        prefs=performance.settings(self.db)
-        parallel=prefs['cpu']>1 and not performance.memory_pressure(performance.limits())
         windows=scan._windows(self.size) if photo else (
             (max(0,offset-scan.OVERLAP),min(offset+scan.STEP,self.size))
             for offset in range(state['offset'],self.size,scan.STEP))
@@ -647,7 +645,17 @@ class Task(threading.Thread):
                 block=scan._window(reader,start,end)
                 if getattr(self,'mixed',False):
                     self.gap_candidates(reader,block,start)
-                future=pool.submit(photo_search,block) if needs_photo and parallel and signatures else None
+                # The CPU allowance and memory pressure can change while a large
+                # image is open. Both methods still run when overlap is unsuitable.
+                future=None
+                if needs_photo and signatures and state['offset']<end:
+                    kernel=performance.limits()
+                    quota=kernel.get('cpu')
+                    affinity=kernel.get('affinity')
+                    if ((quota is None or quota>1) and (affinity is None or affinity>1)
+                            and not performance.memory_pressure(kernel)
+                            and performance.settings(self.db)['cpu']>1):
+                        future=pool.submit(photo_search,block)
                 if signatures:
                     def shared(pos,n):
                         if pos<start or pos+n>end:raise ImportDenied('Invalid scan checkpoint.')
@@ -755,7 +763,7 @@ class Task(threading.Thread):
                             header=scan.read(reader,0,512)
                             if (len(volumes)==1 and not getattr(reader,'recovered_slice',None) and volume.slice.start
                                     and header[450] in (0x06,0x0e) and not any(header[462:510])):
-                                geometry=scan._free_domain(reader,self.size)
+                                geometry=scan._free_domain(reader,self.size,header=header)
                                 candidates=scan.photo_windows(reader,self.size,geometry)
                             else:
                                 candidates=scan.volume_free_windows(reader,self.size,volume)

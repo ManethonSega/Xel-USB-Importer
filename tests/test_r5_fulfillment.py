@@ -129,3 +129,66 @@ class Acceptance(unittest.TestCase):
             self.assertTrue(state['complete'])
             self.assertEqual(state['counts']['Documents'],2)
         self.cases(check)
+
+    def test_capacity_revocation_and_matching_child_names(self):
+        def check(app,out):
+            from types import SimpleNamespace
+            records=self.launch('signature')
+            ids=[e['id'] for e in records['entries']]
+            self.assertEqual(len(ids),2)
+            args=dict(selected=ids,root='archive',parts=['Pair'],folder='Pair')
+            (out/'Pair').mkdir()
+            dest=out/'Pair'/'Pair'
+            with patch.object(rw.os,'fstatvfs',return_value=SimpleNamespace(f_bavail=0,f_frsize=4096,f_flag=0)):
+                with self.assertRaisesRegex(ValueError,'Insufficient free space'):
+                    self.call('recover',**args)
+            self.assertFalse(dest.exists())
+            with patch.object(usb,'reachable',return_value=False):
+                self.call('recover',**args)
+                stopped=self.wait()
+            self.assertFalse(stopped['complete'])
+            self.assertEqual(stopped['files'],0)
+            self.assertTrue(stopped['error'])
+            self.assertEqual(list(dest.glob('*.pdf')),[])
+            self.call('recover',**args)
+            final=self.wait()
+            self.assertTrue(final['complete'],final)
+            self.assertEqual(final['files'],2)
+            self.assertTrue(final['destination'].endswith('/Pair/Pair'))
+            self.assertEqual({p.read_bytes() for p in dest.glob('*.pdf')},{DATA,self.other})
+            self.assertEqual((out/'sample.img').read_bytes(),self.content)
+        self.cases(check)
+
+    def test_change_overlap_between_windows(self):
+        def check(app,out):
+            settings=rw.performance.settings
+            limits=rw.performance.limits
+            threads=[]
+            def current(db):
+                return dict(settings(db),cpu=1 if len(threads)==1 else 4)
+            def live():
+                index=len(threads)
+                return dict(limits(),cpu=1 if index==3 else 4, affinity=1 if index==5 else 4,
+                            memory_bytes=1024**3,memory_used=1024**3 if index==2 else 1024**2,
+                            reclaimable_cache=0)
+            def search(tool,data,mode,allowed):
+                if tool=='testdisk':
+                    raise rw.SourceDenied('No recognizable lost FAT16 layout')
+                threads.append(threading.current_thread().name.startswith('xel-photorec'))
+                return []
+            with (patch.object(rw.native_recovery,'available',return_value=True),
+                  patch.object(rw.native_recovery,'execute',side_effect=search),
+                  patch.object(rw.performance,'settings',side_effect=current),
+                  patch.object(rw.performance,'limits',side_effect=live),
+                  patch.object(rw.scan,'_windows',lambda size:((max(0,i-rw.scan.OVERLAP),i+256) for i in range(0,size,256)))):
+                r=self.launch('advanced')
+            self.assertEqual(len(r['entries']),2,r)
+            self.assertEqual(threads,[True,False,False,False,True,False,True,True])
+            self.assertEqual(r['methods']['PhotoRec'],'Finished')
+            with app.state.db.connect() as db:
+                import json
+                state=json.loads(db.execute('SELECT checkpoint FROM recovery_runs_r5 WHERE id=?',(self.run_id,)).fetchone()[0])
+            self.assertEqual(state['photo'],len(self.content))
+            self.assertEqual(state['signature']['offset'],len(self.content))
+            self.assertEqual((out/'sample.img').read_bytes(),self.content)
+        self.cases(check)

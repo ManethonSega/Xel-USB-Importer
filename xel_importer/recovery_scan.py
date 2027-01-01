@@ -238,9 +238,9 @@ def native_payloads(engine,uid,image,entries):
         result[entry["id"]]=data
     return result
 
-def _free_domain(reader,size):
+def _free_domain(reader,size,*,header=None):
     # Only a single conventional, clean, mirrored FAT16 allocation map.
-    header=read(reader,0,512)
+    if header is None:header=read(reader,0,512)
     if (header[510:512]!=b"\x55\xaa" or header[450] not in (0x06,0x0e) or
             header[446] not in (0,0x80) or any(header[462:510])):
         raise ImportDenied("Free-only PhotoRec requires a single supported MBR FAT16 partition")
