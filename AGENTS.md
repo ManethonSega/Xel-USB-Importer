@@ -47,9 +47,9 @@
 
 ## Run 23H-R5 | 1 January 2027
 
-[29 requirements and evidence](docs/RUN_23H_R5.md) · [Control audit](docs/RUN_23H_R5_CONTROLS.md) · [Setup](docs/TRUENAS.md) · [Screenshots](docs/screenshots/run23hr5/README.md)
+[32 requirements and evidence](docs/R5_SERVER.md) · [Control audit](docs/RUN_23H_R5_CONTROLS.md) · [Setup](docs/TRUENAS.md) · [Screenshots](docs/screenshots/run23hr5/README.md)
 
-Keep normal copying and destination browsing in File explorer. Keep Fast and Advanced searches, saved image results, selection and recovery together. Preserve manual recovery tools, verified partials, private storage, scoped grants, per-drive access and the R4 continuation rules in C, D+ and Combined. Distinguish VM allocation from app limits. Retain the reduced testing scope and the outstanding evidence listed in the register. No production deployment or automatic successor.
+Keep jobs on the server across browser closure. Preserve request identity, saved lists, partials and per-job reports. Keep normal copying and destination browsing in File explorer. Keep Fast and Advanced searches, saved image results, selection and recovery together. Preserve manual recovery tools, verified partials, private storage, scoped grants, per-drive access and the R4 continuation rules in C, D+ and Combined. Distinguish VM allocation from app limits. Retain the reduced testing scope and the outstanding evidence listed in the register. No production deployment or automatic successor.
 
 ## Run 23H-R3 | 31 December 2026
 

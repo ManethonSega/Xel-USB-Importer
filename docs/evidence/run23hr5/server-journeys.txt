@@ -1,0 +1,229 @@
+Xel USB Importer | 23H-R5 | 1 January 2027
+Application b38bde44025b9b69abcb0b36032007e25661cce6. Browser and software fixtures only.
+Checks run across the revision series. Earlier evidence retained where paths were unchanged.
+The final UI correction restores focus after preview. Recovery was exercised again with this change.
+Disposable data. Real Chromium against local app services. USB and TrueNAS controllers are fixtures.
+Native control harness used the local binaries without guest namespace confinement. See the separate installation record.
+
+lab_r5_explorer
+PASS storage controls C
+PASS mobile source tree collapse and reopen C
+PASS Explorer C
+PASS storage controls D+
+PASS mobile source tree collapse and reopen D+
+PASS Explorer D+
+PASS storage controls Combined
+PASS mobile source tree collapse and reopen Combined
+PASS Explorer Combined
+
+lab_r5_drive_actions
+PASS provider failure, repair and actual destination denial C
+PASS USB shortcuts, cancel, download, drive controls C
+PASS provider failure, repair and actual destination denial D+
+PASS USB shortcuts, cancel, download, drive controls D+
+PASS provider failure, repair and actual destination denial Combined
+PASS USB shortcuts, cancel, download, drive controls Combined
+
+lab_r5_recovery
+PASS Recovery C
+PASS Recovery D+
+PASS Recovery Combined
+
+lab_r5_controls
+PASS additional controls C
+PASS disk hex, offsets, saved tags and coverage C
+PASS views, saved filters, selection and file hex C
+PASS metadata search and checksum C
+PASS retry indexing C
+PASS archive history, notifications, report and return C
+PASS additional controls D+
+PASS disk hex, offsets, saved tags and coverage D+
+PASS views, saved filters, selection and file hex D+
+PASS metadata search and checksum D+
+PASS retry indexing D+
+PASS archive history, notifications, report and return D+
+PASS additional controls Combined
+PASS disk hex, offsets, saved tags and coverage Combined
+PASS views, saved filters, selection and file hex Combined
+PASS metadata search and checksum Combined
+PASS retry indexing Combined
+PASS archive history, notifications, report and return Combined
+
+lab_r5_legacy C
+PASS archive order, pause, cancel, restart, exact export and three report downloads C
+PASS registration, tag search, refresh, saved filter, theme and shortcuts C
+PASS retained fixture signature controls and PNG export C
+PASS temporary outage, dismiss and reload archive C
+PASS historical managed import, stop, disable continuation, open and close report C
+PASS active checkpoint stop C
+PASS related recovery report and open recovery folder C
+PASS retry chain, one recovery and exact bytes C
+PASS pause, resume, both pagers, thumbnails, picture preview and reopen C
+PASS archive folder choice, schedule edit and metadata export C
+
+lab_r5_legacy D+
+PASS archive order, pause, cancel, restart, exact export and three report downloads D+
+PASS registration, tag search, refresh, saved filter, theme and shortcuts D+
+PASS retained fixture signature controls and PNG export D+
+PASS temporary outage, dismiss and reload archive D+
+PASS historical managed import, stop, disable continuation, open and close report D+
+PASS active checkpoint stop D+
+PASS related recovery report and open recovery folder D+
+PASS retry chain, one recovery and exact bytes D+
+PASS pause, resume, both pagers, thumbnails, picture preview and reopen D+
+PASS archive folder choice, schedule edit and metadata export D+
+
+lab_r5_legacy Combined
+PASS archive order, pause, cancel, restart, exact export and three report downloads Combined
+PASS registration, tag search, refresh, saved filter, theme and shortcuts Combined
+PASS retained fixture signature controls and PNG export Combined
+PASS temporary outage, dismiss and reload archive Combined
+PASS historical managed import, stop, disable continuation, open and close report Combined
+PASS active checkpoint stop Combined
+PASS related recovery report and open recovery folder Combined
+PASS retry chain, one recovery and exact bytes Combined
+PASS pause, resume, both pagers, thumbnails, picture preview and reopen Combined
+PASS archive folder choice, schedule edit and metadata export Combined
+
+PhotoRec, ext4 and manual controls
+PASS missing FAT16 volume, contents, unchanged image C
+PASS PhotoRec whole C
+PASS PhotoRec free C
+PASS ext4 options, named deleted candidate, exact recovery bytes C
+PASS missing FAT16 volume, contents, unchanged image D+
+PASS PhotoRec whole D+
+PASS PhotoRec free D+
+PASS ext4 options, named deleted candidate, exact recovery bytes D+
+PASS missing FAT16 volume, contents, unchanged image Combined
+PASS PhotoRec whole Combined
+PASS PhotoRec free Combined
+PASS ext4 options, named deleted candidate, exact recovery bytes Combined
+
+lab_r5_mixed_layout
+PASS C advanced unlisted partition, original file bytes, unchanged source
+PASS C partition unlisted partition, original file bytes, unchanged source
+PASS D+ advanced unlisted partition, original file bytes, unchanged source
+PASS D+ partition unlisted partition, original file bytes, unchanged source
+PASS Combined advanced unlisted partition, original file bytes, unchanged source
+PASS Combined partition unlisted partition, original file bytes, unchanged source
+
+lab_r5_pages
+PASS C six types, two pages, filtered folder, late name, identical bytes at distinct paths, blank output, collision
+PASS D+ six types, two pages, filtered folder, late name, identical bytes at distinct paths, blank output, collision
+PASS Combined six types, two pages, filtered folder, late name, identical bytes at distinct paths, blank output, collision
+
+lab_r5_export_retry
+PASS C Stop export, retry second only, first inode unchanged, both files and source exact
+PASS D+ Stop export, retry second only, first inode unchanged, both files and source exact
+PASS Combined Stop export, retry second only, first inode unchanged, both files and source exact
+
+lab_r5_reinstall
+PASS C option 6 retained SQLite, reopened selection and exact preview, image, partial, map, recovered file
+PASS D+ option 6 retained SQLite, reopened selection and exact preview, image, partial, map, recovered file
+PASS Combined option 6 retained SQLite, reopened selection and exact preview, image, partial, map, recovered file
+
+lab_23hr_browser
+C
+PASS: independent workspaces, new location and repair
+PASS: live search and preview
+PASS: cancel, keyboard, phone layout, one selected copy to Trial and no fallback
+PASS: Back, Forward and reload restored saved image folder and selection
+PASS: disconnected image preview
+PASS: selected directory entry, GNU image, disconnected browsing
+PASS: remove, restore, cancel and delete image only, recovered bytes and map preserved
+PASS: R3-20 blank folder, exact nested Trial image and disconnected browsing
+PASS: R3-21 stopped image, confirmed and unconfirmed release, retained partials
+PASS: R3-19 individual, selected and filtered clear all, undo, shared state and files
+PASS: R4 resumed stopped image in place and verified original bytes
+D+
+PASS: independent workspaces, new location and repair
+PASS: live search and preview
+PASS: cancel, keyboard, phone layout, one selected copy to Trial and no fallback
+PASS: Back, Forward and reload restored saved image folder and selection
+PASS: disconnected image preview
+PASS: selected directory entry, GNU image, disconnected browsing
+PASS: remove, restore, cancel and delete image only, recovered bytes and map preserved
+PASS: R3-20 blank folder, exact nested Trial image and disconnected browsing
+PASS: R3-21 stopped image, confirmed and unconfirmed release, retained partials
+PASS: R3-19 individual, selected and filtered clear all, undo, shared state and files
+PASS: R4 resumed stopped image in place and verified original bytes
+Combined
+PASS: independent workspaces, new location and repair
+PASS: live search and preview
+PASS: cancel, keyboard, phone layout, one selected copy to Trial and no fallback
+PASS: Back, Forward and reload restored saved image folder and selection
+PASS: disconnected image preview
+PASS: selected directory entry, GNU image, disconnected browsing
+PASS: remove, restore, cancel and delete image only, recovered bytes and map preserved
+PASS: R3-20 blank folder, exact nested Trial image and disconnected browsing
+PASS: R3-21 stopped image, confirmed and unconfirmed release, retained partials
+PASS: R3-19 individual, selected and filtered clear all, undo, shared state and files
+PASS: R4 resumed stopped image in place and verified original bytes
+
+Image first
+C
+PASS image first and recovery C ['_OST.TXT']
+D+
+PASS image first and recovery D+ ['_OST.TXT']
+Combined
+PASS image first and recovery Combined ['_OST.TXT']
+
+Reorder queue
+C
+PASS queued Move first, Pause, Resume, timings and exact output C
+D+
+PASS queued Move first, Pause, Resume, timings and exact output D+
+Combined
+PASS queued Move first, Pause, Resume, timings and exact output Combined
+
+Revoke access
+C
+PASS active revocation, no publication and no automatic restart C
+D+
+PASS active revocation, no publication and no automatic restart D+
+Combined
+PASS active revocation, no publication and no automatic restart Combined
+
+Portal and viewport captures
+PASS: reconnecting portal returned to the library URL including query and fragment
+PASS: managed USB home and performance form submission and refresh, desktop and phone with simulated service
+PASS: starting and ready views, desktop and mobile
+
+Installation regression subset
+----------------------------------------------------------------------
+Ran 24 tests in 15.120s
+
+OK
+
+lab_r5_offline | HTTPS | C, D+, Combined
+Generated 4 MiB sources, four slots, independent browser processes. No client after releasing the worker gates.
+USB tuples give job ID, provider, stage and bytes. Times are Unix seconds. Mixed rows include the seed scan.
+Export bytes matched the known PDF. Each completed image matched its own source. A missing source retained the partial and resumed.
+Each scenario dropped a start reply and replayed the same receipt. No new job ID appeared.
+C unplug Chromium exited 1798816383.8347125 [('4991ee2ddaed4ac4855441c810d8963f', 'C', 'Queued', 0), ('b9c9581dec0744e3895af75708cd97a6', 'C', 'Creating disk image', 1048576), ('445f27246f684ddeb29ebf4c48ae67c7', 'C', 'Creating disk image', 1048576), ('23ee12bcf55d42d68464e24c4dc27071', 'C', 'Creating disk image', 1048576), ('3bfcfa3f6f7343789c99a2eae4e2c606', 'C', 'Creating disk image', 1048576)]
+C source offline 1798816387.359741 [('4991ee2ddaed4ac4855441c810d8963f', 'C', 'Verified. Ready to browse.', 4194304), ('b9c9581dec0744e3895af75708cd97a6', 'C', 'Verified. Ready to browse.', 4194304), ('445f27246f684ddeb29ebf4c48ae67c7', 'C', 'Verified. Ready to browse.', 4194304), ('23ee12bcf55d42d68464e24c4dc27071', 'C', 'Verified. Ready to browse.', 4194304), ('3bfcfa3f6f7343789c99a2eae4e2c606', 'C', 'Waiting for the original drive', 1048576)]
+C exact output with Chromium off 1798816391.9955876 [('4991ee2ddaed4ac4855441c810d8963f', 'C', 'Verified. Ready to browse.', 4194304), ('b9c9581dec0744e3895af75708cd97a6', 'C', 'Verified. Ready to browse.', 4194304), ('445f27246f684ddeb29ebf4c48ae67c7', 'C', 'Verified. Ready to browse.', 4194304), ('23ee12bcf55d42d68464e24c4dc27071', 'C', 'Verified. Ready to browse.', 4194304), ('3bfcfa3f6f7343789c99a2eae4e2c606', 'C', 'Verified. Ready to browse.', 4194304)]
+D+ unplug Chromium exited 1798816398.0536568 [('eac044754c8d4a8aa0d0bb6dd836f3f4', 'D+', 'Queued', 0), ('4f6920080844498092fa93d4651c9344', 'D+', 'Creating disk image', 1048576), ('4e233d00867a4ff4b21e00878d2ee4b5', 'D+', 'Creating disk image', 1048576), ('aeae68501e5a463e94ec902b157043c3', 'D+', 'Creating disk image', 1048576), ('298cc1449e5d4ed6b3ec4579f827bcd5', 'D+', 'Creating disk image', 1048576)]
+D+ source offline 1798816401.4016867 [('eac044754c8d4a8aa0d0bb6dd836f3f4', 'D+', 'Verified. Ready to browse.', 4194304), ('4f6920080844498092fa93d4651c9344', 'D+', 'Verified. Ready to browse.', 4194304), ('4e233d00867a4ff4b21e00878d2ee4b5', 'D+', 'Verified. Ready to browse.', 4194304), ('aeae68501e5a463e94ec902b157043c3', 'D+', 'Verified. Ready to browse.', 4194304), ('298cc1449e5d4ed6b3ec4579f827bcd5', 'D+', 'Waiting for the original drive', 3145728)]
+D+ exact output with Chromium off 1798816407.6207695 [('eac044754c8d4a8aa0d0bb6dd836f3f4', 'D+', 'Verified. Ready to browse.', 4194304), ('4f6920080844498092fa93d4651c9344', 'D+', 'Verified. Ready to browse.', 4194304), ('4e233d00867a4ff4b21e00878d2ee4b5', 'D+', 'Verified. Ready to browse.', 4194304), ('aeae68501e5a463e94ec902b157043c3', 'D+', 'Verified. Ready to browse.', 4194304), ('298cc1449e5d4ed6b3ec4579f827bcd5', 'D+', 'Verified. Ready to browse.', 4194304)]
+Combined unplug Chromium exited 1798816416.4389138 [('88d5c95ce8bd4888af9c9908b9724c89', 'D+', 'Queued', 0), ('36c3610f429740849f04ebe4d18c6af7', 'C', 'Creating disk image', 1048576), ('2a1bf060eb7e46c380cc59837a5b6d6b', 'D+', 'Creating disk image', 1048576), ('286e7f7b58de40edb0377631abc0cb8c', 'C', 'Creating disk image', 1048576), ('6c554493720c441096276f076675f9fe', 'D+', 'Creating disk image', 1048576)]
+Combined source offline 1798816419.238229 [('88d5c95ce8bd4888af9c9908b9724c89', 'D+', 'Verified. Ready to browse.', 4194304), ('36c3610f429740849f04ebe4d18c6af7', 'C', 'Verified. Ready to browse.', 4194304), ('2a1bf060eb7e46c380cc59837a5b6d6b', 'D+', 'Verified. Ready to browse.', 4194304), ('286e7f7b58de40edb0377631abc0cb8c', 'C', 'Verified. Ready to browse.', 4194304), ('6c554493720c441096276f076675f9fe', 'D+', 'Waiting for the original drive', 2097152)]
+Combined exact output with Chromium off 1798816421.9552124 [('88d5c95ce8bd4888af9c9908b9724c89', 'D+', 'Verified. Ready to browse.', 4194304), ('36c3610f429740849f04ebe4d18c6af7', 'C', 'Verified. Ready to browse.', 4194304), ('2a1bf060eb7e46c380cc59837a5b6d6b', 'D+', 'Verified. Ready to browse.', 4194304), ('286e7f7b58de40edb0377631abc0cb8c', 'C', 'Verified. Ready to browse.', 4194304), ('6c554493720c441096276f076675f9fe', 'D+', 'Verified. Ready to browse.', 4194304)]
+C mixed Chromium exited 1798816428.7988827 [('3289817d19b846c5b99367c2a6d9e0dc', 'C', 'Creating disk image', 1048576)]
+C active recovery jobs [('435ff738779448e49a947bc8d4048a1a', 'Preparing recovery', 1798816428.3529167), ('6a6335cafb3f4218b5fbde62efc8a37f', 'Preparing search', 1798816428.279693), ('809d3b77ec3d4a5e906510252e5a2291', 'Preparing search', 1798816428.23048), ('0af639c5622d4dfebb0d2c556667746c', 'Search finished. Review methods and results.', 1798816427.275729)]
+C completed recovery jobs 1798816432.6604893 [('435ff738779448e49a947bc8d4048a1a', 'Recovery complete', 28, 28), ('6a6335cafb3f4218b5fbde62efc8a37f', 'Search finished. Review methods and results.', 2097152, 2097152), ('809d3b77ec3d4a5e906510252e5a2291', 'Search finished. Review methods and results.', 2097152, 2097152), ('0af639c5622d4dfebb0d2c556667746c', 'Search finished. Review methods and results.', 2097152, 2097152)]
+C exact output with Chromium off 1798816432.7627294 [('3289817d19b846c5b99367c2a6d9e0dc', 'C', 'Verified. Ready to browse.', 4194304)]
+D+ mixed Chromium exited 1798816440.3512816 [('643c9cc20db04170af055c8b0af94b4a', 'D+', 'Creating disk image', 1048576)]
+D+ active recovery jobs [('a37c4c05cae34e00bf4c13d4116fef2d', 'Preparing recovery', 1798816438.3621871), ('37659ff4072043c4a360fdc6a4614a4d', 'Preparing search', 1798816438.2466981), ('348f6e1dd5024edd9b8691e771ffe77b', 'Preparing search', 1798816438.1748192), ('6a569aab062d4cbd9ac7bb0d791217ce', 'Search finished. Review methods and results.', 1798816437.7260754)]
+D+ completed recovery jobs 1798816445.8091748 [('a37c4c05cae34e00bf4c13d4116fef2d', 'Recovery complete', 28, 28), ('37659ff4072043c4a360fdc6a4614a4d', 'Search finished. Review methods and results.', 2097152, 2097152), ('348f6e1dd5024edd9b8691e771ffe77b', 'Search finished. Review methods and results.', 2097152, 2097152), ('6a569aab062d4cbd9ac7bb0d791217ce', 'Search finished. Review methods and results.', 2097152, 2097152)]
+D+ exact output with Chromium off 1798816445.8949637 [('643c9cc20db04170af055c8b0af94b4a', 'D+', 'Verified. Ready to browse.', 4194304)]
+Combined mixed Chromium exited 1798816458.3046732 [('c5e14f446f874a9b960ff6cdfa946252', 'D+', 'Creating disk image', 1048576)]
+Combined active recovery jobs [('223bae31a2cb459cac535c9d05e06d42', 'Preparing recovery', 1798816457.893898), ('f7c5fbaf16a4453a90feef4994e1c99c', 'Preparing search', 1798816457.8190084), ('5affbcb1524e447486be2bdcee09514b', 'Preparing search', 1798816457.7420819), ('988d259818ac46dd9c20721bc4546383', 'Search finished. Review methods and results.', 1798816457.286678)]
+Combined completed recovery jobs 1798816463.625501 [('223bae31a2cb459cac535c9d05e06d42', 'Recovery complete', 28, 28), ('f7c5fbaf16a4453a90feef4994e1c99c', 'Search finished. Review methods and results.', 2097152, 2097152), ('5affbcb1524e447486be2bdcee09514b', 'Search finished. Review methods and results.', 2097152, 2097152), ('988d259818ac46dd9c20721bc4546383', 'Search finished. Review methods and results.', 2097152, 2097152)]
+Combined exact output with Chromium off 1798816463.6397781 [('c5e14f446f874a9b960ff6cdfa946252', 'D+', 'Verified. Ready to browse.', 4194304)]
+C queue Chromium exited 1798816469.9701478 [('da9aab3059434ce9bc1a37908e6bf820', 'C', 'Queued', 0), ('c4e8afdb406a48bc85702e45007e7d08', 'C', 'Creating disk image', 1048576), ('35672f0f9eeb48f094cc6d2f6e9d06b5', 'C', 'Creating disk image', 1048576), ('d5e5bcaa90824e519084b60590ab8bbc', 'C', 'Creating disk image', 1048576), ('a4ccdea6d8a84f0b81ce6875ad733789', 'C', 'Creating disk image', 1048576)]
+C exact output with Chromium off 1798816472.0227206 [('da9aab3059434ce9bc1a37908e6bf820', 'C', 'Verified. Ready to browse.', 4194304), ('c4e8afdb406a48bc85702e45007e7d08', 'C', 'Verified. Ready to browse.', 4194304), ('35672f0f9eeb48f094cc6d2f6e9d06b5', 'C', 'Verified. Ready to browse.', 4194304), ('d5e5bcaa90824e519084b60590ab8bbc', 'C', 'Verified. Ready to browse.', 4194304), ('a4ccdea6d8a84f0b81ce6875ad733789', 'C', 'Verified. Ready to browse.', 4194304)]
+D+ queue Chromium exited 1798816478.1328514 [('4ab343053bbb4a6ab09cb92eed852d07', 'D+', 'Queued', 0), ('af8a6dd5b81c4e9094052c51594000d0', 'D+', 'Creating disk image', 1048576), ('3c8be41aa7d44b268ecdd0b2a9c3d9e9', 'D+', 'Creating disk image', 1048576), ('5ff1567362d1444ea12927bf523e182e', 'D+', 'Creating disk image', 1048576), ('0c80265a34604652bd6292b0cd5cda56', 'D+', 'Creating disk image', 1048576)]
+D+ exact output with Chromium off 1798816480.5992453 [('4ab343053bbb4a6ab09cb92eed852d07', 'D+', 'Verified. Ready to browse.', 4194304), ('af8a6dd5b81c4e9094052c51594000d0', 'D+', 'Verified. Ready to browse.', 4194304), ('3c8be41aa7d44b268ecdd0b2a9c3d9e9', 'D+', 'Verified. Ready to browse.', 4194304), ('5ff1567362d1444ea12927bf523e182e', 'D+', 'Verified. Ready to browse.', 4194304), ('0c80265a34604652bd6292b0cd5cda56', 'D+', 'Verified. Ready to browse.', 4194304)]
+Combined queue Chromium exited 1798816488.5581872 [('a1b4c59a5849452481657385c6a53546', 'D+', 'Queued', 0), ('16c67ebd317446ccbd13cdb92c1f2012', 'C', 'Creating disk image', 1048576), ('781568cfbbe94b6a8fd972598c50f295', 'D+', 'Creating disk image', 1048576), ('9c5c85865ef848da87d92cd304efd95a', 'C', 'Creating disk image', 1048576), ('5faf69cd678845019dd38de95a3017f2', 'D+', 'Creating disk image', 1048576)]
+Combined exact output with Chromium off 1798816492.6976907 [('a1b4c59a5849452481657385c6a53546', 'D+', 'Verified. Ready to browse.', 4194304), ('16c67ebd317446ccbd13cdb92c1f2012', 'C', 'Verified. Ready to browse.', 4194304), ('781568cfbbe94b6a8fd972598c50f295', 'D+', 'Verified. Ready to browse.', 4194304), ('9c5c85865ef848da87d92cd304efd95a', 'C', 'Verified. Ready to browse.', 4194304), ('5faf69cd678845019dd38de95a3017f2', 'D+', 'Verified. Ready to browse.', 4194304)]

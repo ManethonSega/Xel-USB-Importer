@@ -4,11 +4,13 @@
 
 [Setup](TRUENAS.md) · [Screenshots](screenshots/run23hr5/README.md) · [Controls](RUN_23H_R5_CONTROLS.md) · [App revision](https://github.com/ManethonSega/Xel-USB-Importer/tree/8ed2291d62be01c89c4c589835f5090febc29f99) · [Build and installed checks](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53136287116)
 
-## Decision
+> Historical record for the first 29 items. Use the [current 32-item audit and package](R5_SERVER.md) for the latest delivery.
+
+## Earlier decision
 
 The software audit covers the 29 requirements below in C, D+ and Combined. It combines browser actions, byte comparisons, failure tests and installation checks. The table identifies where a software service or drive was simulated. The earlier [R4 resume rules](RUN_23H_R4.md), [R3 workflows](RUN_23H_R3.md) and [original functionality](RUN_23H_RESULTS.md) still apply. Physical performance was excluded by request.
 
-**Download** [Xel-USB-Importer-TrueNAS-25.10-Setup.zip](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53136287116/artifacts/18399489224) (671,414,607 bytes). Sign in to GitHub if prompted. SHA-256 `235fc58c04e4a199458bd8e289dbaca6cc0c5021e0756243a6669e7c3c28afde`.
+**Superseded archive** [Xel-USB-Importer-TrueNAS-25.10-Setup.zip](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53136287116/artifacts/18399489224) (671,414,607 bytes). Sign in to GitHub if prompted. SHA-256 `235fc58c04e4a199458bd8e289dbaca6cc0c5021e0756243a6669e7c3c28afde`.
 
 The [download job](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53136287116/job/164546268167) and independent reassembly from 15 parts produced the same digest. The archive passed its checksum and offline verification. The command matches the installer size and hash. Both **Open me first.html** and **TRUENAS.md** now contain R5 instructions. Nine installer modules, 19 changed application files and the native reader matched. [Verification output](evidence/run23hr5/legacy-setup.txt) · [Included instructions](screenshots/run23hr5/R5-guide.png). Use both the installer and the command from this ZIP.
 

@@ -1,0 +1,75 @@
+R5 32-item audit | lab timing only | wall clock and process CPU in seconds
+48 MiB generated file | alternating trials | medians. Before = prior R5, after = current.
+Elapsed, CPU, MiB/s, input MiB/s, writer wait, verification. Five trials per case.
+copy before [0.201, 0.229, 239.208, 1431.548, 0.0, 0.092]
+copy after [0.169, 0.201, 283.38, 1596.412, 0.0, 0.074]
+recover before [0.144, 0.173, 333.445, 2093.177, 0.0, 0.066]
+recover after [0.141, 0.167, 339.487, 2239.806, 0.0, 0.072]
+image before [0.194, 0.425, 247.959, 1204.509, 0.009, 0.107]
+image after [0.172, 0.388, 278.799, 1175.876, 0.011, 0.091]
+
+Repeat with R4 as the baseline.
+copy before [0.216, 0.224, 221.858, 1887.301, 0.084, 0.076]
+copy after [0.148, 0.18, 324.048, 2417.013, 0.001, 0.067]
+recover before [0.139, 0.154, 345.668, 2302.501, 0.052, 0.065]
+recover after [0.14, 0.16, 343.29, 2190.674, 0.0, 0.073]
+image before [0.214, 0.228, 224.811, 2431.574, 0.053, 0.122]
+image after [0.185, 0.442, 259.701, 1010.811, 0.011, 0.107]
+
+128 MiB memory input | image only | three alternating rounds, read/write/verification details.
+0 R4 0.6634638920004363 0.6470869720000001 {'read': 0.0004945439977745991, 'hash': 0.13042924701585434, 'write': 0.13141506199826836, 'writer_wait': 0.32088805201783543, 'flush': 1.4261000615078956e-05, 'verify': 0.33276476399987587}
+0 R5 0.8696750010021788 1.714039772 {'read': 0.04285577396876761, 'write': 0.31995293700674665, 'writer_wait': 0.19496826198883355, 'hash': 0.4564769029711897, 'hash_wait': 0.25323208999543567, 'flush': 8.262999472208321e-06, 'verification_read': 0.2379195530047582, 'verify': 0.29028771800221875}
+1 R5 0.37635987300018314 0.9728348310000001 {'read': 0.0009803800203371793, 'write': 0.11010718401666963, 'writer_wait': 0.06440424299944425, 'hash': 0.13175629098259378, 'hash_wait': 0.06310935599321965, 'flush': 4.35699985246174e-06, 'verification_read': 0.1680230740166735, 'verify': 0.2357322629977716}
+1 R4 0.5217134929989697 0.503205811 {'read': 0.000486901008116547, 'hash': 0.11324767600308405, 'write': 0.08567894596853876, 'writer_wait': 0.241006545995333, 'flush': 3.8059988582972437e-06, 'verify': 0.2690705439999874}
+2 R4 0.5053658969991375 0.5015511620000002 {'read': 0.000316529993142467, 'hash': 0.11357880498326267, 'write': 0.055664736977632856, 'writer_wait': 0.18679361702379538, 'flush': 6.610000127693638e-06, 'verify': 0.30128932899970096}
+2 R5 1.3610583260015119 2.578926685 {'read': 0.0027113110081700142, 'write': 0.7914372179693601, 'hash': 0.7848196589729923, 'writer_wait': 0.7599209170148242, 'hash_wait': 0.09760848598307348, 'flush': 5.51899938727729e-06, 'verification_read': 0.1647391470032744, 'verify': 0.30507143900103983}
+R4 [0.5217134929989697, 0.30128932899970096, 0.503205811, 0.241006545995333, 0.000486901008116547] MiB/s 245.34538921778045
+R5 [0.8696750010021788, 0.29028771800221875, 1.714039772, 0.19496826198883355, 0.0027113110081700142] MiB/s 147.18141817632784
+
+Delayed input 64 MiB | action, CPU setting, elapsed, CPU, MiB/s, read, writer wait, verify. Each read adds 10 ms and write adds 8 ms.
+image 1 1.7514 1.1942 36.5426 0.676 0.7064 0.3395
+image 4 1.2232 0.9076 52.3209 0.6715 0.0125 0.4938
+image 4 0.8542 0.595 74.9261 0.6601 0.0103 0.1591
+image 1 1.388 0.8445 46.1094 0.6663 0.4136 0.2398
+image 1 1.6275 1.0788 39.3242 0.6883 0.6988 0.2023
+image 4 0.8401 0.5527 76.1792 0.6557 0.0091 0.125
+copy 1 0.8511 0.2792 75.1998 0.6638 0.0689 0.1021
+copy 4 1.3872 1.042 46.1363 0.6883 0.0089 0.2466
+copy 4 0.9312 0.2912 68.7272 0.7035 0.0093 0.1053
+copy 1 1.5939 1.0322 40.1523 0.6861 0.7469 0.1303
+copy 1 1.1732 0.6492 54.5507 0.6874 0.3497 0.0942
+copy 4 0.9556 0.391 66.9753 0.689 0.0095 0.1252
+recover 1 1.447 0.8864 44.2281 0.6884 0.5797 0.146
+recover 4 1.6113 1.262 39.7201 0.7481 0.217 0.1197
+recover 4 0.8218 0.2024 77.8745 0.6566 0.0087 0.0861
+recover 1 1.2854 0.7629 49.7902 0.6969 0.425 0.1149
+recover 1 1.45 0.8209 44.137 0.691 0.064 0.6724
+recover 4 0.8656 0.264 73.9401 0.6633 0.0093 0.0956
+Medians
+image 1 1.6275 1.0788 39.3242 0.676 0.6988 0.2398
+image 4 0.8542 0.595 74.9261 0.6601 0.0103 0.1591
+copy 1 1.1732 0.6492 54.5507 0.6861 0.3497 0.1021
+copy 4 0.9556 0.391 66.9753 0.689 0.0093 0.1252
+recover 1 1.447 0.8209 44.2281 0.691 0.425 0.146
+recover 4 0.8656 0.264 73.9401 0.6633 0.0093 0.0956
+
+8 MiB method scheduling | mode, CPU setting, elapsed, CPU, MiB/s, result. Native timing substituted with a hashing worker.
+scan C 1 4.88 6.369 1.639 [('found-0000000ffffd.pdf', ['File signature', 'PhotoRec'])]
+scan C 4 5.498 6.938 1.455 [('found-0000000ffffd.pdf', ['File signature', 'PhotoRec'])]
+scan C 4 5.107 6.514 1.566 [('found-0000000ffffd.pdf', ['File signature', 'PhotoRec'])]
+scan C 1 4.862 6.186 1.646 [('found-0000000ffffd.pdf', ['File signature', 'PhotoRec'])]
+scan D+ 1 6.067 7.789 1.319 [('found-0000000ffffd.pdf', ['File signature', 'PhotoRec'])]
+scan D+ 4 6.738 8.988 1.187 [('found-0000000ffffd.pdf', ['File signature', 'PhotoRec'])]
+scan D+ 4 9.399 12.167 0.851 [('found-0000000ffffd.pdf', ['File signature', 'PhotoRec'])]
+scan D+ 1 3.882 5.047 2.061 [('found-0000000ffffd.pdf', ['File signature', 'PhotoRec'])]
+scan Combined 1 4.743 6.114 1.687 [('found-0000000ffffd.pdf', ['File signature', 'PhotoRec'])]
+scan Combined 4 5.982 7.819 1.337 [('found-0000000ffffd.pdf', ['File signature', 'PhotoRec'])]
+scan Combined 4 5.534 7.393 1.445 [('found-0000000ffffd.pdf', ['File signature', 'PhotoRec'])]
+scan Combined 1 3.998 5.263 2.001 [('found-0000000ffffd.pdf', ['File signature', 'PhotoRec'])]
+Medians
+scan C 1 4.871 6.2775 1.6425
+scan C 4 5.3025 6.726 1.5105
+scan D+ 1 4.9745 6.418 1.69
+scan D+ 4 8.0685 10.5775 1.019
+scan Combined 1 4.3705 5.6885 1.844
+scan Combined 4 5.758 7.606 1.391

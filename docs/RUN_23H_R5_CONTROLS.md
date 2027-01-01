@@ -2,6 +2,19 @@
 
 Applies to the managed TrueNAS app. C and Combined use a VM for the dedicated USB card. Standard USB on D+ and Combined uses the host helper. The table groups buttons with the same effect, including controls that appear only during a job. A label shown in multiple places has the effect for its own row. None of the workflows writes back to the original USB drive.
 
+## Navigation and live jobs
+
+| Control | Visible result and saved effect |
+| --- | --- |
+| Dashboard → Jobs on TrueNAS | Shows server receipts for USB and recovery work. A lost connection leaves the last readings visible with a reconnect warning. |
+| View transfer | Opens the matching entry in Transfers. The single image bar includes previously accepted bytes and switches to read-back progress during verification. |
+| View results | Reopens the selected scan or export report, even when a newer export exists. Opening the report creates no job. |
+| Running on TrueNAS | Switches between active recovery jobs. A different source can start its own search. Leaving the view keeps work running. |
+| Old Import files and Disk imaging bookmarks | Open Connected drives without submitting anything. Use Browse for a selection or Copy all files for the whole drive. |
+| Old Storage destinations bookmark | Opens File explorer. Save shortcut stores a location. Forget shortcut removes the bookmark and retains the folder. |
+| Settings | Storage pools, Folders, Device history, Performance, Transfer defaults, Archive settings, Diagnostics and Setup guide each replace the settings panel. The job list stays in Transfers. Archive settings and Performance share resource controls. |
+| Setup guide links | Open the named task only when you follow a link. Selecting Setup guide itself keeps the submenu visible. |
+
 ## Copy existing files
 
 | Where | Button or control | Expected result and scope of change |
@@ -13,7 +26,7 @@ Applies to the managed TrueNAS app. C and Combined use a VM for the dedicated US
 | Connected drives | Edit label, Cancel, Block, Unblock, Reopen, Revoke access, Release drive | Change only the selected device’s label or access. Cancel leaves it intact. Block also releases the drive. After Unblock, choose Reopen to use it again. Revoke stops its active access. Wait for release confirmation before unplugging. |
 | Connected drives, Import files | Browse, Choose files | Open that source in File explorer. |
 | Connected drives | Find deleted files, Recover deleted files | Open Deleted-file recovery with Fast or Advanced selected. Check the source and click Start scan. |
-| Connected drives, Import files, Disk imaging | Copy all files, Create disk image, Image first, then recover | Open a destination review. The third action requests imaging followed by recovery. |
+| Connected drives | Copy all files, Create disk image, Image first, then recover | Open a destination review. The third action requests imaging followed by recovery. |
 | File explorer | Drives, images and destinations, Choose a source, All volumes, tree row, breadcrumb, folder, Up, Refresh folder | Show the tree or requested folder in the same workspace. Opening a destination leaves the default intact. |
 | File explorer | Search, sorting, Previous, Next | Filter, reorder or page through entries. Searching across a source can read its full tree. |
 | File explorer | Select row, Preview, Previous, Next, Back to folder, Close | Toggle selection or inspect data. Preview arrows move through the file. Close leaves the browser view. |
@@ -29,13 +42,13 @@ Applies to the managed TrueNAS app. C and Combined use a VM for the dedicated US
 | --- | --- | --- |
 | File explorer | New folder, Create folder, Cancel | Create a child of the displayed writable folder. Cancel creates nothing. |
 | File explorer | Use for new transfers | Remember this exact pool and folder for future jobs in this browser. |
-| File explorer, Settings | Manage storage pools, Scan pools, Done | Show or refresh pool status. Done closes the dialog in Explorer. |
+| File explorer, Settings | Manage storage pools, Scan pools, Done | Show or refresh pool status. Done closes the inline panel in Explorer. |
 | Storage pools | Set up, Reconnect | Request a private Xel area or reconnect the existing one on this pool. Allow time for the service to reconnect. |
 | Storage pools | Selected, Use for new transfers, Create and use destination | Show the current choice, explicitly change the default or create and select a child. |
-| Storage destinations | Import location, folder, Up, Save this destination, Forget shortcut, Create folder | Select the working path, manage shortcuts or create a subfolder. Forgetting a shortcut keeps its folder. |
+| Settings → Folders | Import location, folder, Up, Save this destination, Forget shortcut, Create folder | Select the working path, manage shortcuts or create a subfolder. Forgetting a shortcut keeps its folder. |
 | Settings | Standard USB switch, Repair USB service | Control the host helper or ask for a connection check. Dedicated card access is independent of the switch. |
-| Performance | Profile, CPU, memory, transfers, priority, shared speed, Apply settings | Review and apply app limits. Blank speed is unlimited. Check whether a restart is planned. |
-| Performance | VM allocation, Use current values, Resize VM and restart when idle | Inspect or reset the proposed topology without writing it. Resize explicitly schedules the displayed change after work finishes. Available only with a VM. |
+| Settings → Performance | Profile, CPU, memory, transfers, priority, shared speed, Apply settings | Review and apply app limits. Blank speed is unlimited. Check whether a restart is planned. |
+| Settings → Performance | VM allocation, Use current values, Resize VM and restart when idle | Inspect or reset the proposed topology without writing it. Resize explicitly schedules the displayed change after work finishes. Available only with a VM. |
 | Portal | Try again | Retry the same URL after a service restart. Does not resubmit a transfer. |
 | Reports, Diagnostics | Download report, Download diagnostics, verified paths and checksums | Download the displayed information or the selected job’s verification record. |
 
@@ -60,6 +73,19 @@ Applies to the managed TrueNAS app. C and Combined use a VM for the dedicated US
 | Preview, Hex view, File preview, Close preview | Inspect bytes or supported content without exporting a file. |
 | Destination, Up, folder, New folder, Create folder | Browse an authorized root and show the exact path. Create folder writes a directory immediately. A typed name can also be created at recovery time. |
 | Recover selected | Write selected candidates only into the reviewed location. Report progress, errors and skipped names on this page. Existing files remain in place. |
+
+### Reviewing results
+
+| Control | Visible result and saved effect |
+| --- | --- |
+| Pictures, Video, Audio, Documents, Archives, Other files | Filter across pages. Counts refer to the unfiltered result set. All file types removes only the category filter. |
+| Folder, list or thumbnail view, sort, Size & date | Change the display or narrow results. The selected count includes items outside the current page. Reset filters clears name, category, dates and size. |
+| Folder heading, Select folder | Expand or collapse the group. Select folder adds matching descendants across pages. Unknown paths stay separate from known directories. |
+| Preview, Cancel wait, Close preview | Request content or cancel a waiting preview. Closing restores focus to the originating button if it is still displayed. |
+| Show destination, Hide destination | Expand or collapse destination controls on small screens. No job starts. |
+| Stop export, Retry unfinished files | Stop the chosen export and retain completed output. Retry the remaining selection in the original destination. Conflicts stay untouched. |
+
+See the [current audit](R5_SERVER.md) for browser and server checks, observed failures and their corrections.
 
 ## Transfers and retained Image library tools
 
@@ -95,7 +121,7 @@ Applies to the managed TrueNAS app. C and Combined use a VM for the dedicated US
 
 ## Audit evidence
 
-[Additional three-mode checks](evidence/run23hr5/legacy-browser.txt) · [Browser and focused test record](evidence/run23hr5/corrective-browser.txt) · [Requirements and package checks](RUN_23H_R5.md)
+[Additional three-mode checks](evidence/run23hr5/legacy-browser.txt) · [Browser and focused test record](evidence/run23hr5/corrective-browser.txt) · [32 requirements and package checks](R5_SERVER.md) · [Current journeys](evidence/run23hr5/server-journeys.txt)
 
 Each row below passed for C, D+ and Combined on generated media. The tests check effects, such as which file was published, which view remained open or which action was refused. A check of a dialog that ends in Cancel proves cancellation only.
 

@@ -1,4 +1,5 @@
 """Drive a real Chromium page against FastAPI's HTTPS TestClient (generated media)."""
+import re
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
@@ -129,6 +130,8 @@ def browser(client, image, output, method):
             page.goto("https://testserver/#home")
             jobs=page.locator('#overview .server-job')
             expect(jobs).to_have_count(3,timeout=20000)
+            expect(jobs.last).to_be_visible(timeout=20000)
+            expect(page.locator('#rail a[aria-current="page"]')).to_have_text('Dashboard')
             page.screenshot(path=folder/(method+'-jobs.png'),full_page=True)
             jobs.filter(has_text='Recovery complete').get_by_text('View results').click()
             expect(el('status')).to_contain_text('Recovery complete',timeout=20000)
@@ -157,7 +160,7 @@ def browser(client, image, output, method):
             page.locator('#rail a[href="#home"]').click()
             expect(jobs).to_have_count(3)
             outage=True
-            expect(page.locator('#error')).to_contain_text('out of date',timeout=12000)
+            expect(page.locator('#error')).to_contain_text(re.compile('out of date|reconnecting after the resource change'),timeout=12000)
             expect(jobs).to_have_count(3)
             outage=False
             expect(page.locator('#error')).to_be_hidden(timeout=12000)

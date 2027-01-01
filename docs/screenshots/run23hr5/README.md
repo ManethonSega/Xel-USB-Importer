@@ -8,7 +8,21 @@ Choose a view to open the full screenshot. Chromium used disposable images, fold
 | D+ | [Copy from image](D-explorer.png) | [Open destination](D-destination.png) | [Reopen results](D-recovery.png) | [App and server](D-resources.png) | [Phone](D-phone.png) |
 | Combined | [Copy from image](Combined-explorer.png) | [Open destination](Combined-destination.png) | [Reopen results](Combined-recovery.png) | [App and server](Combined-resources.png) | [Phone](Combined-phone.png) |
 
-## Image library in dark mode
+## Work continues on the server
+
+Each dashboard was opened by a fresh Chromium process while four generated drives were imaging. The fifth job waited and then started automatically. The second column shows distinct recovery reports, including a name conflict. See the [32-item audit](../../R5_SERVER.md) for the test boundaries.
+
+| Method | Imaging | Recovery |
+| --- | --- | --- |
+| C | [Active and queued](C-live.png) | [Reports](C-jobs.png) |
+| D+ | [Active and queued](D-live.png) | [Reports](D-jobs.png) |
+| Combined | [Active and queued](Combined-live.png) | [Reports](Combined-jobs.png) |
+
+![Dashboard showing four independent images and one waiting job](Combined-live.png)
+
+[Drive actions](Combined-drives.png) · [Image options](Combined-image-settings.png) · [Blank folder](Combined-blank-image-folder.png) · [Resume check](Combined-checking-saved.png) · [Selected files](Combined-browser.png) · [Copy review](Combined-copy.png) · [Copy progress](Combined-copying.png)
+
+## Earlier Image library in dark mode
 
 Both theme buttons offer **Light mode** after reloading the image. Select the image or use either theme button without changing the current recovery selection.
 
@@ -16,13 +30,13 @@ Both theme buttons offer **Light mode** after reloading the image. Select the im
 
 ## Included in the corrected download
 
-This is section 5 of **Open me first.html** opened directly from the [checked R5 package](../../RUN_23H_R5.md). The accompanying **TRUENAS.md** includes the method table and update instructions.
+This is section 6 of **Open me first.html** opened directly from the [checked R5 package](../../R5_SERVER.md). The accompanying **TRUENAS.md** includes the method table and update instructions.
 
-![Browser view of the R5 instructions for copying, recovering and reopening results](R5-guide.png)
+![Browser view of the R5 instructions for leaving jobs running on TrueNAS](R5-guide.png)
 
 ## Installed package on isolated hardware
 
-These earlier R5 views came from the original build in the [C and Combined boot test](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53125848580/job/164514543634) and the [D+ installation test](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53125848580/job/164514543744). The drives and addresses belong to the virtual lab.
+These views came from the 32-item R5 build in the [C and Combined boot test](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53157787717/job/164616077802) and the [D+ installation test](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53157787717/job/164614432583). The drives and addresses belong to the virtual lab.
 
 | Source | Desktop | Phone |
 | --- | --- | --- |
@@ -54,4 +68,4 @@ The left side sets app limits. On C and Combined, expand **VM allocation** to se
 
 ![C with a VM allocation preview](C-resources.png)
 
-[Run record](../../RUN_23H_R5.md) · [Setup](../../TRUENAS.md) · [Resume an image](../run23hr4/README.md)
+[Run record](../../R5_SERVER.md) · [Setup](../../TRUENAS.md) · [Resume an image](../run23hr4/README.md)

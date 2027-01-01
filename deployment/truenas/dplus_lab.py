@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import socket
 import ssl
 import subprocess as sp
 import sys
@@ -70,7 +71,8 @@ with tempfile.TemporaryDirectory() as work:
     app=spec['services']['web']
     del app['build']
     app.update(image='xel-offline-dplus',pull_policy='never')
-    compose=['docker','compose','-f',str(base/'spec.json')]
+    # A random scratch directory can end in '_' and yield an invalid '_-portal' image.
+    compose=['docker','compose','-p',f'xeltest{os.getpid()}','-f',str(base/'spec.json')]
     (base/'spec.json').write_text(json.dumps(spec))
     # Replace just the disk adapter and ZFS mount with local disposable files.
     # The wire server, read bounds, peer checks, app, reader and jobs are packaged.
@@ -99,7 +101,10 @@ with tempfile.TemporaryDirectory() as work:
             try:
                 status=request()
                 if status['method']=='D+' and status['enabled']==enabled and (not status['error'] or
-                    not enabled and status['error'].startswith('USB access is off.')):return
+                    not enabled and status['error'].startswith('USB access is off.')):
+                    # The loopback worker can be up before the separate browser listener.
+                    with socket.create_connection((r['host'],8765),timeout=2):
+                        return
             except OSError:pass
             time.sleep(1)
         raise AssertionError('D+ failed to start')
