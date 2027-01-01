@@ -18,9 +18,17 @@ def browser(client, image, output, method):
         errors=[]
         page.on("pageerror",lambda e: errors.append(str(e)))
         delayed=False
+        outage=False
+        wait_preview=False
         def serve(route):
             nonlocal delayed
             request=route.request
+            if outage and request.url.endswith('/api/usb') and request.method=='GET':
+                route.abort()
+                return
+            if wait_preview and request.url.endswith('/api/recovery') and request.post_data_json['action']=='preview':
+                route.fulfill(status=409,json=dict(detail="Waiting for a free preview slot."))
+                return
             if request.url.endswith("/api/usb") and not delayed:
                 delayed=True
                 page.wait_for_timeout(2400)  # Hold the first inventory beyond one background poll.
@@ -55,6 +63,30 @@ def browser(client, image, output, method):
             el('hex').click()
             expect(el('text')).to_contain_text('25 50 44 46')
             el('close').click()
+            preview=el('files').get_by_text('Preview',exact=True).first
+            expect(preview).to_be_focused()
+            wait_preview=True
+            preview.click()
+            el('note').get_by_text('Cancel wait').click()
+            expect(el('note')).to_contain_text('Preview cancelled')
+            preview.click()
+            expect(el('note')).to_contain_text('Waiting for')
+            wait_preview=False
+            expect(el('text')).to_be_visible(timeout=9000)
+            el('close').click()
+            for value in ('thumbs','list','folders'):
+                el('view').select_option(value)
+                expect(el('files')).to_contain_text('.pdf')
+            for value in ('name','date','size','found'):
+                el('sort').select_option(value)
+                expect(el('selected')).to_contain_text('1 selected')
+            el('more').click()
+            el('minimum').fill('99999')
+            expect(el('files')).to_contain_text('No matching files')
+            expect(el('selected')).to_contain_text('1 outside this page')
+            el('reset').click()
+            expect(el('files')).to_contain_text('.pdf')
+            el('filter').fill('.pdf')
             el('save').click()
             el('name').fill('Documents')
             el('confirm').click()
@@ -86,6 +118,10 @@ def browser(client, image, output, method):
             expect(el('selected')).to_contain_text('1 selected',timeout=20000)
             page.set_viewport_size(dict(width=390,height=844))
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            el('expand').click()
+            expect(el('target')).to_be_hidden()
+            el('expand').click()
+            expect(el('target')).to_be_visible()
             page.close()
             page=app.new_page(viewport=dict(width=1440,height=1140))
             page.on("pageerror",lambda e: errors.append(str(e)))
@@ -107,6 +143,25 @@ def browser(client, image, output, method):
                 expect(page.locator('#rail a[aria-current="page"]')).to_have_text('Settings')
                 expect(page.locator('#settings-content > :visible')).to_have_count(1)
                 if i==3:page.screenshot(path=folder/(method+'-settings.png'),full_page=True)
+            page.go_back()
+            expect(items.nth(6)).to_have_attribute('aria-current','page')
+            page.go_forward()
+            expect(items.nth(7)).to_have_attribute('aria-current','page')
+            page.reload()
+            expect(items.nth(7)).to_have_attribute('aria-current','page')
+            expect(page.locator('[data-view="preferences"] h1')).to_be_focused()
+            for old,route in [('import','drives'),('imaging','drives'),('destination','browser'),('guide','preferences/guide'),('devices','preferences/devices'),('limits','preferences/limits'),('diagnostics','preferences/diagnostics')]:
+                page.evaluate('s=>location.hash=s',old)
+                page.wait_for_url('**/#'+route)
+                expect(page.locator('[data-view]:visible')).to_have_count(1)
+            page.locator('#rail a[href="#home"]').click()
+            expect(jobs).to_have_count(3)
+            outage=True
+            expect(page.locator('#error')).to_contain_text('out of date',timeout=12000)
+            expect(jobs).to_have_count(3)
+            outage=False
+            expect(page.locator('#error')).to_be_hidden(timeout=12000)
+            expect(jobs).to_have_count(3)
             assert not errors,errors
             print('PASS Recovery',method,flush=True)
         except Exception:

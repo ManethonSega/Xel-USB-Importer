@@ -180,8 +180,8 @@ window.XelRecovery=(()=>{
     for(const id of r.ids)chosen.add(id);
     rows();controls();
   }
-  async function inspect(entry){
-    previewOwner=document.activeElement;
+  async function inspect(entry,trigger){
+    previewOwner={trigger,top:el("files").scrollTop,x:window.scrollX,y:window.scrollY};
     const token=++preview;
     let r;
     while(token===preview){
@@ -215,7 +215,15 @@ window.XelRecovery=(()=>{
     el("preview").hidden=false;draw();el("close").focus({preventScroll:true});
     el("preview").scrollIntoView({block:"nearest"});
   }
-  bind("close",()=>{preview++;el("preview").hidden=true;previewOwner?.focus();});
+  bind("close",()=>{
+    preview++;el("preview").hidden=true;
+    if(previewOwner?.trigger.isConnected){
+      el("files").scrollTop=previewOwner.top;
+      previewOwner.trigger.focus({preventScroll:true});
+      window.scrollTo(previewOwner.x,previewOwner.y);
+    }else el("filter").focus();
+    previewOwner=null;
+  });
   async function thumbnails(queue){
     for(const [e,node] of queue){
       if(!node.isConnected)return;
@@ -268,7 +276,7 @@ window.XelRecovery=(()=>{
       name.title=e.note||"";
       if(e.note)name.append(text("small",(e.generated?"Generated name · ":"")+e.note));
       const folder=parent.length?button(parent.join("/")+" · Select folder",()=>select(parent)):text("span","Unknown original path");
-      const show=button("Preview",()=>inspect(e));show.disabled=waiting;folder.disabled=false;
+      const show=button("Preview",()=>inspect(e,show));show.disabled=waiting;folder.disabled=false;
       row.append(name,host===list?folder:text("span",e.category),show);host.append(row);
     }
     if(queue.length)thumbnails(queue);

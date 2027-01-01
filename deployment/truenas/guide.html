@@ -28,6 +28,7 @@
 <p>For an image, choose <b>Save results</b>, name the list and choose <b>Save</b>. Keep the image. Select it again and choose <b>Open saved results</b>, the list and <b>Open results</b> to continue without a new scan.</p>
 <p>In <b>Settings → Performance</b>, check the app limits separately from the VM allocation for C or Combined. A VM restart can briefly interrupt the page. See <b>TRUENAS.md</b> in this ZIP for the full R5 instructions.</p></section>
 <section><h2>6. Leave jobs running on TrueNAS</h2>
+<p>To make an image, choose <b>Connected drives → Create disk image</b>. Use <b>Xel reader</b> for a healthy drive or <b>GNU ddrescue</b> if you suspect read errors. Review the destination, then start the job.</p>
 <p>Choose <b>Settings → Performance</b> and set Concurrent transfers to four to run four independent jobs together. For four images, use four different USB drives and separate output folders. Work that needs an occupied slot waits automatically.</p>
 <p>Check <b>Dashboard → Jobs on TrueNAS</b> for each start. Once listed, you can close the browser or turn off your PC. Keep the server, Xel, storage and active drives connected. Open Xel again and choose <b>View transfer</b> or <b>View results</b>. A scan alone never exports files.</p>
 <p>The six file types filter all pages. A generated name indicates that the original name could not be established. Check the preview and scan details before recovering. Named result lists keep their saved selections.</p></section></html>

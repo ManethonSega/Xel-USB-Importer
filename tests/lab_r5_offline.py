@@ -1,5 +1,8 @@
 """Loopback HTTPS. Stop Chromium processes while the real server workers hold generated drives."""
 import os
+from contextlib import contextmanager
+from test_r5_recovery import DATA,register
+from xel_importer import recovery_workspace as rw
 import socket
 import subprocess
 import tempfile
@@ -13,12 +16,20 @@ import uvicorn
 from playwright.sync_api import sync_playwright,expect
 from test_r5_recovery import prepare,usb
 
-def run(pw,mode):
+def run(pw,mode,scenario="queue"):
     size=4*1024**2
     devices=[dict(connection=str(i)*32,eligible=True,read_only=True,model=f'Disk {i}',
                   sector=512,bytes=size,port=str(i),observation=str(i)*64,medium=str(i),
                   provider=('D+' if i%2 else 'C') if mode=='Combined' else mode) for i in range(1,6)]
+    present=list(devices)
     gate=threading.Event()
+    real_reader=rw.Task.reader
+    @contextmanager
+    def hold(task,*args,**kwargs):
+        with real_reader(task,*args,**kwargs) as obj:
+            entered.add(task.key)
+            if not gate.wait(90):raise TimeoutError('No browser shutdown')
+            yield obj
     entered=set()
     meter=usb.meter
     def measure(row,phase,count,total):
@@ -30,6 +41,11 @@ def run(pw,mode):
         stream=object.__new__(usb.QualificationReader)
         stream.record=SimpleNamespace(size=size,sector=512)
         stream.read=lambda start,n:item['medium'].encode()*min(size-start,n)
+        read=stream.read
+        def generate(start,n):
+            if item not in present:raise usb.SourceDenied('USB drive disconnected')
+            return read(start,n)
+        stream.read=generate
         stream.check=lambda:None
         stream.close=lambda:True
         return stream
@@ -43,7 +59,7 @@ def run(pw,mode):
         with (patch.dict(os.environ,XEL_MANAGED_USB='1'),patch('test_r5_recovery.ORIGIN',origin),
               patch.object(usb.c_authority,'admin_status',return_value=dict(state='docker-hotplug',enabled=True,sources=devices)),
               patch.object(usb,'combined_status',return_value=dict(enabled=True,sources=devices,providers={'C':'ready','D+':'ready'},errors=[])),
-              patch.object(usb,'channel',side_effect=channel),patch.object(usb,'meter',measure)):
+              patch.object(usb,'inventory',side_effect=lambda:list(present)),patch.object(usb,'channel',side_effect=channel),patch.object(usb,'meter',measure)):
             if mode=='Combined':os.environ['XEL_COMBINED']='[4,4]'
             app=prepare(base,'C' if mode=='C' else 'D+')
             with app.state.db.connect() as db:db.execute('UPDATE performance SET slots=4,deep_slots=4,cpu=4')
@@ -61,40 +77,106 @@ def run(pw,mode):
                 page=b.new_page(ignore_https_errors=True,viewport=dict(width=1440,height=1080))
                 page.goto(origin)
                 expect(page.locator('#overview')).to_contain_text('Jobs on TrueNAS',timeout=20000)
+                expect(page.locator('#overview')).to_be_visible(timeout=20000)
                 return b,page
             try:
                 until(lambda:server.started)
                 b,page=connect()
-                for d in devices:
+                out=base/'output'
+                def call(endpoint,**args):
+                    return page.evaluate("""async ([endpoint,payload])=>{
+                        const res=await fetch('/api/'+endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-Xel-Request':'1'},body:JSON.stringify(payload)});
+                        if(!res.ok)throw Error(await res.text());
+                        return res.json()
+                    }""",[endpoint,args])
+                def recovery(action,**args):
+                    return call('recovery',action=action,**args)
+                mixed=scenario=='mixed'
+                unplug=scenario=='unplug'
+                batch=devices[:1] if mixed else devices
+                if mixed:
+                    image=register(app)
+                    run=recovery('scan',mode='signature',image=image)['session']
+                    until(lambda:not app.state.recovery.active)
+                    keys=recovery('select',session=run)['ids']
+                    targets=[]
+                    for m in ['fast','advanced']:
+                        (out/(m+'.img')).write_bytes((out/'sample.img').read_bytes())
+                        job,key=app.state.archives.queue_register(1,'archive',[],m+'.img',m,[],512)
+                        app.state.archives.run_catalog(job)
+                        targets.append(dict(mode=m,image=key))
+                    with patch.object(rw.Task,'reader',hold):
+                        for args in targets:recovery('scan',**args)
+                        recovery('recover',session=run,selected=keys,root='archive',parts=[],folder='Saved')
+                        until(lambda:len(entered)==3)
+                for d in batch:
                     args=dict(action='image',connection=d['connection'],parts=[],root='archive',folder=d['medium'],requestId=d['connection'])
-                    page.evaluate("""async payload=>{
-                      const res=await fetch('/api/usb',{method:'POST',headers:{'Content-Type':'application/json','X-Xel-Request':'1'},body:JSON.stringify(payload)});
-                      if(!res.ok)throw Error(await res.text());
-                    }""",args)
+                    if d==devices[0]:
+                        def drop(route):
+                            result=route.fetch()
+                            assert result.ok
+                            route.abort('connectionclosed')
+                        page.route('**/api/usb?drop=reply',drop,times=1)
+                        try:call('usb?drop=reply',**args)
+                        except Exception as e:assert 'Failed to fetch' in str(e),e
+                        else:raise AssertionError('Expected connection loss')
+                        receipt=call('usb',action='lookup',requestId=d['connection'])
+                        assert receipt.get('job') and receipt==call('usb',**args)
+                    else:call('usb',**args)
                 until(lambda:len(entered)==4)
                 b.close()
                 def report():
                     with app.state.usb.lock:
                         return [(r['job'],r['provider'],r['stage'],r['done']) for r in app.state.usb.history]
                 before=report()
-                assert len(before)==5 and sum(r[3]>0 for r in before)==4,before
-                print(mode,'Chromium exited',time.time(),before,flush=True)
+                assert len(before)==len(batch) and sum(r[3]>0 for r in before)==(1 if mixed else 4),before
+                print(mode,scenario,'Chromium exited',time.time(),before,flush=True)
                 b,page=connect()
                 expect(page.locator('#overview .server-job')).to_have_count(5)
-                expect(page.locator('#overview')).to_contain_text('Waiting for a transfer slot',timeout=12000)
-                if os.getenv('RECOVERY_GALLERY'):
+                assert receipt==call('usb',action='lookup',requestId=devices[0]['connection'])
+                if mixed:
+                    initial=recovery('monitor')['jobs']
+                    assert sum(row['working'] for row in initial)==3
+                    for row in initial:
+                        expect(page.locator('#overview')).to_contain_text(row['stage'])
+                    print(mode,'active recovery jobs',[(r['job'],r['stage'],r['started']) for r in initial],flush=True)
+                else:expect(page.locator('#overview')).to_contain_text('Waiting for a transfer slot',timeout=12000)
+                if scenario=='queue' and os.getenv('RECOVERY_GALLERY'):
                     page.screenshot(path=Path(os.environ['RECOVERY_GALLERY'])/(mode+'-live.png'))
                 b.close()
+                if unplug:present.remove(batch[0])
                 gate.set()
                 until(lambda:not app.state.usb.active)
+                until(lambda:not app.state.recovery.active)
+                if unplug:
+                    broken=next(r for r in app.state.usb.history if r['medium']=='1')
+                    print(mode,'source offline',time.time(),report(),flush=True)
+                    assert broken['resume'] and broken['done']>=1048576 and broken.get('partial_found'),broken
+                    for d in batch[1:]:
+                        assert (out/d['medium']/'disk.img').read_bytes()==d['medium'].encode()*size
+                    b,page=connect()
+                    expect(page.locator('#overview')).to_contain_text('Waiting for the original drive')
+                    b.close()
+                    present.append(batch[0])
+                    until(lambda:broken.get('image') and not app.state.usb.active)
+                    assert broken['reused']>=1048576,broken
+                if mixed:
+                    assert next((out/'Saved').rglob('*.pdf')).read_bytes()==DATA
+                    rows=app.state.recovery.monitor()['jobs']
+                    assert len(rows)==4 and not any(r['working'] or r.get('error') for r in rows),rows
+                    assert len(list(out.rglob('*.pdf')))==1
+                    print(mode,'completed recovery jobs',time.time(),[(r['job'],r['stage'],r['done'],r['total']) for r in rows],flush=True)
                 after=report()
                 assert {r[0] for r in after}=={r[0] for r in before}
-                for d in devices:
+                for d in batch:
                     assert (base/'output'/d['medium']/'disk.img').read_bytes()==d['medium'].encode()*size
-                print(mode,'five exact images with Chromium off',time.time(),after,flush=True)
+                print(mode,'exact output with Chromium off',time.time(),after,flush=True)
                 b,page=connect()
                 expect(page.locator('#overview .server-job')).to_have_count(5)
-                assert len(app.state.usb.history)==5
+                assert len(app.state.usb.history)==len(batch)
+                if mixed:
+                    assert rows==recovery('monitor')['jobs']
+                    for row in rows:expect(page.locator('#overview')).to_contain_text(row['stage'])
                 b.close()
             finally:
                 gate.set()
@@ -104,4 +186,5 @@ def run(pw,mode):
 
 if __name__=='__main__':
     with sync_playwright() as pw:
-        for mode in ('C','D+','Combined'):run(pw,mode)
+        for scenario in os.getenv('SCENARIOS','mixed unplug queue').split():
+            for mode in os.getenv('MODES','C D+ Combined').split():run(pw,mode,scenario)
