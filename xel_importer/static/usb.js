@@ -726,8 +726,8 @@ function navigate(restore=true){
   const heading=view.querySelector("h1");document.title=heading.textContent+" · Xel";
   heading.focus({preventScroll:true});window.scrollTo(0,Number(sessionStorage.getItem("scroll-"+lastView)||0));
   if(lastView==="preferences")pools();
-  if(lastView==="recovery")window.XelRecovery?.enter();
-  if(lastView==="browser"&&restore){
+  if(lastView==="recovery"&&latest.devices)window.XelRecovery?.enter();
+  if(lastView==="browser"&&restore&&(ready||!loading)){
     const requested=new URLSearchParams(location.search).get("image");
     if(requested){
       const item=XelExplorer.lookup("image:"+requested);
@@ -748,6 +748,7 @@ window.addEventListener("hashchange",()=>navigate());
 window.addEventListener("popstate",()=>{if(location.hash==="#browser")navigate();});
 let ready=false;
 async function tick(){
+  if(loading)return;
   try{
     await refresh();
     if(!ready){navigate();ready=true;}

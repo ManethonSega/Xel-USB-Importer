@@ -17,8 +17,13 @@ def browser(client, image, output, method):
         page.set_default_timeout(20000)
         errors=[]
         page.on("pageerror",lambda e: errors.append(str(e)))
+        delayed=False
         def serve(route):
+            nonlocal delayed
             request=route.request
+            if request.url.endswith("/api/usb") and not delayed:
+                delayed=True
+                page.wait_for_timeout(2400)  # Hold the first inventory beyond one background poll.
             response=client.request(request.method,request.url,content=request.post_data_buffer,
                                     headers={"content-type":"application/json"} if request.post_data else {})
             headers={k:v for k,v in response.headers.items() if k not in ('content-encoding','content-length','transfer-encoding')}
@@ -30,7 +35,8 @@ def browser(client, image, output, method):
             page.goto("https://testserver/?recover="+image+"#recovery")
             def el(k):
                 return page.locator('#rs-'+k)
-            expect(el('source')).to_have_value(image)
+            expect(el('source')).to_have_value(image,timeout=30000)
+            assert delayed
             page.locator('input[value=advanced]').check()
             el('scan').click()
             expect(el('status')).to_contain_text('Search finished', timeout=30000)
@@ -49,7 +55,7 @@ def browser(client, image, output, method):
             page.reload()
             el('open').click()
             el('load').click()
-            expect(el('selected')).to_contain_text('1 selected')
+            expect(el('selected')).to_contain_text('1 selected',timeout=20000)
             el('folder').fill('Documents')
             page.screenshot(path=folder/(method+'-recovery.png'),full_page=True)
             el('create').click()
@@ -63,7 +69,7 @@ def browser(client, image, output, method):
             el('up').click()
             el('clear').click()
             el('all').click()
-            expect(el('selected')).to_contain_text('1 selected')
+            expect(el('selected')).to_contain_text('1 selected',timeout=20000)
             page.set_viewport_size(dict(width=390,height=844))
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
             assert not errors,errors

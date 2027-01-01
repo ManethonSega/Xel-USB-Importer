@@ -215,6 +215,6 @@ window.XelRecovery=(()=>{
   bind("recent",()=>historyList("recent"));
   bind("load",async()=>{const id=el("list").value;reset();run=id;await update(true);});
   controls();
-  if(lastView==="recovery")enter();
+  if(lastView==="recovery"&&latest.devices)enter();
   return {enter,drive};
 })();
