@@ -238,3 +238,46 @@ class CopyPacer:
             with self.turn:
                 self.queue.remove(token)
                 self.turn.notify_all()
+
+
+def overlap_available(db):
+    """Check both app and guest before submitting another independent block."""
+    kernel = limits()
+    if any(kernel.get(key) is not None and kernel[key] <= 1 for key in ('cpu', 'affinity')):
+        return False
+    if memory_pressure(kernel):
+        return False
+    prefs = settings(db)
+    if prefs.get('ram_gib') and memory_pressure(dict(kernel, memory_bytes=prefs['ram_gib'] * GIB)):
+        return False
+    return prefs['cpu'] > 1
+
+
+class Overlap:
+    """Compare local rates without sharing timing history across sources.
+
+    After a material drop try serial execution. Stay serial if it helps,
+    periodically sampling overlap again. Resource checks take precedence.
+    """
+
+    def __init__(self):
+        self.parallel = True
+        self.last = None
+        self.elapsed = self.size = self.serial_seconds = 0
+
+    def record(self, size, seconds):
+        self.elapsed += seconds
+        self.size += size
+        if self.elapsed < 1:
+            return
+        rate = self.size / self.elapsed
+        if self.parallel:
+            if self.last is not None and rate < .8 * self.last:
+                self.parallel = False
+                self.serial_seconds = 0
+        else:
+            self.serial_seconds += self.elapsed
+            if rate <= self.last or self.serial_seconds >= 5:
+                self.parallel = True
+        self.last = rate
+        self.elapsed = self.size = 0

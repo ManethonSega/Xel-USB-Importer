@@ -635,6 +635,7 @@ class Task(threading.Thread):
                     if str(exc)!='Another confined native stage is active':raise
                     self.waiting('Waiting for the previous native search to finish.')
                     self.cancel.wait(.4)
+        feedback=performance.Overlap()
         with ThreadPoolExecutor(max_workers=1,thread_name_prefix='xel-photorec') as pool:
             for start,end in windows:
                 self.check()
@@ -642,20 +643,17 @@ class Task(threading.Thread):
                 if not needs_photo and (not signatures or state['offset']>=end):continue
                 self.status.update(stage='Reading image data' if self.saved else 'Reading USB data',
                                    done=max(start,self.status.get("done",0)),total=self.size)
+                started=time.monotonic()
                 block=scan._window(reader,start,end)
                 if getattr(self,'mixed',False):
                     self.gap_candidates(reader,block,start)
                 # The CPU allowance and memory pressure can change while a large
                 # image is open. Both methods still run when overlap is unsuitable.
                 future=None
-                if needs_photo and signatures and state['offset']<end:
-                    kernel=performance.limits()
-                    quota=kernel.get('cpu')
-                    affinity=kernel.get('affinity')
-                    if ((quota is None or quota>1) and (affinity is None or affinity>1)
-                            and not performance.memory_pressure(kernel)
-                            and performance.settings(self.db)['cpu']>1):
-                        future=pool.submit(photo_search,block)
+                allowed=(needs_photo and signatures and state['offset']<end
+                         and performance.overlap_available(self.db))
+                if allowed and feedback.parallel:
+                    future=pool.submit(photo_search,block)
                 if signatures:
                     def shared(pos,n):
                         if pos<start or pos+n>end:raise ImportDenied('Invalid scan checkpoint.')
@@ -681,6 +679,7 @@ class Task(threading.Thread):
                         if isinstance(exc,(verified_image.IntegrityDenied,nr.NativeReleaseUnconfirmed)):raise
                         self.status['methods']['PhotoRec']='Incomplete. '+summary(exc)
                         if not signatures:raise
+                if allowed:feedback.record(len(block),time.monotonic()-started)
                 self.status['done']=end
                 del block
 

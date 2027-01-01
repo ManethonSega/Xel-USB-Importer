@@ -360,13 +360,18 @@ def _readback(fd,size,check,row,verify,clocked,pacer):
             if image:
                 blocks=workers.enter_context(ThreadPoolExecutor(lanes-1,thread_name_prefix='xel-chunk'))
         depth=lanes if image else min(lanes,2)
+        feedback=performance.Overlap()
         sample=time.monotonic()
+        sampled_at=0
         for pos in range(0,size,verified_image.CHUNK):
-            if lanes>1 and time.monotonic()-sample>=1:
-                # A pressure spike, smaller live quota or media errors should
-                # drain the backlog before any further read-ahead.
-                depth=min(lanes if image else 2,_pipeline_width(size,pacer))
-                sample=time.monotonic()
+            now=time.monotonic()
+            if lanes>1 and now-sample>=1:
+                if pos>sampled_at:
+                    feedback.record(pos-sampled_at,now-sample)
+                # Retire pending work in order before changing to local hashing.
+                depth=min(lanes,_pipeline_width(size,pacer)) if feedback.parallel and not row.get('read_errors') else 1
+                sample=now
+                sampled_at=pos
             while pending and (len(pending)>=depth or row.get('read_errors') or
                                all(f is None or f.done() for f in pending[0][1:])):
                 collect()
