@@ -1,0 +1,86 @@
+Run 23H-R5 | Shared transfer checks | eb49672dd4757872adb754315049858a842cf4e6
+Generated sources and temporary storage. The browser uses Chromium and a local FastAPI test client.
+The multi-block check uses a four-CPU test budget and a generated ISO with recognizable PDF markers.
+The lane changes test uses a simulated clock and budget. No physical benchmark is implied.
+Initial test harness corrections: public entries expose size, not the internal bytes field.
+The simulated clock supplies wall time as well as monotonic time for reporting.
+
+wait-unit3
+test_concurrent_reader_writer_digest (test_r5_copy_latency.FileLatency.test_concurrent_reader_writer_digest) ... ok
+test_slow_input (test_r5_copy_latency.FileLatency.test_slow_input) ... ok
+test_slow_output (test_r5_copy_latency.FileLatency.test_slow_output) ... ok
+test_write_failure_resume_and_corrupt_readback (test_r5_copy_latency.FileLatency.test_write_failure_resume_and_corrupt_readback) ... ok
+test_copy_and_recovery_one_writer_and_ordered_readback (test_r5_corrective.Corrective.test_copy_and_recovery_one_writer_and_ordered_readback) ... ok
+test_empty_windows_carry_open_header_and_split_footer (test_r5_corrective.Corrective.test_empty_windows_carry_open_header_and_split_footer) ... ok
+test_records_never_requests_allocated_descendants (test_r5_corrective.Corrective.test_records_never_requests_allocated_descendants) ... ok
+test_corrupted_readback_cannot_publish (test_r5_parallel.OrderedPipeline.test_corrupted_readback_cannot_publish) ... ok
+test_disconnect_resume_order_and_manifest (test_r5_parallel.OrderedPipeline.test_disconnect_resume_order_and_manifest) ... ok
+test_failed_write_does_not_append_later_blocks (test_r5_parallel.OrderedPipeline.test_failed_write_does_not_append_later_blocks) ... ok
+test_low_memory_skips_extra_buffers (test_r5_parallel.OrderedPipeline.test_low_memory_skips_extra_buffers) ... ok
+test_normal_file_uses_transfer_path_without_image_manifest (test_r5_parallel.OrderedPipeline.test_normal_file_uses_transfer_path_without_image_manifest) ... ok
+test_ordered_hash_can_overlap_writes (test_r5_parallel.OrderedPipeline.test_ordered_hash_can_overlap_writes) ... ok
+test_width_follows_requested_and_live_limits (test_r5_parallel.OrderedPipeline.test_width_follows_requested_and_live_limits) ... ok
+test_background_read_waits_and_retries (test_r5_parallel.PreviewSlots.test_background_read_waits_and_retries) ... ok
+test_independent_scans_and_preview_drain (test_r5_parallel.PreviewSlots.test_independent_scans_and_preview_drain) ... ok
+test_pressure_wait_and_abort (test_r5_parallel.PreviewSlots.test_pressure_wait_and_abort) ... ok
+test_hash_lane_retires_recovers_and_stops_on_read_error (test_r5_load_changes.ChangingLimits.test_hash_lane_retires_recovers_and_stops_on_read_error) ... ok
+test_slowdown_pressure_and_order (test_r5_browse_load.DirectoryLoad.test_slowdown_pressure_and_order) ... ok
+test_small_metadata_does_not_start_worker (test_r5_browse_load.DirectoryLoad.test_small_metadata_does_not_start_worker) ... ok
+test_write_failure_is_not_published (test_r5_browse_load.DirectoryLoad.test_write_failure_is_not_published) ... ok
+test_fragmented_native_output_and_grant_loss (test_r5_browse_load.ExplorerStream.test_fragmented_native_output_and_grant_loss)
+Use a generated native protocol producer with the actual pipe and index. ... /opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+ok
+test_normal_verification_overlaps_second_read_with_first_digest (test_r5_browse_load.VerificationLoad.test_normal_verification_overlaps_second_read_with_first_digest) ... ok
+
+----------------------------------------------------------------------
+Ran 23 tests in 7.508s
+
+OK
+
+late-lanes
+PASS copy ordered digest after CPU budget changes, concurrent hash blocks [0, 1, 6, 7, 10, 11, 16, 17]
+PASS recover ordered digest after CPU budget changes, concurrent hash blocks [0, 1, 6, 7, 10, 11, 16, 17]
+
+wait-large4
+PASS C Explorer copied 10485775 bytes
+PASS C Advanced export matched, source unchanged 28ba72b817588746e88e4ededcbc01c00f431510c52021d4e9759122cf6ddc4a
+PASS D+ Explorer copied 10485775 bytes
+PASS D+ Advanced export matched, source unchanged 28ba72b817588746e88e4ededcbc01c00f431510c52021d4e9759122cf6ddc4a
+PASS Combined Explorer copied 10485775 bytes
+PASS Combined Advanced export matched, source unchanged 28ba72b817588746e88e4ededcbc01c00f431510c52021d4e9759122cf6ddc4a
+
+late-drive_actions
+PASS defaults, engine, override and cancel C C
+PASS C C fast drive to preview and verified export
+PASS C C advanced drive to preview and verified export
+PASS defaults, engine, override and cancel D+ D+
+PASS D+ D+ fast drive to preview and verified export
+PASS D+ D+ advanced drive to preview and verified export
+PASS defaults, engine, override and cancel Combined C
+PASS Combined C fast drive to preview and verified export
+PASS Combined C advanced drive to preview and verified export
+PASS defaults, engine, override and cancel Combined D+
+PASS Combined D+ fast drive to preview and verified export
+PASS Combined D+ advanced drive to preview and verified export
+
+late-recovery
+PASS Recovery C
+PASS Recovery D+
+PASS Recovery Combined
+
+late-explorer
+PASS folder and preview paging in Explorer C
+Seconds from click to confirmed destination C 0.28
+PASS storage controls C
+PASS mobile source tree collapse and reopen C
+PASS Explorer C
+PASS folder and preview paging in Explorer D+
+Seconds from click to confirmed destination D+ 0.585
+PASS storage controls D+
+PASS mobile source tree collapse and reopen D+
+PASS Explorer D+
+PASS folder and preview paging in Explorer Combined
+Seconds from click to confirmed destination Combined 1.115
+PASS storage controls Combined
+PASS mobile source tree collapse and reopen Combined
+PASS Explorer Combined
