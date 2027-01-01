@@ -1,0 +1,39 @@
+name: R5 verified transfer comparison
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Standalone package and regression qualification"]
+    branches: [main]
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  compare:
+    # Only the specified R5 candidate gets an automatic comparison. For
+    # reproduction use manual dispatch. No artifacts from the trigger are run.
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.head_sha == '1b063aeedf707d9f22305fe10927a7ea6a0841c0' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: 6249d62410dbd6f184718950ed29fa3659a6da36
+          path: before
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: 1b063aeedf707d9f22305fe10927a7ea6a0841c0
+          path: candidate
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install -r candidate/requirements-browser.lock
+          export R5_BASELINE="$PWD/before/xel_importer/managed_usb.py"
+          export PYTHONPATH="$PWD/candidate:$PWD/candidate/tests"
+          python -u tests/lab_r5_paired.py
+          python -u candidate/tests/lab_r5_throughput.py
