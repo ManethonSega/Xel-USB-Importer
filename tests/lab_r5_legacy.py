@@ -29,7 +29,7 @@ def open_image(page, key):
 
 
 def submit(page, key, endpoint, expected=200):
-    with page.expect_response(lambda r: endpoint in r.url and r.request.method=='POST') as event:
+    with page.expect_response(lambda r: endpoint in r.url and r.request.method=='POST',timeout=75000 if key=='find-partition' else 12000) as event:
         page.locator('#' + key).click()
     response = event.value
     assert response.status == expected, (key,response.status,response.text()[:400])
@@ -267,6 +267,46 @@ def ext4_buttons(page,app,output,method):
     print('PASS ext4 options, named deleted candidate, exact recovery bytes',method,flush=True)
 
 
+def ext4_workspace(page,app,output,method):
+    """Check reference-assisted recovery from the single-page workflow."""
+    import hashlib
+    text=b'This document belongs to a generated test fixture only.\n'
+    data=Path(os.environ['R5_EXT4_FIXTURE']).read_bytes()
+    key=register(app,output,'LinuxWorkspace',data)
+    page.goto(ORIGIN+'/?recover='+key+'#recovery')
+    def el(k):return page.locator('#rs-'+k)
+    expect(el('source')).to_have_value(key,timeout=30000)
+    open_image(page,key)
+    page.locator('#image-delete').click()
+    page.locator('#cancel-image-delete').click()
+    expect(page.locator('#confirm-image-delete')).not_to_be_visible()
+    assert (output/'LinuxWorkspace.img').read_bytes()==data
+    page.goto(ORIGIN+'/?recover='+key+'#recovery')
+    expect(el('source')).to_have_value(key,timeout=30000)
+    el('tools').locator(':scope > summary').click()
+    el('manual').select_option('unearth')
+    reference='deleted.txt:'+str(len(text))+':'+hashlib.sha256(text).hexdigest()
+    el('references').fill(reference)
+    el('inspection').check()
+    with page.expect_response(lambda r:r.url.endswith('/api/recovery') and
+                               r.request.post_data_json.get('action')=='scan') as outgoing:
+        el('run').click()
+    payload=outgoing.value.request.post_data_json
+    assert outgoing.value.ok and payload['references']==[reference] and payload['inspection'] is True
+    expect(el('status')).to_contain_text('Search finished',timeout=90000)
+    expect(el('methods')).to_contain_text('Unearth volume-01 · Finished')
+    el('all').click()
+    expect(el('selected')).to_contain_text('1 selected')
+    el('folder').fill('Recreated')
+    el('recover').click()
+    expect(el('status')).to_contain_text('Recovery complete',timeout=30000)
+    files=[f for f in (output/'Recreated').rglob('*') if f.is_file()]
+    assert len(files)==1 and files[0].read_bytes()==text,files
+    assert (output/'LinuxWorkspace.img').read_bytes()==data
+    assert page.url.endswith('#recovery')
+    print('PASS single page Unearth, references, inspection, export, original',method,flush=True)
+
+
 def prior_import(page,app,output,method):
     # Generate a historical managed import. Reproduce the persisted handoff
     # state without asking the lab to reconnect an actual USB device.
@@ -433,6 +473,7 @@ def library(page,app,output,method):
     expect(page.locator('#recovery-theme')).to_have_text('Light mode',timeout=2000)
     expect(page.locator('#recovery-theme')).to_have_attribute('aria-pressed','true')
     page.reload()
+    expect(page.locator('#rail .mode')).to_be_visible(timeout=30000)
     expect(page.locator('#recovery-theme')).to_have_text('Light mode')
     if os.getenv('R5_THEME_GALLERY'):
         expect(page.locator('#image-title')).to_contain_text('Legacy')
@@ -517,7 +558,7 @@ def main():
     if os.getenv('R5_NATIVE_BUTTONS')=='1':
         suites.append(native_buttons)
     if os.getenv('R5_EXT4_FIXTURE'):
-        suites.append(ext4_buttons)
+        suites.extend([ext4_buttons,ext4_workspace])
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv('TEST_CHROMIUM'))
         for method in ('C','D+','Combined'):

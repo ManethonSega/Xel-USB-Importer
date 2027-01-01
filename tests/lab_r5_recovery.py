@@ -21,13 +21,19 @@ def browser(client, image, output, method):
         delayed=False
         outage=False
         wait_preview=False
+        held=[]
+        request_count=0
         def serve(route):
-            nonlocal delayed
+            nonlocal delayed, request_count
             request=route.request
             if outage and request.url.endswith('/api/usb') and request.method=='GET':
                 route.abort()
                 return
             if wait_preview and request.url.endswith('/api/recovery') and request.post_data_json['action']=='preview':
+                request_count+=1
+                if request_count==2:
+                    held.append(route)
+                    return
                 route.fulfill(status=409,json=dict(detail="Waiting for a free preview slot."))
                 return
             if request.url.endswith("/api/usb") and not delayed:
@@ -97,8 +103,17 @@ def browser(client, image, output, method):
             expect(preview).to_be_focused()
             wait_preview=True
             preview.click()
+            # Cancel after a retry has been sent but before its response arrives.
+            for _ in range(400):
+                if held:break
+                page.wait_for_timeout(50)
+            assert held,'The second preview request did not arrive'
             el('note').get_by_text('Cancel wait').click()
             expect(el('note')).to_contain_text('Preview cancelled')
+            held.pop().fulfill(status=409,json=dict(detail="Waiting for a free preview slot."))
+            expect(preview).to_be_enabled(timeout=20000)
+            page.wait_for_timeout(1600)
+            assert 'Preview cancelled' in el('note').inner_text(),el('note').inner_text()
             preview.click()
             expect(el('note')).to_contain_text('Waiting for')
             wait_preview=False
@@ -127,6 +142,10 @@ def browser(client, image, output, method):
             expect(el('selected')).to_contain_text('1 selected',timeout=20000)
             expect(el('files')).to_contain_text('.pdf')
             el('more').click()
+            el('maximum').fill('1')
+            expect(el('files')).to_contain_text('No matching files')
+            el('maximum').fill('')
+            expect(el('files')).to_contain_text('.pdf')
             el('after').fill('2026-01-01')
             expect(el('files')).to_contain_text('No matching files')
             el('reset').click()

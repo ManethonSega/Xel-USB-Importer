@@ -242,8 +242,15 @@ window.XelRecovery=(()=>{
     while(token===preview){
       try{r=await call("preview",{entry:entry.id});break;}
       catch(e){
+        // A retry can return after Cancel, a source change or another preview.
+        if(token!==preview)return;
         if(!e.message.startsWith("Waiting for "))throw e;
-        el("note").replaceChildren(text("span",e.message),button("Cancel wait",()=>{preview++;label("note","Preview cancelled.");}));await new Promise(resolve=>setTimeout(resolve,1300));
+        el("note").replaceChildren(text("span",e.message),button("Cancel wait",()=>{
+          if(token!==preview)return;
+          preview++;label("note","Preview cancelled.");
+          if(trigger?.isConnected)trigger.focus({preventScroll:true});
+        }));
+        await new Promise(resolve=>setTimeout(resolve,1300));
       }
     }
     if(token!==preview)return;
