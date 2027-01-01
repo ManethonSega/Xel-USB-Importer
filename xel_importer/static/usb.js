@@ -444,8 +444,13 @@ async function refresh(){
       else if(writable)chooser.value=root;
       by("pools").replaceChildren(...destinations.map(d=>{
         const el=document.createElement("div");el.className="line";
-        el.append(text("span",d.label+" · "+d.access+(d.free!=null?" · "+size(d.free)+" free of "+size(d.capacity):"")+(d.quota?" · Dataset quota at setup "+size(d.quota):"")),
-          button(d.id===root?"Selected":"Use for new transfers",()=>chooseRoot(d.id)));
+        el.append(text("span",d.label+" · "+d.access+(d.free!=null?" · "+size(d.free)+" free of "+size(d.capacity):"")+(d.quota?" · Dataset quota at setup "+size(d.quota):"")));
+        if(d.id===root){
+          el.append(text("strong","Selected"));
+          const reset=button("Use pool root",()=>chooseRoot(d.id));
+          reset.title="Use this pool’s top folder for new transfers and clear the saved subfolder.";
+          el.append(reset);
+        }else el.append(button("Use for new transfers",()=>chooseRoot(d.id)));
         return el;
       }));
     }
