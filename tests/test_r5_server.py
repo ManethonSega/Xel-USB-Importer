@@ -141,6 +141,12 @@ class ServerJobs(unittest.TestCase):
                         f=out/d['medium']/'disk.img'
                         self.assertTrue(f.exists(),summary['jobs'])
                         self.assertEqual(f.read_bytes(),d['medium'].encode()*size)
+                        row=next(r for r in summary['jobs'] if r['connection']==d['connection'])
+                        for action in ('pause','stop'):
+                            post('usb',action=action,connection=d['connection'],job=row['job'])
+                        current=next(r for r in fresh.get('/api/usb').json()['jobs'] if r['job']==row['job'])
+                        self.assertEqual(current['stage'],row['stage'])
+                        self.assertFalse(current.get('paused') or current.get('cancelled'))
                     if mixed:
                         self.assertEqual(next((out/'Saved').rglob('*.pdf')).read_bytes(),DATA)
                         for _ in range(500):

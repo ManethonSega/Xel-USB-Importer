@@ -41,5 +41,24 @@ def exercise(mode):
                 assert (out/'sample.img').read_bytes()==fixture
                 print('PASS',mode,m,'unlisted partition, original file bytes, unchanged source',flush=True)
 
+            # Publish both MBR entries. Advanced must inspect both free maps.
+            first=bytearray(raw_fixture.whole_disk('fixture-a'))
+            second=raw_fixture.whole_disk('fixture-b')
+            first[462:478]=second[446:462]
+            first[470:474]=(len(first)//512+32).to_bytes(4,'little')
+            fixture=bytes(first)+second
+            (out/'second.img').write_bytes(fixture)
+            reg=app.state.archives
+            job,image=reg.queue_register(1,'archive',[],'second.img','Pair',[],512)
+            reg.run_catalog(job)
+            key=post('scan',image=image,mode='advanced')['session']
+            result=wait()
+            assert result['complete'],result['methods']
+            for v in ['volume-01','volume-02']:
+                assert result['methods']['FAT16 free space '+v]=='Finished',result['methods']
+                assert any(e['path'][0]==v for e in result['entries'])
+            assert (out/'second.img').read_bytes()==fixture
+            print('PASS',mode,'two listed FAT16 partitions, both free maps',flush=True)
+
 if __name__=='__main__':
     for mode in ('C','D+','Combined'):exercise(mode)

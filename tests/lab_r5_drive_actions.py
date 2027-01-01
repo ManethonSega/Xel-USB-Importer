@@ -1,5 +1,6 @@
 """Drive a real Chromium page against FastAPI's HTTPS TestClient (generated media)."""
-import os
+import os, sys
+from xel_importer.raw_fixture import whole_disk
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 
@@ -41,6 +42,31 @@ def browser(client, output, method, service):
             def drive(name):
                 page.locator('#drives').get_by_role('button',name=name,exact=True).first.click()
             expect(page.locator('#drives')).to_contain_text('Hybrid',timeout=30000)
+            if service.get('live'):
+                def el(key):return page.locator('#rs-'+key)
+                for title,mode in [('Find deleted files','fast'),('Recover deleted files','advanced')]:
+                    drive(title)
+                    expect(el('source')).to_have_value('usb:'+'a'*32)
+                    expect(page.locator('input[value='+mode+']')).to_be_checked()
+                    el('scan').click()
+                    expect(el('status')).to_contain_text('Search finished',timeout=45000)
+                    el('view').select_option('list')
+                    expect(el('files')).to_contain_text('OST.TXT')
+                    el('filter').fill('OST.TXT')
+                    el('files').locator('input').first.check()
+                    el('files').get_by_text('Preview',exact=True).first.click()
+                    expect(el('text')).to_contain_text('Deleted but still recoverable on fixture-a')
+                    el('close').click()
+                    el('folder').fill(mode)
+                    el('recover').click()
+                    expect(el('status')).to_contain_text('Recovery complete',timeout=30000)
+                    assert page.url.endswith('#recovery')
+                    actual=[f.read_bytes() for f in (output/mode).rglob('*') if f.is_file()]
+                    assert actual==[b'Deleted but still recoverable on fixture-a\n'],actual
+                    assert not errors,errors
+                    print('PASS',method,service['live'],mode,'drive to preview and verified export',flush=True)
+                    view('drives')
+                return
             page.locator('#refresh').click()
             if method=='Combined':
                 for i in [2,1,0]:
@@ -123,13 +149,13 @@ def browser(client, output, method, service):
 
 
 class DriveActions(unittest.TestCase):
-    def exercise(self, method):
-        data = hybrid_iso()
+    def exercise(self, method, live=None):
+        data = whole_disk('fixture-a') if live else hybrid_iso()
         device = dict(connection='a'*32, eligible=True, read_only=True, model='Hybrid',
                       sector=512, bytes=len(data), port='4', observation='e'*64, medium='one')
         devices = [device]
         reads = []
-        service = dict(enabled=True,offline=None)
+        service = dict(enabled=True,offline=None,live=live)
         def admin(**options):
             service.update(options)
             if service['offline'] and method!='Combined':raise ConnectionRefusedError()
@@ -172,11 +198,14 @@ class DriveActions(unittest.TestCase):
             headers = {'origin': origin, 'x-xel-request': '1'}
             if method == 'Combined':
                 os.environ['XEL_COMBINED'] = '[2, 4]'
-                device['provider'] = 'C'
+                device['provider'] = live or 'C'
             with (TestClient(app, base_url=origin, headers=headers) as client,
                   patch.object(usb,'combined_status',side_effect=providers)):
                 browser(client,output,method,service)
 
 if __name__=="__main__":
     for method in ("C","D+","Combined"):
-        DriveActions().exercise(method)
+        if '--live' in sys.argv:
+            for provider in (['C','D+'] if method=='Combined' else [method]):
+                DriveActions().exercise(method,provider)
+        else:DriveActions().exercise(method)

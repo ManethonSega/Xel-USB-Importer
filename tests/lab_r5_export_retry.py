@@ -29,7 +29,7 @@ def exercise(pw,mode):
             page.goto('https://testserver/?recover='+key+'#recovery')
             def el(k):return page.locator('#rs-'+k)
             expect(el('source')).to_have_value(key,timeout=20000)
-            el('tools').locator('summary').click()
+            el('tools').locator(':scope > summary').click()
             el('manual').select_option('signature')
             el('run').click()
             expect(el('status')).to_contain_text('Search finished',timeout=20000)

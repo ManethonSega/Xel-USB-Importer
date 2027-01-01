@@ -102,7 +102,14 @@
 <option value="free">PhotoRec, FAT16 free space</option><option value="partition">Find lost FAT16 partition</option>
 <option value="unearth">Unearth for ext4</option></select></label>
 <button class="secondary" id="rs-run">Run this method</button>
-<p id="rs-help"></p><div id="rs-methods"></div></details>
+<p id="rs-help"></p>
+<div id="rs-reference-options" hidden><label>Optional known file references<textarea rows="3" id="rs-references" placeholder="One relative path:size in bytes:SHA256 per line"></textarea></label>
+<label><input type="checkbox" id="rs-inspection"> Include unverified ext4 content for inspection. It can contain unrelated data.</label></div>
+<details id="rs-sector-panel"><summary>Inspect source sectors</summary>
+<p>After a scan, enter a byte position to inspect its sector. Xel reads the source without changing it.</p>
+<div class="rs-line"><label>Byte position<input id="rs-offset" type="number" min="0" step="1" value="0"></label>
+<button class="secondary" id="rs-go">Go to byte</button><button class="secondary" id="rs-back-sector" disabled>Previous sector</button><button class="secondary" id="rs-next-sector" disabled>Next sector</button></div>
+<p id="rs-location"></p><pre id="rs-dump"></pre></details><div id="rs-methods"></div></details>
 <div id="rs-status" role="status">Choose a source to begin.</div>
 <button id="rs-stop" title="Stop this operation. Keep existing results and completed files." hidden class="secondary">Stop</button>
 <button id="rs-resume" hidden>Resume scan</button>
@@ -124,6 +131,10 @@
 <select aria-label="Sort results" id="rs-sort"><option value="found">Discovery order</option><option value="name">Name and path</option><option value="size">Largest first</option><option value="date">Newest first</option></select>
 <button class="secondary" id="rs-types-reset">All file types</button><button class="secondary" id="rs-more">Size &amp; date</button></div>
 <div hidden id="rs-range" class="rs-line"><label>Minimum bytes<input type="number" min="0" id="rs-minimum"></label><label>Maximum bytes<input type="number" min="0" id="rs-maximum"></label><label>Modified from<input type="date" id="rs-after"></label><label>Through<input type="date" id="rs-before"></label><button class="secondary" id="rs-reset">Reset filters</button></div>
+<details id="rs-filters"><summary>Saved filters</summary>
+<p>Save the filters for these results. Use Save results to keep a complete named search with its selected files.</p>
+<div class="rs-line"><input id="rs-filter-name" aria-label="Filter name" placeholder="Filter name"><button id="rs-save-filter" class="secondary">Save filter</button></div>
+<div class="rs-line"><select id="rs-filter-list" aria-label="Saved filters"></select><button id="rs-load-filter" class="secondary">Load filter</button><button id="rs-delete-filter" class="secondary">Delete filter</button></div></details>
 <div id="rs-files"></div>
 <div class="rs-line" id="rs-pages" hidden><button class="secondary" id="rs-prev">Previous</button><span id="rs-page"></span><button class="secondary" id="rs-next">Next</button></div>
 <div id="rs-preview" hidden><div class="rs-line"><strong id="rs-title"></strong><button class="secondary" id="rs-hex">Hex view</button><button class="secondary" id="rs-close">Close preview</button></div>
@@ -137,7 +148,7 @@
 <button id="rs-create" class="secondary" title="Create this folder immediately and enter it. A typed name also works at recovery time.">Create folder</button>
 <p>Existing files stay intact. Conflicting names are skipped and reported.</p></div></section>
 </div>
-<footer class="panel rs-line"><div><strong id="rs-selected">0 selected</strong><small id="rs-bytes"></small><small id="rs-output"></small></div>
+<footer class="panel rs-line"><div><strong id="rs-selected">0 selected</strong><small id="rs-bytes"></small><small id="rs-output"></small><details id="rs-review" hidden><summary>Review selected paths</summary><ul id="rs-paths"></ul></details></div>
 <button class="secondary" id="rs-retry" hidden>Retry unfinished files</button><button id="rs-recover" disabled>Recover selected</button></footer>
 </div>
 

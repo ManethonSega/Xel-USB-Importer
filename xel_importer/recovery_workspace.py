@@ -1,6 +1,6 @@
 """One managed recovery workspace. All source ranges and targets are resolved server-side."""
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 from dataclasses import asdict
 import base64
 import hashlib
@@ -95,7 +95,12 @@ def progress(status,task=None):
             value["done"]=base+transfer.get("file_done",0)
             if value["done"]>=value.get("total",1):value["stage"]="Verifying recovered files"
     elif value.get("working"):
-        value.update(stage="Interrupted",working=False)
+        value.update(stage="Interrupted",working=False,complete=False,
+                     error="The worker restarted. Check the original source and destination, then retry unfinished work.")
+    if value.get("kind")=="export":
+        value.setdefault("scanComplete",bool(status.get("complete")))
+        if value.get("working") or value.get("error"):value["complete"]=False
+        elif value.get("finished"):value["complete"]=True
     return value
 
 
@@ -210,6 +215,8 @@ class Workspace:
                 with self.lock:
                     if any(j.source==source for j in self.active.values()) or self.closing:
                         raise ImportDenied('A recovery task is already using this source.')
+                if mode=='unearth':
+                    unearth_recovery.options(p.get('references',[]),p.get('inspection',False))
                 run=uuid.uuid4().hex
                 c.execute('INSERT INTO recovery_runs_r5(id,source,binding,mode,created,status) VALUES(?,?,?,?,?,?)',
                           (run,source,json.dumps(binding,sort_keys=True),mode,time.time(),'{}'))
@@ -255,14 +262,17 @@ class Workspace:
                     if not report:raise ValueError('This job report is unavailable.')
                     status=progress(report)
                     task=None
-                status.update(export=report.get('_export') if selected or not row['name'] else None,counts=counts,category=current.get('_filter',{}).get('category',''),filters=current.get('_filter',{}))
+                status.setdefault('scanComplete',bool(status.get('complete')))
+                status.update(searches=current.get('_searches',{}))
+                status.update(export=report.get('_export') if selected or not row['name'] or status.get('error') or task else None,counts=counts,category=current.get('_filter',{}).get('category',''),filters=current.get('_filter',{}))
                 return dict(status,busy=bool(task),progressTotal=status.get("total",0),entries=entries,total=total,page=page,
                             more=(page+1)*PAGE<total,query=row['query'],selected=json.loads(row['selection']),
                             mode=row['mode'],name=row['name'])
             if action=='selection-info':
                 keys=selection(p,allow_empty=True)
                 with self.db.connect() as c:
-                    return dict(size=sum(json.loads(lookup(c,run,k)['entry'])['bytes'] for k in keys))
+                    items=[json.loads(lookup(c,run,k)['entry']) for k in keys]
+                    return dict(size=sum(i['bytes'] for i in items),paths=[i['path'] for i in items])
             if action=='select':
                 prefix=p.get('folder',[])
                 if not isinstance(prefix,list):raise ValueError('Choose a directory.')
@@ -272,6 +282,23 @@ class Workspace:
                         'SELECT key,entry FROM recovery_items_r5 WHERE '+where+' ORDER BY seq',args)
                         if not prefix or json.loads(r[1])['path'][:len(prefix)]==prefix]}
             if task:raise ImportDenied('This search is still running.')
+            if action in ('save-filter','delete-filter'):
+                name=p.get('name')
+                if not isinstance(name,str) or not name.strip():raise ValueError('Enter a filter name.')
+                name=name.strip()
+                status=json.loads(row['status'])
+                searches=status.setdefault('_searches',{})
+                with self.db.connect() as c:
+                    if action=='save-filter':
+                        result_filter(c,run,p)
+                        if name in searches:raise ValueError('Use a new name or delete the earlier filter.')
+                        if p.get('sort','found') not in ('found','size','name','date') or p.get('view','folders') not in ('folders','list','thumbs'):
+                            raise ValueError('Invalid search options.')
+                        searches[name]={k:p[k] for k in ('query','category','minimum','maximum','after','before','sort','view') if k in p}
+                    else:
+                        searches.pop(name,None)
+                    c.execute('UPDATE recovery_runs_r5 SET status=? WHERE id=?',(json.dumps(status),run))
+                return dict(searches=searches)
             if action=='save':
                 name=p.get('name','')
                 if not isinstance(name,str) or not name.strip() or not isinstance(p.get('query',''),str):
@@ -292,24 +319,39 @@ class Workspace:
                                      SELECT ?,key,path,entry,payload FROM recovery_items_r5 WHERE run=? ORDER BY seq""",
                                   (snapshot,run))
                         run=snapshot
-                        for field in ('_past','_requests','job'):status.pop(field,None)
+                        # A new result list has its own identity and no export history.
+                        if status.get('kind')=='export':
+                            scan_report=next((v for v in reversed(status.get('_past',[])) if v.get('kind')=='scan'),None)
+                            status=dict(scan_report or dict(kind='scan',methods=status.get('methods',{}),
+                                complete=status.get('scanComplete',status.get('complete',False)),stage='Saved search'),
+                                _filter=status['_filter'],_searches=status.get('_searches',{}))
+                        for field in ('_past','_requests','job','_export'):status.pop(field,None)
                     c.execute('UPDATE recovery_runs_r5 SET status=? WHERE id=?',(json.dumps(status),run))
                     c.execute('UPDATE recovery_runs_r5 SET name=?,selection=?,query=? WHERE id=?',
                               (name.strip(),json.dumps(keys),p.get('query',''),run))
                 return {'saved':True,'session':run}
-            if action not in ('scan','recover','preview','resume'):raise ValueError('Unknown recovery command.')
+            if action not in ('scan','recover','preview','resume','sector'):raise ValueError('Unknown recovery command.')
             job=Task(self,row,p)
             if action=='recover':job.prepare()
-            if action=='resume' and json.loads(row['status']).get('complete'):
+            previous=json.loads(row['status'])
+            if action=='resume' and previous.get('scanComplete',previous.get('complete')):
                 raise ValueError('Search complete. Choose Scan again for a new search.')
             if any(j.source==job.source for j in self.active.values()) or self.closing:
                 raise ImportDenied('A recovery task is already using this source.')
             if job.source in self.removing:raise ImportDenied('Image maintenance in progress.')
-            if action!='preview':
+            if action not in ('preview','sector'):
                 job.persist()
                 self.active[run]=job
                 job.start()
                 return dict(session=run,job=job.status['job'])
+        if action=='sector':
+            pos=p.get('offset')
+            if type(pos)!=int or not 0<=pos<job.size:raise ValueError('Choose a byte inside this source.')
+            width=job.binding['sector']
+            start=pos-pos%width
+            with job.reader(preview=True) as reader:
+                data=scan.read(reader,start,min(width,job.size-start))
+            return dict(start=start,sector=width,total=job.size,hex=data.hex(' ').upper())
         return job.preview(p.get('entry'))
 
 
@@ -349,6 +391,12 @@ class Task(threading.Thread):
             self.status.update(json.loads(row['status']))
             self.status.update(stage='Preparing recovery',working=True,files=0,skipped=[],error='',current='')
         prior=json.loads(row['status'])
+        self.status['_searches']=prior.get('_searches',{})
+        if p['action']=='recover':
+            self.status.update(complete=False,scanComplete=prior.get('scanComplete',prior.get('complete',False)))
+        if self.mode=='unearth' and p['action']=='scan':
+            self.checkpoint['references']=p.get('references',[])
+            self.checkpoint['inspection']=p.get('inspection',False)
         history=list(prior.get('_past',[]))
         if prior.get('job'):
             record=progress(prior)
@@ -362,7 +410,7 @@ class Task(threading.Thread):
                            done=0,total=0,_requests=requests,_past=history,_filter=prior.get('_filter',{}))
         self.record=self.engine.image(1,self.source) if self.saved else None
 
-        self.status['label']=(self.record.get('label') or self.source) if self.saved else self.binding['connection']
+        self.status['label']=(self.record.get('label') or self.source) if self.saved else prior.get('label',self.binding['connection'])
 
     def check(self):
         if self.cancel.is_set() or self.ws.closing:raise ImportDenied('Stopped. Earlier results are available.')
@@ -381,11 +429,24 @@ class Task(threading.Thread):
                 with self.engine._saved_reader(1,self.record,self.check) as reader:
                     yield reader
         else:
-            item=usb.device(self.binding['connection'])
-            if any(item.get(k)!=v for k,v in self.binding.items()):raise SourceDenied('Drive changed')
-            with self.ws.jobs.large_preview(self.source,scanning=not preview,on_wait=None if preview else self.waiting), self.ws.app.state.usb.view(item,lambda:not self.cancel.is_set()) as reader:
-                reader.direct_channel=reader.fd
-                yield reader
+            while self.check():
+                with ExitStack() as stack:
+                    stack.enter_context(self.ws.jobs.large_preview(self.source,scanning=not preview,on_wait=None if preview else self.waiting))
+                    item=usb.device(self.binding['connection'])
+                    self.status['label']=item.get('label') or item.get('model') or self.binding['connection']
+                    if any(item.get(k)!=v for k,v in self.binding.items()):raise SourceDenied('Drive changed')
+                    try:
+                        reader=stack.enter_context(self.ws.app.state.usb.view(item,lambda:not self.cancel.is_set()))
+                    except usb.DriveBusy:
+                        reason='Waiting for the current operation on this drive.'
+                        if preview:raise ImportDenied(reason)
+                        self.waiting(reason)
+                    else:
+                        reader.direct_channel=reader.fd
+                        yield reader
+                        return
+                # Give the slot back before waiting for this specific source.
+                self.cancel.wait(.4)
 
     def run(self):
         try:
@@ -395,7 +456,7 @@ class Task(threading.Thread):
                 else:self.search(reader)
                 self.check()
         except Exception as exc:
-            self.status.update(stage='Stopped' if self.cancel.is_set() else 'Interrupted',error=summary(exc))
+            self.status.update(stage='Stopped' if self.cancel.is_set() else 'Interrupted',error=summary(exc),complete=False)
         finally:
             self.status.update(working=False,finished=time.time())
             try:self.persist()
@@ -404,7 +465,11 @@ class Task(threading.Thread):
 
     def persist(self):
         with self.db.connect() as c:
+            # Commit offsets only with the corresponding entries in store().
             c.execute('UPDATE recovery_runs_r5 SET status=? WHERE id=?',(json.dumps(self.status),self.key))
+            if self.mode=='unearth' and self.options['action']=='scan':
+                c.execute('UPDATE recovery_runs_r5 SET checkpoint=? WHERE id=? AND checkpoint IS NULL',
+                          (json.dumps(self.checkpoint),self.key))
 
     def store(self,method,entries,payloads=None,checkpoint=None):
         self.check()
@@ -552,7 +617,7 @@ class Task(threading.Thread):
             except (SourceDenied,ImportDenied) as exc:
                 self.check()
                 if isinstance(exc,(verified_image.IntegrityDenied,nr.NativeReleaseUnconfirmed)):raise
-                self.status['methods'][label]=summary(exc)
+                self.status['methods'][label]='Incomplete. '+summary(exc)
         return 'Checked gaps between recorded partitions. '+str(searched)+' independently readable FAT16 candidates.'
 
     def advanced(self,reader,photo,signatures):
@@ -628,13 +693,19 @@ class Task(threading.Thread):
                 methods[label]='Finished' if result is None else result
                 # Metadata inventory reconstructs the reader's volume objects.
                 # Independent extraction stages do not need to be rerun.
-                if label.startswith('Unearth ') or label=='FAT16 free space':
+                if label.startswith(('Unearth ','FAT16 free space')):
                     self.checkpoint.setdefault('completed',{})[label]=methods[label]
                     self.store(label,[],checkpoint=self.checkpoint)
             except (SourceDenied,ImportDenied) as exc:
                 self.check()
                 if isinstance(exc,(verified_image.IntegrityDenied,nr.NativeReleaseUnconfirmed)):raise
-                methods[label]=summary(exc)
+                message=summary(exc)
+                if label=='Lost FAT16 partition' and (message.startswith(('No recognizable lost','Recognizable whole-volume','Existing readable filesystem','Create a saved image','Lost partition discovery requires'))):
+                    methods[label]='Skipped. '+message
+                elif label.startswith('FAT16 free space') and message.startswith(('Free-only','No independently readable')):
+                    methods[label]='Skipped. '+message
+                else:
+                    methods[label]='Incomplete. '+message
                 if not advanced:raise
         if mode in ('advanced','fast','partition','free','unearth'):
             if mode!='partition':
@@ -671,18 +742,27 @@ class Task(threading.Thread):
                 if ext and self.saved and unearth_recovery.available():
                     for v in ext:
                         def named():
-                            value=scan.unearth_scan_state(unearth_recovery.combined(reader,volume_id=v.id),0,self.size)
+                            opts=dict(references=self.checkpoint.get('references',[]),inspection=self.checkpoint.get('inspection',False))
+                            value=scan.unearth_scan_state(unearth_recovery.combined(reader,volume_id=v.id,**opts),0,self.size,**opts)
                             self.store('Unearth',value['entries'],value['native_payloads'])
                         attempt('Unearth '+v.id,named)
                 else:methods['Unearth']='Requires a readable ext4 saved image and the installed Unearth engine.'
             if mode=='free' or advanced:
                 if native and any(v.filesystem=='fat16' for v in readable):
-                    def free():
-                        geometry=scan._free_domain(reader,self.size)
-                        for candidate in scan.photo_windows(reader,self.size,geometry):
-                            value=scan.native_scan_state([candidate],'free',0,self.size)
-                            self.store('PhotoRec free space',value['entries'],value['native_payloads'])
-                    attempt('FAT16 free space',free)
+                    for volume in readable:
+                        if volume.filesystem!='fat16':continue
+                        def free():
+                            header=scan.read(reader,0,512)
+                            if (len(volumes)==1 and not getattr(reader,'recovered_slice',None) and volume.slice.start
+                                    and header[450] in (0x06,0x0e) and not any(header[462:510])):
+                                geometry=scan._free_domain(reader,self.size)
+                                candidates=scan.photo_windows(reader,self.size,geometry)
+                            else:
+                                candidates=scan.volume_free_windows(reader,self.size,volume)
+                            for candidate in candidates:
+                                value=scan.native_scan_state([candidate],'free',0,self.size)
+                                self.store('PhotoRec free space',value['entries'],value['native_payloads'])
+                        attempt('FAT16 free space' if len(volumes)==1 else 'FAT16 free space '+volume.id,free)
                 else:methods['FAT16 free space']='Skipped. Requires supported FAT16 and PhotoRec.'
         photo=(advanced or mode=='photorec') and native
         signatures=advanced or mode=='signature'
@@ -795,6 +875,8 @@ class Task(threading.Thread):
                         self.writing=None
                         self.status['done']+=entry['bytes']
                         self.status['_export']['processed']+=1
+                        self.persist()
+        self.status['complete']=True
         self.status['stage']='Recovery complete' if not self.status['skipped'] else 'Finished with name conflicts'
 
 

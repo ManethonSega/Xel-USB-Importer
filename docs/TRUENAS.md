@@ -70,7 +70,7 @@ Keep your original image and any incomplete jobs. The native tools use a private
 
 ## Current development build
 
-Check the [Run 23H-R5 delivery record](https://github.com/ManethonSega/Xel-USB-Importer/blob/main/docs/R5_SERVER.md) before using this build. The installer adds a local startup entry for the Xel resource controller and the D+ USB helper. Removal deletes that entry. Choose **7** in setup to switch between C, D+ and Combined. Finish or pause transfers first. The switch copies private Xel state and reuses the same import folder. The old VM is kept stopped when changing to D+. Switching back needs the dedicated card. Retain all original files and partial output. This switch has not been validated on a real NAS. No physical hardware qualification has been performed.
+Check the [Run 23H-R5 delivery record](https://github.com/ManethonSega/Xel-USB-Importer/blob/main/docs/R5_ACCEPTANCE.md) before using this build. The installer adds a local startup entry for the Xel resource controller and the D+ USB helper. Removal deletes that entry. Choose **7** in setup to switch between C, D+ and Combined. Finish or pause transfers first. The switch copies private Xel state and reuses the same import folder. The old VM is kept stopped when changing to D+. Switching back needs the dedicated card. Retain all original files and partial output. This switch has not been validated on a real NAS. No physical hardware qualification has been performed.
 
 ## If you get stuck
 
@@ -92,3 +92,11 @@ Use **Settings → Performance → Concurrent transfers** to set four or more sl
 When all jobs appear under **Dashboard → Jobs on TrueNAS**, you can disconnect the browser or shut down the client computer. Return through the TrueNAS Web UI. Use **View transfer** for images and **View results** for searches and recovery reports. If a submission loses its reply, check the dashboard before starting again. A server shutdown is a separate interruption. Preserve partial files and use Resume where offered.
 
 Open **Deleted-file recovery** and use the six category filters to narrow results. A generated name means the original path was unavailable. A file signature alone cannot establish deletion or integrity. Search results stay on the server. Select **Recover selected** explicitly to export. The dashboard lists each export separately. **Settings → Transfer defaults** controls the schedule, reader and retries for new jobs.
+
+## Keep and resume recovery work
+
+* **Saved filters** remembers a search within a result list. **Save results** preserves a separate named list linked to the image. Keep the image and the Xel database. Removing a filter leaves the findings intact.
+* Use **Review selected paths** to check selections across filters and pages. Recovering a selection from an incomplete search leaves the scan available to resume. Check which methods failed or were skipped in **Methods and scan details**. Restore access to the original source before resuming.
+* **Inspect source sectors** reads the sector containing a byte position. For a saved ext4 image, the manual **Unearth** option accepts known file references. Review any unverified content separately.
+* **Image first, then recover** starts a search and automatic export from filesystem records. Use **Create disk image** if you want to choose individual files first. If recovery could not start after imaging, open **Transfers** and choose **Retry recovery from saved image**. Xel reuses the saved image.
+* If an export stops, reconnect the original source and destination and retry the remaining items. Keep partial files and maps where they are. A new search can produce different names or findings.

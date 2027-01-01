@@ -300,6 +300,12 @@ function job(row){
     actions.className="actions";
     actions.append(link("Browse saved image","/?image="+id+"#browser"),
       link("Image details","/archive?image="+id+"#library-panel"));
+    if(row.chain&&!row.running&&!row.recovery_job){
+      actions.append(button("Retry recovery from saved image",async()=>{
+        await request("usb",{action:"retry-handoff",job:row.job});
+        await refresh();
+      }));
+    }
     n.append(actions);
   }
   return n;
@@ -682,6 +688,7 @@ async function start(item,action,selection=[],chain=false){
   by("copy-title").textContent=chain?"Image first, then recover":({image:"Create disk image",recover:"Recover deleted files",copy:"Copy to TrueNAS"})[action];
   const description=by("copy-source");
   description.replaceChildren(text("strong",item.model+" · "+(selectedCopy?selection.length+" selected":image?size(item.bytes):"All files")));
+  if(chain)description.append(text("small","After imaging, automatically recover all deleted files found in filesystem records. Use Create disk image alone to review files first."));
   for(const entry of selection){
     const len=lengths.get(JSON.stringify(entry));
     description.append(text("small",entry.join(" / ")+(len!=null?" · "+size(len):"")));
@@ -703,6 +710,7 @@ async function start(item,action,selection=[],chain=false){
     const d=destination();
     const leaf=action==="copy"&&selection.length===1?(by("keep-tree").checked?selection[0].join("/"):selection[0].at(-1)):"";
     by("final-path").textContent=d?"Save to "+[d.label,...path,name.value.trim(),image?"disk.img":leaf].filter(Boolean).join("/"):"Select a writable destination in Settings.";
+    if(d&&chain)by("final-path").append(text("small","Recovered files · "+[d.label,...path,name.value.trim()?name.value.trim()+"-recovered":"Image-<job ID>-recovered"].join("/")));
   };
   const load=async parts=>{
     const seq=++ticket;

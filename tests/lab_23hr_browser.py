@@ -155,11 +155,25 @@ def exercise(method, work, gallery, stack):
                 field.fill(folder)
 
             if '--chain' in sys.argv:
+                original=app.state.archives.prepare_recovery
+                if '--retry-chain' in sys.argv:
+                    def fault(*args,**kwargs):
+                        raise OSError('Temporary recovery startup failure')
+                    stack.enter_context(patch.object(app.state.archives,'prepare_recovery',side_effect=fault))
                 page.locator('#drives').get_by_role('button',name='Image first, then recover',exact=True).click()
                 page.locator('#copy-pool').select_option('trial')
                 page.locator('#copy-folders').get_by_text(dest.name,exact=True).click()
                 field.fill('Capture')
                 page.locator('#copy-start').click()
+                if '--retry-chain' in sys.argv:
+                    retry=page.get_by_role('button',name='Retry recovery from saved image',exact=True)
+                    expect(retry).to_be_visible(timeout=50000)
+                    assert (dest/'Capture'/'disk.img').read_bytes()==data
+                    published=(dest/'Capture'/'disk.img').stat()
+                    app.state.archives.prepare_recovery=original
+                    retry.click()
+                    expect(retry).to_have_count(0)
+                    assert (dest/'Capture'/'disk.img').stat().st_mtime_ns==published.st_mtime_ns
                 limit = time.monotonic() + 55
                 while True:
                     rows = page.request.get(origin + '/api/jobs').json()

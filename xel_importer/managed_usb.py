@@ -687,6 +687,10 @@ def reachable(root,parts,fd):
     finally:os.close(current)
 
 
+class DriveBusy(SourceDenied):
+    pass
+
+
 class Workspace:
     def __init__(self,db,app):
         self.db=db
@@ -696,6 +700,7 @@ class Workspace:
         self.waiting={}
         self.held={}
         self.reserved={}
+        self.handoffs=set()
         self.history=[]
         self.hidden_file=Path(db.state)/'transfer-history.json'
         self.hidden=json.loads(self.hidden_file.read_text()) if self.hidden_file.exists() else {}
@@ -819,7 +824,7 @@ class Workspace:
         event=threading.Event()
         with self.lock:
             self.available(item)
-            if key in self.views or key in self.held:raise SourceDenied('This drive is busy. Check Transfers.')
+            if key in self.views or key in self.held:raise DriveBusy('Waiting for the current operation on this drive.')
             self.views[key]=event
         try:
             def active():return not (event.is_set() or self.halt.is_set()) and allowed()
@@ -879,6 +884,16 @@ class Workspace:
         self.monitor.join(timeout=4)
         with self.lock:threads=[t for t,event,k in self.active.values()]
         for t in threads:t.join(12)
+
+    def handoff(self,row):
+        engine=self.app.state.archives
+        if row.get('recovery_job'):return row['recovery_job']
+        dest=row.get('layout',{}).get('folder') if row.get('layout') else row['folder'].split('/')[-1]
+        name=(dest or 'Image-'+row['job'][:10])+'-recovered'
+        follow=engine.prepare_recovery(1,row['image'],row.get('root','archive'),row['parts'],name,'metadata')
+        row['recovery_job']=follow
+        engine.submit(follow)
+        return follow
 
     def submitted(self,receipt):
         if receipt:
@@ -1100,9 +1115,7 @@ class Workspace:
                         row['coverage']=dict(readable=item['bytes']-row['missing_bytes'],unreadable=row['missing_bytes'],sector=item['sector'])
                         if row.get('chain'):
                             row['stage']='Preparing recovery from the saved image'
-                            follow=engine.prepare_recovery(1,image,row.get('root','archive'),parts,(dest or 'Image-'+row['job'][:10])+'-recovered','metadata')
-                            row['recovery_job']=follow
-                            engine.submit(follow)
+                            self.handoff(row)
                     else:
                         row['stage']='Reading folders'
                         if saved:
@@ -1426,6 +1439,22 @@ def routes(app,db,administrator,mode="C"):
             with usb.lock:
                 prior=usb.submitted(receipt)
                 if prior:return dict(job=prior)
+        if action=='retry-handoff':
+            with usb.lock:
+                row=next((r for r in usb.history if r['job']==payload.get('job')),None)
+                if not row or row.get('running') or not row.get('chain') or not row.get('image'):
+                    raise SourceDenied('Choose a saved image with a recovery handoff.')
+                if row.get('recovery_job'):return dict(job=row['recovery_job'])
+                if row['job'] in usb.handoffs:raise SourceDenied('Recovery is already starting.')
+                usb.handoffs.add(row['job'])
+            try:
+                follow=usb.handoff(row)
+                row['stage']='Image saved. Recovery submitted.'
+                return dict(job=follow)
+            finally:
+                with usb.lock:
+                    usb.handoffs.discard(row['job'])
+                    usb.save()
         if action=='transfer-history':return usb.edit_history(payload.get('ids'),payload.get('undo'))
         if action=='repair' and os.getenv('XEL_COMBINED'):
             # Reconnect only the requested endpoint. Never interrupt the other reader.
@@ -1467,6 +1496,9 @@ def routes(app,db,administrator,mode="C"):
                     if row['job'] in usb.waiting:usb.waiting[row['job']]=(-1,time.monotonic())
                     return {}
                 if action!='resume':
+                    if not row['running'] and (action=='pause' or not any(row.get(k) for k in ('resume','paused','retry'))):
+                        return {}
+                    if row.get('image'):return {}
                     row.update(paused=action=='pause',cancelled=action=='stop',resume=False)
                     if row['running']:
                         row['stage']='Stopping' if action=='stop' else 'Pausing'

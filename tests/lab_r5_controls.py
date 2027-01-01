@@ -52,7 +52,7 @@ def browser(client, image, output, method):
                 el('recent').click()
                 el('load').click()
                 expect(el('note')).to_contain_text('Scan reopened.',timeout=15000)
-                el('tools').locator('summary').click()
+                el('tools').locator(':scope > summary').click()
                 for kind in ('partition','free','unearth','photorec','signature'):
                     el('manual').select_option(kind)
                     assert el('help').text_content()

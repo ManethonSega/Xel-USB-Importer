@@ -250,6 +250,29 @@ def _free_domain(reader,size):
             not start or not count or volumes[0].slice.start!=start*512 or
             volumes[0].slice.length!=count*512 or (start+count)*512>size):
         raise ImportDenied("No independently readable supported FAT16 free-space layout")
+    return _fat16_map(reader,start,count)
+
+
+def volume_free_windows(reader,size,volume):
+    # A detached multi-volume window is never passed to the single-MBR worker.
+    part=volume.slice
+    if (volume.filesystem!='fat16' or volume.status!='readable' or
+        part.start<0 or part.start%512 or part.length<=0 or part.length%512 or part.start+part.length>size):
+        raise ImportDenied('No independently readable supported FAT16 free-space layout')
+    _,free=_fat16_map(reader,part.start//512,part.length//512)
+    for off,limit in _windows(part.length):
+        start,end=part.start+off,part.start+limit
+        spans=[(max(a,start)-start,min(b,end)-start) for a,b in free if a<end and b>start]
+        if not spans:continue
+        block=bytearray(end-start)
+        for a,b in spans:block[a:b]=_window(reader,start+a,start+b)
+        data=bytes(block)
+        del block
+        outputs=native_recovery.execute('photorec',data,'whole',reader.authorized)
+        yield from _free_candidates(data,(0,spans),outputs,reader.authorized)
+
+
+def _fat16_map(reader,start,count):
     bpb=read(reader,start*512,512)
     word=lambda x:int.from_bytes(bpb[x:x+2],"little")
     spc,reserved,fats,roots,fatlen=bpb[13],word(14),bpb[16],word(17),word(22)

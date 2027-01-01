@@ -74,14 +74,22 @@ window.XelRecovery=(()=>{
     el("up").disabled=!path.length;
     el("create").disabled=!prefix||!el("folder").value.trim();
     el("stop").hidden=!waiting;
-    el("resume").hidden=waiting||!run||!listing||listing.complete;
+    el("resume").hidden=waiting||!run||!listing||listing.scanComplete;
+    for(const k of ["go","save-filter","load-filter","delete-filter"])el(k).disabled=waiting||!run;
+    for(const k of ["load-filter","delete-filter"])el(k).disabled||=!el("filter-list").value;
+    el("review").hidden=!chosen.size;
+    el("recover").textContent=chosen.size?"Recover selected ("+chosen.size+")":"Recover selected";
     const hidden=chosen.size-(listing?.entries||[]).filter(e=>chosen.has(e.id)).length;
     label("selected",chosen.size+" selected"+(hidden>0?" · "+hidden+" outside this page":""));
     const signature=JSON.stringify([run,...chosen]);
     if(measure!==signature){
-      measure=signature;label("bytes","");
+      measure=signature;label("bytes","");label("paths","");
       if(chosen.size)call("selection-info",{selected:[...chosen]}).then(r=>{
-        if(measure===signature)label("bytes",size(r.size)+" selected");
+        if(measure===signature){
+          label("bytes",size(r.size)+" selected");
+          const list=el("paths");
+          for(const path of r.paths)list.append(text("li",path.join("/")));
+        }
       }).catch(()=>{});
     }
     const ex=listing?.export;
@@ -115,8 +123,55 @@ window.XelRecovery=(()=>{
     partition:"Look for a missing FAT16 volume in an image, then search its records. This does not repair or change the image.",
     unearth:"Use ext4 filesystem history to look for deleted files in a Linux disk image."
   };
-  el("manual").onchange=()=>label("help",help[el("manual").value]);el("manual").onchange();
+  el("manual").onchange=()=>{
+    label("help",help[el("manual").value]);
+    el("reference-options").hidden=el("manual").value!=="unearth";
+  };el("manual").onchange();
+  let offset=0,width=0;
+  async function sector(pos){
+    const stamp=version,session=run;
+    const r=await call("sector",{offset:pos});
+    if(stamp!==version||session!==run)return;
+    width=r.sector;offset=r.start;
+    el("offset").value=offset;
+    el("back-sector").disabled=!offset;
+    el("next-sector").disabled=offset+width>=r.total;
+    label("location","Sector "+(offset/width)+" · starts at byte "+offset);
+    label("dump",r.hex.match(/.{1,48}/g).join("\n"));
+  }
+  bind("go",()=>sector(el("offset").valueAsNumber));
+  bind("back-sector",()=>sector(offset-width));
+  bind("next-sector",()=>sector(offset+width));
+  function listFilters(searches){
+    const box=el("filter-list"),prev=box.value;
+    box.replaceChildren(...Object.keys(searches).map(k=>new Option(k,k)));
+    if(!box.options.length)box.append(new Option("No saved filters",""));
+    if(Object.hasOwn(searches,prev))box.value=prev;
+  }
+  function applyFilters(f){
+    page=0;category=f.category||"";el("filter").value=f.query||"";
+    for(const key of ["minimum","maximum"])el(key).value=f[key]??"";
+    el("after").valueAsNumber=f.after??NaN;el("before").valueAsNumber=f.before==null?NaN:f.before-86400000;
+    el("range").hidden=f.minimum==null&&f.maximum==null&&f.after==null&&f.before==null;
+    el("sort").value=f.sort||"found";el("view").value=f.view||"folders";
+  }
+  async function editFilter(action,name){
+    const old=run,r=await call(action,{name,...filters()});
+    if(run!==old)return;
+    listing.searches=r.searches;
+    listFilters(r.searches);
+    if(action==="save-filter"){el("filter-list").value=name;el("filter-name").value="";}
+    label("note",action==="save-filter"?"Filter saved.":"Filter deleted. Results kept.");
+  }
+  bind("save-filter",()=>editFilter("save-filter",el("filter-name").value.trim()));
+  bind("load-filter",()=>{applyFilters(listing.searches[el("filter-list").value]);return poll();});
+  bind("delete-filter",()=>editFilter("delete-filter",el("filter-list").value));
   function reset(){
+    listFilters({});label("dump","");label("location","");
+    el("back-sector").disabled=el("next-sector").disabled=true;
+    el("offset").value=0;
+    el("references").value=el("filter-name").value="";
+    el("inspection").checked=false;
     report="";clearTimeout(timer);waiting=false;clearFilters();collapsed.clear();version++;ticket++;preview++;run="";page=0;listing=null;chosen.clear();
     el("filter").value=el("name").value="";
     for(const id of ["naming","saved","preview","meter","pages","types"])el(id).hidden=true;
@@ -293,19 +348,15 @@ window.XelRecovery=(()=>{
       else el("manual").value=r.mode;
       chosen.clear();for(const id of r.selected)chosen.add(id);
       label("note",r.name?"Saved results opened. No new scan.":"Scan reopened.");
-      const f=r.filters||{};
-      category=f.category||"";el("filter").value=r.query||"";
-      for(const key of ["minimum","maximum"])el(key).value=f[key]??"";
-      el("after").valueAsNumber=f.after??NaN;el("before").valueAsNumber=f.before==null?NaN:f.before-86400000;
-      el("range").hidden=f.minimum==null&&f.maximum==null&&f.after==null&&f.before==null;
-      el("sort").value=f.sort||"found";el("view").value=f.view||"folders";
+      applyFilters({...r.filters,query:r.query});
+      el("manual").onchange();
       if(report&&r.export){
         chosen.clear();for(const id of r.export.selected)chosen.add(id);
         label("note","Last output · "+r.destination);
       }
       return update();
     }
-    listing=r;waiting=r.busy;cards(r.counts);
+    listing=r;waiting=r.busy;cards(r.counts);listFilters(r.searches||{});
     const measured=r.progressTotal>0;
     const pct=measured?percent(r.done,r.progressTotal,waiting||!!r.error||r.kind==="scan"&&!r.complete):"";
     const detail=measured?(r.kind==="export"?"Export ":"Scan ")+pct+" · "+size(r.done||0)+" / "+size(r.progressTotal):"";
@@ -335,7 +386,11 @@ window.XelRecovery=(()=>{
     }catch(e){if(stamp===version)waiting=false;throw e;}
   }
   bind("scan",()=>start("scan",{...binding(),mode:document.querySelector("input[name=rmode]:checked").value}));
-  bind("run",()=>start("scan",{...binding(),mode:el("manual").value}));
+  bind("run",()=>{
+    const mode=el("manual").value;
+    const opts=mode==="unearth"?{references:el("references").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),inspection:el("inspection").checked}:{};
+    return start("scan",{...binding(),mode,...opts});
+  });
   bind("resume",()=>start("resume",{}));bind("stop",()=>call("stop",{job:report||listing?.job||""}));
   bind("retry",async()=>{
     const ex=listing.export;
