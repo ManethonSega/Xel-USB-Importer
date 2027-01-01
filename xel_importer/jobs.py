@@ -95,7 +95,11 @@ class JobManager:
         self.db=db;self.imports=imports;self.archives=archives
         self.lock=threading.RLock();self.preview_drained=threading.Condition(self.lock);self.wake=threading.Event();self.stopping=False
         self.usb_active=set()
-        self.active={};self.preview_image=None;self.preview_source=None;self.scanning=False;self.pool=ThreadPoolExecutor(max_workers=(2**31-1 if os.environ.get("XEL_MANAGED_USB")=="1" else performance.MAX_SLOTS),thread_name_prefix="xel-job")
+        self.active={}
+        self.preview_images={}  # image -> whether this reservation runs a deep scan
+        self.preview_source=None
+        self.scanning=0
+        self.pool=ThreadPoolExecutor(max_workers=(2**31-1 if os.environ.get("XEL_MANAGED_USB")=="1" else performance.MAX_SLOTS),thread_name_prefix="xel-job")
         self.thread=threading.Thread(target=self._loop,name="xel-dispatch",daemon=True)
         self.thread.start()
 
@@ -160,8 +164,8 @@ class JobManager:
                     elif device and (device==self.preview_source or any(a[0]==device for a in self.active.values())):reason="Waiting for physical source"
                     elif device and source_release_unconfirmed(conn,device):reason="Source release unconfirmed; independent review required"
                     elif deep and int(self.scanning)+sum(a[1] for a in self.active.values())>=prefs["deep_slots"]:reason="Waiting for deep-scan slot"
-                    elif saved and (saved==self.preview_image or any(a[2]==saved for a in self.active.values())):reason="Waiting for saved image"
-                    elif len(self.active)+len(self.usb_active)+int(self.preview_active)>=prefs["slots"]:reason="Waiting for job slot"
+                    elif saved and (saved in self.preview_images or any(a[2]==saved for a in self.active.values())):reason="Waiting for saved image"
+                    elif len(self.active)+len(self.usb_active)+self.preview_count>=prefs["slots"]:reason="Waiting for job slot"
                     elif pressure:reason="Waiting: aggregate memory pressure"
                     if reason:
                         conn.execute("UPDATE job_controls SET queue_reason=? WHERE job_id=?",(reason,j));continue
@@ -177,8 +181,17 @@ class JobManager:
                     self.pool.submit(self._run,j,row["operation"])
 
     @property
+    def preview_image(self):
+        # Compatibility for the reviewed-session state checks that need any owner.
+        return next(iter(self.preview_images),None)
+
+    @property
+    def preview_count(self):
+        return len(self.preview_images)+int(self.preview_source is not None)
+
+    @property
     def preview_active(self):
-        return self.preview_image is not None or self.preview_source is not None
+        return self.preview_count>0
 
     def require_idle_source(self,device):
         # Caller holds the queue lock. Pure admission of an already
@@ -205,22 +218,49 @@ class JobManager:
                 self.preview_source=None;self.preview_drained.notify_all()
             self.wake.set()
 
+    def _preview_wait(self,image,scanning):
+        """Under the queue lock, return the actual constraint on this request."""
+        if self.stopping:
+            raise ImportDenied("Service is stopping")
+        if image in self.preview_images or any(a[2]==image for a in self.active.values()):
+            return "Waiting for another operation on this image to finish."
+        if self.preview_source is not None:
+            return "Waiting for the physical source review to finish."
+        prefs=performance.settings(self.db)
+        if len(self.active)+len(self.usb_active)+self.preview_count>=prefs["slots"]:
+            return "Waiting for a transfer slot to open."
+        if scanning and self.scanning+sum(a[1] for a in self.active.values())>=prefs["deep_slots"]:
+            return "Waiting for a deep scan to finish."
+        if performance.memory_pressure(performance.limits()):
+            return "Waiting for more available memory."
+        return None
+
     @contextlib.contextmanager
-    def large_preview(self,image,scanning=False):
-        # A large synchronous layout/preflight read must share admission with
-        # managed jobs. Only one preview; never reserve output or block queue
-        # thread while an HTTP request waits. An operator can retry if busy.
-        with self.lock:
-            prefs=performance.settings(self.db);kernel=performance.limits()
-            if (self.stopping or (scanning and any(a[1] for a in self.active.values())) or self.preview_active or len(self.active)+len(self.usb_active)>=prefs["slots"] or
-                any(a[2]==image for a in self.active.values()) or
-                performance.memory_pressure(kernel)):
-                raise ImportDenied("Wait for a free large-image preview slot")
-            self.preview_image=image;self.scanning=scanning
-        try:yield
+    def large_preview(self,image,scanning=False,*,on_wait=None):
+        """Reserve independent images concurrently. Never park an HTTP worker.
+
+        Background coordinators may supply a callback for queue status and
+        cancellation. Run it outside our lock so a workspace can stop a job.
+        """
+        while True:
+            with self.lock:
+                reason=self._preview_wait(image,scanning)
+                if reason is None:
+                    self.preview_images[image]=scanning
+                    self.scanning+=int(scanning)
+                    break
+            if on_wait is None:
+                raise ImportDenied(reason)
+            if on_wait(reason) is False:
+                raise ImportDenied("Preview cancelled while waiting.")
+            with self.preview_drained:
+                self.preview_drained.wait(.25)
+        try:
+            yield
         finally:
             with self.preview_drained:
-                self.preview_image=None;self.scanning=False;self.preview_drained.notify_all()
+                self.scanning-=int(self.preview_images.pop(image))
+                self.preview_drained.notify_all()
             self.wake.set()
 
     def _run(self,j,operation):

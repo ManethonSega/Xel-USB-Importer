@@ -3,7 +3,7 @@ from pathlib import Path
 import os
 from playwright.sync_api import sync_playwright
 
-folder = Path("evidence/screenshots/portal")
+folder = Path(os.getenv("XEL_CAPTURE_DIR","evidence/screenshots"))/"portal"
 folder.mkdir(exist_ok=True, parents=True)
 html = Path(__file__).with_name("portal.html").read_text()
 with sync_playwright() as pw:
@@ -46,10 +46,15 @@ with sync_playwright() as pw:
     assert page.url==deep and len(visits)==2 and len(set(visits))==1,visits
     page.close()
     print("PASS: reconnecting portal returned to the library URL including query and fragment")
-    for width,method in ((1280,"C"),(390,"C"),(1280,"D+"),(390,"D+")):
+    for width,method in ((1280,"C"),(390,"C"),(1280,"D+"),(390,"D+"),(1280,"Combined"),(390,"Combined")):
         page=browser.new_page(viewport={"width":width,"height":810})
         assets=Path("xel_importer/static")
         submitted=[]
+        vm=None if method=="D+" else dict(vcpus=1,cores=8,threads=16,memory=16834)
+        guest=dict(cpu=128,ram_gib=16) if method=="C" else None
+        vm_changes=[]
+        errors=[]
+        page.on("pageerror",lambda e: errors.append(str(e)))
         def serve(route):
             path=route.request.url.split("xel.test")[-1]
             if path=="/":
@@ -62,7 +67,7 @@ with sync_playwright() as pw:
                 return route.fulfill(json={"pools":[],"pending":None,"message":""})
             if path=="/api/usb":
                 if route.request.method=="POST":return route.fulfill(json={"names":[]})
-                return route.fulfill(json=dict(method=method,error="",free=18*2**40,connected=True,
+                return route.fulfill(json=dict(method="D+" if method=="Combined" else method,combined=method=="Combined",providers={"C":"online","D+":"online"},error="",free=18*2**40,connected=True,
                     destinations=[dict(id="archive",label="Xel imports",access="Read and write",
                                        free=18*2**40,capacity=20*2**40)],
                     jobs=[dict(model="Studio archive",job="image-job",action="image",
@@ -72,11 +77,16 @@ with sync_playwright() as pw:
                                updated=__import__("time").time(),folder="Archive / December")],
                     devices=[dict(model="USB sample",bytes=12*2**40,port="usb1/2",
                                   read_only=True,eligible=True,connection="sample")]))
+            if path=="/api/performance/vm":
+                assert route.request.method=="POST"
+                vm_changes.append(route.request.post_data_json)
+                path="/api/performance"
             if path=="/api/performance":
-                if route.request.method=="POST":submitted.append(route.request.post_data_json)
+                if route.request.method=="POST" and not vm_changes:submitted.append(route.request.post_data_json)
                 prefs=submitted[-1] if submitted else dict(profile="Balanced",cpu=2,ram_gib=4,priority="normal",slots=2,rate_mib=None)
-                return route.fulfill(json=dict(requested=prefs,maximum=dict(cpu=20,ram_gib=48),profiles={},
-                    kernel=dict(cpu=prefs["cpu"],memory_bytes=prefs["ram_gib"]*2**30),pending=False))
+                return route.fulfill(json=dict(requested=prefs,vm=vm,guest=guest,vm_request=vm_changes[-1] if vm_changes else None,
+                    physical=20,maximum=dict(cpu=40,ram_gib=48),profiles={},
+                    kernel=dict(cpu=prefs["cpu"],memory_used=394*2**20,memory_bytes=prefs["ram_gib"]*2**30),pending=False))
             return route.abort()
         page.route("https://xel.test/**",serve)
         page.goto("https://xel.test/#drives")
@@ -102,10 +112,31 @@ with sync_playwright() as pw:
         page.locator("#actual").filter(has_text="Active now · 1.5 CPU").wait_for(timeout=5000)
         assert page.locator("#rate").input_value()=="42"
         assert page.evaluate('document.body.scrollWidth <= window.innerWidth')
-        out=Path("evidence/screenshots")
+        out=folder.parent
         out.mkdir(exist_ok=True,parents=True)
-        page.evaluate("window.scrollTo(0,0)")
-        page.screenshot(path=str(out/f"managed-{method[0]}-{width}.png"),full_page=True)
+        def capture():
+            page.evaluate("document.activeElement.blur();window.scrollTo({top:0,behavior:'instant'})")
+            label='D' if method=='D+' else method
+            page.screenshot(path=str(out/f"managed-{label}-{width}.png"),full_page=True)
+        if vm:
+            page.locator('#vm-box summary').click()
+            page.locator('#vm-threads').fill('1')
+            page.locator('#vm-cores').fill('12')
+            assert '12 vCPU' in page.locator('#vm-plan').text_content()
+            page.locator('#vm-reset').click()
+            assert '128 vCPU' in page.locator('#vm-plan').text_content()
+            page.locator('#vm-threads').fill('1')
+            page.locator('#vm-cores').fill('12')
+            capture()
+            page.locator('#vm-form button').first.click()
+            page.locator('#saved').filter(has_text='VM change queued').wait_for()
+            assert vm_changes==[dict(before=vm,after=dict(vm,threads=1,cores=12))]
+        else:
+            assert not page.locator('#vm-box').is_visible()
+            capture()
+        assert page.evaluate('document.body.scrollWidth <= window.innerWidth')
+        assert not errors,errors
+        print(method,width,"OK",flush=True)
         page.close()
     print("PASS: managed USB home and performance form submission and refresh, desktop and phone with simulated service")
     browser.close()

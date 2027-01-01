@@ -927,16 +927,22 @@ class ArchiveEngine:
             start=publication_stamp(fd);h=hashlib.sha256();chunks=bytearray()
             manifest=(os.environ.get("XEL_MANAGED_USB")=="1" or native_reader.MAX_IMAGE<i["size"]) and i["size"]<=verified_image.MAX_SIZE
             step=verified_image.CHUNK if manifest else 1048576
-            for offset in range(0,i["size"],step):
-                checkpoint(self.db,j)
-                with self._parent(t),self._file(uid,i):pass
-                block=os.pread(fd,min(step,i["size"]-offset),offset)
-                if len(block)!=min(step,i["size"]-offset):raise ImportDenied("Saved file truncated")
-                h.update(block)
-                if manifest:chunks.extend(hashlib.sha256(block).digest())
-                with self.db.connect() as conn:
-                    conn.execute("UPDATE archive_tasks SET bytes_done=? WHERE job_id=?",(offset+len(block),j))
-                    progress(conn,j,offset+len(block),"hashing saved image")
+            from concurrent.futures import ThreadPoolExecutor
+            from . import performance
+            concurrent=(manifest and performance.settings(self.db)['cpu']>1
+                        and not performance.memory_pressure(performance.limits()))
+            with (ThreadPoolExecutor(1,thread_name_prefix="xel-index") if concurrent else contextlib.nullcontext()) as pool:
+                for offset in range(0,i["size"],step):
+                    checkpoint(self.db,j)
+                    with self._parent(t),self._file(uid,i):pass
+                    block=os.pread(fd,min(step,i["size"]-offset),offset)
+                    if len(block)!=min(step,i["size"]-offset):raise ImportDenied("Saved file truncated")
+                    proof=pool.submit(hashlib.sha256,block) if pool else None
+                    h.update(block)
+                    if manifest:chunks.extend((proof.result() if proof else hashlib.sha256(block)).digest())
+                    with self.db.connect() as conn:
+                        conn.execute("UPDATE archive_tasks SET bytes_done=? WHERE job_id=?",(offset+len(block),j))
+                        progress(conn,j,offset+len(block),"hashing saved image")
             checkpoint(self.db,j)
             with self._parent(t),self._file(uid,i):pass
             end=publication_stamp(fd)

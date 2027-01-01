@@ -191,13 +191,19 @@ def partition_layout(read,size,sector,*,numbered=False):
         checksum_seen=0
         allocated=[]
         digest=hashlib.sha256()
-        for i in range(n):
+        # Batch adjacent records into one authorized read, retaining CRC and
+        # primary/backup comparison even for large or extended records.
+        batch=max(1,1024**2//entry)
+        for i in range(0,n,batch):
             pos=table*sector+i*entry
-            for at in range(0,entry,1024**2):
-                block=exact(min(1024**2,entry-at),pos+at)
+            length=min(batch,n-i)*entry
+            for at in range(0,length,1024**2):
+                block=exact(min(1024**2,length-at),pos+at)
                 checksum_seen=zlib.crc32(block,checksum_seen)
                 digest.update(block)
-                if at==0 and any(block[:16]):allocated.append((i,block[:128]))
+                if at==0:
+                    for offset in range(0,len(block),entry):
+                        if any(block[offset:offset+16]):allocated.append((i+offset//entry,block[offset:offset+128]))
         if checksum_seen!=checksum:raise SourceDenied("GPT table checksum mismatch")
         return lo,hi,header[56:72],n,entry,allocated,digest.digest()
     if first[510:512]==b"\x55\xaa":
@@ -379,7 +385,7 @@ def _run(fd,slice_,args,authorized,limit,timeout=35):
     # The binary independently verifies FD seals OR the private inherited
     # channel's peer credentials. Never hand a mutable file descriptor to TSK.
     parent_sock=child_sock=None
-    listing=bool(args) and args[0] in ("list","deleted","deleted-ntfs","deleted-exfat")
+    listing=bool(args) and args[0] in ("list","directory","deleted","deleted-ntfs","deleted-exfat")
     streaming=listing and limit is MAX_LIST
     pending=None
     managed=os.environ.get("XEL_MANAGED_USB")=="1"
@@ -647,7 +653,7 @@ def _exfat_metadata(source,name,inode):
     return (entry[0]&0x7f)==(code&0x7f)
 
 
-def parse_listing(data,*,source=None,authorized=lambda:True):
+def parse_listing(data,*,source=None,authorized=lambda:True,prefix=()):
     try:
         with pages.protocol(data) as (header,records,large):
             if not header.startswith(b"XEL1\t"):raise ValueError("Invalid native header")
@@ -670,7 +676,7 @@ def parse_listing(data,*,source=None,authorized=lambda:True):
                 if (source is not None and fs=="exfat" and int(parent)==0 and kind in ("file","unreadable","deleted")
                         and _exfat_metadata(source,name,int(inode))):
                     continue
-                base=result.parent(int(parent)) if large else directory[int(parent)]
+                base=prefix if int(parent)==0 else result.parent(int(parent)) if large else directory[int(parent)]
                 path=(*base,name)
                 if path in paths:raise ValueError("Duplicate path")
                 if os.environ.get("XEL_MANAGED_USB")!="1" and len(pages.key(path))>262144:raise ValueError("Expanded path exceeds manifest byte budget")
@@ -842,7 +848,21 @@ class ImageReader:
             return True
         return valid
 
-    def inventory(self):
+    def _directory(self,s,folder):
+        """Resolve names against allocated child records. Never accept a client inode."""
+        address="root"
+        seen=set()
+        for level in range(len(folder)+1):
+            fs,items=parse_listing(_run(self.fd,s,["directory",address],self.authorized,MAX_LIST),
+                source=(self.fd,s) if not level else None,authorized=self._index_grant(),
+                prefix=folder[:level])
+            if level==len(folder):return fs,items
+            address=next((e.inode for e in items if e.kind=="dir" and e.path==folder[:level+1]),None)
+            if address is None or address in seen:raise SourceDenied("Folder unavailable or changed")
+            seen.add(address)
+
+    def inventory(self,folder=None):
+        """None walks all files for search or transfer. A path reads its ancestors and one level."""
         self._close_session()
         self.deleted={};self.deleted_volumes={}
         if self.stream_failed:raise SourceDenied("Native stream previously failed")
@@ -865,12 +885,16 @@ class ImageReader:
         for i,s in enumerate(slices,1):
             if not self.authorized():raise SourceDenied("Authorization revoked during inventory")
             vid=f"volume-{i:02d}"
+            if folder and folder[0]!=vid:continue
+            subpath=tuple(folder[1:]) if folder is not None else None
             flag=flagged_volume(self.fd,s)
             if flag:
                 result.append(NativeVolume(vid,vid,"unknown",(),s,s.length,*flag));continue
             try:
                 if not recovered and iso_reader.present(self.fd,s):
-                    fs,entries="iso9660",iso_reader.inventory(self.fd,s,self.authorized)
+                    fs,entries="iso9660",iso_reader.inventory(self.fd,s,self.authorized,subpath)
+                elif folder is not None:
+                    fs,entries=self._directory(s,subpath)
                 else:
                     fs,entries=parse_listing(_run(self.fd,s,["list"],self.authorized,MAX_LIST),source=(self.fd,s),authorized=self._index_grant())
                 if recovered and fs!="fat16":raise SourceDenied("Recovered candidate filesystem differs")

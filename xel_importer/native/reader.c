@@ -118,8 +118,8 @@ static struct cursor *enter(TSK_FS_INFO *fs, struct cursor *up, TSK_INUM_T inode
     c->size=tsk_fs_dir_getsize(c->dir); c->deleted_ancestor=deleted_ancestor;
     return c;
 }
-static void visit(TSK_FS_INFO *fs, int deleted) {
-    struct cursor *c=enter(fs,NULL,fs->root_inum,0,0);
+static void visit(TSK_FS_INFO *fs, int deleted, TSK_INUM_T start, int shallow) {
+    struct cursor *c=enter(fs,NULL,start,0,0);
     while(c) {
         if(c->index==c->size) {
             struct cursor *up=c->up;
@@ -166,7 +166,7 @@ static void visit(TSK_FS_INFO *fs, int deleted) {
         for(size_t j=0;j<len;j++) printf("%02x",(unsigned char)name[j]);
         putchar('\n');
         tsk_fs_file_close(f);
-        if(!strcmp(type,"dir")) c=enter(fs,c,address,id,deleted_ancestor || lost_dir);
+        if(!shallow && !strcmp(type,"dir")) c=enter(fs,c,address,id,deleted_ancestor || lost_dir);
     }
 }
 /* Saved NTFS deleted metadata: enumerate MFT records, not recovered
@@ -297,7 +297,7 @@ static void ntfs_mount_eligibility(TSK_FS_INFO *fs) {
     puts("XELNTFS-MOUNT-CLEAN-MARKER-1");
 }
 int main(int argc, char **argv) {
-    if(argc!=6 && argc!=9 && argc!=11) fail();
+    if(argc!=6 && argc!=7 && argc!=9 && argc!=11) fail();
     const char *parent=getenv("XEL_PARENT_PID");
     if(!parent || prctl(PR_SET_PDEATHSIG,SIGKILL,0,0,0) || (uint64_t)getppid()!=number(parent)) fail();
     uint64_t rawfd=number(argv[1]), start=number(argv[2]), length=number(argv[3]), sector=number(argv[4]);
@@ -414,9 +414,15 @@ int main(int argc, char **argv) {
             if(full_io(1,reply,sizeof(reply),1) || full_io(1,buf,(size_t)len,1)) fail();
             free(buf);
         }
+    } else if(argc==7 && !strcmp(argv[5],"directory")) {
+        uint64_t address=!strcmp(argv[6],"root")?fs->root_inum:number(argv[6]);
+        if(address<fs->first_inum || address>fs->last_inum) fail();
+        printf("XEL1\t%s\n",type);
+        visit(fs,0,(TSK_INUM_T)address,1);
+        printf("END\t%" PRIu64 "\n",count);
     } else if(argc==6 && (!strcmp(argv[5],"list") || (!strcmp(argv[5],"deleted") && fat) || (!strcmp(argv[5],"deleted-exfat") && exfat))) {
         printf("XEL1\t%s\n",type);
-        visit(fs,strcmp(argv[5],"list")!=0);
+        visit(fs,strcmp(argv[5],"list")!=0,fs->root_inum,0);
         printf("END\t%" PRIu64 "\n",count);
     } else if(argc==9 && (!strcmp(argv[5],"read") || (fat && !strcmp(argv[5],"read-deleted")) || (exfat && !strcmp(argv[5],"read-deleted-exfat")))) {
         uint64_t addr=number(argv[6]), off=number(argv[7]), len=number(argv[8]);

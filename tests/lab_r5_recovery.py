@@ -1,0 +1,88 @@
+"""Drive a real Chromium page against FastAPI's HTTPS TestClient (generated media)."""
+import os
+from pathlib import Path
+from playwright.sync_api import sync_playwright,expect
+
+from test_r5_recovery import prepare, register, client as web, DATA, usb
+from unittest.mock import patch
+import tempfile
+
+
+def browser(client, image, output, method):
+    folder=Path(os.environ['RECOVERY_GALLERY'])
+    folder.mkdir(exist_ok=True, parents=True)
+    with sync_playwright() as pw:
+        app=pw.chromium.launch(executable_path=os.getenv("TEST_CHROMIUM"))
+        page=app.new_page(viewport=dict(width=1440,height=900))
+        page.set_default_timeout(20000)
+        errors=[]
+        page.on("pageerror",lambda e: errors.append(str(e)))
+        def serve(route):
+            request=route.request
+            response=client.request(request.method,request.url,content=request.post_data_buffer,
+                                    headers={"content-type":"application/json"} if request.post_data else {})
+            headers={k:v for k,v in response.headers.items() if k not in ('content-encoding','content-length','transfer-encoding')}
+            if response.status_code>=400:
+                print(request.url,response.status_code,response.text[:120],flush=True)
+            route.fulfill(status=response.status_code,headers=headers,body=response.content)
+        page.route("https://testserver/**",serve)
+        try:
+            page.goto("https://testserver/?recover="+image+"#recovery")
+            def el(k):
+                return page.locator('#rs-'+k)
+            expect(el('source')).to_have_value(image)
+            page.locator('input[value=advanced]').check()
+            el('scan').click()
+            expect(el('status')).to_contain_text('Search finished', timeout=30000)
+            expect(el('files')).to_contain_text('.pdf')
+            el('filter').fill('.pdf')
+            el('files').locator('input').first.check()
+            el('files').get_by_text('Preview',exact=True).first.click()
+            expect(el('text')).to_contain_text('Test recovery')
+            el('hex').click()
+            expect(el('text')).to_contain_text('25 50 44 46')
+            el('close').click()
+            el('save').click()
+            el('name').fill('Documents')
+            el('confirm').click()
+            expect(el('note')).to_contain_text('Saved with')
+            page.reload()
+            el('open').click()
+            el('load').click()
+            expect(el('selected')).to_contain_text('1 selected')
+            el('folder').fill('Documents')
+            page.screenshot(path=folder/(method+'-recovery.png'),full_page=True)
+            el('create').click()
+            expect(el('path')).to_contain_text('Documents')
+            el('recover').click()
+            expect(el('status')).to_contain_text('Recovery complete',timeout=20000)
+            assert next((output/'Documents').rglob('*.pdf')).read_bytes()==DATA
+            assert page.url.endswith('#recovery')
+            el('recover').click()
+            expect(el('status')).to_contain_text('Skipped')
+            el('up').click()
+            el('clear').click()
+            el('all').click()
+            expect(el('selected')).to_contain_text('1 selected')
+            page.set_viewport_size(dict(width=390,height=844))
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            assert not errors,errors
+            print('PASS Recovery',method,flush=True)
+        except Exception:
+            print(page.locator('body').inner_text()[:1500],errors,flush=True)
+            page.screenshot(path=folder/(method+'-fail.png'))
+            raise
+        finally:
+            app.close()
+
+
+if __name__=="__main__":
+    for method in ('C','D+','Combined'):
+        with (tempfile.TemporaryDirectory() as work, patch.dict(os.environ,XEL_MANAGED_USB='1'),
+              patch.object(usb.c_authority,'admin_status',return_value=dict(
+                  state='docker-hotplug' if method!='C' else 'disposable-qualification',sources=[])),
+              patch.object(usb,'inventory',return_value=[])):
+            if method=='Combined':os.environ['XEL_COMBINED']='[4,4]'
+            app=prepare(Path(work),'C' if method=='C' else 'D+')
+            with web(app) as c:
+                browser(c,register(app),Path(work)/'output',method)

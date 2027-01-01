@@ -48,16 +48,16 @@ def match(kind, start, end):
             "note": f"Signature at byte {start}. Original path, deletion and completeness unknown."}
 
 
-def advance(reader, state, size):
+def advance(reader, state, size, *, read_range=None, window_end=None):
     """One bounded batch. Carry open headers and process split tokens once."""
     pos = state["offset"]
-    target = min(size, pos + STEP)
+    target = min(size, pos + STEP, size if window_end is None else window_end)
     pending = state["pending"]
     found = state["entries"]
     while pos < target:
         start = max(0, pos - OVERLAP)
         stop = min(target, start + BLOCK)
-        buf = read(reader, start, stop-start)
+        buf = read_range(start, stop-start) if read_range else read(reader, start, stop-start)
         # Limit token processing on dense or malformed data.
         for count, token in enumerate(TOKENS.finditer(buf)):
             if count > 32768:
@@ -327,7 +327,7 @@ def _window(reader,start,end):
 def photo_windows(reader,size,geometry):
     """Keep the original single-volume path for small images. Never pass an FD."""
     if size<=native_recovery.MAX_INPUT:
-        data = read(reader,0,size)
+        data = _window(reader,0,size)
         inputs = _masked_free(data,geometry) if geometry else data
         outputs = native_recovery.execute("photorec",inputs,"free" if geometry else "whole",reader.authorized)
         yield from (_free_candidates(data,geometry,outputs,reader.authorized) if geometry else outputs)
@@ -356,7 +356,7 @@ def photo_windows(reader,size,geometry):
 
 def _lost_layout(reader,size):
     if size<=native_recovery.MAX_INPUT:
-        log=native_recovery.execute("testdisk",read(reader,0,size),"layout",reader.authorized)
+        log=native_recovery.execute("testdisk",_window(reader,0,size),"layout",reader.authorized)
         return native_recovery.fat16_layout(log,size//512)
     # Search all sectors for exactly one recognizable FAT16 boot record.
     # Require TestDisk to confirm it in a detached window and TSK to open
@@ -393,12 +393,13 @@ def saved_layout(engine,image,conn=None):
                      (image["id"],image["hash"])).fetchone()
     return json.loads(row[0]) if row and row[0] else None
 
-def discover_layout(engine,jobs,uid,image):
+def discover_layout(engine,jobs,uid,image,*,reserved=False):
     if image["sector"]!=512 or not native_recovery.available():
         raise ImportDenied("Lost partition discovery requires the confined bounded 512-byte-sector saved-image worker")
     grant=json.dumps(storage.granted_root(engine.db,uid,image["root_id"]),sort_keys=True)
     def live():return json.dumps(storage.granted_root(engine.db,uid,image["root_id"]),sort_keys=True)==grant
-    with jobs.large_preview(image["id"],scanning=True),engine._saved_reader(uid,image,live) as reader:
+    from contextlib import nullcontext
+    with (nullcontext() if reserved else jobs.large_preview(image["id"],scanning=True)),engine._saved_reader(uid,image,live) as reader:
         # Never reinterpret a valid existing layout or a readable superfloppy.
         if getattr(reader,"recovered_slice",None):return saved_layout(engine,image)
         if native_reader.partitions(reader.fd,512)!=(native_reader.Slice(0,image["size"],512),) or any(v.status=="readable" for v in reader.inventory()):

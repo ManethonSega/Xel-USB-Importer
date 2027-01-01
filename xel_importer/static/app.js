@@ -948,6 +948,10 @@ async function renderImage(i,openEpoch){
   }
   if(document.body.dataset.managed){
     q("image-actions").hidden=false;
+    q("open-explorer").href="/?image="+encodeURIComponent(i.id)+"#browser";
+    q("open-recovery").href="/?recover="+encodeURIComponent(i.id)+"#recovery";
+    q("image-inspect").textContent="Inspect existing records";
+    q("search-lost").textContent="Inspect deleted records";
     if(new URLSearchParams(location.search).get("image")!==i.id)
       history.pushState(null,"","/archive?image="+encodeURIComponent(i.id)+"#image-detail-panel");
   }
@@ -1033,6 +1037,21 @@ function resetScan(){
 function setMethods(modes){
   for(const opt of q("recovery-mode").options)opt.disabled=!modes.includes(opt.value);
 }
+// Retry only a read that was refused before admission. Changing the open
+// image or selection invalidates the pending operation without replaying it.
+async function imageRead(method,body,current,note){
+  const id=currentImage.id;
+  while(currentImage?.id===id&&current()){
+    try{return await api("images/"+id+"/"+method,body);}
+    catch(error){
+      if(!error.message.startsWith("Waiting for "))throw error;
+      if(currentImage?.id!==id||!current())break;
+      note.textContent=error.message+" Retrying automatically.";
+      await new Promise(resolve=>setTimeout(resolve,1000));
+    }
+  }
+  return null;
+}
 async function inspectImage(deleted,retried=false){
   const epoch=++inspectEpoch,id=currentImage.id;
   resetScan();
@@ -1040,7 +1059,9 @@ async function inspectImage(deleted,retried=false){
   q("scan-overview").hidden=false;q("scan-state").textContent="Reading partition and directory records…";
   q("scan-progress").hidden=false;q("scan-progress").removeAttribute("value");q("scan-stats").textContent="";
   try{
-    const r=await api("images/"+id+"/inspect"+(!deleted&&document.body.dataset.managed?"?browse=1":""));if(epoch!==inspectEpoch||currentImage?.id!==id)return;
+    const r=await imageRead("inspect"+(!deleted&&document.body.dataset.managed?"?browse=1":""),undefined,
+      ()=>epoch===inspectEpoch,q("scan-state"));
+    if(!r||epoch!==inspectEpoch||currentImage?.id!==id)return;
     if(r.needs_manifest&&!retried&&document.body.dataset.managed){
       q("scan-state").textContent="Preparing this older image for browsing…";
       const task=await api("images/"+id+"/verify-job",{});
@@ -1183,8 +1204,9 @@ function clearPreview(){
   previewEpoch++;q("preview-text").hidden=q("preview-picture").hidden=true;
   q("preview-text").textContent="";q("preview-picture").width=1;
 }
-async function bytesFor(mode,entry,offset=0){
-  const res=await api("images/"+currentImage.id+"/preview",{mode,entry,offset});
+async function bytesFor(mode,entry,offset,current,note){
+  const res=await imageRead("preview",{mode,entry,offset},current,note);
+  if(!res)return {};
   return {bytes:Uint8Array.from(atob(res.data),c=>c.charCodeAt(0)),total:res.bytes};
 }
 function pictureBounds(data){
@@ -1206,8 +1228,9 @@ q("preview-file").onclick=()=>run(async()=>{
   const extension=inspected.path.at(-1).split(".").at(-1).toLowerCase();
   if("cr2 cr3 nef arw dng raf orf rw2 mov avi mp4 mkv webm mpeg mpg m4v wmv mts m2ts mp3 wav aac flac m4a ogg".split(" ").includes(extension)){
     try{
-      const media=await api("images/"+currentImage.id+"/media-preview",{mode:q("recovery-mode").value,entry:inspected.id});
-      if(epoch!==previewEpoch)return;
+      const media=await imageRead("media-preview",{mode:q("recovery-mode").value,entry:inspected.id},
+        ()=>epoch===previewEpoch,q("file-guide"));
+      if(!media||epoch!==previewEpoch)return;
       if(media.data){
         const bytes=Uint8Array.from(atob(media.data),c=>c.charCodeAt(0)),bitmap=await createImageBitmap(new Blob([bytes],{type:media.media_type}));
         if(epoch!==previewEpoch){bitmap.close();return;}
@@ -1217,8 +1240,8 @@ q("preview-file").onclick=()=>run(async()=>{
       q("file-guide").textContent=media.engine+" · bounded derivative from the saved file";return;
     }catch{if(epoch!==previewEpoch)return;q("file-guide").textContent="No bounded media derivative. Checking ordinary preview…";}
   }
-  const {bytes,total}=await bytesFor(q("recovery-mode").value,inspected.id);
-  if(epoch!==previewEpoch)return;
+  const {bytes,total}=await bytesFor(q("recovery-mode").value,inspected.id,0,()=>epoch===previewEpoch,q("file-guide"));
+  if(!bytes||epoch!==previewEpoch)return;
   const dims=pictureBounds(bytes);
   if(dims&&total===bytes.length&&dims[0]*dims[1]<=12000000&&Math.max(...dims.slice(0,2))<=8192){
     try{
@@ -1242,8 +1265,9 @@ q("preview-file").onclick=()=>run(async()=>{
 let hexTarget=null,hexEpoch=0;
 async function showHex(offset){
   const epoch=++hexEpoch;
-  const {bytes,total}=await bytesFor(hexTarget.mode,hexTarget.id,offset);
-  if(epoch!==hexEpoch||!hexTarget)return;
+  const {bytes,total}=await bytesFor(hexTarget.mode,hexTarget.id,offset,()=>epoch===hexEpoch,
+    q("hex-box").open?q("hex-label"):q("file-guide"));
+  if(!bytes||epoch!==hexEpoch||!hexTarget)return;
   const lines=[];
   for(let i=0;i<Math.min(512,bytes.length);i+=16){
     const row=bytes.slice(i,i+16);
@@ -1418,8 +1442,8 @@ q("load-thumbs").onclick=()=>run(async()=>{
   try{
     for(const entry of images){
       if(epoch!==thumbnailEpoch)return;
-      const {bytes}=await bytesFor(mode,entry.id);
-      if(epoch!==thumbnailEpoch)return;
+      const {bytes}=await bytesFor(mode,entry.id,0,()=>epoch===thumbnailEpoch,note);
+      if(!bytes||epoch!==thumbnailEpoch)return;
       const dims=pictureBounds(bytes);
       if(!dims||dims[0]*dims[1]>12000000||Math.max(...dims.slice(0,2))>8192)continue;
       let bitmap;

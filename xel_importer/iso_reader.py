@@ -16,7 +16,7 @@ def both(data, offset, width=4):
     return int.from_bytes(a, 'little')
 
 
-def inventory(fd, volume, authorized):
+def inventory(fd, volume, authorized, folder=None):
     limit = volume.length
 
     def read(offset, length):
@@ -82,8 +82,12 @@ def inventory(fd, volume, authorized):
                 names.add(path)
                 address, length = extent(rec)
                 is_dir = bool(rec[25] & 2)
-                if is_dir:
+                if is_dir and (folder is None or folder[:len(path)] == path):
                     pending.append((path, address, length))
+                if folder is not None and parent != folder:
+                    continue
                 entries.append(NativeEntry(path, 'dir' if is_dir else 'file',
                                            0 if is_dir else length, None, None, address))
+    if folder is not None and parent != folder:
+        raise SourceDenied("ISO folder unavailable")
     return tuple(entries)

@@ -1,0 +1,16 @@
+#tree [aria-current=true]{background:var(--hover);color:var(--accent);font-weight:650}
+#tree button svg{flex:none}
+#files pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#tree button,#title button,#folder-parent{overflow-wrap:anywhere;min-width:0}
+#files .filetools{border-bottom:1px solid var(--line);gap:8px}
+#files .filetools strong{margin-inline-end:auto}
+#files .filetools button{margin:0}
+#explorer-storage,#explorer-folder{width:min(720px,94vw);max-height:88dvh;overflow:auto}
+#explorer-storage #pools .line:first-child{margin-top:0}
+#explorer-folder{width:min(460px,94vw)}
+#explorer-folder .actions{justify-content:flex-end}
+@media(max-width:640px){
+ #files .filetools{position:static}
+ #files .filetools button{padding:8px 10px}
+ #title{width:100%}
+}

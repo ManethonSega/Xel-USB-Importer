@@ -111,11 +111,96 @@ def status(manager,r,endpoint='performance',snapshot=None):
             return json.loads(reply.read(65536))
 
 
+VM_FIELDS=('vcpus','cores','threads','memory')
+
+
+def allocation(vm):
+    # TrueNAS reports sockets, cores per socket, threads per core, and MiB.
+    return {k:vm[k] for k in VM_FIELDS}
+
+
+def capacity(vm):
+    return vm['cores']*vm['vcpus']*vm['threads']
+
+
+def topology(manager,r):
+    if r.get('method')=='D+' and not r.get('combined'):return None
+    target=r['reader'] if r.get('combined') else r
+    return allocation(manager.validate(target))
+
+
+def resize_vm(manager,r,data,info):
+    """Only alter the specified fields of the managed VM. Never rewrite a
+    manually selected CPU layout to round up Linux's visible memory."""
+    combined=r.get('combined')
+    target=r['reader'] if combined else r
+    vm=manager.validate(target)
+    m.need(vm['status']['state']=='RUNNING','Waiting for the Xel VM to start.')
+    old=allocation(vm)
+    cpu,ram=(data['requested'][k] for k in ('cpu','ram_gib'))
+    cmd=data.get('vm_request')
+    if not cmd and not data.get('vm_growth',True):return
+    overhead=0 if combined else max(0,old['memory']-math.floor(data['guest']['ram_gib']*1024))
+    if cmd:
+        m.need(cmd.get('before')==old,'VM settings changed in TrueNAS. Review the current values.')
+        desired=cmd.get('after')
+        m.need(type(desired) is dict and set(desired)==set(VM_FIELDS)
+               and all(type(v) is int and v>0 for v in desired.values()),'Invalid VM layout.')
+        if combined:
+            m.need(manager.portal_owned(),'Unexpected app configuration.')
+            m.need(desired['memory']*2**20+ram*m.GIB<=info['physmem'],
+                   'The reader VM and Xel together exceed server memory.')
+        else:
+            m.need(capacity(desired)>=cpu and desired['memory']>=math.ceil(ram*1024)+overhead,
+                   'Lower Xel limits before reducing the VM below those limits.')
+    else:
+        desired=dict(old)
+        if cpu>capacity(old):
+            desired['cores']=math.ceil(cpu/(old['threads']*old['vcpus']))
+        desired['memory']=max(old['memory'],math.ceil(ram*1024)+overhead)
+    changes={k:v for k,v in desired.items() if old[k]!=v}
+    if not changes:return
+    extra=(desired['memory']-old['memory'])*2**20
+    m.need(extra<=0 or extra<=manager.call('vm.get_available_memory',False),
+           'TrueNAS has insufficient free RAM. Reduce the requested VM memory.')
+    if combined:
+        import transition
+        previous=manager.portal_spec(r,r['current'])
+    manager.stop(target)
+    try:
+        manager.call('vm.update',target['vm'],changes)
+        m.need(allocation(manager.owned(target))==desired,'VM resize failed')
+        if combined:
+            transition.start_reader(manager,r)
+            # Keep the web app's reader reservation and receipt in sync.
+            spec=manager.portal_spec(r,r['current'])
+            if previous!=spec:
+                manager.call('app.update',m.APP,dict(custom_compose_config=spec),job=True)
+                m.need(manager.call('app.config',m.APP)==spec,'Updated reader allocation was not applied.')
+            m.save(manager.base,r)
+        else:manager.start(r)
+    except Exception:
+        if manager.owned(target)['status']['state']=='RUNNING':manager.stop(target)
+        manager.call('vm.update',target['vm'],old)
+        if combined:
+            transition.start_reader(manager,r)
+            if manager.call('app.config',m.APP)!=previous:
+                manager.call('app.update',m.APP,dict(custom_compose_config=previous),job=True)
+        else:manager.start(r)
+        raise
+
+
+def active(data):
+    return any(data.get(k) for k in ('active_jobs','active_large_previews','active_source_previews'))
+
+
 def resize(manager,r,data):
-    if any(data.get(k) for k in ('active_jobs','active_large_previews','active_source_previews')):return
+    if active(data):return
     cpu,ram=(data['requested'][k] for k in ('cpu','ram_gib'))
     if not all(type(v) in (float,int) and math.isfinite(v) and v>0 for v in (cpu,ram)):return
     info=manager.call('system.info')
+    if r.get('method')!='D+' or (r.get('combined') and data.get('vm_request')):
+        return resize_vm(manager,r,data,info)
     reserved=r['reader']['allocation'][1] if r.get('combined') else 0
     if cpu>info['cores'] or (ram+reserved)*m.GIB>info['physmem']:return
     if r.get('method')=='D+':
@@ -132,27 +217,6 @@ def resize(manager,r,data):
             manager.call('app.update',m.APP,dict(custom_compose_config=manager.portal_spec(r,r['current'])),job=True)
             raise
         return
-    vm=manager.validate(r)
-    if vm['status']['state']!='RUNNING':return
-    current=vm['cores']*vm['vcpus']*vm['threads']
-    actual=data['guest']
-    if cpu<=current and ram<=actual['ram_gib']:return
-    overhead=max(0,vm['memory']-math.floor(actual['ram_gib']*1024))
-    memory=max(vm['memory'],math.ceil(ram*1024)+overhead)
-    if (memory-vm['memory'])*2**20>manager.call('vm.get_available_memory',False):return
-    old={k:vm[k] for k in ('cores','memory','threads','vcpus')}
-    desired=dict(cores=max(current,math.ceil(cpu)),memory=memory,vcpus=1,threads=1)
-    if desired==old:return
-    manager.stop(r)
-    try:
-        manager.call('vm.update',r['vm'],desired)
-        m.need(all(manager.owned(r)[k]==v for k,v in desired.items()),'VM resize failed')
-        manager.start(r)
-    except Exception:
-        if manager.owned(r)['status']['state']=='RUNNING':manager.stop(r)
-        manager.call('vm.update',r['vm'],old)
-        manager.start(r)
-        raise
 
 
 def pool_inventory(manager,r):
@@ -259,8 +323,11 @@ def connect_pool(manager,r,pool):
     pending.unlink(missing_ok=True)
 
 
-def exchange(manager,r,message):
+def exchange(manager,r,message,feedback=None):
+    try:vm=topology(manager,r)
+    except (m.Stop,KeyError):vm=None
     return status(manager,r,'storage-sync',dict(pools=pool_inventory(manager,r),message=message,
+                  resources=dict(vm=vm,feedback=feedback),
                   time=int(time.time())))
 
 
@@ -273,6 +340,7 @@ def run():
     started=time.monotonic()
     message=""
     helper=None
+    feedback=None
     card=original.get('reader',{}).get('card') if original.get('combined') else None
     def allowed():
         names=unused()
@@ -306,7 +374,7 @@ def run():
                     helper=launch()
                 if card and not bridge.is_alive():bridge=relay()
                 data=status(manager,r)
-                request=exchange(manager,r,message)
+                request=exchange(manager,r,message,feedback)
                 if request and 'pool' in request:
                     message='Waiting for current work to finish before reconnecting storage.'
                     with socket.socket(socket.AF_UNIX) as lock:
@@ -329,9 +397,21 @@ def run():
                                    time=int(time.time()),finished=request['id']))
                             raise
                     continue
-                if data.get('pending'):
+                if data.get('pending') or data.get('vm_request'):
                     with socket.socket(socket.AF_UNIX) as lock:
                         lock.bind(b'\x00xel-truenas-install')
-                        if manager.locate()==r:resize(manager,r,status(manager,r))
+                        if manager.locate()!=r:continue
+                        fresh=status(manager,r)
+                        if active(fresh):continue
+                        cmd=fresh.get('vm_request') or {}
+                        if not cmd and not fresh.get('pending'):continue
+                        if cmd and feedback and feedback['id']==cmd.get('id'):continue
+                        try:
+                            resize(manager,r,fresh)
+                            feedback=dict(id=cmd.get('id'),message='Resource settings checked.')
+                        except Exception as exc:
+                            feedback=dict(id=cmd.get('id'),error=True,message=str(exc) if isinstance(exc,m.Stop)
+                                          else 'Resource update failed. Check VM status in TrueNAS.')
+                            raise
         except Exception as exc:
             print('Xel management pending',type(exc).__name__,flush=True)

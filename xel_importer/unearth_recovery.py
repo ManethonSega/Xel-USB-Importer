@@ -197,7 +197,7 @@ def outputs(work, *, references=(), inspection=False):
     return Candidates(((parts,data,method) for parts,(data,method) in sorted(found.items())),report_only=report_only)
 
 
-def combined(reader, *, references=(), inspection=False):
+def combined(reader, *, references=(), inspection=False, volume_id=None):
     """Use TSK volume geometry and allocated paths; run Unearth only there."""
     references,inspection=options(references,inspection)
     fd = reader.fd
@@ -214,6 +214,8 @@ def combined(reader, *, references=(), inspection=False):
     else:
         raise SourceDenied("Unearth requires a sealed or catalog-verified saved image")
     volumes = [v for v in reader.inventory() if v.filesystem == "ext4" and v.status == "readable"]
+    if volume_id is not None:
+        volumes = [v for v in volumes if v.id == volume_id]
     if len(volumes) != 1:
         raise SourceDenied("Unearth requires exactly one TSK-readable ext4 volume")
     v = volumes[0]

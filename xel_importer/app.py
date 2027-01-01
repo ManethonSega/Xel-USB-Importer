@@ -164,6 +164,16 @@ class CatalogSessionDelete(Body):
 class NotificationAck(Body):
     notifications: list[int] = Field(default_factory=list,max_length=100)
 
+class VMAllocation(Body):
+    vcpus: StrictInt = Field(gt=0)
+    cores: StrictInt = Field(gt=0)
+    threads: StrictInt = Field(gt=0)
+    memory: StrictInt = Field(gt=0)
+
+class VMPlan(Body):
+    before: VMAllocation
+    after: VMAllocation
+
 class PerformanceSetting(Body):
     profile: str = Field(max_length=32)
     cpu: float = Field(gt=0,allow_inf_nan=False)
@@ -202,7 +212,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     reviewed_lab=reviewed_c_lab if mode=="C" else reviewed_dplus_lab
     managed=mode in ("C","D+") and reviewed_lab is None and os.environ.get("XEL_MANAGED_USB")=="1"
     if managed:
-        from . import managed_usb
+        from . import managed_usb, recovery_workspace
     parsed = urlsplit(origin)
     if parsed.scheme not in ("http","https") or not parsed.hostname or parsed.path or parsed.username or parsed.query or parsed.fragment:
         raise ValueError("Origin must contain only scheme, host and optional port")
@@ -273,6 +283,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
                 app.state.renew_reviewed_image=renew
             if managed:
                 app.state.usb=managed_usb.Workspace(db,app)
+                app.state.recovery=recovery_workspace.Workspace(app)
                 performance.request_limits(db)
             app.state.scans=recovery_scan.ScanService(app.state.archives,app.state.jobs)
             stopping=threading.Event()
@@ -288,7 +299,9 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             finally:
                 stopping.set()
                 if worker:worker.join()
-                if managed:app.state.usb.stop()
+                if managed:
+                    app.state.recovery.shutdown()
+                    app.state.usb.stop()
                 app.state.scans.shutdown()
                 app.state.jobs.shutdown()
                 app.state.imports.shutdown()
@@ -345,6 +358,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
 
     if managed:
         managed_usb.routes(app,db,administrator,mode)
+        recovery_workspace.routes(app,administrator)
 
     def session_cookie(response,uid):
         lifetime=auth.SESSION_SECONDS
@@ -360,7 +374,7 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         return FileResponse(ASSETS/"index.html")
     @app.get("/assets/{name}")
     def asset(name: str):
-        if name not in ("app.js","style.css","usb.js","usb.css","workspace.js","workspace.css"):
+        if name not in ("app.js","style.css","usb.js","usb.css","workspace.js","workspace.css","explorer.js","explorer.css","recovery.js","recovery.css"):
             raise HTTPException(404)
         return FileResponse(ASSETS/name)
 
@@ -1078,11 +1092,15 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         app.state.archives.tag(operator(request),j,payload.tags)
         return {"saved":True}
 
-    def image_preview_slot(uid,j):
+    def image_preview_slot(uid,j,*,media=False):
         from .native_reader import MAX_IMAGE
         record=app.state.archives.image(uid,j)
         storage.granted_root(db,uid,record["root_id"])
-        return app.state.jobs.large_preview(j) if record["size"]>MAX_IMAGE else contextlib.nullcontext()
+        if managed or record["size"]>MAX_IMAGE:
+            return app.state.jobs.large_preview(j)
+        # Keep the existing small-image guard. Large images own independent
+        # reservations and private per-request media workers.
+        return preview_lock if media else contextlib.nullcontext()
 
     @app.post("/api/images/{j}/search/{action}")
     def search(j: str, action: str, request: Request, payload: SearchOptions | None = None, page: int = 0):
@@ -1095,13 +1113,13 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     @app.post("/api/images/{j}/preview")
     def preview_file(j: str, payload: FilePreview, request: Request):
         uid=operator(request)
-        with preview_lock, image_preview_slot(uid,j):
+        with image_preview_slot(uid,j,media=True):
             return recovery_scan.preview(app.state.archives,uid,j,payload.mode,payload.entry,payload.offset)
 
     @app.post("/api/images/{j}/media-preview")
     def preview_media(j: str,payload:MediaPreview,request:Request):
         uid=operator(request)
-        with preview_lock,image_preview_slot(uid,j):
+        with image_preview_slot(uid,j,media=True):
             refresh_catalog(uid,j,slot=False)
             record=recovery_catalog.entry(db,uid,j,payload.entry)
             image=app.state.archives.image(uid,j);grant=json.dumps(storage.granted_root(db,uid,image["root_id"]),sort_keys=True)
@@ -1245,21 +1263,66 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
     def notification_ack(payload:NotificationAck,request:Request):
         recovery_catalog.acknowledge(db,operator(request),payload.notifications);return {"saved":True}
 
-    @app.get("/api/performance")
-    def performance_status(request: Request):
-        operator(request)
+    # Resource requests live only for this process. A new boot cannot replay
+    # a previous resize. Only the signed TrueNAS inventory supplies VM identity.
+    app.state.vm_request=None
+    app.state.vm_growth=False
+
+    def resource_status():
         data=performance.describe(db)
         if managed and os.environ.get('XEL_HOST_CAPACITY'):
             data['physical']=json.loads(os.environ['XEL_HOST_CAPACITY'])[2]
         if managed and os.environ.get('XEL_VM_BUDGET'):
             cpu,ram=json.loads(os.environ['XEL_VM_BUDGET'])
-            data['guest']=dict(cpu=cpu,ram_gib=ram,physical=json.loads(os.environ['XEL_HOST_CAPACITY'])[2])
+            data['guest']=dict(cpu=cpu,ram_gib=ram,physical=data.get('physical'))
         with app.state.jobs.lock:
-            data["active_jobs"]=len(app.state.jobs.active)+len(app.state.jobs.usb_active)
-            data["active_large_previews"]=int(app.state.jobs.preview_image is not None)
-            data["active_source_previews"]=int(app.state.jobs.preview_source is not None)
+            jobs=app.state.jobs
+            data["active_jobs"]=len(jobs.active)+len(jobs.usb_active)
+            data["active_large_previews"]=sum(not key.startswith("usb:") for key in jobs.preview_images)
+            data["active_source_previews"]=int(jobs.preview_source is not None)
+            if managed:
+                data['active_source_previews']+=len(app.state.usb.views)
+                host=getattr(app.state,'vm_state',{})
+                data['vm']=host.get('vm')
+                data['vm_feedback']=feedback=host.get('feedback') or {}
+                pending=app.state.vm_request
+                if pending and pending['id']==feedback.get('id'):
+                    app.state.vm_request=None
+                data['vm_request']=app.state.vm_request
+                if not data['pending']:app.state.vm_growth=False
+                data['vm_growth']=app.state.vm_growth
         data["slot_change_pending"]=data["active_jobs"]+data["active_large_previews"]+data["active_source_previews"]>data["effective_slots"]
         return data
+
+    @app.get("/api/performance")
+    def performance_status(request: Request):
+        operator(request)
+        return resource_status()
+
+    @app.post("/api/performance/vm")
+    def vm_save(payload: VMPlan,request:Request):
+        administrator(request)
+        if not managed or (mode!='C' and not os.getenv('XEL_COMBINED')):
+            raise ImportDenied('This setup uses no Xel virtual machine.')
+        with app.state.jobs.lock:
+            data=resource_status()
+            vm=data.get('vm')
+            plan=payload.model_dump()
+            if not vm or vm!=plan['before']:
+                raise ImportDenied('VM settings changed or are unavailable. Review the current values.')
+            target=plan['after']
+            if vm==target:raise ImportDenied('The VM already has these settings.')
+            def processors(v):return v['vcpus']*v['threads']*v['cores']
+            if mode=='C':
+                p=data['requested']
+                if not data.get('guest'):raise ImportDenied('Waiting for VM memory details.')
+                overhead=max(0,vm['memory']-int(data['guest']['ram_gib']*1024))
+                if processors(target)<p['cpu'] or target['memory']-overhead<p['ram_gib']*1024:
+                    raise ImportDenied('Lower app limits first or allow enough VM memory for the guest system.')
+            elif target['memory']/1024+data['requested']['ram_gib']>data['maximum']['ram_gib']+vm['memory']/1024:
+                raise ImportDenied('Reader VM and Xel memory exceed this server’s capacity.')
+            app.state.vm_request=dict(plan,id=uuid.uuid4().hex)
+        return resource_status()
 
     @app.post("/api/performance")
     def performance_save(payload: PerformanceSetting,request: Request):
@@ -1284,15 +1347,14 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             conn.execute("""UPDATE performance SET profile=:profile,cpu=:cpu,ram_gib=:ram_gib,slots=:slots,
                           deep_slots=:deep_slots,priority=:priority,rate_mib=:rate_mib WHERE id=1""",data)
             record_settings_change(conn,uid,"performance",before,data)
-        if managed:performance.request_limits(db)
+        if managed:
+            # Apply live limits inside a C guest. An increase past its current
+            # capacity must come from a fresh operator request, never just boot.
+            with app.state.jobs.lock:
+                performance.request_limits(db)
+                app.state.vm_growth=mode=='C'
         app.state.jobs.wake.set()
-        result=performance.describe(db)
-        with app.state.jobs.lock:
-            result["active_jobs"]=len(app.state.jobs.active)+len(app.state.jobs.usb_active)
-            result["active_large_previews"]=int(app.state.jobs.preview_image is not None)
-            result["active_source_previews"]=int(app.state.jobs.preview_source is not None)
-        result["slot_change_pending"]=result["active_jobs"]+result["active_large_previews"]+result["active_source_previews"]>result["effective_slots"]
-        return result
+        return resource_status()
 
     @app.get("/api/jobs")
     def jobs(request: Request):

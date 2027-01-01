@@ -21,13 +21,13 @@ function button(label,fn,secondary=true){
 }
 async function request(path,data){
   const res=await fetch("/api/"+path,data?{method:"POST",headers:{"X-Xel-Request":"1","Content-Type":"application/json"},body:JSON.stringify(data)}:{});
-  if(!res.ok)throw Error((await res.json().catch(()=>({}))).detail || "Xel could not finish this action.");
+  if(!res.ok)throw Object.assign(Error((await res.json().catch(()=>({}))).detail || "Xel could not finish this action."),{terminal:res.status>=400&&res.status<500});
   return res.json();
 }
 let root=localStorage.getItem("xel-root")||"archive",poolStamp="";
 const usb=data=>request("usb",data?{...data,root}:undefined);
 async function chooseRoot(key){
-  root=key;localStorage.setItem("xel-root",key);
+  root=key;localStorage.setItem("xel-root",key);localStorage.removeItem("xel-default-folder");
   parts=[];by("locations").replaceChildren();by("path").textContent="";
   poolStamp="";await refresh();await folders([]);
 }
@@ -62,14 +62,15 @@ by("add-destination").onsubmit=handle(async()=>{
   await request("usb",{action:"save-location",root:key,parts:[name]});
   await chooseRoot(key);
   await folders([name]);
+  localStorage.setItem("xel-default-folder",JSON.stringify({root,parts}));
   by("new-destination").value="";
   by("destination-status").textContent="New transfers go to "+by("path").textContent;
 });
 by("bookmark").onclick=handle(()=>locations("save-location",parts));
 async function preview(item,entry,offset=0){
   const id=++sequence,box=by("files");
-  const data=await usb({action:"preview",connection:item.connection,parts:entry.path,offset});
-  if(id!==sequence)return;
+  const data=await XelExplorer.read(id,item,{action:"preview",parts:entry.path,offset});
+  if(!data||id!==sequence)return;
   const bytes=Uint8Array.from(atob(data.content),c=>c.charCodeAt(0));
   const content=new TextDecoder().decode(bytes);
   const close=button("Back to folder",()=>explore(item,"browse",entry.path.slice(0,-1)));
@@ -83,7 +84,7 @@ function showSources(open){
   sourcesToggle.setAttribute("aria-expanded",String(open));
 }
 sourcesToggle.onclick=()=>showSources(sourcesToggle.getAttribute("aria-expanded")!=="true");
-async function explore(item,action,path=[],page=0,query="",openFirst=false){
+async function explore(item,action,path=[],page=0,query="",openFirst=false,initial=null){
   showSources(false);
   const id=++sequence,box=by("files"),scan=action==="deleted";
   const state={connection:item.connection,action,path,page,query};
@@ -104,10 +105,12 @@ async function explore(item,action,path=[],page=0,query="",openFirst=false){
   by("query").value=query;
   by("search").onsubmit=handle(()=>explore(item,action,path,0,by("query").value));
   let data;
-  try{data=await usb({connection:item.connection,action,parts:path,page,query});}
+  by("query").placeholder=item.destination?"Search this folder":"Name or path";
+  try{data=initial||await XelExplorer.read(id,item,{action,parts:path,page,query,openFirst});}
   catch(e){if(id===sequence)box.textContent=e.message;return;}
 
-  if(id!==sequence)return;
+  if(!data||id!==sequence)return;
+  if(openFirst&&data.opened)return explore(item,action,data.opened,0,"",false,data);
   if(openFirst&&!data.more){
     const readable=data.rows.filter(e=>e.kind==="directory");
     if(readable.length===1)return explore(item,action,readable[0].path);
@@ -129,18 +132,21 @@ async function explore(item,action,path=[],page=0,query="",openFirst=false){
       selected.set(key,value);lengths.set(key,len);
     }
   }
-  const copy=button(scan?"Recover selected":"Copy selected",async()=>{
+  const copyLabel=scan?"Recover selected":item.image?"Copy to…":"Copy selected";
+  const copy=button(copyLabel,async()=>{
     if(!selected.size)throw Error("Select at least one file or folder first.");
     if(!await start(item,scan?"recover":"copy",[...selected.values()]))return;
     selected.clear();update();box.querySelectorAll("input[type=checkbox]").forEach(el=>el.checked=false);
   },false);
+  copy.title="Select files or folders, then choose where to save copies. Existing files are kept.";
   function update(){
     try{sessionStorage.setItem("items-"+basket,JSON.stringify([...selected].map(([key,value])=>[key,value,lengths.get(key)])));}catch{}
-    copy.textContent=(scan?"Recover selected":"Copy selected")+(selected.size?" ("+selected.size+")":"");
+    copy.textContent=copyLabel+(selected.size?" ("+selected.size+")":"");
     copy.disabled=!selected.size;
   }
   update();
-  if(data.rows.length||selected.size)tools.append(copy);
+  if(item.destination)XelExplorer.actions(tools,item,path);
+  else if(data.rows.length||selected.size)tools.append(copy);
   tools.prepend(text("strong",data.rows.length+(data.more?"+":"")+(data.rows.length===1&&!data.more?" entry":" entries")));
   const head=text("div","");head.className="file-row columns";
   for(const key of ["","Name","Type","Size",""])head.append(text("span",key));
@@ -149,7 +155,7 @@ async function explore(item,action,path=[],page=0,query="",openFirst=false){
   for(const entry of data.rows){
     const row=document.createElement("div");row.className="line";
     const name=((scan||query)?entry.path.join(" / "):entry.path.at(-1))+(entry.filesystem?" · "+entry.filesystem:"");
-    if(entry.kind!=="unreadable"){
+    if(!item.destination&&["file","dir","directory","deleted"].includes(entry.kind)){
       const pick=document.createElement("input");pick.type="checkbox";pick.setAttribute("aria-label","Select "+name);
       const key=JSON.stringify(entry.path);
       lengths.set(key,entry.kind==="file"?entry.size:null);pick.checked=selected.has(key);
@@ -171,7 +177,7 @@ async function explore(item,action,path=[],page=0,query="",openFirst=false){
   box.onscroll=()=>sessionStorage.setItem("pos-"+key,String(box.scrollTop));
 }
 let providerFilter="All";
-const providerName=id=>id==="C"?"Card":id==="D+"?"Standard USB":"";
+const providerName=id=>id==="C"?"Card":id==="D+"?"Standard USB":id==="Image"?"Saved image":"";
 function sourceLine(item){
   return [providerName(item.provider),"USB port "+item.port.split("/").pop(),item.link_mbps&&item.link_mbps+" Mbit/s link",item.driver].filter(Boolean).join(" · ");
 }
@@ -181,10 +187,11 @@ function drive(item,busy,writable){
   if(busy)n.append(text("small","In use. New transfers queue automatically. Browse when the current read finishes."));
   else if(!item.eligible||!item.read_only)n.append(text("small",item.reason||"Waiting for read-only access."));
   const group=document.createElement("div");group.className="actions";
-  group.append(button("Browse",()=>explore(item,"browse",[],0,"",true)),button("Find deleted files",()=>explore(item,"deleted")));
+  group.append(button("Browse",()=>explore(item,"browse",[],0,"",true)),button("Find deleted files",()=>XelRecovery.drive(item,"fast")));
   for(const [action,label] of [["copy","Copy all files"],["image","Create disk image"],["recover","Recover deleted files"]]){
     group.append(button(label,async()=>{
 
+      if(action==="recover")return XelRecovery.drive(item,"advanced");
       await start(item,action);
     },false));
   }
@@ -257,12 +264,32 @@ function job(row){
   if(row.read_errors)n.append(text("p",row.read_errors+" unreadable sectors · "+size(row.missing_bytes)+" missing · See disk.map"));
   if(row.errors?.length)n.append(text("small",row.errors.at(-1)));
   if(row.reused)n.append(text("small",size(row.reused)+" reused"));
+  if(row.timings){
+    const timings=document.createElement("details");
+    timings.className="stage-times";
+    timings.append(text("summary","Transfer timings"));
+    const stages={read:"Reading the source",hash:"Calculating the checksum",write:"Writing the destination",
+      writer_wait:"Waiting for writes",hash_wait:"Waiting for checksums",flush:"Saving buffered data",
+      verify:"Verifying the output",verification_read:"Reading back the output"};
+    for(const [key,label] of Object.entries(stages)){
+      const seconds=row.timings[key];
+      if(Number.isFinite(seconds))timings.append(text("p",label+" · "+(seconds<.01?"< 0.01":seconds.toFixed(2))+" s"));
+    }
+    timings.append(text("small","Stages can overlap. Verification includes reading back the output."));
+    n.append(timings);
+  }
   const control=(label,action)=>button(label,async()=>{await usb({action,connection:row.connection,job:row.job});await refresh();});
   if(row.running)n.append(control("Pause","pause"));
   if(row.stage==="Queued")n.append(control("Move first","first"));
   if(!row.running&&(row.paused||row.retry||row.resume||(row.cancelled&&row.partial_found&&!row.revoked&&!row.image)))n.append(control("Resume","resume"));
   if(row.running||row.resume||row.paused)n.append(control("Stop","stop"));
-  if(row.image){const a=text("a","Browse saved image");a.href="/archive?image="+encodeURIComponent(row.image)+"#library-panel";n.append(a);}
+  if(row.image){
+    const id=encodeURIComponent(row.image),actions=text("div","");
+    actions.className="actions";
+    actions.append(link("Browse saved image","/?image="+id+"#browser"),
+      link("Image details","/archive?image="+id+"#library-panel"));
+    n.append(actions);
+  }
   return n;
 }
 let latest={};
@@ -282,37 +309,94 @@ for(const control of document.querySelectorAll(".repairUSB")){
   });
 }
 by("helper").onchange=handle(async()=>{await usb({action:"helper",enabled:by("helper").checked});await refresh();});
-let resources,lastCPU;
+let resources,lastCPU,vmBefore,vmEditing=false;
+const vmKeys=["vcpus","cores","threads","memory"];
+const vmCPU=v=>v.vcpus*v.cores*v.threads;
+const vmValues=()=>Object.fromEntries(vmKeys.map(key=>[key,Number(by("vm-"+key).value)]));
+const vmLabel=v=>v.vcpus+" × "+v.cores+" × "+v.threads+" = "+vmCPU(v)+" vCPU · "+v.memory+" MiB";
+function previewVM(){
+  const target=vmValues();
+  by("vm-plan").textContent=vmLabel(target)+(vmCPU(target)>resources.maximum.cpu?
+    " · More virtual processors than host logical processors.":"");
+}
+function currentVM(v){
+  vmBefore=v;
+  vmEditing=false;
+  for(const key of vmKeys)by("vm-"+key).value=v[key];
+  previewVM();
+}
+function previewLimits(){
+  if(!resources)return;
+  const cpu=Number(by("cpu").value),ram=Number(by("ram").value);
+  const {vm,guest,requested}=resources;
+  let plan="These app limits apply live. To resize the VM separately, use VM allocation.";
+  if(guest && (cpu>guest.cpu||ram>guest.ram_gib)){
+    if(vm){
+      const adjusted={...vm,cores:Math.max(vm.cores,Math.ceil(cpu/(vm.vcpus*vm.threads))),
+        memory:vm.memory+Math.max(0,Math.ceil(ram*1024)-Math.floor(guest.ram_gib*1024))};
+      plan="VM restart after active work finishes. Planned VM · "+vmLabel(adjusted)+". The page reconnects automatically.";
+    }else plan="The VM will grow and restart after active work finishes. This page reconnects automatically.";
+  }else if(!guest&&latest.method==="C"){
+    plan="Waiting for the VM allocation. Limits above the current VM capacity may require a restart.";
+  }else if(!guest){
+    plan=cpu!==requested.cpu||ram!==requested.ram_gib?
+      "Xel restarts after active work finishes. This page reconnects automatically.":"Transfer settings apply without a restart.";
+  }
+  by("limits-plan").textContent=plan;
+}
 function showLimits(data,fill){
   resources=data;
-  const k=data.kernel,p=data.requested,cap=data.maximum;
+  const k=data.kernel,p=data.requested,cap=data.maximum,v=data.vm;
   by("actual").textContent="Active now · "+(k.cpu??"Unknown")+" CPU · "+(k.memory_bytes?size(k.memory_bytes):"Unknown RAM")+" · "+p.slots+" transfer slots";
-  by("budget").textContent="Available · "+cap.cpu+" logical processors · "+Number(cap.ram_gib.toFixed(2))+" GiB";
-  if(data.physical)by("budget").textContent+=" · "+data.physical+" physical cores";
-  if(data.guest)by("budget").textContent+=" · VM now "+data.guest.cpu+" vCPU / "+data.guest.ram_gib.toFixed(2)+" GiB. Increasing beyond this restarts the Xel VM after active jobs finish.";
-  else if(latest.method==="D+")by("budget").textContent+=" · CPU and RAM changes restart the app after active jobs finish.";
-  if(latest.reader_vm)by("budget").textContent+=" · Separate card reader VM uses "+latest.reader_vm[0]+" vCPU / "+latest.reader_vm[1]+" GiB.";
-  by("system").textContent=(latest.combined?"Combined":latest.method||"C")+" · "+(latest.error||"USB service connected")+" · "+(latest.devices||[]).length+" drives · "+size(k.memory_used||0)+" memory in use";
+  by("budget").textContent=cap.cpu+" logical processors"+(data.physical?" · "+data.physical+" physical cores":"")+" · "+
+    Number((cap.ram_gib+(latest.reader_vm?.[1]||0)).toFixed(2))+" GiB";
+  by("vm-box").hidden=!v;
+  for(const control of by("vm-form").elements)control.disabled=!!data.vm_request;
+  by("vm-status").hidden=!(v||data.guest||latest.reader_vm);
+  if(v){
+    by("vm-status").textContent=(latest.combined?"Card reader VM · ":"VM · ")+vmLabel(v);
+    if(!vmEditing)currentVM(data.vm_request?.after||v);
+    by("vm-note").textContent=latest.combined?
+      "Resizing the card reader restarts the reader and updates the app after active jobs finish.":
+      "This restarts the VM after active jobs finish. Allow memory for the guest system in addition to the app limit.";
+  }else if(data.guest)by("vm-status").textContent="VM · "+data.guest.cpu+" vCPU · "+data.guest.ram_gib.toFixed(2)+" GiB usable";
+  else if(latest.reader_vm)by("vm-status").textContent="Card reader VM · "+latest.reader_vm[0]+" vCPU · "+latest.reader_vm[1]+" GiB";
+  by("system").textContent=(latest.combined?"Combined":latest.method||"C")+" · "+(latest.error||"USB service connected")+" · "+(latest.devices||[]).length+" drives";
   if(latest.smb)by("system").textContent+=" · "+latest.smb;
+  const usage=[k.memory_used==null?"Memory use unavailable":size(k.memory_used)+" in use"];
   if(Number.isFinite(k.cpu_usage_usec)){
     const now=performance.now();
     if(lastCPU&&now>lastCPU.time&&k.cpu_usage_usec>=lastCPU.count){
       const inUse=(k.cpu_usage_usec-lastCPU.count)/(1000*(now-lastCPU.time));
-      by("system").textContent+=" · "+inUse.toFixed(2)+" CPU in use";
+      usage.unshift(inUse.toFixed(2)+" CPU in use");
     }
     lastCPU={count:k.cpu_usage_usec,time:now};
   }
-  by("usage").textContent=by("system").textContent;
-  by("saved").textContent=data.pending?"Waiting for the server to apply the requested limits.":"Active limits verified.";
-  if(!fill)return;
-
-  for(const key of ["cpu","slots","profile","priority"])by(key).value=p[key];
-  by("ram").value=p.ram_gib;by("rate").value=p.rate_mib??"";
+  by("usage").textContent=usage.join(" · ");
+  if(data.vm_request)by("saved").textContent="VM change queued · "+vmLabel(data.vm_request.after)+". Xel will restart when transfers and previews finish, then reconnect here.";
+  else if(data.vm_feedback?.error)by("saved").textContent=data.vm_feedback.message;
+  else if(data.pending)by("saved").textContent=data.guest&&!data.vm_growth&&(p.cpu>data.guest.cpu||p.ram_gib>data.guest.ram_gib)?
+    "The VM is smaller than the saved app limits. Review the plan before applying the settings.":"Waiting for the server to apply the requested limits.";
+  else by("saved").textContent="Active limits verified.";
+  if(fill){
+    for(const key of ["cpu","slots","profile","priority"])by(key).value=p[key];
+    by("ram").value=p.ram_gib;by("rate").value=p.rate_mib??"";
+  }
+  previewLimits();
 }
-for(const key of ["cpu","ram","slots"])by(key).oninput=()=>{by("profile").value="Custom";};
+by("vm-form").oninput=()=>{vmEditing=true;previewVM();};
+by("vm-reset").onclick=()=>currentVM(resources.vm);
+by("vm-form").onsubmit=handle(async()=>{
+  const desired=vmValues();
+  const data=await request("performance/vm",{before:vmBefore,after:desired});
+  vmEditing=false;
+  showLimits(data,false);
+});
+for(const key of ["cpu","ram","slots"])by(key).oninput=()=>{by("profile").value="Custom";previewLimits();};
 by("profile").onchange=()=>{
-  const p=resources.profiles[by("profile").value];
+  const p=resources?.profiles[by("profile").value];
   if(p){by("cpu").value=p.cpu;by("ram").value=p.ram_gib;by("slots").value=p.slots;}
+  previewLimits();
 };
 by("limits").onsubmit=handle(async()=>{
   const data=await request("performance",{profile:by("profile").value,cpu:Number(by("cpu").value),
@@ -358,7 +442,7 @@ async function refresh(){
     by("release-warning").hidden=!warnings.length;
     by("release-warning").textContent=warnings.map(j=>"Check drive release · "+j.model+" · Refresh or use Repair USB service before disconnecting.").join("  ");
     const running=data.jobs.filter(j=>j.running).map(j=>j.connection);
-    const stamp=JSON.stringify([data.devices,running,writable,providerFilter,data.providers]);
+    const stamp=JSON.stringify([data.devices,running,writable,providerFilter,data.providers,poolStamp]);
     if(stamp!==last){
       const sources=by("source-filters");
       sources.hidden=!data.combined;
@@ -380,10 +464,16 @@ async function refresh(){
     by("throughput").textContent=running.length?rate(data.jobs.reduce((s,j)=>s+(j.running&&j.stage===j.phase&&now-j.updated<4?j.speed||0:0),0))+" · combined active speed":"";
     renderJobs();
     if(init||["#home","","#browser"].includes(location.hash))await loadLibrary();
-    if(init||location.hash==="#preferences")await pools();
+    if(init||location.hash==="#preferences"||by("explorer-storage").open)await pools();
     dashboard();
     showLimits(await request("performance"),!resources);
-    if(writable && (init||!by("path").textContent))await folders([]);
+    if(writable && (init||!by("path").textContent)){
+      const saved=JSON.parse(localStorage.getItem("xel-default-folder")||"null");
+      if(saved?.root===root){
+        try{await folders(saved.parts);}
+        catch{localStorage.removeItem("xel-default-folder");await folders([]);warn(Error("Default folder unavailable. Check the destination before copying."));}
+      }else await folders([]);
+    }
   }finally{loading=false;}
 }
 by("refresh").onclick=handle(refresh);
@@ -396,34 +486,8 @@ by("close").onclick=()=>{showSources(true);sequence++;selected.clear();sessionSt
   by("files").replaceChildren();location.hash="#drives";};
 let openFolder=null,images=[],filter=sessionStorage.getItem("job-filter")||"All",poolRows="",imageStamp="",lastView="";
 const link=(name,url)=>{const a=text("a",name);a.href=url;return a;};
-function renderTree(entries=[]){
-  const tree=by("tree");tree.replaceChildren(text("small","CONNECTED DRIVES"));
-  for(const item of latest.devices){
-    const node=button(item.label||item.model,()=>explore(item,"browse",[],0,"",true));
-    node.prepend(XelUI.icon("drive"));
-    node.disabled=!item.eligible||!item.read_only||item.released||item.blocked;
-    tree.append(node);
-    if(openFolder?.connection!==item.connection)continue;
-    const {path,action}=openFolder;
-    const go=p=>explore(item,action,p);
-    tree.append(button("All volumes",()=>go([])));
-    for(let i=0;i<path.length;i++){
-      const branch=button(path[i],()=>go(path.slice(0,i+1)));
-      branch.prepend(XelUI.icon("folder"));branch.className="branch";
-      if(i===path.length-1)branch.classList.add("active");
-      tree.append(branch);
-    }
-    for(const entry of entries.filter(e=>e.kind.startsWith("dir"))){
-      const child=button(entry.path.at(-1),()=>go(entry.path));child.className="child";
-      child.prepend(XelUI.icon("folder"));tree.append(child);
-    }
-  }
-  if(!latest.devices.length)tree.append(text("p",latest.error||"No drives connected."));
-  tree.append(text("small","SAVED IMAGES"));
-  for(const i of images)tree.append(link(i.label,"/archive?image="+encodeURIComponent(i.id)+"&browse=1#library-panel"));
-  tree.append(link("Image library","/archive#library-panel"),text("small","DESTINATIONS"));
-  for(const d of latest.destinations)tree.append(button(d.label,async()=>{await chooseRoot(d.id);location.hash="#destination";}));
-}
+function renderTree(entries=[]){XelExplorer.tree(entries);}
+by("folder-cancel").onclick=()=>by("explorer-folder").close();
 async function loadLibrary(){
   try{
     const rows=(await request("images")).images;
@@ -456,16 +520,14 @@ function dashboard(){
   recent.append(link("All reports","#reports"));list.append(tiles,split,recent);
 }
 function renderTools(){
-  for(const id of ["import","imaging","recovery"]){
+  for(const id of ["import","imaging"]){
     const list=by(id+"-actions");list.replaceChildren();
-    if(id==="recovery")list.append(link("Recover from a saved image","/archive#library-panel"));
     if(id==="imaging")list.append(text("p","Xel reader reads in order. GNU ddrescue prioritizes readable areas on damaged drives. Both create raw images."));
     for(const d of latest.devices){
       const n=text("article","");n.append(text("h2",d.model+" · "+size(d.bytes)),text("p",d.port));
       const tools=text("div","");tools.className="actions";
       if(id==="import")tools.append(button("Choose files",()=>explore(d,"browse",[],0,"",true)),button("Copy all files",()=>start(d,"copy"),false));
       if(id==="imaging")tools.append(button("Create disk image",()=>start(d,"image"),false),button("Image first, then recover",()=>start(d,"image",[],true)));
-      if(id==="recovery")tools.append(button("Find deleted files",()=>explore(d,"deleted")),button("Recover deleted files",()=>start(d,"recover"),false));
       if(!d.eligible||!d.read_only||d.released||d.blocked){
         for(const b of tools.children)b.disabled=true;
         n.append(text("p",d.reason||"Check this drive in Connected drives."));
@@ -513,7 +575,9 @@ function renderJobs(){
   const category=j=>j.running?(j.scheduled>Date.now()/1000?"Scheduled":"Active"):j.errors?.length||j.cancelled||j.release==="pending"||j.paused||j.resume||j.retry||j.skipped||j.missing_bytes?"Needs attention":"Completed";
   const list=latest.jobs.filter(j=>!hidden.has("usb:"+j.job)&&(filter==="All"||category(j)===filter));
   const focus=document.activeElement,jobId=focus.closest("[data-job]")?.dataset.job;
+  const expanded=new Set([...by("transfers").querySelectorAll(".stage-times[open]")].map(el=>el.closest("[data-job]").dataset.job));
   by("transfers").replaceChildren(...(list.length?list.map(j=>historyCard(job(j),"usb:"+j.job)):[text("p","No transfers yet.")]));
+  for(const el of by("transfers").querySelectorAll(".stage-times"))el.open=expanded.has(el.closest("[data-job]").dataset.job);
   if(!latest.archive)by("transfers").append(text("p","Image job status unavailable. Reconnecting…"));
   for(const j of latest.archive||[]){
     if(hidden.has("archive:"+j.id))continue;
@@ -532,7 +596,7 @@ function renderJobs(){
   }
   if(jobId&&!focus.isConnected){
     const same=[...by("transfers").children].find(a=>a.dataset.job===jobId);
-    [...(same?.querySelectorAll("button,a,input")||[])].find(el=>el.textContent===focus.textContent)?.focus({preventScroll:true});
+    [...(same?.querySelectorAll("button,a,input,summary")||[])].find(el=>el.textContent===focus.textContent)?.focus({preventScroll:true});
   }
   const reports=by("summary"),stamp=JSON.stringify(latest.jobs.filter(j=>!j.running));
   if(stamp===reportStamp)return;
@@ -636,11 +700,13 @@ async function start(item,action,selection=[],chain=false){
     try{
       const when=by("copy-when").value;
       await request("usb",{action,root:chooser.value,parts:path,folder:name.value.trim(),direct:selectedCopy&&!by("keep-tree").checked,
-        connection:item.connection,selection,when:when?Math.floor(new Date(when).getTime()/1000):0,chain,
+        connection:item.connection,image:item.image,selection,when:when?Math.floor(new Date(when).getTime()/1000):0,chain,
         engine:dialog.querySelector("[name=reader]:checked").value,retries:Number(by("copy-retries").value)});
       submitted=true;by("when").value="";dialog.close();filter="All";sessionStorage.removeItem("job-filter");
       for(const tab of by("filters").children)tab.setAttribute("aria-pressed",tab.textContent==="All");
-      location.hash="#jobs";await refresh();
+      if(item.image)by("files").prepend(text("p","Copy queued. See Transfers for progress."));
+      else location.hash="#jobs";
+      await refresh();
     }catch(err){error.textContent=err.message;if(submitted)warn(err);}
     finally{busy=submit.disabled=false;}
   };
@@ -652,6 +718,7 @@ function navigate(restore=true){
   const view=views.find(el=>el.dataset.view===current)||views[0];
   if(lastView&&lastView!==view.dataset.view)sessionStorage.setItem("scroll-"+lastView,String(window.scrollY));
   for(const el of views)el.hidden=el!==view;
+  if(lastView==="browser"&&view.dataset.view!=="browser"){sequence++;openFolder=null;}
   lastView=view.dataset.view;
   for(const a of document.querySelectorAll("#rail nav a")){
     if(a.hash==="#"+lastView)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");
@@ -659,10 +726,19 @@ function navigate(restore=true){
   const heading=view.querySelector("h1");document.title=heading.textContent+" · Xel";
   heading.focus({preventScroll:true});window.scrollTo(0,Number(sessionStorage.getItem("scroll-"+lastView)||0));
   if(lastView==="preferences")pools();
+  if(lastView==="recovery")window.XelRecovery?.enter();
   if(lastView==="browser"&&restore){
+    const requested=new URLSearchParams(location.search).get("image");
+    if(requested){
+      const item=XelExplorer.lookup("image:"+requested);
+      history.replaceState(null,"","/#browser");
+      if(item)explore(item,"browse",[],0,"",true);
+      else by("files").textContent="Saved image unavailable. Choose a listed image.";
+      return;
+    }
     const key=history.state?.folder||sessionStorage.getItem("xel-browser");
     if(key){
-      const o=JSON.parse(key),item=latest.devices.find(d=>d.connection===o.connection);
+      const o=JSON.parse(key),item=XelExplorer.lookup(o.connection);
       if(!item){showSources(true);by("files").textContent="This connection has ended. Select a current source.";return;}
       if(JSON.stringify(openFolder)!==key)explore(item,o.action,o.path,o.page,o.query);
     }
@@ -676,6 +752,8 @@ async function tick(){
     await refresh();
     if(!ready){navigate();ready=true;}
     if(by("error").dataset.connection){by("error").hidden=true;delete by("error").dataset.connection;}
-  }catch(e){warn(Error("Reconnecting. Displayed information may be out of date. "+e.message));by("error").dataset.connection="1";}
+  }catch(e){warn(Error(resources?.vm_request||resources?.pending?
+      "Xel is reconnecting after the resource change. Your current view will reopen automatically.":
+      "Reconnecting. Displayed information may be out of date. "+e.message));by("error").dataset.connection="1";}
 }
 tick();setInterval(()=>{if(!document.hidden)tick();},2000);

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Xel USB Importer</title><link rel="stylesheet" href="/assets/usb.css"><link rel="stylesheet" href="/assets/workspace.css"><script defer src="/assets/workspace.js"></script><script defer src="/assets/usb.js"></script></head>
+<title>Xel USB Importer</title><link rel="stylesheet" href="/assets/usb.css"><link rel="stylesheet" href="/assets/workspace.css"><script defer src="/assets/workspace.js"></script><link rel="stylesheet" href="/assets/explorer.css"><script defer src="/assets/explorer.js"></script><script defer src="/assets/usb.js"></script><link rel="stylesheet" href="/assets/recovery.css"><script defer src="/assets/recovery.js"></script></head>
 <body class="operator"><main><p id="error" role="alert" hidden></p><div id="home" hidden>
 <section data-view="home" hidden><h1 tabindex="-1">Dashboard</h1><p class="lead">Drives, storage and transfer activity at a glance.</p>
 <div id="overview"></div>
@@ -8,12 +8,18 @@
 <section data-view="drives" hidden><h1 tabindex="-1">Connected drives</h1><p class="lead">Browse your files or choose a drive to copy, image or recover.</p>
 <div class="line"><button class="secondary repairUSB">Repair USB service</button><button id="refresh" class="secondary">Refresh</button><span id="health" role="status"></span></div><div id="source-filters" class="line tabs" hidden></div><p id="release-warning" role="status" hidden></p><div id="drives"></div>
 </section>
-<section data-view="browser" hidden><h1 tabindex="-1">File explorer</h1><p class="lead">Browse a connected drive or open a saved image.</p>
+<section data-view="browser" hidden><h1 tabindex="-1">File explorer</h1><p class="lead">Open a drive or image to copy files. Browse a destination to create folders or choose a default.</p>
 <section id="browser" class="explorer"><button id="sources-toggle" aria-controls="tree" aria-expanded="true" class="secondary">Drives, images and destinations</button><aside id="tree"></aside><div class="listing">
 <div class="line"><strong id="title">Choose a source</strong><button class="secondary" id="close">Close</button></div>
-<form id="search" class="line"><input id="query" type="search" aria-label="Search files" placeholder="Name or path"><button>Search</button>
+<form id="search" class="line" hidden><input id="query" type="search" aria-label="Search files" placeholder="Name or path"><button>Search</button>
 <select aria-label="Sort files" id="order"><option>Name</option><option>Size</option><option>Type</option></select></form>
-<div id="files"><p>Select a drive or image to see its folders.</p></div></div></section>
+<div id="files" aria-live="polite"><p>Choose a drive, image or destination to see its contents.</p></div></div></section>
+<dialog id="explorer-storage" aria-label="Manage storage pools"><form method="dialog"><button class="secondary">Done</button></form></dialog>
+<dialog id="explorer-folder" aria-labelledby="folder-title"><form id="folder-create">
+<h2 id="folder-title">New folder</h2><p id="folder-parent"></p>
+<label>Folder name<input id="explorer-name" required autofocus autocomplete="off"></label>
+<p id="folder-error" role="alert"></p><div class="actions"><button type="button" class="secondary" id="folder-cancel">Cancel</button><button id="folder-submit">Create folder</button></div>
+</form></dialog>
 </section>
 <section data-view="destination" hidden><h1 tabindex="-1">Storage destinations</h1><p class="lead">Choose a default for new jobs. Existing jobs keep their destinations.</p>
 <section id="destination"><h2>Save to TrueNAS</h2><label>Import location<select id="destinations"></select></label><p id="space"></p>
@@ -33,27 +39,40 @@
 </section>
 <section data-view="preferences" hidden><h1 tabindex="-1">Settings</h1><p class="lead">Manage Xel on this TrueNAS server.</p>
 <div class="settings-grid"><div class="panel categories"><strong>Storage pools</strong><a href="#destination">Folders</a><a href="#devices">Device history</a><a href="#limits">Performance</a><a href="#jobs">Transfers</a><a href="/archive#settings-panel">Archive settings</a><a href="#diagnostics">Diagnostics</a><a href="#guide">Setup guide</a></div>
-<section id="preferences" class="panel"><div class="line"><h2>Storage pools</h2><button id="rescan" class="secondary">Scan pools</button></div>
+<section id="preferences" class="panel"><div id="pool-controls"><div class="line"><h2>Storage pools</h2><button id="rescan" class="secondary">Scan pools</button></div>
 <p id="pool-message" role="status"></p><div id="inventory"></div><div id="pools"></div>
 <p>Changes apply to new transfers. Active transfers keep their destinations.</p><form id="add-destination"><label>Storage pool and dataset<select id="choose-pool"></select></label>
 <label>New destination folder<input id="new-destination" required></label><button>Create and use destination</button></form>
-<p id="destination-status" role="status"></p>
+<p id="destination-status" role="status"></p></div>
 <p>To change USB sources, open setup and choose 7. Select C, D+ or Combined to use both.</p><p id="helper-row" hidden><label><input id="helper" type="checkbox"> Use standard USB ports</label></p>
 <button class="secondary repairUSB">Repair USB service</button></section></div>
 </section>
 <section data-view="limits" hidden><h1 tabindex="-1">Performance</h1><p class="lead">Adjust resources and see what TrueNAS actually applied.</p>
-<div class="split"><div class="panel"><h2>Resource settings</h2><form id="limits">
+<div class="split"><div class="panel"><h2>App limits</h2><form id="limits">
 <label>Profile<select id="profile"><option>Eco</option><option>Balanced</option><option>Performance</option><option>Intensive</option><option>Custom</option></select></label>
-<label>CPU cores<input type="number" step="any" min="0" id="cpu" required></label>
+<label>CPU allowance<input type="number" step="any" min="0" id="cpu" required></label>
 <label>Memory (GiB)<input type="number" step="any" min="0" id="ram" required></label>
 <label>Concurrent transfers<input type="number" min="1" id="slots" required></label>
 <label>New job priority<select id="priority"><option value="background">Background</option><option value="normal">Normal</option><option value="high">High</option></select></label>
 <label>Shared speed (MiB/s)<input id="rate" placeholder="Unlimited" type="number" min="0" step="any"></label>
-<button>Apply settings</button></form>
-<p>Editing a number switches to Custom. Fewer slots let current transfers finish. Speed is shared across USB transfers. A blank speed allows full speed.</p>
+<p id="limits-plan" role="status"></p><button>Apply settings</button></form>
+<p>CPU and memory are app limits. A blank speed allows full speed. Fewer transfer slots let current jobs finish.</p>
 <p id="saved" role="status"></p>
-</div><div class="panel"><h2>Live resources</h2><p id="actual" role="status"></p><p id="budget"></p>
-<p id="usage"></p></div></div>
+</div><div class="panel"><h2>Live resources</h2>
+<strong>Server capacity</strong><p id="budget"></p><p id="vm-status" hidden></p>
+<strong>Applied app limits</strong><p id="actual" role="status"></p>
+<strong>Current app usage</strong><p id="usage"></p>
+<details id="vm-box" hidden><summary>VM allocation</summary>
+<p id="vm-note"></p>
+<form id="vm-form">
+<label>Virtual CPU sockets<input type="number" id="vm-vcpus" min="1" required></label>
+<label>Cores per socket<input type="number" id="vm-cores" min="1" required></label>
+<label>Threads per core<input type="number" id="vm-threads" min="1" required></label>
+<label>VM memory (MiB)<input type="number" id="vm-memory" min="1" required></label>
+<p id="vm-plan" role="status"></p>
+<div class="line"><button>Resize VM and restart when idle</button><button type="button" class="secondary" id="vm-reset">Use current values</button></div>
+</form></details>
+</div></div>
 </section>
 <section data-view="devices" hidden><h1 tabindex="-1">Device history</h1><p class="lead">Review current and previous USB connections.</p>
 <div class="panel" id="devices"><div id="seen"></div></div>
@@ -72,7 +91,50 @@
 <div id="imaging-actions"></div>
 </section>
 <section data-view="recovery" hidden><h1 tabindex="-1">Deleted-file recovery</h1><p class="lead">Search a connected drive or a saved image. Recovered files are saved separately.</p>
-<div id="recovery-actions"></div>
+<div id="rec">
+<div class="panel choose">
+<label>Source<select id="rs-source"></select><small>Connected USB drive or saved image</small></label>
+<label class="choice"><input name="rmode" type="radio" value="fast" checked> Fast recovery<small>Find deleted records with original names and folders where available.</small></label>
+<label class="choice"><input name="rmode" type="radio" value="advanced"> Advanced recovery<small>Try all compatible methods. A full drive scan can take hours.</small></label>
+<button id="rs-scan">Start scan</button>
+<details id="rs-tools"><summary>Methods and scan details</summary>
+<label>Manual method<select id="rs-manual">
+<option value="signature">File signatures</option><option value="photorec">PhotoRec, whole source</option>
+<option value="free">PhotoRec, FAT16 free space</option><option value="partition">Find lost FAT16 partition</option>
+<option value="unearth">Unearth for ext4</option></select></label>
+<button class="secondary" id="rs-run">Run this method</button>
+<p id="rs-help"></p><div id="rs-methods"></div></details>
+<div id="rs-status" role="status">Choose a source to begin.</div>
+<button id="rs-stop" hidden class="secondary">Stop</button>
+<button id="rs-resume" hidden>Resume scan</button>
+<progress id="rs-meter" hidden></progress>
+</div>
+<p role="alert" hidden id="rs-error"></p>
+<div class="rs-work">
+<section class="panel rs-main"><div class="rs-line"><h2>Found files <span id="rs-count"></span></h2>
+<button class="secondary" id="rs-open">Open saved results</button><button id="rs-save" disabled>Save results</button></div>
+<div class="rs-line" id="rs-saved" hidden><label>Results for this image<select id="rs-list"></select></label><button id="rs-load">Open results</button></div>
+<div class="rs-line" id="rs-naming" hidden><label>Result name<input id="rs-name" placeholder="Name this search"></label><button id="rs-confirm">Save</button></div>
+<div id="rs-note" role="status"></div>
+<div class="rs-line"><input id="rs-filter" type="search" aria-label="Filter results" placeholder="Search name, extension or folder">
+<button class="secondary" id="rs-all">Select matches</button><button class="secondary" id="rs-clear">Clear selection</button></div>
+<div id="rs-files"></div>
+<div class="rs-line" id="rs-pages" hidden><button class="secondary" id="rs-prev">Previous</button><span id="rs-page"></span><button class="secondary" id="rs-next">Next</button></div>
+<div id="rs-preview" hidden><div class="rs-line"><strong id="rs-title"></strong><button class="secondary" id="rs-hex">Hex view</button><button class="secondary" id="rs-close">Close preview</button></div>
+<p id="rs-evidence"></p><pre id="rs-text"></pre><canvas role="img" aria-label="Recovered file preview" hidden id="rs-picture"></canvas></div>
+</section>
+<section class="panel rs-dest"><h2>Save recovered files</h2>
+<label>Destination<select id="rs-root"></select></label>
+<div class="rs-line"><strong id="rs-path"></strong><button id="rs-up" class="secondary">Up</button></div>
+<div id="rs-folders"></div>
+<label>New folder (optional)<input id="rs-folder" placeholder="Leave blank to use this folder"></label>
+<button id="rs-create" class="secondary">Create folder</button>
+<p>Existing files stay intact. Conflicting names are skipped and reported.</p></section>
+</div>
+<footer class="panel rs-line"><div><strong id="rs-selected">0 selected</strong><small id="rs-output"></small></div>
+<button id="rs-recover" disabled>Recover selected</button></footer>
+</div>
+
 </section>
 <section data-view="guide" hidden><h1 tabindex="-1">Setup guide</h1><p class="lead">Optional help for using Xel.</p>
 <div class="panel categories"><a href="#preferences">1. Choose storage in Settings</a><p>Select an online pool. Choose Set up for a new pool or Reconnect for an existing Xel location.</p><a href="#browser">2. Open File explorer</a><p>Choose your drive, open a folder, select files and choose Copy selected. Check the destination before starting.</p><a href="#imaging">3. Create a disk image</a><p>Choose an engine, target and image folder. Check the result in Transfers before releasing the drive.</p><a href="/archive#library-panel">4. Browse saved images</a><p>Open an image to browse folders, extract files or recover deleted entries without reconnecting the drive.</p><a href="#reports">5. Check reports</a></div>

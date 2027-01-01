@@ -135,6 +135,8 @@
 <section id="image-detail-panel" class="panel wide" hidden>
 <div class="intro"><h2>Recover from a disk image</h2><button id="image-close" class="secondary">Back to images</button></div><div class="source-heading"><div data-icon="disk" id="image-title"></div><button id="recovery-theme" class="secondary" aria-pressed="false">Dark mode</button></div>
 <div class="managed-actions" hidden id="image-actions">
+<a id="open-explorer">Browse and copy in File Explorer</a>
+<a id="open-recovery">Deleted-file recovery</a>
 <button id="image-remove" class="secondary">Remove from library</button><button id="image-delete" class="danger">Delete image only</button>
 <small>Removing a listing keeps the file on disk.</small></div>
 <dialog id="delete-dialog" aria-labelledby="delete-title"><h2 id="delete-title">Delete this image file?</h2>
@@ -142,6 +144,7 @@
 <p>Only this image file will be permanently deleted.</p><p>Recovered, extracted and imported files, maps and reports stay untouched.</p>
 <p role="alert" id="delete-error"></p>
 <button id="cancel-image-delete" autofocus class="secondary">Cancel</button> <button class="danger" id="confirm-image-delete">Delete image only</button></dialog>
+<p><strong>Individual tools</strong> · Inspect records for known names. Signature search and PhotoRec look for file contents when names are missing. The whole image includes existing files. Free space checks unused areas on FAT16, an older disk format. Find a lost FAT16 partition when the volume is missing. Unearth checks ext4 metadata. Hex viewer shows the original bytes.</p>
 <div class="scan-choices">
 <button id="search-lost" data-icon="recover">Search for lost files</button>
 <button id="image-inspect" class="secondary">Browse image</button>
