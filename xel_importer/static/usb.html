@@ -96,7 +96,7 @@
 <label>Source<select id="rs-source"></select><small>Connected USB drive or saved image</small></label>
 <label class="choice"><input name="rmode" type="radio" value="fast" checked> Fast recovery<small>Find deleted records with original names and folders where available.</small></label>
 <label class="choice"><input name="rmode" type="radio" value="advanced"> Advanced recovery<small>Try all compatible methods. A full drive scan can take hours.</small></label>
-<button id="rs-scan">Start scan</button>
+<button id="rs-scan" title="Search the selected source. No recovered files are written until you choose Recover selected.">Start scan</button>
 <details id="rs-tools"><summary>Methods and scan details</summary>
 <label>Manual method<select id="rs-manual">
 <option value="signature">File signatures</option><option value="photorec">PhotoRec, whole source</option>
@@ -105,15 +105,15 @@
 <button class="secondary" id="rs-run">Run this method</button>
 <p id="rs-help"></p><div id="rs-methods"></div></details>
 <div id="rs-status" role="status">Choose a source to begin.</div>
-<button id="rs-stop" hidden class="secondary">Stop</button>
+<button id="rs-stop" title="Stop this operation. Keep existing results and completed files." hidden class="secondary">Stop</button>
 <button id="rs-resume" hidden>Resume scan</button>
 <progress id="rs-meter" hidden></progress>
 </div>
 <p role="alert" hidden id="rs-error"></p>
 <div class="rs-work">
 <section class="panel rs-main"><div class="rs-line"><h2>Found files <span id="rs-count"></span></h2>
-<button class="secondary" id="rs-open">Open saved results</button><button id="rs-save" disabled>Save results</button></div>
-<div class="rs-line" id="rs-saved" hidden><label>Results for this image<select id="rs-list"></select></label><button id="rs-load">Open results</button></div>
+<button class="secondary" id="rs-recent" title="Reopen unsaved or interrupted searches for this source.">Recent scans</button><button class="secondary" id="rs-open">Open saved results</button><button id="rs-save" title="Store this result list, selection and filter with the original image." disabled>Save results</button></div>
+<div class="rs-line" id="rs-saved" hidden><label>Results for this source<select id="rs-list"></select></label><button id="rs-load">Open results</button></div>
 <div class="rs-line" id="rs-naming" hidden><label>Result name<input id="rs-name" placeholder="Name this search"></label><button id="rs-confirm">Save</button></div>
 <div id="rs-note" role="status"></div>
 <div class="rs-line"><input id="rs-filter" type="search" aria-label="Filter results" placeholder="Search name, extension or folder">
@@ -137,7 +137,7 @@
 
 </section>
 <section data-view="guide" hidden><h1 tabindex="-1">Setup guide</h1><p class="lead">Optional help for using Xel.</p>
-<div class="panel categories"><a href="#preferences">1. Choose storage in Settings</a><p>Select an online pool. Choose Set up for a new pool or Reconnect for an existing Xel location.</p><a href="#browser">2. Open File explorer</a><p>Choose your drive, open a folder, select files and choose Copy selected. Check the destination before starting.</p><a href="#imaging">3. Create a disk image</a><p>Choose an engine, target and image folder. Check the result in Transfers before releasing the drive.</p><a href="/archive#library-panel">4. Browse saved images</a><p>Open an image to browse folders, extract files or recover deleted entries without reconnecting the drive.</p><a href="#reports">5. Check reports</a></div>
+<div class="panel categories"><a href="#preferences">1. Choose storage in Settings</a><p>Select an online pool. Choose Set up for a new pool or Reconnect for an existing Xel location.</p><a href="#browser">2. Open File explorer</a><p>Choose your drive, open a folder, select files and choose Copy selected. Check the destination before starting.</p><a href="#imaging">3. Create a disk image</a><p>Choose an engine, target and image folder. Check the result in Transfers before releasing the drive.</p><a href="#browser">4. Browse saved images</a><p>Choose an image and use Copy to for existing files. Under Destinations, opening a folder only shows its contents. Use for new transfers changes your default.</p><a href="#recovery">5. Recover deleted files</a><p>Fast reads directory records. Advanced also examines file contents. Save results keeps matches with a saved image. Recover selected writes copies to the destination shown.</p><a href="#reports">6. Check reports</a></div>
 </section>
 </div></main>
 <dialog id="copy-dialog" aria-labelledby="copy-title"><form id="copy-form">

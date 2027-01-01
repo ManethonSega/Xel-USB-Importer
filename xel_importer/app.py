@@ -676,7 +676,9 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
         refresh_dplus_review()
         with db.connect() as conn:
             roots=[dict(r) for r in conn.execute("SELECT roots.id,label FROM roots JOIN root_grants ON roots.id=root_id WHERE user_id=?",(uid,))]
+        labels=managed_usb.locations() if managed else {}
         for r in roots:
+            r["label"]=labels.get(r["id"],r["label"])
             try:
                 with storage.directory(db,uid,r["id"],[]) as (_,fd):
                     r["available"]=True

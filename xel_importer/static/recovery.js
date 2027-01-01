@@ -16,7 +16,7 @@ window.XelRecovery=(()=>{
     };
   }
   function controls(){
-    for(const k of ["scan","run","open","load","confirm","save","all","recover","resume"])
+    for(const k of ["scan","run","open","recent","load","confirm","save","all","recover","resume"])
       el(k).disabled=waiting||!source();
     el("scan").textContent=run?"Scan again":"Start scan";
     el("source").disabled=waiting;
@@ -144,6 +144,7 @@ window.XelRecovery=(()=>{
       tick.onchange=()=>{if(tick.checked)chosen.add(e.id);else chosen.delete(e.id);controls();};
       name.append(tick," "+e.name,text("small",e.methods.join(" + ")+" · "+size(e.size)));
       name.title=e.note||"";
+      if(e.note)name.append(text("small",e.note));
       const folder=parent.length?button(parent.join("/")+" · Select folder",()=>select(parent)):text("span","Root");
       const show=button("Preview",()=>inspect(e));show.disabled=waiting;folder.disabled=waiting;
       row.append(name,folder,show);list.append(row);
@@ -160,7 +161,7 @@ window.XelRecovery=(()=>{
       if(mode)mode.checked=true;
       else el("manual").value=r.mode;
       chosen.clear();for(const id of r.selected)chosen.add(id);
-      label("note","Saved results opened. No new scan.");
+      label("note",r.name?"Saved results opened. No new scan.":"Scan reopened.");
       if(r.query){el("filter").value=r.query;return update();}
     }
     listing=r;waiting=r.busy;
@@ -172,6 +173,7 @@ window.XelRecovery=(()=>{
     label("count","("+r.total+")");label("page","Page "+(page+1));
     el("pages").hidden=!page&&!r.more;el("next").disabled=!r.more;el("prev").disabled=!page;
     rows();controls();
+    if(!waiting&&r.methods&&Object.values(r.methods).some(v=>String(v).startsWith("Incomplete")))el("tools").open=true;
     if(waiting)timer=setTimeout(poll,1000);
   }
   async function poll(){
@@ -202,13 +204,15 @@ window.XelRecovery=(()=>{
     run=snapshot.session;
     label("note","Saved with this image · "+el("name").value);el("naming").hidden=true;
   });
-  bind("open",async()=>{
-    const old=source(),r=await call("saved",binding());
+  async function historyList(kind){
+    const old=source(),r=await call(kind,binding());
     if(old!==source())return;
-    el("list").replaceChildren(...r.sessions.map(s=>new Option(s.name+" · "+s.mode+" · "+new Date(s.created*1000).toLocaleString(),s.session)));
+    el("list").replaceChildren(...r.sessions.map(s=>new Option((s.name||"Unsaved scan")+" · "+s.mode+" · "+new Date(s.created*1000).toLocaleString(),s.session)));
     el("saved").hidden=!r.sessions.length;
-    label("note",r.sessions.length?"":"No results saved for this image yet.");
-  });
+    label("note",r.sessions.length?"":kind==="saved"?"No results saved for this image yet.":"No recent unsaved scans for this source.");
+  }
+  bind("open",()=>historyList("saved"));
+  bind("recent",()=>historyList("recent"));
   bind("load",async()=>{const id=el("list").value;reset();run=id;await update(true);});
   controls();
   if(lastView==="recovery")enter();

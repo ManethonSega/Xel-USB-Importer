@@ -29,6 +29,7 @@ xel_importer/dplus_profile.py
 xel_importer/dplus_service.py
 xel_importer/dplus_slot.py
 xel_importer/engine_identity.py
+xel_importer/explorer.py
 xel_importer/filesystems.py
 xel_importer/fixtures.py
 xel_importer/format_candidates.py
@@ -68,6 +69,7 @@ xel_importer/queue_mount.py
 xel_importer/raw_fixture.py
 xel_importer/recovery_catalog.py
 xel_importer/recovery_scan.py
+xel_importer/recovery_workspace.py
 xel_importer/review_session.py
 xel_importer/reviewed_imaging.py
 xel_importer/reviewed_import.py

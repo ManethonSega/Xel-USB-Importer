@@ -89,9 +89,14 @@ class Workspace:
 
     def request(self,p):
         action=p.get('action')
-        if action in ('scan','saved'):
+        if action in ('scan','saved','recent'):
             source,binding=self.source(p)
             with self.db.connect() as c:
+                if action=='recent':
+                    return {'sessions':[dict(r) for r in c.execute(
+                        """SELECT id AS session,created,mode FROM recovery_runs_r5
+                           WHERE source=? AND binding=? AND name IS NULL ORDER BY created DESC""",
+                        (source,json.dumps(binding,sort_keys=True)))]}
                 if action=='saved':
                     return {'sessions':[dict(r) for r in c.execute(
                         """SELECT id AS session,name,created,mode FROM recovery_runs_r5
@@ -126,8 +131,9 @@ class Workspace:
                         (*args,PAGE,page*PAGE))]
                     current=c.execute('SELECT status FROM recovery_runs_r5 WHERE id=?',(run,)).fetchone()[0]
                 status=dict(task.status) if task else json.loads(current)
-                if task and task.writing:
-                    base,transfer=task.writing
+                writing=task.writing if task else None
+                if writing:
+                    base,transfer=writing
                     status['done']=base+transfer.get('file_done',0)
                 if not task and status.get('working'):status.update(stage='Interrupted',working=False)
                 return dict(status,busy=bool(task),progressTotal=status.get("total",0),entries=entries,total=total,page=page,
@@ -291,6 +297,13 @@ class Task(threading.Thread):
 
     def records(self,reader):
         reader.inventory()
+        for volume in reader.volumes:
+            if volume.status=='readable' and volume.filesystem in ('fat16','fat32','ntfs','exfat'):
+                note='Search deleted filesystem records'
+            elif volume.status=='readable' and volume.filesystem=='ext4':
+                note='Use Advanced for ext4 on a saved image'
+            else:note=volume.reason if volume.status!='readable' else 'Deleted records unavailable for this format'
+            self.status['methods'][volume.id+' · '+volume.filesystem]=note
         records=reader.deleted_inventory()
         batch=[]
         for vid,entries in records.items():
@@ -322,8 +335,14 @@ class Task(threading.Thread):
             (max(0,offset-scan.OVERLAP),min(offset+scan.STEP,self.size))
             for offset in range(state['offset'],self.size,scan.STEP))
         def photo_search(block):
-            return scan.native_scan_state(native_recovery.execute(
-                'photorec',block,'whole',self.check), 'whole',0,len(block))
+            while self.check():
+                try:
+                    return scan.native_scan_state(native_recovery.execute(
+                        'photorec',block,'whole',self.check), 'whole',0,len(block))
+                except SourceDenied as exc:
+                    if str(exc)!='Another confined native stage is active':raise
+                    self.waiting('Waiting for the previous native search to finish.')
+                    self.cancel.wait(.4)
         with ThreadPoolExecutor(max_workers=1,thread_name_prefix='xel-photorec') as pool:
             for start,end in windows:
                 self.check()
@@ -368,10 +387,19 @@ class Task(threading.Thread):
         native=native_recovery.available() and self.binding['sector']==512
         self.status.update(stage='Checking directory records',done=0,total=self.size)
         def attempt(label,fn):
+            previous=self.checkpoint.get('completed',{})
+            if label in previous:
+                methods[label]=previous[label]
+                return
             self.status['stage']=label
             try:
                 result=fn()
                 methods[label]='Finished' if result is None else result
+                # Metadata inventory reconstructs the reader's volume objects.
+                # Independent extraction stages do not need to be rerun.
+                if label.startswith('Unearth ') or label=='FAT16 free space':
+                    self.checkpoint.setdefault('completed',{})[label]=methods[label]
+                    self.store(label,[],checkpoint=self.checkpoint)
             except (SourceDenied,ImportDenied) as exc:
                 self.check()
                 if isinstance(exc,(verified_image.IntegrityDenied,nr.NativeReleaseUnconfirmed)):raise
@@ -507,7 +535,9 @@ class Task(threading.Thread):
                         tmp='.xel-'+job+'-'+hashlib.sha256(os.fsencode(name)).hexdigest()+'.partial'
                         try:os.stat(tmp,dir_fd=dest,follow_symlinks=False)
                         except FileNotFoundError:pass
-                        else:row['resuming']=True
+                        else:
+                            try:os.stat(name,dir_fd=dest,follow_symlinks=False)
+                            except FileNotFoundError:row['resuming']=True
                         check()
                         try:
                             self.writing=(self.status["done"],row)
