@@ -65,6 +65,7 @@ with sync_playwright() as pw:
                 return route.fulfill(json={"images":[]})
             if path=="/api/storage-pools":
                 return route.fulfill(json={"pools":[],"pending":None,"message":""})
+            if path=="/api/recovery":return route.fulfill(json={"jobs":[]})
             if path=="/api/usb":
                 if route.request.method=="POST":return route.fulfill(json={"names":[]})
                 return route.fulfill(json=dict(method="D+" if method=="Combined" else method,combined=method=="Combined",providers={"C":"online","D+":"online"},error="",free=18*2**40,connected=True,
@@ -93,7 +94,8 @@ with sync_playwright() as pw:
         def limits():
             if page.locator("#menu").is_visible():
                 page.locator("#menu").click()
-            page.locator('#rail a[href="#limits"]').click()
+            page.locator('#rail a[href="#preferences"]').click()
+            page.locator('#settings-menu a[href="#preferences/limits"]').click()
             page.locator("#cpu").wait_for()
             for unrelated in ("#drives","#browser","#transfers"):
                 assert not page.locator(unrelated).is_visible(), unrelated

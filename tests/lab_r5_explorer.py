@@ -73,7 +73,7 @@ def browser(client, image, output, method):
             page.locator('#explorer-storage').get_by_text('Done').click()
             expect(page.locator('#explorer-storage')).not_to_be_visible()
             assert page.url.endswith('#browser')
-            page.evaluate("location.hash='destination'")
+            page.evaluate("location.hash='preferences/folders'")
             page.locator('#new').fill('Small')
             page.locator('#mkdir button').click()
             expect(page.locator('#path')).to_contain_text('Small')

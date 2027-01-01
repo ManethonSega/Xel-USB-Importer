@@ -36,3 +36,30 @@
 #rs-note:empty{display:none}
 @media(max-width:1190px){#rec .choose{grid-template-columns:1fr 1fr}#rs-status{grid-column:1/-1}#rec .rs-work{grid-template-columns:minmax(0,1.5fr) minmax(235px,1fr)}#rec .rs-row{grid-template-columns:1fr auto}#rec .rs-row span{grid-row:2}}
 @media(max-width:880px){#rec .rs-work{display:flex;flex-direction:column}#rec .choose{display:flex;flex-direction:column;align-items:stretch}#rec .panel{padding:13px}#rec footer{position:static}#rec .rs-row{grid-template-columns:minmax(0,1fr) auto}}
+#rs-types{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;margin-top:12px}
+#rs-types button{--tone:#107594;display:grid;grid-template-columns:auto 1fr;text-align:left;gap:6px;align-items:center;color:var(--ink);border:1px solid var(--edge);border-bottom:3px solid var(--tone);background:var(--paper)}
+#rs-types button:nth-child(2){--tone:#b95c0d}
+#rs-types button:nth-child(3){--tone:#168879}
+#rs-types button:nth-child(4){--tone:#b2406c}
+#rs-types button:nth-child(5){--tone:#754aa2}
+#rs-types button:nth-child(6){--tone:#526d90}
+#rs-types button strong{text-align:right;font-size:17px}
+#rs-types button span{grid-column:1/-1;font-size:13px}
+#rs-types svg{color:var(--tone)}
+#rs-types button[aria-pressed=true],#rs-types button:hover{background:var(--hover);outline:2px solid var(--tone)}
+#rec .folder-head{background:var(--wash);padding:3px}
+#rec .folder-head button{border:0;background:transparent;text-align:left}
+#rec .folder-head [aria-expanded=false]::before{content:"▸ "}
+#rec .folder-head [aria-expanded=true]::before{content:"▾ "}
+#rs-jobs{margin-top:12px}
+#rs-files section{margin:0;padding:0}
+#rs-options select{flex:1}
+#settings-menu a[aria-current]{background:var(--hover);color:var(--accent);border-radius:8px;font-weight:700}
+#settings-content{min-width:0}
+#settings-content .split{grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr))}
+.server-job{display:grid;grid-template-columns:1.15fr 1.3fr 1fr auto;align-items:center;gap:14px;padding:14px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.server-job small{display:block;margin-top:4px}
+.server-job progress{height:8px;margin:6px 0}
+.server-list{max-height:46vh;overflow:auto}
+@media(max-width:1100px){#rs-types{grid-template-columns:repeat(3,minmax(0,1fr))}.server-job{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){#rs-types{grid-template-columns:repeat(2,minmax(0,1fr))}.server-job{grid-template-columns:1fr}}

@@ -116,6 +116,17 @@ def exercise(method, work, gallery, stack):
             page.screenshot(path=gallery / (method + '-' + label + '.png'), animations='disabled')
 
         def go(view):
+            if view in ('limits','devices','diagnostics','guide','destination'):
+                go('preferences')
+                sub='folders' if view=='destination' else view
+                page.locator(f'#settings-menu a[href="#preferences/{sub}"]').click()
+                expect(page.locator('[data-view="preferences"]')).to_be_visible()
+                return
+            if view in ('import','imaging'):
+                expect(page.locator(f'#rail a[href="#{view}"]')).to_have_count(0)
+                page.evaluate('v=>location.hash=v',view)
+                page.wait_for_url('**/#drives')
+                return
             if page.locator('#menu').is_visible():
                 page.locator('#menu').click()
             page.locator(f'#rail a[href="#{view}"]').click()
@@ -516,6 +527,8 @@ def exercise(method, work, gallery, stack):
             page.locator('#rail .mode').click()
             expect(page.locator('html')).to_have_attribute('data-theme','light')
             print('PASS: cancel, keyboard, phone layout, one selected copy to Trial and no fallback', flush=True)
+            go('preferences')
+            page.locator('#settings-menu a[href="#preferences/defaults"]').click()
             page.locator('#engine').select_option('ddrescue')
             go('drives')
             page.locator('#drives button').filter(has_text='Create disk image').first.click()

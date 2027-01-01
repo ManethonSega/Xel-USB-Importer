@@ -89,6 +89,19 @@ const XelExplorer=(()=>{
       dialog.showModal();
     }));
     bar.append(button("Refresh folder",()=>explore(item,"browse",path)));
+    const links=text("div","");links.className="line";bar.append(links);
+    async function shortcuts(action="locations",parts=[]){
+      const {saved=[]}=await request("usb",{action,root:item.destination,parts});
+      links.replaceChildren();
+      if(path.length&&!saved.some(v=>JSON.stringify(v)===JSON.stringify(path)))
+        links.append(button("Save shortcut",()=>shortcuts("save-location",path)));
+      for(const entry of saved){
+        const forget=button("Forget shortcut",()=>shortcuts("forget-location",entry));
+        forget.setAttribute("aria-label","Forget shortcut to "+entry.join(" / "));
+        links.append(button(entry.join(" / "),()=>explore(item,"browse",entry)),forget);
+      }
+    }
+    shortcuts().catch(e=>{if(links.isConnected)links.textContent=e.message;});
   }
   async function read(id,item,args){
     const box=by("files");

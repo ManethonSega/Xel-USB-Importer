@@ -50,7 +50,7 @@ Choose **3** for **Update**, then type **UPDATE** when asked. Setup detects the 
 - In **File explorer**, open any authorized destination to see its contents. **New folder** creates a folder here. **Use for new transfers** changes the default. Opening a folder leaves the default alone.
 - In **Deleted-file recovery**, choose a protected USB drive or an image. Use **Fast recovery** for deleted names or **Advanced recovery** for all compatible searches. Select **Start scan**. Check **Methods and scan details** for progress and skipped tools. Filter and preview the results. Choose a folder or create one here, check the path and click **Recover selected**.
 - For an image use **Save results → Save**. Keep the original image in place. Choose it again, click **Open saved results**, select a list and choose **Open results**. A list can be reopened without rescanning. Keep space for search data in Xel’s private state. A deleted name alone does not establish that the contents can be recovered.
-- Under **Performance**, compare **App limits** with **Live resources**. C and Combined also have **VM allocation** for a separate resize. Check the topology and restart preview. **Use current values** resets the form. Standalone D+ has no VM. Check the active values after applying a change. A pending setting has yet to take effect. Larger settings can restart Xel. **Settings** also lets D+ owners turn USB access off and on.
+- Under **Settings → Performance**, compare **App limits** with **Live resources**. C and Combined also have **VM allocation** for a separate resize. Check the topology and restart preview. **Use current values** resets the form. Standalone D+ has no VM. Check the active values after applying a change. A pending setting has yet to take effect. Larger settings can restart Xel. **Settings** also lets D+ owners turn USB access off and on.
 - For disconnected USB service, click **Repair USB service** in Settings. If the service stays offline, open setup and choose **1**. Choose **4** to return to a retained previous version where available. **5** removes the application. Do not select it for an update.
 
 ## Which search should I use?
@@ -70,7 +70,7 @@ Keep your original image and any incomplete jobs. The native tools use a private
 
 ## Current development build
 
-Check the [Run 23H-R5 delivery record](https://github.com/ManethonSega/Xel-USB-Importer/blob/main/docs/RUN_23H_R5.md) before using this build. The installer adds a local startup entry for the Xel resource controller and the D+ USB helper. Removal deletes that entry. Choose **7** in setup to switch between C, D+ and Combined. Finish or pause transfers first. The switch copies private Xel state and reuses the same import folder. The old VM is kept stopped when changing to D+. Switching back needs the dedicated card. Retain all original files and partial output. This switch has not been validated on a real NAS. No physical hardware qualification has been performed.
+Check the [Run 23H-R5 delivery record](https://github.com/ManethonSega/Xel-USB-Importer/blob/main/docs/R5_SERVER.md) before using this build. The installer adds a local startup entry for the Xel resource controller and the D+ USB helper. Removal deletes that entry. Choose **7** in setup to switch between C, D+ and Combined. Finish or pause transfers first. The switch copies private Xel state and reuses the same import folder. The old VM is kept stopped when changing to D+. Switching back needs the dedicated card. Retain all original files and partial output. This switch has not been validated on a real NAS. No physical hardware qualification has been performed.
 
 ## If you get stuck
 
@@ -83,3 +83,12 @@ Check the [Run 23H-R5 delivery record](https://github.com/ManethonSega/Xel-USB-I
 | A saved image says Indexing | Keep the image. Xel reads the old file in the background. Reopen Image library and use Retry if an error is shown. |
 | A job says Waiting for the original drive | Reconnect the matching source. Xel checks existing output before continuing. |
 | The requested CPU or RAM is pending | Let active jobs finish. The server may restart Xel. The active values show what actually took effect. |
+
+
+## R5 server jobs
+
+Use **Settings → Performance → Concurrent transfers** to set four or more slots. Start each image from **Connected drives**, one per drive and destination folder. You can also mix imaging, scanning and selected recovery on independent sources. A job waiting for a slot starts automatically. Leave the USB sources attached and TrueNAS, Xel and storage online.
+
+When all jobs appear under **Dashboard → Jobs on TrueNAS**, you can disconnect the browser or shut down the client computer. Return through the TrueNAS Web UI. Use **View transfer** for images and **View results** for searches and recovery reports. If a submission loses its reply, check the dashboard before starting again. A server shutdown is a separate interruption. Preserve partial files and use Resume where offered.
+
+Open **Deleted-file recovery** and use the six category filters to narrow results. A generated name means the original path was unavailable. A file signature alone cannot establish deletion or integrity. Search results stay on the server. Select **Recover selected** explicitly to export. The dashboard lists each export separately. **Settings → Transfer defaults** controls the schedule, reader and retries for new jobs.

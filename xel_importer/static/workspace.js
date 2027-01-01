@@ -36,7 +36,7 @@ const XelUI=(()=>{
   "alert": "M12 3L22 20H2Z M12 9V13M12 16V17",
   "clock": "M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12 M12 6V12L16 14"
 };
-  const sections=[["WORKSPACE", null, ""], ["Dashboard", "dash", "home"], ["Connected drives", "drive", "drives"], ["File explorer", "folder", "browser"], ["Transfers", "arrows", "jobs"], ["TOOLS", null, ""], ["Import files", "copy", "import"], ["Disk imaging", "disc", "imaging"], ["Image library", "library", "library"], ["Deleted-file recovery", "history", "recovery"], ["Storage destinations", "db", "destination"], ["SYSTEM", null, ""], ["Device history", "clock", "devices"], ["Reports", "report", "reports"], ["Performance", "perf", "limits"], ["Settings", "tune", "preferences"], ["Diagnostics", "pulse", "diagnostics"], ["Setup guide", "guide", "guide"]];
+  const sections=[["WORKSPACE", null, ""], ["Dashboard", "dash", "home"], ["Connected drives", "drive", "drives"], ["File explorer", "folder", "browser"], ["Transfers", "arrows", "jobs"], ["TOOLS", null, ""], ["Image library", "library", "library"], ["Deleted-file recovery", "history", "recovery"], ["SYSTEM", null, ""], ["Reports", "report", "reports"], ["Settings", "tune", "preferences"], ];
   const icon=key=>{
     const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
     svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");svg.classList.add("symbol");
@@ -90,7 +90,7 @@ const XelUI=(()=>{
   }
   function update(data){
     document.getElementById("method").textContent=data.combined?"Combined  /  Card + Standard USB":data.method==="D+"?"D+  /  Standard USB ports":"C  /  Dedicated USB card";
-    const count=data.jobs.filter(j=>j.running).length+(data.archive||[]).filter(j=>["running","queued"].includes(j.state)).length;
+    const count=(data.recoveries||[]).filter(j=>j.working).length+data.jobs.filter(j=>j.running).length+(data.archive||[]).filter(j=>["running","queued"].includes(j.state)).length;
     document.getElementById("running-link").textContent=count?count+" active or queued":"Transfers";
   }
   return {shell,icon,update};

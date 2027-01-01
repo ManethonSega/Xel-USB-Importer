@@ -33,6 +33,10 @@ def browser(client, output, method, service):
         try:
             page.goto('https://testserver/#drives')
             def view(name):
+                if name=='diagnostics':
+                    view('preferences')
+                    page.locator('#settings-menu a[href="#preferences/diagnostics"]').click()
+                    return
                 page.locator('#rail a[href="#'+name+'"]').click()
             def drive(name):
                 page.locator('#drives').get_by_role('button',name=name,exact=True).first.click()
@@ -62,7 +66,7 @@ def browser(client, output, method, service):
             page.locator('.repairUSB:visible').click()
             if method!='C':
                 for enabled in (False,True):
-                    with page.expect_response(lambda r:r.url.endswith('/api/usb') and r.request.method=='POST') as response:
+                    with page.expect_response(lambda r:r.url.endswith('/api/usb') and r.request.method=='POST' and r.request.post_data_json.get('action')=='helper') as response:
                         page.locator('#helper').click()
                     assert response.value.ok and service['enabled']==enabled
                     expect(page.locator('#helper')).to_be_checked(checked=enabled,timeout=12000)

@@ -2,7 +2,43 @@
 window.XelRecovery=(()=>{
   const el=k=>by("rs-"+k), source=()=>el("source").value, isDrive=()=>source().startsWith("usb:");
   const binding=()=>isDrive()?{connection:source().slice(4)}:{image:source()};
-  const chosen=new Set();
+  const chosen=new Set(), collapsed=new Set(), send=submission();
+  let report="",category="",pendingJob=null,opening=0;
+  const filters=()=>({query:el("filter").value,category,sort:el("sort").value,view:el("view").value,
+    minimum:el("minimum").valueAsNumber,maximum:el("maximum").valueAsNumber});
+  function clearFilters(){
+    category="";
+    for(const id of ["filter","minimum","maximum"])el(id).value="";
+    el("range").hidden=true;
+  }
+  function change(){page=0;if(run)return poll();}
+  for(const id of ["sort","view"])bind(id,change,"onchange");
+  for(const id of ["minimum","maximum"])bind(id,change,"oninput");
+  bind("more",()=>{el("range").hidden=!el("range").hidden;});
+  bind("types-reset",()=>{category="";return change();});
+  bind("reset",()=>{clearFilters();return change();});
+  const shapes={
+    Pictures:"M3 4H21V20H3Z M3 16L9 10L14 15L17 12L21 16 M15 8H16",
+    Video:"M2 4H22V20H2Z M6 4V20 M18 4V20 M2 12H22",
+    Audio:"M9 17V6L21 3V14 M9 17a3 3 0 1 1-3-3H9 M21 14a3 3 0 1 1-3-3H21",
+    Documents:"M5 2H14L20 8V22H5Z M14 2V8H20 M9 13H16 M9 17H16",
+    Archives:"M3 7L12 2L21 7V17L12 22L3 17Z M3 7L12 12L21 7 M12 12V22 M7 5L16 10",
+    "Other files":"M8 3H21V16H17 M3 7H16V21H3Z M6 14H12 M9 11L12 14L9 17"
+  };
+  function cards(counts){
+    const box=el("types");
+    box.hidden=false;
+    if(!box.children.length)for(const [title,shape] of Object.entries(shapes)){
+      const b=button("",()=>{category=category===title?"":title;return change();});
+      const icon=XelUI.icon("folder");icon.firstChild.setAttribute("d",shape);
+      b.append(icon,text("strong",""),text("span",title));b.dataset.kind=title;
+      b.title="Show "+title.toLowerCase()+" across all pages";box.append(b);
+    }
+    for(const b of box.children){
+      b.querySelector("strong").textContent=counts[b.dataset.kind].toLocaleString();
+      b.setAttribute("aria-pressed",category===b.dataset.kind);
+    }
+  }
   let run="", waiting=false, pending="", ticket=0, timer, page=0, version=0, path=[], prefix="", listing, preview=0, browsing=0;
   const call=(action,args={})=>request("recovery",{action,session:run,...args});
   const label=(k,v)=>el(k).textContent=v??"";
@@ -19,7 +55,9 @@ window.XelRecovery=(()=>{
     for(const k of ["scan","run","open","recent","load","confirm","save","all","recover","resume"])
       el(k).disabled=waiting||!source();
     el("scan").textContent=run?"Scan again":"Start scan";
-    el("source").disabled=waiting;
+    el("source").disabled=false;
+    for(const input of document.querySelectorAll("input[name=rmode]"))input.disabled=waiting;
+    el("stop").textContent=listing?.kind==="export"?"Stop export":"Stop scan";
     el("open").disabled||=isDrive();
     el("save").disabled||=!run||isDrive();
     el("all").disabled||=!run;
@@ -28,7 +66,8 @@ window.XelRecovery=(()=>{
     el("create").disabled=!prefix||!el("folder").value.trim();
     el("stop").hidden=!waiting;
     el("resume").hidden=waiting||!run||!listing||listing.complete;
-    label("selected",chosen.size+" selected");
+    const hidden=chosen.size-(listing?.entries||[]).filter(e=>chosen.has(e.id)).length;
+    label("selected",chosen.size+" selected"+(hidden>0?" · "+hidden+" outside this page":""));
     label("output",prefix?[prefix,...path,el("folder").value.trim()].filter(Boolean).join("/"):"Choose a writable destination.");
   }
   async function folders(parts){
@@ -60,42 +99,65 @@ window.XelRecovery=(()=>{
   };
   el("manual").onchange=()=>label("help",help[el("manual").value]);el("manual").onchange();
   function reset(){
-    clearTimeout(timer);version++;ticket++;preview++;run="";page=0;listing=null;chosen.clear();
+    report="";clearTimeout(timer);waiting=false;clearFilters();collapsed.clear();version++;ticket++;preview++;run="";page=0;listing=null;chosen.clear();
     el("filter").value=el("name").value="";
-    for(const id of ["naming","saved","preview","meter","pages"])el(id).hidden=true;
+    for(const id of ["naming","saved","preview","meter","pages","types"])el(id).hidden=true;
     for(const id of ["count","methods","files","note"])label(id,"");
     label("status",source()?"Choose Fast or Advanced, then start a scan.":"Choose a source to begin.");
     controls();
   }
   function drive(item,mode){
-    pending="usb:"+item.connection;
+    pendingJob=null;pending="usb:"+item.connection;
     document.querySelector('input[name=rmode][value="'+mode+'"]').checked=true;
     location.hash="recovery";
   }
+  function openJob(job){
+    pending=job.source;pendingJob=job;
+    if(lastView==="recovery")return enter();
+    location.hash="recovery";
+  }
+  function jobs(data){
+    const box=el("jobs");
+    const active=data.filter(j=>j.working);
+    box.hidden=!active.length;
+    const stamp=active.map(j=>j.job).join();
+    if(stamp===box.dataset.stamp)return;
+    box.dataset.stamp=stamp;box.replaceChildren(text("strong","Running on TrueNAS"));
+    for(const j of active)box.append(button((j.kind==="export"?"Recover files":j.mode)+" · "+j.label,()=>openJob(j)));
+  }
   async function enter(){
+    const token=++opening,job=pendingJob;pendingJob=null;
     try{
       const pick=pending||new URLSearchParams(location.search).get("recover")||source();
-      if(waiting&&pick!==source())throw Error("Finish or stop the running search before changing sources.");
+
       pending="";
       const old=source(),dest=el("root").value;
       const options=latest.devices.filter(d=>d.eligible&&d.read_only&&!d.blocked)
         .map(d=>new Option("USB · "+(d.label||d.model)+" · "+d.port,"usb:"+d.connection));
       await loadLibrary();
+      if(token!==opening)return;
       for(const i of images)options.push(new Option("Image · "+i.label+" · "+size(i.size),i.id));
       el("source").replaceChildren(...options);
       if(pick)el("source").value=pick;
       if(pick&&!source()){reset();error(Error("Original source unavailable. Choose a connected drive or saved image."));}
       if(new URLSearchParams(location.search).has("recover"))history.replaceState(null,"","/#recovery");
-      if(source()!==old||!run)reset();
+      if(source()!==old||!run||job)reset();
       el("root").replaceChildren(...latest.destinations.filter(d=>d.free!=null).map(d=>new Option(d.label+" · "+size(d.free)+" free",d.id)));
       if([...el("root").options].some(o=>o.value===(dest||root)))el("root").value=dest||root;
       if(!prefix||dest!==el("root").value)await folders([]);
+      if(token!==opening)return;
+      const match=job||(!run&&latest.recoveries?.find(j=>j.working&&j.source===source()));
+      if(match&&match.source===source()){report=match.job;run=match.session;await update(true);}
       controls();
     }catch(e){error(e);}
   }
-  bind("source",reset,"onchange");
+  bind("source",async()=>{
+    ++opening;reset();
+    const active=latest.recoveries?.find(j=>j.working&&j.source===source());
+    if(active){report=active.job;run=active.session;await update(true);}
+  },"onchange");
   async function select(folder){
-    const old=run,r=await call("select",{query:el("filter").value,folder});
+    const old=run,r=await call("select",{...filters(),folder});
     if(old!==run)return;
     for(const id of r.ids)chosen.add(id);
     rows();controls();
@@ -107,7 +169,7 @@ window.XelRecovery=(()=>{
       try{r=await call("preview",{entry:entry.id});break;}
       catch(e){
         if(!e.message.startsWith("Waiting for "))throw e;
-        label("note",e.message);await new Promise(resolve=>setTimeout(resolve,1300));
+        el("note").replaceChildren(text("span",e.message),button("Cancel wait",()=>{preview++;label("note","Preview cancelled.");}));await new Promise(resolve=>setTimeout(resolve,1300));
       }
     }
     if(token!==preview)return;
@@ -138,23 +200,43 @@ window.XelRecovery=(()=>{
   function rows(){
     const list=el("files");list.replaceChildren();
     if(!listing)return;
+    const groups=new Map();
     for(const e of listing.entries){
       const row=text("div",""),name=text("label",""),tick=text("input",""),parent=e.path.slice(0,-1);
+      let host=list;
+      if(el("view").value==="folders"){
+        const key=JSON.stringify(parent);
+        if(!groups.has(key)){
+          const group=text("section",""),head=text("div",""),body=text("div","");
+          head.className="rs-line folder-head";body.hidden=collapsed.has(key);
+          const title=parent.length?parent.join(" / "):"Unknown original path";
+          const toggle=button(title,()=>{
+            body.hidden=!body.hidden;
+            if(body.hidden)collapsed.add(key);else collapsed.delete(key);
+            toggle.setAttribute("aria-expanded",!body.hidden);
+          });
+          toggle.setAttribute("aria-expanded",!body.hidden);
+          toggle.prepend(XelUI.icon("folder"));head.append(toggle);
+          if(parent.length)head.append(button("Select folder",()=>select(parent)));
+          group.append(head,body);list.append(group);groups.set(key,body);
+        }
+        host=groups.get(key);
+      }
       row.className="rs-row";tick.type="checkbox";tick.checked=chosen.has(e.id);
       tick.onchange=()=>{if(tick.checked)chosen.add(e.id);else chosen.delete(e.id);controls();};
       name.append(tick," "+e.name,text("small",e.methods.join(" + ")+" · "+size(e.size)));
       name.title=e.note||"";
-      if(e.note)name.append(text("small",e.note));
-      const folder=parent.length?button(parent.join("/")+" · Select folder",()=>select(parent)):text("span","Root");
-      const show=button("Preview",()=>inspect(e));show.disabled=waiting;folder.disabled=waiting;
-      row.append(name,folder,show);list.append(row);
+      if(e.note)name.append(text("small",(e.generated?"Generated name · ":"")+e.note));
+      const folder=parent.length?button(parent.join("/")+" · Select folder",()=>select(parent)):text("span","Unknown original path");
+      const show=button("Preview",()=>inspect(e));show.disabled=waiting;folder.disabled=false;
+      row.append(name,host===list?folder:text("span",e.category),show);host.append(row);
     }
     if(!listing.entries.length)label("files",waiting?"Looking for matches…":"No matching files.");
   }
   async function update(load=false){
     clearTimeout(timer);
     const stamp=++ticket;
-    const r=await call("results",{query:el("filter").value,page});
+    const r=await call("results",{...filters(),page,job:report});
     if(stamp!==ticket)return;
     if(load){
       const mode=document.querySelector('input[name=rmode][value="'+r.mode+'"]');
@@ -162,12 +244,24 @@ window.XelRecovery=(()=>{
       else el("manual").value=r.mode;
       chosen.clear();for(const id of r.selected)chosen.add(id);
       label("note",r.name?"Saved results opened. No new scan.":"Scan reopened.");
-      if(r.query){el("filter").value=r.query;return update();}
+      const f=r.filters||{};
+      category=f.category||"";el("filter").value=r.query||"";
+      for(const key of ["minimum","maximum"])el(key).value=f[key]??"";
+      el("range").hidden=f.minimum==null&&f.maximum==null;
+      el("sort").value=f.sort||"found";el("view").value=f.view||"folders";
+      if(report&&r.export){
+        chosen.clear();for(const id of r.export.selected)chosen.add(id);
+        label("note","Last output · "+r.destination);
+      }
+      return update();
     }
-    listing=r;waiting=r.busy;
-    label("status",[r.stage,r.files?r.files+" files recovered":"",...(r.skipped||[]).map(s=>"Skipped "+s),r.error].filter(Boolean).join(" · "));
+    listing=r;waiting=r.busy;cards(r.counts);
+    const measured=r.progressTotal>0;
+    const pct=measured?percent(r.done,r.progressTotal):"";
+    const detail=measured?(r.kind==="export"?"Export ":"Scan ")+pct+" · "+size(r.done||0)+" / "+size(r.progressTotal):"";
+    label("status",[r.stage,detail,r.kind==="export"?r.destination:"",r.files?r.files+" files recovered":"",...(r.skipped||[]).map(s=>"Skipped "+s),r.error].filter(Boolean).join(" · "));
     el("methods").replaceChildren(...Object.entries(r.methods||{}).map(([m,v])=>text("div",m+" · "+v)));
-    el("meter").hidden=!waiting;
+    el("meter").hidden=!waiting&&!measured;
     if(r.progressTotal){el("meter").max=r.progressTotal;el("meter").value=r.done||0;}
     else el("meter").removeAttribute("value");
     label("count","("+r.total+")");label("page","Page "+(page+1));
@@ -182,16 +276,17 @@ window.XelRecovery=(()=>{
   }
   async function start(action,args){
     if(waiting)return;
-    waiting=true;controls();
+    waiting=true;controls();const stamp=version;
     try{
-      const r=await call(action,args);
+      const r=await send("recovery",{action,session:run,...args});
+      if(stamp!==version)return;
       if(action==="scan")reset();
-      run=r.session;waiting=true;controls();await poll();
-    }catch(e){waiting=false;throw e;}
+      report=r.job;run=r.session;waiting=true;controls();await poll();
+    }catch(e){if(stamp===version)waiting=false;throw e;}
   }
   bind("scan",()=>start("scan",{...binding(),mode:document.querySelector("input[name=rmode]:checked").value}));
   bind("run",()=>start("scan",{...binding(),mode:el("manual").value}));
-  bind("resume",()=>start("resume",{}));bind("stop",()=>call("stop"));
+  bind("resume",()=>start("resume",{}));bind("stop",()=>call("stop",{job:report||listing?.job||""}));
   bind("recover",()=>start("recover",{root:el("root").value,parts:path,folder:el("folder").value.trim(),selected:[...chosen]}));
   bind("prev",()=>{page--;return update();});bind("next",()=>{page++;return update();});
   el("filter").oninput=()=>{if(run){page=0;poll();}};
@@ -199,9 +294,9 @@ window.XelRecovery=(()=>{
   bind("save",()=>{el("naming").hidden=false;el("name").focus();});
   bind("confirm",async()=>{
     const prior=run;
-    const snapshot=await call("save",{name:el("name").value,query:el("filter").value,selected:[...chosen]});
+    const snapshot=await call("save",{name:el("name").value,...filters(),selected:[...chosen]});
     if(run!==prior)return;
-    run=snapshot.session;
+    if(snapshot.session!==run)report="";run=snapshot.session;
     label("note","Saved with this image · "+el("name").value);el("naming").hidden=true;
   });
   async function historyList(kind){
@@ -216,5 +311,5 @@ window.XelRecovery=(()=>{
   bind("load",async()=>{const id=el("list").value;reset();run=id;await update(true);});
   controls();
   if(lastView==="recovery"&&latest.devices)enter();
-  return {enter,drive};
+  return {enter,drive,jobs,openJob};
 })();

@@ -29,23 +29,28 @@
 <p><a href="#preferences">Manage storage pools</a></p>
 </section>
 <section data-view="jobs" hidden><h1 tabindex="-1">Transfers</h1><p class="lead">Track your transfers, inspect a job or change the defaults for new work.</p>
-<div class="line tabs" id="filters"></div>
+<a href="#preferences/defaults">Transfer defaults</a><div class="line tabs" id="filters"></div>
 <div class="line"><button class="secondary" id="clear-history">Clear all history</button>
 <button class="secondary" id="remove-selected" disabled>Remove selected</button>
 <span id="entry-count"></span><button id="undo-history" hidden>Undo</button></div>
-<small>History is shared across browsers. Clearing it keeps all files, images and reports.</small><p id="history-result" role="status"></p><p id="throughput" role="status"></p><div id="transfers"></div><div class="panel"><h2>New job defaults</h2><label>Schedule new jobs <input type="datetime-local" id="when"></label><label>Imaging engine<select id="engine"><option value="xel">Xel reader</option><option value="ddrescue">GNU ddrescue</option></select></label>
+<small>History is shared across browsers. Clearing it keeps all files, images and reports.</small><p id="history-result" role="status"></p><p id="throughput" role="status"></p><div id="server-recovery"></div><div id="transfers"></div><div class="panel" id="transfer-defaults"><h2>New job defaults</h2><label>Schedule new jobs <input type="datetime-local" id="when"></label><label>Imaging engine<select id="engine"><option value="xel">Xel reader</option><option value="ddrescue">GNU ddrescue</option></select></label>
 <label>Extra attempts per unreadable image sector<input id="retries" type="number" min="0" step="1" value="1"></label>
-<a href="/archive#history-panel">Image and recovery jobs</a></div>
+<p>These choices apply to new jobs. Leave the time blank to start now.</p></div>
 </section>
 <section data-view="preferences" hidden><h1 tabindex="-1">Settings</h1><p class="lead">Manage Xel on this TrueNAS server.</p>
-<div class="settings-grid"><div class="panel categories"><strong>Storage pools</strong><a href="#destination">Folders</a><a href="#devices">Device history</a><a href="#limits">Performance</a><a href="#jobs">Transfers</a><a href="/archive#settings-panel">Archive settings</a><a href="#diagnostics">Diagnostics</a><a href="#guide">Setup guide</a></div>
+<div class="settings-grid"><nav class="panel categories" id="settings-menu" aria-label="Settings">
+<a href="#preferences">Storage pools</a><a href="#preferences/folders">Folders</a>
+<a href="#preferences/devices">Device history</a><a href="#preferences/limits">Performance</a>
+<a href="#preferences/defaults">Transfer defaults</a><a href="#preferences/archive">Archive settings</a>
+<a href="#preferences/diagnostics">Diagnostics</a><a href="#preferences/guide">Setup guide</a></nav>
+<div id="settings-content">
 <section id="preferences" class="panel"><div id="pool-controls"><div class="line"><h2>Storage pools</h2><button id="rescan" class="secondary">Scan pools</button></div>
 <p id="pool-message" role="status"></p><div id="inventory"></div><div id="pools"></div>
 <p>Changes apply to new transfers. Active transfers keep their destinations.</p><form id="add-destination"><label>Storage pool and dataset<select id="choose-pool"></select></label>
 <label>New destination folder<input id="new-destination" required></label><button>Create and use destination</button></form>
 <p id="destination-status" role="status"></p></div>
 <p>To change USB sources, open setup and choose 7. Select C, D+ or Combined to use both.</p><p id="helper-row" hidden><label><input id="helper" type="checkbox"> Use standard USB ports</label></p>
-<button class="secondary repairUSB">Repair USB service</button></section></div>
+<button class="secondary repairUSB">Repair USB service</button></section></div></div>
 </section>
 <section data-view="limits" hidden><h1 tabindex="-1">Performance</h1><p class="lead">Adjust resources and see what TrueNAS actually applied.</p>
 <div class="split"><div class="panel"><h2>App limits</h2><form id="limits">
@@ -84,13 +89,7 @@
 <section data-view="diagnostics" hidden><h1 tabindex="-1">Diagnostics</h1><p class="lead">Check resource use and the USB service connection.</p>
 <div class="panel" id="diagnostics"><div class="line"><button id="support" class="secondary">Download diagnostics</button></div><p id="system"></p></div>
 </section>
-<section data-view="import" hidden><h1 tabindex="-1">Import files</h1><p class="lead">Choose an entire drive or open the explorer to select individual items.</p>
-<div id="import-actions"></div>
-</section>
-<section data-view="imaging" hidden><h1 tabindex="-1">Disk imaging</h1><p class="lead">Make a raw image of a drive, including unused space.</p>
-<div id="imaging-actions"></div>
-</section>
-<section data-view="recovery" hidden><h1 tabindex="-1">Deleted-file recovery</h1><p class="lead">Search a connected drive or a saved image. Recovered files are saved separately.</p>
+<section data-view="recovery" hidden><h1 tabindex="-1">Deleted-file recovery</h1><p class="lead">Search a connected drive or a saved image. Scans and recovery run on TrueNAS even when you close this browser.</p>
 <div id="rec">
 <div class="panel choose">
 <label>Source<select id="rs-source"></select><small>Connected USB drive or saved image</small></label>
@@ -107,8 +106,10 @@
 <div id="rs-status" role="status">Choose a source to begin.</div>
 <button id="rs-stop" title="Stop this operation. Keep existing results and completed files." hidden class="secondary">Stop</button>
 <button id="rs-resume" hidden>Resume scan</button>
-<progress id="rs-meter" hidden></progress>
+<progress aria-label="Job progress" id="rs-meter" hidden></progress>
 </div>
+<div class="rs-line" id="rs-jobs" hidden></div>
+<div id="rs-types" aria-label="Filter by file type" hidden></div>
 <p role="alert" hidden id="rs-error"></p>
 <div class="rs-work">
 <section class="panel rs-main"><div class="rs-line"><h2>Found files <span id="rs-count"></span></h2>
@@ -118,6 +119,11 @@
 <div id="rs-note" role="status"></div>
 <div class="rs-line"><input id="rs-filter" type="search" aria-label="Filter results" placeholder="Search name, extension or folder">
 <button class="secondary" id="rs-all">Select matches</button><button class="secondary" id="rs-clear">Clear selection</button></div>
+<div class="rs-line" id="rs-options">
+<select aria-label="Result view" id="rs-view"><option value="folders">Folder view</option><option value="list">List view</option></select>
+<select aria-label="Sort results" id="rs-sort"><option value="found">Discovery order</option><option value="name">Name and path</option><option value="size">Largest first</option></select>
+<button class="secondary" id="rs-types-reset">All file types</button><button class="secondary" id="rs-more">Size filter</button></div>
+<div hidden id="rs-range" class="rs-line"><label>Minimum bytes<input type="number" min="0" id="rs-minimum"></label><label>Maximum bytes<input type="number" min="0" id="rs-maximum"></label><button class="secondary" id="rs-reset">Reset filters</button></div>
 <div id="rs-files"></div>
 <div class="rs-line" id="rs-pages" hidden><button class="secondary" id="rs-prev">Previous</button><span id="rs-page"></span><button class="secondary" id="rs-next">Next</button></div>
 <div id="rs-preview" hidden><div class="rs-line"><strong id="rs-title"></strong><button class="secondary" id="rs-hex">Hex view</button><button class="secondary" id="rs-close">Close preview</button></div>
@@ -127,8 +133,8 @@
 <label>Destination<select id="rs-root"></select></label>
 <div class="rs-line"><strong id="rs-path"></strong><button id="rs-up" class="secondary">Up</button></div>
 <div id="rs-folders"></div>
-<label>New folder (optional)<input id="rs-folder" placeholder="Leave blank to use this folder"></label>
-<button id="rs-create" class="secondary">Create folder</button>
+<label>New folder (optional)<input id="rs-folder" autocomplete="off" placeholder="Leave blank to use this folder"></label>
+<button id="rs-create" class="secondary" title="Create this folder immediately and enter it. A typed name also works at recovery time.">Create folder</button>
 <p>Existing files stay intact. Conflicting names are skipped and reported.</p></section>
 </div>
 <footer class="panel rs-line"><div><strong id="rs-selected">0 selected</strong><small id="rs-output"></small></div>
@@ -137,7 +143,7 @@
 
 </section>
 <section data-view="guide" hidden><h1 tabindex="-1">Setup guide</h1><p class="lead">Optional help for using Xel.</p>
-<div class="panel categories"><a href="#preferences">1. Choose storage in Settings</a><p>Select an online pool. Choose Set up for a new pool or Reconnect for an existing Xel location.</p><a href="#browser">2. Open File explorer</a><p>Choose your drive, open a folder, select files and choose Copy selected. Check the destination before starting.</p><a href="#imaging">3. Create a disk image</a><p>Choose an engine, target and image folder. Check the result in Transfers before releasing the drive.</p><a href="#browser">4. Browse saved images</a><p>Choose an image and use Copy to for existing files. Under Destinations, opening a folder only shows its contents. Use for new transfers changes your default.</p><a href="#recovery">5. Recover deleted files</a><p>Fast reads directory records. Advanced also examines file contents. Save results keeps matches with a saved image. Recover selected writes copies to the destination shown.</p><a href="#reports">6. Check reports</a></div>
+<div class="panel categories"><a href="#preferences">1. Choose storage in Settings</a><p>Select an online pool. Choose Set up for a new pool or Reconnect for an existing Xel location.</p><a href="#browser">2. Open File explorer</a><p>Choose your drive, open a folder, select files and choose Copy selected. Check the destination before starting.</p><a href="#drives">3. Create a disk image</a><p>In Connected drives, choose Create disk image. Choose an engine, target and image folder. Check the result in Transfers before releasing the drive.</p><a href="#browser">4. Browse saved images</a><p>Choose an image and use Copy to for existing files. Under Destinations, opening a folder only shows its contents. Use for new transfers changes your default.</p><a href="#recovery">5. Recover deleted files</a><p>Fast reads directory records. Advanced also examines file contents. Save results keeps matches with a saved image. Recover selected writes copies to the destination shown.</p><a href="#reports">6. Check reports</a></div>
 </section>
 </div></main>
 <dialog id="copy-dialog" aria-labelledby="copy-title"><form id="copy-form">

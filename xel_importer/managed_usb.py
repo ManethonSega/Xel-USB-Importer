@@ -880,11 +880,20 @@ class Workspace:
         with self.lock:threads=[t for t,event,k in self.active.values()]
         for t in threads:t.join(12)
 
-    def start(self,item,action,parts,selection=None,when=0,previous=None,auto=False,chain=False,retries=1,engine='xel',root='archive',layout=None):
+    def submitted(self,receipt):
+        if receipt:
+            for row in self.history:
+                if row.get('request_id')==receipt[0]:
+                    if row.get('request_digest')!=receipt[1]:raise ValueError('Request ID already used.')
+                    return row['job']
+
+    def start(self,item,action,parts,selection=None,when=0,previous=None,auto=False,chain=False,retries=1,engine='xel',root='archive',layout=None,receipt=None):
         key=item['connection']
         event=threading.Event()
         priority=performance.settings(self.db)['priority']
         with self.lock:
+            prior=self.submitted(receipt)
+            if prior:return prior
             self.available(item)
             if self.halt.is_set():raise SourceDenied('The service is restarting.')
             if item.get('source_image') in getattr(self,'removing',set()):
@@ -895,6 +904,7 @@ class Workspace:
                          link_mbps=item.get('link_mbps'),driver=item.get('driver'),
                          medium=item.get('medium'),selection=selection or [],parts=parts,
                          folder='',started=int(time.time()),scheduled=when,chain=chain,retries=retries,engine=engine,root=root)
+                if receipt:row.update(request_id=receipt[0],request_digest=receipt[1])
                 if layout:
                     row.update(layout=layout,folder='/'.join([*parts,layout['folder']]).rstrip('/'))
                     if action=='image' and any(r.get('action')=='image' and r.get('root','archive')==root
@@ -960,9 +970,11 @@ class Workspace:
                     if busy<slots and eligible and min(eligible,key=self.waiting.get)==row['job']:
                         self.held[key]=row['job']
                         self.waiting.pop(row['job'])
+                        row.pop('waiting_for',None)
                         jobs.usb_active.add(row['job'])
                         row['began']=time.time()
                         break
+                    row['waiting_for']='Waiting for this drive' if key in self.held or key in self.views else 'Waiting for a transfer slot'
                 event.wait(.25)
             saved=row.get('source_image')
             current=explorer.image_item(self.app.state.archives,saved) if saved else device(key)
@@ -1355,6 +1367,7 @@ def routes(app,db,administrator,mode="C"):
         usb=owner(request)
         error=''
         connected=True
+        status={'providers':{}}
         enabled=True
         try:
             if mode=="D+":
@@ -1400,6 +1413,19 @@ def routes(app,db,administrator,mode="C"):
         usb=owner(request)
         key=payload.get('connection')
         action=payload.get('action')
+        receipt=None
+        if action=='lookup':
+            with usb.lock:
+                for r in usb.history:
+                    if payload.get('requestId') and r.get('request_id')==payload['requestId']:return dict(job=r['job'])
+            return {}
+        if action in ('image','copy','recover') and 'requestId' in payload:
+            token=payload['requestId']
+            if not isinstance(token,str) or len(token)!=32 or not token.isalnum():raise ValueError('Invalid request ID.')
+            receipt=token,hashlib.sha256(json.dumps(payload,sort_keys=True).encode()).hexdigest()
+            with usb.lock:
+                prior=usb.submitted(receipt)
+                if prior:return dict(job=prior)
         if action=='transfer-history':return usb.edit_history(payload.get('ids'),payload.get('undo'))
         if action=='repair' and os.getenv('XEL_COMBINED'):
             # Reconnect only the requested endpoint. Never interrupt the other reader.
@@ -1573,7 +1599,7 @@ def routes(app,db,administrator,mode="C"):
                 layout=dict(folder=name,direct=payload.get('direct') is True,
                             parent=os.fstat(parent).st_ino,grant=grant)
         return dict(job=usb.start(item,action,parts,selection,when,retries=retries,engine=engine,root=root,
-                                  layout=layout,chain=action=='image' and payload.get('chain') is True))
+                                  layout=layout,receipt=receipt,chain=action=='image' and payload.get('chain') is True))
 
 
 def diagnostic_snapshot(report,usb,mode):

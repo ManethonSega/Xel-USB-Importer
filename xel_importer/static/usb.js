@@ -26,6 +26,25 @@ async function request(path,data){
 }
 let root=localStorage.getItem("xel-root")||"archive",poolStamp="";
 const usb=data=>request("usb",data?{...data,root}:undefined);
+function submission(){
+  let body="",id="";
+  return async (url,payload)=>{
+    const value=JSON.stringify(payload);
+    if(body!==value){
+      id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
+      body=value;
+    }
+    let result;
+    try{result=await request(url,{...payload,requestId:id});}
+    catch(e){
+      if(e.terminal)throw e;
+      result=await request(url,{action:"lookup",requestId:id});
+      if(!result.job)throw Error("Start unconfirmed. Check Jobs on TrueNAS before trying again.");
+    }
+    body="";
+    return result;
+  };
+}
 async function chooseRoot(key){
   root=key;localStorage.setItem("xel-root",key);localStorage.removeItem("xel-default-folder");
   parts=[];by("locations").replaceChildren();by("path").textContent="";
@@ -220,7 +239,7 @@ function duration(n){
 const rate=n=>n>0&&n<1e5?size(n)+"/s":((n||0)/1e6).toFixed(1)+" MB/s";
 function job(row){
   const n=document.createElement("article"),progress=document.createElement("progress");n.dataset.job=row.job;
-  n.append(text("h3",row.model+" · "+({image:"Disk image",copy:"File copy",recover:"Recovery"}[row.action]||row.action)),text("p",row.stage));
+  n.append(text("h3",row.model+" · "+({image:"Disk image",copy:"File copy",recover:"Recovery"}[row.action]||row.action)),text("p",[row.stage,row.waiting_for].filter(Boolean).join(" · ")));
   if(row.provider)n.append(text("small",providerName(row.provider)+(row.port?" · "+row.port:"")));
   const active=row.running&&row.stage===row.phase;
   if(row.current_file){
@@ -236,22 +255,15 @@ function job(row){
   }
   progress.setAttribute("aria-label","Overall progress");
   const phase=active&&row.action==="image";
-  const overall=phase&&row.total&&row.phase_total!==row.total;
-  if(overall){
-    const saved=document.createElement("progress");
-    saved.setAttribute("aria-label","Saved image data");
-    saved.max=row.total;saved.value=row.done||0;
-    n.append(text("h4","Saved image data"),saved,
-      text("p",size(row.done||0)+" / "+size(row.total)+" · "+(100*(row.done||0)/row.total).toFixed(1)+"%"));
-    progress.setAttribute("aria-label",row.phase);
-  }
-  const total=phase?row.phase_total:row.total,done=phase?row.phase_done:row.done;
+  const verifying=phase&&row.phase==="Verifying image";
+  const total=verifying?row.phase_total:row.total,done=(verifying?row.phase_done:row.done)||0;
+  if(row.action==="image")progress.setAttribute("aria-label",verifying?"Verified image data":"Saved image data");
   n.append(text("h4",row.action==="image"?active?row.phase:"Image progress":"Overall progress"));
   if(total){progress.max=total;progress.value=done;n.append(progress);}
-  n.append(text("p",size(done)+(total?" / "+size(total)+" · "+(done/total*100).toFixed(1)+"%":" · Total unknown")));
+  n.append(text("p",size(done)+(total?" / "+size(total)+" · "+percent(done,total):" · Total unknown")));
   const speed=active&&Date.now()/1000-row.updated<4?row.speed:0;
   if(row.phase)n.append(text("p",(active?rate(speed)+" now · ":"")+rate(row.average)+" average · "+duration(row.elapsed)+" elapsed"+
-    (active?" · "+(speed&&total?duration((total-done)/speed):"Calculating")+" remaining":"")));
+    (active?" · "+(speed&&total?duration((phase?row.phase_total-row.phase_done:total-done)/speed):"Calculating")+" remaining":"")));
   if(row.action==="image")n.append(text("p",(row.engine==="ddrescue"?"GNU ddrescue":"Xel reader")+" · "+(row.read_errors||0)+" read errors · "+size(row.missing_bytes||0)+" missing"));
   if(row.action!=="image")n.append(text("p",row.files+" files verified · "+row.skipped+" skipped"));
   const dest=[row.destination||row.root,row.folder,row.output_path].filter(Boolean).join("/");
@@ -409,6 +421,7 @@ async function refresh(){
   loading=true;
   try{
     const data=await usb();
+    data.recoveries=(await request("recovery",{action:"monitor"})).jobs;
     data.archive=await request("jobs").catch(()=>null);
     const destinations=data.destinations||[{id:"archive",label:"Xel imports",free:data.free}];
     data.destinations=destinations;
@@ -456,7 +469,7 @@ async function refresh(){
         }
       }
       by("drives").replaceChildren(...data.devices.filter(d=>!data.combined||providerFilter==="All"||d.provider===providerFilter).map(d=>drive(d,running.includes(d.connection),writable)));
-      renderTools();renderTree();last=stamp;
+      renderTree();last=stamp;
     }
     by("space").textContent=writable?size(current.free)+" free. Choose a folder or create one below.":"No writable storage selected. Choose a pool in Settings. You can still browse drives.";
     by("folderBox").hidden=!writable;
@@ -466,6 +479,8 @@ async function refresh(){
     if(init||["#home","","#browser"].includes(location.hash))await loadLibrary();
     if(init||location.hash==="#preferences"||by("explorer-storage").open)await pools();
     dashboard();
+
+    window.XelRecovery?.jobs(data.recoveries);
     showLimits(await request("performance"),!resources);
     if(writable && (init||!by("path").textContent)){
       const saved=JSON.parse(localStorage.getItem("xel-default-folder")||"null");
@@ -500,43 +515,57 @@ function dashboard(){
   const list=by("overview");list.replaceChildren();
   const tiles=text("div","");tiles.className="tiles";
   for(const [k,name,number,target] of [["drive","Connected drives",data.error?"Check service":data.devices.length,"#drives"],
-      ["arrows","Active or queued",data.archive?active.length+other.length:"Unavailable","#jobs"],["library","Image library",imageStamp?images.length:"Unavailable","/archive#library-panel"]]){
+      ["arrows","Active or queued",data.archive?active.length+other.length+data.recoveries.filter(r=>r.working).length:"Unavailable","#jobs"],["library","Image library",imageStamp?images.length:"Unavailable","/archive#library-panel"]]){
     const tile=link("",target);tile.append(XelUI.icon(k),text("span",name),text("strong",number));tiles.append(tile);
   }
-  const split=text("div","");split.className="split";
-  const current=text("article",""),storage=text("article","");
-  current.append(text("h2","Transfer activity"),text("p",by("throughput").textContent||(other.length?"Image jobs running":data.archive?"No transfers running":"Image job status unavailable")));
-  for(const j of active){
-    current.append(link([j.model,j.current_file||j.action,j.stage].join(" · "),"#jobs"));
-    if(j.total){const bar=text("progress","");bar.max=j.total;bar.value=j.done;bar.setAttribute("aria-label",j.model);current.append(bar);}
-  }
-  for(const j of other)current.append(link(j.operation+" · "+j.state,"/archive#history-panel"));
-  current.append(link("Open file explorer","#browser"));
+  const jobs=text("article","");
+  const visible=data.jobs.filter(j=>!data.transfer_history?.hidden?.includes("usb:"+j.job));
+  const rows=[...visible,...data.recoveries].sort((a,b)=>Number(!!(b.running||b.working))-Number(!!(a.running||a.working))||b.started-a.started);
+  list.append(tiles,jobs);
+  serverRows(jobs,rows);
+  for(const j of other)jobs.append(link(j.operation+" · "+j.state,"/archive#history-panel"));
+  const storage=text("article","");
   storage.append(text("h2","Storage"));
   for(const d of data.destinations)storage.append(text("p",d.label+(d===rootRow?" · Selected":"")),text("small",d.free==null?d.access:size(d.free)+" free"));
-  storage.append(link("Manage pools","#preferences"));split.append(current,storage);
-  const recent=text("article","");recent.append(text("h2","Recent activity"));
-  for(const row of data.jobs.slice(0,4))recent.append(text("p",row.model+" · "+row.action+" · "+row.stage));
-  recent.append(link("All reports","#reports"));list.append(tiles,split,recent);
+  storage.append(link("Manage destinations","#browser"));list.append(storage);
 }
-function renderTools(){
-  for(const id of ["import","imaging"]){
-    const list=by(id+"-actions");list.replaceChildren();
-    if(id==="imaging")list.append(text("p","Xel reader reads in order. GNU ddrescue prioritizes readable areas on damaged drives. Both create raw images."));
-    for(const d of latest.devices){
-      const n=text("article","");n.append(text("h2",d.model+" · "+size(d.bytes)),text("p",d.port));
-      const tools=text("div","");tools.className="actions";
-      if(id==="import")tools.append(button("Choose files",()=>explore(d,"browse",[],0,"",true)),button("Copy all files",()=>start(d,"copy"),false));
-      if(id==="imaging")tools.append(button("Create disk image",()=>start(d,"image"),false),button("Image first, then recover",()=>start(d,"image",[],true)));
-      if(!d.eligible||!d.read_only||d.released||d.blocked){
-        for(const b of tools.children)b.disabled=true;
-        n.append(text("p",d.reason||"Check this drive in Connected drives."));
-      }
-      n.append(tools);list.append(n);
+function serverRows(host,all,filtered=false){
+  const rows=filtered?all.filter(r=>filter==="All"||filter===(r.working?"Active":r.error||/conflict|interrupt|stopped/i.test(r.stage)||r.kind==="scan"&&!r.complete?"Needs attention":"Completed")):all;
+  host.hidden=filtered&&!rows.length;
+  const header=text("div","");header.className="line";
+  header.append(text("h2",filtered?"Recovery jobs":"Jobs on TrueNAS"),text("small","Updated "+new Date().toLocaleTimeString()));
+  host.replaceChildren(header);
+  if(!rows.length)host.append(text("p","No USB or recovery jobs yet."));
+  const list=text("div","");list.className="server-list";host.append(list);
+  for(const item of rows){
+    const r=item.running&&item.stage==="Verifying image"?{...item,done:item.phase_done,total:item.phase_total}:item;
+    const row=text("div","");row.className="server-job";
+    const title=r.session?(r.kind==="export"?"Recover files":r.mode+" scan"):r.action==="image"?"Disk image":"File copy";
+    const src=r.session?r.label:r.model;
+    const desc=text("div","");
+    desc.append(text("strong",title+" · "+src),text("small",new Date(r.started*1000).toLocaleString()));
+    const info=text("div","");
+    info.append(text("strong",r.stage),text("small",r.waiting_for||r.error||r.errors?.at(-1)||r.destination||""));
+    const progress=text("div","");
+    if(r.total){
+      const meter=text("progress","");
+      meter.setAttribute("aria-label",title);meter.max=r.total;meter.value=r.done||0;
+      progress.append(text("small",percent(r.done,r.total)+" · "+size(r.done||0)+" / "+size(r.total)),meter);
     }
-    if(!latest.devices.length)list.append(text("article",latest.error||"Connect a USB drive to begin."));
-    list.append(link("Connected drives","#drives"));
+    const view=button(r.session?"View results":"View transfer",()=>{
+      if(r.session)return XelRecovery.openJob(r);
+      filter="All";sessionStorage.setItem("job-filter","All");
+      for(const tab of by("filters").children)tab.setAttribute("aria-pressed",tab.textContent==="All");
+      renderJobs();location.hash="jobs";
+      setTimeout(()=>[...by("transfers").querySelectorAll("[data-job]")].find(n=>n.dataset.job===r.job)?.scrollIntoView({block:"center"}),80);
+    });
+    row.append(desc,info,progress,view);list.append(row);
   }
+  if(filtered)host.className="panel";
+}
+function percent(done,total){
+  if(!total)return "";
+  return ((done||0)>=total?100:Math.min(99.9,100*(done||0)/total)).toFixed(1)+"%";
 }
 let reportStamp="";
 const marked=new Set();
@@ -570,6 +599,7 @@ function historyCard(card,key){
   return card;
 }
 function renderJobs(){
+  if(latest.recoveries)serverRows(by("server-recovery"),latest.recoveries,true);
   updateCount();
   const hidden=new Set(latest.transfer_history?.hidden||[]);
   const category=j=>j.running?(j.scheduled>Date.now()/1000?"Scheduled":"Active"):j.errors?.length||j.cancelled||j.release==="pending"||j.paused||j.resume||j.retry||j.skipped||j.missing_bytes?"Needs attention":"Completed";
@@ -645,6 +675,7 @@ by("rescan").onclick=handle(async()=>{poolRows="";await pools();});
 async function start(item,action,selection=[],chain=false){
   const dialog=by("copy-dialog"),chooser=by("copy-pool"),name=by("copy-folder"),submit=by("copy-start"),error=by("copy-error");
   let path=[],ticket=0,busy=false,submitted=false;
+  const send=submission();
   const image=action==="image",selectedCopy=selection.length>0;
   const suffix=new Date().toISOString().replace(/[-:.TZ]/g,"").slice(0,14)+"-"+crypto.getRandomValues(new Uint32Array(1))[0].toString(16);
   by("copy-title").textContent=chain?"Image first, then recover":({image:"Create disk image",recover:"Recover deleted files",copy:"Copy to TrueNAS"})[action];
@@ -699,7 +730,7 @@ async function start(item,action,selection=[],chain=false){
     busy=submit.disabled=true;
     try{
       const when=by("copy-when").value;
-      await request("usb",{action,root:chooser.value,parts:path,folder:name.value.trim(),direct:selectedCopy&&!by("keep-tree").checked,
+      await send("usb",{action,root:chooser.value,parts:path,folder:name.value.trim(),direct:selectedCopy&&!by("keep-tree").checked,
         connection:item.connection,image:item.image,selection,when:when?Math.floor(new Date(when).getTime()/1000):0,chain,
         engine:dialog.querySelector("[name=reader]:checked").value,retries:Number(by("copy-retries").value)});
       submitted=true;by("when").value="";dialog.close();filter="All";sessionStorage.removeItem("job-filter");
@@ -713,8 +744,33 @@ async function start(item,action,selection=[],chain=false){
   dialog.showModal();load(parts.slice());
   return new Promise(resolve=>{dialog.onclose=()=>{ticket++;resolve(submitted);};});
 }
+const settingPanels={pools:by("preferences"),defaults:by("transfer-defaults")};
+by("settings-content").append(settingPanels.defaults);
+for(const name of ["destination","limits","devices","diagnostics","guide"]){
+  const node=document.querySelector('[data-view="'+name+'"]');
+  node.removeAttribute("data-view");node.querySelector("h1").outerHTML="<h2>"+node.querySelector("h1").textContent+"</h2>";
+  settingPanels[name==="destination"?"folders":name]=node;
+  by("settings-content").append(node);
+}
+const archiveHelp=text("p","Archive scans, imaging and transfers share these app limits. Use the VM controls only to resize the dedicated card VM.");
+settingPanels.limits.prepend(archiveHelp);
+function settings(name){
+  name=Object.hasOwn(settingPanels,name)||name==="archive"?name:"pools";
+  for(const [key,panel] of Object.entries(settingPanels))
+    panel.hidden=key!==(name==="archive"?"limits":name);
+  archiveHelp.hidden=name!=="archive";
+  settingPanels.limits.querySelector("h2").textContent=name==="archive"?"Archive settings":"Performance";
+  for(const a of by("settings-menu").querySelectorAll("a")){
+    if(a.hash===(name==="pools"?"#preferences":"#preferences/"+name))a.setAttribute("aria-current","page");
+    else a.removeAttribute("aria-current");
+  }
+}
 function navigate(restore=true){
-  const current=location.hash.slice(1)||"home",views=[...document.querySelectorAll("[data-view]")];
+  const hash=location.hash.slice(1)||"home";
+  const aliases={import:"drives",imaging:"drives",destination:"browser",devices:"preferences/devices",limits:"preferences/limits",diagnostics:"preferences/diagnostics",guide:"preferences/guide"};
+  const route=Object.hasOwn(aliases,hash)?aliases[hash]:hash;
+  if(route!==hash)history.replaceState(null,"","#"+route);
+  const [current,sub]=route.split("/"),views=[...document.querySelectorAll("[data-view]")];
   const view=views.find(el=>el.dataset.view===current)||views[0];
   if(lastView&&lastView!==view.dataset.view)sessionStorage.setItem("scroll-"+lastView,String(window.scrollY));
   for(const el of views)el.hidden=el!==view;
@@ -725,9 +781,14 @@ function navigate(restore=true){
   }
   const heading=view.querySelector("h1");document.title=heading.textContent+" · Xel";
   heading.focus({preventScroll:true});window.scrollTo(0,Number(sessionStorage.getItem("scroll-"+lastView)||0));
-  if(lastView==="preferences")pools();
+  if(lastView==="preferences"){settings(sub);if(!sub)pools();}
+  else settings("pools");
   if(lastView==="recovery"&&latest.devices)window.XelRecovery?.enter();
   if(lastView==="browser"&&restore&&(ready||!loading)){
+    if(hash==="destination"){
+      const dest=XelExplorer.lookup("destination:"+root);
+      if(dest){explore(dest,"browse",parts);return;}
+    }
     const requested=new URLSearchParams(location.search).get("image");
     if(requested){
       const item=XelExplorer.lookup("image:"+requested);

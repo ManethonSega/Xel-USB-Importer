@@ -39,10 +39,69 @@ def summary(error):
     return 'Operation interrupted. Check the source, destination and available space.'
 
 
+CATEGORIES = {
+    "Pictures": "png jpg jpeg gif heif heic webp bmp tif tiff dng svg raw cr2 nef avif",
+    "Video": "mp4 mov avi mkv m4v webm wmv mpeg mpg 3gp flv mts",
+    "Audio": "mp3 aac wav ogg flac m4a opus wma aiff",
+    "Documents": "pdf doc docx xls xlsx ppt pptx odt ods odp rtf txt md csv xml epub",
+    "Archives": "zip rar 7z tar gz bz2 xz tgz cab zst",
+    "Other files": "",
+}
+TYPES={ext:name for name,group in CATEGORIES.items() for ext in group.split()}
+
+
+def category(path):
+    return TYPES.get(path.rsplit(".",1)[-1].casefold(),"Other files")
+
+
+def result_filter(c,run,p):
+    q=p.get("query","")
+    kind=p.get("category","")
+    if not isinstance(q,str) or not isinstance(kind,str) or (kind and kind not in CATEGORIES):
+        raise ValueError("Invalid filter.")
+    c.create_function("filetype",1,category)
+    where="run=? AND instr(path,?)>0"
+    args=[run,q.casefold()]
+    if kind:
+        where+=" AND filetype(path)=?"
+        args.append(kind)
+    for field,sign in (("minimum",">="),("maximum","<=")):
+        n=p.get(field)
+        if n is not None:
+            if type(n)!=int or not 0<=n<2**63:raise ValueError("Invalid file size.")
+            where+=f" AND json_extract(entry,'$.bytes'){sign}?"
+            args.append(n)
+    return where,args
+
+
+def submission_digest(p):
+    fields=dict(p)
+    if fields['action']=='scan':fields.pop('session',None)
+    return hashlib.sha256(json.dumps(fields,sort_keys=True).encode()).hexdigest()
+
+
+def progress(status,task=None):
+    value={k:v for k,v in status.items() if not k.startswith("_")}
+    if task:
+        writing=task.writing
+        if writing:
+            base,transfer=writing
+            value["done"]=base+transfer.get("file_done",0)
+            if value["done"]>=value.get("total",1):value["stage"]="Verifying recovered files"
+    elif value.get("working"):
+        value.update(stage="Interrupted",working=False)
+    return value
+
+
+def receipt(status):
+    return {k:status[k] for k in ("job","kind","complete","started","finished","stage","files","error","done","total","destination","working","label") if k in status}
+
+
 def public(row):
     e=json.loads(row['entry'])
     return dict(id=row['key'],path=e['path'],name=e['path'][-1],size=e['bytes'],
-                methods=e['methods'],note=e['note'])
+                methods=e['methods'],note=e['note'],category=category(e['path'][-1]),
+                generated=not any(m in ('Deleted record','Unearth') for m in e['methods']))
 
 
 class Workspace:
@@ -55,6 +114,8 @@ class Workspace:
         self.active={}
         self.removing=set()
         self.closing=False
+        self.submissions=threading.Lock()
+        self.counts={}
         with self.db.connect() as c:
             c.executescript(SCHEMA)
 
@@ -87,7 +148,41 @@ class Workspace:
         if binding!=actual:raise ImportDenied('Source changed. Select the original image or drive.')
         return row
 
+    def monitor(self):
+        jobs=[]
+        with self.lock,self.db.connect() as c:
+            for row in c.execute('SELECT id,source,mode,status FROM recovery_runs_r5'):
+                task=self.active.get(row['id'])
+                status=dict(task.status) if task else json.loads(row['status'])
+                for info in [*map(receipt,status.get('_past',[])),receipt(progress(status,task))]:
+                    if info.get('job'):
+                        jobs.append(dict(info,session=row['id'],source=row['source'],mode=row['mode']))
+        return {'jobs':sorted(jobs,key=lambda j:j['started'],reverse=True)}
+
     def request(self,p):
+        if p.get('action')=='monitor':return self.monitor()
+        if p.get('action')=='lookup':
+            with self.db.connect() as c:
+                for row in c.execute('SELECT id,status FROM recovery_runs_r5'):
+                    hit=json.loads(row['status']).get('_requests',{}).get(p.get('requestId'))
+                    if hit:return dict(session=row['id'],job=hit[1])
+            return {}
+        if p.get('action') not in ('scan','recover','resume','save'):return self.dispatch(p)
+        key=p.get('requestId')
+        if key is not None and (not isinstance(key,str) or len(key)!=32 or not key.isalnum()):
+            raise ValueError('Invalid request ID.')
+        with self.submissions:
+            if key:
+                digest=submission_digest(p)
+                with self.db.connect() as c:
+                    for row in c.execute('SELECT id,status FROM recovery_runs_r5'):
+                        saved=json.loads(row['status']).get('_requests',{}).get(key)
+                        if saved:
+                            if saved[0]!=digest:raise ValueError('Request ID already used.')
+                            return dict(session=row['id'],job=saved[1])
+            return self.dispatch(p)
+
+    def dispatch(self,p):
         action=p.get('action')
         if action in ('scan','saved','recent'):
             source,binding=self.source(p)
@@ -105,6 +200,9 @@ class Workspace:
                 mode=p.get('mode')
                 if mode not in ('fast','advanced','signature','photorec','free','unearth','partition'):
                     raise ValueError('Select a recovery method.')
+                with self.lock:
+                    if any(j.source==source for j in self.active.values()) or self.closing:
+                        raise ImportDenied('A recovery task is already using this source.')
                 run=uuid.uuid4().hex
                 c.execute('INSERT INTO recovery_runs_r5(id,source,binding,mode,created,status) VALUES(?,?,?,?,?,?)',
                           (run,source,json.dumps(binding,sort_keys=True),mode,time.time(),'{}'))
@@ -112,47 +210,57 @@ class Workspace:
         run=p.get('session')
         if action=='stop':
             with self.lock:
-                if run in self.active:self.active[run].cancel.set()
+                task=self.active.get(run)
+                if task and p.get('job',task.status['job'])==task.status['job']:task.cancel.set()
             return {}
         row=self.resolve(run)
         with self.lock:
             task=self.active.get(run)
+            # Source validation above can overlap the previous worker's final commit.
+            with self.db.connect() as c:
+                row=c.execute('SELECT * FROM recovery_runs_r5 WHERE id=?',(run,)).fetchone()
             if action=='results':
                 page=p.get('page',0)
                 query=p.get('query','')
                 if type(page)!=int or not 0<=page<=2**53 or not isinstance(query,str):
                     raise ValueError('Invalid result filter.')
-                where='run=? AND instr(path,?)>0'
-                args=(run,query.casefold())
+                order={'name':'path,seq','size':"json_extract(entry,'$.bytes') DESC,seq",'found':'seq'}.get(p.get('sort','found'))
+                if not order:raise ValueError('Invalid ordering.')
                 with self.db.connect() as c:
+                    c.execute("BEGIN")
+                    where,args=result_filter(c,run,p)
+                    stamp=c.execute('SELECT max(seq) FROM recovery_items_r5 WHERE run=?',(run,)).fetchone()[0]
+                    if run not in self.counts or self.counts[run][0]!=stamp:
+                        counts=dict.fromkeys(CATEGORIES,0)
+                        counts.update(dict(c.execute('SELECT filetype(path),count(*) FROM recovery_items_r5 WHERE run=? GROUP BY 1',(run,))))
+                        self.counts[run]=stamp,counts
+                    counts=self.counts[run][1]
                     total=c.execute('SELECT count(*) FROM recovery_items_r5 WHERE '+where,args).fetchone()[0]
                     entries=[public(r) for r in c.execute(
-                        'SELECT key,entry FROM recovery_items_r5 WHERE '+where+' ORDER BY seq LIMIT ? OFFSET ?',
+                        'SELECT key,entry FROM recovery_items_r5 WHERE '+where+' ORDER BY '+order+' LIMIT ? OFFSET ?',
                         (*args,PAGE,page*PAGE))]
-                    current=c.execute('SELECT status FROM recovery_runs_r5 WHERE id=?',(run,)).fetchone()[0]
-                status=dict(task.status) if task else json.loads(current)
-                writing=task.writing if task else None
-                if writing:
-                    base,transfer=writing
-                    status['done']=base+transfer.get('file_done',0)
-                if not task and status.get('working'):status.update(stage='Interrupted',working=False)
+                    current=json.loads(c.execute('SELECT status FROM recovery_runs_r5 WHERE id=?',(run,)).fetchone()[0])
+                status=progress(dict(task.status) if task else current,task)
+                selected=p.get('job')
+                report=current
+                if selected and selected!=status.get('job'):
+                    report=next((v for v in current.get('_past',[]) if v.get('job')==selected),None)
+                    if not report:raise ValueError('This job report is unavailable.')
+                    status=progress(report)
+                    task=None
+                status.update(export=report.get('_export') if selected else None,counts=counts,category=current.get('_filter',{}).get('category',''),filters=current.get('_filter',{}))
                 return dict(status,busy=bool(task),progressTotal=status.get("total",0),entries=entries,total=total,page=page,
                             more=(page+1)*PAGE<total,query=row['query'],selected=json.loads(row['selection']),
                             mode=row['mode'],name=row['name'])
-            if task:raise ImportDenied('This search is still running.')
             if action=='select':
-                q=p.get('query','')
-                if not isinstance(q,str):raise ValueError('Invalid filter.')
+                prefix=p.get('folder',[])
+                if not isinstance(prefix,list):raise ValueError('Choose a directory.')
                 with self.db.connect() as c:
-                    if p.get('folder'):
-                        prefix=p['folder']
-                        if not isinstance(prefix,list):raise ValueError('Choose a directory.')
-                        return {'ids':[r[0] for r in c.execute(
-                            'SELECT key,entry FROM recovery_items_r5 WHERE run=? ORDER BY seq',(run,))
-                            if json.loads(r[1])['path'][:len(prefix)]==prefix]}
+                    where,args=result_filter(c,run,p)
                     return {'ids':[r[0] for r in c.execute(
-                        'SELECT key FROM recovery_items_r5 WHERE run=? AND instr(path,?)>0 ORDER BY seq',
-                        (run,q.casefold()))]}
+                        'SELECT key,entry FROM recovery_items_r5 WHERE '+where+' ORDER BY seq',args)
+                        if not prefix or json.loads(r[1])['path'][:len(prefix)]==prefix]}
+            if task:raise ImportDenied('This search is still running.')
             if action=='save':
                 name=p.get('name','')
                 if not isinstance(name,str) or not name.strip() or not isinstance(p.get('query',''),str):
@@ -161,6 +269,9 @@ class Workspace:
                 keys=selection(p,allow_empty=True)
                 with self.db.connect() as c:
                     for key in keys:lookup(c,run,key)
+                    result_filter(c,run,p)
+                    status=json.loads(row['status'])
+                    status['_filter']={k:p[k] for k in ('category','minimum','maximum','sort','view') if k in p}
                     if row['name'] and row['name']!=name.strip():
                         snapshot=uuid.uuid4().hex
                         c.execute("""INSERT INTO recovery_runs_r5(id,source,binding,mode,created,status,checkpoint)
@@ -170,6 +281,8 @@ class Workspace:
                                      SELECT ?,key,path,entry,payload FROM recovery_items_r5 WHERE run=? ORDER BY seq""",
                                   (snapshot,run))
                         run=snapshot
+                        for field in ('_past','_requests','job'):status.pop(field,None)
+                    c.execute('UPDATE recovery_runs_r5 SET status=? WHERE id=?',(json.dumps(status),run))
                     c.execute('UPDATE recovery_runs_r5 SET name=?,selection=?,query=? WHERE id=?',
                               (name.strip(),json.dumps(keys),p.get('query',''),run))
                 return {'saved':True,'session':run}
@@ -182,9 +295,10 @@ class Workspace:
                 raise ImportDenied('A recovery task is already using this source.')
             if job.source in self.removing:raise ImportDenied('Image maintenance in progress.')
             if action!='preview':
+                job.persist()
                 self.active[run]=job
                 job.start()
-                return {'session':run}
+                return dict(session=run,job=job.status['job'])
         return job.preview(p.get('entry'))
 
 
@@ -222,8 +336,22 @@ class Task(threading.Thread):
         self.status=dict(stage='Preparing search',methods={},files=0,working=True,complete=False,skipped=[])
         if p['action']=='recover':
             self.status.update(json.loads(row['status']))
-            self.status.update(stage='Preparing recovery',working=True,files=0,skipped=[],error='')
+            self.status.update(stage='Preparing recovery',working=True,files=0,skipped=[],error='',current='')
+        prior=json.loads(row['status'])
+        history=list(prior.get('_past',[]))
+        if prior.get('job'):
+            record=progress(prior)
+            if '_export' in prior:record['_export']=prior['_export']
+            history.append(record)
+        job=uuid.uuid4().hex
+        requests=dict(prior.get('_requests',{}))
+        if p.get('requestId'):
+            requests[p['requestId']]=[submission_digest(p),job]
+        self.status.update(job=job,started=time.time(),finished=None,kind='export' if p['action']=='recover' else 'scan',
+                           done=0,total=0,_requests=requests,_past=history,_filter=prior.get('_filter',{}))
         self.record=self.engine.image(1,self.source) if self.saved else None
+
+        self.status['label']=(self.record.get('label') or self.source) if self.saved else self.binding['connection']
 
     def check(self):
         if self.cancel.is_set() or self.ws.closing:raise ImportDenied('Stopped. Earlier results are available.')
@@ -258,7 +386,7 @@ class Task(threading.Thread):
         except Exception as exc:
             self.status.update(stage='Stopped' if self.cancel.is_set() else 'Interrupted',error=summary(exc))
         finally:
-            self.status['working']=False
+            self.status.update(working=False,finished=time.time())
             try:self.persist()
             finally:
                 with self.ws.lock:self.ws.active.pop(self.key,None)
@@ -277,7 +405,9 @@ class Task(threading.Thread):
                 if data is not None:
                     data=base64.b64decode(data,validate=True)
                     if hashlib.sha256(data).hexdigest()!=e['sha256']:raise ImportDenied('Candidate checksum changed.')
-                key=e.get('sha256') or e['id']
+                # Metadata-only records may all contain zeroes. A matching digest
+                # is no evidence that these independently named files are identical.
+                key=e['id'] if method=='Unearth' else e.get('sha256') or e['id']
                 prior=c.execute('SELECT entry FROM recovery_items_r5 WHERE run=? AND key=?',(self.key,key)).fetchone()
                 if prior:
                     old=json.loads(prior[0])
@@ -286,8 +416,14 @@ class Task(threading.Thread):
                     alternate=dict(e,method=method)
                     if (e['id']!=old['id'] or method!=old['methods'][0]) and alternate not in old.get('alternates',[]):
                         old.setdefault('alternates',[]).append(alternate)
-                    c.execute('UPDATE recovery_items_r5 SET entry=?,payload=COALESCE(payload,?) WHERE run=? AND key=?',
-                              (json.dumps(old),data,self.key,key))
+                    if method in ('Deleted record','Unearth') and old['methods'][0] not in ('Deleted record','Unearth'):
+                        original={k:v for k,v in old.items() if k not in ('alternates','methods')}
+                        alternates=[v for v in old.get('alternates',[]) if v!=alternate]
+                        old=dict(e,methods=[method,*[m for m in old['methods'] if m!=method]],
+                                 alternates=[dict(original,method=old['methods'][0]),*alternates])
+                        self.ws.counts.pop(self.key,None)
+                    c.execute('UPDATE recovery_items_r5 SET path=?,entry=?,payload=COALESCE(payload,?) WHERE run=? AND key=?',
+                              ('/'.join(old['path']).casefold(),json.dumps(old),data,self.key,key))
                 else:
                     e=dict(e,methods=[method])
                     c.execute('INSERT INTO recovery_items_r5(run,key,path,entry,payload) VALUES(?,?,?,?,?)',
@@ -352,7 +488,7 @@ class Task(threading.Thread):
                 needs_photo=photo and self.checkpoint.get('photo',0)<end and 'PhotoRec' not in self.status['methods']
                 if not needs_photo and (not signatures or state['offset']>=end):continue
                 self.status.update(stage='Reading image data' if self.saved else 'Reading USB data',
-                                   done=start,total=self.size)
+                                   done=max(start,self.status.get("done",0)),total=self.size)
                 block=scan._window(reader,start,end)
                 future=pool.submit(photo_search,block) if needs_photo and parallel and signatures else None
                 if signatures:
@@ -369,7 +505,7 @@ class Task(threading.Thread):
                                 e['sha256']=hashlib.sha256(memoryview(block)[pos:pos+e['bytes']]).hexdigest()
                         self.checkpoint['signature']=state
                         self.store('File signature',entries,checkpoint=self.checkpoint)
-                        self.status['done']=state['offset']
+                        self.status['done']=max(self.status['done'],state['offset'])
                 if needs_photo:
                     try:
                         result=future.result() if future else photo_search(block)
@@ -388,7 +524,7 @@ class Task(threading.Thread):
         mode=self.mode
         advanced=mode=='advanced'
         native=native_recovery.available() and self.binding['sector']==512
-        self.status.update(stage='Checking directory records',done=0,total=self.size)
+        self.status.update(stage='Checking directory records',done=0,total=0)
         def attempt(label,fn):
             previous=self.checkpoint.get('completed',{})
             if label in previous:
@@ -456,7 +592,7 @@ class Task(threading.Thread):
         if methods.get('PhotoRec','').startswith('Incomplete'):
             self.status.update(complete=False,stage='PhotoRec interrupted. Resume to retry unfinished windows.')
         else:
-            self.status.update(complete=True,stage='Search finished. Review methods and results.')
+            self.status.update(done=self.size,total=self.size,complete=True,stage='Search finished. Review methods and results.')
 
     def read(self,reader,e,data,offset,n):
         self.check()
@@ -488,6 +624,7 @@ class Task(threading.Thread):
     def prepare(self):
         p=self.options
         self.keys=selection(p)
+        self.status['_export']=dict(selected=self.keys,root=p.get('root'),parts=p.get('parts'),folder=p.get('folder',''))
         with self.db.connect() as c:
             self.total=sum(json.loads(lookup(c,self.key,k)['entry'])['bytes'] for k in self.keys)
         root=p.get('root')
@@ -497,6 +634,7 @@ class Task(threading.Thread):
             raise ValueError('Choose an approved destination.')
         if folder:storage.component(folder)
         with storage.directory(self.db,1,root,parts) as (grant,fd):
+            self.status.update(destination='/'.join([usb.locations()[root],*parts,folder]).rstrip('/'),total=self.total)
             self.target=grant,os.fstat(fd)
             if self.total>os.fstatvfs(fd).f_bavail*os.fstatvfs(fd).f_frsize:
                 raise ValueError('Insufficient free space at this destination.')
