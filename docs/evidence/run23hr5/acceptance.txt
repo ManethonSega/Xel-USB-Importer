@@ -1,0 +1,527 @@
+Run 23H-R5 | 6249d62410dbd6f184718950ed29fa3659a6da36
+Run evidence on disposable media. Earlier failures and checks are retained. The final backend and UI repeats are identified below.
+
+Before the live resource correction, all eight blocks launched parallel work.
+FAIL: test_change_overlap_between_windows (test_r5_fulfillment.Acceptance.test_change_overlap_between_windows) (mode='C')
+AssertionError: Lists differ: [True, True, True, True, True, True, True, True] != [True, False, False, False, True, False, True, True]
+FAIL: test_change_overlap_between_windows (test_r5_fulfillment.Acceptance.test_change_overlap_between_windows) (mode='D+')
+AssertionError: Lists differ: [True, True, True, True, True, True, True, True] != [True, False, False, False, True, False, True, True]
+FAIL: test_change_overlap_between_windows (test_r5_fulfillment.Acceptance.test_change_overlap_between_windows) (mode='Combined')
+AssertionError: Lists differ: [True, True, True, True, True, True, True, True] != [True, False, False, False, True, False, True, True]
+FAILED (failures=3)
+The first test draft also had an invalid mock window without the required signature overlap. This was corrected before the reproduction.
+
+Before the last catalog change, after the window correction
+test_abort_before_committing_candidates (test_r5_fulfillment.Acceptance.test_abort_before_committing_candidates) ... ok
+test_capacity_revocation_and_matching_child_names (test_r5_fulfillment.Acceptance.test_capacity_revocation_and_matching_child_names) ... ok
+test_change_overlap_between_windows (test_r5_fulfillment.Acceptance.test_change_overlap_between_windows) ... ok
+test_changed_source_preserves_lists_and_sector_bounds (test_r5_fulfillment.Acceptance.test_changed_source_preserves_lists_and_sector_bounds) ... ok
+test_partial_method (test_r5_fulfillment.Acceptance.test_partial_method) ... ok
+test_persisted_receipt (test_r5_fulfillment.Acceptance.test_persisted_receipt) ... ok
+test_hash_lane_retires_recovers_and_stops_on_read_error (test_r5_load_changes.ChangingLimits.test_hash_lane_retires_recovers_and_stops_on_read_error) ... ok
+test_all_modes (test_r5_server.ServerJobs.test_all_modes) ... ok
+test_batch (test_r5_server.ServerJobs.test_batch) ... ok
+test_copy_and_recovery_only_queue_writes (test_r5_corrective.Corrective.test_copy_and_recovery_only_queue_writes) ... ok
+test_empty_windows_carry_open_header_and_split_footer (test_r5_corrective.Corrective.test_empty_windows_carry_open_header_and_split_footer) ... ok
+test_records_never_requests_allocated_descendants (test_r5_corrective.Corrective.test_records_never_requests_allocated_descendants) ... ok
+test_card (test_r5_recovery.SavedResults.test_card) ... ok
+test_combined (test_r5_recovery.SavedResults.test_combined) ... ok
+test_standard (test_r5_recovery.SavedResults.test_standard) ... ok
+test_live_scan_stop_resume_and_recover (test_r5_audit.Audit.test_live_scan_stop_resume_and_recover) ... ok
+test_saved_snapshots_change_detection_and_detached_output (test_r5_audit.Audit.test_saved_snapshots_change_detection_and_detached_output) ... ok
+test_window_length (test_r5_audit.Audit.test_window_length) ... ok
+test_controller_and_operator (test_r5_resources.PerformanceAPI.test_controller_and_operator) ... ok
+test_auto_growth_preserves_threads_and_sockets (test_r5_resources.Resources.test_auto_growth_preserves_threads_and_sockets) ... ok
+test_combined_reader_resize (test_r5_resources.Resources.test_combined_reader_resize) ... ok
+test_explicit_is_bound_to_original (test_r5_resources.Resources.test_explicit_is_bound_to_original) ... ok
+test_explicit_shrink_waits_for_previews (test_r5_resources.Resources.test_explicit_shrink_waits_for_previews) ... ok
+test_insufficient_ram_does_not_stop (test_r5_resources.Resources.test_insufficient_ram_does_not_stop) ... ok
+test_manual_configuration_left_alone (test_r5_resources.Resources.test_manual_configuration_left_alone) ... ok
+test_ram_only (test_r5_resources.Resources.test_ram_only) ... ok
+test_rollback (test_r5_resources.Resources.test_rollback) ... ok
+test_topology_validation (test_r5_resources.Resources.test_topology_validation) ... ok
+test_on_demand (test_r5_explorer.Explorer.test_on_demand) ... ok
+test_corrupted_readback_cannot_publish (test_r5_parallel.OrderedPipeline.test_corrupted_readback_cannot_publish) ... ok
+test_disconnect_resume_order_and_manifest (test_r5_parallel.OrderedPipeline.test_disconnect_resume_order_and_manifest) ... ok
+test_failed_write_does_not_append_later_blocks (test_r5_parallel.OrderedPipeline.test_failed_write_does_not_append_later_blocks) ... ok
+test_low_memory_skips_extra_buffers (test_r5_parallel.OrderedPipeline.test_low_memory_skips_extra_buffers) ... ok
+test_normal_file_uses_transfer_path_without_image_manifest (test_r5_parallel.OrderedPipeline.test_normal_file_uses_transfer_path_without_image_manifest) ... ok
+test_ordered_hash_can_overlap_writes (test_r5_parallel.OrderedPipeline.test_ordered_hash_can_overlap_writes) ... ok
+test_width_follows_requested_and_live_limits (test_r5_parallel.OrderedPipeline.test_width_follows_requested_and_live_limits) ... ok
+test_background_read_waits_and_retries (test_r5_parallel.PreviewSlots.test_background_read_waits_and_retries) ... ok
+test_independent_scans_and_preview_drain (test_r5_parallel.PreviewSlots.test_independent_scans_and_preview_drain) ... ok
+test_pressure_wait_and_abort (test_r5_parallel.PreviewSlots.test_pressure_wait_and_abort) ... ok
+Ran 39 tests in 108.154s
+OK
+
+Catalog concurrency failure before the correction
+FAIL: test_change_during_catalog_hash (test_r5_index_load.IndexLoad.test_change_during_catalog_hash) (mode='C')
+AssertionError: Lists differ: [0, 1, 2, 3, 4, 5] != [0, 5]
+FAIL: test_change_during_catalog_hash (test_r5_index_load.IndexLoad.test_change_during_catalog_hash) (mode='D+')
+AssertionError: Lists differ: [0, 1, 2, 3, 4, 5] != [0, 5]
+FAIL: test_change_during_catalog_hash (test_r5_index_load.IndexLoad.test_change_during_catalog_hash) (mode='Combined')
+AssertionError: Lists differ: [0, 1, 2, 3, 4, 5] != [0, 5]
+FAILED (failures=3)
+
+Final revision | checkIndex
+test_change_during_catalog_hash (test_r5_index_load.IndexLoad.test_change_during_catalog_hash) ... ok
+test_slowdown_retests_parallel_and_respects_pressure (test_r5_index_load.IndexLoad.test_slowdown_retests_parallel_and_respects_pressure) ... ok
+test_corrupted_readback_cannot_publish (test_r5_parallel.OrderedPipeline.test_corrupted_readback_cannot_publish) ... ok
+test_disconnect_resume_order_and_manifest (test_r5_parallel.OrderedPipeline.test_disconnect_resume_order_and_manifest) ... ok
+test_failed_write_does_not_append_later_blocks (test_r5_parallel.OrderedPipeline.test_failed_write_does_not_append_later_blocks) ... ok
+test_low_memory_skips_extra_buffers (test_r5_parallel.OrderedPipeline.test_low_memory_skips_extra_buffers) ... ok
+test_normal_file_uses_transfer_path_without_image_manifest (test_r5_parallel.OrderedPipeline.test_normal_file_uses_transfer_path_without_image_manifest) ... ok
+test_ordered_hash_can_overlap_writes (test_r5_parallel.OrderedPipeline.test_ordered_hash_can_overlap_writes) ... ok
+test_width_follows_requested_and_live_limits (test_r5_parallel.OrderedPipeline.test_width_follows_requested_and_live_limits) ... ok
+test_background_read_waits_and_retries (test_r5_parallel.PreviewSlots.test_background_read_waits_and_retries) ... ok
+test_independent_scans_and_preview_drain (test_r5_parallel.PreviewSlots.test_independent_scans_and_preview_drain) ... ok
+test_pressure_wait_and_abort (test_r5_parallel.PreviewSlots.test_pressure_wait_and_abort) ... ok
+test_hash_lane_retires_recovers_and_stops_on_read_error (test_r5_load_changes.ChangingLimits.test_hash_lane_retires_recovers_and_stops_on_read_error) ... ok
+test_abort_before_committing_candidates (test_r5_fulfillment.Acceptance.test_abort_before_committing_candidates) ... ok
+test_capacity_revocation_and_matching_child_names (test_r5_fulfillment.Acceptance.test_capacity_revocation_and_matching_child_names) ... ok
+test_change_overlap_between_windows (test_r5_fulfillment.Acceptance.test_change_overlap_between_windows) ... ok
+test_changed_source_preserves_lists_and_sector_bounds (test_r5_fulfillment.Acceptance.test_changed_source_preserves_lists_and_sector_bounds) ... ok
+test_partial_method (test_r5_fulfillment.Acceptance.test_partial_method) ... ok
+test_persisted_receipt (test_r5_fulfillment.Acceptance.test_persisted_receipt) ... ok
+test_live_scan_stop_resume_and_recover (test_r5_audit.Audit.test_live_scan_stop_resume_and_recover) ... ok
+test_saved_snapshots_change_detection_and_detached_output (test_r5_audit.Audit.test_saved_snapshots_change_detection_and_detached_output) ... ok
+test_window_length (test_r5_audit.Audit.test_window_length) ... ok
+test_copy_and_recovery_only_queue_writes (test_r5_corrective.Corrective.test_copy_and_recovery_only_queue_writes) ... ok
+test_empty_windows_carry_open_header_and_split_footer (test_r5_corrective.Corrective.test_empty_windows_carry_open_header_and_split_footer) ... ok
+test_records_never_requests_allocated_descendants (test_r5_corrective.Corrective.test_records_never_requests_allocated_descendants) ... ok
+test_on_demand (test_r5_explorer.Explorer.test_on_demand) ... ok
+test_all_modes (test_r5_server.ServerJobs.test_all_modes) ... ok
+test_batch (test_r5_server.ServerJobs.test_batch) ... ok
+test_card (test_r5_recovery.SavedResults.test_card) ... ok
+test_combined (test_r5_recovery.SavedResults.test_combined) ... ok
+test_standard (test_r5_recovery.SavedResults.test_standard) ... ok
+Ran 31 tests in 117.549s
+OK
+
+Final revision | extraIndex
+test_controller_and_operator (test_r5_resources.PerformanceAPI.test_controller_and_operator) ... ok
+test_auto_growth_preserves_threads_and_sockets (test_r5_resources.Resources.test_auto_growth_preserves_threads_and_sockets) ... ok
+test_combined_reader_resize (test_r5_resources.Resources.test_combined_reader_resize) ... ok
+test_explicit_is_bound_to_original (test_r5_resources.Resources.test_explicit_is_bound_to_original) ... ok
+test_explicit_shrink_waits_for_previews (test_r5_resources.Resources.test_explicit_shrink_waits_for_previews) ... ok
+test_insufficient_ram_does_not_stop (test_r5_resources.Resources.test_insufficient_ram_does_not_stop) ... ok
+test_manual_configuration_left_alone (test_r5_resources.Resources.test_manual_configuration_left_alone) ... ok
+test_ram_only (test_r5_resources.Resources.test_ram_only) ... ok
+test_rollback (test_r5_resources.Resources.test_rollback) ... ok
+test_topology_validation (test_r5_resources.Resources.test_topology_validation) ... ok
+test_change_during_catalog_hash (test_r5_index_load.IndexLoad.test_change_during_catalog_hash) ... ok
+test_slow_verification_drains_then_reopens_without_reordering (test_r5_index_load.IndexLoad.test_slow_verification_drains_then_reopens_without_reordering) ... ok
+test_slowdown_retests_parallel_and_respects_pressure (test_r5_index_load.IndexLoad.test_slowdown_retests_parallel_and_respects_pressure) ... ok
+Ran 13 tests in 5.298s
+OK
+
+Final revision | browserPressure
+test_preview_pressure_during_unrelated_read (test_r5_explorer.Explorer.test_preview_pressure_during_unrelated_read) ... ok
+Ran 1 test in 12.847s
+OK
+
+Recovery controls and category checks
+PASS Recovery C
+PASS Recovery D+
+PASS Recovery Combined
+
+Delayed reply repeat
+PASS Recovery C
+PASS Recovery D+
+PASS Recovery Combined
+
+Live USB providers
+PASS defaults, engine, override and cancel C C
+PASS C C fast drive to preview and verified export
+PASS C C advanced drive to preview and verified export
+PASS defaults, engine, override and cancel D+ D+
+PASS D+ D+ fast drive to preview and verified export
+PASS D+ D+ advanced drive to preview and verified export
+PASS defaults, engine, override and cancel Combined C
+PASS Combined C fast drive to preview and verified export
+PASS Combined C advanced drive to preview and verified export
+PASS defaults, engine, override and cancel Combined D+
+PASS Combined D+ fast drive to preview and verified export
+PASS Combined D+ advanced drive to preview and verified export
+
+Image removal and restoration | unchanged UI
+PASS C remove, reload, restore, cancel, Escape, changed image, retry and sibling bytes
+PASS D+ remove, reload, restore, cancel, Escape, changed image, retry and sibling bytes
+PASS Combined remove, reload, restore, cancel, Escape, changed image, retry and sibling bytes
+
+Explorer and Performance | unchanged UI
+PASS C size, type, name, four presets and custom values
+PASS D+ size, type, name, four presets and custom values
+PASS Combined size, type, name, four presets and custom values
+
+Automatic and manual lost FAT16 plus two free maps
+PASS C advanced unlisted partition, original file bytes, unchanged source
+PASS C partition unlisted partition, original file bytes, unchanged source
+PASS C two listed FAT16 partitions, both free maps
+PASS D+ advanced unlisted partition, original file bytes, unchanged source
+PASS D+ partition unlisted partition, original file bytes, unchanged source
+PASS D+ two listed FAT16 partitions, both free maps
+PASS Combined advanced unlisted partition, original file bytes, unchanged source
+PASS Combined partition unlisted partition, original file bytes, unchanged source
+PASS Combined two listed FAT16 partitions, both free maps
+
+Native record recovery and reopening saved results
+PASS native C
+PASS native D+
+PASS native Combined
+
+Manual methods | earlier UI checks
+PASS manual method C partition
+PASS manual method C unearth
+PASS manual method C photorec
+PASS manual method C free
+PASS manual method D+ partition
+PASS manual method D+ unearth
+PASS manual method D+ photorec
+PASS manual method D+ free
+PASS manual method Combined partition
+PASS manual method Combined unearth
+PASS manual method Combined photorec
+PASS manual method Combined free
+
+Recheck with no Chromium client
+C mixed Chromium exited 1798825314.766046 [('9477fe77872d41469b8cf9e0c44ec8b4', 'C', 'Creating disk image', 1048576)]
+C active recovery jobs [('1ff341fe395d4752b00e957656c15bee', 'Preparing recovery', 1798825313.6037693), ('6d493882a57d4f50a6a48d8f5d2d364a', 'Preparing search', 1798825313.4691257), ('90f4666206264740842b954157aac0c9', 'Preparing search', 1798825313.4124193), ('2e73850971d5454fbfe00827a97a4794', 'Search finished. Review methods and results.', 1798825312.608502)]
+C completed recovery jobs 1798825319.7770438 [('1ff341fe395d4752b00e957656c15bee', 'Recovery complete', 28, 28), ('6d493882a57d4f50a6a48d8f5d2d364a', 'Search finished. Review methods and results.', 2097152, 2097152), ('90f4666206264740842b954157aac0c9', 'Search finished. Review methods and results.', 2097152, 2097152), ('2e73850971d5454fbfe00827a97a4794', 'Search finished. Review methods and results.', 2097152, 2097152)]
+C exact output with Chromium off 1798825319.8428407 [('9477fe77872d41469b8cf9e0c44ec8b4', 'C', 'Verified. Ready to browse.', 4194304)]
+D+ mixed Chromium exited 1798825326.4765768 [('c92aa0695b5b426e9ac544bc5ef1aecb', 'D+', 'Creating disk image', 1048576)]
+D+ active recovery jobs [('92c84885e3124d1abe6bac897530c8e9', 'Preparing recovery', 1798825326.1296806), ('23eff07e302248a083ab5667415f3906', 'Preparing search', 1798825326.0566535), ('c724877b0d5746f8b2620ad20629bd91', 'Preparing search', 1798825326.024587), ('89f907454b964e5bb2c0d9191828209f', 'Search finished. Review methods and results.', 1798825325.652753)]
+D+ completed recovery jobs 1798825330.732471 [('92c84885e3124d1abe6bac897530c8e9', 'Recovery complete', 28, 28), ('23eff07e302248a083ab5667415f3906', 'Search finished. Review methods and results.', 2097152, 2097152), ('c724877b0d5746f8b2620ad20629bd91', 'Search finished. Review methods and results.', 2097152, 2097152), ('89f907454b964e5bb2c0d9191828209f', 'Search finished. Review methods and results.', 2097152, 2097152)]
+D+ exact output with Chromium off 1798825330.7523036 [('c92aa0695b5b426e9ac544bc5ef1aecb', 'D+', 'Verified. Ready to browse.', 4194304)]
+Combined mixed Chromium exited 1798825340.8371003 [('09cabfc8c56d4d299be90c260cf989f8', 'D+', 'Creating disk image', 1048576)]
+Combined active recovery jobs [('e57d50a80ace4f09b96841f10ed67f05', 'Preparing recovery', 1798825339.4302065), ('a9d725b31c8f4e11b6a727b6cdc1c2c5', 'Preparing search', 1798825339.2088156), ('46b17bdc407a4a5e9cd6fde1f8e18653', 'Preparing search', 1798825339.161458), ('808366cc449c49f6bd790a235eaab003', 'Search finished. Review methods and results.', 1798825338.5223353)]
+Combined completed recovery jobs 1798825354.9010394 [('e57d50a80ace4f09b96841f10ed67f05', 'Recovery complete', 28, 28), ('a9d725b31c8f4e11b6a727b6cdc1c2c5', 'Search finished. Review methods and results.', 2097152, 2097152), ('46b17bdc407a4a5e9cd6fde1f8e18653', 'Search finished. Review methods and results.', 2097152, 2097152), ('808366cc449c49f6bd790a235eaab003', 'Search finished. Review methods and results.', 2097152, 2097152)]
+Combined exact output with Chromium off 1798825354.9156976 [('09cabfc8c56d4d299be90c260cf989f8', 'D+', 'Verified. Ready to browse.', 4194304)]
+C unplug Chromium exited 1798825371.7162783 [('e03ee12f64404c5aa08d0ca6d7eafba8', 'C', 'Queued', 0), ('2f32d2a379064137b1fcf7c2cadf5dc6', 'C', 'Creating disk image', 1048576), ('b948861362d34171ab1038ebe3ea0047', 'C', 'Creating disk image', 1048576), ('332cfd0b0f794ae7905fece180291e96', 'C', 'Creating disk image', 1048576), ('b820063ad5e243d0863d22c411c01474', 'C', 'Creating disk image', 1048576)]
+C source offline 1798825376.9676642 [('e03ee12f64404c5aa08d0ca6d7eafba8', 'C', 'Verified. Ready to browse.', 4194304), ('2f32d2a379064137b1fcf7c2cadf5dc6', 'C', 'Verified. Ready to browse.', 4194304), ('b948861362d34171ab1038ebe3ea0047', 'C', 'Verified. Ready to browse.', 4194304), ('332cfd0b0f794ae7905fece180291e96', 'C', 'Verified. Ready to browse.', 4194304), ('b820063ad5e243d0863d22c411c01474', 'C', 'Waiting for the original drive', 3145728)]
+C exact output with Chromium off 1798825384.2514071 [('e03ee12f64404c5aa08d0ca6d7eafba8', 'C', 'Verified. Ready to browse.', 4194304), ('2f32d2a379064137b1fcf7c2cadf5dc6', 'C', 'Verified. Ready to browse.', 4194304), ('b948861362d34171ab1038ebe3ea0047', 'C', 'Verified. Ready to browse.', 4194304), ('332cfd0b0f794ae7905fece180291e96', 'C', 'Verified. Ready to browse.', 4194304), ('b820063ad5e243d0863d22c411c01474', 'C', 'Verified. Ready to browse.', 4194304)]
+D+ unplug Chromium exited 1798825392.1055844 [('6d57b1f88003497db63e1c49ad406ede', 'D+', 'Queued', 0), ('83763f0df32848f5bf72f3dce90acc48', 'D+', 'Creating disk image', 1048576), ('e6c49a9e5e794338b02a703419caec3f', 'D+', 'Creating disk image', 1048576), ('6dfa042c6dd24f9b8eca58c704759cc3', 'D+', 'Creating disk image', 1048576), ('1d918f34a3df440fbce1ae35e2be030e', 'D+', 'Creating disk image', 1048576)]
+D+ source offline 1798825394.5079436 [('6d57b1f88003497db63e1c49ad406ede', 'D+', 'Verified. Ready to browse.', 4194304), ('83763f0df32848f5bf72f3dce90acc48', 'D+', 'Verified. Ready to browse.', 4194304), ('e6c49a9e5e794338b02a703419caec3f', 'D+', 'Verified. Ready to browse.', 4194304), ('6dfa042c6dd24f9b8eca58c704759cc3', 'D+', 'Verified. Ready to browse.', 4194304), ('1d918f34a3df440fbce1ae35e2be030e', 'D+', 'Waiting for the original drive', 3145728)]
+D+ exact output with Chromium off 1798825398.8639271 [('6d57b1f88003497db63e1c49ad406ede', 'D+', 'Verified. Ready to browse.', 4194304), ('83763f0df32848f5bf72f3dce90acc48', 'D+', 'Verified. Ready to browse.', 4194304), ('e6c49a9e5e794338b02a703419caec3f', 'D+', 'Verified. Ready to browse.', 4194304), ('6dfa042c6dd24f9b8eca58c704759cc3', 'D+', 'Verified. Ready to browse.', 4194304), ('1d918f34a3df440fbce1ae35e2be030e', 'D+', 'Verified. Ready to browse.', 4194304)]
+Combined unplug Chromium exited 1798825404.1814392 [('a603377e1b914971892269a1bf0d26ed', 'D+', 'Queued', 0), ('0d9d7f5030f84c6d89b11b1fce7d94bc', 'C', 'Creating disk image', 1048576), ('984e50b947c1491096199b75e2bb8a63', 'D+', 'Creating disk image', 1048576), ('8545fe9aec0b406b8a2669d0ffccf3a3', 'C', 'Creating disk image', 1048576), ('926cfaa3aa304f56b80b298215c30258', 'D+', 'Creating disk image', 1048576)]
+Combined source offline 1798825412.2665787 [('a603377e1b914971892269a1bf0d26ed', 'D+', 'Verified. Ready to browse.', 4194304), ('0d9d7f5030f84c6d89b11b1fce7d94bc', 'C', 'Verified. Ready to browse.', 4194304), ('984e50b947c1491096199b75e2bb8a63', 'D+', 'Verified. Ready to browse.', 4194304), ('8545fe9aec0b406b8a2669d0ffccf3a3', 'C', 'Verified. Ready to browse.', 4194304), ('926cfaa3aa304f56b80b298215c30258', 'D+', 'Waiting for the original drive', 3145728)]
+Combined exact output with Chromium off 1798825424.463677 [('a603377e1b914971892269a1bf0d26ed', 'D+', 'Verified. Ready to browse.', 4194304), ('0d9d7f5030f84c6d89b11b1fce7d94bc', 'C', 'Verified. Ready to browse.', 4194304), ('984e50b947c1491096199b75e2bb8a63', 'D+', 'Verified. Ready to browse.', 4194304), ('8545fe9aec0b406b8a2669d0ffccf3a3', 'C', 'Verified. Ready to browse.', 4194304), ('926cfaa3aa304f56b80b298215c30258', 'D+', 'Verified. Ready to browse.', 4194304)]
+C queue Chromium exited 1798825439.683569 [('1a473c20a8bc4c72b9620af4eed2c5b1', 'C', 'Queued', 0), ('03d681dfe9f7457a8b480d9406db9841', 'C', 'Creating disk image', 1048576), ('2ba993a135c940b2a503b98f1933c49a', 'C', 'Creating disk image', 1048576), ('f3f72478fd644912b9cd5740c27ffee9', 'C', 'Creating disk image', 1048576), ('a7c49c4128404287990b23abe7ea3d9a', 'C', 'Creating disk image', 1048576)]
+C exact output with Chromium off 1798825451.6688824 [('1a473c20a8bc4c72b9620af4eed2c5b1', 'C', 'Verified. Ready to browse.', 4194304), ('03d681dfe9f7457a8b480d9406db9841', 'C', 'Verified. Ready to browse.', 4194304), ('2ba993a135c940b2a503b98f1933c49a', 'C', 'Verified. Ready to browse.', 4194304), ('f3f72478fd644912b9cd5740c27ffee9', 'C', 'Verified. Ready to browse.', 4194304), ('a7c49c4128404287990b23abe7ea3d9a', 'C', 'Verified. Ready to browse.', 4194304)]
+D+ queue Chromium exited 1798825469.0085268 [('b051e89837604238b020c8a4bcc63448', 'D+', 'Queued', 0), ('f614c7aa0eda48caa0ff572e377c0c05', 'D+', 'Creating disk image', 1048576), ('f921428427df454f9ba8bd071fc85d65', 'D+', 'Creating disk image', 1048576), ('97303c05db724ce19c7f217272914e7f', 'D+', 'Creating disk image', 1048576), ('33eb769683974972a889543d8be22ddf', 'D+', 'Creating disk image', 1048576)]
+D+ exact output with Chromium off 1798825475.0677679 [('b051e89837604238b020c8a4bcc63448', 'D+', 'Verified. Ready to browse.', 4194304), ('f614c7aa0eda48caa0ff572e377c0c05', 'D+', 'Verified. Ready to browse.', 4194304), ('f921428427df454f9ba8bd071fc85d65', 'D+', 'Verified. Ready to browse.', 4194304), ('97303c05db724ce19c7f217272914e7f', 'D+', 'Verified. Ready to browse.', 4194304), ('33eb769683974972a889543d8be22ddf', 'D+', 'Verified. Ready to browse.', 4194304)]
+Combined queue Chromium exited 1798825487.771018 [('b41111bd86fe41d484f107493808c0f8', 'D+', 'Queued', 0), ('e8fe2b4e4a2e4d9dae0f2a4aca19b54d', 'C', 'Creating disk image', 1048576), ('68afd17e31bb453eafd8496bffb40f27', 'D+', 'Creating disk image', 1048576), ('607bd3c738864dfab3cf9692631d2753', 'C', 'Creating disk image', 1048576), ('fdf5e1dd0668424e8d3991ff6fae58b0', 'D+', 'Creating disk image', 1048576)]
+Combined exact output with Chromium off 1798825493.1228187 [('b41111bd86fe41d484f107493808c0f8', 'D+', 'Verified. Ready to browse.', 4194304), ('e8fe2b4e4a2e4d9dae0f2a4aca19b54d', 'C', 'Verified. Ready to browse.', 4194304), ('68afd17e31bb453eafd8496bffb40f27', 'D+', 'Verified. Ready to browse.', 4194304), ('607bd3c738864dfab3cf9692631d2753', 'C', 'Verified. Ready to browse.', 4194304), ('fdf5e1dd0668424e8d3991ff6fae58b0', 'D+', 'Verified. Ready to browse.', 4194304)]
+
+Earlier build checks | unchanged controls and initial failure tracking
+Xel USB Importer | Run 23H-R5 | 1 January 2027
+Application 7b08c1de6ac60565896e46120aef972b0696341b
+Generated files and USB providers. Local Chromium journeys, server calls and native checks.
+The installed and emulated machine checks are separate. See acceptance-setup.txt.
+Selected assertions from completed runs follow. Timing is local, with no speed promise.
+
+Initial failing cases before corrections
+ERROR: test_changed_source_preserves_lists_and_sector_bounds (test_r5_fulfillment.Acceptance.test_changed_source_preserves_lists_and_sector_bounds) (mode='C')
+ERROR: test_changed_source_preserves_lists_and_sector_bounds (test_r5_fulfillment.Acceptance.test_changed_source_preserves_lists_and_sector_bounds) (mode='D+')
+ERROR: test_changed_source_preserves_lists_and_sector_bounds (test_r5_fulfillment.Acceptance.test_changed_source_preserves_lists_and_sector_bounds) (mode='Combined')
+FAIL: test_partial_method (test_r5_fulfillment.Acceptance.test_partial_method) (mode='C')
+FAIL: test_partial_method (test_r5_fulfillment.Acceptance.test_partial_method) (mode='D+')
+FAIL: test_partial_method (test_r5_fulfillment.Acceptance.test_partial_method) (mode='Combined')
+FAIL: test_persisted_receipt (test_r5_fulfillment.Acceptance.test_persisted_receipt) (mode='C')
+FAIL: test_persisted_receipt (test_r5_fulfillment.Acceptance.test_persisted_receipt) (mode='D+')
+FAIL: test_persisted_receipt (test_r5_fulfillment.Acceptance.test_persisted_receipt) (mode='Combined')
+
+Focused regression after corrections
+test_abort_before_committing_candidates (test_r5_fulfillment.Acceptance.test_abort_before_committing_candidates) ... ok
+test_capacity_revocation_and_matching_child_names (test_r5_fulfillment.Acceptance.test_capacity_revocation_and_matching_child_names) ... ok
+test_changed_source_preserves_lists_and_sector_bounds (test_r5_fulfillment.Acceptance.test_changed_source_preserves_lists_and_sector_bounds) ... ok
+test_partial_method (test_r5_fulfillment.Acceptance.test_partial_method) ... ok
+test_persisted_receipt (test_r5_fulfillment.Acceptance.test_persisted_receipt) ... ok
+test_all_modes (test_r5_server.ServerJobs.test_all_modes) ... ok
+test_batch (test_r5_server.ServerJobs.test_batch) ... ok
+test_copy_and_recovery_only_queue_writes (test_r5_corrective.Corrective.test_copy_and_recovery_only_queue_writes) ... ok
+test_empty_windows_carry_open_header_and_split_footer (test_r5_corrective.Corrective.test_empty_windows_carry_open_header_and_split_footer) ... ok
+test_records_never_requests_allocated_descendants (test_r5_corrective.Corrective.test_records_never_requests_allocated_descendants) ... ok
+test_card (test_r5_recovery.SavedResults.test_card) ... ok
+test_combined (test_r5_recovery.SavedResults.test_combined) ... ok
+test_standard (test_r5_recovery.SavedResults.test_standard) ... ok
+test_live_scan_stop_resume_and_recover (test_r5_audit.Audit.test_live_scan_stop_resume_and_recover) ... ok
+test_saved_snapshots_change_detection_and_detached_output (test_r5_audit.Audit.test_saved_snapshots_change_detection_and_detached_output) ... ok
+test_window_length (test_r5_audit.Audit.test_window_length) ... ok
+test_controller_and_operator (test_r5_resources.PerformanceAPI.test_controller_and_operator) ... ok
+test_auto_growth_preserves_threads_and_sockets (test_r5_resources.Resources.test_auto_growth_preserves_threads_and_sockets) ... ok
+test_combined_reader_resize (test_r5_resources.Resources.test_combined_reader_resize) ... ok
+test_explicit_is_bound_to_original (test_r5_resources.Resources.test_explicit_is_bound_to_original) ... ok
+test_explicit_shrink_waits_for_previews (test_r5_resources.Resources.test_explicit_shrink_waits_for_previews) ... ok
+test_insufficient_ram_does_not_stop (test_r5_resources.Resources.test_insufficient_ram_does_not_stop) ... ok
+test_manual_configuration_left_alone (test_r5_resources.Resources.test_manual_configuration_left_alone) ... ok
+test_ram_only (test_r5_resources.Resources.test_ram_only) ... ok
+test_rollback (test_r5_resources.Resources.test_rollback) ... ok
+test_topology_validation (test_r5_resources.Resources.test_topology_validation) ... ok
+test_on_demand (test_r5_explorer.Explorer.test_on_demand) ... ok
+test_corrupted_readback_cannot_publish (test_r5_parallel.OrderedPipeline.test_corrupted_readback_cannot_publish) ... ok
+test_disconnect_resume_order_and_manifest (test_r5_parallel.OrderedPipeline.test_disconnect_resume_order_and_manifest) ... ok
+test_failed_write_does_not_append_later_blocks (test_r5_parallel.OrderedPipeline.test_failed_write_does_not_append_later_blocks) ... ok
+test_low_memory_skips_extra_buffers (test_r5_parallel.OrderedPipeline.test_low_memory_skips_extra_buffers) ... ok
+test_normal_file_uses_transfer_path_without_image_manifest (test_r5_parallel.OrderedPipeline.test_normal_file_uses_transfer_path_without_image_manifest) ... ok
+test_ordered_hash_can_overlap_writes (test_r5_parallel.OrderedPipeline.test_ordered_hash_can_overlap_writes) ... ok
+test_width_follows_requested_and_live_limits (test_r5_parallel.OrderedPipeline.test_width_follows_requested_and_live_limits) ... ok
+test_background_read_waits_and_retries (test_r5_parallel.PreviewSlots.test_background_read_waits_and_retries) ... ok
+test_independent_scans_and_preview_drain (test_r5_parallel.PreviewSlots.test_independent_scans_and_preview_drain) ... ok
+test_pressure_wait_and_abort (test_r5_parallel.PreviewSlots.test_pressure_wait_and_abort) ... ok
+Ran 37 tests in 123.299s
+OK
+test_hash_lane_retires_recovers_and_stops_on_read_error (test_r5_load_changes.ChangingLimits.test_hash_lane_retires_recovers_and_stops_on_read_error) ... ok
+Ran 1 test in 0.321s
+OK
+
+Recovery workspace and saved lists
+PASS Recovery C
+PASS Recovery D+
+PASS Recovery Combined
+
+Current and legacy controls
+PASS additional controls C
+PASS disk hex, offsets, saved tags and coverage C
+PASS views, saved filters, selection and file hex C
+PASS metadata search and checksum C
+PASS retry indexing C
+PASS archive history, notifications, report and return C
+PASS additional controls D+
+PASS disk hex, offsets, saved tags and coverage D+
+PASS views, saved filters, selection and file hex D+
+PASS metadata search and checksum D+
+PASS retry indexing D+
+PASS archive history, notifications, report and return D+
+PASS additional controls Combined
+PASS disk hex, offsets, saved tags and coverage Combined
+PASS views, saved filters, selection and file hex Combined
+PASS metadata search and checksum Combined
+PASS retry indexing Combined
+PASS archive history, notifications, report and return Combined
+
+USB shortcuts, cancel, download, drive controls
+PASS provider failure, repair and actual destination denial C
+PASS USB shortcuts, cancel, download, drive controls C
+PASS provider failure, repair and actual destination denial D+
+PASS USB shortcuts, cancel, download, drive controls D+
+PASS provider failure, repair and actual destination denial Combined
+PASS USB shortcuts, cancel, download, drive controls Combined
+
+USB control paths and Fast and Advanced from drives
+PASS defaults, engine, override and cancel C C
+PASS C C fast drive to preview and verified export
+PASS C C advanced drive to preview and verified export
+PASS defaults, engine, override and cancel D+ D+
+PASS D+ D+ fast drive to preview and verified export
+PASS D+ D+ advanced drive to preview and verified export
+PASS defaults, engine, override and cancel Combined C
+PASS Combined C fast drive to preview and verified export
+PASS Combined C advanced drive to preview and verified export
+PASS defaults, engine, override and cancel Combined D+
+PASS Combined D+ fast drive to preview and verified export
+PASS Combined D+ advanced drive to preview and verified export
+
+Legacy controls, chain retry and archive
+PASS archive order, pause, cancel, restart, exact export and three report downloads C
+PASS active checkpoint stop C
+PASS related recovery report and open recovery folder C
+PASS retry chain, one recovery and exact bytes C
+PASS pause, resume, both pagers, thumbnails, picture preview and reopen C
+PASS archive folder choice, schedule edit and metadata export C
+PASS registration, tag search, refresh, saved filter, theme and shortcuts C
+PASS retained fixture signature controls and PNG export C
+PASS temporary outage, dismiss and reload archive C
+PASS historical managed import, stop, disable continuation, open and close report C
+PASS archive order, pause, cancel, restart, exact export and three report downloads D+
+PASS active checkpoint stop D+
+PASS related recovery report and open recovery folder D+
+PASS retry chain, one recovery and exact bytes D+
+PASS pause, resume, both pagers, thumbnails, picture preview and reopen D+
+PASS archive folder choice, schedule edit and metadata export D+
+PASS registration, tag search, refresh, saved filter, theme and shortcuts D+
+PASS retained fixture signature controls and PNG export D+
+PASS temporary outage, dismiss and reload archive D+
+PASS historical managed import, stop, disable continuation, open and close report D+
+PASS archive order, pause, cancel, restart, exact export and three report downloads Combined
+PASS active checkpoint stop Combined
+PASS related recovery report and open recovery folder Combined
+PASS retry chain, one recovery and exact bytes Combined
+PASS pause, resume, both pagers, thumbnails, picture preview and reopen Combined
+PASS archive folder choice, schedule edit and metadata export Combined
+PASS registration, tag search, refresh, saved filter, theme and shortcuts Combined
+PASS retained fixture signature controls and PNG export Combined
+PASS temporary outage, dismiss and reload archive Combined
+PASS historical managed import, stop, disable continuation, open and close report Combined
+
+Explorer and destination choice
+Seconds from click to confirmed destination C 4.556
+PASS storage controls C
+PASS mobile source tree collapse and reopen C
+PASS Explorer C
+Seconds from click to confirmed destination D+ 3.075
+PASS storage controls D+
+PASS mobile source tree collapse and reopen D+
+PASS Explorer D+
+Seconds from click to confirmed destination Combined 6.135
+PASS storage controls Combined
+PASS mobile source tree collapse and reopen Combined
+PASS Explorer Combined
+
+Interrupted export and retry
+PASS C Stop export, retry second only, first inode unchanged, both files and source exact
+PASS D+ Stop export, retry second only, first inode unchanged, both files and source exact
+PASS Combined Stop export, retry second only, first inode unchanged, both files and source exact
+
+Recovery lists and categories
+PASS C six types, two pages, filtered folder, late name, identical bytes at distinct paths, blank output, collision
+PASS D+ six types, two pages, filtered folder, late name, identical bytes at distinct paths, blank output, collision
+PASS Combined six types, two pages, filtered folder, late name, identical bytes at distinct paths, blank output, collision
+
+Option 6 with simulated controller
+PASS C option 6 retained SQLite, reopened selection and exact preview, image, partial, map, recovered file
+PASS D+ option 6 retained SQLite, reopened selection and exact preview, image, partial, map, recovered file
+PASS Combined option 6 retained SQLite, reopened selection and exact preview, image, partial, map, recovered file
+
+VM resources and portal
+PASS: reconnecting portal returned to the library URL including query and fragment
+C 1280 OK
+C 390 OK
+D+ 1280 OK
+D+ 390 OK
+Combined 1280 OK
+Combined 390 OK
+PASS: managed USB home and performance form submission and refresh, desktop and phone with simulated service
+PASS: starting and ready views, desktop and mobile
+
+Image then recover with simulated handoff failure
+C
+PASS image first and recovery C ['_OST.TXT']
+D+
+PASS image first and recovery D+ ['_OST.TXT']
+Combined
+PASS image first and recovery Combined ['_OST.TXT']
+
+Image then recover without browser
+C
+PASS image and chained export before new browser C
+PASS image first and recovery C ['_OST.TXT']
+D+
+PASS image and chained export before new browser D+
+PASS image first and recovery D+ ['_OST.TXT']
+Combined
+PASS image and chained export before new browser Combined
+PASS image first and recovery Combined ['_OST.TXT']
+
+Stopped image, history and continuation
+C
+PASS: R3-20 blank folder, exact nested Trial image and disconnected browsing
+PASS: R3-21 stopped image, confirmed and unconfirmed release, retained partials
+PASS: R3-19 individual, selected and filtered clear all, undo, shared state and files
+PASS: R4 resumed stopped image in place and verified original bytes
+D+
+PASS: R3-20 blank folder, exact nested Trial image and disconnected browsing
+PASS: R3-21 stopped image, confirmed and unconfirmed release, retained partials
+PASS: R3-19 individual, selected and filtered clear all, undo, shared state and files
+PASS: R4 resumed stopped image in place and verified original bytes
+Combined
+PASS: R3-20 blank folder, exact nested Trial image and disconnected browsing
+PASS: R3-21 stopped image, confirmed and unconfirmed release, retained partials
+PASS: R3-19 individual, selected and filtered clear all, undo, shared state and files
+PASS: R4 resumed stopped image in place and verified original bytes
+
+Cancellation, references and inspection
+PASS single page Unearth, references, inspection, export, original C
+PASS single page Unearth, references, inspection, export, original D+
+PASS single page Unearth, references, inspection, export, original Combined
+
+Library removal, restore and changed image refusal
+PASS C remove, reload, restore, cancel, Escape, changed image, retry and sibling bytes
+PASS D+ remove, reload, restore, cancel, Escape, changed image, retry and sibling bytes
+PASS Combined remove, reload, restore, cancel, Escape, changed image, retry and sibling bytes
+
+Sort choices and profile changes
+PASS C size, type, name, four presets and custom values
+PASS D+ size, type, name, four presets and custom values
+PASS Combined size, type, name, four presets and custom values
+
+Manual methods with native tools
+PASS manual method C partition
+PASS manual method C unearth
+PASS manual method C photorec
+PASS manual method C free
+PASS manual method D+ partition
+PASS manual method D+ unearth
+PASS manual method D+ photorec
+PASS manual method D+ free
+PASS manual method Combined partition
+PASS manual method Combined unearth
+PASS manual method Combined photorec
+PASS manual method Combined free
+
+Native image registration and saved results
+C browse ms 4029.7 ['volume-01', 'DOCS', 'HELLO.TXT']
+list and reopen after restart ms 167.0
+PASS native C
+D+ browse ms 6358.1 ['volume-01', 'DOCS', 'HELLO.TXT']
+list and reopen after restart ms 207.3
+PASS native D+
+Combined browse ms 5853.6 ['volume-01', 'DOCS', 'HELLO.TXT']
+list and reopen after restart ms 59.9
+PASS native Combined
+
+Native FAT16 and ext4 cases for C
+PASS missing FAT16 volume, contents, unchanged image C
+PASS PhotoRec whole C
+PASS PhotoRec free C
+PASS ext4 options, named deleted candidate, exact recovery bytes C
+
+Native FAT16 and ext4 cases for D+ and Combined
+PASS missing FAT16 volume, contents, unchanged image D+
+PASS PhotoRec whole D+
+PASS PhotoRec free D+
+PASS ext4 options, named deleted candidate, exact recovery bytes D+
+PASS missing FAT16 volume, contents, unchanged image Combined
+PASS PhotoRec whole Combined
+PASS PhotoRec free Combined
+PASS ext4 options, named deleted candidate, exact recovery bytes Combined
+
+Mixed FAT16 layouts
+PASS C advanced unlisted partition, original file bytes, unchanged source
+PASS C partition unlisted partition, original file bytes, unchanged source
+PASS C two listed FAT16 partitions, both free maps
+PASS D+ advanced unlisted partition, original file bytes, unchanged source
+PASS D+ partition unlisted partition, original file bytes, unchanged source
+PASS D+ two listed FAT16 partitions, both free maps
+PASS Combined advanced unlisted partition, original file bytes, unchanged source
+PASS Combined partition unlisted partition, original file bytes, unchanged source
+PASS Combined two listed FAT16 partitions, both free maps
+
+Server observed states | Unix times and ephemeral test job IDs
+C mixed Chromium exited 1798822289.099514 [('960b2a31cff7436d894657a5a9ee61a0', 'C', 'Creating disk image', 1048576)]
+C active recovery jobs [('1ac389046f894235940a978787d9f6e2', 'Preparing recovery', 1798822287.0212822), ('52879e96cb30465a92e27c84d804b80b', 'Preparing search', 1798822286.872464), ('95b9e2737a8f4d2c915dccecfd0ce898', 'Preparing search', 1798822286.7360418), ('fc764b44eac0407bafc35b27c4a61e04', 'Search finished. Review methods and results.', 1798822283.846514)]
+C completed recovery jobs 1798822303.9432425 [('1ac389046f894235940a978787d9f6e2', 'Recovery complete', 28, 28), ('52879e96cb30465a92e27c84d804b80b', 'Search finished. Review methods and results.', 2097152, 2097152), ('95b9e2737a8f4d2c915dccecfd0ce898', 'Search finished. Review methods and results.', 2097152, 2097152), ('fc764b44eac0407bafc35b27c4a61e04', 'Search finished. Review methods and results.', 2097152, 2097152)]
+C exact output with Chromium off 1798822303.9723153 [('960b2a31cff7436d894657a5a9ee61a0', 'C', 'Verified. Ready to browse.', 4194304)]
+D+ mixed Chromium exited 1798822334.70311 [('59baee451d5344fe91452612dad25e1d', 'D+', 'Creating disk image', 1048576)]
+D+ active recovery jobs [('11b4471ac8eb410db4cbfbd9e9e3e943', 'Preparing recovery', 1798822332.7595265), ('30efdb6b62ed48ff9bd3f9378f770604', 'Preparing search', 1798822332.0799274), ('993aea79395145e29e2eb4247e6aaf4e', 'Preparing search', 1798822331.1161318), ('f52c3463ec6f410999aeaeb52f933c7c', 'Search finished. Review methods and results.', 1798822329.2987978)]
+D+ completed recovery jobs 1798822350.0201147 [('11b4471ac8eb410db4cbfbd9e9e3e943', 'Recovery complete', 28, 28), ('30efdb6b62ed48ff9bd3f9378f770604', 'Search finished. Review methods and results.', 2097152, 2097152), ('993aea79395145e29e2eb4247e6aaf4e', 'Search finished. Review methods and results.', 2097152, 2097152), ('f52c3463ec6f410999aeaeb52f933c7c', 'Search finished. Review methods and results.', 2097152, 2097152)]
+D+ exact output with Chromium off 1798822350.028188 [('59baee451d5344fe91452612dad25e1d', 'D+', 'Verified. Ready to browse.', 4194304)]
+Combined mixed Chromium exited 1798822368.88078 [('e8a71363c81e4970a53aa670b7e65922', 'D+', 'Creating disk image', 1048576)]
+Combined active recovery jobs [('3ccb8deaffd34497a5de2e0ed5755b90', 'Preparing recovery', 1798822365.364279), ('c0b2a92421d64d0cba7fcf092a5e3929', 'Preparing search', 1798822365.2384925), ('dd1594aec7ef4086bdeaf9c3a019ee13', 'Preparing search', 1798822364.8711505), ('b242affe9890463484dcd9350a7e9326', 'Search finished. Review methods and results.', 1798822362.0974956)]
+Combined completed recovery jobs 1798822375.0294874 [('3ccb8deaffd34497a5de2e0ed5755b90', 'Recovery complete', 28, 28), ('c0b2a92421d64d0cba7fcf092a5e3929', 'Search finished. Review methods and results.', 2097152, 2097152), ('dd1594aec7ef4086bdeaf9c3a019ee13', 'Search finished. Review methods and results.', 2097152, 2097152), ('b242affe9890463484dcd9350a7e9326', 'Search finished. Review methods and results.', 2097152, 2097152)]
+Combined exact output with Chromium off 1798822375.0353491 [('e8a71363c81e4970a53aa670b7e65922', 'D+', 'Verified. Ready to browse.', 4194304)]
+C unplug Chromium exited 1798822391.8250725 [('78b9b42d9e47482c8f208d24440ded25', 'C', 'Queued', 0), ('583933ed14f04a978c9ed8a08042d007', 'C', 'Creating disk image', 1048576), ('1d179fc7776b49beb8934fbb3740a13d', 'C', 'Creating disk image', 1048576), ('9362de63e492413f951e8b309ba02378', 'C', 'Creating disk image', 1048576), ('ec280e76d9fd43c2975b78e4c0a58f51', 'C', 'Creating disk image', 1048576)]
+C source offline 1798822396.4073436 [('78b9b42d9e47482c8f208d24440ded25', 'C', 'Verified. Ready to browse.', 4194304), ('583933ed14f04a978c9ed8a08042d007', 'C', 'Verified. Ready to browse.', 4194304), ('1d179fc7776b49beb8934fbb3740a13d', 'C', 'Verified. Ready to browse.', 4194304), ('9362de63e492413f951e8b309ba02378', 'C', 'Verified. Ready to browse.', 4194304), ('ec280e76d9fd43c2975b78e4c0a58f51', 'C', 'Waiting for the original drive', 1048576)]
+C exact output with Chromium off 1798822410.7974849 [('78b9b42d9e47482c8f208d24440ded25', 'C', 'Verified. Ready to browse.', 4194304), ('583933ed14f04a978c9ed8a08042d007', 'C', 'Verified. Ready to browse.', 4194304), ('1d179fc7776b49beb8934fbb3740a13d', 'C', 'Verified. Ready to browse.', 4194304), ('9362de63e492413f951e8b309ba02378', 'C', 'Verified. Ready to browse.', 4194304), ('ec280e76d9fd43c2975b78e4c0a58f51', 'C', 'Verified. Ready to browse.', 4194304)]
+D+ unplug Chromium exited 1798822432.831107 [('06db0aeae8e94b01be2026c70db9d768', 'D+', 'Queued', 0), ('76d478e29a82485c89fd8f120f7d45f4', 'D+', 'Creating disk image', 1048576), ('026f247b4e9d4a27b76decdd595c8b58', 'D+', 'Creating disk image', 1048576), ('33f5d14346974c039ec6b98ada67303e', 'D+', 'Creating disk image', 1048576), ('9bd0c49f7686403c8036799420928243', 'D+', 'Creating disk image', 1048576)]
+D+ source offline 1798822441.6214852 [('06db0aeae8e94b01be2026c70db9d768', 'D+', 'Verified. Ready to browse.', 4194304), ('76d478e29a82485c89fd8f120f7d45f4', 'D+', 'Verified. Ready to browse.', 4194304), ('026f247b4e9d4a27b76decdd595c8b58', 'D+', 'Verified. Ready to browse.', 4194304), ('33f5d14346974c039ec6b98ada67303e', 'D+', 'Verified. Ready to browse.', 4194304), ('9bd0c49f7686403c8036799420928243', 'D+', 'Waiting for the original drive', 3145728)]
+D+ exact output with Chromium off 1798822452.798969 [('06db0aeae8e94b01be2026c70db9d768', 'D+', 'Verified. Ready to browse.', 4194304), ('76d478e29a82485c89fd8f120f7d45f4', 'D+', 'Verified. Ready to browse.', 4194304), ('026f247b4e9d4a27b76decdd595c8b58', 'D+', 'Verified. Ready to browse.', 4194304), ('33f5d14346974c039ec6b98ada67303e', 'D+', 'Verified. Ready to browse.', 4194304), ('9bd0c49f7686403c8036799420928243', 'D+', 'Verified. Ready to browse.', 4194304)]
+Combined unplug Chromium exited 1798822473.7492807 [('fe87faeac59a43e191259f7bb8c520e8', 'D+', 'Queued', 0), ('af425dced3254163bea14f65d94de3a2', 'C', 'Creating disk image', 1048576), ('7293f906eaf64b1aaba36363c1fa5222', 'D+', 'Creating disk image', 1048576), ('67efb47dd07c4002baf8d9fd27ad5ff2', 'C', 'Creating disk image', 1048576), ('7985932e07d3479b83f96185d68f8492', 'D+', 'Creating disk image', 1048576)]
+Combined source offline 1798822479.2177896 [('fe87faeac59a43e191259f7bb8c520e8', 'D+', 'Verified. Ready to browse.', 4194304), ('af425dced3254163bea14f65d94de3a2', 'C', 'Verified. Ready to browse.', 4194304), ('7293f906eaf64b1aaba36363c1fa5222', 'D+', 'Verified. Ready to browse.', 4194304), ('67efb47dd07c4002baf8d9fd27ad5ff2', 'C', 'Verified. Ready to browse.', 4194304), ('7985932e07d3479b83f96185d68f8492', 'D+', 'Waiting for the original drive', 3145728)]
+Combined exact output with Chromium off 1798822490.5765295 [('fe87faeac59a43e191259f7bb8c520e8', 'D+', 'Verified. Ready to browse.', 4194304), ('af425dced3254163bea14f65d94de3a2', 'C', 'Verified. Ready to browse.', 4194304), ('7293f906eaf64b1aaba36363c1fa5222', 'D+', 'Verified. Ready to browse.', 4194304), ('67efb47dd07c4002baf8d9fd27ad5ff2', 'C', 'Verified. Ready to browse.', 4194304), ('7985932e07d3479b83f96185d68f8492', 'D+', 'Verified. Ready to browse.', 4194304)]
+C queue Chromium exited 1798822508.21994 [('2eb60a83f2b0498084276ea8ed181a82', 'C', 'Queued', 0), ('08a8fcac415d45c2bca043c02268033e', 'C', 'Creating disk image', 1048576), ('de17188477374c298f4d05082015d359', 'C', 'Creating disk image', 1048576), ('a4e8496c2ffe4043b06c32ee510ee058', 'C', 'Creating disk image', 1048576), ('2c4541834c3c46b5bbe3c4d6bd805e16', 'C', 'Creating disk image', 1048576)]
+C exact output with Chromium off 1798822518.3550022 [('2eb60a83f2b0498084276ea8ed181a82', 'C', 'Verified. Ready to browse.', 4194304), ('08a8fcac415d45c2bca043c02268033e', 'C', 'Verified. Ready to browse.', 4194304), ('de17188477374c298f4d05082015d359', 'C', 'Verified. Ready to browse.', 4194304), ('a4e8496c2ffe4043b06c32ee510ee058', 'C', 'Verified. Ready to browse.', 4194304), ('2c4541834c3c46b5bbe3c4d6bd805e16', 'C', 'Verified. Ready to browse.', 4194304)]
+D+ queue Chromium exited 1798822544.683251 [('f27f2e2e06264482b47fbabd6895132b', 'D+', 'Queued', 0), ('689b64f4dda843e2866256361be78f30', 'D+', 'Creating disk image', 1048576), ('855b9b30b5c34194ad9be12f275688d9', 'D+', 'Creating disk image', 1048576), ('18f5e444325c4207828775a527b090b0', 'D+', 'Creating disk image', 1048576), ('5f8e82d8ad3f40c08957d59371cd4107', 'D+', 'Creating disk image', 1048576)]
+D+ exact output with Chromium off 1798822548.2621584 [('f27f2e2e06264482b47fbabd6895132b', 'D+', 'Verified. Ready to browse.', 4194304), ('689b64f4dda843e2866256361be78f30', 'D+', 'Verified. Ready to browse.', 4194304), ('855b9b30b5c34194ad9be12f275688d9', 'D+', 'Verified. Ready to browse.', 4194304), ('18f5e444325c4207828775a527b090b0', 'D+', 'Verified. Ready to browse.', 4194304), ('5f8e82d8ad3f40c08957d59371cd4107', 'D+', 'Verified. Ready to browse.', 4194304)]
+Combined queue Chromium exited 1798822564.8367505 [('5c26e1b60f8c46eaadba6dc246a28c91', 'D+', 'Queued', 0), ('9cca65cd81fc43bf838419684a7fe08b', 'C', 'Creating disk image', 1048576), ('e87e53ebcc5048a3b35040ee15c566f1', 'D+', 'Creating disk image', 1048576), ('11ef3848cbe240a1ac63c766a2007b79', 'C', 'Creating disk image', 1048576), ('07d124b0c2f4458cbdd4a03c73ae07fc', 'D+', 'Creating disk image', 1048576)]
+Combined exact output with Chromium off 1798822573.3222106 [('5c26e1b60f8c46eaadba6dc246a28c91', 'D+', 'Verified. Ready to browse.', 4194304), ('9cca65cd81fc43bf838419684a7fe08b', 'C', 'Verified. Ready to browse.', 4194304), ('e87e53ebcc5048a3b35040ee15c566f1', 'D+', 'Verified. Ready to browse.', 4194304), ('11ef3848cbe240a1ac63c766a2007b79', 'C', 'Verified. Ready to browse.', 4194304), ('07d124b0c2f4458cbdd4a03c73ae07fc', 'D+', 'Verified. Ready to browse.', 4194304)]

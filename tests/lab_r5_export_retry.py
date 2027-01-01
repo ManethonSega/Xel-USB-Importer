@@ -68,7 +68,9 @@ def exercise(pw,mode):
                     assert {f.read_bytes() for f in dest.iterdir()}=={DATA,other}
                     assert img.read_bytes()==original and page.url.endswith('#recovery')
                     print('PASS',mode,'Stop export, retry second only, first inode unchanged, both files and source exact',flush=True)
-            finally:b.close()
+            finally:
+                page.unroute_all(behavior="wait")
+                b.close()
 
 if __name__=='__main__':
     with sync_playwright() as pw:

@@ -90,7 +90,14 @@ def retry_index(page, client, image, method):
 
 def reports(page, method):
     """Use a completed image job to check the retained archive reports."""
-    page.goto(page.url.split('#')[0]+'#history-panel')
+    for group in ('attention','cancelled','completed','all'):
+        page.evaluate("location.hash='reports-start'")
+        page.locator(f'button[data-reports="{group}"]').click(timeout=30000)
+        expect(page.locator('#history-panel')).to_be_visible(timeout=20000)
+        expect(page.locator('#job-filter')).to_have_value(group)
+        expect(page.locator('#history-search')).to_have_value('')
+        if group=='completed':
+            expect(page.locator('#jobs')).to_contain_text('View report',timeout=20000)
     for value in ('active', 'attention', 'cancelled', 'completed', 'all'):
         page.locator('#job-filter').select_option(value,timeout=5000)
     page.locator('#history-search').fill('doesnotmatchr5')

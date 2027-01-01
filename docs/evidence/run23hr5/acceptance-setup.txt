@@ -1,0 +1,111 @@
+Run 23H-R5 | 1 January 2027 | application 6249d62410dbd6f184718950ed29fa3659a6da36
+https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53176027373/artifacts/18416451528
+The hosted jobs used virtual hardware and disposable sources. Selected log lines follow.
+
+https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53176027373/job/164668715925
+Ran 904 tests in 218.958s
+OK
+PASS C retained 12/20 request, 6 jobs, location, reopened old interrupted image without USB.
+PASS C kept later bytes, reported one missing sector in map, history and image library.
+PASS C automatic return with verified prefix and matching full output.
+PASS D+ retained 12/20 request, 6 jobs, location, reopened old interrupted image without USB.
+PASS D+ kept later bytes, reported one missing sector in map, history and image library.
+PASS D+ automatic return with verified prefix and matching full output.
+PASS: reconnecting portal returned to the library URL including query and fragment
+PASS: managed USB home and performance form submission and refresh, desktop and phone with simulated service
+PASS: starting and ready views, desktop and mobile
+PASS: continuing imports hide duplicate approval and retain revoke.
+PASS: unchanged destination review retains explicit choice; changed or stale data cannot revive a request.
+PASS: manual refresh clears old inventory on approved folder or grant changes.
+PASS: saved-image click refreshes exact identity, refuses missing records and ignores stale responses.
+PASS: publication rates are isolated by job, stable, bounded and reset on interruption.
+PASS: renewed permission discards old inventory replies and errors.
+PASS: reviewed pages reject stale, missing, repeated and cross-source entries.
+
+https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53176027373/job/164671389352
+PASS: manager accepted actual empty Linux bridge and resumed without another commit
+PASS: verified the private guest directly over the live bridge
+PASS: direct local access by name and address without browser pairing 192.168.10.5
+PASS: managed USB home and live CPU, RAM, queue and rate changes verified
+PASS: direct local access by name and address without browser pairing 192.168.11.9
+PASS: changed live server IP with no portal or VM restart
+PASS: UEFI boot 1, isolated guest, authenticated TLS response
+PASS: verified the private guest directly over the live bridge
+PASS: direct local access by name and address without browser pairing 192.168.11.9
+PASS: managed USB home and live CPU, RAM, queue and rate changes verified
+PASS: UEFI boot 2, isolated guest, authenticated TLS response
+PASS: private SMB endpoint listening on bridge
+PASS: verified the private guest directly over the live bridge
+PASS: direct local access by name and address without browser pairing 192.168.11.9
+PASS: managed USB home and live CPU, RAM, queue and rate changes verified
+PASS: direct local access by name and address without browser pairing 192.168.11.9
+PASS: installed interface C browser
+PASS: installed interface C transfer
+PASS: independent saved image extract verified after USB release
+PASS: independent saved image metadata verified after USB release
+PASS: installed interface C library
+PASS: emulated four-port controller, parallel verified imports, deleted-file recovery and complete image over SMB 3.1.1
+PASS: UEFI boot 3, isolated guest, authenticated TLS response
+PASS: verified the private guest directly over the live bridge
+PASS: direct local access by name and address without browser pairing 192.168.11.9
+PASS: managed USB home and live CPU, RAM, queue and rate changes verified
+PASS: direct local access by name and address without browser pairing 192.168.11.9
+PASS: new C install, authorized archive, two managed USB devices, direct launch
+PASS: UEFI boot 4, isolated guest, authenticated TLS response
+PASS: installed interface Combined sources
+PASS: Combined concurrent verified file copy and blank-folder imaging, card copy
+PASS: Combined concurrent verified file copy and blank-folder imaging, card image
+PASS: Combined reload, guest reader over private link and simulated standard ports
+
+https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53176027373/job/164671389332
+PASS packaged deleted ext4 export C
+PASS R5 packaged recovery C
+PASS packaged deleted ext4 export D+
+PASS R5 packaged recovery D+
+PASS packaged deleted ext4 export Combined
+PASS R5 packaged recovery Combined
+PASS: installed interface D+ browser
+PASS: installed interface D+ transfer
+PASS: independent saved image extract verified after USB release
+PASS: independent saved image metadata verified after USB release
+PASS: installed interface D+ library
+PASS: packaged D+ helper and app with emulated drive reads, parallel copy, recovery, verified image and restart.
+
+https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53176027373/job/164671389297
+ad43831ed90bbbfb1431c343cb50e84d06b4bf247b04d2700b881f763a6be524  setup.zip
+
+Local check of the exact ZIP reconstructed from all 15 numbered verification parts
+Verified 671692918 sha256:ad43831ed90bbbfb1431c343cb50e84d06b4bf247b04d2700b881f763a6be524
+ad43831ed90bbbfb1431c343cb50e84d06b4bf247b04d2700b881f763a6be524  ../setupFinal.zip
+No errors detected in compressed data of ../setupFinal.zip.
+Run 23H-R5
+6249d62410dbd6f184718950ed29fa3659a6da36
+b253d189b0f93c4ee205712e037a74c0db5fc9976fc3565ada6abd84043b025e  Xel-USB-Importer.pyz
+Xel-USB-Importer.pyz: OK
+Launcher matched 671666060
+All nine installer modules match the source
+Verified installer archive 6249d62410dbd6f184718950ed29fa3659a6da36
+opt/xel-importer/xel_importer/app.py 1359c73c7cc6fc63fa5d7d0c9d08c8f0a2216879fbc1502648663b15c0d2fe9b
+opt/xel-importer/xel_importer/static/recovery.js c17ebbfd9ba7fefcc63af15c4a3dc6c5bd6f68e04f06f41672e7a2ca825dde66
+usr/bin/ddrescue f09d1bbbedc695b14d1c615098450f60df93a6f8cbebdd170f36c0729ce13731
+usr/local/bin/xel-fs-reader cbde683d1e5533292bda49c6d29a5091b2c397c9646ee7229b0eb5d9461279c1
+MATCH xel_importer/imaging.py
+MATCH xel_importer/managed_usb.py
+MATCH xel_importer/performance.py
+MATCH xel_importer/recovery_scan.py
+MATCH xel_importer/recovery_workspace.py
+MATCH xel_importer/static/recovery.css
+MATCH xel_importer/static/recovery.js
+MATCH xel_importer/static/usb.html
+MATCH xel_importer/static/usb.js
+cbde683d1e5533292bda49c6d29a5091b2c397c9646ee7229b0eb5d9461279c1  ../extractFinal/xel-fs-reader
+cbde683d1e5533292bda49c6d29a5091b2c397c9646ee7229b0eb5d9461279c1  /tmp/new5-bin/xel-fs-reader
+BOTH R5 GUIDES MATCH
+
+test_changed_prefix_and_missing_partial_do_not_start_over (test_r4_checkpoints.CheckpointTests.test_changed_prefix_and_missing_partial_do_not_start_over) ... ok
+test_interruption_after_rename (test_r4_checkpoints.CheckpointTests.test_interruption_after_rename) ... ok
+test_missing_map_and_mismatched_mapped_data (test_r4_checkpoints.CheckpointTests.test_missing_map_and_mismatched_mapped_data) ... ok
+test_unrelated_final_is_preserved (test_r4_checkpoints.CheckpointTests.test_unrelated_final_is_preserved) ... ok
+test_map_retry_disconnect (test_managed_rescue.Rescue.test_map_retry_disconnect) ... ok
+Ran 5 tests in 4.042s
+OK

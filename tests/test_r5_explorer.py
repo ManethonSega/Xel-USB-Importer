@@ -18,7 +18,12 @@ class Explorer(unittest.TestCase):
             with self.subTest(method=method):
                 self.exercise(method)
 
-    def exercise(self, method, browser=None):
+    def test_preview_pressure_during_unrelated_read(self):
+        for method in ('C', 'D+', 'Combined'):
+            with self.subTest(method=method):
+                self.exercise(method, pressure=True)
+
+    def exercise(self, method, browser=None, metrics=None, pressure=False):
         data = hybrid_iso()
         device = dict(connection='a'*32, eligible=True, read_only=True, model='Hybrid',
                       sector=512, bytes=len(data), port='4', observation='e'*64, medium='one')
@@ -31,7 +36,12 @@ class Explorer(unittest.TestCase):
 
             def read(start, n):
                 reads.append((start, n))
-                return data[start:start+n]
+                start_time=time.monotonic()
+                result=data[start:start+n]
+                if metrics is not None:
+                    metrics["read"]+=time.monotonic()-start_time
+                    metrics["bytes"]+=len(result)
+                return result
             stream.read = read
             stream.check = lambda: self.assertTrue(active())
             stream.close = lambda: True
@@ -80,6 +90,33 @@ class Explorer(unittest.TestCase):
                 image.write_bytes(data)
                 job, key = app.state.archives.queue_register(1,'archive',[],image.name,'sample',[],512)
                 app.state.archives.run_catalog(job)
+                if pressure:
+                    from xel_importer import performance, explorer
+                    second=output/'second.img'
+                    second.write_bytes(data)
+                    job2,key2=app.state.archives.queue_register(1,'archive',[],second.name,'second',[],512)
+                    app.state.archives.run_catalog(job2)
+                    with app.state.db.connect() as conn:
+                        conn.execute('UPDATE performance SET slots=2 WHERE id=1')
+                    with explorer.view(app,key) as held:
+                        held.inventory(docs)
+                        def waiting(image,reason):
+                            r=client.post('/api/usb',json=dict(action='browse',image=image,parts=docs))
+                            self.assertGreaterEqual(r.status_code,400,r.text[:200])
+                            self.assertIn(reason,r.json()['detail'])
+                        waiting(key,'Waiting for')
+                        with patch.object(performance,'memory_pressure',return_value=True):
+                            waiting(key2,'memory')
+                        self.assertEqual(post(image=key2,parts=docs)['rows'][0]['path'],file)
+                        with app.state.db.connect() as conn:
+                            conn.execute('UPDATE performance SET slots=1 WHERE id=1')
+                        waiting(key2,'transfer slot')
+                        self.assertEqual(app.state.jobs.preview_count,1)
+                    self.assertEqual(post(image=key2,parts=docs)['rows'][0]['path'],file)
+                    self.assertEqual(base64.b64decode(post('preview',parts=file,image=key)['content']),PAYLOAD)
+                    self.assertFalse(app.state.jobs.preview_active)
+                    self.assertEqual(image.read_bytes(),second.read_bytes())
+                    return
                 first=post(image=key,openFirst=True)
                 self.assertEqual(first['opened'],path)
                 self.assertEqual(first['rows'][0]['path'],docs)

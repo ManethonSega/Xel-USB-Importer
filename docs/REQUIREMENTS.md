@@ -1,3 +1,11 @@
+## Run 23H-R5 | 1 January 2027
+
+[32 acceptance checks and current exceptions](R5_ACCEPTANCE.md) · [Retained controls](RUN_23H_R5_CONTROLS.md) · [Previous R5 register](R5_SERVER.md)
+
+Keep Fast and Advanced results, named lists and exports on the recovery page. Keep ordinary file browsing, copying and storage folders in File explorer. Recoveries, scans and imaging run on the server. Check progress against server receipts after reconnecting. Preserve names where records support them. Display generated names separately. Settings submenus remain within Settings. Use the same workflow for C, D+ and Combined.
+
+Keep the selected subfolder until the user explicitly chooses a different folder or **Use pool root**. A shortcut must open inside Explorer. Retain per-job CPU and memory checks across indexing, verification and recovery windows. [Outstanding acceptance checks](R5_ACCEPTANCE.md) cover conditional actions, adaptive operation and the separate client test.
+
 ## Run 23H-R4 | 31 December 2026
 
 [Repair and verification record](RUN_23H_R4.md) · [Update and resume](TRUENAS.md) · [R3 baseline](RUN_23H_R3.md)

@@ -137,6 +137,7 @@ def exercise(method, work, gallery, stack):
             return page.evaluate('fetch("/api/usb").then(r=>r.json()).then(data=>data.jobs)')
 
         def image_and_history():
+            nonlocal browser,page
             # Use real form submission, including the browser's own validation.
             dest = trial / 'sega tries'
             dest.mkdir()
@@ -164,7 +165,26 @@ def exercise(method, work, gallery, stack):
                 page.locator('#copy-pool').select_option('trial')
                 page.locator('#copy-folders').get_by_text(dest.name,exact=True).click()
                 field.fill('Capture')
+                if '--offline-chain' in sys.argv:
+                    hold_image.set()
                 page.locator('#copy-start').click()
+                if '--offline-chain' in sys.argv:
+                    assert written.wait(30)
+                    browser.close()
+                    assert not browser.is_connected()
+                    assert not (dest/'Capture'/'disk.img').exists()
+                    proceed.set()
+                    limit=time.monotonic()+120
+                    while not list((dest/'Capture-recovered').rglob('*.TXT')):
+                        assert time.monotonic()<limit,app.state.usb.history
+                        time.sleep(.1)
+                    assert (dest/'Capture'/'disk.img').read_bytes()==data
+                    assert next((dest/'Capture-recovered').rglob('*.TXT')).read_bytes()==b'Deleted but still recoverable on fixture-a\n'
+                    browser=pw.chromium.launch(executable_path=os.getenv('TEST_CHROMIUM'))
+                    page=browser.new_page(ignore_https_errors=True)
+                    page.goto(origin)
+                    expect(page.locator('#overview')).to_contain_text('Jobs on TrueNAS')
+                    print('PASS image and chained export before new browser',method,flush=True)
                 if '--retry-chain' in sys.argv:
                     retry=page.get_by_role('button',name='Retry recovery from saved image',exact=True)
                     expect(retry).to_be_visible(timeout=50000)
@@ -222,6 +242,11 @@ def exercise(method, work, gallery, stack):
                     open_image('Queue')
                     page.locator('#copy-start').click()
                     queued=cards.filter(has_text='/sega tries/Queue')
+                    expect(queued).to_be_visible(timeout=30000)
+                    go("home")
+                    page.get_by_role("button", name="View transfer", exact=True).first.click()
+                    expect(queued).to_be_visible(timeout=30000)
+                    assert len(usb_jobs()) == 1
                     queued.get_by_role('button',name='Move first').click()
                     with app.state.usb.lock:
                         assert list(app.state.usb.waiting.values())[0][0]==-1
@@ -334,7 +359,7 @@ def exercise(method, work, gallery, stack):
             other = browser.new_page(ignore_https_errors=True)
             try:
                 other.goto(origin + '/#jobs')
-                expect(other.locator('[data-view="jobs"]')).to_be_visible()
+                expect(other.locator('[data-view="jobs"]')).to_be_visible(timeout=30000)
                 expect(other.locator('#entry-count')).to_contain_text('0 removable')
                 expect(other.locator('#transfers article')).to_have_count(0)
                 expect(other.locator('#summary')).to_contain_text('Hybrid ISO')
@@ -378,6 +403,22 @@ def exercise(method, work, gallery, stack):
             print('PASS: R4 resumed stopped image in place and verified original bytes',flush=True)
 
         try:
+            if '--pool-toggle' in sys.argv:
+                os.environ['XEL_EXTRA']=json.dumps([dict(id='trial',location='/mnt/Trial/Xel')])
+                page.goto(origin+'/#preferences/pools')
+                pools=page.locator('#pools')
+                for target, label in [('trial','/mnt/Trial/Xel'),('archive','/mnt/apps-pool/Xel')]:
+                    line=pools.locator('.line').filter(has_text=label)
+                    line.get_by_role('button',name='Use for new transfers').click(timeout=30000)
+                    expect(line.get_by_text('Selected',exact=True)).to_be_visible(timeout=20000)
+                    expect(page.locator('#path')).to_contain_text(label,timeout=20000)
+                    assert page.evaluate('localStorage.getItem("xel-root")')==target
+                    page.reload()
+                    expect(line.get_by_text('Selected',exact=True)).to_be_visible(timeout=20000)
+                    expect(page.locator('#path')).to_contain_text(label,timeout=20000)
+                    assert not usb_jobs()
+                print('PASS both pool defaults persisted without starting a transfer',method,flush=True)
+                return
             if '--r3-only' in sys.argv:
                 os.environ['XEL_EXTRA']=json.dumps([dict(id='trial',location='/mnt/Trial/Xel')])
                 image_and_history()
@@ -408,6 +449,17 @@ def exercise(method, work, gallery, stack):
             expect(page.locator('#inventory')).to_contain_text('Studio',timeout=15000)
             snap('reconnect')
             assert not publish(pools), 'Automatic discovery must not provision any pool'
+            if '--provision' in sys.argv:
+                with page.expect_response(lambda r:r.url.endswith('/api/storage-pools') and r.request.method=='POST') as sent:
+                    page.locator('#inventory').get_by_role('button',name='Set up Studio').click()
+                assert sent.value.ok
+                requested = publish(pools)
+                assert requested['pool']=='Studio'
+                assert not publish(pools,finished=requested['id'])
+                assert not usb_jobs()
+                expect(page.locator('[data-view="preferences"]')).to_be_visible()
+                print('PASS explicit setup targets only Studio, independent of automatic discovery',method,flush=True)
+                return
             with page.expect_response(lambda r:r.url.endswith('/api/storage-pools') and r.request.method=='POST') as connecting:
                 reconnect.click()
             assert connecting.value.ok,connecting.value.text()

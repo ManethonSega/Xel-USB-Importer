@@ -1,0 +1,2340 @@
+Suite	Mode	Page	View	Panel	Event	Control	ID or group	Label or type
+listing	C	/archive	#image-detail-panel	image-detail-panel	click	button	image-remove	Remove from library
+listing	C	/archive	#image-detail-panel	image-detail-panel	click	button	image-close	Back to images
+listing	C	/archive	#library-panel	library-panel	click	summary		Removed from library
+listing	C	/archive	#library-panel	library-panel	click	button		Restore listing
+listing	C	/archive	#library-panel	library-panel	click	button		Listingregistered · Saved file found, content not rehashed. Xel c
+listing	C	/archive	#image-detail-panel	image-detail-panel	click	button	image-delete	Delete image only
+listing	C	/archive	#image-detail-panel	delete-dialog	click	button	cancel-image-delete	Cancel
+listing	C	/archive	#image-detail-panel	image-detail-panel	click	button	image-delete	Delete image only
+listing	C	/archive	#image-detail-panel	image-detail-panel	click	button	image-delete	Delete image only
+listing	C	/archive	#image-detail-panel	delete-dialog	click	button	confirm-image-delete	Delete image only
+listing	C	/archive	#image-detail-panel	delete-dialog	click	button	confirm-image-delete	Delete image only
+listing	C	/archive	#image-detail-panel	image-detail-panel	click	button	image-close	Back to images
+listing	D+	/archive	#image-detail-panel	image-detail-panel	click	button	image-remove	Remove from library
+listing	D+	/archive	#image-detail-panel	image-detail-panel	click	button	image-close	Back to images
+listing	D+	/archive	#library-panel	library-panel	click	summary		Removed from library
+listing	D+	/archive	#library-panel	library-panel	click	button		Restore listing
+listing	D+	/archive	#library-panel	library-panel	click	button		Listingregistered · Saved file found, content not rehashed. Xel c
+listing	D+	/archive	#image-detail-panel	image-detail-panel	click	button	image-delete	Delete image only
+listing	D+	/archive	#image-detail-panel	delete-dialog	click	button	cancel-image-delete	Cancel
+listing	D+	/archive	#image-detail-panel	image-detail-panel	click	button	image-delete	Delete image only
+listing	D+	/archive	#image-detail-panel	image-detail-panel	click	button	image-delete	Delete image only
+listing	D+	/archive	#image-detail-panel	delete-dialog	click	button	confirm-image-delete	Delete image only
+listing	D+	/archive	#image-detail-panel	delete-dialog	click	button	confirm-image-delete	Delete image only
+listing	D+	/archive	#image-detail-panel	image-detail-panel	click	button	image-close	Back to images
+listing	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	image-remove	Remove from library
+listing	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	image-close	Back to images
+listing	Combined	/archive	#library-panel	library-panel	click	summary		Removed from library
+listing	Combined	/archive	#library-panel	library-panel	click	button		Restore listing
+listing	Combined	/archive	#library-panel	library-panel	click	button		Listingregistered · Saved file found, content not rehashed. Xel c
+listing	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	image-delete	Delete image only
+listing	Combined	/archive	#image-detail-panel	delete-dialog	click	button	cancel-image-delete	Cancel
+listing	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	image-delete	Delete image only
+listing	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	image-delete	Delete image only
+listing	Combined	/archive	#image-detail-panel	delete-dialog	click	button	confirm-image-delete	Delete image only
+listing	Combined	/archive	#image-detail-panel	delete-dialog	click	button	confirm-image-delete	Delete image only
+listing	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	image-close	Back to images
+sort_profiles	C	/	#browser	browser	click	button		Xel imports
+sort_profiles	C	/	#browser	search	change	select	order	select-one
+sort_profiles	C	/	#browser	search	change	select	order	select-one
+sort_profiles	C	/	#browser	search	change	select	order	select-one
+sort_profiles	C	/	#browser	NAV	click	a		Settings
+sort_profiles	C	/	#preferences	settings-menu	click	a		Performance
+sort_profiles	C	/	#preferences/limits	limits	change	select	profile	select-one
+sort_profiles	C	/	#preferences/limits	limits	change	select	profile	select-one
+sort_profiles	C	/	#preferences/limits	limits	change	select	profile	select-one
+sort_profiles	C	/	#preferences/limits	limits	change	select	profile	select-one
+sort_profiles	C	/	#preferences/limits	limits	change	select	profile	select-one
+sort_profiles	D+	/	#browser	browser	click	button		Xel imports
+sort_profiles	D+	/	#browser	search	change	select	order	select-one
+sort_profiles	D+	/	#browser	search	change	select	order	select-one
+sort_profiles	D+	/	#browser	search	change	select	order	select-one
+sort_profiles	D+	/	#browser	NAV	click	a		Settings
+sort_profiles	D+	/	#preferences	settings-menu	click	a		Performance
+sort_profiles	D+	/	#preferences/limits	limits	change	select	profile	select-one
+sort_profiles	D+	/	#preferences/limits	limits	change	select	profile	select-one
+sort_profiles	D+	/	#preferences/limits	limits	change	select	profile	select-one
+sort_profiles	D+	/	#preferences/limits	limits	change	select	profile	select-one
+sort_profiles	D+	/	#preferences/limits	limits	change	select	profile	select-one
+sort_profiles	Combined	/	#browser	browser	click	button		Xel imports
+sort_profiles	Combined	/	#browser	search	change	select	order	select-one
+sort_profiles	Combined	/	#browser	search	change	select	order	select-one
+sort_profiles	Combined	/	#browser	search	change	select	order	select-one
+sort_profiles	Combined	/	#browser	NAV	click	a		Settings
+sort_profiles	Combined	/	#preferences	settings-menu	click	a		Performance
+sort_profiles	Combined	/	#preferences/limits	limits	change	select	profile	select-one
+sort_profiles	Combined	/	#preferences/limits	limits	change	select	profile	select-one
+sort_profiles	Combined	/	#preferences/limits	limits	change	select	profile	select-one
+sort_profiles	Combined	/	#preferences/limits	limits	change	select	profile	select-one
+sort_profiles	Combined	/	#preferences/limits	limits	change	select	profile	select-one
+recovery	C	/	#recovery		click	input	rmode	radio
+recovery	C	/	#recovery		change	input	rmode	radio
+recovery	C	/	#recovery		click	button	rs-scan	Start scan
+recovery	C	/	#recovery		click	button		0Audio
+recovery	C	/	#recovery		click	button	rs-types-reset	All file types
+recovery	C	/	#recovery		click	button		0Pictures
+recovery	C	/	#recovery		click	button	rs-types-reset	All file types
+recovery	C	/	#recovery		click	button		0Video
+recovery	C	/	#recovery		click	button	rs-types-reset	All file types
+recovery	C	/	#recovery		click	button		0Archives
+recovery	C	/	#recovery		click	button	rs-types-reset	All file types
+recovery	C	/	#recovery		click	button		0Other files
+recovery	C	/	#recovery		click	button	rs-types-reset	All file types
+recovery	C	/	#recovery		click	button		1Documents
+recovery	C	/	#recovery		change	input	rs-filter	search
+recovery	C	/	#recovery		click	input		checkbox
+recovery	C	/	#recovery		change	input		checkbox
+recovery	C	/	#recovery		click	summary		Review selected paths
+recovery	C	/	#recovery		click	summary		Review selected paths
+recovery	C	/	#recovery		click	summary		Saved filters
+recovery	C	/	#recovery		change	input	rs-filter-name	text
+recovery	C	/	#recovery		click	button	rs-save-filter	Save filter
+recovery	C	/	#recovery		change	input	rs-filter	search
+recovery	C	/	#recovery		click	button	rs-load-filter	Load filter
+recovery	C	/	#recovery		click	button	rs-delete-filter	Delete filter
+recovery	C	/	#recovery		click	summary		Saved filters
+recovery	C	/	#recovery		click	summary		Methods and scan details
+recovery	C	/	#recovery		change	select	rs-manual	select-one
+recovery	C	/	#recovery		change	select	rs-manual	select-one
+recovery	C	/	#recovery		click	summary		Inspect source sectors
+recovery	C	/	#recovery		change	input	rs-offset	number
+recovery	C	/	#recovery		click	button	rs-go	Go to byte
+recovery	C	/	#recovery		click	button	rs-next-sector	Next sector
+recovery	C	/	#recovery		click	button	rs-back-sector	Previous sector
+recovery	C	/	#recovery		click	summary		Inspect source sectors
+recovery	C	/	#recovery		click	summary		Methods and scan details
+recovery	C	/	#recovery		click	button		Preview
+recovery	C	/	#recovery		click	button	rs-hex	Hex view
+recovery	C	/	#recovery		click	button	rs-close	Close preview
+recovery	C	/	#recovery		click	button		Preview
+recovery	C	/	#recovery		click	button		Cancel wait
+recovery	C	/	#recovery		click	button		Preview
+recovery	C	/	#recovery		click	button	rs-close	Close preview
+recovery	C	/	#recovery		change	select	rs-view	select-one
+recovery	C	/	#recovery		change	select	rs-view	select-one
+recovery	C	/	#recovery		change	select	rs-view	select-one
+recovery	C	/	#recovery		change	select	rs-sort	select-one
+recovery	C	/	#recovery		change	select	rs-sort	select-one
+recovery	C	/	#recovery		change	select	rs-sort	select-one
+recovery	C	/	#recovery		change	select	rs-sort	select-one
+recovery	C	/	#recovery		click	button	rs-more	Size & date
+recovery	C	/	#recovery		change	input	rs-minimum	number
+recovery	C	/	#recovery		click	button	rs-reset	Reset filters
+recovery	C	/	#recovery		change	input	rs-filter	search
+recovery	C	/	#recovery		click	button	rs-save	Save results
+recovery	C	/	#recovery		change	input	rs-name	text
+recovery	C	/	#recovery		click	button	rs-confirm	Save
+recovery	C	/	#recovery		click	button	rs-open	Open saved results
+recovery	C	/	#recovery		click	button	rs-load	Open results
+recovery	C	/	#recovery		click	button	rs-more	Size & date
+recovery	C	/	#recovery		change	input	rs-after	date
+recovery	C	/	#recovery		click	button	rs-reset	Reset filters
+recovery	C	/	#recovery		click	button		1Documents
+recovery	C	/	#recovery		change	input	rs-folder	text
+recovery	C	/	#recovery		click	button	rs-create	Create folder
+recovery	C	/	#recovery		click	button	rs-recover	Recover selected (1)
+recovery	C	/	#recovery		click	button	rs-recover	Recover selected (1)
+recovery	C	/	#recovery		click	button	rs-up	Up
+recovery	C	/	#recovery		click	button	rs-clear	Clear selection
+recovery	C	/	#recovery		click	button	rs-all	Select matches
+recovery	C	/	#recovery		click	button	rs-expand	Hide destination
+recovery	C	/	#recovery		click	button	rs-expand	Show destination
+recovery	C	/	#home		click	button		View results
+recovery	C	/	#recovery	NAV	click	a		Settings
+recovery	C	/	#preferences	settings-menu	click	a		Storage pools
+recovery	C	/	#preferences	settings-menu	click	a		Folders
+recovery	C	/	#preferences/folders	settings-menu	click	a		Device history
+recovery	C	/	#preferences/devices	settings-menu	click	a		Performance
+recovery	C	/	#preferences/limits	settings-menu	click	a		Transfer defaults
+recovery	C	/	#preferences/defaults	settings-menu	click	a		Archive settings
+recovery	C	/	#preferences/archive	settings-menu	click	a		Diagnostics
+recovery	C	/	#preferences/diagnostics	settings-menu	click	a		Setup guide
+recovery	C	/	#preferences/diagnostics	NAV	click	a		Dashboard
+recovery	D+	/	#recovery		click	input	rmode	radio
+recovery	D+	/	#recovery		change	input	rmode	radio
+recovery	D+	/	#recovery		click	button	rs-scan	Start scan
+recovery	D+	/	#recovery		click	button		0Audio
+recovery	D+	/	#recovery		click	button	rs-types-reset	All file types
+recovery	D+	/	#recovery		click	button		0Pictures
+recovery	D+	/	#recovery		click	button	rs-types-reset	All file types
+recovery	D+	/	#recovery		click	button		0Video
+recovery	D+	/	#recovery		click	button	rs-types-reset	All file types
+recovery	D+	/	#recovery		click	button		0Archives
+recovery	D+	/	#recovery		click	button	rs-types-reset	All file types
+recovery	D+	/	#recovery		click	button		0Other files
+recovery	D+	/	#recovery		click	button	rs-types-reset	All file types
+recovery	D+	/	#recovery		click	button		1Documents
+recovery	D+	/	#recovery		change	input	rs-filter	search
+recovery	D+	/	#recovery		click	input		checkbox
+recovery	D+	/	#recovery		change	input		checkbox
+recovery	D+	/	#recovery		click	summary		Review selected paths
+recovery	D+	/	#recovery		click	summary		Review selected paths
+recovery	D+	/	#recovery		click	summary		Saved filters
+recovery	D+	/	#recovery		change	input	rs-filter-name	text
+recovery	D+	/	#recovery		click	button	rs-save-filter	Save filter
+recovery	D+	/	#recovery		change	input	rs-filter	search
+recovery	D+	/	#recovery		click	button	rs-load-filter	Load filter
+recovery	D+	/	#recovery		click	button	rs-delete-filter	Delete filter
+recovery	D+	/	#recovery		click	summary		Saved filters
+recovery	D+	/	#recovery		click	summary		Methods and scan details
+recovery	D+	/	#recovery		change	select	rs-manual	select-one
+recovery	D+	/	#recovery		change	select	rs-manual	select-one
+recovery	D+	/	#recovery		click	summary		Inspect source sectors
+recovery	D+	/	#recovery		change	input	rs-offset	number
+recovery	D+	/	#recovery		click	button	rs-go	Go to byte
+recovery	D+	/	#recovery		click	button	rs-next-sector	Next sector
+recovery	D+	/	#recovery		click	button	rs-back-sector	Previous sector
+recovery	D+	/	#recovery		click	summary		Inspect source sectors
+recovery	D+	/	#recovery		click	summary		Methods and scan details
+recovery	D+	/	#recovery		click	button		Preview
+recovery	D+	/	#recovery		click	button	rs-hex	Hex view
+recovery	D+	/	#recovery		click	button	rs-close	Close preview
+recovery	D+	/	#recovery		click	button		Preview
+recovery	D+	/	#recovery		click	button		Cancel wait
+recovery	D+	/	#recovery		click	button		Preview
+recovery	D+	/	#recovery		click	button	rs-close	Close preview
+recovery	D+	/	#recovery		change	select	rs-view	select-one
+recovery	D+	/	#recovery		change	select	rs-view	select-one
+recovery	D+	/	#recovery		change	select	rs-view	select-one
+recovery	D+	/	#recovery		change	select	rs-sort	select-one
+recovery	D+	/	#recovery		change	select	rs-sort	select-one
+recovery	D+	/	#recovery		change	select	rs-sort	select-one
+recovery	D+	/	#recovery		change	select	rs-sort	select-one
+recovery	D+	/	#recovery		click	button	rs-more	Size & date
+recovery	D+	/	#recovery		change	input	rs-minimum	number
+recovery	D+	/	#recovery		click	button	rs-reset	Reset filters
+recovery	D+	/	#recovery		change	input	rs-filter	search
+recovery	D+	/	#recovery		click	button	rs-save	Save results
+recovery	D+	/	#recovery		change	input	rs-name	text
+recovery	D+	/	#recovery		click	button	rs-confirm	Save
+recovery	D+	/	#recovery		click	button	rs-open	Open saved results
+recovery	D+	/	#recovery		click	button	rs-load	Open results
+recovery	D+	/	#recovery		click	button	rs-more	Size & date
+recovery	D+	/	#recovery		change	input	rs-after	date
+recovery	D+	/	#recovery		click	button	rs-reset	Reset filters
+recovery	D+	/	#recovery		click	button		1Documents
+recovery	D+	/	#recovery		change	input	rs-folder	text
+recovery	D+	/	#recovery		click	button	rs-create	Create folder
+recovery	D+	/	#recovery		click	button	rs-recover	Recover selected (1)
+recovery	D+	/	#recovery		click	button	rs-recover	Recover selected (1)
+recovery	D+	/	#recovery		click	button	rs-up	Up
+recovery	D+	/	#recovery		click	button	rs-clear	Clear selection
+recovery	D+	/	#recovery		click	button	rs-all	Select matches
+recovery	D+	/	#recovery		click	button	rs-expand	Hide destination
+recovery	D+	/	#recovery		click	button	rs-expand	Show destination
+recovery	D+	/	#home		click	button		View results
+recovery	D+	/	#recovery	NAV	click	a		Settings
+recovery	D+	/	#preferences	settings-menu	click	a		Storage pools
+recovery	D+	/	#preferences	settings-menu	click	a		Folders
+recovery	D+	/	#preferences/folders	settings-menu	click	a		Device history
+recovery	D+	/	#preferences/devices	settings-menu	click	a		Performance
+recovery	D+	/	#preferences/limits	settings-menu	click	a		Transfer defaults
+recovery	D+	/	#preferences/defaults	settings-menu	click	a		Archive settings
+recovery	D+	/	#preferences/archive	settings-menu	click	a		Diagnostics
+recovery	D+	/	#preferences/diagnostics	settings-menu	click	a		Setup guide
+recovery	D+	/	#preferences/diagnostics	NAV	click	a		Dashboard
+recovery	Combined	/	#recovery		click	input	rmode	radio
+recovery	Combined	/	#recovery		change	input	rmode	radio
+recovery	Combined	/	#recovery		click	button	rs-scan	Start scan
+recovery	Combined	/	#recovery		click	button		0Audio
+recovery	Combined	/	#recovery		click	button	rs-types-reset	All file types
+recovery	Combined	/	#recovery		click	button		0Pictures
+recovery	Combined	/	#recovery		click	button	rs-types-reset	All file types
+recovery	Combined	/	#recovery		click	button		0Video
+recovery	Combined	/	#recovery		click	button	rs-types-reset	All file types
+recovery	Combined	/	#recovery		click	button		0Archives
+recovery	Combined	/	#recovery		click	button	rs-types-reset	All file types
+recovery	Combined	/	#recovery		click	button		0Other files
+recovery	Combined	/	#recovery		click	button	rs-types-reset	All file types
+recovery	Combined	/	#recovery		click	button		1Documents
+recovery	Combined	/	#recovery		change	input	rs-filter	search
+recovery	Combined	/	#recovery		click	input		checkbox
+recovery	Combined	/	#recovery		change	input		checkbox
+recovery	Combined	/	#recovery		click	summary		Review selected paths
+recovery	Combined	/	#recovery		click	summary		Review selected paths
+recovery	Combined	/	#recovery		click	summary		Saved filters
+recovery	Combined	/	#recovery		change	input	rs-filter-name	text
+recovery	Combined	/	#recovery		click	button	rs-save-filter	Save filter
+recovery	Combined	/	#recovery		change	input	rs-filter	search
+recovery	Combined	/	#recovery		click	button	rs-load-filter	Load filter
+recovery	Combined	/	#recovery		click	button	rs-delete-filter	Delete filter
+recovery	Combined	/	#recovery		click	summary		Saved filters
+recovery	Combined	/	#recovery		click	summary		Methods and scan details
+recovery	Combined	/	#recovery		change	select	rs-manual	select-one
+recovery	Combined	/	#recovery		change	select	rs-manual	select-one
+recovery	Combined	/	#recovery		click	summary		Inspect source sectors
+recovery	Combined	/	#recovery		change	input	rs-offset	number
+recovery	Combined	/	#recovery		click	button	rs-go	Go to byte
+recovery	Combined	/	#recovery		click	button	rs-next-sector	Next sector
+recovery	Combined	/	#recovery		click	button	rs-back-sector	Previous sector
+recovery	Combined	/	#recovery		click	summary		Inspect source sectors
+recovery	Combined	/	#recovery		click	summary		Methods and scan details
+recovery	Combined	/	#recovery		click	button		Preview
+recovery	Combined	/	#recovery		click	button	rs-hex	Hex view
+recovery	Combined	/	#recovery		click	button	rs-close	Close preview
+recovery	Combined	/	#recovery		click	button		Preview
+recovery	Combined	/	#recovery		click	button		Cancel wait
+recovery	Combined	/	#recovery		click	button		Preview
+recovery	Combined	/	#recovery		click	button	rs-close	Close preview
+recovery	Combined	/	#recovery		change	select	rs-view	select-one
+recovery	Combined	/	#recovery		change	select	rs-view	select-one
+recovery	Combined	/	#recovery		change	select	rs-view	select-one
+recovery	Combined	/	#recovery		change	select	rs-sort	select-one
+recovery	Combined	/	#recovery		change	select	rs-sort	select-one
+recovery	Combined	/	#recovery		change	select	rs-sort	select-one
+recovery	Combined	/	#recovery		change	select	rs-sort	select-one
+recovery	Combined	/	#recovery		click	button	rs-more	Size & date
+recovery	Combined	/	#recovery		change	input	rs-minimum	number
+recovery	Combined	/	#recovery		click	button	rs-reset	Reset filters
+recovery	Combined	/	#recovery		change	input	rs-filter	search
+recovery	Combined	/	#recovery		click	button	rs-save	Save results
+recovery	Combined	/	#recovery		change	input	rs-name	text
+recovery	Combined	/	#recovery		click	button	rs-confirm	Save
+recovery	Combined	/	#recovery		click	button	rs-open	Open saved results
+recovery	Combined	/	#recovery		click	button	rs-load	Open results
+recovery	Combined	/	#recovery		click	button	rs-more	Size & date
+recovery	Combined	/	#recovery		change	input	rs-after	date
+recovery	Combined	/	#recovery		click	button	rs-reset	Reset filters
+recovery	Combined	/	#recovery		click	button		1Documents
+recovery	Combined	/	#recovery		change	input	rs-folder	text
+recovery	Combined	/	#recovery		click	button	rs-create	Create folder
+recovery	Combined	/	#recovery		click	button	rs-recover	Recover selected (1)
+recovery	Combined	/	#recovery		click	button	rs-recover	Recover selected (1)
+recovery	Combined	/	#recovery		click	button	rs-up	Up
+recovery	Combined	/	#recovery		click	button	rs-clear	Clear selection
+recovery	Combined	/	#recovery		click	button	rs-all	Select matches
+recovery	Combined	/	#recovery		click	button	rs-expand	Hide destination
+recovery	Combined	/	#recovery		click	button	rs-expand	Show destination
+recovery	Combined	/	#home		click	button		View results
+recovery	Combined	/	#recovery	NAV	click	a		Settings
+recovery	Combined	/	#preferences	settings-menu	click	a		Storage pools
+recovery	Combined	/	#preferences	settings-menu	click	a		Folders
+recovery	Combined	/	#preferences/folders	settings-menu	click	a		Device history
+recovery	Combined	/	#preferences/devices	settings-menu	click	a		Performance
+recovery	Combined	/	#preferences/limits	settings-menu	click	a		Transfer defaults
+recovery	Combined	/	#preferences/defaults	settings-menu	click	a		Archive settings
+recovery	Combined	/	#preferences/archive	settings-menu	click	a		Diagnostics
+recovery	Combined	/	#preferences/diagnostics	settings-menu	click	a		Setup guide
+recovery	Combined	/	#preferences/diagnostics	NAV	click	a		Dashboard
+controls	C	/	#recovery		click	button	rs-scan	Start scan
+controls	C	/	#recovery		click	button		volume-01
+controls	C	/	#recovery		click	button		volume-01
+controls	C	/	#recovery		change	select	rs-view	select-one
+controls	C	/	#recovery		click	button		volume-01 · Select folder
+controls	C	/	#recovery		click	button	rs-clear	Clear selection
+controls	C	/	#recovery		change	select	rs-view	select-one
+controls	C	/	#recovery		click	button		Select folder
+controls	C	/	#recovery		click	button	rs-recent	Recent scans
+controls	C	/	#recovery		click	button	rs-load	Open results
+controls	C	/	#recovery		click	summary		Methods and scan details
+controls	C	/	#recovery		change	select	rs-manual	select-one
+controls	C	/	#recovery		change	select	rs-manual	select-one
+controls	C	/	#recovery		change	select	rs-manual	select-one
+controls	C	/	#recovery		change	select	rs-manual	select-one
+controls	C	/	#recovery		change	select	rs-manual	select-one
+controls	C	/	#recovery		click	button	rs-run	Run this method
+controls	C	/	#recovery		click	button	rs-stop	Stop scan
+controls	C	/	#recovery		click	button	rs-resume	Resume scan
+controls	C	/	#recovery		click	button	rs-next	Next
+controls	C	/	#recovery		click	button	rs-prev	Previous
+controls	C	/	#recovery		change	input	rs-folder	text
+controls	C	/	#recovery		click	button	rs-create	Create folder
+controls	C	/	#recovery		click	button	rs-up	Up
+controls	C	/	#recovery		click	button		Reports ›
+controls	C	/archive	#image-detail-panel	image-detail-panel	click	button	disk-hex	Hex viewer
+controls	C	/archive	#image-detail-panel	hex-box	click	button	hex-next	Next 512 bytes
+controls	C	/archive	#image-detail-panel	hex-box	click	button	hex-prev	Previous 512 bytes
+controls	C	/archive	#image-detail-panel	hex-form	change	input	hex-offset	number
+controls	C	/archive	#image-detail-panel	hex-form	click	button		Go to byte
+controls	C	/archive	#image-detail-panel	hex-form	submit	form	hex-form	Byte offsetGo to byte
+controls	C	/archive	#image-detail-panel	hex-box	click	button	hex-close	Close viewer
+controls	C	/archive	#image-detail-panel	image-detail-panel	click	summary		Image properties, tags and related jobs
+controls	C	/archive	#image-detail-panel	image-detail-panel	change	input	image-tags	text
+controls	C	/archive	#image-detail-panel	image-detail-panel	click	button	tags-save	Save tags
+controls	C	/archive	#image-detail-panel	image-detail-panel	click	summary		Coverage and partition layout
+controls	C	/archive	#image-detail-panel	image-detail-panel	click	button	image-inspect	Inspect existing records
+controls	C	/archive	#image-detail-panel	image-detail-panel	click	button	by-type	Type
+controls	C	/archive	#image-detail-panel	image-detail-panel	click	button	by-path	Path
+controls	C	/archive	#image-detail-panel	image-detail-panel	change	select	result-sort	select-one
+controls	C	/archive	#image-detail-panel	image-detail-panel	change	select	result-sort	select-one
+controls	C	/archive	#image-detail-panel	image-detail-panel	change	select	result-sort	select-one
+controls	C	/archive	#image-detail-panel	image-detail-panel	change	select	file-view	select-one
+controls	C	/archive	#image-detail-panel	image-detail-panel	change	select	file-view	select-one
+controls	C	/archive	#image-detail-panel	image-detail-panel	change	select	file-view	select-one
+controls	C	/archive	#image-detail-panel	image-detail-panel	change	select	file-view	select-one
+controls	C	/archive	#image-detail-panel	image-detail-panel	click	button	extra-filters	Size & date
+controls	C	/archive	#image-detail-panel	image-detail-panel	change	select	size-filter	select-one
+controls	C	/archive	#image-detail-panel	image-detail-panel	change	input	date-filter	date
+controls	C	/archive	#image-detail-panel	image-detail-panel	click	button	clear-filters	Reset filters
+controls	C	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-search	search
+controls	C	/archive	#image-detail-panel	image-detail-panel	change	input	catalog-session-name	text
+controls	C	/archive	#image-detail-panel	image-detail-panel	click	button	catalog-session-save	Save search
+controls	C	/archive	#image-detail-panel	image-detail-panel	change	select	catalog-sessions	select-one
+controls	C	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-search	search
+controls	C	/archive	#image-detail-panel	image-detail-panel	click	button	catalog-session-load	Load
+controls	C	/archive	#image-detail-panel	image-detail-panel	click	button	catalog-session-delete	Delete
+controls	C	/archive	#image-detail-panel	image-detail-panel	click	button	select-shown	Select listed files only
+controls	C	/archive	#image-detail-panel	image-detail-panel	click	button	review-choice	Choose destination (1)
+controls	C	/archive	#image-detail-panel	image-detail-panel	click	button	clear-choice	Clear selection
+controls	C	/archive	#image-detail-panel	image-detail-panel	click	input	recover-all	checkbox
+controls	C	/archive	#image-detail-panel	image-detail-panel	change	input	recover-all	checkbox
+controls	C	/archive	#image-detail-panel	image-detail-panel	click	input	recover-all	checkbox
+controls	C	/archive	#image-detail-panel	image-detail-panel	change	input	recover-all	checkbox
+controls	C	/archive	#image-detail-panel	image-detail-panel	click	button		DOCS / HELLO.TXT
+controls	C	/archive	#image-detail-panel	image-detail-panel	click	button	file-hex	Hex & ASCII
+controls	C	/archive	#image-detail-panel	hex-box	click	button	hex-close	Close viewer
+controls	C	/archive	#image-detail-panel	image-detail-panel	click	button	search-lost	Inspect deleted records
+controls	C	/archive	#image-detail-panel	image-detail-panel	click	summary		Verification and imaging tools
+controls	C	/archive	#image-detail-panel	image-detail-panel	click	button	image-verify	Verify saved checksum
+controls	C	/archive	#image-detail-panel	image-detail-panel	click	button		Retry indexing
+controls	C	/archive	#reports-start	reports-start	click	button		Failed or interrupted
+controls	C	/archive	#reports-start	reports-start	click	button		Cancelled
+controls	C	/archive	#reports-start	reports-start	click	button		Completed
+controls	C	/archive	#reports-start	reports-start	click	button		Search all transfers
+controls	C	/archive	#history-panel	history-panel	change	select	job-filter	select-one
+controls	C	/archive	#history-panel	history-panel	change	select	job-filter	select-one
+controls	C	/archive	#history-panel	history-panel	change	select	job-filter	select-one
+controls	C	/archive	#history-panel	history-panel	change	select	job-filter	select-one
+controls	C	/archive	#history-panel	history-panel	change	select	job-filter	select-one
+controls	C	/archive	#history-panel	history-search-form	change	input	history-search	search
+controls	C	/archive	#history-panel	history-search-form	click	button		Search
+controls	C	/archive	#history-panel	history-search-form	submit	form	history-search-form	Search retained historySearchClear
+controls	C	/archive	#history-panel	history-search-form	click	button	history-search-clear	Clear
+controls	C	/archive	#history-panel	history-panel	click	summary		Transfer notifications
+controls	C	/archive	#history-panel	history-panel	click	button	notifications-read	Mark shown as read
+controls	C	/archive	#history-panel	history-panel	click	button		View report
+controls	C	/archive	#archive-report-panel	archive-report-panel	click	button	archive-report-close	Close
+controls	C	/archive	#history-panel	history-panel	click	button	return-image	Return to image
+controls	D+	/	#recovery		click	button	rs-scan	Start scan
+controls	D+	/	#recovery		click	button		volume-01
+controls	D+	/	#recovery		click	button		volume-01
+controls	D+	/	#recovery		change	select	rs-view	select-one
+controls	D+	/	#recovery		click	button		volume-01 · Select folder
+controls	D+	/	#recovery		click	button	rs-clear	Clear selection
+controls	D+	/	#recovery		change	select	rs-view	select-one
+controls	D+	/	#recovery		click	button		Select folder
+controls	D+	/	#recovery		click	button	rs-recent	Recent scans
+controls	D+	/	#recovery		click	button	rs-load	Open results
+controls	D+	/	#recovery		click	summary		Methods and scan details
+controls	D+	/	#recovery		change	select	rs-manual	select-one
+controls	D+	/	#recovery		change	select	rs-manual	select-one
+controls	D+	/	#recovery		change	select	rs-manual	select-one
+controls	D+	/	#recovery		change	select	rs-manual	select-one
+controls	D+	/	#recovery		change	select	rs-manual	select-one
+controls	D+	/	#recovery		click	button	rs-run	Run this method
+controls	D+	/	#recovery		click	button	rs-stop	Stop scan
+controls	D+	/	#recovery		click	button	rs-resume	Resume scan
+controls	D+	/	#recovery		click	button	rs-next	Next
+controls	D+	/	#recovery		click	button	rs-prev	Previous
+controls	D+	/	#recovery		change	input	rs-folder	text
+controls	D+	/	#recovery		click	button	rs-create	Create folder
+controls	D+	/	#recovery		click	button	rs-up	Up
+controls	D+	/	#recovery		click	button		Reports ›
+controls	D+	/archive	#image-detail-panel	image-detail-panel	click	button	disk-hex	Hex viewer
+controls	D+	/archive	#image-detail-panel	hex-box	click	button	hex-next	Next 512 bytes
+controls	D+	/archive	#image-detail-panel	hex-box	click	button	hex-prev	Previous 512 bytes
+controls	D+	/archive	#image-detail-panel	hex-form	change	input	hex-offset	number
+controls	D+	/archive	#image-detail-panel	hex-form	click	button		Go to byte
+controls	D+	/archive	#image-detail-panel	hex-form	submit	form	hex-form	Byte offsetGo to byte
+controls	D+	/archive	#image-detail-panel	hex-box	click	button	hex-close	Close viewer
+controls	D+	/archive	#image-detail-panel	image-detail-panel	click	summary		Image properties, tags and related jobs
+controls	D+	/archive	#image-detail-panel	image-detail-panel	change	input	image-tags	text
+controls	D+	/archive	#image-detail-panel	image-detail-panel	click	button	tags-save	Save tags
+controls	D+	/archive	#image-detail-panel	image-detail-panel	click	summary		Coverage and partition layout
+controls	D+	/archive	#image-detail-panel	image-detail-panel	click	button	image-inspect	Inspect existing records
+controls	D+	/archive	#image-detail-panel	image-detail-panel	click	button	by-type	Type
+controls	D+	/archive	#image-detail-panel	image-detail-panel	click	button	by-path	Path
+controls	D+	/archive	#image-detail-panel	image-detail-panel	change	select	result-sort	select-one
+controls	D+	/archive	#image-detail-panel	image-detail-panel	change	select	result-sort	select-one
+controls	D+	/archive	#image-detail-panel	image-detail-panel	change	select	result-sort	select-one
+controls	D+	/archive	#image-detail-panel	image-detail-panel	change	select	file-view	select-one
+controls	D+	/archive	#image-detail-panel	image-detail-panel	change	select	file-view	select-one
+controls	D+	/archive	#image-detail-panel	image-detail-panel	change	select	file-view	select-one
+controls	D+	/archive	#image-detail-panel	image-detail-panel	change	select	file-view	select-one
+controls	D+	/archive	#image-detail-panel	image-detail-panel	click	button	extra-filters	Size & date
+controls	D+	/archive	#image-detail-panel	image-detail-panel	change	select	size-filter	select-one
+controls	D+	/archive	#image-detail-panel	image-detail-panel	change	input	date-filter	date
+controls	D+	/archive	#image-detail-panel	image-detail-panel	click	button	clear-filters	Reset filters
+controls	D+	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-search	search
+controls	D+	/archive	#image-detail-panel	image-detail-panel	change	input	catalog-session-name	text
+controls	D+	/archive	#image-detail-panel	image-detail-panel	click	button	catalog-session-save	Save search
+controls	D+	/archive	#image-detail-panel	image-detail-panel	change	select	catalog-sessions	select-one
+controls	D+	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-search	search
+controls	D+	/archive	#image-detail-panel	image-detail-panel	click	button	catalog-session-load	Load
+controls	D+	/archive	#image-detail-panel	image-detail-panel	click	button	catalog-session-delete	Delete
+controls	D+	/archive	#image-detail-panel	image-detail-panel	click	button	select-shown	Select listed files only
+controls	D+	/archive	#image-detail-panel	image-detail-panel	click	button	review-choice	Choose destination (1)
+controls	D+	/archive	#image-detail-panel	image-detail-panel	click	button	clear-choice	Clear selection
+controls	D+	/archive	#image-detail-panel	image-detail-panel	click	input	recover-all	checkbox
+controls	D+	/archive	#image-detail-panel	image-detail-panel	change	input	recover-all	checkbox
+controls	D+	/archive	#image-detail-panel	image-detail-panel	click	input	recover-all	checkbox
+controls	D+	/archive	#image-detail-panel	image-detail-panel	change	input	recover-all	checkbox
+controls	D+	/archive	#image-detail-panel	image-detail-panel	click	button		DOCS / HELLO.TXT
+controls	D+	/archive	#image-detail-panel	image-detail-panel	click	button	file-hex	Hex & ASCII
+controls	D+	/archive	#image-detail-panel	hex-box	click	button	hex-close	Close viewer
+controls	D+	/archive	#image-detail-panel	image-detail-panel	click	button	search-lost	Inspect deleted records
+controls	D+	/archive	#image-detail-panel	image-detail-panel	click	summary		Verification and imaging tools
+controls	D+	/archive	#image-detail-panel	image-detail-panel	click	button	image-verify	Verify saved checksum
+controls	D+	/archive	#image-detail-panel	image-detail-panel	click	button		Retry indexing
+controls	D+	/archive	#reports-start	reports-start	click	button		Failed or interrupted
+controls	D+	/archive	#reports-start	reports-start	click	button		Cancelled
+controls	D+	/archive	#reports-start	reports-start	click	button		Completed
+controls	D+	/archive	#reports-start	reports-start	click	button		Search all transfers
+controls	D+	/archive	#history-panel	history-panel	change	select	job-filter	select-one
+controls	D+	/archive	#history-panel	history-panel	change	select	job-filter	select-one
+controls	D+	/archive	#history-panel	history-panel	change	select	job-filter	select-one
+controls	D+	/archive	#history-panel	history-panel	change	select	job-filter	select-one
+controls	D+	/archive	#history-panel	history-panel	change	select	job-filter	select-one
+controls	D+	/archive	#history-panel	history-search-form	change	input	history-search	search
+controls	D+	/archive	#history-panel	history-search-form	click	button		Search
+controls	D+	/archive	#history-panel	history-search-form	submit	form	history-search-form	Search retained historySearchClear
+controls	D+	/archive	#history-panel	history-search-form	click	button	history-search-clear	Clear
+controls	D+	/archive	#history-panel	history-panel	click	summary		Transfer notifications
+controls	D+	/archive	#history-panel	history-panel	click	button	notifications-read	Mark shown as read
+controls	D+	/archive	#history-panel	history-panel	click	button		View report
+controls	D+	/archive	#archive-report-panel	archive-report-panel	click	button	archive-report-close	Close
+controls	D+	/archive	#history-panel	history-panel	click	button	return-image	Return to image
+controls	Combined	/	#recovery		click	button	rs-scan	Start scan
+controls	Combined	/	#recovery		click	button		volume-01
+controls	Combined	/	#recovery		click	button		volume-01
+controls	Combined	/	#recovery		change	select	rs-view	select-one
+controls	Combined	/	#recovery		click	button		volume-01 · Select folder
+controls	Combined	/	#recovery		click	button	rs-clear	Clear selection
+controls	Combined	/	#recovery		change	select	rs-view	select-one
+controls	Combined	/	#recovery		click	button		Select folder
+controls	Combined	/	#recovery		click	button	rs-recent	Recent scans
+controls	Combined	/	#recovery		click	button	rs-load	Open results
+controls	Combined	/	#recovery		click	summary		Methods and scan details
+controls	Combined	/	#recovery		change	select	rs-manual	select-one
+controls	Combined	/	#recovery		change	select	rs-manual	select-one
+controls	Combined	/	#recovery		change	select	rs-manual	select-one
+controls	Combined	/	#recovery		change	select	rs-manual	select-one
+controls	Combined	/	#recovery		change	select	rs-manual	select-one
+controls	Combined	/	#recovery		click	button	rs-run	Run this method
+controls	Combined	/	#recovery		click	button	rs-stop	Stop scan
+controls	Combined	/	#recovery		click	button	rs-resume	Resume scan
+controls	Combined	/	#recovery		click	button	rs-next	Next
+controls	Combined	/	#recovery		click	button	rs-prev	Previous
+controls	Combined	/	#recovery		change	input	rs-folder	text
+controls	Combined	/	#recovery		click	button	rs-create	Create folder
+controls	Combined	/	#recovery		click	button	rs-up	Up
+controls	Combined	/	#recovery		click	button		Reports ›
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	disk-hex	Hex viewer
+controls	Combined	/archive	#image-detail-panel	hex-box	click	button	hex-next	Next 512 bytes
+controls	Combined	/archive	#image-detail-panel	hex-box	click	button	hex-prev	Previous 512 bytes
+controls	Combined	/archive	#image-detail-panel	hex-form	change	input	hex-offset	number
+controls	Combined	/archive	#image-detail-panel	hex-form	click	button		Go to byte
+controls	Combined	/archive	#image-detail-panel	hex-form	submit	form	hex-form	Byte offsetGo to byte
+controls	Combined	/archive	#image-detail-panel	hex-box	click	button	hex-close	Close viewer
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	click	summary		Image properties, tags and related jobs
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	change	input	image-tags	text
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	tags-save	Save tags
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	click	summary		Coverage and partition layout
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	image-inspect	Inspect existing records
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	by-type	Type
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	by-path	Path
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	change	select	result-sort	select-one
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	change	select	result-sort	select-one
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	change	select	result-sort	select-one
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	change	select	file-view	select-one
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	change	select	file-view	select-one
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	change	select	file-view	select-one
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	change	select	file-view	select-one
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	extra-filters	Size & date
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	change	select	size-filter	select-one
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	change	input	date-filter	date
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	clear-filters	Reset filters
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-search	search
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	change	input	catalog-session-name	text
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	catalog-session-save	Save search
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	change	select	catalog-sessions	select-one
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-search	search
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	catalog-session-load	Load
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	catalog-session-delete	Delete
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	select-shown	Select listed files only
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	review-choice	Choose destination (1)
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	clear-choice	Clear selection
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	click	input	recover-all	checkbox
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	change	input	recover-all	checkbox
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	click	input	recover-all	checkbox
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	change	input	recover-all	checkbox
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	click	button		DOCS / HELLO.TXT
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	file-hex	Hex & ASCII
+controls	Combined	/archive	#image-detail-panel	hex-box	click	button	hex-close	Close viewer
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	search-lost	Inspect deleted records
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	click	summary		Verification and imaging tools
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	image-verify	Verify saved checksum
+controls	Combined	/archive	#image-detail-panel	image-detail-panel	click	button		Retry indexing
+controls	Combined	/archive	#reports-start	reports-start	click	button		Failed or interrupted
+controls	Combined	/archive	#reports-start	reports-start	click	button		Cancelled
+controls	Combined	/archive	#reports-start	reports-start	click	button		Completed
+controls	Combined	/archive	#reports-start	reports-start	click	button		Search all transfers
+controls	Combined	/archive	#history-panel	history-panel	change	select	job-filter	select-one
+controls	Combined	/archive	#history-panel	history-panel	change	select	job-filter	select-one
+controls	Combined	/archive	#history-panel	history-panel	change	select	job-filter	select-one
+controls	Combined	/archive	#history-panel	history-panel	change	select	job-filter	select-one
+controls	Combined	/archive	#history-panel	history-panel	change	select	job-filter	select-one
+controls	Combined	/archive	#history-panel	history-search-form	change	input	history-search	search
+controls	Combined	/archive	#history-panel	history-search-form	click	button		Search
+controls	Combined	/archive	#history-panel	history-search-form	submit	form	history-search-form	Search retained historySearchClear
+controls	Combined	/archive	#history-panel	history-search-form	click	button	history-search-clear	Clear
+controls	Combined	/archive	#history-panel	history-panel	click	summary		Transfer notifications
+controls	Combined	/archive	#history-panel	history-panel	click	button	notifications-read	Mark shown as read
+controls	Combined	/archive	#history-panel	history-panel	click	button		View report
+controls	Combined	/archive	#archive-report-panel	archive-report-panel	click	button	archive-report-close	Close
+controls	Combined	/archive	#history-panel	history-panel	click	button	return-image	Return to image
+legacy	C	/archive	#history-panel	history-panel	click	button		Move last
+legacy	C	/archive	#history-panel	history-panel	click	button		Move first
+legacy	C	/archive	#history-panel	history-panel	click	button		Pause
+legacy	C	/archive	#history-panel	history-panel	click	button		Cancel
+legacy	C	/archive	#history-panel	history-panel	click	button		Cancel
+legacy	C	/archive	#history-panel	history-panel	click	button		Restart scan
+legacy	C	/archive	#history-panel	history-panel	click	a		JSON report
+legacy	C	/archive	#history-panel	history-panel	click	a		CSV report
+legacy	C	/archive	#history-panel	history-panel	click	a		TEXT report
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	button	image-stop	Stop at checkpoint
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	summary		Verification and imaging tools
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	button	chain-continue	Retry recovery chain
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	button	image-close	Back to images
+legacy	C	/archive	#library-panel	library-panel	click	button		Retrycomplete · identity and map checked; content not rehashed ·
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	summary		Image properties, tags and related jobs
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	button		recovery · completed · View report
+legacy	C	/archive	#archive-report-panel	archive-report-panel	click	button		Open recovery folder
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	button	signature-search	Search by signature
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	button	scan-switch	Pause search
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	button	scan-switch	Resume search
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	button	recovery-next	Next page
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	button	recovery-prev	Previous page
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	button	scan-next	Next matches
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	button	scan-prev	Previous matches
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	button		Pictures1
+legacy	C	/archive	#image-detail-panel	image-detail-panel	change	select	file-view	select-one
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	button	load-thumbs	Load thumbnails
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	button		found-000000000000.png
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	button	preview-file	Preview contents
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	button	signature-search	Review saved search
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	button	image-close	Back to images
+legacy	C	/archive	#library-panel	library-panel	click	input	saved-only	checkbox
+legacy	C	/archive	#library-panel	library-panel	change	input	saved-only	checkbox
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	button	search-lost	Inspect deleted records
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	button	select-shown	Select listed files only
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	button		Change folder
+legacy	C	/archive	#destinations	mkdir	change	input	name	text
+legacy	C	/archive	#destinations	mkdir	click	button		Create
+legacy	C	/archive	#destinations	mkdir	submit	form	mkdir	New folderCreate
+legacy	C	/archive	#destinations	destinations	change	input	folder-filter	search
+legacy	C	/archive	#destinations	destinations	click	button	tiles	Icons
+legacy	C	/archive	#destinations	destinations	click	button		Restore
+legacy	C	/archive	#destinations	destinations	click	button	folder-back	Back
+legacy	C	/archive	#destinations	destinations	click	button	folder-forward	Forward
+legacy	C	/archive	#destinations	destinations	click	button	up	Up
+legacy	C	/archive	#destinations	destinations	click	button	split	Split view
+legacy	C	/archive	#destinations	destinations	click	button		Restore
+legacy	C	/archive	#destinations	destinations	click	button	swap	Swap locations
+legacy	C	/archive	#destinations	destinations	click	button	split	Split view
+legacy	C	/archive	#destinations	destinations	click	button	return-folder	Use this folder
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	summary		Schedule recovery
+legacy	C	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-schedule	datetime-local
+legacy	C	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-schedule	datetime-local
+legacy	C	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-name	text
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	button	recover-start	Start recovery
+legacy	C	/archive	#library-panel	library-panel	click	summary		Register an existing raw image
+legacy	C	/archive	#library-panel	library-panel	change	select	register-sector	select-one
+legacy	C	/archive	#library-panel	library-panel	change	select	register-sector	select-one
+legacy	C	/archive	#library-panel	library-panel	change	input	register-file	text
+legacy	C	/archive	#library-panel	library-panel	change	input	register-label	text
+legacy	C	/archive	#library-panel	library-panel	change	input	register-tags	text
+legacy	C	/archive	#library-panel	library-panel	click	button	register-image	Register image
+legacy	C	/archive	#library-panel	search-form	change	input	library-query	search
+legacy	C	/archive	#library-panel	search-form	click	button	library-search	Search
+legacy	C	/archive	#library-panel	search-form	submit	form	search-form	Search imagesSearch
+legacy	C	/archive	#library-panel	search-form	change	input	library-query	search
+legacy	C	/archive	#library-panel	library-panel	click	button	library-refresh	Refresh library
+legacy	C	/archive	#library-panel	library-panel	click	input	saved-only	checkbox
+legacy	C	/archive	#library-panel	library-panel	change	input	saved-only	checkbox
+legacy	C	/archive	#library-panel	library-panel	click	input	saved-only	checkbox
+legacy	C	/archive	#library-panel	library-panel	change	input	saved-only	checkbox
+legacy	C	/archive	#library-panel	library-panel	click	button		Legacyregistered · Saved file found, content not rehashed. Xel ch
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	button	recovery-theme	Dark mode
+legacy	C	/archive	#image-detail-panel		click	button		Dark mode
+legacy	C	/archive	#image-detail-panel		click	button		Light mode
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	button	image-close	Back to images
+legacy	C	/archive	#library-panel	library-panel	click	button		Legacyregistered · Saved file found, content not rehashed. Xel ch
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	a	open-explorer	Browse and copy in File Explorer
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	a	open-recovery	Deleted-file recovery
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	button	image-inspect	Inspect existing records
+legacy	C	/archive	#image-detail-panel	image-detail-panel	change	select	recovery-mode	select-one
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	input	free-only	checkbox
+legacy	C	/archive	#image-detail-panel	image-detail-panel	change	input	free-only	checkbox
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	input	sig-png	checkbox
+legacy	C	/archive	#image-detail-panel	image-detail-panel	change	input	sig-png	checkbox
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	input	sig-pdf	checkbox
+legacy	C	/archive	#image-detail-panel	image-detail-panel	change	input	sig-pdf	checkbox
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	input	sig-png	checkbox
+legacy	C	/archive	#image-detail-panel	image-detail-panel	change	input	sig-png	checkbox
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	input	free-only	checkbox
+legacy	C	/archive	#image-detail-panel	image-detail-panel	change	input	free-only	checkbox
+legacy	C	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-name	text
+legacy	C	/archive	#image-detail-panel	image-detail-panel	click	button	recover-start	Start recovery
+legacy	C	/archive	#library-panel		click	button	dismiss	Dismiss message
+legacy	C	/archive	#library-panel	load-failed	click	button	try-again	Try again
+legacy	C	/archive	#history-panel	history-panel	click	button		Stop and keep files
+legacy	C	/archive	#history-panel	history-panel	click	button		Stop automatic continuation
+legacy	C	/archive	#history-panel	history-panel	click	button		View report
+legacy	C	/archive	#report-panel	report-panel	click	button	close-report	Close report
+legacy	D+	/archive	#history-panel	history-panel	click	button		Move last
+legacy	D+	/archive	#history-panel	history-panel	click	button		Move first
+legacy	D+	/archive	#history-panel	history-panel	click	button		Pause
+legacy	D+	/archive	#history-panel	history-panel	click	button		Cancel
+legacy	D+	/archive	#history-panel	history-panel	click	button		Cancel
+legacy	D+	/archive	#history-panel	history-panel	click	button		Restart scan
+legacy	D+	/archive	#history-panel	history-panel	click	a		JSON report
+legacy	D+	/archive	#history-panel	history-panel	click	a		CSV report
+legacy	D+	/archive	#history-panel	history-panel	click	a		TEXT report
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	button	image-stop	Stop at checkpoint
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	summary		Verification and imaging tools
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	button	chain-continue	Retry recovery chain
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	button	image-close	Back to images
+legacy	D+	/archive	#library-panel	library-panel	click	button		Retrycomplete · identity and map checked; content not rehashed ·
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	summary		Image properties, tags and related jobs
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	button		recovery · completed · View report
+legacy	D+	/archive	#archive-report-panel	archive-report-panel	click	button		Open recovery folder
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	button	signature-search	Search by signature
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	button	scan-switch	Pause search
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	button	scan-switch	Resume search
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	button	recovery-next	Next page
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	button	recovery-prev	Previous page
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	button	scan-next	Next matches
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	button	scan-prev	Previous matches
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	button		Pictures1
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	change	select	file-view	select-one
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	button	load-thumbs	Load thumbnails
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	button		found-000000000000.png
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	button	preview-file	Preview contents
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	button	signature-search	Review saved search
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	button	image-close	Back to images
+legacy	D+	/archive	#library-panel	library-panel	click	input	saved-only	checkbox
+legacy	D+	/archive	#library-panel	library-panel	change	input	saved-only	checkbox
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	button	search-lost	Inspect deleted records
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	button	select-shown	Select listed files only
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	button		Change folder
+legacy	D+	/archive	#destinations	mkdir	change	input	name	text
+legacy	D+	/archive	#destinations	mkdir	click	button		Create
+legacy	D+	/archive	#destinations	mkdir	submit	form	mkdir	New folderCreate
+legacy	D+	/archive	#destinations	destinations	change	input	folder-filter	search
+legacy	D+	/archive	#destinations	destinations	click	button	tiles	Icons
+legacy	D+	/archive	#destinations	destinations	click	button		Restore
+legacy	D+	/archive	#destinations	destinations	click	button	folder-back	Back
+legacy	D+	/archive	#destinations	destinations	click	button	folder-forward	Forward
+legacy	D+	/archive	#destinations	destinations	click	button	up	Up
+legacy	D+	/archive	#destinations	destinations	click	button	split	Split view
+legacy	D+	/archive	#destinations	destinations	click	button		Restore
+legacy	D+	/archive	#destinations	destinations	click	button	swap	Swap locations
+legacy	D+	/archive	#destinations	destinations	click	button	split	Split view
+legacy	D+	/archive	#destinations	destinations	click	button	return-folder	Use this folder
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	summary		Schedule recovery
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-schedule	datetime-local
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-schedule	datetime-local
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-name	text
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	button	recover-start	Start recovery
+legacy	D+	/archive	#library-panel	library-panel	click	summary		Register an existing raw image
+legacy	D+	/archive	#library-panel	library-panel	change	select	register-sector	select-one
+legacy	D+	/archive	#library-panel	library-panel	change	select	register-sector	select-one
+legacy	D+	/archive	#library-panel	library-panel	change	input	register-file	text
+legacy	D+	/archive	#library-panel	library-panel	change	input	register-label	text
+legacy	D+	/archive	#library-panel	library-panel	change	input	register-tags	text
+legacy	D+	/archive	#library-panel	library-panel	click	button	register-image	Register image
+legacy	D+	/archive	#library-panel	search-form	change	input	library-query	search
+legacy	D+	/archive	#library-panel	search-form	click	button	library-search	Search
+legacy	D+	/archive	#library-panel	search-form	submit	form	search-form	Search imagesSearch
+legacy	D+	/archive	#library-panel	search-form	change	input	library-query	search
+legacy	D+	/archive	#library-panel	library-panel	click	button	library-refresh	Refresh library
+legacy	D+	/archive	#library-panel	library-panel	click	input	saved-only	checkbox
+legacy	D+	/archive	#library-panel	library-panel	change	input	saved-only	checkbox
+legacy	D+	/archive	#library-panel	library-panel	click	input	saved-only	checkbox
+legacy	D+	/archive	#library-panel	library-panel	change	input	saved-only	checkbox
+legacy	D+	/archive	#library-panel	library-panel	click	button		Legacyregistered · Saved file found, content not rehashed. Xel ch
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	button	recovery-theme	Dark mode
+legacy	D+	/archive	#image-detail-panel		click	button		Dark mode
+legacy	D+	/archive	#image-detail-panel		click	button		Light mode
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	button	image-close	Back to images
+legacy	D+	/archive	#library-panel	library-panel	click	button		Legacyregistered · Saved file found, content not rehashed. Xel ch
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	a	open-explorer	Browse and copy in File Explorer
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	a	open-recovery	Deleted-file recovery
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	button	image-inspect	Inspect existing records
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	change	select	recovery-mode	select-one
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	input	free-only	checkbox
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	change	input	free-only	checkbox
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	input	sig-png	checkbox
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	change	input	sig-png	checkbox
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	input	sig-pdf	checkbox
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	change	input	sig-pdf	checkbox
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	input	sig-png	checkbox
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	change	input	sig-png	checkbox
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	input	free-only	checkbox
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	change	input	free-only	checkbox
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-name	text
+legacy	D+	/archive	#image-detail-panel	image-detail-panel	click	button	recover-start	Start recovery
+legacy	D+	/archive	#library-panel		click	button	dismiss	Dismiss message
+legacy	D+	/archive	#library-panel	load-failed	click	button	try-again	Try again
+legacy	D+	/archive	#history-panel	history-panel	click	button		Stop and keep files
+legacy	D+	/archive	#history-panel	history-panel	click	button		Stop automatic continuation
+legacy	D+	/archive	#history-panel	history-panel	click	button		View report
+legacy	D+	/archive	#report-panel	report-panel	click	button	close-report	Close report
+legacy	Combined	/archive	#history-panel	history-panel	click	button		Move last
+legacy	Combined	/archive	#history-panel	history-panel	click	button		Move first
+legacy	Combined	/archive	#history-panel	history-panel	click	button		Pause
+legacy	Combined	/archive	#history-panel	history-panel	click	button		Cancel
+legacy	Combined	/archive	#history-panel	history-panel	click	button		Cancel
+legacy	Combined	/archive	#history-panel	history-panel	click	button		Restart scan
+legacy	Combined	/archive	#history-panel	history-panel	click	a		JSON report
+legacy	Combined	/archive	#history-panel	history-panel	click	a		CSV report
+legacy	Combined	/archive	#history-panel	history-panel	click	a		TEXT report
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	image-stop	Stop at checkpoint
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	summary		Verification and imaging tools
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	chain-continue	Retry recovery chain
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	image-close	Back to images
+legacy	Combined	/archive	#library-panel	library-panel	click	button		Retrycomplete · identity and map checked; content not rehashed ·
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	summary		Image properties, tags and related jobs
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	button		recovery · completed · View report
+legacy	Combined	/archive	#archive-report-panel	archive-report-panel	click	button		Open recovery folder
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	signature-search	Search by signature
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	scan-switch	Pause search
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	scan-switch	Resume search
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	recovery-next	Next page
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	recovery-prev	Previous page
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	scan-next	Next matches
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	scan-prev	Previous matches
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	button		Pictures1
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	change	select	file-view	select-one
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	load-thumbs	Load thumbnails
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	button		found-000000000000.png
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	preview-file	Preview contents
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	signature-search	Review saved search
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	image-close	Back to images
+legacy	Combined	/archive	#library-panel	library-panel	click	input	saved-only	checkbox
+legacy	Combined	/archive	#library-panel	library-panel	change	input	saved-only	checkbox
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	search-lost	Inspect deleted records
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	select-shown	Select listed files only
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	button		Change folder
+legacy	Combined	/archive	#destinations	mkdir	change	input	name	text
+legacy	Combined	/archive	#destinations	mkdir	click	button		Create
+legacy	Combined	/archive	#destinations	mkdir	submit	form	mkdir	New folderCreate
+legacy	Combined	/archive	#destinations	destinations	change	input	folder-filter	search
+legacy	Combined	/archive	#destinations	destinations	click	button	tiles	Icons
+legacy	Combined	/archive	#destinations	destinations	click	button		Restore
+legacy	Combined	/archive	#destinations	destinations	click	button	folder-back	Back
+legacy	Combined	/archive	#destinations	destinations	click	button	folder-forward	Forward
+legacy	Combined	/archive	#destinations	destinations	click	button	up	Up
+legacy	Combined	/archive	#destinations	destinations	click	button	split	Split view
+legacy	Combined	/archive	#destinations	destinations	click	button		Restore
+legacy	Combined	/archive	#destinations	destinations	click	button	swap	Swap locations
+legacy	Combined	/archive	#destinations	destinations	click	button	split	Split view
+legacy	Combined	/archive	#destinations	destinations	click	button	return-folder	Use this folder
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	summary		Schedule recovery
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-schedule	datetime-local
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-schedule	datetime-local
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-name	text
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	recover-start	Start recovery
+legacy	Combined	/archive	#library-panel	library-panel	click	summary		Register an existing raw image
+legacy	Combined	/archive	#library-panel	library-panel	change	select	register-sector	select-one
+legacy	Combined	/archive	#library-panel	library-panel	change	select	register-sector	select-one
+legacy	Combined	/archive	#library-panel	library-panel	change	input	register-file	text
+legacy	Combined	/archive	#library-panel	library-panel	change	input	register-label	text
+legacy	Combined	/archive	#library-panel	library-panel	change	input	register-tags	text
+legacy	Combined	/archive	#library-panel	library-panel	click	button	register-image	Register image
+legacy	Combined	/archive	#library-panel	search-form	change	input	library-query	search
+legacy	Combined	/archive	#library-panel	search-form	click	button	library-search	Search
+legacy	Combined	/archive	#library-panel	search-form	submit	form	search-form	Search imagesSearch
+legacy	Combined	/archive	#library-panel	search-form	change	input	library-query	search
+legacy	Combined	/archive	#library-panel	library-panel	click	button	library-refresh	Refresh library
+legacy	Combined	/archive	#library-panel	library-panel	click	input	saved-only	checkbox
+legacy	Combined	/archive	#library-panel	library-panel	change	input	saved-only	checkbox
+legacy	Combined	/archive	#library-panel	library-panel	click	input	saved-only	checkbox
+legacy	Combined	/archive	#library-panel	library-panel	change	input	saved-only	checkbox
+legacy	Combined	/archive	#library-panel	library-panel	click	button		Legacyregistered · Saved file found, content not rehashed. Xel ch
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	recovery-theme	Dark mode
+legacy	Combined	/archive	#image-detail-panel		click	button		Dark mode
+legacy	Combined	/archive	#image-detail-panel		click	button		Light mode
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	image-close	Back to images
+legacy	Combined	/archive	#library-panel	library-panel	click	button		Legacyregistered · Saved file found, content not rehashed. Xel ch
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	a	open-explorer	Browse and copy in File Explorer
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	a	open-recovery	Deleted-file recovery
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	image-inspect	Inspect existing records
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	change	select	recovery-mode	select-one
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	input	free-only	checkbox
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	change	input	free-only	checkbox
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	input	sig-png	checkbox
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	change	input	sig-png	checkbox
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	input	sig-pdf	checkbox
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	change	input	sig-pdf	checkbox
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	input	sig-png	checkbox
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	change	input	sig-png	checkbox
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	input	free-only	checkbox
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	change	input	free-only	checkbox
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-name	text
+legacy	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	recover-start	Start recovery
+legacy	Combined	/archive	#library-panel		click	button	dismiss	Dismiss message
+legacy	Combined	/archive	#library-panel	load-failed	click	button	try-again	Try again
+legacy	Combined	/archive	#history-panel	history-panel	click	button		Stop and keep files
+legacy	Combined	/archive	#history-panel	history-panel	click	button		Stop automatic continuation
+legacy	Combined	/archive	#history-panel	history-panel	click	button		View report
+legacy	Combined	/archive	#report-panel	report-panel	click	button	close-report	Close report
+explorer	C	/	#browser	browser	click	button		All volumes
+explorer	C	/	#browser	browser	click	button		volume-05 · iso9660
+explorer	C	/	#browser	browser	click	button		DOCS
+explorer	C	/	#browser	browser	click	button		Cancel wait
+explorer	C	/	#browser	browser	click	button		Open folder
+explorer	C	/	#browser	browser	click	button		Preview
+explorer	C	/	#browser	browser	click	button		Back to folder
+explorer	C	/	#browser	browser	click	input		checkbox
+explorer	C	/	#browser	browser	change	input		checkbox
+explorer	C	/	#browser	browser	click	button		Copy to… (1)
+explorer	C	/	#browser	copy-form	click	input	keep-tree	checkbox
+explorer	C	/	#browser	copy-form	change	input	keep-tree	checkbox
+explorer	C	/	#browser	copy-form	click	input	keep-tree	checkbox
+explorer	C	/	#browser	copy-form	change	input	keep-tree	checkbox
+explorer	C	/	#browser	copy-form	change	input	copy-folder	text
+explorer	C	/	#browser	copy-form	click	button	copy-start	Start copying
+explorer	C	/	#browser	copy-form	submit	form	copy-form	Copy to TrueNASCancel sample · 1 selectedvolume-05 / DOCS / HELLO
+explorer	C	/	#browser	browser	click	button		Xel imports
+explorer	C	/	#browser	browser	click	button		Documents
+explorer	C	/	#browser	browser	click	button		Save shortcut
+explorer	C	/	#browser	browser	click	button		Refresh folder
+explorer	C	/	#browser	browser	click	button		Forget shortcut to Documents
+explorer	C	/	#browser	browser	click	button		Refresh folder
+explorer	C	/	#browser	browser	click	button		Many
+explorer	C	/	#browser	browser	click	button		Next
+explorer	C	/	#browser	browser	click	button		Preview
+explorer	C	/	#browser	browser	click	button		Next
+explorer	C	/	#browser	browser	click	button		Previous
+explorer	C	/	#browser	browser	click	button		Back to folder
+explorer	C	/	#browser	browser	click	button		Next
+explorer	C	/	#browser	browser	click	button		Previous
+explorer	C	/	#browser	browser	click	button		Up
+explorer	C	/	#browser	browser	click	button		New folder
+explorer	C	/	#browser	folder-create	change	input	explorer-name	text
+explorer	C	/	#browser	folder-create	click	button	folder-cancel	Cancel
+explorer	C	/	#browser	browser	click	button		New folder
+explorer	C	/	#browser	folder-create	change	input	explorer-name	text
+explorer	C	/	#browser	folder-create	click	button	folder-submit	Create folder
+explorer	C	/	#browser	folder-create	submit	form	folder-create	New folderXel imports/Documents Folder name CancelCreate folder
+explorer	C	/	#browser	browser	click	button		Use for new transfers
+explorer	C	/	#browser	browser	click	button		Up
+explorer	C	/	#browser	browser	click	button		Manage storage pools
+explorer	C	/	#browser	explorer-storage	click	button	rescan	Scan pools
+explorer	C	/	#browser	add-destination	change	input	new-destination	text
+explorer	C	/	#browser	add-destination	click	button		Create and use destination
+explorer	C	/	#browser	add-destination	submit	form	add-destination	Storage pool and datasetXel imports New destination folderCreate
+explorer	C	/	#browser	explorer-storage	click	button		Done
+explorer	C	/	#browser	explorer-storage	submit	form		Done
+explorer	C	/	#preferences/folders	mkdir	change	input	new	text
+explorer	C	/	#preferences/folders	mkdir	click	button		Create folder
+explorer	C	/	#preferences/folders	mkdir	submit	form	mkdir	Create folder
+explorer	C	/	#preferences/folders	destination	click	button	bookmark	Save this destination
+explorer	C	/	#preferences/folders	destination	click	button	up	Up
+explorer	C	/	#preferences/folders	destination	click	button		Shelves / Small
+explorer	C	/	#preferences/folders	destination	click	button		Forget shortcut
+explorer	C	/	#browser	browser	click	button	sources-toggle	Drives, images and destinations
+explorer	C	/	#browser	browser	click	button	sources-toggle	Drives, images and destinations
+explorer	C	/	#browser	browser	click	button	sources-toggle	Drives, images and destinations
+explorer	D+	/	#browser	browser	click	button		All volumes
+explorer	D+	/	#browser	browser	click	button		volume-05 · iso9660
+explorer	D+	/	#browser	browser	click	button		DOCS
+explorer	D+	/	#browser	browser	click	button		Cancel wait
+explorer	D+	/	#browser	browser	click	button		Open folder
+explorer	D+	/	#browser	browser	click	button		Preview
+explorer	D+	/	#browser	browser	click	button		Back to folder
+explorer	D+	/	#browser	browser	click	input		checkbox
+explorer	D+	/	#browser	browser	change	input		checkbox
+explorer	D+	/	#browser	browser	click	button		Copy to… (1)
+explorer	D+	/	#browser	copy-form	click	input	keep-tree	checkbox
+explorer	D+	/	#browser	copy-form	change	input	keep-tree	checkbox
+explorer	D+	/	#browser	copy-form	click	input	keep-tree	checkbox
+explorer	D+	/	#browser	copy-form	change	input	keep-tree	checkbox
+explorer	D+	/	#browser	copy-form	change	input	copy-folder	text
+explorer	D+	/	#browser	copy-form	click	button	copy-start	Start copying
+explorer	D+	/	#browser	copy-form	submit	form	copy-form	Copy to TrueNASCancel sample · 1 selectedvolume-05 / DOCS / HELLO
+explorer	D+	/	#browser	browser	click	button		Xel imports
+explorer	D+	/	#browser	browser	click	button		Documents
+explorer	D+	/	#browser	browser	click	button		Save shortcut
+explorer	D+	/	#browser	browser	click	button		Refresh folder
+explorer	D+	/	#browser	browser	click	button		Forget shortcut to Documents
+explorer	D+	/	#browser	browser	click	button		Refresh folder
+explorer	D+	/	#browser	browser	click	button		Many
+explorer	D+	/	#browser	browser	click	button		Next
+explorer	D+	/	#browser	browser	click	button		Preview
+explorer	D+	/	#browser	browser	click	button		Next
+explorer	D+	/	#browser	browser	click	button		Previous
+explorer	D+	/	#browser	browser	click	button		Back to folder
+explorer	D+	/	#browser	browser	click	button		Next
+explorer	D+	/	#browser	browser	click	button		Previous
+explorer	D+	/	#browser	browser	click	button		Up
+explorer	D+	/	#browser	browser	click	button		New folder
+explorer	D+	/	#browser	folder-create	change	input	explorer-name	text
+explorer	D+	/	#browser	folder-create	click	button	folder-cancel	Cancel
+explorer	D+	/	#browser	browser	click	button		New folder
+explorer	D+	/	#browser	folder-create	change	input	explorer-name	text
+explorer	D+	/	#browser	folder-create	click	button	folder-submit	Create folder
+explorer	D+	/	#browser	folder-create	submit	form	folder-create	New folderXel imports/Documents Folder name CancelCreate folder
+explorer	D+	/	#browser	browser	click	button		Use for new transfers
+explorer	D+	/	#browser	browser	click	button		Up
+explorer	D+	/	#browser	browser	click	button		Manage storage pools
+explorer	D+	/	#browser	explorer-storage	click	button	rescan	Scan pools
+explorer	D+	/	#browser	add-destination	change	input	new-destination	text
+explorer	D+	/	#browser	add-destination	click	button		Create and use destination
+explorer	D+	/	#browser	add-destination	submit	form	add-destination	Storage pool and datasetXel imports New destination folderCreate
+explorer	D+	/	#browser	explorer-storage	click	button		Done
+explorer	D+	/	#browser	explorer-storage	submit	form		Done
+explorer	D+	/	#preferences/folders	mkdir	change	input	new	text
+explorer	D+	/	#preferences/folders	mkdir	click	button		Create folder
+explorer	D+	/	#preferences/folders	mkdir	submit	form	mkdir	Create folder
+explorer	D+	/	#preferences/folders	destination	click	button	bookmark	Save this destination
+explorer	D+	/	#preferences/folders	destination	click	button	up	Up
+explorer	D+	/	#preferences/folders	destination	click	button		Shelves / Small
+explorer	D+	/	#preferences/folders	destination	click	button		Forget shortcut
+explorer	D+	/	#browser	browser	click	button	sources-toggle	Drives, images and destinations
+explorer	D+	/	#browser	browser	click	button	sources-toggle	Drives, images and destinations
+explorer	D+	/	#browser	browser	click	button	sources-toggle	Drives, images and destinations
+explorer	Combined	/	#browser	browser	click	button		All volumes
+explorer	Combined	/	#browser	browser	click	button		volume-05 · iso9660
+explorer	Combined	/	#browser	browser	click	button		DOCS
+explorer	Combined	/	#browser	browser	click	button		Cancel wait
+explorer	Combined	/	#browser	browser	click	button		Open folder
+explorer	Combined	/	#browser	browser	click	button		Preview
+explorer	Combined	/	#browser	browser	click	button		Back to folder
+explorer	Combined	/	#browser	browser	click	input		checkbox
+explorer	Combined	/	#browser	browser	change	input		checkbox
+explorer	Combined	/	#browser	browser	click	button		Copy to… (1)
+explorer	Combined	/	#browser	copy-form	click	input	keep-tree	checkbox
+explorer	Combined	/	#browser	copy-form	change	input	keep-tree	checkbox
+explorer	Combined	/	#browser	copy-form	click	input	keep-tree	checkbox
+explorer	Combined	/	#browser	copy-form	change	input	keep-tree	checkbox
+explorer	Combined	/	#browser	copy-form	change	input	copy-folder	text
+explorer	Combined	/	#browser	copy-form	click	button	copy-start	Start copying
+explorer	Combined	/	#browser	copy-form	submit	form	copy-form	Copy to TrueNASCancel sample · 1 selectedvolume-05 / DOCS / HELLO
+explorer	Combined	/	#browser	browser	click	button		Xel imports
+explorer	Combined	/	#browser	browser	click	button		Documents
+explorer	Combined	/	#browser	browser	click	button		Save shortcut
+explorer	Combined	/	#browser	browser	click	button		Refresh folder
+explorer	Combined	/	#browser	browser	click	button		Forget shortcut to Documents
+explorer	Combined	/	#browser	browser	click	button		Refresh folder
+explorer	Combined	/	#browser	browser	click	button		Many
+explorer	Combined	/	#browser	browser	click	button		Next
+explorer	Combined	/	#browser	browser	click	button		Preview
+explorer	Combined	/	#browser	browser	click	button		Next
+explorer	Combined	/	#browser	browser	click	button		Previous
+explorer	Combined	/	#browser	browser	click	button		Back to folder
+explorer	Combined	/	#browser	browser	click	button		Next
+explorer	Combined	/	#browser	browser	click	button		Previous
+explorer	Combined	/	#browser	browser	click	button		Up
+explorer	Combined	/	#browser	browser	click	button		New folder
+explorer	Combined	/	#browser	folder-create	change	input	explorer-name	text
+explorer	Combined	/	#browser	folder-create	click	button	folder-cancel	Cancel
+explorer	Combined	/	#browser	browser	click	button		New folder
+explorer	Combined	/	#browser	folder-create	change	input	explorer-name	text
+explorer	Combined	/	#browser	folder-create	click	button	folder-submit	Create folder
+explorer	Combined	/	#browser	folder-create	submit	form	folder-create	New folderXel imports/Documents Folder name CancelCreate folder
+explorer	Combined	/	#browser	browser	click	button		Use for new transfers
+explorer	Combined	/	#browser	browser	click	button		Up
+explorer	Combined	/	#browser	browser	click	button		Manage storage pools
+explorer	Combined	/	#browser	explorer-storage	click	button	rescan	Scan pools
+explorer	Combined	/	#browser	add-destination	change	input	new-destination	text
+explorer	Combined	/	#browser	add-destination	click	button		Create and use destination
+explorer	Combined	/	#browser	add-destination	submit	form	add-destination	Storage pool and datasetXel imports New destination folderCreate
+explorer	Combined	/	#browser	explorer-storage	click	button		Done
+explorer	Combined	/	#browser	explorer-storage	submit	form		Done
+explorer	Combined	/	#preferences/folders	mkdir	change	input	new	text
+explorer	Combined	/	#preferences/folders	mkdir	click	button		Create folder
+explorer	Combined	/	#preferences/folders	mkdir	submit	form	mkdir	Create folder
+explorer	Combined	/	#preferences/folders	destination	click	button	bookmark	Save this destination
+explorer	Combined	/	#preferences/folders	destination	click	button	up	Up
+explorer	Combined	/	#preferences/folders	destination	click	button		Shelves / Small
+explorer	Combined	/	#preferences/folders	destination	click	button		Forget shortcut
+explorer	Combined	/	#browser	browser	click	button	sources-toggle	Drives, images and destinations
+explorer	Combined	/	#browser	browser	click	button	sources-toggle	Drives, images and destinations
+explorer	Combined	/	#browser	browser	click	button	sources-toggle	Drives, images and destinations
+export_retry	C	/	#recovery		click	summary		Methods and scan details
+export_retry	C	/	#recovery		change	select	rs-manual	select-one
+export_retry	C	/	#recovery		click	button	rs-run	Run this method
+export_retry	C	/	#recovery		click	button	rs-all	Select matches
+export_retry	C	/	#recovery		change	input	rs-folder	text
+export_retry	C	/	#recovery		click	button	rs-recover	Recover selected (2)
+export_retry	C	/	#recovery		click	button	rs-stop	Stop export
+export_retry	C	/	#recovery		click	button	rs-retry	Retry unfinished files
+export_retry	D+	/	#recovery		click	summary		Methods and scan details
+export_retry	D+	/	#recovery		change	select	rs-manual	select-one
+export_retry	D+	/	#recovery		click	button	rs-run	Run this method
+export_retry	D+	/	#recovery		click	button	rs-all	Select matches
+export_retry	D+	/	#recovery		change	input	rs-folder	text
+export_retry	D+	/	#recovery		click	button	rs-recover	Recover selected (2)
+export_retry	D+	/	#recovery		click	button	rs-stop	Stop export
+export_retry	D+	/	#recovery		click	button	rs-retry	Retry unfinished files
+export_retry	Combined	/	#recovery		click	summary		Methods and scan details
+export_retry	Combined	/	#recovery		change	select	rs-manual	select-one
+export_retry	Combined	/	#recovery		click	button	rs-run	Run this method
+export_retry	Combined	/	#recovery		click	button	rs-all	Select matches
+export_retry	Combined	/	#recovery		change	input	rs-folder	text
+export_retry	Combined	/	#recovery		click	button	rs-recover	Recover selected (2)
+export_retry	Combined	/	#recovery		click	button	rs-stop	Stop export
+export_retry	Combined	/	#recovery		click	button	rs-retry	Retry unfinished files
+drive_actions	C	/	#drives		click	button	refresh	Refresh
+drive_actions	C	/	#drives		click	button	refresh	Refresh
+drive_actions	C	/	#drives		click	button		Repair USB service
+drive_actions	C	/	#drives	NAV	click	a		Settings
+drive_actions	C	/	#preferences	preferences	click	button		Repair USB service
+drive_actions	C	/	#preferences	NAV	click	a		Connected drives
+drive_actions	C	/	#drives		click	button	refresh	Refresh
+drive_actions	C	/	#drives		click	button	refresh	Refresh
+drive_actions	C	/	#drives		click	button		Find deleted files
+drive_actions	C	/	#recovery	NAV	click	a		Connected drives
+drive_actions	C	/	#drives		click	button		Recover deleted files
+drive_actions	C	/	#recovery	NAV	click	a		Connected drives
+drive_actions	C	/	#drives		click	button		Copy all files
+drive_actions	C	/	#drives	copy-form	click	button	copy-cancel	Cancel
+drive_actions	C	/	#drives		click	button		Create disk image
+drive_actions	C	/	#drives	copy-form	click	button	copy-cancel	Cancel
+drive_actions	C	/	#drives		click	button		Image first, then recover
+drive_actions	C	/	#drives	copy-form	click	button	copy-cancel	Cancel
+drive_actions	C	/	#drives		click	button		Browse
+drive_actions	C	/	#browser	browser	click	button		DOCS
+drive_actions	C	/	#browser	browser	click	button	close	Close
+drive_actions	C	/	#drives	NAV	click	a		Transfers
+drive_actions	C	/	#jobs		click	button		All
+drive_actions	C	/	#jobs		click	button		Active
+drive_actions	C	/	#jobs		click	button		Scheduled
+drive_actions	C	/	#jobs		click	button		Completed
+drive_actions	C	/	#jobs		click	button		Needs attention
+drive_actions	C	/	#jobs	NAV	click	a		Reports
+drive_actions	C	/	#reports		click	button	export	Download report
+drive_actions	C	/	#reports	NAV	click	a		Settings
+drive_actions	C	/	#preferences	settings-menu	click	a		Diagnostics
+drive_actions	C	/	#preferences/diagnostics		click	button	support	Download diagnostics
+drive_actions	C	/	#preferences/diagnostics	NAV	click	a		Connected drives
+drive_actions	C	/	#drives		click	button		Edit label
+drive_actions	C	/	#drives		click	button		Block
+drive_actions	C	/	#drives		click	button		Unblock
+drive_actions	C	/	#drives		click	button		Reopen
+drive_actions	C	/	#drives		click	button		Release drive
+drive_actions	D+	/	#drives		click	button	refresh	Refresh
+drive_actions	D+	/	#drives		click	button	refresh	Refresh
+drive_actions	D+	/	#drives		click	button		Repair USB service
+drive_actions	D+	/	#drives	NAV	click	a		Settings
+drive_actions	D+	/	#preferences	preferences	click	button		Repair USB service
+drive_actions	D+	/	#preferences	preferences	click	input	helper	checkbox
+drive_actions	D+	/	#preferences	preferences	change	input	helper	checkbox
+drive_actions	D+	/	#preferences	preferences	click	input	helper	checkbox
+drive_actions	D+	/	#preferences	preferences	change	input	helper	checkbox
+drive_actions	D+	/	#preferences	NAV	click	a		Connected drives
+drive_actions	D+	/	#drives		click	button	refresh	Refresh
+drive_actions	D+	/	#drives		click	button	refresh	Refresh
+drive_actions	D+	/	#drives		click	button		Find deleted files
+drive_actions	D+	/	#recovery	NAV	click	a		Connected drives
+drive_actions	D+	/	#drives		click	button		Recover deleted files
+drive_actions	D+	/	#recovery	NAV	click	a		Connected drives
+drive_actions	D+	/	#drives		click	button		Copy all files
+drive_actions	D+	/	#drives	copy-form	click	button	copy-cancel	Cancel
+drive_actions	D+	/	#drives		click	button		Create disk image
+drive_actions	D+	/	#drives	copy-form	click	button	copy-cancel	Cancel
+drive_actions	D+	/	#drives		click	button		Image first, then recover
+drive_actions	D+	/	#drives	copy-form	click	button	copy-cancel	Cancel
+drive_actions	D+	/	#drives		click	button		Browse
+drive_actions	D+	/	#browser	browser	click	button		DOCS
+drive_actions	D+	/	#browser	browser	click	button	close	Close
+drive_actions	D+	/	#drives	NAV	click	a		Transfers
+drive_actions	D+	/	#jobs		click	button		All
+drive_actions	D+	/	#jobs		click	button		Active
+drive_actions	D+	/	#jobs		click	button		Scheduled
+drive_actions	D+	/	#jobs		click	button		Completed
+drive_actions	D+	/	#jobs		click	button		Needs attention
+drive_actions	D+	/	#jobs	NAV	click	a		Reports
+drive_actions	D+	/	#reports		click	button	export	Download report
+drive_actions	D+	/	#reports	NAV	click	a		Settings
+drive_actions	D+	/	#preferences	settings-menu	click	a		Diagnostics
+drive_actions	D+	/	#preferences/diagnostics		click	button	support	Download diagnostics
+drive_actions	D+	/	#preferences/diagnostics	NAV	click	a		Connected drives
+drive_actions	D+	/	#drives		click	button		Edit label
+drive_actions	D+	/	#drives		click	button		Block
+drive_actions	D+	/	#drives		click	button		Unblock
+drive_actions	D+	/	#drives		click	button		Reopen
+drive_actions	D+	/	#drives		click	button		Release drive
+drive_actions	Combined	/	#drives		click	button	refresh	Refresh
+drive_actions	Combined	/	#drives		click	button		Standard USB
+drive_actions	Combined	/	#drives		click	button		Card
+drive_actions	Combined	/	#drives		click	button		All
+drive_actions	Combined	/	#drives		click	button	refresh	Refresh
+drive_actions	Combined	/	#drives		click	button		Reconnect Standard USB
+drive_actions	Combined	/	#drives		click	button	refresh	Refresh
+drive_actions	Combined	/	#drives		click	button	refresh	Refresh
+drive_actions	Combined	/	#drives		click	button		Reconnect Card
+drive_actions	Combined	/	#drives		click	button	refresh	Refresh
+drive_actions	Combined	/	#drives	NAV	click	a		Settings
+drive_actions	Combined	/	#preferences	preferences	click	button		Repair USB service
+drive_actions	Combined	/	#preferences	preferences	click	input	helper	checkbox
+drive_actions	Combined	/	#preferences	preferences	change	input	helper	checkbox
+drive_actions	Combined	/	#preferences	preferences	click	input	helper	checkbox
+drive_actions	Combined	/	#preferences	preferences	change	input	helper	checkbox
+drive_actions	Combined	/	#preferences	NAV	click	a		Connected drives
+drive_actions	Combined	/	#drives		click	button	refresh	Refresh
+drive_actions	Combined	/	#drives		click	button	refresh	Refresh
+drive_actions	Combined	/	#drives		click	button		Find deleted files
+drive_actions	Combined	/	#recovery	NAV	click	a		Connected drives
+drive_actions	Combined	/	#drives		click	button		Recover deleted files
+drive_actions	Combined	/	#recovery	NAV	click	a		Connected drives
+drive_actions	Combined	/	#drives		click	button		Copy all files
+drive_actions	Combined	/	#drives	copy-form	click	button	copy-cancel	Cancel
+drive_actions	Combined	/	#drives		click	button		Create disk image
+drive_actions	Combined	/	#drives	copy-form	click	button	copy-cancel	Cancel
+drive_actions	Combined	/	#drives		click	button		Image first, then recover
+drive_actions	Combined	/	#drives	copy-form	click	button	copy-cancel	Cancel
+drive_actions	Combined	/	#drives		click	button		Browse
+drive_actions	Combined	/	#browser	browser	click	button		DOCS
+drive_actions	Combined	/	#browser	browser	click	button	close	Close
+drive_actions	Combined	/	#drives	NAV	click	a		Transfers
+drive_actions	Combined	/	#jobs		click	button		All
+drive_actions	Combined	/	#jobs		click	button		Active
+drive_actions	Combined	/	#jobs		click	button		Scheduled
+drive_actions	Combined	/	#jobs		click	button		Completed
+drive_actions	Combined	/	#jobs		click	button		Needs attention
+drive_actions	Combined	/	#jobs	NAV	click	a		Reports
+drive_actions	Combined	/	#reports		click	button	export	Download report
+drive_actions	Combined	/	#reports	NAV	click	a		Settings
+drive_actions	Combined	/	#preferences	settings-menu	click	a		Diagnostics
+drive_actions	Combined	/	#preferences/diagnostics		click	button	support	Download diagnostics
+drive_actions	Combined	/	#preferences/diagnostics	NAV	click	a		Connected drives
+drive_actions	Combined	/	#drives		click	button		Edit label
+drive_actions	Combined	/	#drives		click	button		Block
+drive_actions	Combined	/	#drives		click	button		Unblock
+drive_actions	Combined	/	#drives		click	button		Reopen
+drive_actions	Combined	/	#drives		click	button		Release drive
+live	C	/	#drives	NAV	click	a		Settings
+live	C	/	#preferences	settings-menu	click	a		Transfer defaults
+live	C	/	#preferences/defaults		change	input	when	datetime-local
+live	C	/	#preferences/defaults		change	select	engine	select-one
+live	C	/	#preferences/defaults		change	input	retries	number
+live	C	/	#preferences/defaults	NAV	click	a		Connected drives
+live	C	/	#drives		click	button		Create disk image
+live	C	/	#drives	copy-form	change	input	copy-retries	number
+live	C	/	#drives	copy-form	change	input	copy-when	datetime-local
+live	C	/	#drives	copy-form	click	button	copy-cancel	Cancel
+live	C	/	#drives		click	button		Find deleted files
+live	C	/	#recovery		click	button	rs-scan	Start scan
+live	C	/	#recovery		change	select	rs-view	select-one
+live	C	/	#recovery		change	input	rs-filter	search
+live	C	/	#recovery		click	input		checkbox
+live	C	/	#recovery		change	input		checkbox
+live	C	/	#recovery		click	button		Preview
+live	C	/	#recovery		click	button	rs-close	Close preview
+live	C	/	#recovery		change	input	rs-folder	text
+live	C	/	#recovery		click	button	rs-recover	Recover selected (1)
+live	C	/	#recovery	NAV	click	a		Connected drives
+live	C	/	#drives		click	button		Recover deleted files
+live	C	/	#recovery		click	button	rs-scan	Scan again
+live	C	/	#recovery		change	select	rs-view	select-one
+live	C	/	#recovery		change	input	rs-filter	search
+live	C	/	#recovery		click	input		checkbox
+live	C	/	#recovery		change	input		checkbox
+live	C	/	#recovery		click	button		Preview
+live	C	/	#recovery		click	button	rs-close	Close preview
+live	C	/	#recovery		change	input	rs-folder	text
+live	C	/	#recovery		click	button	rs-recover	Recover selected (1)
+live	C	/	#recovery	NAV	click	a		Connected drives
+live	D+	/	#drives	NAV	click	a		Settings
+live	D+	/	#preferences	settings-menu	click	a		Transfer defaults
+live	D+	/	#preferences/defaults		change	input	when	datetime-local
+live	D+	/	#preferences/defaults		change	select	engine	select-one
+live	D+	/	#preferences/defaults		change	input	retries	number
+live	D+	/	#preferences/defaults	NAV	click	a		Connected drives
+live	D+	/	#drives		click	button		Create disk image
+live	D+	/	#drives	copy-form	change	input	copy-retries	number
+live	D+	/	#drives	copy-form	change	input	copy-when	datetime-local
+live	D+	/	#drives	copy-form	click	button	copy-cancel	Cancel
+live	D+	/	#drives		click	button		Find deleted files
+live	D+	/	#recovery		click	button	rs-scan	Start scan
+live	D+	/	#recovery		change	select	rs-view	select-one
+live	D+	/	#recovery		change	input	rs-filter	search
+live	D+	/	#recovery		click	input		checkbox
+live	D+	/	#recovery		change	input		checkbox
+live	D+	/	#recovery		click	button		Preview
+live	D+	/	#recovery		click	button	rs-close	Close preview
+live	D+	/	#recovery		change	input	rs-folder	text
+live	D+	/	#recovery		click	button	rs-recover	Recover selected (1)
+live	D+	/	#recovery	NAV	click	a		Connected drives
+live	D+	/	#drives		click	button		Recover deleted files
+live	D+	/	#recovery		click	button	rs-scan	Scan again
+live	D+	/	#recovery		change	select	rs-view	select-one
+live	D+	/	#recovery		change	input	rs-filter	search
+live	D+	/	#recovery		click	input		checkbox
+live	D+	/	#recovery		change	input		checkbox
+live	D+	/	#recovery		click	button		Preview
+live	D+	/	#recovery		click	button	rs-close	Close preview
+live	D+	/	#recovery		change	input	rs-folder	text
+live	D+	/	#recovery		click	button	rs-recover	Recover selected (1)
+live	D+	/	#recovery	NAV	click	a		Connected drives
+live	Combined	/	#drives	NAV	click	a		Settings
+live	Combined	/	#preferences	settings-menu	click	a		Transfer defaults
+live	Combined	/	#preferences/defaults		change	input	when	datetime-local
+live	Combined	/	#preferences/defaults		change	select	engine	select-one
+live	Combined	/	#preferences/defaults		change	input	retries	number
+live	Combined	/	#preferences/defaults	NAV	click	a		Connected drives
+live	Combined	/	#drives		click	button		Create disk image
+live	Combined	/	#drives	copy-form	change	input	copy-retries	number
+live	Combined	/	#drives	copy-form	change	input	copy-when	datetime-local
+live	Combined	/	#drives	copy-form	click	button	copy-cancel	Cancel
+live	Combined	/	#drives		click	button		Find deleted files
+live	Combined	/	#recovery		click	button	rs-scan	Start scan
+live	Combined	/	#recovery		change	select	rs-view	select-one
+live	Combined	/	#recovery		change	input	rs-filter	search
+live	Combined	/	#recovery		click	input		checkbox
+live	Combined	/	#recovery		change	input		checkbox
+live	Combined	/	#recovery		click	button		Preview
+live	Combined	/	#recovery		click	button	rs-close	Close preview
+live	Combined	/	#recovery		change	input	rs-folder	text
+live	Combined	/	#recovery		click	button	rs-recover	Recover selected (1)
+live	Combined	/	#recovery	NAV	click	a		Connected drives
+live	Combined	/	#drives		click	button		Recover deleted files
+live	Combined	/	#recovery		click	button	rs-scan	Scan again
+live	Combined	/	#recovery		change	select	rs-view	select-one
+live	Combined	/	#recovery		change	input	rs-filter	search
+live	Combined	/	#recovery		click	input		checkbox
+live	Combined	/	#recovery		change	input		checkbox
+live	Combined	/	#recovery		click	button		Preview
+live	Combined	/	#recovery		click	button	rs-close	Close preview
+live	Combined	/	#recovery		change	input	rs-folder	text
+live	Combined	/	#recovery		click	button	rs-recover	Recover selected (1)
+live	Combined	/	#recovery	NAV	click	a		Connected drives
+live	Combined	/	#drives	NAV	click	a		Settings
+live	Combined	/	#preferences	settings-menu	click	a		Transfer defaults
+live	Combined	/	#preferences/defaults		change	input	when	datetime-local
+live	Combined	/	#preferences/defaults		change	select	engine	select-one
+live	Combined	/	#preferences/defaults		change	input	retries	number
+live	Combined	/	#preferences/defaults	NAV	click	a		Connected drives
+live	Combined	/	#drives		click	button		Create disk image
+live	Combined	/	#drives	copy-form	change	input	copy-retries	number
+live	Combined	/	#drives	copy-form	change	input	copy-when	datetime-local
+live	Combined	/	#drives	copy-form	click	button	copy-cancel	Cancel
+live	Combined	/	#drives		click	button		Find deleted files
+live	Combined	/	#recovery		click	button	rs-scan	Start scan
+live	Combined	/	#recovery		change	select	rs-view	select-one
+live	Combined	/	#recovery		change	input	rs-filter	search
+live	Combined	/	#recovery		click	input		checkbox
+live	Combined	/	#recovery		change	input		checkbox
+live	Combined	/	#recovery		click	button		Preview
+live	Combined	/	#recovery		click	button	rs-close	Close preview
+live	Combined	/	#recovery		change	input	rs-folder	text
+live	Combined	/	#recovery		click	button	rs-recover	Recover selected (1)
+live	Combined	/	#recovery	NAV	click	a		Connected drives
+live	Combined	/	#drives		click	button		Recover deleted files
+live	Combined	/	#recovery		click	button	rs-scan	Scan again
+live	Combined	/	#recovery		change	select	rs-view	select-one
+live	Combined	/	#recovery		change	input	rs-filter	search
+live	Combined	/	#recovery		click	input		checkbox
+live	Combined	/	#recovery		change	input		checkbox
+live	Combined	/	#recovery		click	button		Preview
+live	Combined	/	#recovery		click	button	rs-close	Close preview
+live	Combined	/	#recovery		change	input	rs-folder	text
+live	Combined	/	#recovery		click	button	rs-recover	Recover selected (1)
+live	Combined	/	#recovery	NAV	click	a		Connected drives
+chain	C	/	#drives		click	button		Image first, then recover
+chain	C	/	#drives	copy-form	change	select	copy-pool	select-one
+chain	C	/	#drives	copy-form	click	button		sega tries
+chain	C	/	#drives	copy-form	change	input	copy-folder	text
+chain	C	/	#drives	copy-form	click	button	copy-start	Create disk image
+chain	C	/	#drives	copy-form	submit	form	copy-form	Image first, then recoverCancel Hybrid ISO · 4.0 MiBAfter imaging
+chain	C	/	#jobs		click	button		Retry recovery from saved image
+chain	D+	/	#drives		click	button		Image first, then recover
+chain	D+	/	#drives	copy-form	change	select	copy-pool	select-one
+chain	D+	/	#drives	copy-form	click	button		sega tries
+chain	D+	/	#drives	copy-form	change	input	copy-folder	text
+chain	D+	/	#drives	copy-form	click	button	copy-start	Create disk image
+chain	D+	/	#drives	copy-form	submit	form	copy-form	Image first, then recoverCancel Hybrid ISO · 4.0 MiBAfter imaging
+chain	D+	/	#jobs		click	button		Retry recovery from saved image
+chain	Combined	/	#drives		click	button		Image first, then recover
+chain	Combined	/	#drives	copy-form	change	select	copy-pool	select-one
+chain	Combined	/	#drives	copy-form	click	button		sega tries
+chain	Combined	/	#drives	copy-form	change	input	copy-folder	text
+chain	Combined	/	#drives	copy-form	click	button	copy-start	Create disk image
+chain	Combined	/	#drives	copy-form	submit	form	copy-form	Image first, then recoverCancel Hybrid ISO · 4.0 MiBAfter imaging
+chain	Combined	/	#jobs		click	button		Retry recovery from saved image
+switch	C	/		NAV	click	a		Deleted-file recovery
+switch	C	/	#recovery		click	button		Recover files · Sample disk
+switch	C	/	#recovery		click	button		advanced · advanced
+switch	C	/	#recovery		click	button		fast · fast
+switch	D+	/		NAV	click	a		Deleted-file recovery
+switch	D+	/	#recovery		click	button		Recover files · Sample disk
+switch	D+	/	#recovery		click	button		advanced · advanced
+switch	D+	/	#recovery		click	button		fast · fast
+switch	Combined	/		NAV	click	a		Deleted-file recovery
+switch	Combined	/	#recovery		click	button		Recover files · Sample disk
+switch	Combined	/	#recovery		click	button		advanced · advanced
+switch	Combined	/	#recovery		click	button		fast · fast
+provision	C	/		NAV	click	a		File explorer
+provision	C	/	#browser	NAV	click	a		Settings
+provision	C	/	#preferences	settings-menu	click	a		Device history
+provision	C	/	#preferences/devices	NAV	click	a		Reports
+provision	C	/	#reports	NAV	click	a		Settings
+provision	C	/	#preferences	settings-menu	click	a		Performance
+provision	C	/	#preferences/limits	NAV	click	a		Settings
+provision	C	/	#preferences	settings-menu	click	a		Diagnostics
+provision	C	/	#preferences/diagnostics	NAV	click	a		Settings
+provision	C	/	#preferences	settings-menu	click	a		Setup guide
+provision	C	/	#drives	NAV	click	a		Deleted-file recovery
+provision	C	/	#recovery	NAV	click	a		Transfers
+provision	C	/	#jobs	NAV	click	a		Settings
+provision	C	/	#preferences	preferences	click	button		Set up Studio
+provision	D+	/		NAV	click	a		File explorer
+provision	D+	/	#browser	NAV	click	a		Settings
+provision	D+	/	#preferences	settings-menu	click	a		Device history
+provision	D+	/	#preferences/devices	NAV	click	a		Reports
+provision	D+	/	#reports	NAV	click	a		Settings
+provision	D+	/	#preferences	settings-menu	click	a		Performance
+provision	D+	/	#preferences/limits	NAV	click	a		Settings
+provision	D+	/	#preferences	settings-menu	click	a		Diagnostics
+provision	D+	/	#preferences/diagnostics	NAV	click	a		Settings
+provision	D+	/	#preferences	settings-menu	click	a		Setup guide
+provision	D+	/	#drives	NAV	click	a		Deleted-file recovery
+provision	D+	/	#recovery	NAV	click	a		Transfers
+provision	D+	/	#jobs	NAV	click	a		Settings
+provision	D+	/	#preferences	preferences	click	button		Set up Studio
+provision	Combined	/		NAV	click	a		File explorer
+provision	Combined	/	#browser	NAV	click	a		Settings
+provision	Combined	/	#preferences	settings-menu	click	a		Device history
+provision	Combined	/	#preferences/devices	NAV	click	a		Reports
+provision	Combined	/	#reports	NAV	click	a		Settings
+provision	Combined	/	#preferences	settings-menu	click	a		Performance
+provision	Combined	/	#preferences/limits	NAV	click	a		Settings
+provision	Combined	/	#preferences	settings-menu	click	a		Diagnostics
+provision	Combined	/	#preferences/diagnostics	NAV	click	a		Settings
+provision	Combined	/	#preferences	settings-menu	click	a		Setup guide
+provision	Combined	/	#drives	NAV	click	a		Deleted-file recovery
+provision	Combined	/	#recovery	NAV	click	a		Transfers
+provision	Combined	/	#jobs	NAV	click	a		Settings
+provision	Combined	/	#preferences	preferences	click	button		Set up Studio
+queue	C	/	#drives		click	button		Create disk image
+queue	C	/	#drives	copy-form	change	select	copy-pool	select-one
+queue	C	/	#drives	copy-form	click	button		sega tries
+queue	C	/	#drives	copy-form	change	input	copy-folder	text
+queue	C	/	#drives	copy-form	click	button	copy-start	Create disk image
+queue	C	/	#drives	copy-form	submit	form	copy-form	Create disk imageCancel Hybrid ISO · 5.0 MiBPool and dataset/mnt/
+queue	C	/	#jobs	NAV	click	a		Dashboard
+queue	C	/	#home		click	button		View transfer
+queue	C	/	#jobs		click	button		Move first
+queue	C	/	#jobs		click	button		Pause
+queue	C	/	#jobs		click	button		Resume
+queue	C	/	#jobs		click	summary		Transfer timings
+queue	D+	/	#drives		click	button		Create disk image
+queue	D+	/	#drives	copy-form	change	select	copy-pool	select-one
+queue	D+	/	#drives	copy-form	click	button		sega tries
+queue	D+	/	#drives	copy-form	change	input	copy-folder	text
+queue	D+	/	#drives	copy-form	click	button	copy-start	Create disk image
+queue	D+	/	#drives	copy-form	submit	form	copy-form	Create disk imageCancel Hybrid ISO · 5.0 MiBPool and dataset/mnt/
+queue	D+	/	#jobs	NAV	click	a		Dashboard
+queue	D+	/	#home		click	button		View transfer
+queue	D+	/	#jobs		click	button		Move first
+queue	D+	/	#jobs		click	button		Pause
+queue	D+	/	#jobs		click	button		Resume
+queue	D+	/	#jobs		click	summary		Transfer timings
+queue	Combined	/	#drives		click	button		Create disk image
+queue	Combined	/	#drives	copy-form	change	select	copy-pool	select-one
+queue	Combined	/	#drives	copy-form	click	button		sega tries
+queue	Combined	/	#drives	copy-form	change	input	copy-folder	text
+queue	Combined	/	#drives	copy-form	click	button	copy-start	Create disk image
+queue	Combined	/	#drives	copy-form	submit	form	copy-form	Create disk imageCancel Hybrid ISO · 5.0 MiBPool and dataset/mnt/
+queue	Combined	/	#jobs	NAV	click	a		Dashboard
+queue	Combined	/	#home		click	button		View transfer
+queue	Combined	/	#jobs		click	button		Move first
+queue	Combined	/	#jobs		click	button		Pause
+queue	Combined	/	#jobs		click	button		Resume
+queue	Combined	/	#jobs		click	summary		Transfer timings
+pool_choice	C	/	#preferences/pools	preferences	click	button		Use pool root
+pool_choice	D+	/	#preferences/pools	preferences	click	button		Use pool root
+pool_choice	Combined	/	#preferences/pools	preferences	click	button		Use pool root
+report	C	/archive	#history-panel	history-panel	click	button		Stop and keep files
+report	C	/archive	#history-panel	history-panel	click	button		Stop automatic continuation
+report	C	/archive	#history-panel	history-panel	click	button		View report
+report	C	/archive	#report-panel	report-panel	click	button		Next report page
+report	C	/archive	#report-panel	report-panel	click	button		Previous report page
+report	C	/archive	#report-panel	report-panel	click	button	close-report	Close report
+report	D+	/archive	#history-panel	history-panel	click	button		Stop and keep files
+report	D+	/archive	#history-panel	history-panel	click	button		Stop automatic continuation
+report	D+	/archive	#history-panel	history-panel	click	button		View report
+report	D+	/archive	#report-panel	report-panel	click	button		Next report page
+report	D+	/archive	#report-panel	report-panel	click	button		Previous report page
+report	D+	/archive	#report-panel	report-panel	click	button	close-report	Close report
+report	Combined	/archive	#history-panel	history-panel	click	button		Stop and keep files
+report	Combined	/archive	#history-panel	history-panel	click	button		Stop automatic continuation
+report	Combined	/archive	#history-panel	history-panel	click	button		View report
+report	Combined	/archive	#report-panel	report-panel	click	button		Next report page
+report	Combined	/archive	#report-panel	report-panel	click	button		Previous report page
+report	Combined	/archive	#report-panel	report-panel	click	button	close-report	Close report
+shortcut	C	/	#browser	browser	click	button		All volumes
+shortcut	C	/	#browser	browser	click	button		volume-05 · iso9660
+shortcut	C	/	#browser	browser	click	button		DOCS
+shortcut	C	/	#browser	browser	click	button		Cancel wait
+shortcut	C	/	#browser	browser	click	button		Open folder
+shortcut	C	/	#browser	browser	click	button		Preview
+shortcut	C	/	#browser	browser	click	button		Back to folder
+shortcut	C	/	#browser	browser	click	input		checkbox
+shortcut	C	/	#browser	browser	change	input		checkbox
+shortcut	C	/	#browser	browser	click	button		Copy to… (1)
+shortcut	C	/	#browser	copy-form	click	input	keep-tree	checkbox
+shortcut	C	/	#browser	copy-form	change	input	keep-tree	checkbox
+shortcut	C	/	#browser	copy-form	click	input	keep-tree	checkbox
+shortcut	C	/	#browser	copy-form	change	input	keep-tree	checkbox
+shortcut	C	/	#browser	copy-form	change	input	copy-folder	text
+shortcut	C	/	#browser	copy-form	click	button	copy-start	Start copying
+shortcut	C	/	#browser	copy-form	submit	form	copy-form	Copy to TrueNASCancel sample · 1 selectedvolume-05 / DOCS / HELLO
+shortcut	C	/	#browser	browser	click	button		Xel imports
+shortcut	C	/	#browser	browser	click	button		Documents
+shortcut	C	/	#browser	browser	click	button		Save shortcut
+shortcut	C	/	#browser	browser	click	button		Refresh folder
+shortcut	C	/	#browser	browser	click	button		Xel imports
+shortcut	C	/	#browser	browser	click	button		Documents
+shortcut	C	/	#browser	browser	click	button		Forget shortcut to Documents
+shortcut	C	/	#browser	browser	click	button		Refresh folder
+shortcut	C	/	#browser	browser	click	button		Many
+shortcut	C	/	#browser	browser	click	button		Next
+shortcut	C	/	#browser	browser	click	button		Preview
+shortcut	C	/	#browser	browser	click	button		Next
+shortcut	C	/	#browser	browser	click	button		Previous
+shortcut	C	/	#browser	browser	click	button		Back to folder
+shortcut	C	/	#browser	browser	click	button		Next
+shortcut	C	/	#browser	browser	click	button		Previous
+shortcut	C	/	#browser	browser	click	button		Up
+shortcut	C	/	#browser	browser	click	button		New folder
+shortcut	C	/	#browser	folder-create	change	input	explorer-name	text
+shortcut	C	/	#browser	folder-create	click	button	folder-cancel	Cancel
+shortcut	C	/	#browser	browser	click	button		New folder
+shortcut	C	/	#browser	folder-create	change	input	explorer-name	text
+shortcut	C	/	#browser	folder-create	click	button	folder-submit	Create folder
+shortcut	C	/	#browser	folder-create	submit	form	folder-create	New folderXel imports/Documents Folder name CancelCreate folder
+shortcut	C	/	#browser	browser	click	button		Use for new transfers
+shortcut	C	/	#browser	browser	click	button		Up
+shortcut	C	/	#browser	browser	click	button		Manage storage pools
+shortcut	C	/	#browser	explorer-storage	click	button	rescan	Scan pools
+shortcut	C	/	#browser	add-destination	change	input	new-destination	text
+shortcut	C	/	#browser	add-destination	click	button		Create and use destination
+shortcut	C	/	#browser	add-destination	submit	form	add-destination	Storage pool and datasetXel imports New destination folderCreate
+shortcut	C	/	#browser	explorer-storage	click	button		Done
+shortcut	C	/	#browser	explorer-storage	submit	form		Done
+shortcut	C	/	#preferences/folders	mkdir	change	input	new	text
+shortcut	C	/	#preferences/folders	mkdir	click	button		Create folder
+shortcut	C	/	#preferences/folders	mkdir	submit	form	mkdir	Create folder
+shortcut	C	/	#preferences/folders	destination	click	button	bookmark	Save this destination
+shortcut	C	/	#preferences/folders	destination	click	button	up	Up
+shortcut	C	/	#preferences/folders	destination	click	button		Shelves / Small
+shortcut	C	/	#preferences/folders	destination	click	button		Forget shortcut
+shortcut	C	/	#browser	browser	click	button	sources-toggle	Drives, images and destinations
+shortcut	C	/	#browser	browser	click	button	sources-toggle	Drives, images and destinations
+shortcut	C	/	#browser	browser	click	button	sources-toggle	Drives, images and destinations
+shortcut	D+	/	#browser	browser	click	button		All volumes
+shortcut	D+	/	#browser	browser	click	button		volume-05 · iso9660
+shortcut	D+	/	#browser	browser	click	button		DOCS
+shortcut	D+	/	#browser	browser	click	button		Cancel wait
+shortcut	D+	/	#browser	browser	click	button		Open folder
+shortcut	D+	/	#browser	browser	click	button		Preview
+shortcut	D+	/	#browser	browser	click	button		Back to folder
+shortcut	D+	/	#browser	browser	click	input		checkbox
+shortcut	D+	/	#browser	browser	change	input		checkbox
+shortcut	D+	/	#browser	browser	click	button		Copy to… (1)
+shortcut	D+	/	#browser	copy-form	click	input	keep-tree	checkbox
+shortcut	D+	/	#browser	copy-form	change	input	keep-tree	checkbox
+shortcut	D+	/	#browser	copy-form	click	input	keep-tree	checkbox
+shortcut	D+	/	#browser	copy-form	change	input	keep-tree	checkbox
+shortcut	D+	/	#browser	copy-form	change	input	copy-folder	text
+shortcut	D+	/	#browser	copy-form	click	button	copy-start	Start copying
+shortcut	D+	/	#browser	copy-form	submit	form	copy-form	Copy to TrueNASCancel sample · 1 selectedvolume-05 / DOCS / HELLO
+shortcut	D+	/	#browser	browser	click	button		Xel imports
+shortcut	D+	/	#browser	browser	click	button		Documents
+shortcut	D+	/	#browser	browser	click	button		Save shortcut
+shortcut	D+	/	#browser	browser	click	button		Refresh folder
+shortcut	D+	/	#browser	browser	click	button		Xel imports
+shortcut	D+	/	#browser	browser	click	button		Documents
+shortcut	D+	/	#browser	browser	click	button		Forget shortcut to Documents
+shortcut	D+	/	#browser	browser	click	button		Refresh folder
+shortcut	D+	/	#browser	browser	click	button		Many
+shortcut	D+	/	#browser	browser	click	button		Next
+shortcut	D+	/	#browser	browser	click	button		Preview
+shortcut	D+	/	#browser	browser	click	button		Next
+shortcut	D+	/	#browser	browser	click	button		Previous
+shortcut	D+	/	#browser	browser	click	button		Back to folder
+shortcut	D+	/	#browser	browser	click	button		Next
+shortcut	D+	/	#browser	browser	click	button		Previous
+shortcut	D+	/	#browser	browser	click	button		Up
+shortcut	D+	/	#browser	browser	click	button		New folder
+shortcut	D+	/	#browser	folder-create	change	input	explorer-name	text
+shortcut	D+	/	#browser	folder-create	click	button	folder-cancel	Cancel
+shortcut	D+	/	#browser	browser	click	button		New folder
+shortcut	D+	/	#browser	folder-create	change	input	explorer-name	text
+shortcut	D+	/	#browser	folder-create	click	button	folder-submit	Create folder
+shortcut	D+	/	#browser	folder-create	submit	form	folder-create	New folderXel imports/Documents Folder name CancelCreate folder
+shortcut	D+	/	#browser	browser	click	button		Use for new transfers
+shortcut	D+	/	#browser	browser	click	button		Up
+shortcut	D+	/	#browser	browser	click	button		Manage storage pools
+shortcut	D+	/	#browser	explorer-storage	click	button	rescan	Scan pools
+shortcut	D+	/	#browser	add-destination	change	input	new-destination	text
+shortcut	D+	/	#browser	add-destination	click	button		Create and use destination
+shortcut	D+	/	#browser	add-destination	submit	form	add-destination	Storage pool and datasetXel imports New destination folderCreate
+shortcut	D+	/	#browser	explorer-storage	click	button		Done
+shortcut	D+	/	#browser	explorer-storage	submit	form		Done
+shortcut	D+	/	#preferences/folders	mkdir	change	input	new	text
+shortcut	D+	/	#preferences/folders	mkdir	click	button		Create folder
+shortcut	D+	/	#preferences/folders	mkdir	submit	form	mkdir	Create folder
+shortcut	D+	/	#preferences/folders	destination	click	button	bookmark	Save this destination
+shortcut	D+	/	#preferences/folders	destination	click	button	up	Up
+shortcut	D+	/	#preferences/folders	destination	click	button		Shelves / Small
+shortcut	D+	/	#preferences/folders	destination	click	button		Forget shortcut
+shortcut	D+	/	#browser	browser	click	button	sources-toggle	Drives, images and destinations
+shortcut	D+	/	#browser	browser	click	button	sources-toggle	Drives, images and destinations
+shortcut	D+	/	#browser	browser	click	button	sources-toggle	Drives, images and destinations
+shortcut	Combined	/	#browser	browser	click	button		All volumes
+shortcut	Combined	/	#browser	browser	click	button		volume-05 · iso9660
+shortcut	Combined	/	#browser	browser	click	button		DOCS
+shortcut	Combined	/	#browser	browser	click	button		Cancel wait
+shortcut	Combined	/	#browser	browser	click	button		Open folder
+shortcut	Combined	/	#browser	browser	click	button		Preview
+shortcut	Combined	/	#browser	browser	click	button		Back to folder
+shortcut	Combined	/	#browser	browser	click	input		checkbox
+shortcut	Combined	/	#browser	browser	change	input		checkbox
+shortcut	Combined	/	#browser	browser	click	button		Copy to… (1)
+shortcut	Combined	/	#browser	copy-form	click	input	keep-tree	checkbox
+shortcut	Combined	/	#browser	copy-form	change	input	keep-tree	checkbox
+shortcut	Combined	/	#browser	copy-form	click	input	keep-tree	checkbox
+shortcut	Combined	/	#browser	copy-form	change	input	keep-tree	checkbox
+shortcut	Combined	/	#browser	copy-form	change	input	copy-folder	text
+shortcut	Combined	/	#browser	copy-form	click	button	copy-start	Start copying
+shortcut	Combined	/	#browser	copy-form	submit	form	copy-form	Copy to TrueNASCancel sample · 1 selectedvolume-05 / DOCS / HELLO
+shortcut	Combined	/	#browser	browser	click	button		Xel imports
+shortcut	Combined	/	#browser	browser	click	button		Documents
+shortcut	Combined	/	#browser	browser	click	button		Save shortcut
+shortcut	Combined	/	#browser	browser	click	button		Refresh folder
+shortcut	Combined	/	#browser	browser	click	button		Xel imports
+shortcut	Combined	/	#browser	browser	click	button		Documents
+shortcut	Combined	/	#browser	browser	click	button		Forget shortcut to Documents
+shortcut	Combined	/	#browser	browser	click	button		Refresh folder
+shortcut	Combined	/	#browser	browser	click	button		Many
+shortcut	Combined	/	#browser	browser	click	button		Next
+shortcut	Combined	/	#browser	browser	click	button		Preview
+shortcut	Combined	/	#browser	browser	click	button		Next
+shortcut	Combined	/	#browser	browser	click	button		Previous
+shortcut	Combined	/	#browser	browser	click	button		Back to folder
+shortcut	Combined	/	#browser	browser	click	button		Next
+shortcut	Combined	/	#browser	browser	click	button		Previous
+shortcut	Combined	/	#browser	browser	click	button		Up
+shortcut	Combined	/	#browser	browser	click	button		New folder
+shortcut	Combined	/	#browser	folder-create	change	input	explorer-name	text
+shortcut	Combined	/	#browser	folder-create	click	button	folder-cancel	Cancel
+shortcut	Combined	/	#browser	browser	click	button		New folder
+shortcut	Combined	/	#browser	folder-create	change	input	explorer-name	text
+shortcut	Combined	/	#browser	folder-create	click	button	folder-submit	Create folder
+shortcut	Combined	/	#browser	folder-create	submit	form	folder-create	New folderXel imports/Documents Folder name CancelCreate folder
+shortcut	Combined	/	#browser	browser	click	button		Use for new transfers
+shortcut	Combined	/	#browser	browser	click	button		Up
+shortcut	Combined	/	#browser	browser	click	button		Manage storage pools
+shortcut	Combined	/	#browser	explorer-storage	click	button	rescan	Scan pools
+shortcut	Combined	/	#browser	add-destination	change	input	new-destination	text
+shortcut	Combined	/	#browser	add-destination	click	button		Create and use destination
+shortcut	Combined	/	#browser	add-destination	submit	form	add-destination	Storage pool and datasetXel imports New destination folderCreate
+shortcut	Combined	/	#browser	explorer-storage	click	button		Done
+shortcut	Combined	/	#browser	explorer-storage	submit	form		Done
+shortcut	Combined	/	#preferences/folders	mkdir	change	input	new	text
+shortcut	Combined	/	#preferences/folders	mkdir	click	button		Create folder
+shortcut	Combined	/	#preferences/folders	mkdir	submit	form	mkdir	Create folder
+shortcut	Combined	/	#preferences/folders	destination	click	button	bookmark	Save this destination
+shortcut	Combined	/	#preferences/folders	destination	click	button	up	Up
+shortcut	Combined	/	#preferences/folders	destination	click	button		Shelves / Small
+shortcut	Combined	/	#preferences/folders	destination	click	button		Forget shortcut
+shortcut	Combined	/	#browser	browser	click	button	sources-toggle	Drives, images and destinations
+shortcut	Combined	/	#browser	browser	click	button	sources-toggle	Drives, images and destinations
+shortcut	Combined	/	#browser	browser	click	button	sources-toggle	Drives, images and destinations
+dashboard	C	/	#home		click	a		Connected drives0
+dashboard	C	/	#home		click	a		Active or queued0
+dashboard	C	/	#home		click	a		Manage destinations
+dashboard	C	/	#home		click	a		Image library0
+dashboard	C	/	#home		click	a		image · running
+dashboard	C	/	#jobs		click	a		Job controls and report
+dashboard	D+	/	#home		click	a		Connected drives0
+dashboard	D+	/	#home		click	a		Active or queued0
+dashboard	D+	/	#home		click	a		Manage destinations
+dashboard	D+	/	#home		click	a		Image library0
+dashboard	D+	/	#home		click	a		image · running
+dashboard	D+	/	#jobs		click	a		Job controls and report
+dashboard	Combined	/	#home		click	a		Connected drives0
+dashboard	Combined	/	#home		click	a		Active or queued0
+dashboard	Combined	/	#home		click	a		Manage destinations
+dashboard	Combined	/	#home		click	a		Image library0
+dashboard	Combined	/	#home		click	a		image · running
+dashboard	Combined	/	#jobs		click	a		Job controls and report
+mobile	C	/	#home		click	button	menu	Menu
+mobile	C	/	#home		click	button	menu	Menu
+mobile	C	/	#home		click	button	menu	Menu
+mobile	C	/	#home		click	button	menu	Menu
+mobile	C	/	#home	NAV	click	a		File explorer
+mobile	C	/	#home		click	a	running-link	Transfers
+mobile	C	/archive	#library-panel		click	button	open-menu	Menu
+mobile	C	/archive	#library-panel		click	button	open-menu	Menu
+mobile	C	/archive	#library-panel		click	button	open-menu	Menu
+mobile	C	/archive	#library-panel		click	button	open-menu	Menu
+mobile	C	/archive	#library-panel	NAV	click	a		File explorer
+mobile	C	/archive	#library-panel		click	a	running-link	Transfers
+mobile	D+	/	#home		click	button	menu	Menu
+mobile	D+	/	#home		click	button	menu	Menu
+mobile	D+	/	#home		click	button	menu	Menu
+mobile	D+	/	#home		click	button	menu	Menu
+mobile	D+	/	#home	NAV	click	a		File explorer
+mobile	D+	/	#home		click	a	running-link	Transfers
+mobile	D+	/archive	#library-panel		click	button	open-menu	Menu
+mobile	D+	/archive	#library-panel		click	button	open-menu	Menu
+mobile	D+	/archive	#library-panel		click	button	open-menu	Menu
+mobile	D+	/archive	#library-panel		click	button	open-menu	Menu
+mobile	D+	/archive	#library-panel	NAV	click	a		File explorer
+mobile	D+	/archive	#library-panel		click	a	running-link	Transfers
+mobile	Combined	/	#home		click	button	menu	Menu
+mobile	Combined	/	#home		click	button	menu	Menu
+mobile	Combined	/	#home		click	button	menu	Menu
+mobile	Combined	/	#home		click	button	menu	Menu
+mobile	Combined	/	#home	NAV	click	a		File explorer
+mobile	Combined	/	#home		click	a	running-link	Transfers
+mobile	Combined	/archive	#library-panel		click	button	open-menu	Menu
+mobile	Combined	/archive	#library-panel		click	button	open-menu	Menu
+mobile	Combined	/archive	#library-panel		click	button	open-menu	Menu
+mobile	Combined	/archive	#library-panel		click	button	open-menu	Menu
+mobile	Combined	/archive	#library-panel	NAV	click	a		File explorer
+mobile	Combined	/archive	#library-panel		click	a	running-link	Transfers
+prior_image	C	/archive	#history-panel	history-panel	click	button		Pause
+prior_image	D+	/archive	#history-panel	history-panel	click	button		Pause
+prior_image	D+	/archive	#history-panel	history-panel	click	button		Retry in new folder
+prior_image	D+	/archive	#history-panel	history-panel	click	button		Resume
+prior_image	D+	/archive	#history-panel	history-panel	click	button		Retry in new folder
+prior_image	Combined	/archive	#history-panel	history-panel	click	button		Pause
+prior_image	Combined	/archive	#history-panel	history-panel	click	button		Retry in new folder
+prior_image	Combined	/archive	#history-panel	history-panel	click	button		Resume
+prior_image	Combined	/archive	#history-panel	history-panel	click	button		Retry in new folder
+toggle	C	/	#preferences/pools	preferences	click	button		Use for new transfers
+toggle	C	/	#preferences/pools	preferences	click	button		Use for new transfers
+toggle	D+	/	#preferences/pools	preferences	click	button		Use for new transfers
+toggle	D+	/	#preferences/pools	preferences	click	button		Use for new transfers
+toggle	Combined	/	#preferences/pools	preferences	click	button		Use for new transfers
+toggle	Combined	/	#preferences/pools	preferences	click	button		Use for new transfers
+revoke	C	/	#drives		click	button		Create disk image
+revoke	C	/	#drives	copy-form	change	select	copy-pool	select-one
+revoke	C	/	#drives	copy-form	click	button		sega tries
+revoke	C	/	#drives	copy-form	change	input	copy-folder	text
+revoke	C	/	#drives	copy-form	click	button	copy-start	Create disk image
+revoke	C	/	#drives	copy-form	submit	form	copy-form	Create disk imageCancel Hybrid ISO · 5.0 MiBPool and dataset/mnt/
+revoke	C	/	#jobs	NAV	click	a		Connected drives
+revoke	C	/	#drives		click	button		Revoke access
+revoke	C	/	#drives	NAV	click	a		Transfers
+revoke	D+	/	#drives		click	button		Create disk image
+revoke	D+	/	#drives	copy-form	change	select	copy-pool	select-one
+revoke	D+	/	#drives	copy-form	click	button		sega tries
+revoke	D+	/	#drives	copy-form	change	input	copy-folder	text
+revoke	D+	/	#drives	copy-form	click	button	copy-start	Create disk image
+revoke	D+	/	#drives	copy-form	submit	form	copy-form	Create disk imageCancel Hybrid ISO · 5.0 MiBPool and dataset/mnt/
+revoke	D+	/	#jobs	NAV	click	a		Connected drives
+revoke	D+	/	#drives		click	button		Revoke access
+revoke	D+	/	#drives	NAV	click	a		Transfers
+revoke	Combined	/	#drives		click	button		Create disk image
+revoke	Combined	/	#drives	copy-form	change	select	copy-pool	select-one
+revoke	Combined	/	#drives	copy-form	click	button		sega tries
+revoke	Combined	/	#drives	copy-form	change	input	copy-folder	text
+revoke	Combined	/	#drives	copy-form	click	button	copy-start	Create disk image
+revoke	Combined	/	#drives	copy-form	submit	form	copy-form	Create disk imageCancel Hybrid ISO · 5.0 MiBPool and dataset/mnt/
+revoke	Combined	/	#jobs	NAV	click	a		Connected drives
+revoke	Combined	/	#drives		click	button		Revoke access
+revoke	Combined	/	#drives	NAV	click	a		Transfers
+native	C	/archive	#image-detail-panel	image-detail-panel	click	button	find-partition	Find lost FAT16 partition
+native	C	/archive	#image-detail-panel	image-detail-panel	click	button		DOCS
+native	C	/archive	#image-detail-panel	image-detail-panel	click	button	photorec-whole	PhotoRec: whole image
+native	C	/archive	#image-detail-panel	image-detail-panel	click	button	scan-switch	Stop search
+native	C	/archive	#image-detail-panel	image-detail-panel	click	button	scan-switch	Restart search
+native	C	/archive	#image-detail-panel	image-detail-panel	click	button	signature-search	Review saved search
+native	C	/archive	#image-detail-panel	image-detail-panel	click	button	photorec-free	PhotoRec: FAT16 free space
+native	C	/archive	#image-detail-panel	image-detail-panel	click	button	signature-search	Review saved search
+native	C	/archive	#image-detail-panel	image-detail-panel	click	summary		Optional Unearth recovery settings
+native	C	/archive	#image-detail-panel	image-detail-panel	change	textarea	unearth-references	textarea
+native	C	/archive	#image-detail-panel	image-detail-panel	click	input	unearth-inspection	checkbox
+native	C	/archive	#image-detail-panel	image-detail-panel	change	input	unearth-inspection	checkbox
+native	C	/archive	#image-detail-panel	image-detail-panel	click	button	unearth-search	TSK + Unearth: ext4 search (experimental)
+native	C	/archive	#image-detail-panel	image-detail-panel	click	button	signature-search	Review saved search
+native	C	/archive	#image-detail-panel	image-detail-panel	click	button	select-shown	Select listed files only
+native	C	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-name	text
+native	C	/archive	#image-detail-panel	image-detail-panel	click	button	recover-start	Start recovery
+native	C	/archive	#image-detail-panel	image-detail-panel	click	button	image-delete	Delete image only
+native	C	/archive	#image-detail-panel	delete-dialog	click	button	cancel-image-delete	Cancel
+native	C	/	#recovery		click	summary		Methods and scan details
+native	C	/	#recovery		change	select	rs-manual	select-one
+native	C	/	#recovery		change	textarea	rs-references	textarea
+native	C	/	#recovery		click	input	rs-inspection	checkbox
+native	C	/	#recovery		change	input	rs-inspection	checkbox
+native	C	/	#recovery		click	button	rs-run	Run this method
+native	C	/	#recovery		click	button	rs-all	Select matches
+native	C	/	#recovery		change	input	rs-folder	text
+native	C	/	#recovery		click	button	rs-recover	Recover selected (1)
+native	D+	/archive	#image-detail-panel	image-detail-panel	click	button	find-partition	Find lost FAT16 partition
+native	D+	/archive	#image-detail-panel	image-detail-panel	click	button		DOCS
+native	D+	/archive	#image-detail-panel	image-detail-panel	click	button	photorec-whole	PhotoRec: whole image
+native	D+	/archive	#image-detail-panel	image-detail-panel	click	button	scan-switch	Stop search
+native	D+	/archive	#image-detail-panel	image-detail-panel	click	button	scan-switch	Restart search
+native	D+	/archive	#image-detail-panel	image-detail-panel	click	button	signature-search	Review saved search
+native	D+	/archive	#image-detail-panel	image-detail-panel	click	button	photorec-free	PhotoRec: FAT16 free space
+native	D+	/archive	#image-detail-panel	image-detail-panel	click	button	signature-search	Review saved search
+native	D+	/archive	#image-detail-panel	image-detail-panel	click	summary		Optional Unearth recovery settings
+native	D+	/archive	#image-detail-panel	image-detail-panel	change	textarea	unearth-references	textarea
+native	D+	/archive	#image-detail-panel	image-detail-panel	click	input	unearth-inspection	checkbox
+native	D+	/archive	#image-detail-panel	image-detail-panel	change	input	unearth-inspection	checkbox
+native	D+	/archive	#image-detail-panel	image-detail-panel	click	button	unearth-search	TSK + Unearth: ext4 search (experimental)
+native	D+	/archive	#image-detail-panel	image-detail-panel	click	button	signature-search	Review saved search
+native	D+	/archive	#image-detail-panel	image-detail-panel	click	button	select-shown	Select listed files only
+native	D+	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-name	text
+native	D+	/archive	#image-detail-panel	image-detail-panel	click	button	recover-start	Start recovery
+native	D+	/archive	#image-detail-panel	image-detail-panel	click	button	image-delete	Delete image only
+native	D+	/archive	#image-detail-panel	delete-dialog	click	button	cancel-image-delete	Cancel
+native	D+	/	#recovery		click	summary		Methods and scan details
+native	D+	/	#recovery		change	select	rs-manual	select-one
+native	D+	/	#recovery		change	textarea	rs-references	textarea
+native	D+	/	#recovery		click	input	rs-inspection	checkbox
+native	D+	/	#recovery		change	input	rs-inspection	checkbox
+native	D+	/	#recovery		click	button	rs-run	Run this method
+native	D+	/	#recovery		click	button	rs-all	Select matches
+native	D+	/	#recovery		change	input	rs-folder	text
+native	D+	/	#recovery		click	button	rs-recover	Recover selected (1)
+native	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	find-partition	Find lost FAT16 partition
+native	Combined	/archive	#image-detail-panel	image-detail-panel	click	button		DOCS
+native	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	photorec-whole	PhotoRec: whole image
+native	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	scan-switch	Stop search
+native	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	scan-switch	Restart search
+native	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	signature-search	Review saved search
+native	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	photorec-free	PhotoRec: FAT16 free space
+native	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	signature-search	Review saved search
+native	Combined	/archive	#image-detail-panel	image-detail-panel	click	summary		Optional Unearth recovery settings
+native	Combined	/archive	#image-detail-panel	image-detail-panel	change	textarea	unearth-references	textarea
+native	Combined	/archive	#image-detail-panel	image-detail-panel	click	input	unearth-inspection	checkbox
+native	Combined	/archive	#image-detail-panel	image-detail-panel	change	input	unearth-inspection	checkbox
+native	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	unearth-search	TSK + Unearth: ext4 search (experimental)
+native	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	signature-search	Review saved search
+native	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	select-shown	Select listed files only
+native	Combined	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-name	text
+native	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	recover-start	Start recovery
+native	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	image-delete	Delete image only
+native	Combined	/archive	#image-detail-panel	delete-dialog	click	button	cancel-image-delete	Cancel
+native	Combined	/	#recovery		click	summary		Methods and scan details
+native	Combined	/	#recovery		change	select	rs-manual	select-one
+native	Combined	/	#recovery		change	textarea	rs-references	textarea
+native	Combined	/	#recovery		click	input	rs-inspection	checkbox
+native	Combined	/	#recovery		change	input	rs-inspection	checkbox
+native	Combined	/	#recovery		click	button	rs-run	Run this method
+native	Combined	/	#recovery		click	button	rs-all	Select matches
+native	Combined	/	#recovery		change	input	rs-folder	text
+native	Combined	/	#recovery		click	button	rs-recover	Recover selected (1)
+vm	C	/	#drives	NAV	click	a		Settings
+vm	C	/	#preferences	settings-menu	click	a		Performance
+vm	C	/	#preferences/limits	limits	change	input	cpu	number
+vm	C	/	#preferences/limits	limits	change	select	priority	select-one
+vm	C	/	#preferences/limits	limits	change	input	ram	number
+vm	C	/	#preferences/limits	limits	change	input	slots	number
+vm	C	/	#preferences/limits	limits	change	input	rate	number
+vm	C	/	#preferences/limits	limits	click	button		Apply settings
+vm	C	/	#preferences/limits	limits	submit	form	limits	ProfileEcoBalancedPerformanceIntensiveCustom CPU allowance Memory
+vm	C	/	#preferences/limits		click	summary		VM allocation
+vm	C	/	#preferences/limits	vm-form	change	input	vm-threads	number
+vm	C	/	#preferences/limits	vm-form	change	input	vm-cores	number
+vm	C	/	#preferences/limits	vm-form	click	button	vm-reset	Use current values
+vm	C	/	#preferences/limits	vm-form	change	input	vm-threads	number
+vm	C	/	#preferences/limits	vm-form	change	input	vm-cores	number
+vm	C	/	#preferences/limits	vm-form	change	input	vm-vcpus	number
+vm	C	/	#preferences/limits	vm-form	change	input	vm-memory	number
+vm	C	/	#preferences/limits	vm-form	click	button		Resize VM and restart when idle
+vm	C	/	#preferences/limits	vm-form	submit	form	vm-form	Virtual CPU sockets Cores per socket Threads per core VM memory (
+vm	C	/	#drives		click	button	menu	Menu
+vm	C	/	#drives	NAV	click	a		Settings
+vm	C	/	#preferences	settings-menu	click	a		Performance
+vm	C	/	#preferences/limits	limits	change	input	cpu	number
+vm	C	/	#preferences/limits	limits	change	select	priority	select-one
+vm	C	/	#preferences/limits	limits	change	input	ram	number
+vm	C	/	#preferences/limits	limits	change	input	slots	number
+vm	C	/	#preferences/limits	limits	change	input	rate	number
+vm	C	/	#preferences/limits	limits	click	button		Apply settings
+vm	C	/	#preferences/limits	limits	submit	form	limits	ProfileEcoBalancedPerformanceIntensiveCustom CPU allowance Memory
+vm	C	/	#preferences/limits		click	summary		VM allocation
+vm	C	/	#preferences/limits	vm-form	change	input	vm-threads	number
+vm	C	/	#preferences/limits	vm-form	change	input	vm-cores	number
+vm	C	/	#preferences/limits	vm-form	click	button	vm-reset	Use current values
+vm	C	/	#preferences/limits	vm-form	change	input	vm-threads	number
+vm	C	/	#preferences/limits	vm-form	change	input	vm-cores	number
+vm	C	/	#preferences/limits	vm-form	change	input	vm-vcpus	number
+vm	C	/	#preferences/limits	vm-form	change	input	vm-memory	number
+vm	C	/	#preferences/limits	vm-form	click	button		Resize VM and restart when idle
+vm	C	/	#preferences/limits	vm-form	submit	form	vm-form	Virtual CPU sockets Cores per socket Threads per core VM memory (
+vm	D+	/	#drives	NAV	click	a		Settings
+vm	D+	/	#preferences	settings-menu	click	a		Performance
+vm	D+	/	#preferences/limits	limits	change	input	cpu	number
+vm	D+	/	#preferences/limits	limits	change	select	priority	select-one
+vm	D+	/	#preferences/limits	limits	change	input	ram	number
+vm	D+	/	#preferences/limits	limits	change	input	slots	number
+vm	D+	/	#preferences/limits	limits	change	input	rate	number
+vm	D+	/	#preferences/limits	limits	click	button		Apply settings
+vm	D+	/	#preferences/limits	limits	submit	form	limits	ProfileEcoBalancedPerformanceIntensiveCustom CPU allowance Memory
+vm	D+	/	#drives		click	button	menu	Menu
+vm	D+	/	#drives	NAV	click	a		Settings
+vm	D+	/	#preferences	settings-menu	click	a		Performance
+vm	D+	/	#preferences/limits	limits	change	input	cpu	number
+vm	D+	/	#preferences/limits	limits	change	select	priority	select-one
+vm	D+	/	#preferences/limits	limits	change	input	ram	number
+vm	D+	/	#preferences/limits	limits	change	input	slots	number
+vm	D+	/	#preferences/limits	limits	change	input	rate	number
+vm	D+	/	#preferences/limits	limits	click	button		Apply settings
+vm	D+	/	#preferences/limits	limits	submit	form	limits	ProfileEcoBalancedPerformanceIntensiveCustom CPU allowance Memory
+vm	Combined	/	#drives	NAV	click	a		Settings
+vm	Combined	/	#preferences	settings-menu	click	a		Performance
+vm	Combined	/	#preferences/limits	limits	change	input	cpu	number
+vm	Combined	/	#preferences/limits	limits	change	select	priority	select-one
+vm	Combined	/	#preferences/limits	limits	change	input	ram	number
+vm	Combined	/	#preferences/limits	limits	change	input	slots	number
+vm	Combined	/	#preferences/limits	limits	change	input	rate	number
+vm	Combined	/	#preferences/limits	limits	click	button		Apply settings
+vm	Combined	/	#preferences/limits	limits	submit	form	limits	ProfileEcoBalancedPerformanceIntensiveCustom CPU allowance Memory
+vm	Combined	/	#preferences/limits		click	summary		VM allocation
+vm	Combined	/	#preferences/limits	vm-form	change	input	vm-threads	number
+vm	Combined	/	#preferences/limits	vm-form	change	input	vm-cores	number
+vm	Combined	/	#preferences/limits	vm-form	click	button	vm-reset	Use current values
+vm	Combined	/	#preferences/limits	vm-form	change	input	vm-threads	number
+vm	Combined	/	#preferences/limits	vm-form	change	input	vm-cores	number
+vm	Combined	/	#preferences/limits	vm-form	change	input	vm-vcpus	number
+vm	Combined	/	#preferences/limits	vm-form	change	input	vm-memory	number
+vm	Combined	/	#preferences/limits	vm-form	click	button		Resize VM and restart when idle
+vm	Combined	/	#preferences/limits	vm-form	submit	form	vm-form	Virtual CPU sockets Cores per socket Threads per core VM memory (
+vm	Combined	/	#drives		click	button	menu	Menu
+vm	Combined	/	#drives	NAV	click	a		Settings
+vm	Combined	/	#preferences	settings-menu	click	a		Performance
+vm	Combined	/	#preferences/limits	limits	change	input	cpu	number
+vm	Combined	/	#preferences/limits	limits	change	select	priority	select-one
+vm	Combined	/	#preferences/limits	limits	change	input	ram	number
+vm	Combined	/	#preferences/limits	limits	change	input	slots	number
+vm	Combined	/	#preferences/limits	limits	change	input	rate	number
+vm	Combined	/	#preferences/limits	limits	click	button		Apply settings
+vm	Combined	/	#preferences/limits	limits	submit	form	limits	ProfileEcoBalancedPerformanceIntensiveCustom CPU allowance Memory
+vm	Combined	/	#preferences/limits		click	summary		VM allocation
+vm	Combined	/	#preferences/limits	vm-form	change	input	vm-threads	number
+vm	Combined	/	#preferences/limits	vm-form	change	input	vm-cores	number
+vm	Combined	/	#preferences/limits	vm-form	click	button	vm-reset	Use current values
+vm	Combined	/	#preferences/limits	vm-form	change	input	vm-threads	number
+vm	Combined	/	#preferences/limits	vm-form	change	input	vm-cores	number
+vm	Combined	/	#preferences/limits	vm-form	change	input	vm-vcpus	number
+vm	Combined	/	#preferences/limits	vm-form	change	input	vm-memory	number
+vm	Combined	/	#preferences/limits	vm-form	click	button		Resize VM and restart when idle
+vm	Combined	/	#preferences/limits	vm-form	submit	form	vm-form	Virtual CPU sockets Cores per socket Threads per core VM memory (
+history-C	C	/		NAV	click	a		File explorer
+history-C	C	/	#browser	NAV	click	a		Settings
+history-C	C	/	#preferences	settings-menu	click	a		Device history
+history-C	C	/	#preferences/devices	NAV	click	a		Reports
+history-C	C	/	#reports	NAV	click	a		Settings
+history-C	C	/	#preferences	settings-menu	click	a		Performance
+history-C	C	/	#preferences/limits	NAV	click	a		Settings
+history-C	C	/	#preferences	settings-menu	click	a		Diagnostics
+history-C	C	/	#preferences/diagnostics	NAV	click	a		Settings
+history-C	C	/	#preferences	settings-menu	click	a		Setup guide
+history-C	C	/	#drives	NAV	click	a		Deleted-file recovery
+history-C	C	/	#recovery	NAV	click	a		Transfers
+history-C	C	/	#jobs	NAV	click	a		Settings
+history-C	C	/	#preferences	preferences	click	button		Reconnect Trial
+history-C	C	/	#preferences	add-destination	change	select	choose-pool	select-one
+history-C	C	/	#preferences	add-destination	change	input	new-destination	text
+history-C	C	/	#preferences	add-destination	click	button		Create and use destination
+history-C	C	/	#preferences	add-destination	submit	form	add-destination	Storage pool and dataset/mnt/apps-pool/Xel/mnt/Trial/Xel New dest
+history-C	C	/	#preferences	NAV	click	a		Settings
+history-C	C	/	#preferences	settings-menu	click	a		Folders
+history-C	C	/	#preferences/folders	NAV	click	a		Settings
+history-C	C	/	#preferences	NAV	click	a		Connected drives
+history-C	C	/	#drives		click	button		Repair USB service
+history-C	C	/	#drives		click	button		Copy all files
+history-C	C	/	#drives	copy-form	click	button	copy-up	Up
+history-C	C	/	#drives	copy-form	click	button		Album
+history-C	C	/	#drives		click	button		Browse
+history-C	C	/	#browser	browser	click	button		DOCS
+history-C	C	/	#browser	search	change	input	query	search
+history-C	C	/	#browser	search	click	button		Search
+history-C	C	/	#browser	search	submit	form	search	Search NameSizeType
+history-C	C	/	#browser	browser	click	button		Preview
+history-C	C	/	#browser	browser	click	button		Back to folder
+history-C	C	/	#browser	browser	click	input		checkbox
+history-C	C	/	#browser	browser	change	input		checkbox
+history-C	C	/	#browser	browser	click	button		Copy selected (1)
+history-C	C	/	#browser	copy-form	change	select	copy-pool	select-one
+history-C	C	/	#browser	copy-form	change	input	copy-folder	text
+history-C	C	/	#browser	copy-form	click	button	copy-cancel	Cancel
+history-C	C	/	#browser	NAV	click	a		Transfers
+history-C	C	/	#jobs		click	button		Scheduled
+history-C	C	/	#jobs	NAV	click	a		File explorer
+history-C	C	/	#browser		click	button		Dark mode
+history-C	C	/	#browser		click	button	menu	Menu
+history-C	C	/	#browser	browser	click	button		Copy selected (1)
+history-C	C	/	#browser	copy-form	change	select	copy-pool	select-one
+history-C	C	/	#browser	copy-form	change	input	copy-folder	text
+history-C	C	/	#browser	copy-form	click	button	copy-start	Start copying
+history-C	C	/	#browser	copy-form	submit	form	copy-form	Copy to TrueNASCancel Hybrid ISO · 1 selectedvolume-05 / DOCS / H
+history-C	C	/	#jobs	NAV	click	a		Settings
+history-C	C	/	#preferences	settings-menu	click	a		Folders
+history-C	C	/	#preferences/folders	destination	change	select	destinations	select-one
+history-C	C	/	#preferences/folders	destination	change	select	destinations	select-one
+history-C	C	/	#preferences/folders	NAV	click	a		Transfers
+history-C	C	/	#jobs		click	button		Light mode
+history-C	C	/	#jobs	NAV	click	a		Settings
+history-C	C	/	#preferences	settings-menu	click	a		Transfer defaults
+history-C	C	/	#preferences/defaults		change	select	engine	select-one
+history-C	C	/	#preferences/defaults	NAV	click	a		Connected drives
+history-C	C	/	#drives		click	button		Create disk image
+history-C	C	/	#drives	copy-form	click	button	copy-start	Create disk image
+history-C	C	/	#drives	copy-form	submit	form	copy-form	Create disk imageCancel Hybrid ISO · 1.0 MiBPool and dataset/mnt/
+history-C	C	/archive	#library-panel	library-panel	click	button		Xel-20270101172824-64a522fcregistered · Saved file found, content
+history-C	C	/archive	#image-detail-panel	image-detail-panel	click	button	image-inspect	Inspect existing records
+history-C	C	/archive	#image-detail-panel	image-detail-panel	click	button		DOCS
+history-C	C	/archive	#image-detail-panel	image-detail-panel	click	button	select-shown	Select listed files only
+history-C	C	/archive	#image-detail-panel	image-detail-panel	click	button	preview-file	Preview contents
+history-C	C	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-name	text
+history-C	C	/archive	#image-detail-panel	image-detail-panel	click	button	recover-start	Start recovery
+history-C	C	/archive	#library-panel	library-panel	click	button		Xel-20270101172824-64a522fcregistered · Saved file found, content
+history-C	C	/archive	#image-detail-panel	image-detail-panel	click	button	image-remove	Remove from library
+history-C	C	/archive	#image-detail-panel	image-detail-panel	click	button	image-close	Back to images
+history-C	C	/archive	#library-panel	library-panel	click	summary		Removed from library
+history-C	C	/archive	#library-panel	library-panel	click	button		Restore listing
+history-C	C	/archive	#library-panel	library-panel	click	button		Xel-20270101172824-64a522fcregistered · Saved file found, content
+history-C	C	/archive	#image-detail-panel	image-detail-panel	click	button	image-delete	Delete image only
+history-C	C	/archive	#image-detail-panel	image-detail-panel	click	button	image-delete	Delete image only
+history-C	C	/archive	#image-detail-panel	delete-dialog	click	button	confirm-image-delete	Delete image only
+history-C	C	/archive	#image-detail-panel	delete-dialog	click	button	confirm-image-delete	Delete image only
+history-C	C	/archive	#image-detail-panel	image-detail-panel	click	button	image-close	Back to images
+history-C	C	/	#drives		click	button		Create disk image
+history-C	C	/	#drives	copy-form	change	select	copy-pool	select-one
+history-C	C	/	#drives	copy-form	click	button		sega tries
+history-C	C	/	#drives	copy-form	change	input	copy-folder	text
+history-C	C	/	#drives	copy-form	click	button	copy-start	Create disk image
+history-C	C	/	#drives	copy-form	submit	form	copy-form	Create disk imageCancel Hybrid ISO · 1.0 MiBPool and dataset/mnt/
+history-C	C	/	#jobs		click	a		Browse saved image
+history-C	C	/	#browser	browser	click	button		DOCS
+history-C	C	/	#browser	NAV	click	a		Transfers
+history-C	C	/	#jobs		click	a		Image details
+history-C	C	/archive	#image-detail-panel	image-detail-panel	click	button	image-inspect	Inspect existing records
+history-C	C	/archive	#image-detail-panel	image-detail-panel	click	button		DOCS
+history-C	C	/archive	#image-detail-panel	image-detail-panel	click	button	select-shown	Select listed files only
+history-C	C	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-name	text
+history-C	C	/archive	#image-detail-panel	image-detail-panel	click	button	recover-start	Start recovery
+history-C	C	/	#drives		click	button		Create disk image
+history-C	C	/	#drives	copy-form	change	select	copy-pool	select-one
+history-C	C	/	#drives	copy-form	click	button		sega tries
+history-C	C	/	#drives	copy-form	change	input	copy-folder	text
+history-C	C	/	#drives	copy-form	click	button	copy-start	Create disk image
+history-C	C	/	#drives	copy-form	submit	form	copy-form	Create disk imageCancel Hybrid ISO · 1.0 MiBPool and dataset/mnt/
+history-C	C	/	#jobs		click	button		Stop
+history-C	C	/	#jobs	NAV	click	a		Connected drives
+history-C	C	/	#drives		click	button		Create disk image
+history-C	C	/	#drives	copy-form	change	select	copy-pool	select-one
+history-C	C	/	#drives	copy-form	click	button		sega tries
+history-C	C	/	#drives	copy-form	change	input	copy-folder	text
+history-C	C	/	#drives	copy-form	click	button	copy-start	Create disk image
+history-C	C	/	#drives	copy-form	submit	form	copy-form	Create disk imageCancel Hybrid ISO · 1.0 MiBPool and dataset/mnt/
+history-C	C	/	#jobs		click	button		Stop
+history-C	C	/	#jobs		click	button		Remove from history
+history-C	C	/	#jobs		click	button	undo-history	Undo
+history-C	C	/	#jobs		click	input		checkbox
+history-C	C	/	#jobs		change	input		checkbox
+history-C	C	/	#jobs		click	input		checkbox
+history-C	C	/	#jobs		change	input		checkbox
+history-C	C	/	#jobs		click	button	remove-selected	Remove selected
+history-C	C	/	#jobs		click	button	undo-history	Undo
+history-C	C	/	#jobs		click	button		Scheduled
+history-C	C	/	#jobs		click	button	clear-history	Clear all history
+history-C	C	/	#jobs		click	button		All
+history-C	C	/	#jobs	NAV	click	a		Connected drives
+history-C	C	/	#jobs		click	button	undo-history	Undo
+history-C	C	/	#jobs		click	button		Resume
+history-D+	D+	/		NAV	click	a		File explorer
+history-D+	D+	/	#browser	NAV	click	a		Settings
+history-D+	D+	/	#preferences	settings-menu	click	a		Device history
+history-D+	D+	/	#preferences/devices	NAV	click	a		Reports
+history-D+	D+	/	#reports	NAV	click	a		Settings
+history-D+	D+	/	#preferences	settings-menu	click	a		Performance
+history-D+	D+	/	#preferences/limits	NAV	click	a		Settings
+history-D+	D+	/	#preferences	settings-menu	click	a		Diagnostics
+history-D+	D+	/	#preferences/diagnostics	NAV	click	a		Settings
+history-D+	D+	/	#preferences	settings-menu	click	a		Setup guide
+history-D+	D+	/	#drives	NAV	click	a		Deleted-file recovery
+history-D+	D+	/	#recovery	NAV	click	a		Transfers
+history-D+	D+	/	#jobs	NAV	click	a		Settings
+history-D+	D+	/	#preferences	preferences	click	button		Reconnect Trial
+history-D+	D+	/	#preferences	add-destination	change	select	choose-pool	select-one
+history-D+	D+	/	#preferences	add-destination	change	input	new-destination	text
+history-D+	D+	/	#preferences	add-destination	click	button		Create and use destination
+history-D+	D+	/	#preferences	add-destination	submit	form	add-destination	Storage pool and dataset/mnt/apps-pool/Xel/mnt/Trial/Xel New dest
+history-D+	D+	/	#preferences	NAV	click	a		Settings
+history-D+	D+	/	#preferences	settings-menu	click	a		Folders
+history-D+	D+	/	#preferences/folders	NAV	click	a		Settings
+history-D+	D+	/	#preferences	NAV	click	a		Connected drives
+history-D+	D+	/	#drives		click	button		Repair USB service
+history-D+	D+	/	#drives		click	button		Copy all files
+history-D+	D+	/	#drives	copy-form	click	button	copy-up	Up
+history-D+	D+	/	#drives	copy-form	click	button		Album
+history-D+	D+	/	#drives		click	button		Browse
+history-D+	D+	/	#browser	browser	click	button		DOCS
+history-D+	D+	/	#browser	search	change	input	query	search
+history-D+	D+	/	#browser	search	click	button		Search
+history-D+	D+	/	#browser	search	submit	form	search	Search NameSizeType
+history-D+	D+	/	#browser	browser	click	button		Preview
+history-D+	D+	/	#browser	browser	click	button		Back to folder
+history-D+	D+	/	#browser	browser	click	input		checkbox
+history-D+	D+	/	#browser	browser	change	input		checkbox
+history-D+	D+	/	#browser	browser	click	button		Copy selected (1)
+history-D+	D+	/	#browser	copy-form	change	select	copy-pool	select-one
+history-D+	D+	/	#browser	copy-form	change	input	copy-folder	text
+history-D+	D+	/	#browser	copy-form	click	button	copy-cancel	Cancel
+history-D+	D+	/	#browser	NAV	click	a		Transfers
+history-D+	D+	/	#jobs		click	button		Scheduled
+history-D+	D+	/	#jobs	NAV	click	a		File explorer
+history-D+	D+	/	#browser		click	button		Dark mode
+history-D+	D+	/	#browser		click	button	menu	Menu
+history-D+	D+	/	#browser	browser	click	button		Copy selected (1)
+history-D+	D+	/	#browser	copy-form	change	select	copy-pool	select-one
+history-D+	D+	/	#browser	copy-form	change	input	copy-folder	text
+history-D+	D+	/	#browser	copy-form	click	button	copy-start	Start copying
+history-D+	D+	/	#browser	copy-form	submit	form	copy-form	Copy to TrueNASCancel Hybrid ISO · 1 selectedvolume-05 / DOCS / H
+history-D+	D+	/	#jobs	NAV	click	a		Settings
+history-D+	D+	/	#preferences	settings-menu	click	a		Folders
+history-D+	D+	/	#preferences/folders	destination	change	select	destinations	select-one
+history-D+	D+	/	#preferences/folders	destination	change	select	destinations	select-one
+history-D+	D+	/	#preferences/folders	NAV	click	a		Transfers
+history-D+	D+	/	#jobs		click	button		Light mode
+history-D+	D+	/	#jobs	NAV	click	a		Settings
+history-D+	D+	/	#preferences	settings-menu	click	a		Transfer defaults
+history-D+	D+	/	#preferences/defaults		change	select	engine	select-one
+history-D+	D+	/	#preferences/defaults	NAV	click	a		Connected drives
+history-D+	D+	/	#drives		click	button		Create disk image
+history-D+	D+	/	#drives	copy-form	click	button	copy-start	Create disk image
+history-D+	D+	/	#drives	copy-form	submit	form	copy-form	Create disk imageCancel Hybrid ISO · 1.0 MiBPool and dataset/mnt/
+history-D+	D+	/archive	#library-panel	library-panel	click	button		Xel-20270101173235-e771a7earegistered · Saved file found, content
+history-D+	D+	/archive	#image-detail-panel	image-detail-panel	click	button	image-inspect	Inspect existing records
+history-D+	D+	/archive	#image-detail-panel	image-detail-panel	click	button		DOCS
+history-D+	D+	/archive	#image-detail-panel	image-detail-panel	click	button	select-shown	Select listed files only
+history-D+	D+	/archive	#image-detail-panel	image-detail-panel	click	button	preview-file	Preview contents
+history-D+	D+	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-name	text
+history-D+	D+	/archive	#image-detail-panel	image-detail-panel	click	button	recover-start	Start recovery
+history-D+	D+	/archive	#library-panel	library-panel	click	button		Xel-20270101173235-e771a7earegistered · Saved file found, content
+history-D+	D+	/archive	#image-detail-panel	image-detail-panel	click	button	image-remove	Remove from library
+history-D+	D+	/archive	#image-detail-panel	image-detail-panel	click	button	image-close	Back to images
+history-D+	D+	/archive	#library-panel	library-panel	click	summary		Removed from library
+history-D+	D+	/archive	#library-panel	library-panel	click	button		Restore listing
+history-D+	D+	/archive	#library-panel	library-panel	click	button		Xel-20270101173235-e771a7earegistered · Saved file found, content
+history-D+	D+	/archive	#image-detail-panel	image-detail-panel	click	button	image-delete	Delete image only
+history-D+	D+	/archive	#image-detail-panel	image-detail-panel	click	button	image-delete	Delete image only
+history-D+	D+	/archive	#image-detail-panel	delete-dialog	click	button	confirm-image-delete	Delete image only
+history-D+	D+	/archive	#image-detail-panel	delete-dialog	click	button	confirm-image-delete	Delete image only
+history-D+	D+	/archive	#image-detail-panel	image-detail-panel	click	button	image-close	Back to images
+history-D+	D+	/	#drives		click	button		Create disk image
+history-D+	D+	/	#drives	copy-form	change	select	copy-pool	select-one
+history-D+	D+	/	#drives	copy-form	click	button		sega tries
+history-D+	D+	/	#drives	copy-form	change	input	copy-folder	text
+history-D+	D+	/	#drives	copy-form	click	button	copy-start	Create disk image
+history-D+	D+	/	#drives	copy-form	submit	form	copy-form	Create disk imageCancel Hybrid ISO · 1.0 MiBPool and dataset/mnt/
+history-D+	D+	/	#jobs		click	a		Browse saved image
+history-D+	D+	/	#browser	browser	click	button		DOCS
+history-D+	D+	/	#browser	NAV	click	a		Transfers
+history-D+	D+	/	#jobs		click	a		Image details
+history-D+	D+	/archive	#image-detail-panel	image-detail-panel	click	button	image-inspect	Inspect existing records
+history-D+	D+	/archive	#image-detail-panel	image-detail-panel	click	button		DOCS
+history-D+	D+	/archive	#image-detail-panel	image-detail-panel	click	button	select-shown	Select listed files only
+history-D+	D+	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-name	text
+history-D+	D+	/archive	#image-detail-panel	image-detail-panel	click	button	recover-start	Start recovery
+history-D+	D+	/	#drives		click	button		Create disk image
+history-D+	D+	/	#drives	copy-form	change	select	copy-pool	select-one
+history-D+	D+	/	#drives	copy-form	click	button		sega tries
+history-D+	D+	/	#drives	copy-form	change	input	copy-folder	text
+history-D+	D+	/	#drives	copy-form	click	button	copy-start	Create disk image
+history-D+	D+	/	#drives	copy-form	submit	form	copy-form	Create disk imageCancel Hybrid ISO · 1.0 MiBPool and dataset/mnt/
+history-D+	D+	/	#jobs		click	button		Stop
+history-D+	D+	/	#jobs	NAV	click	a		Connected drives
+history-D+	D+	/	#drives		click	button		Create disk image
+history-D+	D+	/	#drives	copy-form	change	select	copy-pool	select-one
+history-D+	D+	/	#drives	copy-form	click	button		sega tries
+history-D+	D+	/	#drives	copy-form	change	input	copy-folder	text
+history-D+	D+	/	#drives	copy-form	click	button	copy-start	Create disk image
+history-D+	D+	/	#drives	copy-form	submit	form	copy-form	Create disk imageCancel Hybrid ISO · 1.0 MiBPool and dataset/mnt/
+history-D+	D+	/	#jobs		click	button		Stop
+history-D+	D+	/	#jobs		click	button		Remove from history
+history-D+	D+	/	#jobs		click	button	undo-history	Undo
+history-D+	D+	/	#jobs		click	input		checkbox
+history-D+	D+	/	#jobs		change	input		checkbox
+history-D+	D+	/	#jobs		click	input		checkbox
+history-D+	D+	/	#jobs		change	input		checkbox
+history-D+	D+	/	#jobs		click	button	remove-selected	Remove selected
+history-D+	D+	/	#jobs		click	button	undo-history	Undo
+history-D+	D+	/	#jobs		click	button		Scheduled
+history-D+	D+	/	#jobs		click	button	clear-history	Clear all history
+history-D+	D+	/	#jobs		click	button		All
+again-D+	D+	/	#drives		click	button		Create disk image
+again-D+	D+	/	#drives	copy-form	change	select	copy-pool	select-one
+again-D+	D+	/	#drives	copy-form	click	button		sega tries
+again-D+	D+	/	#drives	copy-form	change	input	copy-folder	text
+again-D+	D+	/	#drives	copy-form	click	button	copy-start	Create disk image
+again-D+	D+	/	#drives	copy-form	submit	form	copy-form	Create disk imageCancel Hybrid ISO · 5.0 MiBPool and dataset/mnt/
+again-D+	D+	/	#jobs		click	a		Browse saved image
+again-D+	D+	/	#browser	browser	click	button		DOCS
+again-D+	D+	/	#browser	NAV	click	a		Transfers
+again-D+	D+	/	#jobs		click	a		Image details
+again-D+	D+	/archive	#image-detail-panel	image-detail-panel	click	button	image-inspect	Inspect existing records
+again-D+	D+	/archive	#image-detail-panel	image-detail-panel	click	button		DOCS
+again-D+	D+	/archive	#image-detail-panel	image-detail-panel	click	button	select-shown	Select listed files only
+again-D+	D+	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-name	text
+again-D+	D+	/archive	#image-detail-panel	image-detail-panel	click	button	recover-start	Start recovery
+again-D+	D+	/	#drives		click	button		Create disk image
+again-D+	D+	/	#drives	copy-form	change	select	copy-pool	select-one
+again-D+	D+	/	#drives	copy-form	click	button		sega tries
+again-D+	D+	/	#drives	copy-form	change	input	copy-folder	text
+again-D+	D+	/	#drives	copy-form	click	button	copy-start	Create disk image
+again-D+	D+	/	#drives	copy-form	submit	form	copy-form	Create disk imageCancel Hybrid ISO · 5.0 MiBPool and dataset/mnt/
+again-D+	D+	/	#jobs		click	button		Stop
+again-D+	D+	/	#jobs	NAV	click	a		Connected drives
+again-D+	D+	/	#drives		click	button		Create disk image
+again-D+	D+	/	#drives	copy-form	change	select	copy-pool	select-one
+again-D+	D+	/	#drives	copy-form	click	button		sega tries
+again-D+	D+	/	#drives	copy-form	change	input	copy-folder	text
+again-D+	D+	/	#drives	copy-form	click	button	copy-start	Create disk image
+again-D+	D+	/	#drives	copy-form	submit	form	copy-form	Create disk imageCancel Hybrid ISO · 5.0 MiBPool and dataset/mnt/
+again-D+	D+	/	#jobs		click	button		Stop
+again-D+	D+	/	#jobs		click	button		Remove from history
+again-D+	D+	/	#jobs		click	button	undo-history	Undo
+again-D+	D+	/	#jobs		click	input		checkbox
+again-D+	D+	/	#jobs		change	input		checkbox
+again-D+	D+	/	#jobs		click	input		checkbox
+again-D+	D+	/	#jobs		change	input		checkbox
+again-D+	D+	/	#jobs		click	button	remove-selected	Remove selected
+again-D+	D+	/	#jobs		click	button	undo-history	Undo
+again-D+	D+	/	#jobs		click	button		Scheduled
+again-D+	D+	/	#jobs		click	button	clear-history	Clear all history
+again-D+	D+	/	#jobs		click	button		All
+again-D+	D+	/	#jobs	NAV	click	a		Connected drives
+again-D+	D+	/	#jobs		click	button	undo-history	Undo
+again-D+	D+	/	#jobs		click	button		Resume
+history-Combined	Combined	/		NAV	click	a		File explorer
+history-Combined	Combined	/	#browser	NAV	click	a		Settings
+history-Combined	Combined	/	#preferences	settings-menu	click	a		Device history
+history-Combined	Combined	/	#preferences/devices	NAV	click	a		Reports
+history-Combined	Combined	/	#reports	NAV	click	a		Settings
+history-Combined	Combined	/	#preferences	settings-menu	click	a		Performance
+history-Combined	Combined	/	#preferences/limits	NAV	click	a		Settings
+history-Combined	Combined	/	#preferences	settings-menu	click	a		Diagnostics
+history-Combined	Combined	/	#preferences/diagnostics	NAV	click	a		Settings
+history-Combined	Combined	/	#preferences	settings-menu	click	a		Setup guide
+history-Combined	Combined	/	#drives	NAV	click	a		Deleted-file recovery
+history-Combined	Combined	/	#recovery	NAV	click	a		Transfers
+history-Combined	Combined	/	#jobs	NAV	click	a		Settings
+history-Combined	Combined	/	#preferences	preferences	click	button		Reconnect Trial
+history-Combined	Combined	/	#preferences	add-destination	change	select	choose-pool	select-one
+history-Combined	Combined	/	#preferences	add-destination	change	input	new-destination	text
+history-Combined	Combined	/	#preferences	add-destination	click	button		Create and use destination
+history-Combined	Combined	/	#preferences	add-destination	submit	form	add-destination	Storage pool and dataset/mnt/apps-pool/Xel/mnt/Trial/Xel New dest
+history-Combined	Combined	/	#preferences	NAV	click	a		Settings
+history-Combined	Combined	/	#preferences	settings-menu	click	a		Folders
+history-Combined	Combined	/	#preferences/folders	NAV	click	a		Settings
+history-Combined	Combined	/	#preferences	NAV	click	a		Connected drives
+history-Combined	Combined	/	#drives		click	button		Repair USB service
+history-Combined	Combined	/	#drives		click	button		Copy all files
+history-Combined	Combined	/	#drives	copy-form	click	button	copy-up	Up
+history-Combined	Combined	/	#drives	copy-form	click	button		Album
+history-Combined	Combined	/	#drives		click	button		Browse
+history-Combined	Combined	/	#browser	browser	click	button		DOCS
+history-Combined	Combined	/	#browser	search	change	input	query	search
+history-Combined	Combined	/	#browser	search	click	button		Search
+history-Combined	Combined	/	#browser	search	submit	form	search	Search NameSizeType
+history-Combined	Combined	/	#browser	browser	click	button		Preview
+history-Combined	Combined	/	#browser	browser	click	button		Back to folder
+history-Combined	Combined	/	#browser	browser	click	input		checkbox
+history-Combined	Combined	/	#browser	browser	change	input		checkbox
+history-Combined	Combined	/	#browser	browser	click	button		Copy selected (1)
+history-Combined	Combined	/	#browser	copy-form	change	select	copy-pool	select-one
+history-Combined	Combined	/	#browser	copy-form	change	input	copy-folder	text
+history-Combined	Combined	/	#browser	copy-form	click	button	copy-cancel	Cancel
+history-Combined	Combined	/	#browser	NAV	click	a		Transfers
+history-Combined	Combined	/	#jobs		click	button		Scheduled
+history-Combined	Combined	/	#jobs	NAV	click	a		File explorer
+history-Combined	Combined	/	#browser		click	button		Dark mode
+history-Combined	Combined	/	#browser		click	button	menu	Menu
+history-Combined	Combined	/	#browser	browser	click	button		Copy selected (1)
+history-Combined	Combined	/	#browser	copy-form	change	select	copy-pool	select-one
+history-Combined	Combined	/	#browser	copy-form	change	input	copy-folder	text
+history-Combined	Combined	/	#browser	copy-form	click	button	copy-start	Start copying
+history-Combined	Combined	/	#browser	copy-form	submit	form	copy-form	Copy to TrueNASCancel Hybrid ISO · 1 selectedvolume-05 / DOCS / H
+history-Combined	Combined	/	#jobs	NAV	click	a		Settings
+history-Combined	Combined	/	#preferences	settings-menu	click	a		Folders
+history-Combined	Combined	/	#preferences/folders	destination	change	select	destinations	select-one
+history-Combined	Combined	/	#preferences/folders	destination	change	select	destinations	select-one
+history-Combined	Combined	/	#preferences/folders	NAV	click	a		Transfers
+history-Combined	Combined	/	#jobs		click	button		Light mode
+history-Combined	Combined	/	#jobs	NAV	click	a		Settings
+history-Combined	Combined	/	#preferences	settings-menu	click	a		Transfer defaults
+history-Combined	Combined	/	#preferences/defaults		change	select	engine	select-one
+history-Combined	Combined	/	#preferences/defaults	NAV	click	a		Connected drives
+history-Combined	Combined	/	#drives		click	button		Create disk image
+history-Combined	Combined	/	#drives	copy-form	click	button	copy-start	Create disk image
+history-Combined	Combined	/	#drives	copy-form	submit	form	copy-form	Create disk imageCancel Hybrid ISO · 1.0 MiBPool and dataset/mnt/
+history-Combined	Combined	/archive	#library-panel	library-panel	click	button		Xel-20270101173648-23444a60registered · Saved file found, content
+history-Combined	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	image-inspect	Inspect existing records
+history-Combined	Combined	/archive	#image-detail-panel	image-detail-panel	click	button		DOCS
+history-Combined	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	select-shown	Select listed files only
+history-Combined	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	preview-file	Preview contents
+history-Combined	Combined	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-name	text
+history-Combined	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	recover-start	Start recovery
+history-Combined	Combined	/archive	#library-panel	library-panel	click	button		Xel-20270101173648-23444a60registered · Saved file found, content
+history-Combined	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	image-remove	Remove from library
+history-Combined	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	image-close	Back to images
+history-Combined	Combined	/archive	#library-panel	library-panel	click	summary		Removed from library
+history-Combined	Combined	/archive	#library-panel	library-panel	click	button		Restore listing
+history-Combined	Combined	/archive	#library-panel	library-panel	click	button		Xel-20270101173648-23444a60registered · Saved file found, content
+history-Combined	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	image-delete	Delete image only
+history-Combined	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	image-delete	Delete image only
+history-Combined	Combined	/archive	#image-detail-panel	delete-dialog	click	button	confirm-image-delete	Delete image only
+history-Combined	Combined	/archive	#image-detail-panel	delete-dialog	click	button	confirm-image-delete	Delete image only
+history-Combined	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	image-close	Back to images
+history-Combined	Combined	/	#drives		click	button		Create disk image
+history-Combined	Combined	/	#drives	copy-form	change	select	copy-pool	select-one
+history-Combined	Combined	/	#drives	copy-form	click	button		sega tries
+history-Combined	Combined	/	#drives	copy-form	change	input	copy-folder	text
+history-Combined	Combined	/	#drives	copy-form	click	button	copy-start	Create disk image
+history-Combined	Combined	/	#drives	copy-form	submit	form	copy-form	Create disk imageCancel Hybrid ISO · 1.0 MiBPool and dataset/mnt/
+history-Combined	Combined	/	#jobs		click	a		Browse saved image
+history-Combined	Combined	/	#browser	browser	click	button		DOCS
+history-Combined	Combined	/	#browser	NAV	click	a		Transfers
+history-Combined	Combined	/	#jobs		click	a		Image details
+history-Combined	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	image-inspect	Inspect existing records
+history-Combined	Combined	/archive	#image-detail-panel	image-detail-panel	click	button		DOCS
+history-Combined	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	select-shown	Select listed files only
+history-Combined	Combined	/archive	#image-detail-panel	image-detail-panel	change	input	recovery-name	text
+history-Combined	Combined	/archive	#image-detail-panel	image-detail-panel	click	button	recover-start	Start recovery
+history-Combined	Combined	/	#drives		click	button		Create disk image
+history-Combined	Combined	/	#drives	copy-form	change	select	copy-pool	select-one
+history-Combined	Combined	/	#drives	copy-form	click	button		sega tries
+history-Combined	Combined	/	#drives	copy-form	change	input	copy-folder	text
+history-Combined	Combined	/	#drives	copy-form	click	button	copy-start	Create disk image
+history-Combined	Combined	/	#drives	copy-form	submit	form	copy-form	Create disk imageCancel Hybrid ISO · 1.0 MiBPool and dataset/mnt/
+history-Combined	Combined	/	#jobs		click	button		Stop
+history-Combined	Combined	/	#jobs	NAV	click	a		Connected drives
+history-Combined	Combined	/	#drives		click	button		Create disk image
+history-Combined	Combined	/	#drives	copy-form	change	select	copy-pool	select-one
+history-Combined	Combined	/	#drives	copy-form	click	button		sega tries
+history-Combined	Combined	/	#drives	copy-form	change	input	copy-folder	text
+history-Combined	Combined	/	#drives	copy-form	click	button	copy-start	Create disk image
+history-Combined	Combined	/	#drives	copy-form	submit	form	copy-form	Create disk imageCancel Hybrid ISO · 1.0 MiBPool and dataset/mnt/
+history-Combined	Combined	/	#jobs		click	button		Stop
+history-Combined	Combined	/	#jobs		click	button		Remove from history
+history-Combined	Combined	/	#jobs		click	button	undo-history	Undo
+history-Combined	Combined	/	#jobs		click	input		checkbox
+history-Combined	Combined	/	#jobs		change	input		checkbox
+history-Combined	Combined	/	#jobs		click	input		checkbox
+history-Combined	Combined	/	#jobs		change	input		checkbox
+history-Combined	Combined	/	#jobs		click	button	remove-selected	Remove selected
+history-Combined	Combined	/	#jobs		click	button	undo-history	Undo
+history-Combined	Combined	/	#jobs		click	button		Scheduled
+history-Combined	Combined	/	#jobs		click	button	clear-history	Clear all history
+history-Combined	Combined	/	#jobs		click	button		All
+history-Combined	Combined	/	#jobs	NAV	click	a		Connected drives
+history-Combined	Combined	/	#jobs		click	button	undo-history	Undo
+history-Combined	Combined	/	#jobs		click	button		Resume

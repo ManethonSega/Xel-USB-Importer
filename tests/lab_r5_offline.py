@@ -139,6 +139,18 @@ def run(pw,mode,scenario="queue"):
                     assert sum(row['working'] for row in initial)==3
                     for row in initial:
                         expect(page.locator('#overview')).to_contain_text(row['stage'])
+                    if os.getenv('CHECK_ACTIVE_BUTTONS'):
+                        page.locator('#rail a[href="#recovery"]').click()
+                        active=page.locator('#rs-jobs button')
+                        expect(active).to_have_count(3,timeout=20000)
+                        for row in initial:
+                            if not row['working']:
+                                continue
+                            active.filter(has_text=row['label']).click()
+                            expect(page.locator('#rs-source')).to_have_value(row['source'],timeout=20000)
+                            assert page.url.endswith('#recovery')
+                        refreshed=recovery('monitor')['jobs']
+                        assert {j['job'] for j in initial}=={j['job'] for j in refreshed}
                     print(mode,'active recovery jobs',[(r['job'],r['stage'],r['started']) for r in initial],flush=True)
                 else:expect(page.locator('#overview')).to_contain_text('Waiting for a transfer slot',timeout=12000)
                 if scenario=='queue' and os.getenv('RECOVERY_GALLERY'):

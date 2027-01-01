@@ -1,0 +1,473 @@
+Initial timing record for the transfer, browsing and recovery changes.
+Run 23H-R5 | 1 January 2027 | 7b08c1d
+Local software measurements, generated files, shared host. All times in seconds.
+CPU is process time. Waiting can overlap other work. Each column has its own median.
+No NAS speed estimate follows from these checks.
+
+48 MiB, five alternating pairs per operation. tests/lab_r5_compare.py
+Before = managed_usb from b38bde4. After = 7b08c1d. Same supporting modules.
+Elapsed, CPU, throughput MiB/s, input MiB/s, writer wait, verification.
+The three functions below have matching Python syntax trees.
+Identical function verified_file
+Identical function _pipeline_width
+Identical function _readback
+
+First run during archive checks
+copy before [0.519, 0.562, 92.463, 771.888, 0.054, 0.187]
+copy after [0.482, 0.616, 99.58, 728.184, 0.057, 0.161]
+recover before [0.648, 0.698, 74.131, 935.669, 0.257, 0.162]
+recover after [0.827, 0.833, 58.034, 1017.894, 0.301, 0.176]
+image before [0.748, 1.099, 64.159, 421.958, 0.2, 0.245]
+image after [0.63, 0.996, 76.23, 819.839, 0.091, 0.273]
+
+Repeat after local package and unit tests finished
+copy before [0.299, 0.331, 160.73, 1701.834, 0.013, 0.113]
+copy after [0.361, 0.511, 132.88, 836.923, 0.027, 0.065]
+recover before [0.383, 0.417, 125.182, 1099.015, 0.007, 0.171]
+recover after [0.419, 0.493, 114.642, 620.75, 0.05, 0.123]
+image before [0.558, 0.719, 86.065, 749.733, 0.101, 0.117]
+image after [0.491, 0.706, 97.79, 1237.388, 0.063, 0.222]
+
+64 MiB with delayed reads and writes, tests/lab_r5_throughput.py, first run
+Action, CPU allowance, elapsed, CPU, MiB/s, read, writer wait, verify. Three trials.
+image 1 4.695 2.583 13.632 1.055 3.099 1.150
+image 4 2.222 2.041 28.807 0.857 0.471 1.295
+copy 1 1.855 0.788 34.492 0.831 0.752 0.296
+copy 4 1.902 1.134 33.655 0.809 0.119 0.523
+recover 1 2.050 1.087 31.212 0.805 0.802 0.308
+recover 4 1.964 0.965 32.585 0.813 0.233 0.519
+Raw trials
+image 1 3.5962 2.5833 17.7968 0.9299 1.2209 1.1502
+image 4 2.0351 1.9086 31.4476 0.8565 0.4711 0.3793
+image 4 2.2217 2.0414 28.8072 0.7015 0.1143 1.2952
+image 1 6.5497 4.4256 9.7715 1.11 3.3335 1.7603
+image 1 4.6949 2.5431 13.632 1.0547 3.0987 0.4631
+image 4 4.1209 4.0978 15.5305 1.0883 1.2256 1.3277
+copy 1 1.4088 0.5695 45.4288 0.8305 0.2968 0.2676
+copy 4 1.9016 1.1336 33.6551 0.8093 0.1193 0.6295
+copy 4 1.2136 0.4433 52.7355 0.8013 0.0327 0.1591
+copy 1 1.8555 0.7878 34.4921 0.7849 0.7516 0.2963
+copy 1 8.5304 4.7103 7.5026 1.2304 6.5121 0.4007
+copy 4 3.6235 2.2074 17.6626 1.2005 0.3953 0.5233
+recover 1 2.1834 1.2553 29.3126 0.8049 0.8025 0.508
+recover 4 1.9641 0.9654 32.5848 0.9358 0.3563 0.3021
+recover 4 2.0313 1.2036 31.507 0.7716 0.2334 0.6384
+recover 1 1.425 0.5489 44.9119 0.7763 0.3725 0.2342
+recover 1 2.0505 1.0869 31.2124 0.8629 0.8258 0.3079
+recover 4 1.5439 0.7804 41.4545 0.8126 0.0106 0.5186
+
+64 MiB with delayed reads and writes, tests/lab_r5_throughput.py, repeat
+Action, CPU allowance, elapsed, CPU, MiB/s, read, writer wait, verify. Three trials.
+image 1 1.132 0.512 56.558 0.691 0.134 0.319
+image 4 1.027 0.734 62.342 0.707 0.036 0.249
+copy 1 1.232 0.566 51.969 0.714 0.209 0.167
+copy 4 1.224 0.609 52.282 0.739 0.021 0.257
+recover 1 1.330 0.613 48.117 0.718 0.187 0.263
+recover 4 1.242 0.717 51.552 0.749 0.104 0.152
+Raw trials
+image 1 1.7988 0.8642 35.5784 0.8366 0.5071 0.4273
+image 4 1.0413 0.7248 61.4617 0.7619 0.0359 0.2055
+image 4 1.0266 0.7412 62.3418 0.7073 0.0178 0.2731
+image 1 1.0993 0.4928 58.2185 0.6914 0.0675 0.3194
+image 1 1.1316 0.5123 56.5584 0.6878 0.1342 0.2901
+image 4 1.0234 0.7335 62.5352 0.6964 0.0533 0.2487
+copy 1 0.9166 0.2723 69.824 0.695 0.1353 0.0756
+copy 4 1.1536 0.4967 55.4792 0.7701 0.0212 0.1882
+copy 4 1.6334 1.1242 39.1828 0.7239 0.3608 0.2569
+copy 1 1.2315 0.6591 51.969 0.7136 0.244 0.167
+copy 1 1.2385 0.5664 51.6749 0.72 0.2091 0.2862
+copy 4 1.2241 0.6087 52.2817 0.7391 0.0119 0.3373
+recover 1 1.9829 1.1507 32.2767 0.7885 0.8366 0.2627
+recover 4 1.236 0.6654 51.78 0.7493 0.1043 0.1441
+recover 4 1.2415 0.7168 51.5519 0.7149 0.0592 0.1517
+recover 1 1.3301 0.6134 48.1173 0.7177 0.1869 0.4084
+recover 1 0.9245 0.2912 69.226 0.7 0.1367 0.0718
+recover 4 2.1428 1.4143 29.8675 1.0962 0.4565 0.1792
+
+128 MiB memory input, R4 versus R5 image. Matched digest, chunks and size.
+Medians in order of wall time, verification, CPU, writer wait and read.
+0 R4 4.162755697998364 3.368359819 {'read': 0.0028414499793143477, 'hash': 0.7720394650023081, 'write': 1.2665428769723803, 'writer_wait': 2.8425178070137918, 'flush': 1.2699001672444865e-05, 'verify': 1.1075346090001403}
+0 R5 2.052085161998548 3.1711663649999995 {'read': 0.0007369950217253063, 'write': 1.0078257149834826, 'writer_wait': 0.9052033940170077, 'hash': 0.5194135109995841, 'hash_wait': 0.10125457400135929, 'flush': 6.70000008540228e-06, 'verification_read': 0.4715032069980225, 'verify': 0.8880826320018969}
+1 R5 1.6357751450013893 2.959202459 {'read': 0.0009166970157821197, 'hash': 0.5981965530081652, 'write': 0.4516976209997665, 'writer_wait': 0.15465926300021238, 'hash_wait': 0.4861512319803296, 'flush': 6.400001439033076e-06, 'verification_read': 0.6399144089918991, 'verify': 0.9422529490002489}
+1 R4 2.1757433290003974 1.9631237769999998 {'read': 0.0019301299980725162, 'hash': 0.37520051499814144, 'write': 0.3119242560242128, 'writer_wait': 0.9092495120130479, 'flush': 6.860998837510124e-06, 'verify': 1.1880553769988182}
+2 R4 3.0651582370010146 2.4516048449999985 {'read': 0.013044589009950869, 'hash': 0.5212167500067153, 'write': 0.6843502949923277, 'writer_wait': 1.5807971180183813, 'flush': 6.309001037152484e-06, 'verify': 1.4213988539995626}
+2 R5 1.3113410600017232 2.112574586000001 {'read': 0.0007866089727031067, 'hash': 0.43519167798149283, 'write': 0.3732228819972079, 'writer_wait': 0.24380842998289154, 'hash_wait': 0.26512154699958046, 'flush': 0.004590737997204997, 'verification_read': 0.469448686009855, 'verify': 0.7460189720004564}
+R4 [3.0651582370010146, 1.1880553769988182, 2.4516048449999985, 1.5807971180183813, 0.0028414499793143477] MiB/s 41.75967115004041
+R5 [1.6357751450013893, 0.8880826320018969, 2.959202459, 0.24380842998289154, 0.0007866089727031067] MiB/s 78.25036368301787
+
+Folder request, tests/lab_r5_folder_metrics.py. Three modes, generated FAT image and drive.
+Verified image reads include checking data. No destination writes. Requested bytes exclude physical read amplification.
+mode source depth path_length elapsed_s CPU_s requested_bytes read_s requested_MiB/s
+C drive depth 0 0.4538 0.166 312870 0.00012 0.658
+C drive depth 1 0.0562 0.0454 42514 1e-05 0.722
+C drive depth 2 0.029 0.0325 44562 2e-05 1.467
+C image depth 0 2.0278 2.0522 312870 1.1523 0.147
+C image depth 2 0.6656 0.6815 44562 0.34123 0.064
+D+ drive depth 0 0.7489 0.2306 312870 0.00104 0.398
+D+ drive depth 1 0.045 0.0357 42514 2e-05 0.902
+D+ drive depth 2 0.0184 0.0145 44562 2e-05 2.304
+D+ image depth 0 0.9709 0.8709 312870 0.42439 0.307
+D+ image depth 2 0.1803 0.1861 44562 0.09359 0.236
+Combined drive depth 0 1.8456 0.6731 312870 0.00029 0.162
+Combined drive depth 1 0.106 0.1549 42514 2e-05 0.383
+Combined drive depth 2 0.031 0.0089 44562 2e-05 1.371
+Combined image depth 0 1.5227 1.1697 312870 0.60107 0.196
+Combined image depth 2 0.1535 0.1434 44562 0.07829 0.277
+
+Advanced scheduling only, 8 MiB with split PDF header. One and four configured CPUs.
+The PhotoRec stage is represented by a SHA-256 calculation and a fixed PDF hit.
+This compares scheduling and merged results. Real native recovery checks are in acceptance.txt.
+Mode, CPU allowance, elapsed, CPU, input MiB/s, reported list.
+scan C 1 17.406 18.306 0.46 [('found-0000000ffffd.pdf', ['File signature', 'PhotoRec'])]
+scan C 4 11.284 12.773 0.709 [('found-0000000ffffd.pdf', ['File signature', 'PhotoRec'])]
+scan C 4 22.621 22.478 0.354 [('found-0000000ffffd.pdf', ['File signature', 'PhotoRec'])]
+scan C 1 18.008 19.848 0.444 [('found-0000000ffffd.pdf', ['File signature', 'PhotoRec'])]
+scan D+ 1 11.881 13.46 0.673 [('found-0000000ffffd.pdf', ['File signature', 'PhotoRec'])]
+scan D+ 4 13.419 16.717 0.596 [('found-0000000ffffd.pdf', ['File signature', 'PhotoRec'])]
+scan D+ 4 13.222 15.059 0.605 [('found-0000000ffffd.pdf', ['File signature', 'PhotoRec'])]
+scan D+ 1 17.54 19.702 0.456 [('found-0000000ffffd.pdf', ['File signature', 'PhotoRec'])]
+scan Combined 1 13.527 14.168 0.591 [('found-0000000ffffd.pdf', ['File signature', 'PhotoRec'])]
+scan Combined 4 8.921 10.393 0.897 [('found-0000000ffffd.pdf', ['File signature', 'PhotoRec'])]
+scan Combined 4 15.471 17.264 0.517 [('found-0000000ffffd.pdf', ['File signature', 'PhotoRec'])]
+scan Combined 1 13.244 16.339 0.604 [('found-0000000ffffd.pdf', ['File signature', 'PhotoRec'])]
+
+Folder requests for b38bde4
+mode source depth path_length elapsed_s CPU_s requested_bytes read_s requested_MiB/s
+C drive depth 0 0.3528 0.1174 312870 0.00011 0.846
+C drive depth 1 0.0378 0.0594 42514 2e-05 1.072
+C drive depth 2 0.0101 0.0059 44562 2e-05 4.213
+C image depth 0 3.3874 3.4704 312870 1.03015 0.088
+C image depth 2 0.2683 0.2797 44562 0.17195 0.158
+D+ drive depth 0 0.4644 0.1431 312870 0.00013 0.643
+D+ drive depth 1 0.0163 0.0233 42514 2e-05 2.492
+D+ drive depth 2 0.0175 0.0217 44562 2e-05 2.424
+D+ image depth 0 1.3911 1.123 312870 0.40425 0.214
+D+ image depth 2 0.1678 0.1695 44562 0.08092 0.253
+Combined drive depth 0 0.5571 0.1606 312870 0.001 0.536
+Combined drive depth 1 0.0096 0.0102 42514 2e-05 4.238
+Combined drive depth 2 0.0071 0.0076 44562 2e-05 5.986
+Combined image depth 0 0.5334 0.4117 312870 0.20202 0.559
+Combined image depth 2 0.1976 0.2041 44562 0.10404 0.215
+
+FAT16 browse, scan, restart with saved results and verified export for b38bde4
+TIMING stage elapsed_s cpu_s requested_bytes requested_MiB/s read_s writer_wait_s verify_s
+Input file reads include checks and can overlap other work. Additional output-source reads may also be counted by the writer.
+Old build first
+C browse ms 2564.4 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 0.854847 0.983164 4196876 4.682068 0.315143 0 0
+TIMING advanced 1.500665 1.742466 14768152 9.38518 0.352803 0 0
+list and reopen after restart ms 86.4
+TIMING recover 0.502188 0.587117 2097152 3.982571 0.497248 0 0.001108
+PASS native C
+D+ browse ms 3920.6 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 2.787694 3.009737 4196876 1.435758 0.797329 0 0
+TIMING advanced 2.207521 2.648547 14768152 6.38001 0.734623 0 0
+list and reopen after restart ms 73.6
+TIMING recover 0.898454 1.069185 2097152 2.226047 1.016899 0 0.002158
+PASS native D+
+Combined browse ms 4538.9 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 1.316827 1.45842 4196876 3.039467 0.346732 0 0
+TIMING advanced 2.560839 2.655277 14768152 5.499762 0.888895 0 0
+list and reopen after restart ms 171.6
+TIMING recover 0.497337 0.589701 2097152 4.021417 0.471706 0 0.025469
+PASS native Combined
+New build first
+C browse ms 3653.3 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 1.661839 1.94831 4196876 2.408448 0.565569 0 0
+TIMING advanced 2.114344 2.769428 14768152 6.661171 0.8437 0 0
+list and reopen after restart ms 46.5
+TIMING recover 0.957024 1.143758 2097152 2.089813 1.012532 0 0.018127
+PASS native C
+D+ browse ms 2877.2 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 1.414358 1.889116 4196876 2.829872 0.327818 0 0
+TIMING advanced 3.854813 4.943471 14768152 3.653617 0.953537 0 0
+list and reopen after restart ms 554.8
+TIMING recover 1.974571 2.595711 2097152 1.012878 1.570467 0 0.025786
+PASS native D+
+Combined browse ms 2961.1 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 1.342224 1.714099 4196876 2.981956 0.505481 0 0
+TIMING advanced 3.214855 3.881802 14768152 4.380915 0.859299 0 0
+list and reopen after restart ms 29.6
+TIMING recover 0.224126 0.237219 2097152 8.923539 0.222517 0 0.001034
+PASS native Combined
+
+Folder requests for 7b08c1d
+mode source depth path_length elapsed_s CPU_s requested_bytes read_s requested_MiB/s
+C drive depth 0 0.1505 0.0525 312870 0.00011 1.983
+C drive depth 1 0.0083 0.0095 42514 2e-05 4.886
+C drive depth 2 0.0079 0.0095 44562 2e-05 5.386
+C image depth 0 1.032 0.8276 312870 0.38683 0.289
+C image depth 2 0.1359 0.1522 44562 0.07133 0.313
+D+ drive depth 0 0.2365 0.081 312870 0.00012 1.262
+D+ drive depth 1 0.0147 0.0138 42514 2e-05 2.757
+D+ drive depth 2 0.0086 0.0083 44562 2e-05 4.928
+D+ image depth 0 1.0473 0.892 312870 0.35738 0.285
+D+ image depth 2 0.5409 0.5613 44562 0.31119 0.079
+Combined drive depth 0 0.2331 0.0635 312870 0.00032 1.28
+Combined drive depth 1 0.0083 0.0106 42514 2e-05 4.867
+Combined drive depth 2 0.0125 0.0101 44562 2e-05 3.402
+Combined image depth 0 0.4741 0.3692 312870 0.17865 0.629
+Combined image depth 2 0.248 0.2362 44562 0.16825 0.171
+
+FAT16 browse, scan, restart with saved results and verified export for 7b08c1d
+TIMING stage elapsed_s cpu_s requested_bytes requested_MiB/s read_s writer_wait_s verify_s
+Input file reads include checks and can overlap other work. Additional output-source reads may also be counted by the writer.
+Old build first
+C browse ms 6195.9 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 2.125321 2.674118 4196876 1.883223 0.733824 0 0
+TIMING advanced 4.305168 4.70068 14768664 3.271532 1.135139 0 0
+list and reopen after restart ms 250.1
+TIMING recover 2.835289 3.524025 2097152 0.705395 3.6731 0 0.00187
+PASS native C
+D+ browse ms 5256.9 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 1.239068 1.512153 4196876 3.230213 0.451718 0 0
+TIMING advanced 3.779055 4.374061 14768664 3.726989 1.368642 0 0
+list and reopen after restart ms 208.1
+TIMING recover 1.945755 2.331951 2097152 1.027879 2.013047 0 0.046054
+PASS native D+
+Combined browse ms 7756.1 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 1.674858 1.747333 4196876 2.389727 0.541432 0 0
+TIMING advanced 3.771068 4.290137 14768664 3.734882 1.579013 0 0
+list and reopen after restart ms 42.5
+TIMING recover 0.897831 1.036086 2097152 2.22759 1.153465 0 0.003045
+PASS native Combined
+New build first
+C browse ms 4245.8 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 3.575409 4.745886 4196876 1.119439 1.012347 0 0
+TIMING advanced 3.279005 3.966177 14768664 4.295357 1.015736 0 0
+list and reopen after restart ms 137.1
+TIMING recover 0.58043 0.740874 2097152 3.445721 0.501174 0 0.007813
+PASS native C
+D+ browse ms 4496.7 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 0.957161 1.128382 4196876 4.181587 0.158353 0 0
+TIMING advanced 3.597323 4.600049 14768664 3.915271 0.817351 0 0
+list and reopen after restart ms 35.3
+TIMING recover 0.739368 0.929654 2097152 2.705013 0.822761 0 0.00543
+PASS native D+
+Combined browse ms 5478.4 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 1.436244 1.965875 4196876 2.786749 0.614682 0 0
+TIMING advanced 1.252594 1.416473 14768664 11.244262 0.327017 0 0
+list and reopen after restart ms 85.3
+TIMING recover 0.382663 0.439436 2097152 5.226536 0.340268 0 0.009689
+PASS native Combined
+
+Comparative browse and scan runs
+
+Folder requests for b38bde4
+mode source depth path_length elapsed_s CPU_s requested_bytes read_s requested_MiB/s
+C drive depth 0 0.3528 0.1174 312870 0.00011 0.846
+C drive depth 1 0.0378 0.0594 42514 2e-05 1.072
+C drive depth 2 0.0101 0.0059 44562 2e-05 4.213
+C image depth 0 3.3874 3.4704 312870 1.03015 0.088
+C image depth 2 0.2683 0.2797 44562 0.17195 0.158
+D+ drive depth 0 0.4644 0.1431 312870 0.00013 0.643
+D+ drive depth 1 0.0163 0.0233 42514 2e-05 2.492
+D+ drive depth 2 0.0175 0.0217 44562 2e-05 2.424
+D+ image depth 0 1.3911 1.123 312870 0.40425 0.214
+D+ image depth 2 0.1678 0.1695 44562 0.08092 0.253
+Combined drive depth 0 0.5571 0.1606 312870 0.001 0.536
+Combined drive depth 1 0.0096 0.0102 42514 2e-05 4.238
+Combined drive depth 2 0.0071 0.0076 44562 2e-05 5.986
+Combined image depth 0 0.5334 0.4117 312870 0.20202 0.559
+Combined image depth 2 0.1976 0.2041 44562 0.10404 0.215
+
+FAT16 image workflow b38bde4
+TIMING stage elapsed_s cpu_s requested_bytes requested_MiB/s read_s writer_wait_s verify_s
+Verified input includes checks. Additional export reads can be counted both by the writer and by the source.
+Old build first
+C browse ms 2564.4 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 0.854847 0.983164 4196876 4.682068 0.315143 0 0
+TIMING advanced 1.500665 1.742466 14768152 9.38518 0.352803 0 0
+list and reopen after restart ms 86.4
+TIMING recover 0.502188 0.587117 2097152 3.982571 0.497248 0 0.001108
+PASS native C
+D+ browse ms 3920.6 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 2.787694 3.009737 4196876 1.435758 0.797329 0 0
+TIMING advanced 2.207521 2.648547 14768152 6.38001 0.734623 0 0
+list and reopen after restart ms 73.6
+TIMING recover 0.898454 1.069185 2097152 2.226047 1.016899 0 0.002158
+PASS native D+
+Combined browse ms 4538.9 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 1.316827 1.45842 4196876 3.039467 0.346732 0 0
+TIMING advanced 2.560839 2.655277 14768152 5.499762 0.888895 0 0
+list and reopen after restart ms 171.6
+TIMING recover 0.497337 0.589701 2097152 4.021417 0.471706 0 0.025469
+PASS native Combined
+New build first
+C browse ms 3653.3 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 1.661839 1.94831 4196876 2.408448 0.565569 0 0
+TIMING advanced 2.114344 2.769428 14768152 6.661171 0.8437 0 0
+list and reopen after restart ms 46.5
+TIMING recover 0.957024 1.143758 2097152 2.089813 1.012532 0 0.018127
+PASS native C
+D+ browse ms 2877.2 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 1.414358 1.889116 4196876 2.829872 0.327818 0 0
+TIMING advanced 3.854813 4.943471 14768152 3.653617 0.953537 0 0
+list and reopen after restart ms 554.8
+TIMING recover 1.974571 2.595711 2097152 1.012878 1.570467 0 0.025786
+PASS native D+
+Combined browse ms 2961.1 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 1.342224 1.714099 4196876 2.981956 0.505481 0 0
+TIMING advanced 3.214855 3.881802 14768152 4.380915 0.859299 0 0
+list and reopen after restart ms 29.6
+TIMING recover 0.224126 0.237219 2097152 8.923539 0.222517 0 0.001034
+PASS native Combined
+
+Folder requests for 7b08c1d
+mode source depth path_length elapsed_s CPU_s requested_bytes read_s requested_MiB/s
+C drive depth 0 0.1505 0.0525 312870 0.00011 1.983
+C drive depth 1 0.0083 0.0095 42514 2e-05 4.886
+C drive depth 2 0.0079 0.0095 44562 2e-05 5.386
+C image depth 0 1.032 0.8276 312870 0.38683 0.289
+C image depth 2 0.1359 0.1522 44562 0.07133 0.313
+D+ drive depth 0 0.2365 0.081 312870 0.00012 1.262
+D+ drive depth 1 0.0147 0.0138 42514 2e-05 2.757
+D+ drive depth 2 0.0086 0.0083 44562 2e-05 4.928
+D+ image depth 0 1.0473 0.892 312870 0.35738 0.285
+D+ image depth 2 0.5409 0.5613 44562 0.31119 0.079
+Combined drive depth 0 0.2331 0.0635 312870 0.00032 1.28
+Combined drive depth 1 0.0083 0.0106 42514 2e-05 4.867
+Combined drive depth 2 0.0125 0.0101 44562 2e-05 3.402
+Combined image depth 0 0.4741 0.3692 312870 0.17865 0.629
+Combined image depth 2 0.248 0.2362 44562 0.16825 0.171
+
+FAT16 image workflow 7b08c1d
+TIMING stage elapsed_s cpu_s requested_bytes requested_MiB/s read_s writer_wait_s verify_s
+Verified input includes checks. Additional export reads can be counted both by the writer and by the source.
+Old build first
+C browse ms 6195.9 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 2.125321 2.674118 4196876 1.883223 0.733824 0 0
+TIMING advanced 4.305168 4.70068 14768664 3.271532 1.135139 0 0
+list and reopen after restart ms 250.1
+TIMING recover 2.835289 3.524025 2097152 0.705395 3.6731 0 0.00187
+PASS native C
+D+ browse ms 5256.9 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 1.239068 1.512153 4196876 3.230213 0.451718 0 0
+TIMING advanced 3.779055 4.374061 14768664 3.726989 1.368642 0 0
+list and reopen after restart ms 208.1
+TIMING recover 1.945755 2.331951 2097152 1.027879 2.013047 0 0.046054
+PASS native D+
+Combined browse ms 7756.1 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 1.674858 1.747333 4196876 2.389727 0.541432 0 0
+TIMING advanced 3.771068 4.290137 14768664 3.734882 1.579013 0 0
+list and reopen after restart ms 42.5
+TIMING recover 0.897831 1.036086 2097152 2.22759 1.153465 0 0.003045
+PASS native Combined
+New build first
+C browse ms 4245.8 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 3.575409 4.745886 4196876 1.119439 1.012347 0 0
+TIMING advanced 3.279005 3.966177 14768664 4.295357 1.015736 0 0
+list and reopen after restart ms 137.1
+TIMING recover 0.58043 0.740874 2097152 3.445721 0.501174 0 0.007813
+PASS native C
+D+ browse ms 4496.7 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 0.957161 1.128382 4196876 4.181587 0.158353 0 0
+TIMING advanced 3.597323 4.600049 14768664 3.915271 0.817351 0 0
+list and reopen after restart ms 35.3
+TIMING recover 0.739368 0.929654 2097152 2.705013 0.822761 0 0.00543
+PASS native D+
+Combined browse ms 5478.4 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 1.436244 1.965875 4196876 2.786749 0.614682 0 0
+TIMING advanced 1.252594 1.416473 14768664 11.244262 0.327017 0 0
+list and reopen after restart ms 85.3
+TIMING recover 0.382663 0.439436 2097152 5.226536 0.340268 0 0.009689
+PASS native Combined
+
+2bc7070 and b4d889e share the same recovery backend. The latter also corrects late browser replies.
+Local verification after adjusting PhotoRec scheduling and avoiding the duplicate header read.
+C browse ms 13952.0 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 7.669989 7.095245 4196876 0.521833 2.802827 0 0
+TIMING advanced 7.698429 6.653369 14768152 1.829465 2.735196 0 0
+list and reopen after restart ms 244.0
+TIMING recover 3.086344 2.658236 2097152 0.648016 3.943311 0 0.039855
+PASS native C
+D+ browse ms 6278.4 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 2.122315 2.021605 4196876 1.88589 0.536627 0 0
+TIMING advanced 2.012561 2.052152 14768152 6.998053 0.733912 0 0
+list and reopen after restart ms 128.0
+TIMING recover 0.307364 0.315024 2097152 6.506949 0.309182 0 0.00179
+PASS native D+
+Combined browse ms 3635.7 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 2.321829 2.547082 4196876 1.723836 0.852143 0 0
+TIMING advanced 3.132233 3.358016 14768152 4.496475 1.074946 0 0
+list and reopen after restart ms 113.2
+TIMING recover 2.310525 1.981415 2097152 0.865604 2.694325 0 0.016389
+PASS native Combined
+
+Final comparison | repeated FAT image workflows in ABBA order
+
+Original application sources (local 84c3e66)
+C browse ms 11275.1 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 1.512188 1.57558 4196876 2.646796 0.39496 0 0
+TIMING advanced 12.334732 12.60065 14768152 1.141817 3.662716 0 0
+list and reopen after restart ms 311.2
+TIMING recover 2.943957 2.832379 2097152 0.679358 3.666452 0 0.005363
+PASS native C
+D+ browse ms 3690.1 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 1.552359 1.768919 4196876 2.578304 0.550874 0 0
+TIMING advanced 1.549011 1.592309 14768152 9.092261 0.411135 0 0
+list and reopen after restart ms 48.6
+TIMING recover 0.333302 0.407185 2097152 6.000571 0.343635 0 0.004782
+PASS native D+
+Combined browse ms 4300.6 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 1.285576 1.391136 4196876 3.113355 0.455587 0 0
+TIMING advanced 4.391972 4.808542 14768152 3.206761 1.682111 0 0
+list and reopen after restart ms 160.2
+TIMING recover 0.556836 0.575756 2097152 3.591721 0.476231 0 0.001984
+PASS native Combined
+C browse ms 6472.8 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 2.193916 2.703003 4196876 1.824342 0.707318 0 0
+TIMING advanced 2.437309 2.804206 14768152 5.778506 0.527004 0 0
+list and reopen after restart ms 60.9
+TIMING recover 0.855274 0.937406 2097152 2.338433 0.970604 0 0.004933
+PASS native C
+D+ browse ms 9715.9 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 3.182208 3.148374 4196876 1.25776 1.252772 0 0
+TIMING advanced 4.286689 4.412997 14768152 3.285521 1.174854 0 0
+list and reopen after restart ms 138.8
+TIMING recover 1.575302 1.523134 2097152 1.269598 1.372728 0 0.027823
+PASS native D+
+Combined browse ms 4850.2 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 0.980199 1.05288 4196876 4.083308 0.261032 0 0
+TIMING advanced 0.951522 1.033606 14768152 14.801558 0.290078 0 0
+list and reopen after restart ms 42.4
+TIMING recover 1.086741 1.465025 2097152 1.840365 1.099821 0 0.027183
+PASS native Combined
+
+0e7e054
+C browse ms 6563.5 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 4.905267 5.302795 4196876 0.81595 1.613328 0 0
+TIMING advanced 4.907357 4.83484 14768152 2.869978 1.324838 0 0
+list and reopen after restart ms 148.6
+TIMING recover 1.744344 2.004803 2097152 1.146563 2.093626 0 0.005925
+PASS native C
+D+ browse ms 3790.8 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 0.737035 0.936272 4196876 5.430477 0.195901 0 0
+TIMING advanced 3.12033 3.848942 14768152 4.513628 1.072701 0 0
+list and reopen after restart ms 192.8
+TIMING recover 1.398927 1.556775 2097152 1.429667 1.408977 0 0.003445
+PASS native D+
+Combined browse ms 7321.2 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 2.639395 2.811773 4196876 1.516428 0.755333 0 0
+TIMING advanced 5.113006 5.506516 14768152 2.754545 1.210748 0 0
+list and reopen after restart ms 130.8
+TIMING recover 0.927395 1.056403 2097152 2.156578 0.935387 0 0.004557
+PASS native Combined
+C browse ms 5961.7 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 3.19354 3.671306 4196876 1.253297 1.201244 0 0
+TIMING advanced 4.061397 4.677535 14768152 3.467774 0.878908 0 0
+list and reopen after restart ms 143.2
+TIMING recover 1.096066 1.351181 2097152 1.824707 1.062602 0 0.021574
+PASS native C
+D+ browse ms 5555.2 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 0.942532 1.17482 4196876 4.246488 0.211352 0 0
+TIMING advanced 2.808919 3.264118 14768152 5.014031 0.858734 0 0
+list and reopen after restart ms 63.5
+TIMING recover 1.922326 2.32296 2097152 1.040406 1.919342 0 0.025718
+PASS native D+
+Combined browse ms 5793.2 ['volume-01', 'DOCS', 'HELLO.TXT']
+TIMING fast 2.892789 3.365465 4196876 1.383597 1.405496 0 0
+TIMING advanced 3.256081 3.931885 14768152 4.325447 0.909578 0 0
+list and reopen after restart ms 1030.7
+TIMING recover 1.177405 1.484619 2097152 1.698651 1.135976 0 0.003829
+PASS native Combined

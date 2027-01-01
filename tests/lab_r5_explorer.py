@@ -1,5 +1,6 @@
 """Drive a real Chromium page against FastAPI's HTTPS TestClient (generated media)."""
 import os
+import time
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 
@@ -15,8 +16,13 @@ def browser(client, image, output, method):
         page.set_default_timeout(20000)
         errors=[]
         page.on("pageerror",lambda e: errors.append(str(e)))
+        occupied=False
         def serve(route):
             request=route.request
+            if (occupied and request.url.endswith('/api/usb') and request.method=='POST'
+                    and request.post_data_json.get('action')=='browse'):
+                route.fulfill(status=409,json=dict(detail="Waiting for a free folder reader."))
+                return
             response=client.request(request.method,request.url,content=request.post_data_buffer,
                                     headers={"content-type":"application/json"} if request.post_data else {})
             headers={k:v for k,v in response.headers.items() if k not in ('content-encoding','content-length','transfer-encoding')}
@@ -28,7 +34,17 @@ def browser(client, image, output, method):
             page.goto("https://testserver/?image="+image+"#browser")
             files=page.locator('#files')
             tree=page.locator('#tree')
+            expect(files).to_contain_text("DOCS",timeout=30000)
+            tree.get_by_text("All volumes",exact=True).click()
+            expect(files).to_contain_text("iso9660",timeout=30000)
+            files.get_by_role("button",name="iso9660").click()
+            expect(files).to_contain_text("DOCS",timeout=30000)
+            occupied=True
             files.get_by_text("DOCS",exact=True).click()
+            files.get_by_text("Cancel wait",exact=True).click()
+            expect(files).to_contain_text("Waiting cancelled.")
+            occupied=False
+            files.get_by_text("Open folder",exact=True).click()
             expect(files).to_contain_text("HELLO.TXT")
             files.get_by_text('Preview',exact=True).click()
             assert files.locator("pre").text_content().encode()==PAYLOAD
@@ -48,8 +64,57 @@ def browser(client, image, output, method):
             tree.get_by_text("Xel imports",exact=True).click()
             files.get_by_text("Documents",exact=True).click()
             expect(files).to_contain_text("HELLO.TXT")
+            before=page.evaluate('localStorage.getItem("xel-default-folder")')
+            files.get_by_text("Save shortcut",exact=True).click()
+            forget=files.get_by_role('button',name="Forget shortcut to Documents",exact=True)
+            expect(forget).to_be_visible(timeout=30000)
+            files.get_by_text("Refresh folder",exact=True).click()
+            expect(forget).to_be_visible(timeout=30000)
+            expect(files).to_contain_text("HELLO.TXT",timeout=30000)
+            tree.get_by_text("Xel imports",exact=True).click()
+            expect(files).to_contain_text("sample.img",timeout=30000)
+            expect(forget).to_be_visible(timeout=30000)
+            forget.locator("xpath=preceding-sibling::button[1]").click()
+            expect(files).not_to_contain_text("sample.img",timeout=30000)
+            expect(files).to_contain_text("HELLO.TXT",timeout=30000)
+            expect(forget).to_be_visible(timeout=30000)
+            assert page.url.endswith("#browser")
+            assert page.evaluate('localStorage.getItem("xel-default-folder")')==before
+            forget.click()
+            expect(files.get_by_text("Save shortcut",exact=True)).to_be_visible(timeout=30000)
+            assert page.evaluate('localStorage.getItem("xel-default-folder")')==before
             assert (output/'Documents'/'HELLO.TXT').read_bytes()==PAYLOAD
             assert page.url.endswith("#browser")
+            # Page a real destination, then page the file itself. These pairs
+            # have the same labels, but control different positions.
+            many=output/'Documents'/'Many'
+            many.mkdir()
+            for n in range(100):
+                (many/f'entry-{n:03}.txt').write_text(str(n))
+            raw=b'A'*65536+b'last page'
+            (many/'last.txt').write_bytes(raw)
+            files.get_by_text('Refresh folder',exact=True).click()
+            files.get_by_text('Many',exact=True).click()
+            expect(files).to_contain_text('entry-099.txt',timeout=30000)
+            expect(files).not_to_contain_text('last.txt')
+            files.get_by_text('Next',exact=True).click()
+            expect(files).to_contain_text('last.txt')
+            files.get_by_text('Preview',exact=True).click()
+            expect(files.locator('pre')).to_have_text('A'*65536)
+            files.get_by_text('Next',exact=True).click()
+            expect(files.locator('pre')).to_have_text('last page')
+            files.get_by_text('Previous',exact=True).click()
+            expect(files.locator('pre')).to_have_text('A'*65536)
+            files.get_by_text('Back to folder',exact=True).click()
+            expect(files).to_contain_text('entry-000.txt',timeout=30000)
+            files.get_by_text('Next',exact=True).click()
+            files.get_by_text('Previous',exact=True).click()
+            expect(files).to_contain_text('entry-000.txt',timeout=30000)
+            files.get_by_text('Up',exact=True).click()
+            expect(files).to_contain_text('HELLO.TXT')
+            assert (many/'last.txt').read_bytes()==raw
+            assert page.evaluate('localStorage.getItem("xel-default-folder")')==before
+            print('PASS folder and preview paging in Explorer',method,flush=True)
             files.get_by_text("New folder",exact=True).click()
             page.locator('#explorer-name').fill('NeverCreated')
             page.locator('#folder-cancel').click()
@@ -67,8 +132,15 @@ def browser(client, image, output, method):
             expect(page.locator('#explorer-storage #rescan')).to_be_visible()
             page.locator('#rescan').click()
             page.locator('#new-destination').fill('Shelves')
-            page.locator('#add-destination button').click()
-            expect(page.locator('#destination-status')).to_contain_text('Shelves')
+            started=time.monotonic()
+            with page.expect_response(lambda r:r.url.endswith('/api/usb') and r.request.method=='POST'
+                                      and r.request.post_data_json.get('action')=='save-location'
+                                      and r.request.post_data_json.get('parts')==['Shelves']) as saved:
+                page.locator('#add-destination button').click()
+            assert saved.value.ok
+            expect(page.locator('#destination-status')).to_contain_text('Shelves',timeout=30000)
+            print('Seconds from click to confirmed destination',method,round(time.monotonic()-started,3),flush=True)
+            assert page.evaluate('JSON.parse(localStorage.getItem("xel-default-folder")).parts')==['Shelves']
             assert (output/'Shelves').is_dir()
             page.locator('#explorer-storage').get_by_text('Done').click()
             expect(page.locator('#explorer-storage')).not_to_be_visible()

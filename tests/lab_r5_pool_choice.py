@@ -1,6 +1,7 @@
 """Check the current-pool indicator and explicit root choice on disposable storage."""
 import json
 import os
+from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 from test_r5_explorer import Explorer
 
@@ -26,6 +27,8 @@ def check(client, image, output, method):
         pools=page.locator('#pools')
         selected=pools.get_by_text('Selected',exact=True)
         selected.click(timeout=20000)
+        if os.getenv('RECOVERY_GALLERY'):
+            page.screenshot(path=Path(os.environ['RECOVERY_GALLERY'])/(method+'-pool.png'))
         stored='localStorage.getItem("xel-default-folder")'
         assert json.loads(page.evaluate(stored) or '{}').get('parts')==['Chosen'], 'Indicator cleared default'
         expect(page.locator('#path')).to_contain_text('Chosen')

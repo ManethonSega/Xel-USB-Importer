@@ -4,13 +4,15 @@ Use a connected USB drive to copy files, save a whole disk image or look for del
 
 ## TrueNAS 25.10
 
-[Setup guide](docs/TRUENAS.md) · [R5 screenshots](docs/screenshots/run23hr5/README.md) · [32 requirements and audit](docs/R5_SERVER.md) · [Resume screenshots](docs/screenshots/run23hr4/README.md) · [Other screenshots](docs/screenshots/run23hr3/README.md) · [R4 resume tests](docs/RUN_23H_R4.md) · [Windows and Linux](#desktop-options-w-and-l)
+[Setup guide](docs/TRUENAS.md) · [R5 screenshots](docs/screenshots/run23hr5/README.md) · [32 requirements and audit](docs/R5_ACCEPTANCE.md) · [Resume screenshots](docs/screenshots/run23hr4/README.md) · [Other screenshots](docs/screenshots/run23hr3/README.md) · [R4 resume tests](docs/RUN_23H_R4.md) · [Windows and Linux](#desktop-options-w-and-l)
 
-**[Xel-USB-Importer-TrueNAS-25.10-Setup.zip](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53157787717/artifacts/18409348000)** · Run 23H-R5 · Sign into GitHub if prompted. Keep a local copy of the complete ZIP. The GitHub artifact is scheduled to expire on 1 April 2027. Open **Open me first.html** from this ZIP. For an existing installation, finish active jobs, keep the same USB method and choose **3 · Update**. [R5 setup guide](docs/TRUENAS.md) · [Check the included guide](docs/screenshots/run23hr5/R5-guide.png)
+**[Xel-USB-Importer-TrueNAS-25.10-Setup.zip](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53176027373/artifacts/18416451528)** · Run 23H-R5 · Sign into GitHub if prompted. Keep a local copy of the complete ZIP. The GitHub artifact is scheduled to expire on 1 April 2027. Open **Open me first.html** from this ZIP. For an existing installation, finish active jobs, keep the same USB method and choose **3 · Update**. [R5 setup guide](docs/TRUENAS.md) · [Check the included guide](docs/screenshots/run23hr5/R5-guide.png)
 
-ZIP SHA-256 `377c668da64d848790bf5681bbafe5574d9b6b6f79c9e51a0125095e7105a418`
+ZIP SHA-256 `ad43831ed90bbbfb1431c343cb50e84d06b4bf247b04d2700b881f763a6be524`
 
-[Button guide](docs/RUN_23H_R5_CONTROLS.md) · [Workflow checks](docs/evidence/run23hr5/server-journeys.txt) · [Installer verification](docs/evidence/run23hr5/server-setup.txt)
+[Button guide](docs/RUN_23H_R5_CONTROLS.md) · [Workflow checks](docs/evidence/run23hr5/acceptance.txt) · [Installer verification](docs/evidence/run23hr5/acceptance-setup.txt)
+
+**Test scope.** [27 checks passed and five remain partial](docs/R5_ACCEPTANCE.md). Jobs continued with the browser closed in C, D+ and Combined. Remaining checks cover conditional controls, browsing under variable load and a separate PC shutdown followed by a TrueNAS login. The [measurement log](docs/evidence/run23hr5/acceptance-performance.txt) uses generated sources.
 
 ### Choose the right workspace
 
@@ -18,6 +20,7 @@ ZIP SHA-256 `377c668da64d848790bf5681bbafe5574d9b6b6f79c9e51a0125095e7105a418`
 | --- | --- |
 | Copy existing files from USB or a saved image | **File explorer**. Choose the source, open a folder, select items and confirm the destination. |
 | See what is already in a pool | **File explorer → Destinations**. Open the pool and folder. **New folder** creates one here. **Use for new transfers** explicitly changes your default. |
+| Reset a destination to its pool root | In **Settings → Storage pools**, choose **Use pool root**. **Selected** only identifies the current pool. Existing jobs keep their destinations. |
 | Find missing files | **Deleted-file recovery**. Choose a drive or image, run a search, preview matches and recover selected files on this page. |
 | Revisit an earlier search | Select the same image in **Deleted-file recovery**, then **Open saved results → Open results**. |
 | Keep a sector copy for later | **Connected drives → Create disk image**. Keep the original connected until the image is verified and the drive is released. |
@@ -33,7 +36,7 @@ ZIP SHA-256 `377c668da64d848790bf5681bbafe5574d9b6b6f79c9e51a0125095e7105a418`
 
 A scan finds candidates. Choose **Recover selected** to save files. A running export continues after you leave. A server shutdown, a removed source or a full pool can interrupt work.
 
-[![Four active images and one queued on TrueNAS](docs/screenshots/run23hr5/Combined-live.png)](docs/R5_SERVER.md)
+[![Four active images and one queued on TrueNAS](docs/screenshots/run23hr5/Combined-live.png)](docs/R5_ACCEPTANCE.md)
 
 ### Resume an interrupted image
 
@@ -71,7 +74,7 @@ Choose **0** at first-time storage selection to browse first. Setup option **7**
 
 Open **Apps → Xel USB Importer → Web UI** in TrueNAS. Xel opens directly. **Anyone who can reach Xel can read files, start jobs, change resources, see storage pools, create Xel storage and permanently delete saved images.** Keep it on your private network. The setup command still uses TrueNAS administrator access.
 
-[![Explorer showing a folder on a connected drive](docs/screenshots/run23hr5/Combined-browser.png)](docs/screenshots/run23hr3/README.md)
+[![Explorer showing a folder on a connected drive](docs/screenshots/run23hr5/Combined-browser.png)](docs/screenshots/run23hr5/README.md)
 
 ### Choose a pool or folder
 
@@ -108,7 +111,7 @@ Choose **File explorer → Saved images** or **Browse and copy in File Explorer*
 
 [Storage](docs/screenshots/run23hr3/C-reconnect.png) · [Saved image](docs/screenshots/run23hr3/D-library-1280.png) · [Delete image only](docs/screenshots/run23hr3/C-delete-image-only.png) · [Phone](docs/screenshots/run23hr3/D-browser-390.png) · [All screenshots](docs/screenshots/run23hr3/README.md)
 
-The [test record](docs/R5_SERVER.md) distinguishes installed software, generated drives, simulated host operations and untested behavior on physical TrueNAS systems.
+The [test record](docs/R5_ACCEPTANCE.md) distinguishes installed software, generated drives, simulated host operations and untested behavior on physical TrueNAS systems.
 
 ### Recover deleted files
 
@@ -122,6 +125,10 @@ Original names and folders depend on surviving filesystem records. A generated n
 4. Choose a destination on this page. Open a folder, type an optional new folder name or choose **Create folder**. Leave the field blank for the current folder. Check the output path. **Recover selected** writes only the selected items. Check skipped files and errors here.
 
 [![Saved results, filter and recovery folder](docs/screenshots/run23hr5/Combined-recovery.png)](docs/screenshots/run23hr5/README.md)
+
+**Saved filters** stores a view within the current result list. **Save results** preserves findings for the image. Use **Review selected paths** to check files across all pages before recovering. Open **Methods and scan details → Inspect source sectors** to examine the bytes around an offset.
+
+If a method fails, **Resume scan** retries incomplete work. You can recover the files already found while keeping the unfinished scan available. If an export stops, use **Retry unfinished files** to continue with the remaining items. If **Image first, then recover** saved your image but could not start the follow-up, use **Transfers → Retry recovery from saved image**. Keep the saved image in place.
 
 **Find lost FAT16 partition** checks for a missing volume formatted with an older filesystem. It also examines gaps beside readable partitions on supported saved images. Use it when that volume is absent. It leaves the partition table untouched. **PhotoRec** looks for file contents. A whole-source search may find existing files too. Free-space search requires a supported FAT16 layout. **Unearth** uses metadata from supported ext4 images. **Hex view** shows raw bytes. The [control guide](docs/RUN_23H_R5_CONTROLS.md) covers the individual tools.
 

@@ -1,5 +1,7 @@
 # Xel USB Importer | Run 23H-R5
 
+**Earlier build.** See the [current acceptance audit and download](R5_ACCEPTANCE.md). The links and measurements below describe the preceding package.
+
 **1 January 2027 · TrueNAS 25.10 · C, D+ and Combined**
 
 [Setup ZIP](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53157787717/artifacts/18409348000) · [Operator guide](TRUENAS.md) · [Screenshots](screenshots/run23hr5/README.md) · [Controls](RUN_23H_R5_CONTROLS.md) · [Build](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53157787717)

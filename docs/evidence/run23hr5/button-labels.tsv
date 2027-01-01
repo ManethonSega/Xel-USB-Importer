@@ -1,0 +1,118 @@
+Route	Panel	Observed label or family	Expected effect	C clicks	D+ clicks	Combined clicks	Suites
+/#browser		Dark mode	Switch appearance and save the browser preference.	1	1	1	history-C, history-Combined, history-D+
+/#browser	add-destination	Create and use destination	Create the specified destination and use it for new work.	2	2	2	explorer, shortcut
+/#browser	browser	All volumes	List volumes for this source.	2	2	2	explorer, shortcut
+/#browser	browser	Back to folder	Close preview and show its parent directory.	5	5	5	explorer, history-C, history-Combined, history-D+, shortcut
+/#browser	browser	Cancel wait	Cancel the pending wait without cancelling other jobs.	2	2	2	explorer, shortcut
+/#browser	browser	Copy selected (1)	Review a copy and its destination before starting.	2	2	2	history-C, history-Combined, history-D+
+/#browser	browser	Copy to… (1)	Review a copy and its destination before starting.	2	2	2	explorer, shortcut
+/#browser	browser	DOCS	Open the requested directory, parent or volume in Explorer.	5	6	5	again-D+, drive_actions, explorer, history-C, history-Combined, history-D+, shortcut
+/#browser	browser	Documents	Open the requested directory, parent or volume in Explorer.	3	3	3	explorer, shortcut
+/#browser	browser	Forget shortcut to Documents	Forget the shortcut. Keep its folder.	2	2	2	explorer, shortcut
+/#browser	browser	Manage storage pools	Show storage management inside Explorer.	2	2	2	explorer, shortcut
+/#browser	browser	Many	Open the requested directory, parent or volume in Explorer.	2	2	2	explorer, shortcut
+/#browser	browser	New folder	Open the new folder dialog.	4	4	4	explorer, shortcut
+/#browser	browser	Next	Change the current listing page or preview byte range.	6	6	6	explorer, shortcut
+/#browser	browser	Open folder	Try the folder again.	2	2	2	explorer, shortcut
+/#browser	browser	Preview	Preview the selected entry without exporting it.	5	5	5	explorer, history-C, history-Combined, history-D+, shortcut
+/#browser	browser	Previous	Change the current listing page or preview byte range.	4	4	4	explorer, shortcut
+/#browser	browser	Refresh folder	Read the current folder again.	4	4	4	explorer, shortcut
+/#browser	browser	Save shortcut	Save a shortcut without changing the default destination.	2	2	2	explorer, shortcut
+/#browser	browser	Up	Open the requested directory, parent or volume in Explorer.	4	4	4	explorer, shortcut
+/#browser	browser	Use for new transfers	Use this location for new transfers.	2	2	2	explorer, shortcut
+/#browser	browser	Xel imports	Open the requested directory, parent or volume in Explorer.	4	4	4	explorer, shortcut, sort_profiles
+/#browser	browser	volume-05 · iso9660	Open the requested directory, parent or volume in Explorer.	2	2	2	explorer, shortcut
+/#browser	explorer-storage	Done	Close storage management and return to the same folder.	2	2	2	explorer, shortcut
+/#browser	search	Search	Search within the displayed source.	1	1	1	history-C, history-Combined, history-D+
+/#drives		All	Filter Combined inventory without changing permissions.	0	0	1	drive_actions
+/#drives		Block	Block this source.	1	1	1	drive_actions
+/#drives		Browse	Open the selected drive in Explorer.	2	2	2	drive_actions, history-C, history-Combined, history-D+
+/#drives		Card	Filter Combined inventory without changing permissions.	0	0	1	drive_actions
+/#drives		Copy all files	Review a copy and its destination before starting.	2	2	2	drive_actions, history-C, history-Combined, history-D+
+/#drives		Create disk image	Review disk image settings.	8	11	9	again-D+, drive_actions, history-C, history-Combined, history-D+, live, queue, revoke
+/#drives		Edit label	Prompt for the drive label.	1	1	1	drive_actions
+/#drives		Find deleted files	Open recovery with this source selected.	2	2	3	drive_actions, live
+/#drives		Image first, then recover	Review imaging with automatic recovery after verification.	2	2	2	chain, drive_actions
+/#drives		Reconnect Card	Check or restore the indicated USB service.	0	0	1	drive_actions
+/#drives		Reconnect Standard USB	Check or restore the indicated USB service.	0	0	1	drive_actions
+/#drives		Recover deleted files	Open recovery with this source selected.	2	2	3	drive_actions, live
+/#drives		Release drive	Release the specified drive.	1	1	1	drive_actions
+/#drives		Reopen	Request access to the released drive again.	1	1	1	drive_actions
+/#drives		Repair USB service	Check or restore the indicated USB service.	2	2	1	drive_actions, history-C, history-Combined, history-D+
+/#drives		Revoke access	Withdraw current drive access.	1	1	1	revoke
+/#drives		Standard USB	Filter Combined inventory without changing permissions.	0	0	1	drive_actions
+/#drives		Unblock	Remove the block on this drive.	1	1	1	drive_actions
+/#drives	copy-form	Album	Open a child in the job destination picker.	1	1	1	history-C, history-Combined, history-D+
+/#drives	copy-form	sega tries	Open a child in the job destination picker.	6	9	6	again-D+, chain, history-C, history-Combined, history-D+, queue, revoke
+/#home		View results	Open the specified server session. Do not start it again.	1	1	1	recovery
+/#home		View transfer	Show the matching transfer.	1	1	1	queue
+/#jobs		Active	Filter the displayed jobs.	1	1	1	drive_actions
+/#jobs		All	Filter the displayed jobs.	2	3	2	again-D+, drive_actions, history-C, history-Combined, history-D+
+/#jobs		Completed	Filter the displayed jobs.	1	1	1	drive_actions
+/#jobs		Light mode	Switch appearance and save the browser preference.	1	1	1	history-C, history-Combined, history-D+
+/#jobs		Move first	Reorder the selected queued job.	1	1	1	queue
+/#jobs		Needs attention	Filter the displayed jobs.	1	1	1	drive_actions
+/#jobs		Pause	Pause the selected job and keep saved work.	1	1	1	queue
+/#jobs		Remove from history	Remove this history entry from view. Preserve outputs.	1	2	1	again-D+, history-C, history-Combined, history-D+
+/#jobs		Resume	Continue the existing transfer after validation.	2	2	2	again-D+, history-C, history-Combined, queue
+/#jobs		Retry recovery from saved image	Retry the recovery handoff using the completed image.	1	1	1	chain
+/#jobs		Scheduled	Filter the displayed jobs.	3	4	3	again-D+, drive_actions, history-C, history-Combined, history-D+
+/#jobs		Stop	Stop the selected job.	2	4	2	again-D+, history-C, history-Combined, history-D+
+/#preferences	add-destination	Create and use destination	Create the specified destination and use it for new work.	1	1	1	history-C, history-Combined, history-D+
+/#preferences	preferences	Reconnect Trial	Reconnect or request the selected private storage area.	1	1	1	history-C, history-Combined, history-D+
+/#preferences	preferences	Repair USB service	Check or restore the indicated USB service.	1	1	1	drive_actions
+/#preferences	preferences	Set up Studio	Reconnect or request the selected private storage area.	1	1	1	provision
+/#preferences/folders	destination	Forget shortcut	Forget the shortcut. Keep its folder.	2	2	2	explorer, shortcut
+/#preferences/folders	destination	Shelves / Small	Open the saved location in Settings.	2	2	2	explorer, shortcut
+/#preferences/folders	mkdir	Create folder	Create a folder within the selected destination.	2	2	2	explorer, shortcut
+/#preferences/limits	limits	Apply settings	Apply workload settings.	2	2	2	vm
+/#preferences/limits	vm-form	Resize VM and restart when idle	Request the reviewed VM change when idle.	2	0	2	vm
+/#preferences/pools	preferences	Use for new transfers	Use this location for new transfers.	2	2	2	toggle
+/#preferences/pools	preferences	Use pool root	Explicitly replace the selected subfolder with the pool root.	1	1	1	pool_choice
+/#recovery		0Archives	Toggle this recovery category without changing results.	1	1	1	recovery
+/#recovery		0Audio	Toggle this recovery category without changing results.	1	1	1	recovery
+/#recovery		0Other files	Toggle this recovery category without changing results.	1	1	1	recovery
+/#recovery		0Pictures	Toggle this recovery category without changing results.	1	1	1	recovery
+/#recovery		0Video	Toggle this recovery category without changing results.	1	1	1	recovery
+/#recovery		1Documents	Toggle this recovery category without changing results.	2	2	2	recovery
+/#recovery		Cancel wait	Cancel the pending wait without cancelling other jobs.	1	1	1	recovery
+/#recovery		Preview	Preview the selected entry without exporting it.	5	5	7	live, recovery
+/#recovery		Recover files · Sample disk	Open the specified server session. Do not start it again.	1	1	1	switch
+/#recovery		Reports ›	Open a recovery destination folder.	1	1	1	controls
+/#recovery		Select folder	Select the folder contents for recovery.	1	1	1	controls
+/#recovery		advanced · advanced	Open the specified server session. Do not start it again.	1	1	1	switch
+/#recovery		fast · fast	Open the specified server session. Do not start it again.	1	1	1	switch
+/#recovery		volume-01	Expand or collapse the displayed recovery group.	2	2	2	controls
+/#recovery		volume-01 · Select folder	Select the folder contents for recovery.	1	1	1	controls
+/archive#archive-report-panel	archive-report-panel	Open recovery folder	Open the recovery output folder.	1	1	1	legacy
+/archive#destinations	destinations	Restore	Open the destination folder named Restore.	2	2	2	legacy
+/archive#destinations	mkdir	Create	Create a folder within the selected destination.	1	1	1	legacy
+/archive#history-panel	history-panel	Cancel	Offer cancellation and preserve partial output.	2	2	2	legacy
+/archive#history-panel	history-panel	Move first	Reorder the selected queued job.	1	1	1	legacy
+/archive#history-panel	history-panel	Move last	Reorder the selected queued job.	1	1	1	legacy
+/archive#history-panel	history-panel	Pause	Pause the selected job and keep saved work.	2	2	2	legacy, prior_image
+/archive#history-panel	history-panel	Restart scan	Start a separate retry of the interrupted scan.	1	1	1	legacy
+/archive#history-panel	history-panel	Resume	Legacy sample resume. Reject a missing source and retain the original.	0	1	1	prior_image
+/archive#history-panel	history-panel	Retry in new folder	Offer a new folder. Cancel leaves it absent. Retry creates a separate job.	0	2	2	prior_image
+/archive#history-panel	history-panel	Stop and keep files	Stop the prior import and retain existing files.	2	2	2	legacy, report
+/archive#history-panel	history-panel	Stop automatic continuation	Turn off automatic continuation for this job.	2	2	2	legacy, report
+/archive#history-panel	history-panel	View report	Open this report.	3	3	3	controls, legacy, report
+/archive#history-panel	history-search-form	Search	Search retained reports.	1	1	1	controls
+/archive#image-detail-panel		Dark mode	Switch appearance and save the browser preference.	1	1	1	legacy
+/archive#image-detail-panel		Light mode	Switch appearance and save the browser preference.	1	1	1	legacy
+/archive#image-detail-panel	hex-form	Go to byte	Read the requested byte range.	1	1	1	controls
+/archive#image-detail-panel	image-detail-panel	Change folder	Open the inline destination chooser.	1	1	1	legacy
+/archive#image-detail-panel	image-detail-panel	DOCS	Open the image directory.	3	4	3	again-D+, history-C, history-Combined, history-D+, native
+/archive#image-detail-panel	image-detail-panel	DOCS / HELLO.TXT	Inspect the selected entry.	1	1	1	controls
+/archive#image-detail-panel	image-detail-panel	Pictures1	Filter image results by file type.	1	1	1	legacy
+/archive#image-detail-panel	image-detail-panel	Retry indexing	Retry indexing this saved image.	1	1	1	controls
+/archive#image-detail-panel	image-detail-panel	found-000000000000.png	Inspect the selected entry.	1	1	1	legacy
+/archive#image-detail-panel	image-detail-panel	recovery · completed · View report	Open this report.	1	1	1	legacy
+/archive#library-panel	library-panel	Image library result	Open the selected image record.	7	7	7	history-C, history-Combined, history-D+, legacy, listing
+/archive#library-panel	library-panel	Restore listing	Restore the library listing without writing the image.	2	2	2	history-C, history-Combined, history-D+, listing
+/archive#report-panel	report-panel	Next report page	Page through the current report.	1	1	1	report
+/archive#report-panel	report-panel	Previous report page	Page through the current report.	1	1	1	report
+/archive#reports-start	reports-start	Cancelled	Filter the displayed jobs.	1	1	1	controls
+/archive#reports-start	reports-start	Completed	Filter the displayed jobs.	1	1	1	controls
+/archive#reports-start	reports-start	Failed or interrupted	Filter the displayed jobs.	1	1	1	controls
+/archive#reports-start	reports-start	Search all transfers	Search retained reports.	1	1	1	controls

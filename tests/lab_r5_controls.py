@@ -43,6 +43,18 @@ def browser(client, image, output, method):
                 page.locator('input[value=fast]').check()
                 el('scan').click()
                 expect(el('status')).to_contain_text('Search finished', timeout=60000)
+                group=el('files').locator('.folder-head button[aria-expanded]').first
+                group.click()
+                expect(group).to_have_attribute('aria-expanded','false')
+                expect(el('files').locator('input').first).to_be_hidden()
+                group.click()
+                expect(el('files').locator('input').first).to_be_visible()
+                el('view').select_option('list')
+                el('files').get_by_text('· Select folder',exact=False).first.click()
+                expect(el('selected')).to_contain_text('1 selected')
+                el('clear').click()
+                expect(el('selected')).to_contain_text('0 selected')
+                el('view').select_option('folders')
                 el('files').get_by_text('Select folder',exact=False).first.click()
                 expect(el('selected')).to_contain_text('1 selected')
                 el('filter').fill('not-in-fixture')
@@ -59,7 +71,7 @@ def browser(client, image, output, method):
                 if os.getenv('R5_NATIVE_BUTTONS'):
                     # The normal fixture still has an intact MBR. Discovery must
                     # refuse to reinterpret it, and ext4 must be inapplicable.
-                    for kind,expected in [('partition','Existing readable'),('unearth','Requires a readable ext4'),
+                    for kind,expected in [('partition','0 independently readable FAT16 candidates'),('unearth','Requires a readable ext4'),
                                           ('photorec','PhotoRec · Finished'),('free','FAT16 free space · Finished')]:
                         el('manual').select_option(kind)
                         with page.expect_response(lambda r:r.url.endswith('/api/recovery') and
@@ -73,6 +85,9 @@ def browser(client, image, output, method):
                         assert page.url.endswith('#recovery')
                         print('PASS manual method',method,kind,flush=True)
                     el('manual').select_option('signature')
+                    if os.getenv('R5_MANUAL_ONLY'):
+                        assert not errors,errors
+                        return
                 gate=threading.Event()
                 original=rw.scan.advance
                 def hold(*a,**kw):

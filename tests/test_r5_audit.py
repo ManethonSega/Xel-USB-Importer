@@ -55,7 +55,25 @@ class Audit(unittest.TestCase):
                 app=prepare(Path(work),'C' if method=='C' else 'D+')
                 with (patch.object(usb,'inventory',return_value=[item]), patch.object(usb,'channel',side_effect=channel),
                       patch.object(native_recovery,'available',return_value=False),client(app) as self.c):
-                    session=self.call('scan',connection=item['connection'],mode='advanced')['session']
+                    # A second reader must wait and release the preview slot.
+                    observed=threading.Event()
+                    from xel_importer.recovery_workspace import Task
+                    waiting=Task.waiting
+                    def notice(task,message):
+                        if 'current operation' in message:observed.set()
+                        return waiting(task,message)
+                    with patch.object(Task,'waiting',notice):
+                        with app.state.usb.view(item):
+                            queued=self.call('scan',connection=item['connection'],mode='advanced')['session']
+                            self.assertTrue(observed.wait(8))
+                            self.assertFalse(ready.is_set())
+                            self.call('stop',session=queued)
+                            self.assertFalse(self.wait(queued)['complete'])
+                            self.assertFalse(app.state.jobs.preview_count)
+                            observed.clear()
+                            session=self.call('scan',connection=item['connection'],mode='advanced')['session']
+                            self.assertTrue(observed.wait(8))
+                            self.assertFalse(ready.is_set())
                     try:
                         self.assertTrue(ready.wait(8))
                         self.call('stop',session=session)

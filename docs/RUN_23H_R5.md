@@ -4,7 +4,7 @@
 
 [Setup](TRUENAS.md) · [Screenshots](screenshots/run23hr5/README.md) · [Controls](RUN_23H_R5_CONTROLS.md) · [App revision](https://github.com/ManethonSega/Xel-USB-Importer/tree/8ed2291d62be01c89c4c589835f5090febc29f99) · [Build and installed checks](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53136287116)
 
-> Historical record for the first 29 items. Use the [current 32-item audit and package](R5_SERVER.md) for the latest delivery.
+> Historical record for the first 29 items. Use the [current 32-item audit and package](R5_ACCEPTANCE.md) for the latest delivery.
 
 ## Earlier decision
 

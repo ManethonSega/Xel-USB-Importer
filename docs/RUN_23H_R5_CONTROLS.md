@@ -2,6 +2,10 @@
 
 Applies to the managed TrueNAS app. C and Combined use a VM for the dedicated USB card. Standard USB on D+ and Combined uses the host helper. The table groups buttons with the same effect, including controls that appear only during a job. A label shown in multiple places has the effect for its own row. None of the workflows writes back to the original USB drive.
 
+[105 named controls](evidence/run23hr5/button-ids.tsv) · [Other button labels by context](evidence/run23hr5/button-labels.tsv) · [Browser events](evidence/run23hr5/control-events.tsv) · [Checked outcomes](evidence/run23hr5/control-results.txt)
+
+The two tables show the expected action, click counts by mode and test suites. Names of sample folders and images identify examples. Zero clicks can reflect a different mode. For example, Card and Standard USB filters only appear together in Combined. The [acceptance audit](R5_ACCEPTANCE.md) explains exceptions and the difference between clicking and checking the resulting data.
+
 ## Navigation and live jobs
 
 | Control | Visible result and saved effect |
@@ -44,7 +48,9 @@ Applies to the managed TrueNAS app. C and Combined use a VM for the dedicated US
 | File explorer | Use for new transfers | Remember this exact pool and folder for future jobs in this browser. |
 | File explorer, Settings | Manage storage pools, Scan pools, Done | Show or refresh pool status. Done closes the inline panel in Explorer. |
 | Storage pools | Set up, Reconnect | Request a private Xel area or reconnect the existing one on this pool. Allow time for the service to reconnect. |
-| Storage pools | Selected, Use for new transfers, Create and use destination | Show the current choice, explicitly change the default or create and select a child. |
+| Storage pools | Selected | A status label. Your chosen subfolder stays in effect. |
+| Storage pools | Use pool root | Replace the default subfolder with the root of this pool for new jobs. Existing jobs and files stay where they are. |
+| Storage pools | Use for new transfers, Create and use destination | Explicitly change the default or create and select a child. |
 | Settings → Folders | Import location, folder, Up, Save this destination, Forget shortcut, Create folder | Select the working path, manage shortcuts or create a subfolder. Forgetting a shortcut keeps its folder. |
 | Settings | Standard USB switch, Repair USB service | Control the host helper or ask for a connection check. Dedicated card access is independent of the switch. |
 | Settings → Performance | Profile, CPU, memory, transfers, priority, shared speed, Apply settings | Review and apply app limits. Blank speed is unlimited. Check whether a restart is planned. |
@@ -65,9 +71,13 @@ Applies to the managed TrueNAS app. C and Combined use a VM for the dedicated US
 | PhotoRec, FAT16 free space | Search unused areas on a supported FAT16 layout. |
 | Find lost FAT16 partition | Look for evidence of a missing FAT16 volume in a saved image. Does not modify the partition table. |
 | Unearth for ext4 | Examine supported Linux image metadata for deleted files. |
+| Known file references, Include unverified ext4 content | Optional for the manual Unearth scan. Enter one relative path, byte count and SHA-256 per line as `path:size:sha256`. Inspection can include unrelated data. Preview findings before relying on them. |
+| Inspect source sectors, Go to byte, Previous sector, Next sector | After opening results, read the sector containing the requested position on this source. Display its starting byte and hex data. Boundaries reflect source length. |
 | Stop, Resume scan | Stop an active scan or export. Retain prior results and completed files. Resume scan retries an incomplete scan using its saved state. |
 | Recent scans, Open saved results, result list, Open results | List unsaved or named sessions for this source. Reopen the chosen session, without starting a scan. |
 | Save results, Result name, Save | Save a named snapshot for the registered image including the selection and filter. Earlier lists remain available. |
+| Saved filters, Save filter, Load filter, Delete filter | Remember the search, category, ranges, view and sort in this result list. Deleting a filter retains the findings and source. |
+| Review selected paths | Inspect the chosen paths, including items outside this page. The count on Recover selected shows the size of the selection. |
 | Search, Previous, Next | Filter and page through candidate rows. Other selections persist. |
 | Checkbox, Select folder, Select matches, Clear selection | Toggle one result, add matching folder contents, add matching rows across pages or deselect everything. |
 | Preview, Hex view, File preview, Close preview | Inspect bytes or supported content without exporting a file. |
@@ -85,13 +95,14 @@ Applies to the managed TrueNAS app. C and Combined use a VM for the dedicated US
 | Show destination, Hide destination | Expand or collapse destination controls on small screens. No job starts. |
 | Stop export, Retry unfinished files | Stop the chosen export and retain completed output. Retry the remaining selection in the original destination. Conflicts stay untouched. |
 
-See the [current audit](R5_SERVER.md) for browser and server checks, observed failures and their corrections.
+See the [current audit](R5_ACCEPTANCE.md) for browser and server checks, observed failures and their corrections.
 
 ## Transfers and retained Image library tools
 
 | Where | Control | Expected result and scope of change |
 | --- | --- | --- |
 | Transfers | All, Active, Scheduled, Completed, Needs attention, details | Filter or inspect jobs. |
+| Transfers | Retry recovery from saved image | If the automatic recovery could not start, use the registered image. The verified image is left intact. An accepted follow-up has its own job ID. |
 | Transfers | Pause, Move first, Resume, Stop | Change the selected job only. Stopping a resumable image preserves its partial and map. Wait for release confirmation. |
 | Transfers | Browse saved image, Image details | Open ordinary files in File explorer or open their image record in the library. |
 | Transfers | Remove from history, row selection, Remove selected, Clear all history, Undo | Change the shared transfer display. Clear spans filters. Active work, output and reports stay intact. |
@@ -121,7 +132,7 @@ See the [current audit](R5_SERVER.md) for browser and server checks, observed fa
 
 ## Audit evidence
 
-[Additional three-mode checks](evidence/run23hr5/legacy-browser.txt) · [Browser and focused test record](evidence/run23hr5/corrective-browser.txt) · [32 requirements and package checks](R5_SERVER.md) · [Current journeys](evidence/run23hr5/server-journeys.txt)
+[Additional three-mode checks](evidence/run23hr5/legacy-browser.txt) · [Browser and focused test record](evidence/run23hr5/corrective-browser.txt) · [32 requirements and package checks](R5_ACCEPTANCE.md) · [Current journeys](evidence/run23hr5/server-journeys.txt)
 
 Each row below passed for C, D+ and Combined on generated media. The tests check effects, such as which file was published, which view remained open or which action was refused. A check of a dialog that ends in Cancel proves cancellation only.
 
@@ -142,8 +153,23 @@ Each row below passed for C, D+ and Combined on generated media. The tests check
 
 The manual browser run connected test fixtures to local command-line tools. It checked the request made for each method and the messages for an inappropriate filesystem or an intact partition table. The separate installed test exercises the packaged worker restrictions. A scheduled pause in the browser lab allows Stop and Resume to run against an active search. For retry indexing, the fixture puts the disposable catalog into the interrupted state, then checks the reindexed image digest.
 
+### Additional acceptance checks
+
+* [Drive actions](../tests/lab_r5_drive_actions.py) with `--live` covers the default engine, retry count, start time, override and cancellation. Fast and Advanced both progress from Connected drives to preview and byte-checked recovery. Combined uses each provider separately.
+* [Recovery](../tests/lab_r5_recovery.py) checks selection review, filter save, change, reload, delete, manual method fields, exact source offsets and next and previous sectors. [Reference-assisted recovery](../tests/lab_r5_legacy.py) also checks the actual submitted settings and resulting file.
+* [Image handoff](../tests/lab_23hr_browser.py) with `--r3-only --chain --retry-chain` injects a startup error. The retry leaves the image timestamp and bytes intact. The separate `--offline-chain` test closes Chromium before releasing the image writer and checks the recovered bytes before reopening.
+* [Controller form](../deployment/truenas/capture.py) previews and resets the topology, changes the memory and socket values and inspects the exact submitted before and after values. D+ omits the dedicated card VM.
+
 ### Coverage boundary
 
 The table records managed workflows and the actions exercised in each one. The two previously identified gaps, Stop at checkpoint and Retry recovery chain, were exercised in all three modes using a controlled pause and an injected failure. An actual USB controller reset or failing disk was not induced. The browser test drives the UI against generated sources and local native tools. The packaged test separately checks the installed worker. A successful export from a generated volume does not predict recoverability on a damaged one.
 
 The original source comparison and original sample Resume inside the hidden demo section are outside managed TrueNAS. In C, D+ and Combined use **Transfers** for Resume. Desktop and sample setup controls are outside this run.
+
+### Additional acceptance cases
+
+- [Library removal and deletion](../tests/lab_r5_listing.py) uses a generated image, a second image, a partial, a recovery map and recovered output. After restore and cancellation, changing just one byte blocks deletion. Restoring those bytes allows the requested deletion. All four neighboring files remained unchanged.
+- [Sort and profiles](../tests/lab_r5_sort_profiles.py) checks name, size and type ordering and verifies the four presets and Custom fields. The separate controller test checks submission.
+- [Dashboard](../tests/lab_r5_dashboard.py) checks all three tiles, storage and report links while the worker runs. [Mobile navigation](../tests/lab_r5_mobile.py) checks both menus, Escape, File explorer and the top transfer link after initialization.
+- [Historical archive rows](../tests/lab_r5_prior_image.py) check refusal when the sample source selector is empty, cancelling a separate retry and verifying a new output. Current managed image jobs use Transfers.
+- [Current acceptance record](R5_ACCEPTANCE.md) identifies which conditional actions still lack a full per-control trace.

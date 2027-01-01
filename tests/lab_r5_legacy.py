@@ -337,8 +337,22 @@ def prior_import(page,app,output,method):
         with app.state.db.connect() as db:
             assert not waiting(db,j)
         expect(row.get_by_role('button',name='Stop automatic continuation')).to_have_count(0)
+        # Retained job, with a second page of synthetic skipped entries.
+        import json
+        with app.state.db.connect() as db:
+            db.executemany("INSERT INTO import_entries(job_id,path,kind,bytes,status) VALUES(?,?,'file',0,'skipped')",
+                           ((j,json.dumps([f'page-{i:04}.txt'])) for i in range(1025)))
         row.get_by_role('button',name='View report').click()
         expect(page.locator('#report-panel')).to_be_visible()
+        entries=page.locator('#report-entries')
+        expect(entries).to_contain_text('page-0000.txt',timeout=20000)
+        entries.get_by_text('Next report page',exact=True).click()
+        expect(entries).to_contain_text('page-1024.txt',timeout=20000)
+        expect(entries).not_to_contain_text('page-0000.txt')
+        entries.get_by_text('Previous report page',exact=True).click()
+        expect(entries).to_contain_text('page-0000.txt',timeout=20000)
+        expect(entries).not_to_contain_text('page-1024.txt')
+        print('PASS retained report page 1, page 2 and back',method,flush=True)
         page.locator('#close-report').click()
         expect(page.locator('#history-panel')).to_be_visible()
         print('PASS historical managed import, stop, disable continuation, open and close report',method,flush=True)

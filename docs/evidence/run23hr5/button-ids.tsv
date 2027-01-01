@@ -1,0 +1,106 @@
+Route	Panel	Button ID	Sample label	Expected effect	C clicks	D+ clicks	Combined clicks	Suites
+/	drives	refresh	Refresh	Read connected drives again. Start no job.	4	4	7	drive_actions
+/	browser	sources-toggle	Drives, images and destinations	Show or collapse the source tree. Preserve the open folder.	6	6	6	explorer, shortcut
+/	browser	close	Close	Leave the current folder and clear its temporary selection.	1	1	1	drive_actions
+/	explorer-folder	folder-cancel	Cancel	Dismiss folder creation. Leave storage unchanged.	2	2	2	explorer, shortcut
+/	explorer-folder	folder-submit	Create folder	Create the named destination folder and open it.	2	2	2	explorer, shortcut
+/	destination	up	Up	Move to the parent in Settings.	2	2	2	explorer, shortcut
+/	destination	bookmark	Save this destination	Remember the current destination shortcut.	2	2	2	explorer, shortcut
+/	jobs	clear-history	Clear all history	Remove eligible history entries across filters. Preserve files and ongoing work.	1	2	1	again-D+, history-C, history-Combined, history-D+
+/	jobs	remove-selected	Remove selected	Remove checked eligible history entries. Preserve files.	1	2	1	again-D+, history-C, history-Combined, history-D+
+/	jobs	undo-history	Undo	Restore the removed history records.	3	5	3	again-D+, history-C, history-Combined, history-D+
+/	preferences	rescan	Scan pools	Refresh pool discovery. Provision nothing.	2	2	2	explorer, shortcut
+/	limits	vm-reset	Use current values	Reset proposed VM fields to current values. Make no VM request.	2	0	2	vm
+/	reports	export	Download report	Download the transfer report.	1	1	1	drive_actions
+/	diagnostics	support	Download diagnostics	Download diagnostic data.	1	1	1	drive_actions
+/	recovery	rs-scan	Start scan	Start the selected Fast or Advanced scan. Repeated scans have distinct receipts.	4	4	6	controls, live, recovery
+/	recovery	rs-run	Run this method	Run the specified manual method against the selected source.	3	3	3	controls, export_retry, native
+/	recovery	rs-go	Go to byte	Read the requested source sector.	1	1	1	recovery
+/	recovery	rs-back-sector	Previous sector	Read the preceding source sector.	1	1	1	recovery
+/	recovery	rs-next-sector	Next sector	Read the following source sector.	1	1	1	recovery
+/	recovery	rs-stop	Stop scan	Request a stop and retain scan checkpoints.	2	2	2	controls, export_retry
+/	recovery	rs-resume	Resume scan	Continue the interrupted scan with existing findings.	1	1	1	controls
+/	recovery	rs-recent	Recent scans	Show recent sessions for this source.	1	1	1	controls
+/	recovery	rs-open	Open saved results	List saved results associated with the source.	1	1	1	recovery
+/	recovery	rs-save	Save results	Open the naming controls for this result list.	1	1	1	recovery
+/	recovery	rs-load	Open results	Reopen the selected results and selection without scanning.	2	2	2	controls, recovery
+/	recovery	rs-confirm	Save	Persist a named result list linked to this image.	1	1	1	recovery
+/	recovery	rs-all	Select matches	Select matching candidates across pages.	3	3	3	export_retry, native, recovery
+/	recovery	rs-clear	Clear selection	Clear selected candidates.	2	2	2	controls, recovery
+/	recovery	rs-types-reset	All file types	Clear the file category constraint.	5	5	5	recovery
+/	recovery	rs-more	Size & date	Show or hide size and date filters.	2	2	2	recovery
+/	recovery	rs-reset	Reset filters	Clear result filters. Keep candidate records.	2	2	2	recovery
+/	recovery	rs-save-filter	Save filter	Store search criteria separately from recovery results.	1	1	1	recovery
+/	recovery	rs-load-filter	Load filter	Apply saved search criteria.	1	1	1	recovery
+/	recovery	rs-delete-filter	Delete filter	Delete only the named filter.	1	1	1	recovery
+/	recovery	rs-prev	Previous	Show the previous result page.	1	1	1	controls
+/	recovery	rs-next	Next	Show the next result page.	1	1	1	controls
+/	recovery	rs-hex	Hex view	Show selected bytes in hexadecimal.	1	1	1	recovery
+/	recovery	rs-close	Close preview	Dismiss the preview. Keep the selection.	4	4	6	live, recovery
+/	recovery	rs-expand	Hide destination	Collapse or show destination controls.	2	2	2	recovery
+/	recovery	rs-up	Up	Browse the parent of the proposed recovery folder.	2	2	2	controls, recovery
+/	recovery	rs-create	Create folder	Create the named folder under the recovery destination.	2	2	2	controls, recovery
+/	recovery	rs-retry	Retry unfinished files	Retry incomplete outputs. Preserve successful files.	1	1	1	export_retry
+/	recovery	rs-recover	Recover selected (1)	Queue an export of the selected findings into the chosen destination.	6	6	8	export_retry, live, native, recovery
+/	copy-dialog	copy-cancel	Cancel	Cancel the proposed copy or image. Create no job.	5	5	6	drive_actions, history-C, history-Combined, history-D+, live
+/	copy-dialog	copy-up	Up	Move up within the proposed destination only.	1	1	1	history-C, history-Combined, history-D+
+/	copy-dialog	copy-start	Start copying	Submit one copy, image or image with follow-up. Check output and job type.	10	13	10	again-D+, chain, explorer, history-C, history-Combined, history-D+, queue, revoke, shortcut
+/archive	load-failed	try-again	Try again	Retry loading the archive after an outage.	1	1	1	legacy
+/archive	destinations	folder-back	Back	Return to a previously visited archive location.	1	1	1	legacy
+/archive	destinations	folder-forward	Forward	Move forward in the archive location history.	1	1	1	legacy
+/archive	destinations	up	Up	Show the parent archive folder.	1	1	1	legacy
+/archive	destinations	split	Split view	Switch folder layout. Do not copy data.	2	2	2	legacy
+/archive	destinations	tiles	Icons	Change the file presentation.	1	1	1	legacy
+/archive	destinations	swap	Swap locations	Exchange the two displayed locations.	1	1	1	legacy
+/archive	destinations	return-folder	Use this folder	Return the chosen location to the pending operation.	1	1	1	legacy
+/archive	library-panel	library-refresh	Refresh library	Reread the image catalog.	1	1	1	legacy
+/archive	library-panel	library-search	Search	Filter the catalog.	1	1	1	legacy
+/archive	library-panel	register-image	Register image	Register the chosen file and calculate its checksum.	1	1	1	legacy
+/archive	image-detail-panel	image-close	Back to images	Return to the image list.	7	7	7	history-C, history-Combined, history-D+, legacy, listing
+/archive	image-detail-panel	recovery-theme	Dark mode	Toggle the saved browser theme.	1	1	1	legacy
+/archive	image-detail-panel	image-remove	Remove from library	Remove the catalog listing and retain the image.	2	2	2	history-C, history-Combined, history-D+, listing
+/archive	image-detail-panel	image-delete	Delete image only	Open the confirmation for the selected image. Delete nothing yet.	6	6	6	history-C, history-Combined, history-D+, listing, native
+/archive	delete-dialog	cancel-image-delete	Cancel	Dismiss deletion without changing files.	2	2	2	listing, native
+/archive	delete-dialog	confirm-image-delete	Delete image only	Check the target identity and remove only the confirmed image. Preserve siblings.	4	4	4	history-C, history-Combined, history-D+, listing
+/archive	image-detail-panel	search-lost	Inspect deleted records	Inspect accessible deleted records.	2	2	2	controls, legacy
+/archive	image-detail-panel	image-inspect	Inspect existing records	Inspect existing filesystem records.	4	5	4	again-D+, controls, history-C, history-Combined, history-D+, legacy
+/archive	image-detail-panel	signature-search	Search by signature	Start or reopen signature results.	5	5	5	legacy, native
+/archive	image-detail-panel	find-partition	Find lost FAT16 partition	Search for a missing FAT16 volume without modifying the partition table.	1	1	1	native
+/archive	image-detail-panel	photorec-whole	PhotoRec: whole image	Search the whole image for file contents.	1	1	1	native
+/archive	image-detail-panel	photorec-free	PhotoRec: FAT16 free space	Search compatible FAT16 free areas only.	1	1	1	native
+/archive	image-detail-panel	unearth-search	TSK + Unearth: ext4 search (experimental)	Run the ext4 candidate search with the specified options.	1	1	1	native
+/archive	image-detail-panel	disk-hex	Hex viewer	Open a read-only sector view.	1	1	1	controls
+/archive	image-detail-panel	scan-switch	Pause search	Pause or resume the active search.	4	4	4	legacy, native
+/archive	image-detail-panel	scan-prev	Previous matches	Show earlier matches.	1	1	1	legacy
+/archive	image-detail-panel	scan-next	Next matches	Show later matches.	1	1	1	legacy
+/archive	image-detail-panel	extra-filters	Size & date	Toggle advanced filter inputs.	1	1	1	controls
+/archive	image-detail-panel	clear-filters	Reset filters	Clear active search filters.	1	1	1	controls
+/archive	image-detail-panel	catalog-session-save	Save search	Save the current archive search settings.	1	1	1	controls
+/archive	image-detail-panel	catalog-session-load	Load	Apply a saved archive search.	1	1	1	controls
+/archive	image-detail-panel	catalog-session-delete	Delete	Remove the named archive search. Retain the image.	1	1	1	controls
+/archive	image-detail-panel	load-thumbs	Load thumbnails	Read preview thumbnails.	1	1	1	legacy
+/archive	image-detail-panel	review-choice	Choose destination (1)	Open the destination review for the chosen candidates.	1	1	1	controls
+/archive	image-detail-panel	by-path	Path	Group matches by path.	1	1	1	controls
+/archive	image-detail-panel	by-type	Type	Group matches by file type.	1	1	1	controls
+/archive	image-detail-panel	recovery-prev	Previous page	Show the previous result page.	1	1	1	legacy
+/archive	image-detail-panel	recovery-next	Next page	Show the next result page.	1	1	1	legacy
+/archive	image-detail-panel	select-shown	Select listed files only	Choose visible entries without selecting later pages.	5	6	5	again-D+, controls, history-C, history-Combined, history-D+, legacy, native
+/archive	image-detail-panel	clear-choice	Clear selection	Clear the temporary choice.	1	1	1	controls
+/archive	image-detail-panel	preview-file	Preview contents	Read a preview of the selected file.	2	2	2	history-C, history-Combined, history-D+, legacy
+/archive	image-detail-panel	file-hex	Hex & ASCII	Show the selected bytes as hex and text.	1	1	1	controls
+/archive	image-detail-panel	recover-start	Start recovery	Start the reviewed archive export.	5	6	5	again-D+, history-C, history-Combined, history-D+, legacy, native
+/archive	image-detail-panel	image-verify	Verify saved checksum	Compute the saved image checksum and report the comparison.	1	1	1	controls
+/archive	image-detail-panel	image-stop	Stop at checkpoint	Stop imaging at a checkpoint and retain the partial.	1	1	1	legacy
+/archive	image-detail-panel	chain-continue	Retry recovery chain	Start the missing recovery stage from the completed image exactly once.	1	1	1	legacy
+/archive	image-detail-panel	tags-save	Save tags	Update catalog tags.	1	1	1	controls
+/archive	archive-report-panel	archive-report-close	Close	Close the archive report.	1	1	1	controls
+/archive	history-panel	return-image	Return to image	Go back to the open image.	1	1	1	controls
+/archive	history-panel	history-search-clear	Clear	Reset the history query.	1	1	1	controls
+/archive	history-panel	notifications-read	Mark shown as read	Mark only displayed notifications as read.	1	1	1	controls
+/archive	report-panel	close-report	Close report	Close the current transfer report.	2	2	2	legacy, report
+/archive	global	dismiss	Dismiss message	Dismiss the current notice.	1	1	1	legacy
+/archive	hex-box	hex-close	Close viewer	Close the byte viewer.	2	2	2	controls
+/archive	hex-box	hex-prev	Previous 512 bytes	Read the preceding 512 bytes.	1	1	1	controls
+/archive	hex-box	hex-next	Next 512 bytes	Read the next 512 bytes.	1	1	1	controls
+/	serverbar	menu	Menu	Open or close mobile navigation. Escape restores focus.	6	6	6	history-C, history-Combined, history-D+, mobile, vm
+/archive	serverbar	open-menu	Menu	Open or close mobile navigation. Escape restores focus.	4	4	4	mobile

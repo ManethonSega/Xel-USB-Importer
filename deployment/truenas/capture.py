@@ -129,10 +129,14 @@ with sync_playwright() as pw:
             assert '128 vCPU' in page.locator('#vm-plan').text_content()
             page.locator('#vm-threads').fill('1')
             page.locator('#vm-cores').fill('12')
+            page.locator('#vm-vcpus').fill('2')
+            page.locator('#vm-memory').fill('12288')
+            assert '24 vCPU · 12288 MiB' in page.locator('#vm-plan').text_content()
+            assert not vm_changes
             capture()
             page.locator('#vm-form button').first.click()
             page.locator('#saved').filter(has_text='VM change queued').wait_for()
-            assert vm_changes==[dict(before=vm,after=dict(vm,threads=1,cores=12))]
+            assert vm_changes==[dict(before=vm,after=dict(vm,threads=1,cores=12,vcpus=2,memory=12288))]
         else:
             assert not page.locator('#vm-box').is_visible()
             capture()

@@ -1,0 +1,251 @@
+listing
+PASS C remove, reload, restore, cancel, Escape, changed image, retry and sibling bytes
+PASS D+ remove, reload, restore, cancel, Escape, changed image, retry and sibling bytes
+PASS Combined remove, reload, restore, cancel, Escape, changed image, retry and sibling bytes
+
+sort_profiles
+PASS C size, type, name, four presets and custom values
+PASS D+ size, type, name, four presets and custom values
+PASS Combined size, type, name, four presets and custom values
+
+recovery
+PASS Recovery C
+PASS Recovery D+
+PASS Recovery Combined
+
+controls
+PASS additional controls C
+PASS disk hex, offsets, saved tags and coverage C
+PASS views, saved filters, selection and file hex C
+PASS metadata search and checksum C
+PASS retry indexing C
+PASS archive history, notifications, report and return C
+PASS additional controls D+
+PASS disk hex, offsets, saved tags and coverage D+
+PASS views, saved filters, selection and file hex D+
+PASS metadata search and checksum D+
+PASS retry indexing D+
+PASS archive history, notifications, report and return D+
+PASS additional controls Combined
+PASS disk hex, offsets, saved tags and coverage Combined
+PASS views, saved filters, selection and file hex Combined
+PASS metadata search and checksum Combined
+PASS retry indexing Combined
+PASS archive history, notifications, report and return Combined
+
+legacy
+PASS archive order, pause, cancel, restart, exact export and three report downloads C
+PASS active checkpoint stop C
+PASS related recovery report and open recovery folder C
+PASS retry chain, one recovery and exact bytes C
+PASS pause, resume, both pagers, thumbnails, picture preview and reopen C
+PASS archive folder choice, schedule edit and metadata export C
+PASS registration, tag search, refresh, saved filter, theme and shortcuts C
+PASS retained fixture signature controls and PNG export C
+PASS temporary outage, dismiss and reload archive C
+PASS historical managed import, stop, disable continuation, open and close report C
+PASS archive order, pause, cancel, restart, exact export and three report downloads D+
+PASS active checkpoint stop D+
+PASS related recovery report and open recovery folder D+
+PASS retry chain, one recovery and exact bytes D+
+PASS pause, resume, both pagers, thumbnails, picture preview and reopen D+
+PASS archive folder choice, schedule edit and metadata export D+
+PASS registration, tag search, refresh, saved filter, theme and shortcuts D+
+PASS retained fixture signature controls and PNG export D+
+PASS temporary outage, dismiss and reload archive D+
+PASS historical managed import, stop, disable continuation, open and close report D+
+PASS archive order, pause, cancel, restart, exact export and three report downloads Combined
+PASS active checkpoint stop Combined
+PASS related recovery report and open recovery folder Combined
+PASS retry chain, one recovery and exact bytes Combined
+PASS pause, resume, both pagers, thumbnails, picture preview and reopen Combined
+PASS archive folder choice, schedule edit and metadata export Combined
+PASS registration, tag search, refresh, saved filter, theme and shortcuts Combined
+PASS retained fixture signature controls and PNG export Combined
+PASS temporary outage, dismiss and reload archive Combined
+PASS historical managed import, stop, disable continuation, open and close report Combined
+
+explorer
+PASS folder and preview paging in Explorer C
+PASS storage controls C
+PASS mobile source tree collapse and reopen C
+PASS Explorer C
+PASS folder and preview paging in Explorer D+
+PASS storage controls D+
+PASS mobile source tree collapse and reopen D+
+PASS Explorer D+
+PASS folder and preview paging in Explorer Combined
+PASS storage controls Combined
+PASS mobile source tree collapse and reopen Combined
+PASS Explorer Combined
+
+export_retry
+PASS C Stop export, retry second only, first inode unchanged, both files and source exact
+PASS D+ Stop export, retry second only, first inode unchanged, both files and source exact
+PASS Combined Stop export, retry second only, first inode unchanged, both files and source exact
+
+drive_actions
+PASS provider failure, repair and actual destination denial C
+PASS USB shortcuts, cancel, download, drive controls C
+PASS provider failure, repair and actual destination denial D+
+PASS USB shortcuts, cancel, download, drive controls D+
+PASS provider failure, repair and actual destination denial Combined
+PASS USB shortcuts, cancel, download, drive controls Combined
+
+live
+PASS defaults, engine, override and cancel C C
+PASS C C fast drive to preview and verified export
+PASS C C advanced drive to preview and verified export
+PASS defaults, engine, override and cancel D+ D+
+PASS D+ D+ fast drive to preview and verified export
+PASS D+ D+ advanced drive to preview and verified export
+PASS defaults, engine, override and cancel Combined C
+PASS Combined C fast drive to preview and verified export
+PASS Combined C advanced drive to preview and verified export
+PASS defaults, engine, override and cancel Combined D+
+PASS Combined D+ fast drive to preview and verified export
+PASS Combined D+ advanced drive to preview and verified export
+
+chain
+PASS image first and recovery C ['_OST.TXT']
+PASS image first and recovery D+ ['_OST.TXT']
+PASS image first and recovery Combined ['_OST.TXT']
+
+switch
+C exact output with Chromium off 1798825467.2733557
+D+ exact output with Chromium off 1798825491.2322543
+Combined exact output with Chromium off 1798825529.2186546
+
+provision
+PASS explicit setup targets only Studio, independent of automatic discovery C
+PASS explicit setup targets only Studio, independent of automatic discovery D+
+PASS explicit setup targets only Studio, independent of automatic discovery Combined
+
+queue
+PASS queued Move first, Pause, Resume, timings and exact output C
+PASS queued Move first, Pause, Resume, timings and exact output D+
+PASS queued Move first, Pause, Resume, timings and exact output Combined
+
+pool_choice
+PASS current pool keeps subfolder until explicit reset C
+PASS current pool keeps subfolder until explicit reset D+
+PASS current pool keeps subfolder until explicit reset Combined
+
+report
+PASS retained report page 1, page 2 and back C
+PASS historical managed import, stop, disable continuation, open and close report C
+PASS retained report page 1, page 2 and back D+
+PASS historical managed import, stop, disable continuation, open and close report D+
+PASS retained report page 1, page 2 and back Combined
+PASS historical managed import, stop, disable continuation, open and close report Combined
+
+shortcut
+PASS folder and preview paging in Explorer C
+PASS storage controls C
+PASS mobile source tree collapse and reopen C
+PASS Explorer C
+PASS folder and preview paging in Explorer D+
+PASS storage controls D+
+PASS mobile source tree collapse and reopen D+
+PASS Explorer D+
+PASS folder and preview paging in Explorer Combined
+PASS storage controls Combined
+PASS mobile source tree collapse and reopen Combined
+PASS Explorer Combined
+
+dashboard
+PASS dashboard tiles and destination link C
+PASS running archive report links and completion C
+PASS dashboard tiles and destination link D+
+PASS running archive report links and completion D+
+PASS dashboard tiles and destination link Combined
+PASS running archive report links and completion Combined
+
+mobile
+PASS mobile menu, Escape, File explorer and transfer link C /#home
+PASS mobile menu, Escape, File explorer and transfer link C /archive#library-panel
+PASS mobile menu, Escape, File explorer and transfer link D+ /#home
+PASS mobile menu, Escape, File explorer and transfer link D+ /archive#library-panel
+PASS mobile menu, Escape, File explorer and transfer link Combined /#home
+PASS mobile menu, Escape, File explorer and transfer link Combined /archive#library-panel
+
+prior_image
+PASS historical archive C no sample controls
+PASS historical archive D+ empty connection refused, retry cancelled then verified in a new folder
+PASS historical archive Combined empty connection refused, retry cancelled then verified in a new folder
+
+toggle
+PASS both pool defaults persisted without starting a transfer C
+PASS both pool defaults persisted without starting a transfer D+
+PASS both pool defaults persisted without starting a transfer Combined
+
+revoke
+PASS active revocation, no publication and no automatic restart C
+PASS active revocation, no publication and no automatic restart D+
+PASS active revocation, no publication and no automatic restart Combined
+
+native
+PASS missing FAT16 volume, contents, unchanged image C
+PASS PhotoRec whole C
+PASS PhotoRec free C
+PASS ext4 options, named deleted candidate, exact recovery bytes C
+PASS single page Unearth, references, inspection, export, original C
+PASS missing FAT16 volume, contents, unchanged image D+
+PASS PhotoRec whole D+
+PASS PhotoRec free D+
+PASS ext4 options, named deleted candidate, exact recovery bytes D+
+PASS single page Unearth, references, inspection, export, original D+
+PASS missing FAT16 volume, contents, unchanged image Combined
+PASS PhotoRec whole Combined
+PASS PhotoRec free Combined
+PASS ext4 options, named deleted candidate, exact recovery bytes Combined
+PASS single page Unearth, references, inspection, export, original Combined
+
+vm
+PASS: reconnecting portal returned to the library URL including query and fragment
+PASS: managed USB home and performance form submission and refresh, desktop and phone with simulated service
+PASS: starting and ready views, desktop and mobile
+
+history-C
+PASS: independent workspaces, new location and repair
+PASS: live search and preview
+PASS: cancel, keyboard, phone layout, one selected copy to Trial and no fallback
+PASS: Back, Forward and reload restored saved image folder and selection
+PASS: disconnected image preview
+PASS: selected directory entry, GNU image, disconnected browsing
+PASS: remove, restore, cancel and delete image only, recovered bytes and map preserved
+PASS: R3-20 blank folder, exact nested Trial image and disconnected browsing
+PASS: R3-21 stopped image, confirmed and unconfirmed release, retained partials
+PASS: R3-19 individual, selected and filtered clear all, undo, shared state and files
+PASS: R4 resumed stopped image in place and verified original bytes
+
+The first D+ journey timed out on second-window initialization after the nine checks below. The four history and resume checks were repeated in again-D+.
+history-D+
+PASS: independent workspaces, new location and repair
+PASS: live search and preview
+PASS: cancel, keyboard, phone layout, one selected copy to Trial and no fallback
+PASS: Back, Forward and reload restored saved image folder and selection
+PASS: disconnected image preview
+PASS: selected directory entry, GNU image, disconnected browsing
+PASS: remove, restore, cancel and delete image only, recovered bytes and map preserved
+PASS: R3-20 blank folder, exact nested Trial image and disconnected browsing
+PASS: R3-21 stopped image, confirmed and unconfirmed release, retained partials
+
+again-D+
+PASS: R3-20 blank folder, exact nested Trial image and disconnected browsing
+PASS: R3-21 stopped image, confirmed and unconfirmed release, retained partials
+PASS: R3-19 individual, selected and filtered clear all, undo, shared state and files
+PASS: R4 resumed stopped image in place and verified original bytes
+
+history-Combined
+PASS: independent workspaces, new location and repair
+PASS: live search and preview
+PASS: cancel, keyboard, phone layout, one selected copy to Trial and no fallback
+PASS: Back, Forward and reload restored saved image folder and selection
+PASS: disconnected image preview
+PASS: selected directory entry, GNU image, disconnected browsing
+PASS: remove, restore, cancel and delete image only, recovered bytes and map preserved
+PASS: R3-20 blank folder, exact nested Trial image and disconnected browsing
+PASS: R3-21 stopped image, confirmed and unconfirmed release, retained partials
+PASS: R3-19 individual, selected and filtered clear all, undo, shared state and files
+PASS: R4 resumed stopped image in place and verified original bytes

@@ -43,6 +43,22 @@ def browser(client, output, method, service):
                 page.locator('#drives').get_by_role('button',name=name,exact=True).first.click()
             expect(page.locator('#drives')).to_contain_text('Hybrid',timeout=30000)
             if service.get('live'):
+                view('preferences')
+                page.locator('#settings-menu a[href="#preferences/defaults"]').click()
+                page.locator('#when').fill('2037-01-02T03:04')
+                page.locator('#retries').fill('3')
+                page.locator('#engine').select_option('ddrescue')
+                view('drives')
+                drive('Create disk image')
+                expect(page.locator('#copy-when')).to_have_value('2037-01-02T03:04')
+                expect(page.locator('#copy-retries')).to_have_value('3')
+                expect(page.locator('#engines input[value=ddrescue]')).to_be_checked()
+                page.locator('#copy-retries').fill('2')
+                page.locator('#copy-when').fill('')
+                page.locator('#copy-cancel').click()
+                assert not list(output.iterdir())
+                assert not client.get('/api/usb').json()['jobs']
+                print('PASS defaults, engine, override and cancel',method,service['live'],flush=True)
                 def el(key):return page.locator('#rs-'+key)
                 for title,mode in [('Find deleted files','fast'),('Recover deleted files','advanced')]:
                     drive(title)
