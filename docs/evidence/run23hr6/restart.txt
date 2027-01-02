@@ -1,0 +1,12 @@
+PASS xel 1 reused 1048576 done 104857600 missing [] read faults 0 digest 4cbf988462cc3ba2e10e3aae9f5268546aa79016359fb45be7dd199c073125c0
+PASS xel 40 reused 41943040 done 104857600 missing [] read faults 0 digest 4cbf988462cc3ba2e10e3aae9f5268546aa79016359fb45be7dd199c073125c0
+PASS xel 99 reused 103809024 done 104857600 missing [] read faults 0 digest 4cbf988462cc3ba2e10e3aae9f5268546aa79016359fb45be7dd199c073125c0
+PASS xel damage reused 0 done 104857600 missing [[3146240, 512]] read faults 14 digest c6b06add295b2d8f70be4475cd8cbd94e0d81cd8d047195cdaf829080137d654
+PASS unearth 1 reused 1048576 done 104857600 missing [] read faults 0 digest 4cbf988462cc3ba2e10e3aae9f5268546aa79016359fb45be7dd199c073125c0
+PASS unearth 40 reused 41943040 done 104857600 missing [] read faults 0 digest 4cbf988462cc3ba2e10e3aae9f5268546aa79016359fb45be7dd199c073125c0
+PASS unearth 99 reused 103809024 done 104857600 missing [] read faults 0 digest 4cbf988462cc3ba2e10e3aae9f5268546aa79016359fb45be7dd199c073125c0
+PASS unearth damage reused 0 done 104857600 missing [[3146240, 512]] read faults 3 digest c6b06add295b2d8f70be4475cd8cbd94e0d81cd8d047195cdaf829080137d654
+PASS ddrescue 1 reused 1048576 done 104857600 missing [] read faults 0 digest 4cbf988462cc3ba2e10e3aae9f5268546aa79016359fb45be7dd199c073125c0
+PASS ddrescue 40 reused 41943040 done 104857600 missing [] read faults 0 digest 4cbf988462cc3ba2e10e3aae9f5268546aa79016359fb45be7dd199c073125c0
+PASS ddrescue 99 reused 103809024 done 104857600 missing [] read faults 0 digest 4cbf988462cc3ba2e10e3aae9f5268546aa79016359fb45be7dd199c073125c0
+PASS ddrescue damage reused 0 done 104857600 missing [[3146240, 512]] read faults 4 digest c6b06add295b2d8f70be4475cd8cbd94e0d81cd8d047195cdaf829080137d654

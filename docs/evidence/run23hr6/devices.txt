@@ -1,0 +1,113 @@
+sha256 per 12 MiB cfadd44a103cbd6d5726fa07b27d7aad2f67ed3930ff96901c486a5beaf7e723 a61bec1068de80ac49ba763a4d7a1d4f8bf8f47efc1fea8770e6b3e33313a84c 69549f9fc139015b5863582478265e481a947833de953d8ecb4235b2865d039f 84d6f82691f0efc3b72a91c724644cd51a23a9872036e8f202730102b69a5449
+trial 0 1 False 1 133.843 MiB/s seeks 0
+trial 0 10 False 4 254.849 MiB/s seeks 0
+trial 0 1 True 4 245.374 MiB/s seeks 0
+trial 0 4 True 1 82.441 MiB/s seeks 0
+trial 0 10 True 1 83.956 MiB/s seeks 0
+trial 0 10 False 1 324.891 MiB/s seeks 0
+trial 0 4 False 1 139.74 MiB/s seeks 0
+trial 0 4 False 4 411.008 MiB/s seeks 0
+trial 0 2 False 1 171.736 MiB/s seeks 0
+trial 0 1 True 1 76.107 MiB/s seeks 0
+trial 0 2 True 1 64.019 MiB/s seeks 0
+trial 0 1 False 4 462.919 MiB/s seeks 0
+trial 0 2 False 4 267.799 MiB/s seeks 0
+trial 0 10 True 4 218.568 MiB/s seeks 0
+trial 0 2 True 4 215.952 MiB/s seeks 0
+trial 0 4 True 4 207.775 MiB/s seeks 0
+trial 1 1 True 1 64.189 MiB/s seeks 0
+trial 1 10 True 1 72.819 MiB/s seeks 0
+trial 1 2 False 4 694.547 MiB/s seeks 0
+trial 1 10 False 1 240.812 MiB/s seeks 0
+trial 1 1 False 4 312.632 MiB/s seeks 0
+trial 1 2 True 1 65.496 MiB/s seeks 0
+trial 1 4 False 4 594.023 MiB/s seeks 0
+trial 1 1 False 1 92.772 MiB/s seeks 0
+trial 1 4 False 1 247.177 MiB/s seeks 0
+trial 1 10 False 4 503.936 MiB/s seeks 0
+trial 1 2 False 1 197.517 MiB/s seeks 0
+trial 1 4 True 4 292.834 MiB/s seeks 0
+trial 1 10 True 4 252.079 MiB/s seeks 0
+trial 1 4 True 1 75.535 MiB/s seeks 0
+trial 1 1 True 4 252.85 MiB/s seeks 0
+trial 1 2 True 4 261.716 MiB/s seeks 0
+trial 2 4 False 1 331.057 MiB/s seeks 0
+trial 2 2 True 4 279.322 MiB/s seeks 0
+trial 2 2 False 1 263.865 MiB/s seeks 0
+trial 2 4 False 4 463.561 MiB/s seeks 0
+trial 2 10 False 4 465.424 MiB/s seeks 0
+trial 2 1 True 4 225.01 MiB/s seeks 0
+trial 2 10 True 1 72.841 MiB/s seeks 0
+trial 2 2 False 4 498.855 MiB/s seeks 0
+trial 2 1 True 1 75.768 MiB/s seeks 0
+trial 2 10 False 1 338.518 MiB/s seeks 0
+trial 2 1 False 1 265.412 MiB/s seeks 0
+trial 2 10 True 4 292.51 MiB/s seeks 0
+trial 2 2 True 1 83.91 MiB/s seeks 0
+trial 2 1 False 4 387.615 MiB/s seeks 0
+trial 2 4 True 4 294.383 MiB/s seeks 0
+trial 2 4 True 1 78.809 MiB/s seeks 0
+trial 3 4 False 4 432.421 MiB/s seeks 0
+trial 3 4 True 4 241.918 MiB/s seeks 0
+trial 3 10 True 4 224.186 MiB/s seeks 0
+trial 3 10 False 1 167.851 MiB/s seeks 0
+trial 3 1 False 1 130.555 MiB/s seeks 0
+trial 3 10 False 4 438.46 MiB/s seeks 0
+trial 3 4 True 1 73.219 MiB/s seeks 0
+trial 3 4 False 1 179.844 MiB/s seeks 0
+trial 3 2 True 4 224.752 MiB/s seeks 0
+trial 3 2 False 1 179.59 MiB/s seeks 0
+trial 3 1 True 1 58.754 MiB/s seeks 0
+trial 3 1 True 4 193.87 MiB/s seeks 0
+trial 3 2 True 1 76.492 MiB/s seeks 0
+trial 3 10 True 1 74.832 MiB/s seeks 0
+trial 3 2 False 4 528.748 MiB/s seeks 0
+trial 3 1 False 4 297.585 MiB/s seeks 0
+trial 4 2 True 1 75.276 MiB/s seeks 0
+trial 4 10 True 4 222.962 MiB/s seeks 0
+trial 4 2 False 4 390.171 MiB/s seeks 0
+trial 4 10 True 1 72.094 MiB/s seeks 0
+trial 4 2 True 4 176.101 MiB/s seeks 0
+trial 4 4 True 4 203.162 MiB/s seeks 0
+trial 4 10 False 1 299.431 MiB/s seeks 0
+trial 4 1 False 4 480.879 MiB/s seeks 0
+trial 4 4 False 4 695.356 MiB/s seeks 0
+trial 4 10 False 4 585.554 MiB/s seeks 0
+trial 4 2 False 1 180.932 MiB/s seeks 0
+trial 4 1 True 1 65.68 MiB/s seeks 0
+trial 4 4 True 1 76.968 MiB/s seeks 0
+trial 4 4 False 1 181.688 MiB/s seeks 0
+trial 4 1 True 4 167.177 MiB/s seeks 0
+trial 4 1 False 1 130.147 MiB/s seeks 0
+trial 5 4 False 1 144.222 MiB/s seeks 0
+trial 5 1 False 1 290.933 MiB/s seeks 0
+trial 5 2 False 4 395.056 MiB/s seeks 0
+trial 5 4 False 4 298.345 MiB/s seeks 0
+trial 5 2 True 4 263.093 MiB/s seeks 0
+trial 5 10 True 4 212.716 MiB/s seeks 0
+trial 5 2 True 1 64.991 MiB/s seeks 0
+trial 5 10 False 1 205.774 MiB/s seeks 0
+trial 5 2 False 1 186.233 MiB/s seeks 0
+trial 5 4 True 1 76.917 MiB/s seeks 0
+trial 5 1 False 4 262.615 MiB/s seeks 0
+trial 5 4 True 4 201.131 MiB/s seeks 0
+trial 5 1 True 1 54.493 MiB/s seeks 0
+trial 5 10 False 4 498.823 MiB/s seeks 0
+trial 5 1 True 4 217.295 MiB/s seeks 0
+trial 5 10 True 1 79.528 MiB/s seeks 0
+budget 1 slow False jobs 1 min median max 92.77 132.2 290.93
+budget 1 slow False jobs 4 min median max 262.62 350.12 480.88
+budget 1 slow True jobs 1 min median max 54.49 64.93 76.11
+budget 1 slow True jobs 4 min median max 167.18 221.15 252.85
+budget 2 slow False jobs 1 min median max 171.74 183.58 263.86
+budget 2 slow False jobs 4 min median max 267.8 446.96 694.55
+budget 2 slow True jobs 1 min median max 64.02 70.39 83.91
+budget 2 slow True jobs 4 min median max 176.1 243.23 279.32
+budget 4 slow False jobs 1 min median max 139.74 180.77 331.06
+budget 4 slow False jobs 4 min median max 298.34 447.99 695.36
+budget 4 slow True jobs 1 min median max 73.22 76.94 82.44
+budget 4 slow True jobs 4 min median max 201.13 224.85 294.38
+budget 10 slow False jobs 1 min median max 167.85 270.12 338.52
+budget 10 slow False jobs 4 min median max 254.85 482.12 585.55
+budget 10 slow True jobs 1 min median max 72.09 73.84 83.96
+budget 10 slow True jobs 4 min median max 212.72 223.57 292.51

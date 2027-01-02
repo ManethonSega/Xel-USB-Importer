@@ -1,0 +1,7 @@
+PASS C C Fast records once, selection retained, two exact exports ['records', 'advanced']
+PASS D+ D+ Fast records once, selection retained, two exact exports ['records', 'advanced']
+PASS Combined C Fast records once, selection retained, two exact exports ['records', 'advanced']
+PASS Combined D+ Fast records once, selection retained, two exact exports ['records', 'advanced']
+PASS C image Fast records once, selection retained, two exact exports ['records', 'advanced']
+PASS D+ image Fast records once, selection retained, two exact exports ['records', 'advanced']
+PASS Combined image Fast records once, selection retained, two exact exports ['records', 'advanced']

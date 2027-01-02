@@ -1,4 +1,10 @@
+/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
 test_scopes_and_retry (test_r6_plan.Advanced.test_scopes_and_retry) ... ok
+test_readable_records_do_not_claim_unsupported_media (test_r6_plan.FastStatus.test_readable_records_do_not_claim_unsupported_media) ... ok
+test_distinct_ends_same_start_can_be_exported_together (test_r6_plan.SignatureNames.test_distinct_ends_same_start_can_be_exported_together) ... ok
+test_ext2_and_ext3_recovered_rows_keep_ext4_inspection_separate (test_r6_paths.NamedExt.test_ext2_and_ext3_recovered_rows_keep_ext4_inspection_separate) ... ok
+test_source_name_comparison_respects_hfsx (test_r6_paths.NamedExt.test_source_name_comparison_respects_hfsx) ... ok
 test_extend_fast (test_r6_paths.Paths.test_extend_fast) ... ok
 test_fat12_deleted_payload (test_r6_paths.Paths.test_fat12_deleted_payload) ... ok
 test_only_imager_can_nonblock_lock (test_r6_paths.Paths.test_only_imager_can_nonblock_lock) ... ok
@@ -93,6 +99,6 @@ test_media_filter_allows_threads_without_allowing_process_clone (test_run21_medi
 test_preview_pipe_streams_beyond_diagnostic_budget (test_run21_media.Run21MediaTests.test_preview_pipe_streams_beyond_diagnostic_budget) ... skipped 'Confined FFmpeg unavailable'
 
 ----------------------------------------------------------------------
-Ran 93 tests in 48.919s
+Ran 97 tests in 59.678s
 
 OK (skipped=2)

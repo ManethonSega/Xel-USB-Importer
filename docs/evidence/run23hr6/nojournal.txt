@@ -1,0 +1,30 @@
+PASS Unearth requires one matching readable image volume
+PASS Unearth extent outside sealed image
+C C ext4 fast {'Deleted records': 'The Sleuth Kit returned no records. Check each volume and engine below.', 'volume-01 · ext4': 'Use Unearth for deleted records on this volume.', 'Unearth volume-01': 'Checked ext4. 2 records without exportable data. Try Advanced recovery for file signatures.'} None
+PASS C C ext4 fast uncertain records disclosed, no default export
+C C ext4 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS C C ext4 unearth 2 exact previews and exports
+D+ D+ ext4 fast {'Deleted records': 'The Sleuth Kit returned no records. Check each volume and engine below.', 'volume-01 · ext4': 'Use Unearth for deleted records on this volume.', 'Unearth volume-01': 'Checked ext4. 2 records without exportable data. Try Advanced recovery for file signatures.'} None
+PASS D+ D+ ext4 fast uncertain records disclosed, no default export
+D+ D+ ext4 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS D+ D+ ext4 unearth 2 exact previews and exports
+Combined C ext4 fast {'Deleted records': 'The Sleuth Kit returned no records. Check each volume and engine below.', 'volume-01 · ext4': 'Use Unearth for deleted records on this volume.', 'Unearth volume-01': 'Checked ext4. 2 records without exportable data. Try Advanced recovery for file signatures.'} None
+PASS Combined C ext4 fast uncertain records disclosed, no default export
+Combined C ext4 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS Combined C ext4 unearth 2 exact previews and exports
+Combined D+ ext4 fast {'Deleted records': 'The Sleuth Kit returned no records. Check each volume and engine below.', 'volume-01 · ext4': 'Use Unearth for deleted records on this volume.', 'Unearth volume-01': 'Checked ext4. 2 records without exportable data. Try Advanced recovery for file signatures.'} None
+PASS Combined D+ ext4 fast uncertain records disclosed, no default export
+Combined D+ ext4 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS Combined D+ ext4 unearth 2 exact previews and exports
+C saved ext4 fast {'Deleted records': 'The Sleuth Kit returned no records. Check each volume and engine below.', 'volume-01 · ext4': 'Use Unearth for deleted records on this volume.', 'Unearth volume-01': 'Checked ext4. 2 records without exportable data. Try Advanced recovery for file signatures.'} None
+PASS C saved ext4 fast uncertain records disclosed, no default export
+C saved ext4 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS C saved ext4 unearth 2 exact previews and exports
+D+ saved ext4 fast {'Deleted records': 'The Sleuth Kit returned no records. Check each volume and engine below.', 'volume-01 · ext4': 'Use Unearth for deleted records on this volume.', 'Unearth volume-01': 'Checked ext4. 2 records without exportable data. Try Advanced recovery for file signatures.'} None
+PASS D+ saved ext4 fast uncertain records disclosed, no default export
+D+ saved ext4 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS D+ saved ext4 unearth 2 exact previews and exports
+Combined saved ext4 fast {'Deleted records': 'The Sleuth Kit returned no records. Check each volume and engine below.', 'volume-01 · ext4': 'Use Unearth for deleted records on this volume.', 'Unearth volume-01': 'Checked ext4. 2 records without exportable data. Try Advanced recovery for file signatures.'} None
+PASS Combined saved ext4 fast uncertain records disclosed, no default export
+Combined saved ext4 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS Combined saved ext4 unearth 2 exact previews and exports

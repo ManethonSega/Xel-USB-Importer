@@ -1,0 +1,15 @@
+C ue_scan {'Unearth signatures': 'Finished'} None 27
+C ue_scan 27 exported, different or absent originals ['pdf']
+C photorec {'PhotoRec': 'Finished'} None 24
+C photorec 24 exported, different or absent originals ['ivf', 'jp2', 'npy', 'tar', 'tif', 'y4m']
+PASS C all 27 known payloads exported exactly by at least one of two separate scans
+D+ ue_scan {'Unearth signatures': 'Finished'} None 27
+D+ ue_scan 27 exported, different or absent originals ['pdf']
+D+ photorec {'PhotoRec': 'Finished'} None 24
+D+ photorec 24 exported, different or absent originals ['ivf', 'jp2', 'npy', 'tar', 'tif', 'y4m']
+PASS D+ all 27 known payloads exported exactly by at least one of two separate scans
+Combined ue_scan {'Unearth signatures': 'Finished'} None 27
+Combined ue_scan 27 exported, different or absent originals ['pdf']
+Combined photorec {'PhotoRec': 'Finished'} None 24
+Combined photorec 24 exported, different or absent originals ['ivf', 'jp2', 'npy', 'tar', 'tif', 'y4m']
+PASS Combined all 27 known payloads exported exactly by at least one of two separate scans

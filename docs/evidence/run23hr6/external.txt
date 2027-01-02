@@ -1,0 +1,38 @@
+b'FAT16   '
+undelete sector 512 requests 9 bytes 589824 faults 0
+report fat16 inspection False [
+  {"filesystem": "Fat16", "volume_offset": 0, "path": "_RAG1.DAT", "size": 1584, "recovered": true, "sha256": "6c8861e9ebd459ef7e845318dcbc78b97cf9007f20f8ac02686fd473ab465357", "status": "recovered", "method": "metadata"},
+  {"filesystem": "Fat16", "volume_offset": 0, "path": "_RAG2.DAT", "size": 3873, "recovered": true, "sha256": "d5a526d4d7811b1a844109b4e5cc3580862fe9def8e5790413b14a806278a543", "status": "recovered", "method": "metadata"},
+  {"filesystem": "Fat16", "volume_offset": 0, "path": "_ING.DAT", "size": 780, "recovered": true, "sha256": "799f8870dbb8b31511e1cd8102a43c94bd8ba76b987d338d4ba05ee322694
+fat16 accepted 4 [(('_ING.DAT',), 780, '799f8870dbb8b31511e1cd8102a43c94bd8ba76b987d338d4ba05ee32269490f', 'metadata'), (('_RAG1.DAT',), 1584, '6c8861e9ebd459ef7e845318dcbc78b97cf9007f20f8ac02686fd473ab465357', 'metadata'), (('_RAG2.DAT',), 3873, 'd5a526d4d7811b1a844109b4e5cc3580862fe9def8e5790413b14a806278a543', 'metadata'), (('_ULT1.DAT',), 3801, 'aada10bcb73925a71b330eaceef5cd9f8484d733b45da70ea39cdb22cddf78c0', 'metadata')]
+b'\x00\x00\xe5\x0f\x00\x00\x00\x00'
+undelete sector 512 requests 15 bytes 983040 faults 0
+report ntfs inspection False [
+  {"filesystem": "NTFS", "volume_offset": 0, "path": "frag1.dat", "size": 1584, "recovered": true, "sha256": "bd859916c83cdc3b1c17eee34f7f88270f5ad763a44f79997a6fda68b85e7760", "status": "recovered", "method": "metadata"},
+  {"filesystem": "NTFS", "volume_offset": 0, "path": "frag2.dat", "size": 3873, "recovered": true, "sha256": "f9196f6c1deb7c9272526b3d308a993e903df7ae39973864af9558db9f1471df", "status": "recovered", "method": "metadata"},
+  {"filesystem": "NTFS", "volume_offset": 0, "path": "sing1.dat", "size": 780, "recovered": true, "sha256": "799f8870dbb8b31511e1cd8102a43c94bd8ba76b987d338d4ba05ee32269490
+ntfs accepted 7 [(('dir1', 'dir2', 'frag3.dat'), 2027, '01331adeaac1d7e93b138e28ed69fd1063319f32d79ed9958303de496ec08fe8', 'metadata'), (('dir1', 'mult2.dat'), 1715, '8553e78eb8f13c9639f96c61cfba799bbb094376c5f86ec54cbc0afb8635e138', 'metadata'), (('frag1.dat',), 1584, 'bd859916c83cdc3b1c17eee34f7f88270f5ad763a44f79997a6fda68b85e7760', 'metadata'), (('frag2.dat',), 3873, 'f9196f6c1deb7c9272526b3d308a993e903df7ae39973864af9558db9f1471df', 'metadata')]
+undelete sector 512 requests 6 bytes 393216 faults 0
+report exfat inspection False [
+  {"filesystem": "exFAT", "volume_offset": 0, "path": "Betelgeuse.txt", "size": 4396, "recovered": true, "sha256": "13b163c5ee9c2f9e02c78e91eef4ccaf5374b5c6cfeb7601c6c0e95f83263a0e", "status": "recovered", "method": "metadata"},
+  {"filesystem": "exFAT", "volume_offset": 0, "path": ".Trashes/._501", "size": 4096, "recovered": true, "sha256": "01e0366a39e9d05982c007fb18dd2feb3516c3de4a5d7f9a3b7fee91f4f4cea7", "status": "recovered", "method": "metadata"}
+]
+
+exfat accepted 2 [(('.Trashes', '._501'), 4096, '01e0366a39e9d05982c007fb18dd2feb3516c3de4a5d7f9a3b7fee91f4f4cea7', 'metadata'), (('Betelgeuse.txt',), 4396, '13b163c5ee9c2f9e02c78e91eef4ccaf5374b5c6cfeb7601c6c0e95f83263a0e', 'metadata')]
+undelete sector 512 requests 5 bytes 327680 faults 0
+report ext2 inspection False [
+]
+
+ext2 accepted 0 []
+undelete sector 512 requests 169 bytes 11075584 faults 0
+report ext3 inspection False [
+  {"filesystem": "ext2/3/4", "volume_offset": 0, "path": "Bunda.txt", "size": 0, "recovered": false, "sha256": "", "status": "skipped", "method": "metadata"}
+]
+
+ext3 accepted 0 []
+undelete sector 512 requests 136 bytes 8912896 faults 0
+report ext4 inspection False [
+  {"filesystem": "ext2/3/4", "volume_offset": 0, "path": "Botein.txt", "size": 0, "recovered": false, "sha256": "", "status": "skipped", "method": "metadata"}
+]
+
+ext4 accepted 0 []

@@ -1,0 +1,60 @@
+C signature [] {'File signature': 'Finished'} None
+PASS C signature one request, same workspace, exact preview and export
+C records [] {'Deleted records': 'Finished', 'volume-01 · fat16': 'Finished checking deleted records.'} None
+PASS C records one request, same workspace, exact preview and export
+C unearth ['fat16'] {'Unearth volume-01': 'Finished. 1 with data, 0 without exported data.'} None
+PASS C unearth one request, same workspace, exact preview and export
+C ue_scan ['ue_scan'] {'Unearth signatures': 'Finished'} None
+PASS C ue_scan one request, same workspace, exact preview and export
+C ue_free ['ue_free'] {'Unearth free space volume-01': 'Finished'} None
+PASS C ue_free one request, same workspace, exact preview and export
+C ue_lost ['ue_lost', 'fat12'] {'Unearth lost volumes': 'Finished. 1 independently verified missing volumes.', 'lost-fat12-2048 · fat12': 'Finished checking deleted records.', 'lost-fat12-2048': 'Checked at byte 1048576. Partition table unchanged.'} None
+PASS C ue_lost one request, same workspace, exact preview and export
+C photorec ['whole'] {'PhotoRec': 'Finished'} None
+PASS C photorec one request, same workspace, exact preview and export
+C free ['free'] {'Deleted records': 'Finished', 'volume-01 · fat16': 'Finished checking deleted records.', 'FAT16 free space': 'Finished'} None
+PASS C free one request, same workspace, exact preview and export
+C partition ['layout'] {'Lost FAT16 partition': 'FAT16 partition found and searched.', 'volume-01 · fat16': 'Finished checking deleted records.'} None
+PASS C partition one request, same workspace, exact preview and export
+D+ signature [] {'File signature': 'Finished'} None
+PASS D+ signature one request, same workspace, exact preview and export
+D+ records [] {'Deleted records': 'Finished', 'volume-01 · fat16': 'Finished checking deleted records.'} None
+PASS D+ records one request, same workspace, exact preview and export
+D+ unearth ['fat16'] {'Unearth volume-01': 'Finished. 1 with data, 0 without exported data.'} None
+PASS D+ unearth one request, same workspace, exact preview and export
+D+ ue_scan ['ue_scan'] {'Unearth signatures': 'Finished'} None
+PASS D+ ue_scan one request, same workspace, exact preview and export
+D+ ue_free ['ue_free'] {'Unearth free space volume-01': 'Finished'} None
+PASS D+ ue_free one request, same workspace, exact preview and export
+D+ ue_lost ['ue_lost', 'fat12'] {'Unearth lost volumes': 'Finished. 1 independently verified missing volumes.', 'lost-fat12-2048 · fat12': 'Finished checking deleted records.', 'lost-fat12-2048': 'Checked at byte 1048576. Partition table unchanged.'} None
+PASS D+ ue_lost one request, same workspace, exact preview and export
+D+ photorec ['whole'] {'PhotoRec': 'Finished'} None
+PASS D+ photorec one request, same workspace, exact preview and export
+D+ free ['free'] {'Deleted records': 'Finished', 'volume-01 · fat16': 'Finished checking deleted records.', 'FAT16 free space': 'Finished'} None
+PASS D+ free one request, same workspace, exact preview and export
+D+ partition ['layout'] {'Lost FAT16 partition': 'FAT16 partition found and searched.', 'volume-01 · fat16': 'Finished checking deleted records.'} None
+PASS D+ partition one request, same workspace, exact preview and export
+Combined signature [] {'File signature': 'Finished'} None
+PASS Combined signature one request, same workspace, exact preview and export
+Combined records [] {'Deleted records': 'Finished', 'volume-01 · fat16': 'Finished checking deleted records.'} None
+PASS Combined records one request, same workspace, exact preview and export
+Combined unearth ['fat16'] {'Unearth volume-01': 'Finished. 1 with data, 0 without exported data.'} None
+PASS Combined unearth one request, same workspace, exact preview and export
+Combined ue_scan ['ue_scan'] {'Unearth signatures': 'Finished'} None
+PASS Combined ue_scan one request, same workspace, exact preview and export
+Combined ue_free ['ue_free'] {'Unearth free space volume-01': 'Finished'} None
+PASS Combined ue_free one request, same workspace, exact preview and export
+Combined ue_lost ['ue_lost', 'fat12'] {'Unearth lost volumes': 'Finished. 1 independently verified missing volumes.', 'lost-fat12-2048 · fat12': 'Finished checking deleted records.', 'lost-fat12-2048': 'Checked at byte 1048576. Partition table unchanged.'} None
+PASS Combined ue_lost one request, same workspace, exact preview and export
+Combined photorec ['whole'] {'PhotoRec': 'Finished'} None
+PASS Combined photorec one request, same workspace, exact preview and export
+Combined free ['free'] {'Deleted records': 'Finished', 'volume-01 · fat16': 'Finished checking deleted records.', 'FAT16 free space': 'Finished'} None
+PASS Combined free one request, same workspace, exact preview and export
+Combined partition ['layout'] {'Lost FAT16 partition': 'FAT16 partition found and searched.', 'volume-01 · fat16': 'Finished checking deleted records.'} None
+PASS Combined partition one request, same workspace, exact preview and export
+C unearth [] {'Unearth': 'No readable FAT, exFAT, NTFS, ext2/3/4 or HFS+ volume.'} No readable FAT, exFAT, NTFS, ext2/3/4 or HFS+ volume.
+PASS C unreadable volume explained, no fallback engine
+D+ unearth [] {'Unearth': 'No readable FAT, exFAT, NTFS, ext2/3/4 or HFS+ volume.'} No readable FAT, exFAT, NTFS, ext2/3/4 or HFS+ volume.
+PASS D+ unreadable volume explained, no fallback engine
+Combined unearth [] {'Unearth': 'No readable FAT, exFAT, NTFS, ext2/3/4 or HFS+ volume.'} No readable FAT, exFAT, NTFS, ext2/3/4 or HFS+ volume.
+PASS Combined unreadable volume explained, no fallback engine

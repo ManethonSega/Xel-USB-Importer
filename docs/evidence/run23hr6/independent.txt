@@ -1,0 +1,75 @@
+C exFAT {'Deleted records': 'Finished', 'volume-01 · exfat': 'Finished checking deleted records.'} None
+C Betelgeuse.txt exact ['volume-01', 'Betelgeuse.txt'] 13b163c5ee9c2f9e02c78e91eef4ccaf5374b5c6cfeb7601c6c0e95f83263a0e
+PASS C exFAT 1 preview to export comparisons, source unchanged
+C FAT {'Deleted records': 'Finished', 'volume-01 · unknown': 'Finished checking deleted records.'} None
+C sing.dat exact ['volume-01', '_ing.dat'] 799f8870dbb8b31511e1cd8102a43c94bd8ba76b987d338d4ba05ee32269490f
+C mult1.dat exact ['volume-01', '_ult1.dat'] aada10bcb73925a71b330eaceef5cd9f8484d733b45da70ea39cdb22cddf78c0
+C frag1.dat DIFFERENT ['volume-01', '_rag1.dat'] 6c8861e9ebd459ef7e845318dcbc78b97cf9007f20f8ac02686fd473ab465357
+C frag2.dat DIFFERENT ['volume-01', '_rag2.dat'] d5a526d4d7811b1a844109b4e5cc3580862fe9def8e5790413b14a806278a543
+C dir1/mult2.dat exact ['volume-01', '_ir1', 'mult2.dat'] 8553e78eb8f13c9639f96c61cfba799bbb094376c5f86ec54cbc0afb8635e138
+alternatives [(['volume-01', '_ir1', 'dir2', 'frag3.dat'], 'Deleted directory record. File contents may have been overwritten.'), (['volume-01', 'System Volume Information', '_restore{A25F48CA-6632-4143-8EF8-3586A84AB5AF}', '_P1', 'frag3.dat'], 'Deleted directory record. File contents may have been overwritten.')]
+C dir1/dir2/frag3.dat DIFFERENT ['volume-01', '_ir1', 'dir2', 'frag3.dat'] 9ac31171d3fd6f509720a2b82516aa7d085279fd57c3ec381834b0576072c60d
+PASS C FAT 6 preview to export comparisons, source unchanged
+C NTFS {'Deleted records': 'Finished', 'volume-01 · ntfs': 'Finished checking deleted records.'} None
+C res1.dat exact ['volume-01', 'res1.dat'] edf171b5da0fba963e0954c31aa691b4fde032b8fd1dea2dec9923bb1bbf567f
+C sing1.dat exact ['volume-01', 'sing1.dat'] 799f8870dbb8b31511e1cd8102a43c94bd8ba76b987d338d4ba05ee32269490f
+C mult1.dat exact ['volume-01', 'mult1.dat'] aada10bcb73925a71b330eaceef5cd9f8484d733b45da70ea39cdb22cddf78c0
+C mult1.dat:ADS exact ['volume-01', 'mult1.dat.__xel_stream__.ADS'] 46ec753170adcc8fdbc4cf2d10ae042d5dbcf484c09146f0ba29ab621f246f0d
+C frag1.dat exact ['volume-01', 'frag1.dat'] bd859916c83cdc3b1c17eee34f7f88270f5ad763a44f79997a6fda68b85e7760
+C frag2.dat exact ['volume-01', 'frag2.dat'] f9196f6c1deb7c9272526b3d308a993e903df7ae39973864af9558db9f1471df
+C dir1/mult2.dat exact ['volume-01', 'dir1', 'mult2.dat'] 8553e78eb8f13c9639f96c61cfba799bbb094376c5f86ec54cbc0afb8635e138
+C dir1/dir2/frag3.dat exact ['volume-01', 'dir1', 'dir2', 'frag3.dat'] 01331adeaac1d7e93b138e28ed69fd1063319f32d79ed9958303de496ec08fe8
+PASS C NTFS 8 preview to export comparisons, source unchanged
+C frag1.dat matching pieces found in FAT at [45056, 45568, 47104, 47616]
+C frag2.dat matching pieces found in FAT at [46080, 46592, 48128, 48640, 49152, 49664, 55296, 55808]
+C dir1/dir2/frag3.dat matching pieces found in FAT at [60416, 60928, 63488, 64000]
+D+ exFAT {'Deleted records': 'Finished', 'volume-01 · exfat': 'Finished checking deleted records.'} None
+D+ Betelgeuse.txt exact ['volume-01', 'Betelgeuse.txt'] 13b163c5ee9c2f9e02c78e91eef4ccaf5374b5c6cfeb7601c6c0e95f83263a0e
+PASS D+ exFAT 1 preview to export comparisons, source unchanged
+D+ FAT {'Deleted records': 'Finished', 'volume-01 · unknown': 'Finished checking deleted records.'} None
+D+ sing.dat exact ['volume-01', '_ing.dat'] 799f8870dbb8b31511e1cd8102a43c94bd8ba76b987d338d4ba05ee32269490f
+D+ mult1.dat exact ['volume-01', '_ult1.dat'] aada10bcb73925a71b330eaceef5cd9f8484d733b45da70ea39cdb22cddf78c0
+D+ frag1.dat DIFFERENT ['volume-01', '_rag1.dat'] 6c8861e9ebd459ef7e845318dcbc78b97cf9007f20f8ac02686fd473ab465357
+D+ frag2.dat DIFFERENT ['volume-01', '_rag2.dat'] d5a526d4d7811b1a844109b4e5cc3580862fe9def8e5790413b14a806278a543
+D+ dir1/mult2.dat exact ['volume-01', '_ir1', 'mult2.dat'] 8553e78eb8f13c9639f96c61cfba799bbb094376c5f86ec54cbc0afb8635e138
+alternatives [(['volume-01', '_ir1', 'dir2', 'frag3.dat'], 'Deleted directory record. File contents may have been overwritten.'), (['volume-01', 'System Volume Information', '_restore{A25F48CA-6632-4143-8EF8-3586A84AB5AF}', '_P1', 'frag3.dat'], 'Deleted directory record. File contents may have been overwritten.')]
+D+ dir1/dir2/frag3.dat DIFFERENT ['volume-01', '_ir1', 'dir2', 'frag3.dat'] 9ac31171d3fd6f509720a2b82516aa7d085279fd57c3ec381834b0576072c60d
+PASS D+ FAT 6 preview to export comparisons, source unchanged
+D+ NTFS {'Deleted records': 'Finished', 'volume-01 · ntfs': 'Finished checking deleted records.'} None
+D+ res1.dat exact ['volume-01', 'res1.dat'] edf171b5da0fba963e0954c31aa691b4fde032b8fd1dea2dec9923bb1bbf567f
+D+ sing1.dat exact ['volume-01', 'sing1.dat'] 799f8870dbb8b31511e1cd8102a43c94bd8ba76b987d338d4ba05ee32269490f
+D+ mult1.dat exact ['volume-01', 'mult1.dat'] aada10bcb73925a71b330eaceef5cd9f8484d733b45da70ea39cdb22cddf78c0
+D+ mult1.dat:ADS exact ['volume-01', 'mult1.dat.__xel_stream__.ADS'] 46ec753170adcc8fdbc4cf2d10ae042d5dbcf484c09146f0ba29ab621f246f0d
+D+ frag1.dat exact ['volume-01', 'frag1.dat'] bd859916c83cdc3b1c17eee34f7f88270f5ad763a44f79997a6fda68b85e7760
+D+ frag2.dat exact ['volume-01', 'frag2.dat'] f9196f6c1deb7c9272526b3d308a993e903df7ae39973864af9558db9f1471df
+D+ dir1/mult2.dat exact ['volume-01', 'dir1', 'mult2.dat'] 8553e78eb8f13c9639f96c61cfba799bbb094376c5f86ec54cbc0afb8635e138
+D+ dir1/dir2/frag3.dat exact ['volume-01', 'dir1', 'dir2', 'frag3.dat'] 01331adeaac1d7e93b138e28ed69fd1063319f32d79ed9958303de496ec08fe8
+PASS D+ NTFS 8 preview to export comparisons, source unchanged
+D+ frag1.dat matching pieces found in FAT at [45056, 45568, 47104, 47616]
+D+ frag2.dat matching pieces found in FAT at [46080, 46592, 48128, 48640, 49152, 49664, 55296, 55808]
+D+ dir1/dir2/frag3.dat matching pieces found in FAT at [60416, 60928, 63488, 64000]
+Combined exFAT {'Deleted records': 'Finished', 'volume-01 · exfat': 'Finished checking deleted records.'} None
+Combined Betelgeuse.txt exact ['volume-01', 'Betelgeuse.txt'] 13b163c5ee9c2f9e02c78e91eef4ccaf5374b5c6cfeb7601c6c0e95f83263a0e
+PASS Combined exFAT 1 preview to export comparisons, source unchanged
+Combined FAT {'Deleted records': 'Finished', 'volume-01 · unknown': 'Finished checking deleted records.'} None
+Combined sing.dat exact ['volume-01', '_ing.dat'] 799f8870dbb8b31511e1cd8102a43c94bd8ba76b987d338d4ba05ee32269490f
+Combined mult1.dat exact ['volume-01', '_ult1.dat'] aada10bcb73925a71b330eaceef5cd9f8484d733b45da70ea39cdb22cddf78c0
+Combined frag1.dat DIFFERENT ['volume-01', '_rag1.dat'] 6c8861e9ebd459ef7e845318dcbc78b97cf9007f20f8ac02686fd473ab465357
+Combined frag2.dat DIFFERENT ['volume-01', '_rag2.dat'] d5a526d4d7811b1a844109b4e5cc3580862fe9def8e5790413b14a806278a543
+Combined dir1/mult2.dat exact ['volume-01', '_ir1', 'mult2.dat'] 8553e78eb8f13c9639f96c61cfba799bbb094376c5f86ec54cbc0afb8635e138
+alternatives [(['volume-01', '_ir1', 'dir2', 'frag3.dat'], 'Deleted directory record. File contents may have been overwritten.'), (['volume-01', 'System Volume Information', '_restore{A25F48CA-6632-4143-8EF8-3586A84AB5AF}', '_P1', 'frag3.dat'], 'Deleted directory record. File contents may have been overwritten.')]
+Combined dir1/dir2/frag3.dat DIFFERENT ['volume-01', '_ir1', 'dir2', 'frag3.dat'] 9ac31171d3fd6f509720a2b82516aa7d085279fd57c3ec381834b0576072c60d
+PASS Combined FAT 6 preview to export comparisons, source unchanged
+Combined NTFS {'Deleted records': 'Finished', 'volume-01 · ntfs': 'Finished checking deleted records.'} None
+Combined res1.dat exact ['volume-01', 'res1.dat'] edf171b5da0fba963e0954c31aa691b4fde032b8fd1dea2dec9923bb1bbf567f
+Combined sing1.dat exact ['volume-01', 'sing1.dat'] 799f8870dbb8b31511e1cd8102a43c94bd8ba76b987d338d4ba05ee32269490f
+Combined mult1.dat exact ['volume-01', 'mult1.dat'] aada10bcb73925a71b330eaceef5cd9f8484d733b45da70ea39cdb22cddf78c0
+Combined mult1.dat:ADS exact ['volume-01', 'mult1.dat.__xel_stream__.ADS'] 46ec753170adcc8fdbc4cf2d10ae042d5dbcf484c09146f0ba29ab621f246f0d
+Combined frag1.dat exact ['volume-01', 'frag1.dat'] bd859916c83cdc3b1c17eee34f7f88270f5ad763a44f79997a6fda68b85e7760
+Combined frag2.dat exact ['volume-01', 'frag2.dat'] f9196f6c1deb7c9272526b3d308a993e903df7ae39973864af9558db9f1471df
+Combined dir1/mult2.dat exact ['volume-01', 'dir1', 'mult2.dat'] 8553e78eb8f13c9639f96c61cfba799bbb094376c5f86ec54cbc0afb8635e138
+Combined dir1/dir2/frag3.dat exact ['volume-01', 'dir1', 'dir2', 'frag3.dat'] 01331adeaac1d7e93b138e28ed69fd1063319f32d79ed9958303de496ec08fe8
+PASS Combined NTFS 8 preview to export comparisons, source unchanged
+Combined frag1.dat matching pieces found in FAT at [45056, 45568, 47104, 47616]
+Combined frag2.dat matching pieces found in FAT at [46080, 46592, 48128, 48640, 49152, 49664, 55296, 55808]
+Combined dir1/dir2/frag3.dat matching pieces found in FAT at [60416, 60928, 63488, 64000]

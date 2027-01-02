@@ -1,0 +1,7 @@
+PASS C C grant revoked after one, retry second only, two collisions, new folder exact
+PASS D+ D+ grant revoked after one, retry second only, two collisions, new folder exact
+PASS Combined C grant revoked after one, retry second only, two collisions, new folder exact
+PASS Combined D+ grant revoked after one, retry second only, two collisions, new folder exact
+PASS C image grant revoked after one, retry second only, two collisions, new folder exact
+PASS D+ image grant revoked after one, retry second only, two collisions, new folder exact
+PASS Combined image grant revoked after one, retry second only, two collisions, new folder exact

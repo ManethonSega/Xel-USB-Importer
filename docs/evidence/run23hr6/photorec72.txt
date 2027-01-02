@@ -1,0 +1,4 @@
+PASS 3 independent PNG hashes, real PhotoRec, catalog payloads, batches [3] late link rejected, source unchanged bf43e21ed3a7bff90efadf1098e4c424ca368e92d6f112f0ad7fcaba7954946d
+PASS 2051 independent PNG hashes, real PhotoRec, catalog payloads, batches [512, 512, 512, 512, 3] late link rejected, source unchanged a2d4aed3c8905e64e5e088fe84f60f7b6e8554bdcee9b66b2067f0d9afc19fc4
+PASS 99 GiB sparse partial observation only, no simulated resume
+PASS staged PhotoRec WAV across 128 and 256 MiB 134217216 138412076 5d40fc55a70fc2dbb1d621966ba3b999d11f41c2e3177e4cd90622378254285e

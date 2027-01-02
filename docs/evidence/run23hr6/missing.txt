@@ -1,0 +1,18 @@
+C 0 {'Unearth lost volumes': 'Finished. 1 independently verified missing volumes.', 'lost-fat12-2048 · fat12': 'Finished checking deleted records.', 'lost-fat12-2048': 'Checked at byte 1048576. Partition table unchanged.'} None
+PASS C table bytes 0 listed 1 exact exports 1 source unchanged
+D+ 0 {'Unearth lost volumes': 'Finished. 1 independently verified missing volumes.', 'lost-fat12-2048 · fat12': 'Finished checking deleted records.', 'lost-fat12-2048': 'Checked at byte 1048576. Partition table unchanged.'} None
+PASS D+ table bytes 0 listed 1 exact exports 1 source unchanged
+Combined 0 {'Unearth lost volumes': 'Finished. 1 independently verified missing volumes.', 'lost-fat12-2048 · fat12': 'Finished checking deleted records.', 'lost-fat12-2048': 'Checked at byte 1048576. Partition table unchanged.'} None
+PASS Combined table bytes 0 listed 1 exact exports 1 source unchanged
+C 512 {'Unearth lost volumes': 'Finished. 1 independently verified missing volumes.', 'lost-fat12-2048 · fat12': 'Finished checking deleted records.', 'lost-fat12-2048': 'Checked at byte 1048576. Partition table unchanged.'} None
+PASS C table bytes 512 listed 1 exact exports 1 source unchanged
+D+ 512 {'Unearth lost volumes': 'Finished. 1 independently verified missing volumes.', 'lost-fat12-2048 · fat12': 'Finished checking deleted records.', 'lost-fat12-2048': 'Checked at byte 1048576. Partition table unchanged.'} None
+PASS D+ table bytes 512 listed 1 exact exports 1 source unchanged
+Combined 512 {'Unearth lost volumes': 'Finished. 1 independently verified missing volumes.', 'lost-fat12-2048 · fat12': 'Finished checking deleted records.', 'lost-fat12-2048': 'Checked at byte 1048576. Partition table unchanged.'} None
+PASS Combined table bytes 512 listed 1 exact exports 1 source unchanged
+C 520 {'Unearth lost volumes': 'Finished. 1 independently verified missing volumes.', 'lost-fat12-2048 · fat12': 'Finished checking deleted records.', 'lost-fat12-2048': 'Checked at byte 1048576. Partition table unchanged.'} None
+PASS C table bytes 520 listed 1 exact exports 1 source unchanged
+D+ 520 {'Unearth lost volumes': 'Finished. 1 independently verified missing volumes.', 'lost-fat12-2048 · fat12': 'Finished checking deleted records.', 'lost-fat12-2048': 'Checked at byte 1048576. Partition table unchanged.'} None
+PASS D+ table bytes 520 listed 1 exact exports 1 source unchanged
+Combined 520 {'Unearth lost volumes': 'Finished. 1 independently verified missing volumes.', 'lost-fat12-2048 · fat12': 'Finished checking deleted records.', 'lost-fat12-2048': 'Checked at byte 1048576. Partition table unchanged.'} None
+PASS Combined table bytes 520 listed 1 exact exports 1 source unchanged

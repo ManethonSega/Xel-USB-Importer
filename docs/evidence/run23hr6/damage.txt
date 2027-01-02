@@ -1,0 +1,12 @@
+PASS C C xel temporary error recovered, permanent loss 3146240 512 fault count 14 exact map and file Partial image. Unreadable sectors are filled with zeros. See disk.map.
+PASS D+ D+ xel temporary error recovered, permanent loss 3146240 512 fault count 14 exact map and file Partial image. Unreadable sectors are filled with zeros. See disk.map.
+PASS Combined C xel temporary error recovered, permanent loss 3146240 512 fault count 14 exact map and file Partial image. Unreadable sectors are filled with zeros. See disk.map.
+PASS Combined D+ xel temporary error recovered, permanent loss 3146240 512 fault count 14 exact map and file Partial image. Unreadable sectors are filled with zeros. See disk.map.
+PASS C C ddrescue temporary error recovered, permanent loss 3146240 512 fault count 4 exact map and file Partial image. Unreadable sectors are filled with zeros. See disk.map.
+PASS D+ D+ ddrescue temporary error recovered, permanent loss 3146240 512 fault count 4 exact map and file Partial image. Unreadable sectors are filled with zeros. See disk.map.
+PASS Combined C ddrescue temporary error recovered, permanent loss 3146240 512 fault count 4 exact map and file Partial image. Unreadable sectors are filled with zeros. See disk.map.
+PASS Combined D+ ddrescue temporary error recovered, permanent loss 3146240 512 fault count 4 exact map and file Partial image. Unreadable sectors are filled with zeros. See disk.map.
+PASS C C unearth temporary error recovered, permanent loss 3146240 512 fault count 3 exact map and file Partial image. Unreadable sectors are filled with zeros. See disk.map.
+PASS D+ D+ unearth temporary error recovered, permanent loss 3146240 512 fault count 3 exact map and file Partial image. Unreadable sectors are filled with zeros. See disk.map.
+PASS Combined C unearth temporary error recovered, permanent loss 3146240 512 fault count 3 exact map and file Partial image. Unreadable sectors are filled with zeros. See disk.map.
+PASS Combined D+ unearth temporary error recovered, permanent loss 3146240 512 fault count 3 exact map and file Partial image. Unreadable sectors are filled with zeros. See disk.map.

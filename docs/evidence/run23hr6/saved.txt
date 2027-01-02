@@ -1,0 +1,120 @@
+C saved hfs+ fast {'Deleted records': 'The Sleuth Kit returned no records. Check each volume and engine below.', 'volume-01 · hfs+': 'Use Unearth for deleted records on this volume.', 'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS C saved hfs+ fast 2 exact previews and exports
+C saved hfs+ unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS C saved hfs+ unearth 2 exact previews and exports
+D+ saved hfs+ fast {'Deleted records': 'The Sleuth Kit returned no records. Check each volume and engine below.', 'volume-01 · hfs+': 'Use Unearth for deleted records on this volume.', 'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS D+ saved hfs+ fast 2 exact previews and exports
+D+ saved hfs+ unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS D+ saved hfs+ unearth 2 exact previews and exports
+Combined saved hfs+ fast {'Deleted records': 'The Sleuth Kit returned no records. Check each volume and engine below.', 'volume-01 · hfs+': 'Use Unearth for deleted records on this volume.', 'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS Combined saved hfs+ fast 2 exact previews and exports
+Combined saved hfs+ unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS Combined saved hfs+ unearth 2 exact previews and exports
+C saved hfsx fast {'Deleted records': 'The Sleuth Kit returned no records. Check each volume and engine below.', 'volume-01 · hfsx': 'Use Unearth for deleted records on this volume.', 'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS C saved hfsx fast 2 exact previews and exports
+C saved hfsx unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS C saved hfsx unearth 2 exact previews and exports
+D+ saved hfsx fast {'Deleted records': 'The Sleuth Kit returned no records. Check each volume and engine below.', 'volume-01 · hfsx': 'Use Unearth for deleted records on this volume.', 'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS D+ saved hfsx fast 2 exact previews and exports
+D+ saved hfsx unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS D+ saved hfsx unearth 2 exact previews and exports
+Combined saved hfsx fast {'Deleted records': 'The Sleuth Kit returned no records. Check each volume and engine below.', 'volume-01 · hfsx': 'Use Unearth for deleted records on this volume.', 'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS Combined saved hfsx fast 2 exact previews and exports
+Combined saved hfsx unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS Combined saved hfsx unearth 2 exact previews and exports
+C saved fat12 fast {'Deleted records': 'Finished', 'volume-01 · fat12': 'Finished checking deleted records.'} None
+PASS C saved fat12 fast 2 exact previews and exports
+C saved fat12 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS C saved fat12 unearth 2 exact previews and exports
+D+ saved fat12 fast {'Deleted records': 'Finished', 'volume-01 · fat12': 'Finished checking deleted records.'} None
+PASS D+ saved fat12 fast 2 exact previews and exports
+D+ saved fat12 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS D+ saved fat12 unearth 2 exact previews and exports
+Combined saved fat12 fast {'Deleted records': 'Finished', 'volume-01 · fat12': 'Finished checking deleted records.'} None
+PASS Combined saved fat12 fast 2 exact previews and exports
+Combined saved fat12 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS Combined saved fat12 unearth 2 exact previews and exports
+C saved fat16 fast {'Deleted records': 'Finished', 'volume-01 · fat16': 'Finished checking deleted records.'} None
+PASS C saved fat16 fast 2 exact previews and exports
+C saved fat16 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS C saved fat16 unearth 2 exact previews and exports
+D+ saved fat16 fast {'Deleted records': 'Finished', 'volume-01 · fat16': 'Finished checking deleted records.'} None
+PASS D+ saved fat16 fast 2 exact previews and exports
+D+ saved fat16 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS D+ saved fat16 unearth 2 exact previews and exports
+Combined saved fat16 fast {'Deleted records': 'Finished', 'volume-01 · fat16': 'Finished checking deleted records.'} None
+PASS Combined saved fat16 fast 2 exact previews and exports
+Combined saved fat16 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS Combined saved fat16 unearth 2 exact previews and exports
+C saved fat32 fast {'Deleted records': 'Finished', 'volume-01 · fat32': 'Finished checking deleted records.'} None
+PASS C saved fat32 fast 2 exact previews and exports
+C saved fat32 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS C saved fat32 unearth 2 exact previews and exports
+D+ saved fat32 fast {'Deleted records': 'Finished', 'volume-01 · fat32': 'Finished checking deleted records.'} None
+PASS D+ saved fat32 fast 2 exact previews and exports
+D+ saved fat32 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS D+ saved fat32 unearth 2 exact previews and exports
+Combined saved fat32 fast {'Deleted records': 'Finished', 'volume-01 · fat32': 'Finished checking deleted records.'} None
+PASS Combined saved fat32 fast 2 exact previews and exports
+Combined saved fat32 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS Combined saved fat32 unearth 2 exact previews and exports
+C saved ext2 fast {'Deleted records': 'The Sleuth Kit returned no records. Check each volume and engine below.', 'volume-01 · ext2': 'Use Unearth for deleted records on this volume.', 'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS C saved ext2 fast 2 exact previews and exports
+C saved ext2 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS C saved ext2 unearth 2 exact previews and exports
+D+ saved ext2 fast {'Deleted records': 'The Sleuth Kit returned no records. Check each volume and engine below.', 'volume-01 · ext2': 'Use Unearth for deleted records on this volume.', 'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS D+ saved ext2 fast 2 exact previews and exports
+D+ saved ext2 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS D+ saved ext2 unearth 2 exact previews and exports
+Combined saved ext2 fast {'Deleted records': 'The Sleuth Kit returned no records. Check each volume and engine below.', 'volume-01 · ext2': 'Use Unearth for deleted records on this volume.', 'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS Combined saved ext2 fast 2 exact previews and exports
+Combined saved ext2 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS Combined saved ext2 unearth 2 exact previews and exports
+C saved ext3 fast {'Deleted records': 'The Sleuth Kit returned no records. Check each volume and engine below.', 'volume-01 · ext3': 'Use Unearth for deleted records on this volume.', 'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS C saved ext3 fast 2 exact previews and exports
+C saved ext3 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS C saved ext3 unearth 2 exact previews and exports
+D+ saved ext3 fast {'Deleted records': 'The Sleuth Kit returned no records. Check each volume and engine below.', 'volume-01 · ext3': 'Use Unearth for deleted records on this volume.', 'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS D+ saved ext3 fast 2 exact previews and exports
+D+ saved ext3 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS D+ saved ext3 unearth 2 exact previews and exports
+Combined saved ext3 fast {'Deleted records': 'The Sleuth Kit returned no records. Check each volume and engine below.', 'volume-01 · ext3': 'Use Unearth for deleted records on this volume.', 'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS Combined saved ext3 fast 2 exact previews and exports
+Combined saved ext3 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS Combined saved ext3 unearth 2 exact previews and exports
+C saved ext4 fast {'Deleted records': 'The Sleuth Kit returned no records. Check each volume and engine below.', 'volume-01 · ext4': 'Use Unearth for deleted records on this volume.', 'Unearth volume-01': 'Checked ext4. 2 records without exportable data. Try Advanced recovery for file signatures.'} None
+PASS C saved ext4 fast uncertain records disclosed, no default export
+C saved ext4 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS C saved ext4 unearth 2 exact previews and exports
+D+ saved ext4 fast {'Deleted records': 'The Sleuth Kit returned no records. Check each volume and engine below.', 'volume-01 · ext4': 'Use Unearth for deleted records on this volume.', 'Unearth volume-01': 'Checked ext4. 2 records without exportable data. Try Advanced recovery for file signatures.'} None
+PASS D+ saved ext4 fast uncertain records disclosed, no default export
+D+ saved ext4 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS D+ saved ext4 unearth 2 exact previews and exports
+Combined saved ext4 fast {'Deleted records': 'The Sleuth Kit returned no records. Check each volume and engine below.', 'volume-01 · ext4': 'Use Unearth for deleted records on this volume.', 'Unearth volume-01': 'Checked ext4. 2 records without exportable data. Try Advanced recovery for file signatures.'} None
+PASS Combined saved ext4 fast uncertain records disclosed, no default export
+Combined saved ext4 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS Combined saved ext4 unearth 2 exact previews and exports
+C saved ntfs fast {'Deleted records': 'Finished', 'volume-01 · ntfs': 'Finished checking deleted records.'} None
+PASS C saved ntfs fast 3 exact previews and exports
+C saved ntfs unearth {'Unearth volume-01': 'Finished. 7 with data, 1 without exported data.'} None
+PASS C saved ntfs unearth 3 exact previews and exports
+D+ saved ntfs fast {'Deleted records': 'Finished', 'volume-01 · ntfs': 'Finished checking deleted records.'} None
+PASS D+ saved ntfs fast 3 exact previews and exports
+D+ saved ntfs unearth {'Unearth volume-01': 'Finished. 7 with data, 1 without exported data.'} None
+PASS D+ saved ntfs unearth 3 exact previews and exports
+Combined saved ntfs fast {'Deleted records': 'Finished', 'volume-01 · ntfs': 'Finished checking deleted records.'} None
+PASS Combined saved ntfs fast 3 exact previews and exports
+Combined saved ntfs unearth {'Unearth volume-01': 'Finished. 7 with data, 1 without exported data.'} None
+PASS Combined saved ntfs unearth 3 exact previews and exports
+C saved exfat fast {'Deleted records': 'Finished', 'volume-01 · exfat': 'Finished checking deleted records.'} None
+PASS C saved exfat fast 1 exact previews and exports
+C saved exfat unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS C saved exfat unearth 1 exact previews and exports
+D+ saved exfat fast {'Deleted records': 'Finished', 'volume-01 · exfat': 'Finished checking deleted records.'} None
+PASS D+ saved exfat fast 1 exact previews and exports
+D+ saved exfat unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS D+ saved exfat unearth 1 exact previews and exports
+Combined saved exfat fast {'Deleted records': 'Finished', 'volume-01 · exfat': 'Finished checking deleted records.'} None
+PASS Combined saved exfat fast 1 exact previews and exports
+Combined saved exfat unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None
+PASS Combined saved exfat unearth 1 exact previews and exports

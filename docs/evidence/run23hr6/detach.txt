@@ -1,0 +1,8 @@
+C C slots 4 to 1, two active jobs retained, simulated VM unchanged {'vcpus': 1, 'cores': 8, 'threads': 2, 'memory': 16384}
+PASS C C parallel readers, other device removed, first exact, same port replacement refused, original restored and exported
+D+ D+ slots 4 to 1, two active jobs retained, simulated VM unchanged None
+PASS D+ D+ parallel readers, other device removed, first exact, same port replacement refused, original restored and exported
+Combined C slots 4 to 1, two active jobs retained, simulated VM unchanged {'vcpus': 1, 'cores': 8, 'threads': 2, 'memory': 16384}
+PASS Combined C parallel readers, other device removed, first exact, same port replacement refused, original restored and exported
+Combined D+ slots 4 to 1, two active jobs retained, simulated VM unchanged {'vcpus': 1, 'cores': 8, 'threads': 2, 'memory': 16384}
+PASS Combined D+ parallel readers, other device removed, first exact, same port replacement refused, original restored and exported

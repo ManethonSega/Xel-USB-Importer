@@ -14,6 +14,8 @@ def exercise(method,threshold):
         img=root/'output/sample.img'
         unit=1024**2
         sizes=[threshold*unit+i for i in (-1,1)]
+        if threshold==4096:
+            sizes=[threshold*unit+4097]
         expected={}
         head=b'%PDF-1.6\n'
         end=b'\n%%EOF'
@@ -32,6 +34,8 @@ def exercise(method,threshold):
                 h.update(end)
                 expected[n]=h.hexdigest()
                 f.write(bytes(-f.tell()%512))
+        if threshold==4096:
+            assert img.stat().st_blocks*512>=sizes[0]
         with client(app):
             key=register(app)
             dispatch=app.state.recovery.request
@@ -51,7 +55,7 @@ def exercise(method,threshold):
             call('recover',selected=[e['id'] for e in r['entries']],root='archive',parts=[],folder='Export')
             r=wait()
             files=list((root/'output/Export').rglob('*.pdf'))
-            assert len(files)==2,r.get('error')
+            assert len(files)==len(sizes),r.get('error')
             for p in files:
                 with p.open('rb') as f:
                     assert hashlib.file_digest(f,'sha256').hexdigest()==expected[p.stat().st_size]
@@ -59,5 +63,5 @@ def exercise(method,threshold):
 
 
 if __name__=='__main__':
-    for n in (16,128,256,1025):
+    for n in ((4096,) if os.getenv('R6_OVER_4G') else (16,128,256,1025)):
         for method in ('C','D+','Combined'):exercise(method,n)

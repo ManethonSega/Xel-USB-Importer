@@ -1,0 +1,40 @@
+PASS C VM reset or absent D+ editor, simulated allocation, no changes sent
+PASS C C Up, blank folder, one exact image
+PASS C C injected full destination, Retry unfinished, one exact export
+PASS D+ VM reset or absent D+ editor, simulated allocation, no changes sent
+PASS D+ D+ Up, blank folder, one exact image
+PASS D+ D+ injected full destination, Retry unfinished, one exact export
+PASS Combined VM reset or absent D+ editor, simulated allocation, no changes sent
+PASS Combined C Up, blank folder, one exact image
+PASS Combined C injected full destination, Retry unfinished, one exact export
+PASS Combined VM reset or absent D+ editor, simulated allocation, no changes sent
+PASS Combined D+ Up, blank folder, one exact image
+PASS Combined D+ injected full destination, Retry unfinished, one exact export
+PASS missing FAT16 volume, contents, unchanged image C
+PASS PhotoRec whole C
+PASS PhotoRec free C
+PASS missing FAT16 volume, contents, unchanged image D+
+PASS PhotoRec whole D+
+PASS PhotoRec free D+
+PASS missing FAT16 volume, contents, unchanged image Combined
+PASS PhotoRec whole Combined
+PASS PhotoRec free Combined
+PASS C dashboard refresh, setup navigation and diagnostics
+PASS C activation preference persisted in disposable database
+PASS C registry label survived reload
+PASS D+ dashboard refresh, setup navigation and diagnostics
+PASS D+ activation preference persisted in disposable database
+PASS Combined dashboard refresh, setup navigation and diagnostics
+PASS Combined activation preference persisted in disposable database
+PASS C C xel 4218880 source bytes, registered image, DOCS, HELLO.TXT, one exact deleted export
+PASS D+ D+ xel 4218880 source bytes, registered image, DOCS, HELLO.TXT, one exact deleted export
+PASS Combined C xel 4218880 source bytes, registered image, DOCS, HELLO.TXT, one exact deleted export
+PASS Combined D+ xel 4218880 source bytes, registered image, DOCS, HELLO.TXT, one exact deleted export
+PASS C C ddrescue 4218880 source bytes, registered image, DOCS, HELLO.TXT, one exact deleted export
+PASS D+ D+ ddrescue 4218880 source bytes, registered image, DOCS, HELLO.TXT, one exact deleted export
+PASS Combined C ddrescue 4218880 source bytes, registered image, DOCS, HELLO.TXT, one exact deleted export
+PASS Combined D+ ddrescue 4218880 source bytes, registered image, DOCS, HELLO.TXT, one exact deleted export
+PASS C C unearth 4218880 source bytes, registered image, DOCS, HELLO.TXT, one exact deleted export
+PASS D+ D+ unearth 4218880 source bytes, registered image, DOCS, HELLO.TXT, one exact deleted export
+PASS Combined C unearth 4218880 source bytes, registered image, DOCS, HELLO.TXT, one exact deleted export
+PASS Combined D+ unearth 4218880 source bytes, registered image, DOCS, HELLO.TXT, one exact deleted export

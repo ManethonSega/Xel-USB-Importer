@@ -11,11 +11,12 @@ from xel_importer import native_recovery,unearth_recovery as ue
 
 
 def launch(kind,data,mode,authorized,broker,**args):
-    assert kind=='unearth' and mode in ('ue_scan','ue_lost')
+    assert kind=='unearth' and mode in ('ue_scan','ue_lost','ue_free')
     channel,child,size=broker
     with tempfile.TemporaryDirectory() as work,selectors.DefaultSelector() as sel:
         argv=['unearth','scan','broker','--quiet','--dry-run','--report','report.json',
               '--output','named','--broker-size',str(size)]
+        if mode=="ue_free":argv.append("--unallocated")
         if mode=="ue_lost":argv=["unearth","info","broker","--scan","--json","--broker-size",str(size)]
         sel.register(channel.socket,selectors.EVENT_READ)
         with tempfile.TemporaryFile() as output, subprocess.Popen(argv,cwd=work,stdin=child,stdout=output,stderr=subprocess.DEVNULL) as p:

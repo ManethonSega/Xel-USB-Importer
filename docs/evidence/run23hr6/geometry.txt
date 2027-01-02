@@ -1,0 +1,12 @@
+C 512 {'Deleted records': 'Finished', 'volume-01 · fat12': 'Finished checking deleted records.', 'volume-02 · fat12': 'Finished checking deleted records.', 'volume-03 · unknown': 'Native reader refused, damaged or unsupported filesystem'} None
+PASS C 512 2 equal relative locations, 2 exact sectors, distinct verified exports, unreadable third volume
+D+ 512 {'Deleted records': 'Finished', 'volume-01 · fat12': 'Finished checking deleted records.', 'volume-02 · fat12': 'Finished checking deleted records.', 'volume-03 · unknown': 'Native reader refused, damaged or unsupported filesystem'} None
+PASS D+ 512 2 equal relative locations, 2 exact sectors, distinct verified exports, unreadable third volume
+Combined 512 {'Deleted records': 'Finished', 'volume-01 · fat12': 'Finished checking deleted records.', 'volume-02 · fat12': 'Finished checking deleted records.', 'volume-03 · unknown': 'Native reader refused, damaged or unsupported filesystem'} None
+PASS Combined 512 2 equal relative locations, 2 exact sectors, distinct verified exports, unreadable third volume
+C 4096 {'Deleted records': 'Finished', 'volume-01 · fat12': 'Finished checking deleted records.', 'volume-02 · fat12': 'Finished checking deleted records.', 'volume-03 · unknown': 'Native reader refused, damaged or unsupported filesystem'} None
+PASS C 4096 2 equal relative locations, 2 exact sectors, distinct verified exports, unreadable third volume
+D+ 4096 {'Deleted records': 'Finished', 'volume-01 · fat12': 'Finished checking deleted records.', 'volume-02 · fat12': 'Finished checking deleted records.', 'volume-03 · unknown': 'Native reader refused, damaged or unsupported filesystem'} None
+PASS D+ 4096 2 equal relative locations, 2 exact sectors, distinct verified exports, unreadable third volume
+Combined 4096 {'Deleted records': 'Finished', 'volume-01 · fat12': 'Finished checking deleted records.', 'volume-02 · fat12': 'Finished checking deleted records.', 'volume-03 · unknown': 'Native reader refused, damaged or unsupported filesystem'} None
+PASS Combined 4096 2 equal relative locations, 2 exact sectors, distinct verified exports, unreadable third volume

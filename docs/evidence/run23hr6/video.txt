@@ -1,0 +1,9 @@
+C [150994944, 167772160] {} Simulated read loss
+C [('found-000007fffffd.avi', 147473762), ('found-000017fff9b5.pdf', 1613)]
+PASS C video and PDF at 134217725 402651573 5c3c0a1b3eef23ab1558b7426d5bd835e920779dc5b0db44701d375d1cb18482
+D+ [150994944, 167772160] {} Simulated read loss
+D+ [('found-000007fffffd.avi', 147473762), ('found-000017fff9b5.pdf', 1613)]
+PASS D+ video and PDF at 134217725 402651573 5c3c0a1b3eef23ab1558b7426d5bd835e920779dc5b0db44701d375d1cb18482
+Combined [150994944, 167772160] {} Simulated read loss
+Combined [('found-000007fffffd.avi', 147473762), ('found-000017fff9b5.pdf', 1613)]
+PASS Combined video and PDF at 134217725 402651573 5c3c0a1b3eef23ab1558b7426d5bd835e920779dc5b0db44701d375d1cb18482

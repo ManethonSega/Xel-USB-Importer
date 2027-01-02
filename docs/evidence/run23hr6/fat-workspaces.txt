@@ -1,0 +1,36 @@
+C 32 fast {'Deleted records': 'Finished', 'volume-01 · fat32': 'Finished checking deleted records.'} None [['volume-01', 'DOCS', '_OST.BIN'], ['volume-01', 'DOCS', '_ONE']]
+PASS C 32 fast 2 nested exact exports incl extensionless, live control excluded
+C 32 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None [['volume-01', 'DOCS', '_ONE'], ['volume-01', 'DOCS', '_OST.BIN']]
+PASS C 32 unearth 2 nested exact exports incl extensionless, live control excluded
+D+ 32 fast {'Deleted records': 'Finished', 'volume-01 · fat32': 'Finished checking deleted records.'} None [['volume-01', 'DOCS', '_OST.BIN'], ['volume-01', 'DOCS', '_ONE']]
+PASS D+ 32 fast 2 nested exact exports incl extensionless, live control excluded
+D+ 32 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None [['volume-01', 'DOCS', '_ONE'], ['volume-01', 'DOCS', '_OST.BIN']]
+PASS D+ 32 unearth 2 nested exact exports incl extensionless, live control excluded
+Combined 32 fast {'Deleted records': 'Finished', 'volume-01 · fat32': 'Finished checking deleted records.'} None [['volume-01', 'DOCS', '_OST.BIN'], ['volume-01', 'DOCS', '_ONE']]
+PASS Combined 32 fast 2 nested exact exports incl extensionless, live control excluded
+Combined 32 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None [['volume-01', 'DOCS', '_ONE'], ['volume-01', 'DOCS', '_OST.BIN']]
+PASS Combined 32 unearth 2 nested exact exports incl extensionless, live control excluded
+C 12 fast {'Deleted records': 'Finished', 'volume-01 · fat12': 'Finished checking deleted records.'} None [['volume-01', 'DOCS', '_OST.BIN'], ['volume-01', 'DOCS', '_ONE']]
+PASS C 12 fast 2 nested exact exports incl extensionless, live control excluded
+C 12 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None [['volume-01', 'DOCS', '_ONE'], ['volume-01', 'DOCS', '_OST.BIN']]
+PASS C 12 unearth 2 nested exact exports incl extensionless, live control excluded
+D+ 12 fast {'Deleted records': 'Finished', 'volume-01 · fat12': 'Finished checking deleted records.'} None [['volume-01', 'DOCS', '_OST.BIN'], ['volume-01', 'DOCS', '_ONE']]
+PASS D+ 12 fast 2 nested exact exports incl extensionless, live control excluded
+D+ 12 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None [['volume-01', 'DOCS', '_ONE'], ['volume-01', 'DOCS', '_OST.BIN']]
+PASS D+ 12 unearth 2 nested exact exports incl extensionless, live control excluded
+Combined 12 fast {'Deleted records': 'Finished', 'volume-01 · fat12': 'Finished checking deleted records.'} None [['volume-01', 'DOCS', '_OST.BIN'], ['volume-01', 'DOCS', '_ONE']]
+PASS Combined 12 fast 2 nested exact exports incl extensionless, live control excluded
+Combined 12 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None [['volume-01', 'DOCS', '_ONE'], ['volume-01', 'DOCS', '_OST.BIN']]
+PASS Combined 12 unearth 2 nested exact exports incl extensionless, live control excluded
+C 16 fast {'Deleted records': 'Finished', 'volume-01 · fat16': 'Finished checking deleted records.'} None [['volume-01', 'DOCS', '_OST.BIN'], ['volume-01', 'DOCS', '_ONE']]
+PASS C 16 fast 2 nested exact exports incl extensionless, live control excluded
+C 16 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None [['volume-01', 'DOCS', '_ONE'], ['volume-01', 'DOCS', '_OST.BIN']]
+PASS C 16 unearth 2 nested exact exports incl extensionless, live control excluded
+D+ 16 fast {'Deleted records': 'Finished', 'volume-01 · fat16': 'Finished checking deleted records.'} None [['volume-01', 'DOCS', '_OST.BIN'], ['volume-01', 'DOCS', '_ONE']]
+PASS D+ 16 fast 2 nested exact exports incl extensionless, live control excluded
+D+ 16 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None [['volume-01', 'DOCS', '_ONE'], ['volume-01', 'DOCS', '_OST.BIN']]
+PASS D+ 16 unearth 2 nested exact exports incl extensionless, live control excluded
+Combined 16 fast {'Deleted records': 'Finished', 'volume-01 · fat16': 'Finished checking deleted records.'} None [['volume-01', 'DOCS', '_OST.BIN'], ['volume-01', 'DOCS', '_ONE']]
+PASS Combined 16 fast 2 nested exact exports incl extensionless, live control excluded
+Combined 16 unearth {'Unearth volume-01': 'Finished. 2 with data, 0 without exported data.'} None [['volume-01', 'DOCS', '_ONE'], ['volume-01', 'DOCS', '_OST.BIN']]
+PASS Combined 16 unearth 2 nested exact exports incl extensionless, live control excluded

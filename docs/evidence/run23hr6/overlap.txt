@@ -1,0 +1,26 @@
+scan sector 512 requests 180 bytes 128281153 faults 0
+trial 0 workers 1 seconds 5.3651 CPU seconds 5.3468 originals 27 Unearth 27 PhotoRec 24
+scan sector 512 requests 180 bytes 128281153 faults 0
+trial 0 workers 2 seconds 7.4118 CPU seconds 7.6019 originals 27 Unearth 27 PhotoRec 24
+scan sector 512 requests 180 bytes 128281153 faults 0
+trial 1 workers 2 seconds 5.515 CPU seconds 6.3049 originals 27 Unearth 27 PhotoRec 24
+scan sector 512 requests 180 bytes 128281153 faults 0
+trial 1 workers 1 seconds 9.2677 CPU seconds 9.2416 originals 27 Unearth 27 PhotoRec 24
+scan sector 512 requests 180 bytes 128281153 faults 0
+trial 2 workers 1 seconds 7.4057 CPU seconds 7.332 originals 27 Unearth 27 PhotoRec 24
+scan sector 512 requests 180 bytes 128281153 faults 0
+trial 2 workers 2 seconds 5.8006 CPU seconds 6.8152 originals 27 Unearth 27 PhotoRec 24
+scan sector 512 requests 180 bytes 128281153 faults 0
+trial 3 workers 2 seconds 5.8075 CPU seconds 6.8794 originals 27 Unearth 27 PhotoRec 24
+scan sector 512 requests 180 bytes 128281153 faults 0
+trial 3 workers 1 seconds 5.7887 CPU seconds 5.7534 originals 27 Unearth 27 PhotoRec 24
+scan sector 512 requests 180 bytes 128281153 faults 0
+trial 4 workers 1 seconds 6.1122 CPU seconds 6.1045 originals 27 Unearth 27 PhotoRec 24
+scan sector 512 requests 180 bytes 128281153 faults 0
+trial 4 workers 2 seconds 4.8972 CPU seconds 5.3252 originals 27 Unearth 27 PhotoRec 24
+scan sector 512 requests 180 bytes 128281153 faults 0
+trial 5 workers 2 seconds 4.9831 CPU seconds 5.8657 originals 27 Unearth 27 PhotoRec 24
+scan sector 512 requests 180 bytes 128281153 faults 0
+trial 5 workers 1 seconds 5.7605 CPU seconds 5.7359 originals 27 Unearth 27 PhotoRec 24
+workers 1 seconds min median max 5.3651 5.9504 9.2677
+workers 2 seconds min median max 4.8972 5.6578 7.4118

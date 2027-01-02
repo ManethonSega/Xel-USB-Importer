@@ -1,0 +1,9 @@
+C full all exported 24 exact types ['aiff', 'au', 'avi', 'bmp', 'flv', 'gif', 'icns', 'ico', 'jpg', 'mkv', 'mov', 'mp4', 'ogg', 'pdf', 'png', 'rtf', 'sqlite', 'ts', 'wav', 'webp', 'zip']
+C chosen all exported 3 exact types ['bmp', 'wav', 'zip']
+PASS C saved sessions, selected IDs, exact outputs, no rescan
+D+ full all exported 24 exact types ['aiff', 'au', 'avi', 'bmp', 'flv', 'gif', 'icns', 'ico', 'jpg', 'mkv', 'mov', 'mp4', 'ogg', 'pdf', 'png', 'rtf', 'sqlite', 'ts', 'wav', 'webp', 'zip']
+D+ chosen all exported 3 exact types ['bmp', 'wav', 'zip']
+PASS D+ saved sessions, selected IDs, exact outputs, no rescan
+Combined full all exported 24 exact types ['aiff', 'au', 'avi', 'bmp', 'flv', 'gif', 'icns', 'ico', 'jpg', 'mkv', 'mov', 'mp4', 'ogg', 'pdf', 'png', 'rtf', 'sqlite', 'ts', 'wav', 'webp', 'zip']
+Combined chosen all exported 3 exact types ['bmp', 'wav', 'zip']
+PASS Combined saved sessions, selected IDs, exact outputs, no rescan

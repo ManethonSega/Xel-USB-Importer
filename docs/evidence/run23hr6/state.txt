@@ -1,0 +1,15 @@
+PASS C create image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS C update image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS C repeat image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS C rollback image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS C stopped state rollback and output hashes {'output/disk.img.map': 'b39aa7672e9b3d70ed7d6d702ca07b2b6d8281805850e1fa7363db69103f642d', 'output/.xel-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-82137f054a9c09bce39a0cc70c9c9310b46428a6e707c2793a2ceb24a73c9ebd.partial': '92a5111c80d21bed933c28b6a532f1e0dd10c139b8e4a926b98ee34d04439e6a', 'output/sample.img': '1f53f3f9089312176580031575fdf3a062683577057c37d7b4d002d8d2106deb', 'output/Selected/found-0000000ffffd.pdf': 'e46bdcd2f78d0133df7fd42f18260713ebc6789f0ad02237226b22193af19237'}
+PASS D+ create image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS D+ update image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS D+ repeat image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS D+ rollback image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS D+ stopped state rollback and output hashes {'output/disk.img.map': 'b39aa7672e9b3d70ed7d6d702ca07b2b6d8281805850e1fa7363db69103f642d', 'output/.xel-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-82137f054a9c09bce39a0cc70c9c9310b46428a6e707c2793a2ceb24a73c9ebd.partial': '92a5111c80d21bed933c28b6a532f1e0dd10c139b8e4a926b98ee34d04439e6a', 'output/sample.img': '1f53f3f9089312176580031575fdf3a062683577057c37d7b4d002d8d2106deb', 'output/Selected/found-0000000ffffd.pdf': 'e46bdcd2f78d0133df7fd42f18260713ebc6789f0ad02237226b22193af19237'}
+PASS Combined create image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS Combined update image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS Combined repeat image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS Combined rollback image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS Combined stopped state rollback and output hashes {'output/disk.img.map': 'b39aa7672e9b3d70ed7d6d702ca07b2b6d8281805850e1fa7363db69103f642d', 'output/.xel-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-82137f054a9c09bce39a0cc70c9c9310b46428a6e707c2793a2ceb24a73c9ebd.partial': '92a5111c80d21bed933c28b6a532f1e0dd10c139b8e4a926b98ee34d04439e6a', 'output/sample.img': '1f53f3f9089312176580031575fdf3a062683577057c37d7b4d002d8d2106deb', 'output/Selected/found-0000000ffffd.pdf': 'e46bdcd2f78d0133df7fd42f18260713ebc6789f0ad02237226b22193af19237'}

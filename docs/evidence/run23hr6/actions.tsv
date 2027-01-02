@@ -817,6 +817,89 @@ lab_r5_sort_profiles	Combined	/	#preferences	desktop	click	a		settings-menu	Perf
 lab_r5_sort_profiles	D+	/	#browser	desktop	click	a		rail	Settings	1
 lab_r5_sort_profiles	D+	/	#browser	desktop	click	button		tree	Xel imports	1
 lab_r5_sort_profiles	D+	/	#preferences	desktop	click	a		settings-menu	Performance	1
+lab_r6_bookmarks	C	/archive	#activation-panel	desktop	change	input	activation-request	activation-choice		1
+lab_r6_bookmarks	C	/archive	#activation-panel	desktop	click	button	activation-save	activation-panel	Save activation setting	1
+lab_r6_bookmarks	C	/archive	#activation-panel	desktop	click	input	activation-request	activation-choice		1
+lab_r6_bookmarks	C	/archive	#dashboard	desktop	click	button	refresh	dashboard	Refresh checks	1
+lab_r6_bookmarks	C	/archive	#diagnostics-panel	desktop	click	button	diagnostics-refresh	diagnostics-panel	Refresh diagnostics	1
+lab_r6_bookmarks	C	/archive	#registry-panel	desktop	change	input	registry-label	registry-label-form		1
+lab_r6_bookmarks	C	/archive	#registry-panel	desktop	click	button	registry-refresh	registry-panel	Refresh registry	1
+lab_r6_bookmarks	C	/archive	#registry-panel	desktop	click	button	registry-save	registry-label-form	Save label	1
+lab_r6_bookmarks	C	/archive	#registry-panel	desktop	submit	form	registry-label-form	registry-panel		1
+lab_r6_bookmarks	C	/archive	#setup-panel	desktop	click	button	setup-back	setup-panel	Back	1
+lab_r6_bookmarks	C	/archive	#setup-panel	desktop	click	button	setup-next	setup-panel	Next check	1
+lab_r6_bookmarks	C	/archive	#setup-panel	desktop	click	button	setup-refresh	setup-panel	Refresh checks	1
+lab_r6_bookmarks	Combined	/archive	#activation-panel	desktop	change	input	activation-request	activation-choice		1
+lab_r6_bookmarks	Combined	/archive	#activation-panel	desktop	click	button	activation-save	activation-panel	Save activation setting	1
+lab_r6_bookmarks	Combined	/archive	#activation-panel	desktop	click	input	activation-request	activation-choice		1
+lab_r6_bookmarks	Combined	/archive	#dashboard	desktop	click	button	refresh	dashboard	Refresh checks	1
+lab_r6_bookmarks	Combined	/archive	#diagnostics-panel	desktop	click	button	diagnostics-refresh	diagnostics-panel	Refresh diagnostics	1
+lab_r6_bookmarks	Combined	/archive	#setup-panel	desktop	click	button	setup-back	setup-panel	Back	1
+lab_r6_bookmarks	Combined	/archive	#setup-panel	desktop	click	button	setup-next	setup-panel	Next check	1
+lab_r6_bookmarks	Combined	/archive	#setup-panel	desktop	click	button	setup-refresh	setup-panel	Refresh checks	1
+lab_r6_bookmarks	D+	/archive	#activation-panel	desktop	click	button	dplus-toggle	activation-panel	Disable D+	1
+lab_r6_bookmarks	D+	/archive	#dashboard	desktop	click	button	refresh	dashboard	Refresh checks	1
+lab_r6_bookmarks	D+	/archive	#diagnostics-panel	desktop	click	button	diagnostics-refresh	diagnostics-panel	Refresh diagnostics	1
+lab_r6_bookmarks	D+	/archive	#setup-panel	desktop	click	button	setup-back	setup-panel	Back	1
+lab_r6_bookmarks	D+	/archive	#setup-panel	desktop	click	button	setup-next	setup-panel	Next check	1
+lab_r6_bookmarks	D+	/archive	#setup-panel	desktop	click	button	setup-refresh	setup-panel	Refresh checks	1
+lab_r6_cli	C	/archive	#image-detail-panel	desktop	click	button		recovery-entries	DOCS	1
+lab_r6_cli	C	/archive	#image-detail-panel	desktop	click	button	find-partition	image-detail-panel	Find lost FAT16 partition	1
+lab_r6_cli	C	/archive	#image-detail-panel	desktop	click	button	photorec-free	image-detail-panel	PhotoRec: FAT16 free space	1
+lab_r6_cli	C	/archive	#image-detail-panel	desktop	click	button	photorec-whole	image-detail-panel	PhotoRec: whole image	1
+lab_r6_cli	C	/archive	#image-detail-panel	desktop	click	button	scan-switch	scan-overview	Restart search	1
+lab_r6_cli	C	/archive	#image-detail-panel	desktop	click	button	scan-switch	scan-overview	Stop search	1
+lab_r6_cli	C	/archive	#image-detail-panel	desktop	click	button	signature-search	image-detail-panel	Review saved search	2
+lab_r6_cli	Combined	/archive	#image-detail-panel	desktop	click	button		recovery-entries	DOCS	1
+lab_r6_cli	Combined	/archive	#image-detail-panel	desktop	click	button	find-partition	image-detail-panel	Find lost FAT16 partition	1
+lab_r6_cli	Combined	/archive	#image-detail-panel	desktop	click	button	photorec-free	image-detail-panel	PhotoRec: FAT16 free space	1
+lab_r6_cli	Combined	/archive	#image-detail-panel	desktop	click	button	photorec-whole	image-detail-panel	PhotoRec: whole image	1
+lab_r6_cli	Combined	/archive	#image-detail-panel	desktop	click	button	scan-switch	scan-overview	Restart search	1
+lab_r6_cli	Combined	/archive	#image-detail-panel	desktop	click	button	scan-switch	scan-overview	Stop search	1
+lab_r6_cli	Combined	/archive	#image-detail-panel	desktop	click	button	signature-search	image-detail-panel	Review saved search	2
+lab_r6_cli	D+	/archive	#image-detail-panel	desktop	click	button		recovery-entries	DOCS	1
+lab_r6_cli	D+	/archive	#image-detail-panel	desktop	click	button	find-partition	image-detail-panel	Find lost FAT16 partition	1
+lab_r6_cli	D+	/archive	#image-detail-panel	desktop	click	button	photorec-free	image-detail-panel	PhotoRec: FAT16 free space	1
+lab_r6_cli	D+	/archive	#image-detail-panel	desktop	click	button	photorec-whole	image-detail-panel	PhotoRec: whole image	1
+lab_r6_cli	D+	/archive	#image-detail-panel	desktop	click	button	scan-switch	scan-overview	Restart search	1
+lab_r6_cli	D+	/archive	#image-detail-panel	desktop	click	button	scan-switch	scan-overview	Stop search	1
+lab_r6_cli	D+	/archive	#image-detail-panel	desktop	click	button	signature-search	image-detail-panel	Review saved search	2
+lab_r6_engines	C	/	#browser	desktop	click	button		files	DOCS	3
+lab_r6_engines	C	/	#drives	desktop	change	input		engines		2
+lab_r6_engines	C	/	#drives	desktop	change	input	copy-folder	copy-folder-label		3
+lab_r6_engines	C	/	#drives	desktop	click	button		drives	Create disk image	3
+lab_r6_engines	C	/	#drives	desktop	click	button	copy-start	copy-form	Create disk image	3
+lab_r6_engines	C	/	#drives	desktop	click	input		engines		2
+lab_r6_engines	C	/	#drives	desktop	submit	form	copy-form	copy-dialog		3
+lab_r6_engines	C	/	#recovery	desktop	change	input		rs-files		3
+lab_r6_engines	C	/	#recovery	desktop	change	input	rs-folder	rs-target		3
+lab_r6_engines	C	/	#recovery	desktop	click	button	rs-recover	rec	Recover selected (1)	3
+lab_r6_engines	C	/	#recovery	desktop	click	button	rs-scan	rec	Start scan	3
+lab_r6_engines	C	/	#recovery	desktop	click	input		rs-files		3
+lab_r6_engines	Combined	/	#browser	desktop	click	button		files	DOCS	6
+lab_r6_engines	Combined	/	#drives	desktop	change	input		engines		4
+lab_r6_engines	Combined	/	#drives	desktop	change	input	copy-folder	copy-folder-label		6
+lab_r6_engines	Combined	/	#drives	desktop	click	button		drives	Create disk image	6
+lab_r6_engines	Combined	/	#drives	desktop	click	button	copy-start	copy-form	Create disk image	6
+lab_r6_engines	Combined	/	#drives	desktop	click	input		engines		4
+lab_r6_engines	Combined	/	#drives	desktop	submit	form	copy-form	copy-dialog		6
+lab_r6_engines	Combined	/	#recovery	desktop	change	input		rs-files		6
+lab_r6_engines	Combined	/	#recovery	desktop	change	input	rs-folder	rs-target		6
+lab_r6_engines	Combined	/	#recovery	desktop	click	button	rs-recover	rec	Recover selected (1)	6
+lab_r6_engines	Combined	/	#recovery	desktop	click	button	rs-scan	rec	Start scan	6
+lab_r6_engines	Combined	/	#recovery	desktop	click	input		rs-files		6
+lab_r6_engines	D+	/	#browser	desktop	click	button		files	DOCS	3
+lab_r6_engines	D+	/	#drives	desktop	change	input		engines		2
+lab_r6_engines	D+	/	#drives	desktop	change	input	copy-folder	copy-folder-label		3
+lab_r6_engines	D+	/	#drives	desktop	click	button		drives	Create disk image	3
+lab_r6_engines	D+	/	#drives	desktop	click	button	copy-start	copy-form	Create disk image	3
+lab_r6_engines	D+	/	#drives	desktop	click	input		engines		2
+lab_r6_engines	D+	/	#drives	desktop	submit	form	copy-form	copy-dialog		3
+lab_r6_engines	D+	/	#recovery	desktop	change	input		rs-files		3
+lab_r6_engines	D+	/	#recovery	desktop	change	input	rs-folder	rs-target		3
+lab_r6_engines	D+	/	#recovery	desktop	click	button	rs-recover	rec	Recover selected (1)	3
+lab_r6_engines	D+	/	#recovery	desktop	click	button	rs-scan	rec	Start scan	3
+lab_r6_engines	D+	/	#recovery	desktop	click	input		rs-files		3
 lab_r6_handoff	C	/archive	#image-detail-panel	desktop	change	input	unearth-inspection	unearth-options		1
 lab_r6_handoff	C	/archive	#image-detail-panel	desktop	change	textarea	unearth-references	unearth-options		1
 lab_r6_handoff	C	/archive	#image-detail-panel	desktop	click	button	unearth-search	image-detail-panel	Open Unearth recovery	2
@@ -892,6 +975,48 @@ lab_r6_mobile	D+	/	#preferences/folders	mobile	Enter	a		settings-menu	Device his
 lab_r6_mobile	D+	/	#preferences/folders	mobile	click	a		settings-menu	Device history	1
 lab_r6_mobile	D+	/	#preferences/limits	mobile	Enter	a		settings-menu	Transfer defaults	1
 lab_r6_mobile	D+	/	#preferences/limits	mobile	click	a		settings-menu	Transfer defaults	1
+lab_r6_more	C	/	#drives	desktop	change	input	copy-folder	copy-folder-label		1
+lab_r6_more	C	/	#drives	desktop	click	button		copy-folders	First	1
+lab_r6_more	C	/	#drives	desktop	click	button		drives	Create disk image	1
+lab_r6_more	C	/	#drives	desktop	click	button	copy-start	copy-form	Create disk image	1
+lab_r6_more	C	/	#drives	desktop	click	button	copy-up	copy-form	Up	1
+lab_r6_more	C	/	#drives	desktop	submit	form	copy-form	copy-dialog		1
+lab_r6_more	C	/	#preferences/limits	desktop	change	input	vm-threads	vm-form		1
+lab_r6_more	C	/	#preferences/limits	desktop	click	button	vm-reset	vm-form	Use current values	1
+lab_r6_more	C	/	#preferences/limits	desktop	click	summary		vm-box	VM allocation	1
+lab_r6_more	C	/	#recovery	desktop	change	input	rs-folder	rs-target		1
+lab_r6_more	C	/	#recovery	desktop	click	button	rs-all	rec	Select matches	1
+lab_r6_more	C	/	#recovery	desktop	click	button	rs-recover	rec	Recover selected (1)	1
+lab_r6_more	C	/	#recovery	desktop	click	button	rs-retry	rec	Retry unfinished files	1
+lab_r6_more	C	/	#recovery	desktop	click	button	rs-run	rs-tools	Run this method	1
+lab_r6_more	C	/	#recovery	desktop	click	summary		rs-tools	Methods and scan details	1
+lab_r6_more	Combined	/	#drives	desktop	change	input	copy-folder	copy-folder-label		2
+lab_r6_more	Combined	/	#drives	desktop	click	button		copy-folders	First	2
+lab_r6_more	Combined	/	#drives	desktop	click	button		drives	Create disk image	2
+lab_r6_more	Combined	/	#drives	desktop	click	button	copy-start	copy-form	Create disk image	2
+lab_r6_more	Combined	/	#drives	desktop	click	button	copy-up	copy-form	Up	2
+lab_r6_more	Combined	/	#drives	desktop	submit	form	copy-form	copy-dialog		2
+lab_r6_more	Combined	/	#preferences/limits	desktop	change	input	vm-threads	vm-form		2
+lab_r6_more	Combined	/	#preferences/limits	desktop	click	button	vm-reset	vm-form	Use current values	2
+lab_r6_more	Combined	/	#preferences/limits	desktop	click	summary		vm-box	VM allocation	2
+lab_r6_more	Combined	/	#recovery	desktop	change	input	rs-folder	rs-target		2
+lab_r6_more	Combined	/	#recovery	desktop	click	button	rs-all	rec	Select matches	2
+lab_r6_more	Combined	/	#recovery	desktop	click	button	rs-recover	rec	Recover selected (1)	2
+lab_r6_more	Combined	/	#recovery	desktop	click	button	rs-retry	rec	Retry unfinished files	2
+lab_r6_more	Combined	/	#recovery	desktop	click	button	rs-run	rs-tools	Run this method	2
+lab_r6_more	Combined	/	#recovery	desktop	click	summary		rs-tools	Methods and scan details	2
+lab_r6_more	D+	/	#drives	desktop	change	input	copy-folder	copy-folder-label		1
+lab_r6_more	D+	/	#drives	desktop	click	button		copy-folders	First	1
+lab_r6_more	D+	/	#drives	desktop	click	button		drives	Create disk image	1
+lab_r6_more	D+	/	#drives	desktop	click	button	copy-start	copy-form	Create disk image	1
+lab_r6_more	D+	/	#drives	desktop	click	button	copy-up	copy-form	Up	1
+lab_r6_more	D+	/	#drives	desktop	submit	form	copy-form	copy-dialog		1
+lab_r6_more	D+	/	#recovery	desktop	change	input	rs-folder	rs-target		1
+lab_r6_more	D+	/	#recovery	desktop	click	button	rs-all	rec	Select matches	1
+lab_r6_more	D+	/	#recovery	desktop	click	button	rs-recover	rec	Recover selected (1)	1
+lab_r6_more	D+	/	#recovery	desktop	click	button	rs-retry	rec	Retry unfinished files	1
+lab_r6_more	D+	/	#recovery	desktop	click	button	rs-run	rs-tools	Run this method	1
+lab_r6_more	D+	/	#recovery	desktop	click	summary		rs-tools	Methods and scan details	1
 lab_r6_state	C	/	#browser	mobile	change	input	explorer-name	folder-create		2
 lab_r6_state	C	/	#browser	mobile	click	button		files	New folder	2
 lab_r6_state	C	/	#browser	mobile	click	button		tree	Xel imports	1

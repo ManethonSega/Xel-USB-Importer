@@ -1,0 +1,27 @@
+PASS C create image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS C verify image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS C 3 UPDATE 4 artifacts 3 private files 906b853be4eb78f906195eca7353e8f083dfdef315e1cd52d1feae1046e7309a
+PASS C verify image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS C 3 UPDATE 4 artifacts 3 private files 906b853be4eb78f906195eca7353e8f083dfdef315e1cd52d1feae1046e7309a
+PASS C verify image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS C 6 REINSTALL 4 artifacts 3 private files 906b853be4eb78f906195eca7353e8f083dfdef315e1cd52d1feae1046e7309a
+PASS C verify image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS C option 6 failed start, original state preserved
+PASS D+ create image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS D+ verify image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS D+ 3 UPDATE 4 artifacts 3 private files ddf37f93d0fb0fc24b376686f7112827dae60ebc96949c52e6a7f5af1f0ef0ce
+PASS D+ verify image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS D+ 3 UPDATE 4 artifacts 3 private files ddf37f93d0fb0fc24b376686f7112827dae60ebc96949c52e6a7f5af1f0ef0ce
+PASS D+ verify image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS D+ 6 REINSTALL 4 artifacts 3 private files ddf37f93d0fb0fc24b376686f7112827dae60ebc96949c52e6a7f5af1f0ef0ce
+PASS D+ verify image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS D+ option 6 failed start, original state preserved
+PASS Combined create image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS Combined verify image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS Combined 3 UPDATE 4 artifacts 3 private files 2972131fe1f1a5ba22bd1f53a51dd10ebc5899e663e26459ea1a65f876dfbd52
+PASS Combined verify image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS Combined 3 UPDATE 4 artifacts 3 private files 2972131fe1f1a5ba22bd1f53a51dd10ebc5899e663e26459ea1a65f876dfbd52
+PASS Combined verify image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS Combined 6 REINSTALL 4 artifacts 3 private files 2972131fe1f1a5ba22bd1f53a51dd10ebc5899e663e26459ea1a65f876dfbd52
+PASS Combined verify image, saved list, selected ID, filter, preview, error record, settings and sentinel partial
+PASS Combined option 6 failed start, original state preserved

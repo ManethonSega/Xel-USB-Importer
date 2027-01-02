@@ -1,0 +1,30 @@
+C gpt {'Unearth lost volumes': 'Finished. 1 independently verified missing volumes.', 'lost-fat12-2048 · fat12': 'Finished checking deleted records.', 'lost-fat12-2048': 'Checked at byte 1048576. Partition table unchanged.'} None
+PASS C gpt source unchanged 1493ed8c123b5a07bc422ddb2540c17257428f02a2a4cf8976d73c693fd90dbb
+D+ gpt {'Unearth lost volumes': 'Finished. 1 independently verified missing volumes.', 'lost-fat12-2048 · fat12': 'Finished checking deleted records.', 'lost-fat12-2048': 'Checked at byte 1048576. Partition table unchanged.'} None
+PASS D+ gpt source unchanged 1493ed8c123b5a07bc422ddb2540c17257428f02a2a4cf8976d73c693fd90dbb
+Combined gpt {'Unearth lost volumes': 'Finished. 1 independently verified missing volumes.', 'lost-fat12-2048 · fat12': 'Finished checking deleted records.', 'lost-fat12-2048': 'Checked at byte 1048576. Partition table unchanged.'} None
+PASS Combined gpt source unchanged 1493ed8c123b5a07bc422ddb2540c17257428f02a2a4cf8976d73c693fd90dbb
+C overlap {'Unearth lost volumes': 'Finished. 0 independently verified missing volumes.'} None
+PASS C overlap source unchanged 051cf12de62275d9a9a5935bd8f9d6c47699385196d58ddfa39dd857fe19fb43
+D+ overlap {'Unearth lost volumes': 'Finished. 0 independently verified missing volumes.'} None
+PASS D+ overlap source unchanged 051cf12de62275d9a9a5935bd8f9d6c47699385196d58ddfa39dd857fe19fb43
+Combined overlap {'Unearth lost volumes': 'Finished. 0 independently verified missing volumes.'} None
+PASS Combined overlap source unchanged 051cf12de62275d9a9a5935bd8f9d6c47699385196d58ddfa39dd857fe19fb43
+C unaligned {'Unearth lost volumes': 'Finished. 1 independently verified missing volumes.', 'lost-fat12-2048 · fat12': 'Finished checking deleted records.', 'lost-fat12-2048': 'Checked at byte 1048576. Partition table unchanged.'} None
+Probe alignment diagnostic, recovered paths 1
+D+ unaligned {'Unearth lost volumes': 'Finished. 1 independently verified missing volumes.', 'lost-fat12-2048 · fat12': 'Finished checking deleted records.', 'lost-fat12-2048': 'Checked at byte 1048576. Partition table unchanged.'} None
+Probe alignment diagnostic, recovered paths 1
+Combined unaligned {'Unearth lost volumes': 'Finished. 1 independently verified missing volumes.', 'lost-fat12-2048 · fat12': 'Finished checking deleted records.', 'lost-fat12-2048': 'Checked at byte 1048576. Partition table unchanged.'} None
+Probe alignment diagnostic, recovered paths 1
+C false {'Unearth lost volumes': 'Finished. 0 independently verified missing volumes.'} None
+PASS C false source unchanged deb3a339a72241c600613209597987ce6b2e9ece556d317fcb5381555d0f4b61
+D+ false {'Unearth lost volumes': 'Finished. 0 independently verified missing volumes.'} None
+PASS D+ false source unchanged deb3a339a72241c600613209597987ce6b2e9ece556d317fcb5381555d0f4b61
+Combined false {'Unearth lost volumes': 'Finished. 0 independently verified missing volumes.'} None
+PASS Combined false source unchanged deb3a339a72241c600613209597987ce6b2e9ece556d317fcb5381555d0f4b61
+C large {'Unearth lost volumes': 'Finished. 1 independently verified missing volumes.', 'lost-fat16-2048 · fat16': 'Finished checking deleted records.', 'lost-fat16-2048': 'Checked at byte 1048576. Partition table unchanged.'} None
+PASS C large source unchanged f15f697775b8fe068124952e393e0fb94feac946cb89fa68901a239e8c48c12b
+D+ large {'Unearth lost volumes': 'Finished. 1 independently verified missing volumes.', 'lost-fat16-2048 · fat16': 'Finished checking deleted records.', 'lost-fat16-2048': 'Checked at byte 1048576. Partition table unchanged.'} None
+PASS D+ large source unchanged f15f697775b8fe068124952e393e0fb94feac946cb89fa68901a239e8c48c12b
+Combined large {'Unearth lost volumes': 'Finished. 1 independently verified missing volumes.', 'lost-fat16-2048 · fat16': 'Finished checking deleted records.', 'lost-fat16-2048': 'Checked at byte 1048576. Partition table unchanged.'} None
+PASS Combined large source unchanged f15f697775b8fe068124952e393e0fb94feac946cb89fa68901a239e8c48c12b

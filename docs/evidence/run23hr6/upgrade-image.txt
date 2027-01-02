@@ -1,0 +1,12 @@
+PASS R5 to R6 C C interrupted at 40 percent, reused 41979904 same job and inode, automatic resume, final verified 104857600
+PASS R5 to R6 C C interrupted at 1 percent, reused 1064960 same job and inode, automatic resume, final verified 104857600
+PASS R5 to R6 C C interrupted at 99 percent, reused 103911424 same job and inode, automatic resume, final verified 104857600
+PASS R5 to R6 D+ D+ interrupted at 40 percent, reused 42991616 same job and inode, automatic resume, final verified 104857600
+PASS R5 to R6 D+ D+ interrupted at 1 percent, reused 1466368 same job and inode, automatic resume, final verified 104857600
+PASS R5 to R6 D+ D+ interrupted at 99 percent, reused 103895040 same job and inode, automatic resume, final verified 104857600
+PASS R5 to R6 Combined C interrupted at 40 percent, reused 42287104 same job and inode, automatic resume, final verified 104857600
+PASS R5 to R6 Combined C interrupted at 1 percent, reused 1216512 same job and inode, automatic resume, final verified 104857600
+PASS R5 to R6 Combined C interrupted at 99 percent, reused 104857600 same job and inode, automatic resume, final verified 104857600
+PASS R5 to R6 Combined D+ interrupted at 40 percent, reused 42872832 same job and inode, automatic resume, final verified 104857600
+PASS R5 to R6 Combined D+ interrupted at 1 percent, reused 1507328 same job and inode, automatic resume, final verified 104857600
+PASS R5 to R6 Combined D+ interrupted at 99 percent, reused 104116224 same job and inode, automatic resume, final verified 104857600

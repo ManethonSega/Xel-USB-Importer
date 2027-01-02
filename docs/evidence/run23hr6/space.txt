@@ -1,0 +1,6 @@
+PASS invalid final row refused after 1024 committed offsets and 1025 distinct offsets after replay
+scan sector 512 requests 13 bytes 7733248 faults 0
+PASS scan known PNG absolute starts [52224, 54272]
+free sector 512 requests 19 bytes 7106560 faults 0
+PASS free known PNG absolute starts [54272]
+EXPECTED no allocation map ('free', 1, b'Source: broker (1.00 MiB)\nRecovering: jpg, png, mng, jng, gif, gif, bmp, pdf, zip, wav, avi, webp, sf2, aiff, aifc, icns, sqlite, 7z, cab, rar, zst, lz4, psd, wmf, wmf, wmf, glb, djvu, evtx, rtf, mp3, mp3, mp3, mp3, mp3, mp3, mp3, heic, heic, heic, avif, cr3, jxl, 3gp, mov, m4a, m4v, mp4, elf, exe, ')

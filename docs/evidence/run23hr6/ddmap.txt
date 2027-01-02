@@ -1,0 +1,12 @@
+PASS 1 missing Missing GNU ddrescue map. Keep the partial and restore the original job map.
+PASS 1 stale Unexpected GNU ddrescue map. Partial image retained.
+PASS 1 modified Saved image data differs from this drive. No bytes replaced.
+PASS R5 to R6 1 reused 1048576 same inode, 100 MiB verified cbb04866048594aa1f18523ed350ad191e2d626ada5b12f9156f7c75dd17503d
+PASS 40 missing Missing GNU ddrescue map. Keep the partial and restore the original job map.
+PASS 40 stale Unexpected GNU ddrescue map. Partial image retained.
+PASS 40 modified Saved image data differs from this drive. No bytes replaced.
+PASS R5 to R6 40 reused 41943040 same inode, 100 MiB verified cbb04866048594aa1f18523ed350ad191e2d626ada5b12f9156f7c75dd17503d
+PASS 99 missing Missing GNU ddrescue map. Keep the partial and restore the original job map.
+PASS 99 stale Unexpected GNU ddrescue map. Partial image retained.
+PASS 99 modified Saved image data differs from this drive. No bytes replaced.
+PASS R5 to R6 99 reused 103809024 same inode, 100 MiB verified cbb04866048594aa1f18523ed350ad191e2d626ada5b12f9156f7c75dd17503d

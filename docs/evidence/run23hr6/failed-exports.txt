@@ -1,0 +1,4 @@
+42 selected, 40 exported. Skipped names = ['found-000001500000.gif', 'found-000002500000.pdf']
+C 0 {'Unearth lost volumes': 'Finished. 1 independently verified missing volumes.', 'lost-fat12-2048 · fat12': 'Finished checking deleted records.', 'lost-fat12-2048': 'Checked at byte 1048576. Partition table unchanged.'} None
+PASS C table bytes 0 listed 2 exact exports 1 source unchanged
+AssertionError: ['found-000000000400.gif'] == ['found-000000000400.gif']

@@ -1,0 +1,28 @@
+undelete sector 512 requests 11 bytes 720896 faults 0
+report ext2 inspection False [
+  {"filesystem": "ext2/3/4", "volume_offset": 0, "path": "nested/known.bin", "size": 4864, "recovered": true, "sha256": "4f5571da6e12d2b850ae73006221150daefeabeef6212ee8356c370bb922311d", "status": "recovered", "method": "metadata"},
+  {"filesystem": "ext2/3/4", "volume_offset": 0, "path": "nested/unnamed", "size": 1300, "recovered": true, "sha256": "f5b16240e263c9836625bab7e506a95a2bf012fb9dcd9499782130773f3eb1de", "status": "recovered", "method": "metadata"}
+]
+
+RESULT ext2 False 2 exported, exact matches ['known.bin', 'unnamed']
+undelete sector 512 requests 93 bytes 6094848 faults 0
+report ext3 inspection False [
+  {"filesystem": "ext2/3/4", "volume_offset": 0, "path": "nested/known.bin", "size": 4864, "recovered": true, "sha256": "4f5571da6e12d2b850ae73006221150daefeabeef6212ee8356c370bb922311d", "status": "recovered", "method": "metadata"},
+  {"filesystem": "ext2/3/4", "volume_offset": 0, "path": "nested/unnamed", "size": 1300, "recovered": true, "sha256": "f5b16240e263c9836625bab7e506a95a2bf012fb9dcd9499782130773f3eb1de", "status": "recovered", "method": "metadata"}
+]
+
+RESULT ext3 False 2 exported, exact matches ['known.bin', 'unnamed']
+undelete sector 512 requests 76 bytes 4980736 faults 0
+report ext4 inspection False [
+  {"filesystem": "ext2/3/4", "volume_offset": 0, "path": "nested/known.bin", "size": 4864, "recovered": false, "sha256": "", "status": "unverified", "method": "metadata"},
+  {"filesystem": "ext2/3/4", "volume_offset": 0, "path": "nested/unnamed", "size": 1300, "recovered": false, "sha256": "", "status": "unverified", "method": "metadata"}
+]
+
+RESULT ext4 False 0 exported, exact matches []
+undelete sector 512 requests 79 bytes 5177344 faults 0
+report ext4 inspection True [
+  {"filesystem": "ext2/3/4", "volume_offset": 0, "path": "nested/known.bin", "size": 4864, "recovered": false, "sha256": "4f5571da6e12d2b850ae73006221150daefeabeef6212ee8356c370bb922311d", "status": "unverified", "method": "metadata"},
+  {"filesystem": "ext2/3/4", "volume_offset": 0, "path": "nested/unnamed", "size": 1300, "recovered": false, "sha256": "f5b16240e263c9836625bab7e506a95a2bf012fb9dcd9499782130773f3eb1de", "status": "unverified", "method": "metadata"}
+]
+
+RESULT ext4 True 2 exported, exact matches ['known.bin', 'unnamed']

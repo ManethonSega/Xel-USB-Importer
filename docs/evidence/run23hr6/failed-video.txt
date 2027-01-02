@@ -1,0 +1,1 @@
+C [117440512, 134217728] {} Invalid signature range in scan checkpoint.

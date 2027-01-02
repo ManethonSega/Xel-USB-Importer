@@ -278,9 +278,10 @@ def browser(client, image, output, method):
                 return c.toDataURL('image/jpeg');
             }""")
             jpeg=base64.b64decode(url.split(',')[1])
-            jpeg=jpeg[:2]+(b'\xff\xfe\xea\x62'+b'Z'*60000)*10+jpeg[2:]
+            large=os.getenv('R6_LARGE_PICTURE')=='1'
+            jpeg=jpeg[:2]+(b'\xff\xfe\xea\x62'+b'Z'*60000)*(300 if large else 10)+jpeg[2:]
             broken=b'\xff\xd8\xffnot-an-image\xff\xd9'
-            payload=(jpeg+bytes(1024)+broken).ljust(2**21,b'\0')
+            payload=(jpeg+bytes(1024)+broken).ljust(20*1024**2 if large else 2**21,b'\0')
             (output/'pictures.img').write_bytes(payload)
             catalog=client.app.state.archives
             job,key=catalog.queue_register(1,'archive',[],'pictures.img','Picture samples',[],512)
@@ -293,10 +294,10 @@ def browser(client, image, output, method):
             expect(el('status')).to_contain_text('Search finished')
             el('view').select_option('thumbs')
             el('sort').select_option('size')
-            expect(el('files').locator('canvas')).to_have_count(1)
+            expect(el('files').locator('canvas')).to_have_count(1,timeout=90000 if large else 5000)
             photos=el('files').get_by_text('Preview',exact=True)
             photos.first.click()
-            expect(el('picture')).to_be_visible()
+            expect(el('picture')).to_be_visible(timeout=90000 if large else 5000)
             assert el('picture').evaluate('c=>c.width===640 && c.height===380 && c.getContext("2d").getImageData(4,4,1,1).data[1]>90')
             el('hex').click()
             expect(el('text')).to_contain_text('ff d8 ff fe')
@@ -305,8 +306,9 @@ def browser(client, image, output, method):
             el('earlier').click()
             expect(el('text')).to_contain_text('ff d8 ff fe')
             el('hex').click()
-            expect(el('picture')).to_be_visible()
+            expect(el('picture')).to_be_visible(timeout=90000 if large else 5000)
             expect(el('text')).to_be_empty()
+            print('PASS',method,'decoded JPEG bytes',len(jpeg),'640x380 pixel and hex checks',flush=True)
             el('preview').screenshot(path=folder/(method+'-preview.png'))
             el('close').click()
             photos.last.click()

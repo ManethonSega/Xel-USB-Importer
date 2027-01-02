@@ -9,11 +9,12 @@ from test_r6_paths import fat12
 
 
 def run(kind,data,mode,authorized,broker,**args):
-    if mode=='ue_lost':return launch(kind,data,mode,authorized,broker,**args)
-    assert mode in ('fat12','fat16','fat32','ntfs','exfat')
+    if mode in ('ue_lost','ue_scan','ue_free'):return launch(kind,data,mode,authorized,broker,**args)
+    assert mode in ('fat12','fat16','fat32','ntfs','exfat','ext2','ext3','ext4','hfs+','hfsx')
     channel,child,size=broker
     with tempfile.TemporaryDirectory() as work,selectors.DefaultSelector() as sel:
         argv=['unearth','undelete','broker','--offset','0','--output','named','--report','report.json','--broker-size',str(size)]
+        if args.get('inspection'):argv.append('--export-unverified-ext4')
         sel.register(channel.socket,selectors.EVENT_READ)
         with subprocess.Popen(argv,cwd=work,stdin=child,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL) as p:
             child.close()
@@ -24,7 +25,7 @@ def run(kind,data,mode,authorized,broker,**args):
                 assert p.wait(5)==0
             finally:
                 if p.poll() is None:p.kill()
-        return ue.outputs(work,filesystem=mode)
+        return ue.outputs(work,filesystem=mode,inspection=args.get("inspection",False))
 
 
 def exercise(method,header):

@@ -1,0 +1,3 @@
+PASS xel before final fsync, no premature publication, replacement refused, full prefix reverified 4cbf988462cc3ba2e10e3aae9f5268546aa79016359fb45be7dd199c073125c0
+PASS unearth before final fsync, no premature publication, replacement refused, full prefix reverified 4cbf988462cc3ba2e10e3aae9f5268546aa79016359fb45be7dd199c073125c0
+PASS ddrescue before final fsync, no premature publication, replacement refused, full prefix reverified 4cbf988462cc3ba2e10e3aae9f5268546aa79016359fb45be7dd199c073125c0

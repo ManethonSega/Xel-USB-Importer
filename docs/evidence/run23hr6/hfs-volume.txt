@@ -1,0 +1,23 @@
+r/r 3:	$ExtentsFile
+r/r 4:	$CatalogFile
+r/r 5:	$BadBlockFile
+r/r 6:	$AllocationFile
+d/d 100:	Bücher
+[('hfs+', 'readable', 'Sealed image snapshot; userspace read-only parser')]
+undelete sector 512 requests 4 bytes 262144 faults 0
+report hfs+ inspection False [
+  {"filesystem": "HFS+", "volume_offset": 0, "path": "Bücher/Test.bin", "size": 4948, "recovered": true, "sha256": "16bc704e2024f8cb6356d20545ea4c9103c9a7834afe784da023fd6064a1740c", "status": "recovered", "method": "metadata"},
+  {"filesystem": "HFS+", "volume_offset": 0, "path": "Bücher/März", "size": 4948, "recovered": true, "sha256": "081b80d0a69a20be09df21fee2ae6ef330ae65bdba2ab508033936af1af22196", "status": "recovered", "method": "metadata"}
+]
+
+r/r 3:	$ExtentsFile
+r/r 4:	$CatalogFile
+r/r 5:	$BadBlockFile
+r/r 6:	$AllocationFile
+d/d 100:	Bücher
+[('hfsx', 'readable', 'Sealed image snapshot; userspace read-only parser')]
+undelete sector 512 requests 4 bytes 262144 faults 0
+report hfsx inspection False [
+  {"filesystem": "HFSX", "volume_offset": 0, "path": "Bücher/Test.bin", "size": 4948, "recovered": true, "sha256": "16bc704e2024f8cb6356d20545ea4c9103c9a7834afe784da023fd6064a1740c", "status": "recovered", "method": "metadata"},
+  {"filesystem": "HFSX", "volume_offset": 0, "path": "Bücher/test.bin", "size": 4948, "recovered": true, "sha256": "081b80d0a69a20be09df21fee2ae6ef330ae65bdba2ab508033936af1af22196", "status": "recovered", "method": "metadata"}
+]
