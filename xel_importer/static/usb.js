@@ -93,6 +93,23 @@ async function preview(item,entry,offset=0){
   const bytes=Uint8Array.from(atob(data.content),c=>c.charCodeAt(0));
   const content=new TextDecoder().decode(bytes);
   const close=button("Back to folder",()=>explore(item,"browse",entry.path.slice(0,-1)));
+  if(!offset&&window.XelRecovery?.imageType(data.content)){
+    const canvas=document.createElement("canvas"),note=text("p","Loading picture…");
+    box.replaceChildren(close,text("p",entry.path.join(" / ")+" · "+size(data.size)),note);
+    try{
+      const current=()=>id===sequence&&location.hash==="#browser";
+      const read=async offset=>{
+        const part=await XelExplorer.read(id,item,{action:"preview",parts:entry.path,offset});
+        return {offset,size:part?.size,data:part?.content};
+      };
+      if(await XelRecovery.renderPicture(entry,{data:data.content,size:data.size},canvas,960,current,read)){
+        canvas.setAttribute("aria-label","File preview");
+        canvas.style.maxWidth="100%";
+        box.replaceChildren(close,text("p",entry.path.join(" / ")+" · "+size(data.size)),canvas);
+      }
+    }catch{if(id===sequence)note.textContent="Picture unavailable. The file may be incomplete or damaged.";}
+    return;
+  }
   const pre=text("pre",content.includes("\0")?Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join(" "):content);
   box.replaceChildren(close,text("p",entry.path.join(" / ")+" · "+size(data.size)),pre);
   if(offset)box.append(button("Previous",()=>preview(item,entry,Math.max(0,offset-65536))));

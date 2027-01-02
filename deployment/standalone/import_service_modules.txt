@@ -68,6 +68,7 @@ xel_importer/protected_worker.py
 xel_importer/queue_mount.py
 xel_importer/raw_fixture.py
 xel_importer/recovery_catalog.py
+xel_importer/recovery_data.py
 xel_importer/recovery_scan.py
 xel_importer/recovery_workspace.py
 xel_importer/review_session.py

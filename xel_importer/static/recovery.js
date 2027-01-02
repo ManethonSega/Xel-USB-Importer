@@ -73,6 +73,8 @@ window.XelRecovery=(()=>{
     el("stop").textContent=listing?.kind==="export"?"Stop export":"Stop scan";
     el("open").disabled||=isDrive();
     el("save").disabled||=!run||isDrive();
+    el("dismiss").hidden=!run||!listing;
+    el("dismiss").disabled=waiting;
     el("all").disabled||=!run;
     el("recover").disabled||=!chosen.size||!prefix;
     el("up").disabled=!prefix||!path.length;
@@ -174,6 +176,8 @@ window.XelRecovery=(()=>{
   bind("load-filter",()=>{applyFilters(listing.searches[el("filter-list").value]);return poll();});
   bind("delete-filter",()=>editFilter("delete-filter",el("filter-list").value));
   function reset(){
+    previewOwner=null;el("earlier").onclick=el("later").onclick=el("hex").onclick=null;el("picture").width=0;
+    for(const id of ["title","text","evidence","list"])label(id,"");
     listFilters({});label("dump","");label("location","");
     el("back-sector").disabled=el("next-sector").disabled=true;
     el("offset").value=0;
@@ -242,6 +246,39 @@ window.XelRecovery=(()=>{
     for(const id of r.ids)chosen.add(id);
     rows();controls();
   }
+  const unpack=data=>Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+  function imageType(data){
+    if(data.startsWith("/9j/"))return "jpeg";
+    if(data.startsWith("iVBOR"))return "png";
+    if(data.startsWith("R0lGOD"))return "gif";
+    if(data.startsWith("UklGR")&&atob(data.slice(0,16)).slice(8)==="WEBP")return "webp";
+    return "";
+  }
+  async function renderPicture(entry,first,canvas,maxSide,current,read=offset=>call("preview",{entry:entry.id,offset})){
+    const type=imageType(first.data);
+    if(!type)return false;
+    const blocks=[unpack(first.data)];
+    let offset=blocks[0].length;
+    const total=first.size??entry.size;
+    while(offset<total){
+      if(!current())return false;
+      const r=await read(offset);
+      if(!current())return false;
+      if(r.offset!==offset||r.size!==total||!r.data)throw Error("Preview changed. Try again.");
+      const next=unpack(r.data);
+      blocks.push(next);offset+=next.length;
+    }
+    if(offset!==total)throw Error("Incomplete picture.");
+    const bitmap=await createImageBitmap(new Blob(blocks,{type:"image/"+type}));
+    try{
+      if(!current())return false;
+      const scale=Math.min(1,maxSide/Math.max(bitmap.width,bitmap.height));
+      canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+      canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+      canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);
+      return true;
+    }finally{bitmap.close();}
+  }
   async function inspect(entry,trigger){
     previewOwner={trigger,top:el("files").scrollTop,x:window.scrollX,y:window.scrollY};
     const token=++preview;
@@ -262,24 +299,44 @@ window.XelRecovery=(()=>{
     }
     if(token!==preview)return;
     label("note","");label("title",entry.name);label("evidence",[r.note,...(r.locations||[])].join(" · "));
-    const bytes=Uint8Array.from(atob(r.data),c=>c.charCodeAt(0));
-    const picture=el("picture"),kind=r.data.startsWith("iVBOR")?"png":r.data.startsWith("/9j/")?"jpeg":"";
+    let bytes=unpack(r.data),position=0;
+    const picture=el("picture"),step=bytes.length;
+    el("parts").hidden=true;
+    const isPicture=imageType(r.data)||entry.category==="Pictures";
     let hex=false,decoded=false;
-    if(kind){
-      try{
-        const bitmap=await createImageBitmap(new Blob([bytes],{type:"image/"+kind}),{resizeWidth:420});
-        if(token!==preview){bitmap.close();return;}
-        picture.width=bitmap.width;picture.height=bitmap.height;
-        picture.getContext("2d").drawImage(bitmap,0,0);bitmap.close();decoded=true;
-      }catch{hex=true;}
+    const unavailable="No picture preview available. The file may be incomplete, damaged or in an unsupported format. Use Hex view to inspect its bytes.";
+    picture.hidden=true;
+    label("hex","Hex view");el("hex").onclick=null;
+    label("text",isPicture?"Loading picture…":"");
+    el("preview").hidden=false;
+    if(isPicture){
+      try{decoded=await renderPicture(entry,r,picture,960,()=>token===preview);}
+      catch(e){if(token===preview&&e.name!=="InvalidStateError")error(e);}
+      if(token!==preview)return;
     }
     function draw(){
       picture.hidden=hex||!decoded;
+      el("parts").hidden=!(hex||!isPicture)||step>=r.size||!step;
+      el("earlier").disabled=!position;
+      el("later").disabled=position+bytes.length>=r.size;
+      label("position",size(position)+" to "+size(position+bytes.length)+" of "+size(r.size));
 
       label("text",hex?Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join(" "):
-        decoded?"":new TextDecoder().decode(bytes));
+        decoded?"":isPicture?unavailable:new TextDecoder().decode(bytes));
       label("hex",hex?"File preview":"Hex view");
     }
+    async function move(to){
+      el("earlier").disabled=el("later").disabled=true;
+      try{
+        const part=await call("preview",{entry:entry.id,offset:to});
+        if(token!==preview)return;
+        if(part.offset!==to||part.size!==r.size)throw Error("Preview changed.");
+        position=to;bytes=unpack(part.data);
+        draw();el("text").scrollTop=0;
+      }catch(e){if(token===preview){error(e);draw();}}
+    }
+    el("earlier").onclick=()=>move(Math.max(0,position-step));
+    el("later").onclick=()=>move(position+bytes.length);
     el("hex").onclick=()=>{hex=!hex;draw();};
     el("preview").hidden=false;draw();el("close").focus({preventScroll:true});
     el("preview").scrollIntoView({block:"nearest"});
@@ -299,13 +356,8 @@ window.XelRecovery=(()=>{
       try{
         const r=await call("preview",{entry:e.id});
         if(!node.isConnected)return;
-        const type=r.data.startsWith("iVBOR")?"png":r.data.startsWith("/9j/")?"jpeg":"";
-        if(type){
-          const bytes=Uint8Array.from(atob(r.data),c=>c.charCodeAt(0));
-          const bitmap=await createImageBitmap(new Blob([bytes],{type:"image/"+type}),{resizeWidth:72});
-          const canvas=document.createElement("canvas");
-          canvas.width=bitmap.width;canvas.height=bitmap.height;
-          canvas.getContext("2d").drawImage(bitmap,0,0);bitmap.close();
+        const canvas=document.createElement("canvas");
+        if(await renderPicture(e,r,canvas,96,()=>node.isConnected)){
           canvas.setAttribute("aria-hidden","true");node.append(canvas);
         }
       }catch{node.title="Use Preview to inspect this file.";}
@@ -423,6 +475,10 @@ window.XelRecovery=(()=>{
   bind("recover",()=>start("recover",{root:el("root").value,parts:path,folder:el("folder").value.trim(),selected:[...chosen]}));
   bind("prev",()=>{page--;return update();});bind("next",()=>{page++;return update();});
   el("filter").oninput=()=>{if(run){page=0;poll();}};
+  bind("dismiss",()=>{
+    if(waiting||!run||!window.confirm("Clear the current search results and selection from this page? Saved results, recent scans, recovered files and source data will be kept."))return;
+    ++opening;reset();el("scan").focus();
+  });
   bind("clear",()=>{chosen.clear();rows();});bind("all",()=>select());
   bind("save",()=>{el("naming").hidden=false;el("name").focus();});
   bind("confirm",async()=>{
@@ -433,8 +489,8 @@ window.XelRecovery=(()=>{
     label("note","Saved with this image · "+el("name").value);el("naming").hidden=true;
   });
   async function historyList(kind){
-    const old=source(),r=await call(kind,binding());
-    if(old!==source())return;
+    const old=source(),stamp=version,r=await call(kind,binding());
+    if(old!==source()||stamp!==version)return;
     el("list").replaceChildren(...r.sessions.map(s=>new Option((s.name||"Unsaved scan")+" · "+s.mode+" · "+new Date(s.created*1000).toLocaleString(),s.session)));
     el("saved").hidden=!r.sessions.length;
     label("note",r.sessions.length?"":kind==="saved"?"No results saved for this image yet.":"No recent unsaved scans for this source.");
@@ -444,5 +500,5 @@ window.XelRecovery=(()=>{
   bind("load",async()=>{const id=el("list").value;reset();run=id;await update(true);});
   controls();
   if(lastView==="recovery"&&latest.devices)enter();
-  return {enter,drive,jobs,openJob};
+  return {enter,drive,jobs,openJob,imageType,renderPicture};
 })();

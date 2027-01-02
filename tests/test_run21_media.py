@@ -51,7 +51,13 @@ class Run21MediaTests(unittest.TestCase):
     def test_malformed_and_oversized_results_fail_closed(self):
         with patch.object(media_preview,"confinement_available",return_value=True),patch.object(media_preview,"checked_tool",return_value="/usr/bin/ffprobe"),patch.object(media_preview.native_process,"run",return_value=b"not-json"):
             with self.assertRaises(ImportDenied):media_preview.generate(b"data","sample.mp4",lambda:True)
-        with self.assertRaises(ImportDenied):media_preview.generate(b"x"*(media_preview.MAX_INPUT+1),"sample.mp4",lambda:True)
+        blocks=(b"x"*524288,b"y"*1000)
+        def probe(argv,fds,work,authorized,**kwargs):
+            self.assertEqual(kwargs["confinement_path"].read_bytes(),b"".join(blocks))
+            return b'{"streams":[{"codec_type":"audio"}]}'
+        with patch.object(media_preview,"confinement_available",return_value=True),patch.object(media_preview,"checked_tool",return_value="/usr/bin/ffprobe"),patch.object(media_preview.native_process,"run",side_effect=probe):
+            info=media_preview.generate_blocks(iter(blocks),"sample.mp4",lambda:True)
+            self.assertEqual(info["metadata"]["streams"][0]["codec_type"],"audio")
         with patch.object(media_preview,"confinement_available",return_value=False):
             with self.assertRaisesRegex(ImportDenied,"confinement"):
                 media_preview.generate(b"data","sample.mp4",lambda:True)

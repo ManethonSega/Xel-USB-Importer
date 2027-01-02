@@ -10,6 +10,8 @@ import errno
 import fcntl
 import hashlib
 import json
+import mmap
+from . import recovery_data
 import os
 from pathlib import Path
 import platform
@@ -129,8 +131,17 @@ def _seccomp(lib):
 def _child(kind,inp,work,mode,*broker_args):
     root=_stage()
     inp,work=Path(inp),Path(work)
-    if inp.parent.parent!=root or work.parent!=inp.parent or inp.name!="input.dd" or work.name!="out":
+    external=work.parent!=inp.parent
+    if inp.parent.parent!=root or inp.name!="input.dd" or work.name!="out":
         raise SourceDenied("Invalid private recovery stage")
+    if external:
+        # The parent records its exact fresh output directory in the locked
+        # private mount, outside the tool's allowlist. Check before Landlock.
+        marker=inp.parent/"stage"
+        if (kind not in ("photorec","unearth") or work.resolve()!=work or work!=Path.cwd()
+                or marker.is_symlink() or marker.read_text()!=str(work)
+                or work.stat().st_uid!=os.geteuid() or work.stat().st_mode&0o077):
+            raise SourceDenied("Invalid private recovery output directory")
     if inp.is_symlink() or work.is_symlink() or not stat.S_ISREG(inp.stat().st_mode) or not work.is_dir():
         raise SourceDenied("Invalid private recovery stage entry")
     if kind not in ("photorec","testdisk","probe","unearth") or mode not in ("whole","free","layout","probe",*UNEARTH_LABELS):
@@ -157,7 +168,7 @@ def _child(kind,inp,work,mode,*broker_args):
         if broker_args:raise SourceDenied("Unexpected native worker arguments")
         exe=tool(kind) if kind!="probe" else None
     lib=ctypes.CDLL("libseccomp.so.2")
-    resource.setrlimit(resource.RLIMIT_CPU,(60,60))
+    if not external:resource.setrlimit(resource.RLIMIT_CPU,(60,60))
     _landlock(inp,work,exe);_seccomp(lib)
     if kind=="probe":
         outside=inp.parent/"outside"
@@ -188,7 +199,7 @@ def _child(kind,inp,work,mode,*broker_args):
         args=[exe,"/log","/d",str(work/"carved"),"/cmd",str(inp),fixed]
     elif kind=="unearth" and mode in UNEARTH_LABELS:
         args=[exe,"undelete","broker" if broker_size else str(inp),"--offset","0","--output",str(work/"named"),
-              "--max-size",str(MAX_OUTPUT),"--report",str(work/"report.json")]
+              "--report",str(work/"report.json")]
         if refs:
             args.append("--correlate-missing-text")
             args.extend("--correlation-reference="+ref for ref in refs)
@@ -253,11 +264,10 @@ def _outputs(work,mode,*,on_batch=None):
                 if results and on_batch is not None:
                     on_batch(results)
                     results=[];total=0
-                elif results:
-                    raise SourceDenied("PhotoRec results exceed one batch. Use Deleted-file recovery to scan in batches.")
-            data=_read_regular(p,MAX_OUTPUT-total)
+
+            data=_read_regular(p,None)
             headers={".pdf":b"%PDF-",".png":b"\x89PNG\r\n\x1a\n",".jpg":b"\xff\xd8\xff",".jpeg":b"\xff\xd8\xff"}
-            if not data.startswith(headers[ext]):raise SourceDenied("Native candidate signature does not match the allowed extension")
+            if data[:len(headers[ext])]!=headers[ext]:raise SourceDenied("Native candidate signature does not match the allowed extension")
             total+=len(data);results.append((ext,data))
     return results
 
@@ -267,8 +277,12 @@ def _read_regular(path,limit):
         st=os.fstat(fd)
         if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1:
             raise SourceDenied("Unsafe native output. Expected a regular file with one link.")
-        if not 0<=st.st_size<=limit:
+        if limit is not None and not 0<=st.st_size<=limit:
             raise SourceDenied(f"Native output size {st.st_size} bytes exceeds the available {limit} bytes.")
+        # Tools have exited and lost access before a read-only mapping is
+        # opened. The mapping survives unlinking the private staging tree.
+        if limit is None and st.st_size>recovery_data.UNIT and recovery_data.private_root() is not None:
+            return mmap.mmap(fd,0,access=mmap.ACCESS_READ)
         chunks=bytearray()
         while len(chunks)<=st.st_size:
             b=os.read(fd,min(1048576,st.st_size+1-len(chunks)))
@@ -329,8 +343,17 @@ def _execute(kind,data,mode,authorized,broker=None,*,references=(),inspection=Fa
             raise SourceDenied("Prior native staging is retained for isolated runtime review")
         job=Path(tempfile.mkdtemp(prefix="job-",dir=root))
         release_confirmed=True
+        disk=None
         try:
-            inp=job/"input.dd";work=job/"out";work.mkdir(mode=0o700)
+            inp=job/"input.dd"
+            state=recovery_data.private_root()
+            if state is not None and kind in ("photorec","unearth"):
+                from .db import prepare_state
+                disk=Path(tempfile.mkdtemp(prefix=".recovery-",dir=prepare_state(state))).resolve()
+                (job/"stage").write_text(str(disk/"out"))
+            work=(disk or job)/"out"
+            work.mkdir(mode=0o700)
+            output_limit=None if disk else MAX_STAGE
             inp.write_bytes(data);inp.chmod(0o400)
             if kind=="probe":(job/"outside").write_bytes(b"outside")
             try:
@@ -340,9 +363,10 @@ def _execute(kind,data,mode,authorized,broker=None,*,references=(),inspection=Fa
                     channel,child,size=broker
                     argv.append(str(size))
                     out=run(argv,[],work,authorized,timeout=90,limit=2*1024**2,
-                            file_limit=MAX_OUTPUT,broker=channel,broker_child=child)
+                            file_limit=output_limit,broker=channel,broker_child=child)
                 else:
-                    out=run(argv,[],work,authorized,timeout=90,limit=2*1024**2,file_limit=MAX_OUTPUT)
+                    out=run(argv,[],work,authorized,timeout=90,limit=2*1024**2,
+                            file_limit=output_limit if kind in ("unearth","photorec") else MAX_OUTPUT)
             except NativeReleaseUnconfirmed:
                 release_confirmed=False
                 # Retain this stage and refuse all later work until isolated
@@ -361,7 +385,9 @@ def _execute(kind,data,mode,authorized,broker=None,*,references=(),inspection=Fa
             return json.loads(out) if kind=="probe" else _outputs(
                 work,mode,on_batch=publish if on_batch is not None else None)
         finally:
-            if release_confirmed:shutil.rmtree(job)
+            if release_confirmed:
+                if disk:shutil.rmtree(disk)
+                shutil.rmtree(job)
     finally:os.close(lock)
 
 if __name__=="__main__":

@@ -88,6 +88,8 @@ The two tables show the expected action, click counts by mode and test suites. N
 | Review selected paths | Inspect the chosen paths, including items outside this page. The count on Recover selected shows the size of the selection. |
 | Search, Previous, Next | Filter and page through candidate rows. Other selections persist. |
 | Checkbox, Select folder, Select matches, Clear selection | Toggle one result, add matching folder contents, add matching rows across pages or deselect everything. |
+| Clear search results | Cancel keeps this view. Confirm empties this page and resets the selection and filter. Saved lists, recent scans, recovered files and source data remain. Clear selection only unticks the files. |
+| Previous part, Next part | Page through a long preview or its hexadecimal bytes. |
 | Preview, Hex view, File preview, Close preview | Inspect bytes or supported content without exporting a file. |
 | Destination, Up, folder, New folder, Create folder | Browse an authorized root and show the exact path. Create folder writes a directory immediately. A typed name can also be created at recovery time. |
 | Recover selected | Write selected candidates only into the reviewed location. Report progress, errors and skipped names on this page. Existing files remain in place. |

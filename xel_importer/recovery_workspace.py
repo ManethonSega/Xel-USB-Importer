@@ -12,7 +12,7 @@ import time
 import uuid
 
 from fastapi import Request
-from . import managed_usb as usb, native_reader as nr, native_recovery, performance
+from . import recovery_data, managed_usb as usb, native_reader as nr, native_recovery, performance
 from . import recovery_scan as scan, storage, unearth_recovery, verified_image
 from .devices import SourceDenied
 from .importer import ImportDenied
@@ -352,7 +352,7 @@ class Workspace:
             with job.reader(preview=True) as reader:
                 data=scan.read(reader,start,min(width,job.size-start))
             return dict(start=start,sector=width,total=job.size,hex=data.hex(' ').upper())
-        return job.preview(p.get('entry'))
+        return job.preview(p.get('entry'),p.get('offset',0))
 
 
 def selection(p,allow_empty=False):
@@ -452,7 +452,7 @@ class Task(threading.Thread):
     def run(self):
         try:
             self.persist()
-            with self.db.worker_connections(),self.reader() as reader:
+            with recovery_data.storage(self.db,self.check),self.db.worker_connections(),self.reader() as reader:
                 if self.options['action']=='recover':self.recover(reader)
                 else:self.search(reader)
                 self.check()
@@ -479,6 +479,10 @@ class Task(threading.Thread):
             for e in entries:
                 self.check()
                 data=payloads.get(e['id']) if payloads else None
+                if isinstance(data,dict):
+                    if data!={"chunks":e['sha256']}:raise ImportDenied('Invalid chunk reference.')
+                    e=dict(e,chunked=True)
+                    data=None
                 if data is not None:
                     data=base64.b64decode(data,validate=True)
                     if hashlib.sha256(data).hexdigest()!=e['sha256']:raise ImportDenied('Candidate checksum changed.')
@@ -487,12 +491,14 @@ class Task(threading.Thread):
                 key=e['id']
                 if method=='Unearth' and e.get('filesystem'):
                     key=e.get('record_key',key)
-                elif method in ('PhotoRec','PhotoRec free space','File signature'):
+                elif method in ('PhotoRec','PhotoRec free space','File signature','Free-space file signature'):
                     digest=e.get('sha256')
                     if digest:key=self.named_keys.get(digest,digest)
                 prior=c.execute('SELECT entry FROM recovery_items_r5 WHERE run=? AND key=?',(self.key,key)).fetchone()
                 if prior:
                     old=json.loads(prior[0])
+                    if e.get('chunked') and 'sha256' not in old:
+                        old.update(chunked=True,sha256=e['sha256'])
                     if data is not None and 'sha256' not in old:
                         old['sha256']=e['sha256']
                     if method not in old['methods']:
@@ -609,7 +615,7 @@ class Task(threading.Thread):
                            for i in range(0,len(data),scan.BLOCK)):
                         entry['record_key']=key
                         break
-                self.store('Unearth',[entry],{uid:base64.b64encode(data)})
+                self.store('Unearth',[entry],{uid:recovery_data.encode(data,digest)})
                 self.named_keys.setdefault(digest,entry.get('record_key',uid))
         count=getattr(rows,'report_only',0)
         return f'Finished. {len(rows)} with data, {count} without exported data.'
@@ -673,6 +679,10 @@ class Task(threading.Thread):
     def advanced(self,reader,photo,signatures):
         """One sequential window feeds both matchers, with overlap for boundary hits."""
         state=self.checkpoint.get('signature',{'offset':0,'pending':{},'entries':[]})
+        # Keep a rolling file signature across detached PhotoRec windows.
+        # Large contiguous matches use their source ranges, never a partial
+        # native payload or an invented PhotoRec provenance.
+        bridge=photo and not signatures and self.size>native_recovery.MAX_INPUT
         windows=scan._windows(self.size) if photo else (
             (max(0,offset-scan.OVERLAP),min(offset+scan.STEP,self.size))
             for offset in range(state['offset'],self.size,scan.STEP))
@@ -683,6 +693,9 @@ class Task(threading.Thread):
             value=scan.native_scan_state(batch,'whole',0,self.size)
             self.store('PhotoRec',value['entries'],value['native_payloads'])
         def photo_search(block):
+            with recovery_data.storage(self.db,self.check):
+                return photo_worker(block)
+        def photo_worker(block):
             while self.check():
                 try:
                     return scan.native_scan_state(native_recovery.execute(
@@ -696,7 +709,7 @@ class Task(threading.Thread):
             for start,end in windows:
                 self.check()
                 needs_photo=photo and self.checkpoint.get('photo',0)<end and 'PhotoRec' not in self.status['methods']
-                if not needs_photo and (not signatures or state['offset']>=end):continue
+                if not needs_photo and (not (signatures or bridge) or state['offset']>=end):continue
                 self.status.update(stage='Reading image data' if self.saved else 'Reading USB data',
                                    done=max(start,self.status.get("done",0)),total=self.size)
                 started=time.monotonic()
@@ -710,7 +723,7 @@ class Task(threading.Thread):
                          and performance.overlap_available(self.db))
                 if allowed and feedback.parallel:
                     future=pool.submit(photo_search,block)
-                if signatures:
+                if signatures or bridge:
                     def shared(pos,n):
                         if pos<start or pos+n>end:raise ImportDenied('Invalid scan checkpoint.')
                         return block[pos-start:pos-start+n]
@@ -718,12 +731,16 @@ class Task(threading.Thread):
                         self.check()
                         scan.advance(reader,state,self.size,read_range=shared,window_end=end)
                         entries,state['entries']=state['entries'],[]
+                        if bridge:
+                            entries=[e for e in entries if e['offset']<start and e['path'][-1].endswith(('.jpg','.png','.pdf'))]
                         for e in entries:
                             pos=e['offset']-start
                             if pos>=0 and pos+e['bytes']<=len(block):
                                 e['sha256']=hashlib.sha256(memoryview(block)[pos:pos+e['bytes']]).hexdigest()
                         self.checkpoint['signature']=state
                         self.store('File signature',entries,checkpoint=self.checkpoint)
+                        if entries and bridge:
+                            self.status['methods']['File signature']='Included contiguous matches spanning PhotoRec windows.'
                         self.status['done']=max(self.status['done'],state['offset'])
                 if needs_photo:
                     try:
@@ -840,6 +857,21 @@ class Task(threading.Thread):
                             for candidate in candidates:
                                 value=scan.native_scan_state([candidate],'free',0,self.size)
                                 self.store('PhotoRec free space',value['entries'],value['native_payloads'])
+                            # Restrict long matches to an independently verified
+                            # continuous free extent, including both endpoints.
+                            if mode=='free' and self.size>native_recovery.MAX_INPUT:
+                                _,spans=scan._fat16_map(reader,volume.slice.start//512,volume.slice.length//512)
+                                for left,right in spans:
+                                    if right-left<=native_recovery.MAX_OUTPUT:continue
+                                    state=dict(offset=left,pending={},entries=[])
+                                    while state['offset']<right:
+                                        self.check()
+                                        scan.advance(reader,state,right)
+                                        entries,state['entries']=state['entries'],[]
+                                        hits=[e for e in entries if e['offset']>=left and e['offset']+e['bytes']<=right
+                                              and e['bytes']>native_recovery.MAX_OUTPUT
+                                              and e['path'][-1].endswith(('.png','.jpg','.pdf'))]
+                                        if hits:self.store('Free-space file signature',hits)
                         attempt('FAT16 free space' if len(volumes)==1 else 'FAT16 free space '+volume.id,free)
                 else:methods['FAT16 free space']='Skipped. Requires supported FAT16 and PhotoRec.'
         photo=(advanced or mode=='photorec') and native
@@ -877,13 +909,21 @@ class Task(threading.Thread):
         data=row['payload']
         if data is not None and (len(data)!=e['bytes'] or hashlib.sha256(data).hexdigest()!=e['sha256']):
             raise ImportDenied('Saved candidate no longer matches the original result.')
+        if e.get('chunked') and data is None:
+            data=recovery_data.Blocks(self.db,e)
         return e,data
 
-    def preview(self,key):
+    def preview(self,key,offset=0):
         e,data=self.candidate(key)
+        size=e['bytes']
+        if type(offset) is not int or offset<0 or (offset and offset>=size):
+            raise ValueError('Preview position is outside this file.')
+        length=min(size-offset,scan.PREVIEW)
         with self.reader(preview=True) as reader:
-            buf=self.read(reader,e,data,0,min(e['bytes'],scan.PREVIEW))
-        return {'data':base64.b64encode(buf).decode(),'note':e['note'],
+            buf=self.read(reader,e,data,offset,length)
+        if len(buf)!=length:
+            raise ImportDenied('Incomplete preview read. Try again.')
+        return {'data':base64.b64encode(buf).decode(),'note':e['note'],'size':size,'offset':offset,
                 'locations':[v['method']+' · '+'/'.join(v['path']) for v in e.get('alternates',[])]}
 
     def prepare(self):
@@ -925,6 +965,7 @@ class Task(threading.Thread):
                         self.status['stage']='Checking saved image integrity for detached results'
                         reader.fd.verify_digest(self.record['hash'])
                         detached_verified=True
+                    if isinstance(data,recovery_data.Blocks):data.verify(self.check)
                     path=entry['path']
                     name=path[-1]
                     self.status.update(stage='Recovering '+name,current='/'.join(path))

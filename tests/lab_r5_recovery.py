@@ -166,6 +166,26 @@ def browser(client, image, output, method):
             assert page.url.endswith('#recovery')
             el('recover').click()
             expect(el('status')).to_contain_text('Skipped')
+            warnings=[]
+            def cancel(dialog):
+                warnings.append(dialog.message)
+                dialog.dismiss()
+            page.once('dialog',cancel)
+            el('dismiss').click()
+            assert warnings and 'Saved results' in warnings[0]
+            expect(el('selected')).to_contain_text('1 selected')
+            expect(el('files')).to_contain_text('.pdf')
+            page.once('dialog',lambda dialog:dialog.accept())
+            el('dismiss').click()
+            expect(el('files')).to_be_empty()
+            expect(el('scan')).to_have_text('Start scan')
+            expect(el('selected')).to_contain_text('0 selected')
+            expect(el('source')).to_have_value(image)
+            assert next((output/'Documents').rglob('*.pdf')).read_bytes()==DATA
+            el('open').click()
+            el('load').click()
+            expect(el('selected')).to_contain_text('1 selected')
+            expect(el('files')).to_contain_text('.pdf')
             el('up').click()
             el('clear').click()
             el('all').click()
@@ -223,6 +243,61 @@ def browser(client, image, output, method):
             outage=False
             expect(page.locator('#error')).to_be_hidden(timeout=12000)
             expect(jobs).to_have_count(3)
+            # Produce a real JPEG whose frame starts after the first preview chunk.
+            import base64
+            url=page.evaluate("""()=>{
+                const c=document.createElement('canvas');c.width=640;c.height=380;
+                const g=c.getContext('2d');
+                g.fillStyle='#007463';g.fillRect(0,0,640,380);
+                g.fillStyle='#ffffff';g.font='32px sans-serif';g.fillText('JPEG preview test',160,200);
+                return c.toDataURL('image/jpeg');
+            }""")
+            jpeg=base64.b64decode(url.split(',')[1])
+            jpeg=jpeg[:2]+(b'\xff\xfe\xea\x62'+b'Z'*60000)*10+jpeg[2:]
+            broken=b'\xff\xd8\xffnot-an-image\xff\xd9'
+            payload=(jpeg+bytes(1024)+broken).ljust(2**21,b'\0')
+            (output/'pictures.img').write_bytes(payload)
+            catalog=client.app.state.archives
+            job,key=catalog.queue_register(1,'archive',[],'pictures.img','Picture samples',[],512)
+            catalog.run_catalog(job)
+            page.goto('https://testserver/?recover='+key+'#recovery')
+            expect(el('source')).to_have_value(key)
+            el('tools').locator(':scope > summary').click()
+            el('manual').select_option('signature')
+            el('run').click()
+            expect(el('status')).to_contain_text('Search finished')
+            el('view').select_option('thumbs')
+            el('sort').select_option('size')
+            expect(el('files').locator('canvas')).to_have_count(1)
+            photos=el('files').get_by_text('Preview',exact=True)
+            photos.first.click()
+            expect(el('picture')).to_be_visible()
+            assert el('picture').evaluate('c=>c.width===640 && c.height===380 && c.getContext("2d").getImageData(4,4,1,1).data[1]>90')
+            el('hex').click()
+            expect(el('text')).to_contain_text('ff d8 ff fe')
+            el('later').click()
+            expect(el('earlier')).to_be_enabled()
+            el('earlier').click()
+            expect(el('text')).to_contain_text('ff d8 ff fe')
+            el('hex').click()
+            expect(el('picture')).to_be_visible()
+            expect(el('text')).to_be_empty()
+            el('preview').screenshot(path=folder/(method+'-preview.png'))
+            el('close').click()
+            photos.last.click()
+            expect(el('text')).to_contain_text('No picture preview available')
+            expect(el('picture')).to_be_hidden()
+            el('hex').click()
+            el('hex').click()
+            expect(el('text')).to_contain_text('No picture preview available')
+            el('close').click()
+            page.once('dialog',lambda dialog:dialog.accept())
+            el('dismiss').click()
+            expect(el('count')).to_be_empty()
+            el('recent').click()
+            el('load').click()
+            expect(photos).to_have_count(2)
+            assert (output/'pictures.img').read_bytes()==payload
             assert not errors,errors
             print('PASS Recovery',method,flush=True)
         except Exception:

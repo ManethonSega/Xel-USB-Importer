@@ -13,7 +13,7 @@ import re
 import shutil
 import stat
 
-from . import native_reader, native_recovery, engine_identity, verified_image
+from . import recovery_data, native_reader, native_recovery, engine_identity, verified_image
 from .devices import SourceDenied
 from .importer import portable_name, path_key
 from .storage import StorageDenied
@@ -162,7 +162,7 @@ def outputs(work, *, filesystem="ext4", references=(), inspection=False):
             continue
         if (row["recovered"] != (not ext) or row.get("status") != ("unverified" if ext else "recovered")
                 or (not ext and row["method"]!="metadata")
-                or not 0 < row["size"] <= native_recovery.MAX_OUTPUT
+                or row["size"]<=0
                 or not isinstance(row.get("sha256"), str)
                 or not re.fullmatch(r"[a-f0-9]{64}", row["sha256"])):
             raise SourceDenied("Unearth status, size or digest does not match the selected filesystem")
@@ -171,8 +171,6 @@ def outputs(work, *, filesystem="ext4", references=(), inspection=False):
         if len(expected) >= native_recovery.MAX_FILES:
             raise SourceDenied("Excessive Unearth candidate count")
         expected[parts] = row
-    if sum(row["size"] for row in expected.values()) > native_recovery.MAX_OUTPUT:
-        raise SourceDenied("Unearth output exceeds aggregate bound")
     found = {}
     nodes = 0
     stack = [(named, ())]
@@ -192,10 +190,11 @@ def outputs(work, *, filesystem="ext4", references=(), inspection=False):
             if parts not in expected or not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
                 raise SourceDenied("Unexpected or unsafe Unearth artifact")
             row = expected[parts]
-            data = native_recovery._read_regular(p, row["size"])
+            if st.st_size!=row["size"]:raise SourceDenied("Unearth size does not match report")
+            data = native_recovery._read_regular(p,None)
             if len(data) != row["size"] or hashlib.sha256(data).hexdigest() != row["sha256"]:
                 raise SourceDenied("Unearth candidate bytes do not match report")
-            if ext and row["method"]=="metadata" and not inspection and any(data):
+            if ext and row["method"]=="metadata" and not inspection and recovery_data.nonzero(data):
                 raise SourceDenied("Nonzero metadata inspection bytes require explicit opt-in")
             found[parts] = (data,row["method"])
     if set(found) != set(expected):

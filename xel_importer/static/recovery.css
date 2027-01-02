@@ -31,7 +31,8 @@
 #rec footer>div{flex:1 1 230px}
 #rec :is(#rs-preview,#rs-saved,#rs-naming){background:var(--wash);padding:12px;border-radius:8px}
 #rs-preview pre{white-space:pre-wrap;max-height:240px;overflow:auto}
-#rs-preview canvas{max-width:100%;max-height:200px}
+#rs-preview canvas{max-width:100%;max-height:55vh;object-fit:contain}
+#rs-preview pre:empty{margin:0;padding:0}
 #rs-note{color:var(--accent)}
 #rs-note:empty{display:none}
 @media(max-width:1190px){#rec .choose{grid-template-columns:1fr 1fr}#rs-status{grid-column:1/-1}#rec .rs-work{grid-template-columns:minmax(0,1.5fr) minmax(235px,1fr)}#rec .rs-row{grid-template-columns:1fr auto}#rec .rs-row span{grid-row:2}}

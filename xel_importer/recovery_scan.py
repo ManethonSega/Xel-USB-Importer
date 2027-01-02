@@ -11,7 +11,7 @@ import shutil
 import threading
 import time
 
-from . import native_reader, native_recovery, storage, unearth_recovery
+from . import recovery_data, verified_image, native_reader, native_recovery, storage, unearth_recovery
 from .importer import ImportDenied
 from .devices import SourceDenied
 
@@ -153,7 +153,6 @@ def selected(engine, uid, image, ids):
     return result
 
 
-NATIVE_CACHE_LIMIT=64*1024**2
 NATIVE_ACTIONS={"start-native-whole":"whole","start-native-free":"free","start-unearth":"ext4"}
 
 def native_backend(mode):
@@ -162,17 +161,15 @@ def native_backend(mode):
 def native_scan_state(outputs,mode,elapsed,size):
     entries=[];payloads={};total=0
     for ext,data in outputs:
-        if ext not in (".pdf",".png",".jpg",".jpeg") or type(data) is not bytes or not data:
+        if ext not in (".pdf",".png",".jpg",".jpeg") or not recovery_data.binary(data) or not data:
             raise ImportDenied("Invalid detached candidate")
         digest=hashlib.sha256(data).hexdigest();key="native-"+digest+ext
         if key in payloads:continue
         total+=len(data)
-        if len(entries)>=native_recovery.MAX_FILES or total>native_recovery.MAX_OUTPUT:
-            raise ImportDenied("Native candidate storage limit exceeded")
         entries.append({"id":key,"path":["found-"+digest+ext],"kind":"file","bytes":len(data),"reconstructed":True,
                         "deleted":False,"mtime_ns":None,"native_carved":True,"native_mode":mode,"sha256":digest,
                         "note":("Confined PhotoRec candidate; original path, location, deletion and integrity unknown. Identical output candidates deduplicated." + (" Exact contiguous occurrence in current matching FAT16 free extents; allocation history unknown." if mode=="free" else ""))})
-        payloads[key]=base64.b64encode(data).decode("ascii")
+        payloads[key]=recovery_data.encode(data,digest)
     return dict(offset=size,entries=entries,pending={},limited=False,elapsed=elapsed,backend="photorec",
                 native_mode=mode,native_payloads=payloads)
 
@@ -182,17 +179,17 @@ def unearth_scan_state(outputs,elapsed,size,references=(),inspection=False):
     config=unearth_recovery.policy(references,inspection)
     known={tuple(path.split("/")):(int(size),digest) for path,size,digest in (r.rsplit(":",2) for r in references)}
     for volume,path,data,method in outputs:
-        if type(data) is not bytes or not data or method not in unearth_recovery.METHODS:
+        if not recovery_data.binary(data) or not data or method not in unearth_recovery.METHODS:
             raise ImportDenied("Invalid detached Unearth candidate")
         digest=hashlib.sha256(data).hexdigest()
-        if method=="metadata" and not inspection and any(data):
+        if method=="metadata" and not inspection and recovery_data.nonzero(data):
             raise ImportDenied("Nonzero metadata inspection bytes require explicit opt-in")
         if method=="content-correlated" and known.get(tuple(path))!=(len(data),digest):
             raise ImportDenied("Unearth candidate does not match an independent reference")
         key="unearth-"+hashlib.sha256(json.dumps([config,volume,method,*path,digest],ensure_ascii=True).encode()).hexdigest()
         total+=len(data)
-        if key in payloads or len(entries)>=native_recovery.MAX_FILES or total>native_recovery.MAX_OUTPUT:
-            raise ImportDenied("Unearth candidate storage or identity limit exceeded")
+        if key in payloads:
+            raise ImportDenied("Duplicate Unearth candidate identity")
         entries.append({"id":key,"path":[volume,"unearth-content-correlated" if method=="content-correlated" else "unearth-unverified",*path],"kind":"file",
                         "bytes":len(data),"reconstructed":method=="content-correlated","deleted":None if method=="content-correlated" else True,"mtime_ns":None,
                         "native_carved":True,"native_mode":"ext4","sha256":digest,
@@ -202,7 +199,7 @@ def unearth_scan_state(outputs,elapsed,size,references=(),inspection=False):
                                 if method=="content-correlated" else
                                 ("Explicit unverified metadata inspection bytes; may be overwritten. " if inspection else "Unverified metadata candidate containing only zero bytes. ")+
                                 "Original path and integrity unverified. SHA-256 binds exported bytes only.")})
-        payloads[key]=base64.b64encode(data).decode("ascii")
+        payloads[key]=recovery_data.encode(data,digest)
     return dict(offset=size,entries=entries,pending={},limited=False,elapsed=elapsed,
                 backend=unearth_recovery.BACKEND,native_mode="ext4",native_payloads=payloads,
                 unearth_policy=config,
@@ -227,14 +224,19 @@ def native_payloads(engine,uid,image,entries):
                 or not entry.get("candidate_policy") or entry.get("candidate_policy")!=state.get("unearth_policy")
                 or entry.get("candidate_inspection") is not state.get("unearth_inspection")):
             raise ImportDenied("Unearth candidate revision changed; retained history is not eligible")
-        try:data=base64.b64decode(state["native_payloads"][entry["id"]],validate=True)
+        try:
+            stored=state["native_payloads"][entry["id"]]
+            if isinstance(stored,dict) and stored=={"chunks":entry["sha256"]}:
+                data=recovery_data.Blocks(engine.db,entry)
+                data.verify(lambda:engine._check_saved(uid,image))
+            else:data=base64.b64decode(stored,validate=True)
         except (KeyError,ValueError,TypeError) as exc:raise ImportDenied("Native candidate payload unavailable") from exc
-        if state["backend"]==unearth_recovery.BACKEND and entry["candidate_method"]=="metadata" and entry.get("candidate_inspection") is not True and any(data):
+        if state["backend"]==unearth_recovery.BACKEND and entry["candidate_method"]=="metadata" and entry.get("candidate_inspection") is not True and recovery_data.nonzero(data):
             raise ImportDenied("Nonzero metadata inspection bytes require explicit opt-in")
         total+=len(data)
-        if (total>native_recovery.MAX_OUTPUT or len(data)!=entry["bytes"] or
+        if len(data)!=entry["bytes"] or (not isinstance(data,recovery_data.Blocks) and
                 hashlib.sha256(data).hexdigest()!=entry["sha256"]):
-            raise ImportDenied("Native candidate bytes changed or exceeded cache bound")
+            raise ImportDenied("Native candidate bytes changed")
         result[entry["id"]]=data
     return result
 
@@ -335,19 +337,17 @@ def _free_candidates(data,geometry,outputs,authorized=lambda:True):
     # occurrence exists wholly inside a contiguous FAT-marked free extent.
     # Offsets and original allocation/deletion history are still unknown.
     _,spans=geometry
-    result=[];budget=2*1024**3
+    result=[]
     for ext,payload in outputs:
         if not authorized():raise ImportDenied("Saved image authorization changed")
         for begin,end in spans:
             if end-begin<len(payload):continue
-            budget-=end-begin
-            if budget<0:raise ImportDenied("Independent free-extent comparison limit exceeded")
             if data.find(payload,begin,end)>=0:
                 result.append((ext,payload));break
     return result
 
 def _windows(size):
-    # The overlap covers a complete allowed native output even at a cut.
+    # Window overlap is an I/O choice. The workspace tracks longer signature ranges across cuts.
     width = native_recovery.MAX_INPUT
     step = width-native_recovery.MAX_OUTPUT
     for start in range(0,size,step):
@@ -550,7 +550,9 @@ class ScanService:
         try:
             def live():
                 return not self.stop.is_set() and json.dumps(storage.granted_root(self.engine.db,uid,image["root_id"]),sort_keys=True)==grant
-            with self.jobs.large_preview(key,scanning=True),self.engine._saved_reader(uid,image,live) as reader:
+            def check():
+                if not live():raise ImportDenied("Saved image authorization changed")
+            with recovery_data.storage(self.engine.db,check),self.jobs.large_preview(key,scanning=True),self.engine._saved_reader(uid,image,live) as reader:
                 if mode=="ext4":
                     outputs=unearth_recovery.combined(reader,references=references,inspection=inspection)
                     value=unearth_scan_state(outputs,time.monotonic()-started,image["size"],references,inspection)
@@ -573,8 +575,6 @@ class ScanService:
                         if prior["digest"]!=image["hash"] or old.get("offset") or old.get("entries"):
                             raise ImportDenied("Existing signature history retained")
                         if "layout" in old:value["layout"]=old["layout"];encoded=json.dumps(value,separators=(",",":"))
-                    used=conn.execute("SELECT COALESCE(SUM(length(payload)),0) FROM recovery_scans WHERE image_id<>?",(key,)).fetchone()[0]
-                    if used+len(encoded)>NATIVE_CACHE_LIMIT:raise ImportDenied("Private saved signature catalog capacity reached")
                     conn.execute("INSERT OR REPLACE INTO recovery_scans VALUES(?,?,?,?)",(key,image["hash"],encoded,time.time()))
         except Exception as exc:
             with self.lock:
@@ -621,7 +621,7 @@ class ScanService:
                 self.active = None
 
 
-def preview(engine, uid, key, mode, entry_id, offset):
+def preview(engine, uid, key, mode, entry_id, offset, *, consume=None):
     image = engine.image(uid, key)
     if mode not in ("disk", "carve", "extract", "metadata"):
         raise ImportDenied("Unsupported preview method")
@@ -650,17 +650,26 @@ def preview(engine, uid, key, mode, entry_id, offset):
             total = entry["bytes"]
             if offset < 0 or (offset and offset >= total):
                 raise ImportDenied("Offset outside file")
-            length = min(PREVIEW if offset == 0 else 512, total-offset)
-            if mode=="carve" and entry.get("native_carved"):
-                if image["size"]>native_reader.MAX_IMAGE:
-                    raise ImportDenied("Large cached candidate preview requires full current-image verification; use verified export instead")
-                payload=native_payloads(engine,uid,image,[entry])[entry["id"]][offset:offset+length]
-            elif mode == "carve" or fixture:
-                payload = read(reader, entry["offset"]+offset, length)
-            else:
+            native=mode=="carve" and entry.get("native_carved")
+            if native:
+                if isinstance(reader.fd,verified_image.VerifiedImage):
+                    reader.fd.verify_digest(image["hash"])
+                data=native_payloads(engine,uid,image,[entry])[entry["id"]]
+            def part(pos,n):
+                if native:return data[pos:pos+n]
+                if mode=="carve" or fixture:return read(reader,entry["offset"]+pos,n)
                 options={"attribute_id":entry["attribute_id"]} if "attribute_id" in entry else {}
-                payload = reader.read(entry["volume"], entry.get("native_path", entry["path"][1:]),
-                                      offset, length, deleted=entry["deleted"], **options)
+                return reader.read(entry["volume"],entry.get("native_path",entry["path"][1:]),
+                                   pos,n,deleted=entry["deleted"],**options)
+            if consume is not None:
+                def blocks():
+                    for pos in range(0,total,PREVIEW):
+                        n=min(PREVIEW,total-pos)
+                        block=part(pos,n)
+                        if len(block)!=n or not reader.authorized():raise ImportDenied("Incomplete preview read")
+                        yield block
+                return consume(blocks())
+            payload=part(offset,min(PREVIEW if offset%PREVIEW==0 else 512,total-offset))
         if not reader.authorized():
             raise ImportDenied("Access changed")
         return {"bytes": total, "offset": offset, "data": base64.b64encode(payload).decode("ascii")}

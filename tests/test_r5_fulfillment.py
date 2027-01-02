@@ -171,9 +171,10 @@ class Acceptance(unittest.TestCase):
                 return dict(limits(),cpu=1 if index==3 else 4, affinity=1 if index==5 else 4,
                             memory_bytes=1024**3,memory_used=1024**3 if index==2 else 1024**2,
                             reclaimable_cache=0)
-            def search(tool,data,mode,allowed):
+            def search(tool,data,mode,allowed,*,on_batch=None):
                 if tool=='testdisk':
                     raise rw.SourceDenied('No recognizable lost FAT16 layout')
+                self.assertTrue(callable(on_batch))
                 threads.append(threading.current_thread().name.startswith('xel-photorec'))
                 return []
             with (patch.object(rw.native_recovery,'available',return_value=True),

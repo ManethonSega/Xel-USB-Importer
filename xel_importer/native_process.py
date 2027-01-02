@@ -30,7 +30,7 @@ def _launch():
         os._exit(125)
     resource.setrlimit(resource.RLIMIT_CORE,(0,0))
     resource.setrlimit(resource.RLIMIT_AS,(memory_limit,)*2)
-    resource.setrlimit(resource.RLIMIT_FSIZE,(file_limit,)*2)
+    if file_limit:resource.setrlimit(resource.RLIMIT_FSIZE,(file_limit,)*2)
     if confined:
         from .native_recovery import _landlock
         _landlock(sys.argv[5],Path.cwd(),sys.argv[6]);_media_seccomp()
@@ -73,7 +73,14 @@ def run(argv,fds,work,authorized,timeout=90,limit=32*1024**2,graceful=False,file
     """Stop when permission or deadline fails, return only after child exit.
     SIGINT for ddrescue offers a bounded opportunity to write its map.
     """
-    if type(file_limit) is not int or not 0<file_limit<2**63:raise SourceDenied("Native file limit outside qualification")
+    recovery=file_limit is None
+    if recovery:
+        # Only the fixed, separately confined recovery child can inherit
+        # the OS file size limit. No generic caller gets a larger allowance.
+        if (len(argv)<8 or argv[:4]!=[sys.executable,"-m","xel_importer.native_recovery","--child"]
+                or argv[4] not in ("photorec","unearth") or fds or str(work)!=argv[6]):
+            raise SourceDenied("Expected a confined recovery worker")
+    elif type(file_limit) is not int or not 0<file_limit<2**63:raise SourceDenied("Native file limit outside qualification")
     if type(memory_limit) is not int or not 256*1024**2<=memory_limit<=2*1024**3:
         raise SourceDenied("Native memory limit outside qualification")
     if confinement_path is not None:
@@ -81,7 +88,7 @@ def run(argv,fds,work,authorized,timeout=90,limit=32*1024**2,graceful=False,file
         if not confinement_path.is_absolute() or confinement_path.is_symlink() or not stat.S_ISREG(confinement_path.stat().st_mode):
             raise SourceDenied("Invalid native confinement input")
     large_map=None
-    if file_limit>256*1024**2:
+    if not recovery and file_limit>256*1024**2:
         # A higher ceiling is for the reviewed, pre-sized positional output
         # only. Preserve the general subprocess limit for all other tools.
         from .tool_engines import tool
@@ -93,7 +100,7 @@ def run(argv,fds,work,authorized,timeout=90,limit=32*1024**2,graceful=False,file
     if not authorized():raise SourceDenied("Native operation not authorized")
     env={"LC_ALL":"C","TZ":"UTC","HOME":str(work),"TERM":"xterm","PATH":"/usr/bin:/bin"}
     if confinement_path is not None:env["TMPDIR"]=str(work)
-    cmd=[sys.executable,"-m","xel_importer.native_process",str(os.getpid()),str(file_limit),str(memory_limit),
+    cmd=[sys.executable,"-m","xel_importer.native_process",str(os.getpid()),str(file_limit or 0),str(memory_limit),
          "1" if confinement_path else "0",str(confinement_path or "-"),*argv]
     # The module must be available from private work directories as well.
     env["PYTHONPATH"]=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -113,7 +120,12 @@ def run(argv,fds,work,authorized,timeout=90,limit=32*1024**2,graceful=False,file
             if broker is not None:sel.register(broker.socket,selectors.EVENT_READ,"broker")
             read_calls=read_bytes=0
             def reserve(n):
-                nonlocal read_calls,read_bytes
+                nonlocal read_calls,read_bytes,deadline
+                if recovery:
+                    # For a progressing verified stream, use an inactivity
+                    # deadline instead of a cumulative byte or time quota.
+                    deadline=time.monotonic()+timeout
+                    return
                 read_calls+=1;read_bytes+=n
                 if read_calls>1_000_000 or read_bytes>1024**3:
                     raise SourceDenied("Native broker read budget exceeded")

@@ -1126,16 +1126,14 @@ def create_app(state: Path, mode="demo", origin="http://127.0.0.1:8765", *, revi
             record=recovery_catalog.entry(db,uid,j,payload.entry)
             image=app.state.archives.image(uid,j);grant=json.dumps(storage.granted_root(db,uid,image["root_id"]),sort_keys=True)
             binding=(image["hash"],image["root_id"])
-            result=recovery_scan.preview(app.state.archives,uid,j,payload.mode,payload.entry,0)
-            data=base64.b64decode(result["data"],validate=True)
-            if result["bytes"]!=len(data):raise ImportDenied("Bounded media preview requires the complete saved file")
             def authorized():
                 try:
                     current=app.state.archives.image(uid,j)
                     with db.connect() as conn:storage.require_grant_snapshot(conn,uid,current["root_id"],grant)
                     return (current["hash"],current["root_id"])==binding
                 except Exception:return False
-            output=media_preview.generate(data,record["name"],authorized)
+            output=recovery_scan.preview(app.state.archives,uid,j,payload.mode,payload.entry,0,
+                consume=lambda blocks:media_preview.generate_blocks(blocks,record["name"],authorized,db.state))
             if not authorized():raise ImportDenied("Saved image access changed during media preview")
             return output
 

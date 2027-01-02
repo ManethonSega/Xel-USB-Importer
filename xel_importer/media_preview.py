@@ -16,7 +16,6 @@ from .engine_identity import checked_tool
 from .importer import ImportDenied
 from . import native_process
 
-MAX_INPUT=512*1024
 MAX_DERIVATIVE=8*1024**2
 RAW={"cr2","cr3","nef","arw","dng","raf","orf","rw2"}
 MEDIA={"mov","avi","mp4","mkv","webm","mpeg","mpg","m4v","wmv","mts","m2ts","mp3","wav","aac","flac","m4a","ogg"}
@@ -54,17 +53,23 @@ def _png(source,work,authorized):
 
 def generate(data,name,authorized):
     """Return sanitized metadata and, when available, one bounded PNG frame."""
-    if type(data) is not bytes or not data or len(data)>MAX_INPUT:
-        raise ImportDenied("Preview requires a complete file of at most 512 KiB")
+    return generate_blocks((data,),name,authorized)
+
+
+def generate_blocks(blocks,name,authorized,state=None):
     if not confinement_available():raise ImportDenied("Media preview confinement is unavailable")
     ext=_extension(name)
     if ext not in RAW|MEDIA:raise ImportDenied("This file type has no bounded media preview")
     if not authorized():raise ImportDenied("Saved image access changed")
-    with tempfile.TemporaryDirectory(prefix="xel-media-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="xel-media-",dir=state) as temporary:
         root=Path(temporary);work=root/"work";work.mkdir(mode=0o700);source=root/"source.bin"
         fd=os.open(source,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_CLOEXEC,0o600)
         try:
-            if os.write(fd,data)!=len(data):raise ImportDenied("Private preview copy was incomplete")
+            for data in blocks:
+                if not authorized():raise ImportDenied("Saved image access changed")
+                if type(data) is not bytes or not data or os.write(fd,data)!=len(data):
+                    raise ImportDenied("Private preview copy was incomplete")
+            if not os.fstat(fd).st_size:raise ImportDenied("Empty preview file")
             os.fsync(fd)
         finally:os.close(fd)
         if ext in RAW:
@@ -96,10 +101,5 @@ def generate(data,name,authorized):
                "streams":[{k:s.get(k) for k in ("index","codec_type","codec_name","width","height","sample_rate","channels")} for s in streams if type(s) is dict]}
         result={"engine":"FFmpeg/ffprobe","metadata":clean,"media_type":None,"data":None}
         if any(s.get("codec_type")=="video" for s in streams if type(s) is dict):
-            derivative=root/"derivative.input"
-            out=os.open(derivative,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_CLOEXEC,0o600)
-            try:
-                if os.write(out,data)!=len(data):raise ImportDenied("Private media copy was incomplete")
-            finally:os.close(out)
-            png=_png(derivative,work,authorized);result.update(media_type="image/png",data=base64.b64encode(png).decode("ascii"))
+            png=_png(source,work,authorized);result.update(media_type="image/png",data=base64.b64encode(png).decode("ascii"))
         return result

@@ -1,4 +1,5 @@
 """Actual registered 1 GiB NIST image, TSK geometry + verified broker + writer."""
+import base64
 import bz2
 import hashlib
 import json
@@ -31,6 +32,33 @@ def recovery_outputs():
         assert any(path==("_OST.TXT",) and data==b"Deleted but still recoverable on fixture-a\n"
                    for _,path,data,_ in rows), "Missing named FAT16 bytes"
     print("PASS: confined Unearth FAT16 named deleted data matched",flush=True)
+
+    # A real, deleted, contiguous FAT16 RAW file exceeds the old 16 MiB
+    # aggregate and per-file checks. Include an extensionless neighbour.
+    total=49152
+    disk=bytearray((raw_fixture.START+total+16)*512)
+    original=raw_fixture.whole_disk('fixture-b')
+    start=raw_fixture.START*512
+    disk[:start+512]=original[:start+512]
+    struct.pack_into('<I',disk,446+12,total)
+    struct.pack_into('<H',disk,start+19,total)
+    fat_sectors=192
+    struct.pack_into('<H',disk,start+22,fat_sectors)
+    for i in range(2):
+        struct.pack_into('<HH',disk,start+(1+i*fat_sectors)*512,0xfff8,0xffff)
+    root=start+(1+2*fat_sectors)*512
+    first=root+raw_fixture.ROOT_SECTORS*512
+    large=b'XEL RAW '+b'w'*(17*1024**2-8)
+    second=b'no extension'
+    disk[root:root+32]=raw_fixture.entry('LARGE.RAW',0x20,2,len(large),True)
+    disk[root+32:root+64]=raw_fixture.entry('NOTYPE',0x20,2+len(large)//512,len(second),True)
+    disk[first:first+len(large)]=large
+    disk[first+len(large):first+len(large)+len(second)]=second
+    with native_reader.ImageReader(bytes(disk)) as reader:
+        rows=unearth_recovery.combined(reader,filesystem="fat16",volume_id="volume-01")
+        assert {p:d for _,p,d,_ in rows}=={('_ARGE.RAW',):large,('_OTYPE',):second},[(p,len(d)) for _,p,d,_ in rows]
+    print("PASS: confined Unearth 17 MiB RAW and extensionless bytes matched",flush=True)
+    del rows,disk,large
 
     def chunk(tag,body):
         return struct.pack(">I",len(body))+tag+body+struct.pack(">I",zlib.crc32(tag+body))
@@ -129,9 +157,17 @@ def main(archive):
             assert report["recovery_provenance"]=="unverified ext4 content-correlated candidate"
             assert sha(root.joinpath("output",*e["path"]))==EXPECTED_SHA
             assert sha(image)==IMAGE_SHA
-            try:recovery_scan.preview(engine,1,key,"carve",e["id"],0)
-            except ImportDenied as exc:assert "Large cached candidate preview" in str(exc)
-            else:raise AssertionError("Large cached preview bypassed current-image verification")
+            from unittest.mock import patch
+            from xel_importer.verified_image import VerifiedImage
+            checked=[]
+            verify=VerifiedImage.verify_digest
+            def tracked(fd,digest):
+                checked.append(digest)
+                return verify(fd,digest)
+            with patch.object(VerifiedImage,'verify_digest',tracked):
+                result=recovery_scan.preview(engine,1,key,"carve",e["id"],0)
+            assert IMAGE_SHA in checked
+            assert hashlib.sha256(base64.b64decode(result['data'])).hexdigest()==EXPECTED_SHA
             refused=engine.prepare_recovery(1,key,"root",[],"changed-output","carve",[e["id"]])
             # Change an unrelated byte near the end, preserving inode and size.
             image.chmod(0o600)

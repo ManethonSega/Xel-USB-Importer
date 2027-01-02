@@ -1209,18 +1209,19 @@ async function bytesFor(mode,entry,offset,current,note){
   if(!res)return {};
   return {bytes:Uint8Array.from(atob(res.data),c=>c.charCodeAt(0)),total:res.bytes};
 }
-function pictureBounds(data){
-  const d=new DataView(data.buffer);
-  if(data.length>24&&d.getUint32(0)===0x89504e47&&d.getUint32(4)===0x0d0a1a0a&&d.getUint32(12)===0x49484452)return [d.getUint32(16),d.getUint32(20),"image/png"];
-  if(data.length>10&&d.getUint16(0)===0xffd8){
-    for(let i=2;i+9<data.length&&data[i]===255;){
-      const size=d.getUint16(i+2);
-      if(size<2||data[i+1]===218)break;
-      if([192,193,194].includes(data[i+1]))return [d.getUint16(i+7),d.getUint16(i+5),"image/jpeg"];
-      i+=size+2;
-    }
+async function pictureBlob(mode,id,bytes,total,current,note){
+  const jpeg=bytes[0]===255&&bytes[1]===216&&bytes[2]===255;
+  const png=bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71;
+  if(!jpeg&&!png)return;
+  const blocks=[bytes];
+  let pos=bytes.length;
+  while(pos<total){
+    const part=await bytesFor(mode,id,pos,current,note);
+    if(!current())return;
+    if(!part.bytes?.length||part.total!==total)throw Error("Picture changed during preview.");
+    blocks.push(part.bytes);pos+=part.bytes.length;
   }
-  return null;
+  return new Blob(blocks,{type:jpeg?"image/jpeg":"image/png"});
 }
 q("preview-file").onclick=()=>run(async()=>{
   clearPreview();const epoch=previewEpoch;
@@ -1242,10 +1243,11 @@ q("preview-file").onclick=()=>run(async()=>{
   }
   const {bytes,total}=await bytesFor(q("recovery-mode").value,inspected.id,0,()=>epoch===previewEpoch,q("file-guide"));
   if(!bytes||epoch!==previewEpoch)return;
-  const dims=pictureBounds(bytes);
-  if(dims&&total===bytes.length&&dims[0]*dims[1]<=12000000&&Math.max(...dims.slice(0,2))<=8192){
+  const image=await pictureBlob(q("recovery-mode").value,inspected.id,bytes,total,()=>epoch===previewEpoch,q("file-guide"));
+  if(epoch!==previewEpoch)return;
+  if(image){
     try{
-      const bitmap=await createImageBitmap(new Blob([bytes],{type:dims[2]}));
+      const bitmap=await createImageBitmap(image);
       if(epoch===previewEpoch){
         const canvas=q("preview-picture"),scale=Math.min(1,640/Math.max(bitmap.width,bitmap.height));
         canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
@@ -1314,7 +1316,7 @@ function inspectEntry(entry){
   inspected=entry;
   q("preview-file").hidden=q("file-hex").hidden=!entry||entry.kind==="dir";
   q("file-details").replaceChildren();
-  q("file-guide").textContent=entry?(entry.kind==="dir"?"Selecting this folder includes its contents.":"Preview text or small PNG and JPEG files."):"Choose a name to inspect its location and size.";
+  q("file-guide").textContent=entry?(entry.kind==="dir"?"Selecting this folder includes its contents.":"Preview text, PNG and JPEG files."):"Choose a name to inspect its location and size.";
   for(const btn of q("recovery-entries").querySelectorAll("button"))btn.setAttribute("aria-pressed",String(btn.dataset.id===entry?.id));
   q("file-more").hidden=true;q("file-more").open=false;
   if(!entry)return;
@@ -1432,7 +1434,7 @@ function renderRecovery(){
   inspectEntry(listed.includes(inspected)?inspected:listed[0]);scopeSummary();
 }
 let thumbnailEpoch=0;
-function canThumbnail(e){return e.kind==="file"&&e.bytes<=524288&&/\.(png|jpe?g)$/i.test(e.path.at(-1));}
+function canThumbnail(e){return e.kind==="file"&&/\.(png|jpe?g)$/i.test(e.path.at(-1));}
 q("load-thumbs").onclick=()=>run(async()=>{
   const epoch=++thumbnailEpoch,mode=q("recovery-mode").value;
   q("load-thumbs").disabled=true;
@@ -1442,12 +1444,12 @@ q("load-thumbs").onclick=()=>run(async()=>{
   try{
     for(const entry of images){
       if(epoch!==thumbnailEpoch)return;
-      const {bytes}=await bytesFor(mode,entry.id,0,()=>epoch===thumbnailEpoch,note);
+      const {bytes,total}=await bytesFor(mode,entry.id,0,()=>epoch===thumbnailEpoch,note);
       if(!bytes||epoch!==thumbnailEpoch)return;
-      const dims=pictureBounds(bytes);
-      if(!dims||dims[0]*dims[1]>12000000||Math.max(...dims.slice(0,2))>8192)continue;
+      const image=await pictureBlob(mode,entry.id,bytes,total,()=>epoch===thumbnailEpoch,note);
+      if(!image||epoch!==thumbnailEpoch)continue;
       let bitmap;
-      try{bitmap=await createImageBitmap(new Blob([bytes],{type:dims[2]}));}catch{continue;}
+      try{bitmap=await createImageBitmap(image);}catch{continue;}
       try{
         if(epoch!==thumbnailEpoch)return;
         const btn=[...q("recovery-entries").querySelectorAll("button")].find(b=>b.dataset.id===entry.id);

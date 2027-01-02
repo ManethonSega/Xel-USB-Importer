@@ -120,7 +120,7 @@
 <p role="alert" hidden id="rs-error"></p>
 <div class="rs-work">
 <section class="panel rs-main"><div class="rs-line"><h2>Found files <span id="rs-count"></span></h2>
-<button class="secondary" id="rs-recent" title="Reopen unsaved or interrupted searches for this source.">Recent scans</button><button class="secondary" id="rs-open">Open saved results</button><button id="rs-save" title="Store this result list, selection and filter with the original image." disabled>Save results</button></div>
+<button class="secondary" id="rs-recent" title="Reopen unsaved or interrupted searches for this source.">Recent scans</button><button class="secondary" id="rs-open">Open saved results</button><button id="rs-save" title="Store this result list, selection and filter with the original image." disabled>Save results</button><button class="secondary" id="rs-dismiss" hidden>Clear search results</button></div>
 <div class="rs-line" id="rs-saved" hidden><label>Results for this source<select id="rs-list"></select></label><button id="rs-load">Open results</button></div>
 <div class="rs-line" id="rs-naming" hidden><label>Result name<input id="rs-name" placeholder="Name this search"></label><button id="rs-confirm">Save</button></div>
 <div id="rs-note" role="status"></div>
@@ -138,7 +138,8 @@
 <div id="rs-files"></div>
 <div class="rs-line" id="rs-pages" hidden><button class="secondary" id="rs-prev">Previous</button><span id="rs-page"></span><button class="secondary" id="rs-next">Next</button></div>
 <div id="rs-preview" hidden><div class="rs-line"><strong id="rs-title"></strong><button class="secondary" id="rs-hex">Hex view</button><button class="secondary" id="rs-close">Close preview</button></div>
-<p id="rs-evidence"></p><pre id="rs-text"></pre><canvas role="img" aria-label="Recovered file preview" hidden id="rs-picture"></canvas></div>
+<p id="rs-evidence"></p><pre id="rs-text"></pre><canvas role="img" aria-label="Recovered file preview" hidden id="rs-picture"></canvas>
+<div id="rs-parts" class="rs-line" hidden><button class="secondary" id="rs-earlier">Previous part</button><span id="rs-position"></span><button class="secondary" id="rs-later">Next part</button></div></div>
 </section>
 <section class="panel rs-dest"><h2>Save recovered files</h2><button class="secondary" id="rs-expand" aria-expanded="true" aria-controls="rs-target">Hide destination</button><div id="rs-target">
 <label>Destination<select id="rs-root"></select></label>
