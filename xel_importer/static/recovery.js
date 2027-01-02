@@ -67,6 +67,8 @@ window.XelRecovery=(()=>{
   function controls(){
     for(const k of ["scan","run","open","recent","load","confirm","save","all","recover","resume"])
       el(k).disabled=waiting||!source();
+    el("match").hidden=!run||!listing?.total;
+    el("compare").disabled=waiting;
     el("scan").textContent=run?"Scan again":"Start scan";
     el("source").disabled=false;
     for(const input of document.querySelectorAll("input[name=rmode]"))input.disabled=waiting;
@@ -186,6 +188,9 @@ window.XelRecovery=(()=>{
     listFilters({});label("dump","");label("location","");
     el("back-sector").disabled=el("next-sector").disabled=true;
     el("offset").value=0;
+    el("manifest").value=el("ue-types").value="";
+    el("nested").checked=false;
+    label("matches","");
     el("references").value=el("filter-name").value="";
     el("inspection").checked=false;
     report="";clearTimeout(timer);waiting=false;clearFilters();collapsed.clear();version++;ticket++;preview++;run="";page=0;listing=null;chosen.clear();
@@ -419,6 +424,11 @@ window.XelRecovery=(()=>{
       const mode=document.querySelector('input[name=rmode][value="'+r.mode+'"]');
       if(mode)mode.checked=true;
       else el("manual").value=r.mode;
+      const options=r.scanOptions||{};
+      el("ue-types").value=options.types||"";
+      el("nested").checked=!!options.nested;
+      el("references").value=(options.references||[]).join("\n");
+      el("inspection").checked=!!options.inspection;
       chosen.clear();for(const id of r.selected)chosen.add(id);
       label("note",r.name?"Saved results opened. No new scan.":"Scan reopened.");
       applyFilters({...r.filters,query:r.query});
@@ -486,6 +496,34 @@ window.XelRecovery=(()=>{
     ++opening;reset();el("scan").focus();
   });
   bind("clear",()=>{chosen.clear();rows();});bind("all",()=>select());
+  bind("compare",async()=>{
+    const file=el("manifest").files[0],session=run,stamp=version;
+    if(!file||!session)throw Error("Choose a reference manifest first.");
+    let lines=[],buffer="",count=0;
+    async function flush(){
+      if(stamp!==version||session!==run)throw Error("Search changed. Comparison stopped.");
+      if(lines.length){
+        await call("compare",{lines});
+        count+=lines.length;lines=[];
+        if(stamp===version)label("matches",count+" references checked");
+      }
+    }
+    const stream=file.stream().pipeThrough(new TextDecoderStream("utf-8",{fatal:true})).getReader();
+    try{
+      while(true){
+        const {value,done}=await stream.read();
+        const parts=(buffer+(value||"")).split(/\r?\n/);
+        buffer=done?"":parts.pop();
+        for(const line of parts){
+          if(line.trim())lines.push(line);
+          if(lines.length===64)await flush();
+        }
+        if(done)break;
+      }
+      await flush();
+      if(stamp===version)await update();
+    }finally{await stream.cancel();}
+  });
   bind("save",()=>{el("naming").hidden=false;el("name").focus();});
   bind("confirm",async()=>{
     const prior=run;

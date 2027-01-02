@@ -1,10 +1,20 @@
 # Xel USB Importer on TrueNAS 25.10
 
+## Run 23H-R6 recovery and imaging
+
+Use **Deleted-file recovery** with a saved image or connected drive. Fast looks for filesystem records. Advanced adds compatible signature and lost volume searches. Under **Methods and scan details**, select a single method to check its findings. Free space requires readable allocation records. A signature can belong to an existing file. Generated names indicate missing name evidence.
+
+Use **Save results** on an image before clearing the current view. Keep the image and private Xel state together. Use **Open saved results** to return. Clear results requires confirmation and leaves named lists and exported files alone. Use **Preview** for photos and **Hex view** for bytes.
+
+For new images Xel offers Xel reader, GNU ddrescue and Unearth. Use the original job to resume with its recorded engine. Xel verifies Unearth output in segments and records unreadable sectors. Keep the partial, job state and map files. A nonzero missing-byte count means the image contains gaps.
+
+A continuous PhotoRec scan can need extra private space as large as the source, plus recovered candidates. Check method warnings about incomplete coverage, especially if private storage fills up. The full qualification record is in [the R6 register](https://github.com/ManethonSega/Xel-USB-Importer/blob/main/docs/RUN_23H_R6.md).
+
 ## Start here
 
-This R5 update overlaps reading, writing and verification for file copies and recovery exports. Keep your preferred performance settings. Extra CPUs can help with verification, but the drive or the destination can still set the speed. If Xel is reconnecting, check the portal logs for the adapter state before changing VM settings. The portal waits for the configured private adapter to return.
+This R6 update overlaps reading, writing and verification for file copies and recovery exports. Keep your preferred performance settings. Extra CPUs can help with verification, but the drive or the destination can still set the speed. If Xel is reconnecting, check the portal logs for the adapter state before changing VM settings. The portal waits for the configured private adapter to return.
 
-**Run 23H-R5** keeps interrupted images. Leave existing drives in their original ports, keep the same USB method and keep the original destination. If the image is already interrupted, leave it in Transfers. Pause other active transfers or let them finish. Update with option **3** and **UPDATE**. Never rename the hidden partial or delete its folder.
+**Run 23H-R6** keeps interrupted images. Leave existing drives in their original ports, keep the same USB method and keep the original destination. If the image is already interrupted, leave it in Transfers. Pause other active transfers or let them finish. Update with option **3** and **UPDATE**. Never rename the hidden partial or delete its folder.
 
 Open **Transfers → All**. Find the original job by its destination. Allow an interrupted job to reconnect, or click **Resume** on that entry. A paused or stopped job needs an explicit Resume. If you cleared its history, look in **History and reports**. Select the same source and destination by using the existing job, without starting a new image. A temporary drop in speed while checking saved data is expected. The Xel reader compares the saved prefix to the drive before appending. GNU ddrescue uses its original map. Keep both the partial image and app state. Missing data, changed media or a missing original job cannot be reconstructed by setup.
 
@@ -72,7 +82,7 @@ Keep your original image and any incomplete jobs. The native tools use a private
 
 ## Current development build
 
-Check the [Run 23H-R5 delivery record](https://github.com/ManethonSega/Xel-USB-Importer/blob/main/docs/R5_ACCEPTANCE.md) before using this build. The installer adds a local startup entry for the Xel resource controller and the D+ USB helper. Removal deletes that entry. Choose **7** in setup to switch between C, D+ and Combined. Finish or pause transfers first. The switch copies private Xel state and reuses the same import folder. The old VM is kept stopped when changing to D+. Switching back needs the dedicated card. Retain all original files and partial output. This switch has not been validated on a real NAS. No physical hardware qualification has been performed.
+Check the [Run 23H-R6 delivery record](https://github.com/ManethonSega/Xel-USB-Importer/blob/main/docs/RUN_23H_R6.md) before using this build. The installer adds a local startup entry for the Xel resource controller and the D+ USB helper. Removal deletes that entry. Choose **7** in setup to switch between C, D+ and Combined. Finish or pause transfers first. The switch copies private Xel state and reuses the same import folder. The old VM is kept stopped when changing to D+. Switching back needs the dedicated card. Retain all original files and partial output. This switch has not been validated on a real NAS. No physical hardware qualification has been performed.
 
 ## If you get stuck
 
@@ -87,7 +97,7 @@ Check the [Run 23H-R5 delivery record](https://github.com/ManethonSega/Xel-USB-I
 | The requested CPU or RAM is pending | Let active jobs finish. The server may restart Xel. The active values show what actually took effect. |
 
 
-## R5 server jobs
+## R6 server jobs
 
 Use **Settings → Performance → Concurrent transfers** to set four or more slots. Start each image from **Connected drives**, one per drive and destination folder. You can also mix imaging, scanning and selected recovery on independent sources. A job waiting for a slot starts automatically. Leave the USB sources attached and TrueNAS, Xel and storage online.
 

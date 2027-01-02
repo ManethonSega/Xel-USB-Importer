@@ -7,9 +7,9 @@ ARG RUST_IMAGE
 RUN apt-get update && apt-get install -y --no-install-recommends git python3 && rm -rf /var/lib/apt/lists/*
 WORKDIR /build/unearth
 RUN git init && git remote add origin https://github.com/ManethonSega/Unearth.git \
-    && git fetch --depth 1 origin 52b0d1fbfa1b27b75107fac9802430b043d8cff7 \
+    && git fetch --depth 1 origin 71e3832cb77850eb000245ca5049434efaef6d66 \
     && git checkout --detach FETCH_HEAD \
-    && test "$(git rev-parse HEAD)" = 52b0d1fbfa1b27b75107fac9802430b043d8cff7 \
+    && test "$(git rev-parse HEAD)" = 71e3832cb77850eb000245ca5049434efaef6d66 \
     && cargo fetch --locked
 COPY deployment/standalone/unearth_license.py /build/unearth_license.py
 RUN --network=none cargo build --locked --offline --release --bin unearth \
@@ -147,7 +147,7 @@ RUN for tool in ddrescue ddrescuelog mmls fls icat testdisk photorec ffmpeg ffpr
     && (for tool in ddrescue ddrescuelog mmls fls icat testdisk photorec ffmpeg ffprobe raw-identify dcraw_emu openssl xel-fs-reader unearth blkid rsync; do sha256sum "$(command -v "$tool")"; done) > /opt/xel-importer/tool-sha256.txt \
     && python /opt/xel-run225-tools/verify_run225_tools.py /opt/xel-run225-tools/run225-tool-lock.json /opt/xel-run225-tools \
     && unearth --version \
-    && python -c 'import hashlib,json; p="/usr/bin/unearth"; print(json.dumps(dict(repository="https://github.com/ManethonSega/Unearth",revision="52b0d1fbfa1b27b75107fac9802430b043d8cff7",binary_sha256=hashlib.file_digest(open(p,"rb"),"sha256").hexdigest())))' > /opt/xel-importer/unearth-provenance.json \
+    && python -c 'import hashlib,json; p="/usr/bin/unearth"; print(json.dumps(dict(repository="https://github.com/ManethonSega/Unearth",revision="71e3832cb77850eb000245ca5049434efaef6d66",binary_sha256=hashlib.file_digest(open(p,"rb"),"sha256").hexdigest())))' > /opt/xel-importer/unearth-provenance.json \
     && mkdir -p /var/lib/xel-importer && chown 10001:10001 /var/lib/xel-importer && chmod 0700 /var/lib/xel-importer
 USER 10001:10001
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/opt/xel-importer XEL_NATIVE_FIXTURE_RECOVERY=1 XEL_NATIVE_IMAGING=1 XEL_REQUIRE_SOCKET_TEST=1 XEL_REQUIRE_TOOL_MANIFEST=1

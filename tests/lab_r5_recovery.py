@@ -58,6 +58,17 @@ def browser(client, image, output, method):
             expect(el('files')).to_contain_text('.pdf')
             expect(el('status')).to_contain_text('100.0%')
             expect(el('types').locator('button')).to_have_count(6)
+            import hashlib
+            digest=hashlib.sha256(DATA).hexdigest()
+            lines=[f'other/{i}:70001:'+('0'*64) for i in range(70)]
+            lines.extend(f'{name}:{len(DATA)}:{digest}' for name in ('Fotos/Übung','older/notes.pdf'))
+            el('match').locator('summary').click()
+            el('manifest').set_input_files({'name':'files.txt','mimeType':'text/plain','buffer':'\n'.join(lines).encode()})
+            el('compare').click()
+            expect(el('matches')).to_contain_text('72 references checked')
+            expect(el('files')).to_contain_text('Multiple matching names')
+            expect(el('files')).to_contain_text('Fotos/Übung')
+            el('match').locator('summary').click()
             for category in ('Audio','Pictures','Video','Archives','Other files'):
                 tile=el('types').locator(f'button[data-kind="{category}"]')
                 tile.click()
@@ -86,6 +97,13 @@ def browser(client, image, output, method):
             expect(el('filter-list')).to_have_value('')
             el('filters').locator('summary').click()
             el('tools').locator(':scope > summary').click()
+            for command in ('records','ue_lost','ue_free','ue_scan'):
+                el('manual').select_option(command)
+                expect(el('help')).not_to_be_empty()
+            expect(el('ue-types')).to_be_visible()
+            el('ue-types').fill('jpg,pdf')
+            el('nested').check()
+            el('tools').screenshot(path=folder/(method+'-methods.png'))
             el('manual').select_option('unearth')
             expect(el('references')).to_be_visible()
             el('manual').select_option(index=0)

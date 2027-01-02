@@ -23,7 +23,7 @@ with zipfile.ZipFile(path,'x',zipfile.ZIP_DEFLATED,compresslevel=3) as z:
     z.write(out/'guest-packages.txt','guest-packages.txt')
 with path.open('rb') as f:
     digest=hashlib.file_digest(f,'sha256').hexdigest()
-(path.parent/'VERSION.txt').write_text('Run 23H-R5\n'+meta['revision']+'\n')
+(path.parent/'VERSION.txt').write_text('Run 23H-R6\n'+meta['revision']+'\n')
 print('Installer SHA256',digest)
 (path.parent/'SHA256SUMS').write_text(digest+'  '+path.name+'\n')
 

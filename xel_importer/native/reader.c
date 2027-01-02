@@ -351,6 +351,7 @@ int main(int argc, char **argv) {
         if(sig[1]=='X') type="hfsx";
     }
     int fat=fs->ftype==TSK_FS_TYPE_FAT16 || fs->ftype==TSK_FS_TYPE_FAT32;
+    int deleted_fat=fat || fs->ftype==TSK_FS_TYPE_FAT12;
     int exfat=fs->ftype==TSK_FS_TYPE_EXFAT;
     int metadata=fat && ((argc==6 && !strcmp(argv[5],"deleted")) ||
                           (argc==9 && !strcmp(argv[5],"read-deleted")));
@@ -426,11 +427,11 @@ int main(int argc, char **argv) {
         printf("XEL1\t%s\n",type);
         visit(fs,0,(TSK_INUM_T)address,1);
         printf("END\t%" PRIu64 "\n",count);
-    } else if(argc==6 && (!strcmp(argv[5],"list") || (!strcmp(argv[5],"deleted") && fat) || (!strcmp(argv[5],"deleted-exfat") && exfat))) {
+    } else if(argc==6 && (!strcmp(argv[5],"list") || (!strcmp(argv[5],"deleted") && deleted_fat) || (!strcmp(argv[5],"deleted-exfat") && exfat))) {
         printf("XEL1\t%s\n",type);
         visit(fs,strcmp(argv[5],"list")!=0,fs->root_inum,0);
         printf("END\t%" PRIu64 "\n",count);
-    } else if(argc==9 && (!strcmp(argv[5],"read") || (fat && !strcmp(argv[5],"read-deleted")) || (exfat && !strcmp(argv[5],"read-deleted-exfat")))) {
+    } else if(argc==9 && (!strcmp(argv[5],"read") || (deleted_fat && !strcmp(argv[5],"read-deleted")) || (exfat && !strcmp(argv[5],"read-deleted-exfat")))) {
         uint64_t addr=number(argv[6]), off=number(argv[7]), len=number(argv[8]);
         if(len>MAX_READ || addr<fs->first_inum || addr>fs->last_inum) fail();
         TSK_FS_FILE *f=tsk_fs_file_open_meta(fs,NULL,(TSK_INUM_T)addr);

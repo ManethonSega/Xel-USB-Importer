@@ -221,11 +221,12 @@ def capture_read(source,row,check,sector):
 def unearth_capture(source,row,check,sector):
     """Feed the pinned imager independently verified spans of this drive only.
 
-    The authority handles sector errors and retries. Xel owns the partial and
-    its ordered publication. No device or destination descriptor is inherited.
+    Only confirmed media errors reach the retry engine. Verify the output
+    against every exact byte supplied, including zero filler for failed sectors.
     """
     from . import native_recovery
-    read=capture_read(source,row,check,sector)
+    bad=row['unreadable']=[]
+    row.update(read_errors=0,missing_bytes=0)
     start=-1
     data=b""
     def active():
@@ -239,20 +240,33 @@ def unearth_capture(source,row,check,sector):
         if not (start>=0 and start<=offset and offset+length<=start+len(data)):
             size=min(64*1024**2,row['total']-offset)
             if size%sector or offset%sector:raise SourceDenied('Misaligned image segment. Partial retained.')
-            proof=hashlib.sha256()
-            cursor=0
+            proof=bytearray(size)
+            seen=bytearray(size//sector)
             def broker(pos,n):
-                nonlocal cursor
-                if pos!=cursor:raise SourceDenied('Unexpected Unearth imaging order')
-                block=read(offset+pos,n)
-                proof.update(block)
-                cursor+=len(block)
+                check()
+                if n%sector or pos%sector:
+                    raise SourceDenied('Unaligned broker request')
+                try:block=source.read(offset+pos,n)
+                except MediaReadError:
+                    source.check()
+                    if n==sector:seen[pos//sector]=2
+                    return None
+                if len(block)!=n:raise SourceDenied('Short imaging read')
+                proof[pos:pos+n]=block
+                seen[pos//sector:(pos+n)//sector]=bytes([1])*(n//sector)
                 return block
             data=b""
-            result=native_recovery.supervised(broker,size,'ue_image',active)
-            if cursor!=size or hashlib.sha256(result).digest()!=proof.digest():
+            result=native_recovery.supervised(broker,size,'ue_image',active,sector=sector,retries=row.get("retries",1))
+            if 0 in seen or result!=proof:
                 raise SourceDenied('Unearth segment verification failed. Partial retained.')
             source.check()
+            for index,code in enumerate(seen):
+                if code!=2:continue
+                pos=offset+index*sector
+                if bad and sum(bad[-1])==pos:bad[-1][1]+=sector
+                else:bad.append([pos,sector])
+                row['read_errors']+=1
+                row['missing_bytes']+=sector
             start,data=offset,result
             row.update(ue_revision=1,ue_segment_end=offset+size)
         return data[offset-start:offset-start+length]
@@ -1162,6 +1176,11 @@ class Workspace:
                         try:
                             capture=unearth_capture if row.get('engine')=='unearth' else capture_read
                             read=capture(source,row,authorized,item['sector'])
+                            if row.get('engine')=='unearth':
+                                from . import recovery_data
+                                segment=read
+                                def read(pos,n):
+                                    with recovery_data.storage(self.db,authorized):return segment(pos,n)
                             rescue=None
                             if row.get('engine')=='ddrescue':
                                 from .managed_rescue import acquire

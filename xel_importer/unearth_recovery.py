@@ -19,7 +19,7 @@ from .importer import portable_name, path_key
 from .storage import StorageDenied
 
 FORK = "https://github.com/ManethonSega/Unearth"
-REVISION = "52b0d1fbfa1b27b75107fac9802430b043d8cff7"
+REVISION = "71e3832cb77850eb000245ca5049434efaef6d66"
 READABLE_REVISIONS = (REVISION, "eaf4ab743142a1eaf8ec89fc6771d4b51aae9210")
 BACKEND = "tsk+unearth"
 METHODS = ("metadata", "content-correlated")
@@ -192,7 +192,7 @@ def outputs(work, *, filesystem="ext4", references=(), inspection=False):
                 or type(row.get("size")) is not int or row["size"] < 0):
             raise SourceDenied("Unexpected Unearth report provenance")
         parts = _path(row.get("path"))
-        alias = tuple(path_key(p) for p in parts)
+        alias = parts if filesystem=="hfsx" else tuple(path_key(p) for p in parts)
         if alias in aliases:
             raise SourceDenied("Ambiguous Unearth candidate path")
         aliases.add(alias)
@@ -308,3 +308,36 @@ def signatures(report,size,read,on_batch):
             on_batch(batch)
             batch=[]
     if batch:on_batch(batch)
+
+
+def manifest(lines):
+    """Independent content references. Each invocation consumes one streamed batch."""
+    if not isinstance(lines,list):raise SourceDenied("Select a text manifest")
+    by_content={}
+    for line in lines:
+        if not isinstance(line,str):raise SourceDenied("Invalid manifest entry")
+        fields=line.rsplit(":",2)
+        if (len(fields)!=3 or not re.fullmatch(r"[1-9][0-9]*",fields[1]) or
+                len(fields[1])>19 or int(fields[1])>=2**63 or
+                not re.fullmatch(r"[a-fA-F0-9]{64}",fields[2])):
+            raise SourceDenied("Use one relative path, byte count and SHA-256 per line, separated by colons.")
+        path,n,digest=fields
+        _path(path)
+        by_content.setdefault((int(n),digest.lower()),set()).add(path)
+    return by_content
+
+
+def match_manifest(c,run,lines):
+    """Attach name evidence without rewriting original paths or selection keys."""
+    index=manifest(lines)
+    changed=0
+    for key,raw in c.execute("SELECT key,entry FROM recovery_items_r5 WHERE run=?",(run,)):
+        item=json.loads(raw)
+        names=index.get((item["bytes"],item.get("sha256")))
+        if not names:continue
+        prior=set(item.get("reference_paths",[]))
+        if names<=prior:continue
+        item["reference_paths"]=sorted(prior|names)
+        c.execute("UPDATE recovery_items_r5 SET entry=? WHERE run=? AND key=?",(json.dumps(item),run,key))
+        changed+=1
+    return changed

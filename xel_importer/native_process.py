@@ -132,7 +132,17 @@ def run(argv,fds,work,authorized,timeout=90,limit=32*1024**2,graceful=False,file
                 read_calls+=1;read_bytes+=n
                 if read_calls>1_000_000 or read_bytes>1024**3:
                     raise SourceDenied("Native broker read budget exceeded")
+            last_io=None
             while sel.get_map() or p.poll() is None:
+                if recovery and time.monotonic()>=deadline:
+                    # PhotoRec works in a private file, without broker callbacks.
+                    # An advancing I/O counter renews the inactivity deadline.
+                    try:
+                        counts=Path(f"/proc/{p.pid}/io").read_bytes()
+                    except OSError:counts=None
+                    if counts and counts!=last_io:
+                        last_io=counts
+                        deadline=time.monotonic()+timeout
                 if not authorized() or time.monotonic()>deadline:
                     raise SourceDenied("Native process interrupted by authorization, checkpoint or deadline")
                 if large_map:
@@ -149,6 +159,11 @@ def run(argv,fds,work,authorized,timeout=90,limit=32*1024**2,graceful=False,file
                         # parent owns the private file and checks every write.
                         if preview_output.write(chunk)!=len(chunk):
                             raise SourceDenied("Incomplete private preview write")
+                        continue
+                    if recovery and argv[4]=="photorec":
+                        deadline=time.monotonic()+timeout
+                        # PhotoRec writes its catalog to the private stage.
+                        # Terminal repainting is never part of that catalog.
                         continue
                     data[key.data].extend(chunk)
                     if len(data[1])+len(data[2])>limit:raise SourceDenied("Native process exceeded output bound")

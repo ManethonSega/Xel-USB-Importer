@@ -353,8 +353,12 @@ class ReadChannel:
                 if not 0<n<=1048576 or offset<self.slice.start or offset+n>self.slice.start+self.slice.length:
                     raise SourceDenied("Native parser requested bytes outside its partition")
                 if reserve is not None:reserve(n)
-                self.response=memoryview(self.source.read(offset,n))
-                if len(self.response)!=n:raise SourceDenied("Native verified byte response truncated")
+                block=self.source.read(offset,n)
+                if getattr(self,"media",False) and block is None:
+                    self.response=memoryview(b"\x01")
+                else:
+                    if len(block)!=n:raise SourceDenied("Native verified byte response truncated")
+                    self.response=memoryview(b"\x00"+block if getattr(self,"media",False) else block)
                 selector.modify(self.socket,selectors.EVENT_WRITE,"broker")
         elif events&selectors.EVENT_WRITE:
             try:n=self.socket.send(self.response)

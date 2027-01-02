@@ -108,10 +108,19 @@ def receipt(status):
     return {k:status[k] for k in ("job","kind","complete","started","finished","stage","files","error","done","total","destination","working","label") if k in status}
 
 
+def evidence(e):
+    names=e.get("reference_paths",[])
+    text=e["note"]
+    if names:
+        text+=" "+("Multiple matching names" if len(names)>1 else "Content matches")+" · "+", ".join(names)
+        text+=". Size and SHA-256 agree. Original location and deletion remain unconfirmed."
+    return text
+
+
 def public(row):
     e=json.loads(row['entry'])
     return dict(id=row['key'],path=e['path'],name=e['path'][-1],size=e['bytes'],modified=e.get('mtime_ns') or e.get('native',{}).get('mtime_ns'),
-                methods=e['methods'],note=e['note'],category=category(e['path'][-1]),
+                methods=e['methods'],note=evidence(e),category=category(e['path'][-1]),
                 generated=not any(m in ('Deleted record','Unearth') for m in e['methods']))
 
 
@@ -269,6 +278,8 @@ class Workspace:
                 status.update(export=report.get('_export') if selected or not row['name'] or status.get('error') or task else None,counts=counts,category=current.get('_filter',{}).get('category',''),filters=current.get('_filter',{}))
                 return dict(status,busy=bool(task),progressTotal=status.get("total",0),entries=entries,total=total,page=page,
                             more=(page+1)*PAGE<total,query=row['query'],selected=json.loads(row['selection']),
+                            scanOptions={k:v for k,v in json.loads(row['checkpoint'] or '{}').items()
+                                         if k in ('types','nested','references','inspection')},
                             mode=row['mode'],name=row['name'])
             if action=='selection-info':
                 keys=selection(p,allow_empty=True)
@@ -284,6 +295,10 @@ class Workspace:
                         'SELECT key,entry FROM recovery_items_r5 WHERE '+where+' ORDER BY seq',args)
                         if not prefix or json.loads(r[1])['path'][:len(prefix)]==prefix]}
             if task:raise ImportDenied('This search is still running.')
+            if action=='compare':
+                with self.db.connect() as c:
+                    c.execute("BEGIN IMMEDIATE")
+                    return dict(changed=unearth_recovery.match_manifest(c,run,p.get('lines')))
             if action in ('save-filter','delete-filter'):
                 name=p.get('name')
                 if not isinstance(name,str) or not name.strip():raise ValueError('Enter a filter name.')
@@ -482,6 +497,8 @@ class Task(threading.Thread):
             c.execute('BEGIN IMMEDIATE')
             for e in entries:
                 self.check()
+                if self.binding.get("engine")=="Xel partial USB capture":
+                    e=dict(e,note=e["note"]+" Partial image. Missing sectors were filled with zeros. File integrity is uncertain.")
                 data=payloads.get(e['id']) if payloads else None
                 if isinstance(data,dict):
                     if data!={"chunks":e['sha256']}:raise ImportDenied('Invalid chunk reference.')
@@ -588,8 +605,7 @@ class Task(threading.Thread):
         if fs=='ext4':
             opts=dict(references=self.checkpoint.get('references',[]),
                       inspection=self.checkpoint.get('inspection',False))
-        if discovered:opts["discovered"]=v
-        rows=unearth_recovery.combined(reader,volume_id=v.id,filesystem=fs,**opts)
+        rows=unearth_recovery.combined(reader,volume_id=v.id,filesystem=fs,discovered=v if discovered else None,**opts)
         if fs in ('ext2','ext3','ext4'):
             value=scan.unearth_scan_state(rows,0,self.size,**opts)
             self.store('Unearth',value['entries'],value['native_payloads'])
@@ -697,6 +713,30 @@ class Task(threading.Thread):
             # by content, including overlap and interrupted windows.
             value=scan.native_scan_state(batch,'whole',0,self.size)
             self.store('PhotoRec',value['entries'],value['native_payloads'])
+        if photo and self.size>native_recovery.MAX_INPUT and native_recovery.continuous_available():
+            try:
+                if self.checkpoint.get('continuous')!=self.size:
+                    def supply(pos,n):
+                        self.check()
+                        self.status.update(stage="Preparing continuous PhotoRec source",done=pos,total=self.size)
+                        data=scan.read(reader,pos,n)
+                        if pos+n==self.size:self.status.update(stage="PhotoRec whole source",done=0,total=0)
+                        return data
+                    rest=native_recovery.continuous(supply,self.size,reader.authorized,save_batch)
+                    if rest:save_batch(rest)
+                    self.checkpoint.update(continuous=self.size,photo=self.size)
+                    self.store('PhotoRec',[],checkpoint=self.checkpoint)
+                self.status['methods']['PhotoRec']='Finished. Continuous whole-source scan.'
+                if not signatures:return
+                return self.advanced(reader,False,True)
+            except native_recovery.StagingSpace:
+                self.status['methods']['Continuous PhotoRec']='Incomplete. Private space is insufficient. Windowed results can miss split files.'
+            except (nr.NativeReleaseUnconfirmed,verified_image.IntegrityDenied):raise
+            except SourceDenied as exc:
+                self.check()
+                if not signatures:raise
+                self.status['methods']['PhotoRec']='Incomplete. '+summary(exc)
+                return self.advanced(reader,False,True)
         def photo_search(block):
             with recovery_data.storage(self.db,self.check):
                 return photo_worker(block)
@@ -807,7 +847,8 @@ class Task(threading.Thread):
             part=nr.Slice(start,end-start,sector)
             try:
                 if nr.flagged_volume(reader.fd,part):continue
-                fs,entries=reader._directory(part,())
+                fs,entries=nr.parse_listing(nr._run(reader.fd,part,["list"],reader.authorized,nr.MAX_LIST),
+                                            source=(reader.fd,part),authorized=reader._index_grant())
                 if native_recovery.UNEARTH_LABELS.get(fs)!=label:continue
                 vid="lost-"+fs+"-"+str(start//sector)
                 volume=nr.NativeVolume(vid,vid,fs,entries,part,end-start)
@@ -819,6 +860,9 @@ class Task(threading.Thread):
             except (SourceDenied,ImportDenied) as exc:
                 self.check()
                 self.status["methods"]["Volume at "+str(start)]="Incomplete. "+summary(exc)
+        if any((k.startswith("Volume at ") or k.startswith("lost-")) and str(v).startswith("Incomplete")
+               for k,v in self.status["methods"].items()):
+            raise ImportDenied("One or more missing volumes could not be searched. Resume to retry.")
         return "Finished. "+str(found)+" independently verified missing volumes."
 
     def search(self,reader):
@@ -999,7 +1043,7 @@ class Task(threading.Thread):
             buf=self.read(reader,e,data,offset,length)
         if len(buf)!=length:
             raise ImportDenied('Incomplete preview read. Try again.')
-        return {'data':base64.b64encode(buf).decode(),'note':e['note'],'size':size,'offset':offset,
+        return {'data':base64.b64encode(buf).decode(),'note':evidence(e),'size':size,'offset':offset,
                 'locations':[v['method']+' · '+'/'.join(v['path']) for v in e.get('alternates',[])]}
 
     def prepare(self):
@@ -1064,7 +1108,11 @@ class Task(threading.Thread):
                         check()
                         try:
                             self.writing=(self.status["done"],row)
-                            usb.verified_file(dest,name,entry['bytes'],read,row,check,self.ws.app.state.imports.pacer)
+                            def confirm(inode,digest):
+                                if entry.get("sha256") and entry["sha256"]!=digest:
+                                    raise SourceDenied("Recovered bytes changed since the scan. Output retained as partial.")
+                            usb.verified_file(dest,name,entry['bytes'],read,row,check,self.ws.app.state.imports.pacer,
+                                              before_publish=confirm)
                             self.status['files']+=1
                         except FileExistsError:self.status['skipped'].append('/'.join(path))
                         self.writing=None

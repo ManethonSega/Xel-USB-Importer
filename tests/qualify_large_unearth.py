@@ -70,6 +70,7 @@ def recovery_outputs():
     disk=bytes(1024**2)+b"".join(d+bytes(1024**2+(-len(d))%512) for d in expected)
     batches=[]
     batches.append(native_recovery.execute("photorec",disk,"whole",on_batch=batches.append))
+    print("PhotoRec batches", [[(ext,len(d)) for ext,d in b] for b in batches],flush=True)
     assert len(batches)>1 and all(sum(len(d) for _,d in b)<=native_recovery.MAX_OUTPUT for b in batches)
     assert sorted(d for b in batches for _,d in b)==sorted(expected)
     print("PASS: confined PhotoRec whole image preserved three PNGs across batches",flush=True)

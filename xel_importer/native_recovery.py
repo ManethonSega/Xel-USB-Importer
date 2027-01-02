@@ -150,6 +150,16 @@ def _child(kind,inp,work,mode,*broker_args):
                 or marker.is_symlink() or marker.read_text()!=str(work)
                 or work.stat().st_uid!=os.geteuid() or work.stat().st_mode&0o077):
             raise SourceDenied("Invalid private recovery output directory")
+    classic=mode in ("whole-classic","free-classic","continuous-classic")
+    if classic:
+        if kind!="photorec":raise SourceDenied("Invalid compatibility scan")
+        mode=mode.removesuffix("-classic")
+    if mode=="continuous":
+        if kind!="photorec" or not external:raise SourceDenied("Invalid continuous PhotoRec stage")
+        inp=work.parent/"source.dd"
+        if inp.stat().st_nlink!=1 or inp.stat().st_uid!=os.geteuid():
+            raise SourceDenied("Unsafe private source")
+        mode="whole"
     if inp.is_symlink() or work.is_symlink() or not stat.S_ISREG(inp.stat().st_mode) or not work.is_dir():
         raise SourceDenied("Invalid private recovery stage entry")
     if kind not in ("photorec","testdisk","probe","unearth") or mode not in ("whole","free","layout","probe",*UNEARTH_COMMANDS):
@@ -162,10 +172,10 @@ def _child(kind,inp,work,mode,*broker_args):
         if len(broker_args[0])>65536:
             raise SourceDenied("Unearth options exceed bound")
         raw=json.loads(broker_args[0])
-        if type(raw) is not list or len(raw) not in (2,4):
+        if type(raw) is not list or len(raw) not in (2,4,6):
             raise SourceDenied("Invalid Unearth options")
         refs,inspection=options(*raw[:2])
-        types,nested=scan_options(*raw[2:])
+        types,nested=scan_options(*raw[2:4])
         if mode!="ext4" and (refs or inspection):
             raise SourceDenied("Inspection and reference files require ext4")
         if len(broker_args)==2:
@@ -203,6 +213,7 @@ def _child(kind,inp,work,mode,*broker_args):
         args=[exe,"/debug","/log","/cmd",str(inp),"partition_i386,analyze,search"]
     elif kind=="photorec" and mode in ("whole","free"):
         options="options,keep_corrupted_file_no,fileopt,everything,enable"
+        if classic:options="options,keep_corrupted_file_no,fileopt,everything,disable,jpg,enable,pdf,enable,png,enable"
         fixed=("partition_none,"+options+",wholespace,search" if mode=="whole" else
                "partition_i386,"+options+",1,freespace,search")
         args=[exe,"/log","/d",str(work/"carved"),"/cmd",str(inp),fixed]
@@ -211,7 +222,11 @@ def _child(kind,inp,work,mode,*broker_args):
         if mode=="ue_lost":
             args=[exe,"info","broker","--scan","--json"]
         elif mode=="ue_image":
-            args=[exe,"image","broker",str(work/"copy.img"),"--quiet"]
+            sector,retries=raw[4:]
+            if sector not in (512,4096) or type(retries) is not int or retries<0:
+                raise SourceDenied("Invalid imaging geometry or retries")
+            args=[exe,"image","media",str(work/"copy.img"),"--quiet","--sector-size",str(sector),
+                  "--retry-bad",str(retries)]
         else:
             args=[exe,"scan","broker","--dry-run","--quiet","--output",str(work/"named"),
                   "--report",str(work/"report.json")]
@@ -320,7 +335,12 @@ def execute(kind,data,mode,authorized=lambda:True,*,references=(),inspection=Fal
     """Fixed bounded detached staging, return validated bytes, not paths."""
     if type(data) is not bytes or not 0<len(data)<=MAX_INPUT or (kind!="probe" and len(data)%512):
         raise SourceDenied("Native detached recovery input exceeds supported size or geometry")
-    return _execute(kind,data,mode,authorized,references=references,inspection=inspection,on_batch=on_batch)
+    rows=_execute(kind,data,mode,authorized,references=references,inspection=inspection,on_batch=on_batch)
+    if kind=="photorec" and not rows and mode in ("whole","free") and authorized():
+        # A broad search can mask image headers with overlapping signatures.
+        # Retry the original pass in exactly the requested scope on empty output.
+        return _execute(kind,data,mode+"-classic",authorized,on_batch=on_batch)
+    return rows
 
 
 def execute_unearth_stream(source,slice_,authorized,*,filesystem="ext4",references=(),inspection=False):
@@ -345,7 +365,7 @@ def execute_unearth_stream(source,slice_,authorized,*,filesystem="ext4",referenc
         parent.close();child.close()
 
 
-def supervised(read,size,mode,authorized,*,types="",nested=False,on_batch=None):
+def supervised(read,size,mode,authorized,*,types="",nested=False,on_batch=None,sector=512,retries=1):
     """Pass only a checked read channel. The native process has no device access."""
     from . import native_reader
     if mode not in ("ue_scan","ue_free","ue_lost","ue_image") or size<=0 or size%512:
@@ -357,14 +377,54 @@ def supervised(read,size,mode,authorized,*,types="",nested=False,on_batch=None):
     parent,child=socket.socketpair()
     try:
         channel=native_reader.ReadChannel(parent,Relative(),native_reader.Slice(0,size))
+        channel.media=mode=="ue_image"
         return _execute("unearth",b"known",mode,authorized,(channel,child,size),on_batch=on_batch,
-                        scan_args=scan_options(types,nested))
+                        scan_args=(*scan_options(types,nested),sector,retries))
     finally:
         parent.close()
         child.close()
 
 
-def _execute(kind,data,mode,authorized,broker=None,*,references=(),inspection=False,on_batch=None,scan_args=()):
+class StagingSpace(SourceDenied):
+    pass
+
+
+def stage_source(path,read,size,authorized):
+    """Build a single seekable private view from grant-checked reads."""
+    if size<=0 or size%512:raise SourceDenied("Invalid source geometry")
+    if shutil.disk_usage(path.parent).free<size:
+        raise StagingSpace("Continuous PhotoRec needs additional private storage")
+    try:
+        with path.open("xb") as f:
+            os.fchmod(f.fileno(),0o400)
+            for pos in range(0,size,1048576):
+                if not authorized():raise SourceDenied("Source permission changed")
+                n=min(size-pos,1048576)
+                data=read(pos,n)
+                if len(data)!=n:raise SourceDenied("Short source read")
+                if data==bytes(n):f.seek(n,1)
+                elif f.write(data)!=n:raise SourceDenied("Short private write")
+            f.truncate(size)
+            f.flush()
+            os.fsync(f.fileno())
+    except OSError as exc:
+        if exc.errno in (errno.EDQUOT,errno.ENOSPC):
+            raise StagingSpace("Insufficient private PhotoRec storage") from exc
+        raise
+
+
+def continuous_available():
+    try:
+        _stage()
+        return recovery_data.private_root() is not None
+    except (OSError,ValueError,SourceDenied):return False
+
+
+def continuous(read,size,authorized,on_batch):
+    return _execute("photorec",b"known","continuous",authorized,copy_source=(read,size),on_batch=on_batch)
+
+
+def _execute(kind,data,mode,authorized,broker=None,*,references=(),inspection=False,on_batch=None,scan_args=(),copy_source=None):
     if not authorized():raise SourceDenied("Saved image authorization changed")
     if kind=="unearth":
         from . import unearth_recovery
@@ -386,9 +446,24 @@ def _execute(kind,data,mode,authorized,broker=None,*,references=(),inspection=Fa
             except BlockingIOError:
                 if not authorized():raise SourceDenied("Cancelled while waiting for the native worker")
                 time.sleep(.1)
-        if (root/"quarantine").exists() or any(p.name.startswith("job-") for p in root.iterdir()):
+        # An active job owns a locked directory. A leftover directory without
+        # an owner means a prior worker was interrupted before release.
+        if (root/"quarantine").exists():
             raise SourceDenied("Prior native staging is retained for isolated runtime review")
+        for prior in root.glob("job-*"):
+            fd=os.open(prior,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
+            try:
+                try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                except BlockingIOError:continue
+                raise SourceDenied("Prior native staging is retained for isolated runtime review")
+            finally:os.close(fd)
         job=Path(tempfile.mkdtemp(prefix="job-",dir=root))
+        lease=os.open(job,os.O_DIRECTORY|os.O_NOFOLLOW|os.O_RDONLY|os.O_CLOEXEC)
+        fcntl.flock(lease,fcntl.LOCK_EX)
+        # Disk-backed jobs own separate private stages. Serialize only the
+        # legacy, shared tmpfs-backed jobs to avoid competing for its space.
+        if recovery_data.private_root() and kind in ("photorec","unearth"):
+            fcntl.flock(lock,fcntl.LOCK_UN)
         release_confirmed=True
         disk=None
         try:
@@ -401,6 +476,11 @@ def _execute(kind,data,mode,authorized,broker=None,*,references=(),inspection=Fa
             work=(disk or job)/"out"
             work.mkdir(mode=0o700)
             output_limit=None if disk else MAX_STAGE
+            if copy_source:
+                if not disk or mode!="continuous":raise StagingSpace("Private staging unavailable")
+                spool=disk/"source.dd"
+                stage_source(spool,*copy_source,authorized)
+                stamp=spool.stat()
             inp.write_bytes(data);inp.chmod(0o400)
             if kind=="probe":(job/"outside").write_bytes(b"outside")
             try:
@@ -420,6 +500,10 @@ def _execute(kind,data,mode,authorized,broker=None,*,references=(),inspection=Fa
                 # runtime teardown/review; never recycle uncertain capacity.
                 (root/"quarantine").touch(exist_ok=True)
                 raise
+            if copy_source:
+                st=spool.stat(follow_symlinks=False)
+                if not os.path.samestat(st,stamp) or (st.st_size,st.st_ctime_ns)!=(stamp.st_size,stamp.st_ctime_ns):
+                    raise SourceDenied("Private PhotoRec source changed")
             if hashlib.sha256(_read_regular(inp,MAX_INPUT)).digest()!=hashlib.sha256(data).digest():
                 raise SourceDenied("Native input changed")
             if not authorized():raise SourceDenied("Saved image authorization changed")
@@ -443,9 +527,12 @@ def _execute(kind,data,mode,authorized,broker=None,*,references=(),inspection=Fa
             return json.loads(out) if kind=="probe" else _outputs(
                 work,mode,on_batch=publish if on_batch is not None else None)
         finally:
-            if release_confirmed:
-                if disk:shutil.rmtree(disk)
-                shutil.rmtree(job)
+            try:
+                if release_confirmed:
+                    if disk:shutil.rmtree(disk)
+                    fcntl.flock(lock,fcntl.LOCK_EX)
+                    shutil.rmtree(job)
+            finally:os.close(lease)
     finally:os.close(lock)
 
 if __name__=="__main__":

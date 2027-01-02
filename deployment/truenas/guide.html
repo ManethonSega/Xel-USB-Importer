@@ -1,9 +1,9 @@
 <!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Xel USB Importer | Run 23H-R5 | Setup</title>
+<title>Xel USB Importer | Run 23H-R6 | Setup</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;max-width:48rem;padding:5%;font:17px/1.55 system-ui;color:#122d33;background:#f3f8f8}h1,h2{line-height:1.2;letter-spacing:-.03em}h2{font-size:1.25rem}section{border:1px solid #c8d8d9;background:white;border-radius:16px;margin:18px 0;padding:1rem 1.4rem}small{color:#376363;font-weight:600}b{color:#026350}button{background:#086851;border:none;color:white;border-radius:9px;padding:12px 18px;font:inherit;cursor:pointer}textarea{width:100%;padding:12px;background:#11252a;color:#dafbf1;border:none;border-radius:10px;font:14px monospace}figure{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:15px 0;padding:14px;background:#122d33;color:white;border-radius:10px}figure strong{background:#a5edde;color:#122d33;padding:6px 12px;border-radius:6px}code{overflow-wrap:anywhere}
 </style>
-<small>XEL USB IMPORTER / TRUENAS 25.10 / RUN 23H-R5</small><h1>Install or update Xel</h1>
+<small>XEL USB IMPORTER / TRUENAS 25.10 / RUN 23H-R6</small><h1>Install or update Xel</h1>
 <p>Keep the extracted files together. You need a TrueNAS administrator account, an Apps pool and a shared folder. Finish active transfers and unplug USB drives before you start. Back up your TrueNAS configuration. Leave your network settings alone.</p>
 <p>The app opens directly. Anyone who can reach its address can read files, select a pool, change settings and permanently delete saved images. Keep Xel on your trusted local network. Setup registers a local startup service for Xel’s resources and USB access. Selecting a pool creates a private Xel dataset and uses a dedicated account. Only C needs a hidden SMB share for its guest.</p>
 <section><h2>1. Copy the installer</h2>On your computer, copy <b>Xel-USB-Importer.pyz</b> into the private shared folder on TrueNAS. If replacing a previous installer, replace only that file. Keep your existing app and files.
@@ -28,9 +28,14 @@
 <p>For an image, choose <b>Save results</b>, name the list and choose <b>Save</b>. Keep the image. Select it again and choose <b>Open saved results</b>, the list and <b>Open results</b> to continue without a new scan.</p>
 <p>Open <b>Saved filters</b> to remember a search within this list. Use <b>Review selected paths</b> before copying, especially if you changed filters. Under <b>Methods and scan details</b>, you can inspect source sectors by byte position or supply known file references for an ext4 image.</p>
 <p>If a search is incomplete, check the method messages and use <b>Resume scan</b>. Recovering some files does not finish a search. If <b>Image first, then recover</b> saved the image but could not start recovery, use <b>Retry recovery from saved image</b> in Transfers.</p>
-<p>In <b>Settings → Performance</b>, check the app limits separately from the VM allocation for C or Combined. A VM restart can briefly interrupt the page. See <b>TRUENAS.md</b> in this ZIP for the full R5 instructions.</p></section>
+<p>In <b>Settings → Performance</b>, check the app limits separately from the VM allocation for C or Combined. A VM restart can briefly interrupt the page. See <b>TRUENAS.md</b> in this ZIP for the full R6 instructions.</p></section>
 <section><h2>6. Leave jobs running on TrueNAS</h2>
 <p>To make an image, choose <b>Connected drives → Create disk image</b>. Use <b>Xel reader</b> for a healthy drive or <b>GNU ddrescue</b> if you suspect read errors. Review the destination, then start the job.</p>
 <p>Choose <b>Settings → Performance</b> and set Concurrent transfers to four to run four independent jobs together. For four images, use four different USB drives and separate output folders. Work that needs an occupied slot waits automatically.</p>
 <p>Check <b>Dashboard → Jobs on TrueNAS</b> for each start. Once listed, you can close the browser or turn off your PC. Keep the server, Xel, storage and active drives connected. Open Xel again and choose <b>View transfer</b> or <b>View results</b>. A scan alone never exports files.</p>
-<p>The six file types filter all pages. A generated name indicates that the original name could not be established. Check the preview and scan details before recovering. Named result lists keep their saved selections.</p></section></html>
+<p>The six file types filter all pages. A generated name indicates that the original name could not be established. Check the preview and scan details before recovering. Named result lists keep their saved selections.</p></section>
+<section><h2>7. Use the R6 recovery tools</h2>
+<p>Choose Fast to look for names and folders. Advanced adds compatible content and partition searches. Use Methods and scan details to choose an individual engine. A content match can belong to a live file. Use Compare names with trusted reference data to check matches.</p>
+<p>Use Preview for images and Hex view for bytes. Clear results asks for confirmation and keeps saved lists and exported files. Save any list you need first.</p>
+<p>Unearth is also available for new images. Resume a partial with the original job and engine. Never rename an interrupted image. Inspect missing bytes and read errors before relying on a copy.</p>
+<p>Continuous PhotoRec can need extra private space up to the source size plus results. If space runs out, check coverage and method warnings before treating a search as finished.</p></section></html>

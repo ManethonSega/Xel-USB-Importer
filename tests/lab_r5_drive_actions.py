@@ -105,7 +105,7 @@ def browser(client, output, method, service):
                     page.locator('.repairUSB:visible').click()
                 expect(page.locator('#drives')).to_contain_text('Hybrid',timeout=20000)
             view('preferences')
-            page.locator('.repairUSB:visible').click()
+            page.locator('#preferences .repairUSB').click()
             if method!='C':
                 for enabled in (False,True):
                     with page.expect_response(lambda r:r.url.endswith('/api/usb') and r.request.method=='POST' and r.request.post_data_json.get('action')=='helper') as response:
