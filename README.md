@@ -4,6 +4,8 @@ Use a connected USB drive to copy files, save a whole disk image or look for del
 
 ## TrueNAS 25.10
 
+[Recovery changes on main](docs/R5_RECOVERY_FIXES.md) include batched PhotoRec results, named Unearth searches on additional filesystems and one shared Performance panel. The previous ZIP below predates these fixes.
+
 [Setup guide](docs/TRUENAS.md) · [R5 screenshots](docs/screenshots/run23hr5/README.md) · [32 requirements and audit](docs/R5_CHECKS.md) · [Resume screenshots](docs/screenshots/run23hr4/README.md) · [Other screenshots](docs/screenshots/run23hr3/README.md) · [R4 resume tests](docs/RUN_23H_R4.md) · [Windows and Linux](#desktop-options-w-and-l)
 
 **[Xel-USB-Importer-TrueNAS-25.10-Setup.zip](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53214758064/artifacts/18431358326)** · Run 23H-R5 · Sign into GitHub if prompted. Keep a local copy of the complete ZIP. The GitHub artifact is scheduled to expire on 1 April 2027 at 23:14 UTC. Open **Open me first.html** from this ZIP. For an existing installation, finish active jobs, keep the same USB method and choose **3 · Update**. [R5 setup guide](docs/TRUENAS.md) · [Check the included guide](docs/screenshots/run23hr5/R5-guide.png)
@@ -136,7 +138,7 @@ Original names and folders depend on surviving filesystem records. A generated n
 
 If a method fails, **Resume scan** retries incomplete work. You can recover the files already found while keeping the unfinished scan available. If an export stops, use **Retry unfinished files** to continue with the remaining items. If **Image first, then recover** saved your image but could not start the follow-up, use **Transfers → Retry recovery from saved image**. Keep the saved image in place.
 
-**Find lost FAT16 partition** checks for a missing volume formatted with an older filesystem. It also examines gaps beside readable partitions on supported saved images. Use it when that volume is absent. It leaves the partition table untouched. **PhotoRec** looks for file contents. A whole-source search may find existing files too. Free-space search requires a supported FAT16 layout. **Unearth** uses metadata from supported ext4 images. **Hex view** shows raw bytes. The [control guide](docs/RUN_23H_R5_CONTROLS.md) covers the individual tools.
+**Find lost FAT16 partition** checks for a missing volume formatted with an older filesystem. It also examines gaps beside readable partitions on supported saved images. Use it when that volume is absent. It leaves the partition table untouched. **PhotoRec** looks for file contents. A whole-source search may find existing files too. Free-space search requires a supported FAT16 layout. **Unearth** reads deleted records on supported FAT12, FAT16, FAT32, exFAT, NTFS and ext4 volumes in saved images. Known references and unverified inspection apply to ext4. **Hex view** shows raw bytes. The [control guide](docs/RUN_23H_R5_CONTROLS.md) covers the individual tools.
 
 ### Settings and performance
 

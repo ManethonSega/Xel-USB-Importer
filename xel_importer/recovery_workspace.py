@@ -384,6 +384,7 @@ class Task(threading.Thread):
         self.size=self.binding['size' if self.saved else 'bytes']
         self.cancel=threading.Event()
         self.writing=None
+        self.named_keys={}
         self.options=p
         self.checkpoint=json.loads(row['checkpoint'] or '{}')
         self.status=dict(stage='Preparing search',methods={},files=0,working=True,complete=False,skipped=[])
@@ -483,10 +484,17 @@ class Task(threading.Thread):
                     if hashlib.sha256(data).hexdigest()!=e['sha256']:raise ImportDenied('Candidate checksum changed.')
                 # Metadata-only records may all contain zeroes. A matching digest
                 # is no evidence that these independently named files are identical.
-                key=e['id'] if method=='Unearth' else e.get('sha256') or e['id']
+                key=e['id']
+                if method=='Unearth' and e.get('filesystem'):
+                    key=e.get('record_key',key)
+                elif method in ('PhotoRec','PhotoRec free space','File signature'):
+                    digest=e.get('sha256')
+                    if digest:key=self.named_keys.get(digest,digest)
                 prior=c.execute('SELECT entry FROM recovery_items_r5 WHERE run=? AND key=?',(self.key,key)).fetchone()
                 if prior:
                     old=json.loads(prior[0])
+                    if data is not None and 'sha256' not in old:
+                        old['sha256']=e['sha256']
                     if method not in old['methods']:
                         old['methods'].append(method)
                     alternate=dict(e,method=method)
@@ -564,6 +572,48 @@ class Task(threading.Thread):
                     batch=[]
         self.store('Deleted record',batch)
 
+    def named_volume(self,reader,v):
+        fs=v.filesystem
+        opts={}
+        if fs=='ext4':
+            opts=dict(references=self.checkpoint.get('references',[]),
+                      inspection=self.checkpoint.get('inspection',False))
+        rows=unearth_recovery.combined(reader,volume_id=v.id,filesystem=fs,**opts)
+        if fs=='ext4':
+            value=scan.unearth_scan_state(rows,0,self.size,**opts)
+            self.store('Unearth',value['entries'],value['native_payloads'])
+        else:
+            # Compare only names in this report. Never hash the entire drive
+            # simply to recognize an equivalent TSK result.
+            records={}
+            if self.mode=='advanced' and rows:
+                names={tuple((vid,*parts)) for vid,parts,_,_ in rows}
+                with self.db.connect() as c:
+                    for key,raw in c.execute("SELECT key,entry FROM recovery_items_r5 WHERE run=? AND key LIKE 'record-%'",(self.key,)):
+                        item=json.loads(raw)
+                        if tuple(item['path']) in names:
+                            records.setdefault(tuple(item['path']),[]).append((key,item))
+            for vid,parts,data,method in rows:
+                self.check()
+                path=[vid,*parts]
+                digest=hashlib.sha256(data).hexdigest()
+                uid='une-'+hashlib.sha256(json.dumps([path,digest]).encode()).hexdigest()
+                note='Unearth found a deleted record. The original contents may have changed.'
+                if fs.startswith('fat') and parts[-1].startswith('_'):
+                    note+=' The first character may be missing.'
+                entry=dict(id=uid,path=path,bytes=len(data),filesystem=fs,sha256=digest,
+                           source_revision=unearth_recovery.REVISION,candidate_method=method,note=note)
+                for key,item in records.get(tuple(path),()):
+                    if item['bytes']!=len(data):continue
+                    if all(self.read(reader,item,None,i,min(scan.BLOCK,len(data)-i))==data[i:i+scan.BLOCK]
+                           for i in range(0,len(data),scan.BLOCK)):
+                        entry['record_key']=key
+                        break
+                self.store('Unearth',[entry],{uid:base64.b64encode(data)})
+                self.named_keys.setdefault(digest,entry.get('record_key',uid))
+        count=getattr(rows,'report_only',0)
+        return f'Finished. {len(rows)} with data, {count} without exported data.'
+
     def gap_candidates(self,reader,block,base):
         """Detect partition boot records during the sequential pass. Retain the
         system partition map. Validate only unclaimed, fully bounded regions."""
@@ -626,11 +676,17 @@ class Task(threading.Thread):
         windows=scan._windows(self.size) if photo else (
             (max(0,offset-scan.OVERLAP),min(offset+scan.STEP,self.size))
             for offset in range(state['offset'],self.size,scan.STEP))
+        def save_batch(batch):
+            # Flush only validated payloads. The window cursor stays at the
+            # prior boundary until the final transaction. Retry deduplicates
+            # by content, including overlap and interrupted windows.
+            value=scan.native_scan_state(batch,'whole',0,self.size)
+            self.store('PhotoRec',value['entries'],value['native_payloads'])
         def photo_search(block):
             while self.check():
                 try:
                     return scan.native_scan_state(native_recovery.execute(
-                        'photorec',block,'whole',self.check), 'whole',0,len(block))
+                        'photorec',block,'whole',self.check,on_batch=save_batch), 'whole',0,len(block))
                 except SourceDenied as exc:
                     if str(exc)!='Another confined native stage is active':raise
                     self.waiting('Waiting for the previous native search to finish.')
@@ -672,8 +728,9 @@ class Task(threading.Thread):
                 if needs_photo:
                     try:
                         result=future.result() if future else photo_search(block)
-                        self.checkpoint['photo']=end
-                        self.store('PhotoRec',result['entries'],result['native_payloads'],self.checkpoint)
+                        checkpoint=dict(self.checkpoint,photo=end)
+                        self.store('PhotoRec',result['entries'],result['native_payloads'],checkpoint)
+                        self.checkpoint=checkpoint
                     except (SourceDenied,ImportDenied) as exc:
                         self.check()
                         if isinstance(exc,(verified_image.IntegrityDenied,nr.NativeReleaseUnconfirmed)):raise
@@ -687,6 +744,14 @@ class Task(threading.Thread):
         methods=self.status['methods']
         mode=self.mode
         advanced=mode=='advanced'
+        if advanced and self.checkpoint.get('completed'):
+            # Preserve the same merge keys across a restart. Multiple original
+            # paths remain independent even if the bytes happen to match.
+            with self.db.connect() as c:
+                for key,raw in c.execute("SELECT key,entry FROM recovery_items_r5 WHERE run=? AND (key LIKE 'record-%' OR key LIKE 'une-%') ORDER BY seq",(self.key,)):
+                    item=json.loads(raw)
+                    if 'Unearth' in item['methods'] and item.get('sha256'):
+                        self.named_keys.setdefault(item['sha256'],key)
         native=native_recovery.available() and self.binding['sector']==512
         self.status.update(stage='Checking directory records',done=0,total=0)
         def attempt(label,fn):
@@ -715,7 +780,9 @@ class Task(threading.Thread):
                     methods[label]='Incomplete. '+message
                 if not advanced:raise
         if mode in ('advanced','fast','partition','free','unearth'):
-            if mode!='partition':
+            if mode=='unearth':
+                reader.inventory(folder=())
+            elif mode!='partition':
                 attempt('Deleted records',lambda: 'Finished' if self.records(reader) else
                         'No supported deleted records on this volume.')
             if mode=='partition':
@@ -745,27 +812,31 @@ class Task(threading.Thread):
                 readable=[v for v in reader.volumes if v.status=='readable']
             elif advanced:methods['Lost FAT16 partition']='Skipped. A readable volume exists.'
             if mode=='unearth' or advanced:
-                ext=[v for v in readable if v.filesystem=='ext4']
-                if ext and self.saved and unearth_recovery.available():
-                    for v in ext:
-                        def named():
-                            opts=dict(references=self.checkpoint.get('references',[]),inspection=self.checkpoint.get('inspection',False))
-                            value=scan.unearth_scan_state(unearth_recovery.combined(reader,volume_id=v.id,**opts),0,self.size,**opts)
-                            self.store('Unearth',value['entries'],value['native_payloads'])
-                        attempt('Unearth '+v.id,named)
-                else:methods['Unearth']='Requires a readable ext4 saved image and the installed Unearth engine.'
+                eligible=[v for v in readable if v.filesystem in native_recovery.UNEARTH_LABELS]
+                if not self.saved:methods['Unearth']='Requires a saved disk image.'
+                elif not eligible:methods['Unearth']='No readable FAT, exFAT, NTFS or ext4 volume.'
+                elif not unearth_recovery.available():methods['Unearth']='The installed Unearth engine is unavailable.'
+                else:
+                    for v in eligible:
+                        attempt('Unearth '+v.id,lambda v=v:self.named_volume(reader,v))
+                if mode=='unearth' and 'Unearth' in methods:
+                    raise ImportDenied(methods['Unearth'])
             if mode=='free' or advanced:
                 if native and any(v.filesystem=='fat16' for v in readable):
                     for volume in readable:
                         if volume.filesystem!='fat16':continue
                         def free():
+                            def save_free(batch):
+                                if batch:
+                                    value=scan.native_scan_state(batch,'free',0,self.size)
+                                    self.store('PhotoRec free space',value['entries'],value['native_payloads'])
                             header=scan.read(reader,0,512)
                             if (len(volumes)==1 and not getattr(reader,'recovered_slice',None) and volume.slice.start
                                     and header[450] in (0x06,0x0e) and not any(header[462:510])):
                                 geometry=scan._free_domain(reader,self.size,header=header)
-                                candidates=scan.photo_windows(reader,self.size,geometry)
+                                candidates=scan.photo_windows(reader,self.size,geometry,on_batch=save_free)
                             else:
-                                candidates=scan.volume_free_windows(reader,self.size,volume)
+                                candidates=scan.volume_free_windows(reader,self.size,volume,on_batch=save_free)
                             for candidate in candidates:
                                 value=scan.native_scan_state([candidate],'free',0,self.size)
                                 self.store('PhotoRec free space',value['entries'],value['native_payloads'])

@@ -781,14 +781,9 @@ for(const name of ["destination","limits","devices","diagnostics","guide"]){
   settingPanels[name==="destination"?"folders":name]=node;
   by("settings-content").append(node);
 }
-const archiveHelp=text("p","Archive scans, imaging and transfers share these app limits. Use the VM controls only to resize the dedicated card VM.");
-settingPanels.limits.prepend(archiveHelp);
 function settings(name){
-  name=Object.hasOwn(settingPanels,name)||name==="archive"?name:"pools";
-  for(const [key,panel] of Object.entries(settingPanels))
-    panel.hidden=key!==(name==="archive"?"limits":name);
-  archiveHelp.hidden=name!=="archive";
-  settingPanels.limits.querySelector("h2").textContent=name==="archive"?"Archive settings":"Performance";
+  name=Object.hasOwn(settingPanels,name)?name:"pools";
+  for(const [key,panel] of Object.entries(settingPanels))panel.hidden=key!==name;
   for(const a of by("settings-menu").querySelectorAll("a")){
     if(a.hash===(name==="pools"?"#preferences":"#preferences/"+name))a.setAttribute("aria-current","page");
     else a.removeAttribute("aria-current");
@@ -796,7 +791,7 @@ function settings(name){
 }
 function navigate(restore=true,initial=false){
   const hash=location.hash.slice(1)||"home";
-  const aliases={import:"drives",imaging:"drives",destination:"browser",devices:"preferences/devices",limits:"preferences/limits",diagnostics:"preferences/diagnostics",guide:"preferences/guide"};
+  const aliases={"preferences/archive":"preferences/limits",import:"drives",imaging:"drives",destination:"browser",devices:"preferences/devices",limits:"preferences/limits",diagnostics:"preferences/diagnostics",guide:"preferences/guide"};
   const route=Object.hasOwn(aliases,hash)?aliases[hash]:hash;
   if(route!==hash)history.replaceState(null,"","#"+route);
   const [current,sub]=route.split("/"),views=[...document.querySelectorAll("[data-view]")];

@@ -1,3 +1,7 @@
+## R5 recovery follow-up | 2 January 2027
+
+[Recovery corrections and evidence](../docs/R5_RECOVERY_FIXES.md). Keep bounded PhotoRec batches, replay without duplicate exports, a single Performance form and named Unearth checks for supported saved volumes in C, D+ and Combined. Preserve earlier evidence within its original scope. Track packaged verification separately.
+
 ## Run 23H-R | 31 December 2026
 
 [Repair register and results](../docs/RUN_23H_R.md) · [Acceptance criteria](../docs/RUN_23H_R_PLAN.md) · [Operator guide](../docs/TRUENAS.md)

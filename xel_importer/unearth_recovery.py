@@ -1,4 +1,4 @@
-"""Experimental, bounded ext4 named candidates from the repaired Unearth fork.
+"""Filesystem-aware named candidates from the repaired Unearth fork.
 
 Only the existing saved-image worker may supply a detached TSK-approved slice.
 The fork's report is untrusted; hashes attest exported bytes, not original data.
@@ -119,8 +119,12 @@ class Candidates(list):
         self.report_only=report_only
 
 
-def outputs(work, *, references=(), inspection=False):
-    """Match all emitted files to unique, bounded, explicitly unverified rows."""
+def outputs(work, *, filesystem="ext4", references=(), inspection=False):
+    """Verify the report for the independently identified volume type."""
+    label=native_recovery.UNEARTH_LABELS.get(filesystem)
+    ext=filesystem=="ext4"
+    if not label or (not ext and (references or inspection)):
+        raise SourceDenied("Invalid filesystem or Unearth inspection options")
     references,inspection=options(references,inspection)
     known={tuple(path.split("/")):(int(size),digest) for path,size,digest in (r.rsplit(":",2) for r in references)}
     work = Path(work)
@@ -141,10 +145,10 @@ def outputs(work, *, references=(), inspection=False):
     for row in rows:
         # Exact fork recover.rs Volume::fs_label uses this generic token;
         # ext4 admission comes independently from TSK, not this label.
-        if (not isinstance(row, dict) or row.get("filesystem") != "ext2/3/4"
+        if (not isinstance(row, dict) or row.get("filesystem") != label
                 or type(row.get("volume_offset")) is not int or row["volume_offset"] != 0
                 or row.get("method") not in METHODS
-                or row.get("recovered") is not False
+                or type(row.get("recovered")) is not bool
                 or type(row.get("size")) is not int or row["size"] < 0):
             raise SourceDenied("Unexpected Unearth report provenance")
         parts = _path(row.get("path"))
@@ -152,14 +156,16 @@ def outputs(work, *, references=(), inspection=False):
         if alias in aliases:
             raise SourceDenied("Ambiguous Unearth candidate path")
         aliases.add(alias)
-        if row.get("sha256")=="" and row.get("method")=="metadata" and row.get("status") in ("skipped","unverified"):
-            # Report-only metadata never becomes a selectable byte payload.
-            report_only+=row["status"]=="unverified"
+        if (row["recovered"] is False and row.get("sha256")=="" and row.get("method")=="metadata"
+                and (row.get("status")=="skipped" or (ext and row.get("status")=="unverified"))):
+            report_only+=1
             continue
-        if (row.get("status") != "unverified" or not 0 < row["size"] <= native_recovery.MAX_OUTPUT
+        if (row["recovered"] != (not ext) or row.get("status") != ("unverified" if ext else "recovered")
+                or (not ext and row["method"]!="metadata")
+                or not 0 < row["size"] <= native_recovery.MAX_OUTPUT
                 or not isinstance(row.get("sha256"), str)
                 or not re.fullmatch(r"[a-f0-9]{64}", row["sha256"])):
-            raise SourceDenied("Unearth export is not a bounded unverified candidate")
+            raise SourceDenied("Unearth status, size or digest does not match the selected filesystem")
         if row["method"]=="content-correlated" and known.get(parts)!=(row["size"],row["sha256"]):
             raise SourceDenied("Unearth correlated candidate has no matching independent reference")
         if len(expected) >= native_recovery.MAX_FILES:
@@ -189,7 +195,7 @@ def outputs(work, *, references=(), inspection=False):
             data = native_recovery._read_regular(p, row["size"])
             if len(data) != row["size"] or hashlib.sha256(data).hexdigest() != row["sha256"]:
                 raise SourceDenied("Unearth candidate bytes do not match report")
-            if row["method"]=="metadata" and not inspection and any(data):
+            if ext and row["method"]=="metadata" and not inspection and any(data):
                 raise SourceDenied("Nonzero metadata inspection bytes require explicit opt-in")
             found[parts] = (data,row["method"])
     if set(found) != set(expected):
@@ -197,7 +203,7 @@ def outputs(work, *, references=(), inspection=False):
     return Candidates(((parts,data,method) for parts,(data,method) in sorted(found.items())),report_only=report_only)
 
 
-def combined(reader, *, references=(), inspection=False, volume_id=None):
+def combined(reader, *, references=(), inspection=False, volume_id=None, filesystem="ext4"):
     """Use TSK volume geometry and allocated paths; run Unearth only there."""
     references,inspection=options(references,inspection)
     fd = reader.fd
@@ -213,22 +219,24 @@ def combined(reader, *, references=(), inspection=False, volume_id=None):
         size=os.fstat(fd).st_size
     else:
         raise SourceDenied("Unearth requires a sealed or catalog-verified saved image")
-    volumes = [v for v in reader.inventory() if v.filesystem == "ext4" and v.status == "readable"]
+    if filesystem not in native_recovery.UNEARTH_LABELS or (filesystem!="ext4" and (references or inspection)):
+        raise SourceDenied("Unexpected Unearth volume type or options")
+    volumes = [v for v in reader.inventory() if v.filesystem == filesystem and v.status == "readable"]
     if volume_id is not None:
         volumes = [v for v in volumes if v.id == volume_id]
     if len(volumes) != 1:
-        raise SourceDenied("Unearth requires exactly one TSK-readable ext4 volume")
+        raise SourceDenied("Unearth requires one matching readable image volume")
     v = volumes[0]
     start, length = v.slice.start, v.slice.length
     if start < 0 or length <= 0 or start % 512 or length % 512 or start+length > size:
         raise SourceDenied("Unearth extent outside sealed image")
     if streamed:
-        rows=native_recovery.execute_unearth_stream(fd,v.slice,reader.authorized,references=references,inspection=inspection)
+        rows=native_recovery.execute_unearth_stream(fd,v.slice,reader.authorized,filesystem=filesystem,references=references,inspection=inspection)
     else:
         data = native_reader._pread(fd, length, start)
         if len(data) != length or not reader.authorized():
             raise SourceDenied("Unearth volume snapshot interrupted")
-        rows = native_recovery.execute("unearth", data, "ext4", reader.authorized,references=references,inspection=inspection)
+        rows = native_recovery.execute("unearth", data, filesystem, reader.authorized,references=references,inspection=inspection)
     allocated = {tuple(path_key(p) for p in e.path) for e in v.entries}
     allocated_files = {tuple(path_key(p) for p in e.path) for e in v.entries if e.kind != "dir"}
     result = Candidates(report_only=getattr(rows,"report_only",0))

@@ -41,7 +41,7 @@
 <div class="settings-grid"><nav class="panel categories" id="settings-menu" aria-label="Settings">
 <a href="#preferences">Storage pools</a><a href="#preferences/folders">Folders</a>
 <a href="#preferences/devices">Device history</a><a href="#preferences/limits">Performance</a>
-<a href="#preferences/defaults">Transfer defaults</a><a href="#preferences/archive">Archive settings</a>
+<a href="#preferences/defaults">Transfer defaults</a>
 <a href="#preferences/diagnostics">Diagnostics</a><a href="#preferences/guide">Setup guide</a></nav>
 <div id="settings-content">
 <section id="preferences" class="panel"><div id="pool-controls"><div class="line"><h2>Storage pools</h2><button id="rescan" class="secondary">Scan pools</button></div>
@@ -52,7 +52,7 @@
 <p>To change USB sources, open setup and choose 7. Select C, D+ or Combined to use both.</p><p id="helper-row" hidden><label><input id="helper" type="checkbox"> Use standard USB ports</label></p>
 <button class="secondary repairUSB">Repair USB service</button></section></div></div>
 </section>
-<section data-view="limits" hidden><h1 tabindex="-1">Performance</h1><p class="lead">Adjust resources and see what TrueNAS actually applied.</p>
+<section data-view="limits" hidden><h1 tabindex="-1">Performance</h1><p class="lead">Recovery, imaging and transfers share these app limits. VM allocation is separate.</p>
 <div class="split"><div class="panel"><h2>App limits</h2><form id="limits">
 <label>Profile<select id="profile"><option>Eco</option><option>Balanced</option><option>Performance</option><option>Intensive</option><option>Custom</option></select></label>
 <label>CPU allowance<input type="number" step="any" min="0" id="cpu" required></label>
@@ -100,10 +100,10 @@
 <label>Manual method<select id="rs-manual">
 <option value="signature">File signatures</option><option value="photorec">PhotoRec, whole source</option>
 <option value="free">PhotoRec, FAT16 free space</option><option value="partition">Find lost FAT16 partition</option>
-<option value="unearth">Unearth for ext4</option></select></label>
+<option value="unearth">Unearth, deleted file records</option></select></label>
 <button class="secondary" id="rs-run">Run this method</button>
 <p id="rs-help"></p>
-<div id="rs-reference-options" hidden><label>Optional known file references<textarea rows="3" id="rs-references" placeholder="One relative path:size in bytes:SHA256 per line"></textarea></label>
+<div id="rs-reference-options" hidden><label>Optional ext4 file references<textarea rows="3" id="rs-references" placeholder="One relative path:size in bytes:SHA256 per line"></textarea></label>
 <label><input type="checkbox" id="rs-inspection"> Include unverified ext4 content for inspection. It can contain unrelated data.</label></div>
 <details id="rs-sector-panel"><summary>Inspect source sectors</summary>
 <p>After a scan, enter a byte position to inspect its sector. Xel reads the source without changing it.</p>

@@ -23,7 +23,12 @@ case "$rust_resolved" in *@sha256:*) ;; *) echo "No pinned Rust base digest" >&2
 DOCKER_BUILDKIT=1 docker build --platform linux/amd64 --file deployment/standalone/Dockerfile \
     --build-arg "BASE_IMAGE=$resolved" --build-arg "RUST_IMAGE=$rust_resolved" --build-arg "SOURCE_REVISION=$revision" --tag "$image" .
 if [ "${XEL_PAIRED_TESTS:-false}" = true ]; then
-    # The two 23H workflows exercise this payload after offline installation.
+    # Exercise the two affected engines in the exact offline runtime.
+    docker run --rm --pull never --network none --read-only --cpus 2 --memory 2g \
+        --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m \
+        --tmpfs /run/xel-recovery:rw,noexec,nosuid,nodev,size=256m,nr_inodes=2048,mode=0700,uid=10001,gid=10001 \
+        --cap-drop ALL --security-opt no-new-privileges -e XEL_EXPERIMENTAL_UNEARTH=1 \
+        -e XEL_MANAGED_USB=1 -e R5_TEST_RECOVERY_OUTPUTS=1 -i --entrypoint python "$image" - < tests/lab_r5_packaged.py
     docker run --rm --network none --read-only --cap-drop ALL --entrypoint python "$image" -c 'from xel_importer import managed_usb,app; print("Managed runtime loaded")'
 else
     sh deployment/standalone/test_image.sh "$image"

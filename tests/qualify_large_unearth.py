@@ -20,6 +20,33 @@ EXPECTED_SHA="ff736588517912e854040ac0616ffe966f6cb915fc1fce5247579ac3e6f7d2db"
 def sha(p):
     with p.open("rb") as f:return hashlib.file_digest(f,"sha256").hexdigest()
 
+def recovery_outputs():
+    """Exercise the packaged engines, not report doubles, on disposable media."""
+    import struct
+    import zlib
+    from xel_importer import native_reader,raw_fixture
+
+    with native_reader.ImageReader(raw_fixture.whole_disk("fixture-a")) as reader:
+        rows=unearth_recovery.combined(reader,filesystem="fat16",volume_id="volume-01")
+        assert any(path==("_OST.TXT",) and data==b"Deleted but still recoverable on fixture-a\n"
+                   for _,path,data,_ in rows), "Missing named FAT16 bytes"
+    print("PASS: confined Unearth FAT16 named deleted data matched",flush=True)
+
+    def chunk(tag,body):
+        return struct.pack(">I",len(body))+tag+body+struct.pack(">I",zlib.crc32(tag+body))
+    def picture(c):
+        ihdr=struct.pack(">IIBBBBB",1400,1500,8,2,0,0,0)
+        data=zlib.compress((b"\0"+bytes([c])*4200)*1500,level=0)
+        return b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",ihdr)+chunk(b"IDAT",data)+chunk(b"IEND",b"")
+    expected=[picture(i) for i in (11,77,182)]
+    disk=bytes(1024**2)+b"".join(d+bytes(1024**2+(-len(d))%512) for d in expected)
+    batches=[]
+    batches.append(native_recovery.execute("photorec",disk,"whole",on_batch=batches.append))
+    assert len(batches)>1 and all(sum(len(d) for _,d in b)<=native_recovery.MAX_OUTPUT for b in batches)
+    assert sorted(d for b in batches for _,d in b)==sorted(expected)
+    print("PASS: confined PhotoRec whole image preserved three PNGs across batches",flush=True)
+
+
 def confined_tail(engine,scans,root):
     """Actual packaged tools on detached data beyond the old input limit."""
     from xel_importer import raw_fixture
@@ -51,6 +78,7 @@ def main(archive):
     archive=Path(archive)
     assert sha(archive)==ARCHIVE_SHA
     assert unearth_recovery.available()
+    recovery_outputs()
     with tempfile.TemporaryDirectory(prefix="xel-large-unearth-") as tmp:
         base=Path(tmp);root=base/"archive";root.mkdir()
         image=root/"nist.dd";size=0;h=hashlib.sha256()

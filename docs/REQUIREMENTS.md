@@ -1,3 +1,7 @@
+## R5 recovery follow-up | 2 January 2027
+
+[Recovery corrections and evidence](R5_RECOVERY_FIXES.md). Keep bounded PhotoRec batches, replay without duplicate exports, a single Performance form and named Unearth checks for supported saved volumes in C, D+ and Combined. Preserve earlier evidence within its original scope. Track packaged verification separately.
+
 ## Run 23H-R5 | 2 January 2027
 
 [32-item review](R5_CHECKS.md) · [Current setup](../README.md) · [Button evidence](evidence/run23hr5/january-buttons.tsv)

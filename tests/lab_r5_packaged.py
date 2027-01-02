@@ -50,14 +50,22 @@ async def exercise(method, kind, data, modes):
                 r=finish(session)
                 labels=r['methods']
                 if kind=='ext4':
-                    assert any(k.startswith('Unearth ') and v=='Finished' for k,v in labels.items()),labels
+                    assert any(k.startswith('Unearth ') and v.startswith('Finished.') for k,v in labels.items()),labels
                 elif kind=='missing':
                     assert 'partition found' in labels['Lost FAT16 partition'],labels
                     assert any(e['name'].endswith('OST.TXT') for e in r['entries'])
                 else:
                     if mode in ('advanced','free'):assert labels['FAT16 free space']=='Finished',labels
                     if mode in ('advanced','photorec'):assert labels['PhotoRec']=='Finished',labels
-                    if mode=='fast':
+                    if mode in ('advanced','unearth'):
+                        assert labels['Unearth volume-01'].startswith('Finished. 1 with data'),labels
+                        file,=[e for e in r['entries'] if e['name']=='_OST.TXT']
+                        assert 'Unearth' in file['methods']
+                        assert ('Deleted record' in file['methods'])==(mode=='advanced')
+                        call('recover',session=session,selected=[file['id']],root='archive',parts=[],folder='named-'+mode)
+                        assert finish(session)['files']==1
+                        assert (dest/('named-'+mode)/'volume-01'/'_OST.TXT').read_bytes()==b'Deleted but still recoverable on fixture-a\n'
+                    if mode in ('fast','unearth'):
                         assert any(e['name'].endswith('OST.TXT') for e in r['entries'])
                     else:
                         entry=next(e for e in r['entries'] if e['name'].endswith('.png'))
@@ -102,7 +110,7 @@ async def main(ext4):
     for method in ('C','D+','Combined'):
         if method=='Combined':os.environ['XEL_COMBINED']='[2,4]'
         else:os.environ.pop('XEL_COMBINED',None)
-        await exercise(method,'FAT16',disk,['fast','signature','photorec','free','advanced'])
+        await exercise(method,'FAT16',disk,['fast','signature','photorec','free','unearth','advanced'])
         for mode in ('partition','advanced'):
             await exercise(method,'missing',bytes(512)+disk[512:],[mode])
         if ext4:await exercise(method,'ext4',ext4,['unearth','advanced'])
@@ -110,4 +118,12 @@ async def main(ext4):
 
 
 if __name__=='__main__':
-    asyncio.run(main(zlib.decompress(base64.b64decode(EXT4_DATA))))
+    if os.getenv('R5_TEST_RECOVERY_OUTPUTS')=='1':
+        from qualify_large_unearth import recovery_outputs
+        recovery_outputs()
+        for method in ('C','D+','Combined'):
+            if method=='Combined':os.environ['XEL_COMBINED']='[2,4]'
+            asyncio.run(exercise(method,'FAT16',raw_fixture.whole_disk('fixture-a'),['unearth','advanced']))
+            print('PASS named and carved recovery',method,flush=True)
+    else:
+        asyncio.run(main(zlib.decompress(base64.b64decode(EXT4_DATA))))

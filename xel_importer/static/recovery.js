@@ -125,10 +125,10 @@ window.XelRecovery=(()=>{
   });
   const help={
     signature:"Look for recognizable data such as PDF or PNG files. Names may be missing.",
-    photorec:"Search the entire source for file contents. May include files that are still present.",
+    photorec:"Search the entire source for JPEG, PDF and PNG content. May include existing files. Original names and folders are unknown.",
     free:"Search unused areas on FAT16, an older disk format. Leaves existing files alone.",
     partition:"Look for a missing FAT16 volume in an image, then search its records. This does not repair or change the image.",
-    unearth:"Use ext4 filesystem history to look for deleted files in a Linux disk image."
+    unearth:"Search a saved image for deleted files by name on FAT12, FAT16, FAT32, exFAT, NTFS and ext4. The options below apply only to ext4."
   };
   el("manual").onchange=()=>{
     label("help",help[el("manual").value]);

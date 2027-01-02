@@ -191,8 +191,10 @@ def browser(client, image, output, method):
             expect(el('status')).not_to_contain_text('Skipped')
             page.locator('#rail a[href="#preferences"]').click()
             items=page.locator('#settings-menu a')
-            expect(items).to_have_count(8)
-            for i in range(8):
+            expect(items).to_have_count(7)
+            expect(items).to_have_text(['Storage pools','Folders','Device history','Performance',
+                                        'Transfer defaults','Diagnostics','Setup guide'])
+            for i in range(7):
                 item=items.nth(i)
                 item.click()
                 expect(item).to_have_attribute('aria-current','page')
@@ -200,15 +202,18 @@ def browser(client, image, output, method):
                 expect(page.locator('#settings-content > :visible')).to_have_count(1)
                 if i==3:page.screenshot(path=folder/(method+'-settings.png'),full_page=True)
             page.go_back()
-            expect(items.nth(6)).to_have_attribute('aria-current','page')
+            expect(items.nth(5)).to_have_attribute('aria-current','page')
             page.go_forward()
-            expect(items.nth(7)).to_have_attribute('aria-current','page')
+            expect(items.nth(6)).to_have_attribute('aria-current','page')
             page.reload()
-            expect(items.nth(7)).to_have_attribute('aria-current','page')
+            expect(items.nth(6)).to_have_attribute('aria-current','page')
             expect(page.locator('[data-view="preferences"] h1')).to_be_focused()
-            for old,route in [('import','drives'),('imaging','drives'),('destination','browser'),('guide','preferences/guide'),('devices','preferences/devices'),('limits','preferences/limits'),('diagnostics','preferences/diagnostics')]:
+            for old,route in [('import','drives'),('imaging','drives'),('destination','browser'),('guide','preferences/guide'),('devices','preferences/devices'),('limits','preferences/limits'),('preferences/archive','preferences/limits'),('diagnostics','preferences/diagnostics')]:
                 page.evaluate('s=>location.hash=s',old)
                 page.wait_for_url('**/#'+route)
+                if old=='preferences/archive':
+                    expect(page.locator('#settings-menu [aria-current]')).to_have_text('Performance')
+                    expect(page.locator('#limits')).to_be_visible()
                 expect(page.locator('[data-view]:visible')).to_have_count(1)
             page.locator('#rail a[href="#home"]').click()
             expect(jobs).to_have_count(3)

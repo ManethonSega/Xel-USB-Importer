@@ -253,7 +253,15 @@ def _free_domain(reader,size,*,header=None):
     return _fat16_map(reader,start,count)
 
 
-def volume_free_windows(reader,size,volume):
+def _photo_output(reader,data,geometry,mode,on_batch):
+    def checked(batch):
+        return _free_candidates(data,geometry,batch,reader.authorized) if geometry else batch
+    opts={} if on_batch is None else dict(on_batch=lambda batch:on_batch(checked(batch)))
+    inputs=_masked_free(data,geometry) if mode=='free' else data
+    return checked(native_recovery.execute('photorec',inputs,mode,reader.authorized,**opts))
+
+
+def volume_free_windows(reader,size,volume,*,on_batch=None):
     # A detached multi-volume window is never passed to the single-MBR worker.
     part=volume.slice
     if (volume.filesystem!='fat16' or volume.status!='readable' or
@@ -268,8 +276,7 @@ def volume_free_windows(reader,size,volume):
         for a,b in spans:block[a:b]=_window(reader,start+a,start+b)
         data=bytes(block)
         del block
-        outputs=native_recovery.execute('photorec',data,'whole',reader.authorized)
-        yield from _free_candidates(data,(0,spans),outputs,reader.authorized)
+        yield from _photo_output(reader,data,(0,spans),'whole',on_batch)
 
 
 def _fat16_map(reader,start,count):
@@ -353,13 +360,11 @@ def _window(reader,start,end):
     return b"".join(read(reader,p,min(BLOCK,end-p)) for p in range(start,end,BLOCK))
 
 
-def photo_windows(reader,size,geometry):
+def photo_windows(reader,size,geometry,*,on_batch=None):
     """Keep the original single-volume path for small images. Never pass an FD."""
     if size<=native_recovery.MAX_INPUT:
         data = _window(reader,0,size)
-        inputs = _masked_free(data,geometry) if geometry else data
-        outputs = native_recovery.execute("photorec",inputs,"free" if geometry else "whole",reader.authorized)
-        yield from (_free_candidates(data,geometry,outputs,reader.authorized) if geometry else outputs)
+        yield from _photo_output(reader,data,geometry,"free" if geometry else "whole",on_batch)
         return
     for start,end in _windows(size):
         if not reader.authorized():
@@ -378,8 +383,7 @@ def photo_windows(reader,size,geometry):
             del block
         else:
             data = _window(reader,start,end)
-        outputs = native_recovery.execute("photorec",data,"whole",reader.authorized)
-        yield from (_free_candidates(data,(0,spans),outputs,reader.authorized) if geometry else outputs)
+        yield from _photo_output(reader,data,(0,spans) if geometry else None,"whole",on_batch)
         del data
 
 

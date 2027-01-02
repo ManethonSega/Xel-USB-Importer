@@ -24,7 +24,7 @@ The two tables show the expected action, click counts by mode and test suites. N
 | Running on TrueNAS | Switches between active recovery jobs. A different source can start its own search. Leaving the view keeps work running. |
 | Old Import files and Disk imaging bookmarks | Open Connected drives without submitting anything. Use Browse for a selection or Copy all files for the whole drive. |
 | Old Storage destinations bookmark | Opens File explorer. Save shortcut stores a location. Forget shortcut removes the bookmark and retains the folder. |
-| Settings | Storage pools, Folders, Device history, Performance, Transfer defaults, Archive settings, Diagnostics and Setup guide each replace the settings panel. The job list stays in Transfers. Archive settings and Performance share resource controls. |
+| Settings | Storage pools, Folders, Device history, Performance, Transfer defaults, Diagnostics and Setup guide each replace the settings panel. The job list stays in Transfers. Archive settings and Performance share resource controls. |
 | Setup guide links | Open the named task only when you follow a link. Selecting Setup guide itself keeps the submenu visible. |
 
 ## Copy existing files
@@ -78,7 +78,7 @@ The two tables show the expected action, click counts by mode and test suites. N
 | PhotoRec, whole source | Look for file contents across the source. May include intact files or duplicates. |
 | PhotoRec, FAT16 free space | Search unused areas on a supported FAT16 layout. |
 | Find lost FAT16 partition | Look for evidence of a missing FAT16 volume in a saved image. Does not modify the partition table. |
-| Unearth for ext4 | Examine supported Linux image metadata for deleted files. |
+| Unearth, deleted file records | Examine FAT12, FAT16, FAT32, exFAT, NTFS and ext4 volumes in a saved image. References and inspection apply to ext4 only. |
 | Known file references, Include unverified ext4 content | Optional for the manual Unearth scan. Enter one relative path, byte count and SHA-256 per line as `path:size:sha256`. Inspection can include unrelated data. Preview findings before relying on them. |
 | Inspect source sectors, Go to byte, Previous sector, Next sector | After opening results, read the sector containing the requested position on this source. Display its starting byte and hex data. Boundaries reflect source length. |
 | Stop, Resume scan | Stop an active scan or export. Retain prior results and completed files. Resume scan retries an incomplete scan using its saved state. |

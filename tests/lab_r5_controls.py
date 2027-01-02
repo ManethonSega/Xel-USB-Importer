@@ -70,8 +70,8 @@ def browser(client, image, output, method):
                     assert el('help').text_content()
                 if os.getenv('R5_NATIVE_BUTTONS'):
                     # The normal fixture still has an intact MBR. Discovery must
-                    # refuse to reinterpret it, and ext4 must be inapplicable.
-                    for kind,expected in [('partition','0 independently readable FAT16 candidates'),('unearth','Requires a readable ext4'),
+                    # refuse to reinterpret it. Unearth must inspect FAT16 when installed.
+                    for kind,expected in [('partition','0 independently readable FAT16 candidates'),('unearth','Unearth volume-01 · Finished' if rw.unearth_recovery.available() else 'The installed Unearth engine is unavailable.'),
                                           ('photorec','PhotoRec · Finished'),('free','FAT16 free space · Finished')]:
                         el('manual').select_option(kind)
                         with page.expect_response(lambda r:r.url.endswith('/api/recovery') and

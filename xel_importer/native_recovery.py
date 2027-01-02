@@ -25,6 +25,9 @@ from .devices import SourceDenied
 from .native_process import run, NativeReleaseUnconfirmed
 from .tool_engines import tool
 
+# Pinned fork's Volume::fs_label tokens for independently recognized slices.
+UNEARTH_LABELS={"ext4":"ext2/3/4","fat12":"Fat12","fat16":"Fat16",
+                "fat32":"Fat32","exfat":"exFAT","ntfs":"NTFS"}
 MAX_INPUT=128*1024**2
 MAX_STAGE=256*1024**2
 MAX_OUTPUT=16*1024**2
@@ -130,12 +133,12 @@ def _child(kind,inp,work,mode,*broker_args):
         raise SourceDenied("Invalid private recovery stage")
     if inp.is_symlink() or work.is_symlink() or not stat.S_ISREG(inp.stat().st_mode) or not work.is_dir():
         raise SourceDenied("Invalid private recovery stage entry")
-    if kind not in ("photorec","testdisk","probe","unearth") or mode not in ("whole","free","layout","probe","ext4"):
+    if kind not in ("photorec","testdisk","probe","unearth") or mode not in ("whole","free","layout","probe",*UNEARTH_LABELS):
         raise SourceDenied("Invalid fixed native command")
     refs=();inspection=False;broker_size=None
     if kind=="unearth":
         from .unearth_recovery import pinned_tool, options
-        if mode!="ext4" or len(broker_args) not in (1,2):
+        if mode not in UNEARTH_LABELS or len(broker_args) not in (1,2):
             raise SourceDenied("Invalid fixed Unearth worker arguments")
         if len(broker_args[0])>65536:
             raise SourceDenied("Unearth options exceed bound")
@@ -143,6 +146,8 @@ def _child(kind,inp,work,mode,*broker_args):
         if type(raw) is not list or len(raw)!=2:
             raise SourceDenied("Invalid Unearth options")
         refs,inspection=options(*raw)
+        if mode!="ext4" and (refs or inspection):
+            raise SourceDenied("Inspection and reference files require ext4")
         if len(broker_args)==2:
             broker_size=broker_args[1]
             if not broker_size.isascii() or not broker_size.isdecimal():
@@ -181,7 +186,7 @@ def _child(kind,inp,work,mode,*broker_args):
         fixed=("partition_none,"+options+",wholespace,search" if mode=="whole" else
                "partition_i386,"+options+",1,freespace,search")
         args=[exe,"/log","/d",str(work/"carved"),"/cmd",str(inp),fixed]
-    elif kind=="unearth" and mode=="ext4":
+    elif kind=="unearth" and mode in UNEARTH_LABELS:
         args=[exe,"undelete","broker" if broker_size else str(inp),"--offset","0","--output",str(work/"named"),
               "--max-size",str(MAX_OUTPUT),"--report",str(work/"report.json")]
         if refs:
@@ -213,7 +218,7 @@ def fat16_layout(text,total):
     if len(candidates)!=1:raise SourceDenied("TestDisk FAT16 layout absent or ambiguous")
     return next(iter(candidates))
 
-def _outputs(work,mode):
+def _outputs(work,mode,*,on_batch=None):
     nodes=0
     for p in work.iterdir():
         nodes+=1
@@ -239,11 +244,18 @@ def _outputs(work,mode):
             # PhotoRec's own XML report is neither user data nor a candidate.
             # Count its inode, never parse or publish it.
             if p.name=="report.xml":continue
-            if len(results)>=MAX_FILES:raise SourceDenied("Native candidate count exceeded")
             ext=p.suffix.lower()
             if ext not in (".pdf",".png",".jpg",".jpeg"):raise SourceDenied("Unsupported staged native candidate type")
-            remaining=MAX_OUTPUT-total
-            data=_read_regular(p,remaining)
+            # A working batch and a single file are different limits. Never
+            # truncate a candidate to fill the previous batch. Validate its
+            # descriptor again on open, even after the staging tree preflight.
+            if len(results)>=MAX_FILES or total+p.lstat().st_size>MAX_OUTPUT:
+                if results and on_batch is not None:
+                    on_batch(results)
+                    results=[];total=0
+                elif results:
+                    raise SourceDenied("PhotoRec results exceed one batch. Use Deleted-file recovery to scan in batches.")
+            data=_read_regular(p,MAX_OUTPUT-total)
             headers={".pdf":b"%PDF-",".png":b"\x89PNG\r\n\x1a\n",".jpg":b"\xff\xd8\xff",".jpeg":b"\xff\xd8\xff"}
             if not data.startswith(headers[ext]):raise SourceDenied("Native candidate signature does not match the allowed extension")
             total+=len(data);results.append((ext,data))
@@ -253,8 +265,10 @@ def _read_regular(path,limit):
     fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK|os.O_CLOEXEC)
     try:
         st=os.fstat(fd)
-        if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1 or not 0<=st.st_size<=limit:
-            raise SourceDenied("Unsafe or excessive native candidate output")
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1:
+            raise SourceDenied("Unsafe native output. Expected a regular file with one link.")
+        if not 0<=st.st_size<=limit:
+            raise SourceDenied(f"Native output size {st.st_size} bytes exceeds the available {limit} bytes.")
         chunks=bytearray()
         while len(chunks)<=st.st_size:
             b=os.read(fd,min(1048576,st.st_size+1-len(chunks)))
@@ -266,14 +280,14 @@ def _read_regular(path,limit):
         return bytes(chunks)
     finally:os.close(fd)
 
-def execute(kind,data,mode,authorized=lambda:True,*,references=(),inspection=False):
+def execute(kind,data,mode,authorized=lambda:True,*,references=(),inspection=False,on_batch=None):
     """Fixed bounded detached staging, return validated bytes, not paths."""
     if type(data) is not bytes or not 0<len(data)<=MAX_INPUT or (kind!="probe" and len(data)%512):
         raise SourceDenied("Native detached recovery input exceeds supported size or geometry")
-    return _execute(kind,data,mode,authorized,references=references,inspection=inspection)
+    return _execute(kind,data,mode,authorized,references=references,inspection=inspection,on_batch=on_batch)
 
 
-def execute_unearth_stream(source,slice_,authorized,*,references=(),inspection=False):
+def execute_unearth_stream(source,slice_,authorized,*,filesystem="ext4",references=(),inspection=False):
     """Only a catalog-verified saved regular image; never pass its descriptor."""
     from . import native_reader, verified_image
     if (type(source) is not verified_image.VerifiedImage or type(slice_) is not native_reader.Slice
@@ -287,18 +301,18 @@ def execute_unearth_stream(source,slice_,authorized,*,references=(),inspection=F
     parent,child=socket.socketpair(socket.AF_UNIX,socket.SOCK_STREAM)
     try:
         channel=native_reader.ReadChannel(parent,RelativeSource(),native_reader.Slice(0,slice_.length,512))
-        result=_execute("unearth",b"known","ext4",authorized,(channel,child,slice_.length),references=references,inspection=inspection)
+        result=_execute("unearth",b"known",filesystem,authorized,(channel,child,slice_.length),references=references,inspection=inspection)
         source.check()
         return result
     finally:
         parent.close();child.close()
 
 
-def _execute(kind,data,mode,authorized,broker=None,*,references=(),inspection=False):
+def _execute(kind,data,mode,authorized,broker=None,*,references=(),inspection=False,on_batch=None):
     if not authorized():raise SourceDenied("Saved image authorization changed")
     if kind=="unearth":
         from . import unearth_recovery
-        if mode!="ext4" or not unearth_recovery.available():
+        if mode not in UNEARTH_LABELS or not unearth_recovery.available():
             raise SourceDenied("Experimental pinned Unearth worker is unavailable")
         references,inspection=unearth_recovery.options(references,inspection)
     elif references or inspection is not False:
@@ -340,8 +354,12 @@ def _execute(kind,data,mode,authorized,broker=None,*,references=(),inspection=Fa
             if not authorized():raise SourceDenied("Saved image authorization changed")
             if kind=="unearth":
                 from . import unearth_recovery
-                return unearth_recovery.outputs(work,references=references,inspection=inspection)
-            return json.loads(out) if kind=="probe" else _outputs(work,mode)
+                return unearth_recovery.outputs(work,filesystem=mode,references=references,inspection=inspection)
+            def publish(batch):
+                if not authorized():raise SourceDenied("Saved image authorization changed")
+                on_batch(batch)
+            return json.loads(out) if kind=="probe" else _outputs(
+                work,mode,on_batch=publish if on_batch is not None else None)
         finally:
             if release_confirmed:shutil.rmtree(job)
     finally:os.close(lock)
