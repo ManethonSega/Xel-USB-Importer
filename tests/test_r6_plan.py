@@ -41,3 +41,21 @@ class Advanced(unittest.TestCase):
         self.assertIn('Unearth free space ntfs',task.checkpoint['completed'])
         self.assertNotIn('Unearth free space ext3',task.checkpoint['completed'])
         self.assertIn('No verified allocation map',task.status['methods']['Unearth free space ext3'])
+
+
+class SignatureNames(unittest.TestCase):
+    def test_distinct_ends_same_start_can_be_exported_together(self):
+        for suffix in ('gif','pdf'):
+            task=object.__new__(recovery_workspace.Task)
+            task.size=8192
+            task.checkpoint={}
+            task.status={}
+            hits=[]
+            task.store=lambda name,entries:hits.extend(entries)
+            def feed(*args,**kwargs):
+                kwargs['on_batch']([(1024,303,suffix,'a'*64)])
+            with patch.object(native_recovery,'supervised',feed):
+                task.carve_ue(SimpleNamespace(authorized=lambda:True))
+            short=recovery_workspace.scan.match(suffix,1024,1325)
+            self.assertNotEqual(hits[0]['path'],short['path'])
+            self.assertTrue(hits[0]['path'][0].endswith('.'+suffix))

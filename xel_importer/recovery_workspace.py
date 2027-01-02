@@ -863,6 +863,9 @@ class Task(threading.Thread):
             for pos,n,ext,digest in rows:
                 absolute=base+pos
                 hit=scan.match(ext,absolute,absolute+n)
+                # Two carvers can disagree about the end of one candidate.
+                # Preserve both on export. Equal bytes still merge by digest.
+                hit['path']=[f"found-{absolute:012x}-{n}.{ext}"]
                 hit.update(sha256=digest,source_revision=unearth_recovery.REVISION,
                            scope=scope,volume=volume.id if volume else None)
                 batch.append(hit)
