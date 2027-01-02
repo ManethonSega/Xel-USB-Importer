@@ -51,21 +51,23 @@ async function chooseRoot(key){
   poolStamp="";await refresh();await folders([]);
 }
 by("destinations").onchange=handle(()=>chooseRoot(by("destinations").value));
-async function folders(path){
-  const key=root;
+let folderRequest=0,shortcutRequest=0;
+async function folders(path,refreshLinks=false){
+  const key=root,ticket=++folderRequest;
   const {names,prefix}=await usb({action:"folders",parts:path});
-  if(root!==key)return;
+  if(root!==key||ticket!==folderRequest)return;
   parts=path;
   by("path").textContent=[prefix||"Xel imports",...parts].join("/");
   by("bookmark").hidden=!parts.length;
-  if(!by("locations").children.length)await locations();
+
   by("up").hidden=!parts.length;
   by("folders").replaceChildren(...names.map(name=>button(name,()=>folders([...path,name]))));
+  if(refreshLinks||!by("locations").children.length)await locations();
 }
 async function locations(action="locations",path=[]){
-  const key=root;
+  const key=root,ticket=++shortcutRequest;
   const {saved=[]}=await usb({action,parts:path});
-  if(root!==key)return;
+  if(root!==key||ticket!==shortcutRequest)return;
   const list=by("locations"); list.replaceChildren();
   for(const entry of saved){
     const row=document.createElement("div");row.className="line";
@@ -824,7 +826,13 @@ function navigate(restore=true,initial=false){
   // An initial status response can arrive while a keyboard user is in the menu.
   if(!initial||document.activeElement===document.body)heading.focus({preventScroll:true});
   window.scrollTo(0,Number(sessionStorage.getItem("scroll-"+lastView)||0));
-  if(lastView==="preferences"){settings(sub);if(!sub)pools();}
+  if(lastView==="preferences"){
+    settings(sub);
+    if(!sub)pools();
+    if(ready&&sub==="folders"&&!by("folderBox").hidden){
+      folders(parts.slice(),true).catch(e=>{if(location.hash==="#preferences/folders")warn(e);});
+    }
+  }
   else settings("pools");
   if(lastView==="recovery"&&latest.devices)window.XelRecovery?.enter();
   if(lastView==="browser"&&restore&&(ready||!loading)){

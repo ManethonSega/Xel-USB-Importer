@@ -1,0 +1,966 @@
+suite	mode	path	fragment	width	event	tag	id	container	label	count
+lab_r5_controls	C	/	#recovery	desktop	change	input	rs-folder	rs-target		1
+lab_r5_controls	C	/	#recovery	desktop	click	button		rs-files	Select folder	1
+lab_r5_controls	C	/	#recovery	desktop	click	button		rs-files	volume-01	2
+lab_r5_controls	C	/	#recovery	desktop	click	button		rs-files	volume-01 · Select folder	1
+lab_r5_controls	C	/	#recovery	desktop	click	button		rs-folders	Reports ›	1
+lab_r5_controls	C	/	#recovery	desktop	click	button	rs-clear	rec	Clear selection	1
+lab_r5_controls	C	/	#recovery	desktop	click	button	rs-create	rs-target	Create folder	1
+lab_r5_controls	C	/	#recovery	desktop	click	button	rs-load	rs-saved	Open results	1
+lab_r5_controls	C	/	#recovery	desktop	click	button	rs-next	rs-pages	Next	1
+lab_r5_controls	C	/	#recovery	desktop	click	button	rs-prev	rs-pages	Previous	1
+lab_r5_controls	C	/	#recovery	desktop	click	button	rs-recent	rec	Recent scans	1
+lab_r5_controls	C	/	#recovery	desktop	click	button	rs-resume	rec	Resume scan	1
+lab_r5_controls	C	/	#recovery	desktop	click	button	rs-run	rs-tools	Run this method	1
+lab_r5_controls	C	/	#recovery	desktop	click	button	rs-scan	rec	Start scan	1
+lab_r5_controls	C	/	#recovery	desktop	click	button	rs-stop	rec	Stop scan	1
+lab_r5_controls	C	/	#recovery	desktop	click	button	rs-up	rs-target	Up	1
+lab_r5_controls	C	/	#recovery	desktop	click	summary		rs-tools	Methods and scan details	1
+lab_r5_controls	C	/archive	#archive-report-panel	desktop	click	button	archive-report-close	archive-report-panel	Close	1
+lab_r5_controls	C	/archive	#history-panel	desktop	change	input	history-search	history-search-form		1
+lab_r5_controls	C	/archive	#history-panel	desktop	click	button		history-search-form	Search	1
+lab_r5_controls	C	/archive	#history-panel	desktop	click	button		jobs	View report	1
+lab_r5_controls	C	/archive	#history-panel	desktop	click	button	history-search-clear	history-search-form	Clear	1
+lab_r5_controls	C	/archive	#history-panel	desktop	click	button	notifications-read	notifications-box	Mark shown as read	1
+lab_r5_controls	C	/archive	#history-panel	desktop	click	button	return-image	history-panel	Return to image	1
+lab_r5_controls	C	/archive	#history-panel	desktop	click	summary		notifications-box	Transfer notifications	1
+lab_r5_controls	C	/archive	#history-panel	desktop	submit	form	history-search-form	history-panel		1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	change	input	catalog-session-name	found		1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	change	input	hex-offset	hex-form		1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	change	input	image-tags	image-properties		1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	change	input	recover-all	all-choice		2
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	change	input	recovery-search	recovery-search-row		2
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	click	button		hex-form	Go to byte	1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	click	button		image-title	Retry indexing	1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	click	button		recovery-entries	DOCS / HELLO.TXT	1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	click	button	by-path	found	Path	1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	click	button	by-type	found	Type	1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	click	button	catalog-session-delete	found	Delete	1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	click	button	catalog-session-load	found	Load	1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	click	button	catalog-session-save	found	Save search	1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	click	button	clear-choice	found	Clear selection	1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	click	button	clear-filters	found	Reset filters	1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	click	button	disk-hex	image-detail-panel	Hex viewer	1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	click	button	extra-filters	found	Size & date	1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	click	button	file-hex	inspector	Hex & ASCII	1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	click	button	hex-close	hex-box	Close viewer	2
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	click	button	hex-next	hex-box	Next 512 bytes	1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	click	button	hex-prev	hex-box	Previous 512 bytes	1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	click	button	image-inspect	image-detail-panel	Inspect existing records	1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	click	button	image-verify	disk-tools	Verify saved checksum	1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	click	button	review-choice	found	Choose destination (1)	1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	click	button	search-lost	image-detail-panel	Inspect deleted records	1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	click	button	select-shown	found	Select listed files only	1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	click	button	tags-save	image-properties	Save tags	1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	click	input	recover-all	all-choice		2
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	click	summary		disk-tools	Verification and imaging tools	1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	click	summary		image-properties	Image properties, tags and related jobs	1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	click	summary		recovery-layout	Coverage and partition layout	1
+lab_r5_controls	C	/archive	#image-detail-panel	desktop	submit	form	hex-form	hex-box		1
+lab_r5_controls	C	/archive	#reports-start	desktop	click	button		reports-start	Cancelled	1
+lab_r5_controls	C	/archive	#reports-start	desktop	click	button		reports-start	Completed	1
+lab_r5_controls	C	/archive	#reports-start	desktop	click	button		reports-start	Failed or interrupted	1
+lab_r5_controls	C	/archive	#reports-start	desktop	click	button		reports-start	Search all transfers	1
+lab_r5_controls	Combined	/	#recovery	desktop	change	input	rs-folder	rs-target		1
+lab_r5_controls	Combined	/	#recovery	desktop	click	button		rs-files	Select folder	1
+lab_r5_controls	Combined	/	#recovery	desktop	click	button		rs-files	volume-01	2
+lab_r5_controls	Combined	/	#recovery	desktop	click	button		rs-files	volume-01 · Select folder	1
+lab_r5_controls	Combined	/	#recovery	desktop	click	button		rs-folders	Reports ›	1
+lab_r5_controls	Combined	/	#recovery	desktop	click	button	rs-clear	rec	Clear selection	1
+lab_r5_controls	Combined	/	#recovery	desktop	click	button	rs-create	rs-target	Create folder	1
+lab_r5_controls	Combined	/	#recovery	desktop	click	button	rs-load	rs-saved	Open results	1
+lab_r5_controls	Combined	/	#recovery	desktop	click	button	rs-next	rs-pages	Next	1
+lab_r5_controls	Combined	/	#recovery	desktop	click	button	rs-prev	rs-pages	Previous	1
+lab_r5_controls	Combined	/	#recovery	desktop	click	button	rs-recent	rec	Recent scans	1
+lab_r5_controls	Combined	/	#recovery	desktop	click	button	rs-resume	rec	Resume scan	1
+lab_r5_controls	Combined	/	#recovery	desktop	click	button	rs-run	rs-tools	Run this method	1
+lab_r5_controls	Combined	/	#recovery	desktop	click	button	rs-scan	rec	Start scan	1
+lab_r5_controls	Combined	/	#recovery	desktop	click	button	rs-stop	rec	Stop scan	1
+lab_r5_controls	Combined	/	#recovery	desktop	click	button	rs-up	rs-target	Up	1
+lab_r5_controls	Combined	/	#recovery	desktop	click	summary		rs-tools	Methods and scan details	1
+lab_r5_controls	Combined	/archive	#archive-report-panel	desktop	click	button	archive-report-close	archive-report-panel	Close	1
+lab_r5_controls	Combined	/archive	#history-panel	desktop	change	input	history-search	history-search-form		1
+lab_r5_controls	Combined	/archive	#history-panel	desktop	click	button		history-search-form	Search	1
+lab_r5_controls	Combined	/archive	#history-panel	desktop	click	button		jobs	View report	1
+lab_r5_controls	Combined	/archive	#history-panel	desktop	click	button	history-search-clear	history-search-form	Clear	1
+lab_r5_controls	Combined	/archive	#history-panel	desktop	click	button	notifications-read	notifications-box	Mark shown as read	1
+lab_r5_controls	Combined	/archive	#history-panel	desktop	click	button	return-image	history-panel	Return to image	1
+lab_r5_controls	Combined	/archive	#history-panel	desktop	click	summary		notifications-box	Transfer notifications	1
+lab_r5_controls	Combined	/archive	#history-panel	desktop	submit	form	history-search-form	history-panel		1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	change	input	catalog-session-name	found		1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	change	input	hex-offset	hex-form		1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	change	input	image-tags	image-properties		1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	change	input	recover-all	all-choice		2
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	change	input	recovery-search	recovery-search-row		2
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	click	button		hex-form	Go to byte	1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	click	button		image-title	Retry indexing	1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	click	button		recovery-entries	DOCS / HELLO.TXT	1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	click	button	by-path	found	Path	1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	click	button	by-type	found	Type	1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	click	button	catalog-session-delete	found	Delete	1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	click	button	catalog-session-load	found	Load	1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	click	button	catalog-session-save	found	Save search	1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	click	button	clear-choice	found	Clear selection	1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	click	button	clear-filters	found	Reset filters	1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	click	button	disk-hex	image-detail-panel	Hex viewer	1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	click	button	extra-filters	found	Size & date	1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	click	button	file-hex	inspector	Hex & ASCII	1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	click	button	hex-close	hex-box	Close viewer	2
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	click	button	hex-next	hex-box	Next 512 bytes	1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	click	button	hex-prev	hex-box	Previous 512 bytes	1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	click	button	image-inspect	image-detail-panel	Inspect existing records	1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	click	button	image-verify	disk-tools	Verify saved checksum	1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	click	button	review-choice	found	Choose destination (1)	1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	click	button	search-lost	image-detail-panel	Inspect deleted records	1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	click	button	select-shown	found	Select listed files only	1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	click	button	tags-save	image-properties	Save tags	1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	click	input	recover-all	all-choice		2
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	click	summary		disk-tools	Verification and imaging tools	1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	click	summary		image-properties	Image properties, tags and related jobs	1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	click	summary		recovery-layout	Coverage and partition layout	1
+lab_r5_controls	Combined	/archive	#image-detail-panel	desktop	submit	form	hex-form	hex-box		1
+lab_r5_controls	Combined	/archive	#reports-start	desktop	click	button		reports-start	Cancelled	1
+lab_r5_controls	Combined	/archive	#reports-start	desktop	click	button		reports-start	Completed	1
+lab_r5_controls	Combined	/archive	#reports-start	desktop	click	button		reports-start	Failed or interrupted	1
+lab_r5_controls	Combined	/archive	#reports-start	desktop	click	button		reports-start	Search all transfers	1
+lab_r5_controls	D+	/	#recovery	desktop	change	input	rs-folder	rs-target		1
+lab_r5_controls	D+	/	#recovery	desktop	click	button		rs-files	Select folder	1
+lab_r5_controls	D+	/	#recovery	desktop	click	button		rs-files	volume-01	2
+lab_r5_controls	D+	/	#recovery	desktop	click	button		rs-files	volume-01 · Select folder	1
+lab_r5_controls	D+	/	#recovery	desktop	click	button		rs-folders	Reports ›	1
+lab_r5_controls	D+	/	#recovery	desktop	click	button	rs-clear	rec	Clear selection	1
+lab_r5_controls	D+	/	#recovery	desktop	click	button	rs-create	rs-target	Create folder	1
+lab_r5_controls	D+	/	#recovery	desktop	click	button	rs-load	rs-saved	Open results	1
+lab_r5_controls	D+	/	#recovery	desktop	click	button	rs-next	rs-pages	Next	1
+lab_r5_controls	D+	/	#recovery	desktop	click	button	rs-prev	rs-pages	Previous	1
+lab_r5_controls	D+	/	#recovery	desktop	click	button	rs-recent	rec	Recent scans	1
+lab_r5_controls	D+	/	#recovery	desktop	click	button	rs-resume	rec	Resume scan	1
+lab_r5_controls	D+	/	#recovery	desktop	click	button	rs-run	rs-tools	Run this method	1
+lab_r5_controls	D+	/	#recovery	desktop	click	button	rs-scan	rec	Start scan	1
+lab_r5_controls	D+	/	#recovery	desktop	click	button	rs-stop	rec	Stop scan	1
+lab_r5_controls	D+	/	#recovery	desktop	click	button	rs-up	rs-target	Up	1
+lab_r5_controls	D+	/	#recovery	desktop	click	summary		rs-tools	Methods and scan details	1
+lab_r5_controls	D+	/archive	#archive-report-panel	desktop	click	button	archive-report-close	archive-report-panel	Close	1
+lab_r5_controls	D+	/archive	#history-panel	desktop	change	input	history-search	history-search-form		1
+lab_r5_controls	D+	/archive	#history-panel	desktop	click	button		history-search-form	Search	1
+lab_r5_controls	D+	/archive	#history-panel	desktop	click	button		jobs	View report	1
+lab_r5_controls	D+	/archive	#history-panel	desktop	click	button	history-search-clear	history-search-form	Clear	1
+lab_r5_controls	D+	/archive	#history-panel	desktop	click	button	notifications-read	notifications-box	Mark shown as read	1
+lab_r5_controls	D+	/archive	#history-panel	desktop	click	button	return-image	history-panel	Return to image	1
+lab_r5_controls	D+	/archive	#history-panel	desktop	click	summary		notifications-box	Transfer notifications	1
+lab_r5_controls	D+	/archive	#history-panel	desktop	submit	form	history-search-form	history-panel		1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	change	input	catalog-session-name	found		1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	change	input	hex-offset	hex-form		1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	change	input	image-tags	image-properties		1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	change	input	recover-all	all-choice		2
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	change	input	recovery-search	recovery-search-row		2
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	click	button		hex-form	Go to byte	1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	click	button		image-title	Retry indexing	1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	click	button		recovery-entries	DOCS / HELLO.TXT	1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	click	button	by-path	found	Path	1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	click	button	by-type	found	Type	1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	click	button	catalog-session-delete	found	Delete	1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	click	button	catalog-session-load	found	Load	1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	click	button	catalog-session-save	found	Save search	1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	click	button	clear-choice	found	Clear selection	1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	click	button	clear-filters	found	Reset filters	1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	click	button	disk-hex	image-detail-panel	Hex viewer	1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	click	button	extra-filters	found	Size & date	1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	click	button	file-hex	inspector	Hex & ASCII	1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	click	button	hex-close	hex-box	Close viewer	2
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	click	button	hex-next	hex-box	Next 512 bytes	1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	click	button	hex-prev	hex-box	Previous 512 bytes	1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	click	button	image-inspect	image-detail-panel	Inspect existing records	1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	click	button	image-verify	disk-tools	Verify saved checksum	1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	click	button	review-choice	found	Choose destination (1)	1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	click	button	search-lost	image-detail-panel	Inspect deleted records	1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	click	button	select-shown	found	Select listed files only	1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	click	button	tags-save	image-properties	Save tags	1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	click	input	recover-all	all-choice		2
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	click	summary		disk-tools	Verification and imaging tools	1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	click	summary		image-properties	Image properties, tags and related jobs	1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	click	summary		recovery-layout	Coverage and partition layout	1
+lab_r5_controls	D+	/archive	#image-detail-panel	desktop	submit	form	hex-form	hex-box		1
+lab_r5_controls	D+	/archive	#reports-start	desktop	click	button		reports-start	Cancelled	1
+lab_r5_controls	D+	/archive	#reports-start	desktop	click	button		reports-start	Completed	1
+lab_r5_controls	D+	/archive	#reports-start	desktop	click	button		reports-start	Failed or interrupted	1
+lab_r5_controls	D+	/archive	#reports-start	desktop	click	button		reports-start	Search all transfers	1
+lab_r5_drive_actions-live	C	/	#drives	desktop	change	input	copy-retries	engines		1
+lab_r5_drive_actions-live	C	/	#drives	desktop	click	a		rail	Settings	1
+lab_r5_drive_actions-live	C	/	#drives	desktop	click	button		drives	Create disk image	1
+lab_r5_drive_actions-live	C	/	#drives	desktop	click	button		drives	Find deleted files	1
+lab_r5_drive_actions-live	C	/	#drives	desktop	click	button		drives	Recover deleted files	1
+lab_r5_drive_actions-live	C	/	#drives	desktop	click	button	copy-cancel	copy-form	Cancel	1
+lab_r5_drive_actions-live	C	/	#preferences	desktop	click	a		settings-menu	Transfer defaults	1
+lab_r5_drive_actions-live	C	/	#preferences/defaults	desktop	change	input	retries	transfer-defaults		1
+lab_r5_drive_actions-live	C	/	#preferences/defaults	desktop	click	a		rail	Connected drives	1
+lab_r5_drive_actions-live	C	/	#recovery	desktop	change	input		rs-files		1
+lab_r5_drive_actions-live	C	/	#recovery	desktop	change	input	rs-filter	rec		2
+lab_r5_drive_actions-live	C	/	#recovery	desktop	change	input	rs-folder	rs-target		2
+lab_r5_drive_actions-live	C	/	#recovery	desktop	click	a		rail	Connected drives	2
+lab_r5_drive_actions-live	C	/	#recovery	desktop	click	button		rs-files	Preview	2
+lab_r5_drive_actions-live	C	/	#recovery	desktop	click	button	rs-close	rs-preview	Close preview	2
+lab_r5_drive_actions-live	C	/	#recovery	desktop	click	button	rs-recover	rec	Recover selected (1)	2
+lab_r5_drive_actions-live	C	/	#recovery	desktop	click	button	rs-scan	rec	Scan again	1
+lab_r5_drive_actions-live	C	/	#recovery	desktop	click	button	rs-scan	rec	Start scan	1
+lab_r5_drive_actions-live	C	/	#recovery	desktop	click	input		rs-files		1
+lab_r5_drive_actions-live	Combined	/	#drives	desktop	change	input	copy-retries	engines		2
+lab_r5_drive_actions-live	Combined	/	#drives	desktop	click	a		rail	Settings	2
+lab_r5_drive_actions-live	Combined	/	#drives	desktop	click	button		drives	Create disk image	2
+lab_r5_drive_actions-live	Combined	/	#drives	desktop	click	button		drives	Find deleted files	2
+lab_r5_drive_actions-live	Combined	/	#drives	desktop	click	button		drives	Recover deleted files	2
+lab_r5_drive_actions-live	Combined	/	#drives	desktop	click	button	copy-cancel	copy-form	Cancel	2
+lab_r5_drive_actions-live	Combined	/	#preferences	desktop	click	a		settings-menu	Transfer defaults	2
+lab_r5_drive_actions-live	Combined	/	#preferences/defaults	desktop	change	input	retries	transfer-defaults		2
+lab_r5_drive_actions-live	Combined	/	#preferences/defaults	desktop	click	a		rail	Connected drives	2
+lab_r5_drive_actions-live	Combined	/	#recovery	desktop	change	input		rs-files		2
+lab_r5_drive_actions-live	Combined	/	#recovery	desktop	change	input	rs-filter	rec		4
+lab_r5_drive_actions-live	Combined	/	#recovery	desktop	change	input	rs-folder	rs-target		4
+lab_r5_drive_actions-live	Combined	/	#recovery	desktop	click	a		rail	Connected drives	4
+lab_r5_drive_actions-live	Combined	/	#recovery	desktop	click	button		rs-files	Preview	4
+lab_r5_drive_actions-live	Combined	/	#recovery	desktop	click	button	rs-close	rs-preview	Close preview	4
+lab_r5_drive_actions-live	Combined	/	#recovery	desktop	click	button	rs-recover	rec	Recover selected (1)	4
+lab_r5_drive_actions-live	Combined	/	#recovery	desktop	click	button	rs-scan	rec	Scan again	2
+lab_r5_drive_actions-live	Combined	/	#recovery	desktop	click	button	rs-scan	rec	Start scan	2
+lab_r5_drive_actions-live	Combined	/	#recovery	desktop	click	input		rs-files		2
+lab_r5_drive_actions-live	D+	/	#drives	desktop	change	input	copy-retries	engines		1
+lab_r5_drive_actions-live	D+	/	#drives	desktop	click	a		rail	Settings	1
+lab_r5_drive_actions-live	D+	/	#drives	desktop	click	button		drives	Create disk image	1
+lab_r5_drive_actions-live	D+	/	#drives	desktop	click	button		drives	Find deleted files	1
+lab_r5_drive_actions-live	D+	/	#drives	desktop	click	button		drives	Recover deleted files	1
+lab_r5_drive_actions-live	D+	/	#drives	desktop	click	button	copy-cancel	copy-form	Cancel	1
+lab_r5_drive_actions-live	D+	/	#preferences	desktop	click	a		settings-menu	Transfer defaults	1
+lab_r5_drive_actions-live	D+	/	#preferences/defaults	desktop	change	input	retries	transfer-defaults		1
+lab_r5_drive_actions-live	D+	/	#preferences/defaults	desktop	click	a		rail	Connected drives	1
+lab_r5_drive_actions-live	D+	/	#recovery	desktop	change	input		rs-files		1
+lab_r5_drive_actions-live	D+	/	#recovery	desktop	change	input	rs-filter	rec		2
+lab_r5_drive_actions-live	D+	/	#recovery	desktop	change	input	rs-folder	rs-target		2
+lab_r5_drive_actions-live	D+	/	#recovery	desktop	click	a		rail	Connected drives	2
+lab_r5_drive_actions-live	D+	/	#recovery	desktop	click	button		rs-files	Preview	2
+lab_r5_drive_actions-live	D+	/	#recovery	desktop	click	button	rs-close	rs-preview	Close preview	2
+lab_r5_drive_actions-live	D+	/	#recovery	desktop	click	button	rs-recover	rec	Recover selected (1)	2
+lab_r5_drive_actions-live	D+	/	#recovery	desktop	click	button	rs-scan	rec	Scan again	1
+lab_r5_drive_actions-live	D+	/	#recovery	desktop	click	button	rs-scan	rec	Start scan	1
+lab_r5_drive_actions-live	D+	/	#recovery	desktop	click	input		rs-files		1
+lab_r5_drive_actions	C	/	#browser	desktop	click	button		files	DOCS	1
+lab_r5_drive_actions	C	/	#browser	desktop	click	button	close	browser	Close	1
+lab_r5_drive_actions	C	/	#drives	desktop	click	a		rail	Settings	1
+lab_r5_drive_actions	C	/	#drives	desktop	click	a		rail	Transfers	1
+lab_r5_drive_actions	C	/	#drives	desktop	click	button		drives	Block	1
+lab_r5_drive_actions	C	/	#drives	desktop	click	button		drives	Browse	1
+lab_r5_drive_actions	C	/	#drives	desktop	click	button		drives	Copy all files	1
+lab_r5_drive_actions	C	/	#drives	desktop	click	button		drives	Create disk image	1
+lab_r5_drive_actions	C	/	#drives	desktop	click	button		drives	Edit label	1
+lab_r5_drive_actions	C	/	#drives	desktop	click	button		drives	Find deleted files	1
+lab_r5_drive_actions	C	/	#drives	desktop	click	button		drives	Image first, then recover	1
+lab_r5_drive_actions	C	/	#drives	desktop	click	button		drives	Recover deleted files	1
+lab_r5_drive_actions	C	/	#drives	desktop	click	button		drives	Release drive	1
+lab_r5_drive_actions	C	/	#drives	desktop	click	button		drives	Reopen	1
+lab_r5_drive_actions	C	/	#drives	desktop	click	button		drives	Unblock	1
+lab_r5_drive_actions	C	/	#drives	desktop	click	button		home	Repair USB service	1
+lab_r5_drive_actions	C	/	#drives	desktop	click	button	copy-cancel	copy-form	Cancel	3
+lab_r5_drive_actions	C	/	#drives	desktop	click	button	refresh	home	Refresh	4
+lab_r5_drive_actions	C	/	#jobs	desktop	click	a		rail	Reports	1
+lab_r5_drive_actions	C	/	#jobs	desktop	click	button		filters	Active	1
+lab_r5_drive_actions	C	/	#jobs	desktop	click	button		filters	All	1
+lab_r5_drive_actions	C	/	#jobs	desktop	click	button		filters	Completed	1
+lab_r5_drive_actions	C	/	#jobs	desktop	click	button		filters	Needs attention	1
+lab_r5_drive_actions	C	/	#jobs	desktop	click	button		filters	Scheduled	1
+lab_r5_drive_actions	C	/	#preferences	desktop	click	a		rail	Connected drives	1
+lab_r5_drive_actions	C	/	#preferences	desktop	click	a		settings-menu	Diagnostics	1
+lab_r5_drive_actions	C	/	#preferences	desktop	click	button		preferences	Repair USB service	1
+lab_r5_drive_actions	C	/	#preferences/diagnostics	desktop	click	a		rail	Connected drives	1
+lab_r5_drive_actions	C	/	#preferences/diagnostics	desktop	click	button	support	diagnostics	Download diagnostics	1
+lab_r5_drive_actions	C	/	#recovery	desktop	click	a		rail	Connected drives	2
+lab_r5_drive_actions	C	/	#reports	desktop	click	a		rail	Settings	1
+lab_r5_drive_actions	C	/	#reports	desktop	click	button	export	reports	Download report	1
+lab_r5_drive_actions	Combined	/	#browser	desktop	click	button		files	DOCS	1
+lab_r5_drive_actions	Combined	/	#browser	desktop	click	button	close	browser	Close	1
+lab_r5_drive_actions	Combined	/	#drives	desktop	click	a		rail	Settings	1
+lab_r5_drive_actions	Combined	/	#drives	desktop	click	a		rail	Transfers	1
+lab_r5_drive_actions	Combined	/	#drives	desktop	click	button		drives	Block	1
+lab_r5_drive_actions	Combined	/	#drives	desktop	click	button		drives	Browse	1
+lab_r5_drive_actions	Combined	/	#drives	desktop	click	button		drives	Copy all files	1
+lab_r5_drive_actions	Combined	/	#drives	desktop	click	button		drives	Create disk image	1
+lab_r5_drive_actions	Combined	/	#drives	desktop	click	button		drives	Edit label	1
+lab_r5_drive_actions	Combined	/	#drives	desktop	click	button		drives	Find deleted files	1
+lab_r5_drive_actions	Combined	/	#drives	desktop	click	button		drives	Image first, then recover	1
+lab_r5_drive_actions	Combined	/	#drives	desktop	click	button		drives	Recover deleted files	1
+lab_r5_drive_actions	Combined	/	#drives	desktop	click	button		drives	Release drive	1
+lab_r5_drive_actions	Combined	/	#drives	desktop	click	button		drives	Reopen	1
+lab_r5_drive_actions	Combined	/	#drives	desktop	click	button		drives	Unblock	1
+lab_r5_drive_actions	Combined	/	#drives	desktop	click	button		source-filters	All	1
+lab_r5_drive_actions	Combined	/	#drives	desktop	click	button		source-filters	Card	1
+lab_r5_drive_actions	Combined	/	#drives	desktop	click	button		source-filters	Reconnect Card	1
+lab_r5_drive_actions	Combined	/	#drives	desktop	click	button		source-filters	Reconnect Standard USB	1
+lab_r5_drive_actions	Combined	/	#drives	desktop	click	button		source-filters	Standard USB	1
+lab_r5_drive_actions	Combined	/	#drives	desktop	click	button	copy-cancel	copy-form	Cancel	3
+lab_r5_drive_actions	Combined	/	#drives	desktop	click	button	refresh	home	Refresh	7
+lab_r5_drive_actions	Combined	/	#jobs	desktop	click	a		rail	Reports	1
+lab_r5_drive_actions	Combined	/	#jobs	desktop	click	button		filters	Active	1
+lab_r5_drive_actions	Combined	/	#jobs	desktop	click	button		filters	All	1
+lab_r5_drive_actions	Combined	/	#jobs	desktop	click	button		filters	Completed	1
+lab_r5_drive_actions	Combined	/	#jobs	desktop	click	button		filters	Needs attention	1
+lab_r5_drive_actions	Combined	/	#jobs	desktop	click	button		filters	Scheduled	1
+lab_r5_drive_actions	Combined	/	#preferences	desktop	change	input	helper	helper-row		2
+lab_r5_drive_actions	Combined	/	#preferences	desktop	click	a		rail	Connected drives	1
+lab_r5_drive_actions	Combined	/	#preferences	desktop	click	a		settings-menu	Diagnostics	1
+lab_r5_drive_actions	Combined	/	#preferences	desktop	click	button		preferences	Repair USB service	1
+lab_r5_drive_actions	Combined	/	#preferences	desktop	click	input	helper	helper-row		2
+lab_r5_drive_actions	Combined	/	#preferences/diagnostics	desktop	click	a		rail	Connected drives	1
+lab_r5_drive_actions	Combined	/	#preferences/diagnostics	desktop	click	button	support	diagnostics	Download diagnostics	1
+lab_r5_drive_actions	Combined	/	#recovery	desktop	click	a		rail	Connected drives	2
+lab_r5_drive_actions	Combined	/	#reports	desktop	click	a		rail	Settings	1
+lab_r5_drive_actions	Combined	/	#reports	desktop	click	button	export	reports	Download report	1
+lab_r5_drive_actions	D+	/	#browser	desktop	click	button		files	DOCS	1
+lab_r5_drive_actions	D+	/	#browser	desktop	click	button	close	browser	Close	1
+lab_r5_drive_actions	D+	/	#drives	desktop	click	a		rail	Settings	1
+lab_r5_drive_actions	D+	/	#drives	desktop	click	a		rail	Transfers	1
+lab_r5_drive_actions	D+	/	#drives	desktop	click	button		drives	Block	1
+lab_r5_drive_actions	D+	/	#drives	desktop	click	button		drives	Browse	1
+lab_r5_drive_actions	D+	/	#drives	desktop	click	button		drives	Copy all files	1
+lab_r5_drive_actions	D+	/	#drives	desktop	click	button		drives	Create disk image	1
+lab_r5_drive_actions	D+	/	#drives	desktop	click	button		drives	Edit label	1
+lab_r5_drive_actions	D+	/	#drives	desktop	click	button		drives	Find deleted files	1
+lab_r5_drive_actions	D+	/	#drives	desktop	click	button		drives	Image first, then recover	1
+lab_r5_drive_actions	D+	/	#drives	desktop	click	button		drives	Recover deleted files	1
+lab_r5_drive_actions	D+	/	#drives	desktop	click	button		drives	Release drive	1
+lab_r5_drive_actions	D+	/	#drives	desktop	click	button		drives	Reopen	1
+lab_r5_drive_actions	D+	/	#drives	desktop	click	button		drives	Unblock	1
+lab_r5_drive_actions	D+	/	#drives	desktop	click	button		home	Repair USB service	1
+lab_r5_drive_actions	D+	/	#drives	desktop	click	button	copy-cancel	copy-form	Cancel	3
+lab_r5_drive_actions	D+	/	#drives	desktop	click	button	refresh	home	Refresh	4
+lab_r5_drive_actions	D+	/	#jobs	desktop	click	a		rail	Reports	1
+lab_r5_drive_actions	D+	/	#jobs	desktop	click	button		filters	Active	1
+lab_r5_drive_actions	D+	/	#jobs	desktop	click	button		filters	All	1
+lab_r5_drive_actions	D+	/	#jobs	desktop	click	button		filters	Completed	1
+lab_r5_drive_actions	D+	/	#jobs	desktop	click	button		filters	Needs attention	1
+lab_r5_drive_actions	D+	/	#jobs	desktop	click	button		filters	Scheduled	1
+lab_r5_drive_actions	D+	/	#preferences	desktop	change	input	helper	helper-row		2
+lab_r5_drive_actions	D+	/	#preferences	desktop	click	a		rail	Connected drives	1
+lab_r5_drive_actions	D+	/	#preferences	desktop	click	a		settings-menu	Diagnostics	1
+lab_r5_drive_actions	D+	/	#preferences	desktop	click	button		preferences	Repair USB service	1
+lab_r5_drive_actions	D+	/	#preferences	desktop	click	input	helper	helper-row		2
+lab_r5_drive_actions	D+	/	#preferences/diagnostics	desktop	click	a		rail	Connected drives	1
+lab_r5_drive_actions	D+	/	#preferences/diagnostics	desktop	click	button	support	diagnostics	Download diagnostics	1
+lab_r5_drive_actions	D+	/	#recovery	desktop	click	a		rail	Connected drives	2
+lab_r5_drive_actions	D+	/	#reports	desktop	click	a		rail	Settings	1
+lab_r5_drive_actions	D+	/	#reports	desktop	click	button	export	reports	Download report	1
+lab_r5_legacy	C	/archive	#archive-report-panel	desktop	click	button		recovery-receipt	Open recovery folder	1
+lab_r5_legacy	C	/archive	#destinations	desktop	change	input		mkdir		1
+lab_r5_legacy	C	/archive	#destinations	desktop	change	input	folder-filter	destinations		1
+lab_r5_legacy	C	/archive	#destinations	desktop	click	button		folders	Restore	1
+lab_r5_legacy	C	/archive	#destinations	desktop	click	button		mkdir	Create	1
+lab_r5_legacy	C	/archive	#destinations	desktop	click	button		second-folders	Restore	1
+lab_r5_legacy	C	/archive	#destinations	desktop	click	button	folder-back	destinations	Back	1
+lab_r5_legacy	C	/archive	#destinations	desktop	click	button	folder-forward	destinations	Forward	1
+lab_r5_legacy	C	/archive	#destinations	desktop	click	button	return-folder	destinations	Use this folder	1
+lab_r5_legacy	C	/archive	#destinations	desktop	click	button	split	destinations	Split view	2
+lab_r5_legacy	C	/archive	#destinations	desktop	click	button	swap	second	Swap locations	1
+lab_r5_legacy	C	/archive	#destinations	desktop	click	button	tiles	destinations	Icons	1
+lab_r5_legacy	C	/archive	#destinations	desktop	click	button	up	destinations	Up	1
+lab_r5_legacy	C	/archive	#destinations	desktop	submit	form	mkdir	destinations		1
+lab_r5_legacy	C	/archive	#history-panel	desktop	click	a		jobs	CSV report	1
+lab_r5_legacy	C	/archive	#history-panel	desktop	click	a		jobs	JSON report	1
+lab_r5_legacy	C	/archive	#history-panel	desktop	click	a		jobs	TEXT report	1
+lab_r5_legacy	C	/archive	#history-panel	desktop	click	button		jobs	Cancel	2
+lab_r5_legacy	C	/archive	#history-panel	desktop	click	button		jobs	Move first	1
+lab_r5_legacy	C	/archive	#history-panel	desktop	click	button		jobs	Move last	1
+lab_r5_legacy	C	/archive	#history-panel	desktop	click	button		jobs	Pause	1
+lab_r5_legacy	C	/archive	#history-panel	desktop	click	button		jobs	Restart scan	1
+lab_r5_legacy	C	/archive	#history-panel	desktop	click	button		jobs	Stop and keep files	1
+lab_r5_legacy	C	/archive	#history-panel	desktop	click	button		jobs	Stop automatic continuation	1
+lab_r5_legacy	C	/archive	#history-panel	desktop	click	button		jobs	View report	1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	change	input	free-only	signature-controls		2
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	change	input	recovery-name	recovery-controls		2
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	change	input	sig-pdf	signature-controls		1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	change	input	sig-png	signature-controls		2
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	a	open-explorer	image-actions	Browse and copy in File Explorer	1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	a	open-recovery	image-actions	Deleted-file recovery	1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	button		file-facets	Pictures1	1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	button		image-linked-jobs	recovery · completed · View report	1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	button		rail	Light mode	1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	button		recovery-controls	Change folder	1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	button		recovery-entries	found-<id>.png	1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	button	chain-continue	disk-tools	Retry recovery chain	1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	button	image-close	image-detail-panel	Back to images	3
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	button	image-inspect	image-detail-panel	Inspect existing records	1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	button	image-stop	disk-tools	Stop at checkpoint	1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	button	load-thumbs	found	Load thumbnails	1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	button	preview-file	inspector	Preview contents	1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	button	recover-start	recovery-controls	Start recovery	2
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	button	recovery-next	recovery-page	Next page	1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	button	recovery-prev	recovery-page	Previous page	1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	button	recovery-theme	image-detail-panel	Dark mode	1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	button	scan-next	scan-pages	Next matches	1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	button	scan-prev	scan-pages	Previous matches	1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	button	scan-switch	scan-overview	Pause search	1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	button	scan-switch	scan-overview	Resume search	1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	button	search-lost	image-detail-panel	Inspect deleted records	1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	button	select-shown	found	Select listed files only	1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	button	signature-search	image-detail-panel	Review saved search	1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	button	signature-search	image-detail-panel	Search by signature	1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	input	free-only	signature-controls		2
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	input	sig-pdf	signature-controls		1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	input	sig-png	signature-controls		2
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	summary		disk-tools	Verification and imaging tools	1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	summary		image-properties	Image properties, tags and related jobs	1
+lab_r5_legacy	C	/archive	#image-detail-panel	desktop	click	summary		schedule-box	Schedule recovery	1
+lab_r5_legacy	C	/archive	#library-panel	desktop	change	input	library-query	search-form		2
+lab_r5_legacy	C	/archive	#library-panel	desktop	change	input	register-file	register-box		1
+lab_r5_legacy	C	/archive	#library-panel	desktop	change	input	register-label	register-box		1
+lab_r5_legacy	C	/archive	#library-panel	desktop	change	input	register-tags	register-box		1
+lab_r5_legacy	C	/archive	#library-panel	desktop	change	input	saved-only	library-panel		3
+lab_r5_legacy	C	/archive	#library-panel	desktop	click	button		image-library	Legacyregistered · Saved file found, content not	2
+lab_r5_legacy	C	/archive	#library-panel	desktop	click	button		image-library	Retrycomplete · identity and map checked; conten	1
+lab_r5_legacy	C	/archive	#library-panel	desktop	click	button	dismiss	feedback	Close	1
+lab_r5_legacy	C	/archive	#library-panel	desktop	click	button	library-refresh	library-panel	Refresh library	1
+lab_r5_legacy	C	/archive	#library-panel	desktop	click	button	library-search	search-form	Search	1
+lab_r5_legacy	C	/archive	#library-panel	desktop	click	button	register-image	register-box	Register image	1
+lab_r5_legacy	C	/archive	#library-panel	desktop	click	button	try-again	load-failed	Try again	1
+lab_r5_legacy	C	/archive	#library-panel	desktop	click	input	saved-only	library-panel		3
+lab_r5_legacy	C	/archive	#library-panel	desktop	click	summary		register-box	Register an existing raw image	1
+lab_r5_legacy	C	/archive	#library-panel	desktop	submit	form	search-form	library-panel		1
+lab_r5_legacy	C	/archive	#report-panel	desktop	click	button		report-entries	Next report page	1
+lab_r5_legacy	C	/archive	#report-panel	desktop	click	button		report-entries	Previous report page	1
+lab_r5_legacy	C	/archive	#report-panel	desktop	click	button	close-report	report-panel	Close report	1
+lab_r5_legacy	Combined	/archive	#archive-report-panel	desktop	click	button		recovery-receipt	Open recovery folder	1
+lab_r5_legacy	Combined	/archive	#destinations	desktop	change	input		mkdir		1
+lab_r5_legacy	Combined	/archive	#destinations	desktop	change	input	folder-filter	destinations		1
+lab_r5_legacy	Combined	/archive	#destinations	desktop	click	button		folders	Restore	1
+lab_r5_legacy	Combined	/archive	#destinations	desktop	click	button		mkdir	Create	1
+lab_r5_legacy	Combined	/archive	#destinations	desktop	click	button		second-folders	Restore	1
+lab_r5_legacy	Combined	/archive	#destinations	desktop	click	button	folder-back	destinations	Back	1
+lab_r5_legacy	Combined	/archive	#destinations	desktop	click	button	folder-forward	destinations	Forward	1
+lab_r5_legacy	Combined	/archive	#destinations	desktop	click	button	return-folder	destinations	Use this folder	1
+lab_r5_legacy	Combined	/archive	#destinations	desktop	click	button	split	destinations	Split view	2
+lab_r5_legacy	Combined	/archive	#destinations	desktop	click	button	swap	second	Swap locations	1
+lab_r5_legacy	Combined	/archive	#destinations	desktop	click	button	tiles	destinations	Icons	1
+lab_r5_legacy	Combined	/archive	#destinations	desktop	click	button	up	destinations	Up	1
+lab_r5_legacy	Combined	/archive	#destinations	desktop	submit	form	mkdir	destinations		1
+lab_r5_legacy	Combined	/archive	#history-panel	desktop	click	a		jobs	CSV report	1
+lab_r5_legacy	Combined	/archive	#history-panel	desktop	click	a		jobs	JSON report	1
+lab_r5_legacy	Combined	/archive	#history-panel	desktop	click	a		jobs	TEXT report	1
+lab_r5_legacy	Combined	/archive	#history-panel	desktop	click	button		jobs	Cancel	2
+lab_r5_legacy	Combined	/archive	#history-panel	desktop	click	button		jobs	Move first	1
+lab_r5_legacy	Combined	/archive	#history-panel	desktop	click	button		jobs	Move last	1
+lab_r5_legacy	Combined	/archive	#history-panel	desktop	click	button		jobs	Pause	1
+lab_r5_legacy	Combined	/archive	#history-panel	desktop	click	button		jobs	Restart scan	1
+lab_r5_legacy	Combined	/archive	#history-panel	desktop	click	button		jobs	Stop and keep files	1
+lab_r5_legacy	Combined	/archive	#history-panel	desktop	click	button		jobs	Stop automatic continuation	1
+lab_r5_legacy	Combined	/archive	#history-panel	desktop	click	button		jobs	View report	1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	change	input	free-only	signature-controls		2
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	change	input	recovery-name	recovery-controls		2
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	change	input	sig-pdf	signature-controls		1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	change	input	sig-png	signature-controls		2
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	a	open-explorer	image-actions	Browse and copy in File Explorer	1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	a	open-recovery	image-actions	Deleted-file recovery	1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	button		file-facets	Pictures1	1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	button		image-linked-jobs	recovery · completed · View report	1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	button		rail	Light mode	1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	button		recovery-controls	Change folder	1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	button		recovery-entries	found-<id>.png	1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	button	chain-continue	disk-tools	Retry recovery chain	1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	button	image-close	image-detail-panel	Back to images	3
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	button	image-inspect	image-detail-panel	Inspect existing records	1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	button	image-stop	disk-tools	Stop at checkpoint	1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	button	load-thumbs	found	Load thumbnails	1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	button	preview-file	inspector	Preview contents	1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	button	recover-start	recovery-controls	Start recovery	2
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	button	recovery-next	recovery-page	Next page	1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	button	recovery-prev	recovery-page	Previous page	1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	button	recovery-theme	image-detail-panel	Dark mode	1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	button	scan-next	scan-pages	Next matches	1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	button	scan-prev	scan-pages	Previous matches	1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	button	scan-switch	scan-overview	Pause search	1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	button	scan-switch	scan-overview	Resume search	1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	button	search-lost	image-detail-panel	Inspect deleted records	1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	button	select-shown	found	Select listed files only	1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	button	signature-search	image-detail-panel	Review saved search	1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	button	signature-search	image-detail-panel	Search by signature	1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	input	free-only	signature-controls		2
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	input	sig-pdf	signature-controls		1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	input	sig-png	signature-controls		2
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	summary		disk-tools	Verification and imaging tools	1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	summary		image-properties	Image properties, tags and related jobs	1
+lab_r5_legacy	Combined	/archive	#image-detail-panel	desktop	click	summary		schedule-box	Schedule recovery	1
+lab_r5_legacy	Combined	/archive	#library-panel	desktop	change	input	library-query	search-form		2
+lab_r5_legacy	Combined	/archive	#library-panel	desktop	change	input	register-file	register-box		1
+lab_r5_legacy	Combined	/archive	#library-panel	desktop	change	input	register-label	register-box		1
+lab_r5_legacy	Combined	/archive	#library-panel	desktop	change	input	register-tags	register-box		1
+lab_r5_legacy	Combined	/archive	#library-panel	desktop	change	input	saved-only	library-panel		3
+lab_r5_legacy	Combined	/archive	#library-panel	desktop	click	button		image-library	Legacyregistered · Saved file found, content not	2
+lab_r5_legacy	Combined	/archive	#library-panel	desktop	click	button		image-library	Retrycomplete · identity and map checked; conten	1
+lab_r5_legacy	Combined	/archive	#library-panel	desktop	click	button	dismiss	feedback	Close	1
+lab_r5_legacy	Combined	/archive	#library-panel	desktop	click	button	library-refresh	library-panel	Refresh library	1
+lab_r5_legacy	Combined	/archive	#library-panel	desktop	click	button	library-search	search-form	Search	1
+lab_r5_legacy	Combined	/archive	#library-panel	desktop	click	button	register-image	register-box	Register image	1
+lab_r5_legacy	Combined	/archive	#library-panel	desktop	click	button	try-again	load-failed	Try again	1
+lab_r5_legacy	Combined	/archive	#library-panel	desktop	click	input	saved-only	library-panel		3
+lab_r5_legacy	Combined	/archive	#library-panel	desktop	click	summary		register-box	Register an existing raw image	1
+lab_r5_legacy	Combined	/archive	#library-panel	desktop	submit	form	search-form	library-panel		1
+lab_r5_legacy	Combined	/archive	#report-panel	desktop	click	button		report-entries	Next report page	1
+lab_r5_legacy	Combined	/archive	#report-panel	desktop	click	button		report-entries	Previous report page	1
+lab_r5_legacy	Combined	/archive	#report-panel	desktop	click	button	close-report	report-panel	Close report	1
+lab_r5_legacy	D+	/archive	#archive-report-panel	desktop	click	button		recovery-receipt	Open recovery folder	1
+lab_r5_legacy	D+	/archive	#destinations	desktop	change	input		mkdir		1
+lab_r5_legacy	D+	/archive	#destinations	desktop	change	input	folder-filter	destinations		1
+lab_r5_legacy	D+	/archive	#destinations	desktop	click	button		folders	Restore	1
+lab_r5_legacy	D+	/archive	#destinations	desktop	click	button		mkdir	Create	1
+lab_r5_legacy	D+	/archive	#destinations	desktop	click	button		second-folders	Restore	1
+lab_r5_legacy	D+	/archive	#destinations	desktop	click	button	folder-back	destinations	Back	1
+lab_r5_legacy	D+	/archive	#destinations	desktop	click	button	folder-forward	destinations	Forward	1
+lab_r5_legacy	D+	/archive	#destinations	desktop	click	button	return-folder	destinations	Use this folder	1
+lab_r5_legacy	D+	/archive	#destinations	desktop	click	button	split	destinations	Split view	2
+lab_r5_legacy	D+	/archive	#destinations	desktop	click	button	swap	second	Swap locations	1
+lab_r5_legacy	D+	/archive	#destinations	desktop	click	button	tiles	destinations	Icons	1
+lab_r5_legacy	D+	/archive	#destinations	desktop	click	button	up	destinations	Up	1
+lab_r5_legacy	D+	/archive	#destinations	desktop	submit	form	mkdir	destinations		1
+lab_r5_legacy	D+	/archive	#history-panel	desktop	click	a		jobs	CSV report	1
+lab_r5_legacy	D+	/archive	#history-panel	desktop	click	a		jobs	JSON report	1
+lab_r5_legacy	D+	/archive	#history-panel	desktop	click	a		jobs	TEXT report	1
+lab_r5_legacy	D+	/archive	#history-panel	desktop	click	button		jobs	Cancel	2
+lab_r5_legacy	D+	/archive	#history-panel	desktop	click	button		jobs	Move first	1
+lab_r5_legacy	D+	/archive	#history-panel	desktop	click	button		jobs	Move last	1
+lab_r5_legacy	D+	/archive	#history-panel	desktop	click	button		jobs	Pause	1
+lab_r5_legacy	D+	/archive	#history-panel	desktop	click	button		jobs	Restart scan	1
+lab_r5_legacy	D+	/archive	#history-panel	desktop	click	button		jobs	Stop and keep files	1
+lab_r5_legacy	D+	/archive	#history-panel	desktop	click	button		jobs	Stop automatic continuation	1
+lab_r5_legacy	D+	/archive	#history-panel	desktop	click	button		jobs	View report	1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	change	input	free-only	signature-controls		2
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	change	input	recovery-name	recovery-controls		2
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	change	input	sig-pdf	signature-controls		1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	change	input	sig-png	signature-controls		2
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	a	open-explorer	image-actions	Browse and copy in File Explorer	1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	a	open-recovery	image-actions	Deleted-file recovery	1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	button		file-facets	Pictures1	1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	button		image-linked-jobs	recovery · completed · View report	1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	button		rail	Light mode	1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	button		recovery-controls	Change folder	1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	button		recovery-entries	found-<id>.png	1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	button	chain-continue	disk-tools	Retry recovery chain	1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	button	image-close	image-detail-panel	Back to images	3
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	button	image-inspect	image-detail-panel	Inspect existing records	1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	button	image-stop	disk-tools	Stop at checkpoint	1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	button	load-thumbs	found	Load thumbnails	1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	button	preview-file	inspector	Preview contents	1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	button	recover-start	recovery-controls	Start recovery	2
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	button	recovery-next	recovery-page	Next page	1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	button	recovery-prev	recovery-page	Previous page	1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	button	recovery-theme	image-detail-panel	Dark mode	1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	button	scan-next	scan-pages	Next matches	1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	button	scan-prev	scan-pages	Previous matches	1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	button	scan-switch	scan-overview	Pause search	1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	button	scan-switch	scan-overview	Resume search	1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	button	search-lost	image-detail-panel	Inspect deleted records	1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	button	select-shown	found	Select listed files only	1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	button	signature-search	image-detail-panel	Review saved search	1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	button	signature-search	image-detail-panel	Search by signature	1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	input	free-only	signature-controls		2
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	input	sig-pdf	signature-controls		1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	input	sig-png	signature-controls		2
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	summary		disk-tools	Verification and imaging tools	1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	summary		image-properties	Image properties, tags and related jobs	1
+lab_r5_legacy	D+	/archive	#image-detail-panel	desktop	click	summary		schedule-box	Schedule recovery	1
+lab_r5_legacy	D+	/archive	#library-panel	desktop	change	input	library-query	search-form		2
+lab_r5_legacy	D+	/archive	#library-panel	desktop	change	input	register-file	register-box		1
+lab_r5_legacy	D+	/archive	#library-panel	desktop	change	input	register-label	register-box		1
+lab_r5_legacy	D+	/archive	#library-panel	desktop	change	input	register-tags	register-box		1
+lab_r5_legacy	D+	/archive	#library-panel	desktop	change	input	saved-only	library-panel		3
+lab_r5_legacy	D+	/archive	#library-panel	desktop	click	button		image-library	Legacyregistered · Saved file found, content not	2
+lab_r5_legacy	D+	/archive	#library-panel	desktop	click	button		image-library	Retrycomplete · identity and map checked; conten	1
+lab_r5_legacy	D+	/archive	#library-panel	desktop	click	button	dismiss	feedback	Close	1
+lab_r5_legacy	D+	/archive	#library-panel	desktop	click	button	library-refresh	library-panel	Refresh library	1
+lab_r5_legacy	D+	/archive	#library-panel	desktop	click	button	library-search	search-form	Search	1
+lab_r5_legacy	D+	/archive	#library-panel	desktop	click	button	register-image	register-box	Register image	1
+lab_r5_legacy	D+	/archive	#library-panel	desktop	click	button	try-again	load-failed	Try again	1
+lab_r5_legacy	D+	/archive	#library-panel	desktop	click	input	saved-only	library-panel		3
+lab_r5_legacy	D+	/archive	#library-panel	desktop	click	summary		register-box	Register an existing raw image	1
+lab_r5_legacy	D+	/archive	#library-panel	desktop	submit	form	search-form	library-panel		1
+lab_r5_legacy	D+	/archive	#report-panel	desktop	click	button		report-entries	Next report page	1
+lab_r5_legacy	D+	/archive	#report-panel	desktop	click	button		report-entries	Previous report page	1
+lab_r5_legacy	D+	/archive	#report-panel	desktop	click	button	close-report	report-panel	Close report	1
+lab_r5_recovery	C	/	#home	desktop	click	button		overview	View results	1
+lab_r5_recovery	C	/	#preferences	desktop	click	a		settings-menu	Folders	1
+lab_r5_recovery	C	/	#preferences	desktop	click	a		settings-menu	Storage pools	1
+lab_r5_recovery	C	/	#preferences/defaults	desktop	click	a		settings-menu	Diagnostics	1
+lab_r5_recovery	C	/	#preferences/devices	desktop	click	a		settings-menu	Performance	1
+lab_r5_recovery	C	/	#preferences/diagnostics	desktop	click	a		rail	Dashboard	1
+lab_r5_recovery	C	/	#preferences/diagnostics	desktop	click	a		settings-menu	Setup guide	1
+lab_r5_recovery	C	/	#preferences/folders	desktop	click	a		settings-menu	Device history	1
+lab_r5_recovery	C	/	#preferences/limits	desktop	click	a		settings-menu	Transfer defaults	1
+lab_r5_recovery	C	/	#recovery	desktop	change	input		rec		1
+lab_r5_recovery	C	/	#recovery	desktop	change	input		rs-files		1
+lab_r5_recovery	C	/	#recovery	desktop	change	input	rs-filter	rec		3
+lab_r5_recovery	C	/	#recovery	desktop	change	input	rs-filter-name	rs-filters		1
+lab_r5_recovery	C	/	#recovery	desktop	change	input	rs-folder	rs-target		1
+lab_r5_recovery	C	/	#recovery	desktop	change	input	rs-minimum	rs-range		1
+lab_r5_recovery	C	/	#recovery	desktop	change	input	rs-name	rs-naming		1
+lab_r5_recovery	C	/	#recovery	desktop	change	input	rs-nested	rs-carve-options		1
+lab_r5_recovery	C	/	#recovery	desktop	change	input	rs-offset	rs-sector-panel		1
+lab_r5_recovery	C	/	#recovery	desktop	change	input	rs-photo-types	rs-photo-options		1
+lab_r5_recovery	C	/	#recovery	desktop	change	input	rs-ue-types	rs-carve-options		1
+lab_r5_recovery	C	/	#recovery	desktop	click	a		rail	Settings	1
+lab_r5_recovery	C	/	#recovery	desktop	click	button		rs-files	Preview	5
+lab_r5_recovery	C	/	#recovery	desktop	click	button		rs-note	Cancel wait	1
+lab_r5_recovery	C	/	#recovery	desktop	click	button		rs-types	0Archives	1
+lab_r5_recovery	C	/	#recovery	desktop	click	button		rs-types	0Audio	1
+lab_r5_recovery	C	/	#recovery	desktop	click	button		rs-types	0Other files	1
+lab_r5_recovery	C	/	#recovery	desktop	click	button		rs-types	0Pictures	1
+lab_r5_recovery	C	/	#recovery	desktop	click	button		rs-types	0Video	1
+lab_r5_recovery	C	/	#recovery	desktop	click	button		rs-types	1Documents	2
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-all	rec	Select matches	1
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-back-sector	rs-sector-panel	Previous sector	1
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-clear	rec	Clear selection	1
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-close	rs-preview	Close preview	4
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-compare	rs-match	Compare names	1
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-confirm	rs-naming	Save	1
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-create	rs-target	Create folder	1
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-delete-filter	rs-filters	Delete filter	1
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-dismiss	rec	Clear search results	3
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-earlier	rs-parts	Previous part	1
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-go	rs-sector-panel	Go to byte	1
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-hex	rs-preview	File preview	2
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-hex	rs-preview	Hex view	3
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-later	rs-parts	Next part	1
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-load	rs-saved	Open results	3
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-load-filter	rs-filters	Load filter	1
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-more	rs-options	Size & date	2
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-next-sector	rs-sector-panel	Next sector	1
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-open	rec	Open saved results	2
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-recent	rec	Recent scans	1
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-recover	rec	Recover selected (1)	2
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-reset	rs-range	Reset filters	2
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-run	rs-tools	Run this method	1
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-save	rec	Save results	1
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-save-filter	rs-filters	Save filter	1
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-scan	rec	Start scan	1
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-types-reset	rs-options	All file types	5
+lab_r5_recovery	C	/	#recovery	desktop	click	button	rs-up	rs-target	Up	1
+lab_r5_recovery	C	/	#recovery	desktop	click	input		rec		1
+lab_r5_recovery	C	/	#recovery	desktop	click	input		rs-files		1
+lab_r5_recovery	C	/	#recovery	desktop	click	input	rs-nested	rs-carve-options		1
+lab_r5_recovery	C	/	#recovery	desktop	click	summary		rs-filters	Saved filters	2
+lab_r5_recovery	C	/	#recovery	desktop	click	summary		rs-match	Compare with known filenames	2
+lab_r5_recovery	C	/	#recovery	desktop	click	summary		rs-review	Review selected paths	2
+lab_r5_recovery	C	/	#recovery	desktop	click	summary		rs-sector-panel	Inspect source sectors	2
+lab_r5_recovery	C	/	#recovery	desktop	click	summary		rs-tools	Methods and scan details	4
+lab_r5_recovery	C	/	#recovery	mobile	click	button	rs-expand	rec	Hide destination	1
+lab_r5_recovery	C	/	#recovery	mobile	click	button	rs-expand	rec	Show destination	1
+lab_r5_recovery	Combined	/	#home	desktop	click	button		overview	View results	1
+lab_r5_recovery	Combined	/	#preferences	desktop	click	a		settings-menu	Folders	1
+lab_r5_recovery	Combined	/	#preferences	desktop	click	a		settings-menu	Storage pools	1
+lab_r5_recovery	Combined	/	#preferences/defaults	desktop	click	a		settings-menu	Diagnostics	1
+lab_r5_recovery	Combined	/	#preferences/devices	desktop	click	a		settings-menu	Performance	1
+lab_r5_recovery	Combined	/	#preferences/diagnostics	desktop	click	a		rail	Dashboard	1
+lab_r5_recovery	Combined	/	#preferences/diagnostics	desktop	click	a		settings-menu	Setup guide	1
+lab_r5_recovery	Combined	/	#preferences/folders	desktop	click	a		settings-menu	Device history	1
+lab_r5_recovery	Combined	/	#preferences/limits	desktop	click	a		settings-menu	Transfer defaults	1
+lab_r5_recovery	Combined	/	#recovery	desktop	change	input		rec		1
+lab_r5_recovery	Combined	/	#recovery	desktop	change	input		rs-files		1
+lab_r5_recovery	Combined	/	#recovery	desktop	change	input	rs-filter	rec		3
+lab_r5_recovery	Combined	/	#recovery	desktop	change	input	rs-filter-name	rs-filters		1
+lab_r5_recovery	Combined	/	#recovery	desktop	change	input	rs-folder	rs-target		1
+lab_r5_recovery	Combined	/	#recovery	desktop	change	input	rs-minimum	rs-range		1
+lab_r5_recovery	Combined	/	#recovery	desktop	change	input	rs-name	rs-naming		1
+lab_r5_recovery	Combined	/	#recovery	desktop	change	input	rs-nested	rs-carve-options		1
+lab_r5_recovery	Combined	/	#recovery	desktop	change	input	rs-offset	rs-sector-panel		1
+lab_r5_recovery	Combined	/	#recovery	desktop	change	input	rs-photo-types	rs-photo-options		1
+lab_r5_recovery	Combined	/	#recovery	desktop	change	input	rs-ue-types	rs-carve-options		1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	a		rail	Settings	1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button		rs-files	Preview	5
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button		rs-note	Cancel wait	1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button		rs-types	0Archives	1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button		rs-types	0Audio	1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button		rs-types	0Other files	1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button		rs-types	0Pictures	1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button		rs-types	0Video	1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button		rs-types	1Documents	2
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-all	rec	Select matches	1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-back-sector	rs-sector-panel	Previous sector	1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-clear	rec	Clear selection	1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-close	rs-preview	Close preview	4
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-compare	rs-match	Compare names	1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-confirm	rs-naming	Save	1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-create	rs-target	Create folder	1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-delete-filter	rs-filters	Delete filter	1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-dismiss	rec	Clear search results	3
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-earlier	rs-parts	Previous part	1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-go	rs-sector-panel	Go to byte	1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-hex	rs-preview	File preview	2
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-hex	rs-preview	Hex view	3
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-later	rs-parts	Next part	1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-load	rs-saved	Open results	3
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-load-filter	rs-filters	Load filter	1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-more	rs-options	Size & date	2
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-next-sector	rs-sector-panel	Next sector	1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-open	rec	Open saved results	2
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-recent	rec	Recent scans	1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-recover	rec	Recover selected (1)	2
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-reset	rs-range	Reset filters	2
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-run	rs-tools	Run this method	1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-save	rec	Save results	1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-save-filter	rs-filters	Save filter	1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-scan	rec	Start scan	1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-types-reset	rs-options	All file types	5
+lab_r5_recovery	Combined	/	#recovery	desktop	click	button	rs-up	rs-target	Up	1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	input		rec		1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	input		rs-files		1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	input	rs-nested	rs-carve-options		1
+lab_r5_recovery	Combined	/	#recovery	desktop	click	summary		rs-filters	Saved filters	2
+lab_r5_recovery	Combined	/	#recovery	desktop	click	summary		rs-match	Compare with known filenames	2
+lab_r5_recovery	Combined	/	#recovery	desktop	click	summary		rs-review	Review selected paths	2
+lab_r5_recovery	Combined	/	#recovery	desktop	click	summary		rs-sector-panel	Inspect source sectors	2
+lab_r5_recovery	Combined	/	#recovery	desktop	click	summary		rs-tools	Methods and scan details	4
+lab_r5_recovery	Combined	/	#recovery	mobile	click	button	rs-expand	rec	Hide destination	1
+lab_r5_recovery	Combined	/	#recovery	mobile	click	button	rs-expand	rec	Show destination	1
+lab_r5_recovery	D+	/	#home	desktop	click	button		overview	View results	1
+lab_r5_recovery	D+	/	#preferences	desktop	click	a		settings-menu	Folders	1
+lab_r5_recovery	D+	/	#preferences	desktop	click	a		settings-menu	Storage pools	1
+lab_r5_recovery	D+	/	#preferences/defaults	desktop	click	a		settings-menu	Diagnostics	1
+lab_r5_recovery	D+	/	#preferences/devices	desktop	click	a		settings-menu	Performance	1
+lab_r5_recovery	D+	/	#preferences/diagnostics	desktop	click	a		rail	Dashboard	1
+lab_r5_recovery	D+	/	#preferences/diagnostics	desktop	click	a		settings-menu	Setup guide	1
+lab_r5_recovery	D+	/	#preferences/folders	desktop	click	a		settings-menu	Device history	1
+lab_r5_recovery	D+	/	#preferences/limits	desktop	click	a		settings-menu	Transfer defaults	1
+lab_r5_recovery	D+	/	#recovery	desktop	change	input		rec		1
+lab_r5_recovery	D+	/	#recovery	desktop	change	input		rs-files		1
+lab_r5_recovery	D+	/	#recovery	desktop	change	input	rs-filter	rec		3
+lab_r5_recovery	D+	/	#recovery	desktop	change	input	rs-filter-name	rs-filters		1
+lab_r5_recovery	D+	/	#recovery	desktop	change	input	rs-folder	rs-target		1
+lab_r5_recovery	D+	/	#recovery	desktop	change	input	rs-minimum	rs-range		1
+lab_r5_recovery	D+	/	#recovery	desktop	change	input	rs-name	rs-naming		1
+lab_r5_recovery	D+	/	#recovery	desktop	change	input	rs-nested	rs-carve-options		1
+lab_r5_recovery	D+	/	#recovery	desktop	change	input	rs-offset	rs-sector-panel		1
+lab_r5_recovery	D+	/	#recovery	desktop	change	input	rs-photo-types	rs-photo-options		1
+lab_r5_recovery	D+	/	#recovery	desktop	change	input	rs-ue-types	rs-carve-options		1
+lab_r5_recovery	D+	/	#recovery	desktop	click	a		rail	Settings	1
+lab_r5_recovery	D+	/	#recovery	desktop	click	button		rs-files	Preview	5
+lab_r5_recovery	D+	/	#recovery	desktop	click	button		rs-note	Cancel wait	1
+lab_r5_recovery	D+	/	#recovery	desktop	click	button		rs-types	0Archives	1
+lab_r5_recovery	D+	/	#recovery	desktop	click	button		rs-types	0Audio	1
+lab_r5_recovery	D+	/	#recovery	desktop	click	button		rs-types	0Other files	1
+lab_r5_recovery	D+	/	#recovery	desktop	click	button		rs-types	0Pictures	1
+lab_r5_recovery	D+	/	#recovery	desktop	click	button		rs-types	0Video	1
+lab_r5_recovery	D+	/	#recovery	desktop	click	button		rs-types	1Documents	2
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-all	rec	Select matches	1
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-back-sector	rs-sector-panel	Previous sector	1
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-clear	rec	Clear selection	1
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-close	rs-preview	Close preview	4
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-compare	rs-match	Compare names	1
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-confirm	rs-naming	Save	1
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-create	rs-target	Create folder	1
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-delete-filter	rs-filters	Delete filter	1
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-dismiss	rec	Clear search results	3
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-earlier	rs-parts	Previous part	1
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-go	rs-sector-panel	Go to byte	1
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-hex	rs-preview	File preview	2
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-hex	rs-preview	Hex view	3
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-later	rs-parts	Next part	1
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-load	rs-saved	Open results	3
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-load-filter	rs-filters	Load filter	1
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-more	rs-options	Size & date	2
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-next-sector	rs-sector-panel	Next sector	1
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-open	rec	Open saved results	2
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-recent	rec	Recent scans	1
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-recover	rec	Recover selected (1)	2
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-reset	rs-range	Reset filters	2
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-run	rs-tools	Run this method	1
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-save	rec	Save results	1
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-save-filter	rs-filters	Save filter	1
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-scan	rec	Start scan	1
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-types-reset	rs-options	All file types	5
+lab_r5_recovery	D+	/	#recovery	desktop	click	button	rs-up	rs-target	Up	1
+lab_r5_recovery	D+	/	#recovery	desktop	click	input		rec		1
+lab_r5_recovery	D+	/	#recovery	desktop	click	input		rs-files		1
+lab_r5_recovery	D+	/	#recovery	desktop	click	input	rs-nested	rs-carve-options		1
+lab_r5_recovery	D+	/	#recovery	desktop	click	summary		rs-filters	Saved filters	2
+lab_r5_recovery	D+	/	#recovery	desktop	click	summary		rs-match	Compare with known filenames	2
+lab_r5_recovery	D+	/	#recovery	desktop	click	summary		rs-review	Review selected paths	2
+lab_r5_recovery	D+	/	#recovery	desktop	click	summary		rs-sector-panel	Inspect source sectors	2
+lab_r5_recovery	D+	/	#recovery	desktop	click	summary		rs-tools	Methods and scan details	4
+lab_r5_recovery	D+	/	#recovery	mobile	click	button	rs-expand	rec	Hide destination	1
+lab_r5_recovery	D+	/	#recovery	mobile	click	button	rs-expand	rec	Show destination	1
+lab_r5_recovery_races	C	/	#recovery	desktop	change	input		rec		1
+lab_r5_recovery_races	C	/	#recovery	desktop	change	input		rs-files		1
+lab_r5_recovery_races	C	/	#recovery	desktop	click	button		rs-folders	Right ›	1
+lab_r5_recovery_races	C	/	#recovery	desktop	click	button	rs-more	rs-options	Size & date	1
+lab_r5_recovery_races	C	/	#recovery	desktop	click	button	rs-recover	rec	Recover selected (1)	1
+lab_r5_recovery_races	C	/	#recovery	desktop	click	button	rs-reset	rs-range	Reset filters	1
+lab_r5_recovery_races	C	/	#recovery	desktop	click	button	rs-scan	rec	Start scan	1
+lab_r5_recovery_races	C	/	#recovery	desktop	click	input		rec		1
+lab_r5_recovery_races	C	/	#recovery	desktop	click	input		rs-files		1
+lab_r5_recovery_races	Combined	/	#recovery	desktop	change	input		rec		1
+lab_r5_recovery_races	Combined	/	#recovery	desktop	change	input		rs-files		1
+lab_r5_recovery_races	Combined	/	#recovery	desktop	click	button		rs-folders	Right ›	1
+lab_r5_recovery_races	Combined	/	#recovery	desktop	click	button	rs-more	rs-options	Size & date	1
+lab_r5_recovery_races	Combined	/	#recovery	desktop	click	button	rs-recover	rec	Recover selected (1)	1
+lab_r5_recovery_races	Combined	/	#recovery	desktop	click	button	rs-reset	rs-range	Reset filters	1
+lab_r5_recovery_races	Combined	/	#recovery	desktop	click	button	rs-scan	rec	Start scan	1
+lab_r5_recovery_races	Combined	/	#recovery	desktop	click	input		rec		1
+lab_r5_recovery_races	Combined	/	#recovery	desktop	click	input		rs-files		1
+lab_r5_recovery_races	D+	/	#recovery	desktop	change	input		rec		1
+lab_r5_recovery_races	D+	/	#recovery	desktop	change	input		rs-files		1
+lab_r5_recovery_races	D+	/	#recovery	desktop	click	button		rs-folders	Right ›	1
+lab_r5_recovery_races	D+	/	#recovery	desktop	click	button	rs-more	rs-options	Size & date	1
+lab_r5_recovery_races	D+	/	#recovery	desktop	click	button	rs-recover	rec	Recover selected (1)	1
+lab_r5_recovery_races	D+	/	#recovery	desktop	click	button	rs-reset	rs-range	Reset filters	1
+lab_r5_recovery_races	D+	/	#recovery	desktop	click	button	rs-scan	rec	Start scan	1
+lab_r5_recovery_races	D+	/	#recovery	desktop	click	input		rec		1
+lab_r5_recovery_races	D+	/	#recovery	desktop	click	input		rs-files		1
+lab_r5_sort_profiles	C	/	#browser	desktop	click	a		rail	Settings	1
+lab_r5_sort_profiles	C	/	#browser	desktop	click	button		tree	Xel imports	1
+lab_r5_sort_profiles	C	/	#preferences	desktop	click	a		settings-menu	Performance	1
+lab_r5_sort_profiles	Combined	/	#browser	desktop	click	a		rail	Settings	1
+lab_r5_sort_profiles	Combined	/	#browser	desktop	click	button		tree	Xel imports	1
+lab_r5_sort_profiles	Combined	/	#preferences	desktop	click	a		settings-menu	Performance	1
+lab_r5_sort_profiles	D+	/	#browser	desktop	click	a		rail	Settings	1
+lab_r5_sort_profiles	D+	/	#browser	desktop	click	button		tree	Xel imports	1
+lab_r5_sort_profiles	D+	/	#preferences	desktop	click	a		settings-menu	Performance	1
+lab_r6_handoff	C	/archive	#image-detail-panel	desktop	change	input	unearth-inspection	unearth-options		1
+lab_r6_handoff	C	/archive	#image-detail-panel	desktop	change	textarea	unearth-references	unearth-options		1
+lab_r6_handoff	C	/archive	#image-detail-panel	desktop	click	button	unearth-search	image-detail-panel	Open Unearth recovery	2
+lab_r6_handoff	C	/archive	#image-detail-panel	desktop	click	input	unearth-inspection	unearth-options		1
+lab_r6_handoff	C	/archive	#image-detail-panel	desktop	click	summary		unearth-options	Optional Unearth recovery settings	1
+lab_r6_handoff	Combined	/archive	#image-detail-panel	desktop	change	input	unearth-inspection	unearth-options		1
+lab_r6_handoff	Combined	/archive	#image-detail-panel	desktop	change	textarea	unearth-references	unearth-options		1
+lab_r6_handoff	Combined	/archive	#image-detail-panel	desktop	click	button	unearth-search	image-detail-panel	Open Unearth recovery	2
+lab_r6_handoff	Combined	/archive	#image-detail-panel	desktop	click	input	unearth-inspection	unearth-options		1
+lab_r6_handoff	Combined	/archive	#image-detail-panel	desktop	click	summary		unearth-options	Optional Unearth recovery settings	1
+lab_r6_handoff	D+	/archive	#image-detail-panel	desktop	change	input	unearth-inspection	unearth-options		1
+lab_r6_handoff	D+	/archive	#image-detail-panel	desktop	change	textarea	unearth-references	unearth-options		1
+lab_r6_handoff	D+	/archive	#image-detail-panel	desktop	click	button	unearth-search	image-detail-panel	Open Unearth recovery	2
+lab_r6_handoff	D+	/archive	#image-detail-panel	desktop	click	input	unearth-inspection	unearth-options		1
+lab_r6_handoff	D+	/archive	#image-detail-panel	desktop	click	summary		unearth-options	Optional Unearth recovery settings	1
+lab_r6_mobile	C	/	#home	mobile	Enter	a		rail	Settings	1
+lab_r6_mobile	C	/	#home	mobile	Enter	button	menu	serverbar		1
+lab_r6_mobile	C	/	#home	mobile	Escape	a		rail	Dashboard	1
+lab_r6_mobile	C	/	#home	mobile	Space	button	menu	serverbar		1
+lab_r6_mobile	C	/	#home	mobile	click	a		rail	Settings	1
+lab_r6_mobile	C	/	#home	mobile	click	button	menu	serverbar		2
+lab_r6_mobile	C	/	#preferences	mobile	Enter	a		settings-menu	Folders	1
+lab_r6_mobile	C	/	#preferences	mobile	Enter	a		settings-menu	Storage pools	1
+lab_r6_mobile	C	/	#preferences	mobile	click	a		settings-menu	Folders	1
+lab_r6_mobile	C	/	#preferences	mobile	click	a		settings-menu	Storage pools	1
+lab_r6_mobile	C	/	#preferences/defaults	mobile	Enter	a		settings-menu	Diagnostics	1
+lab_r6_mobile	C	/	#preferences/defaults	mobile	click	a		settings-menu	Diagnostics	1
+lab_r6_mobile	C	/	#preferences/devices	mobile	Enter	a		settings-menu	Performance	1
+lab_r6_mobile	C	/	#preferences/devices	mobile	click	a		settings-menu	Performance	1
+lab_r6_mobile	C	/	#preferences/diagnostics	mobile	Enter	a		settings-menu	Setup guide	1
+lab_r6_mobile	C	/	#preferences/diagnostics	mobile	click	a		settings-menu	Setup guide	1
+lab_r6_mobile	C	/	#preferences/folders	mobile	Enter	a		settings-menu	Device history	1
+lab_r6_mobile	C	/	#preferences/folders	mobile	click	a		settings-menu	Device history	1
+lab_r6_mobile	C	/	#preferences/limits	mobile	Enter	a		settings-menu	Transfer defaults	1
+lab_r6_mobile	C	/	#preferences/limits	mobile	click	a		settings-menu	Transfer defaults	1
+lab_r6_mobile	Combined	/	#home	mobile	Enter	a		rail	Settings	1
+lab_r6_mobile	Combined	/	#home	mobile	Enter	button	menu	serverbar		1
+lab_r6_mobile	Combined	/	#home	mobile	Escape	a		rail	Dashboard	1
+lab_r6_mobile	Combined	/	#home	mobile	Space	button	menu	serverbar		1
+lab_r6_mobile	Combined	/	#home	mobile	click	a		rail	Settings	1
+lab_r6_mobile	Combined	/	#home	mobile	click	button	menu	serverbar		2
+lab_r6_mobile	Combined	/	#preferences	mobile	Enter	a		settings-menu	Folders	1
+lab_r6_mobile	Combined	/	#preferences	mobile	Enter	a		settings-menu	Storage pools	1
+lab_r6_mobile	Combined	/	#preferences	mobile	click	a		settings-menu	Folders	1
+lab_r6_mobile	Combined	/	#preferences	mobile	click	a		settings-menu	Storage pools	1
+lab_r6_mobile	Combined	/	#preferences/defaults	mobile	Enter	a		settings-menu	Diagnostics	1
+lab_r6_mobile	Combined	/	#preferences/defaults	mobile	click	a		settings-menu	Diagnostics	1
+lab_r6_mobile	Combined	/	#preferences/devices	mobile	Enter	a		settings-menu	Performance	1
+lab_r6_mobile	Combined	/	#preferences/devices	mobile	click	a		settings-menu	Performance	1
+lab_r6_mobile	Combined	/	#preferences/diagnostics	mobile	Enter	a		settings-menu	Setup guide	1
+lab_r6_mobile	Combined	/	#preferences/diagnostics	mobile	click	a		settings-menu	Setup guide	1
+lab_r6_mobile	Combined	/	#preferences/folders	mobile	Enter	a		settings-menu	Device history	1
+lab_r6_mobile	Combined	/	#preferences/folders	mobile	click	a		settings-menu	Device history	1
+lab_r6_mobile	Combined	/	#preferences/limits	mobile	Enter	a		settings-menu	Transfer defaults	1
+lab_r6_mobile	Combined	/	#preferences/limits	mobile	click	a		settings-menu	Transfer defaults	1
+lab_r6_mobile	D+	/	#home	mobile	Enter	a		rail	Settings	1
+lab_r6_mobile	D+	/	#home	mobile	Enter	button	menu	serverbar		1
+lab_r6_mobile	D+	/	#home	mobile	Escape	a		rail	Dashboard	1
+lab_r6_mobile	D+	/	#home	mobile	Space	button	menu	serverbar		1
+lab_r6_mobile	D+	/	#home	mobile	click	a		rail	Settings	1
+lab_r6_mobile	D+	/	#home	mobile	click	button	menu	serverbar		2
+lab_r6_mobile	D+	/	#preferences	mobile	Enter	a		settings-menu	Folders	1
+lab_r6_mobile	D+	/	#preferences	mobile	Enter	a		settings-menu	Storage pools	1
+lab_r6_mobile	D+	/	#preferences	mobile	click	a		settings-menu	Folders	1
+lab_r6_mobile	D+	/	#preferences	mobile	click	a		settings-menu	Storage pools	1
+lab_r6_mobile	D+	/	#preferences/defaults	mobile	Enter	a		settings-menu	Diagnostics	1
+lab_r6_mobile	D+	/	#preferences/defaults	mobile	click	a		settings-menu	Diagnostics	1
+lab_r6_mobile	D+	/	#preferences/devices	mobile	Enter	a		settings-menu	Performance	1
+lab_r6_mobile	D+	/	#preferences/devices	mobile	click	a		settings-menu	Performance	1
+lab_r6_mobile	D+	/	#preferences/diagnostics	mobile	Enter	a		settings-menu	Setup guide	1
+lab_r6_mobile	D+	/	#preferences/diagnostics	mobile	click	a		settings-menu	Setup guide	1
+lab_r6_mobile	D+	/	#preferences/folders	mobile	Enter	a		settings-menu	Device history	1
+lab_r6_mobile	D+	/	#preferences/folders	mobile	click	a		settings-menu	Device history	1
+lab_r6_mobile	D+	/	#preferences/limits	mobile	Enter	a		settings-menu	Transfer defaults	1
+lab_r6_mobile	D+	/	#preferences/limits	mobile	click	a		settings-menu	Transfer defaults	1
+lab_r6_state	C	/	#browser	mobile	change	input	explorer-name	folder-create		2
+lab_r6_state	C	/	#browser	mobile	click	button		files	New folder	2
+lab_r6_state	C	/	#browser	mobile	click	button		tree	Xel imports	1
+lab_r6_state	C	/	#browser	mobile	click	button	folder-cancel	folder-create	Cancel	1
+lab_r6_state	C	/	#browser	mobile	click	button	folder-submit	folder-create	Create folder	1
+lab_r6_state	C	/	#browser	mobile	click	button	sources-toggle	browser	Drives, images and destinations	2
+lab_r6_state	C	/	#browser	mobile	submit	form	folder-create	explorer-folder		1
+lab_r6_state	C	/	#jobs	desktop	change	input		transfers		1
+lab_r6_state	C	/	#jobs	desktop	click	button	clear-history	home	Clear all history	1
+lab_r6_state	C	/	#jobs	desktop	click	button	remove-selected	home	Remove selected	1
+lab_r6_state	C	/	#jobs	desktop	click	button	undo-history	home	Undo	2
+lab_r6_state	C	/	#jobs	desktop	click	input		transfers		1
+lab_r6_state	C	/	#preferences	desktop	click	button	rescan	pool-controls	Scan pools	1
+lab_r6_state	C	/	#preferences/folders	desktop	click	button		folders	Receipts	1
+lab_r6_state	C	/	#preferences/folders	desktop	click	button		locations	Forget shortcut	1
+lab_r6_state	C	/	#preferences/folders	desktop	click	button		locations	Receipts	1
+lab_r6_state	C	/	#preferences/folders	desktop	click	button	bookmark	folderBox	Save this destination	1
+lab_r6_state	C	/	#preferences/folders	desktop	click	button	up	folderBox	Up	1
+lab_r6_state	C	/archive	#image-detail-panel	desktop	click	button	cancel-image-delete	delete-dialog	Cancel	1
+lab_r6_state	C	/archive	#image-detail-panel	desktop	click	button	confirm-image-delete	delete-dialog	Delete image only	1
+lab_r6_state	C	/archive	#image-detail-panel	desktop	click	button	image-delete	image-actions	Delete image only	2
+lab_r6_state	C	/archive	#image-detail-panel	desktop	click	button	image-remove	image-actions	Remove from library	1
+lab_r6_state	C	/archive	#library-panel	desktop	click	button		removed-list	Restore listing	1
+lab_r6_state	C	/archive	#library-panel	desktop	click	summary		removed-images	Removed from library	1
+lab_r6_state	Combined	/	#browser	mobile	change	input	explorer-name	folder-create		2
+lab_r6_state	Combined	/	#browser	mobile	click	button		files	New folder	2
+lab_r6_state	Combined	/	#browser	mobile	click	button		tree	Xel imports	1
+lab_r6_state	Combined	/	#browser	mobile	click	button	folder-cancel	folder-create	Cancel	1
+lab_r6_state	Combined	/	#browser	mobile	click	button	folder-submit	folder-create	Create folder	1
+lab_r6_state	Combined	/	#browser	mobile	click	button	sources-toggle	browser	Drives, images and destinations	2
+lab_r6_state	Combined	/	#browser	mobile	submit	form	folder-create	explorer-folder		1
+lab_r6_state	Combined	/	#jobs	desktop	change	input		transfers		1
+lab_r6_state	Combined	/	#jobs	desktop	click	button	clear-history	home	Clear all history	1
+lab_r6_state	Combined	/	#jobs	desktop	click	button	remove-selected	home	Remove selected	1
+lab_r6_state	Combined	/	#jobs	desktop	click	button	undo-history	home	Undo	2
+lab_r6_state	Combined	/	#jobs	desktop	click	input		transfers		1
+lab_r6_state	Combined	/	#preferences	desktop	click	button	rescan	pool-controls	Scan pools	1
+lab_r6_state	Combined	/	#preferences/folders	desktop	click	button		folders	Receipts	1
+lab_r6_state	Combined	/	#preferences/folders	desktop	click	button		locations	Forget shortcut	1
+lab_r6_state	Combined	/	#preferences/folders	desktop	click	button		locations	Receipts	1
+lab_r6_state	Combined	/	#preferences/folders	desktop	click	button	bookmark	folderBox	Save this destination	1
+lab_r6_state	Combined	/	#preferences/folders	desktop	click	button	up	folderBox	Up	1
+lab_r6_state	Combined	/archive	#image-detail-panel	desktop	click	button	cancel-image-delete	delete-dialog	Cancel	1
+lab_r6_state	Combined	/archive	#image-detail-panel	desktop	click	button	confirm-image-delete	delete-dialog	Delete image only	1
+lab_r6_state	Combined	/archive	#image-detail-panel	desktop	click	button	image-delete	image-actions	Delete image only	2
+lab_r6_state	Combined	/archive	#image-detail-panel	desktop	click	button	image-remove	image-actions	Remove from library	1
+lab_r6_state	Combined	/archive	#library-panel	desktop	click	button		removed-list	Restore listing	1
+lab_r6_state	Combined	/archive	#library-panel	desktop	click	summary		removed-images	Removed from library	1
+lab_r6_state	D+	/	#browser	mobile	change	input	explorer-name	folder-create		2
+lab_r6_state	D+	/	#browser	mobile	click	button		files	New folder	2
+lab_r6_state	D+	/	#browser	mobile	click	button		tree	Xel imports	1
+lab_r6_state	D+	/	#browser	mobile	click	button	folder-cancel	folder-create	Cancel	1
+lab_r6_state	D+	/	#browser	mobile	click	button	folder-submit	folder-create	Create folder	1
+lab_r6_state	D+	/	#browser	mobile	click	button	sources-toggle	browser	Drives, images and destinations	2
+lab_r6_state	D+	/	#browser	mobile	submit	form	folder-create	explorer-folder		1
+lab_r6_state	D+	/	#jobs	desktop	change	input		transfers		1
+lab_r6_state	D+	/	#jobs	desktop	click	button	clear-history	home	Clear all history	1
+lab_r6_state	D+	/	#jobs	desktop	click	button	remove-selected	home	Remove selected	1
+lab_r6_state	D+	/	#jobs	desktop	click	button	undo-history	home	Undo	2
+lab_r6_state	D+	/	#jobs	desktop	click	input		transfers		1
+lab_r6_state	D+	/	#preferences	desktop	click	button	rescan	pool-controls	Scan pools	1
+lab_r6_state	D+	/	#preferences/folders	desktop	click	button		folders	Receipts	1
+lab_r6_state	D+	/	#preferences/folders	desktop	click	button		locations	Forget shortcut	1
+lab_r6_state	D+	/	#preferences/folders	desktop	click	button		locations	Receipts	1
+lab_r6_state	D+	/	#preferences/folders	desktop	click	button	bookmark	folderBox	Save this destination	1
+lab_r6_state	D+	/	#preferences/folders	desktop	click	button	up	folderBox	Up	1
+lab_r6_state	D+	/archive	#image-detail-panel	desktop	click	button	cancel-image-delete	delete-dialog	Cancel	1
+lab_r6_state	D+	/archive	#image-detail-panel	desktop	click	button	confirm-image-delete	delete-dialog	Delete image only	1
+lab_r6_state	D+	/archive	#image-detail-panel	desktop	click	button	image-delete	image-actions	Delete image only	2
+lab_r6_state	D+	/archive	#image-detail-panel	desktop	click	button	image-remove	image-actions	Remove from library	1
+lab_r6_state	D+	/archive	#library-panel	desktop	click	button		removed-list	Restore listing	1
+lab_r6_state	D+	/archive	#library-panel	desktop	click	summary		removed-images	Removed from library	1

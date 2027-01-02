@@ -1,0 +1,12 @@
+PASS folder cancel, make, bookmark, up, forget, rescan C
+PASS transfer selection, hide, undo, clear and undo, bytes preserved C
+PASS restore listing, cancel, delete only generated image C
+PASS folder cancel, make, bookmark, up, forget, rescan D+
+PASS transfer selection, hide, undo, clear and undo, bytes preserved D+
+PASS restore listing, cancel, delete only generated image D+
+PASS folder cancel, make, bookmark, up, forget, rescan Combined
+PASS transfer selection, hide, undo, clear and undo, bytes preserved Combined
+PASS restore listing, cancel, delete only generated image Combined
+PASS C mobile keyboard, Escape, seven settings, width, Back, reload, focus
+PASS D+ mobile keyboard, Escape, seven settings, width, Back, reload, focus
+PASS Combined mobile keyboard, Escape, seven settings, width, Back, reload, focus
