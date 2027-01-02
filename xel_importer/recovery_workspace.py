@@ -817,7 +817,7 @@ class Task(threading.Thread):
                         for e in entries:
                             pos=e['offset']-start
                             stop=pos+e['bytes']
-                            if e['offset']<0 or stop<=0 or stop>len(block):
+                            if e['offset']<0 or e['bytes']<=0 or stop<=0 or start+stop>self.size or pos>=len(block):
                                 raise ImportDenied('Invalid signature range in scan checkpoint.')
                             # A header may precede the retained window. Hash
                             # that prefix through the same authorized reader,
@@ -829,6 +829,14 @@ class Task(threading.Thread):
                                 digest.update(scan.read(reader,start+pos,length))
                                 pos+=length
                             digest.update(memoryview(block)[pos:stop])
+                            # A RIFF header declares its length up front. A valid
+                            # file can continue beyond this detector window.
+                            tail=len(block)
+                            while tail<stop:
+                                self.check()
+                                length=min(stop-tail,scan.BLOCK)
+                                digest.update(scan.read(reader,start+tail,length))
+                                tail+=length
                             e['sha256']=digest.hexdigest()
                         self.checkpoint['signature']=state
                         self.store('File signature',entries,checkpoint=self.checkpoint)
