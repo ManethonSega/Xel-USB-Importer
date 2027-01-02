@@ -806,8 +806,20 @@ class Task(threading.Thread):
                                      self.photo_subset([(os.path.splitext(e['path'][-1])[1],None)])]
                         for e in entries:
                             pos=e['offset']-start
-                            if pos>=0 and pos+e['bytes']<=len(block):
-                                e['sha256']=hashlib.sha256(memoryview(block)[pos:pos+e['bytes']]).hexdigest()
+                            stop=pos+e['bytes']
+                            if e['offset']<0 or stop<=0 or stop>len(block):
+                                raise ImportDenied('Invalid signature range in scan checkpoint.')
+                            # A header may precede the retained window. Hash
+                            # that prefix through the same authorized reader,
+                            # then reuse the in-memory tail without copying.
+                            digest=hashlib.sha256()
+                            while pos<0:
+                                self.check()
+                                length=min(-pos,scan.BLOCK)
+                                digest.update(scan.read(reader,start+pos,length))
+                                pos+=length
+                            digest.update(memoryview(block)[pos:stop])
+                            e['sha256']=digest.hexdigest()
                         self.checkpoint['signature']=state
                         self.store('File signature',entries,checkpoint=self.checkpoint)
                         if entries and bridge:
@@ -912,6 +924,7 @@ class Task(threading.Thread):
                 methods[label]=previous[label]
                 return
             self.status['stage']=label
+            methods[label]='Running'
             try:
                 result=fn()
                 methods[label]='Finished' if result is None else result
@@ -1020,7 +1033,18 @@ class Task(threading.Thread):
                         attempt('FAT16 free space' if len(volumes)==1 else 'FAT16 free space '+volume.id,free)
                 else:methods['FAT16 free space']='Skipped. Requires supported FAT16 and PhotoRec.'
         automatic=advanced and native_recovery.available() and unearth_recovery.available()
-        if mode=='ue_lost' or (automatic and not any(v.slice.length==self.size and v.status=='readable' for v in reader.volumes)):
+        if automatic:
+            # Records are indexed first so a carved duplicate can retain its
+            # named entry. Free ranges are scoped to a single verified slice.
+            planned=[v for v in readable if v.filesystem in native_recovery.UNEARTH_LABELS]
+            if not planned:methods['Unearth free space']='Skipped. No readable allocation map.'
+            for v in planned:methods['Unearth free space '+v.id]='Scheduled'
+            methods['Unearth signatures']='Scheduled'
+            for v in planned:
+                attempt('Unearth free space '+v.id,lambda v=v:self.carve_ue(reader,v))
+        elif advanced:
+            methods['Unearth signatures']='Unavailable. Requires the supervised Unearth engine.'
+        if mode=='ue_lost' or (automatic and not any(v.slice.length==self.size and v.status=='readable' for v in getattr(reader,'volumes',()))):
             attempt('Unearth lost volumes',lambda:self.lost_ue(reader))
         if mode=='ue_scan' or automatic:
             attempt('Unearth signatures',lambda:self.carve_ue(reader))

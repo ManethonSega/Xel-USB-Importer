@@ -251,14 +251,24 @@ def ext4_buttons(page,app,output,method):
     page.locator('#unearth-options summary').click()
     page.locator('#unearth-references').fill('deleted.txt:'+str(len(text))+':'+hashlib.sha256(text).hexdigest())
     page.locator('#unearth-inspection').check()
-    submit(page,'unearth-search','/search/start-unearth')
-    expect(page.locator('#scan-state')).to_have_text('Unearth candidate search complete',timeout=75000)
-    records=submit(page,'signature-search','/search/status')
-    assert records['unearth_reference_count']==1 and records['unearth_inspection']
-    assert len(records['entries'])==1, str(records)[:600]
-    page.locator('#select-shown').click()
-    page.locator('#recovery-name').fill('LinuxRecovered')
-    page.locator('#recover-start').click()
+    page.locator('#unearth-search').click()
+    def el(k):return page.locator('#rs-'+k)
+    expect(el('source')).to_have_value(key,timeout=30000)
+    expect(el('manual')).to_have_value('unearth')
+    expect(el('inspection')).to_be_checked()
+    expect(el('references')).to_have_value('deleted.txt:'+str(len(text))+':'+hashlib.sha256(text).hexdigest())
+    with page.expect_response(lambda r:r.url.endswith('/api/recovery') and
+                               r.request.post_data_json.get('action')=='scan') as outgoing:
+        el('run').click()
+    payload=outgoing.value.request.post_data_json
+    assert outgoing.value.ok and len(payload['references'])==1 and payload['inspection'] is True
+    expect(el('status')).to_contain_text('Search finished',timeout=90000)
+    expect(el('methods')).to_contain_text('Unearth volume-01 · Finished')
+    el('all').click()
+    expect(el('selected')).to_contain_text('1 selected')
+    el('folder').fill('LinuxRecovered')
+    el('recover').click()
+    expect(el('status')).to_contain_text('Recovery complete',timeout=30000)
     def saved():
         return [p for p in (output/'LinuxRecovered').rglob('*') if p.is_file() and not p.name.startswith(".xel-")]
     paths=until(saved,bool,60)

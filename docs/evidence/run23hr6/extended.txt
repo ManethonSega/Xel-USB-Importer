@@ -1,0 +1,11 @@
+PASS 3 independent PNG hashes, real PhotoRec, catalog payloads, batches [3] late link rejected, source unchanged bf43e21ed3a7bff90efadf1098e4c424ca368e92d6f112f0ad7fcaba7954946d
+PASS 2051 independent PNG hashes, real PhotoRec, catalog payloads, batches [512, 512, 512, 512, 3] late link rejected, source unchanged a2d4aed3c8905e64e5e088fe84f60f7b6e8554bdcee9b66b2067f0d9afc19fc4
+EXPECTED ddrescue Missing GNU ddrescue map. Keep the partial and restore the original job map.
+EXPECTED xel The drive and the previous copy differ. No file was replaced.
+PASS 99 GiB sparse Xel partial rechecked, 3 MiB appended, full readback, same inode 06d03df3055a4fc5c76d1647558ab303f09664093a0cd53bc28843475d13bbec 811040
+PASS C 513 MiB, 3 copies including a split file, 1 exact export, 131 references, 2 possible names 131343 cef52732e92b34527a66078a6618d4c636b5885879566466b3a8c85376d221b7
+PASS D+ 513 MiB, 3 copies including a split file, 1 exact export, 131 references, 2 possible names 131343 cef52732e92b34527a66078a6618d4c636b5885879566466b3a8c85376d221b7
+PASS Combined 513 MiB, 3 copies including a split file, 1 exact export, 131 references, 2 possible names 131343 cef52732e92b34527a66078a6618d4c636b5885879566466b3a8c85376d221b7
+PASS C legacy handoff, explicit options, Back, default options, refresh, no automatic scan
+PASS D+ legacy handoff, explicit options, Back, default options, refresh, no automatic scan
+PASS Combined legacy handoff, explicit options, Back, default options, refresh, no automatic scan

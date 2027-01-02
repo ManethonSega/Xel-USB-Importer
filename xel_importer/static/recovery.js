@@ -242,6 +242,15 @@ window.XelRecovery=(()=>{
         el("tools").open=true;
         el("manual").value="unearth";
         el("manual").onchange();
+        if(params.get("options")==="1"){
+          const raw=sessionStorage.getItem("xel-une-options");
+          sessionStorage.removeItem("xel-une-options");
+          const opts=raw&&JSON.parse(raw);
+          if(opts?.image===source()&&typeof opts.refs==="string"){
+            el("references").value=opts.refs;
+            el("inspection").checked=opts.inspection===true;
+          }else error(Error("The prior options expired. Check your references before starting."));
+        }
         label("note","Review your Unearth options and choose Run this method.");
       }
       el("root").replaceChildren(...latest.destinations.filter(d=>d.free!=null).map(d=>new Option(d.label+" · "+size(d.free)+" free",d.id)));

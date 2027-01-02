@@ -6,7 +6,9 @@
 
 **Open.** Each entry below retains its original acceptance scenario. Missing proof keeps a requirement open. Generated USB providers are useful for workflow regressions. They do not prove physical drive behavior. C is the dedicated card, D+ uses standard USB, and Combined must exercise each independently. No dedicated VM controls apply to standalone D+.
 
-[R5 register](R5_CHECKS.md) · [Screenshots](screenshots/run23hr6/README.md) · [91 focused cases](evidence/run23hr6/unit.txt) · [Browser results](evidence/run23hr6/browser.txt) · [Boundary and interruption tests](evidence/run23hr6/large-and-interrupted.txt) · [Registry](evidence/run23hr6/registry.tsv)
+[R5 register](R5_CHECKS.md) · [Screenshots](screenshots/run23hr6/README.md) · [93 focused cases](evidence/run23hr6/unit.txt) · [Browser results](evidence/run23hr6/browser.txt) · [Boundary and interruption tests](evidence/run23hr6/large-and-interrupted.txt) · [Registry](evidence/run23hr6/registry.tsv)
+
+[Extra large-file, PhotoRec, reference and navigation checks](evidence/run23hr6/extended.txt) · [Progress replay](evidence/run23hr6/reattach.txt)
 
 ### Audit findings
 
@@ -22,10 +24,15 @@
 Use a disposable checkout, the project test dependencies, the compiled reader on PATH, a test Chromium executable and PhotoRec. Set PYTHONPATH to the project root and tests. The browser scripts accept TEST_CHROMIUM, EXPLORER_GALLERY and RECOVERY_GALLERY. The density test needs more than 8.5 GiB of disposable free space. Nothing in this lab is an installation requirement.
 
 ```sh
-python -m unittest -v test_r6_paths test_r6_limits test_r6_photorec test_r5_batches test_r5_audit test_run20_recovery test_unearth_integration test_r5_recovery test_run23 test_recovery_scan test_r5_fulfillment test_run21_media
+python -m unittest -v test_r6_plan test_r6_paths test_r6_limits test_r6_photorec test_r5_batches test_r5_audit test_run20_recovery test_unearth_integration test_r5_recovery test_run23 test_recovery_scan test_r5_fulfillment test_run21_media
 python tests/lab_r6_boundary.py
 python tests/lab_r6_dense.py
 python tests/lab_r6_interrupt.py
+python tests/lab_r6_sparse.py
+python tests/lab_r6_many.py
+python tests/lab_r6_references.py
+python tests/lab_r6_handoff.py
+python tests/lab_r6_progress.py
 python tests/lab_r5_recovery.py
 python tests/lab_r5_drive_actions.py --live
 python tests/lab_r5_drive_actions.py
@@ -106,7 +113,7 @@ Expose the same supported methods for live C and D+ sources and registered image
 
 ### R6-04 | Unify the old and new interfaces
 
-**Qualification pending.** Managed Unearth link opens the recovery page. The old explicit ext4 options still use the legacy archive service. Full legacy URL migration remains open.
+**Qualification pending.** The managed legacy link now carries explicit references and inspection choices into Recovery through one-use tab storage. Back, defaults, refresh and no accidental job passed in three modes with advertised availability simulated. Old reports and the fallback for unavailable tab storage retain the old service. Full saved-report migration is open.
 
 Route the legacy ext4 action, image library, Connected drives and existing bookmarks into the current recovery service. Preserve explicit engine and volume choices. Keep Explorer for normal files.
 
@@ -190,7 +197,7 @@ Replace the 2 MiB whole-report read, 512-file stop and 1,024-row and tree stops.
 
 ### R6-12 | Drain PhotoRec output continuously
 
-**Qualification pending.** Removed count-based rejection and isolated Dovecot detection. The 2,051-entry adapter test is distinct from a native scan. Rotation during an active native process remains open.
+**Qualification pending.** The real local PhotoRec binary recovered 2,051 generated PNG files. The adapter returned four batches of 512 plus three. All payloads matched their original bytes. A late symlink failed preflight. Rotation before native process exit and recovery from interruption in this phase are open.
 
 Remove cumulative staging node and inode stops. Rotate private batches only after files close. Separate report files from candidates. Retain path, file type and link checks. Track disk space, quota and user cancellation.
 
@@ -208,7 +215,7 @@ Audit engine options, helpers, database, HTTP, previews and exports for fixed si
 
 ### R6-14 | Generalize ext4 reference matching
 
-**Qualification pending.** Browser sent 72 manifest rows including Unicode and competing paths. Exact size and digest preserve ambiguous alternatives. This matches discovered bytes and does not search arbitrary raw fragments.
+**Qualification pending.** The 513 MiB reference replay found a missing hash when a file crossed a read window. Xel now streams the missing prefix through the authorized reader. All three modes matched three copies to two possible names out of 131 references and exported one exact file of 131,343 bytes. This uses discovered content. It does not reconstruct missing extents.
 
 Keep the existing text method. Add a streamed manifest for any number of trusted path, size and digest references. Support Unicode, binary, extensionless, multiblock and large files on large volumes. Remove dependence on name tokens.
 
@@ -292,7 +299,7 @@ Read deleted filesystem records first. Show original paths as soon as possible. 
 
 ### R6-22 | Advanced recovery
 
-**Qualification pending.** Per-method reporting and completed-stage checkpoints exist. Test a complete mixed image with one failing native worker and a resumed scan. Advanced does not yet run every possible scope automatically.
+**Qualification pending.** Advanced also schedules the Unearth free-space scan on each eligible volume. Planner tests force one missing map, retain other completed scopes and mark the search incomplete. Check mixed actual volumes and restart with a worker interruption.
 
 Automatically plan compatible work per volume across The Sleuth Kit, Unearth, PhotoRec, Xel and the existing partition tools. Show scheduled, running, completed, unavailable, incomplete and failed methods with reasons.
 
@@ -361,7 +368,7 @@ Persist the engine, map version, source identity, geometry, destination identity
 
 ### R6-29 | Respect existing partials
 
-**Qualification pending.** 99 GiB sparse partial observed. A different prefix was rejected on a dense test. External Unearth maps, corrupt map recovery and a full 99 GiB upgrade and resume are unverified.
+**Qualification pending.** The 99 GiB sparse Xel partial was checked end to end, extended by 3 MiB and read back with its inode intact. A wrong source and absent ddrescue map were refused. External Unearth maps, stale map reconciliation and full installer migration still need qualification.
 
 Keep each R5 partial with its original writer. Support existing Xel prefix checkpoints, ddrescue maps and native Unearth resume maps. Recover valid progress from corroborated records. Preserve an unmatched partial for inspection.
 
@@ -370,7 +377,7 @@ Keep each R5 partial with its original writer. Support existing Xel prefix check
 
 ### R6-30 | Show one truthful progress bar
 
-**Qualification pending.** One bar and distinct counters remain. Reused data verified through interruptions. Replay the exact 931.5 GiB browser example with reattachment.
+**Qualification pending.** One progress bar showed 369.6 GiB of 931.5 GiB and 39.7% across reloads at two viewport sizes on four provider routes. Responses were synthetic. The disk writer verified the 99 GiB prefix separately. A packaged replay with damaged ranges remains open.
 
 Count unique durable image bytes across attempts. Show reused data, current speed, elapsed time, retries and missing ranges separately. Keep transfers, reports, image-first chaining and partial coverage visible.
 

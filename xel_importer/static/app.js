@@ -1171,9 +1171,20 @@ q("find-partition").onclick=()=>run(async()=>{
 q("photorec-whole").onclick=()=>run(()=>scanAction("start-native-whole"));
 q("photorec-free").onclick=()=>run(()=>scanAction("start-native-free"));
 q("unearth-search").onclick=()=>{
-  // Preserve the original explicit ext4 inspection and its stored reports.
-  if(document.body.dataset.managed&&!q("unearth-references").value.trim()&&!q("unearth-inspection").checked){
-    location.assign("/?recover="+encodeURIComponent(currentImage.id)+"&method=unearth#recovery");
+  // Named references stay in this tab and out of server logs and history.
+  if(document.body.dataset.managed){
+    const refs=q("unearth-references").value,inspection=q("unearth-inspection").checked;
+    let handoff="";
+    if(refs.trim()||inspection){
+      try{
+        sessionStorage.setItem("xel-une-options",JSON.stringify({image:currentImage.id,refs,inspection}));
+        handoff="&options=1";
+      }catch{
+        // Preserve the original inspection route if tab storage is unavailable.
+        return run(()=>scanAction("start-unearth"));
+      }
+    }
+    location.assign("/?recover="+encodeURIComponent(currentImage.id)+"&method=unearth"+handoff+"#recovery");
     return;
   }
   return run(()=>scanAction("start-unearth"));

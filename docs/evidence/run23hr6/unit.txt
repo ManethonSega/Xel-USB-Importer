@@ -1,5 +1,7 @@
+test_scopes_and_retry (test_r6_plan.Advanced.test_scopes_and_retry) ... ok
 test_extend_fast (test_r6_paths.Paths.test_extend_fast) ... ok
 test_fat12_deleted_payload (test_r6_paths.Paths.test_fat12_deleted_payload) ... ok
+test_only_imager_can_nonblock_lock (test_r6_paths.Paths.test_only_imager_can_nonblock_lock) ... ok
 test_qualified_media_error_and_disconnect (test_r6_paths.Paths.test_qualified_media_error_and_disconnect) ... ok
 test_report_bounds_and_digest (test_r6_paths.Paths.test_report_bounds_and_digest) ... ok
 test_candidate_count (test_r6_limits.NativeReportLimits.test_candidate_count) ... ok
@@ -91,6 +93,6 @@ test_media_filter_allows_threads_without_allowing_process_clone (test_run21_medi
 test_preview_pipe_streams_beyond_diagnostic_budget (test_run21_media.Run21MediaTests.test_preview_pipe_streams_beyond_diagnostic_budget) ... skipped 'Confined FFmpeg unavailable'
 
 ----------------------------------------------------------------------
-Ran 91 tests in 55.428s
+Ran 93 tests in 48.919s
 
 OK (skipped=2)

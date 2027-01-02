@@ -70,7 +70,8 @@ async def exercise(method, kind, data, modes):
                     else:
                         entry=next(e for e in r['entries'] if e['name'].endswith('.png'))
                         if mode=='advanced':
-                            assert {'File signature','PhotoRec','PhotoRec free space'}<=set(entry['methods']),entry
+                            assert labels['Unearth free space volume-01']=='Finished',labels
+                            assert {'File signature','PhotoRec','PhotoRec free space','Unearth free space','Unearth signatures'}<=set(entry['methods']),entry
                         sel=[entry['id']]
                         saved=call('save',session=session,name=mode,selected=sel,query='.png')['session']
                         assert call('results',session=saved)['selected']==sel
