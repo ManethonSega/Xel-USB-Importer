@@ -140,6 +140,7 @@ window.XelRecovery=(()=>{
   };
   el("manual").onchange=()=>{
     label("help",help[el("manual").value]);
+    el("photo-options").hidden=!["photorec","free"].includes(el("manual").value);
     el("carve-options").hidden=!["ue_free","ue_scan"].includes(el("manual").value);
     el("reference-options").hidden=el("manual").value!=="unearth";
   };el("manual").onchange();
@@ -222,7 +223,8 @@ window.XelRecovery=(()=>{
   async function enter(){
     const token=++opening,job=pendingJob;pendingJob=null;
     try{
-      const pick=pending||new URLSearchParams(location.search).get("recover")||source();
+      const params=new URLSearchParams(location.search);
+      const pick=pending||params.get("recover")||source();
 
       pending="";
       const old=source(),dest=el("root").value;
@@ -236,6 +238,12 @@ window.XelRecovery=(()=>{
       if(pick&&!source()){reset();error(Error("Original source unavailable. Choose a connected drive or saved image."));}
       if(new URLSearchParams(location.search).has("recover"))history.replaceState(null,"","/#recovery");
       if(source()!==old||!run||job)reset();
+      if(params.get("recover")===source()&&params.get("method")==="unearth"){
+        el("tools").open=true;
+        el("manual").value="unearth";
+        el("manual").onchange();
+        label("note","Review your Unearth options and choose Run this method.");
+      }
       el("root").replaceChildren(...latest.destinations.filter(d=>d.free!=null).map(d=>new Option(d.label+" · "+size(d.free)+" free",d.id)));
       if([...el("root").options].some(o=>o.value===(dest||root)))el("root").value=dest||root;
       if(!prefix||dest!==el("root").value)await folders([]);
@@ -425,7 +433,8 @@ window.XelRecovery=(()=>{
       if(mode)mode.checked=true;
       else el("manual").value=r.mode;
       const options=r.scanOptions||{};
-      el("ue-types").value=options.types||"";
+      el("ue-types").value=r.mode.startsWith("ue_")?options.types||"":"";
+      el("photo-types").value=["photorec","free"].includes(r.mode)?options.types||"":"";
       el("nested").checked=!!options.nested;
       el("references").value=(options.references||[]).join("\n");
       el("inspection").checked=!!options.inspection;
@@ -472,6 +481,7 @@ window.XelRecovery=(()=>{
   bind("run",()=>{
     const mode=el("manual").value;
     const opts=mode==="unearth"?{references:el("references").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),inspection:el("inspection").checked}:{};
+    if(["photorec","free"].includes(mode))opts.types=el("photo-types").value.replace(/\s/g,"");
     if(["ue_scan","ue_free"].includes(mode))Object.assign(opts,{types:el("ue-types").value.replace(/\s/g,""),nested:el("nested").checked});
     return start("scan",{...binding(),mode,...opts});
   });

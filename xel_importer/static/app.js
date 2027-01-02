@@ -934,6 +934,7 @@ async function renderImage(i,openEpoch){
   q("signature-search").textContent=i.scan_updated?"Review saved search":"Search by signature";
   const eligible=i.availability?.eligible===true;
   for(const id of ["photorec-whole","photorec-free","find-partition"]){q(id).hidden=!i.native_recovery_available;q(id).disabled=!eligible;}
+  if(document.body.dataset.managed)q("unearth-search").textContent="Open Unearth recovery";
   q("unearth-search").hidden=!i.unearth_candidate_available;q("unearth-search").disabled=!eligible;
   q("unearth-options").hidden=!i.unearth_candidate_available;
   q("unearth-options").open=false;q("unearth-references").value="";q("unearth-inspection").checked=false;
@@ -1169,7 +1170,14 @@ q("find-partition").onclick=()=>run(async()=>{
 });
 q("photorec-whole").onclick=()=>run(()=>scanAction("start-native-whole"));
 q("photorec-free").onclick=()=>run(()=>scanAction("start-native-free"));
-q("unearth-search").onclick=()=>run(()=>scanAction("start-unearth"));
+q("unearth-search").onclick=()=>{
+  // Preserve the original explicit ext4 inspection and its stored reports.
+  if(document.body.dataset.managed&&!q("unearth-references").value.trim()&&!q("unearth-inspection").checked){
+    location.assign("/?recover="+encodeURIComponent(currentImage.id)+"&method=unearth#recovery");
+    return;
+  }
+  return run(()=>scanAction("start-unearth"));
+};
 q("scan-switch").onclick=()=>run(()=>scanAction(scanSnapshot.running?"pause":scanSnapshot.backend==="tsk+unearth"?"start-unearth":scanSnapshot.backend==="photorec"?"start-native-"+scanSnapshot.native_mode:"start"));
 const categories=["Pictures","Video","Audio","Documents","Archives","Other files"];
 const categoryArt=["photo","film","music","file","package","copy"];

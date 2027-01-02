@@ -136,6 +136,13 @@ def scan_options(types="",nested=False):
     return types,nested
 
 
+def supports_mail(exe):
+    # TestDisk 7.1 has no such parser. An unknown fileopt token silently
+    # stops its command parser before it reaches "search".
+    with open(exe,"rb") as binary:
+        return b"dovecot\0" in binary.read()
+
+
 def _child(kind,inp,work,mode,*broker_args):
     root=_stage()
     inp,work=Path(inp),Path(work)
@@ -150,10 +157,10 @@ def _child(kind,inp,work,mode,*broker_args):
                 or marker.is_symlink() or marker.read_text()!=str(work)
                 or work.stat().st_uid!=os.geteuid() or work.stat().st_mode&0o077):
             raise SourceDenied("Invalid private recovery output directory")
-    classic=mode in ("whole-classic","free-classic","continuous-classic")
-    if classic:
+    mail=mode in ("whole-mail","free-mail","continuous-mail")
+    if mail:
         if kind!="photorec":raise SourceDenied("Invalid compatibility scan")
-        mode=mode.removesuffix("-classic")
+        mode=mode.removesuffix("-mail")
     if mode=="continuous":
         if kind!="photorec" or not external:raise SourceDenied("Invalid continuous PhotoRec stage")
         inp=work.parent/"source.dd"
@@ -186,6 +193,7 @@ def _child(kind,inp,work,mode,*broker_args):
     else:
         if broker_args:raise SourceDenied("Unexpected native worker arguments")
         exe=tool(kind) if kind!="probe" else None
+    with_mail=kind=="photorec" and supports_mail(exe)
     lib=ctypes.CDLL("libseccomp.so.2")
     if not external:resource.setrlimit(resource.RLIMIT_CPU,(60,60))
     _landlock(inp,work,exe);_seccomp(lib)
@@ -213,7 +221,12 @@ def _child(kind,inp,work,mode,*broker_args):
         args=[exe,"/debug","/log","/cmd",str(inp),"partition_i386,analyze,search"]
     elif kind=="photorec" and mode in ("whole","free"):
         options="options,keep_corrupted_file_no,fileopt,everything,enable"
-        if classic:options="options,keep_corrupted_file_no,fileopt,everything,disable,jpg,enable,pdf,enable,png,enable"
+        # Zero-filled regions trigger the weak Dovecot header and shadow
+        # adjacent real headers. Never let it compete with other detectors.
+        if with_mail:options+=",dovecot,disable"
+        if mail:
+            if not with_mail:raise SourceDenied("PhotoRec has no Dovecot detector")
+            options="options,keep_corrupted_file_no,fileopt,everything,disable,dovecot,enable"
         fixed=("partition_none,"+options+",wholespace,search" if mode=="whole" else
                "partition_i386,"+options+",1,freespace,search")
         args=[exe,"/log","/d",str(work/"carved"),"/cmd",str(inp),fixed]
@@ -303,6 +316,9 @@ def _outputs(work,mode,*,on_batch=None):
                     results=[];total=0
 
             data=_read_regular(p,None)
+            # Pure padding (exactly 80 KiB of zeroes) fails Dovecot's
+            # second header check even when PhotoRec emits a partial file.
+            if ext==".dovecot" and not recovery_data.nonzero(data):continue
             headers={".pdf":b"%PDF-",".png":b"\x89PNG\r\n\x1a\n",".jpg":b"\xff\xd8\xff",".jpeg":b"\xff\xd8\xff"}
             if not data or (ext in headers and data[:len(headers[ext])]!=headers[ext]):raise SourceDenied("Native candidate signature does not match the allowed extension")
             total+=len(data);results.append((ext,data))
@@ -335,12 +351,7 @@ def execute(kind,data,mode,authorized=lambda:True,*,references=(),inspection=Fal
     """Fixed bounded detached staging, return validated bytes, not paths."""
     if type(data) is not bytes or not 0<len(data)<=MAX_INPUT or (kind!="probe" and len(data)%512):
         raise SourceDenied("Native detached recovery input exceeds supported size or geometry")
-    rows=_execute(kind,data,mode,authorized,references=references,inspection=inspection,on_batch=on_batch)
-    if kind=="photorec" and not rows and mode in ("whole","free") and authorized():
-        # A broad search can mask image headers with overlapping signatures.
-        # Retry the original pass in exactly the requested scope on empty output.
-        return _execute(kind,data,mode+"-classic",authorized,on_batch=on_batch)
-    return rows
+    return _execute(kind,data,mode,authorized,references=references,inspection=inspection,on_batch=on_batch)
 
 
 def execute_unearth_stream(source,slice_,authorized,*,filesystem="ext4",references=(),inspection=False):
@@ -524,8 +535,32 @@ def _execute(kind,data,mode,authorized,broker=None,*,references=(),inspection=Fa
             def publish(batch):
                 if not authorized():raise SourceDenied("Saved image authorization changed")
                 on_batch(batch)
-            return json.loads(out) if kind=="probe" else _outputs(
-                work,mode,on_batch=publish if on_batch is not None else None)
+            if kind=="probe":return json.loads(out)
+            emit=publish if on_batch is not None else None
+            results=_outputs(work,mode,on_batch=emit)
+            if kind!="photorec" or not supports_mail(tool("photorec")):return results
+            if not copy_source and bytes(81920) not in data:return results
+            if not authorized():raise SourceDenied("PhotoRec source changed")
+            # The first process has exited. Preserve the existing grant and
+            # seekable input across the isolated second pass. Its candidates
+            # cannot overwrite or interrupt any first-pass discovery.
+            if emit and results:
+                emit(results)
+                results=[]
+            shutil.rmtree(work)
+            work.mkdir(mode=0o700)
+            try:
+                run([*argv[:-1],mode+"-mail"],[],work,authorized,timeout=90,limit=2*1024**2,file_limit=output_limit)
+            except NativeReleaseUnconfirmed:
+                release_confirmed=False
+                (root/"quarantine").touch(exist_ok=True)
+                raise
+            if copy_source:
+                after=spool.stat(follow_symlinks=False)
+                if not os.path.samestat(after,stamp) or after.st_ctime_ns!=stamp.st_ctime_ns:
+                    raise SourceDenied("Private PhotoRec source changed")
+            if not authorized() or _read_regular(inp,MAX_INPUT)!=data:raise SourceDenied("PhotoRec source changed")
+            return results+_outputs(work,mode,on_batch=emit)
         finally:
             try:
                 if release_confirmed:

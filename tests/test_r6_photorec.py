@@ -56,6 +56,8 @@ class WholeSource(unittest.TestCase):
 
             expected = {ext: hashlib.sha256(v).hexdigest() for ext, v in files.items()}
             fixed = "partition_none,options,keep_corrupted_file_no,fileopt,everything,enable,wholespace,search"
+            if native.supports_mail(exe):
+                fixed=fixed.replace("enable,wholespace","enable,dovecot,disable,wholespace")
             direct = carve([exe, "/log", "/d", str(control / "carved"), "/cmd", str(source), fixed], control)
             self.assertEqual(direct, expected)
 

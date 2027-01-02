@@ -224,7 +224,7 @@ class Workspace:
                 with self.lock:
                     if any(j.source==source for j in self.active.values()) or self.closing:
                         raise ImportDenied('A recovery task is already using this source.')
-                if mode in ('ue_scan','ue_free'):
+                if mode in ('ue_scan','ue_free','photorec','free'):
                     native_recovery.scan_options(p.get('types',''),p.get('nested',False))
                 if mode=='unearth':
                     unearth_recovery.options(p.get('references',[]),p.get('inspection',False))
@@ -412,7 +412,7 @@ class Task(threading.Thread):
         self.status['_searches']=prior.get('_searches',{})
         if p['action']=='recover':
             self.status.update(complete=False,scanComplete=prior.get('scanComplete',prior.get('complete',False)))
-        if self.mode in ('ue_scan','ue_free') and p['action']=='scan':
+        if self.mode in ('ue_scan','ue_free','photorec','free') and p['action']=='scan':
             self.checkpoint.update(types=p.get('types',''),nested=p.get('nested',False))
         if self.mode=='unearth' and p['action']=='scan':
             self.checkpoint['references']=p.get('references',[])
@@ -487,7 +487,7 @@ class Task(threading.Thread):
         with self.db.connect() as c:
             # Commit offsets only with the corresponding entries in store().
             c.execute('UPDATE recovery_runs_r5 SET status=? WHERE id=?',(json.dumps(self.status),self.key))
-            if self.mode in ('unearth','ue_scan','ue_free') and self.options['action']=='scan':
+            if self.mode in ('unearth','ue_scan','ue_free','photorec','free') and self.options['action']=='scan':
                 c.execute('UPDATE recovery_runs_r5 SET checkpoint=? WHERE id=? AND checkpoint IS NULL',
                           (json.dumps(self.checkpoint),self.key))
 
@@ -697,6 +697,13 @@ class Task(threading.Thread):
                 self.status['methods'][label]='Incomplete. '+summary(exc)
         return 'Checked gaps between recorded partitions. '+str(searched)+' independently readable FAT16 candidates.'
 
+    def photo_subset(self,rows):
+        # Keep command grammar independent of user input. Match the emitted
+        # type, including variants which PhotoRec groups into one family.
+        if self.mode not in ("photorec","free") or not self.checkpoint.get("types"):return rows
+        types={t.lower().lstrip(".") for t in self.checkpoint["types"].split(",")}
+        return [(suffix,b) for suffix,b in rows if suffix.lower().lstrip(".") in types]
+
     def advanced(self,reader,photo,signatures):
         """One sequential window feeds both matchers, with overlap for boundary hits."""
         state=self.checkpoint.get('signature',{'offset':0,'pending':{},'entries':[]})
@@ -711,7 +718,7 @@ class Task(threading.Thread):
             # Flush only validated payloads. The window cursor stays at the
             # prior boundary until the final transaction. Retry deduplicates
             # by content, including overlap and interrupted windows.
-            value=scan.native_scan_state(batch,'whole',0,self.size)
+            value=scan.native_scan_state(self.photo_subset(batch),'whole',0,self.size)
             self.store('PhotoRec',value['entries'],value['native_payloads'])
         if photo and self.size>native_recovery.MAX_INPUT and native_recovery.continuous_available():
             try:
@@ -743,8 +750,8 @@ class Task(threading.Thread):
         def photo_worker(block):
             while self.check():
                 try:
-                    return scan.native_scan_state(native_recovery.execute(
-                        'photorec',block,'whole',self.check,on_batch=save_batch), 'whole',0,len(block))
+                    return scan.native_scan_state(self.photo_subset(native_recovery.execute(
+                        'photorec',block,'whole',self.check,on_batch=save_batch)), 'whole',0,len(block))
                 except SourceDenied as exc:
                     if str(exc)!='Another confined native stage is active':raise
                     self.waiting('Waiting for the previous native search to finish.')
@@ -777,7 +784,8 @@ class Task(threading.Thread):
                         scan.advance(reader,state,self.size,read_range=shared,window_end=end)
                         entries,state['entries']=state['entries'],[]
                         if bridge:
-                            entries=[e for e in entries if e['offset']<start]
+                            entries=[e for e in entries if e['offset']<start and
+                                     self.photo_subset([(os.path.splitext(e['path'][-1])[1],None)])]
                         for e in entries:
                             pos=e['offset']-start
                             if pos>=0 and pos+e['bytes']<=len(block):
@@ -960,7 +968,7 @@ class Task(threading.Thread):
                         def free():
                             def save_free(batch):
                                 if batch:
-                                    value=scan.native_scan_state(batch,'free',0,self.size)
+                                    value=scan.native_scan_state(self.photo_subset(batch),'free',0,self.size)
                                     self.store('PhotoRec free space',value['entries'],value['native_payloads'])
                             header=scan.read(reader,0,512)
                             if (len(volumes)==1 and not getattr(reader,'recovered_slice',None) and volume.slice.start
@@ -969,7 +977,7 @@ class Task(threading.Thread):
                                 candidates=scan.photo_windows(reader,self.size,geometry,on_batch=save_free)
                             else:
                                 candidates=scan.volume_free_windows(reader,self.size,volume,on_batch=save_free)
-                            for candidate in candidates:
+                            for candidate in self.photo_subset(candidates):
                                 value=scan.native_scan_state([candidate],'free',0,self.size)
                                 self.store('PhotoRec free space',value['entries'],value['native_payloads'])
                             # Restrict long matches to an independently verified
@@ -983,7 +991,7 @@ class Task(threading.Thread):
                                         self.check()
                                         scan.advance(reader,state,right)
                                         entries,state['entries']=state['entries'],[]
-                                        hits=[e for e in entries if e['offset']>=left and e['offset']+e['bytes']<=right
+                                        hits=[e for e in entries if e['offset']>=left and e['offset']+e['bytes']<=right and self.photo_subset([(os.path.splitext(e['path'][-1])[1],None)])
                                               and e['bytes']>native_recovery.MAX_OUTPUT
                                              ]
                                         if hits:self.store('Free-space file signature',hits)

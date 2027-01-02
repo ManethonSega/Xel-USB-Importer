@@ -47,10 +47,13 @@ def browser(client, image, output, method):
             route.fulfill(status=response.status_code,headers=headers,body=response.content)
         page.route("https://testserver/**",serve)
         try:
-            page.goto("https://testserver/?recover="+image+"#recovery")
+            page.goto("https://testserver/?recover="+image+"&method=unearth#recovery")
             def el(k):
                 return page.locator('#rs-'+k)
             expect(el('source')).to_have_value(image,timeout=30000)
+            expect(el("manual")).to_have_value("unearth")
+            expect(el("references")).to_be_visible()
+            el("tools").locator(":scope > summary").click()
             assert delayed
             page.locator('input[value=advanced]').check()
             el('scan').click()
@@ -97,6 +100,10 @@ def browser(client, image, output, method):
             expect(el('filter-list')).to_have_value('')
             el('filters').locator('summary').click()
             el('tools').locator(':scope > summary').click()
+            for command in ('photorec','free'):
+                el('manual').select_option(command)
+                expect(el('photo-types')).to_be_visible()
+                el('photo-types').fill('zip,png')
             for command in ('records','ue_lost','ue_free','ue_scan'):
                 el('manual').select_option(command)
                 expect(el('help')).not_to_be_empty()
