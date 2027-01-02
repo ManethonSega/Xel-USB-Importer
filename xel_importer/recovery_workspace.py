@@ -611,7 +611,10 @@ class Task(threading.Thread):
                 batch.append(dict(id='record-'+ident,path=path,bytes=item.size,**meta,
                     note=('Original path uncertain. ' if getattr(item,'path_uncertain',False) else '')+
                     ('The first character is unknown. ' if item.path[-1].startswith(('?','_')) and volume.filesystem.startswith('fat') else '')+
-                    'Deleted directory record. File contents may have been overwritten.'))
+                    'Deleted directory record. File contents may have been overwritten.'+
+                    (' Fragmented files may contain blocks from other files. Check the contents before use.'
+                     if volume.filesystem.startswith('fat') or
+                     (volume.status=='unreadable' and item.kind=='deleted' and not getattr(item,'sequence',None)) else '')))
                 if len(batch)>=PAGE:
                     self.store('Deleted record',batch)
                     batch=[]
@@ -624,7 +627,7 @@ class Task(threading.Thread):
             opts=dict(references=self.checkpoint.get('references',[]),
                       inspection=self.checkpoint.get('inspection',False))
         rows=unearth_recovery.combined(reader,volume_id=v.id,filesystem=fs,discovered=v if discovered else None,**opts)
-        if fs in ('ext2','ext3','ext4'):
+        if fs=='ext4':
             value=scan.unearth_scan_state(rows,0,self.size,**opts)
             self.store('Unearth',value['entries'],value['native_payloads'])
         else:
@@ -644,6 +647,8 @@ class Task(threading.Thread):
                 digest=hashlib.sha256(data).hexdigest()
                 uid='une-'+hashlib.sha256(json.dumps([path,digest]).encode()).hexdigest()
                 note='Unearth found a deleted record. The original contents may have changed.'
+                if fs.startswith('fat'):
+                    note+=' Fragmented files may contain blocks from other files. Check the contents before use.'
                 if fs.startswith('fat') and parts[-1].startswith('_'):
                     note+=' The first character may be missing.'
                 entry=dict(id=uid,path=path,bytes=len(data),filesystem=fs,sha256=digest,
@@ -657,6 +662,10 @@ class Task(threading.Thread):
                 self.store('Unearth',[entry],{uid:recovery_data.encode(data,digest)})
                 self.named_keys.setdefault(digest,entry.get('record_key',uid))
         count=getattr(rows,'report_only',0)
+        if count and not rows:
+            return f'Checked {fs}. {count} records without exportable data. Try Advanced recovery for file signatures.'
+        if not rows:
+            return f'Checked {fs}. No matching deleted records. Original names or contents may be missing.'
         return f'Finished. {len(rows)} with data, {count} without exported data.'
 
     def gap_candidates(self,reader,block,base):
@@ -956,7 +965,7 @@ class Task(threading.Thread):
                 methods['Deleted records']='Finished. Reused the completed Fast search on this source.'
             elif mode!='partition':
                 attempt('Deleted records',lambda: 'Finished' if self.records(reader) else
-                        'No supported deleted records on this volume.')
+                        'The Sleuth Kit returned no records. Check each volume and engine below.')
             if mode=='partition':
                 try:reader.inventory(folder=())
                 except (nr.NativeReleaseUnconfirmed,verified_image.IntegrityDenied):raise

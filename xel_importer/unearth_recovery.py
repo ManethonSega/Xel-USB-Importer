@@ -166,7 +166,9 @@ def validated_rows(path):
 def outputs(work, *, filesystem="ext4", references=(), inspection=False):
     """Verify the report for the independently identified volume type."""
     label=native_recovery.UNEARTH_LABELS.get(filesystem)
-    ext=filesystem in ("ext2","ext3","ext4")
+    # The fork reports ext2 and ext3 inode data as recovered. Only ext4
+    # requires the separate unverified metadata inspection policy.
+    ext=filesystem=="ext4"
     if not label or (not ext and (references or inspection)):
         raise SourceDenied("Invalid filesystem or Unearth inspection options")
     references,inspection=options(references,inspection)
@@ -274,11 +276,15 @@ def combined(reader, *, references=(), inspection=False, volume_id=None, filesys
         if len(data) != length or not reader.authorized():
             raise SourceDenied("Unearth volume snapshot interrupted")
         rows = native_recovery.execute("unearth", data, filesystem, reader.authorized,references=references,inspection=inspection)
-    allocated = {tuple(path_key(p) for p in e.path) for e in v.entries}
-    allocated_files = {tuple(path_key(p) for p in e.path) for e in v.entries if e.kind != "dir"}
+    # HFSX can carry case-distinct names. Keep the actual source names.
+    # Destination collision checks still occur independently on export.
+    def source_key(path):
+        return tuple(path) if filesystem=="hfsx" else tuple(path_key(p) for p in path)
+    allocated = {source_key(e.path) for e in v.entries}
+    allocated_files = {source_key(e.path) for e in v.entries if e.kind != "dir"}
     result = Candidates(report_only=getattr(rows,"report_only",0))
     for path, payload, method in rows:
-        key=tuple(path_key(p) for p in path)
+        key=source_key(path)
         if key in allocated or any(key[:n] in allocated_files for n in range(1,len(key))):
             raise SourceDenied("Unearth candidate aliases a TSK allocated path")
         result.append((v.id, path, payload, method))

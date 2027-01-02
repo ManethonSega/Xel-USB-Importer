@@ -132,3 +132,43 @@ class Paths(unittest.TestCase):
                         os._exit(0)
                     except BaseException:os._exit(5)
                 self.assertEqual(os.waitpid(child,0)[1],0)
+
+
+class NamedExt(unittest.TestCase):
+    def test_ext2_and_ext3_recovered_rows_keep_ext4_inspection_separate(self):
+        data=bytes(range(256))*19
+        with tempfile.TemporaryDirectory() as work:
+            folder=Path(work)/'named'/'nested'
+            folder.mkdir(parents=True)
+            (folder/'known.bin').write_bytes(data)
+            row=dict(filesystem='ext2/3/4',volume_offset=0,path='nested/known.bin',
+                     size=len(data),recovered=True,sha256=hashlib.sha256(data).hexdigest(),
+                     status='recovered',method='metadata')
+            report=Path(work)/'report.json'
+            report.write_text(json.dumps([row]))
+            for fs in ('ext2','ext3'):
+                self.assertEqual(ue.outputs(work,filesystem=fs),[(('nested','known.bin'),data,'metadata')])
+            with self.assertRaises(SourceDenied):
+                ue.outputs(work,filesystem='ext4')
+            row.update(status='unverified',recovered=False)
+            report.write_text(json.dumps([row]))
+            for fs in ('ext2','ext3','ext4'):
+                with self.assertRaises(SourceDenied):
+                    ue.outputs(work,filesystem=fs)
+            self.assertEqual(ue.outputs(work,filesystem='ext4',inspection=True)[0][1],data)
+
+    def test_source_name_comparison_respects_hfsx(self):
+        from types import SimpleNamespace
+        with nr.ImageReader(bytes(2048)) as reader:
+            for fs in ('hfsx','hfs+'):
+                volume=SimpleNamespace(filesystem=fs,status='readable',id='volume-01',
+                                       slice=nr.Slice(0,2048),
+                                       entries=[SimpleNamespace(path=('Photo',),kind='file')])
+                rows=[(('photo',),b'DATA','metadata')]
+                with patch.object(nr.ImageReader,'inventory',return_value=[volume]), patch.object(
+                        native_recovery,'execute',return_value=rows):
+                    if fs=='hfsx':
+                        self.assertEqual(ue.combined(reader,filesystem=fs)[0][1],('photo',))
+                    else:
+                        with self.assertRaises(SourceDenied):
+                            ue.combined(reader,filesystem=fs)

@@ -94,7 +94,7 @@ def product_writer(data):
                 time.sleep(.1)
             if scan["error"] or scan["offset"]!=len(data) or "native_payloads" in scan:raise RuntimeError(str(scan["error"]))
             entries=scan["entries"];payloads=recovery_scan.native_payloads(archives,1,archives.image(1,iid),entries)
-            observed=[{"id":e["id"],"bytes":e["bytes"],"md5":hashlib.md5(payloads[e["id"]]).hexdigest(),"sha256":e["sha256"]} for e in entries]
+            observed=[{"id":e["id"],"bytes":e["bytes"],"md5":hashlib.md5(payloads[e["id"]][:]).hexdigest(),"sha256":e["sha256"]} for e in entries]
             selected=[];cases=[]
             for name,length,digest,valid in CASES:
                 exact=[p for p in observed if p["bytes"]==length and p["md5"]==digest]
@@ -113,7 +113,7 @@ def product_writer(data):
                 time.sleep(.1)
             if report["state"]!="completed" or report["recovery_engine"]!="photorec" or report["recovery_domain"]!="whole":raise RuntimeError(report["detail"])
             for entry in entries:
-                if entry["id"] in selected and (root/"selected"/Path(*entry["path"])).read_bytes()!=payloads[entry["id"]]:
+                if entry["id"] in selected and (root/"selected"/Path(*entry["path"])).read_bytes()!=payloads[entry["id"]][:]:
                     raise RuntimeError("Verified selected writer mismatch")
             if hashlib.sha256(src.read_bytes()).hexdigest()!=IMAGE_SHA:raise RuntimeError("Saved source changed")
             return {"state":"passed","cases":cases,"observed":observed,"selected_count":len(selected),"source_unchanged":True}
