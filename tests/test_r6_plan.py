@@ -59,3 +59,25 @@ class SignatureNames(unittest.TestCase):
             short=recovery_workspace.scan.match(suffix,1024,1325)
             self.assertNotEqual(hits[0]['path'],short['path'])
             self.assertTrue(hits[0]['path'][0].endswith('.'+suffix))
+
+
+class FastStatus(unittest.TestCase):
+    def test_readable_records_do_not_claim_unsupported_media(self):
+        for fs in ('fat12','fat16','fat32','ntfs','exfat'):
+            with self.subTest(fs=fs):
+                volume=SimpleNamespace(id='v',filesystem=fs,status='readable')
+                reader=SimpleNamespace(volumes=[volume],authorized=lambda:True)
+                task=object.__new__(recovery_workspace.Task)
+                task.mode='fast'
+                task.status=dict(methods={})
+                task.binding=dict(sector=512)
+                task.size=40960
+                task.checkpoint={}
+                task.saved=False
+                task.check=lambda:True
+                task.records=lambda _:True
+                with patch.object(unearth_recovery,'available',return_value=True):
+                    task.search(reader)
+                self.assertEqual(task.status['methods']['Deleted records'],'Finished')
+                self.assertNotIn('No readable',str(task.status['methods']))
+                self.assertTrue(task.status['complete'])

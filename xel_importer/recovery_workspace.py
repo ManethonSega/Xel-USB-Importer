@@ -1002,7 +1002,9 @@ class Task(threading.Thread):
                 for v in eligible:attempt('Unearth free space '+v.id,lambda v=v:self.carve_ue(reader,v))
             if mode=='unearth' or advanced or (mode=='fast' and unearth_recovery.available()):
                 eligible=[v for v in readable if v.filesystem in native_recovery.UNEARTH_LABELS and (mode!="fast" or v.filesystem in ("ext2","ext3","ext4","hfs+","hfsx"))]
-                if not eligible:methods['Unearth']='No readable FAT, exFAT, NTFS, ext2/3/4 or HFS+ volume.'
+                if not eligible:
+                    if mode!='fast':
+                        methods['Unearth']='No readable FAT, exFAT, NTFS, ext2/3/4 or HFS+ volume.'
                 elif not unearth_recovery.available():methods['Unearth']='The installed Unearth engine is unavailable.'
                 else:
                     for v in eligible:

@@ -10,7 +10,7 @@ from test_r6_paths import fat12
 
 def run(kind,data,mode,authorized,broker,**args):
     if mode=='ue_lost':return launch(kind,data,mode,authorized,broker,**args)
-    assert mode=='fat12'
+    assert mode in ('fat12','fat16','fat32','ntfs','exfat')
     channel,child,size=broker
     with tempfile.TemporaryDirectory() as work,selectors.DefaultSelector() as sel:
         argv=['unearth','undelete','broker','--offset','0','--output','named','--report','report.json','--broker-size',str(size)]
