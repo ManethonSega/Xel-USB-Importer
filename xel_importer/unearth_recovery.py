@@ -1,6 +1,6 @@
 """Filesystem-aware named candidates from the repaired Unearth fork.
 
-Only the existing saved-image worker may supply a detached TSK-approved slice.
+Only the verified image or active drive reader may supply a TSK-approved slice.
 The fork's report is untrusted; hashes attest exported bytes, not original data.
 Packaged availability requires explicit experimental opt-in and verified staging.
 """
@@ -19,7 +19,8 @@ from .importer import portable_name, path_key
 from .storage import StorageDenied
 
 FORK = "https://github.com/ManethonSega/Unearth"
-REVISION = "eaf4ab743142a1eaf8ec89fc6771d4b51aae9210"
+REVISION = "52b0d1fbfa1b27b75107fac9802430b043d8cff7"
+READABLE_REVISIONS = (REVISION, "eaf4ab743142a1eaf8ec89fc6771d4b51aae9210")
 BACKEND = "tsk+unearth"
 METHODS = ("metadata", "content-correlated")
 
@@ -119,10 +120,53 @@ class Candidates(list):
         self.report_only=report_only
 
 
+def report_rows(path):
+    """Incrementally decode a single array. Never interpret a partial tail as EOF."""
+    fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK|os.O_CLOEXEC)
+    with os.fdopen(fd,"r",encoding="utf-8") as file:
+        st=os.fstat(file.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1:
+            raise SourceDenied("Unsafe Unearth report")
+        decoder=json.JSONDecoder(object_pairs_hook=_strict_object)
+        buf=""
+        state="open"
+        while True:
+            if not buf:
+                buf=file.read(65536)
+                if not buf:break
+            buf=buf.lstrip(" \t\n\r")
+            if not buf:continue
+            if state=="open" and buf[0]=="[":
+                buf=buf[1:];state="first"
+            elif state in ("first","next") and buf[0]=="{":
+                while True:
+                    try:
+                        row,end=decoder.raw_decode(buf)
+                        break
+                    except json.JSONDecodeError:
+                        chunk=file.read(65536)
+                        if not chunk:raise
+                        buf+=chunk
+                yield row
+                buf=buf[end:];state="after"
+            elif state=="after" and buf[0]==",":
+                buf=buf[1:];state="next"
+            elif state in ("first","after") and buf[0]=="]":
+                buf=buf[1:];state="end"
+            else:raise SourceDenied("Invalid Unearth report structure")
+        if state!="end":raise SourceDenied("Truncated Unearth report")
+
+
+def validated_rows(path):
+    try:yield from report_rows(path)
+    except (ValueError,TypeError,UnicodeError,RecursionError,OSError) as exc:
+        raise SourceDenied("Invalid Unearth report") from exc
+
+
 def outputs(work, *, filesystem="ext4", references=(), inspection=False):
     """Verify the report for the independently identified volume type."""
     label=native_recovery.UNEARTH_LABELS.get(filesystem)
-    ext=filesystem=="ext4"
+    ext=filesystem in ("ext2","ext3","ext4")
     if not label or (not ext and (references or inspection)):
         raise SourceDenied("Invalid filesystem or Unearth inspection options")
     references,inspection=options(references,inspection)
@@ -133,12 +177,8 @@ def outputs(work, *, filesystem="ext4", references=(), inspection=False):
     named = work / "named"
     if not stat.S_ISDIR(named.lstat().st_mode):
         raise SourceDenied("Unsafe Unearth output directory")
-    try:
-        rows = json.loads(native_recovery._read_regular(work / "report.json", 2*1024**2), object_pairs_hook=_strict_object)
-    except (ValueError, UnicodeError) as exc:
-        raise SourceDenied("Invalid Unearth report") from exc
-    if not isinstance(rows, list) or len(rows) > native_recovery.MAX_NODES:
-        raise SourceDenied("Unearth report count exceeds bound")
+    rows=validated_rows(work/"report.json")
+    parents=set()
     expected = {}
     report_only=0
     aliases = set()
@@ -168,22 +208,17 @@ def outputs(work, *, filesystem="ext4", references=(), inspection=False):
             raise SourceDenied("Unearth status, size or digest does not match the selected filesystem")
         if row["method"]=="content-correlated" and known.get(parts)!=(row["size"],row["sha256"]):
             raise SourceDenied("Unearth correlated candidate has no matching independent reference")
-        if len(expected) >= native_recovery.MAX_FILES:
-            raise SourceDenied("Excessive Unearth candidate count")
+        parents.update(parts[:i] for i in range(1,len(parts)))
         expected[parts] = row
     found = {}
-    nodes = 0
     stack = [(named, ())]
     while stack:
         folder, parent = stack.pop()
         for p in folder.iterdir():
-            nodes += 1
-            if nodes > native_recovery.MAX_NODES:
-                raise SourceDenied("Unearth staging entry limit exceeded")
             parts = _path("/".join((*parent, p.name)))
             st = p.lstat()
             if stat.S_ISDIR(st.st_mode):
-                if not any(k[:len(parts)] == parts and len(k) > len(parts) for k in expected):
+                if parts not in parents:
                     raise SourceDenied("Unexpected Unearth directory")
                 stack.append((p, parts))
                 continue
@@ -202,13 +237,15 @@ def outputs(work, *, filesystem="ext4", references=(), inspection=False):
     return Candidates(((parts,data,method) for parts,(data,method) in sorted(found.items())),report_only=report_only)
 
 
-def combined(reader, *, references=(), inspection=False, volume_id=None, filesystem="ext4"):
+def combined(reader, *, references=(), inspection=False, volume_id=None, filesystem="ext4", discovered=None):
     """Use TSK volume geometry and allocated paths; run Unearth only there."""
     references,inspection=options(references,inspection)
     fd = reader.fd
-    streamed=type(fd) is verified_image.VerifiedImage
-    if not reader.authorized() or reader.sector!=512:
-        raise SourceDenied("Unearth requires an authorized 512-byte-sector saved image")
+    if type(fd) is native_reader.AuthorityStream and getattr(reader,"direct_channel",None) is not fd:
+        raise SourceDenied("Direct scan approval required")
+    streamed=type(fd) in (verified_image.VerifiedImage,native_reader.AuthorityStream)
+    if not reader.authorized() or reader.sector not in (512,4096):
+        raise SourceDenied("Unearth requires an authorized image or drive")
     if streamed:
         fd.check()
         size=fd.size
@@ -220,14 +257,15 @@ def combined(reader, *, references=(), inspection=False, volume_id=None, filesys
         raise SourceDenied("Unearth requires a sealed or catalog-verified saved image")
     if filesystem not in native_recovery.UNEARTH_LABELS or (filesystem!="ext4" and (references or inspection)):
         raise SourceDenied("Unexpected Unearth volume type or options")
-    volumes = [v for v in reader.inventory() if v.filesystem == filesystem and v.status == "readable"]
+    inventory=(discovered,) if discovered is not None else reader.inventory()
+    volumes = [v for v in inventory if v.filesystem == filesystem and v.status == "readable"]
     if volume_id is not None:
         volumes = [v for v in volumes if v.id == volume_id]
     if len(volumes) != 1:
         raise SourceDenied("Unearth requires one matching readable image volume")
     v = volumes[0]
     start, length = v.slice.start, v.slice.length
-    if start < 0 or length <= 0 or start % 512 or length % 512 or start+length > size:
+    if start < 0 or length <= 0 or start % reader.sector or length % reader.sector or start+length > size:
         raise SourceDenied("Unearth extent outside sealed image")
     if streamed:
         rows=native_recovery.execute_unearth_stream(fd,v.slice,reader.authorized,filesystem=filesystem,references=references,inspection=inspection)
@@ -247,3 +285,26 @@ def combined(reader, *, references=(), inspection=False, volume_id=None, filesys
     if not reader.authorized():
         raise SourceDenied("Saved image authorization changed")
     return result
+
+def signatures(report,size,read,on_batch):
+    """Verify every proposed source range independently before indexing it."""
+    batch=[]
+    for item in validated_rows(report):
+        if not isinstance(item,dict):raise SourceDenied("Invalid signature record")
+        start,n,ext,digest=(item.get(k) for k in ("offset","size","type","sha256"))
+        if (type(start) is not int or type(n) is not int or start<0 or n<=0 or start+n>size
+                or type(ext) is not str or not re.fullmatch(r"[a-zA-Z0-9_+.-]+",ext)
+                or type(digest) is not str or not re.fullmatch("[0-9a-f]{64}",digest)):
+            raise SourceDenied("Invalid signature range or type")
+        proof=hashlib.sha256()
+        for pos in range(start,start+n,1024**2):
+            length=min(1024**2,start+n-pos)
+            block=read(pos,length)
+            if len(block)!=length:raise SourceDenied("Incomplete signature data")
+            proof.update(block)
+        if proof.hexdigest()!=digest:raise SourceDenied("Unearth signature does not match the source")
+        batch.append((start,n,ext,digest))
+        if len(batch)==64:
+            on_batch(batch)
+            batch=[]
+    if batch:on_batch(batch)

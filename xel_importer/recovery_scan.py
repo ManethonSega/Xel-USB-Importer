@@ -140,7 +140,7 @@ def selected(engine, uid, image, ids):
         if not unearth_recovery.available():
             raise ImportDenied("Experimental pinned Unearth worker is unavailable")
         if state.get("native_mode")!="ext4" or state.get("offset")!=image["size"] or any(
-                e.get("source_revision")!=unearth_recovery.REVISION
+                e.get("source_revision") not in unearth_recovery.READABLE_REVISIONS
                 or e.get("candidate_engine")!=unearth_recovery.BACKEND or e.get("candidate_method") not in unearth_recovery.METHODS
                 or e.get("candidate_policy")!=state.get("unearth_policy") or not e.get("candidate_policy")
                 or type(e.get("candidate_inspection")) is not bool or e.get("candidate_inspection") is not state.get("unearth_inspection") for e in state["entries"]):
@@ -161,7 +161,7 @@ def native_backend(mode):
 def native_scan_state(outputs,mode,elapsed,size):
     entries=[];payloads={};total=0
     for ext,data in outputs:
-        if ext not in (".pdf",".png",".jpg",".jpeg") or not recovery_data.binary(data) or not data:
+        if not native_recovery.candidate_suffix(ext) or not recovery_data.binary(data) or not data:
             raise ImportDenied("Invalid detached candidate")
         digest=hashlib.sha256(data).hexdigest();key="native-"+digest+ext
         if key in payloads:continue
@@ -220,7 +220,7 @@ def native_payloads(engine,uid,image,entries):
     for entry in entries:
         if known.get(entry["id"])!=entry or not entry.get("native_carved") or entry.get("native_mode")!=state.get("native_mode"):
             raise ImportDenied("Native candidate selection changed")
-        if state["backend"]==unearth_recovery.BACKEND and (entry.get("candidate_engine")!=unearth_recovery.BACKEND or entry.get("source_revision")!=unearth_recovery.REVISION or entry.get("candidate_method") not in unearth_recovery.METHODS
+        if state["backend"]==unearth_recovery.BACKEND and (entry.get("candidate_engine")!=unearth_recovery.BACKEND or entry.get("source_revision") not in unearth_recovery.READABLE_REVISIONS or entry.get("candidate_method") not in unearth_recovery.METHODS
                 or not entry.get("candidate_policy") or entry.get("candidate_policy")!=state.get("unearth_policy")
                 or entry.get("candidate_inspection") is not state.get("unearth_inspection")):
             raise ImportDenied("Unearth candidate revision changed; retained history is not eligible")

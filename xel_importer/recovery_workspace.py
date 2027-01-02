@@ -210,11 +210,13 @@ class Workspace:
                            WHERE source=? AND binding=? AND name IS NOT NULL ORDER BY created DESC""",
                         (source,json.dumps(binding,sort_keys=True)))]}
                 mode=p.get('mode')
-                if mode not in ('fast','advanced','signature','photorec','free','unearth','partition'):
+                if mode not in ('fast','advanced','signature','photorec','free','unearth','partition','records','ue_scan','ue_lost','ue_free'):
                     raise ValueError('Select a recovery method.')
                 with self.lock:
                     if any(j.source==source for j in self.active.values()) or self.closing:
                         raise ImportDenied('A recovery task is already using this source.')
+                if mode in ('ue_scan','ue_free'):
+                    native_recovery.scan_options(p.get('types',''),p.get('nested',False))
                 if mode=='unearth':
                     unearth_recovery.options(p.get('references',[]),p.get('inspection',False))
                 run=uuid.uuid4().hex
@@ -395,6 +397,8 @@ class Task(threading.Thread):
         self.status['_searches']=prior.get('_searches',{})
         if p['action']=='recover':
             self.status.update(complete=False,scanComplete=prior.get('scanComplete',prior.get('complete',False)))
+        if self.mode in ('ue_scan','ue_free') and p['action']=='scan':
+            self.checkpoint.update(types=p.get('types',''),nested=p.get('nested',False))
         if self.mode=='unearth' and p['action']=='scan':
             self.checkpoint['references']=p.get('references',[])
             self.checkpoint['inspection']=p.get('inspection',False)
@@ -468,7 +472,7 @@ class Task(threading.Thread):
         with self.db.connect() as c:
             # Commit offsets only with the corresponding entries in store().
             c.execute('UPDATE recovery_runs_r5 SET status=? WHERE id=?',(json.dumps(self.status),self.key))
-            if self.mode=='unearth' and self.options['action']=='scan':
+            if self.mode in ('unearth','ue_scan','ue_free') and self.options['action']=='scan':
                 c.execute('UPDATE recovery_runs_r5 SET checkpoint=? WHERE id=? AND checkpoint IS NULL',
                           (json.dumps(self.checkpoint),self.key))
 
@@ -491,7 +495,7 @@ class Task(threading.Thread):
                 key=e['id']
                 if method=='Unearth' and e.get('filesystem'):
                     key=e.get('record_key',key)
-                elif method in ('PhotoRec','PhotoRec free space','File signature','Free-space file signature'):
+                elif method in ('PhotoRec','PhotoRec free space','File signature','Free-space file signature','Unearth signatures','Unearth free space'):
                     digest=e.get('sha256')
                     if digest:key=self.named_keys.get(digest,digest)
                 prior=c.execute('SELECT entry FROM recovery_items_r5 WHERE run=? AND key=?',(self.key,key)).fetchone()
@@ -527,10 +531,10 @@ class Task(threading.Thread):
         # free-space validation still obtain their full independent lists.
         reader.inventory(folder=())
         for volume in reader.volumes:
-            if volume.status=='readable' and volume.filesystem in ('fat16','fat32','ntfs','exfat'):
+            if volume.status=='readable' and volume.filesystem in ('fat12','fat16','fat32','ntfs','exfat'):
                 note='Search deleted filesystem records'
-            elif volume.status=='readable' and volume.filesystem=='ext4':
-                note='Use Advanced for ext4 on a saved image'
+            elif volume.status=='readable' and volume.filesystem in ('ext2','ext3','ext4','hfs+','hfsx'):
+                note='Use Unearth for deleted records on this volume.'
             else:note=volume.reason if volume.status!='readable' else 'Deleted records unavailable for this format'
             self.status['methods'][volume.id+' · '+volume.filesystem]=note
         return self.volume_records(reader,reader.volumes)
@@ -578,14 +582,15 @@ class Task(threading.Thread):
                     batch=[]
         self.store('Deleted record',batch)
 
-    def named_volume(self,reader,v):
+    def named_volume(self,reader,v,discovered=False):
         fs=v.filesystem
         opts={}
         if fs=='ext4':
             opts=dict(references=self.checkpoint.get('references',[]),
                       inspection=self.checkpoint.get('inspection',False))
+        if discovered:opts["discovered"]=v
         rows=unearth_recovery.combined(reader,volume_id=v.id,filesystem=fs,**opts)
-        if fs=='ext4':
+        if fs in ('ext2','ext3','ext4'):
             value=scan.unearth_scan_state(rows,0,self.size,**opts)
             self.store('Unearth',value['entries'],value['native_payloads'])
         else:
@@ -732,7 +737,7 @@ class Task(threading.Thread):
                         scan.advance(reader,state,self.size,read_range=shared,window_end=end)
                         entries,state['entries']=state['entries'],[]
                         if bridge:
-                            entries=[e for e in entries if e['offset']<start and e['path'][-1].endswith(('.jpg','.png','.pdf'))]
+                            entries=[e for e in entries if e['offset']<start]
                         for e in entries:
                             pos=e['offset']-start
                             if pos>=0 and pos+e['bytes']<=len(block):
@@ -756,6 +761,65 @@ class Task(threading.Thread):
                 if allowed:feedback.record(len(block),time.monotonic()-started)
                 self.status['done']=end
                 del block
+
+    def carve_ue(self,reader,volume=None):
+        base=volume.slice.start if volume else 0
+        size=volume.slice.length if volume else self.size
+        scope="ue_free" if volume else "ue_scan"
+        label="Unearth free space" if volume else "Unearth signatures"
+        def read(pos,n):
+            self.check()
+            if pos<0 or pos+n>size:raise SourceDenied("Signature range outside source")
+            return scan.read(reader,base+pos,n)
+        def store(rows):
+            batch=[]
+            for pos,n,ext,digest in rows:
+                absolute=base+pos
+                hit=scan.match(ext,absolute,absolute+n)
+                hit.update(sha256=digest,source_revision=unearth_recovery.REVISION,
+                           scope=scope,volume=volume.id if volume else None)
+                batch.append(hit)
+            self.store(label,batch)
+        self.status.update(done=0,total=0)
+        native_recovery.supervised(read,size,scope,reader.authorized,on_batch=store,
+            types=self.checkpoint.get("types",""),nested=self.checkpoint.get("nested",False))
+
+    def lost_ue(self,reader):
+        sector=reader.sector
+        result=native_recovery.supervised(lambda pos,n:scan.read(reader,pos,n),self.size,
+                                          "ue_lost",reader.authorized)
+        if type(result) is not list:raise SourceDenied("Invalid lost-volume report")
+        existing=[(v.slice.start,v.slice.start+v.slice.length) for v in reader.volumes
+                  if v.slice.length!=self.size or v.status=="readable"]
+        possible={}
+        for rec in result:
+            if type(rec) is not dict:raise SourceDenied("Invalid lost-volume record")
+            start,n,label=(rec.get(key) for key in ("offset","size","filesystem"))
+            if (type(start) is not int or type(n) is not int or start<0 or n<=0 or
+                start%sector or n%sector or start+n>self.size or label not in native_recovery.UNEARTH_LABELS.values()):
+                continue
+            if any(start<b and start+n>a for a,b in existing):continue
+            possible[start,start+n]=label
+        found=0
+        for (start,end),label in possible.items():
+            self.check()
+            if any((start,end)!=(a,b) and start<b and end>a for a,b in possible):continue
+            part=nr.Slice(start,end-start,sector)
+            try:
+                if nr.flagged_volume(reader.fd,part):continue
+                fs,entries=reader._directory(part,())
+                if native_recovery.UNEARTH_LABELS.get(fs)!=label:continue
+                vid="lost-"+fs+"-"+str(start//sector)
+                volume=nr.NativeVolume(vid,vid,fs,entries,part,end-start)
+                self.volume_records(reader,[volume])
+                self.named_volume(reader,volume,discovered=True)
+                found+=1
+                self.status["methods"][vid]="Checked at byte "+str(start)+". Partition table unchanged."
+            except (nr.NativeReleaseUnconfirmed,verified_image.IntegrityDenied):raise
+            except (SourceDenied,ImportDenied) as exc:
+                self.check()
+                self.status["methods"]["Volume at "+str(start)]="Incomplete. "+summary(exc)
+        return "Finished. "+str(found)+" independently verified missing volumes."
 
     def search(self,reader):
         methods=self.status['methods']
@@ -795,10 +859,14 @@ class Task(threading.Thread):
                     methods[label]='Skipped. '+message
                 else:
                     methods[label]='Incomplete. '+message
-                if not advanced:raise
-        if mode in ('advanced','fast','partition','free','unearth'):
-            if mode=='unearth':
-                reader.inventory(folder=())
+                if not advanced and not (mode=='fast' and label.startswith('Unearth ')):raise
+        if mode in ('advanced','fast','partition','free','unearth','records','ue_free','ue_lost'):
+            if mode in ('unearth','ue_free','ue_lost'):
+                try:reader.inventory(folder=())
+                except (nr.NativeReleaseUnconfirmed,verified_image.IntegrityDenied):raise
+                except SourceDenied:
+                    if mode!='ue_lost':raise
+                    reader.volumes=()
             elif mode!='partition':
                 attempt('Deleted records',lambda: 'Finished' if self.records(reader) else
                         'No supported deleted records on this volume.')
@@ -828,10 +896,13 @@ class Task(threading.Thread):
                 attempt('Lost FAT16 partition',locate)
                 readable=[v for v in reader.volumes if v.status=='readable']
             elif advanced:methods['Lost FAT16 partition']='Skipped. A readable volume exists.'
-            if mode=='unearth' or advanced:
+            if mode=='ue_free':
                 eligible=[v for v in readable if v.filesystem in native_recovery.UNEARTH_LABELS]
-                if not self.saved:methods['Unearth']='Requires a saved disk image.'
-                elif not eligible:methods['Unearth']='No readable FAT, exFAT, NTFS or ext4 volume.'
+                if not eligible:raise ImportDenied("No readable volume for an allocation map. Whole-source scan was not run.")
+                for v in eligible:attempt('Unearth free space '+v.id,lambda v=v:self.carve_ue(reader,v))
+            if mode=='unearth' or advanced or (mode=='fast' and unearth_recovery.available()):
+                eligible=[v for v in readable if v.filesystem in native_recovery.UNEARTH_LABELS and (mode!="fast" or v.filesystem in ("ext2","ext3","ext4","hfs+","hfsx"))]
+                if not eligible:methods['Unearth']='No readable FAT, exFAT, NTFS, ext2/3/4 or HFS+ volume.'
                 elif not unearth_recovery.available():methods['Unearth']='The installed Unearth engine is unavailable.'
                 else:
                     for v in eligible:
@@ -870,10 +941,15 @@ class Task(threading.Thread):
                                         entries,state['entries']=state['entries'],[]
                                         hits=[e for e in entries if e['offset']>=left and e['offset']+e['bytes']<=right
                                               and e['bytes']>native_recovery.MAX_OUTPUT
-                                              and e['path'][-1].endswith(('.png','.jpg','.pdf'))]
+                                             ]
                                         if hits:self.store('Free-space file signature',hits)
                         attempt('FAT16 free space' if len(volumes)==1 else 'FAT16 free space '+volume.id,free)
                 else:methods['FAT16 free space']='Skipped. Requires supported FAT16 and PhotoRec.'
+        automatic=advanced and native_recovery.available() and unearth_recovery.available()
+        if mode=='ue_lost' or (automatic and not any(v.slice.length==self.size and v.status=='readable' for v in reader.volumes)):
+            attempt('Unearth lost volumes',lambda:self.lost_ue(reader))
+        if mode=='ue_scan' or automatic:
+            attempt('Unearth signatures',lambda:self.carve_ue(reader))
         photo=(advanced or mode=='photorec') and native
         signatures=advanced or mode=='signature'
         if photo or signatures:

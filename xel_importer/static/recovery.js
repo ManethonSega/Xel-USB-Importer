@@ -127,13 +127,18 @@ window.XelRecovery=(()=>{
   });
   const help={
     signature:"Look for recognizable data such as PDF or PNG files. Names may be missing.",
-    photorec:"Search the entire source for JPEG, PDF and PNG content. May include existing files. Original names and folders are unknown.",
+    photorec:"Search the entire source for all enabled PhotoRec file types. May include existing files. Original names and folders are unknown.",
     free:"Search unused areas on FAT16, an older disk format. Leaves existing files alone.",
     partition:"Look for a missing FAT16 volume in an image, then search its records. This does not repair or change the image.",
-    unearth:"Search a saved image for deleted files by name on FAT12, FAT16, FAT32, exFAT, NTFS and ext4. The options below apply only to ext4."
+    records:"Search deleted directory records with The Sleuth Kit. Surviving names and paths may be incomplete.",
+    ue_scan:"Search all source bytes with Unearth. Includes existing files. A full pass can take hours.",
+    ue_free:"Search only unallocated ranges on readable volumes with an allocation map. Names may be missing.",
+    ue_lost:"Find missing volumes on 1 MiB boundaries. Verify each candidate before reading records. No partition changes.",
+    unearth:"Search a drive or image for deleted records on FAT12, FAT16, FAT32, exFAT, NTFS, ext2, ext3, ext4 and HFS+. The options below apply only to ext4."
   };
   el("manual").onchange=()=>{
     label("help",help[el("manual").value]);
+    el("carve-options").hidden=!["ue_free","ue_scan"].includes(el("manual").value);
     el("reference-options").hidden=el("manual").value!=="unearth";
   };el("manual").onchange();
   let offset=0,width=0;
@@ -457,6 +462,7 @@ window.XelRecovery=(()=>{
   bind("run",()=>{
     const mode=el("manual").value;
     const opts=mode==="unearth"?{references:el("references").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),inspection:el("inspection").checked}:{};
+    if(["ue_scan","ue_free"].includes(mode))Object.assign(opts,{types:el("ue-types").value.replace(/\s/g,""),nested:el("nested").checked});
     return start("scan",{...binding(),mode,...opts});
   });
   bind("resume",()=>start("resume",{}));bind("stop",()=>call("stop",{job:report||listing?.job||""}));

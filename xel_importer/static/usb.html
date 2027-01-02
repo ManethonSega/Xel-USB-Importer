@@ -100,9 +100,16 @@
 <label>Manual method<select id="rs-manual">
 <option value="signature">File signatures</option><option value="photorec">PhotoRec, whole source</option>
 <option value="free">PhotoRec, FAT16 free space</option><option value="partition">Find lost FAT16 partition</option>
+<option value="records">The Sleuth Kit, deleted records</option>
+<option value="ue_scan">Unearth, whole source</option>
+<option value="ue_free">Unearth, free space only</option>
+<option value="ue_lost">Unearth, find lost volumes</option>
 <option value="unearth">Unearth, deleted file records</option></select></label>
 <button class="secondary" id="rs-run">Run this method</button>
 <p id="rs-help"></p>
+<div id="rs-carve-options" hidden>
+<label>File types or categories<input id="rs-ue-types" placeholder="All types, or enter jpg,pdf,audio"></label>
+<label><input type="checkbox" id="rs-nested"> Include embedded files, which may duplicate other results</label></div>
 <div id="rs-reference-options" hidden><label>Optional ext4 file references<textarea rows="3" id="rs-references" placeholder="One relative path:size in bytes:SHA256 per line"></textarea></label>
 <label><input type="checkbox" id="rs-inspection"> Include unverified ext4 content for inspection. It can contain unrelated data.</label></div>
 <details id="rs-sector-panel"><summary>Inspect source sectors</summary>
@@ -166,6 +173,7 @@
 <label id="hierarchy"><input type="checkbox" id="keep-tree"> Include full source folder structure</label>
 <fieldset id="engines"><legend>Imaging engine</legend>
 <label><input type="radio" name="reader" value="xel"> Xel reader · Healthy drive<small>Reads in order and retries problem sectors as it reaches them.</small></label>
+<label><input type="radio" name="reader" value="unearth"> Unearth · Verified segments<small>Reads through Xel, which retries damaged sectors and checks each segment before writing. Xel manages resume.</small></label>
 <label><input type="radio" name="reader" value="ddrescue"> GNU ddrescue · Read errors or suspected damage<small>Reads good areas first and revisits difficult parts using a map.</small></label>
 <label>Extra read attempts <input id="copy-retries" type="number" min="0" step="1"></label></fieldset>
 <label>Start time (blank for now)<input id="copy-when" type="datetime-local"></label>

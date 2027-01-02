@@ -218,6 +218,47 @@ def capture_read(source,row,check,sector):
     return read
 
 
+def unearth_capture(source,row,check,sector):
+    """Feed the pinned imager independently verified spans of this drive only.
+
+    The authority handles sector errors and retries. Xel owns the partial and
+    its ordered publication. No device or destination descriptor is inherited.
+    """
+    from . import native_recovery
+    read=capture_read(source,row,check,sector)
+    start=-1
+    data=b""
+    def active():
+        check()
+        return True
+    def segment(offset,length):
+        nonlocal start,data
+        check()
+        if offset<0 or length<=0 or offset+length>row['total']:
+            raise SourceDenied('Invalid image read range')
+        if not (start>=0 and start<=offset and offset+length<=start+len(data)):
+            size=min(64*1024**2,row['total']-offset)
+            if size%sector or offset%sector:raise SourceDenied('Misaligned image segment. Partial retained.')
+            proof=hashlib.sha256()
+            cursor=0
+            def broker(pos,n):
+                nonlocal cursor
+                if pos!=cursor:raise SourceDenied('Unexpected Unearth imaging order')
+                block=read(offset+pos,n)
+                proof.update(block)
+                cursor+=len(block)
+                return block
+            data=b""
+            result=native_recovery.supervised(broker,size,'ue_image',active)
+            if cursor!=size or hashlib.sha256(result).digest()!=proof.digest():
+                raise SourceDenied('Unearth segment verification failed. Partial retained.')
+            source.check()
+            start,data=offset,result
+            row.update(ue_revision=1,ue_segment_end=offset+size)
+        return data[offset-start:offset-start+length]
+    return segment
+
+
 def coverage_map(row):
     end=0
     for pos,length in row.get('unreadable',[]):
@@ -1119,7 +1160,8 @@ class Workspace:
                                 raise SourceDenied(f'This image needs {item["bytes"]-reuse:,} more bytes. {available:,} bytes are available after other images.')
                             self.reserved[row['job']]=row
                         try:
-                            read=capture_read(source,row,authorized,item['sector'])
+                            capture=unearth_capture if row.get('engine')=='unearth' else capture_read
+                            read=capture(source,row,authorized,item['sector'])
                             rescue=None
                             if row.get('engine')=='ddrescue':
                                 from .managed_rescue import acquire
@@ -1648,7 +1690,7 @@ def routes(app,db,administrator,mode="C"):
         retries=payload.get('retries',1)
         if type(retries)!=int or retries<0:raise ValueError('Enter a nonnegative retry count.')
         engine=payload.get('engine','xel')
-        if engine not in ('xel','ddrescue'):raise ValueError('Choose an imaging engine.')
+        if engine not in ('xel','ddrescue','unearth'):raise ValueError('Choose an imaging engine.')
         layout=None
         if 'folder' in payload:
             name=payload['folder']

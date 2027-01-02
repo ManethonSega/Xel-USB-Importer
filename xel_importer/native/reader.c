@@ -343,7 +343,13 @@ int main(int argc, char **argv) {
     if(!fs) fail();
     const char *type=fs->ftype==TSK_FS_TYPE_NTFS?"ntfs":fs->ftype==TSK_FS_TYPE_EXFAT?"exfat":
         fs->ftype==TSK_FS_TYPE_FAT32?"fat32":fs->ftype==TSK_FS_TYPE_FAT16?"fat16":fs->ftype==TSK_FS_TYPE_FAT12?"fat12":
-        fs->ftype==TSK_FS_TYPE_EXT4?"ext4":NULL;
+        fs->ftype==TSK_FS_TYPE_EXT4?"ext4":fs->ftype==TSK_FS_TYPE_EXT3?"ext3":
+        fs->ftype==TSK_FS_TYPE_EXT2?"ext2":fs->ftype==TSK_FS_TYPE_HFS?"hfs+":NULL;
+    if(type && fs->ftype==TSK_FS_TYPE_HFS) {
+        char sig[2];
+        if(tsk_img_read(img,1024,sig,sizeof(sig))!=2 || sig[0]!='H' || (sig[1]!='+' && sig[1]!='X')) fail();
+        if(sig[1]=='X') type="hfsx";
+    }
     int fat=fs->ftype==TSK_FS_TYPE_FAT16 || fs->ftype==TSK_FS_TYPE_FAT32;
     int exfat=fs->ftype==TSK_FS_TYPE_EXFAT;
     int metadata=fat && ((argc==6 && !strcmp(argv[5],"deleted")) ||

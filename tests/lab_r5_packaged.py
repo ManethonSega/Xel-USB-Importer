@@ -121,9 +121,17 @@ if __name__=='__main__':
     if os.getenv('R5_TEST_RECOVERY_OUTPUTS')=='1':
         from qualify_large_unearth import recovery_outputs
         recovery_outputs()
+        from xel_importer import managed_usb
+        class Protected:
+            def check(self):pass
+            def read(self,offset,n):return disk[offset:offset+n]
+        disk=raw_fixture.whole_disk('fixture-a')
+        read=managed_usb.unearth_capture(Protected(),dict(total=len(disk)),lambda:True,512)
+        assert b''.join(read(i,min(len(disk)-i,1048576)) for i in range(0,len(disk),1048576))==disk
+        print('PASS supervised Unearth image',flush=True)
         for method in ('C','D+','Combined'):
             if method=='Combined':os.environ['XEL_COMBINED']='[2,4]'
-            asyncio.run(exercise(method,'FAT16',raw_fixture.whole_disk('fixture-a'),['unearth','advanced']))
+            asyncio.run(exercise(method,'FAT16',raw_fixture.whole_disk('fixture-a'),['unearth','ue_scan','ue_free','advanced']))
             print('PASS named and carved recovery',method,flush=True)
     else:
         asyncio.run(main(zlib.decompress(base64.b64decode(EXT4_DATA))))

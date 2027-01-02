@@ -281,7 +281,7 @@ function job(row){
   const speed=active&&Date.now()/1000-row.updated<4?row.speed:0;
   if(row.phase)n.append(text("p",(active?rate(speed)+" now · ":"")+rate(row.average)+" average · "+duration(row.elapsed)+" elapsed"+
     (active?" · "+(speed&&total?duration((phase?row.phase_total-row.phase_done:total-done)/speed):"Calculating")+" remaining":"")));
-  if(row.action==="image")n.append(text("p",(row.engine==="ddrescue"?"GNU ddrescue":"Xel reader")+" · "+(row.read_errors||0)+" read errors · "+size(row.missing_bytes||0)+" missing"));
+  if(row.action==="image")n.append(text("p",(row.engine==="ddrescue"?"GNU ddrescue":row.engine==="unearth"?"Unearth":"Xel reader")+" · "+(row.read_errors||0)+" read errors · "+size(row.missing_bytes||0)+" missing"));
   if(row.action!=="image")n.append(text("p",row.files+" files verified · "+row.skipped+" skipped"));
   const dest=[row.destination||row.root,row.folder,row.output_path].filter(Boolean).join("/");
   n.append(text("p","From   "+[row.model,row.source_path!==row.model&&row.source_path].filter(Boolean).join(" / ")),

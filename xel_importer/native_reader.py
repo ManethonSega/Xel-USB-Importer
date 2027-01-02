@@ -666,7 +666,7 @@ def parse_listing(data,*,source=None,authorized=lambda:True,prefix=()):
         with pages.protocol(data) as (header,records,large):
             if not header.startswith(b"XEL1\t"):raise ValueError("Invalid native header")
             fs=header[5:].decode("ascii")
-            if fs not in ("ntfs","exfat","fat32","fat16","fat12","ext4"):raise SourceDenied("Unsupported filesystem")
+            if fs not in ("ntfs","exfat","fat32","fat16","fat12","ext2","ext3","ext4","hfs+","hfsx"):raise SourceDenied("Unsupported filesystem")
             note="Filesystem timestamps have limited precision" if fs!="ext4" else ""
             result=pages.Pages(note) if large else []
             directory={0:()};paths=set();buffered=[];references=0
@@ -935,7 +935,7 @@ class ImageReader:
                 # Only the native reader's separate bounded FAT recovery
                 # mode may validate this failed tree, never guess a layout.
                 if flagged_volume(self.fd,v.slice):continue
-            elif v.status!="readable" or v.filesystem not in ("fat16","fat32","ntfs","exfat"):
+            elif v.status!="readable" or v.filesystem not in ("fat12","fat16","fat32","ntfs","exfat"):
                 continue
             try:
                 if v.status=="readable" and v.filesystem=="ntfs":
@@ -951,7 +951,7 @@ class ImageReader:
                 if _stream(self.fd):self.fd.check()
                 if not self.authorized() or v.status=="readable":raise
                 continue
-            if fs not in ("fat16","fat32","ntfs","exfat") or v.status=="readable" and fs!=v.filesystem or v.status!="readable" and fs not in ("fat16","fat32"):
+            if fs not in ("fat12","fat16","fat32","ntfs","exfat") or v.status=="readable" and fs!=v.filesystem or v.status!="readable" and fs not in ("fat16","fat32"):
                 raise SourceDenied("Deleted inventory filesystem changed")
             self.deleted[v.id]=entries if isinstance(entries,pages.Pages) and entries.ntfs else tuple(e for e in entries if e.kind=="deleted")
             self.deleted_volumes[v.id]=v

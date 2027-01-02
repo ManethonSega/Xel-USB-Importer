@@ -22,19 +22,20 @@ import socket
 import stat
 import sys
 import tempfile
+import time
 
 from .devices import SourceDenied
 from .native_process import run, NativeReleaseUnconfirmed
 from .tool_engines import tool
 
 # Pinned fork's Volume::fs_label tokens for independently recognized slices.
-UNEARTH_LABELS={"ext4":"ext2/3/4","fat12":"Fat12","fat16":"Fat16",
+UNEARTH_LABELS={"ext2":"ext2/3/4","ext3":"ext2/3/4","hfs+":"HFS+","hfsx":"HFSX","ext4":"ext2/3/4","fat12":"Fat12","fat16":"Fat16",
                 "fat32":"Fat32","exfat":"exFAT","ntfs":"NTFS"}
+UNEARTH_COMMANDS=(*UNEARTH_LABELS,"ue_scan","ue_free","ue_lost","ue_image")
 MAX_INPUT=128*1024**2
 MAX_STAGE=256*1024**2
 MAX_OUTPUT=16*1024**2
 MAX_FILES=512
-MAX_NODES=1024
 MAX_INODES=2048
 STAGE=Path("/run/xel-recovery")
 READ=1<<2
@@ -128,6 +129,13 @@ def _seccomp(lib):
         if lib.seccomp_load(ctx)<0:raise SourceDenied("Native syscall filter enforcement failed")
     finally:lib.seccomp_release(ctx)
 
+def scan_options(types="",nested=False):
+    if (type(types) is not str or (types and not re.fullmatch(r"[a-zA-Z0-9_+.-]+(?:,[a-zA-Z0-9_+.-]+)*",types))
+            or types.startswith("-") or type(nested) is not bool):
+        raise SourceDenied("Use comma-separated extensions or categories")
+    return types,nested
+
+
 def _child(kind,inp,work,mode,*broker_args):
     root=_stage()
     inp,work=Path(inp),Path(work)
@@ -144,19 +152,20 @@ def _child(kind,inp,work,mode,*broker_args):
             raise SourceDenied("Invalid private recovery output directory")
     if inp.is_symlink() or work.is_symlink() or not stat.S_ISREG(inp.stat().st_mode) or not work.is_dir():
         raise SourceDenied("Invalid private recovery stage entry")
-    if kind not in ("photorec","testdisk","probe","unearth") or mode not in ("whole","free","layout","probe",*UNEARTH_LABELS):
+    if kind not in ("photorec","testdisk","probe","unearth") or mode not in ("whole","free","layout","probe",*UNEARTH_COMMANDS):
         raise SourceDenied("Invalid fixed native command")
     refs=();inspection=False;broker_size=None
     if kind=="unearth":
         from .unearth_recovery import pinned_tool, options
-        if mode not in UNEARTH_LABELS or len(broker_args) not in (1,2):
+        if mode not in UNEARTH_COMMANDS or len(broker_args) not in (1,2):
             raise SourceDenied("Invalid fixed Unearth worker arguments")
         if len(broker_args[0])>65536:
             raise SourceDenied("Unearth options exceed bound")
         raw=json.loads(broker_args[0])
-        if type(raw) is not list or len(raw)!=2:
+        if type(raw) is not list or len(raw) not in (2,4):
             raise SourceDenied("Invalid Unearth options")
-        refs,inspection=options(*raw)
+        refs,inspection=options(*raw[:2])
+        types,nested=scan_options(*raw[2:])
         if mode!="ext4" and (refs or inspection):
             raise SourceDenied("Inspection and reference files require ext4")
         if len(broker_args)==2:
@@ -193,10 +202,23 @@ def _child(kind,inp,work,mode,*broker_args):
     if kind=="testdisk" and mode=="layout":
         args=[exe,"/debug","/log","/cmd",str(inp),"partition_i386,analyze,search"]
     elif kind=="photorec" and mode in ("whole","free"):
-        options="options,keep_corrupted_file_no,fileopt,everything,disable,jpg,enable,pdf,enable,png,enable"
+        options="options,keep_corrupted_file_no,fileopt,everything,enable"
         fixed=("partition_none,"+options+",wholespace,search" if mode=="whole" else
                "partition_i386,"+options+",1,freespace,search")
         args=[exe,"/log","/d",str(work/"carved"),"/cmd",str(inp),fixed]
+    elif kind=="unearth" and mode in ("ue_scan","ue_free","ue_lost","ue_image"):
+        if not broker_size:raise SourceDenied("A supervised source is required")
+        if mode=="ue_lost":
+            args=[exe,"info","broker","--scan","--json"]
+        elif mode=="ue_image":
+            args=[exe,"image","broker",str(work/"copy.img"),"--quiet"]
+        else:
+            args=[exe,"scan","broker","--dry-run","--quiet","--output",str(work/"named"),
+                  "--report",str(work/"report.json")]
+            if mode=="ue_free":args.append("--unallocated")
+            if nested:args.append("--allow-nested")
+            if types:args.extend(["--type",types])
+        args.extend(["--broker-size",broker_size])
     elif kind=="unearth" and mode in UNEARTH_LABELS:
         args=[exe,"undelete","broker" if broker_size else str(inp),"--offset","0","--output",str(work/"named"),
               "--report",str(work/"report.json")]
@@ -229,20 +251,20 @@ def fat16_layout(text,total):
     if len(candidates)!=1:raise SourceDenied("TestDisk FAT16 layout absent or ambiguous")
     return next(iter(candidates))
 
+def candidate_suffix(ext):
+    # A generated output name may only use a plain suffix. Never render
+    # scripts or HTML as active content based on a carver's filename.
+    return isinstance(ext,str) and re.fullmatch(r"\.[a-z0-9][a-z0-9_+-]*",ext) is not None
+
 def _outputs(work,mode,*,on_batch=None):
-    nodes=0
     for p in work.iterdir():
-        nodes+=1
         st=p.lstat()
         if stat.S_ISDIR(st.st_mode) and p.name.startswith("carved.") and mode!="layout":
             for child in p.iterdir():
-                nodes+=1
                 c=child.lstat()
                 if not stat.S_ISREG(c.st_mode) or c.st_nlink!=1:raise SourceDenied("Unsafe nested native artifact")
-                if nodes>MAX_NODES:raise SourceDenied("Too many native staging entries")
         elif not stat.S_ISREG(st.st_mode) or st.st_nlink!=1:
             raise SourceDenied("Unsafe native staging entry")
-        if nodes>MAX_NODES:raise SourceDenied("Too many native staging entries")
     if mode=="layout":
         p=work/"testdisk.log"
         if not p.exists():raise SourceDenied("No bounded TestDisk discovery log")
@@ -256,7 +278,7 @@ def _outputs(work,mode,*,on_batch=None):
             # Count its inode, never parse or publish it.
             if p.name=="report.xml":continue
             ext=p.suffix.lower()
-            if ext not in (".pdf",".png",".jpg",".jpeg"):raise SourceDenied("Unsupported staged native candidate type")
+            if not candidate_suffix(ext):raise SourceDenied("Unsafe staged extension")
             # A working batch and a single file are different limits. Never
             # truncate a candidate to fill the previous batch. Validate its
             # descriptor again on open, even after the staging tree preflight.
@@ -267,7 +289,7 @@ def _outputs(work,mode,*,on_batch=None):
 
             data=_read_regular(p,None)
             headers={".pdf":b"%PDF-",".png":b"\x89PNG\r\n\x1a\n",".jpg":b"\xff\xd8\xff",".jpeg":b"\xff\xd8\xff"}
-            if data[:len(headers[ext])]!=headers[ext]:raise SourceDenied("Native candidate signature does not match the allowed extension")
+            if not data or (ext in headers and data[:len(headers[ext])]!=headers[ext]):raise SourceDenied("Native candidate signature does not match the allowed extension")
             total+=len(data);results.append((ext,data))
     return results
 
@@ -302,15 +324,16 @@ def execute(kind,data,mode,authorized=lambda:True,*,references=(),inspection=Fal
 
 
 def execute_unearth_stream(source,slice_,authorized,*,filesystem="ext4",references=(),inspection=False):
-    """Only a catalog-verified saved regular image; never pass its descriptor."""
+    """Supervise a verified image or active read-only drive. Never pass its descriptor."""
     from . import native_reader, verified_image
-    if (type(source) is not verified_image.VerifiedImage or type(slice_) is not native_reader.Slice
-            or slice_.sector!=512 or slice_.start<0 or slice_.start%512
-            or slice_.length<=0 or slice_.length%512 or slice_.start+slice_.length>source.size):
-        raise SourceDenied("Unearth broker requires an exact verified saved-image slice")
+    if (type(source) not in (verified_image.VerifiedImage,native_reader.AuthorityStream) or type(slice_) is not native_reader.Slice
+            or slice_.sector not in (512,4096) or slice_.start<0 or slice_.start%slice_.sector
+            or slice_.length<=0 or slice_.length%slice_.sector or slice_.start+slice_.length>source.size):
+        raise SourceDenied("Unearth broker requires an exact authorized source slice")
     source.check()
     class RelativeSource:
         def read(self,offset,length):
+            if not authorized():raise SourceDenied("Recovery access revoked")
             return source.read(slice_.start+offset,length)
     parent,child=socket.socketpair(socket.AF_UNIX,socket.SOCK_STREAM)
     try:
@@ -322,11 +345,30 @@ def execute_unearth_stream(source,slice_,authorized,*,filesystem="ext4",referenc
         parent.close();child.close()
 
 
-def _execute(kind,data,mode,authorized,broker=None,*,references=(),inspection=False,on_batch=None):
+def supervised(read,size,mode,authorized,*,types="",nested=False,on_batch=None):
+    """Pass only a checked read channel. The native process has no device access."""
+    from . import native_reader
+    if mode not in ("ue_scan","ue_free","ue_lost","ue_image") or size<=0 or size%512:
+        raise SourceDenied("Unsupported supervised operation or geometry")
+    class Relative:
+        def read(self,offset,length):
+            if not authorized():raise SourceDenied("Source permission changed")
+            return read(offset,length)
+    parent,child=socket.socketpair()
+    try:
+        channel=native_reader.ReadChannel(parent,Relative(),native_reader.Slice(0,size))
+        return _execute("unearth",b"known",mode,authorized,(channel,child,size),on_batch=on_batch,
+                        scan_args=scan_options(types,nested))
+    finally:
+        parent.close()
+        child.close()
+
+
+def _execute(kind,data,mode,authorized,broker=None,*,references=(),inspection=False,on_batch=None,scan_args=()):
     if not authorized():raise SourceDenied("Saved image authorization changed")
     if kind=="unearth":
         from . import unearth_recovery
-        if mode not in UNEARTH_LABELS or not unearth_recovery.available():
+        if mode not in UNEARTH_COMMANDS or not unearth_recovery.available():
             raise SourceDenied("Experimental pinned Unearth worker is unavailable")
         references,inspection=unearth_recovery.options(references,inspection)
     elif references or inspection is not False:
@@ -337,8 +379,13 @@ def _execute(kind,data,mode,authorized,broker=None,*,references=(),inspection=Fa
     try:
         st=os.fstat(lock)
         if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1:raise SourceDenied("Unsafe recovery stage lock")
-        try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        except BlockingIOError as exc:raise SourceDenied("Another confined native stage is active") from exc
+        while True:
+            try:
+                fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if not authorized():raise SourceDenied("Cancelled while waiting for the native worker")
+                time.sleep(.1)
         if (root/"quarantine").exists() or any(p.name.startswith("job-") for p in root.iterdir()):
             raise SourceDenied("Prior native staging is retained for isolated runtime review")
         job=Path(tempfile.mkdtemp(prefix="job-",dir=root))
@@ -358,7 +405,7 @@ def _execute(kind,data,mode,authorized,broker=None,*,references=(),inspection=Fa
             if kind=="probe":(job/"outside").write_bytes(b"outside")
             try:
                 argv=[sys.executable,"-m","xel_importer.native_recovery","--child",kind,str(inp),str(work),mode]
-                if kind=="unearth":argv.append(json.dumps([references,inspection],ensure_ascii=False))
+                if kind=="unearth":argv.append(json.dumps([references,inspection,*scan_args],ensure_ascii=False))
                 if broker:
                     channel,child,size=broker
                     argv.append(str(size))
@@ -378,6 +425,17 @@ def _execute(kind,data,mode,authorized,broker=None,*,references=(),inspection=Fa
             if not authorized():raise SourceDenied("Saved image authorization changed")
             if kind=="unearth":
                 from . import unearth_recovery
+                if mode=="ue_lost":
+                    try:
+                        return json.loads(out,object_pairs_hook=unearth_recovery._strict_object)["scan"]
+                    except (ValueError,TypeError,KeyError) as exc:
+                        raise SourceDenied("Unexpected lost-volume report") from exc
+                if mode=="ue_image":
+                    payload=_read_regular(work/"copy.img",size)
+                    if len(payload)!=size:raise SourceDenied("Incomplete Unearth image segment")
+                    return payload
+                if mode in ("ue_scan","ue_free"):
+                    return unearth_recovery.signatures(work/"report.json",size,channel.source.read,on_batch)
                 return unearth_recovery.outputs(work,filesystem=mode,references=references,inspection=inspection)
             def publish(batch):
                 if not authorized():raise SourceDenied("Saved image authorization changed")
