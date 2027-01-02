@@ -16,7 +16,7 @@ from .engine_identity import checked_tool
 from .importer import ImportDenied
 from . import native_process
 
-MAX_DERIVATIVE=8*1024**2
+WORKER_SCRATCH=8*1024**2
 RAW={"cr2","cr3","nef","arw","dng","raf","orf","rw2"}
 MEDIA={"mov","avi","mp4","mkv","webm","mpeg","mpg","m4v","wmv","mts","m2ts","mp3","wav","aac","flac","m4a","ogg"}
 
@@ -34,10 +34,10 @@ def _extension(name):
     return Path(name).suffix.lower().lstrip(".")
 
 
-def _run(argv,fds,work,authorized,source,limit=MAX_DERIVATIVE):
+def _run(argv,fds,work,authorized,source,limit=WORKER_SCRATCH,*,preview_output=None):
     try:
-        return native_process.run(argv,fds,work,authorized,timeout=30,limit=limit,file_limit=MAX_DERIVATIVE,
-                                  memory_limit=1024**3,confinement_path=source)
+        return native_process.run(argv,fds,work,authorized,timeout=30,limit=limit,file_limit=WORKER_SCRATCH,
+                                  memory_limit=1024**3,confinement_path=source,preview_output=preview_output)
     except (RuntimeError,SourceDenied,OSError) as exc:
         raise ImportDenied("Bounded media preview is unavailable or the file is unsupported") from exc
 
@@ -45,9 +45,13 @@ def _run(argv,fds,work,authorized,source,limit=MAX_DERIVATIVE):
 def _png(source,work,authorized):
     fd=os.open(source,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC)
     try:
-        return _run([checked_tool("ffmpeg"),"-v","error","-nostdin","-protocol_whitelist","pipe",
-            "-i",f"pipe:{fd}","-frames:v","1","-vf","scale=640:-2:force_original_aspect_ratio=decrease",
-            "-f","image2pipe","-vcodec","png","pipe:1"],[fd],work,authorized,source)
+        with tempfile.TemporaryFile(dir=work.parent) as picture:
+            _run([checked_tool("ffmpeg"),"-v","error","-nostdin","-protocol_whitelist","pipe",
+                "-i",f"pipe:{fd}","-frames:v","1","-vf","scale=640:-2:force_original_aspect_ratio=decrease",
+                "-f","image2pipe","-vcodec","png","pipe:1"],[fd],work,authorized,source,preview_output=picture)
+            if not picture.tell():raise ImportDenied("No preview frame was decoded")
+            picture.seek(0)
+            return picture.read()
     finally:os.close(fd)
 
 
@@ -76,14 +80,12 @@ def generate_blocks(blocks,name,authorized,state=None):
             raw=os.open(source,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC)
             try:
                 metadata=_run([checked_tool("raw-identify"),"-u",f"/proc/self/fd/{raw}"],[raw],work,authorized,source,256*1024)
-                thumbnail=_run([checked_tool("dcraw_emu"),"-h","-W","-q","0","-o","1","-Z","-",f"/proc/self/fd/{raw}"],[raw],work,authorized,source)
+                derivative=root/"derivative.input"
+                with derivative.open("xb") as picture:
+                    _run([checked_tool("dcraw_emu"),"-h","-W","-q","0","-o","1","-Z","-",f"/proc/self/fd/{raw}"],
+                         [raw],work,authorized,source,preview_output=picture)
+                    if not picture.tell():raise ImportDenied("RAW file has no decoded preview")
             finally:os.close(raw)
-            if not thumbnail:raise ImportDenied("RAW file has no bounded decoded preview")
-            derivative=root/"derivative.input"
-            out=os.open(derivative,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_CLOEXEC,0o600)
-            try:
-                if os.write(out,thumbnail)!=len(thumbnail):raise ImportDenied("RAW derivative copy was incomplete")
-            finally:os.close(out)
             png=_png(derivative,work,authorized)
             return {"engine":"LibRaw + FFmpeg","metadata":metadata.decode("utf-8","replace")[:4096],
                     "media_type":"image/png","data":base64.b64encode(png).decode("ascii")}

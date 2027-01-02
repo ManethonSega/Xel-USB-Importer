@@ -69,10 +69,13 @@ def _media_seccomp():
         if lib.seccomp_load(ctx)<0:raise SourceDenied("Media syscall filter enforcement failed")
     finally:lib.seccomp_release(ctx)
 
-def run(argv,fds,work,authorized,timeout=90,limit=32*1024**2,graceful=False,file_limit=256*1024**2,*,memory_limit=768*1024**2,confinement_path=None,broker=None,broker_child=None):
+def run(argv,fds,work,authorized,timeout=90,limit=32*1024**2,graceful=False,file_limit=256*1024**2,*,memory_limit=768*1024**2,confinement_path=None,broker=None,broker_child=None,preview_output=None):
     """Stop when permission or deadline fails, return only after child exit.
     SIGINT for ddrescue offers a bounded opportunity to write its map.
     """
+    if preview_output is not None and (confinement_path is None or
+            os.path.basename(argv[0]) not in ("dcraw_emu","ffmpeg")):
+        raise SourceDenied("Streaming requires a confined picture decoder")
     recovery=file_limit is None
     if recovery:
         # Only the fixed, separately confined recovery child can inherit
@@ -141,6 +144,12 @@ def run(argv,fds,work,authorized,timeout=90,limit=32*1024**2,graceful=False,file
                         broker.ready(sel,events,reserve);continue
                     chunk=os.read(key.fd,65536)
                     if not chunk:sel.unregister(key.fileobj);continue
+                    if key.data==1 and preview_output is not None:
+                        # Keep image bytes out of the diagnostics buffer. The
+                        # parent owns the private file and checks every write.
+                        if preview_output.write(chunk)!=len(chunk):
+                            raise SourceDenied("Incomplete private preview write")
+                        continue
                     data[key.data].extend(chunk)
                     if len(data[1])+len(data[2])>limit:raise SourceDenied("Native process exceeded output bound")
             if p.returncode!=0:raise SourceDenied("Native engine exited unsuccessfully")

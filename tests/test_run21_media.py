@@ -40,13 +40,35 @@ class Run21MediaTests(unittest.TestCase):
         def worker(argv,fds,work,authorized,**kwargs):
             calls.append(argv)
             if "raw-identify" in argv[0]:return b"RAW test\n"
-            if "dcraw_emu" in argv[0]:return b"P6 1 1 255 x"
-            return b"\x89PNG\r\n\x1a\n"
+            output=kwargs["preview_output"]
+            if "dcraw_emu" in argv[0]:
+                output.write(b"P6 2048 1536 255\n")
+                for _ in range(9):output.write(b"x"*1024**2)
+            else:
+                self.assertGreater(kwargs["confinement_path"].stat().st_size,8*1024**2)
+                output.write(b"\x89PNG\r\n\x1a\n")
+            return b""
         with patch.object(media_preview,"confinement_available",return_value=True),patch.object(media_preview,"checked_tool",side_effect=lambda n:"/usr/bin/"+n),patch.object(media_preview.native_process,"run",side_effect=worker):
             result=media_preview.generate(b"raw","sample.nef",lambda:True)
         self.assertEqual(result["engine"],"LibRaw + FFmpeg")
         self.assertIn("-h",calls[1]);self.assertIn("-W",calls[1]);self.assertEqual(calls[1][-3:-1],["-Z","-"]);self.assertNotIn("-c",calls[1])
         self.assertIn("pipe",calls[2]);self.assertNotIn("cache,pipe",calls[2]);self.assertFalse(any("http" in part for call in calls for part in call))
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and media_preview.confinement_available(),"Confined FFmpeg unavailable")
+    def test_preview_pipe_streams_beyond_diagnostic_budget(self):
+        source=self.base/"media.ppm"
+        source.write_bytes(b"P6\n2048 1536\n255\n"+b"x"*(9*1024**2))
+        work=self.base/"work"
+        work.mkdir()
+        with source.open("rb") as stream, tempfile.TemporaryFile() as output:
+            fd=stream.fileno()
+            data=media_preview._run([media_preview.checked_tool("ffmpeg"),"-v","error","-nostdin",
+                "-protocol_whitelist","pipe","-i",f"pipe:{fd}","-frames:v","1","-c:v","copy","-f","image2pipe","pipe:1"],
+                [fd],work,lambda:True,source,preview_output=output)
+            self.assertEqual(data,b"")
+            self.assertEqual(output.tell(),source.stat().st_size)
+            output.seek(0)
+            self.assertEqual(output.read(),source.read_bytes())
 
     def test_malformed_and_oversized_results_fail_closed(self):
         with patch.object(media_preview,"confinement_available",return_value=True),patch.object(media_preview,"checked_tool",return_value="/usr/bin/ffprobe"),patch.object(media_preview.native_process,"run",return_value=b"not-json"):
