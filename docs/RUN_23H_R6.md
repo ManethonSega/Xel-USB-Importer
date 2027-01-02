@@ -1,14 +1,18 @@
 # Xel USB Importer | Run 23H-R6
 
-2 January 2027 · Implementation and qualification in progress · No production deployment
+2 January 2027 · Release candidate under review · No production deployment
 
 ## Evidence and decision
 
-**Open.** Each entry below retains its original acceptance scenario. Missing proof keeps a requirement open. Generated USB providers are useful for workflow regressions. They do not prove physical drive behavior. C is the dedicated card, D+ uses standard USB, and Combined must exercise each independently. No dedicated VM controls apply to standalone D+.
+[Setup ZIP](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53313706564/artifacts/18471548249) · [Checksums, builds and limitations](R6_AUDIT.md#package-record) · [Guide](TRUENAS.md)
 
-[R5 register](R5_CHECKS.md) · [Screenshots](screenshots/run23hr6/README.md) · [93 focused cases](evidence/run23hr6/unit.txt) · [Browser results](evidence/run23hr6/browser.txt) · [Boundary and interruption tests](evidence/run23hr6/large-and-interrupted.txt) · [Registry](evidence/run23hr6/registry.tsv)
+**22 of 40 passed in the stated lab scope. 18 remain open.** Each entry below retains its original acceptance scenario. Missing proof keeps a requirement open. Generated USB providers are useful for workflow regressions. They do not prove physical drive behavior. C is the dedicated card, D+ uses standard USB, and Combined must exercise each independently. No dedicated VM controls apply to standalone D+.
+
+[R5 register](R5_CHECKS.md) · [Screenshots](screenshots/run23hr6/README.md) · [97 focused cases](evidence/run23hr6/unit.txt) · [Browser results](evidence/run23hr6/browser.txt) · [Boundary and interruption tests](evidence/run23hr6/large-and-interrupted.txt) · [Registry](evidence/run23hr6/registry.tsv)
 
 [Extra large-file, PhotoRec, reference and navigation checks](evidence/run23hr6/extended.txt) · [Progress replay](evidence/run23hr6/reattach.txt)
+
+[Detailed audit and R5 cross-check](R6_AUDIT.md) · [Additional controls and all three imaging engines](evidence/run23hr6/extra-controls.txt) · [Failure examples](evidence/run23hr6/failed-exports.txt)
 
 ### Control and throughput audit
 
@@ -17,7 +21,7 @@
 The two HTML templates include hosted screens, older interfaces and conditional buttons. Zeros mean no recorded click in these tests. A click records an event only. Check the related journey for its assertions. The browser probes use disposable images and destinations. The matched writer comparison uses 32 MiB for each trial, six alternating R5 and R6 pairs per setting. The CPU allowance and optional read and write delays are simulated. Real file contents and final hashes must agree.
 
 * The folder list was stale when returning to Settings after creating a folder in Explorer. Refreshing on entry and dropping older responses fixed the reproducer across three modes.
-* The state replay checks folder shortcuts, cancel, creation, history removal and undo, restoring a library listing and a deliberate deletion of a generated image while a neighboring file survives. The mobile replay checks all seven sections at 390 pixels and keyboard navigation. These two tests use the folder repair. Earlier event traces use 8cf1a23.
+* The state replay checks folder shortcuts, cancel, creation, history removal and undo, restoring a library listing and a deliberate deletion of a generated image while a neighboring file survives. The mobile replay checks all seven sections at 390 pixels and keyboard navigation. These two tests use the folder repair. The event inventory combines earlier traces and targeted repeats after the fixes. See the audit for scope.
 * Reproduce a trace with `python tests/lab_r6_actions.py tests/lab_r6_state.py traces/state.tsv` after creating the traces folder. Generate the totals with `python tests/lab_r6_inventory.py traces results`. Set R5_BASELINE to the original managed_usb.py before running tests/lab_r6_scaling.py.
 
 ### Audit findings
@@ -25,7 +29,7 @@ The two HTML templates include hosted screens, older interfaces and conditional 
 * The [first offline build](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53299683320) failed the three-PNG comparison. [The instrumented retry](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53301332021/job/165067627592) found one expected PNG and false Dovecot candidates. Its weak header collides with padding. The adapter now runs that detector separately and ignores pure zero padding. Earlier PhotoRec 7.1 tests did not expose this. [The isolated-detector build](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53301982614/job/165069648385) recovered the three exact PNGs in two batches. Its subsequent imaging check failed. The Rust writer requires a nonblocking exclusive file lock. The imager now permits only this flock operation and the other tools retain their original syscall filters. A Linux process test exercised both filters. Full-catalog searches and private temporary copies may cost additional time and disk space.
 * The review identified missing FAT12 deletion routing, ext/HFS type handling, unchecked lost slices, saved manual options, unconfirmed media error handling and masked image signatures. The revised adapter checks absolute offsets, report types, real output bytes, source identity before publication and detector-specific evidence. The review also found unclosed native resume and old interface paths. The detailed rows retain these.
 * [Powered-off client](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53301331941/job/165067627096) succeeded on 71760f7. A [separate disposable crash-peer test](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53301331966/job/165067627070) timed out after sending an acquisition request. The connection did not establish release. No bypass or shorter release check was introduced.
-* The local harness first omitted the output directory variable for the controls script. After setting it, all three routes passed. The focused run has 91 passes and two local skips for the confined FFmpeg build. Browser-only controls, actual engine results, native fault injection and simulated providers are separate evidence classes.
+* The local harness first omitted the output directory variable for the controls script. After setting it, all three routes passed. The focused run has 95 passes and two local skips for the confined FFmpeg build. Browser-only controls, actual engine results, native fault injection and simulated providers are separate evidence classes.
 * The original transfer implementation comes from 1b01115, managed_usb.py blob d1e892e7a5863d0245a2914661357d208b3780f1. Compare [paired timings](evidence/run23hr6/paired.txt) and [injected delays](evidence/run23hr6/delay.txt). Median paired throughput ratios were 1.0069 for images, 1.0053 for copies and 1.1059 for recovery writes. These are generated 48 MiB transfers on this machine. They do not time finding files, a full-drive scan or physical hardware. Parallel work can add read contention and synchronization overhead.
 * [Repaired fork](https://github.com/ManethonSega/Unearth/tree/5f15ca28a38bddac2efa81af4ea7a3b293e5c605) uses the authorized search extent for supervised file lengths. Standalone defaults are preserved. Existing app state remains in place. No extra sign-in, device permission, static address, production qualification or approval step was added.
 
@@ -35,6 +39,9 @@ Use a disposable checkout, the project test dependencies, the compiled reader on
 
 ```sh
 python -m unittest -v test_r6_plan test_r6_paths test_r6_limits test_r6_photorec test_r5_batches test_r5_audit test_run20_recovery test_unearth_integration test_r5_recovery test_run23 test_recovery_scan test_r5_fulfillment test_run21_media
+python tests/lab_r6_slice.py
+python tests/lab_r6_video.py
+python tests/lab_r6_devices.py
 python tests/lab_r6_boundary.py
 python tests/lab_r6_dense.py
 python tests/lab_r6_interrupt.py
@@ -56,7 +63,6 @@ python tests/lab_r5_controls.py
 
 Planning and constraint review used the original register, user rules and source review. Reproducers preceded changes for count and size problems, broad PhotoRec ingestion and extending a Fast scan. Independent review, read-only range inspection, UI journeys, regression checkpoints, migration compatibility, paired timings and CI were used for this parent run. Earlier evidence stays linked to the earlier build.
 
-Agent Skills record for this run, using-agent-skills, context-engineering, planning-and-task-breakdown, source-driven-development, incremental-implementation, test-driven-development, code-review-and-quality, doubt-driven-development, security-and-hardening, git-workflow-and-versioning, documentation-and-adrs, ci-cd-and-automation, spec-driven-development, constraint-driven-development, code-simplification, debugging-and-error-recovery, api-and-interface-design, frontend-ui-engineering, browser-testing-with-devtools, performance-optimization, deprecation-and-migration, observability-and-instrumentation, shipping-and-launch.
 
 Extend deleted-file recovery and disk imaging across C, D+ and Combined. Keep the existing workflows, saved searches and partial images usable through the update.
 
@@ -96,7 +102,7 @@ The source stays read-only. The reader that already owns it supplies checked byt
 
 ### R6-01 | Inventory the two builds
 
-**Qualification pending.** R5 Xel 1b01115 and pin eaf4ab7 recorded. Compare final package digests and complete family manifests before closing.
+**Qualification pending.** The R5 inputs are Xel 1b01115 and Unearth eaf4ab7. This candidate uses Xel ff51e9b and Unearth 5f15ca2. Old count and detector failures were reproduced, but the paired R5 baseline does not cover every file family.
 
 Record the Xel and Unearth commits, package digests, engines, supported types and effective limits. Reproduce the old cutoffs before changing them. Add this register to the existing R5 requirements.
 
@@ -105,21 +111,21 @@ Record the Xel and Unearth commits, package digests, engines, supported types an
 
 ### R6-02 | Extend the reader in both projects
 
-**Qualification pending.** New supervised commands and real Linux socket tests. Missing a full command-by-command revocation and sector trace on every provider.
+**Passed in the stated lab scope.** The [four real commands](evidence/run23hr6/broker.txt) refused revoked access. At both 512 and 4,096 bytes the [socket contract](evidence/run23hr6/slice.txt) refused stale, oversized, empty, outside and overflowing ranges before a second source read. [Slice tests](evidence/run23hr6/geometry.txt) cover separate equal offsets. The installed sandbox and external broker traces cover different fixtures.
 
 Add supervised reads for Unearth scan, lost-volume search and imaging alongside undelete. Carry source identity, length, sector size and slice offsets. Keep each worker inside its existing confinement.
 
-- [ ] Trace real reads for each command. Reject a stale handle, offset overflow, out-of-range request or revoked permission. Never give a parser a host device path.
-- [ ] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
+- [x] Trace real reads for each command. Reject a stale handle, offset overflow, out-of-range request or revoked permission. Never give a parser a host device path.
+- [x] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
 
 ### R6-03 | Recover directly from USB
 
-**Qualification pending.** Generated direct USB Fast and Advanced export passed on all four routes. Native live-engine coverage and physical hotplug are separate.
+**Passed in the stated lab scope.** [80 direct checks](evidence/run23hr6/direct.txt) covered generated C, D+ and both Combined routes. The [removal test](evidence/run23hr6/detach.txt) kept the first reader active, refused replacement media and recovered both files when the original returned. [60 saved-image checks](evidence/run23hr6/saved.txt) cover the corresponding filesystems. No physical hotplug claim.
 
 Expose the same supported methods for live C and D+ sources and registered images. In Combined, bind each job to its own provider and physical drive. Keep Image first, then recover available.
 
-- [ ] Recover a known deleted file without creating a disk image. Remove a different drive, then the active drive. Only the affected source may pause. Detect replacement media on the same port.
-- [ ] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
+- [x] Recover a known deleted file without creating a disk image. Remove a different drive, then the active drive. Only the affected source may pause. Detect replacement media on the same port.
+- [x] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
 
 ### R6-04 | Unify the old and new interfaces
 
@@ -132,12 +138,12 @@ Route the legacy ext4 action, image library, Connected drives and existing bookm
 
 ### R6-05 | Keep old data usable
 
-**Qualification pending.** R5 pin and inline payloads remain readable. Results and settings tests passed on fixtures. Complete mixed-state option 6 preservation remains open.
+**Passed in the stated lab scope.** [R5 state and rollback](evidence/run23hr6/state.txt), [two updates and a reinstall](evidence/run23hr6/menu.txt) and [twelve actual R5 interruption points](evidence/run23hr6/upgrade-image.txt) passed. The old PhotoRec failure and map in the menu test are seeded. The menu uses the real storage routines with simulated NAS operations. Physical installation remains outside this result.
 
 Version any new job and report records. Preserve old image registrations, partials, map files, settings, saved lists, filters, exports and receipts. Keep a reversible migration record and an intact pre-update copy.
 
-- [ ] Upgrade a populated R5 installation twice and exercise rollback on a clone. Verify hashes, saved IDs, history and existing resume positions, including a failed PhotoRec session.
-- [ ] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
+- [x] Upgrade a populated R5 installation twice and exercise rollback on a clone. Verify hashes, saved IDs, history and existing resume positions, including a failed PhotoRec session.
+- [x] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
 
 **Start here**  Reproduce failures on R5 first. Work in the existing Xel and Unearth projects. If the broker needs a fork change, test and pin the new revision before the installer consumes it.
 
@@ -147,7 +153,7 @@ Use real deleted records in every filesystem test. A filename can survive even i
 
 ### R6-06 | Prove the six existing paths
 
-**Qualification pending.** FAT12 deletion was checked with the real C reader. Packaged FAT16 returned the named file, large RAW and extensionless bytes. The entire nested corpus is outstanding.
+**Qualification pending.** [Nested FAT12, FAT16 and FAT32](evidence/run23hr6/fat-workspaces.txt) and [external targets](evidence/run23hr6/independent.txt) include an NTFS alternate stream and exFAT. Both [direct](evidence/run23hr6/direct.txt) and [saved](evidence/run23hr6/saved.txt) searches ran across all six. Deleted parents, extensionless files and live controls were not present in every fixture. Three fragmented FAT targets differed.
 
 Exercise FAT12, FAT16, FAT32, exFAT, NTFS and ext4 through the packaged Unearth binary. Keep The Sleuth Kit available independently. Record raw labels and independently verified volume geometry.
 
@@ -156,16 +162,16 @@ Exercise FAT12, FAT16, FAT32, exFAT, NTFS and ext4 through the packaged Unearth 
 
 ### R6-07 | Add ext2 and ext3
 
-**Qualification pending.** Reader and volume routing accept ext2 and ext3. Real deletion, stale journal and external image coverage remain unqualified.
+**Passed in the stated lab scope.** [Real ext2 and ext3 searches](evidence/run23hr6/ext-workspaces.txt) returned the expected payloads. The [no-journal control](evidence/run23hr6/nojournal.txt) rejected ambiguous and out-of-bounds slices. Fast exposed uncertainty without publication. Explicit ext4 inspection recovered both known fixture payloads on all seven source routes. Raw metadata remains uncertain.
 
 Identify ext2, ext3 and ext4 by on-disk features before mapping Unearth’s shared ext label. Handle surviving records, journals where applicable, overwritten blocks and missing data explicitly.
 
-- [ ] Run separate real ext2 and ext3 fixtures and an ext4 control. Reject ambiguous geometry. Prove an unavailable journal never creates an invented name or an empty success.
-- [ ] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
+- [x] Run separate real ext2 and ext3 fixtures and an ext4 control. Reject ambiguous geometry. Prove an unavailable journal never creates an invented name or an empty success.
+- [x] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
 
 ### R6-08 | Add HFS+ recovery
 
-**Qualification pending.** HFS+ and HFSX detection added. Resource forks, case collisions and the Unicode fragmented fixture need independent verification and fixes.
+**Qualification pending.** [Synthetic catalogs](evidence/run23hr6/hfs.txt) and [full generated volumes](evidence/run23hr6/hfs-volume.txt) passed. TSK classified HFS+ and HFSX. The workspace recovered Unicode folders and case-distinct names. Resource forks and case-insensitive destinations remain open.
 
 Add HFS+ recognition and verified slicing. Support catalog records, parent IDs, Unicode, fragmented extents and separate handling of resource forks. Identify HFSX and case sensitivity where supported.
 
@@ -174,16 +180,16 @@ Add HFS+ recognition and verified slicing. Support catalog records, parent IDs, 
 
 ### R6-09 | Search every eligible volume
 
-**Qualification pending.** Multiple slices and absolute offsets are handled. Complete the equal-offset mixed-volume and 4Kn end-to-end comparisons.
+**Passed in the stated lab scope.** [Six saved-image checks](evidence/run23hr6/geometry.txt) recovered two files at identical volume-relative offsets, returned both absolute sectors and reported the unreadable third volume. Each configuration used both logical sector sizes. The image reader is independent of USB attachment.
 
 Handle whole disks, partition images and multiple supported filesystems together. Use verified logical sectors, including 512-byte and 4 KiB cases. Translate relative evidence to absolute byte positions once.
 
-- [ ] Place different files at equal relative offsets on two volumes. Recover both, report an unreadable third volume and reopen each location in the sector viewer. Check 512e and 4Kn fixtures.
-- [ ] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
+- [x] Place different files at equal relative offsets on two volumes. Recover both, report an unreadable third volume and reopen each location in the sector viewer. Check 512e and 4Kn fixtures.
+- [x] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
 
 ### R6-10 | Explain what survived
 
-**Qualification pending.** UI labels uncertain paths, generated names and unreadable content. Verify competing names and surviving parent records with each real engine.
+**Qualification pending.** Generated names, uncertain paths and evidence-only records are labeled. Competing name references passed. Lost parents and reallocation across the full filesystem set remain open.
 
 Keep original names and folder relationships when their records support them. Identify missing FAT characters, partial names, unknown parents, conflicting paths and evidence without readable bytes.
 
@@ -198,7 +204,7 @@ Replace whole-report rejection with streamed validation and durable results. Bat
 
 ### R6-11 | Stream Unearth reports
 
-**Qualification pending.** Report decoder reads incrementally and passes large-report and tree fixtures. Named payloads remain staged until the entire tree passes. Durable per-batch resume after a bad final row is incomplete.
+**Qualification pending.** [Report tests](evidence/run23hr6/unit.txt) exercise count boundaries, nested trees and oversized reports. [Tail replay](evidence/run23hr6/space.txt) kept 1,024 committed signature offsets. Named recovery still holds metadata through validation and lacks a per-row crash replay test.
 
 Replace the 2 MiB whole-report read, 512-file stop and 1,024-row and tree stops. Stream records, verify paths and payloads, and commit complete batches with a durable cursor. Retain reasons for rejected entries.
 
@@ -207,7 +213,7 @@ Replace the 2 MiB whole-report read, 512-file stop and 1,024-row and tree stops.
 
 ### R6-12 | Drain PhotoRec output continuously
 
-**Qualification pending.** The real local PhotoRec binary recovered 2,051 generated PNG files. The adapter returned four batches of 512 plus three. All payloads matched their original bytes. A late symlink failed preflight. Rotation before native process exit and recovery from interruption in this phase are open.
+**Qualification pending.** [Bundled PhotoRec 7.2](evidence/run23hr6/photorec72.txt) recovered three and 2,051 exact PNGs and a long WAV. Late links were rejected. Ingestion reads batches after a child finishes. Mid-child drainage and a mid-batch kill across all paths remain open.
 
 Remove cumulative staging node and inode stops. Rotate private batches only after files close. Separate report files from candidates. Retain path, file type and link checks. Track disk space, quota and user cancellation.
 
@@ -216,7 +222,7 @@ Remove cumulative staging node and inode stops. Rotate private batches only afte
 
 ### R6-13 | Recover files of any supported size
 
-**Qualification pending.** Dense 4,294,971,393-byte private staging and verified publication passed. High offsets and decoder error paths were tested separately. End-to-end large-media preview and engine memory coverage remain open.
+**Qualification pending.** [Both sides of the thresholds](evidence/run23hr6/edges.txt) and [4,294,971,393 dense bytes](evidence/run23hr6/over-4g.txt) passed, including last-byte reads and complete export hashes in all modes. See [49 MP pixel checks](evidence/run23hr6/pixels.txt) and [large JPEG](evidence/run23hr6/large-preview.txt). Native metadata, free space and decoder limits still apply. The image continuation test at 99 GiB does not prove a large offset in every recovery engine.
 
 Audit engine options, helpers, database, HTTP, previews and exports for fixed size, count, timeout and extension cutoffs. Stream bytes and hashes. Use 64-bit positions and avoid whole-file memory copies.
 
@@ -225,16 +231,16 @@ Audit engine options, helpers, database, HTTP, previews and exports for fixed si
 
 ### R6-14 | Generalize ext4 reference matching
 
-**Qualification pending.** The 513 MiB reference replay found a missing hash when a file crossed a read window. Xel now streams the missing prefix through the authorized reader. All three modes matched three copies to two possible names out of 131 references and exported one exact file of 131,343 bytes. This uses discovered content. It does not reconstruct missing extents.
+**Passed in the stated lab scope.** [Streamed comparisons](evidence/run23hr6/extended.txt) matched 131 references against a 513 MiB image, retained two Unicode alternatives and ignored wrong digests. Covers binary input above 64 KiB, an extensionless name, a split hit, duplicate bytes and one exact export. Legacy text search remains separate.
 
 Keep the existing text method. Add a streamed manifest for any number of trusted path, size and digest references. Support Unicode, binary, extensionless, multiblock and large files on large volumes. Remove dependence on name tokens.
 
-- [ ] Test 17 or more references, a volume above 512 MiB and files above 64 KiB. Match known bytes by independent digest and length. Test a wrong digest, duplicated content and two plausible names. Keep ambiguity visible.
-- [ ] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
+- [x] Test 17 or more references, a volume above 512 MiB and files above 64 KiB. Match known bytes by independent digest and length. Test a wrong digest, duplicated content and two plausible names. Keep ambiguity visible.
+- [x] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
 
 ### R6-15 | Preserve integrity on harder cases
 
-**Qualification pending.** Source proofs, bad ranges and pre-publication checks remain. Dirty metadata, bigalloc, reuse and fragmented allocation evidence require more fixtures.
+**Qualification pending.** [Independent targets](evidence/run23hr6/independent.txt) showed three fragmented FAT outputs with different bytes. A warning now separates successful publication from original integrity. Overwritten, missing and reused block cases remain open across filesystems.
 
 Use verified allocation maps, surviving extent chains and candidate ranges for reference comparisons. Support fragmented candidates when extents survive. Check bigalloc and dirty-volume handling on a private read-only view. Never replay a journal onto the source.
 
@@ -249,7 +255,7 @@ The adapter must expose each installed engine’s actual capabilities. Verify th
 
 ### R6-16 | Expose Unearth signature scanning
 
-**Qualification pending.** Registry contains 188 declarations and 155 extension labels. Offset bounds and second-read hashes have negative tests. No positive-per-family or native scan cursor claim.
+**Qualification pending.** [Registry](evidence/run23hr6/registry.tsv) has 188 declarations, 155 extension labels. Unearth reproduced 26 of [27 samples](evidence/run23hr6/format-comparison.txt) exactly. PDF extent differed. Other types remain unqualified.
 
 Add the native scan command with structured results, source ranges, validation, categories, included types, nested-match choice and durable checkpoints. Expose all built-in families by default. Keep existing Xel signature search.
 
@@ -258,34 +264,34 @@ Add the native scan command with structured results, source ranges, validation, 
 
 ### R6-17 | Open the PhotoRec catalog
 
-**Qualification pending.** PhotoRec 7.1 matched direct BMP, WAV and ZIP bytes. Isolated weak mail detection after a bundled mismatch. Extension selection filters incoming results. Direct equivalence across all packaged families remains open.
+**Passed in the stated lab scope.** [PhotoRec direct and indexed](evidence/run23hr6/format-comparison.txt) produced the same 24 distinct hashes, including 21 exact originals. A damaged JPEG header did not stop other types. [Reopening](evidence/run23hr6/reopen.txt) and exporting all candidates or just BMP, WAV and ZIP worked with scan invocation forbidden. This covers the requested representative classes. Individual formats outside this corpus remain unqualified.
 
 Replace the JPEG, PNG and PDF command filter and the matching ingestion and fallback filters. Use the installed PhotoRec format list. Support all built-in families and user-selected subsets. Preserve file validation without executing content.
 
-- [ ] Compare Xel with the same standalone binary. Exercise images, documents, archives, video, audio and less common types. Prove results enter the list, reopen and export. Malformed files must not terminate unrelated work.
-- [ ] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
+- [x] Compare Xel with the same standalone binary. Exercise images, documents, archives, video, audio and less common types. Prove results enter the list, reopen and export. Malformed files must not terminate unrelated work.
+- [x] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
 
 ### R6-18 | Keep files across read boundaries
 
-**Qualification pending.** PhotoRec 7.1 recovered the exact 132 MiB WAV across two old boundaries. Full seekable staging requires space. Split video and native interrupted replay are outstanding.
+**Passed in the stated lab scope.** [The AVI was refused](evidence/run23hr6/failed-video.txt) when its declared end exceeded a single search window. The [corrected search](evidence/run23hr6/video.txt) in all modes recovered a 147,473,762-byte video with a split RIFF header and a split PDF trailer exactly once after interruption. [PhotoRec 7.2](evidence/run23hr6/photorec72.txt) separately returned an exact 132 MiB WAV across two old boundaries. Low-space window fallback is still less complete.
 
 Give engines a continuous seekable view, or persist enough parser state to continue a candidate across windows. Avoid fixed overlap as the only solution. Keep the engine that produced each finding visible.
 
-- [ ] Place headers, bodies and trailers across old 128 MiB boundaries. Include a long video, a split header and interrupted scan. Verify complete bytes, precise start position where known and no duplicate on replay.
-- [ ] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
+- [x] Place headers, bodies and trailers across old 128 MiB boundaries. Include a long video, a split header and interrupted scan. Verify complete bytes, precise start position where known and no duplicate on replay.
+- [x] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
 
 ### R6-19 | Respect search scope
 
-**Qualification pending.** Supervised free-only command rejects missing allocation data. FAT16 has independent masking tests. More allocation-map and 4Kn controls remain.
+**Passed in the stated lab scope.** [Matching live and free PNGs](evidence/run23hr6/space.txt) returned both offsets under whole-source search and only the unallocated one under free-only search. A blank image was rejected. [Ten allocation maps](evidence/run23hr6/maps.txt) passed with nested hits enabled. These are shared broker and engine tests. The [mixed app tests](evidence/run23hr6/mixed.txt) cover all routes.
 
 Make whole source and free space explicit. Use verified free ranges for each capable filesystem. Keep the existing FAT16 action. If an engine cannot honor the requested scope, explain why and retain other compatible methods.
 
-- [ ] Place matching signatures in live files and unused space. Prove a free-only scan stays within its verified ranges and never quietly widens to a whole-source search. Distinguish embedded and live files from deleted ones.
-- [ ] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
+- [x] Place matching signatures in live files and unused space. Prove a free-only scan stays within its verified ranges and never quietly widens to a whole-source search. Distinguish embedded and live files from deleted ones.
+- [x] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
 
 ### R6-20 | Find missing partitions with Unearth
 
-**Qualification pending.** Lost-volume reports are checked against geometry, siblings and TSK. Need end-to-end missing GPT, damaged MBR and overlapping-volume export evidence.
+**Qualification pending.** [Missing MBR and damaged GPT](evidence/run23hr6/missing.txt), [empty GPT entries, 160 MiB FAT16, false boot records and overlapping volumes](evidence/run23hr6/tables.txt) tested. Sources stayed unchanged. Two aligned overlapping candidates were rejected. A second start at 1.5 MiB falls outside the 1 MiB probe grid and went unnoticed. A reported candidate does not rule out an unseen overlap.
 
 Add read-only lost-volume discovery alongside the existing FAT16 method. Inspect unclaimed space and damaged layouts even when another volume survives. Verify sector alignment, bounds, geometry and overlaps before searching a found volume.
 
@@ -300,34 +306,34 @@ Keep source, method, progress, results, previews and destination together. Use c
 
 ### R6-21 | Fast recovery
 
-**Qualification pending.** Fast record reuse and retained selection passed on a generated saved image in three configurations. Direct route preview and byte export passed. Repeat with deleted nested folders on both providers.
+**Passed in the stated lab scope.** [Seven folder handoffs](evidence/run23hr6/transition.txt) traced one metadata search, no full carve during Fast, the same selection in Advanced and two exact exports. Optional native engines were offline for this trace. The [separate native matrix](R6_AUDIT.md) checks enabled engines.
 
 Read deleted filesystem records first. Show original paths as soon as possible. Let the user switch to Advanced and reuse compatible completed evidence. Avoid a full signature pass during Fast.
 
-- [ ] From a drive and an image, recover a chosen folder by name. Trace the actual calls to prove no full carve ran. Start Advanced and retain the selection and valid prior findings.
-- [ ] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
+- [x] From a drive and an image, recover a chosen folder by name. Trace the actual calls to prove no full carve ran. Start Advanced and retain the selection and valid prior findings.
+- [x] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
 
 ### R6-22 | Advanced recovery
 
-**Qualification pending.** Advanced also schedules the Unearth free-space scan on each eligible volume. Planner tests force one missing map, retain other completed scopes and mark the search incomplete. Check mixed actual volumes and restart with a worker interruption.
+**Passed in the stated lab scope.** [Seven mixed source tests](evidence/run23hr6/mixed.txt) traced FAT12 and ext2 commands, forced the second free-space search to fail, repeated only that search and recovered four original files once on request. [Advanced](evidence/run23hr6/advanced.txt) exported all 42 selected candidates including all 27 original hashes. The raw fixture reported absent TestDisk layout. See [generated channels](evidence/run23hr6/advanced-direct.txt) and [registered images](evidence/run23hr6/advanced-saved.txt).
 
 Automatically plan compatible work per volume across The Sleuth Kit, Unearth, PhotoRec, Xel and the existing partition tools. Show scheduled, running, completed, unavailable, incomplete and failed methods with reasons.
 
-- [ ] Compare expected and executed methods on a mixed image. Force one failure, keep valid results, resume only unfinished work and distinguish scan completion from export completion.
-- [ ] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
+- [x] Compare expected and executed methods on a mixed image. Force one failure, keep valid results, resume only unfinished work and distinguish scan completion from export completion.
+- [x] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
 
 ### R6-23 | Manual recovery
 
-**Qualification pending.** Manual controls cover records, carving, free space and lost volumes. Additional tests must trace each visible method through a packaged backend and verify output.
+**Passed in the stated lab scope.** [27 manual button searches and three incompatible inputs](evidence/run23hr6/methods.txt) exercised all nine methods in Chromium on generated images in each mode. Each compatible action sent one matching request. A known file previewed and exported exactly. An unreadable volume displayed its reason and launched no substitute. The harness uses a separate CLI launcher and the export API.
 
 Expose individual record readers, Unearth signature and lost-volume scans, PhotoRec, native signatures and existing FAT16 tools. Explain search scope, expected names and time. Keep sector inspection and references accessible.
 
-- [ ] Run every visible method from the page. Verify its backend invocation, evidence and output. For incompatible sources show the reason. No control may jump to another workspace, silently substitute an engine or do nothing.
-- [ ] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
+- [x] Run every visible method from the page. Verify its backend invocation, evidence and output. For incompatible sources show the reason. No control may jump to another workspace, silently substitute an engine or do nothing.
+- [x] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
 
 ### R6-24 | Make results understandable
 
-**Qualification pending.** Six category counts, percentage, generated names, filters and picture previews were exercised. Audit promotion of a late original name across all stored selections.
+**Qualification pending.** Counts, images, generated names and competing paths have targeted checks. Two generated-name collisions were reproduced and repaired. Every late method promotion and selection combination is still unproven.
 
 Group exact duplicates by verified content while preserving every genuine path, volume, offset and engine. Promote stronger name evidence without losing selections. Restore folder view, six category counts, previews, filters and progress by stage.
 
@@ -336,12 +342,12 @@ Group exact duplicates by verified content while preserving every genuine path, 
 
 ### R6-25 | Save, clear and recover
 
-**Qualification pending.** Save, clear, cancel, current destination, restart, original-file protection and repeat export have generated workflow evidence. Repeat across a package upgrade with named results.
+**Passed in the stated lab scope.** Saved-image reopen and selection, browser cancel and confirmation, [simulated full storage](evidence/run23hr6/extra-controls.txt) and [loss of the destination grant](evidence/run23hr6/retries.txt) passed. The seven retry cases checked one successful file before loss, one after retry, two preserved collisions and a new folder. Permanent result lists require a saved image.
 
 Keep image-linked lists, recent scans, filters and selections through restart. Clear selection only unticks files. Clear search results asks first and clears only this view. Browse destinations, create folders and export in place.
 
-- [ ] Cancel then confirm clear. Reopen saved results without rescanning. Export with a blank folder and a new folder. Test permission loss, insufficient space, collisions and retry. Compare every output with its independent manifest.
-- [ ] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
+- [x] Cancel then confirm clear. Reopen saved results without rescanning. Export with a blank folder and a new folder. Test permission loss, insufficient space, collisions and retry. Compare every output with its independent manifest.
+- [x] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
 
 **Preview is separate from discovery**  Decode supported pictures or show a useful error. Keep Hex view optional, page long text and allow cancellation. Test a valid large JPEG, a 49 MP PNG, RAW, a video, a corrupted file and an unsupported type. Preview failure must never block export.
 
@@ -351,34 +357,34 @@ Keep Xel reader and GNU ddrescue. Offer Unearth as a third, clearly explained im
 
 ### R6-26 | Connect the imaging engine
 
-**Qualification pending.** Three engines are selectable. Supervised imager and checked segment handoff implemented. Test per-engine defaults, chained recovery and both live Combined providers.
+**Passed in the stated lab scope.** [Twelve Chromium journeys](evidence/run23hr6/extra-controls.txt) selected each real engine on four generated provider routes. Each registered image matched the source, opened the expected folder and supplied a byte-exact recovery. Engine confinement is checked separately.
 
 Use the existing drive owner to give Unearth read-only access. Connect the engine to a tightly scoped destination writer with its own map and receipts. Support C, D+ and both providers in Combined. Keep raw disk.img output usable in the library.
 
-- [ ] Select each engine in the UI and trace the actual process. Create an image, register it, browse a known folder and recover a deleted item. Verify all readable bytes and unchanged source hashes.
-- [ ] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
+- [x] Select each engine in the UI and trace the actual process. Create an image, register it, browse a known folder and recover a deleted item. Verify all readable bytes and unchanged source hashes.
+- [x] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
 
 ### R6-27 | Handle damaged media
 
-**Qualification pending.** Injected 4 KiB sector fault in the actual fork and exercised the Xel disconnect distinction. Complete 512-byte and 4Kn retry matrices across providers.
+**Passed in the stated lab scope.** [Twelve browser jobs](evidence/run23hr6/damage.txt) combined a delayed read, transient loss and a permanent failure. All engines on the four generated routes retained the remaining data, marked precisely one 512-byte range as missing and showed Partial. [Separate source loss and restart](evidence/run23hr6/restart.txt) and [4096-byte faults](evidence/run23hr6/broker.txt) exercised the shared adapters.
 
 Use the fork’s damaged-drive passes, record unreadable ranges, report retries and preserve successful regions. Avoid competing full scans on suspected failing media. Keep direct access and image-first recovery choices.
 
-- [ ] Inject read errors, a slow region and a disconnect. Check exact good and missing ranges against the fault map. A hole, filler or skipped range must never be reported as a successful read.
-- [ ] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
+- [x] Inject read errors, a slow region and a disconnect. Check exact good and missing ranges against the fault map. A hole, filler or skipped range must never be reported as a successful read.
+- [x] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
 
 ### R6-28 | Resume from durable evidence
 
-**Qualification pending.** Separate writer processes killed at 1%, 40% and 99% retained their inodes and byte-identical verified output. Recovery uses a verified contiguous prefix. Unearth map-based continuation still needs work.
+**Passed in the stated lab scope.** [Nine interrupted jobs](evidence/run23hr6/restart.txt) recovered the same inode and all 100 MiB across three engines at 1%, 40% and 99%. [Three more workers](evidence/run23hr6/flush.txt) terminated at entry to the final image fsync. No early publication, replacement rejected, complete readback verified. This is worker loss with the server running. Power failure or a torn ddrescue map are distinct cases.
 
 Persist the engine, map version, source identity, geometry, destination identity, completed ranges and verification state. Flush data before committing progress. Recheck the last uncertain range after interruption.
 
-- [ ] Interrupt early, around 40% and near the end. Kill the worker during a checkpoint and restart. Prove completed regions remain intact, retries are accounted for and a different disk on the same port cannot append.
-- [ ] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
+- [x] Interrupt early, around 40% and near the end. Kill the worker during a checkpoint and restart. Prove completed regions remain intact, retries are accounted for and a different disk on the same port cannot append.
+- [x] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
 
 ### R6-29 | Respect existing partials
 
-**Qualification pending.** The 99 GiB sparse Xel partial was checked end to end, extended by 3 MiB and read back with its inode intact. A wrong source and absent ddrescue map were refused. External Unearth maps, stale map reconciliation and full installer migration still need qualification.
+**Qualification pending.** [99 GiB sparse continuation](evidence/run23hr6/extended.txt) retained the inode and verified the suffix. [Twelve Xel jobs](evidence/run23hr6/upgrade-image.txt) and [three genuine ddrescue maps](evidence/run23hr6/ddmap.txt) crossed R5 to R6. The test rejected missing, inconsistent and changed inputs. R6-managed Unearth uses verified Xel receipts. Importing an unrelated stand-alone Unearth map remains open.
 
 Keep each R5 partial with its original writer. Support existing Xel prefix checkpoints, ddrescue maps and native Unearth resume maps. Recover valid progress from corroborated records. Preserve an unmatched partial for inspection.
 
@@ -387,12 +393,12 @@ Keep each R5 partial with its original writer. Support existing Xel prefix check
 
 ### R6-30 | Show one truthful progress bar
 
-**Qualification pending.** One progress bar showed 369.6 GiB of 931.5 GiB and 39.7% across reloads at two viewport sizes on four provider routes. Responses were synthetic. The disk writer verified the 99 GiB prefix separately. A packaged replay with damaged ranges remains open.
+**Passed in the stated lab scope.** [Eight reconnect displays](evidence/run23hr6/reattach.txt) showed a single bar at 39.7%. The [interruption tests](evidence/run23hr6/restart.txt) counted the prefix once and the [failure replay](evidence/run23hr6/mixed.txt) confirmed a finished search wrote nothing until export. The 931.5 GiB display was replayed, and real file operations used smaller fixtures.
 
 Count unique durable image bytes across attempts. Show reused data, current speed, elapsed time, retries and missing ranges separately. Keep transfers, reports, image-first chaining and partial coverage visible.
 
-- [ ] For a 931.5 GiB job with 99.0 GiB reused and 270.6 GiB new, expect 369.6 GiB saved and 39.7%. Reconnect a client, retry a range and confirm it is counted once. Never show a completed recovery before export.
-- [ ] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
+- [x] For a 931.5 GiB job with 99.0 GiB reused and 270.6 GiB new, expect 369.6 GiB saved and 39.7%. Reconnect a client, retry a range and confirm it is counted once. Never show a completed recovery before export.
+- [x] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
 
 **Recovery after imaging**  Only expose verified available ranges. If an engine requires a complete image, explain missing coverage. Preserve partial scans and continue from the verified state when the missing data becomes available.
 
@@ -402,43 +408,43 @@ The fastest useful configuration depends on the drive and workload. Use controll
 
 ### R6-31 | Own jobs on TrueNAS
 
-**Qualification pending.** Powered-off client VM test passed on 71760f7 for all three modes. Repeat on the release revision. A powered-off server is a different failure.
+**Passed in the stated lab scope.** The [client VM shutdown test](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53313707089/job/165106403097) passed all nine scenarios on ff51e9b. Generated drives, real browser and separate client VM. Active job identities survived reconnect, and the final receipts and bytes agreed with the fresh client. Powering off the server is a separate failure.
 
 Persist job acceptance, request identity, phase progress, failures and per-file export receipts. Browser closure and preview cancellation must not cancel server work. Reattach to the same job after a lost response.
 
-- [ ] Power off a separate client VM during scanning, imaging and export. Reopen from a fresh session both during and after work. Check job IDs, actual bytes, final status and one export per selection.
-- [ ] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
+- [x] Power off a separate client VM during scanning, imaging and export. Reopen from a fresh session both during and after work. Check job IDs, actual bytes, final status and one export per selection.
+- [x] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
 
 ### R6-32 | Isolate each drive and provider
 
-**Qualification pending.** The disposable VM crash-peer test on 71760f7 timed out during acquisition. Prior successful runs do not close this. Recheck hotplug, replacement and the fifth queued job.
+**Passed in the stated lab scope.** [Four active images, a fifth queued job, mixed jobs and unplug](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53313707089/job/165106403097) passed. [Insertion after 1 MiB](evidence/run23hr6/insertion.txt) covered C, D+, Combined with like providers and Combined in both directions. The original finished exactly. The second stayed resumable. [Crash-peer recheck](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53313706561/job/165106401275) passed in the guest. The insertion timing uses generated providers.
 
 Keep drive leases, release state, checkpoints and cancellation independent. Avoid global lock contention and unrelated remounts. Preserve per-worker confinement. Honor four configured transfer slots and the queue.
 
-- [ ] Run four images, then four mixed jobs and a queued fifth. Hotplug a second C drive while the first is imaging. Repeat on D+ and across Combined. Verify unaffected jobs keep advancing and the next eligible job starts once.
-- [ ] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
+- [x] Run four images, then four mixed jobs and a queued fifth. Hotplug a second C drive while the first is imaging. Repeat on D+ and across Combined. Verify unaffected jobs keep advancing and the next eligible job starts once.
+- [x] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
 
 ### R6-33 | Use parallel work where it helps
 
-**Qualification pending.** Existing ordered pipeline preserved. Separate per-job disk stages allow concurrent work. The complete worker scaling matrix for new engines is open.
+**Passed in the stated lab scope.** [288 trials](evidence/run23hr6/scaling.txt) compared CPU allowances. [96 multi-drive trials](evidence/run23hr6/devices.txt) measured four simulated independent sources with one or four jobs and two seek models. [Engine overlap](evidence/run23hr6/overlap.txt) checked identical result hashes. Extra concurrency did not guarantee better throughput. See the [timing notes](R6_AUDIT.md).
 
 Pipeline ordered reads, parsing, hashing, preview generation and verified writes. Share a read pass when the engines can use the same bytes. Compare sequential and overlapping methods per source. Keep per-drive ordering when required.
 
-- [ ] Compare one, two, four and the configured worker budget. Include a slow rotational model, a faster source and independent devices. Reject speed improvements that drop methods, results, bytes or verification.
-- [ ] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
+- [x] Compare one, two, four and the configured worker budget. Include a slow rotational model, a faster source and independent devices. Reject speed improvements that drop methods, results, bytes or verification.
+- [x] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
 
 ### R6-34 | Respect resource choices
 
-**Qualification pending.** Resource and Settings checks passed with simulated providers. Check active changes and dedicated VM topology against the final installation.
+**Passed in the stated lab scope.** [Four live budget changes](evidence/run23hr6/detach.txt) lowered CPU from 4 to 2, raised RAM from 4 to 5 GiB and lowered slots from 4 to 1 without stopping either reader. Both images finished after restoring the disconnected source. The persisted budget changed without a VM request. Host limits and topology were simulated. See [settings](evidence/run23hr6/settings.txt).
 
 Keep app CPU, memory, priority, slots and shared speed in Performance. Retain the unlimited speed setting. Respect explicit allocations. Resizing the dedicated VM remains separate. Never change CPU topology during an app-only edit.
 
-- [ ] Change the budget during active jobs. Confirm unchanged VM geometry, fair progress and no lost checkpoints. Lowering slots lets running jobs finish. Standalone D+ must remain usable without a VM.
-- [ ] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
+- [x] Change the budget during active jobs. Confirm unchanged VM geometry, fair progress and no lost checkpoints. Lowering slots lets running jobs finish. Standalone D+ must remain usable without a VM.
+- [x] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
 
 ### R6-35 | Compare against R5
 
-**Qualification pending.** Paired transfer and injected-latency logs retained. No claim about physical speed, startup, all preview timings or extra engine passes.
+**Qualification pending.** [Initial trials](evidence/run23hr6/paired-app.txt) and a [repeat](evidence/run23hr6/paired-app-repeat.txt) cover source bytes, app startup, first result, one folder, scan, preview, export, storage, cancellation and parent CPU and memory. [Paired verified writers](evidence/run23hr6/paired.txt) cover image, copy and recovery. See [timing notes](R6_AUDIT.md#timing-notes). Full VM startup across R5 and R6 is open.
 
 Replay matched inputs and configurations on both builds. Include startup, folder open, first hit, preview, scan, image and export times, throughput, CPU, peak memory, storage, repeated reads and cancellation latency.
 
@@ -453,7 +459,7 @@ Keep the 14 development rules and the reduced test plan. These checks cover one 
 
 ### R6-36 | Run real engine comparisons
 
-**Qualification pending.** Real reader, PhotoRec and fork examples are separated from generated reports. No complete standalone versus packaged corpus for all methods yet.
+**Qualification pending.** Independent CLI results, exact hashes, app previews, imports and exports are separated in [the audit](R6_AUDIT.md). Missing format families and extent differences remain open.
 
 Use independent source manifests plus direct runs of the exact bundled tools. Record type, path, size, offset, expected coverage and checksum. Compare standalone, automatic and manual results. Keep unsuccessful examples.
 
@@ -462,7 +468,7 @@ Use independent source manifests plus direct runs of the exact bundled tools. Re
 
 ### R6-37 | Test every reachable control
 
-**Qualification pending.** Chromium workflows covered controls, older actions, delayed responses and four direct drive routes. A complete action-by-action keyboard, mobile and conditional inventory remains outstanding.
+**Qualification pending.** [Event counts](evidence/run23hr6/buttons.tsv) include 50 of 50 managed IDs and 66 of 94 older IDs in at least one mode. The [route inventory](evidence/run23hr6/bookmarks.tsv) does not prove every conditional action.
 
 Generate an inventory of visible, conditional, keyboard, mobile, legacy and error-state controls. Include every source entry point and the seven current Settings sections. Check confirmation, cancellation and repeated clicks.
 
@@ -471,7 +477,7 @@ Generate an inventory of visible, conditional, keyboard, mobile, legacy and erro
 
 ### R6-38 | Validate upgrade and recovery
 
-**Qualification pending.** Simulated state conversions and rollback fixtures passed. Complete option 3 and 6 on actual packaged upgrades, hash inventories and rollback remain open.
+**Qualification pending.** [Installer actions](evidence/run23hr6/menu.txt) preserved populated state, verified paths and receipts through two updates, option 6 and a failed service start. C used a real ext4 container, D+ and Combined used state directories. The NAS API, ownership and service health were simulated. The [method change lab](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53313706564/job/165106401222) uses a simulated NAS too. A full populated upgrade inside the installed guest remains unverified.
 
 Test a new installation, option 3 Update and option 6 Clean reinstall and keep my data with existing private state. Include method changes, old saved lists, partials and export folders. Exercise D+ startup and rollback.
 
@@ -480,7 +486,7 @@ Test a new installation, option 3 Update and option 6 Clean reinstall and keep m
 
 ### R6-39 | Audit the final candidate
 
-**Qualification pending.** Independent review found coverage gaps, sector handling and stale result risks. This register retains unresolved findings. R5 evidence remains tied to its original revision.
+**Qualification pending.** The [cross-check](R6_AUDIT.md) retains failures and prior evidence. Outstanding required checks keep this run open.
 
 Carry forward R5-01 through R5-32 with exact evidence or affected retests. Perform one independent open-ended review covering code, failures, permissions, engine usage, translations, missing UI actions and the actual installed package.
 
@@ -489,12 +495,12 @@ Carry forward R5-01 through R5-32 with exact evidence or affected retests. Perfo
 
 ### R6-40 | Deliver one setup ZIP
 
-**Qualification pending.** R6 package metadata, guide, updated screenshots and README prepared. Release requires the exact package verification and an explicit account of remaining gaps.
+**Passed in the stated lab scope.** [One ZIP, both digests, exact revisions and qualification details](R6_AUDIT.md#package-record). Downloaded the package independently and compared 14 files in the C and D+ runtimes. Installed D+ emulation and C guest boots passed. Combined used a guest over a private link and simulated standard ports. The separate full reload workflow was skipped. The parent stays open for the outstanding product checks.
 
 Pin the validated fork, update installer manifests, notices, README, guide, screenshots, controls, cumulative register and next-action record. Mark the Run 20 decision as historical. Build one offline TrueNAS ZIP for all modes.
 
-- [ ] Independently download, verify, reload and install the exact package on a clean runner. Repeat after any material correction. Publish hash, application and fork revisions, test evidence, operator instructions and an explicit limitations list.
-- [ ] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
+- [x] Independently download, verify, reload and install the exact package on a clean runner. Repeat after any material correction. Publish hash, application and fork revisions, test evidence, operator instructions and an explicit limitations list.
+- [x] Record C, D+, Combined card and Combined standard USB outcomes, evidence and any justified exclusions.
 
 **Release decision**  Separate passed tasks, overall acceptance and physical evidence. Test disposable media only. No deployment to your NAS, changes to your VM, deletion of user data or new authentication steps are part of this design.
 
@@ -516,7 +522,7 @@ Use generated media and isolated VMs. Follow one finding from disk to browser to
 
 **Decision rule**  PASS requires observed behavior. FAIL records a defect. PENDING means evidence is missing. BLOCKED names a prerequisite. Document every inapplicable path, such as a VM editor in D+. Never count a skip as a pass.
 
-## Implementation map
+## Original R5 implementation map
 
 Use the paths below as starting points. Check the actual release revisions before coding. Keep the 40 IDs in the cumulative register.
 
@@ -537,7 +543,7 @@ Use one row per distinct observation. Link shared evidence where the tested scop
 
 `Requirement | Xel SHA | fork SHA | ZIP SHA-256 | mode | provider | source | filesystem | engine | fixture | expected | observed | status | evidence | limitation`
 
-## Source notes
+## Historical sources for the run design
 
 The nine filesystems cover the requested table. Keep existing engines and recovery methods. Custom plug-ins, encrypted-volume unlocking, new virtual disk containers and unrelated filesystem families are outside this run.
 

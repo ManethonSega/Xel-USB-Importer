@@ -4,7 +4,16 @@ Use a connected USB drive to copy files, save a whole disk image or look for del
 
 ## TrueNAS 25.10
 
-### Run 23H-R6
+### Run 23H-R6 candidate
+
+**[Xel-USB-Importer-TrueNAS-25.10-Setup.zip](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53313706564/artifacts/18471548249)** · C, D+ and Combined · [Installation guide](docs/TRUENAS.md) · [Test evidence and limitations](docs/R6_AUDIT.md)
+
+ZIP SHA-256 `0b3a1ec480ded7b94c120e22b99790304413efb65549e78ecd91e4e371bbf238`
+
+Keep the ZIP locally. GitHub lists 2 April 2027 as its expiry date and may require sign-in. Extract **Open me first.html** and follow the instructions for this build. For an existing installation, finish active work, preserve the private state and your data, then choose **3 Update**. Option 6 rebuilds the installation. It needs the retained state to bring back saved jobs.
+
+**Qualification remains open.** The audit found mismatches on three fragmented FAT examples. A successful export verifies what Xel copied. Compare important recovered files against a known original when possible. Keep the source or image until you have checked the results.
+
 
 [What has been verified](docs/RUN_23H_R6.md) · [Screenshots](docs/screenshots/run23hr6/README.md) · [How to use recovery](docs/RECOVERY.md) · [Unearth integration](docs/REPAIRED_UNEARTH_INTEGRATION.md)
 
@@ -26,7 +35,7 @@ ZIP SHA-256 `1ef08b6ea321ac043740baf8020be88bf8da37ae7353f34893a1f707fb022393`
 
 **2 January 2027** · Recovery now keeps the last pool and filter you select, even if an earlier read finishes later. The standard USB checkbox in D+ and Combined keeps the acknowledged setting during a refresh. These changes do not require a reinstall or a new image.
 
-[Button guide](docs/RUN_23H_R5_CONTROLS.md) · [Latest recovery checks](docs/R5_RECOVERY_FIXES.md) · [Earlier checks](docs/evidence/run23hr5/january-local.txt) · [Earlier setup and VM verification](docs/evidence/run23hr5/january-package.txt)
+[Button guide](docs/RUN_23H_R5_CONTROLS.md) · [R5 recovery checks](docs/R5_RECOVERY_FIXES.md) · [Earlier checks](docs/evidence/run23hr5/january-local.txt) · [Earlier setup and VM verification](docs/evidence/run23hr5/january-package.txt)
 
 ![Review one recovery destination before exporting](docs/screenshots/run23hr5/Combined-review.png)
 

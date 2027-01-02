@@ -1,0 +1,50 @@
+scan sector 512 requests 8 bytes 3833856 faults 0
+fat12 scan expected [18944, 19456] got [18944, 19456]
+free sector 512 requests 14 bytes 3224576 faults 0
+fat12 free expected [19456] got [19456]
+PASS fat12 only the free range survived the scope change
+scan sector 512 requests 14 bytes 10747904 faults 0
+fat16 scan expected [75264, 75776] got [75264, 75776]
+free sector 512 requests 20 bytes 10082304 faults 0
+fat16 free expected [75776] got [75776]
+PASS fat16 only the free range survived the scope change
+scan sector 512 requests 47 bytes 40436724 faults 0
+fat32 scan expected [607232, 607744] got [607232, 607744]
+free sector 512 requests 53 bytes 39468532 faults 0
+fat32 free expected [607744] got [607744]
+PASS fat32 only the free range survived the scope change
+scan sector 512 requests 6 bytes 1101824 faults 0
+hfs+ scan expected [36864, 40960] got [36864, 40960]
+free sector 512 requests 3 bytes 499712 faults 0
+hfs+ free expected [40960] got [40960]
+PASS hfs+ only the free range survived the scope change
+scan sector 512 requests 6 bytes 1101824 faults 0
+hfsx scan expected [36864, 40960] got [36864, 40960]
+free sector 512 requests 3 bytes 499712 faults 0
+hfsx free expected [40960] got [40960]
+PASS hfsx only the free range survived the scope change
+scan sector 512 requests 46 bytes 36438775 faults 0
+ext2 scan expected [681984, 7168000] got [681984, 7168000]
+free sector 512 requests 41 bytes 32601088 faults 0
+ext2 free expected [7168000] got [7168000]
+PASS ext2 only the free range survived the scope change
+scan sector 512 requests 48 bytes 36569847 faults 0
+ext3 scan expected [4893696, 7168000] got [4893696, 7168000]
+free sector 512 requests 37 bytes 28389376 faults 0
+ext3 free expected [7168000] got [7168000]
+PASS ext3 only the free range survived the scope change
+scan sector 512 requests 47 bytes 36504311 faults 0
+ext4 scan expected [2392064, 7168000] got [2392064, 7168000]
+free sector 512 requests 34 bytes 28211453 faults 0
+ext4 free expected [7168000] got [7168000]
+PASS ext4 only the free range survived the scope change
+scan sector 512 requests 194 bytes 27196416 faults 0
+ntfs scan expected [1024000, 5112832] got [1024000, 5112832]
+free sector 512 requests 13 bytes 5088256 faults 0
+ntfs free expected [1024000] got [1024000]
+PASS ntfs only the free range survived the scope change
+scan sector 512 requests 207 bytes 198903563 faults 0
+exfat scan expected [172032, 176128] got [172032, 176128]
+free sector 512 requests 75 bytes 64693995 faults 0
+exfat free expected [176128] got [176128]
+PASS exfat only the free range survived the scope change

@@ -16,7 +16,7 @@ from xel_importer.devices import SourceDenied
 from test_r6_paths import fat12
 
 
-def command(tool,verb,data,width=512,bad=None,revoke=False,fs=None,inspection=False):
+def command(tool,verb,data,width=512,bad=None,revoke=False,fs=None,inspection=False,nested=False):
     class Source:
         calls=errors=total=0
         def read(self,p,n):
@@ -37,6 +37,7 @@ def command(tool,verb,data,width=512,bad=None,revoke=False,fs=None,inspection=Fa
               'undelete':['undelete','broker','--offset','0','--output','named','--report','report.json'],
               'lost':['info','broker','--scan','--json'],
               'image':['image','media','copy.img','--quiet','--sector-size',str(width),'--retry-bad','1']}[verb]
+        if nested:args.append("--allow-nested")
         if inspection:args.append('--export-unverified-ext4')
         parent,child=socket.socketpair()
         with parent,child:
