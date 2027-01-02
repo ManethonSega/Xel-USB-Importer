@@ -4,17 +4,17 @@ Use a connected USB drive to copy files, save a whole disk image or look for del
 
 ## TrueNAS 25.10
 
-[Recovery changes on main](docs/R5_RECOVERY_FIXES.md) include batched PhotoRec results, named Unearth searches on additional filesystems and one shared Performance panel. The previous ZIP below predates these fixes.
+[Recovery update](docs/R5_RECOVERY_FIXES.md) fixes the PhotoRec batch error, removes Xel's file size cutoffs for recovery and preview, and adds **Clear search results**. The shared resource controls are under **Settings → Performance**.
 
 [Setup guide](docs/TRUENAS.md) · [R5 screenshots](docs/screenshots/run23hr5/README.md) · [32 requirements and audit](docs/R5_CHECKS.md) · [Resume screenshots](docs/screenshots/run23hr4/README.md) · [Other screenshots](docs/screenshots/run23hr3/README.md) · [R4 resume tests](docs/RUN_23H_R4.md) · [Windows and Linux](#desktop-options-w-and-l)
 
-**[Xel-USB-Importer-TrueNAS-25.10-Setup.zip](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53214758064/artifacts/18431358326)** · Run 23H-R5 · Sign into GitHub if prompted. Keep a local copy of the complete ZIP. The GitHub artifact is scheduled to expire on 1 April 2027 at 23:14 UTC. Open **Open me first.html** from this ZIP. For an existing installation, finish active jobs, keep the same USB method and choose **3 · Update**. [R5 setup guide](docs/TRUENAS.md) · [Check the included guide](docs/screenshots/run23hr5/R5-guide.png)
+**[Xel-USB-Importer-TrueNAS-25.10-Setup.zip](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53287933409/artifacts/18461932985)** · Run 23H-R5 · Sign into GitHub if prompted. Keep a local copy of the complete ZIP. The GitHub artifact is scheduled to expire on 2 April 2027 at 11:00 UTC. Open **Open me first.html** from this ZIP. For an existing installation, finish active jobs, keep the same USB method and choose **3 · Update**. [R5 setup guide](docs/TRUENAS.md) · [Check the included guide](docs/screenshots/run23hr5/R5-guide.png)
 
-ZIP SHA-256 `d29d009693fed995a812d0ef276c7fd21deed3568ad93c0e6f13d43f9dec1a95`
+ZIP SHA-256 `1ef08b6ea321ac043740baf8020be88bf8da37ae7353f34893a1f707fb022393`
 
 **2 January 2027** · Recovery now keeps the last pool and filter you select, even if an earlier read finishes later. The standard USB checkbox in D+ and Combined keeps the acknowledged setting during a refresh. These changes do not require a reinstall or a new image.
 
-[Button guide](docs/RUN_23H_R5_CONTROLS.md) · [Current checks](docs/evidence/run23hr5/january-local.txt) · [Setup and VM verification](docs/evidence/run23hr5/january-package.txt)
+[Button guide](docs/RUN_23H_R5_CONTROLS.md) · [Latest recovery checks](docs/R5_RECOVERY_FIXES.md) · [Earlier checks](docs/evidence/run23hr5/january-local.txt) · [Earlier setup and VM verification](docs/evidence/run23hr5/january-package.txt)
 
 ![Review one recovery destination before exporting](docs/screenshots/run23hr5/Combined-review.png)
 
@@ -132,13 +132,19 @@ Original names and folders depend on surviving filesystem records. A generated n
 3. For an image, choose **Save results**, enter a name and select **Save**. Keep the original image, its registration and the Xel state. The saved list includes the filter, selections, method findings and required recovery data. Reopen it from the same image without a new search. Reading or verifying the image during export can still take time.
 4. Choose a destination on this page. Open a folder, type an optional new folder name or choose **Create folder**. Leave the field blank for the current folder. Check the output path. **Recover selected** writes only the selected items. Check skipped files and errors here.
 
-[![Saved results, filter and recovery folder](docs/screenshots/run23hr5/Combined-recovery.png)](docs/screenshots/run23hr5/README.md)
+[![Saved scan with results, filter and recovery folder](docs/screenshots/run23hr5/Combined-recovery.png)](docs/screenshots/run23hr5/README.md)
 
 **Saved filters** stores a view within the current result list. **Save results** preserves findings for the image. Use **Review selected paths** to check files across all pages before recovering. Open **Methods and scan details → Inspect source sectors** to examine the bytes around an offset.
 
+**Preview** opens a supported picture. If the file cannot be decoded, Xel explains why a picture is unavailable. **Hex view** shows the file bytes. **Previous part** and **Next part** page through long text or hexadecimal previews. Large pictures can take longer and need more browser memory. Keep free space on the server for temporary data, saved results and recovered files.
+
+**Clear selection** unticks the files. **Clear search results** asks for confirmation before emptying the page for a new search. Cancel keeps the current view. Clearing the page preserves recent scans, named results, the source, partial images and recovered files. It does not reclaim storage.
+
+**After updating** open the same image, choose **Recent scans → Open results** and use **Resume scan** for an interrupted search. If an earlier scan finished while skipping large files, start another scan to look for them. You can reuse the original disk image.
+
 If a method fails, **Resume scan** retries incomplete work. You can recover the files already found while keeping the unfinished scan available. If an export stops, use **Retry unfinished files** to continue with the remaining items. If **Image first, then recover** saved your image but could not start the follow-up, use **Transfers → Retry recovery from saved image**. Keep the saved image in place.
 
-**Find lost FAT16 partition** checks for a missing volume formatted with an older filesystem. It also examines gaps beside readable partitions on supported saved images. Use it when that volume is absent. It leaves the partition table untouched. **PhotoRec** looks for file contents. A whole-source search may find existing files too. Free-space search requires a supported FAT16 layout. **Unearth** reads deleted records on supported FAT12, FAT16, FAT32, exFAT, NTFS and ext4 volumes in saved images. Known references and unverified inspection apply to ext4. **Hex view** shows raw bytes. The [control guide](docs/RUN_23H_R5_CONTROLS.md) covers the individual tools.
+**Find lost FAT16 partition** checks for a missing volume formatted with an older filesystem. It also examines gaps beside readable partitions on supported saved images. Use it when that volume is absent. It leaves the partition table untouched. **PhotoRec** looks for file contents. A whole-source search may find existing files too. Free-space search requires a supported FAT16 layout. **Unearth** reads deleted records on supported FAT12, FAT16, FAT32, exFAT, NTFS and ext4 volumes in saved images. The optional known text references and unverified inspection apply to ext4. The bundled PhotoRec search covers JPEG, PNG and PDF. Unearth uses filesystem metadata and also accepts files without extensions. **Hex view** shows raw bytes. The [control guide](docs/RUN_23H_R5_CONTROLS.md) covers the individual tools.
 
 ### Settings and performance
 

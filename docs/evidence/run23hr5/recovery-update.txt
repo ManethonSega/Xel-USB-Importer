@@ -1,0 +1,90 @@
+R5 recovery update, 2 January 2027
+Application 532c20d8f7653e9c90d93e745a2f8797d9a4f670
+Generated lab data only. No user system or physical media. Operations used local API and Chromium, with simulated USB inventories.
+Latest local focused suites (test_r5_batches, test_r5_audit, test_run20_recovery, test_unearth_integration, test_r5_recovery, test_run23, test_recovery_scan, test_r5_fulfillment and test_run21_media)
+Ran 78 tests in 38.974s
+
+OK (skipped=2)
+Both local skips require a kernel with the necessary media confinement.
+
+Preceding revision b9a70f7, before the additional camera frame streaming change
+Reproduction with f83207c and subsequent resume without a replacement disk image
+Observed R5 failure in C
+Observed R5 failure in D+
+Observed R5 failure in Combined
+PASS C resumed existing failed session with patched code, all exports verified
+PASS D+ resumed existing failed session with patched code, all exports verified
+PASS Combined resumed existing failed session with patched code, all exports verified
+Browser races, retained controls and export checks
+PASS C late response ignored, single export to latest folder, original intact
+PASS D+ late response ignored, single export to latest folder, original intact
+PASS Combined late response ignored, single export to latest folder, original intact
+PASS archive order, pause, cancel, restart, exact export and three report downloads C
+PASS active checkpoint stop C
+PASS related recovery report and open recovery folder C
+PASS retry chain, one recovery and exact bytes C
+PASS pause, resume, both pagers, thumbnails, picture preview and reopen C
+PASS archive folder choice, schedule edit and metadata export C
+PASS registration, tag search, refresh, saved filter, theme and shortcuts C
+PASS retained fixture signature controls and PNG export C
+PASS temporary outage, dismiss and reload archive C
+PASS retained report page 1, page 2 and back C
+PASS historical managed import, stop, disable continuation, open and close report C
+PASS archive order, pause, cancel, restart, exact export and three report downloads D+
+PASS active checkpoint stop D+
+PASS related recovery report and open recovery folder D+
+PASS retry chain, one recovery and exact bytes D+
+PASS pause, resume, both pagers, thumbnails, picture preview and reopen D+
+PASS archive folder choice, schedule edit and metadata export D+
+PASS registration, tag search, refresh, saved filter, theme and shortcuts D+
+PASS retained fixture signature controls and PNG export D+
+PASS temporary outage, dismiss and reload archive D+
+PASS retained report page 1, page 2 and back D+
+PASS historical managed import, stop, disable continuation, open and close report D+
+PASS archive order, pause, cancel, restart, exact export and three report downloads Combined
+PASS active checkpoint stop Combined
+PASS related recovery report and open recovery folder Combined
+PASS retry chain, one recovery and exact bytes Combined
+PASS pause, resume, both pagers, thumbnails, picture preview and reopen Combined
+PASS archive folder choice, schedule edit and metadata export Combined
+PASS registration, tag search, refresh, saved filter, theme and shortcuts Combined
+PASS retained fixture signature controls and PNG export Combined
+PASS temporary outage, dismiss and reload archive Combined
+PASS retained report page 1, page 2 and back Combined
+PASS historical managed import, stop, disable continuation, open and close report Combined
+Generated engine output, 267 MiB
+PASS C 279969792 generated NTFS report, native output validation, save restart preview export SHA matched, source unchanged
+PASS D+ 279969792 generated NTFS report, native output validation, save restart preview export SHA matched, source unchanged
+PASS Combined 279969792 generated NTFS report, native output validation, save restart preview export SHA matched, source unchanged
+
+Current revision 532c20d
+Recovery and File Explorer browser checks
+PASS Recovery C
+PASS Recovery D+
+PASS Recovery Combined
+PASS Explorer C 682594 byte JPEG with 13.9 MP
+PASS Explorer D+ 682594 byte JPEG with 13.9 MP
+PASS Explorer Combined 682594 byte JPEG with 13.9 MP
+Real PhotoRec 7.1 with the lab launcher and a contiguous signature crossing native windows
+Testing 21003668
+C Search finished. Review methods and results. None [(21003668, ['PhotoRec'])]
+PASS C 21003668 scan save preview export SHA matched, source unchanged
+D+ Search finished. Review methods and results. None [(21003668, ['PhotoRec'])]
+PASS D+ 21003668 scan save preview export SHA matched, source unchanged
+Combined Search finished. Review methods and results. None [(21003668, ['PhotoRec'])]
+PASS Combined 21003668 scan save preview export SHA matched, source unchanged
+Testing 147473318
+C Search finished. Review methods and results. None [(147473318, ['File signature'])]
+PASS C 147473318 scan save preview export SHA matched, source unchanged
+D+ Search finished. Review methods and results. None [(147473318, ['File signature'])]
+PASS D+ 147473318 scan save preview export SHA matched, source unchanged
+Combined Search finished. Review methods and results. None [(147473318, ['File signature'])]
+PASS Combined 147473318 scan save preview export SHA matched, source unchanged
+Generated engine output, 1025 MiB
+PASS C 1074790400 generated NTFS report, native output validation, save restart preview export SHA matched, source unchanged
+PASS D+ 1074790400 generated NTFS report, native output validation, save restart preview export SHA matched, source unchanged
+PASS Combined 1074790400 generated NTFS report, native output validation, save restart preview export SHA matched, source unchanged
+Full browser decode after scanning generated data, real Chromium against the local test client
+PASS PNG browser C 147473318 bytes 282 requests, 49.15 MP, verified rendered pixel
+PASS PNG browser D+ 147473318 bytes 282 requests, 49.15 MP, verified rendered pixel
+PASS PNG browser Combined 147473318 bytes 282 requests, 49.15 MP, verified rendered pixel

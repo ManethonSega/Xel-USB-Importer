@@ -1,5 +1,9 @@
 # Run 23H-R5 | 2 January 2027
 
+[Current recovery behavior and test evidence](R5_RECOVERY_FIXES.md) · [Current installer](../README.md#truenas-2510)
+
+The original evidence below applies to the builds named in each section.
+
 [Install or update](TRUENAS.md) · [Screenshots](screenshots/run23hr5/README.md) · [Application 0ff7b97](https://github.com/ManethonSega/Xel-USB-Importer/tree/0ff7b97f8c9cd99390e0ce90505ccfbe4ac87616) · [Original register](R5_ACCEPTANCE.md)
 
 ## Two failures the original button audit missed

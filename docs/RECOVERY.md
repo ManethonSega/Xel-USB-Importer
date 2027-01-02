@@ -1,5 +1,9 @@
 # Find and recover files
 
+[Current recovery behavior and test evidence](R5_RECOVERY_FIXES.md) · [Current installer](../README.md#truenas-2510)
+
+The following Run 20 notes describe earlier tools and preview limits. Use the linked update for current TrueNAS recovery.
+
 ## Scan a connected test drive
 
 In **Import files**, select a healthy disposable drive by port and size, grant read access once and choose **Scan connected drive** before browsing. Check the drive and new server folder in the confirmation. The scan reads deleted records directly and writes possible matches under numbered names. Open the report to see the associated paths. A successful export proves that the saved bytes match the scan. A deleted file may already have lost some contents.

@@ -8,6 +8,14 @@ Choose a view to open the full screenshot. Chromium used disposable images, fold
 | D+ | [Copy from image](D-explorer.png) | [Open destination](D-destination.png) | [Reopen results](D-recovery.png) | [App and server](D-resources.png) | [Phone](D-phone.png) |
 | Combined | [Copy from image](Combined-explorer.png) | [Open destination](Combined-destination.png) | [Reopen results](Combined-recovery.png) | [App and server](Combined-resources.png) | [Phone](Combined-phone.png) |
 
+## Preview a recovered picture
+
+These views use a generated JPEG whose first frame begins beyond the first request. **Hex view** switches to the underlying data. **Close preview** returns to the list. Choose **Clear search results** to start over on the same page. Confirming keeps saved results, recent scans and recovered files.
+
+[C](C-preview.png) · [D+](D-preview.png) · [Combined](Combined-preview.png) · [Recovery update](../../R5_RECOVERY_FIXES.md)
+
+![Chromium showing the test JPEG](C-preview.png)
+
 ## Review the recovery folder
 
 These screens show the application extracted from the setup archive. The test switched between two destinations while the earlier request was still pending. The selected file went to **Archive/Right**. Its original path is unknown because the scan found a file signature.
@@ -78,6 +86,6 @@ The selection and filter return with the results. Create a folder or leave the n
 
 The left side sets app limits. On C and Combined, expand **VM allocation** to see how the dedicated card VM is configured. Standalone D+ has no VM.
 
-![C with a VM allocation preview](C-resources.png)
+![C with the shared Performance controls](C-resources.png)
 
 [Run record](../../R5_ACCEPTANCE.md) · [Setup](../../TRUENAS.md) · [Resume an image](../run23hr4/README.md)
