@@ -62,7 +62,12 @@ async def exercise(method, kind, data, modes):
                         assert (dest/('ext-'+mode)/'volume-01'/'nested'/name).read_bytes()==body
                     print('PASS',method,kind,mode,'named binary and extensionless verified',flush=True)
                 elif kind=='ext4':
-                    assert any(k.startswith('Unearth ') and v.startswith('Finished.') for k,v in labels.items()),labels
+                    # Default metadata recovery must not promote the uncertain
+                    # ext4 fixture. The explicit correlated export below must still work.
+                    assert labels.get('Unearth volume-01','').startswith(
+                        'Checked ext4. 1 records without exportable data.'),labels
+                    assert not any('Unearth' in e['methods'] for e in r['entries']),r['entries']
+                    if mode=='unearth':assert r['total']==0,r
                 elif kind=='missing':
                     assert 'partition found' in labels['Lost FAT16 partition'],labels
                     assert any(e['name'].endswith('OST.TXT') for e in r['entries'])
