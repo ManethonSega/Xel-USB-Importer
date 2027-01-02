@@ -98,7 +98,7 @@ def _landlock(inp,work,exe):
             raise SourceDenied("Native filesystem restriction could not be enforced")
     finally:os.close(fd)
 
-def _seccomp(lib):
+def _seccomp(lib,imager=False):
     # No socket, fork/clone, ptrace, signal-other-process, mount, device
     # management, namespace, io_uring, chmod/chown, link or arbitrary ioctl.
     # Landlock confines path opens and filesystem mutation. Dynamic-loader
@@ -122,7 +122,11 @@ def _seccomp(lib):
             nr=lib.seccomp_syscall_resolve_name(name.encode())
             if nr<0 or lib.seccomp_rule_add(ctx,allow,nr,0)<0:raise SourceDenied("Native syscall filter rule unavailable")
         # Only own prlimit and harmless terminal attribute/window queries.
-        for name,arg,value in (("prlimit64",0,0),("ioctl",1,0x5401),("ioctl",1,0x5413)):
+        conditions=[("prlimit64",0,0),("ioctl",1,0x5401),("ioctl",1,0x5413)]
+        # Rust File::try_lock on the private output. Closing the descriptor
+        # releases it. No waiting, shared locks, mode changes or new paths.
+        if imager:conditions.append(("flock",1,fcntl.LOCK_EX|fcntl.LOCK_NB))
+        for name,arg,value in conditions:
             nr=lib.seccomp_syscall_resolve_name(name.encode());cmp=Compare(arg,4,value,0)
             if nr<0 or lib.seccomp_rule_add_array(ctx,allow,nr,1,ctypes.byref(cmp))<0:
                 raise SourceDenied("Native syscall filter condition unavailable")
@@ -196,7 +200,7 @@ def _child(kind,inp,work,mode,*broker_args):
     with_mail=kind=="photorec" and supports_mail(exe)
     lib=ctypes.CDLL("libseccomp.so.2")
     if not external:resource.setrlimit(resource.RLIMIT_CPU,(60,60))
-    _landlock(inp,work,exe);_seccomp(lib)
+    _landlock(inp,work,exe);_seccomp(lib,kind=="unearth" and mode=="ue_image")
     if kind=="probe":
         outside=inp.parent/"outside"
         def denied(f):

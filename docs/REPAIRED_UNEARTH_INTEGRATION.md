@@ -1,3 +1,17 @@
+## Run 23H-R6 | Current integration
+
+Pinned [Unearth source](https://github.com/ManethonSega/Unearth/tree/5f15ca28a38bddac2efa81af4ea7a3b293e5c605). The previous Run 20 ext4 decision below is historical. Xel keeps The Sleuth Kit, PhotoRec, its own record and signature readers, Xel imaging and GNU ddrescue. Unearth supplements these through supervised read-only ranges. No Xel browser request provides a device path to the native program.
+
+| What the user selects | What to check |
+| --- | --- |
+| Fast recovery | Deleted records. Original names depend on surviving metadata. |
+| Advanced recovery | Compatible volume records, Unearth signatures and lost-volume detection, PhotoRec and native searches. Check each outcome separately. |
+| Manual Unearth | Xel checks FAT12/16/32, exFAT, NTFS, ext2/3/4, HFS+ and HFSX slices independently. A detected filesystem does not guarantee a recovered file. |
+| Unearth whole source or free space | The scan worker reports offsets and hashes. The supervisor reads the candidate range again before indexing. Free-only requests require allocation evidence. |
+| Unearth imaging | The supervised imager retries media errors. The shared writer verifies output and resumes verified prefixes. External standalone map imports remain unqualified. |
+
+The [signature registry](evidence/run23hr6/registry.tsv) has 188 declarations and 155 distinct extension labels. Several declarations share one label. These numbers measure source entries only. See [R6 evidence](RUN_23H_R6.md) for what actually ran.
+
 # Unearth and The Sleuth Kit in Run 20
 
 The [original upstream comparison](UNEARTH_EVALUATION.md) is archived alongside this fork history. The [integration decision](RUN_20_ACCEPTANCE.md) and [current operator procedure](RECOVERY.md#experimental-repaired-unearth-extension-run-20) supersede earlier candidate instructions. The shipped fork revision is `eaf4ab743142a1eaf8ec89fc6771d4b51aae9210`. The chronology below preserves earlier pins, failed benchmarks and corrective work for audit.

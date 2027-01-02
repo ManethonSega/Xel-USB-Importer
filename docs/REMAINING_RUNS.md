@@ -1,3 +1,7 @@
+## Run 23H-R6 | In qualification
+
+Keep the [40 requirements and remaining checks](RUN_23H_R6.md) with the [32 R5 checks](R5_CHECKS.md). Preserve C, standalone D+ and both Combined routes. Finish unresolved engine, interruption, upgrade and control coverage against the packaged runtime. Keep the parent open while a required scenario is unverified. No automatic successor or physical deployment.
+
 ## R5 recovery follow-up | 2 January 2027
 
 [Recovery corrections and evidence](R5_RECOVERY_FIXES.md). Keep bounded PhotoRec batches, replay without duplicate exports, a single Performance form and named Unearth checks for supported saved volumes in C, D+ and Combined. Preserve earlier evidence within its original scope. Track packaged verification separately. Also verify full picture previews, reversible clearing of the current list, native files above the old byte thresholds, cross-window matches, and retention of named scans and exports.

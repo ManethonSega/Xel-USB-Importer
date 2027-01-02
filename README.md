@@ -4,11 +4,23 @@ Use a connected USB drive to copy files, save a whole disk image or look for del
 
 ## TrueNAS 25.10
 
+### Run 23H-R6
+
+[What has been verified](docs/RUN_23H_R6.md) · [Screenshots](docs/screenshots/run23hr6/README.md) · [How to use recovery](docs/RECOVERY.md) · [Unearth integration](docs/REPAIRED_UNEARTH_INTEGRATION.md)
+
+Choose **File explorer** to copy existing files. For missing files, open **Deleted-file recovery** and choose a drive or a saved image. **Fast** looks for surviving directory records. **Advanced** adds compatible content and partition searches. Use **Methods and scan details** for an individual engine. A content match can belong to a live file. An unknown original name or missing parent folder cannot be reconstructed reliably from file contents alone.
+
+Keep your current job and destination when resuming an image. Choose a new engine only for a new job. Xel reader, GNU ddrescue and Unearth each handle read errors differently. Before starting a large continuous PhotoRec scan, check private storage for a temporary source copy and working output. Read each method's coverage message, especially if storage runs low.
+
+![Search by engine and file type in C](docs/screenshots/run23hr6/C-methods.png)
+
+### Prior R5 release
+
 [Recovery update](docs/R5_RECOVERY_FIXES.md) fixes the PhotoRec batch error, removes Xel's file size cutoffs for recovery and preview, and adds **Clear search results**. The shared resource controls are under **Settings → Performance**.
 
 [Setup guide](docs/TRUENAS.md) · [R5 screenshots](docs/screenshots/run23hr5/README.md) · [32 requirements and audit](docs/R5_CHECKS.md) · [Resume screenshots](docs/screenshots/run23hr4/README.md) · [Other screenshots](docs/screenshots/run23hr3/README.md) · [R4 resume tests](docs/RUN_23H_R4.md) · [Windows and Linux](#desktop-options-w-and-l)
 
-**[Xel-USB-Importer-TrueNAS-25.10-Setup.zip](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53287933409/artifacts/18461932985)** · Run 23H-R5 · Sign into GitHub if prompted. Keep a local copy of the complete ZIP. The GitHub artifact is scheduled to expire on 2 April 2027 at 11:00 UTC. Open **Open me first.html** from this ZIP. For an existing installation, finish active jobs, keep the same USB method and choose **3 · Update**. [R5 setup guide](docs/TRUENAS.md) · [Check the included guide](docs/screenshots/run23hr5/R5-guide.png)
+**[Xel-USB-Importer-TrueNAS-25.10-Setup.zip](https://github.com/ManethonSega/Xel-USB-Importer/actions/runs/53287933409/artifacts/18461932985)** · Run 23H-R5 · Sign into GitHub if prompted. Keep a local copy of the complete ZIP. The GitHub artifact is scheduled to expire on 2 April 2027 at 11:00 UTC. Open **Open me first.html** from this ZIP. For an existing installation, finish active jobs, keep the same USB method and choose **3 · Update**. [R5 setup guide](https://github.com/ManethonSega/Xel-USB-Importer/blob/1b01115948f25aedf85db0b5ca9cbdd3c372a0de/docs/TRUENAS.md) · [Check the included guide](docs/screenshots/run23hr5/R5-guide.png)
 
 ZIP SHA-256 `1ef08b6ea321ac043740baf8020be88bf8da37ae7353f34893a1f707fb022393`
 

@@ -229,8 +229,26 @@ class Workspace:
                 if mode=='unearth':
                     unearth_recovery.options(p.get('references',[]),p.get('inspection',False))
                 run=uuid.uuid4().hex
-                c.execute('INSERT INTO recovery_runs_r5(id,source,binding,mode,created,status) VALUES(?,?,?,?,?,?)',
-                          (run,source,json.dumps(binding,sort_keys=True),mode,time.time(),'{}'))
+                parent=p.get('extend')
+                checkpoint=None
+                selected=[]
+                if parent is not None:
+                    if mode!='advanced' or not isinstance(parent,str):raise ValueError("Choose a completed Fast search.")
+                    prior=c.execute("SELECT * FROM recovery_runs_r5 WHERE id=? AND mode='fast' AND source=? AND binding=?",
+                                    (parent,source,json.dumps(binding,sort_keys=True))).fetchone()
+                    state=json.loads(prior['status']) if prior else {}
+                    if state.get("working") or not state.get("scanComplete",state.get("complete")):
+                        raise ValueError("Choose a completed Fast search on this unchanged source.")
+                    selected=selection(p,allow_empty=True)
+                    for key in selected:lookup(c,parent,key)
+                    checkpoint=json.dumps(dict(fast=parent,completed=json.loads(prior['checkpoint'] or '{}').get('completed',{})))
+                c.execute("BEGIN IMMEDIATE")
+                c.execute('INSERT INTO recovery_runs_r5(id,source,binding,mode,created,status,checkpoint,selection) VALUES(?,?,?,?,?,?,?,?)',
+                          (run,source,json.dumps(binding,sort_keys=True),mode,time.time(),'{}',checkpoint,json.dumps(selected)))
+                if parent is not None:
+                    c.execute("""INSERT INTO recovery_items_r5(run,key,path,entry,payload)
+                                 SELECT ?,key,path,entry,payload FROM recovery_items_r5 WHERE run=? ORDER BY seq""",(run,parent))
+                c.commit()
             p=dict(p,session=run)
         run=p.get('session')
         if action=='stop':
@@ -885,7 +903,8 @@ class Task(threading.Thread):
                     item=json.loads(raw)
                     if 'Unearth' in item['methods'] and item.get('sha256'):
                         self.named_keys.setdefault(item['sha256'],key)
-        native=native_recovery.available() and self.binding['sector']==512
+        whole_native=native_recovery.available() and self.binding["sector"] in (512,4096)
+        native=whole_native and self.binding["sector"]==512
         self.status.update(stage='Checking directory records',done=0,total=0)
         def attempt(label,fn):
             previous=self.checkpoint.get('completed',{})
@@ -919,6 +938,9 @@ class Task(threading.Thread):
                 except SourceDenied:
                     if mode!='ue_lost':raise
                     reader.volumes=()
+            elif advanced and self.checkpoint.get('fast'):
+                reader.inventory(folder=())
+                methods['Deleted records']='Finished. Reused the completed Fast search on this source.'
             elif mode!='partition':
                 attempt('Deleted records',lambda: 'Finished' if self.records(reader) else
                         'No supported deleted records on this volume.')
@@ -1002,7 +1024,7 @@ class Task(threading.Thread):
             attempt('Unearth lost volumes',lambda:self.lost_ue(reader))
         if mode=='ue_scan' or automatic:
             attempt('Unearth signatures',lambda:self.carve_ue(reader))
-        photo=(advanced or mode=='photorec') and native
+        photo=(advanced or mode=='photorec') and whole_native
         signatures=advanced or mode=='signature'
         if photo or signatures:
             self.advanced(reader,photo,signatures)
@@ -1010,8 +1032,8 @@ class Task(threading.Thread):
                 attempt('Lost FAT16 partition',lambda:self.gap_records(reader))
             if signatures:methods['File signature']='Finished'
             if photo:methods.setdefault('PhotoRec','Finished')
-        if (advanced or mode=='photorec') and not native:
-            methods['PhotoRec']='Unavailable. Requires installed native recovery and 512-byte sectors.'
+        if (advanced or mode=='photorec') and not whole_native:
+            methods['PhotoRec']='Unavailable. Requires installed native recovery and supported sector geometry.'
         self.check()
         if not reader.authorized():raise SourceDenied('Source access changed.')
         if any(str(v).startswith('Incomplete') for v in methods.values()):

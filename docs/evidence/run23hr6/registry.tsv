@@ -1,0 +1,189 @@
+extension	description	standalone estimate
+jpg	JPEG image	50 * MB
+png	PNG image	100 * MB
+mng	MNG animation	200 * MB
+jng	JNG image	100 * MB
+gif	GIF image (89a)	30 * MB
+gif	GIF image (87a)	30 * MB
+bmp	BMP image	100 * MB
+pdf	PDF document	500 * MB
+zip	ZIP archive (also DOCX/XLSX/PPTX/ODT/JAR/APK)	2 * GB
+wav	WAV audio	2 * GB
+avi	AVI video	4 * GB
+webp	WebP image	100 * MB
+sf2	SoundFont 2	2 * GB
+aiff	AIFF audio	2 * GB
+aifc	AIFF-C audio	2 * GB
+icns	Apple icon image	50 * MB
+sqlite	SQLite database	2 * GB
+7z	7-Zip archive	4 * GB
+cab	Microsoft Cabinet archive	2 * GB
+rar	RAR archive	8 * GB
+zst	Zstandard compressed	8 * GB
+lz4	LZ4 compressed	8 * GB
+psd	Photoshop document	4 * GB
+wmf	Windows Metafile (placeable)	256 * MB
+wmf	Windows Metafile	256 * MB
+wmf	Windows Metafile	256 * MB
+glb	glTF binary (3D model)	2 * GB
+djvu	DjVu document	512 * MB
+evtx	Windows Event Log	2 * GB
+rtf	Rich Text Format	100 * MB
+mp3	MP3 audio	100 * MB
+mp3	MP3 audio (frame sync)	100 * MB
+mp3	MP3 audio (frame sync)	100 * MB
+mp3	MP3 audio (frame sync)	100 * MB
+mp3	MP3 audio (frame sync)	100 * MB
+mp3	MP3 audio (frame sync)	100 * MB
+mp3	MP3 audio (frame sync)	100 * MB
+heic	HEIC image	100 * MB
+heic	HEIC image	100 * MB
+heic	HEIF image	100 * MB
+avif	AVIF image	100 * MB
+cr3	Canon CR3 raw image	200 * MB
+jxl	JPEG XL image	200 * MB
+3gp	3GP video	4 * GB
+mov	QuickTime movie	16 * GB
+m4a	M4A audio	4 * GB
+m4v	M4V video	16 * GB
+mp4	MP4/MOV/M4A media	4 * GB
+elf	ELF executable / shared object	2 * GB
+exe	PE executable (EXE/DLL)	2 * GB
+macho	Mach-O binary (64-bit LE)	2 * GB
+macho	Mach-O binary (32-bit LE)	2 * GB
+macho	Mach-O binary (64-bit BE)	2 * GB
+macho	Mach-O binary (32-bit BE)	2 * GB
+regf	Windows registry hive	2 * GB
+aac	AAC audio (ADTS, MPEG-4)	200 * MB
+aac	AAC audio (ADTS, MPEG-2)	200 * MB
+aac	AAC audio (ADTS, MPEG-4, CRC)	200 * MB
+aac	AAC audio (ADTS, MPEG-2, CRC)	200 * MB
+ts	MPEG transport stream	16 * GB
+mpg	MPEG program stream	16 * GB
+pdb	Microsoft Program Database (PDB)	4 * GB
+eps	Encapsulated PostScript (binary)	512 * MB
+dex	Android Dalvik executable (DEX)	GB
+wim	Windows Imaging (WIM)	8 * GB
+swf	Flash movie (uncompressed)	500 * MB
+icc	ICC colour profile	64 * MB
+ar	Unix ar archive (deb/static lib)	2 * GB
+shp	ESRI Shapefile	2 * GB
+blend	Blender file	2 * GB
+nes	NES ROM (iNES)	64 * MB
+gb	Game Boy ROM	8 * MB
+wad	Doom WAD (IWAD)	2 * GB
+wad	Doom WAD (PWAD)	2 * GB
+au	Sun/NeXT audio	2 * GB
+md	Sega Mega Drive ROM	16 * MB
+voc	Creative Voice	2 * GB
+amr	AMR audio	256 * MB
+psexe	PlayStation executable	8 * MB
+simg	Android sparse image	16 * GB
+cr2	Canon CR2 raw image	200 * MB
+tif	TIFF image / raw (DNG/NEF/ARW)	500 * MB
+tif	TIFF image / raw (DNG/NEF/ARW)	500 * MB
+tif	BigTIFF image	2 * GB
+tif	BigTIFF image	2 * GB
+mkv	Matroska / WebM video	16 * GB
+ogg	Ogg (Vorbis/Opus/Theora)	2 * GB
+asf	ASF / WMV / WMA media	8 * GB
+wasm	WebAssembly module	GB
+ico	Windows icon	16 * MB
+cur	Windows cursor	16 * MB
+ttf	TrueType font	64 * MB
+otf	OpenType font	64 * MB
+woff	WOFF web font	64 * MB
+woff2	WOFF2 web font	64 * MB
+emf	Enhanced Metafile	64 * MB
+mid	Standard MIDI	16 * MB
+flv	Flash Video	2 * GB
+pcap	pcap capture	4 * GB
+pcap	pcap capture	4 * GB
+pcap	pcap capture	4 * GB
+pcap	pcap capture	4 * GB
+pcapng	pcapng capture	4 * GB
+ttc	TrueType Collection	256 * MB
+jp2	JPEG 2000 image	512 * MB
+j2k	JPEG 2000 codestream	512 * MB
+ani	Windows animated cursor	16 * MB
+ole	Compound File Binary (OLE2)	2 * GB
+pst	Outlook data file (PST/OST)	50 * GB
+tar	tar archive	8 * GB
+cpio	cpio archive (newc)	8 * GB
+cpio	cpio archive (newc, CRC)	8 * GB
+squashfs	SquashFS image	16 * GB
+iso	ISO 9660 disc image	16 * GB
+fli	Autodesk FLIC animation (FLI)	256 * MB
+flc	Autodesk FLIC animation (FLC)	256 * MB
+wv	WavPack audio	2 * GB
+ape	Monkey's Audio	2 * GB
+applesingle	AppleSingle container	2 * GB
+appledouble	AppleDouble container	2 * GB
+ras	Sun raster image	512 * MB
+dsf	DSF audio (DSD)	4 * GB
+dff	DSDIFF audio (DSD)	4 * GB
+pcf	PCF bitmap font	64 * MB
+uimage	U-Boot uImage	512 * MB
+pak	Quake PAK archive	2 * GB
+md2	Quake II model	64 * MB
+ivf	IVF video (AV1/VP9)	4 * GB
+zim	ZIM archive	64 * GB
+gguf	GGUF model	512 * GB
+img	Android boot image	2 * GB
+ktx2	KTX2 texture	2 * GB
+qoa	QOA audio	512 * MB
+img	Android vendor_boot image	2 * GB
+npy	NumPy array	8 * GB
+journal	systemd journal	4 * GB
+unity3d	Unity asset bundle	4 * GB
+raf	Fuji RAF raw image	512 * MB
+vpk	Valve VPK archive	4 * GB
+las	LAS point cloud	8 * GB
+pck	Godot asset pack	8 * GB
+e57	E57 point cloud	16 * GB
+rf64	RF64/BW64 audio	64 * GB
+nii	NIfTI neuroimaging volume	4 * GB
+usdc	USD crate scene	8 * GB
+avro	Apache Avro container	8 * GB
+h5	HDF5 data file	64 * GB
+dds	DDS texture	512 * MB
+astc	ASTC texture	512 * MB
+glb	glTF binary 3D model	2 * GB
+erofs	EROFS filesystem image	16 * GB
+ktx	KTX texture	2 * GB
+exr	OpenEXR image	2 * GB
+mcap	MCAP log	16 * GB
+bsp	Source BSP map	2 * GB
+qoi	QOI image	512 * MB
+rpm	RPM package	8 * GB
+ff	farbfeld image	512 * MB
+y4m	YUV4MPEG2 video	16 * GB
+pvr	PVR texture	512 * MB
+blp	BLP2 texture	256 * MB
+grib2	GRIB2 weather data	16 * GB
+f2fs	F2FS filesystem image	64 * GB
+btrfs	btrfs filesystem image	64 * GB
+xfs	XFS filesystem image	64 * GB
+exfat	exFAT filesystem image	512 * GB
+apfs	APFS container image	512 * GB
+refs	ReFS filesystem image	512 * GB
+ntfs	NTFS filesystem image	512 * GB
+swap	Linux swap area	128 * GB
+romfs	romfs image	4 * GB
+cramfs	cramfs image	4 * GB
+jfs	JFS filesystem image	64 * GB
+ufs	UFS filesystem image	64 * GB
+ufs	UFS filesystem image	64 * GB
+befs	BeFS filesystem image	64 * GB
+befs	BeFS filesystem image	64 * GB
+hfsplus	HFS+ filesystem image	512 * GB
+hfsplus	HFS+ filesystem image	512 * GB
+reiserfs	ReiserFS filesystem image	512 * GB
+reiserfs	ReiserFS filesystem image	512 * GB
+reiserfs	ReiserFS filesystem image	512 * GB
+dtbo	Android DTBO image	64 * MB
+dtb	Device Tree Blob	256 * MB
+trx	TRX firmware image	256 * MB
+dpx	DPX image (big-endian)	2 * GB
+dpx	DPX image (little-endian)	2 * GB
+cin	Cineon image	2 * GB

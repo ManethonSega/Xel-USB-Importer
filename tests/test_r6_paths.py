@@ -74,3 +74,61 @@ class Paths(unittest.TestCase):
             with patch.object(disk,"read",side_effect=SourceDenied("drive lost")):
                 with self.assertRaisesRegex(SourceDenied,"drive lost"):
                     usb.unearth_capture(disk,row,lambda:True,4096)(0,8192)
+
+    @unittest.skipUnless(shutil.which("xel-fs-reader"),"Needs built reader")
+    def test_extend_fast(self):
+        import time,os
+        from test_r5_recovery import prepare,register,client
+        from xel_importer.recovery_workspace import Task
+        for method in ('C','D+','Combined'):
+            with self.subTest(method=method), tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,XEL_MANAGED_USB='1'), patch.object(usb,'inventory',return_value=[]):
+                if method=='Combined':os.environ['XEL_COMBINED']='[4,4]'
+                root=Path(tmp)
+                app=prepare(root,'C' if method=='C' else 'D+')
+                (root/'output/sample.img').write_bytes(raw_fixture.whole_disk('fixture-a'))
+                with client(app):
+                    image=register(app)
+                    dispatch=app.state.recovery.request
+                    def get(key):
+                        for _ in range(500):
+                            r=dispatch(dict(action='results',session=key))
+                            if not r['busy']:
+                                self.assertTrue(r['complete'],r.get('error'))
+                                return r
+                            time.sleep(.02)
+                        self.fail('Missing terminal state')
+                    with patch.object(Task,'advanced',side_effect=AssertionError('Fast launched a carve')):
+                        first=dispatch(dict(action='scan',mode='fast',image=image))['session']
+                        data=get(first)
+                    chosen=[next(e['id'] for e in data['entries'] if e['name'].endswith('OST.TXT'))]
+                    with patch.object(Task,'volume_records',side_effect=AssertionError('Repeated record scan')):
+                        key=dispatch(dict(action='scan',mode='advanced',image=image,extend=first,selected=chosen))['session']
+                        final=get(key)
+                    self.assertNotEqual(first,key)
+                    self.assertEqual(final['selected'],chosen)
+                    self.assertEqual(get(first)['entries'],data['entries'])
+                    self.assertIn(chosen[0],[r['id'] for r in final['entries']])
+                    with self.assertRaises((ValueError,RuntimeError)):
+                        dispatch(dict(action='scan',mode='advanced',image=image,extend=key,selected=chosen))
+
+    @unittest.skipUnless(__import__('sys').platform=="linux","Linux worker filter")
+    def test_only_imager_can_nonblock_lock(self):
+        import ctypes,fcntl,errno,os
+        lib=ctypes.CDLL("libseccomp.so.2")
+        with tempfile.TemporaryFile() as output:
+            for imager in (False,True):
+                child=os.fork()
+                if child==0:
+                    try:
+                        native_recovery._seccomp(lib,imager)
+                        for flags in (fcntl.LOCK_SH|fcntl.LOCK_NB,fcntl.LOCK_EX,fcntl.LOCK_EX|fcntl.LOCK_NB):
+                            try:
+                                fcntl.flock(output.fileno(),flags)
+                                allowed=True
+                            except OSError as exc:
+                                if exc.errno!=errno.EPERM:os._exit(3)
+                                allowed=False
+                            if allowed!=(imager and flags==fcntl.LOCK_EX|fcntl.LOCK_NB):os._exit(4)
+                        os._exit(0)
+                    except BaseException:os._exit(5)
+                self.assertEqual(os.waitpid(child,0)[1],0)

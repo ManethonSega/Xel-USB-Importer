@@ -1,0 +1,94 @@
+
+brows65
+PASS Recovery C
+PASS Recovery D+
+PASS Recovery Combined
+
+r6final-drive_actions--live.txt
+PASS defaults, engine, override and cancel C C
+PASS C C fast drive to preview and verified export
+PASS C C advanced drive to preview and verified export
+PASS defaults, engine, override and cancel D+ D+
+PASS D+ D+ fast drive to preview and verified export
+PASS D+ D+ advanced drive to preview and verified export
+PASS defaults, engine, override and cancel Combined C
+PASS Combined C fast drive to preview and verified export
+PASS Combined C advanced drive to preview and verified export
+PASS defaults, engine, override and cancel Combined D+
+PASS Combined D+ fast drive to preview and verified export
+PASS Combined D+ advanced drive to preview and verified export
+
+r6final-legacy.txt
+PASS archive order, pause, cancel, restart, exact export and three report downloads C
+PASS active checkpoint stop C
+PASS related recovery report and open recovery folder C
+PASS retry chain, one recovery and exact bytes C
+PASS pause, resume, both pagers, thumbnails, picture preview and reopen C
+PASS archive folder choice, schedule edit and metadata export C
+PASS registration, tag search, refresh, saved filter, theme and shortcuts C
+PASS retained fixture signature controls and PNG export C
+PASS temporary outage, dismiss and reload archive C
+PASS retained report page 1, page 2 and back C
+PASS historical managed import, stop, disable continuation, open and close report C
+PASS archive order, pause, cancel, restart, exact export and three report downloads D+
+PASS active checkpoint stop D+
+PASS related recovery report and open recovery folder D+
+PASS retry chain, one recovery and exact bytes D+
+PASS pause, resume, both pagers, thumbnails, picture preview and reopen D+
+PASS archive folder choice, schedule edit and metadata export D+
+PASS registration, tag search, refresh, saved filter, theme and shortcuts D+
+PASS retained fixture signature controls and PNG export D+
+PASS temporary outage, dismiss and reload archive D+
+PASS retained report page 1, page 2 and back D+
+PASS historical managed import, stop, disable continuation, open and close report D+
+PASS archive order, pause, cancel, restart, exact export and three report downloads Combined
+PASS active checkpoint stop Combined
+PASS related recovery report and open recovery folder Combined
+PASS retry chain, one recovery and exact bytes Combined
+PASS pause, resume, both pagers, thumbnails, picture preview and reopen Combined
+PASS archive folder choice, schedule edit and metadata export Combined
+PASS registration, tag search, refresh, saved filter, theme and shortcuts Combined
+PASS retained fixture signature controls and PNG export Combined
+PASS temporary outage, dismiss and reload archive Combined
+PASS retained report page 1, page 2 and back Combined
+PASS historical managed import, stop, disable continuation, open and close report Combined
+
+r6final-controls2.txt
+PASS additional controls C
+PASS disk hex, offsets, saved tags and coverage C
+PASS views, saved filters, selection and file hex C
+PASS metadata search and checksum C
+PASS retry indexing C
+PASS archive history, notifications, report and return C
+PASS additional controls D+
+PASS disk hex, offsets, saved tags and coverage D+
+PASS views, saved filters, selection and file hex D+
+PASS metadata search and checksum D+
+PASS retry indexing D+
+PASS archive history, notifications, report and return D+
+PASS additional controls Combined
+PASS disk hex, offsets, saved tags and coverage Combined
+PASS views, saved filters, selection and file hex Combined
+PASS metadata search and checksum Combined
+PASS retry indexing Combined
+PASS archive history, notifications, report and return Combined
+
+r6final-recovery_races.txt
+PASS C late response ignored, single export to latest folder, original intact
+PASS D+ late response ignored, single export to latest folder, original intact
+PASS Combined late response ignored, single export to latest folder, original intact
+
+r6final-sort_profiles.txt
+PASS C size, type, name, four presets and custom values
+PASS D+ size, type, name, four presets and custom values
+PASS Combined size, type, name, four presets and custom values
+
+r6final-drive_actions.txt
+PASS provider failure, repair and actual destination denial C
+PASS USB shortcuts, cancel, download, drive controls C
+PASS provider failure, repair and actual destination denial D+
+PASS USB shortcuts, cancel, download, drive controls D+
+https://testserver/api/usb 403 {"detail":"Still reconnecting to D+. Choose setup option 1 if it stays offline."}
+https://testserver/api/usb 403 {"detail":"Still reconnecting to C. Choose setup option 1 if it stays offline."}
+PASS provider failure, repair and actual destination denial Combined
+PASS USB shortcuts, cancel, download, drive controls Combined

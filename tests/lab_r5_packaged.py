@@ -119,6 +119,17 @@ async def main(ext4):
 
 if __name__=='__main__':
     if os.getenv('R5_TEST_RECOVERY_OUTPUTS')=='1':
+        # Only disposable generated media in this test. Capture a worker's
+        # own cause in CI without exposing paths or diagnostics in the app.
+        import sys,threading
+        def diagnostic(frame,event,detail):
+            if (event=="exception" and frame.f_code.co_name=="run" and
+                    frame.f_globals.get("__name__")=="xel_importer.native_process"):
+                data=frame.f_locals.get("data",{})
+                if data.get(2):print("Disposable lab stderr",repr(bytes(data[2][-1000:])),flush=True)
+            return diagnostic if frame.f_code.co_name=="run" else None
+        sys.settrace(diagnostic)
+        threading.settrace(diagnostic)
         from qualify_large_unearth import recovery_outputs
         recovery_outputs()
         from xel_importer import managed_usb

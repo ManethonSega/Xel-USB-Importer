@@ -189,7 +189,7 @@ window.XelRecovery=(()=>{
     listFilters({});label("dump","");label("location","");
     el("back-sector").disabled=el("next-sector").disabled=true;
     el("offset").value=0;
-    el("manifest").value=el("ue-types").value="";
+    el("manifest").value=el("ue-types").value=el("photo-types").value="";
     el("nested").checked=false;
     label("matches","");
     el("references").value=el("filter-name").value="";
@@ -473,11 +473,18 @@ window.XelRecovery=(()=>{
     try{
       const r=await send("recovery",{action,session:run,...args});
       if(stamp!==version)return;
-      if(action==="scan")reset();
+      if(action==="scan"){
+        reset();
+        if(args.extend)for(const id of args.selected)chosen.add(id);
+      }
       report=r.job;run=r.session;waiting=true;controls();await poll();
     }catch(e){if(stamp===version)waiting=false;throw e;}
   }
-  bind("scan",()=>start("scan",{...binding(),mode:document.querySelector("input[name=rmode]:checked").value}));
+  bind("scan",()=>{
+    const mode=document.querySelector("input[name=rmode]:checked").value;
+    const extend=mode==="advanced"&&listing?.mode==="fast"&&listing.scanComplete&&run;
+    return start("scan",{...binding(),mode,...(extend?{extend:run,selected:[...chosen]}:{})});
+  });
   bind("run",()=>{
     const mode=el("manual").value;
     const opts=mode==="unearth"?{references:el("references").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),inspection:el("inspection").checked}:{};

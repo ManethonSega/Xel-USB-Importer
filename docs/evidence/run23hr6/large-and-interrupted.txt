@@ -1,0 +1,6 @@
+PASS dense SQLite, high range read, verified export 4294971393 172106264e6be946230214bfb13bdb3ce4773b148851c5f0534d09879ae9c44f
+PASS 99 GiB sparse partial observation only, no simulated resume
+PASS staged PhotoRec WAV across 128 and 256 MiB 134217216 138412076 5d40fc55a70fc2dbb1d621966ba3b999d11f41c2e3177e4cd90622378254285e
+PASS killed shared writer 1 percent, replacement denied, inode reused, exact output c50fd77246e7f71205b3ec5c60018b26318b84434c156b20dc975464cb630e2c
+PASS killed shared writer 40 percent, replacement denied, inode reused, exact output c50fd77246e7f71205b3ec5c60018b26318b84434c156b20dc975464cb630e2c
+PASS killed shared writer 99 percent, replacement denied, inode reused, exact output c50fd77246e7f71205b3ec5c60018b26318b84434c156b20dc975464cb630e2c

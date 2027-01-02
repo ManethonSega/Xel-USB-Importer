@@ -1,3 +1,17 @@
+## Run 23H-R6 | Working with the recovery page
+
+1. Choose the correct drive or saved image. Use **Fast recovery** to look for names and folders first. Once it finishes, Advanced can extend that search if the source binding is unchanged.
+2. **Advanced recovery** also searches by content. **Methods and scan details** lets you run an individual method. Lost FAT16 searches for a missing volume using that older filesystem. It never writes a partition table. Use whole-source search for broader coverage. Free space requires a readable allocation map.
+3. For an Unearth signature search, leave types blank for all or enter comma-separated types. Embedded matches can duplicate content. PhotoRec scans its catalog and can filter incoming results by extension. The Dovecot pass runs separately because padding can obscure real image headers.
+4. Check method warnings and the six file categories. A name starting with found- can be generated. **Compare with known filenames** checks a trusted text file with one relative path, byte length and SHA-256 per line, separated by colons. Multiple matches are alternative names. A checksum match confirms byte identity only.
+5. Inspect a picture using Preview. Hex view deliberately shows byte values. A preview failure does not prove that the file is absent. Keep saved results and verified exports separate.
+6. On the same page choose the destination and an optional new folder. Select **Recover selected**. Wait for the export report. Existing names are skipped. A completed search by itself writes no recovered files to that destination.
+7. Save a named list for the image. To start over, confirm **Clear search results**. Named lists and exports remain. Keep the original image, private state and any partial image files.
+
+[Current coverage and open items](RUN_23H_R6.md) · [Pictures of the controls](screenshots/run23hr6/README.md)
+
+## Earlier recovery workflows
+
 # Find and recover files
 
 [Current recovery behavior and test evidence](R5_RECOVERY_FIXES.md) · [Current installer](../README.md#truenas-2510)
