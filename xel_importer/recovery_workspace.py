@@ -634,7 +634,8 @@ class Task(threading.Thread):
             # Compare only names in this report. Never hash the entire drive
             # simply to recognize an equivalent TSK result.
             records={}
-            if self.mode=='advanced' and rows:
+            # A rediscovered partition uses both record readers even in manual mode.
+            if (self.mode=='advanced' or discovered) and rows:
                 names={tuple((vid,*parts)) for vid,parts,_,_ in rows}
                 with self.db.connect() as c:
                     for key,raw in c.execute("SELECT key,entry FROM recovery_items_r5 WHERE run=? AND key LIKE 'record-%'",(self.key,)):
